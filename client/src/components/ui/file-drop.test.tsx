@@ -135,7 +135,7 @@ describe("FileDrop preview", () => {
       await screen.findByRole("button", { name: "Expand preview" }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Document preview" }),
+      await screen.findByRole("heading", { name: "Document Preview" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByRole("img", { name: /PDF preview/i }).length,

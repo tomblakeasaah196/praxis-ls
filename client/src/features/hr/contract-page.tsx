@@ -2,11 +2,10 @@
  * The contract editor — `/hr/contracts/:contractId` (14830).
  *
  * Edit on the left, the contract as it will print on the right, updating as
- * you type. The right-hand page is the server's own rendering of the unsaved
- * state (POST /contracts/:id/preview): the same template, letterhead, seals
- * and verify block the PDF comes from, so what is checked here is what is
- * sent. Blanks show as the field they wait for, and clicking any value on the
- * page opens the field that sets it.
+ * you type. The right-hand page is the PDF of the unsaved state (POST
+ * /contracts/:id/preview/pdf): the same template, letterhead, seals and verify
+ * block, so what is checked here is what is sent. Blanks show as the field they
+ * wait for, and clicking any value on the page opens the field that sets it.
  *
  * ── THREE TABS ON THE LEFT ────────────────────────────────────────────────
  *
@@ -47,6 +46,7 @@ import { transitionActions } from "@praxis/shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { DocButton } from "@/components/doc-button";
+import { SETTLE_MS } from "@/components/document-preview";
 import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/modal";
 import { MoreIcon } from "@/components/ui/icons";
@@ -271,9 +271,8 @@ export function ContractPage() {
   const savedRev = React.useRef(0);
 
   /* What the server last said about the unsaved state. */
-  const [html, setHtml] = React.useState<string | null>(null);
-  const [updating, setUpdating] = React.useState(false);
-  const [previewError, setPreviewError] = React.useState<string | null>(null);
+  const [resolved, setResolved] = React.useState(false);
+  const [resolveError, setResolveError] = React.useState<string | null>(null);
   const [review, setReview] = React.useState<api.ContractWarning[]>([]);
   const [states, setStates] = React.useState<api.ContractFieldState[]>([]);
   const [applies, setApplies] = React.useState<Record<string, boolean | undefined>>({});
@@ -345,34 +344,32 @@ export function ContractPage() {
 
   const change = React.useCallback(() => setRev((r) => r + 1), []);
 
-  /* The preview: soon after typing stops, the previous request abandoned. */
+  /* What the unsaved state resolves to: soon after typing stops, the previous
+     request abandoned. The pages beside it follow the same `rev`. */
   React.useEffect(() => {
     if (!w || !rev || payHidden) return;
     const ctl = new AbortController();
     const t = window.setTimeout(
       async () => {
-        setUpdating(true);
         try {
           const r = await api.previewContract(contractId, draftState(), ctl.signal);
           if (ctl.signal.aborted) return;
-          setHtml(r.html);
+          setResolved(true);
           setReview(r.review || []);
           if (r.fields) setStates(r.fields);
           if (r.applies) setApplies(r.applies);
-          setPreviewError(null);
+          setResolveError(null);
         } catch (e) {
-          if (!ctl.signal.aborted) setPreviewError(errMsg(e));
-        } finally {
-          if (!ctl.signal.aborted) setUpdating(false);
+          if (!ctl.signal.aborted) setResolveError(errMsg(e));
         }
       },
-      html ? 450 : 0,
+      resolved ? SETTLE_MS : 0,
     );
     return () => {
       window.clearTimeout(t);
       ctl.abort();
     };
-    // `html` is read for the first-load delay only; the request follows `rev`.
+    // `resolved` is read for the first-load delay only; the request follows `rev`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev, w, contractId, draftState, payHidden]);
 
@@ -496,7 +493,6 @@ export function ContractPage() {
       const { clauses: _c, acceptance: _a, ...details } = draftState();
       await api.updateContract(contractId, { ...details, language: next });
       savedRev.current = revRef.current;
-      setHtml(null);
       setOpenClause(null);
       reseed.current = true;
       await ws.reload();
@@ -759,6 +755,7 @@ export function ContractPage() {
       </div>
 
       {error && <ErrorState message={error} />}
+      {resolveError && <ErrorState message={resolveError} />}
       {saveState === "error" && saveError && (
         <Callout tone="warn" title={tr("The last change was not saved")}>
           {saveError}
@@ -965,9 +962,9 @@ export function ContractPage() {
             </Callout>
           ) : (
           <ContractPreview
-            html={html}
-            updating={updating}
-            error={previewError}
+            load={w && rev ? (signal) => api.contractPreviewPages(contractId, draftState(), signal) : null}
+            stamp={rev}
+            settleMs={SETTLE_MS}
             focusField={focusField}
             onFieldClick={editable || recordTerms ? revealField : undefined}
             className="h-full"

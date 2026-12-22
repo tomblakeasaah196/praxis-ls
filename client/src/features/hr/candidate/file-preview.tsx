@@ -22,18 +22,8 @@ import { PdfPreview } from "@/components/ui/pdf-preview";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DownloadIcon } from "@/components/ui/icons";
 import { errMsg } from "@/lib/use-resource";
+import { lightPage } from "@/lib/light-page";
 import * as api from "@/lib/candidate-api";
-
-const FRAME_CSS = `
-  body { font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328;
-         background: #fff; margin: 0; padding: 24px 28px; word-wrap: break-word; }
-  h1, h2, h3, h4 { line-height: 1.25; margin: 1.1em 0 .4em; }
-  p { margin: .45em 0; }
-  table { border-collapse: collapse; width: 100%; margin: .6em 0; }
-  td, th { border: 1px solid #d0d7de; padding: 4px 8px; vertical-align: top; }
-  img { max-width: 100%; height: auto; }
-  ul, ol { padding-left: 1.4em; }
-`;
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -117,10 +107,6 @@ export function FilePreview({
     }
   }
 
-  const srcDoc = state.phase === "html"
-    ? `<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_CSS}</style></head><body>${state.html}</body></html>`
-    : "";
-
   return (
     <div className={className}>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -149,7 +135,7 @@ export function FilePreview({
             // top navigation. The HTML is already sanitised server-side; this
             // is the second wall, not the only one.
             sandbox=""
-            srcDoc={srcDoc}
+            srcDoc={lightPage(state.html)}
             className="h-[75vh] w-full rounded-lg border bg-white"
           />
           <p className="mt-1 micro normal-case">{tr("Word layout is approximate here. Download for the original.")}</p>

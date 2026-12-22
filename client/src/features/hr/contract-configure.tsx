@@ -39,6 +39,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
+import { SETTLE_MS } from "@/components/document-preview";
 import { ContractPreview } from "./contract-preview";
 import { ClauseList } from "./contract-clauses";
 import { storedClauses } from "./contract-model";
@@ -61,9 +62,7 @@ function Wording({ mayChange }: { mayChange: boolean }) {
   const [dirty, setDirty] = React.useState(false);
   const [rev, setRev] = React.useState(0);
   const [open, setOpen] = React.useState<string | null>(null);
-  const [html, setHtml] = React.useState<string | null>(null);
-  const [updating, setUpdating] = React.useState(false);
-  const [previewError, setPreviewError] = React.useState<string | null>(null);
+  const [reviewError, setReviewError] = React.useState<string | null>(null);
   const [review, setReview] = React.useState<api.ContractWarning[]>([]);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -94,7 +93,6 @@ function Wording({ mayChange }: { mayChange: boolean }) {
     if (!rev) return;
     const ctl = new AbortController();
     const t = window.setTimeout(async () => {
-      setUpdating(true);
       try {
         const s = stateRef.current;
         const r = await api.previewContractTemplate(
@@ -104,15 +102,12 @@ function Wording({ mayChange }: { mayChange: boolean }) {
           ctl.signal,
         );
         if (ctl.signal.aborted) return;
-        setHtml(r.html);
         setReview(r.review || []);
-        setPreviewError(null);
+        setReviewError(null);
       } catch (e) {
-        if (!ctl.signal.aborted) setPreviewError(errMsg(e));
-      } finally {
-        if (!ctl.signal.aborted) setUpdating(false);
+        if (!ctl.signal.aborted) setReviewError(errMsg(e));
       }
-    }, 450);
+    }, SETTLE_MS);
     return () => {
       window.clearTimeout(t);
       ctl.abort();
@@ -239,6 +234,7 @@ function Wording({ mayChange }: { mayChange: boolean }) {
         </div>
 
         {error && <ErrorState message={error} />}
+        {reviewError && <ErrorState message={reviewError} />}
         {errors.length > 0 && (
           <Callout tone="warn" title={tr("Check the wording")}>
             <ul className="list-disc pl-4">
@@ -287,7 +283,19 @@ function Wording({ mayChange }: { mayChange: boolean }) {
       </div>
 
       <div className="min-w-0 xl:sticky xl:top-4 xl:flex xl:h-[calc(100vh-7rem)] xl:flex-col">
-        <ContractPreview html={html} updating={updating} error={previewError} className="h-full" />
+        <ContractPreview
+          load={
+            rev
+              ? (signal) => {
+                  const s = stateRef.current;
+                  return api.contractTemplatePages(kind, language, { clauses: storedClauses(s.clauses), acceptance: s.acceptance }, signal);
+                }
+              : null
+          }
+          stamp={`${kind}:${language}:${rev}`}
+          settleMs={SETTLE_MS}
+          className="h-[70vh] xl:h-full"
+        />
       </div>
       {confirmUi}
     </div>

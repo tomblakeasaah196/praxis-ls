@@ -11,6 +11,7 @@ import { axe } from "jest-axe";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(2));
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const updateContract = vi.fn();
@@ -100,7 +101,6 @@ const workspace = {
 const routes = {
   "/contracts/c1/workspace": workspace,
   "/contracts/c1/preview": {
-    html: "<!doctype html><html><body><p>Contract</p></body></html>",
     review: workspace.review,
     title: "Employment Contract",
     fields,
@@ -131,10 +131,9 @@ describe("ContractPage", () => {
     expect(screen.getByText("Missing")).toBeInTheDocument();
     expect(screen.getByText("The job title is missing.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Issue Contract/ })).toBeDisabled();
-    expect(await screen.findByTitle("Contract Preview")).toBeInTheDocument();
-    // The page inside the frame is the server's document, checked with the
-    // PDF; this scan is the editor around it.
-    expect(await axe(container, { iframes: false })).toHaveNoViolations();
+    // The contract's own pages, beside the editor.
+    expect(await screen.findByRole("group", { name: "Contract Preview, Page 2 of 2" })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
     // Opening is not a change: nothing is written back until something is typed.
     await new Promise((r) => setTimeout(r, 1100));
     expect(updateContract).not.toHaveBeenCalled();

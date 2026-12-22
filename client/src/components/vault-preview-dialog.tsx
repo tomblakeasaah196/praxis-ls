@@ -3,6 +3,8 @@ import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { PAPER_SIZE, PdfPages } from "@/components/pdf-pages";
+import { lightPage } from "@/lib/light-page";
 import { fetchVaultPreview, downloadVaultDoc } from "@/lib/vault-file";
 import { errMsg } from "@/lib/use-resource";
 import { tr } from "@/lib/i18n";
@@ -16,27 +18,12 @@ export type VaultPreviewDocument = {
 };
 
 const browserPreviewable = (type: string) =>
-  type === "application/pdf" || type.startsWith("image/") || type.startsWith("text/");
-
-/**
- * The light preview's page. It renders in a sandboxed frame, a separate
- * document that cannot read the app's tokens, so it is a plain white sheet
- * like the PDF beside it rather than themed chrome.
- */
-const FRAME_CSS = `
-  body { font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328;
-         background: #fff; margin: 0; padding: 24px 28px; word-wrap: break-word; }
-  h1, h2, h3, h4 { line-height: 1.25; margin: 1.1em 0 .4em; }
-  p { margin: .45em 0; }
-  table { border-collapse: collapse; margin: .6em 0; font-size: 13px; }
-  td, th { border: 1px solid #d0d7de; padding: 3px 8px; vertical-align: top; white-space: pre-wrap; }
-  img { max-width: 100%; height: auto; }
-  ul, ol { padding-left: 1.4em; }
-`;
+  type.startsWith("image/") || type.startsWith("text/");
 
 type Shown =
   | { phase: "loading" }
   | { phase: "error"; message: string }
+  | { phase: "pdf"; blob: Blob }
   | { phase: "file"; url: string; type: string }
   | { phase: "html"; html: string; truncated: boolean }
   | { phase: "download"; reason: string };
@@ -50,10 +37,11 @@ function downloadMessage(reason: string): string {
 
 /**
  * The stored file, shown in the page (DOC-05). The server decides how
- * (document_vault.preview.js): a PDF, an image or text as itself; a Word,
- * Excel, CSV or PowerPoint file converted to PDF on our own server; where the
- * server cannot convert, a light HTML rendering of a Word file or a sheet in a
- * sandboxed frame; and otherwise a sentence pointing at Download. Used by the
+ * (document_vault.preview.js): a PDF as its real pages, an image or text as
+ * itself; a Word, Excel, CSV or PowerPoint file converted to PDF on our own
+ * server; where the server cannot convert, a light HTML rendering of a Word
+ * file or a sheet in a sandboxed frame; and otherwise a sentence pointing at
+ * Download. Used by the
  * preview dialog and by the Documents library's side panel, both of which
  * carry the Download button.
  */
@@ -82,6 +70,7 @@ export function VaultPreviewBody({
         if (p.kind === "html") return setShown({ phase: "html", html: p.html, truncated: p.truncated });
         if (p.kind === "download") return setShown({ phase: "download", reason: p.reason });
         const type = p.blob.type.toLowerCase();
+        if (type === "application/pdf") return setShown({ phase: "pdf", blob: p.blob });
         if (!browserPreviewable(type)) return setShown({ phase: "download", reason: "type" });
         objectUrl = URL.createObjectURL(p.blob);
         setShown({ phase: "file", url: objectUrl, type });
@@ -99,6 +88,7 @@ export function VaultPreviewBody({
     <>
       {shown.phase === "loading" && <LoadingRow label={tr("Preparing the preview…")} />}
       {shown.phase === "error" && <ErrorState message={shown.message} />}
+      {shown.phase === "pdf" && <PdfPages blob={shown.blob} title={title} className={className} fitCap={PAPER_SIZE} />}
       {shown.phase === "file" && shown.type.startsWith("image/") && (
         <div className={`flex justify-center overflow-auto rounded-lg border border-border bg-muted/30 p-3 ${className}`}>
           <img src={shown.url} alt={title} className="max-h-full max-w-full object-contain" />
@@ -115,7 +105,7 @@ export function VaultPreviewBody({
             // top navigation. The HTML is already sanitised on the server; this
             // is the second wall, not the only one.
             sandbox=""
-            srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_CSS}</style></head><body>${shown.html}</body></html>`}
+            srcDoc={lightPage(shown.html)}
             className={`w-full rounded-lg border border-border bg-white ${className}`}
           />
           <p className="micro normal-case text-muted-foreground">

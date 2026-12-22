@@ -3,7 +3,7 @@
  * Routes mirror src/modules/hr/attendance.
  */
 import { type employeeLeaving, type WorkSchedule } from "@shared";
-import { tenant, tenantBlob, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
+import { tenant, tenantBlob, tenantBlobPost, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
 import type { HireFields, HireResult } from "./candidate-api";
 import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
@@ -1056,24 +1056,17 @@ export const cancelAdvanceRequest = (id: string) =>
   });
 /* ── The agreement, read and downloaded (B-08, B-09) ───────────────────────
  *
- * `view` is HTML to read on screen: the same template and seals the PDF is
- * printed from, without the headless browser a PDF costs, so it opens at once.
- * The download is the PDF. Both take the language: English or French, never
- * both (LNG-01). Omitted, the server answers in the language that was signed.
+ * Both are the PDF: what is read on screen is what downloads and prints. In
+ * the language asked for: English or French, never both (LNG-01).
  *
  * The employee reads through `/mine` (their own request only); HR through the
  * MOD-17 `view` routes. Same shapes, so one viewer serves both. */
 /** English or French, never both side by side (LNG-01). */
 export type AgreementLanguage = "en" | "fr";
-export type AgreementView = {
-  html: string;
-  language: AgreementLanguage;
-  signed_language: "en" | "fr" | null;
-};
 const agreementPath = (id: string, scope: "self" | "hr") =>
   scope === "self" ? `/payroll/advance-requests/mine/${id}/agreement` : `/payroll/advance-requests/${id}/agreement`;
-export const viewAdvanceAgreement = (id: string, lang: AgreementLanguage, scope: "self" | "hr") =>
-  tenant<AgreementView>(`${agreementPath(id, scope)}/view` + qs({ lang }));
+export const advanceAgreementPages = (id: string, lang: AgreementLanguage, scope: "self" | "hr", signal?: AbortSignal) =>
+  tenantBlob(agreementPath(id, scope) + qs({ lang }), signal);
 /** The agreement's PDF, saved under a name that says which printing it is. */
 export const downloadAdvanceAgreement = (r: AdvanceRequest, lang: AgreementLanguage, scope: "self" | "hr") =>
   tenantDownload(
@@ -2844,17 +2837,20 @@ export type ContractDraftState = {
   probation_days?: number | null;
 };
 
-/** The page as it will print, with the unsaved state laid over the saved contract. */
+/** The unsaved state laid over the saved contract, as real pages (components/document-preview.tsx). */
+export const contractPreviewPages = (id: string, body: ContractDraftState, signal?: AbortSignal) =>
+  tenantBlobPost(`/contracts/${id}/preview/pdf`, body, signal);
+
+/** What the unsaved state resolves to: the fields, the clauses that apply, the review. */
 export const previewContract = (id: string, body: ContractDraftState, signal?: AbortSignal) =>
   tenant<{
-    html: string;
     review: ContractWarning[];
     title: string;
     /** Every field as the unsaved state resolves it. */
     fields: ContractFieldState[];
     /** Whether each clause prints, by key, for the unsaved state. */
     applies: Record<string, boolean | undefined>;
-  }>(`/contracts/${id}/preview`, {
+  }>(`/contracts/${id}/preview?html=0`, {
     method: "POST",
     body,
     signal,
@@ -2925,11 +2921,19 @@ export const previewContractTemplate = (
   body: { clauses: ContractClause[]; acceptance: string | null },
   signal?: AbortSignal,
 ) =>
-  tenant<{ html: string; review: ContractWarning[] }>(`/contracts/templates/${kind}/${language}/preview`, {
+  tenant<{ review: ContractWarning[] }>(`/contracts/templates/${kind}/${language}/preview?html=0`, {
     method: "POST",
     body,
     signal,
   });
+
+/** A template's unsaved wording on the sample contract, as real pages. */
+export const contractTemplatePages = (
+  kind: string,
+  language: string,
+  body: { clauses: ContractClause[]; acceptance: string | null },
+  signal?: AbortSignal,
+) => tenantBlobPost(`/contracts/templates/${kind}/${language}/preview/pdf`, body, signal);
 
 /** The company's contract defaults: what a field falls back to. */
 /** One entity's collective agreement (EMP-03): each entity is governed by its own. */
@@ -2960,10 +2964,10 @@ export type MyContract = {
     end_on: string | null;
   };
   acceptance: string | null;
-  html: string;
   signed: { company: boolean; person: boolean; person_at: string | null };
 };
-export const myContract = (id: string) => tenant<MyContract>(`/contracts/mine/${id}`);
+export const myContract = (id: string) => tenant<MyContract>(`/contracts/mine/${id}?html=0`);
+export const myContractPages = (id: string, signal?: AbortSignal) => tenantBlob(`/contracts/mine/${id}/pdf`, signal);
 export const signMyContract = (id: string, body: { proof: unknown; mark_image_b64?: string }) =>
   tenant<{ signature: ContractSignature; contract: Contract }>(`/contracts/mine/${id}/sign`, {
     method: "POST",

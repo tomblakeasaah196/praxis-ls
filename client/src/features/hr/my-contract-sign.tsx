@@ -1,8 +1,7 @@
 /**
  * My HR › Contracts: the person reads their contract and signs it (14830).
  *
- * The page they read is the issued contract itself, rendered by the server
- * exactly as it prints. Signing is the same ceremony as everywhere else a
+ * The pages they read are the issued contract itself, exactly as it prints. Signing is the same ceremony as everywhere else a
  * person binds themselves here: they tick the acceptance statement printed
  * above the signature line, sign, and confirm with their passkey, password or
  * an emailed code (useSigningProof). The signature prints in their box with
@@ -83,7 +82,11 @@ export function MyContractModal({
     <Modal open onClose={onClose} size="wide" title={title}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-h-[60vh] min-w-0 flex-col">
-          {res.error ? <ErrorState message={res.error} /> : <ContractPreview html={d?.html || null} />}
+          {res.error ? (
+            <ErrorState message={res.error} />
+          ) : (
+            <ContractPreview load={(signal) => api.myContractPages(id, signal)} stamp={id} className="h-[70vh] lg:h-[78vh]" />
+          )}
         </div>
         <div className="flex flex-col gap-4">
           {d?.signed.person ? (

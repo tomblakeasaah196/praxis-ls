@@ -286,7 +286,7 @@ function t(pair, lang = "en") {
  * the record, which is what makes it unit-testable.
  *
  * The model is right to within a millimetre or two, so it is not the only
- * line: `pdf.service.holdToOnePage` prints the sheet, and if it ran to a second
+ * line: `pdf.service.holdToSheets` prints the sheet, and if it ran to a second
  * page tightens `--k` a step and prints again (4 Dec 2026, a payslip 0.4mm too
  * tall). A model that comes out short still costs a second render; fix it.
  *

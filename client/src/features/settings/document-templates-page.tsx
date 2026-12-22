@@ -1,8 +1,9 @@
 /**
  * Template Studio (doc/DOCUMENT_TEMPLATES_PLAN.md §2/§9). Settings surface where a
- * tenant beautifies + live-previews each generated document. Left = the document
- * rendered live in a sandboxed iframe; right = structured beautify controls,
- * scoped per corporate entity, previewing a real record (or bundled sample).
+ * tenant beautifies + live-previews each generated document. Left = the
+ * document's real pages, printed again as the controls change; right =
+ * structured beautify controls, scoped per corporate entity, previewing a real
+ * record (or bundled sample).
  * Talks to /document-templates (MOD-70).
  *
  * Settings & Admin audit, 15/12/2026:
@@ -28,7 +29,8 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
-import { tenant, tenantDownloadPost } from "@/lib/api-client";
+import { DocumentPreview, SETTLE_MS } from "@/components/document-preview";
+import { tenant, tenantBlobPost, tenantDownloadPost } from "@/lib/api-client";
 
 type Tpl = {
   docType: string;
@@ -54,8 +56,6 @@ type ConfigRead = {
   language_rule: "english_default" | "employee_contract" | "contract_language" | null;
 };
 type PreviewRead = {
-  html: string;
-  sample: boolean;
   entity?: { entity_id: string | null; legal_name?: string | null };
   entity_source?: "record" | "picked" | "default";
 };
@@ -91,6 +91,8 @@ export function TemplateStudioPage() {
   const [recordId, setRecordId] = React.useState<string>("");
   const [records, setRecords] = React.useState<Rec[]>([]);
   const [read, setRead] = React.useState<ConfigRead | null>(null);
+  /** The document and entity `cfg` belongs to: the pages wait for the right one. */
+  const [scope, setScope] = React.useState("");
   const [cfg, setCfg] = React.useState<Cfg>({});
   const [pv, setPv] = React.useState<PreviewRead | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -121,6 +123,7 @@ export function TemplateStudioPage() {
         // Only what THIS scope set: an entity edits its own override, the
         // default edits the default. Everything else is shown as inherited.
         setCfg({ ...((entityId ? c.entity_override : c.tenant_default) || {}) });
+        setScope(`${docType}|${entityId}`);
         const recs = await tenant<Rec[]>(`/document-templates/${docType}/records`);
         if (live) setRecords(recs || []);
       } catch (e) {
@@ -132,13 +135,13 @@ export function TemplateStudioPage() {
     };
   }, [docType, entityId, reload]);
 
-  // Debounced live preview whenever the doc/entity/record/config changes.
+  // Whose letterhead it prints on, and why: asked again when any of it changes.
   React.useEffect(() => {
     if (!docType) return;
     let live = true;
     const id = setTimeout(async () => {
       try {
-        const r = await tenant<PreviewRead>(`/document-templates/${docType}/preview`, {
+        const r = await tenant<PreviewRead>(`/document-templates/${docType}/preview?html=0`, {
           method: "POST",
           body: {
             entity_id: entityId || undefined,
@@ -361,14 +364,22 @@ export function TemplateStudioPage() {
               </span>
             )}
           </div>
-          {/* allow-same-origin WITHOUT allow-scripts: nothing in the frame can
-              run, and the browser no longer throws reading the service worker
-              of an opaque-origin document on every load (DT-15). */}
-          <iframe
-            title={tr("Document preview")}
-            srcDoc={pv?.html || ""}
-            className="h-[78vh] w-full bg-white"
-            sandbox="allow-same-origin"
+          <DocumentPreview
+            key={docType}
+            title={tr("Document Preview")}
+            stamp={JSON.stringify([entityId, recordId, cfg])}
+            settleMs={SETTLE_MS}
+            load={
+              docType && scope === `${docType}|${entityId}`
+                ? (signal) =>
+                    tenantBlobPost(
+                      `/document-templates/${docType}/studio-pdf`,
+                      { entity_id: entityId || undefined, record_id: recordId || undefined, config: cfg, on_screen: true },
+                      signal,
+                    )
+                : null
+            }
+            className="h-[78vh] rounded-none border-0"
           />
         </div>
 

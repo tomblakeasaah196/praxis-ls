@@ -18,6 +18,7 @@ vi.mock("@/lib/api-client", async () => {
   const api = await apiClientMock();
   return { ...api, tenant: (p: string) => { asked.push(p); return api.tenant(p); } };
 });
+vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(2));
 vi.mock("@/app/branding/branding-context", () => ({
   useBranding: () => ({ branding: { name: "Test Company" } }),
 }));
@@ -49,6 +50,13 @@ const render = (p: ReturnType<typeof payload>) =>
   });
 
 beforeEach(() => { vi.clearAllMocks(); asked.length = 0; });
+
+describe("what is being signed", () => {
+  it("shows the document's own pages, named in the reader's language", async () => {
+    render({ ...payload("fr"), as_requested: { fields: [{ key: "total", label: "Total", value: "1 000 XAF" }] } } as never);
+    expect(await screen.findByRole("group", { name: "Invoice, Page 2 sur 2" })).toBeInTheDocument();
+  });
+});
 
 describe("three ways to sign", () => {
   it("offers an uploaded picture under the drawn card, in the reader's language", async () => {

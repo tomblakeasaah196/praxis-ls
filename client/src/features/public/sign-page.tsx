@@ -40,8 +40,10 @@
 
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { tenant } from "@/lib/api-client";
+import i18n from "i18next";
+import { tenant, tenantBlob } from "@/lib/api-client";
 import { useBranding } from "@/app/branding/branding-context";
+import { DocumentPreview } from "@/components/document-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Callout } from "@/components/ui/callout";
@@ -49,6 +51,7 @@ import { OtpInput } from "@/components/ui/otp-input";
 import { Spinner } from "@/components/ui/states";
 import { FilePicker } from "@/components/ui/image-upload";
 import { SignatureCardGrid, type SignatureMenu } from "@/features/vault/signature-cards";
+import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
 import { dateDmy, timeFmt } from "@/lib/format";
 import { useUpload } from "@/lib/use-upload";
@@ -262,6 +265,14 @@ export function SignPage() {
   const guess: Lang = String(navigator.language || "").toLowerCase().startsWith("en") ? "en" : "fr";
   const lang: Lang = data ? data.language : (chosenLang ?? guess);
   const c = COPY[lang];
+  const documentPath = `/public/sign/${encodeURIComponent(token)}/document`;
+  // The parts shared with the app (the page viewer, the uploader) take their
+  // words from the app's language, which is this page's while it is open.
+  React.useEffect(() => {
+    const before = i18n.language;
+    void i18n.changeLanguage(lang);
+    return () => void i18n.changeLanguage(before);
+  }, [lang]);
   const toggleLang = () => {
     const next = new URLSearchParams(query);
     next.set("lang", lang === "fr" ? "en" : "fr");
@@ -403,7 +414,7 @@ export function SignPage() {
   }
 
   return (
-    <Frame brand={asker} lang={lang} onLang={toggleLang} langLabel={c.langSwitch} title={c.title}>
+    <Frame brand={asker} lang={lang} onLang={toggleLang} langLabel={c.langSwitch} title={c.title} wide>
       <p className="text-sm text-muted-foreground">
         {data.request.doc_type_label}
         {data.request.party_count > 1 ? ` · ${data.request.sequence_no} ${c.of} ${data.request.party_count}` : ""}
@@ -424,9 +435,15 @@ export function SignPage() {
               </div>
             ))}
           </dl>
+          <DocumentPreview
+            load={(signal) => tenantBlob(documentPath, signal)}
+            stamp={documentPath}
+            title={data.request.doc_type_label}
+            className="mt-4 h-[65dvh]"
+          />
           <a
             className="mt-2 inline-block text-sm underline underline-offset-2"
-            href={`/api/tenant/public/sign/${encodeURIComponent(token)}/document`}
+            href={`/api/tenant${documentPath}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -590,18 +607,20 @@ const plainMenu = (menu: SignatureMenu): SignatureMenu => ({
 });
 
 function Frame({
-  brand, title, lang, onLang, langLabel, children,
+  brand, title, lang, onLang, langLabel, wide = false, children,
 }: {
   brand: { name?: string | null; logoUrl?: string | null };
   title: string;
   lang: Lang;
   onLang: () => void;
   langLabel: string;
+  /** The page with the document on it: room to read a sheet. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <PublicPage>
-      <main lang={lang} className="mx-auto max-w-xl px-4 py-8 text-foreground">
+      <main lang={lang} className={cn("mx-auto px-4 py-8 text-foreground", wide ? "max-w-3xl" : "max-w-xl")}>
         <header className="flex items-start justify-between gap-4 border-b border-border pb-4">
           <div className="min-w-0">
             {brand.logoUrl ? (

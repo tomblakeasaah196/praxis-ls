@@ -94,7 +94,7 @@ describe("DT-01 / DT-09: whose letterhead, and what is stored", () => {
     const store = jest.spyOn(pdf, "renderAndStore");
     jest.spyOn(pdf, "renderHtml").mockResolvedValue(Buffer.from("PDF"));
     const c = client();
-    const out = await service.studioPdf(c, { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY });
+    const out = await service.studioSheet(c, { docType: "FINAL_INVOICE", recordId: "inv-1", entityId: PICKED_ENTITY });
     expect(store).not.toHaveBeenCalled();
     expect(out.filename).toMatch(/^(Invoice|Facture) FCT-2026-0042(, .+)?\.pdf$/);
     expect(c.entityReads).toContain(RECORD_ENTITY);

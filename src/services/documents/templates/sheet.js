@@ -1,0 +1,753 @@
+/**
+ * THE SHEET: the approved payslip's look, as parts every document is built from
+ * (owner, 22 Dec 2026: "the current payslip, approved by the MD, is the design
+ * every document in the app follows", and one page unless the content is truly
+ * long). `payslip.js` is the reference; the sizes in `M` are its sizes.
+ *
+ * ── WHAT A DOCUMENT LOOKS LIKE ─────────────────────────────────────────────
+ *
+ *   the letterhead, the name in the middle, the number under it in the accent
+ *   facts      ruled cells, a small label over a bold value
+ *   table      one frame, a grey heading band, tight rows; it takes the page's
+ *              slack, so a short document reads as a form with room to spare
+ *   summary    the figures abreast, the one that matters tinted and in words
+ *   text       a label band over notes, terms, a letter's paragraphs
+ *   sign       one box per party, the same height signed or not
+ *   the foot   the legal numbers on the left, the page on the right
+ *
+ * ── ONE PAGE ───────────────────────────────────────────────────────────────
+ *
+ * Every size follows `--k`, and `k` is solved from the content before anything
+ * is rendered: each part knows its height at any `k`, from the numbers its own
+ * CSS is written with and from the width of the words in it (text-width.js).
+ * `pdf.service.holdToPages` is the second line, for the last millimetre.
+ *
+ * ── AND WHEN IT TRULY DOES NOT FIT ─────────────────────────────────────────
+ *
+ * Nothing prints smaller than READABLE, which is the approved payslip's own
+ * size. Past it the document takes another page: the table and long texts
+ * break between rows and between paragraphs, the table's headings and the
+ * current family are repeated, each following page opens with the mark and the
+ * document's name and number, and the last page is never nearly empty.
+ *
+ * Everything a record carries is escaped here. The only raw markup is what a
+ * caller passes under a name that says so (`html`).
+ */
+"use strict";
+
+const k = require("./kit");
+const { listHtml, readLine } = require("./list-text");
+const { MM_PER_PT, widthMm, lines } = require("./text-width");
+
+/** The smallest a document sets its type, against the sizes below. */
+const READABLE = 0.7;
+
+/** Every size of the sheet at k = 1: millimetres, points and leadings. */
+const M = {
+  gap: 2.2, // above every block
+  rule: 0.25, // a frame's line
+  band: { pt: 6.4, lead: 1.5, pad: 0.9 },
+  fact: { padY: 1, padX: 2.2, key: 6.2, keyLead: 1.3, val: 8.2, valLead: 1.3, sub: 7 },
+  cell: { padY: 0.55, padX: 1.6, pt: 7.6, lead: 1.3, note: 6.6, hair: 0.15, indent: 3 },
+  head: { pt: 6.2, lead: 1.5, pad: 1, spacing: 0.06 },
+  group: { pt: 6.4, lead: 1.3, top: 0.9, bottom: 0.7 },
+  sum: { padY: 1.6, padX: 2.2, key: 6.2, val: 10.5, net: 15, lead: 1.5, words: 6.6, wordsLead: 1.3, gap: 0.4 },
+  text: { padY: 1.6, padX: 2.2, pt: 7.8, lead: 1.35, key: 6.2, keyLead: 1.5, gap: 1, indent: 4 },
+  sign: { padY: 1.6, padX: 2.2, hint: 7, hintLead: 1.35, line: 7.4, lineLead: 1.5 },
+  pair: 3, // between two blocks abreast
+  run: { mark: 9, pt: 9, gap: 1.6 }, // the head of a following page
+};
+
+const L = (fr, en) => ({ fr, en });
+const has = (v) => v !== null && v !== undefined && String(v).trim() !== "";
+const word = (label, lang) => (typeof label === "string" ? k.esc(label) : k.t(label, lang));
+const plain = (label, lang) => (typeof label === "string" ? label : (lang === "fr" ? label.fr ?? label.en : label.en ?? label.fr) || "");
+const strip = (html) => String(html || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
+  .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'");
+
+/**
+ * Every rule on the sheet is thinner than a pixel in its own unit, and the
+ * browser draws one at a whole pixel, at any size. The heights count that.
+ */
+const PX = 25.4 / 96;
+
+/** One line of type, in millimetres at k = 1. */
+const line = (pt, lead) => pt * MM_PER_PT * lead;
+const cmm = (n) => `calc(${Math.round(n * 1000) / 1000}mm * var(--k))`;
+const cpt = (n) => `calc(${n}pt * var(--k))`;
+/** A label band across `width` millimetres, a long name on as many lines as it takes. */
+const bandMm = (label, kk, width, lang) => (lines(plain(label, lang), { mm: width - 2 * PX - 2 * M.fact.padX * kk, pt: M.band.pt * kk, bold: true, upper: true, spacing: 0.1 })
+  * line(M.band.pt, M.band.lead) + 2 * M.band.pad) * kk + PX;
+const frameMm = (kk) => M.gap * kk + 2 * PX;
+
+/**
+ * A figure for proportional or large type: the kit's narrow no-break space is
+ * no gap at all in bold sans, so the groups take a full one, as on the payslip.
+ */
+const fig = (value) => String(value).replace(/\u202f/g, "\u00a0");
+
+/* ── facts ───────────────────────────────────────────────────────────────── */
+
+/**
+ * Ruled cells: `cells` = [[label, value, { span, sub, html, ref, plain, mono }]],
+ * `sub` being a smaller line under the value (an address under a name).
+ * A cell with nothing to say is left out, and a block with no cells is null.
+ * The last cell of each row runs to the edge, so no empty box is ruled.
+ */
+function facts(cells, { label = null, cols = 4 } = {}) {
+  const list = (cells || []).filter((c) => Array.isArray(c) && has(c[1]));
+  if (!list.length) return null;
+  const rows = [];
+  let row = [];
+  let used = 0;
+  for (const [key, value, opt = {}] of list) {
+    const span = Math.min(cols, Math.max(1, Number(opt.span) || 1));
+    if (used + span > cols) {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    row.push({ key, value, opt, span });
+    used += span;
+  }
+  rows.push(row);
+  for (const r of rows) r[r.length - 1].span += cols - r.reduce((n, c) => n + c.span, 0);
+  const F = M.fact;
+  return {
+    kind: "facts",
+    mm(kk, width, lang) {
+      const unit = (width - 2 * PX) / cols;
+      return frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + rows.reduce((sum, r, i) => sum + Math.max(...r.map((c) => {
+        const mm = c.span * unit - 2 * F.padX * kk - PX;
+        const shown = c.opt.html ? strip(c.value) : c.value;
+        return lines(plain(c.key, lang), { mm, pt: F.key * kk, upper: true, spacing: 0.08 }) * line(F.key, F.keyLead) * kk
+          + lines(shown, { mm, pt: F.val * kk, bold: !c.opt.plain, mono: Boolean(c.opt.ref || c.opt.mono) }) * line(F.val, F.valLead) * kk
+          + (has(c.opt.sub) ? lines(c.opt.sub, { mm, pt: F.sub * kk }) * line(F.sub, F.valLead) * kk : 0);
+      })) + 2 * F.padY * kk + (i < rows.length - 1 ? PX : 0), 0);
+    },
+    html({ lang }) {
+      const body = rows.map((r, i) => r.map((c, j) => {
+        const cls = ["c", i === rows.length - 1 ? "last-row" : "", j === r.length - 1 ? "end" : ""].filter(Boolean).join(" ");
+        const v = ["v", c.opt.ref ? "ref" : "", c.opt.mono ? "mono" : "", c.opt.plain ? "plain" : ""].filter(Boolean).join(" ");
+        const shown = c.opt.html ? String(c.value) : k.esc(c.value).replace(/\n/g, "<br>");
+        const sub = has(c.opt.sub) ? `<div class="sub">${k.esc(c.opt.sub).replace(/\n/g, "<br>")}</div>` : "";
+        return `<div class="${cls}"${c.span > 1 ? ` style="grid-column:span ${c.span}"` : ""}><div class="k">${word(c.key, lang)}</div><div class="${v}">${shown}</div>${sub}</div>`;
+      }).join("")).join("");
+      return k.ruledBlock(label, `<div class="facts" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>`, { language: lang }, { bare: true });
+    },
+  };
+}
+
+/* ── the table ───────────────────────────────────────────────────────────── */
+
+/** A total row: bold, ruled above, and never the first row of a page. */
+const isTotal = (r) => r.kind === "sub" || r.kind === "soft";
+/** The fewest rows worth starting a table for at the foot of a page. */
+const MIN_ROWS = 3;
+
+/**
+ * The document's table.
+ *
+ * `columns` = [{ key, label, num, code, muted, weight }]. A figure column is as
+ * wide as its widest figure; the text columns share the rest by `weight`.
+ * `rows` = [{ <key>: text, kind, note, indent }], `kind` being nothing (a line),
+ * "group" (a family's name across the table), "sub" (a bold total) or "soft"
+ * (a quieter one). `note` prints small under the line's first text.
+ * `grow` (the default) lets the frame take the page's slack.
+ */
+function table(columns, rows, { label = null, grow = true, empty = null } = {}) {
+  const cols = columns.filter(Boolean);
+  const list = (rows || []).filter(Boolean);
+  const main = cols.find((c) => !c.num && !c.code) || cols[0];
+  const C = M.cell;
+  const said = (r, c) => (r[c.key] === null || r[c.key] === undefined ? "" : String(r[c.key]));
+
+  /** Each column's width in millimetres at `kk`; the text columns split what the figures leave. */
+  const widths = (kk, width, lang) => {
+    const inner = width - 2 * PX;
+    const own = cols.map((c) => {
+      if (!c.num && !c.code) return null;
+      const head = widthMm(plain(c.label, lang), { pt: M.head.pt, bold: true, mono: Boolean(c.num), upper: true, spacing: M.head.spacing });
+      const widest = list.filter((r) => r.kind !== "group")
+        .reduce((mm, r) => Math.max(mm, widthMm(said(r, c), { pt: c.code ? 7 : C.pt, mono: Boolean(c.num), bold: isTotal(r) })), head);
+      // A hair over the figure's own width, so rounding never wraps a heading.
+      return (Math.max(widest, Number(c.min) || 0) * 1.02 + 2 * C.padX + 0.3) * kk;
+    });
+    const left = inner - own.reduce((n, w) => n + (w || 0), 0);
+    const weight = cols.reduce((n, c, i) => n + (own[i] === null ? Number(c.weight) || 1 : 0), 0);
+    return own.map((w, i) => (w === null ? (left * (Number(cols[i].weight) || 1)) / weight : w));
+  };
+
+  const headMm = (kk, width, lang) => (line(M.head.pt, M.head.lead) + 2 * M.head.pad) * kk + PX + (label ? bandMm(label, kk, width, lang) : 0);
+  const rowMm = (r, kk, ws) => {
+    if (r.kind === "group") {
+      const n = lines(`${said(r, main)}${r.cont ? " (continued)" : ""}`, { mm: ws.reduce((a, w) => a + w, 0) - 2 * C.padX * kk, pt: M.group.pt * kk, bold: true, upper: true, spacing: 0.08 });
+      return (n * line(M.group.pt, M.group.lead) + M.group.top + M.group.bottom) * kk + PX;
+    }
+    const bold = isTotal(r);
+    const tallest = Math.max(1, ...cols.map((c, i) => {
+      if (c.num) return 1;
+      const mm = ws[i] - (2 * C.padX + (c === main && r.indent ? C.indent : 0)) * kk;
+      const n = lines(said(r, c), { mm, pt: (c.code ? 7 : C.pt) * kk, bold });
+      const note = c === main && r.note ? lines(r.note, { mm, pt: C.note * kk }) * (C.note / C.pt) : 0;
+      return n + note;
+    }));
+    return (tallest * line(C.pt, C.lead) + 2 * C.padY) * kk + PX;
+  };
+
+  const self = {
+    kind: "table",
+    grow,
+    rows: list,
+    mm(kk, width, lang) {
+      const ws = widths(kk, width, lang);
+      return frameMm(kk) + headMm(kk, width, lang) + (list.length ? list.reduce((n, r) => n + rowMm(r, kk, ws), 0) : rowMm({}, kk, ws));
+    },
+    html({ k: kk, width, lang }) {
+      const ws = widths(kk, width, lang);
+      // Figure columns follow --k and the text columns take what they leave, so
+      // a sheet tightened at print time keeps its columns.
+      const inner = width - 2 * PX;
+      const scaled = ws.reduce((n, w, i) => n + (cols[i].num || cols[i].code ? w / kk : 0), 0);
+      const share = cols.reduce((n, c) => n + (c.num || c.code ? 0 : Number(c.weight) || 1), 0);
+      const group = cols.map((c, i) => `<col style="width:${c.num || c.code
+        ? cmm(ws[i] / kk)
+        : `calc((${Math.round(inner * 100) / 100}mm - ${Math.round(scaled * 1000) / 1000}mm * var(--k)) * ${((Number(c.weight) || 1) / share).toFixed(4)})`}">`).join("");
+      const cls = (c) => [c.num ? "num" : "", c.code ? "code" : "", c.muted ? "mut" : ""].filter(Boolean).join(" ");
+      const th = cols.map((c) => `<th class="${cls(c)}">${word(c.label, lang)}</th>`).join("");
+      const body = (list.length ? list : [{ [main.key]: plain(empty || L("Aucune ligne", "No lines"), lang), kind: "none" }]).map((r) => {
+        if (r.kind === "group") {
+          const lead = cols.indexOf(main);
+          const name = `${k.esc(said(r, main))}${r.cont ? ` <span class="cont">${k.t(L("(suite)", "(continued)"), lang)}</span>` : ""}`;
+          return `<tr class="grp">${lead ? `<td colspan="${lead}"></td>` : ""}<td colspan="${cols.length - lead}">${name}</td></tr>`;
+        }
+        const tr = [r.kind === "sub" ? "sub" : "", r.kind === "soft" ? "sub soft" : "", r.kind === "none" ? "mut" : "", r.muted ? "mut" : ""].filter(Boolean).join(" ");
+        return `<tr${tr ? ` class="${tr}"` : ""}>${cols.map((c) => {
+          const note = c === main && r.note ? `<div class="note">${k.esc(r.note).replace(/\n/g, "<br>")}</div>` : "";
+          const indent = c === main && r.indent ? " in" : "";
+          return `<td class="${`${cls(c)}${indent}`.trim()}">${k.esc(said(r, c)).replace(/\n/g, "<br>")}${note}</td>`;
+        }).join("")}</tr>`;
+      }).join("");
+      return `<div class="s-t">${label ? `<div class="hd">${word(label, lang)}</div>` : ""}<table><colgroup>${group}</colgroup><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
+    },
+    /**
+     * As many rows as fit in `room` millimetres, and the rest; null when too
+     * few would. A family's name never ends a page and a total never opens one.
+     */
+    take(kk, width, lang, room) {
+      const ws = widths(kk, width, lang);
+      let mm = frameMm(kk) + headMm(kk, width, lang);
+      let n = 0;
+      while (n < list.length && mm + rowMm(list[n], kk, ws) <= room) {
+        mm += rowMm(list[n], kk, ws);
+        n += 1;
+      }
+      n = cleanCut(list, n);
+      return n < MIN_ROWS ? null : self.cut(n);
+    },
+    /** The rows before `n`, and the rest under their family's name repeated. */
+    cut(n) {
+      const opts = { label, grow, empty };
+      const family = list.slice(0, n).map((r) => r.kind).lastIndexOf("group");
+      const inside = family >= 0 && list[n].kind !== "group" && !list.slice(family, n).some(isTotal);
+      const rest = inside ? [{ ...list[family], cont: true }, ...list.slice(n)] : list.slice(n);
+      return [table(columns, list.slice(0, n), opts), table(columns, rest, opts)];
+    },
+  };
+  return self;
+}
+
+/** The nearest place at or before `n` where the rows may be parted. */
+function cleanCut(list, n) {
+  let at = n;
+  while (at > 0 && at < list.length && (list[at - 1].kind === "group" || isTotal(list[at]))) at -= 1;
+  return at;
+}
+
+/* ── the figures ─────────────────────────────────────────────────────────── */
+
+/** Millimetres a figure needs at `pt`, and the point size that fits it in `room`. */
+const fitted = (value, pt, room) => {
+  const need = widthMm(fig(value), { pt, mono: true, bold: true });
+  return need > room ? Math.max(6, Math.floor((pt * room * 10) / need) / 10) : pt;
+};
+
+/**
+ * The figures abreast, the last one tinted: `cells` = [[label, text]], `net` =
+ * { label, value, words, note }. A figure too long for its cell is set smaller,
+ * never wrapped.
+ */
+function summary(cells, net) {
+  const list = (cells || []).filter((c) => Array.isArray(c) && has(c[1]));
+  const S = M.sum;
+  const WIDE = 1.6;
+  const share = (width) => (width - 2 * PX) / (list.length + WIDE);
+  const pad = 2 * S.padX;
+  return {
+    kind: "summary",
+    mm(kk, width, lang) {
+      const inner = share(width) * WIDE - pad * kk;
+      const small = Math.max(0, ...list.map(([key]) => lines(plain(key, lang), { mm: share(width) - pad * kk, pt: S.key * kk, upper: true, spacing: 0.08 })))
+        * line(S.key, S.lead) + S.gap + line(S.val, S.lead);
+      const words = [net.words, net.note].filter(has).reduce((n, w) => n + S.gap + lines(w, { mm: inner, pt: S.words * kk }) * line(S.words, S.wordsLead), 0);
+      const big = line(S.key, S.lead) + S.gap + line(S.net, S.lead) + words;
+      return frameMm(kk) + (Math.max(list.length ? small : 0, big) + 2 * S.padY) * kk;
+    },
+    html({ width, lang }) {
+      // Sized at k = 1: the cell's padding follows --k and its width does not,
+      // so a figure that fits here fits at every tighter setting.
+      const room = share(width) - pad;
+      const cell = ([key, value]) => {
+        const pt = fitted(value, S.val, room);
+        return `<div><div class="k">${word(key, lang)}</div><div class="v"${pt < S.val ? ` style="font-size:${cpt(pt)}"` : ""}>${k.esc(fig(value))}</div></div>`;
+      };
+      const big = fitted(net.value, S.net, share(width) * WIDE - pad - 0.7);
+      const extra = [net.words, net.note].filter(has).map((w) => `<div class="w">${k.esc(w)}</div>`).join("");
+      return `<div class="s-sum" style="grid-template-columns:${list.length ? `repeat(${list.length},1fr) ` : ""}${WIDE}fr">${list.map(cell).join("")}`
+        + `<div class="net"><div class="k">${word(net.label, lang)}</div><div class="v"${big < S.net ? ` style="font-size:${cpt(big)}"` : ""}>${k.esc(fig(net.value))}</div>${extra}</div></div>`;
+    },
+  };
+}
+
+/** What a currency is called when an amount is written out. */
+const UNIT_WORDS = {
+  XAF: L("FRANCS CFA", "CFA FRANCS"), XOF: L("FRANCS CFA", "CFA FRANCS"), EUR: L("EUROS", "EUROS"),
+  USD: L("DOLLARS AMÉRICAINS", "US DOLLARS"), GBP: L("LIVRES STERLING", "POUNDS STERLING"),
+};
+function amountInWords(amount, ccy, cfg = {}, decimals = null) {
+  const lang = cfg.language === "fr" ? "fr" : "en";
+  const code = String(ccy || "XAF").toUpperCase();
+  const dec = Number.isInteger(decimals) ? decimals : k.isoDecimals(code);
+  const unit = UNIT_WORDS[code] ? UNIT_WORDS[code][lang] : code;
+  return `${k.words(amount, lang, dec)} ${unit}`;
+}
+
+/** The label of a figure that names the document's one currency. */
+const inCurrency = (label, ccy) => ({ fr: `${label.fr} (${ccy})`, en: `${label.en} (${ccy})` });
+
+/* ── text ────────────────────────────────────────────────────────────────── */
+
+const paraMm = (textValue, kk, mm, style = {}) => lines(textValue, { mm, pt: M.text.pt * kk, ...style }) * line(M.text.pt, M.text.lead) * kk;
+
+/**
+ * A label band over text. `content` is a list of parts, each one of:
+ *   { label, text }   a small label over a line or more
+ *   { typed }         what a person typed: paragraphs, bullets, numbering
+ *   { html }          a paragraph with markup the caller has escaped
+ *   { text }          a plain paragraph
+ * Parts with nothing in them are left out, and a block with none is null.
+ */
+function text(label, content, { grow = false } = {}) {
+  const parts = (Array.isArray(content) ? content : [content]).filter((p) => p && (has(p.text) || has(p.typed) || has(p.html)));
+  if (!parts.length) return null;
+  const T = M.text;
+  const partMm = (p, kk, mm) => {
+    const key = has(p.label) || (p.label && typeof p.label === "object") ? line(T.key, T.keyLead) * kk : 0;
+    if (has(p.typed)) return key + typedMm(p.typed, kk, mm);
+    return key + paraMm(has(p.html) ? strip(p.html) : p.text, kk, mm);
+  };
+  const self = {
+    kind: "text",
+    grow,
+    parts,
+    mm(kk, width, lang) {
+      const mm = width - 2 * PX - 2 * T.padX * kk;
+      return frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + 2 * T.padY * kk
+        + parts.reduce((n, p) => n + partMm(p, kk, mm), 0) + (parts.length - 1) * T.gap * kk;
+    },
+    html({ lang }) {
+      const body = parts.map((p) => {
+        const key = p.label ? `<span class="k">${word(p.label, lang)}</span>` : "";
+        if (has(p.typed)) return `<div class="ln">${key}${listHtml(p.typed, { cls: "q-p" })}</div>`;
+        return `<div class="ln">${key}${has(p.html) ? p.html : k.esc(p.text).replace(/\n/g, "<br>")}</div>`;
+      }).join("");
+      return k.ruledBlock(label, `<div class="s-tx">${body}</div>`, { language: lang });
+    },
+    /** The parts that fit in `room`, cutting one typed text between its lines when it must. */
+    take(kk, width, lang, room) {
+      const mm = width - 2 * PX - 2 * T.padX * kk;
+      let used = frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + 2 * T.padY * kk;
+      const fit = [];
+      for (let i = 0; i < parts.length; i += 1) {
+        const p = parts[i];
+        const need = partMm(p, kk, mm) + (fit.length ? T.gap * kk : 0);
+        if (used + need <= room) {
+          fit.push(p);
+          used += need;
+          continue;
+        }
+        if (has(p.typed)) {
+          const [now, later] = cutTyped(p.typed, kk, mm, room - used - (p.label ? line(T.key, T.keyLead) * kk : 0) - T.gap * kk);
+          if (now) return [text(label, [...fit, { ...p, typed: now }], { grow }), text(label, [{ typed: later }, ...parts.slice(i + 1)], { grow })];
+        }
+        break;
+      }
+      if (!fit.length || fit.length === parts.length) return null;
+      return [text(label, fit, { grow }), text(label, parts.slice(fit.length), { grow })];
+    },
+  };
+  return self;
+}
+
+/**
+ * A typed text's raw lines with the height each one takes, the space above a
+ * new paragraph or list included (`.q-p + .q-p` in the stylesheet).
+ */
+function typedLines(source, kk, mm) {
+  const T = M.text;
+  let before = null; // what the line above belongs to: a paragraph, a list, nothing after a blank line
+  let first = true;
+  return String(source || "").replace(/\r\n?/g, "\n").split("\n").map((raw) => {
+    if (!raw.trim()) {
+      before = null;
+      return { raw, mm: 0 };
+    }
+    const l = readLine(raw);
+    const nested = l.level > 0 && before !== null && before !== "p";
+    const now = nested ? before : l.item ? `${l.kind}${l.type || ""}` : "p";
+    const space = !first && now !== before ? T.gap * kk : 0;
+    before = now;
+    first = false;
+    const indent = l.item ? (Math.min(l.level, 3) + 1) * T.indent * kk : 0;
+    return { raw, mm: space + paraMm(l.text, kk, mm - indent) };
+  });
+}
+const typedMm = (source, kk, mm) => typedLines(source, kk, mm).reduce((n, l) => n + l.mm, 0);
+
+/** The typed lines that fit in `room`, and the rest; [null, all] when under three would. */
+function cutTyped(source, kk, mm, room) {
+  const list = typedLines(source, kk, mm);
+  let used = 0;
+  let n = 0;
+  while (n < list.length && used + list[n].mm <= room) {
+    used += list[n].mm;
+    n += 1;
+  }
+  if (n < 3 || list.length - n < 2) return [null, source];
+  return [list.slice(0, n).map((l) => l.raw).join("\n"), list.slice(n).map((l) => l.raw).join("\n").replace(/^\n+/, "")];
+}
+
+/* ── two abreast ─────────────────────────────────────────────────────────── */
+
+/**
+ * Two (or three) blocks abreast, `ratio` their shares. One of them empty: the
+ * others take the width. One much longer than the other: they print one over
+ * the other when that is the shorter way.
+ */
+function pair(blocks, ratio = null) {
+  const at = (blocks || []).map((b, i) => [b, ratio ? ratio[i] : 1]).filter(([b]) => b);
+  if (!at.length) return null;
+  if (at.length === 1) return at[0][0];
+  const total = at.reduce((n, [, r]) => n + r, 0);
+  const widthsAt = (kk, width) => at.map(([, r]) => ((width - (at.length - 1) * M.pair * kk) * r) / total);
+  const beside = (kk, width, lang) => {
+    const ws = widthsAt(kk, width);
+    return Math.max(...at.map(([b], i) => b.mm(kk, ws[i], lang)));
+  };
+  const over = (kk, width, lang) => heightOf(at.map(([b]) => b), kk, width, lang);
+  return {
+    kind: "pair",
+    parts: at.map(([b]) => b),
+    mm: (kk, width, lang) => Math.min(beside(kk, width, lang), over(kk, width, lang)),
+    html(ctx) {
+      if (over(ctx.k, ctx.width, ctx.lang) <= beside(ctx.k, ctx.width, ctx.lang)) return at.map(([b]) => b.html(ctx)).join("");
+      const ws = widthsAt(ctx.k, ctx.width);
+      return `<div class="s-pair">${at.map(([b, r], i) => `<div class="s-side" style="flex:${r} 1 0">${b.html({ ...ctx, width: ws[i] })}</div>`).join("")}</div>`;
+    },
+  };
+}
+
+/* ── signatures ──────────────────────────────────────────────────────────── */
+
+/** The row of stamps a half-width seal prints above the signature (kit `.seal.narrow`). */
+const STAMP_ROW_MM = 21.2;
+
+/**
+ * One box per party: `boxes` = [{ title, seals, hint, name, reserve }].
+ *
+ * The space is reserved whether or not anybody has signed, so signing never
+ * moves the page (the payslip's rule). `reserve` is the height an unsigned box
+ * keeps, a seal's by default; a box nobody signs electronically can ask for
+ * less. `name` prints under the line, `hint` above the space.
+ */
+function sign(boxes, { ratio = null } = {}) {
+  const list = (boxes || []).filter(Boolean);
+  if (!list.length) return null;
+  const G = M.sign;
+  const share = (i) => (ratio ? ratio[i] : 1);
+  const total = list.reduce((n, _b, i) => n + share(i), 0);
+  const boxMm = (width, i, kk) => ((width - (list.length - 1) * M.pair * kk) * share(i)) / total;
+  /** Too narrow for the company seal, the signature, the stamp and the QR in one row. */
+  const narrow = (width, i, kk) => boxMm(width, i, kk) < 125;
+  const sealsOf = (b) => (Array.isArray(b.seals) ? b.seals.filter(Boolean) : []);
+  const wellMm = (b, tight) => (sealsOf(b).length
+    ? sealsOf(b).reduce((mm, s) => mm + k.SEAL_MM + (tight && (s.companySealB64 || s.nameStampB64) ? STAMP_ROW_MM : 0), 0)
+    : Number(b.reserve) || k.SEAL_MM);
+  return {
+    kind: "sign",
+    mm(kk, width, lang) {
+      const band = Math.max(...list.map((b, i) => bandMm(b.title, kk, boxMm(width, i, kk), lang)));
+      return frameMm(kk) + band + 2 * G.padY * kk + Math.max(...list.map((b, i) => {
+        const mm = boxMm(width, i, kk) - 2 * PX - 2 * G.padX * kk;
+        const hint = b.hint ? lines(plain(b.hint, lang), { mm, pt: G.hint * kk }) * line(G.hint, G.hintLead) * kk : 0;
+        const name = has(b.name) ? (1.9 + lines(b.name, { mm, pt: G.line * kk }) * line(G.line, G.lineLead)) * kk + PX : 0;
+        return hint + wellMm(b, narrow(width, i, kk)) + name;
+      }));
+    },
+    html({ k: kk, width, lang, cfg }) {
+      // One name on two lines: both bands are as tall, so the boxes stay level.
+      const tall = Math.max(...list.map((b, i) => bandMm(b.title, kk, boxMm(width, i, kk), lang))) - PX;
+      const band = list.length > 1 ? ` style="min-height:${cmm(tall / kk)};box-sizing:border-box"` : "";
+      return `<div class="strip">${list.map((b, i) => {
+        const well = k.sealsOrReserve(sealsOf(b), cfg, { titled: true, narrow: narrow(width, i, kk), reserveMm: Number(b.reserve) || k.SEAL_MM });
+        return `<div class="sb"${ratio ? ` style="flex:${share(i)} 1 0"` : ""}><div class="hd"${band}>${word(b.title, lang)}</div><div class="bd">`
+          + `${b.hint ? `<div class="hint">${word(b.hint, lang)}</div>` : ""}<div class="grow2">${well}</div>${has(b.name) ? `<div class="ln">${k.esc(b.name)}</div>` : ""}</div></div>`;
+      }).join("")}</div>`;
+    },
+  };
+}
+
+/* ── the page ────────────────────────────────────────────────────────────── */
+
+/*
+ * The sheet's colours are custom properties on it, each checked to be a hex
+ * colour first: `cfg` is merged from a tenant-saved settings row, and a style
+ * attribute is an injection point. Anything else falls back to the default.
+ */
+const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+const colour = (v, fallback) => (HEX.test(String(v || "")) ? v : fallback);
+function vars(cfg) {
+  const accent = colour(cfg.accent, "#F5821F");
+  return `--s-rule:${colour(cfg.rule, "#B7C4D6")};--s-line:${colour(cfg.line, "#E4ECF6")};--s-band:${colour(cfg.band, "#F2F6FB")};`
+    + `--s-muted:${colour(cfg.muted, "#6B7A90")};--s-net:color-mix(in srgb, ${accent} 9%, white);--s-accent:${accent};`;
+}
+
+const STYLE = `<style>
+  .sheet + .sheet { break-before: page; page-break-before: always; }
+  .sheet .facts .c.end { border-right: 0; }
+  .sheet .facts .c { padding: ${cmm(M.fact.padY)} ${cmm(M.fact.padX)}; }
+  .sheet .facts .k { line-height: ${M.fact.keyLead}; }
+  .sheet .facts .v { font-size: ${cpt(M.fact.val)}; line-height: ${M.fact.valLead}; }
+  .sheet .facts .v.mono { font-family: var(--s-mono); }
+  .sheet .facts .sub { font-size: ${cpt(M.fact.sub)}; line-height: ${M.fact.valLead}; color: var(--s-muted); overflow-wrap: anywhere; }
+  .s-t { border: ${M.rule}mm solid var(--s-rule); border-radius: 3px; margin-top: ${cmm(M.gap)}; overflow: hidden; }
+  .s-t > .hd { background: var(--s-band); border-bottom: ${M.rule}mm solid var(--s-rule); padding: ${cmm(M.band.pad)} ${cmm(M.fact.padX)};
+    font-size: ${cpt(M.band.pt)}; line-height: ${M.band.lead}; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .s-t table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .s-t th { background: var(--s-band); border-bottom: ${M.rule}mm solid var(--s-rule); text-align: left; padding: ${cmm(M.head.pad)} ${cmm(M.cell.padX)};
+    font-size: ${cpt(M.head.pt)}; line-height: ${M.head.lead}; font-weight: 700; letter-spacing: ${M.head.spacing}em; text-transform: uppercase; white-space: nowrap; }
+  .s-t th.num { text-align: right; }
+  .s-t td { padding: ${cmm(M.cell.padY)} ${cmm(M.cell.padX)}; font-size: ${cpt(M.cell.pt)}; line-height: ${M.cell.lead};
+    border-bottom: ${M.cell.hair}mm solid var(--s-line); vertical-align: top; overflow-wrap: anywhere; }
+  .s-t td.code { color: var(--s-muted); font-variant-numeric: tabular-nums; font-size: ${cpt(7)}; white-space: nowrap; }
+  .s-t td.mut, .s-t tr.mut td { color: var(--s-muted); }
+  .s-t td.in { padding-left: ${cmm(M.cell.padX + M.cell.indent)}; }
+  .s-t .note { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; }
+  .s-t .cont { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--s-muted); }
+  .s-t tr.grp td { background: var(--s-band); font-size: ${cpt(M.group.pt)}; line-height: ${M.group.lead}; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; padding-top: ${cmm(M.group.top)}; padding-bottom: ${cmm(M.group.bottom)}; }
+  .s-t tr.sub td { font-weight: 700; border-top: ${M.rule}mm solid var(--s-rule); }
+  .s-t tr.sub.soft td { font-weight: 600; color: var(--s-muted); }
+  .s-t tbody tr:last-child td { border-bottom: 0; }
+  .grow > .s-t { flex: 1 1 auto; }
+  .s-sum { display: grid; margin-top: ${cmm(M.gap)}; border: ${M.rule}mm solid var(--s-rule); border-radius: 3px; overflow: hidden; }
+  .s-sum > div { padding: ${cmm(M.sum.padY)} ${cmm(M.sum.padX)}; border-right: ${M.rule}mm solid var(--s-rule); min-width: 0; }
+  .s-sum > div:last-child { border-right: 0; }
+  .s-sum .k { font-size: ${cpt(M.sum.key)}; line-height: ${M.sum.lead}; text-transform: uppercase; letter-spacing: 0.08em; color: var(--s-muted); }
+  .s-sum .v { font-family: var(--s-mono); font-variant-numeric: tabular-nums; font-size: ${cpt(M.sum.val)}; line-height: ${M.sum.lead}; font-weight: 700;
+    margin-top: ${cmm(M.sum.gap)}; white-space: nowrap; }
+  .s-sum .net { background: var(--s-net); border-left: 0.7mm solid var(--s-accent); }
+  .s-sum .net .v { font-size: ${cpt(M.sum.net)}; }
+  .s-sum .w { font-size: ${cpt(M.sum.words)}; line-height: ${M.sum.wordsLead}; color: var(--s-muted); margin-top: ${cmm(M.sum.gap)}; }
+  .s-tx { font-size: ${cpt(M.text.pt)}; line-height: ${M.text.lead}; }
+  .s-tx .ln + .ln { margin-top: ${cmm(M.text.gap)}; }
+  .s-tx .k { display: block; font-size: ${cpt(M.text.key)}; line-height: ${M.text.keyLead}; text-transform: uppercase; letter-spacing: 0.08em; color: var(--s-muted); }
+  .s-tx p, .s-tx ul, .s-tx ol { margin: 0; }
+  .s-tx ul, .s-tx ol { padding-left: ${cmm(M.text.indent)}; }
+  .s-tx .ln > .q-p + .q-p, .s-tx .ln > p + p { margin-top: ${cmm(M.text.gap)}; }
+  .s-pair { display: flex; gap: ${cmm(M.pair)}; align-items: stretch; }
+  .s-side { min-width: 0; display: flex; flex-direction: column; }
+  .s-side > * { flex: 1 1 auto; }
+  .grow > .s-pair { flex: 1 1 auto; }
+  .s-run { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 0.7mm solid var(--s-accent); padding-bottom: ${cmm(M.run.gap)}; }
+  .s-run img { height: ${M.run.mark}mm; width: auto; max-width: 50mm; object-fit: contain; object-position: left bottom; display: block; }
+  .s-run .nm { font-weight: 800; font-size: ${cpt(M.run.pt)}; }
+  .s-run .t { font-weight: 800; font-size: ${cpt(M.run.pt)}; line-height: 1.3; letter-spacing: 0.14em; text-transform: uppercase; }
+  .s-run .no { font-family: var(--s-mono); letter-spacing: 0.02em; margin-left: ${cmm(2.4)}; }
+  .s-end { margin-top: auto; }
+</style>`;
+
+const PAGE = L("Page", "Page");
+
+/** The heights of the page's own parts at `kk`: the head, the following pages' head, the foot. */
+function shellHeights({ entity, cfg, lang, title, number, foot }) {
+  const width = pageWidthMm(cfg);
+  const shell = k.shellMm(entity, cfg, { bank: foot.bank });
+  const mark = k.composed(entity, cfg).header.find((b) => b.visible && b.kind === "image" && b.lines.length);
+  const markMm = mark ? Number(mark.height_mm) || 15 : 0;
+  const name = plain(title, lang);
+  const first = (kk) => {
+    // Beside the identity column the mark sets the head's height once the type
+    // has shrunk below it, whatever the two measured at full size.
+    const head = Math.max(shell.headScaling * kk + shell.fixed, markMm ? markMm + 1.4 : 0);
+    const title14 = lines(name, { mm: width, pt: 14 * kk, bold: true, upper: true, spacing: 0.18 }) * line(14, 1.15) * kk;
+    return head + 2.6 * kk + title14 + (number ? 0.6 + line(11, 1.5) * kk : 0);
+  };
+  const next = (kk) => Math.max(markMm ? M.run.mark : 0, line(M.run.pt, 1.3) * kk) + M.run.gap * kk + 0.7;
+  const custom = cfg.footer_text ? lines(cfg.footer_text, { mm: width * 0.7, pt: 7 }) * line(7, 1.45) : 0;
+  const end = (kk) => (2.2 + 1.4) * kk + PX
+    + Math.max((shell.foot + custom) * kk, (foot.provenance ? 2 : 1) * line(7, 1.45) * kk, foot.verify ? 27 : 0);
+  return { first, next, end };
+}
+
+/** The printed width between the margins. */
+function pageWidthMm(cfg = {}) {
+  const margin = Number.isFinite(Number(cfg.margin_mm)) ? Number(cfg.margin_mm) : 16;
+  return (String(cfg.paper || "A4").toUpperCase() === "LETTER" ? 215.9 : 210) - 2 * margin;
+}
+
+const heightOf = (blocks, kk, width, lang) => blocks.reduce((n, b) => n + b.mm(kk, width, lang), 0);
+
+/** The largest k between `floor` and 1 for which `fits(k)` holds, or null when none does. */
+function largest(fits, floor) {
+  if (fits(1)) return 1;
+  if (!fits(floor)) return null;
+  let low = floor;
+  let high = 1;
+  for (let i = 0; i < 10; i += 1) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) low = mid;
+    else high = mid;
+  }
+  return Math.floor(low * 1000) / 1000;
+}
+
+/**
+ * The blocks laid over as many pages as they need at `kk`.
+ *
+ * In order, each block goes whole on the page it starts on when it fits, and is
+ * cut (a table between rows, a text between lines) when it does not. A block
+ * that cannot be cut opens the next page.
+ */
+function layOver(blocks, kk, { width, lang, room }) {
+  const pages = [[]];
+  const left = () => room(pages.length - 1, kk) - heightOf(pages[pages.length - 1], kk, width, lang);
+  const queue = blocks.slice();
+  while (queue.length) {
+    const b = queue.shift();
+    const page = pages[pages.length - 1];
+    if (b.mm(kk, width, lang) <= left()) {
+      page.push(b);
+      continue;
+    }
+    // Two abreast taller than a whole page are laid one after the other, so
+    // each can break where its own text allows.
+    if (b.kind === "pair" && !page.length) {
+      queue.unshift(...b.parts);
+      continue;
+    }
+    const cut = b.take ? b.take(kk, width, lang, left()) : null;
+    if (cut) {
+      page.push(cut[0]);
+      queue.unshift(cut[1]);
+      pages.push([]);
+      continue;
+    }
+    if (!page.length) {
+      page.push(b); // alone on a page and still too tall: it prints as it is
+      continue;
+    }
+    pages.push([]);
+    queue.unshift(b);
+  }
+  return keepTogether(pages, kk, { width, lang, room });
+}
+
+/** Rows of the table that travel onto the next page with the total they add up to. */
+const CARRY = 4;
+
+/**
+ * No total and no signature opens a page on its own: a total brings the last
+ * rows it adds up, a signature the block it signs. Left as it is when the page
+ * has no room for them.
+ */
+function keepTogether(pages, kk, { width, lang, room }) {
+  for (let i = 1; i < pages.length; i += 1) {
+    const page = pages[i];
+    const before = pages[i - 1];
+    if (!["summary", "sign"].includes(page[0].kind) || !before.length) continue;
+    const tail = before[before.length - 1];
+    let parted = null;
+    if (tail.kind === "table") {
+      const n = cleanCut(tail.rows, tail.rows.length - CARRY);
+      if (n >= MIN_ROWS) parted = tail.cut(n);
+    } else if (page[0].kind === "sign" && before.length > 1) {
+      parted = [null, tail];
+    }
+    if (!parted || parted[1].mm(kk, width, lang) + heightOf(page, kk, width, lang) > room(i, kk)) continue;
+    before.pop();
+    if (parted[0]) before.push(parted[0]);
+    page.unshift(parted[1]);
+  }
+  return pages;
+}
+
+/** Millimetres kept in hand, per page, against the browser's own rounding. */
+const HAND_MM = { one: 0.6, many: 2 };
+
+/**
+ * One document.
+ *
+ *   title      { fr, en }, the document's name
+ *   number     its reference, or the word that stands for one ("Draft")
+ *   docTitle   the browser's title, when it is not name and number
+ *   blocks     the parts above, in reading order; empty ones may be null
+ *   foot       { bank, provenance, verify }
+ */
+function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, entity) {
+  const lang = cfg.language === "fr" ? "fr" : "en";
+  const width = pageWidthMm(cfg);
+  const budget = k.fitBudgetMm(cfg);
+  const list = (blocks || []).filter(Boolean);
+  const heights = shellHeights({ entity, cfg, lang, title, number, foot });
+
+  const oneFits = (kk) => heights.first(kk) + heightOf(list, kk, width, lang) + heights.end(kk) <= budget - HAND_MM.one;
+  let fit = largest(oneFits, READABLE);
+  let pages = [list];
+  if (fit === null) {
+    const room = (i, kk) => budget - HAND_MM.many - (i === 0 ? heights.first(kk) : heights.next(kk)) - heights.end(kk);
+    const over = (kk) => layOver(list, kk, { width, lang, room });
+    const count = Math.max(2, over(READABLE).length);
+    fit = largest((kk) => over(kk).length <= count, READABLE) || READABLE;
+    pages = over(fit);
+  }
+
+  const cfgFit = { ...cfg, fit };
+  const ctx = { k: fit, width, lang, cfg: cfgFit };
+  const mark = cfg.logo && cfg.logo.show !== false && cfg.logo.url;
+  const name = `${word(title, lang)}`;
+  const run = `<div class="s-run"><div>${mark ? `<img src="${k.esc(cfg.logo.url)}" alt="">` : `<div class="nm">${k.esc(entity.legal_name || "")}</div>`}</div>`
+    + `<div class="t">${name}${number ? `<span class="no accent">${k.esc(number)}</span>` : ""}</div></div>`;
+
+  const sheets = pages.map((page, i) => {
+    const last = i === pages.length - 1;
+    const grower = page.map((b) => Boolean(b.grow)).lastIndexOf(true);
+    const body = page.map((b, j) => (j === grower ? `<div class="grow">${b.html(ctx)}</div>` : b.html(ctx))).join("");
+    const end = k.standardFoot(entity, cfgFit, last ? foot.verify || null : null, {
+      bank: foot.bank,
+      pageLabel: `${k.t(PAGE, lang)} ${i + 1} / ${pages.length}`,
+      provenance: foot.provenance ? plain(foot.provenance, lang) : null,
+    });
+    return `<div class="sheet" style="${vars(cfg)}--s-mono:${k.esc(cfg.monoFont || k.defaults().monoFont)}">${i === 0 ? STYLE : ""}`
+      + (i === 0 ? k.standardHead(entity, cfgFit, { bank: false }) + k.docName(title, number, cfgFit, { ref: true }) : run)
+      + body
+      + (grower === -1 ? `<div class="s-end"></div>` : "")
+      + end + "</div>";
+  });
+  return k.shell(docTitle || `${plain(title, lang)} ${number || ""}`.trim(), sheets.join(""), cfgFit);
+}
+
+module.exports = {
+  print, facts, table, summary, text, pair, sign, amountInWords, inCurrency, fig, plain, has, L,
+  READABLE, M, layOver, largest, pageWidthMm, STYLE,
+};

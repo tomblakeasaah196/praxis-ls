@@ -1,13 +1,15 @@
 /**
  * The Library's preview window (DOC-05). The server says how a file is shown
  * (`X-Praxis-Preview`); this pins that the screen does what it says: a
- * converted Office file is drawn as the PDF it now is, the light HTML preview
+ * converted Office file is drawn as the pages of the PDF it now is, the light HTML preview
  * goes into a frame with an EMPTY sandbox (no scripts, no same-origin), and a
  * file with nothing to show says why in one sentence pointing at Download.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { VaultPreviewBody } from "./vault-preview-dialog";
+
+vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
 
 function answer(kind: string, body: BodyInit, type: string, status = 200) {
   return new Response(body, { status, headers: { "X-Praxis-Preview": kind, "Content-Type": type } });
@@ -26,9 +28,9 @@ describe("VaultPreviewBody", () => {
   it("asks the preview route, and draws a converted Word file as a PDF", async () => {
     fetchMock.mockResolvedValue(answer("pdf", "%PDF-1.7", "application/pdf"));
     const { container } = render(<VaultPreviewBody docId="doc-1" title="Contract" />);
-    await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
+    expect(await screen.findByRole("group", { name: "Contract, Page 1 of 1" })).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/tenant/documents/doc-1/preview");
-    expect(container.querySelector("iframe")?.getAttribute("src")).toBe("blob:preview");
+    expect(container.querySelector("iframe")).toBeNull();
   });
 
   it("puts the light preview in a frame with an empty sandbox, and says the layout is approximate", async () => {

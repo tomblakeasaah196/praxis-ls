@@ -393,7 +393,7 @@ export function FileDrop({
         <Modal
           open
           onClose={() => setPreviewOpen(false)}
-          title="Document preview"
+          title={tr("Document Preview")}
           size="xl"
         >
           {previewBody(true)}
