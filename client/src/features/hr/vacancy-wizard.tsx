@@ -51,7 +51,7 @@
  * and hiding the old form behind the new one would make this feel like a tax.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -200,7 +200,7 @@ export function VacancyWizard({
         title: tr("Leave the interview?"),
         body: tr("Your answers haven't been saved yet. You'd start again from the first question."),
         confirmLabel: tr("Leave Without Saving"),
-        cancelLabel: "Stay Here",
+        cancelLabel: tr("Stay Here"),
         destructive: true,
       });
       if (!ok) return;
@@ -254,9 +254,9 @@ export function VacancyWizard({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between micro">
               <span>
-                Question {Math.min(i + 1, total)} of {total}
+                {tv("Question {{number}} of {{total}}", { number: Math.min(i + 1, total), total })}
               </span>
-              {entityName && <span className="truncate">Hiring for {entityName}</span>}
+              {entityName && <span className="truncate">{tv("Hiring for {{company}}", { company: entityName })}</span>}
             </div>
             <div
               role="progressbar"
@@ -276,8 +276,8 @@ export function VacancyWizard({
           {/* The question is the heading of this card, not a field label — the
               label lives on the control below so the association is real. */}
           <div>
-            <h3 className="text-base font-semibold text-foreground">{q.question}</h3>
-            {q.hint && <p className="mt-1 text-sm text-muted-foreground">{q.hint}</p>}
+            <h3 className="text-base font-semibold text-foreground">{tr(q.question)}</h3>
+            {q.hint && <p className="mt-1 text-sm text-muted-foreground">{tr(q.hint)}</p>}
           </div>
 
           <QuestionControl
