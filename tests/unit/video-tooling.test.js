@@ -359,6 +359,18 @@ describe("the Help Center pictures' ground", () => {
     for (const id of named) expect({ id, grounded: known.has(id) }).toEqual({ id, grounded: true });
   });
 
+  // The attendance pictures are of a clock with people on it, and the discipline ones of a warning Praxis prepared:
+  // three late weeks of at least three late days each. Fewer, and there is no warning to photograph.
+  it("grounds the clock, the leave and the discipline cases before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/time-ground"\)\.ensureTimeData\(/);
+    const time = require("../../scripts/video/time-ground");
+    expect(time.LATE_WEEKS).toHaveLength(3);
+    for (const w of time.LATE_WEEKS) expect(w.minutes.length).toBeGreaterThanOrEqual(3);
+    expect(Object.keys(time.NOVEMBER).filter((k) => !CAST[k])).toEqual([]);
+  });
+
   // The Master Data parties pictures read a complete client and supplier with verified scans, a draft,
   // the company's VAT registration and filing calendar, and a LIVE change waiting for the CEO. None of
   // it is in the sandbox seed, so a copy that skipped this ground shows empty tabs and no approval card.

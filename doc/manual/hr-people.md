@@ -112,7 +112,7 @@ nothing is missing, **Profile** says **Ready for a contract**.
    | **Reports To** | Their line manager, who decides their leave first |
    | **Start Date** | Their first day, `04/01/2027`. In the future, they stay **Pending** until then |
    | **Probation (Months)** | How long the trial period lasts |
-   | **Working Hours** | The days and hours they are expected. It opens on Monday to Friday, `09:00` to `17:00`: put in their own. The reminder to clock in comes at each day's start, and lateness is counted from it |
+   | **Working Hours** | The days and hours they are expected. It opens on Monday to Friday, `09:00` to `17:00`: put in their own. The reminder to clock in comes at each day's start, and lateness is counted from it. A day that is not ticked is never late or absent |
    | **This person drives** | Their driving licence is then required, with its number and dates |
    | **Base Salary (Monthly)** | Before allowances |
    | **Paid By** | Bank transfer, mobile money, cash or cheque, then the account or number |
