@@ -168,7 +168,7 @@ export function UploadProgress({ pct, done }: { pct: number; done: boolean }) {
         ) : (
           <span className="font-medium text-foreground">{t("portal.upload.sending")}</span>
         )}
-        <span className="pt-num text-muted-foreground">{done ? 100 : pct}%</span>
+        <span className="pt-num text-muted-foreground">{`${done ? 100 : pct}%`}</span>
       </div>
       <div className="pt-progress" data-tone={done ? "ok" : undefined}>
         <span style={{ width: `${done ? 100 : Math.max(4, pct)}%` }} />

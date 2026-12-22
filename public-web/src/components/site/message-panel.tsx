@@ -257,7 +257,7 @@ export default function MessagePanel({ onClose }: { onClose: () => void }) {
                   className="btn-surface inline-flex h-8 items-center gap-1 rounded-[calc(var(--radius)-4px)] px-2.5 text-sm"
                 >
                   {copied ? <CheckIcon size={14} /> : null}
-                  {copied ? t("site.message.copied") : t("site.message.copy")}
+                  <span>{copied ? t("site.message.copied") : t("site.message.copy")}</span>
                 </button>
               </div>
             </div>
