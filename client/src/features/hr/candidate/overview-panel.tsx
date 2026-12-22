@@ -23,7 +23,7 @@ import { dateFmt, dateTimeFmt, withScheme } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
 import type { Applicant } from "@/lib/hr-api";
 import { Assessment, Scorecard } from "../applicant-drawer";
-import { STAGE_LABEL, STAGE_TONE, salaryText } from "./stages";
+import { STAGE_LABEL, STAGE_TONE, salaryText, sourceLabel, yearsText } from "./stages";
 import { timelineText } from "./timeline-words";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -129,13 +129,13 @@ export function OverviewPanel({
             {local.phone ? <a className="text-primary-ink underline" href={`tel:${local.phone.replace(/\s+/g, "")}`}>{local.phone}</a> : tr("Not given")}
           </Fact>
           <Fact label={tr("Experience")}>
-            {local.experience_years != null && local.experience_years !== "" ? tv("{{n}} years", { n: String(local.experience_years) }) : tr("Not given")}
+            {yearsText(local.experience_years) ? tv("{{n}} years", { n: yearsText(local.experience_years) as string }) : tr("Not given")}
           </Fact>
           <Fact label={tr("Expected Salary")}>
             {salaryText(local.expected_salary, local.vacancy_currency) || tr("Not given")}
           </Fact>
           <Fact label={tr("Applied")}>{local.applied_at ? dateFmt(local.applied_at) : tr("Unknown")}</Fact>
-          <Fact label={tr("Source")}>{local.source ? local.source : tr("Unknown")}</Fact>
+          <Fact label={tr("Source")}>{local.source ? tr(sourceLabel(local.source)) : tr("Unknown")}</Fact>
           {local.address && <Fact label={tr("Address")}>{local.address}</Fact>}
           {portfolio && (
             <Fact label={tr("Portfolio")}>

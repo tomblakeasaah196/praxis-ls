@@ -30,7 +30,7 @@ import { toLocalInput } from "@/lib/local-input";
 import * as api from "@/lib/candidate-api";
 import { Stars } from "../applicant-drawer";
 import { RichEditor, RichView, type RichEditorHandle } from "./rich-text";
-import { FORMAT_LABEL, VERDICT_LABEL, VERDICT_TONE } from "./stages";
+import { FORMAT_LABEL, VERDICT_LABEL, VERDICT_TONE, lengthText } from "./stages";
 
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 
@@ -131,7 +131,7 @@ export function ScheduleDialog({
             <Select id="int-duration" value={String(duration)} onChange={(e) => setDuration(Number(e.target.value))}>
               {[...new Set([...DURATIONS, duration])].sort((a, b) => a - b).map((m) => (
                 <option key={m} value={m}>
-                  {m < 60 ? `${m} min` : `${m / 60} h${m % 60 ? ` ${m % 60}` : ""}`}
+                  {lengthText(m)}
                 </option>
               ))}
             </Select>

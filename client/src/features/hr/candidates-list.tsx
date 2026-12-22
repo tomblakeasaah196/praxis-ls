@@ -36,7 +36,7 @@ import { useCan } from "@/lib/route-access";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
 import type { Vacancy } from "@/lib/hr-api";
-import { STAGE_LABEL, STAGE_TONE, salaryText } from "./candidate/stages";
+import { STAGE_LABEL, STAGE_TONE, salaryText, sourceLabel, yearsText } from "./candidate/stages";
 
 type Row = api.CandidateRow;
 type Sort = "recent" | "score" | "rating" | "name";
@@ -120,14 +120,14 @@ export function CandidatesList({
     { key: "ai_score", label: tr("AI Match"), className: "num", render: (r) => <Score row={r} /> },
     { key: "rating", label: tr("Scorecard"), className: "num", render: (r) => (r.rating != null ? `${Number(r.rating).toFixed(1)}/5` : "") },
     { key: "applied_at", label: tr("Applied"), className: "num", render: (r) => (r.applied_at ? dateFmt(r.applied_at) : "") },
-    { key: "source", label: tr("Source"), render: (r) => r.source || "" },
+    { key: "source", label: tr("Source"), render: (r) => (r.source ? tr(sourceLabel(r.source)) : "") },
     { key: "email", label: tr("Email"), render: (r) => r.email || "" },
     { key: "phone", label: tr("Phone"), className: "num", render: (r) => r.phone || "" },
     {
       key: "experience_years",
       label: tr("Experience"),
       className: "num",
-      render: (r) => (r.experience_years != null && r.experience_years !== "" ? tv("{{n}} yrs", { n: String(r.experience_years) }) : ""),
+      render: (r) => (yearsText(r.experience_years) ? tv("{{n}} yrs", { n: yearsText(r.experience_years) as string }) : ""),
     },
     { key: "expected_salary", label: tr("Expected Salary"), className: "num", render: (r) => salaryText(r.expected_salary, r.vacancy_currency) || "" },
     { key: "next_interview_at", label: tr("Next Interview"), className: "num", render: (r) => (r.next_interview_at ? dateFmt(r.next_interview_at) : "") },
