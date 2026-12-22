@@ -72,7 +72,7 @@ export function LatenessExemption({ employeeId }: { employeeId: string }) {
       : x.exempt
         ? [
             tr("Not asked about lateness."),
-            x.note,
+            x.note && !/[.!?]$/.test(x.note.trim()) ? `${x.note.trim()}.` : x.note,
             x.exempt_at
               ? x.exempt_by_name
                 ? tv("Set by {{name}} on {{date}}.", { name: x.exempt_by_name, date: dateFmt(x.exempt_at) })
