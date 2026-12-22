@@ -54,9 +54,12 @@ one panel is open at a time.
 1. Open the panel on the screen your question is about.
 2. Type your question in **Ask Praxis anything…**, in English or in French, and press `Enter`.
    `Shift` `Enter` starts a new line.
-3. While Praxis works, **Praxis is working…** shows what it is reading. The answer appears when it
+3. To speak instead of typing, press the microphone (**Dictate**), choose **English** or **Français**, and
+   talk. Your words appear in the box, after anything already typed there. Press the microphone again to
+   stop, check the text, and send it. To change language, stop and press the microphone again.
+4. While Praxis works, **Praxis is working…** shows what it is reading. The answer appears when it
    is ready, usually in a few seconds.
-4. To follow up, type again. Praxis remembers what was said earlier in the conversation.
+5. To follow up, type again. Praxis remembers what was said earlier in the conversation.
 
 > **Tip:** The more exact the question, the better the answer. "Which invoices for SODECOTON are
 > overdue?" gives a shorter list than "What is overdue?".
@@ -127,7 +130,7 @@ Under every answer:
 | Button | What it does |
 |---|---|
 | **Copy** | Copies the answer's text |
-| **Listen** | Reads the answer out. Press **Stop** to stop |
+| **Listen** | Reads the answer out, in French if it is written in French and in English if it is in English. Press **Stop** to stop |
 | **Good answer**, **Bad answer** | Tells your administrator how the answer did. Nothing about the answer changes |
 | **Ask again** | Asks the same question again, for a fresh answer |
 | **Open in canvas**, **Open the tables** | Opens the draft or the tables in the answer panel, on the Praxis AI page |
@@ -238,6 +241,7 @@ Praxis prepares only a change your role may make. When it may not, it says so, a
 | Could not prepare the report. | The report could not be made | Press **Download** again; if it keeps failing, use **Copy** |
 | Could not record your feedback. | Your **Good answer** or **Bad answer** was not saved | Press it again |
 | The microphone is blocked for this site | Your browser has not allowed Praxis to use the microphone | Allow the microphone for Praxis in your browser's site settings |
+| No French voice was found on this device | Your computer or phone has no French voice, so **Listen** may read French with an English one | Add a French voice in your device's language settings |
 
 #### Related
 

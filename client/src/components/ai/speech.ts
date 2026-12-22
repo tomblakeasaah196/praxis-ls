@@ -18,13 +18,25 @@
  * worse than an absent control, because the user spends a try finding out.
  */
 import * as React from "react";
+import { whichLanguage } from "@praxis/shared/text/which-language";
+import i18n from "@/lib/i18n";
+
+/**
+ * The language a voice or a recogniser is told to use. Always told: left to
+ * itself the browser takes the page's `<html lang>`, which is "en" for every
+ * reader, so French was heard, and could be read out, as English (22/12/2026).
+ */
+export type SpeechLang = "en-GB" | "fr-FR";
+
+const speechLang = (lang: string | null | undefined): SpeechLang =>
+  String(lang || "").startsWith("fr") ? "fr-FR" : "en-GB";
 
 /* ─────────────────────────── speaking ─────────────────────────── */
 
 /** Strip the markdown so the voice reads prose, not asterisks and pipes. */
-function speakable(text: string): string {
+function speakable(text: string, lang: SpeechLang): string {
   return text
-    .replace(/```[\s\S]*?```/g, " (code omitted) ")
+    .replace(/```[\s\S]*?```/g, lang === "fr-FR" ? " (code omis) " : " (code omitted) ")
     .replace(/\|/g, " ")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[*_`#>]/g, "")
@@ -33,7 +45,30 @@ function speakable(text: string): string {
 }
 
 /**
- * Read an answer aloud. One utterance at a time, app-wide.
+ * The language an answer is written in. Praxis answers in the language of the
+ * question, not of the menus, so the text itself decides; the app's language
+ * only settles an answer too short to tell ("5,940,000 XAF").
+ */
+function answerLang(text: string): SpeechLang {
+  return speechLang(whichLanguage(text.replace(/```[\s\S]*?```/g, " ")) ?? i18n.language);
+}
+
+/**
+ * True when the device lists its voices and none speaks this language: the
+ * browser then reads French with an English voice, and the person should know
+ * why it sounds wrong. It is said and the answer is still read, never refused,
+ * because the list is not proof: Chrome fills it a moment after the first call,
+ * and can fetch a voice it has not listed.
+ */
+function lacksVoice(lang: SpeechLang): boolean {
+  const voices = window.speechSynthesis.getVoices?.() ?? [];
+  const base = lang.slice(0, 2);
+  return voices.length > 0 && !voices.some((v) => v.lang.toLowerCase().startsWith(base));
+}
+
+/**
+ * Read an answer aloud, in the language it is written in. One utterance at a
+ * time, app-wide.
  *
  * The `speakingId` is shared through a module-level subscriber set rather than a
  * context: two answers must never speak at once, and the surfaces that can
@@ -43,6 +78,8 @@ function speakable(text: string): string {
 type Listener = (id: string | null) => void;
 const listeners = new Set<Listener>();
 let speaking: string | null = null;
+/** Languages this page has already said it has no voice for: once is enough. */
+const toldNoVoice = new Set<SpeechLang>();
 
 function setSpeaking(id: string | null) {
   speaking = id;
@@ -72,7 +109,11 @@ export function speechFailure(code: string | undefined): string | null {
       return "Dictation could not reach the browser's speech service. Check the connection and try again.";
     case "language-not-supported":
     case "language-unavailable":
-      return "This browser cannot dictate or read aloud in the page's language.";
+      return "This browser cannot dictate or read aloud in that language.";
+    case "no-french-voice":
+      return "No French voice was found on this device, so this may not sound right. You can add one in the device's language settings.";
+    case "no-english-voice":
+      return "No English voice was found on this device, so this may not sound right. You can add one in the device's language settings.";
     case "synthesis-unavailable":
     case "synthesis-failed":
     case "audio-busy":
@@ -115,7 +156,14 @@ export function useSpeech(onError?: (message: string) => void) {
         setSpeaking(null);
         return;
       }
-      const u = new SpeechSynthesisUtterance(speakable(text));
+      const lang = answerLang(text);
+      if (lacksVoice(lang) && !toldNoVoice.has(lang)) {
+        toldNoVoice.add(lang);
+        const why = speechFailure(lang === "fr-FR" ? "no-french-voice" : "no-english-voice");
+        if (why) fail.current?.(why);
+      }
+      const u = new SpeechSynthesisUtterance(speakable(text, lang));
+      u.lang = lang;
       u.rate = 1.05; // Default reads slightly ponderously for operational prose.
       u.onend = () => setSpeaking(null);
       u.onerror = (e) => {
@@ -177,6 +225,11 @@ export function recognitionCtor(): (new () => RecognitionLike) | null {
  * said, so the user can see it is working and stop when it has gone wrong,
  * rather than speaking a whole sentence into silence and hoping.
  *
+ * THE PERSON SAYS WHICH LANGUAGE, every time (owner, 22/12/2026). The recogniser
+ * does not guess: told the wrong one it writes fluent nonsense and reports no
+ * error. The app's own language does not settle it either: a person can keep
+ * Praxis in English and speak French.
+ *
  * The transcript is delivered through `onText` as the FULL text to date, not as
  * deltas — the composer owns the input value, and a delta protocol between two
  * components that both think they own a string is how you get duplicated words.
@@ -200,16 +253,29 @@ export function useDictation(
     setListening(false);
   }, []);
 
-  const start = React.useCallback(() => {
+  /** Stop and drop what is still being recognised: the text has been sent, and
+   *  a last result arriving after that would refill the empty box. */
+  const discard = React.useCallback(() => {
+    const rec = ref.current;
+    ref.current = null;
+    rec?.abort();
+    setListening(false);
+  }, []);
+
+  const start = React.useCallback((lang: SpeechLang) => {
     const Ctor = recognitionCtor();
     if (!Ctor) return;
+    // One recogniser at a time. A person who stops and picks the other language
+    // must not have the first one's late result written over the second's.
+    ref.current?.abort();
     const rec = new Ctor();
     ref.current = rec;
-    rec.lang = document.documentElement.lang || navigator.language || "en-GB";
+    rec.lang = lang;
     rec.continuous = true;
     rec.interimResults = true;
     let settled = "";
     rec.onresult = (e) => {
+      if (ref.current !== rec) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -219,8 +285,11 @@ export function useDictation(
       }
       sink.current((settled + interim).trimStart());
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => {
+      if (ref.current === rec) setListening(false);
+    };
     rec.onerror = (e) => {
+      if (ref.current !== rec) return;
       setListening(false);
       const why = speechFailure(e.error);
       if (why) fail.current?.(why);
@@ -252,6 +321,6 @@ export function useDictation(
     listening,
     start,
     stop,
-    toggle: () => (listening ? stop() : start()),
+    discard,
   };
 }
