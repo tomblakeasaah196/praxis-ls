@@ -1467,11 +1467,22 @@ jobs:
         # and would have kept doing so until GitHub's 6-hour job limit. Each
         # attempt now gets 5 minutes and one retry; the step-level limit is
         # the backstop, so a stuck mirror fails red in minutes instead.
+        #
+        # THE RETRY MUST START CLEAN. On 22/12/2026 the first attempt hung on a
+        # package mirror; `timeout` ended npm, but the apt-get it had started as
+        # root lived on and kept the dpkg lock, so the retry failed at once with
+        # "Could not get lock". So: apt drops a silent mirror after 30 seconds
+        # and asks again, and a leftover installer is ended before the retry.
         if: matrix.app == 'client'
         timeout-minutes: 12
         run: |
+          printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' \
+            'Acquire::https::Timeout "30";' 'DPkg::Lock::Timeout "60";' \
+            | sudo tee /etc/apt/apt.conf.d/99-praxis-ci > /dev/null
           timeout --kill-after=30s 300 npm run e2e:install --prefix client \
-            || { echo "::warning::Chromium install did not finish in 5 minutes; retrying once"; \
+            || { echo "::warning::Chromium install did not finish; clearing the installer and retrying once"; \
+                 sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sleep 2; \
+                 sudo dpkg --configure -a || true; \
                  timeout --kill-after=30s 300 npm run e2e:install --prefix client; }
 
       - name: Desktop layout gate
