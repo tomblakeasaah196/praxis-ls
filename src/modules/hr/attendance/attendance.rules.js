@@ -72,6 +72,16 @@ function parseHHMM(value) {
   return h * 60 + min;
 }
 
+/** Whole days from one ISO date to another. */
+function daysBetween(fromIso, toIso) {
+  const at = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+  };
+  const days = Math.round((at(toIso) - at(fromIso)) / 86400000);
+  return Number.isFinite(days) ? days : 0;
+}
+
 /** The local calendar date of an instant, as YYYY-MM-DD. */
 function localDate(instant, timeZone = "UTC") {
   const w = wallClock(instant, timeZone);
@@ -86,13 +96,18 @@ function localDate(instant, timeZone = "UTC") {
  * minute grace is 11 minutes late, not 1. The grace decides WHETHER somebody is
  * late; the figure is measured from the expected start, because that is what an
  * employee recognises as "how late I was".
+ *
+ * `work_date` is the day the shift BEGAN. It only matters when that is not the
+ * date on the wall: a 22:00 shift reached at 00:10 is 130 minutes late, and
+ * without the date the clock reads 00:10 as almost 22 hours early (TIM-21).
  */
-function minutesLate({ clock_in_at, expected_start_time, grace_minutes = 0, timeZone = "UTC" } = {}) {
+function minutesLate({ clock_in_at, expected_start_time, grace_minutes = 0, timeZone = "UTC", work_date = null } = {}) {
   const expected = parseHHMM(expected_start_time);
   if (expected === null || !clock_in_at) return 0;
   const w = wallClock(clock_in_at, timeZone);
   if (!w) return 0;
-  const over = w.minutes - expected;
+  const day = work_date ? daysBetween(work_date, localDate(clock_in_at, timeZone)) : 0;
+  const over = day * 1440 + w.minutes - expected;
   if (over <= Number(grace_minutes || 0)) return 0;
   return over;
 }
@@ -116,6 +131,19 @@ function tierPct(minutes, tiers = []) {
 }
 
 /**
+ * Is one late morning asked about by itself? (owner decision, 22 Dec 2026)
+ *
+ * Lateness is asked about by the week, at 3 late days or above 4 hours
+ * (attendance.weekly). One morning gets its own question only when the
+ * company's rule makes it cost something, because that deduction stands until
+ * the person has been heard, or when the rule is nothing but a question.
+ */
+function asksAboutTheDay(rule, minutes) {
+  if (!rule || !rule.auto_query) return false;
+  return rule.effect === "QUERY_ONLY" || (rule.effect === "DEDUCT_PCT_DAY" && tierPct(minutes, rule.tiers) > 0);
+}
+
+/**
  * One day's pay.
  *
  * Divided by the WORKING days in the month, not by 30: a deduction of "one
@@ -135,32 +163,38 @@ function isWorkingDay(dayNumber, { work_days = null, weekendDays = [0, 6] } = {}
   return !weekendDays.map(Number).includes(Number(dayNumber));
 }
 
+/** Everything a day can be. The column has no CHECK (15681), so this is the list. */
+const DAY_STATUSES = ["PRESENT", "LATE", "ABSENT", "ON_LEAVE", "ON_MISSION", "SUSPENDED", "OFF", "WEEKEND", "HOLIDAY"];
+
+/** What HR may set a reconciled day to by hand (14960). LATE is not offered:
+ *  lateness is a fact about a punch, not a decision. */
+const CORRECTABLE_STATUSES = ["PRESENT", "ABSENT", "ON_LEAVE", "OFF"];
+
 /**
  * Decide one employee's day.
  *
  * The order of the branches IS the policy, and it is the half that was missing:
  * an approved leave beats everything, because an employee on holiday who
  * happens to badge into the building has not started a working day; then the
- * calendar (holiday, then non-working weekday); then the punch. Absence is the
- * last branch rather than the first, which is why "absent" now means "expected
- * and did not come" instead of "no row found".
+ * calendar (holiday, then non-working weekday); then a suspension; then the
+ * punch. Absence is the last branch rather than the first, which is why
+ * "absent" now means "expected and did not come" instead of "no row found".
  *
  * @returns { status, minutes_late, deduction_pct, deduction_amount, hr_rule_id }
  */
-/** What HR may set a reconciled day to by hand (14960). LATE is not offered:
- *  lateness is a fact about a punch, not a decision. */
-const CORRECTABLE_STATUSES = ["PRESENT", "ABSENT", "ON_LEAVE", "OFF"];
-
 function reconcileDay({
   clock_in_at = null,
   clock_out_at = null,
   on_leave = false,
   leave_is_paid = true,
+  on_mission = false,
+  is_suspended = false,
   is_holiday = false,
   is_working_day = true,
   expected_start_time = null,
   grace_minutes = 0,
   timeZone = "UTC",
+  work_date = null,
   daily_rate = 0,
   latenessRule = null,
   absenceRule = null,
@@ -190,11 +224,18 @@ function reconcileDay({
   // not a lateness and not misconduct — payroll prorates it (0698) and no rule
   // is cited, because the employee did nothing wrong.
   if (on_leave) return { ...nothing, status: "ON_LEAVE", unpaid_leave: !leave_is_paid };
+  // Away for the company: worked, not taken off, so never "On Leave" (TIM-20).
+  if (on_mission) return { ...nothing, status: "ON_MISSION" };
   if (is_holiday) return { ...nothing, status: "HOLIDAY" };
   if (!is_working_day) return { ...nothing, status: clock_in_at ? "PRESENT" : "WEEKEND", first_clock_in_at: clock_in_at };
 
+  // Suspended: told not to come, so never absent and never charged (TIM-16).
+  // Somebody who clocked in all the same was there (the day a suspension is
+  // lifted, for one), and a start time nobody expected of them is not late.
+  if (is_suspended) return { ...nothing, status: clock_in_at ? "PRESENT" : "SUSPENDED", first_clock_in_at: clock_in_at, last_clock_out_at: clock_out_at };
+
   if (clock_in_at) {
-    const late = minutesLate({ clock_in_at, expected_start_time, grace_minutes, timeZone });
+    const late = minutesLate({ clock_in_at, expected_start_time, grace_minutes, timeZone, work_date });
     if (!late) return { ...nothing, status: "PRESENT", first_clock_in_at: clock_in_at, last_clock_out_at: clock_out_at };
     const pct = latenessRule ? tierPct(late, latenessRule.tiers) : 0;
     return {
@@ -260,6 +301,7 @@ function resolveReward({ effect, effect_value, monthlySalary = 0 } = {}) {
 }
 
 module.exports = {
+  DAY_STATUSES,
   CORRECTABLE_STATUSES,
   round2,
   wallClock,
@@ -267,6 +309,7 @@ module.exports = {
   localDate,
   minutesLate,
   tierPct,
+  asksAboutTheDay,
   dailyRate,
   isWorkingDay,
   reconcileDay,

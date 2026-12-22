@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (967)
+## All codes (976)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -80,6 +80,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SUBMITTED` | 409, 422 | 2× | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
 | `ANSWERS_INCOMPLETE` | 422 | 1× | — |
+| `ANSWER_STILL_POSSIBLE` | — | 1× | — |
 | `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
 | `APPLICATION_LOCKED` | 409 | 7× | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | 3× | — |
@@ -210,6 +211,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLIENT_NOT_DRAFT` | 409 | 2× | — |
 | `CLIENT_NOT_FOUND` | 422 | 2× | — |
 | `CLIENT_REQUIRED` | 422 | 17× | — |
+| `CLOCK_OUT_TIME_NEEDED` | 422 | 1× | — |
 | `CLOSE_BLOCKED` | 422 | 1× | — |
 | `COA_IS_MANAGED` | 422 | 1× | — |
 | `CODE_BUSY` | 409 | 2× | — |
@@ -248,6 +250,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CYCLIC_PARENT` | 422 | 2× | — |
 | `DATE_BEFORE_OPENING` | 422 | 1× | — |
 | `DATE_REQUIRED` | 422 | 1× | — |
+| `DAY_NOT_OVER` | 422 | 1× | — |
 | `DEBOURS_ALWAYS_HT` | — | 1× | — |
 | `DECIDE_ON_RECORD` | 422 | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
@@ -517,7 +520,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 969× | — |
+| `NOT_FOUND` | 404, 422 | 973× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -752,6 +755,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUERY_ALREADY_CLOSED` | — | 1× | — |
 | `QUERY_ALREADY_SANCTIONED` | 409 | 1× | — |
 | `QUERY_EMPLOYEE_MISMATCH` | 422 | 1× | — |
+| `QUERY_NOT_OPEN` | 409 | 1× | — |
 | `QUEUE_UNAVAILABLE` | 503 | 1× | — |
 | `QUOTATION_ALREADY_APPROVED` | 409 | 1× | — |
 | `QUOTATION_ANSWERED` | 409 | 3× | — |
@@ -821,6 +825,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ROOT_LOCKED` | 409 | 1× | — |
 | `ROTATION_REJECTED` | 404 | 1× | — |
 | `ROUTING_INVALID` | 422 | 2× | — |
+| `RULE_IN_USE` | — | 1× | — |
+| `RULE_KIND_TAKEN` | — | 1× | — |
+| `RULE_KIND_UNAVAILABLE` | — | 1× | — |
 | `RUN_EXISTS` | 409 | 1× | — |
 | `RUN_LOCKED` | 422 | 1× | — |
 | `RUN_NOT_PAID` | 422 | 1× | — |
@@ -833,6 +840,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SAME_PERSON` | 422 | 1× | — |
 | `SAME_ROLE` | 422 | 1× | — |
 | `SANCTION_NOT_PENDING` | 409 | 1× | — |
+| `SANCTION_NOT_PREPARED` | 409 | 1× | — |
 | `SANDBOX_NO_EMAIL` | 409 | 2× | — |
 | `SCANNED_PDF` | 422 | 2× | — |
 | `SCAN_ENCODING_UNSUPPORTED` | — | 1× | — |
@@ -928,6 +936,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TOO_MANY_STAGES` | 422 | 2× | — |
 | `TOO_MANY_TILES` | 422 | 1× | — |
 | `TOO_MANY_UNITS` | 422 | 1× | — |
+| `TOP_NEVER_ASKED` | 409 | 1× | — |
 | `TRAINING_CLOSED` | — | 1× | — |
 | `TRAINING_FULL` | 422 | 2× | — |
 | `TRAINING_NOT_JOINABLE` | 422 | 1× | — |
@@ -975,7 +984,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 391× | — |
+| `VALIDATION_ERROR` | 400, 422 | 394× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

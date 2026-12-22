@@ -11,11 +11,13 @@ const create = hrDiscipline.queryCreate;
 const update = hrDiscipline.queryUpdate;
 const respond = hrDiscipline.queryRespond;
 const close = hrDiscipline.queryClose;
+const answer = hrDiscipline.queryAnswer;
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const id = { hr_query_id: z.string().guid() };
 const aiUpdate = update.extend(id);
 const aiClose = close.extend(id);
-const schemas = { create, update, respond, close, aiUpdate, aiClose };
+const aiAnswer = answer.extend(id);
+const schemas = { create, update, respond, close, answer, aiUpdate, aiClose, aiAnswer };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
@@ -24,4 +26,4 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { create: mw("create"), update: mw("update"), respond: mw("respond"), close: mw("close"), schemas };
+module.exports = { create: mw("create"), update: mw("update"), respond: mw("respond"), close: mw("close"), answer: mw("answer"), schemas };

@@ -23,4 +23,26 @@ function dayFirst(value) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : String(value);
 }
 
-module.exports = { dayFirst };
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "2026-11-23" → "Monday 23/11/2026". */
+function weekdayDate(iso) {
+  const day = String(iso || "").slice(0, 10);
+  const at = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(at.getTime()) ? dayFirst(iso) : `${WEEKDAYS[at.getUTCDay()]} ${dayFirst(day)}`;
+}
+
+/**
+ * One line for each late day: when they were due, when they clocked in and how
+ * late that was, so the person can account for each one. A weekly query and the
+ * warning that may follow it both read this, and cannot disagree.
+ */
+function lateDayLines(days) {
+  return (days || []).map((d) => {
+    const due = d.due ? `due ${d.due}, ` : "";
+    const seen = d.clock_in ? `clocked in ${d.clock_in}, ` : "";
+    return `${weekdayDate(d.work_date)}: ${due}${seen}${d.minutes_late} ${Number(d.minutes_late) === 1 ? "minute" : "minutes"} late.`;
+  });
+}
+
+module.exports = { dayFirst, weekdayDate, lateDayLines };

@@ -44,7 +44,7 @@ const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
-const { logger } = require("../../../config/logger");
+const { resettleDays } = require("../attendance/attendance.resettle");
 const repo = require("./leave_allowance.repo");
 const events = require("./leave_allowance.events");
 const rules = require("./leave.rules");
@@ -202,40 +202,6 @@ async function standing(client, { employee, type, by }) {
       thisYear: now ? { year: thisYear, balance: now.balance } : null,
     }),
   };
-}
-
-/**
- * Leave decided or cancelled after the day has passed changes what that day
- * was (TIM-06): Monday's sick leave approved on Wednesday turns Monday's Absent
- * into On Leave, and leave given back turns On Leave into whatever really
- * happened. The nightly run only settles yesterday, so the person's own past
- * days in the span are settled again here, and nobody else's.
- *
- * Best effort inside the decision: a day that cannot be settled must not undo
- * the approval, and Run a Day Again still can.
- */
-async function resettleDays(client, { employeeId, from, to, actor = {} }) {
-  const start = rules.isoOf(from);
-  const end = rules.isoOf(to);
-  if (!employeeId || !start || !end) return 0;
-  const { bestEffort } = require("../attendance/attendance.best-effort");
-  const reconcile = require("../attendance/attendance.reconcile");
-  try {
-    return await bestEffort(client, "leave_resettle", async () => {
-      const yesterday = rules.shiftIso(await localToday(client), -1);
-      const last = end < yesterday ? end : yesterday;
-      let done = 0;
-      // A year is the longest leave there is; a mistyped 2016 must not run ten.
-      for (let day = start; day <= last && done < 366; day = rules.shiftIso(day, 1)) {
-        await reconcile.reconcileDate(client, { date: day, actor, employeeIds: [employeeId], quiet: true });
-        done += 1;
-      }
-      return done;
-    });
-  } catch (err) {
-    logger.error({ err, employeeId, from: start, to: end }, "[leave] could not settle the days this decision changed");
-    return 0;
-  }
 }
 
 /**

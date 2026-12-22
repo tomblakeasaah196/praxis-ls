@@ -74,9 +74,13 @@ const attachFix = z
     message: "Say which punch this reading belongs to.",
   });
 
-/** A write that takes nothing: undo and reopen act on the punch the URL or the
- *  caller already names, so a body that carries anything is refused. */
+/** A write that takes nothing: undo acts on the caller's own punch, so a body
+ *  that carries anything is refused. */
 const noBody = z.object({}).strict();
+
+/** Correcting how a shift ended (TIM-05). With a time, the shift ended then;
+ *  without one it runs again, which the service allows for a shift of today. */
+const reopen = z.object({ clock_out_at: z.string().datetime({ offset: true }).nullable().optional() }).strict();
 
 /** A manager's decision on a held punch. A rejection says why. */
 const reviewDecision = z
@@ -298,7 +302,7 @@ const update = create.partial();
 const workSiteUpdate = workSite.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ attendance_id: z.string().guid() });
-const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, snoozeReminder, chargesSwitch, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
+const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, reopen, snoozeReminder, chargesSwitch, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -323,6 +327,7 @@ module.exports = {
   attachFix: mw("attachFix"),
   reviewDecision: mw("reviewDecision"),
   noBody: mw("noBody"),
+  reopen: mw("reopen"),
   snoozeReminder: mw("snoozeReminder"),
   chargesSwitch: mw("chargesSwitch"),
   workSite: mw("workSite"),

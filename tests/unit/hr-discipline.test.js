@@ -86,9 +86,27 @@ describe("the owner's rules, shared by the API and the screen", () => {
     expect(p.data).toEqual({ reason: "y" });
   });
 
-  test("the answer deadline defaults to 48 hours", () => {
-    const from = new Date("2026-12-04T09:00:00Z");
-    expect(hrDiscipline.defaultDueAt(from).toISOString()).toBe("2026-12-06T09:00:00.000Z");
+  test("the answer deadline is the end of the working day that leaves 48 hours", () => {
+    const due = (from, opts) => hrDiscipline.defaultDueAt(new Date(from), { timeZone: "Africa/Douala", ...opts }).toISOString();
+    // Friday morning: 48 hours is Sunday, so Monday, 17:00 in Douala.
+    expect(due("2026-12-04T09:00:00Z")).toBe("2026-12-07T16:00:00.000Z");
+    // Tuesday evening: Thursday 17:00 would be less than 48 hours, so Friday.
+    expect(due("2026-12-08T18:00:00Z")).toBe("2026-12-11T16:00:00.000Z");
+    // A day the Working Calendar closes is not a working day either.
+    expect(due("2026-12-04T09:00:00Z", { isWorkingDay: (iso) => iso > "2026-12-08" })).toBe("2026-12-09T16:00:00.000Z");
+  });
+
+  test("a question can be answered until its deadline, and not once it has an answer", () => {
+    const now = new Date("2026-12-08T12:00:00Z");
+    expect(hrDiscipline.stillAnswerable({ status: "OPEN", due_at: "2026-12-08T16:00:00Z" }, now)).toBe(true);
+    expect(hrDiscipline.stillAnswerable({ status: "OPEN", due_at: "2026-12-08T11:00:00Z" }, now)).toBe(false);
+    expect(hrDiscipline.stillAnswerable({ status: "RESPONDED", due_at: "2026-12-08T16:00:00Z" }, now)).toBe(false);
+  });
+
+  test("an exemption says why", () => {
+    expect(hrDiscipline.latenessExemption.safeParse({ exempt: true }).success).toBe(false);
+    expect(hrDiscipline.latenessExemption.safeParse({ exempt: true, note: "Field work, keeps their own hours" }).success).toBe(true);
+    expect(hrDiscipline.latenessExemption.safeParse({ exempt: false }).success).toBe(true);
   });
 
   test("caseStage reads a case the way HR does", () => {
@@ -104,6 +122,11 @@ describe("the owner's rules, shared by the API and the screen", () => {
     // A declined sanction does not decide the case: the query speaks again.
     expect(st({ status: "RESPONDED" }, { status: "REJECTED" })).toBe("TO_DECIDE");
     expect(st(null, { status: "REJECTED" })).toBe("REJECTED");
+    // A warning Praxis prepared waits on HR; one HR dropped is finished with.
+    expect(st(null, { status: "PROPOSED" })).toBe("TO_DECIDE");
+    expect(st(null, { status: "DROPPED" })).toBe("CLOSED");
+    // A suspension that has run its course happened.
+    expect(st({ status: "CLOSED" }, { status: "ENDED" })).toBe("SANCTIONED");
   });
 });
 
@@ -115,7 +138,7 @@ describe("the Discipline list computes the same stages in SQL", () => {
   });
 
   test("a declined sanction is left out of its query's case, and overdue is due_at in the past", () => {
-    expect(sql).toMatch(/WHERE hr_query_id = q\.hr_query_id AND status <> 'REJECTED'/);
+    expect(sql).toMatch(/WHERE hr_query_id = q\.hr_query_id AND status NOT IN \('REJECTED','DROPPED'\)/);
     expect(sql).toMatch(/q\.due_at < now\(\) THEN 'OVERDUE'/);
   });
 
@@ -126,12 +149,13 @@ describe("the Discipline list computes the same stages in SQL", () => {
 });
 
 describe("raising a query", () => {
-  test("defaults the deadline to 48 hours and tells the employee", async () => {
+  test("leaves the employee at least 48 hours, to the end of a working day, and tells them", async () => {
     const before = Date.now();
     const row = await queries.create(client(), { data: { employee_id: EMP, subject: "Late", body: "Why?" }, actor: HR });
     const due = new Date(row.due_at).getTime();
     expect(due - before).toBeGreaterThanOrEqual(48 * 3600 * 1000 - 1000);
-    expect(due - before).toBeLessThan(48 * 3600 * 1000 + 60 * 1000);
+    expect(due - before).toBeLessThan(6 * 24 * 3600 * 1000); // over a weekend at the longest
+    expect(new Date(due).toISOString()).toMatch(/:00:00\.000Z$/);
     expect(notifications.notifyMany).toHaveBeenCalledWith(expect.anything(), ["emp-user"],
       expect.objectContaining({ url: "/workspace/my-hr?tab=discipline" }));
   });
@@ -213,6 +237,74 @@ describe("sanctioning from the query", () => {
     await expect(sanctions.create(client(), {
       data: { employee_id: EMP, hr_query_id: QRY, type: "WARNING", reason: "x" }, actor: HR,
     })).rejects.toMatchObject({ code: "QUERY_ALREADY_SANCTIONED" });
+  });
+});
+
+describe("while the employee can still answer", () => {
+  const open = { hr_query_id: QRY, employee_id: EMP, status: "OPEN", response: null, due_at: new Date(Date.now() + 86400000).toISOString() };
+  const data = { employee_id: EMP, hr_query_id: QRY, type: "WARNING", reason: "Late" };
+
+  test("a sanction is refused in plain words, naming the deadline", async () => {
+    queryRepo.lockForDecision.mockResolvedValue(open);
+    await expect(sanctions.create(client(), { data, actor: HR })).rejects.toMatchObject({
+      code: "ANSWER_STILL_POSSIBLE", status: 422,
+      message: expect.stringMatching(/can still answer until \d\d\/\d\d\/\d{4} at \d\d:\d\d\. Wait/),
+      details: { early_reason: ["Say why this cannot wait for the answer."] },
+    });
+    expect(sanctionRepo.create).not.toHaveBeenCalled();
+  });
+
+  test("it goes through with a reason, which is kept", async () => {
+    queryRepo.lockForDecision.mockResolvedValue(open);
+    const row = await sanctions.create(client(), { data: { ...data, early_reason: "Theft seen on camera" }, actor: HR });
+    expect(row).toMatchObject({ status: "ACTIVE", early_reason: "Theft seen on camera", query_unanswered: true });
+  });
+
+  test("a reason nobody needed is not stored", async () => {
+    queryRepo.lockForDecision.mockResolvedValue({ ...open, status: "RESPONDED", response: "Ferry" });
+    const row = await sanctions.create(client(), { data: { ...data, early_reason: "Left in the form" }, actor: HR });
+    expect(row.early_reason).toBeNull();
+  });
+});
+
+describe("nobody decides their own case", () => {
+  const own = { user_id: "hr-user", employee_id: EMP };
+  const mine = { hr_sanction_id: "s-1", employee_id: EMP, status: "ACTIVE", type: "SUSPENSION" };
+  const refused = expect.objectContaining({ code: "SELF_APPROVAL", status: 403 });
+
+  test.each([
+    ["close a query", () => queries.close(client(), { id: QRY, actor: own })],
+    ["write down an answer", () => queries.recordAnswer(client(), { id: QRY, response: "Traffic", actor: own })],
+    ["remove a query", () => queries.archive(client(), { id: QRY, actor: own })],
+    ["sanction", () => sanctions.create(client(), { data: { employee_id: EMP, type: "WARNING", reason: "x" }, actor: own })],
+    ["lift", () => sanctions.lift(client(), { id: "s-1", actor: own })],
+    ["approve", () => sanctions.approve(client(), { id: "s-1", actor: { ...own, can_approve_discipline: true } })],
+    ["drop", () => sanctions.drop(client(), { id: "s-1", note: "No", actor: own })],
+  ])("%s", async (_what, act) => {
+    queryRepo.lockForDecision.mockResolvedValue({ hr_query_id: QRY, employee_id: EMP, status: "OPEN" });
+    sanctionRepo.lock.mockResolvedValue({ ...mine, status: _what === "drop" ? "PROPOSED" : "ACTIVE" });
+    await expect(act()).rejects.toEqual(refused);
+    expect(queryRepo.close).not.toHaveBeenCalled();
+    expect(sanctionRepo.lift).not.toHaveBeenCalled();
+    expect(sanctionRepo.decide).not.toHaveBeenCalled();
+  });
+
+  test("the CEO may, and somebody else's case is nobody's own", async () => {
+    sanctionRepo.lock.mockResolvedValue(mine);
+    sanctionRepo.lift.mockResolvedValue({ ...mine, status: "LIFTED", end_date: "2026-12-10" });
+    await expect(sanctions.lift(client(), { id: "s-1", actor: { ...own, is_ceo: true } })).resolves.toMatchObject({ status: "LIFTED" });
+    await expect(sanctions.lift(client(), { id: "s-1", actor: { user_id: "x", employee_id: "someone-else" } })).resolves.toBeTruthy();
+  });
+});
+
+describe("lifting", () => {
+  test("ends it today and tells the employee, as recording it did", async () => {
+    sanctionRepo.lock.mockResolvedValue({ hr_sanction_id: "s-1", employee_id: EMP, type: "SUSPENSION" });
+    sanctionRepo.lift.mockResolvedValue({ hr_sanction_id: "s-1", employee_id: EMP, type: "SUSPENSION", status: "LIFTED", end_date: "2026-12-10" });
+    await sanctions.lift(client(), { id: "s-1", actor: HR });
+    expect(sanctionRepo.lift).toHaveBeenCalledWith(expect.anything(), "s-1", expect.stringMatching(/^\d{4}-\d\d-\d\d$/));
+    expect(notifications.notifyMany).toHaveBeenCalledWith(expect.anything(), ["emp-user"],
+      expect.objectContaining({ title: "Your suspension was lifted", body: "It ended on 10/12/2026. It stays on your file as lifted." }));
   });
 });
 

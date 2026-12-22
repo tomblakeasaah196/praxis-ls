@@ -24,8 +24,8 @@ module.exports = {
   screens: [],
 
   reads: [
-    { key: "list_hr_sanctions", service: service.list, permission: { module: MOD, action: "view" }, describe: "List HR sanctions (filter by employee_id or status: PENDING_APPROVAL, ACTIVE, LIFTED, REJECTED)." },
-    { key: "get_hr_sanction", service: service.get, permission: { module: MOD, action: "view" }, describe: "Get one HR sanction by id, with the query it followed." },
+    { key: "list_hr_sanctions", service: service.list, permission: { module: MOD, action: "view" }, describe: "List HR sanctions (filter by employee_id or status: PROPOSED is a warning Praxis prepared for HR to decide, then PENDING_APPROVAL, ACTIVE, ENDED, LIFTED, REJECTED, DROPPED)." },
+    { key: "get_hr_sanction", service: service.get, permission: { module: MOD, action: "view" }, describe: "Get one HR sanction by id, with the query it followed, or the lateness queries behind a warning Praxis prepared." },
   ],
 
   writes: [
@@ -35,7 +35,23 @@ module.exports = {
       schema: validator.schemas.create,
       permission: { module: MOD, action: "create" },
       confirm: true,
-      describe: "Record a sanction against an employee (WARNING, REPRIMAND, SUSPENSION, DEMOTION or DISMISSAL), optionally citing the HR query it followed, which closes that query. A SUSPENSION needs an end_date. A SUSPENSION or DISMISSAL waits for the CEO's approval unless the CEO records it.",
+      describe: "Record a sanction against an employee (WARNING, REPRIMAND, SUSPENSION, DEMOTION or DISMISSAL), optionally citing the HR query it followed, which closes that query. A SUSPENSION needs an end_date. A SUSPENSION or DISMISSAL waits for the CEO's approval unless the CEO records it. While the employee can still answer the query, early_reason must say why it cannot wait.",
+    },
+    {
+      key: "issue_prepared_warning",
+      service: (c, p, actor) => (({ hr_sanction_id, ...data }) => service.issue(c, { id: hr_sanction_id, data, actor }))(p),
+      schema: validator.schemas.aiIssue,
+      permission: { module: MOD, action: "create" },
+      confirm: true,
+      describe: "Issue a warning Praxis prepared after repeated lateness (status PROPOSED), by id: as it is, or with another type, reason or dates. The employee is told.",
+    },
+    {
+      key: "drop_prepared_warning",
+      service: (c, p, actor) => service.drop(c, { id: p.hr_sanction_id, note: p.note, actor }),
+      schema: validator.schemas.aiDrop,
+      permission: { module: MOD, action: "create" },
+      confirm: true,
+      describe: "Drop a warning Praxis prepared after repeated lateness (status PROPOSED), by id, with a note saying why. The employee never sees it.",
     },
     {
       key: "update_hr_sanction",

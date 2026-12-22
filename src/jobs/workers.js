@@ -186,6 +186,10 @@ const PROCESSORS = [
   { name: "ledger-year", concurrency: 1, handler: require("./handlers/ledger-year") },
   { name: "ledger-year-scheduler", concurrency: 1, handler: require("./handlers/ledger-year-scheduler") },
   { name: "leave-accrual-scheduler", concurrency: 1, handler: require("./handlers/leave-accrual-scheduler") },
+  // Suspensions end after their last day, and nobody exempt from lateness
+  // queries is left with one to answer (15682).
+  { name: "discipline-morning", concurrency: 1, handler: require("./handlers/discipline-morning") },
+  { name: "discipline-morning-scheduler", concurrency: 1, handler: require("./handlers/discipline-morning-scheduler") },
   // Nightly attendance reconciliation (MOD-14, 0697). concurrency 1: two passes
   // over one tenant's day would upsert the same (employee, date) rows against
   // each other, and the loser's auto-query would be raised twice.
@@ -819,6 +823,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: attCron, tz: config.FX_SYNC_TZ || "UTC" }, "attendance reconcile scheduler registered");
+  }
+
+  // Discipline (15682): suspensions whose last day has passed are over. 00:30
+  // local, before the nightly attendance run settles the day.
+  const disciplineCron = config.DISCIPLINE_MORNING_CRON;
+  if (!disciplineCron) {
+    logger.info("discipline morning scheduler disabled (DISCIPLINE_MORNING_CRON empty)");
+  } else {
+    await enqueue("discipline-morning-scheduler", "tick", {}, {
+      repeat: { pattern: disciplineCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: disciplineCron, tz: config.FX_SYNC_TZ || "UTC" }, "discipline morning scheduler registered");
   }
 
   // Clock reminders (MOD-14, 15120). Every 60s rather than a cron: "at your

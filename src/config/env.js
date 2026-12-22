@@ -606,6 +606,12 @@ const Schema = z.object({
   // anybody automatically.
   ATTENDANCE_RECONCILE_CRON: z.string().default("0 3 * * *"),
 
+  // Discipline, once a day (MOD-71, 15682). 00:30, so a suspension that ended
+  // yesterday is over before the person is due back. Empty disables it: a
+  // suspension then reads In Effect until somebody lifts it, and Attendance
+  // still goes by its dates.
+  DISCIPLINE_MORNING_CRON: z.string().default("30 0 * * *"),
+
   // Contract term + probation warnings (MOD-12). 07:00 in the FX timezone —
   // these need a human to act on them, so they should be waiting at the start
   // of the working day rather than arriving overnight. Empty disables the

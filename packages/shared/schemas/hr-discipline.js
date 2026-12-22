@@ -19,6 +19,17 @@
  *   · A Suspension or Dismissal needs the CEO's approval unless the person
  *     issuing it may approve it.
  *   · A query's answer deadline defaults to 48 hours; each query may set its own.
+ *     It falls at the END of a working day (22 Dec 2026): 48 hours counted to the
+ *     minute gave deadlines at three in the morning and on Sundays.
+ *
+ * ── AND OF 22 DEC 2026 ─────────────────────────────────────────────────────
+ *
+ *   · Before the deadline, with no answer, a sanction needs a reason why it
+ *     cannot wait: the query promised the employee until then to answer.
+ *   · Three lateness queries in three months and Praxis PREPARES a formal
+ *     warning (PROPOSED). HR issues it, picks another sanction or drops it
+ *     (DROPPED). Nothing prepared reaches the employee until HR issues it.
+ *   · A suspension ends by itself after its last day (ENDED).
  */
 
 const { z } = require("zod");
@@ -34,14 +45,59 @@ const SANCTION_TYPES = ["WARNING", "REPRIMAND", "SUSPENSION", "DEMOTION", "DISMI
 const LEGACY_SANCTION_TYPES = ["FINE"];
 /** These wait for the CEO's approval unless the issuer may approve. */
 const SERIOUS_SANCTION_TYPES = ["SUSPENSION", "DISMISSAL"];
-const SANCTION_STATUSES = ["PENDING_APPROVAL", "ACTIVE", "LIFTED", "REJECTED"];
+const SANCTION_STATUSES = ["PROPOSED", "PENDING_APPROVAL", "ACTIVE", "ENDED", "LIFTED", "REJECTED", "DROPPED"];
+/** These never took effect: the query they followed speaks for the case. */
+const VOID_SANCTION_STATUSES = ["REJECTED", "DROPPED"];
 const DEFAULT_RESPONSE_HOURS = 48;
+/** When a working day ends, for a deadline. */
+const DEADLINE_TIME = "17:00";
 
 const isSeriousSanction = (type) => SERIOUS_SANCTION_TYPES.includes(type);
 
-/** The default deadline for a query raised at `from`. */
-function defaultDueAt(from = new Date()) {
-  return new Date(from.getTime() + DEFAULT_RESPONSE_HOURS * 3600 * 1000);
+const pad = (n) => String(n).padStart(2, "0");
+
+/** The wall clock at `at` in `timeZone` (the reader's own when absent). */
+function wallAt(at, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+  }).formatToParts(at);
+  const g = (type) => Number(parts.find((p) => p.type === type).value);
+  return { y: g("year"), m: g("month"), d: g("day"), minutes: g("hour") * 60 + g("minute") };
+}
+
+/** The instant a wall-clock time on a date falls at, in `timeZone`. */
+function instantAt({ y, m, d }, hhmm, timeZone) {
+  const [h, min] = hhmm.split(":").map(Number);
+  const guess = Date.UTC(y, m - 1, d, h, min);
+  const seen = wallAt(new Date(guess), timeZone);
+  return new Date(guess - (Date.UTC(seen.y, seen.m - 1, seen.d, 0, seen.minutes) - guess));
+}
+
+/**
+ * The default deadline for a query raised at `from`: the end of the first
+ * working day that leaves at least DEFAULT_RESPONSE_HOURS to answer.
+ *
+ * `isWorkingDay(iso)` lets the API ask the Working Calendar; without it,
+ * Saturday and Sunday are off, which is what the form knows.
+ */
+function defaultDueAt(from = new Date(), { hours = DEFAULT_RESPONSE_HOURS, timeZone, time = DEADLINE_TIME, isWorkingDay } = {}) {
+  const earliest = new Date(from.getTime() + hours * 3600 * 1000);
+  const works = isWorkingDay || ((iso) => ![0, 6].includes(new Date(`${iso}T00:00:00Z`).getUTCDay()));
+  const start = wallAt(earliest, timeZone);
+  for (let i = 0; i < 31; i += 1) {
+    const day = new Date(Date.UTC(start.y, start.m - 1, start.d + i));
+    const date = { y: day.getUTCFullYear(), m: day.getUTCMonth() + 1, d: day.getUTCDate() };
+    if (!works(`${date.y}-${pad(date.m)}-${pad(date.d)}`)) continue;
+    const at = instantAt(date, time, timeZone);
+    if (at >= earliest) return at;
+  }
+  return earliest;
+}
+
+/** Can the employee still answer this query, having not done so yet? Until
+ *  they have, or the deadline has passed, a sanction needs a reason. */
+function stillAnswerable(query, now = new Date()) {
+  return !!query && query.status === "OPEN" && !query.response && !!query.due_at && new Date(query.due_at) > now;
 }
 
 /**
@@ -50,12 +106,14 @@ function defaultDueAt(from = new Date()) {
  * this is the copy the case dialog and the tests read.
  */
 function caseStage({ query = null, sanction = null, now = new Date() } = {}) {
-  if (sanction && sanction.status !== "REJECTED") {
+  if (sanction && !VOID_SANCTION_STATUSES.includes(sanction.status)) {
+    // A warning Praxis prepared waits for HR, exactly as an answer does.
+    if (sanction.status === "PROPOSED") return "TO_DECIDE";
     if (sanction.status === "PENDING_APPROVAL") return "AWAITING_APPROVAL";
     if (sanction.status === "LIFTED") return "LIFTED";
     return "SANCTIONED";
   }
-  if (!query) return sanction ? "REJECTED" : "CLOSED";
+  if (!query) return sanction && sanction.status === "REJECTED" ? "REJECTED" : "CLOSED";
   if (query.status === "CLOSED") return "CLOSED";
   if (query.status === "RESPONDED") return "TO_DECIDE";
   if (query.due_at && new Date(query.due_at) < now) return "OVERDUE";
@@ -76,7 +134,18 @@ const queryCreate = z.object({
 });
 const queryUpdate = queryCreate.partial();
 const queryRespond = z.object({ response: text(5000) });
-const queryClose = z.object({ note: z.string().trim().max(2000).optional().nullable() });
+const queryClose = z.object({
+  note: z.string().trim().max(2000).optional().nullable(),
+  /** The explanation is accepted, so the days it is about cost nothing. */
+  waive_deduction: z.boolean().optional(),
+});
+/** An answer given on paper or in person, recorded by HR for somebody who
+ *  cannot give it in My HR. */
+const queryAnswer = z.object({
+  response: text(5000),
+  /** The day they gave it. Today when absent. */
+  answered_on: day.optional().nullable(),
+});
 
 const sanctionShape = z.object({
   employee_id: uuid,
@@ -85,18 +154,27 @@ const sanctionShape = z.object({
   reason: text(5000),
   effective_date: day.optional(),
   end_date: day.optional().nullable(),
+  /** Why this cannot wait for the answer. Asked for only while the employee
+   *  still has time to give one. */
+  early_reason: z.string().trim().max(2000).optional().nullable(),
 });
 function datesInOrder(v, ctx) {
   if (v.effective_date && v.end_date && v.end_date < v.effective_date) {
     ctx.addIssue({ code: "custom", path: ["end_date"], message: "The end date is before the start date" });
   }
 }
-const sanctionCreate = sanctionShape.superRefine((v, ctx) => {
+function suspensionEnds(v, ctx) {
   datesInOrder(v, ctx);
   if (v.type === "SUSPENSION" && !v.end_date) {
     ctx.addIssue({ code: "custom", path: ["end_date"], message: "A suspension needs an end date" });
   }
-});
+}
+const sanctionCreate = sanctionShape.superRefine(suspensionEnds);
+/** Issue a warning Praxis prepared: as it is, or changed first. Who it is for
+ *  and the queries behind it are fixed. */
+const sanctionIssue = sanctionShape.omit({ employee_id: true, hr_query_id: true }).partial().superRefine(suspensionEnds);
+/** Drop a prepared warning. The reason stays on file for the next one. */
+const sanctionDrop = z.object({ note: z.string().trim().min(3, "Say why it is dropped").max(2000) });
 /** Who, what kind and which query are fixed once recorded: changing the type
  *  would step around the approval a serious sanction needs. */
 const sanctionUpdate = sanctionShape
@@ -107,6 +185,14 @@ const sanctionDecide = z.object({ note: z.string().trim().max(2000).optional().n
 /** One sanction by id: the assistant's writes carry it in the payload. */
 const sanctionRef = z.object({ hr_sanction_id: uuid });
 
+/** Take one person out of lateness queries, or put them back. */
+const latenessExemption = z.object({
+  exempt: z.boolean(),
+  note: z.string().trim().max(500).optional().nullable(),
+}).refine((v) => !v.exempt || (v.note && v.note.length >= 3), {
+  path: ["note"], message: "Say why this person gets no lateness queries",
+});
+
 /** The Discipline list's filter: which group of stages. */
 const CASE_VIEWS = ["open", "closed", "all"];
 
@@ -115,18 +201,24 @@ exports.SANCTION_TYPES = SANCTION_TYPES;
 exports.LEGACY_SANCTION_TYPES = LEGACY_SANCTION_TYPES;
 exports.SERIOUS_SANCTION_TYPES = SERIOUS_SANCTION_TYPES;
 exports.SANCTION_STATUSES = SANCTION_STATUSES;
+exports.VOID_SANCTION_STATUSES = VOID_SANCTION_STATUSES;
 exports.DEFAULT_RESPONSE_HOURS = DEFAULT_RESPONSE_HOURS;
 exports.OPEN_STAGES = OPEN_STAGES;
 exports.CASE_STAGES = CASE_STAGES;
 exports.CASE_VIEWS = CASE_VIEWS;
 exports.isSeriousSanction = isSeriousSanction;
 exports.defaultDueAt = defaultDueAt;
+exports.stillAnswerable = stillAnswerable;
 exports.caseStage = caseStage;
 exports.queryCreate = queryCreate;
 exports.queryUpdate = queryUpdate;
 exports.queryRespond = queryRespond;
 exports.queryClose = queryClose;
+exports.queryAnswer = queryAnswer;
 exports.sanctionCreate = sanctionCreate;
 exports.sanctionUpdate = sanctionUpdate;
+exports.sanctionIssue = sanctionIssue;
+exports.sanctionDrop = sanctionDrop;
 exports.sanctionDecide = sanctionDecide;
 exports.sanctionRef = sanctionRef;
+exports.latenessExemption = latenessExemption;

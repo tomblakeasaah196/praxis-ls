@@ -7,9 +7,10 @@
  * Four things, and they are all about NOT breaking something that already
  * works:
  *
- *   1. One query per employee per completed week, and none at all for a week
- *      with no late days — the whole point is that a pattern is asked about
- *      once, not that everybody gets a weekly letter.
+ *   1. One query per employee per completed week, and only from 3 late days or
+ *      above 4 hours late (owner decision, 22 Dec 2026) — the whole point is
+ *      that a pattern is asked about once, not that everybody gets a weekly
+ *      letter.
  *   2. It does not clobber the daily query. The two share a table and a
  *      `work_date` column, and 0704's index would happily have swallowed this
  *      row: `'WEEKLY' <> 'MANUAL'` is TRUE.
@@ -28,6 +29,13 @@ jest.mock("../../src/modules/hr/attendance/attendance.calendar", () => {
   return { ...actual, loadContext: jest.fn() };
 });
 
+jest.mock("../../src/modules/hr/hr_discipline/hr_discipline.exemption", () => ({ exemptAmong: jest.fn() }));
+jest.mock("../../src/modules/hr/hr_sanction/hr_sanction.prepared", () => ({ prepareWarning: jest.fn(async () => null) }));
+jest.mock("../../src/modules/hr/hr_query/hr_query.service", () => ({ tellEmployee: jest.fn(async () => {}) }));
+
+const exemption = require("../../src/modules/hr/hr_discipline/hr_discipline.exemption");
+const prepared = require("../../src/modules/hr/hr_sanction/hr_sanction.prepared");
+const hrQueries = require("../../src/modules/hr/hr_query/hr_query.service");
 const calendar = require("../../src/modules/hr/attendance/attendance.calendar");
 const weekly = require("../../src/modules/hr/attendance/attendance.weekly");
 const controller = require("../../src/modules/hr/attendance/attendance.controller");
@@ -59,18 +67,21 @@ const lateRow = (employee_id, work_date, minutes_late, extra = {}) => ({
   employee_id, work_date, minutes_late, justified: false,
   full_name: employee_id === ADA ? "Ada Mbarga" : "Bola Njie",
   entity_id: "e1", work_days: null, expected_start_time: null, grace_minutes: null,
+  // Settled by the day's own reconcile: due at half past seven, Douala time.
+  due: "07:30:00", first_clock_in_at: new Date(Date.parse(`${work_date}T06:30:00Z`) + minutes_late * 60000).toISOString(),
   ...extra,
 });
 
-/** Ada was late three times; Bola once. */
+/** Ada was late three times; Bola twice, for more than four hours in all. */
 const LATE_DAYS = [
   lateRow(ADA, "2026-08-10", 25),
   lateRow(ADA, "2026-08-12", 40),
   lateRow(ADA, "2026-08-13", 15),
-  lateRow(BOLA, "2026-08-11", 12),
+  lateRow(BOLA, "2026-08-11", 180),
+  lateRow(BOLA, "2026-08-14", 61),
 ];
 
-function clientFor({ lateDays = LATE_DAYS, onInsert = null, throwOnInsert = false } = {}) {
+function clientFor({ lateDays = LATE_DAYS, onInsert = null, throwOnInsert = false, inserted = true } = {}) {
   const inserts = [];
   return {
     inserts,
@@ -84,7 +95,7 @@ function clientFor({ lateDays = LATE_DAYS, onInsert = null, throwOnInsert = fals
         if (throwOnInsert) throw new Error("hr_query is on fire");
         inserts.push({ sql: s, params });
         if (onInsert) onInsert({ sql: s, params });
-        return { rows: [{ hr_query_id: "q" + inserts.length, status: "OPEN", source: params[7], work_date: params[6] }] };
+        return { rows: [{ hr_query_id: "q" + inserts.length, employee_id: params[0], status: "OPEN", source: params[7], work_date: params[6], inserted }] };
       }
       throw new Error("unhandled sql in weekly fixture: " + s.slice(0, 180));
     },
@@ -92,6 +103,8 @@ function clientFor({ lateDays = LATE_DAYS, onInsert = null, throwOnInsert = fals
 }
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  exemption.exemptAmong.mockResolvedValue(new Map());
   calendar.loadContext.mockResolvedValue({
     policyStart: "08:00",
     policyGrace: 10,
@@ -129,36 +142,38 @@ describe("which week is summarised", () => {
 /* ── The words ─────────────────────────────────────────────────────────────── */
 
 describe("what the employee is asked", () => {
-  it("names the week, the count, the total and the dates", () => {
+  const day = (work_date, clock_in, minutes_late) => ({ work_date, due: "07:30", clock_in, minutes_late });
+
+  it("lists each late day: when they were due, when they clocked in, how late", () => {
     const q = weekly.composeWeekly({
       weekStart: WEEK_START, weekEnd: WEEK_END,
-      lateDays: [{ work_date: "2026-08-10" }, { work_date: "2026-08-12" }],
-      totalMinutes: 65,
+      lateDays: [day("2026-08-10", "07:55", 25), day("2026-08-12", "08:10", 40), day("2026-08-13", "07:31", 1)],
+      totalMinutes: 66,
     });
     expect(q.subject).toBe("Weekly lateness, 10/08/2026 to 16/08/2026");
-    expect(q.body).toContain("late on 2 of your expected working day(s)");
-    expect(q.body).toContain("total of 65 minute(s)");
-    expect(q.body).toContain("10/08/2026, 12/08/2026");
-    expect(q.body).toContain("explain the pattern");
+    expect(q.body).toContain("late on 3 working days");
+    expect(q.body).toContain("66 minutes in all");
+    expect(q.body).toContain("Monday 10/08/2026: due 07:30, clocked in 07:55, 25 minutes late.");
+    expect(q.body).toContain("Wednesday 12/08/2026: due 07:30, clocked in 08:10, 40 minutes late.");
+    expect(q.body).toContain("Thursday 13/08/2026: due 07:30, clocked in 07:31, 1 minute late.");
+    expect(q.body).toContain("explain each day");
     // DIS-01: day-first, and no em dash or arrow in what the person reads.
     expect(`${q.subject}${q.body}`).not.toMatch(/[\u2014\u2192]|\d{4}-\d{2}-\d{2}/);
   });
 
-  it("says it is not a second charge for the same mornings", () => {
-    // Each of those days was already settled and, where a rule charged, already
-    // deducted. A summary that read like a fresh penalty would be one.
+  it("says it takes nothing from anybody's pay", () => {
     const q = weekly.composeWeekly({
-      weekStart: WEEK_START, weekEnd: WEEK_END, lateDays: [{ work_date: "2026-08-10" }], totalMinutes: 25,
+      weekStart: WEEK_START, weekEnd: WEEK_END, lateDays: [day("2026-08-10", "07:55", 25)], totalMinutes: 25,
     });
-    expect(q.body).toContain("not a charge for any one morning");
+    expect(q.body).toContain("takes nothing from your pay");
   });
 
   it("states waived days rather than dropping them in silence", () => {
     const q = weekly.composeWeekly({
       weekStart: WEEK_START, weekEnd: WEEK_END,
-      lateDays: [{ work_date: "2026-08-10" }], totalMinutes: 25, waivedCount: 2,
+      lateDays: [day("2026-08-10", "07:55", 25)], totalMinutes: 25, waivedCount: 2,
     });
-    expect(q.body).toContain("2 further late day(s) that week were waived");
+    expect(q.body).toContain("2 more late days that week were excused");
   });
 });
 
@@ -181,11 +196,61 @@ describe("runWeekly", () => {
     const client = clientFor();
     await weekly.runWeekly(client, { today: MONDAY_AFTER });
     const ada = client.inserts.find((i) => i.params[0] === ADA);
-    // subject, body, severity, due days, issued_by, work_date, source, minutes
+    // subject, body, severity, deadline, issued_by, work_date, source, minutes, details
     expect(ada.params[1]).toBe("Weekly lateness, 10/08/2026 to 16/08/2026");
-    expect(ada.params[2]).toContain("late on 3 of your expected working day(s)");
-    expect(ada.params[2]).toContain("10/08/2026, 12/08/2026, 13/08/2026");
+    expect(ada.params[2]).toContain("late on 3 working days");
     expect(ada.params[8]).toBe(80); // 25 + 40 + 15
+    // The same facts as data, for the screen to show in the reader's language.
+    expect(JSON.parse(ada.params[9])).toEqual({
+      week_start: WEEK_START, week_end: WEEK_END, total_minutes: 80, waived: 0,
+      days: [
+        { work_date: "2026-08-10", due: "07:30", clock_in: "07:55", minutes_late: 25 },
+        { work_date: "2026-08-12", due: "07:30", clock_in: "08:10", minutes_late: 40 },
+        { work_date: "2026-08-13", due: "07:30", clock_in: "07:45", minutes_late: 15 },
+      ],
+    });
+  });
+
+  it("asks nobody below 3 late days and 4 hours", async () => {
+    const client = clientFor({
+      lateDays: [
+        lateRow(ADA, "2026-08-10", 25), lateRow(ADA, "2026-08-12", 40), // two days
+        lateRow(BOLA, "2026-08-11", 240), // exactly four hours is not above four
+      ],
+    });
+    const out = await weekly.runWeekly(client, { today: MONDAY_AFTER });
+    expect(out).toMatchObject({ candidates: 3, queries: 0 });
+    expect(client.inserts).toHaveLength(0);
+  });
+
+  it("never asks somebody exempt", async () => {
+    exemption.exemptAmong.mockResolvedValue(new Map([[ADA, "TOP"]]));
+    const client = clientFor();
+    const out = await weekly.runWeekly(client, { today: MONDAY_AFTER });
+    expect(out.queries).toBe(1);
+    expect(client.inserts.map((i) => i.params[0])).toEqual([BOLA]);
+  });
+
+  it("tells the person by bell and email once, and prepares the warning if it is their third", async () => {
+    await weekly.runWeekly(clientFor(), { today: MONDAY_AFTER });
+    expect(hrQueries.tellEmployee).toHaveBeenCalledTimes(2);
+    expect(hrQueries.tellEmployee).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ employee_id: ADA }), { email: true });
+    expect(prepared.prepareWarning).toHaveBeenCalledWith(expect.anything(), { employeeId: ADA });
+    jest.clearAllMocks();
+    // The same week run again: sharper figures, and nobody asked twice.
+    await weekly.runWeekly(clientFor({ inserted: false }), { today: MONDAY_AFTER });
+    expect(hrQueries.tellEmployee).not.toHaveBeenCalled();
+  });
+
+  it("gives until the end of a working day, not three in the morning", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-08-17T02:00:00Z")); // Monday, 03:00 Douala
+    try {
+      const client = clientFor();
+      await weekly.runWeekly(client, { today: MONDAY_AFTER });
+      expect(client.inserts[0].params[4]).toBe("2026-08-20T16:00:00.000Z"); // Thursday, 17:00 Douala
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("writes severity WARNING and source WEEKLY", async () => {
@@ -226,20 +291,33 @@ describe("runWeekly", () => {
     const client = clientFor({
       lateDays: [
         lateRow(ADA, "2026-08-10", 25),
+        lateRow(ADA, "2026-08-11", 20),
         lateRow(ADA, "2026-08-12", 40, { justified: true }),
+        lateRow(ADA, "2026-08-13", 15),
       ],
     });
     await weekly.runWeekly(client, { today: MONDAY_AFTER });
     const ada = client.inserts.find((i) => i.params[0] === ADA);
-    expect(ada.params[2]).toContain("late on 1 of your expected working day(s)");
-    expect(ada.params[2]).toContain("1 further late day(s) that week were waived");
-    expect(ada.params[8]).toBe(25);
+    expect(ada.params[2]).toContain("late on 3 working days");
+    expect(ada.params[2]).toContain("1 more late day that week was excused");
+    expect(ada.params[8]).toBe(60);
+  });
+
+  it("a waived day does not bring somebody up to three", async () => {
+    const client = clientFor({
+      lateDays: [
+        lateRow(ADA, "2026-08-10", 25), lateRow(ADA, "2026-08-11", 20), lateRow(ADA, "2026-08-12", 40, { justified: true }),
+      ],
+    });
+    expect((await weekly.runWeekly(client, { today: MONDAY_AFTER })).queries).toBe(0);
   });
 
   it("takes expected working days from the CALENDAR, never from the status", async () => {
     // A LATE row on a Sunday. Under a Mon–Fri calendar nobody was expected, so
-    // it is not evidence of lateness and must not raise a query on its own.
-    const client = clientFor({ lateDays: [lateRow(ADA, "2026-08-16", 30)] });
+    // it is not evidence of lateness and is not the third day of anything.
+    const client = clientFor({
+      lateDays: [lateRow(ADA, "2026-08-10", 25), lateRow(ADA, "2026-08-11", 20), lateRow(ADA, "2026-08-16", 30)],
+    });
     const out = await weekly.runWeekly(client, { today: MONDAY_AFTER });
     expect(out.queries).toBe(0);
   });
@@ -249,10 +327,12 @@ describe("runWeekly", () => {
       policyStart: "08:00", policyGrace: 10, weekendDays: [0, 6],
       fallbackTimezone: "Africa/Douala", publicHolidays: [], calendarFor: () => monSat,
     });
-    const client = clientFor({ lateDays: [lateRow(ADA, "2026-08-15", 30)] });
+    const client = clientFor({
+      lateDays: [lateRow(ADA, "2026-08-10", 25), lateRow(ADA, "2026-08-11", 20), lateRow(ADA, "2026-08-15", 30)],
+    });
     const out = await weekly.runWeekly(client, { today: MONDAY_AFTER });
     expect(out.queries).toBe(1);
-    expect(client.inserts[0].params[2]).toContain("15/08/2026");
+    expect(client.inserts[0].params[2]).toContain("Saturday 15/08/2026");
   });
 
   it("drops a holiday even when the day carries a LATE row", async () => {
@@ -262,7 +342,9 @@ describe("runWeekly", () => {
       publicHolidays: [{ holiday_on: "2026-08-12", is_recurring: false }],
       calendarFor: () => ({ ...monFri, inherited: true }),
     });
-    const client = clientFor({ lateDays: [lateRow(ADA, "2026-08-12", 30)] });
+    const client = clientFor({
+      lateDays: [lateRow(ADA, "2026-08-10", 25), lateRow(ADA, "2026-08-11", 20), lateRow(ADA, "2026-08-12", 30)],
+    });
     const out = await weekly.runWeekly(client, { today: MONDAY_AFTER });
     expect(out.queries).toBe(0);
   });
@@ -289,7 +371,7 @@ describe("the daily auto-query is untouched", () => {
     const client = clientFor();
     await weekly.runWeekly(client, { today: MONDAY_AFTER });
     const sql = client.inserts[0].sql;
-    expect(sql).toMatch(/VALUES \(\$1,\$2,\$3,\$4, now\(\) \+ \(\$5 \|\| ' days'\)::interval, \$6, \$7, NULL, NULL, \$8, \$9\)/);
+    expect(sql).toContain("VALUES ($1,$2,$3,$4, $5, $6, $7, NULL, NULL, $8, $9, $10::jsonb)");
   });
 
   it("conflicts on the DEDICATED weekly index, not on the daily one", async () => {
@@ -355,9 +437,12 @@ describe("POST /attendance/weekly-summaries", () => {
     const client = clientFor();
     const { req, res } = reqRes({ week_end: WEEK_END }, client);
     await controller.runWeekly(req, res);
-    const first = client.inserts.map((i) => JSON.stringify(i.params));
+    // All but the deadline, which the conflict clause never writes a second time.
+    const written = (i) => JSON.stringify(i.params.filter((_v, at) => at !== 4));
+    const first = client.inserts.map(written);
     await controller.runWeekly(req, res);
-    const second = client.inserts.slice(2).map((i) => JSON.stringify(i.params));
+    const second = client.inserts.slice(2).map(written);
+    expect(client.inserts[0].sql.split("DO UPDATE SET")[1]).not.toMatch(/\bdue_at\s*=/);
     // Same rows, and the database refuses the duplicate on the weekly index.
     expect(second).toEqual(first);
   });
@@ -478,10 +563,14 @@ describe("the catch-up of missed nights (owner decision, 4 Dec 2026)", () => {
 
   it("settles each missed day oldest first, then yesterday, each on its own connection", async () => {
     jest.useFakeTimers().setSystemTime(new Date("2026-12-04T02:00:00Z")); // Friday, 03:00 Douala
-    jest.spyOn(reconcile, "missingDates").mockResolvedValue(["2026-11-28", "2026-12-01", "2026-12-03"]);
+    jest.spyOn(reconcile, "missingDays").mockResolvedValue([
+      { day: "2026-11-28", employee_ids: ["e1"] }, { day: "2026-12-01", employee_ids: ["e1", "e2"] }, { day: "2026-12-03", employee_ids: ["e2"] },
+    ]);
     const ran = [];
-    jest.spyOn(reconcile, "reconcileDate").mockImplementation(async (_c, { date }) => {
+    const who = [];
+    jest.spyOn(reconcile, "reconcileDate").mockImplementation(async (_c, { date, employeeIds }) => {
       ran.push(date);
+      who.push(employeeIds);
       return RESULT;
     });
     let acquired = 0;
@@ -492,11 +581,14 @@ describe("the catch-up of missed nights (owner decision, 4 Dec 2026)", () => {
     await handler({ data: { tenantMeta: META, env: "live" } });
     // Yesterday (03 Dec) is not run twice: the catch-up leaves it to the main run.
     expect(ran).toEqual(["2026-11-28", "2026-12-01", null]);
+    // Only the people it is missing for (TIM-25): a day others have seen is
+    // not re-priced. Yesterday's own run covers everybody.
+    expect(who).toEqual([["e1"], ["e1", "e2"], undefined]);
     expect(acquired).toBe(5); // look, two missed days, yesterday, weekly step
   });
 
   it("keeps going when one missed day fails", async () => {
-    jest.spyOn(reconcile, "missingDates").mockResolvedValue(["2026-11-28", "2026-11-29"]);
+    jest.spyOn(reconcile, "missingDays").mockResolvedValue([{ day: "2026-11-28", employee_ids: ["e1"] }, { day: "2026-11-29", employee_ids: ["e1"] }]);
     const ran = [];
     jest.spyOn(reconcile, "reconcileDate").mockImplementation(async (_c, { date }) => {
       if (date === "2026-11-28") throw new Error("bad day");
@@ -510,7 +602,7 @@ describe("the catch-up of missed nights (owner decision, 4 Dec 2026)", () => {
   });
 
   it("does not catch up when the job was asked for one date", async () => {
-    const missing = jest.spyOn(reconcile, "missingDates").mockResolvedValue(["2026-11-28"]);
+    const missing = jest.spyOn(reconcile, "missingDays").mockResolvedValue([{ day: "2026-11-28", employee_ids: ["e1"] }]);
     jest.spyOn(reconcile, "reconcileDate").mockResolvedValue(RESULT);
     jest.spyOn(registry, "withTenantConnection").mockImplementation((_m, _e, fn) => fn(clientFor()));
     await handler({ data: { tenantMeta: META, env: "live", date: "2026-11-30" } });

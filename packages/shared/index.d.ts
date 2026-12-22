@@ -2010,7 +2010,7 @@ export declare namespace websiteMessages {
 export declare namespace hrDiscipline {
   type QuerySeverity = "INFO" | "WARNING" | "SERIOUS";
   type SanctionType = "WARNING" | "REPRIMAND" | "SUSPENSION" | "DEMOTION" | "DISMISSAL";
-  type SanctionStatus = "PENDING_APPROVAL" | "ACTIVE" | "LIFTED" | "REJECTED";
+  type SanctionStatus = "PROPOSED" | "PENDING_APPROVAL" | "ACTIVE" | "ENDED" | "LIFTED" | "REJECTED" | "DROPPED";
   type CaseStage =
     | "TO_DECIDE" | "OVERDUE" | "AWAITING_APPROVAL" | "AWAITING_ANSWER"
     | "SANCTIONED" | "LIFTED" | "CLOSED" | "REJECTED";
@@ -2029,18 +2029,37 @@ export declare namespace hrDiscipline {
     reason: string;
     effective_date?: string;
     end_date?: string | null;
+    early_reason?: string | null;
+  };
+  type SanctionIssueInput = Partial<Omit<SanctionCreateInput, "employee_id" | "hr_query_id">>;
+  /** One late day, as a weekly lateness query lists it. */
+  type LateDay = {
+    work_date: string;
+    due: string | null;
+    clock_in: string | null;
+    minutes_late: number;
   };
   const QUERY_SEVERITIES: ReadonlyArray<QuerySeverity>;
   const SANCTION_TYPES: ReadonlyArray<SanctionType>;
   const LEGACY_SANCTION_TYPES: ReadonlyArray<string>;
   const SERIOUS_SANCTION_TYPES: ReadonlyArray<SanctionType>;
   const SANCTION_STATUSES: ReadonlyArray<SanctionStatus>;
+  const VOID_SANCTION_STATUSES: ReadonlyArray<SanctionStatus>;
   const DEFAULT_RESPONSE_HOURS: number;
   const OPEN_STAGES: ReadonlyArray<CaseStage>;
   const CASE_STAGES: ReadonlyArray<CaseStage>;
   const CASE_VIEWS: ReadonlyArray<CaseView>;
   function isSeriousSanction(type: string | null | undefined): boolean;
-  function defaultDueAt(from?: Date): Date;
+  function defaultDueAt(from?: Date, options?: {
+    hours?: number;
+    timeZone?: string;
+    time?: string;
+    isWorkingDay?: (iso: string) => boolean;
+  }): Date;
+  function stillAnswerable(
+    query: { status: string; response?: string | null; due_at?: string | null } | null | undefined,
+    now?: Date,
+  ): boolean;
   function caseStage(input: {
     query?: { status: string; due_at?: string | null } | null;
     sanction?: { status: string } | null;
@@ -2049,11 +2068,15 @@ export declare namespace hrDiscipline {
   const queryCreate: z.ZodType<QueryCreateInput, unknown>;
   const queryUpdate: z.ZodType<Partial<QueryCreateInput>, unknown>;
   const queryRespond: z.ZodType<{ response: string }, unknown>;
-  const queryClose: z.ZodType<{ note?: string | null }, unknown>;
+  const queryClose: z.ZodType<{ note?: string | null; waive_deduction?: boolean }, unknown>;
+  const queryAnswer: z.ZodType<{ response: string; answered_on?: string | null }, unknown>;
   const sanctionCreate: z.ZodType<SanctionCreateInput, unknown>;
   const sanctionUpdate: z.ZodType<Partial<Pick<SanctionCreateInput, "reason" | "effective_date" | "end_date">>, unknown>;
   const sanctionDecide: z.ZodType<{ note?: string | null }, unknown>;
+  const sanctionIssue: z.ZodType<SanctionIssueInput, unknown>;
+  const sanctionDrop: z.ZodType<{ note: string }, unknown>;
   const sanctionRef: z.ZodType<{ hr_sanction_id: string }, unknown>;
+  const latenessExemption: z.ZodType<{ exempt: boolean; note?: string | null }, unknown>;
 }
 
 export type AccessLevel = "none" | "view" | "work" | "approve" | "full";

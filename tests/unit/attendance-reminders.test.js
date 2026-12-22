@@ -120,18 +120,32 @@ describe("automatic clock-out (TIM-03)", () => {
     expect(out.clockOut.autoCloseAt.toISOString()).toBe("2026-12-10T18:00:00.000Z");
   });
 
-  it("waits while somebody has said Still Working", () => {
+  it("waits while somebody has said Still Working, and for half an hour after asking again (TIM-10)", () => {
     const row = { snoozed_until: "2026-12-10T19:00:00Z", last_sent_at: "2026-12-10T17:00:00Z" };
-    expect(decide({ ...base, open, reminderOut: row, now: z("2026-12-10T18:30:00Z") }).clockOut.autoCloseDue).toBe(false);
-    expect(decide({ ...base, open, reminderOut: row, now: z("2026-12-10T19:01:00Z") }).clockOut.autoCloseDue).toBe(true);
+    const at = (t) => decide({ ...base, open, reminderOut: row, now: z(t) }).clockOut;
+    expect(at("2026-12-10T18:30:00Z").autoCloseDue).toBe(false);
+    // The hour is up: they are asked again, not closed in the same minute.
+    expect(at("2026-12-10T19:01:00Z")).toMatchObject({ resendDue: true, autoCloseDue: false });
+    expect(at("2026-12-10T19:29:00Z").autoCloseDue).toBe(false);
+    expect(at("2026-12-10T19:30:00Z").autoCloseDue).toBe(true);
+  });
+
+  it("gives a shift a manager reopened two hours from then, not from an end that has passed (TIM-05)", () => {
+    const again = { ...open, reopened_at: "2026-12-10T18:20:00Z" };
+    expect(decide({ ...base, open: again, now: z("2026-12-10T18:21:00Z") }).clockOut.autoCloseDue).toBe(false);
+    expect(decide({ ...base, open: again, now: z("2026-12-10T20:20:00Z") }).clockOut.autoCloseDue).toBe(true);
   });
 
   describe("the moment it closes at", () => {
     const clockInAt = z("2026-12-10T07:03:00Z");
     const endAt = z("2026-12-10T16:00:00Z");
-    it("is the last activity, never the job's own time", () => {
+    it("is the last activity when that is after the end of the day, never the job's own time", () => {
       const at = closeMoment({ clockInAt, lastActivity: z("2026-12-10T16:40:00Z"), endAt, now: z("2026-12-10T18:02:00Z") });
       expect(at.toISOString()).toBe("2026-12-10T16:40:00.000Z");
+    });
+    it("is never before the end of the day because they worked away from Praxis (TIM-11)", () => {
+      const at = closeMoment({ clockInAt, lastActivity: z("2026-12-10T07:10:00Z"), endAt, now: z("2026-12-10T18:02:00Z") });
+      expect(at.toISOString()).toBe("2026-12-10T16:00:00.000Z");
     });
     it("is the end time when nothing was seen after the clock-in", () => {
       const at = closeMoment({ clockInAt, lastActivity: z("2026-12-10T06:00:00Z"), endAt, now: z("2026-12-10T18:02:00Z") });
@@ -143,6 +157,15 @@ describe("automatic clock-out (TIM-03)", () => {
       expect(closeMoment({ clockInAt, lastActivity: null, endAt: null, now: z("2026-12-10T18:02:00Z") }).toISOString())
         .toBe("2026-12-10T07:03:00.000Z");
     });
+  });
+});
+
+describe("the last activity of somebody with two sign-ins (TIM-38)", () => {
+  it("is the later time, not the later word", () => {
+    const tue = new Date("2026-12-08T16:00:00Z"); // "Tue ..." sorts after "Thu ..."
+    const thu = new Date("2026-12-10T16:20:00Z");
+    expect(reminders.latest([tue, null, thu, undefined])).toEqual(thu);
+    expect(reminders.latest([null])).toBeNull();
   });
 });
 
@@ -165,7 +188,7 @@ describe("the employee's own times", () => {
 
 const NOW = z("2026-12-10T07:00:30Z");
 
-function stubClient({ roster, punches = [], leave = [], rows = [], activity = [] }) {
+function stubClient({ roster, punches = [], leave = [], suspended = [], rows = [], activity = [] }) {
   const log = { reminders: [...rows] };
   return {
     log,
@@ -174,7 +197,8 @@ function stubClient({ roster, punches = [], leave = [], rows = [], activity = []
       if (/^\s*(SAVEPOINT|RELEASE|ROLLBACK)/.test(q)) return { rows: [] };
       if (/FROM employee e\s+JOIN app_user u/.test(q)) return { rows: roster };
       if (/FROM attendance_log\s+WHERE employee_id = ANY/.test(q)) return { rows: punches };
-      if (/FROM leave_request/.test(q)) return { rows: leave };
+      if (/FROM leave_request/.test(q)) return { rows: leave.filter((l) => l.starts_on <= params[0] && l.ends_on >= params[0]) };
+      if (/FROM hr_sanction/.test(q)) return { rows: suspended.map((employee_id) => ({ employee_id })) };
       if (/SELECT \* FROM attendance_reminder/.test(q)) return { rows: log.reminders };
       if (/FROM app_user u\s+WHERE u.user_id = ANY/.test(q)) return { rows: activity };
       if (/DO UPDATE SET snoozed_until/.test(q)) {
@@ -232,6 +256,10 @@ describe("the sweep", () => {
     const push = jest.fn(async () => 1);
     // On approved leave.
     await reminders.sweep(stubClient({ roster: [person()], leave: [{ employee_id: "e1", starts_on: "2026-12-09", ends_on: "2026-12-12" }] }), { now: NOW, push });
+    // On a mission: working, but not here.
+    await reminders.sweep(stubClient({ roster: [person()], leave: [{ employee_id: "e1", kind: "mission", starts_on: "2026-12-10", ends_on: "2026-12-10" }] }), { now: NOW, push });
+    // Suspended (TIM-16): told not to come.
+    await reminders.sweep(stubClient({ roster: [person()], suspended: ["e1"] }), { now: NOW, push });
     // Already clocked in today.
     await reminders.sweep(stubClient({ roster: [person()], punches: [{ attendance_id: "a1", employee_id: "e1", clock_in_at: "2026-12-10T06:50:00Z", clock_out_at: "2026-12-10T06:55:00Z" }] }), { now: NOW, push });
     // A Saturday: 12 Dec 2026.
@@ -264,6 +292,13 @@ describe("the sweep", () => {
     expect(out.auto_closed).toBe(1);
     expect(new Date(punches[0].clock_out_at).toISOString()).toBe("2026-12-10T16:41:00.000Z");
     expect(punches[0].auto_closed_at).toBeTruthy();
+  });
+
+  it("closes at the end of the day somebody who never touched Praxis again", async () => {
+    const punches = [{ attendance_id: "a1", employee_id: "e1", clock_in_at: "2026-12-10T07:03:00Z", clock_out_at: null }];
+    const client = stubClient({ roster: [person()], punches, activity: [{ user_id: "u1", last_seen_at: "2026-12-10T07:04:00Z" }] });
+    await reminders.sweep(client, { now: z("2026-12-10T18:00:20Z"), push: jest.fn() });
+    expect(new Date(punches[0].clock_out_at).toISOString()).toBe("2026-12-10T16:00:00.000Z");
   });
 
   it("does not close a shift whose owner clocked out in the same second", async () => {

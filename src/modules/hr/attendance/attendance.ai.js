@@ -48,10 +48,10 @@ module.exports = {
     {
       key: "update_attendance",
       service: (c, p, actor) => (({ attendance_id, ...patch }) => service.update(c, { id: attendance_id, patch, actor }))(p),
-      schema: validator.schemas.clockOut,
+      schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-14", action: "edit" },
       confirm: true,
-      describe: "Update an attendance log.",
+      describe: "Correct one clock-in by id: its clock-in time, clock-out time or employee. Not one's own.",
     },
     {
       key: "review_held_punch",
@@ -71,11 +71,11 @@ module.exports = {
     },
     {
       key: "reopen_attendance",
-      service: (c, p, actor) => service.reopen(c, { id: p.attendance_id, actor }),
-      schema: z.object({ attendance_id: z.string().guid() }),
+      service: (c, p, actor) => service.reopen(c, { id: p.attendance_id, clock_out_at: p.clock_out_at || null, actor }),
+      schema: validator.schemas.reopen.extend({ attendance_id: z.string().guid() }),
       permission: { module: "MOD-14", action: "edit" },
       confirm: true,
-      describe: "Reopen a closed shift: remove its clock-out so it runs again. For a mistaken clock-out once the employee's own two-minute undo has passed.",
+      describe: "Correct how a shift ended. Give clock_out_at (with its time zone) to record the time it really ended; leave it out to remove the clock-out so a shift of today runs again. A shift of an earlier day needs the time.",
     },
     {
       key: "clock_out_attendance",

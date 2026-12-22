@@ -49,6 +49,12 @@ describe("resolveTapTime", () => {
 });
 
 describe("reviewFor", () => {
+  it("holds a phone a manager blocked, even with the device rule off (TIM-23)", () => {
+    expect(review.reviewFor({ devicePolicy: "off", devicePresented: true, deviceTrusted: false, deviceBlocked: true })).toEqual({
+      reasons: ["device"], held: true, status: "PENDING",
+    });
+  });
+
   it("never holds anything when every policy is off", () => {
     expect(review.reviewFor({ geofenceMode: "off", within: false, devicePolicy: "off" })).toEqual({
       reasons: [], held: false, status: null,

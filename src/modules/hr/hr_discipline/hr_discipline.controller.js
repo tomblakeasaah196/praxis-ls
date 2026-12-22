@@ -11,4 +11,8 @@ module.exports = {
   }),
   summary: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.summary(c)) })),
+  exemption: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.exemption(c, req.params.employeeId)) })),
+  setExemption: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.setExemption(c, { employeeId: req.params.employeeId, data: req.body, actor: req.user || {} })) })),
 };

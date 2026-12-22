@@ -3,10 +3,10 @@
  *
  * An HR query is the formal "explain yourself" letter that precedes a sanction,
  * so it is both a thing managers ask about ("is there an open query on this
- * employee") and a thing they raise in words. `respond` is deliberately absent:
- * a reply is the EMPLOYEE's own statement, made from My HR on their own
- * account, and an assistant writing it on their behalf would put words in a
- * disciplinary record that they never said.
+ * employee") and a thing they raise in words. `respond` and `recordAnswer` are
+ * deliberately absent: a reply is the EMPLOYEE's own statement, and an assistant
+ * writing it, on their behalf or as something HR was told, would put words in a
+ * disciplinary record that nobody may have said.
  */
 "use strict";
 
@@ -44,11 +44,11 @@ module.exports = {
     },
     {
       key: "close_hr_query",
-      service: (c, p, actor) => service.close(c, { id: p.hr_query_id, note: p.note, actor }),
+      service: (c, p, actor) => service.close(c, { id: p.hr_query_id, note: p.note, waive_deduction: p.waive_deduction, actor }),
       schema: validator.schemas.aiClose,
       permission: { module: MOD, action: "edit" },
       confirm: true,
-      describe: "Close an HR query by id with no sanction (for example, the explanation was accepted), with an optional note. To sanction instead, use create_hr_sanction with its hr_query_id, which closes the query.",
+      describe: "Close an HR query by id with no sanction (for example, the explanation was accepted), with an optional note. waive_deduction: true also waives any lateness or absence deduction on the days it is about. To sanction instead, use create_hr_sanction with its hr_query_id, which closes the query.",
     },
   ],
 };
