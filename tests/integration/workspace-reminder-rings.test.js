@@ -136,6 +136,30 @@ d("a minutes-before reminder rings (real Postgres)", () => {
     expect(await rungAt(before(e.start_at, 15), `calendar_event:${e.calendar_event_id}`)).toHaveLength(0);
   });
 
+  it("a task reopened in time rings, and one reopened too late does not", async () => {
+    const stamp = async (id) => (await client.query("SELECT reminder_sent_at FROM workspace_reminder WHERE owner_id = $1 AND is_deleted = false", [id])).rows[0].reminder_sent_at;
+    for (const status of ["DONE", "CANCELLED"]) {
+      const t = await task();
+      const ref = `task:${t.task_id}`;
+      await service.changeStatus(client, ctx, t.task_id, status, "mine");
+      const reopened = await service.changeStatus(client, ctx, t.task_id, "TO_DO", "mine");
+      expect(reopened.reminder_sent_at).toBeNull();
+      expect(await rungAt(before(t.due_at, 61), ref)).toHaveLength(0);
+      expect(await rungAt(before(t.due_at, 60), ref)).toHaveLength(1);
+
+      // The hour before has gone, whether it rang or the task was closed by then.
+      const late = await task({ reminders: [{ reminder_minutes: 60 }, { remind_at: ahead(HOUR).toISOString() }] });
+      await service.changeStatus(client, ctx, late.task_id, status, "mine");
+      await client.query("UPDATE task SET due_at = now() + interval '30 minutes' WHERE task_id = $1", [late.task_id]);
+      await client.query("UPDATE workspace_reminder SET remind_at = now() - interval '30 minutes' WHERE owner_id = $1", [late.task_id]);
+      const rang = await stamp(late.task_id);
+      expect(rang).not.toBeNull();
+      await service.updateTask(client, ctx, late.task_id, { status: "IN_PROGRESS" }); // the form's way in
+      expect(await stamp(late.task_id)).toEqual(rang);
+      expect(await rungAt(ahead(HOUR), `task:${late.task_id}`)).toHaveLength(0);
+    }
+  });
+
   it("one whose moment has gone stays silent, and is armed when the record moves on", async () => {
     const soon = ahead(30 * MINUTE);
     const t = await task({ due_at: soon.toISOString() });

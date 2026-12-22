@@ -944,6 +944,8 @@ async function updateTask(client, ctx, id, input) {
   }
   const rule = ruleOrThrow(input);
   if (rule !== undefined) patch.recurrence_rule = rule;
+  // A repeat put on a saved task makes it the first of a series, as at creation.
+  if (rule && !before.recurrence_series_id) patch.recurrence_series_id = id;
   // The link is settled against the row AS IT STANDS, so a PATCH naming only
   // the stage is checked against the file the task already carries (13920).
   Object.assign(patch, await resolveFileLink(client, input, before));
@@ -986,6 +988,9 @@ async function updateTask(client, ctx, id, input) {
       const seriesPatch = { ...patch };
       delete seriesPatch.due_at;
       await repo.updateSeriesTasks(client, before.recurrence_series_id, seriesPatch, { exclude: id });
+    }
+    if (rule !== undefined && rule !== before.recurrence_rule) {
+      await repo.changeRecurrence(client, "task", id, { rule, seriesId: input.series === "series" ? before.recurrence_series_id : null });
     }
     await emitEvent(client, {
       eventTypeKey: events.TASK_UPDATED, moduleKey: events.MODULE,
@@ -1065,6 +1070,9 @@ async function changeStatus(client, ctx, id, status, audience) {
   // stops a stampless row from being the record's quiet lie.
   if (DONE_STATUSES.has(status)) {
     await repo.settleRemindersForDoneTask(client, id, new Date().toISOString());
+  } else if (DONE_STATUSES.has(before.status)) {
+    // Reopened: it owes the alerts that are still to come, never the past ones.
+    await repo.rearmOwnerReminders(client, "task", id);
   }
   await emitEvent(client, {
     eventTypeKey: events.TASK_STATUS_CHANGED, moduleKey: events.MODULE,
@@ -2205,6 +2213,7 @@ async function updateEvent(client, ctx, id, input) {
   delete patch.remind_at;
   const rule = ruleOrThrow(input);
   if (rule !== undefined) patch.recurrence_rule = rule;
+  if (rule && !before.recurrence_series_id) patch.recurrence_series_id = id;
 
   await repo.updateEvent(client, id, patch);
   if (reminderTouched) {
@@ -2227,6 +2236,9 @@ async function updateEvent(client, ctx, id, input) {
     delete seriesPatch.start_at;
     delete seriesPatch.end_at;
     await repo.updateSeriesEvents(client, before.recurrence_series_id, seriesPatch, { exclude: id });
+  }
+  if (rule !== undefined && rule !== before.recurrence_rule) {
+    await repo.changeRecurrence(client, "calendar_event", id, { rule, seriesId: input.series === "series" ? before.recurrence_series_id : null });
   }
   await emitEvent(client, {
     eventTypeKey: events.EVENT_UPDATED, moduleKey: events.MODULE,

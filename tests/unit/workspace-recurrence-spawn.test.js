@@ -25,10 +25,10 @@ function mockClient({ spawnTasks = [], spawnEvents = [], insertConflict = false,
     query: async (sql, params = []) => {
       statements.push({ sql, params });
       if (/^SELECT value FROM setting/.test(sql)) return { rows: [], rowCount: 0 }; // -> Africa/Douala
-      if (/FROM task\b/.test(sql) && /COALESCE\(recurrence_cursor_at, due_at\)/.test(sql)) {
+      if (/FROM task\b/.test(sql) && /recurrence_cursor_at IS NULL AND due_at <= \$1/.test(sql)) {
         return { rows: spawnTasks };
       }
-      if (/FROM calendar_event\b/.test(sql) && /COALESCE\(recurrence_cursor_at, start_at\)/.test(sql)) {
+      if (/FROM calendar_event\b/.test(sql) && /recurrence_cursor_at IS NULL AND start_at <= \$1/.test(sql)) {
         return { rows: spawnEvents };
       }
       if (/SELECT count\(\*\)::int AS n FROM task/.test(sql)) return { rows: [{ n: seriesCount }] };
@@ -114,7 +114,8 @@ describe("spawnDue — tasks", () => {
     // Nothing was copied for a row that did not materialise…
     expect(writes(c, /INSERT INTO task_subtask/)).toHaveLength(0);
     // …but the cursor still moved, so the row leaves the scan instead of
-    // computing-and-losing the same conflict every minute.
+    // computing-and-losing the same conflict every minute (15721: a row with a
+    // cursor is not read again; tests/integration/workspace-series-scan.test.js).
     const advance = writes(c, /UPDATE task SET recurrence_cursor_at/);
     expect(advance).toHaveLength(1);
     expect(advance[0].params[1]).toBe("2026-10-14T16:00:00.000Z");
