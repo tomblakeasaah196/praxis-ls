@@ -13,7 +13,6 @@
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
-const { hrDiscipline } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 const { bestEffort } = require("../attendance/attendance.best-effort");
@@ -202,4 +201,5 @@ module.exports = {
   recordAnswer,
   close,
   tellEmployee,
+  deadline,
 };

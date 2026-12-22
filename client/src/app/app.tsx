@@ -673,8 +673,12 @@ export function App() {
                           the seen-beat throttle lives here, and the call
                           overlays render here — outside every feature screen,
                           because a call can ring while the user is in
-                          /finance. See features/comms/comms-live.tsx. */}
-                      <CommsLive />
+                          /finance. See features/comms/comms-live.tsx.
+                          All of it floats above an open window and takes its
+                          own press (lib/overlay.ts). */}
+                      <div data-above-windows="" className="contents">
+                        <CommsLive />
+                      </div>
                       <AppShell />
                     </NavTrailProvider>
                   </ShellProvider>

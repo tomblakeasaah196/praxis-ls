@@ -37,8 +37,12 @@ export function OfflineIndicator() {
   if (status !== "unreachable") return null;
 
   return (
-    <div className="fixed inset-x-0 top-0 z-[65] flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+8px)]">
-      <div className="pointer-events-none flex items-center gap-2 rounded-full border bg-popover px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground shadow-m">
+    // A notice, so `data-transient` (lib/overlay.ts), and the pill takes its own
+    // press: let through, it landed outside the open window and closed it, with
+    // what was typed, at the moment nothing could be saved. The strip beside it
+    // lets presses through.
+    <div data-transient="" className="pointer-events-none fixed inset-x-0 top-0 z-[65] flex justify-center px-3 pt-[calc(env(safe-area-inset-top)+8px)]">
+      <div className="pointer-events-auto flex items-center gap-2 rounded-full border bg-popover px-3.5 py-1.5 text-[13px] font-medium text-muted-foreground shadow-m">
         <span
           className={
             probing
@@ -47,7 +51,7 @@ export function OfflineIndicator() {
           }
           aria-hidden
         />
-        {pwa.offlineText || "You're offline — some data may be out of date."}
+        {pwa.offlineText || "You're offline: some data may be out of date."}
         {queued > 0 && (
           <span className="text-[rgb(var(--ok))]">
             · {queued} {queued === 1 ? "change" : "changes"} held, will send
