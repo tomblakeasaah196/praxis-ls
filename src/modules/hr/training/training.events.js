@@ -16,6 +16,7 @@ module.exports = {
   ATTENDEE_LEFT: "training.attendee_left",
   ATTENDANCE_SETTLED: "training.attendance_settled",
   MINUTES_FILED: "training.minutes_filed",
+  NOTE_ADDED: "training.note_added",
   // 10708 — live dictation. Audit-only like join/leave: a chunk lands every
   // ~30 seconds through a whole session, and an event per chunk would drown
   // every other HR notification in the room's microphone activity.
