@@ -333,7 +333,8 @@ Sur chaque document, les dates s'impriment jour en premier, par exemple `27/07/2
 2. Choisissez le **Document**.
 3. Laissez **Entity** (« Entité ») sur **All entities (default)** (« Toutes les entités (défaut) ») pour le
    modifier pour toutes les sociétés, ou choisissez une société.
-4. Modifiez ce dont vous avez besoin. L'aperçu suit chaque modification.
+4. Modifiez ce dont vous avez besoin. L'aperçu montre les pages telles qu'elles s'impriment et suit chaque
+   modification.
 5. Appuyez sur **Save** (« Enregistrer »). Le bouton affiche alors **Saved** (« Enregistré »).
 
 **Generate PDF** (« Générer le PDF ») télécharge l'aperçu en PDF pour que vous le vérifiiez sur papier. Il

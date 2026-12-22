@@ -234,7 +234,7 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
 |---|---|
 | **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. |
-| **Preview** (« Aperçu ») | Le document que reçoit le client, dans la langue du devis. |
+| **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. |
 
 ### Chiffrer la feuille de calcul {#sales-quotations-price needs="MOD-27 edit"}
 
@@ -278,8 +278,9 @@ Une modification faite après l'approbation retire l'approbation : renvoyez-le p
 
 1. Appuyez sur **Send** (« Envoyer »). L'objet nomme le devis et la société ; le devis reçoit son numéro à ce
    moment.
-2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit le PDF et un lien pour
-   l'accepter ou le refuser.
+2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit un e-mail avec votre message,
+   l'objet du devis, son total et sa durée de validité, le PDF et un bouton pour le consulter et y
+   répondre. Il part avec votre signature d'e-mail.
 
 En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 

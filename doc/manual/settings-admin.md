@@ -308,7 +308,7 @@ Dates on every document print day first, such as `27/07/2026`.
 1. Open [Settings & Admin · Document Templates](/settings/document-templates).
 2. Pick the **Document**.
 3. Leave **Entity** on **All entities (default)** to change it for every company, or pick one company.
-4. Change what you need. The preview follows each change.
+4. Change what you need. The preview shows the pages that print, and follows each change.
 5. Press **Save**. The button then reads **Saved**.
 
 **Generate PDF** downloads the preview as a PDF so you can check it on paper. It keeps nothing.

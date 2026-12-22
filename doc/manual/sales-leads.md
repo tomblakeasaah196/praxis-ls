@@ -217,7 +217,7 @@ type, it is approved, and then it goes to the client with a link they answer on.
 |---|---|
 | **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. |
-| **Preview** | The document the client receives, in the quotation's language. |
+| **Preview** | The pages the client receives, as they print, in the quotation's language. |
 
 ### Price the Worksheet {#sales-quotations-price needs="MOD-27 edit"}
 
@@ -254,8 +254,9 @@ A change made after approval takes the approval away: send it for approval again
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
 
 1. Press **Send**. The subject names the quotation and the company; the quotation gets its number now.
-2. Check the recipients and the message, then send. The client gets the PDF and a link to accept or
-   decline it.
+2. Check the recipients and the message, then send. The client gets an email with your message, what the
+   quotation is for, its total and how long it holds, the PDF, and a button to read and answer it. It
+   leaves with your mail signature.
 
 In TEST, nothing is emailed and no client link is made.
 
