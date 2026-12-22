@@ -531,7 +531,8 @@ async function findTask(client, id) {
  * caller set it directly would desynchronise it from `reminder_minutes`. The
  * service computes it and passes `rearm` when it changes. `recurrence_cursor_at`
  * is excluded for the same reason — it is the sweep's bookkeeping and is written
- * only by `advanceTaskCursor`/`endTaskRecurrence`, never by a PATCH.
+ * only by `advanceTaskCursor`, `endTaskRecurrence` and `changeRecurrence`, never
+ * by a PATCH.
  */
 async function updateTask(client, id, patch) {
   const sets = [];
@@ -1386,14 +1387,15 @@ async function addReminder(client, reminder) {
  * it stands now. The only writer of a relative row's `remind_at`: a create, an
  * edit, a move and a new occurrence all end here (see reminder-time.js).
  *
- * A relative row whose moment has gone is left silent until the record moves.
- * One at a chosen time stays where it is, and is armed again only while that
+ * A relative row whose moment has gone is left silent until the record moves,
+ * and one already stamped keeps its stamp: a task reopened after its reminder
+ * rang still says that it rang. One at a chosen time stays where it is, and is armed again only while that
  * time is still ahead, so moving a task does not ring last week's reminder.
  * Returns how many rows it looked at.
  */
 async function armReminders(client, ownerType, ownerId, { now = new Date(), late = false } = {}) {
   const { rows } = await client.query(
-    `SELECT workspace_reminder_id, reminder_minutes, remind_at
+    `SELECT workspace_reminder_id, reminder_minutes, remind_at, reminder_sent_at
        FROM workspace_reminder
       WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false
         AND (scope = 'this' OR reminder_minutes IS NULL)`,
@@ -1414,6 +1416,7 @@ async function armReminders(client, ownerType, ownerId, { now = new Date(), late
     const remindAt = fixed
       ? r.remind_at
       : ringAt({ at: owner.at, allDay: owner.all_day, minutes: r.reminder_minutes, timeZone, now, late });
+    if (!remindAt && r.reminder_sent_at) continue;
     await client.query(
       `UPDATE workspace_reminder
           SET remind_at = $2, reminder_sent_at = NULL, updated_at = now()
@@ -1515,6 +1518,28 @@ async function markReminderSent(client, id, nowIso) {
   );
 }
 
+/**
+ * Put away the due reminders of records that are deleted, done or cancelled.
+ *
+ * The two reads above skip them, but an unstamped row stays in the partial index
+ * and is read again every minute for good. One statement at the head of the sweep
+ * covers every way a record can go, so no delete path has to remember it. Only
+ * rows already due: one still ahead must ring if its record comes back in time.
+ */
+async function settleClosedReminders(client, nowIso) {
+  await client.query(
+    `UPDATE workspace_reminder r
+        SET reminder_sent_at = $1, updated_at = now()
+      WHERE r.is_deleted = false AND r.reminder_sent_at IS NULL AND r.remind_at <= $1
+        AND NOT EXISTS (SELECT 1 FROM task t
+              WHERE r.owner_type = 'task' AND t.task_id = r.owner_id
+                AND t.is_deleted = false AND t.status NOT IN ('DONE','CANCELLED'))
+        AND NOT EXISTS (SELECT 1 FROM calendar_event e
+              WHERE r.owner_type = 'calendar_event' AND e.calendar_event_id = r.owner_id AND e.is_deleted = false)`,
+    [nowIso],
+  );
+}
+
 /** Stamp every armed reminder of a now-DONE owner — completion quiets the rest. */
 async function settleRemindersForDoneTask(client, ownerId, nowIso) {
   await client.query(
@@ -1527,7 +1552,8 @@ async function settleRemindersForDoneTask(client, ownerId, nowIso) {
 }
 
 /**
- * A record's date moved: its reminders move with it and ring again.
+ * A record's date moved, or it was reopened: its reminders follow its date and
+ * ring again, those whose moment is still ahead.
  *
  * Applied to the whole set, not one row: a stamp that refers to a date that no
  * longer exists is precisely the alarm-clock-for-a-date-that-is-no-longer-
@@ -1594,10 +1620,14 @@ async function syncParentReminderColumns(client, ownerType, ownerId) {
 /**
  * Recurring rows whose next occurrence is due to be materialised.
  *
- * The predicate is `COALESCE(recurrence_cursor_at, due_at) <= now()` — a row
- * that has never spawned anchors on its own due date, and one that has anchors
- * on the occurrence it created. That single expression is the whole state
- * machine; there is no "pending/running/done" column to get out of step.
+ * A row creates ONE occurrence, when its own date comes, and that one carries
+ * the series on: `recurrence_cursor_at IS NULL` is "has not yet". So the scan
+ * holds the newest row of each series and never its past (15721).
+ *
+ * Until 15721 a row came back when the occurrence it had created fell due. It
+ * computed that same date again, lost the insert and stayed: every past row of
+ * every series was scanned each minute for good, oldest first, and the first 200
+ * of them left no room for a series that really was due.
  *
  * DELIBERATELY NOT FILTERED ON STATUS OR ON `reminder_sent_at`. A recurring
  * filing that the accountant completes on the 10th still has to produce next
@@ -1612,9 +1642,9 @@ async function listSpawnDueTasks(client, nowIso, limit) {
             parent_task_id, entity_type, entity_id, is_personal, scope_id,
             recurrence_rule, recurrence_series_id
        FROM task
-      WHERE recurrence_rule IS NOT NULL AND is_deleted = false AND due_at IS NOT NULL
-        AND COALESCE(recurrence_cursor_at, due_at) <= $1
-      ORDER BY COALESCE(recurrence_cursor_at, due_at)
+      WHERE recurrence_rule IS NOT NULL AND is_deleted = false
+        AND recurrence_cursor_at IS NULL AND due_at <= $1
+      ORDER BY due_at
       LIMIT $2`,
     [nowIso, limit],
   );
@@ -1628,8 +1658,8 @@ async function listSpawnDueEvents(client, nowIso, limit) {
             recurrence_rule, recurrence_series_id
        FROM calendar_event
       WHERE recurrence_rule IS NOT NULL AND is_deleted = false
-        AND COALESCE(recurrence_cursor_at, start_at) <= $1
-      ORDER BY COALESCE(recurrence_cursor_at, start_at)
+        AND recurrence_cursor_at IS NULL AND start_at <= $1
+      ORDER BY start_at
       LIMIT $2`,
     [nowIso, limit],
   );
@@ -1744,7 +1774,7 @@ async function copyParticipants(client, fromEventId, toEventId) {
 
 /**
  * Record that this row has materialised `cursor`, so it leaves the spawn scan
- * until that instant arrives.
+ * for good.
  *
  * Called whether or not the insert won the race. A row that lost and did not
  * advance would match the scan again next minute, forever, computing the same
@@ -1780,6 +1810,36 @@ async function endEventRecurrence(client, id) {
   await client.query(
     "UPDATE calendar_event SET recurrence_rule = NULL, recurrence_cursor_at = NULL, updated_at = now()\n     WHERE calendar_event_id = $1",
     [id],
+  );
+}
+
+/**
+ * A repeat was set, changed or stopped on one row.
+ *
+ * With `seriesId` (this and future occurrences) the rule also reaches the row
+ * the next occurrence will be made from, even one finished early: that row is the
+ * series' future, not its history, and `updateSeriesTasks` leaves finished rows
+ * alone. The edited row then starts again from its own date, unless such a row
+ * already carries the series on, because then two would.
+ */
+async function changeRecurrence(client, ownerType, id, { rule, seriesId = null }) {
+  const table = ownerType === "task" ? "task" : "calendar_event";
+  const idColumn = ownerType === "task" ? "task_id" : "calendar_event_id";
+  if (seriesId) {
+    await client.query(
+      `UPDATE ${table} SET recurrence_rule = $1, updated_at = now()
+        WHERE recurrence_series_id = $2 AND ${idColumn} <> $3
+          AND is_deleted = false AND recurrence_cursor_at IS NULL`,
+      [rule, seriesId, id],
+    );
+  }
+  await client.query(
+    `UPDATE ${table} SET recurrence_cursor_at = NULL
+      WHERE ${idColumn} = $1 AND NOT EXISTS (
+        SELECT 1 FROM ${table} o
+         WHERE o.recurrence_series_id = $2 AND o.${idColumn} <> $1
+           AND o.is_deleted = false AND o.recurrence_rule IS NOT NULL AND o.recurrence_cursor_at IS NULL)`,
+    [id, seriesId],
   );
 }
 
@@ -2413,10 +2473,10 @@ module.exports = {
   listParticipants, insertParticipant, respondParticipant, removeParticipant,
   dueTaskReminders, dueEventReminders, markReminderSent,
   listReminders, insertReminder, addReminder, armReminders, replaceReminders, deleteReminder,
-  listReminderTemplates, materialiseReminders, settleRemindersForDoneTask,
+  listReminderTemplates, materialiseReminders, settleRemindersForDoneTask, settleClosedReminders,
   rearmOwnerReminders, syncParentReminderColumns,
   listSpawnDueTasks, listSpawnDueEvents, countSeriesTasks, countSeriesEvents,
   insertSpawnedTask, insertSpawnedEvent, copySubtasks, copyParticipants,
-  advanceTaskCursor, advanceEventCursor, endTaskRecurrence, endEventRecurrence,
+  advanceTaskCursor, advanceEventCursor, endTaskRecurrence, endEventRecurrence, changeRecurrence,
   updateSeriesTasks, updateSeriesEvents,
 };

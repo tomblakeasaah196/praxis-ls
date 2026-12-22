@@ -9,6 +9,10 @@ const { ringAt } = require("../../src/modules/dashboard/workspace/reminder-time"
 const tenantSql = (file) => fs.readFileSync(path.join(__dirname, "../../migrations/tenant", file), "utf8");
 const migration = tenantSql("13890_workspace_reminder_many.sql");
 const ringTimes = tenantSql("15720_reminder_ring_times.sql");
+const seriesScan = tenantSql("15721_series_scan_leaves_the_past.sql");
+/** The way back a migration documents, as statements. */
+const downOf = (sql) => sql.slice(sql.indexOf("-- DOWN")).split("\n").slice(1)
+  .map((l) => l.replace(/^--\s?/, "")).filter((l) => !/^=+$/.test(l.trim())).join("\n");
 const describeDb = process.env.DATABASE_URL ? describe : describe.skip;
 
 // Run the real migration in a disposable schema, never against tenant tables.
@@ -234,14 +238,64 @@ describeDb("15720 ring times for reminders already saved (Postgres)", () => {
     const one = await saved("task", { due_at: at });
     const series = await saved("task", { due_at: at }, { scope: "series" });
     await client.query(ringTimes);
-    const down = ringTimes.slice(ringTimes.indexOf("-- DOWN")).split("\n").slice(1)
-      .map((l) => l.replace(/^--\s?/, "")).filter((l) => !/^=+$/.test(l.trim())).join("\n");
-    await client.query(down);
+    await client.query(downOf(ringTimes));
     expect(await armedAt(one)).toEqual([null]);
     const { rows } = await client.query("SELECT scope, remind_at FROM workspace_reminder WHERE owner_id = $1 AND is_deleted = false", [series]);
     expect(rows).toEqual([{ scope: "series", remind_at: null }]);
     await expect(client.query(
       "INSERT INTO workspace_reminder (owner_type, owner_id, reminder_minutes, remind_at, ordinal) VALUES ('task', gen_random_uuid(), 60, now(), 1)",
     )).rejects.toMatchObject({ code: "23514" });
+  });
+});
+
+/**
+ * 15721 changes what the spawn scan reads. It runs here in a schema with no
+ * reminder table at all: a file that touched a reminder could not even finish.
+ */
+describeDb("15721 the past leaves the series scan (Postgres)", () => {
+  let client;
+  beforeAll(async () => {
+    const { Client } = require("pg");
+    client = new Client({ connectionString: process.env.DATABASE_URL });
+    await client.connect();
+  });
+  afterAll(async () => { if (client) await client.end(); });
+
+  test("new indexes for old, a series id for a repeat without one, twice over and back", async () => {
+    await client.query("BEGIN");
+    try {
+      const schema = `series_test_${randomUUID().replace(/-/g, "")}`;
+      await client.query(`CREATE SCHEMA ${schema}`);
+      await client.query(`SET LOCAL search_path = ${schema}, public`);
+      await client.query(`
+        CREATE TABLE task (task_id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, due_at timestamptz,
+          recurrence_rule text, recurrence_series_id uuid, recurrence_cursor_at timestamptz, is_deleted boolean DEFAULT false);
+        CREATE TABLE calendar_event (calendar_event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text, start_at timestamptz,
+          recurrence_rule text, recurrence_series_id uuid, recurrence_cursor_at timestamptz, is_deleted boolean DEFAULT false);
+        ${downOf(seriesScan)}
+      `);
+      const indexes = async () => (await client.query("SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND indexname NOT LIKE '%pkey' ORDER BY 1", [schema])).rows.map((r) => r.indexname);
+      const old = await indexes();
+      expect(old).toEqual(["idx_calendar_event_recurrence_due", "idx_task_recurrence_due"]);
+      const series = randomUUID();
+      for (const table of ["task", "calendar_event"]) {
+        await client.query(
+          `INSERT INTO ${table} (title, recurrence_rule, recurrence_series_id) VALUES ('edited', 'FREQ=DAILY', NULL), ('created', 'FREQ=DAILY', $1), ('once', NULL, NULL)`,
+          [series],
+        );
+      }
+      for (let run = 1; run <= 2; run += 1) {
+        await client.query(seriesScan);
+        expect(await indexes()).toEqual(["idx_calendar_event_series_to_spawn", "idx_task_series_to_spawn"]);
+        for (const table of ["task", "calendar_event"]) {
+          const { rows } = await client.query(`SELECT title, recurrence_series_id AS series, ${table}_id AS id FROM ${table} ORDER BY title`);
+          expect(rows.map((r) => [r.title, r.series])).toEqual([["created", series], ["edited", rows[1].id], ["once", null]]);
+        }
+      }
+      await client.query(downOf(seriesScan));
+      expect(await indexes()).toEqual(old);
+    } finally {
+      await client.query("ROLLBACK");
+    }
   });
 });

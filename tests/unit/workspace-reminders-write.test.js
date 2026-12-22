@@ -241,6 +241,36 @@ describe("writeReminders — replacing, not stacking", () => {
     expect(rung(c)).toEqual([["wr", null]]);
   });
 
+  it("one that rang keeps its stamp when its moment has gone, and rings again when it is ahead", async () => {
+    const row = { workspace_reminder_id: "wr", reminder_minutes: 60, remind_at: inHours(-1), reminder_sent_at: inHours(-1) };
+    const gone = recordWith({ owner: { at: inHours(0.5), all_day: false }, rows: [row] });
+    await repo.rearmOwnerReminders(gone, "task", "t1");
+    expect(rung(gone)).toEqual([]);
+    const at = inHours(5);
+    const again = recordWith({ owner: { at, all_day: false }, rows: [row] });
+    await repo.rearmOwnerReminders(again, "task", "t1");
+    expect(rung(again)).toEqual([["wr", new Date(at.getTime() - HOUR).toISOString()]]);
+  });
+
+  it("reopening a finished or cancelled task looks at its reminders again; other moves do not", async () => {
+    const reads = async (from, to) => {
+      const c = recordWith({ owner: { at: inHours(5), all_day: false }, rows: [{ workspace_reminder_id: "wr", reminder_minutes: 60, remind_at: inHours(4), reminder_sent_at: inHours(-1) }] });
+      const { query } = c;
+      c.query = async (sql, params) => {
+        const out = await query(sql, params);
+        return /SELECT t\.\*[\s\S]*FROM task t[\s\S]*WHERE t\.task_id = \$1/.test(sql)
+          ? { rows: [{ task_id: "t1", title: "T", status: from, created_by: "u1", assigned_to: "u1" }] } : out;
+      };
+      await service.changeStatus(c, { user: { user_id: "u1" }, permission_scope: "all", audience: "mine" }, "t1", to, "mine");
+      return rung(c).length;
+    };
+    expect(await reads("DONE", "TO_DO")).toBe(1);
+    expect(await reads("CANCELLED", "IN_PROGRESS")).toBe(1);
+    expect(await reads("TO_DO", "IN_PROGRESS")).toBe(0);
+    expect(await reads("TO_DO", "DONE")).toBe(0);
+    expect(await reads("DONE", "CANCELLED")).toBe(0);
+  });
+
   it("the 13810 pair is still honoured as one row, so the older client still arms", async () => {
     const c = mockClient();
     await service.writeReminders(c, {

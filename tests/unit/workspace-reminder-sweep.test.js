@@ -234,12 +234,23 @@ describe("workspace-reminder sweep — the reads it makes", () => {
   it("passes the sweep instant and a bound to both reads", async () => {
     const c = mockClient();
     await sweep(c, { notify: mockNotify().fn, timeZone: "UTC", now: NOW, limit: 25 });
-    const reads = c.statements.filter((s) => /reminder_sent_at IS NULL/.test(s.sql));
+    const reads = c.statements.filter((s) => /^\s*SELECT\b[\s\S]*reminder_sent_at IS NULL/.test(s.sql));
     expect(reads).toHaveLength(2);
     for (const r of reads) {
       expect(r.params[0]).toBe(NOW.toISOString());
       expect(r.params[1]).toBe(25);
     }
+  });
+
+  it("puts away the due reminders of closed records before it reads, for tasks and events", async () => {
+    const c = mockClient({ dueTasks: [task()] });
+    await sweep(c, { notify: mockNotify().fn, timeZone: "UTC", now: NOW });
+    const [first] = c.statements;
+    expect(first.sql).toMatch(/^UPDATE workspace_reminder/);
+    expect(first.sql).toMatch(/r\.remind_at <= \$1/); // never one still ahead
+    expect(first.sql).toMatch(/t\.is_deleted = false AND t\.status NOT IN \('DONE','CANCELLED'\)/);
+    expect(first.sql).toMatch(/e\.is_deleted = false/);
+    expect(first.params).toEqual([NOW.toISOString()]);
   });
 
   it("does nothing at all when nothing is due", async () => {
@@ -248,7 +259,8 @@ describe("workspace-reminder sweep — the reads it makes", () => {
     const out = await sweep(c, { notify: fn, timeZone: "UTC", now: NOW });
     expect(sent).toHaveLength(0);
     expect(out).toEqual({ tasks: 0, events: 0, failures: 0 });
-    expect(c.statements.filter((s) => /^\s*UPDATE\b/.test(s.sql))).toHaveLength(0);
+    // Only the tidy-up, which finds nothing: no row is stamped by id.
+    expect(c.statements.filter((s) => /^\s*UPDATE\b/.test(s.sql) && !/NOT EXISTS/.test(s.sql))).toHaveLength(0);
   });
 });
 

@@ -21,7 +21,8 @@
  * "15 minutes before" is a row like any other: `tasks.repo.armReminders` works
  * out its `remind_at` from the task or event whenever either is written
  * (reminder-time.js). After an outage, one whose task fell due or whose event
- * ended more than an hour ago is put away without ringing.
+ * ended more than an hour ago is put away without ringing. One whose record was
+ * deleted, done or cancelled is put away first, so it is never read again.
  *
  * ── WHY A FAILED DELIVERY STILL STAMPS THE ROW ─────────────────────────────
  *
@@ -117,6 +118,7 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
   let eventsFired = 0;
   let failures = 0;
 
+  await repo.settleClosedReminders(client, nowIso);
   for (const row of await repo.dueTaskReminders(client, nowIso, limit)) {
     if (isOver({ minutes: row.reminder_minutes, end: row.due_at, now })) {
       await repo.markReminderSent(client, row.workspace_reminder_id, nowIso);
