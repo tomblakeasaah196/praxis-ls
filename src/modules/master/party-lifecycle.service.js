@@ -329,7 +329,7 @@ async function cloneFromOrigin(c, { kind, targetId, sections = [], actor = {} })
  * Who completes a client's legal details before it is invoiced: the people who
  * may raise a final invoice (MOD-51 `create`) and may edit the client record
  * (MOD-03 `edit`). Asked by what a person MAY DO, never by a role's code: a
- * tenant names its own Finance roles (SmartLS uses ACCT and FINCON), and the
+ * tenant names its own Finance roles (ACCT and FINCON at one company), and the
  * list of codes this used to hold found nobody there (E2E-44). When nobody
  * holds both, whoever may invoice: they are the ones the missing NIU stops.
  */

@@ -201,7 +201,7 @@ async function roleRecipients(client, roleId) {
 /**
  * Active holders of any of these role CODES, oldest login first: only for a role
  * the product itself defines (CEO), never for a department. A tenant names its
- * own Finance and Sales roles (SmartLS uses ACCT and FINCON), so a list of codes
+ * own Finance and Sales roles (ACCT and FINCON at one company), so a list of codes
  * for those finds nobody; ask `recipientsWithPermission` who may do the work
  * (E2E-44). Read in the live schema, as `roleRecipients` above.
  */
