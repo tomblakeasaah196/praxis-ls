@@ -57,6 +57,7 @@ const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const hrDiscipline = require("./schemas/hr-discipline");
+const employeeLeaving = require("./schemas/employee-leaving");
 const help = require("./schemas/help");
 const featureSurvey = require("./schemas/feature-survey");
 const branding = require("./schemas/branding");
@@ -270,6 +271,10 @@ exports.transitionActions = transitionActions;
 // the CEO, the default answer deadline and the case stage. Shared because the
 // Discipline tab says "needs approval" on exactly the sanctions the API holds.
 exports.hrDiscipline = hrDiscipline;
+// End Employment (22/12/2026): the reasons the dialog offers and what it sends.
+// Shared because Discipline opens the dialog on a reason by link, and the page
+// prints the stored code back in words.
+exports.employeeLeaving = employeeLeaving;
 // Access levels (4 Dec 2026, tracker I-01): No Access, View, Work, Approve,
 // Full, as named sets of the nine permission ticks. Shared because the API
 // writes a level and the role screen reads a grant back as one: two copies of

@@ -1,7 +1,7 @@
 /** Employee master (MOD-02) Zod validators — full column coverage. */
 "use strict";
 const { z } = require("zod");
-const { workSchedule } = require("@praxis/shared");
+const { workSchedule, employeeLeaving } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 // Cameroon/OHADA employment categories (soft enum: unknown strings still allowed
@@ -250,8 +250,13 @@ const papersSend = z.object({
   expires_on: z.preprocess(blank, isoDay.optional().nullable()),
 }).strict();
 
+// End Employment: the dialog's own schema (@praxis/shared employeeLeaving).
+const endEmployment = employeeLeaving.endEmployment;
+const aiEndEmployment = endEmployment.extend({ employee_id: z.string().guid() });
+const aiEmployeeRef = z.object({ employee_id: z.string().guid() }).strict();
+
 const schemas = {
-  create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive,
+  create, update, setActive, setStatus, updateMine, aiUpdate, aiSetActive, endEmployment, aiEndEmployment, aiEmployeeRef,
   document: documentBody, allowance: allowanceBody, allowancePatch,
   importUpload, importCommit, papersSettings, papersRequest, papersReview, papersSend,
 };
@@ -263,7 +268,7 @@ const mw = (k) => (req, _res, next) => {
 };
 module.exports = {
   create: mw("create"), update: mw("update"), setActive: mw("setActive"),
-  setStatus: mw("setStatus"), updateMine: mw("updateMine"),
+  setStatus: mw("setStatus"), endEmployment: mw("endEmployment"), updateMine: mw("updateMine"),
   document: mw("document"), allowance: mw("allowance"), allowancePatch: mw("allowancePatch"),
   importUpload: mw("importUpload"), importCommit: mw("importCommit"),
   papersSettings: mw("papersSettings"), papersRequest: mw("papersRequest"), papersReview: mw("papersReview"),

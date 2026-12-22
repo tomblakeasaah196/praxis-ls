@@ -20,12 +20,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 |---|---|---|
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 18× |
 | `BAD_STATE` | `BAD_STATUS` | 43× |
-| `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
+| `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 4× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (981)
+## All codes (986)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -62,6 +62,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_INSTANTIATED` | 409 | 1× | — |
 | `ALREADY_IN_TEAM` | 409 | 1× | — |
 | `ALREADY_IN_TRASH` | 409 | 1× | — |
+| `ALREADY_LEFT` | 422 | 2× | — |
 | `ALREADY_MATCHED` | 409 | 2× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
 | `ALREADY_ON_VACANCY` | 409 | 2× | — |
@@ -180,6 +181,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
 | `BASE_CURRENCY_LOCKED` | 409 | 1× | — |
 | `BEFORE_BOOKS` | — | 1× | — |
+| `BEFORE_START_DATE` | 422 | 1× | — |
 | `BRANDING_READ_SLOW` | 500 | 1× | — |
 | `BREACHED_PASSWORD` | 422 | 1× | — |
 | `BUDGET_EXHAUSTED` | 422 | 1× | — |
@@ -287,8 +289,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMAIL_SEND_FAILED` | 502 | 3× | — |
 | `EMAIL_TAKEN` | 409 | 2× | — |
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
-| `EMPLOYEE_NOT_FOUND` | 404, 422 | 3× | `NOT_FOUND` |
+| `EMPLOYEE_LEFT` | 422 | 1× | — |
+| `EMPLOYEE_NOT_FOUND` | 404, 422 | 4× | `NOT_FOUND` |
 | `EMPLOYEE_REQUIRED` | 422 | 2× | — |
+| `EMPLOYEE_SUSPENDED` | 422 | 1× | — |
 | `EMPLOYEE_TERMINATED` | 409 | 2× | — |
 | `EMPTY_ARTICLE` | 422 | 1× | — |
 | `EMPTY_AUDIO` | 422 | 4× | — |
@@ -426,7 +430,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `KPI_NOT_PARTITIONED` | 500 | 2× | — |
 | `KPI_NOT_READABLE` | — | 1× | — |
 | `LAST_ADMIN` | 409 | 1× | — |
-| `LAST_CEO` | 409 | 3× | — |
+| `LAST_CEO` | 409 | 4× | — |
 | `LAST_HOST` | — | 1× | — |
 | `LAST_ROOT_ADMIN` | 409 | 2× | — |
 | `LATER_RATE_SET` | — | 1× | — |
@@ -526,7 +530,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 965× | — |
+| `NOT_FOUND` | 404, 422 | 968× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -673,6 +677,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_RETIRED` | 422 | 2× | — |
 | `OVER_SPENT` | — | 1× | — |
 | `OWNER_NOT_ACTIVE` | — | 1× | — |
+| `OWN_EMPLOYMENT` | 422 | 1× | — |
 | `OWN_ROLE` | — | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
@@ -725,7 +730,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRIMARY_HOST` | — | 1× | — |
 | `PRINT_CODE_EXHAUSTED` | 500 | 1× | — |
 | `PRIVILEGED_ROLE` | 403 | 1× | — |
-| `PRIVILEGED_TARGET` | 403 | 3× | — |
+| `PRIVILEGED_TARGET` | 403 | 4× | — |
 | `PROCEDURE_HAS_TEXT` | — | 1× | — |
 | `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
 | `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |

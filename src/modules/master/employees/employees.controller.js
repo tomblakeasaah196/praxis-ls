@@ -4,6 +4,7 @@
  *  HTTP-only — internal callers (payroll roster) use the service and see real pay. */
 "use strict";
 const service = require("./employees.service");
+const lifecycle = require("./employees.lifecycle");
 const importer = require("./employees.import.service");
 const { COLUMN } = require("./employees.import.rules");
 const { exportFilename } = require("../../../services/spreadsheet");
@@ -142,6 +143,18 @@ module.exports = {
   setStatus: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, ...req.body, actor: actor(req) })),
   })),
+  /* ── End Employment (15640) ────────────────────────────────────────────── */
+  leavingPreview: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => lifecycle.preview(c, { id: req.params.id, actor: actor(req) })),
+  })),
+  endEmployment: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => lifecycle.endEmployment(c, { id: req.params.id, data: req.body, actor: actor(req) }));
+    res.json({ data: { ...out, employee: await maskForUserVia(req.identityDb, req.user, out.employee) } });
+  }),
+  cancelDeparture: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => lifecycle.cancelDeparture(c, { id: req.params.id, actor: actor(req) }));
+    res.json({ data: await maskForUserVia(req.identityDb, req.user, row) });
+  }),
   remove: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.remove(c, { id: req.params.id, actor: actor(req) })) })),
 
   /* ── Staff file (12764) ────────────────────────────────────────────────── */

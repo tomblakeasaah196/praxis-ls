@@ -518,7 +518,75 @@ async function accountsFor(client, employeeId) {
   return rows;
 }
 
+/* ── The first day, the last one and the suspended days (15640) ─────────────*/
+
+/** Suspended from this day. A second Suspend while one runs changes nothing. */
+async function openSuspension(client, { employeeId, startsOn }) {
+  const { rows } = await client.query(
+    `INSERT INTO employee_suspension (employee_id, starts_on) VALUES ($1, $2::date)
+     ON CONFLICT (employee_id) WHERE ends_on IS NULL DO NOTHING RETURNING *`,
+    [employeeId, startsOn],
+  );
+  return rows[0] || null;
+}
+
+/** The last day off. A suspension that ends before it began covered no day, so it goes. */
+async function closeSuspension(client, { employeeId, endsOn }) {
+  await client.query(
+    "DELETE FROM employee_suspension WHERE employee_id = $1 AND ends_on IS NULL AND starts_on > $2::date",
+    [employeeId, endsOn],
+  );
+  const { rows } = await client.query(
+    "UPDATE employee_suspension SET ends_on = $2::date WHERE employee_id = $1 AND ends_on IS NULL RETURNING *",
+    [employeeId, endsOn],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Contracts a departure ends: given to the person, and not over. Letters are
+ * not engagements: a termination letter or a certificate stays as it is.
+ */
+async function openContracts(client, employeeId) {
+  const { rows } = await client.query(
+    `SELECT hr_contract_id, doc_number, kind, status, end_on
+       FROM hr_contract
+      WHERE employee_id = $1 AND status IN ('ISSUED', 'SIGNED')
+        AND COALESCE(kind, '') NOT IN ('OFFER_LETTER', 'CONFIRMATION', 'TERMINATION')
+      ORDER BY effective_on DESC NULLS LAST, created_at DESC`,
+    [employeeId],
+  );
+  return rows;
+}
+
+/** The departments this person heads on the chart (scope.head_employee_id, 14940). */
+async function departmentsHeaded(client, employeeId) {
+  const { rows } = await client.query("SELECT scope_id, name FROM scope WHERE head_employee_id = $1 ORDER BY name", [employeeId]);
+  return rows;
+}
+
+/** Departures HR recorded whose last working day is behind us. */
+async function departuresDue(client, today) {
+  const { rows } = await client.query(
+    `SELECT * FROM employee
+      WHERE status <> 'TERMINATED' AND leaving_recorded_at IS NOT NULL AND terminated_on < $1::date
+      ORDER BY terminated_on, employee_id`,
+    [today],
+  );
+  return rows;
+}
+
+/** People recorded before their start date, which has now come. */
+async function startsDue(client, today) {
+  const { rows } = await client.query(
+    "SELECT employee_id FROM employee WHERE status = 'PENDING' AND hired_on <= $1::date ORDER BY hired_on, employee_id",
+    [today],
+  );
+  return rows;
+}
+
 module.exports = {
+  openSuspension, closeSuspension, openContracts, departmentsHeaded, departuresDue, startsDue, inSandbox,
   insert, get, getBare, update, list, listPage, departments, roster, drivers, countReferences,
   directReports, teamOf, managerChain, wouldCycle,
   allocateStaffNo, staffNoPrefix,

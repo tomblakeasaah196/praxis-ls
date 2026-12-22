@@ -25,9 +25,9 @@ jest.mock("../../src/shared/events/emit", () => ({
   resolveActorId: jest.fn().mockResolvedValue("user-1"),
 }));
 
-const mockAssertActive = jest.fn();
+const mockAssertCanHaveContract = jest.fn();
 jest.mock("../../src/modules/master/employees/employees.service", () => ({
-  assertActive: (...a) => mockAssertActive(...a),
+  assertCanHaveContract: (...a) => mockAssertCanHaveContract(...a),
 }));
 
 const repo = require("../../src/modules/hr/hr_contract/hr_contract.repo");
@@ -55,7 +55,7 @@ const SIGNED = {
 
 beforeEach(() => {
   jest.restoreAllMocks();
-  mockAssertActive.mockResolvedValue(true);
+  mockAssertCanHaveContract.mockResolvedValue(true);
   // No tenant template: the renewal is seeded from the standard wording.
   jest.spyOn(repo, "templateFor").mockResolvedValue(null);
 });
@@ -84,7 +84,7 @@ describe("service.renew", () => {
     });
     // The signed text is NOT copied — the old prose carries the old dates.
     expect(payload.body_md).toBeUndefined();
-    expect(mockAssertActive).toHaveBeenCalledWith(client, SIGNED.employee_id);
+    expect(mockAssertCanHaveContract).toHaveBeenCalledWith(client, SIGNED.employee_id);
     expect(row.status).toBe("DRAFT");
     expect(mockEmit).toHaveBeenCalled();
     expect(mockAudit).toHaveBeenCalled();

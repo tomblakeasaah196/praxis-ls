@@ -59,6 +59,29 @@ describe("proration by calendar days", () => {
   });
 });
 
+describe("the days somebody was suspended (15640)", () => {
+  const off = (from, to = null) => ({ ...EMP, hired_on: "2020-01-01", suspensions: [{ from, to }] });
+
+  it("pays the days worked before a suspension, not nothing", () => {
+    const b = buildInputs({ emp: off("2026-09-22"), periodCode: "2026-09" });
+    expect(b.employed).toMatchObject({ days: 21, suspended_days: 9 });
+    expect(b.opts.base).toBe(210000);
+  });
+
+  it("pays both sides of a suspension that ended in the month", () => {
+    expect(employment(off("2026-09-10", "2026-09-14"), "2026-09").days).toBe(25);
+    // One that ended last month takes nothing off this one.
+    expect(employment(off("2026-08-01", "2026-08-31"), "2026-09").days).toBe(30);
+  });
+
+  it("takes the same days off a monthly allowance, whole months only counting once", () => {
+    const e = employment(off("2026-09-22"), "2026-09");
+    expect(allowanceLine(line({}), "2026-09", e).amount).toBe(21000);
+    // An allowance that started mid-month loses only the suspended days it covers.
+    expect(allowanceLine(line({ effective_on: "2026-09-16" }), "2026-09", e).amount).toBe(6000);
+  });
+});
+
 describe("periodicity", () => {
   const employed = employment(EMP, "2026-12");
   it("pays an annual line once, in its month (December by default)", () => {
