@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2312 |
+| Routes | 2317 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2312 mounted routes, grouped by path prefix.
+All 2317 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -782,6 +782,7 @@ All 2312 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/contracts/:id/dossier` | — |
 | POST | `/api/tenant/contracts/:id/draft` | — |
 | POST | `/api/tenant/contracts/:id/preview` | — |
+| POST | `/api/tenant/contracts/:id/preview/pdf` | — |
 | POST | `/api/tenant/contracts/:id/renew` | — |
 | POST | `/api/tenant/contracts/:id/review` | yes |
 | GET | `/api/tenant/contracts/:id/send-to-sign` | — |
@@ -794,12 +795,14 @@ All 2312 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/contracts/lapsing` | — |
 | GET | `/api/tenant/contracts/mine` | — |
 | GET | `/api/tenant/contracts/mine/:id` | — |
+| GET | `/api/tenant/contracts/mine/:id/pdf` | — |
 | POST | `/api/tenant/contracts/mine/:id/sign` | — |
 | GET | `/api/tenant/contracts/templates` | — |
 | DELETE | `/api/tenant/contracts/templates/:kind/:language` | — |
 | GET | `/api/tenant/contracts/templates/:kind/:language` | — |
 | PUT | `/api/tenant/contracts/templates/:kind/:language` | — |
 | POST | `/api/tenant/contracts/templates/:kind/:language/preview` | — |
+| POST | `/api/tenant/contracts/templates/:kind/:language/preview/pdf` | — |
 
 ### `tenant/cost-tracking`
 
@@ -2136,6 +2139,7 @@ All 2312 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/public/quotations/:token/accept/resend` | — |
 | POST | `/api/tenant/public/quotations/:token/accept/start` | — |
 | POST | `/api/tenant/public/quotations/:token/decline` | — |
+| GET | `/api/tenant/public/quotations/:token/pages` | — |
 | GET | `/api/tenant/public/quotations/:token/pdf` | — |
 | POST | `/api/tenant/public/quotations/:token/shipment` | — |
 | GET | `/api/tenant/public/secure/:token` | — |
@@ -2668,6 +2672,7 @@ All 2312 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/sops/:id` | — |
 | POST | `/api/tenant/sops/:id/draft` | — |
 | POST | `/api/tenant/sops/:id/render` | — |
+| POST | `/api/tenant/sops/:id/versions` | — |
 | GET | `/api/tenant/sops/rules` | — |
 | POST | `/api/tenant/sops/rules` | — |
 | DELETE | `/api/tenant/sops/rules/:id` | — |

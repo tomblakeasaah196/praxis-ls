@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1020)
+## All codes (1021)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -543,7 +543,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 998× | — |
+| `NOT_FOUND` | 404, 422 | 1000× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -714,6 +714,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYROLL_NOT_POSTED` | — | 2× | — |
 | `PAYSLIP_NOT_ISSUED` | 422 | 2× | — |
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
+| `PDF_TIMEOUT` | 503 | 2× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
 | `PERMISSION_DENIED` | 403 | 21× | — |
