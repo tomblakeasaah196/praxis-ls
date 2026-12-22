@@ -12,7 +12,7 @@
  */
 const { buildInputs, employment, allowanceLine, periodBounds } = require("../../src/modules/hr/payroll/payroll.inputs");
 const { computePayslip } = require("../../src/modules/hr/payroll/payroll.rules");
-const { entryLines, ACCOUNTS } = require("../../src/modules/hr/payroll/payroll.posting");
+const { entryLines, payables, ACCOUNTS } = require("../../src/modules/hr/payroll/payroll.posting");
 const fs = require("fs");
 const path = require("path");
 
@@ -172,6 +172,26 @@ describe("the ledger entry", () => {
     expect(by("758")[0].credit).toBe(10000);
     // 422 is the net plus what is paid on the employee's behalf (the attachment).
     expect(by("422")[0].credit).toBe(slip.net_pay + 5000);
+  });
+
+  it("recovers an overpayment off the wage, never as a credit on 661 (PAY-03)", () => {
+    // The ledger refuses an account on both sides of one entry: one
+    // overpayment stopped the whole company's payroll from being validated.
+    const s = computePayslip(EMP, { post_tax_deductions: [{ label: "Overpayment recovered", kind: "OVERPAYMENT", amount: 15000 }] });
+    const ls = entryLines([{ gross: s.gross, net_pay: s.net_pay, breakdown: s }]);
+    const wage = ls.filter((l) => l.account_code === "661");
+    expect(wage).toHaveLength(1);
+    expect(wage[0]).toMatchObject({ debit: s.gross - 15000, credit: 0 });
+    expect(ls.reduce((n, l) => n + l.debit - l.credit, 0)).toBe(0);
+  });
+
+  it("tells Finance who 422 is owed to, adding up to it exactly (PAY-10)", () => {
+    const owed = payables([{ gross: slip.gross, net_pay: slip.net_pay, employee_name: "Awa", breakdown: { ...slip, post_tax_deductions: slip.post_tax_deductions.map((d) => ({ ...d, ref: `salary_advance:${d.kind}` })) } }]);
+    expect(owed).toEqual([
+      { key: "net", label: "Net pay", amount: slip.net_pay },
+      { key: "salary_advance:GARNISHMENT", label: "Court attachment, Awa", amount: 5000 },
+    ]);
+    expect(owed.reduce((n, l) => n + l.amount, 0)).toBe(by("422")[0].credit);
   });
 
   it("posts RAV and TDL with the other State withholdings", () => {

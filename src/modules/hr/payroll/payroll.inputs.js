@@ -153,10 +153,11 @@ function allowanceLine(line, periodCode, employed) {
  * @param allowances  employee_allowance rows in force during the period
  * @param earnings    [{label, kind, amount}] variable pay for the period
  * @param attendance  attendanceInputs row (deductions priced on the day)
- * @param plans       dueForPeriod rows for this employee, already in the order
+ * @param lateTimeOff what paid months owe or are owed since (payroll.timeoff)
+ * @param plans       plansForPeriod `due` rows for this employee, already in the order
  *                    the cap is to be spent in
  */
-function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendance = {}, plans = [] }) {
+function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendance = {}, lateTimeOff = [], plans = [] }) {
   const employed = employment(emp, periodCode);
   const baseSalary = round(num(emp.base_salary));
   const base = round(baseSalary * employed.fraction);
@@ -214,6 +215,7 @@ function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendan
       earnings: lines,
       absence_deduction: round(num(attendance.attendance_deduction)),
       unpaid_leave_deduction: round(num(attendance.unpaid_leave_deduction)),
+      late_time_off: lateTimeOff,
       post_tax_deductions: post,
     },
     warnings,

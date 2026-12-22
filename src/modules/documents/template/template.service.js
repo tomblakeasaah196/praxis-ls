@@ -2373,6 +2373,14 @@ async function reportFile(client, { layout, format, fonts = {} }) {
 async function send(client, { docType, entityId, recordId, to, subject, actor = {}, origin = null, language = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
+  // A payslip whose run is not validated can still change, and was emailed to
+  // anybody all the same (PAY-42).
+  if (docType === "PAYSLIP" && recordId) {
+    const rec = await loadRecord(client, docType, recordId);
+    if (rec && rec.data && rec.data.draft) {
+      throw new AppError("PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet.", 422);
+    }
+  }
   const recipient = to || (await resolveRecipient(client, docType, recordId));
   if (!recipient) throw new AppError("NO_RECIPIENT", "recipient email 'to' is required", 422);
   const { html } = await preview(client, { docType, entityId, recordId, origin, language });

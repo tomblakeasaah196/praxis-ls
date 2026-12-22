@@ -472,6 +472,11 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
       })),
       absence_deduction: money(s.absence_deduction),
       unpaid_leave_deduction: money(s.unpaid_leave_deduction),
+      // A paid month put right on this one. Absent when there is none, so every
+      // payslip sealed before the line existed still verifies.
+      ...(Array.isArray(s.late_time_off) && s.late_time_off.length
+        ? { late_time_off: s.late_time_off.map((l) => ({ period: str(l.period), kind: str(l.kind), days: money(l.days), amount: money(l.amount) })) }
+        : {}),
       gross: money(s.gross),
       taxable_gross: money(s.taxable_gross),
       withholdings: {

@@ -266,6 +266,18 @@ async function askedForSource(client, kind, sourceId) {
   };
 }
 
+/** Every live request raised for one source, newest first. */
+async function requestsForSource(client, kind, sourceId) {
+  const { rows } = await client.query(
+    `SELECT cash_request_id, doc_number, status, amount, disbursed_amount, created_at
+       FROM cash_request
+      WHERE source_kind = $1 AND source_id = $2 AND status <> 'REJECTED'
+      ORDER BY created_at DESC`,
+    [kind, sourceId],
+  );
+  return rows;
+}
+
 /** Σ disbursed by every request for one source: what `onPaid` calls fully paid against. */
 async function paidForSource(client, kind, sourceId) {
   const { rows } = await client.query(
@@ -278,7 +290,7 @@ async function paidForSource(client, kind, sourceId) {
 }
 
 module.exports = {
-  askedForSource, paidForSource,
+  askedForSource, requestsForSource, paidForSource,
   insertCR, getCR, getCRForUpdate, paymentsTotal,
   insertLine, updateLine, deleteLinesExcept, lineIdentities, listLines,
   insertPayment, listPayments, getPayment, updatePayment,

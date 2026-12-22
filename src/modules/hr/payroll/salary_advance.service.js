@@ -29,6 +29,8 @@
 "use strict";
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { atomically } = require("../../../shared/db/tx");
+const { assertNotOwn } = require("../../../shared/rbac/own-record");
 
 const MODULE = "MOD-17";
 
@@ -48,6 +50,12 @@ const PRIORITY = Object.fromEntries(KINDS.map((k, i) => [k, i]));
 const LEGAL_BASES = ["NONE", "ASSIGNMENT", "COURT_ORDER"];
 /** Kinds the law lets payroll take only under a signed instrument. */
 const NEEDS_INSTRUMENT = new Set(["GARNISHMENT", "ADVANCE", "LOAN", "DAMAGE", "OVERPAYMENT", "OTHER"]);
+
+/**
+ * The kinds that hand money over before anything is taken back. The others
+ * recover money already owed: nothing is paid out for them.
+ */
+const PAYS_OUT = ["ADVANCE", "ACOMPTE", "LOAN"];
 
 /**
  * Why this plan would not survive an inspection, or null.
@@ -72,17 +80,38 @@ function assertKnown(field, value, allowed, message) {
 const ref = (id) => `salary_advance:${id}`;
 const round = (n) => Math.round(Number(n || 0) * 100) / 100;
 
+/*
+ * `payment_state` says whether the money went out (PAY-06), for the kinds that
+ * hand it over: NOT_PAID, REQUESTED (a payment request asks for it), PART_PAID,
+ * PAID, or PAID_OUTSIDE (handed over without a request). NONE for the rest.
+ * `payment_request` is the newest request, so a screen can name and open it.
+ */
 const SELECT = `
   SELECT a.*, e.full_name AS employee_name,
          coalesce(r.applied, 0)::numeric(18,2) AS recovered,
-         (a.amount - coalesce(r.applied, 0))::numeric(18,2) AS outstanding
+         (a.amount - coalesce(r.applied, 0))::numeric(18,2) AS outstanding,
+         coalesce(pr.paid, 0)::numeric(18,2) AS paid_out,
+         pr.request AS payment_request,
+         CASE WHEN coalesce(a.kind, 'ADVANCE') NOT IN (${PAYS_OUT.map((k) => `'${k}'`).join(",")}) THEN 'NONE'
+              WHEN a.paid_outside THEN 'PAID_OUTSIDE'
+              WHEN coalesce(pr.paid, 0) >= a.amount THEN 'PAID'
+              WHEN coalesce(pr.paid, 0) > 0 THEN 'PART_PAID'
+              WHEN pr.request IS NOT NULL THEN 'REQUESTED'
+              ELSE 'NOT_PAID' END AS payment_state
     FROM salary_advance a
     LEFT JOIN employee e ON e.employee_id = a.employee_id
     LEFT JOIN (
       SELECT salary_advance_id, sum(amount) AS applied
         FROM salary_advance_repayment WHERE status = 'APPLIED'
        GROUP BY salary_advance_id
-    ) r ON r.salary_advance_id = a.salary_advance_id`;
+    ) r ON r.salary_advance_id = a.salary_advance_id
+    LEFT JOIN LATERAL (
+      SELECT sum(c.disbursed_amount) AS paid,
+             (array_agg(json_build_object('cash_request_id', c.cash_request_id, 'doc_number', c.doc_number, 'status', c.status)
+                        ORDER BY c.created_at DESC))[1] AS request
+        FROM cash_request c
+       WHERE c.source_kind = 'SALARY_ADVANCE' AND c.source_id = a.salary_advance_id AND c.status <> 'REJECTED'
+    ) pr ON true`;
 
 async function list(client, q = {}) {
   const params = [];
@@ -135,14 +164,17 @@ async function listPage(client, q = {}) {
  * The four figures above the Deductions table, over EVERY deduction. A page of
  * twenty-five cannot total the rest, and a total of the page in view would
  * change as somebody turned it. The unbacked count applies `legalWarning`'s own
- * rule: what payroll may take only under an instrument, taken with none.
+ * rule: what payroll may take only under an instrument, taken with none. What
+ * the next payroll takes is not a sum of instalments: a plan may start later,
+ * wait for its payment or meet the legal limit. Payroll works it out
+ * (payroll.service.deductionsSummary, PAY-27).
  */
 async function summary(client) {
   const needs = [...NEEDS_INSTRUMENT];
   const { rows } = await client.query(
     `SELECT coalesce(sum(outstanding) FILTER (WHERE status IN ('ACTIVE', 'SUSPENDED')), 0)::numeric(18,2) AS outstanding,
-            coalesce(sum(LEAST(instalment_amount, outstanding)) FILTER (WHERE status = 'ACTIVE'), 0)::numeric(18,2) AS monthly,
             (count(*) FILTER (WHERE status = 'SUSPENDED'))::int AS on_hold,
+            (count(*) FILTER (WHERE status = 'ACTIVE' AND payment_state IN ('NOT_PAID','REQUESTED')))::int AS not_paid_out,
             (count(*) FILTER (WHERE status IN ('ACTIVE', 'SUSPENDED') AND (
                (coalesce(kind, 'ADVANCE') = 'GARNISHMENT' AND coalesce(legal_basis, 'NONE') <> 'COURT_ORDER')
                OR (coalesce(kind, 'ADVANCE') = ANY($1::text[]) AND coalesce(legal_basis, 'NONE') = 'NONE'))))::int AS unbacked
@@ -199,7 +231,18 @@ async function minePage(client, employeeId, q = {}) {
   return splitTotal(rows);
 }
 
-async function create(client, { data, actor = {} }) {
+/**
+ * Record a deduction. `signedRequest` is the employee's own approved request
+ * (advance_request.approve), whose approval has already been checked; anybody
+ * else recording money for themselves is refused (PAY-23).
+ */
+async function create(client, { data, actor = {}, signedRequest = false }) {
+  if (!signedRequest && PAYS_OUT.includes(data.kind || "ADVANCE")) {
+    await assertNotOwn(client, {
+      actor, employeeId: data.employee_id, moduleKey: MODULE, action: "approve",
+      message: "You cannot record an advance for yourself. Ask somebody else who approves payroll.",
+    });
+  }
   const instalments = Number(data.instalments || 1);
   const amount = round(data.amount);
   // Derived unless stated: an employer agreeing "300,000 over three months"
@@ -228,12 +271,13 @@ async function create(client, { data, actor = {} }) {
     `INSERT INTO salary_advance (employee_id, leave_request_id, entity_id, amount, instalments,
                                  instalment_amount, first_period_code, status, note, created_by,
                                  kind, reason, incident_on, legal_basis, legal_ref,
-                                 legal_verified_on, evidence_document_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,coalesce($8,'ACTIVE'),$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+                                 legal_verified_on, evidence_document_id, paid_outside, paid_outside_on)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,coalesce($8,'ACTIVE'),$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
     [data.employee_id, data.leave_request_id ?? null, data.entity_id ?? null, amount, instalments,
       instalmentAmount, data.first_period_code, data.status, data.note ?? null, actorId,
       kind, data.reason ?? null, data.incident_on ?? null, legalBasis, data.legal_ref ?? null,
-      data.legal_verified_on ?? null, data.evidence_document_id ?? null],
+      data.legal_verified_on ?? null, data.evidence_document_id ?? null,
+      data.paid_outside === true && PAYS_OUT.includes(kind), data.paid_outside === true ? data.paid_outside_on ?? null : null],
   );
   await audit(client, { actorUserId: actorId, action: "salary_advance.created", moduleKey: MODULE, entityRef: ref(rows[0].salary_advance_id), after: rows[0] });
   return get(client, rows[0].salary_advance_id);
@@ -244,6 +288,7 @@ async function create(client, { data, actor = {} }) {
 const PATCHABLE = [
   "instalments", "instalment_amount", "first_period_code", "status", "note",
   "reason", "incident_on", "legal_basis", "legal_ref", "legal_verified_on", "evidence_document_id",
+  "paid_outside", "paid_outside_on",
 ];
 
 async function update(client, { id, patch, actor = {} }) {
@@ -253,6 +298,15 @@ async function update(client, { id, patch, actor = {} }) {
     // Reopening a settled plan is a deliberate act, not a side effect of
     // editing a note on it.
     throw new AppError("INVALID_TRANSITION", "This advance is fully recovered", 422);
+  }
+  if (patch.paid_outside === true && !before.paid_outside) {
+    if (before.payment_state === "NONE") {
+      throw new AppError("NOTHING_TO_PAY", "This deduction recovers money already owed. Nothing is paid out for it", 422);
+    }
+    if (before.payment_state !== "NOT_PAID") {
+      const number = before.payment_request && before.payment_request.doc_number;
+      throw new AppError("PAYMENT_REQUESTED", `A payment request${number ? ` (${number})` : ""} already covers this advance. Marking it as paid outside would pay it twice.`, 409);
+    }
   }
   const sets = [];
   const params = [id];
@@ -273,6 +327,40 @@ async function update(client, { id, patch, actor = {} }) {
     : "salary_advance.updated";
   await audit(client, { actorUserId: actorId, action, moduleKey: MODULE, entityRef: ref(id), before, after });
   return after;
+}
+
+/**
+ * Cancel a deduction, with the reason (PAY-15). One recorded by mistake could
+ * only be paused, and then stood under On Hold for ever.
+ *
+ * What was already recovered stays recovered: this stops the rest. A payment
+ * request that has paid nothing is withdrawn with it; money already handed over
+ * is not refused, because forgiving it is somebody's decision, but the audit
+ * line and the answer both say it went out.
+ */
+async function cancel(client, { id, reason, actor = {} }) {
+  const why = String(reason || "").trim();
+  if (!why) throw new AppError("VALIDATION_ERROR", "Say why the deduction is cancelled", 422, { reason: ["Say why. It stays on the deduction."] });
+  return atomically(client, async () => {
+    const before = await get(client, id);
+    if (!before) return null;
+    if (!["ACTIVE", "SUSPENDED"].includes(before.status)) {
+      throw new AppError("INVALID_TRANSITION", before.status === "SETTLED" ? "This deduction is already fully recovered" : "This deduction is already cancelled", 409);
+    }
+    const paidOut = Number(before.paid_out) > 0 || before.paid_outside === true;
+    if (!paidOut && before.payment_request) {
+      const cashRequest = require("../../costing/cash_request/cash_request.service");
+      await cashRequest.withdrawForSource(client, { sourceKind: "SALARY_ADVANCE", sourceId: id, reason: `The deduction was cancelled: ${why}`, actor });
+    }
+    await client.query("DELETE FROM salary_advance_repayment r USING payroll_run p WHERE r.payroll_run_id = p.payroll_run_id AND r.salary_advance_id = $1 AND r.status = 'PENDING' AND p.status IN ('OPEN','COMPUTED')", [id]);
+    await client.query("UPDATE salary_advance SET status = 'WRITTEN_OFF', cancel_reason = $2, updated_at = now() WHERE salary_advance_id = $1", [id, why]);
+    const after = await get(client, id);
+    await audit(client, {
+      actorUserId: await resolveActorId(client, actor.user_id), action: "salary_advance.cancelled", moduleKey: MODULE, entityRef: ref(id),
+      before, after: { ...after, money_had_gone_out: paidOut },
+    });
+    return after;
+  });
 }
 
 /* ── Evidence (14790) ──────────────────────────────────────────────────────
@@ -332,13 +420,17 @@ async function evidence(client, id) {
 }
 
 /**
- * What each employee should repay in a period.
+ * What each employee should repay in a period: `{ due, waiting }`.
  *
  * ACTIVE plans only, and only once recovery has started (`first_period_code`).
  * The instalment is capped at what is still owed, so the last one is the
  * remainder rather than an overpayment the employer then has to give back.
+ *
+ * An advance is taken back only once it is handed over (PAY-06): 30,000 came
+ * out of a salary for an advance nobody had paid. Until then the plan is in
+ * `waiting`, and the run says so. Paid in part, only that part is recovered.
  */
-async function dueForPeriod(client, { periodCode, entityId = null }) {
+async function plansForPeriod(client, { periodCode, entityId = null }) {
   const params = [periodCode];
   let entity = "";
   if (entityId) {
@@ -354,16 +446,21 @@ async function dueForPeriod(client, { periodCode, entityId = null }) {
         ${entity}`,
     params,
   );
-  return rows
-    .map((a) => {
-      const due = round(Math.min(Number(a.instalment_amount), Number(a.outstanding)));
-      return { ...a, kind: a.kind || "ADVANCE", due, legal_warning: legalWarning(a) };
-    })
-    .filter((a) => a.due > 0)
-    // The order the cap is spent in (see KINDS), oldest plan first within a kind.
-    .sort((x, y) =>
-      (PRIORITY[x.kind] ?? KINDS.length) - (PRIORITY[y.kind] ?? KINDS.length)
-      || new Date(x.created_at) - new Date(y.created_at));
+  const plans = rows.map((a) => {
+    const handedOver = ["NOT_PAID", "REQUESTED", "PART_PAID"].includes(a.payment_state) ? Number(a.paid_out) : Number(a.amount);
+    const owed = Math.min(Number(a.outstanding), handedOver - Number(a.recovered || 0));
+    const due = round(Math.max(0, Math.min(Number(a.instalment_amount), owed)));
+    return { ...a, kind: a.kind || "ADVANCE", due, legal_warning: legalWarning(a) };
+  });
+  return {
+    due: plans
+      .filter((a) => a.due > 0)
+      // The order the cap is spent in (see KINDS), oldest plan first within a kind.
+      .sort((x, y) =>
+        (PRIORITY[x.kind] ?? KINDS.length) - (PRIORITY[y.kind] ?? KINDS.length)
+        || new Date(x.created_at) - new Date(y.created_at)),
+    waiting: plans.filter((a) => a.due <= 0 && ["NOT_PAID", "REQUESTED"].includes(a.payment_state)),
+  };
 }
 
 /**
@@ -426,7 +523,47 @@ async function applyForRun(client, { payrollRunId, actor = {} }) {
   return { applied: rows.length, settled: settled.length };
 }
 
+/** The names behind this run's instalments whose plan is no longer active. */
+async function heldInRun(client, payrollRunId) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT e.full_name
+       FROM salary_advance_repayment r
+       JOIN salary_advance a ON a.salary_advance_id = r.salary_advance_id
+       LEFT JOIN employee e ON e.employee_id = a.employee_id
+      WHERE r.payroll_run_id = $1 AND r.status = 'PENDING' AND a.status <> 'ACTIVE'
+      ORDER BY 1`,
+    [payrollRunId],
+  );
+  return rows.map((r) => r.full_name);
+}
+
+/**
+ * The run was cancelled before it was paid: what it recovered is owed again.
+ * The rows stay, REVERSED, so the plan shows what happened; one it had settled
+ * is active again.
+ */
+async function unapplyForRun(client, { payrollRunId, actor = {} }) {
+  const { rows } = await client.query(
+    `UPDATE salary_advance_repayment SET status = 'REVERSED', updated_at = now()
+      WHERE payroll_run_id = $1 AND status = 'APPLIED'
+      RETURNING salary_advance_id, amount`,
+    [payrollRunId],
+  );
+  await clearPending(client, { payrollRunId });
+  if (!rows.length) return { reversed: 0 };
+  await client.query(
+    "UPDATE salary_advance SET status = 'ACTIVE', updated_at = now() WHERE salary_advance_id = ANY($1) AND status = 'SETTLED'",
+    [rows.map((r) => r.salary_advance_id)],
+  );
+  await audit(client, {
+    actorUserId: await resolveActorId(client, actor.user_id), action: "salary_advance.recovery_reversed", moduleKey: MODULE,
+    entityRef: `payroll_run:${payrollRunId}`,
+    after: { instalments: rows.length, total: round(rows.reduce((n, r) => n + Number(r.amount), 0)) },
+  });
+  return { reversed: rows.length };
+}
+
 module.exports = {
-  KINDS, LEGAL_BASES, EVIDENCE_TYPES, legalWarning,
-  list, listPage, summary, get, mine, minePage, create, update, attachEvidence, evidence, dueForPeriod, schedule, clearPending, applyForRun,
+  KINDS, LEGAL_BASES, PAYS_OUT, EVIDENCE_TYPES, legalWarning,
+  list, listPage, summary, get, mine, minePage, create, update, cancel, attachEvidence, evidence, plansForPeriod, heldInRun, schedule, clearPending, applyForRun, unapplyForRun,
 };

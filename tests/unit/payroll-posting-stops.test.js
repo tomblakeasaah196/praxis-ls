@@ -65,6 +65,7 @@ beforeEach(() => {
   repo.listItems.mockResolvedValue([item]);
   repo.updateRun.mockImplementation(async (_c, id, patch) => ({ ...approved(), payroll_run_id: id, ...patch }));
   journal.booksStart.mockResolvedValue("2027-01-01");
+  advances.heldInRun.mockResolvedValue([]);
   payslipSeal.settleForRun.mockResolvedValue(null);
   payslipSeal.sealRun.mockResolvedValue({ sealed: 0, failed: 0, reason: null });
 });

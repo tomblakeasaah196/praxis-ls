@@ -6,7 +6,8 @@ const { signingProofSchema } = require("../../vault/document_signature/signing-p
 
 const createRun = z.object({
   entity_id: z.string().guid(),
-  period_code: z.string().regex(/^\d{4}-\d{2}$/, "period_code must be YYYY-MM"),
+  // A month of the calendar: 2026-13 used to be accepted (PAY-16).
+  period_code: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month"),
 });
 const compute = z.object({ config: z.record(z.string(), z.any()).optional() });
 
@@ -31,6 +32,22 @@ const sendPayslips = z.object({}).strict();
 // Post to the Ledger on a run validated without its entry (PAY-01): no body.
 const postMissed = z.object({}).strict();
 const aiPostMissed = z.object({ payroll_run_id: z.string().guid() });
+/* Cancel a validated payroll nobody has been paid for, and discard one started
+ * by mistake (owner, 22/12/2026). The reason goes on the reversing entry, the
+ * withdrawn payment request and the payslips' seals. */
+const why = z.string().trim().min(1, "Say why").max(1000);
+const cancelRun = z.object({ reason: why }).strict();
+const aiCancelRun = z.object({ payroll_run_id: z.string().guid(), reason: why });
+/* A paid payslip is put right on the next one: arrears are paid, an
+ * overpayment is taken back, over several months when it is large. */
+const correction = z.object({
+  kind: z.enum(["ARREARS", "OVERPAYMENT"]),
+  amount: z.number().int("Whole francs").positive().max(1e12),
+  reason: why,
+  instalments: z.number().int().min(1).max(60).optional(),
+}).strict();
+const aiCorrection = correction.extend({ payroll_run_item_id: z.string().guid() });
+const payListQuery = z.object({ format: z.enum(["json", "xlsx", "pdf"]).default("json"), lang: z.enum(["en", "fr"]).optional() });
 
 /* ── Salary advances (0698) ────────────────────────────────────────────────
  *
@@ -71,6 +88,10 @@ const advance = z.object({
   first_period_code: z.string().regex(/^\d{4}-\d{2}$/, "first_period_code must be YYYY-MM"),
   status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
   note: z.string().max(1000).optional(),
+  // The money was handed over without a payment request (PAY-06): payroll
+  // takes an advance back only once it has gone out, one way or the other.
+  paid_outside: z.boolean().optional(),
+  paid_outside_on: day.optional().nullable(),
   ...legal,
 }).superRefine((v, ctx) => {
   if (NEEDS_REASON.has(v.kind) && !(v.reason && v.reason.trim())) {
@@ -86,8 +107,12 @@ const advanceUpdate = z.object({
   status: z.enum(["ACTIVE", "SUSPENDED", "WRITTEN_OFF"]).optional(),
   // Nullable: emptying the note on the schedule form clears it (absent keeps it).
   note: z.string().max(1000).optional().nullable(),
+  paid_outside: z.literal(true).optional(),
+  paid_outside_on: day.optional().nullable(),
   ...legal,
 });
+const cancelAdvance = z.object({ reason: why }).strict();
+const aiCancelAdvance = z.object({ salary_advance_id: z.string().guid(), reason: why });
 
 /* ── An employee's own advance request (14810) ────────────────────────────
  *
@@ -124,9 +149,10 @@ const aiAdvanceUpdate = advanceUpdate.extend({ salary_advance_id: z.string().gui
 const aiAdvanceRequestApprove = z.object({ salary_advance_request_id: z.string().guid() });
 const aiAdvanceRequestDecline = advanceRequestDecline.extend({ salary_advance_request_id: z.string().guid() });
 const schemas = {
-  createRun, compute, status, acknowledge, sendPayslips, postMissed, aiPostMissed, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
+  createRun, compute, saveConfig, status, acknowledge, sendPayslips, postMissed, aiPostMissed, aiStatus, aiCompute, advance, advanceUpdate, aiAdvanceUpdate,
   advanceRequest, advanceRequestSign, advanceRequestDecline, advanceRequestNoBody, agreementQuery,
   aiAdvanceRequestApprove, aiAdvanceRequestDecline,
+  cancelRun, aiCancelRun, correction, aiCorrection, payListQuery, cancelAdvance, aiCancelAdvance,
 };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
@@ -156,5 +182,9 @@ module.exports = {
   advanceRequestDecline: mw("advanceRequestDecline"),
   advanceRequestNoBody: mw("advanceRequestNoBody"),
   agreementQuery: qmw("agreementQuery"),
+  cancelRun: mw("cancelRun"),
+  correction: mw("correction"),
+  cancelAdvance: mw("cancelAdvance"),
+  payListQuery: qmw("payListQuery"),
   schemas,
 };

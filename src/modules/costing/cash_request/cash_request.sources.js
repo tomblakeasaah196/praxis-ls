@@ -9,6 +9,9 @@
  *                   (the request itself is then approved like any other)
  *   describe        what the source owes, who is paid, and the request lines,
  *                   each with the account a direct payment settles (§2.2)
+ *   beforeBooks     a payment dated before the company's books start is
+ *                   recorded without an entry (PAY-08): its amounts belong to
+ *                   the opening balances, the rule the payroll itself follows
  *   onPaid          what disbursing an instalment does to the source: a
  *                   supplier invoice gains its payment row and becomes PAID, a
  *                   payroll run becomes DISBURSED, a loan records its repayment,
@@ -99,26 +102,30 @@ const PAYROLL = {
   module: "MOD-17",
   action: "approve",
   label: "Payroll",
+  beforeBooks: true,
   async describe(client, id) {
     const run = await one(client, "SELECT * FROM payroll_run WHERE payroll_run_id = $1", [id]);
     if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
     if (!["VALIDATED", "DISBURSED"].includes(run.status)) {
       throw new AppError("BAD_STATE", "Validate the payroll before asking for its payment", 422);
     }
-    // What 422 holds for this run: the net pay the posting credited it with.
+    // What 422 holds for this run, one line for the net pay and one for each
+    // other beneficiary (PAY-10): the same figures the posting credited.
     const posting = require("../../hr/payroll/payroll.posting");
-    const { rows: items } = await client.query("SELECT * FROM payroll_run_item WHERE payroll_run_id = $1", [id]);
-    const payable = round2(posting.entryLines(items)
-      .filter((l) => l.account_code === "422")
-      .reduce((s, l) => s + Number(l.credit || 0), 0));
+    const { rows: items } = await client.query(
+      "SELECT i.*, e.full_name AS employee_name FROM payroll_run_item i LEFT JOIN employee e ON e.employee_id = i.employee_id WHERE i.payroll_run_id = $1", [id]);
+    const month = posting.monthLabel(run.period_code);
+    const parts = posting.payables(items);
+    const payable = round2(parts.reduce((s, l) => s + l.amount, 0));
+    const settle = await account(client, "payroll_payable", "422");
     return {
       entity_id: run.entity_id,
       currency: "XAF",
-      beneficiary: "Staff, payroll " + run.period_code,
-      label: "Payroll " + run.period_code,
+      beneficiary: "Staff, " + month,
+      label: "Payroll " + month,
       total: payable,
       paid_outside: run.status === "DISBURSED" ? payable : 0,
-      lines: [{ label: "Net pay " + run.period_code, settle_account: await account(client, "payroll_payable", "422") }],
+      lines: parts.map((l) => ({ label: `${l.label}, ${month}`, amount: l.amount, settle_account: settle })),
     };
   },
   async onPaid(client, { sourceId, fullyPaid, actor }) {
@@ -133,9 +140,10 @@ const SALARY_ADVANCE = {
   module: "MOD-17",
   action: "approve",
   label: "Salary advance",
+  beforeBooks: true,
   async describe(client, id) {
     const a = await one(client,
-      `SELECT a.*, e.full_name FROM salary_advance a LEFT JOIN employee e ON e.employee_id = a.employee_id
+      `SELECT a.*, e.full_name, e.entity_id AS employer_id FROM salary_advance a LEFT JOIN employee e ON e.employee_id = a.employee_id
         WHERE a.salary_advance_id = $1`, [id]);
     if (!a) throw new AppError("NOT_FOUND", "Salary advance not found", 404);
     // Only the kinds that hand money over. Damage, overpayment and "other" are
@@ -147,12 +155,14 @@ const SALARY_ADVANCE = {
       throw new AppError("BAD_STATE", "Only an active advance can be paid out", 422);
     }
     return {
-      entity_id: a.entity_id,
+      // Without a company the request got no number and no books to post in.
+      entity_id: a.entity_id || a.employer_id,
       currency: "XAF",
       beneficiary: a.full_name || null,
       label: "Salary advance " + (a.full_name || ""),
       total: round2(a.amount),
-      paid_outside: 0,
+      // Handed over without a request (PAY-06): asking for it would pay it twice.
+      paid_outside: a.paid_outside ? round2(a.amount) : 0,
       lines: [{ label: "Salary advance " + (a.full_name || ""), settle_account: await account(client, "staff_advance", "4211") }],
     };
   },

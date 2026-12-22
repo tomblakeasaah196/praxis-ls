@@ -82,6 +82,16 @@ module.exports = {
     return rows.length;
   },
 
+  /** The run was cancelled before it was paid: what it had paid waits again. */
+  async unapplyForRun(client, runId) {
+    const { rows } = await client.query(
+      `UPDATE employee_earning SET status = 'PENDING', payroll_run_id = NULL, updated_at = now()
+        WHERE payroll_run_id = $1 AND status = 'APPLIED' RETURNING employee_earning_id`,
+      [runId],
+    );
+    return rows.length;
+  },
+
   /** Take back an earning nobody has been paid. Null when it is paid or absent. */
   async withdrawPending(client, sourceRef) {
     const { rows } = await client.query(

@@ -170,7 +170,9 @@ async function queueRun({ tenantMeta, env = "live", runId, origin = null }) {
   const data = { tenantMeta, env, runId, origin };
   try {
     const { enqueue } = require("../../../jobs/queue-producer");
-    await enqueue("payslip-mail", "deliver", data, { jobId: `payslip-mail:${tenantMeta && tenantMeta.slug}:${runId}:${Date.now()}` });
+    // No colon in a job id: the queue refuses it, so every payslip email went
+    // out from the web process instead, and a restart stopped the rest (PAY-31).
+    await enqueue("payslip-mail", "deliver", data, { jobId: `payslip-mail-${tenantMeta && tenantMeta.slug}-${runId}-${Date.now()}` });
   } catch (err) {
     logger.warn({ err: { message: err && err.message } }, "[payroll] could not queue the payslip emails; sending in-process");
     const handler = require("../../../jobs/handlers/payslip-mail");

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (994)
+## All codes (1002)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -65,6 +65,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_LEFT` | 422 | 2× | — |
 | `ALREADY_MATCHED` | 409 | 2× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
+| `ALREADY_PAID` | 409 | 2× | — |
 | `ALREADY_POSTED` | 409 | 3× | — |
 | `ALREADY_PROPOSED` | 409 | 1× | — |
 | `ALREADY_QUOTED` | 409 | 1× | — |
@@ -259,6 +260,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DAY_NOT_OVER` | 422 | 1× | — |
 | `DEBOURS_ALWAYS_HT` | — | 1× | — |
 | `DECIDE_ON_RECORD` | 422 | 1× | — |
+| `DEDUCTION_ON_HOLD` | — | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
 | `DEFAULT_TEMPLATE` | 422 | 2× | — |
 | `DEPARTMENT_NOT_EMPTY` | — | 1× | — |
@@ -411,7 +413,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
 | `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 40× | — |
+| `INVALID_TRANSITION` | 409, 422 | 43× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVITE_NOT_SENT` | 502 | 1× | — |
@@ -496,7 +498,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_DECIDE` | 409 | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
-| `NOTHING_TO_PAY` | 422 | 1× | — |
+| `NOTHING_TO_PAY` | 422 | 2× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 2× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
@@ -531,7 +533,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 988× | — |
+| `NOT_FOUND` | 404, 422 | 995× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -617,7 +619,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_PARENT` | 422 | 1× | — |
 | `NO_PARTIES` | 422 | 1× | — |
 | `NO_PAYING_ACCOUNT` | 422 | 2× | — |
-| `NO_PAYROLL_LEFT` | — | 1× | — |
+| `NO_PAYROLL_LEFT` | — | 2× | — |
 | `NO_PERIOD` | 404, 422 | 3× | — |
 | `NO_POSTING_RULE` | — | 1× | — |
 | `NO_RATE` | 404, 422 | 2× | — |
@@ -696,9 +698,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PASSWORD_REQUIRED` | — | 1× | — |
 | `PAYING_ACCOUNT_REQUIRED` | 422 | 1× | — |
 | `PAYLOAD_TOO_LARGE` | 413 | 1× | — |
+| `PAYMENT_REQUESTED` | 409 | 1× | — |
 | `PAYMENT_REQUEST_REQUIRED` | 422 | 1× | — |
+| `PAYROLL_COUNTRY` | — | 1× | — |
 | `PAYROLL_NOT_POSTED` | — | 2× | — |
-| `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
+| `PAYSLIP_NOT_ISSUED` | 422 | 2× | — |
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
@@ -848,8 +852,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RULE_KIND_UNAVAILABLE` | — | 1× | — |
 | `RUN_EXISTS` | 409 | 1× | — |
 | `RUN_LOCKED` | 422 | 1× | — |
-| `RUN_NOT_PAID` | 422 | 1× | — |
-| `RUN_NOT_VALIDATED` | 422 | 1× | — |
+| `RUN_NOT_PAID` | 422 | 2× | — |
+| `RUN_NOT_VALIDATED` | 422 | 2× | — |
+| `RUN_ON_RECORD` | — | 1× | — |
+| `RUN_OUT_OF_DATE` | — | 1× | — |
+| `RUN_PAID` | 409 | 1× | — |
+| `SALARY_CURRENCY` | — | 1× | — |
 | `SAME_ACCOUNT` | 422 | 1× | — |
 | `SAME_CURRENCY` | — | 1× | — |
 | `SAME_DATE` | 422 | 1× | — |
@@ -1002,7 +1010,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 397× | — |
+| `VALIDATION_ERROR` | 400, 422 | 399× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

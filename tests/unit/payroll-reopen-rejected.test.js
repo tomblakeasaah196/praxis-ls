@@ -24,7 +24,10 @@ const client = {};
 const data = { entity_id: "ent-1", period_code: "2026-11" };
 const actor = { user_id: "u-1" };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  repo.entityForPayroll.mockResolvedValue({ legal_name: "Example SARL", country_code: "CM" });
+});
 
 describe("createRun on a month that already has a run", () => {
   it("reopens a rejected month on the same row, clearing what it computed", async () => {
