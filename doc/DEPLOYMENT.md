@@ -126,6 +126,8 @@ server {
         # the standby after a reset or an app 503, two tries, never after 10 s). A server still carrying
         # the old `proxy_next_upstream error timeout http_502 http_503;` line is
         # switched once by scripts/ops/nginx-retry-install.sh, with the owner's yes.
+        # It also gives a reply's headers 32 KB, so one very long address cannot
+        # make nginx count both servers as down.
         include snippets/praxis-proxy-retry.conf;
         proxy_set_header Host              $host;          # ← REQUIRED
         proxy_set_header X-Real-IP         $remote_addr;

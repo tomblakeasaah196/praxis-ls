@@ -119,6 +119,26 @@ describe("Infra 1: a stopping api drains instead of dropping requests", () => {
   });
 });
 
+describe("one very long address cannot take both servers out (faults of 21 and 22/12/2026)", () => {
+  const kb = (conf, name) => {
+    const m = conf.match(new RegExp(`^${name} (?:(\\d+) )?(\\d+)k;$`, "m"));
+    return m && { count: Number(m[1] || 1), size: Number(m[2]) };
+  };
+
+  test("nginx keeps room for a redirect that repeats the longest address it accepts", () => {
+    const conf = read("ops/nginx/praxis-proxy-retry.conf");
+    // 8 KB is the longest request line nginx takes; percent-encoding makes it at
+    // most three times longer; the app's own headers are about 2 KB.
+    expect(kb(conf, "proxy_buffer_size").size).toBeGreaterThanOrEqual(8 * 3 + 2);
+    // What `nginx -t` insists on; a file it refuses would be put back on deploy.
+    const one = kb(conf, "proxy_buffer_size").size;
+    const { count, size } = kb(conf, "proxy_buffers");
+    const busy = kb(conf, "proxy_busy_buffers_size").size;
+    expect(busy).toBeGreaterThanOrEqual(Math.max(one, size));
+    expect(busy).toBeLessThanOrEqual((count - 1) * size);
+  });
+});
+
 describe("Infra 3: a failed deploy is announced with its step and recorded", () => {
   const { parse, record } = require("../../scripts/ops/deploy-event");
 
