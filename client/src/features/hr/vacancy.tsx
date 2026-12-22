@@ -478,6 +478,44 @@ function NewVacancyForm({
   );
 }
 
+/** How far the background re-scoring is, then how it ended. The failures are
+ *  said out loud: "12 scored" with three silently missing is how a shortlist
+ *  gets trusted more than it should be. */
+function ScoreRunNote({ run }: { run: api.ScoreRun }) {
+  const done = run.scored + run.failed;
+  if (run.status === "RUNNING") {
+    return (
+      <div className="rounded-xl border bg-card p-4" role="status">
+        <p className="text-sm font-medium text-foreground">
+          {tv("Scoring with AI: {{done}} of {{total}}", { done: String(done), total: String(run.total) })}
+        </p>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${run.total ? Math.min(100, Math.round((done / run.total) * 100)) : 0}%` }}
+          />
+        </div>
+        <p className="mt-2 micro normal-case text-muted-foreground">{tr("You can leave this page. The scores change as they come in.")}</p>
+      </div>
+    );
+  }
+  const counts = run.failed
+    ? tv("{{scored}} of {{total}} scored, {{failed}} failed. A failed one keeps the score it had.", { scored: String(run.scored), total: String(run.total), failed: String(run.failed) })
+    : tv("{{scored}} of {{total}} scored.", { scored: String(run.scored), total: String(run.total) });
+  if (run.status === "STOPPED") {
+    return (
+      <Callout tone="warn" title={run.stop_reason === "ai_paused" ? tr("Praxis AI is paused") : tr("Re-scoring was interrupted")}>
+        {counts} {tr("Start it again later to finish.")}
+      </Callout>
+    );
+  }
+  return (
+    <Callout tone={run.failed ? "warn" : "info"} title={tr("Re-scored")}>
+      {counts}
+    </Callout>
+  );
+}
+
 function Pipeline({
   vacancy: initial,
   onChanged,
@@ -513,7 +551,7 @@ function Pipeline({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
-  const [rescored, setRescored] = React.useState<string | null>(null);
+  const [run, setRun] = React.useState<api.ScoreRun | null>(null);
   const [criteriaOpen, setCriteriaOpen] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
@@ -586,20 +624,58 @@ function Pipeline({
     }
   }
 
+  /**
+   * Re-score All, in the background (15660). The run belongs to the role, not
+   * to this page: leaving and coming back finds it still going, so it is looked
+   * up on opening and followed while it moves.
+   */
+  React.useEffect(() => {
+    let live = true;
+    setRun(null);
+    api
+      .scoreRun(vacancy.vacancy_id)
+      .then((r) => {
+        if (live && r?.status === "RUNNING") setRun(r);
+      })
+      .catch(() => {
+        /* @silent:degraded-optional the board works without knowing about a run */
+      });
+    return () => {
+      live = false;
+    };
+  }, [vacancy.vacancy_id]);
+  const reloadApplicants = applicants.reload;
+  React.useEffect(() => {
+    if (run?.status !== "RUNNING") return;
+    const timer = setTimeout(async () => {
+      try {
+        const next = await api.scoreRun(run.vacancy_id);
+        if (next && next.status !== "RUNNING") reloadApplicants();
+        setRun(next);
+      } catch {
+        // One missed look is not the end of the run: ask again.
+        setRun({ ...run });
+      }
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [run, reloadApplicants]);
+
   async function rescoreAll() {
+    const n = toScore;
+    const ok = await confirm({
+      title: tr("Re-score everyone with AI?"),
+      body:
+        n === 1
+          ? tr("Praxis AI reads 1 application again, against the advert and your criteria as they are now. It uses your AI allowance.")
+          : tv("Praxis AI reads {{n}} applications again, one after the other, against the advert and your criteria as they are now. It takes about {{m}} min and uses your AI allowance. You can leave this page while it works.", { n: String(n), m: String(Math.max(1, Math.ceil(n / 5))) }),
+      confirmLabel: tr("Re-score Everyone"),
+      cancelLabel: tr("Keep Current Scores"),
+    });
+    if (!ok) return;
     setBusy("score-all");
     setError(null);
-    setRescored(null);
     try {
-      const r = await api.scoreAllApplicants(vacancy.vacancy_id);
-      applicants.reload();
-      // Said out loud, including the failures: "12 scored" with three silently
-      // missing is how a shortlist gets trusted more than it should be.
-      setRescored(
-        `${r.scored} scored${r.failed ? `, ${r.failed} failed` : ""}${
-          r.skipped ? `, ${r.skipped} not reached` : ""
-        }.`,
-      );
+      setRun(await api.startScoreRun(vacancy.vacancy_id));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -613,6 +689,7 @@ function Pipeline({
    * closed, and the button is simply not drawn.
    */
   const applicantCount = (applicants.data || []).length;
+  const toScore = (applicants.data || []).filter((a) => a.status !== "HIRED" && a.status !== "REJECTED").length;
   const deletable =
     !applicants.loading &&
     !applicants.error &&
@@ -805,8 +882,8 @@ function Pipeline({
               size="sm"
               variant="outline"
               loading={busy === "score-all"}
-              disabled={Boolean(busy)}
-              onClick={rescoreAll}
+              disabled={Boolean(busy) || run?.status === "RUNNING" || toScore === 0}
+              onClick={() => void rescoreAll()}
             >
               {tr("Re-score All with AI")}
             </Button>
@@ -879,11 +956,7 @@ function Pipeline({
       )}
 
       {error && <ErrorState message={error} />}
-      {rescored && (
-        <Callout tone="info" title={tr("Re-scored")}>
-          {rescored}
-        </Callout>
-      )}
+      {run && <ScoreRunNote run={run} />}
 
       <div className="flex gap-3 overflow-x-auto pb-2">
         {COLUMNS.map((col) => (

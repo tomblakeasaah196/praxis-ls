@@ -50,6 +50,7 @@ import { useAuth } from "@/app/auth/auth-context";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/candidate-api";
 import { listVacancies, scoreApplicant } from "@/lib/hr-api";
+import { scoreBasis, scoreBasisHint } from "./score-basis";
 import { FilePreview } from "./candidate/file-preview";
 import { NotesPanel } from "./candidate/notes-panel";
 import { InterviewsPanel, ScheduleDialog } from "./candidate/interviews-panel";
@@ -433,16 +434,8 @@ export function CandidatePage() {
         <KpiTile
           label={tr("AI Match")}
           value={typeof candidate.ai_score === "number" ? `${candidate.ai_provisional === false ? "" : "~"}${candidate.ai_score}%` : tr("Not scored")}
-          hint={
-            candidate.ai_breakdown?.against_title
-              ? tv("Against {{role}}", { role: candidate.ai_breakdown.against_title })
-              : candidate.ai_provisional === false
-                ? tr("Full CV read")
-                : typeof candidate.ai_score === "number"
-                  ? tr("Estimate, CV not read")
-                  : undefined
-          }
-          tone={candidate.ai_provisional === false ? "accent" : "warn"}
+          hint={scoreBasisHint(candidate)}
+          tone={scoreBasis(candidate) === "full" ? "accent" : "warn"}
         />
         <KpiTile
           label={tr("Scorecard")}

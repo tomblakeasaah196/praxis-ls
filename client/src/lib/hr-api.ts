@@ -3019,9 +3019,10 @@ export type AiBreakdown = {
    *  missing, and the panel must say so rather than implying a full read. */
   cv_read?: boolean;
   /** WHY it was not read, when it was not. `no_provider` is an administrator's
-   *  problem and says nothing about the candidate's file; `unreadable` is the
+   *  problem and says nothing about the candidate's file; `ai_unavailable`
+   *  passes by itself and leaves the score an estimate; `unreadable` is the
    *  file itself. The panel says something different for each. */
-  cv_unread_reason?: "no_provider" | "unreadable";
+  cv_unread_reason?: "no_provider" | "ai_unavailable" | "unreadable";
   /** An open application (no role of its own) is scored against a role the
    *  recruiter picked: which one, so the score is never read as a match for
    *  something else (REC-01). Absent for a candidate on a role. */
@@ -3043,6 +3044,23 @@ export type VacancyQuestion = {
   question: string;
   rationale?: string | null;
   ai_generated: boolean;
+  /** How many candidates have a rating on this question. */
+  rated_count?: number;
+  /** How many candidates have a rating on ANY question of the set (the same
+   *  figure on every row). */
+  rated_candidates?: number;
+};
+/** One pass of "Re-score All with AI" over a role (15660). */
+export type ScoreRun = {
+  vacancy_score_run_id: string;
+  vacancy_id: string;
+  status: "RUNNING" | "DONE" | "STOPPED";
+  stop_reason?: "ai_paused" | "interrupted" | null;
+  total: number;
+  scored: number;
+  failed: number;
+  started_at: string;
+  finished_at?: string | null;
 };
 export type ApplicantAnswer = {
   applicant_answer_id: string;
@@ -3274,13 +3292,14 @@ export const scoreApplicant = (vacancyId: string, applicantId: string) =>
     body: {},
   });
 
-/** Re-score everyone on the vacancy after the criteria or the advert changed.
- *  Sequential model calls server-side, so this is slow by design and capped. */
-export const scoreAllApplicants = (vacancyId: string) =>
-  tenant<{ scored: number; failed: number; total: number; skipped: number }>(
-    `/vacancies/${vacancyId}/score-all`,
-    { method: "POST", body: {} },
-  );
+/** Re-score everyone still in the running, after the criteria or the advert
+ *  changed. Answers at once with the run; the server works through it in the
+ *  background and `scoreRun` says how far it is. */
+export const startScoreRun = (vacancyId: string) =>
+  tenant<ScoreRun>(`/vacancies/${vacancyId}/score-all`, { method: "POST", body: { background: true } });
+/** The run in progress on this role, else the last one, else null. */
+export const scoreRun = (vacancyId: string) =>
+  tenant<ScoreRun | null>(`/vacancies/${vacancyId}/score-all`);
 
 /**
  * Open the candidate's CV in a new tab.
@@ -3350,7 +3369,8 @@ export const removeQuestion = (vacancyId: string, questionId: string) =>
   tenant(`/vacancies/${vacancyId}/questions/${questionId}`, {
     method: "DELETE",
   });
-/** Redrafts the AI-written questions. Hand-written ones survive. */
+/** Redrafts the AI-written questions. Hand-written ones survive, and so does
+ *  any question a candidate has already been rated on. */
 export const generateQuestions = (vacancyId: string) =>
   tenant<VacancyQuestion[]>(`/vacancies/${vacancyId}/questions/generate`, {
     method: "POST",

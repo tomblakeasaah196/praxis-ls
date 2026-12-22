@@ -40,6 +40,8 @@ import { dateFmt, enumLabel } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { scoreBasis, scoreBasisLine } from "./score-basis";
 
 const DIMENSION_LABEL: Record<string, string> = {
   skills: "Skills",
@@ -68,7 +70,9 @@ function ScoreBar({
         className="h-1.5 overflow-hidden rounded-full bg-muted"
         role="img"
         aria-label={
-          has ? `${label}: ${value} out of 100` : `${label}: not assessed`
+          has
+            ? tv("{{label}}: {{n}} out of 100", { label, n: String(value) })
+            : tv("{{label}}: not assessed", { label })
         }
       >
         {has && (
@@ -129,7 +133,7 @@ export function Stars({
               "cursor-pointer",
               disabled && "cursor-not-allowed opacity-60",
             )}
-            title={`${n} of 5`}
+            title={tv("{{n}} of 5", { n: String(n) })}
           >
             <input
               type="radio"
@@ -155,7 +159,7 @@ export function Stars({
                 `aria-hidden` because it is decoration, and the `title` above
                 sits on the LABEL, which does not name the input it wraps. A
                 sighted user sees a row of stars; everyone else heard nothing. */}
-            <span className="sr-only">{n === 1 ? "1 star" : `${n} stars`}</span>
+            <span className="sr-only">{n === 1 ? tr("1 star") : tv("{{n}} stars", { n: String(n) })}</span>
             <svg
               viewBox="0 0 24 24"
               width={18}
@@ -210,7 +214,7 @@ export function Assessment({
   const b = applicant.ai_breakdown || {};
   const provisional = applicant.ai_provisional !== false;
   const scored = typeof applicant.ai_score === "number";
-  const against = b.against_title || null;
+  const basis = scoreBasis(applicant);
 
   async function run() {
     setBusy(true);
@@ -228,18 +232,7 @@ export function Assessment({
 
   // Line one: what kind of score this is. Warn-toned when it should not be
   // trusted yet.
-  const kind = !scored
-    ? { warn: false, text: tr("Not scored yet.") }
-    : provisional
-      ? { warn: true, text: tr("Estimate from the form only: the CV has not been read.") }
-      : b.cv_read === false
-        ? { warn: true, text: tr("Scored without the CV: see Read More.") }
-        : {
-            warn: false,
-            text: against
-              ? tv("Full CV read, against {{role}}.", { role: against })
-              : tr("Full CV read."),
-          };
+  const kind = { warn: scored && basis !== "full", text: scoreBasisLine(applicant) };
 
   return (
     <section className="rounded-xl border bg-card p-4">
@@ -289,24 +282,32 @@ export function Assessment({
 
       {applicant.ai_summary && (
         <p className={cn("mt-2 text-sm text-muted-foreground", !more && "line-clamp-2")}>
-          {applicant.ai_summary}
+          {provisional ? tr(applicant.ai_summary) : applicant.ai_summary}
         </p>
       )}
 
       {more && (
         <div className="mt-3 space-y-3">
-          {provisional && scored && (
+          {basis === "estimate" && (
             <Callout tone="warn" title={tr("This score has not read the CV")}>
               {tr("It is an estimate from the skills, experience and salary the candidate typed in. Score with AI before it is used to decide anything.")}
             </Callout>
           )}
-          {!provisional && b.cv_read === false && (
-            /* Two problems, two owners. "No provider" is an administrator's to
-               fix and has nothing to do with the candidate's file. */
+          {basis === "waiting" && (
+            <Callout tone="warn" title={tr("This score has not read the CV")}>
+              {tr("The AI that reads documents was unavailable, so this is an estimate from the application form. Nothing is wrong with the candidate's file. Score with AI again later.")}
+            </Callout>
+          )}
+          {/* Two problems, two owners. "No provider" is an administrator's to
+              fix and has nothing to do with the candidate's file. */}
+          {basis === "no_provider" && (
             <Callout tone="warn" title={tr("Scored without the CV")}>
-              {b.cv_unread_reason === "no_provider"
-                ? tr("No document-reading provider is configured for this workspace, so the CV was never opened: nothing is wrong with the file. An administrator can set one under AI Control. Open the CV and read it yourself in the meantime.")
-                : tr("The uploaded file could not be read, so this assessment is based on the application form alone. Open it to check it yourself.")}
+              {tr("No document-reading provider is configured for this workspace, so the CV was never opened: nothing is wrong with the file. An administrator can set one under AI Control. Open the CV and read it yourself in the meantime.")}
+            </Callout>
+          )}
+          {basis === "unreadable" && (
+            <Callout tone="warn" title={tr("Scored without the CV")}>
+              {tr("The uploaded file could not be read, so this assessment is based on the application form alone. Open it to check it yourself.")}
             </Callout>
           )}
           {applicant.ai_scored_at && !provisional && (
@@ -318,7 +319,7 @@ export function Assessment({
           <div className="space-y-2">
             {(["skills", "experience", "salary_fit", "portfolio"] as const).map(
               (k) => (
-                <ScoreBar key={k} label={DIMENSION_LABEL[k]} value={b[k]} />
+                <ScoreBar key={k} label={tr(DIMENSION_LABEL[k])} value={b[k]} />
               ),
             )}
             {(b.criteria || []).length > 0 && (
@@ -376,10 +377,12 @@ export function Scorecard({
     [vacancyId, applicant.applicant_id],
   );
   const [generating, setGenerating] = React.useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
   // Optimistic, keyed by question. A star that waits for a round trip before it
   // fills makes an interviewer think the click missed, and they click again.
   const [local, setLocal] = React.useState<Record<string, number | null>>({});
+  const rows = questions.data || [];
 
   const byQuestion = React.useMemo(() => {
     const m: Record<string, number | null> = {};
@@ -407,6 +410,21 @@ export function Scorecard({
   }
 
   async function generate() {
+    // Somebody has been rated on this set. The server keeps every rated
+    // question; the person pressing should know that before, not after.
+    const rated = rows[0]?.rated_candidates || 0;
+    if (rated > 0) {
+      const ok = await confirm({
+        title: tr("Redraft the interview questions?"),
+        body:
+          rated === 1
+            ? tr("1 candidate is already rated on these questions. The rated questions stay, with their stars. The other questions drafted by AI are replaced.")
+            : tv("{{n}} candidates are already rated on these questions. The rated questions stay, with their stars. The other questions drafted by AI are replaced.", { n: String(rated) }),
+        confirmLabel: tr("Redraft Questions"),
+        cancelLabel: tr("Keep These Questions"),
+      });
+      if (!ok) return;
+    }
     setGenerating(true);
     setError(null);
     try {
@@ -419,10 +437,9 @@ export function Scorecard({
     }
   }
 
-  const rows = questions.data || [];
-
   return (
     <section className="rounded-xl border bg-card p-4">
+      {confirmDialog}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-1.5">
           <h3 className="text-sm font-semibold text-foreground">
@@ -438,7 +455,7 @@ export function Scorecard({
           loading={generating}
           onClick={generate}
         >
-          {rows.length ? "Redraft with AI" : "Draft with AI"}
+          {rows.length ? tr("Redraft with AI") : tr("Draft with AI")}
         </Button>
       </div>
 
