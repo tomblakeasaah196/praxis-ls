@@ -86,6 +86,17 @@ async function peopleIn(client, scope = { mode: "all" }) {
   return rows;
 }
 
+/**
+ * Who a round would reach, before it starts: the people in it and how many of
+ * them have an account to be told on. Start Round used to alert the whole
+ * company in one press without ever giving the number (PAY-46).
+ */
+async function reach(client, scope) {
+  const people = await peopleIn(client, scope);
+  const told = await notify.usersOf(client, people.map((p) => p.employee_id));
+  return { people: people.length, told: told.length };
+}
+
 /** The departments a round can be limited to, with how many active people each has. */
 const departments = (client) => employeesRepo.departments(client);
 
@@ -465,7 +476,7 @@ async function minePage(client, employeeId, q = {}) {
 }
 
 module.exports = {
-  codeFor, peopleIn, departments, createRound,
+  codeFor, peopleIn, reach, departments, createRound,
   listTargets, addTarget, updateTarget, removeTarget,
   selfRate,
   shapeMine, minePage,

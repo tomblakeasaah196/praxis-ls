@@ -47,6 +47,9 @@ const cycle = z
   })
   .refine((v) => v.ends_on >= v.starts_on, { path: ["ends_on"], message: "The round must not end before it starts." });
 
+// The same scope, on its own: who a round would reach before it starts.
+const reach = z.object({ scope });
+
 // Three stages and an archive flag (owner, 5 Dec 2026). Draft and Calibration are gone.
 const cycleStatus = z.object({
   status: z.enum(["SCORING", "RELEASED", "CLOSED"]),
@@ -135,7 +138,7 @@ const scoreRun = z.object({ employee_id: z.string().guid().optional() });
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ appraisal_id: z.string().guid() });
-const schemas = { create, update, reward, cycle, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewComment, lineActual, disputeAnswer, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, templateDraft, selfRate };
+const schemas = { create, update, reward, cycle, reach, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewComment, lineActual, disputeAnswer, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, templateDraft, selfRate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -149,6 +152,7 @@ module.exports = {
   update: mw("update"),
   reward: mw("reward"),
   cycle: mw("cycle"),
+  reach: mw("reach"),
   cycleStatus: mw("cycleStatus"),
   reviewOpen: mw("reviewOpen"),
   reviewSubmit: mw("reviewSubmit"),

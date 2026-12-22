@@ -199,6 +199,7 @@ async function tellAnswered(client, { review, answer, changed = 0, actor = {} })
 
 module.exports = {
   EVENTS,
+  usersOf,
   describeOpened,
   describeReleased,
   describeResponded,

@@ -180,6 +180,8 @@ async function summary(client, { docType, recordId, language = null }) {
     title: tpl.title,
     number: documentFacts.docNumber(data),
     status: data.status || null,
+    // A payslip of a payroll nobody validated: printed with a mark, never sent (PAY-42).
+    draft: data.draft === true,
     // A contract prints in the language it was drafted in, whatever is picked.
     language: lang,
     language_fixed: docType === "EMPLOYMENT_CONTRACT" && !!data.language,

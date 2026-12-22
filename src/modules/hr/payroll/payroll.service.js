@@ -451,7 +451,7 @@ async function deductionsSummary(client) {
       monthly += lines.reduce((n, l) => n + l.instalments.reduce((t, x) => t + x.amount, 0), 0);
     } catch (err) {
       if (!(err instanceof AppError)) throw err;
-      blocked.push(err.message);
+      blocked.push(said(err));
     }
   }
   return { ...base, monthly, next_period: next, monthly_error: blocked[0] || null };
@@ -584,7 +584,8 @@ async function get(client, id) {
 /**
  * What the page says above a computed run before anybody submits it: who would
  * be paid something else now (`changed`), or why it cannot be computed again
- * (`blocked`: a salary in euros, a company outside Cameroon).
+ * (`blocked`: a salary in euros, a company outside Cameroon). The code and the
+ * people come with the sentence, so a French reader is told in French.
  */
 async function outOfDate(client, run, items) {
   if (run.status !== "COMPUTED") return { changed: [], blocked: null };
@@ -592,9 +593,12 @@ async function outOfDate(client, run, items) {
     return { changed: await changedSince(client, run, items), blocked: null };
   } catch (err) {
     if (!(err instanceof AppError)) throw err;
-    return { changed: [], blocked: err.message };
+    return { changed: [], blocked: said(err) };
   }
 }
+
+/** A refusal as the screens read it: the same three fields an API error has. */
+const said = (err) => ({ code: err.code, message: err.message, fields: err.details || null });
 
 /** The run's payment request, once there is something to pay (PAY-09). */
 async function paymentOf(client, run) {

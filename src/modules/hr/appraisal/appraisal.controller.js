@@ -28,6 +28,10 @@ module.exports = {
   createCycle: asyncHandler(async (req, res) =>
     res.status(201).json({ data: await req.tenantDb((c) => round.createRound(c, { data: req.body, actor: actor(req) })) })),
 
+  /** Who a round would reach, for the question asked before it starts. */
+  reach: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => round.reach(c, req.body.scope)) })),
+
   /** The departments a round can be limited to, for the wizard. */
   departments: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => round.departments(c)) })),
@@ -208,6 +212,8 @@ module.exports = {
     }));
     if (!ctx.row) throw new AppError("NOT_FOUND", "Review not found", 404);
     const written = await req.tenantDb((c) => review.narrate(c, { review: ctx.row, sopTitles: ctx.sopTitles }));
+    // No draft came back: say so, and keep the one written before (PAY-35).
+    if (!written.ai_summary) return res.json({ data: { ...ctx.row, ai_summary: null } });
     const saved = await req.tenantDb((c) => review.saveNarrative(c, { id, ...written }));
     res.json({ data: saved });
   }),

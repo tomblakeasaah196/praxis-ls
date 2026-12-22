@@ -24,7 +24,7 @@ async function list(client, q = {}) {
   if (q.period_code) { params.push(q.period_code); wh.push("a.period_code = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT a.*, e.full_name AS employee_name, kt.metric, kt.target_value, kt.weight
+    `SELECT a.*, e.full_name AS employee_name, kt.metric, kt.target_value, kt.weight, kt.scale_max
        FROM appraisal a
        LEFT JOIN employee e ON e.employee_id = a.employee_id
        LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id
@@ -59,7 +59,7 @@ async function listPage(client, q = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT a.*, e.full_name AS employee_name, kt.metric, kt.target_value, kt.weight, ${TOTAL_COL}
+    `SELECT a.*, e.full_name AS employee_name, kt.metric, kt.target_value, kt.weight, kt.scale_max, ${TOTAL_COL}
        FROM appraisal a
        LEFT JOIN employee e ON e.employee_id = a.employee_id
        LEFT JOIN kpi_target kt ON kt.kpi_target_id = a.kpi_target_id

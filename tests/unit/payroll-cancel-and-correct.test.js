@@ -176,6 +176,26 @@ describe("a payroll that no longer says what people are owed", () => {
     expect(repo.updateRun).not.toHaveBeenCalled();
   });
 
+  it("says why it cannot be computed again as a refusal the page can translate", async () => {
+    const refusal = new AppError("SALARY_CURRENCY", "Payroll is paid in XAF.", 422, { employees: ["Awa"] });
+    repo.runWithTotals.mockResolvedValue(run({ status: "COMPUTED" }));
+    repo.previousItems.mockResolvedValue({});
+    repo.leftOff.mockResolvedValue([]);
+    prepared.changedSince.mockRejectedValue(refusal);
+    const page = await service.get(fakeClient(), "run-1");
+    expect(page.changed).toEqual([]);
+    expect(page.blocked).toEqual({ code: "SALARY_CURRENCY", message: "Payroll is paid in XAF.", fields: { employees: ["Awa"] } });
+
+    // The Deductions tab says the same thing about the next payroll.
+    advances.summary.mockResolvedValue({ outstanding: 5 });
+    repo.entitiesWithDeductions.mockResolvedValue(["ent-1"]);
+    earningRepo.nextPayMonth.mockResolvedValue("2027-02");
+    prepared.prepare.mockRejectedValue(refusal);
+    expect(await service.deductionsSummary(fakeClient())).toEqual({
+      outstanding: 5, monthly: 0, next_period: "2027-02", monthly_error: { code: "SALARY_CURRENCY", message: "Payroll is paid in XAF.", fields: { employees: ["Awa"] } },
+    });
+  });
+
   it("is not validated while a deduction in it is paused", async () => {
     repo.findRunForUpdate.mockResolvedValue(run({ status: "APPROVED", entry_id: null }));
     advances.heldInRun.mockResolvedValue(["Awa"]);

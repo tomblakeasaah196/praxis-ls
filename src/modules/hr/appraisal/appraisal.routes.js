@@ -58,6 +58,8 @@ router.delete("/templates/:templateId", requirePermission(M, "edit"), controller
  * round. Declared before `/:id` so `/cycles` is not read as an appraisal id. */
 router.get("/cycles", requirePermission(M, "view"), controller.listCycles);
 router.post("/cycles", requirePermission(M, "approve"), validator.cycle, controller.createCycle);
+// Counts only, writes nothing: "12 people will be told. Start?"
+router.post("/cycles/reach", requirePermission(M, "approve"), validator.reach, controller.reach);
 router.post("/cycles/:cycleId/status", requirePermission(M, "approve"), validator.cycleStatus, controller.setCycleStatus);
 router.post("/cycles/:cycleId/score", requirePermission(M, "edit"), validator.scoreRun, controller.scoreCycle);
 router.post("/cycles/:cycleId/reviews", requirePermission(M, "edit"), validator.reviewOpen, controller.openReview);
