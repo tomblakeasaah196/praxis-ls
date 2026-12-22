@@ -6,8 +6,8 @@
  */
 "use strict";
 
-const { holdToSheets, pdfPageCount } = require("../../src/services/pdf.service");
-const { FIT_FLOOR } = require("../../src/services/documents/templates/kit");
+const { holdToSheets, pdfPageCount, paperOf } = require("../../src/services/pdf.service");
+const { FIT_FLOOR, shell, mergeCfg } = require("../../src/services/documents/templates/kit");
 
 const pdfOf = (pages) => Buffer.from("%PDF-1.4\n" + Array.from({ length: pages }, (_, i) => `${i + 3} 0 obj << /Type /Page /Parent 2 0 R >>`).join("\n") + "\n2 0 obj << /Type /Pages /Count " + pages + " >>");
 
@@ -34,6 +34,16 @@ describe("pdfPageCount", () => {
   test("counts page objects, not the page tree", () => {
     expect(pdfPageCount(pdfOf(1))).toBe(1);
     expect(pdfPageCount(pdfOf(2))).toBe(2);
+  });
+});
+
+describe("the paper", () => {
+  test("a document prints on the paper Document Templates chose for it, A4 by default", () => {
+    const of = (cfg) => paperOf(shell("T", "<p>x</p>", mergeCfg({}, cfg)));
+    expect(of({})).toBe("A4");
+    expect(of({ paper: "A4" })).toBe("A4");
+    expect(of({ paper: "Letter" })).toBe("Letter");
+    expect(paperOf("<p>no page rule at all</p>")).toBe("A4");
   });
 });
 

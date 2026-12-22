@@ -24,6 +24,8 @@ import * as React from "react";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { openBlob, saveBlob } from "@/lib/save-blob";
+import { Button } from "@/components/ui/button";
 import { ChevronIcon, PlusIcon } from "@/components/ui/icons";
 
 /** The parts of a pdf.js document this file uses. */
@@ -71,6 +73,14 @@ function whyNot(err: unknown): string {
 
 /** pdf.js draws 1 point as 1 CSS pixel; a printed page at 100% is 96/72 of that. */
 const ACTUAL = 96 / 72;
+/**
+ * How long "Preparing the document…" may show once the file is here before the
+ * reader is told, and offered the file itself (REC-02: a CV sat on that line
+ * for good when pdf.js never answered). Past any honest wait on a phone, and
+ * short enough that nobody has given up on the page. The pages still show if
+ * they come late.
+ */
+const LATE_MS = 8000;
 const MIN = 0.5;
 const MAX = 3;
 const STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -110,11 +120,16 @@ export const PdfPages = React.forwardRef<
     fitCap?: number;
     /** Laid over the pages, top right: "Updating…". */
     note?: React.ReactNode;
+    /** A stored file, to open or save as it is where its pages do not show. */
+    file?: { name: string; openLabel?: string };
+    /** Test seam. */
+    lateMs?: number;
   }
->(function PdfPages({ blob, title, className, links, fitCap = FIT_CAP, note }, ref) {
+>(function PdfPages({ blob, title, className, links, fitCap = FIT_CAP, note, file, lateMs = LATE_MS }, ref) {
   const desk = React.useRef<HTMLDivElement>(null);
   const [shown, setShown] = React.useState<Shown | null>(null);
   const [failed, setFailed] = React.useState<string | null>(null);
+  const [late, setLate] = React.useState(false);
   const [width, setWidth] = React.useState(0);
   /** null = Fit Width; otherwise a scale in "actual size" units (1 = 100%). */
   const [zoom, setZoom] = React.useState<number | null>(null);
@@ -159,6 +174,13 @@ export const PdfPages = React.forwardRef<
       live = false;
     };
   }, [blob, prefix]);
+
+  React.useEffect(() => {
+    setLate(false);
+    if (!blob) return;
+    const timer = window.setTimeout(() => setLate(true), lateMs);
+    return () => window.clearTimeout(timer);
+  }, [blob, lateMs]);
 
   // The one replaced, and the last one, give their memory back.
   React.useEffect(() => () => void shown?.doc.destroy(), [shown]);
@@ -305,8 +327,20 @@ export const PdfPages = React.forwardRef<
         tabIndex={0}
         aria-label={title}
       >
-        {failed && !doc ? (
-          <div className="mx-auto max-w-md px-6 py-16 text-center text-sm text-muted-foreground">{failed}</div>
+        {blob && !doc && (failed || late) ? (
+          <div className="mx-auto max-w-md px-6 py-16 text-center text-sm text-muted-foreground">
+            <p>{failed || tr("The preview is taking too long.")}</p>
+            {file && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => openBlob(blob)}>
+                  {file.openLabel || tr("Open in a New Tab")}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => saveBlob(blob, /\.pdf$/i.test(file.name) ? file.name : `${file.name}.pdf`)}>
+                  {tr("Download")}
+                </Button>
+              </div>
+            )}
+          </div>
         ) : !doc ? (
           <PageSkeleton />
         ) : (

@@ -6,8 +6,9 @@
  *     vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
  *
  * A file whose text says "pages: 3" has three, whatever the default, and one
- * that says "refused: PasswordException" is refused with that pdf.js error;
- * `links` are addresses printed on the first page.
+ * that says "refused: PasswordException" is refused with that pdf.js error, and
+ * one that says "slow" is never answered; `links` are addresses printed on the
+ * first page.
  */
 type Data = { data: Uint8Array };
 
@@ -25,6 +26,8 @@ const page = (links: string[]) => ({
 export const pdfOf = (pages: number) => new Blob([`%PDF-1.7 pages: ${pages}`], { type: "application/pdf" });
 /** A file pdf.js will not open, by the name of its error. */
 export const pdfRefused = (error: string) => new Blob([`refused: ${error}`], { type: "application/pdf" });
+/** A file pdf.js never answers for: a worker the network dropped. */
+export const pdfSlow = () => new Blob(["slow"], { type: "application/pdf" });
 
 export const pdfjsMock = (pages = 1, links: string[] = []) => ({
   loadPdfjs: async () => ({
@@ -32,6 +35,7 @@ export const pdfjsMock = (pages = 1, links: string[] = []) => ({
       const text = new TextDecoder().decode(data);
       const refused = /refused: (\w+)/.exec(text);
       if (refused) return { promise: Promise.reject(Object.assign(new Error("Invalid PDF structure."), { name: refused[1] })) };
+      if (text === "slow") return { promise: new Promise(() => {}) };
       const said = /pages: (\d+)/.exec(text);
       return {
         promise: Promise.resolve({

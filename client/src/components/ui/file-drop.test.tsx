@@ -120,7 +120,7 @@ describe("FileDrop preview", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("opens the same preview in a dialog from Expand preview", async () => {
+  it("opens the whole document, page by page, from Expand preview", async () => {
     const user = userEvent.setup();
     render(
       <FileDrop
@@ -137,9 +137,10 @@ describe("FileDrop preview", () => {
     expect(
       await screen.findByRole("heading", { name: "Document Preview" }),
     ).toBeInTheDocument();
+    // The desk every other preview shows, not the strip made larger.
     expect(
-      screen.getAllByRole("img", { name: /PDF preview/i }).length,
-    ).toBeGreaterThanOrEqual(1);
+      await screen.findByRole("group", { name: /^clearance\.pdf, Page 1 of / }),
+    ).toBeInTheDocument();
   });
 });
 

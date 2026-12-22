@@ -120,6 +120,13 @@ async function holdToSheets(page, pdfOnce) {
   return pdf;
 }
 
+/**
+ * The paper the document was composed for: the templates write it in their own
+ * `@page` rule and solve their one page from it, so printing a Letter document
+ * on A4 left it narrower and longer than its own arithmetic.
+ */
+const paperOf = (html) => (/@page\s*\{[^}]*\bsize:\s*letter\b/i.test(String(html || "")) ? "Letter" : "A4");
+
 /** In the page: links for the marked values, then every font and picture it uses, in. */
 async function settle({ fieldLink }) {
   if (fieldLink) {
@@ -173,7 +180,7 @@ async function renderHtml(html, { signal = null, fieldLinks = false } = {}) {
     // ArrayBuffer, and taking `.buffer` would grab the whole backing store
     // (trailing slack and all) rather than the view. `Buffer.from(typedArray)`
     // copies the view's own bytes, which is what we want.
-    const options = { format: "A4", printBackground: true, ...pageFooterOptions(html) };
+    const options = { format: paperOf(html), printBackground: true, ...pageFooterOptions(html) };
     return Buffer.from(await holdToSheets(page, () => page.pdf(options)));
   }, { signal });
 }
@@ -200,5 +207,5 @@ async function renderAndStore(client, { html, key, entityRef, docType, render = 
 
 // ── Template-driven rendering (GAP_FIXES_PLAN §5.1) ───────────────────────────
 module.exports = {
-  contentHash, renderHtml, renderAndStore, pageFooterOptions, holdToSheets, pdfPageCount,
+  contentHash, renderHtml, renderAndStore, pageFooterOptions, holdToSheets, pdfPageCount, paperOf,
 };

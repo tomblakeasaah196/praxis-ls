@@ -41,8 +41,9 @@ router.get("/advance-requests/mine", controller.myAdvanceRequests);
 router.post("/advance-requests/mine", validator.advanceRequest, controller.requestAdvance);
 router.post("/advance-requests/mine/:requestId/sign", validator.advanceRequestSign, controller.signAdvanceRequest);
 router.post("/advance-requests/mine/:requestId/cancel", validator.advanceRequestNoBody, controller.cancelAdvanceRequest);
-// The agreement: `/view` is HTML to read on screen (B-08), the bare route is
-// the PDF. `?lang=en|fr|both` picks the printing (B-09).
+// The agreement as its PDF, read on screen and downloaded alike; `?lang=en|fr|both`
+// picks the printing (B-09). `/view`, the HTML the screen showed before it showed
+// the real pages, is kept for a tab opened before that (remove it after 2027-01).
 router.get("/advance-requests/mine/:requestId/agreement/view", validator.agreementQuery, controller.myAdvanceAgreementView);
 router.get("/advance-requests/mine/:requestId/agreement", validator.agreementQuery, controller.myAdvanceAgreement);
 router.get("/advance-requests", requirePermission(M, "view"), controller.listAdvanceRequests);

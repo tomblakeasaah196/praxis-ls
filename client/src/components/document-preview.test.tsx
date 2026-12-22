@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
-import { pdfOf, pdfRefused } from "@/test/pdf-pages";
+import { pdfOf, pdfRefused, pdfSlow } from "@/test/pdf-pages";
 
 vi.mock("@/lib/pdfjs", async () =>
   (await import("@/test/pdf-pages")).pdfjsMock(1, ["https://field.invalid/job_title", "https://example.test/elsewhere"]),
@@ -97,5 +97,30 @@ describe("a PDF that cannot be shown", () => {
     render(<PdfPages blob={pdfRefused(error)} title="Scan" />);
     expect(await screen.findByText(said)).toBeInTheDocument();
     expect(screen.queryByText(/Invalid PDF structure/)).toBeNull();
+    // A document the app printed has its own Download beside it: none is added.
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  });
+
+  it("offers a stored file as it is: to open, by the screen's own words, or to save", async () => {
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    URL.createObjectURL = vi.fn(() => "blob:cv");
+    render(<PdfPages blob={pdfRefused("InvalidPDFException")} title="CV" file={{ name: "CV Awa Ndiaye", openLabel: "Open the CV" }} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Open the CV" }));
+    expect(open).toHaveBeenCalledWith("blob:cv", "_blank", "noopener");
+    let saved = "";
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved = this.download; });
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(saved).toBe("CV Awa Ndiaye.pdf");
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("says so when the pages take too long, instead of preparing for ever (REC-02)", async () => {
+    render(<PdfPages blob={pdfSlow()} title="CV" file={{ name: "cv.pdf" }} lateMs={30} />);
+    expect(screen.getByText("Preparing the document…")).toBeInTheDocument();
+    expect(await screen.findByText("The preview is taking too long.")).toBeInTheDocument();
+    expect(screen.queryByText("Preparing the document…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Open in a New Tab" })).toBeInTheDocument();
   });
 });

@@ -12,9 +12,11 @@
  *
  * PREVIEW. Images render in `<img>` (img-src already allows blob: / data:).
  * PDFs cannot use the browser plugin — see `lib/pdfjs.ts` — so they are painted
- * onto a canvas by `<PdfPreview>`. A sandboxed iframe pointed at a data URL is
- * what produced Chrome's "This content is blocked" interstitial on every KYC
- * upload; do not put that back.
+ * onto a canvas: one page in a strip by `<PdfPreview>`, and expanded, the whole
+ * document on the same desk as every other preview (`PdfPages`, loaded when it
+ * is asked for). A sandboxed iframe pointed at a data URL is what produced
+ * Chrome's "This content is blocked" interstitial on every KYC upload; do not
+ * put that back.
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
@@ -23,7 +25,10 @@ import type { UploadItem } from "@/lib/use-upload";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
 import { PdfPreview } from "@/components/ui/pdf-preview";
+import { LoadingRow } from "@/components/ui/states";
 import { acceptsOnlyImages, pasteFileFromEvent } from "@/components/ui/upload-paste";
+
+const PdfPages = React.lazy(() => import("@/components/pdf-pages"));
 
 /** Compact human file size for the chosen-file chip. */
 function fileSize(bytes: number): string {
@@ -186,7 +191,13 @@ export function FileDrop({
         />
       );
     }
-    if (isPdf) return <PdfPreview file={file} full={full} />;
+    if (isPdf && full)
+      return (
+        <React.Suspense fallback={<LoadingRow label={tr("Preparing the document…")} />}>
+          <PdfPages blob={file} title={file.name} className="h-[70vh]" fitCap={1} file={{ name: file.name }} />
+        </React.Suspense>
+      );
+    if (isPdf) return <PdfPreview file={file} />;
     return (
       <div className="flex h-28 items-center justify-center rounded-md border text-sm text-muted-foreground">
         Preview unavailable for this file type.

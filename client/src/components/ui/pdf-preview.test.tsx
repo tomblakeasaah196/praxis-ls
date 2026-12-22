@@ -112,13 +112,13 @@ describe("PdfPreview", () => {
     vi.stubGlobal("open", open);
 
     const user = userEvent.setup();
-    render(<PdfPreview file={file} full openLabel="Open the CV" stallMs={30} />);
+    render(<PdfPreview file={file} stallMs={30} />);
 
     expect(screen.getByText("Rendering preview…")).toBeInTheDocument();
     expect(await screen.findByText("The preview is taking too long.")).toBeInTheDocument();
     expect(screen.queryByText("Rendering preview…")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Open the CV" }));
+    await user.click(screen.getByRole("button", { name: "Open in a New Tab" }));
     expect(open).toHaveBeenCalledWith("blob:pdf", "_blank", "noopener");
   });
 });
