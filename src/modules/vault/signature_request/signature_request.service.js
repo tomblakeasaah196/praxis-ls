@@ -120,6 +120,9 @@ async function create(client, opts) {
   const liveDoc = await sigService.loadDoc(client, { docType, entityRef, doc });
   const { hash, version } = canonical.build(docType, liveDoc);
 
+  const documentLanguage = parties.some((p) => !p.language)
+    ? (await require("./signature_request.mail").aboutDocument(client, entityRef)).language
+    : null;
   const allowedPresets = await resolveAllowedPresets(client, {
     docType, allowPaper, language,
   });
@@ -185,7 +188,9 @@ async function create(client, opts) {
       full_name: p.full_name,
       party_role: p.party_role || null,
       email: p.email,
-      language: p.language || null,
+      // Nothing held for this person: the document's own language, so an
+      // English contract is asked for, opened and signed in English.
+      language: p.language || documentLanguage,
       allowed_presets: allowedPresets,
       status: "PENDING",
     });

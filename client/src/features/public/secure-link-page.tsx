@@ -65,6 +65,7 @@
 import * as React from "react";
 import { useParams } from "react-router-dom";
 import { tenant, ApiError } from "@/lib/api-client";
+import { PublicPage } from "./public-page";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
@@ -157,9 +158,10 @@ export function SecureLinkPage() {
   const previewSrc = data ? `/api/tenant${data.download_path}?disposition=inline` : "";
 
   return (
+    <PublicPage>
     <main
       className={cn(
-        "mx-auto flex min-h-dvh w-full flex-col justify-center px-4 py-10",
+        "mx-auto flex min-h-full w-full flex-col justify-center px-4 py-10",
         previewing ? "max-w-3xl" : "max-w-md",
       )}
     >
@@ -233,5 +235,6 @@ export function SecureLinkPage() {
         )}
       </div>
     </main>
+    </PublicPage>
   );
 }

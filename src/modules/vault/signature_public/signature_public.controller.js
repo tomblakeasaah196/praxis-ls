@@ -22,7 +22,7 @@ const { originForSlug } = require("../../../services/signatures/verify-link");
 const live = (req, fn) => req.tenantDbIn("live", fn);
 
 const token = (req) => req.validatedParams.token;
-const lang = (req) => (req.body && req.body.lang) || req.validatedQuery.lang || "fr";
+const lang = (req) => (req.body && req.body.lang) || req.validatedQuery.lang || null;
 
 /**
  * §3.13 — captured from the connection, never from a header a caller controls.
@@ -53,14 +53,15 @@ const origin = (req) =>
  */
 const chainMailer = (req, client) => async ({ party, request, token, language }) => {
   const url = `${origin(req)}/sign/${encodeURIComponent(token)}`;
+  const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
-    party, request, url,
-    tenantName: (req.tenant && req.tenant.name) || "",
-    language,
+    // The next signer's own language, else the document's. `language` falls back
+    // to what the person who just signed was reading.
+    party, request, url, tenantName: from.company, language: party.language || from.language || language, brand: from.brand,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,
-    entityRef: request.entity_ref, sendPoint: "signature.request",
+    entityRef: request.entity_ref, sendPoint: "signature.request", entityId: from.entityId,
   });
 };
 
