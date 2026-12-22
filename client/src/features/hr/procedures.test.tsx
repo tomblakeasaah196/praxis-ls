@@ -11,7 +11,7 @@ import { SopDocumentModal } from "./sops";
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
-const m = vi.hoisted(() => ({ get: vi.fn(), draft: vi.fn(), update: vi.fn(), archive: vi.fn(), render: vi.fn() }));
+const m = vi.hoisted(() => ({ get: vi.fn(), draft: vi.fn(), update: vi.fn(), archive: vi.fn(), render: vi.fn(), version: vi.fn() }));
 vi.mock("@/lib/hr-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/hr-api")>()),
   getSop: m.get,
@@ -19,6 +19,7 @@ vi.mock("@/lib/hr-api", async (orig) => ({
   updateSop: m.update,
   archiveSop: m.archive,
   renderSopPdf: m.render,
+  startSopVersion: m.version,
 }));
 
 const SOP = {
@@ -86,6 +87,36 @@ describe("the text of a procedure", () => {
     open();
     expect(await screen.findByText("Drafted by Praxis AI")).toBeInTheDocument();
     expect(screen.queryByText(/claude/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("the versions of a procedure", () => {
+  const V = (n: number, active: boolean) => ({ sop_document_id: `s${n}`, version_no: n, is_active: active, effective_on: null, pdf_vault_id: null });
+
+  it("starts the next one and opens it", async () => {
+    const two = { ...SOP, sop_document_id: "s2", version_no: 2, versions: [V(2, true), V(1, false)] };
+    m.version.mockResolvedValue(two);
+    m.get.mockImplementation(async (id: string) => (id === "s2" ? two : { ...SOP, versions: [V(1, true)] }));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "New Version" }));
+    expect(screen.queryByRole("group", { name: "Versions" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Start Version 2" }));
+    await waitFor(() => expect(m.version).toHaveBeenCalledWith("s1", { effective_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
+    const all = await screen.findByRole("group", { name: "Versions" });
+    expect(within(all).getByRole("button", { name: /Version 2.*In Force/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("reads an older one, which offers no new version", async () => {
+    const list = [V(2, true), V(1, false)];
+    m.get.mockImplementation(async (id: string) =>
+      id === "s1"
+        ? { ...SOP, version_no: 2, sop_document_id: "s1", versions: [{ ...list[0], sop_document_id: "s1" }, { ...list[1], sop_document_id: "s0" }] }
+        : { ...SOP, sop_document_id: "s0", is_active: false, body_md: "The old words.", versions: [{ ...list[0], sop_document_id: "s1" }, { ...list[1], sop_document_id: "s0" }] });
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Version 1" }));
+    expect(await screen.findByText("The old words.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New Version" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 });
 

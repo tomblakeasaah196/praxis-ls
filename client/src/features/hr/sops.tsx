@@ -36,7 +36,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Markdown } from "@/components/markdown";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, todayISO } from "@/lib/format";
 import { num } from "@/lib/format";
 import { shell } from "./shared";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -349,15 +349,61 @@ function SopDetailsForm({ sop, onClose, onSaved }: { sop: api.SopDocument; onClo
   );
 }
 
+/** Start the next version. It opens with the words in force, so nothing staff
+ *  must follow changes until somebody edits it. */
+function NewVersionForm({ sop, onClose, onStarted }: { sop: api.SopDocument; onClose: () => void; onStarted: (id: string) => void }) {
+  const [from, setFrom] = React.useState(todayISO());
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const next = Math.max(...(sop.versions || []).map((v) => v.version_no), sop.version_no || 1) + 1;
+  async function start(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onStarted((await api.startSopVersion(sop.sop_document_id, { effective_on: from || null })).sop_document_id);
+    } catch (err) {
+      setError(errMsg(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={tr("New Version")}
+      description={tv("Version {{next}} starts with the same text and details, for you to change. Version {{n}} is archived with its PDF, and the house rules and onboarding tasks that use this procedure follow to the new version.", { next: num(next), n: num(sop.version_no) })}
+    >
+      <form className="space-y-4" onSubmit={(e) => void start(e)}>
+        <Field label={tr("Effective From")}>
+          <DateField value={from} onChange={setFrom} />
+        </Field>
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2 border-t pt-3">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy}>
+            {tv("Start Version {{n}}", { n: num(next) })}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /* ── The document itself ────────────────────────────────────────────────── */
 
 export function SopDocumentModal({
-  sopId,
+  sopId: openedId,
   onClose,
 }: {
   sopId: string;
   onClose: () => void;
 }) {
+  /** The version being read. It starts on the one that was opened. */
+  const [sopId, setSopId] = React.useState(openedId);
+  React.useEffect(() => setSopId(openedId), [openedId]);
   const q = useResource(() => api.getSop(sopId), [sopId]);
   // On MOD-16: the text and the AI draft are `edit` (PATCH /sops/:id, POST
   // /sops/:id/draft); rendering the PDF is `approve` (POST /sops/:id/render);
@@ -372,6 +418,7 @@ export function SopDocumentModal({
   const [draft, setDraft] = React.useState<{ from: string; md: string } | null>(null);
   const [facts, setFacts] = React.useState<{ purpose: string; steps: string } | null>(null);
   const [details, setDetails] = React.useState(false);
+  const [versioning, setVersioning] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
 
   const sop = q.data;
@@ -405,6 +452,13 @@ export function SopDocumentModal({
     then();
   }
 
+  function readVersion(id: string) {
+    setFacts(null);
+    setNote(null);
+    setError(null);
+    setSopId(id);
+  }
+
   if (!sop) return (
     <Modal open onClose={onClose} title={tr("Procedure")}>
       {q.loading ? (
@@ -418,6 +472,7 @@ export function SopDocumentModal({
   const hasBody = !!(sop.body_md && sop.body_md.trim());
   const active = sop.is_active !== false;
   const canWrite = active && can("edit");
+  const versions = sop.versions || [];
 
   async function redraft() {
     if (!facts) return;
@@ -484,9 +539,35 @@ export function SopDocumentModal({
           }}
         />
       )}
+      {versioning && (
+        <NewVersionForm
+          sop={sop}
+          onClose={() => setVersioning(false)}
+          onStarted={(id) => {
+            setVersioning(false);
+            readVersion(id);
+          }}
+        />
+      )}
       <div className="space-y-4">
         {error && <ErrorState message={error} />}
         {note && <Callout tone="ok">{note}</Callout>}
+        {!draft && versions.length > 1 && (
+          <div className="chips" role="group" aria-label={tr("Versions")}>
+            {versions.map((v) => (
+              <button
+                key={v.sop_document_id}
+                type="button"
+                className={`chip ${v.sop_document_id === sop.sop_document_id ? "on" : ""}`}
+                aria-pressed={v.sop_document_id === sop.sop_document_id}
+                onClick={() => readVersion(v.sop_document_id)}
+              >
+                {tv("Version {{n}}", { n: num(v.version_no) })}
+                {v.is_active && ` · ${tr("In Force")}`}
+              </button>
+            ))}
+          </div>
+        )}
         {sop.pdf_is_stale && !draft && (
           <Callout
             tone="warn"
@@ -622,6 +703,11 @@ export function SopDocumentModal({
             {hasBody && canWrite && !facts && (
               <Button variant="outline" onClick={() => setFacts({ purpose: sop.summary || "", steps: "" })}>
                 {tr("Redraft with AI")}
+              </Button>
+            )}
+            {hasBody && canWrite && (
+              <Button variant="outline" onClick={() => setVersioning(true)}>
+                {tr("New Version")}
               </Button>
             )}
             {hasBody && !sop.pdf_vault_id && can("approve") && (

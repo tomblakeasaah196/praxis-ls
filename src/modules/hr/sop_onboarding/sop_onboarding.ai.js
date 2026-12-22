@@ -29,7 +29,15 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-16", action: "edit" },
       confirm: true,
-      describe: "Update an SOP document (version bump, activation).",
+      describe: "Update an SOP document (its text, its details, or bringing an archived one back).",
+    },
+    {
+      key: "new_sop_version",
+      service: (c, p, actor) => service.newVersion(c, { id: p.sop_document_id, data: { effective_on: p.effective_on }, actor }),
+      schema: validator.schemas.aiNewVersion,
+      permission: { module: "MOD-16", action: "edit" },
+      confirm: true,
+      describe: "Start the next version of a procedure in force. It begins with the same text and details, and the version before it is archived with its PDF.",
     },
   ],
 };

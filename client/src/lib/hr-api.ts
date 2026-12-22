@@ -633,8 +633,11 @@ export type SopDocument = {
   pdf_vault_id?: string | null;
   /** The filed PDF was made before the text or the details last changed. */
   pdf_is_stale?: boolean;
+  /** Every version of this procedure, newest first. On one procedure, not on a list. */
+  versions?: SopVersion[];
   created_at?: string | null;
 };
+export type SopVersion = { sop_document_id: string; version_no: number; is_active: boolean; effective_on: string | null; pdf_vault_id: string | null };
 export const listSops = () => tenant<SopDocument[]>("/sops");
 /** What the register's figures count, and the categories to filter it by: every
  *  procedure, not the page in view. */
@@ -654,6 +657,9 @@ export const createSop = (body: {
 }) => tenant<SopDocument>("/sops", { method: "POST", body });
 export const updateSop = (id: string, body: Partial<SopDocument>) =>
   tenant<SopDocument>(`/sops/${id}`, { method: "PATCH", body });
+/** Archive the version in force and start the next one, with the same words. */
+export const startSopVersion = (id: string, body: { effective_on?: string | null }) =>
+  tenant<SopDocument>(`/sops/${id}/versions`, { method: "POST", body });
 export const archiveSop = (id: string) => tenant<{ archived: boolean }>(`/sops/${id}`, { method: "DELETE" });
 /**
  * Draft the procedure from the company's own words (0704). The model writes
