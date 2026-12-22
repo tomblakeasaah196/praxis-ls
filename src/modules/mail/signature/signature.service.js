@@ -148,8 +148,11 @@ async function cardLogo(dataUri) {
  *   7 — the picture's alt text joins name, role and company with commas.
  *       The alt lives in the cached HTML and is not an input either, so a send
  *       after that change still carried the old text from the cache (MBX-06).
+ *   8 — a signature shrinks to a phone. It was a fixed 650px, which stretched
+ *       every system mail that carried one to nearly twice a phone's width.
+ *       And a company signature's alt text names the company once.
  */
-const RENDERER_VERSION = 7;
+const RENDERER_VERSION = 8;
 
 function inputsFor(person, entity, profile, template, mailbox, language, identity, system, branding, team = null) {
   return {
@@ -364,12 +367,17 @@ async function resolveFor(client, {
   // A document render is cached apart from the sender's everyday signature,
   // per entity, so sending a quotation does not throw away (and re-render)
   // the card on their ordinary mail.
+  //
+  // A row belongs to a person OR to a key, never both: the table refuses the
+  // pair (`ck_signature_render_subject`). A document render used to pass both,
+  // the insert failed, and every quotation since 17/12/2026 left unsigned. So
+  // the person is named inside the key.
   const identityKey = system
     ? `system:${(identity && identity.purpose) || "NOTIFICATIONS"}`
     : (team
       ? `team:${connectionId}:${userId || "anon"}:${team.signed_by ? "me" : "team"}`
-      : (documentEntityId ? `document:${documentEntityId}` : null));
-  const cacheUser = system || team ? null : userId;
+      : (documentEntityId ? repo.documentKey(documentEntityId, userId) : null));
+  const cacheUser = identityKey ? null : userId;
   const extras = { branding, logo, team };
   const cached = await repo.getCached(client, {
     userId: cacheUser,

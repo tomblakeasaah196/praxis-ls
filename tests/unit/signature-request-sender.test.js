@@ -47,12 +47,20 @@ test.each(["en", "fr"])("link and reminder read as whole sentences with and with
   }
 });
 
-test("the button wears the company's colour, and a plain one without a brand", () => {
-  const brand = { primary: "#0a7d55", onPrimary: "#fefefe" };
-  expect(mail.signingLinkEmail({ party, request, url: "u", tenantName: "T", language: "en", brand }).html)
-    .toContain("background:#0a7d55;color:#fefefe");
-  expect(mail.signingLinkEmail({ party, request, url: "u", tenantName: "T", language: "en" }).html)
-    .toContain("background:#101e34;color:#ffffff");
+test("the button wears the company's colour, under the name of the company on the document", () => {
+  const brand = { name: "Workspace", primary: "#0a7d55", onPrimary: "#fefefe", logo: null };
+  const { html } = mail.signingLinkEmail({ party, request, url: "https://x.test/s", tenantName: "Test Company SARL", language: "en", brand });
+  expect(html).toMatch(/bgcolor="#0a7d55"[\s\S]*href="https:\/\/x\.test\/s"[^>]*color:#fefefe/);
+  expect(html).toContain("Test Company SARL");
+  expect(html).not.toContain("Workspace");
+  // No brand on file: the frame's own button, still one that opens the document.
+  expect(mail.signingLinkEmail({ party, request, url: "https://x.test/s", tenantName: "T", language: "en" }).html).toContain('href="https://x.test/s"');
+});
+
+test("the code email says who it is for, the code, and what to do when it was not expected", () => {
+  const code = mail.otpEmail({ party, request, code: "123456", tenantName: "", language: "en", docNumber: "QUO-2026-0184", company: "Test Company SARL" });
+  expect(code.text).toMatch(new RegExp(`Hello ${party.full_name},[\\s\\S]*QUO-2026-0184[\\s\\S]*123456[\\s\\S]*If you were not expecting this`));
+  expect(code.html).toContain(">123456<");
 });
 
 test("the list counts who has signed, as one request on its own does", async () => {

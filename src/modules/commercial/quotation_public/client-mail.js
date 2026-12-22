@@ -27,32 +27,15 @@
  * Both run from the outbox, which delivers at least once. Each looks in the
  * send log for its own subject on its own record before sending, so a second
  * delivery sends nothing.
+ *
+ * What they say is quotation.mail.js, with the quotation's own email.
  */
 "use strict";
 
 const emailService = require("../../../services/email.service");
+const words = require("../quotation/quotation.mail");
+const { langOf } = require("../../../shared/text/figures");
 const { logger } = require("../../../config/logger");
-
-const esc = (v) => String(v === null || v === undefined ? "" : v)
-  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const langOf = (v) => (String(v || "").toLowerCase().startsWith("fr") ? "fr" : "en");
-
-/** Plain, legible paragraphs: no image, no tracking pixel. */
-const shell = (paragraphs) => `<!doctype html><html><body style="margin:0;background:#f4f7fb;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:560px;margin:0 auto;padding:28px 24px">${paragraphs
-    .map((p) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(p)}</p>`)
-    .join("")}</div>
-</body></html>`;
-
-/** The company on the document, as the client reads it on the letterhead. */
-async function entityName(client, entityId) {
-  if (!entityId) return null;
-  const { rows } = await client.query(
-    "SELECT COALESCE(NULLIF(trading_name, ''), legal_name) AS name FROM corporate_entity WHERE entity_id = $1",
-    [entityId],
-  );
-  return rows[0] ? rows[0].name : null;
-}
 
 /** Whether this exact mail already left for this record. */
 async function alreadySent(client, { entityRef, subject }) {
@@ -65,31 +48,6 @@ async function alreadySent(client, { entityRef, subject }) {
 }
 
 /* ── 1. the acknowledgement ──────────────────────────────────────────────── */
-
-function composeAck({ name, reference, company, language }) {
-  const lang = langOf(language);
-  const who = company || "";
-  if (lang === "fr") {
-    return {
-      subject: `Nous avons bien reçu votre demande ${reference}`,
-      lines: [
-        `Bonjour ${name || ""},`.replace(" ,", ","),
-        `Merci pour votre demande de cotation${who ? ` à ${who}` : ""}. Sa référence est ${reference}.`,
-        "Notre équipe étudie votre demande et vous enverra une cotation par e-mail. Si elle a besoin d'une précision, elle vous contactera.",
-        "Pour ajouter un document ou une information, répondez simplement à cet e-mail en rappelant la référence.",
-      ],
-    };
-  }
-  return {
-    subject: `We received your request ${reference}`,
-    lines: [
-      `Hello ${name || ""},`.replace(" ,", ","),
-      `Thank you for your quotation request${who ? ` to ${who}` : ""}. Its reference is ${reference}.`,
-      "Our team is reviewing it and will send you a quotation by email. If anything needs clarifying, they will contact you.",
-      "To add a document or a detail, simply reply to this email with the reference.",
-    ],
-  };
-}
 
 /**
  * Acknowledge a website request. Only a WEBSITE request with an address; any
@@ -108,14 +66,16 @@ async function acknowledgeRequest(client, { quoteRequestId }) {
   if (r.intake_channel !== "WEBSITE") return { skipped: "not a website request" };
   if (!r.requester_email) return { skipped: "no address" };
   const entityRef = `quote_request:${r.quote_request_id}`;
-  const company = await entityName(client, r.entity_id);
-  const mail = composeAck({ name: r.requester_name, reference: r.public_ref || "", company, language: r.requester_language });
+  const company = await words.companyName(client, r.entity_id);
+  const mail = words.acknowledged({
+    ...(await words.requested(client, r.quote_request_id, r.requester_language)),
+    name: r.requester_name, reference: r.public_ref || "", company, language: r.requester_language,
+  });
   if (await alreadySent(client, { entityRef, subject: mail.subject })) return { skipped: "already sent" };
   await emailService.send(client, {
     to: r.requester_email,
     subject: mail.subject,
-    html: shell(mail.lines),
-    text: mail.lines.join("\n\n"),
+    ...(await words.dressed(client, mail, { company })),
     purpose: "NOTIFICATIONS",
     moduleKey: "MOD-20",
     entityRef,
@@ -128,31 +88,6 @@ async function acknowledgeRequest(client, { quoteRequestId }) {
 }
 
 /* ── 2. the confirmation ─────────────────────────────────────────────────── */
-
-function composeConfirmation({ name, number, company, language }) {
-  const lang = langOf(language);
-  const doc = number || (lang === "fr" ? "votre devis" : "your quotation");
-  if (lang === "fr") {
-    return {
-      subject: `Devis ${number || ""} accepté : merci`.replace("  ", " "),
-      lines: [
-        `Bonjour ${name || ""},`.replace(" ,", ","),
-        `Merci : ${doc} est accepté et signé${company ? ` avec ${company}` : ""}. Vous trouverez le devis signé en pièce jointe.`,
-        "La suite : notre équipe des opérations ouvre votre dossier et vous contactera pour organiser l'expédition (date à laquelle la marchandise est prête, contacts à l'enlèvement et à la livraison).",
-        "Pour toute question, répondez simplement à cet e-mail.",
-      ],
-    };
-  }
-  return {
-    subject: `Quotation ${number || ""} accepted: thank you`.replace("  ", " "),
-    lines: [
-      `Hello ${name || ""},`.replace(" ,", ","),
-      `Thank you: ${doc} is accepted and signed${company ? ` with ${company}` : ""}. The signed quotation is attached.`,
-      "Next: our operations team is opening your file and will contact you to arrange the shipment (when the cargo is ready, and who to call at pickup and at delivery).",
-      "For any question, simply reply to this email.",
-    ],
-  };
-}
 
 /**
  * Confirm an acceptance to the client, with the signed quotation attached. The
@@ -169,17 +104,22 @@ async function confirmAcceptance(client, { quotationId }) {
   if (!to) return { skipped: "no address" };
   const language = rules.languagesOf(row)[0] || "EN";
   const entityRef = `quotation:${row.quotation_id}`;
-  const company = await entityName(client, row.entity_id);
+  const company = await words.companyName(client, row.entity_id);
   const { rows: sig } = await client.query(
-    `SELECT signer_name FROM document_signature
+    `SELECT signer_name, created_at FROM document_signature
       WHERE entity_ref = $1 AND party = 'EXTERNAL' AND revoked_at IS NULL
       ORDER BY created_at DESC LIMIT 1`,
     [entityRef],
   );
-  const mail = composeConfirmation({
-    name: (sig[0] && sig[0].signer_name) || null, number: row.doc_number, company, language,
+  const signed = sig[0] || {};
+  const asked = await words.requested(client, row.quote_request_id, language);
+  const say = (attached) => words.accepted({
+    ...asked, name: signed.signer_name || null, number: row.doc_number, company, language, title: row.title,
+    total: row.total_ttc, vat: Number(row.total_ttc || 0) - Number(row.total_ht || 0), currency: row.currency,
+    signedBy: signed.signer_name || null, signedOn: signed.created_at || null, attached,
   });
-  if (await alreadySent(client, { entityRef, subject: mail.subject })) return { skipped: "already sent" };
+  const { subject } = say(true);
+  if (await alreadySent(client, { entityRef, subject })) return { skipped: "already sent" };
 
   let attachment = null;
   try {
@@ -195,9 +135,8 @@ async function confirmAcceptance(client, { quotationId }) {
 
   await emailService.send(client, {
     to,
-    subject: mail.subject,
-    html: shell(mail.lines),
-    text: mail.lines.join("\n\n"),
+    subject,
+    ...(await words.dressed(client, say(Boolean(attachment)), { company })),
     attachments: attachment ? [attachment] : null,
     purpose: "DOCUMENTS",
     moduleKey: "MOD-27",
@@ -213,4 +152,4 @@ async function confirmAcceptance(client, { quotationId }) {
   return { sent: true, attached: Boolean(attachment) };
 }
 
-module.exports = { acknowledgeRequest, confirmAcceptance, composeAck, composeConfirmation, alreadySent };
+module.exports = { acknowledgeRequest, confirmAcceptance, alreadySent };

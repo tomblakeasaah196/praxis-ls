@@ -36,6 +36,8 @@
 
 /** Where `signature.html.js` puts the signature, if the message has one. */
 const SIGNATURE_SLOT = "<!--signature-slot-->";
+/** What the slot's cell leaves a signature: the 600px column less its two 4px edges. */
+const SIGNATURE_WIDTH = 592;
 
 const FONT = "Roboto,'Noto Sans',sans-serif";
 const MONO = "'JetBrains Mono',monospace";
@@ -60,8 +62,9 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
+/** One paragraph; a line break typed in it stays one. */
 const para = (text, { size = 16, color = C.body, after = 16 } = {}) =>
-  `<p style="margin:0 0 ${after}px;font-family:${FONT};font-size:${size}px;line-height:1.6;color:${color}">${esc(text)}</p>`;
+  `<p style="margin:0 0 ${after}px;font-family:${FONT};font-size:${size}px;line-height:1.6;color:${color}">${esc(text).replace(/\r?\n/g, "<br>")}</p>`;
 
 /* ── the company's look (owner decision D7, audit X-01) ──────────────────── */
 
@@ -236,4 +239,23 @@ function systemMailHtml({ brand, heading, preheader = "", lead = [], facts = [],
 </html>`;
 }
 
-module.exports = { systemMailHtml, SIGNATURE_SLOT, esc, look };
+/**
+ * The same message for a client that shows no HTML, and for the inboxes that
+ * judge a mail by its plain half: what `systemMailHtml` says, in its order.
+ */
+function systemMailText({ heading, lead = [], facts = [], list = null, code = "", action = null, notes = [], footer = "", lang = "en" }) {
+  const some = (v) => v !== null && v !== undefined && String(v) !== "";
+  const says = lang === "fr" ? "\u00a0: " : ": ";
+  return [
+    heading,
+    ...lead,
+    (facts || []).map((f) => `${f.label}${says}${f.value}`).join("\n"),
+    list && list.items && list.items.length ? [list.title, ...list.items.map((t, i) => `${i + 1}. ${t}`)].filter(some).join("\n") : "",
+    code,
+    action && action.href ? `${action.label}${says}${action.href}` : "",
+    ...notes,
+    footer,
+  ].filter(some).join("\n\n");
+}
+
+module.exports = { systemMailHtml, systemMailText, SIGNATURE_SLOT, SIGNATURE_WIDTH, esc, look };

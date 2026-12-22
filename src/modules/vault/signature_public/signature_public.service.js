@@ -276,7 +276,7 @@ async function sendOtp(client, { token, lang = null, tenantName = "" }) {
   const about = await mail.senderOf(client, request.entity_ref, tenantName);
   const { subject, html, text } = mail.otpEmail({
     party, request, code, tenantName, language: langOf(lang || party.language || about.language),
-    docNumber: about.number, company: about.company,
+    docNumber: about.number, company: about.company, brand: about.brand,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,

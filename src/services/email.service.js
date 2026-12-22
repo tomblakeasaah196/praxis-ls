@@ -41,6 +41,7 @@ const entitlement = require("./platform/entitlement.service");
 const { smtpTimeouts } = require("../shared/mail/smtp-timeouts");
 const { AppError } = require("../utils/errors");
 const { systemEmail } = require("@praxis/shared");
+const metrics = require("../shared/observability/metrics");
 
 const fmtFrom = (id) => (id.from_name ? `"${id.from_name}" <${id.from_address}>` : id.from_address);
 
@@ -389,7 +390,13 @@ async function send(client, { to, cc = null, subject, html, text, from, replyTo,
       });
       html = baked.html;
       text = baked.text;
-    } catch { /* @silent:storage a missing signature must not fail an OTP */ }
+    } catch (err) {
+      // The mail still goes: a missing signature must not hold back a sign-in
+      // code. But it is said, because a mail without one looks like nothing at
+      // all is wrong: every quotation left unsigned for five days unnoticed.
+      logger.error({ err, purpose, sendPoint, entityRef, user_id: actorUserId }, "[email] the signature could not be made; the mail goes without one");
+      metrics.inc("praxis_mail_signature_failures_total", {}, 1, "Mails sent without a signature because making it failed.");
+    }
   }
   const payload = {
     from: useOverride ? from : cfg.from, replyTo: replyTo || cfg.reply_to || undefined, to, subject, html, text,
