@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -20,7 +21,7 @@ import { useTranslation } from "react-i18next";
  */
 
 const loadPanel = () => import("./message-panel");
-const MessagePanel = React.lazy(loadPanel);
+const MessagePanel = React.lazy(withChunkReload(loadPanel));
 
 function ChatGlyph({ size = 20 }: { size?: number }) {
   return (
@@ -121,3 +122,6 @@ export function MessageButton() {
     </>
   );
 }
+
+/** What `lazy()` wants (page-shell.tsx), so the first paint does not pay to rename it. */
+export default MessageButton;

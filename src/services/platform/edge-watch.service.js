@@ -89,7 +89,7 @@ async function judge(reading, { report, planned }) {
         origin: "server",
         severity: "error",
         route: "edge/gateway",
-        extra: { minute: doc.taken_at, s502: edge.s502, s503: edge.s503, s504: edge.s504, requests: edge.total },
+        extra: { minute: doc.taken_at, s502: edge.s502, s503: edge.s503, s504: edge.s504, requests: edge.total, asked_for: edge.gateway },
       });
     }
   }

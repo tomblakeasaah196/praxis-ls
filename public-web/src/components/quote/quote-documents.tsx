@@ -169,3 +169,6 @@ export function QuoteDocumentsStep({
     </div>
   );
 }
+
+/** What `lazy()` wants (quote-wizard.tsx), so the wizard does not pay to rename it. */
+export default QuoteDocumentsStep;

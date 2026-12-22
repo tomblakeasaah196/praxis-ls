@@ -376,6 +376,11 @@ function scanFile(file) {
  *  definition, and including it would attribute all 465 strings to all pages. */
 function sectionsReachableFrom(entry) {
   const dict = path.join(WEB_SRC, "lib", "i18n-dict.ts");
+  // What stands in for a piece that would not load is the shell's, like the
+  // crash screen it shares its button with (SHELL_FILES). Every page reaches
+  // it through the reporter, so followed from a page it turned "Every page"
+  // into a list of all seventeen.
+  const missing = path.join(WEB_SRC, "lib", "missing-piece.tsx");
   const seen = new Set();
   const found = new Set();
   const queue = [entry];
@@ -384,7 +389,7 @@ function sectionsReachableFrom(entry) {
     // The LABEL sets this generator writes name every section as DATA; they
     // read none of them. Followed, they made every section look read on every
     // page (they are imported by lib/i18n.ts, which everything reaches).
-    if (seen.has(file) || file === dict || /\.generated\.ts$/.test(file)) continue;
+    if (seen.has(file) || file === dict || (file === missing && entry !== missing) || /\.generated\.ts$/.test(file)) continue;
     seen.add(file);
     const { sections, imports } = scanFile(file);
     for (const s of sections) found.add(s);
@@ -408,7 +413,7 @@ function sectionsReachableFrom(entry) {
  * text is everywhere" and "this text is dead".
  */
 const EVERY_PAGE = "Every page";
-const SHELL_FILES = ["@/app/error-boundary", "@/app/router", "@/main"];
+const SHELL_FILES = ["@/app/error-boundary", "@/app/router", "@/main", "@/lib/missing-piece"];
 
 function sectionPages() {
   const src = fs.readFileSync(ROUTER, "utf8");

@@ -294,8 +294,20 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * wizard's stepper and draft, the portal's code entry and signature pad, and
  * the site's upload row, rather than carrying its own. Nothing a visitor of any
  * other page downloads moved. Measured 252.1; two tenths over it.
+ *
+ * ── 252.3 → 253.0, FOR A PAGE THAT SURVIVES A MISSING FILE (22/12/2026) ─────
+ *
+ * One stylesheet that did not arrive replaced a whole page with the crash
+ * screen, which is what Bing's, OpenAI's and Meta's crawlers then read (six
+ * faults in four days). The reporter's chunk now asks for the file again and
+ * lets the page show (`recoverStyles`), and a piece inside a page that will not
+ * load leaves the page standing without it (missing-piece.tsx): a visitor's
+ * phone lost one small file of the header and got the crash screen in place of
+ * the homepage. In this chunk because it is needed when nothing more can be
+ * fetched. First paint and every route's own cost are where they were. Measured
+ * 252.8; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 252.3;
+const DEFERRED_BUDGET_KB = 253.0;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

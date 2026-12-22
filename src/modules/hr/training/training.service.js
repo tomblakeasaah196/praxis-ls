@@ -59,6 +59,7 @@ function scheduleFields(patch, before = {}) {
 
 async function create(client, { data = {}, actor = {} }) {
   const reachable = scheduleFields(data);
+  rules.assertWindow(data);
   const fields = syncLegacyDate({
     title: data.title,
     description: data.description || null,
@@ -98,6 +99,9 @@ async function update(client, { id, patch = {}, actor = {} }) {
   if (patch.status !== undefined && patch.status !== before.status) {
     return setStatus(client, { id, status: patch.status, actor });
   }
+  // Against the SAVED times too: moving only the start past the old end is the
+  // same mistake. A patch that touches neither time is not held up by them.
+  if (fields.starts_at !== undefined || fields.ends_at !== undefined) rules.assertWindow({ ...before, ...fields });
   const row = await repo.update(client, id, syncLegacyDate(fields));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   return row;

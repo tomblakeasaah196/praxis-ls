@@ -28,11 +28,19 @@ export const reportLater = (e: unknown, where: string): void =>
   withReporter((m) => m.reportFailure(e, { where }));
 
 /**
- * Wrap a lazy route's loader: a stale chunk after a deploy reloads once instead
- * of showing the crash screen (the reporter's `recoverChunk`). Without the
- * reporter, the original failure stands.
+ * What takes the place of code that will not load, even after a reload:
+ * 1, a whole page: nothing can, so the crash screen;
+ * 2, an extra the page is complete without (a picture, a menu panel): nothing;
+ * left out, a part a visitor would miss (a form, a section): a line saying so,
+ * with a Reload button. Numbers, because the entry pays for every letter.
+ */
+export type Missing = 1 | 2;
+
+/**
+ * Wrap a lazy loader: code that does not arrive reloads the page once, and
+ * after that the page is shown without it (the reporter's `recoverChunk`).
  */
 export const withChunkReload =
-  <T,>(load: () => Promise<T>) =>
+  <T,>(load: () => Promise<T>, missing?: Missing) =>
   (): Promise<T> =>
-    load().catch((err) => loadReporter().then((m) => m.recoverChunk<T>(err), () => Promise.reject(err)));
+    load().catch((err) => loadReporter().then((m) => m.recoverChunk<T>(err, missing)));

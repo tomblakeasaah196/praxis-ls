@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import * as api from "@/lib/careers-api";
 import { Card } from "@/components/ui/card";
@@ -22,8 +23,10 @@ import "@/components/site/desktop.css";
  * most of what this band would otherwise add. `candidate-form-lazy.tsx` is the
  * same move for the CV form.
  */
-const JobAlertForm = React.lazy(() =>
-  import("./job-alert-form").then((m) => ({ default: m.JobAlertForm })),
+const JobAlertForm = React.lazy(
+  withChunkReload(() =>
+    import("./job-alert-form").then((m) => ({ default: m.JobAlertForm })),
+  ),
 );
 
 function LazyJobAlertForm() {

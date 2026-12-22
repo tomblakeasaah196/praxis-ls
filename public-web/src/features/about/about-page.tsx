@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useShareMeta } from "@/lib/use-share-meta";
@@ -84,14 +85,20 @@ import { phoneDisplay, phoneHref } from "@/lib/brand-api";
 /* The older page's set pieces, drawn only for a tenant who has written them
    (and the network only with the corridors switch on): their own chunks, so
    the rebuilt page's first paint does not carry them for everybody else. */
-const EsgTriptych = React.lazy(() =>
-  import("@/components/site/esg-triptych").then((m) => ({ default: m.EsgTriptych })),
+const EsgTriptych = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/esg-triptych").then((m) => ({ default: m.EsgTriptych })),
+  ),
 );
-const EntityNetwork = React.lazy(() =>
-  import("@/components/site/entity-network").then((m) => ({ default: m.EntityNetwork })),
+const EntityNetwork = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/entity-network").then((m) => ({ default: m.EntityNetwork })),
+  ),
 );
-const Timeline = React.lazy(() =>
-  import("@/components/site/timeline").then((m) => ({ default: m.Timeline })),
+const Timeline = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/timeline").then((m) => ({ default: m.Timeline })),
+  ),
 );
 
 type AboutData = {

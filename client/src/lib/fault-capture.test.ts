@@ -23,6 +23,7 @@ import { reportClientError, __resetClientErrorReporting } from "./error-reportin
 import {
   __resetConnectionForTests,
   getConnection,
+  installConnectionMonitor,
   reportReachable,
   reportUnreachable,
 } from "./connection";
@@ -271,6 +272,16 @@ describe("the query cache and errMsg", () => {
     expect(out[0]).toMatchObject({ name: "RangeError", severity: "error" });
   });
 
+  it("errMsg hands back a sentence it already worded, and does not file the refusal behind it", async () => {
+    // Fault 894f8047 (21/12/2026): Treasury passes useResource's `error`, which
+    // is a sentence, back through errMsg. The person refused by the server read
+    // "Something went wrong." and the refusal became a fault.
+    const why = "Treasury balances are open to the people who keep the books. Ask an administrator if you need them.";
+    const worded = errMsg(new ApiError("TREASURY_READ_DENIED", why, 403));
+    expect(errMsg(worded)).toBe(why);
+    expect(await sent()).toHaveLength(0);
+  });
+
   it("errMsg does not report a person's own input mistake", async () => {
     errMsg(new ApiError("VALIDATION_ERROR", "bad", 422, { name: ["required"] }));
     expect(await sent()).toHaveLength(0);
@@ -280,21 +291,68 @@ describe("the query cache and errMsg", () => {
 /* ── gap 8: unreachable spells ───────────────────────────────────────────── */
 
 describe("an unreachable spell", () => {
-  it("is reported once, on recovery, with how long it lasted and the last status", async () => {
+  const look = (state: "visible" | "hidden") => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  let uninstall = () => {};
+  beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    uninstall = installConnectionMonitor();
+  });
+  afterEach(() => {
+    uninstall();
+    Reflect.deleteProperty(document, "visibilityState");
+  });
+
+  it("is reported once, on recovery, with how long it lasted and the last status", async () => {
+    // A real outage: the app's own probe asks every few seconds, and nginx
+    // answers for a server that does not.
+    fetchMock.mockResolvedValue(response(504, html502, "text/html"));
     reportUnreachable(502);
-    reportUnreachable(504);
-    vi.setSystemTime(Date.now() + 42_000);
-    reportReachable();
+    reportUnreachable(502);
+    await vi.advanceTimersByTimeAsync(42_000);
+    expect(getConnection().status).toBe("unreachable");
+    fetchMock.mockResolvedValue(response(200, "{}"));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(getConnection().status).toBe("online");
     const out = await sent();
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ kind: "unreachable", severity: "warning", message: "Server unreachable: gateway answered 504" });
-    expect(out[0].detail.duration_s).toBe(42);
+    // Up to the last failure, not up to when the app noticed it was over.
+    expect(out[0].detail.duration_s).toBe(40);
+    expect(out[0].detail.started_ms_ago).toBeGreaterThan(40_000);
     expect(out[0].detail.failed_requests).toBe(2);
   });
 
+  it("is not reported for a phone put away and taken out again (fault 14fbebaa, 22/12/2026)", async () => {
+    // Four minutes and fifteen failures on the clock, and the server was up:
+    // a page nobody is looking at has its network and its timers slowed.
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    look("hidden");
+    for (let i = 0; i < 15; i++) {
+      reportUnreachable();
+      await vi.advanceTimersByTimeAsync(16_000);
+    }
+    fetchMock.mockResolvedValue(response(200, "{}"));
+    look("visible");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(getConnection().status).toBe("online");
+    expect(await sent()).toHaveLength(0);
+  });
+
+  it("is not reported for a laptop that slept through it", async () => {
+    // Asleep, nothing runs and nothing says so: the clock alone jumps.
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    reportUnreachable();
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    reportUnreachable();
+    reportReachable();
+    expect(await sent()).toHaveLength(0);
+  });
+
   it("is not reported when it is only an update going live (8 s, fault 14fbebaa)", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     reportUnreachable();
     vi.setSystemTime(Date.now() + 8_000);
     reportReachable();
@@ -302,11 +360,11 @@ describe("an unreachable spell", () => {
   });
 
   it("is not reported when the device itself was offline", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     reportUnreachable();
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
-    vi.setSystemTime(Date.now() + 60_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     reportReachable();
     expect(await sent()).toHaveLength(0);
   });
@@ -402,5 +460,50 @@ describe("boot", () => {
     expect(head.indexOf("/api/client-errors", firstScript)).toBeGreaterThan(firstScript);
     // It is the FIRST inline script, so it hears every crash after it.
     expect(head.slice(firstScript, firstScript + 400)).toMatch(/var on = true/);
+  });
+
+  describe("when the app's own code does not download (fault f6ee223b, 22/12/2026)", () => {
+    const html = readFileSync(resolve(__dirname, "../../index.html"), "utf8");
+    const beaconScript = /<script>([\s\S]*?)<\/script>/.exec(html)![1];
+
+    /** Load the page once: run the real inline script, then fail one <script>. */
+    function boot(src: string, { store = window.sessionStorage as Pick<Storage, "getItem" | "setItem">, onLine = true } = {}) {
+      const heard: Record<string, (e: unknown) => void> = {};
+      const reload = vi.fn();
+      const send = vi.fn((_url: string, _body: Blob) => true);
+      new Function("addEventListener", "removeEventListener", "location", "navigator", "sessionStorage", "window", "setTimeout", beaconScript)(
+        (name: string, f: (e: unknown) => void) => (heard[name] = f),
+        () => {},
+        { origin: "https://x", pathname: "/", href: "https://x/", reload },
+        { onLine, sendBeacon: send },
+        store,
+        {},
+        () => 0,
+      );
+      heard.error({ target: { tagName: "SCRIPT", src } });
+      return { reload, send };
+    }
+    const MAIN = "https://x/assets/index-CBmmg9AR.js";
+    beforeEach(() => sessionStorage.clear());
+
+    it("reloads once instead of leaving a blank page, and reports only when that did not help", async () => {
+      const first = boot(MAIN);
+      expect(first.reload).toHaveBeenCalledTimes(1);
+      expect(first.send).not.toHaveBeenCalled();
+      const second = boot(MAIN);
+      expect(second.reload).not.toHaveBeenCalled();
+      expect(second.send).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(await readBlob(second.send.mock.calls[0][1]))).toMatchObject({
+        name: "BootScriptLoadError",
+        message: "An app script failed to load: /assets/index-CBmmg9AR.js",
+      });
+    });
+
+    it("never reloads where it could not stop: no storage, no network, or someone else's script", () => {
+      const refuses = { getItem: () => { throw new Error("private mode"); }, setItem: () => {} };
+      expect(boot(MAIN, { store: refuses }).reload).not.toHaveBeenCalled();
+      expect(boot(MAIN, { onLine: false }).reload).not.toHaveBeenCalled();
+      expect(boot("https://elsewhere.example/assets/a.js").reload).not.toHaveBeenCalled();
+    });
   });
 });
