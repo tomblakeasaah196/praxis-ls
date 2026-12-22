@@ -19345,7 +19345,7 @@ export const fr: Dict = {
     "Praxis prepares payroll only for companies in Cameroon. {{company}} is in {{country}}, where other contributions and taxes apply.": "Praxis prépare la paie uniquement pour les sociétés au Cameroun. {{company}} relève d'un autre pays ({{country}}), où d'autres cotisations et impôts s'appliquent.",
     "Built In": "Fourni",
     "Choose a currency": "Choisir une devise",
-    "No company on their record, so no payroll pays them": "Aucune société dans son dossier : aucune paie ne le ou la règle",
+    "No company on their record, so no payroll pays them": "Aucune société dans son dossier : aucune paie ne peut être versée",
     "Attach the Paper": "Joindre le document",
     "Driving licence (number, issue and expiry dates)": "Permis de conduire (numéro, dates de délivrance et d'expiration)",
     "Say why, in a few words.": "Dites pourquoi, en quelques mots.",
