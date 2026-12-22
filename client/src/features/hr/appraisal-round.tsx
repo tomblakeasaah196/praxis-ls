@@ -34,7 +34,7 @@ import { KpiLineRow } from "./appraisal-kpi-line";
 const ORIGIN_LABEL: Record<string, string> = {
   library: "From the Role Library",
   ai: "Drafted by AI",
-  seed: "Seeded",
+  seed: "Built In",
 };
 
 /* ── Starting a round ────────────────────────────────────────────────────── */

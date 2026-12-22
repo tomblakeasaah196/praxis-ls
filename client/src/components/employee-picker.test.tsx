@@ -15,7 +15,7 @@ import { Dialog } from "@/components/ui/dialog";
 vi.mock("@/lib/api-client", async () => apiClientMock());
 
 const ROSTER = [
-  { employee_id: "e1", full_name: "Awa Nde", job_title: "Accountant" },
+  { employee_id: "e1", full_name: "Awa Nde", staff_no: "A-01", job_title: "Accountant" },
   { employee_id: "e2", full_name: "Paul Eko", job_title: "Driver" },
 ];
 
@@ -37,6 +37,13 @@ describe("EmployeePicker", () => {
     await user.click(field);
     expect(await screen.findAllByRole("option")).toHaveLength(2);
     expect(field).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("gives the name its own line, with the staff number under it", async () => {
+    const { user, field } = setup();
+    await user.click(field);
+    expect(await screen.findByText("Awa Nde")).toBeInTheDocument();
+    expect(screen.getByText("A-01 · Accountant")).toBeInTheDocument();
   });
 
   it("stays open when the field is pressed again", async () => {

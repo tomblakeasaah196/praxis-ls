@@ -186,7 +186,8 @@ async function payrollRoster(client, { entityId, from, to }) {
  * that never came. The people the roster leaves out whom a reader could expect
  * on it: whoever the last run paid (`paidBefore`), and in this company whoever
  * is suspended the whole month, still pending with a start date in or before it
- * (or none), or left since the last run. People who left long ago, or start
+ * (or none), or left since the last run; and whoever works with no company on
+ * their record, whom no payroll of any company pays. People who left long ago, or start
  * after the month, are not news. `payroll.summary.leftOff` says why each.
  */
 async function leftOff(client, { entityId, from, to, paidBefore = [] }) {
@@ -195,8 +196,9 @@ async function leftOff(client, { entityId, from, to, paidBefore = [] }) {
             (SELECT min(s.starts_on) FROM employee_suspension s
               WHERE s.employee_id = e.employee_id AND s.ends_on IS NULL) AS suspended_on
        FROM employee e
-      WHERE NOT (${ON_RUN} AND e.entity_id = $3)
+      WHERE NOT (${ON_RUN} AND e.entity_id IS NOT DISTINCT FROM $3::uuid)
         AND (e.employee_id = ANY($4::uuid[])
+             OR (e.entity_id IS NULL AND e.status = 'ACTIVE' AND ${ON_RUN})
              OR (e.entity_id = $3 AND (
                    e.status = 'SUSPENDED'
                    OR (e.status = 'PENDING' AND (e.hired_on IS NULL OR e.hired_on <= $2::date))

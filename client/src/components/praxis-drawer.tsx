@@ -37,6 +37,7 @@
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { keepOpenForNotices } from "@/lib/overlay";
 import { announceDrawer, onOtherDrawer } from "@/features/help/help-bus";
 import { useNavigate } from "react-router-dom";
 import { useAiEnabled } from "@/components/ai-actions";
@@ -216,6 +217,7 @@ export function PraxisDrawer() {
         */}
         <RadixDialog.Content
           aria-describedby={undefined}
+          onInteractOutside={keepOpenForNotices}
           // On a phone the question box is not focused on open (it would raise
           // the keyboard over the suggestions, composer.tsx), so Radix put focus
           // on the first button, New Conversation, and its tooltip covered the

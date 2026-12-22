@@ -439,12 +439,12 @@ Une clause marquée **Statutory** suit le Code du travail. Praxis vous avertit q
      Elle lit et signe à partir d'un lien, avec un code envoyé à la même adresse. Elle n'a besoin d'aucun
      compte. Le lien dure 7 jours, et un nouvel envoi le remplace.
    - Sur papier : appuyez sur **Print** (« Imprimer »), faites signer, puis **Upload Signed Copy** (« Joindre
-     l'exemplaire signé »).
+     l'exemplaire signé ») et **Mark Signed** (« Marquer comme signé »).
 4. Quand les deux ont signé, le contrat indique **Signed** et l'exemplaire signé se trouve dans la
    [Bibliothèque](/library/documents).
 
-S'il a été signé sur papier et que vous n'avez pas encore la copie, utilisez **Mark Signed** (« Marquer
-comme signé ») dans **More Actions** (« Autres actions »).
+S'il a été signé sur papier et que vous n'avez pas encore la copie, appuyez seulement sur **Mark Signed**
+et joignez la copie plus tard.
 
 ### Renouveler ou modifier un contrat {#people-contract-renew needs="MOD-12 create"}
 

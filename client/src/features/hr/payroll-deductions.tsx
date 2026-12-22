@@ -195,6 +195,7 @@ export function EmployeeChoice({
       <EmployeePicker
         id={id}
         label={tr("Employee")}
+        required
         placeholder={tr("Search by name or staff number")}
         onPick={(e) => onChange(e as PickedEmployee)}
       />
@@ -973,6 +974,9 @@ export function DeductionsTab({
             <MoreMenu label={tr("Deduction actions")} disabled={busy === a.salary_advance_id}>
               {a.payment_state === "NOT_PAID" && (
                 <DropdownItem onSelect={() => void markPaid(a)}>{tr("Mark as Paid Out")}</DropdownItem>
+              )}
+              {!a.evidence_document_id && (
+                <DropdownItem onSelect={() => setEditing(a)}>{tr("Attach the Paper")}</DropdownItem>
               )}
               <DropdownItem destructive onSelect={() => void cancelDeduction(a)}>
                 {tr("Cancel Deduction")}

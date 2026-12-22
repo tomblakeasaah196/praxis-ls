@@ -246,8 +246,15 @@ function NewQueryDialog({
     subject: "",
     body: "",
     severity: "WARNING",
-    due: localInput(hrDiscipline.defaultDueAt()),
   });
+  // The date the server proposes for this person: it knows their week and the
+  // holidays. Until it answers, or if it cannot, the shared rule's own.
+  const proposed = useResource(
+    () => tenant<{ due_at: string }>(`/hr/queries/deadline${employee ? `?employee_id=${encodeURIComponent(employee.id)}` : ""}`),
+    [employee?.id],
+  );
+  const [chosen, setChosen] = React.useState<string | null>(null);
+  const due = chosen ?? localInput(proposed.data?.due_at ? new Date(proposed.data.due_at) : hrDiscipline.defaultDueAt());
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -262,7 +269,7 @@ function NewQueryDialog({
       subject: f.subject,
       body: f.body,
       severity: f.severity as hrDiscipline.QuerySeverity,
-      due_at: f.due ? new Date(f.due).toISOString() : null,
+      due_at: due ? new Date(due).toISOString() : null,
     };
     const parsed = hrDiscipline.queryCreate.safeParse(body);
     if (!parsed.success) {
@@ -334,7 +341,7 @@ function NewQueryDialog({
             label={tr("Answer By")}
             about={tv("The end of the working day that leaves them {{hours}} hours, unless you change it.", { hours: hrDiscipline.DEFAULT_RESPONSE_HOURS })}
           >
-            <DateTimeField value={f.due} onChange={(v) => set("due", v)} min={localInput(new Date())} />
+            <DateTimeField value={due} onChange={setChosen} min={localInput(new Date())} />
           </Field>
         </div>
         {error && <ErrorState message={error} />}

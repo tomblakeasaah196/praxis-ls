@@ -1,4 +1,17 @@
 /**
+ * How the text looks while it is typed: the way `<Markdown>` shows it once
+ * saved. Written out here because `prose` styles nothing in this app (the
+ * typography plugin is not installed), so a heading and a list looked exactly
+ * like the paragraphs around them.
+ */
+const EDITOR_TEXT = [
+  "max-w-none px-4 py-3 text-sm leading-relaxed focus:outline-none",
+  "[&_p]:my-2 [&_strong]:font-semibold",
+  "[&_:is(h1,h2,h3,h4)]:mb-1 [&_:is(h1,h2,h3,h4)]:mt-4 [&_:is(h1,h2,h3,h4)]:text-base [&_:is(h1,h2,h3,h4)]:font-semibold",
+  "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li>p]:my-0.5",
+].join(" ");
+
+/**
  * The contract editor's TipTap instance.
  *
  * ── THE EXTENSION LIST IS A CONTRACT WITH `lib/contract-md` ────────────────
@@ -92,7 +105,7 @@ export function useContractEditor({
       onUpdate: ({ editor }) => changeRef.current?.(docToMd(editor.getJSON())),
       editorProps: {
         attributes: {
-          class: "prose prose-sm dark:prose-invert max-w-none px-4 py-3 focus:outline-none",
+          class: EDITOR_TEXT,
           // A contenteditable with no role is a black hole to a screen reader.
           role: "textbox",
           "aria-multiline": "true",

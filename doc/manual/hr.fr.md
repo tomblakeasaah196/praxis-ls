@@ -172,7 +172,7 @@ modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des �
 | Le nom d'un modèle | Par exemple *Accountant* |
 | **Default** (« Par défaut ») | Le modèle par défaut de l'entreprise : les KPI de toute personne dont le poste n'a pas de modèle, ou qui n'a pas d'intitulé de poste. Chaque entreprise en a un, nommé *Company Default* tant que vous ne le renommez pas |
 | L'intitulé de poste | Le poste auquel le modèle s'applique |
-| **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Seeded** (« Fourni ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
+| **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Built In** (« Fourni ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
 | Les KPI | Chaque KPI, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
 | Le nombre de postes sans modèle | Les intitulés de poste de votre personnel qui n'ont pas encore de modèle, avec **Fill Now** |
 

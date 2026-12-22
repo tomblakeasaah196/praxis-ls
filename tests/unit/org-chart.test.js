@@ -70,10 +70,17 @@ describe("assemble: every employee, account or not", () => {
     expect(chart.departments.find((d) => d.scope_id === "d-ops").headcount).toBe(1);
   });
 
+  test("somebody Active before their first day is marked, and the date itself stays out", () => {
+    const [early, here] = orgchart.assemble({ people: [{ ...PEOPLE[0], not_started: true, hired_on: "2027-01-18" }, PEOPLE[1]] }).people;
+    expect(early.not_started).toBe(true);
+    expect(early).not.toHaveProperty("hired_on");
+    expect(here.not_started).toBe(false);
+  });
+
   test("the people read starts from employee, not from app users", async () => {
     const client = { query: jest.fn(async () => ({ rows: PEOPLE })) };
     await orgchart.peopleRows(client);
-    const sql = client.query.mock.calls[0][0];
+    const sql = client.query.mock.calls.map(([q]) => q).find((q) => /FROM employee e/.test(q));
     expect(sql).toMatch(/FROM employee e/);
     expect(sql).not.toMatch(/user_scope/);
     // The login is reported, never required.

@@ -357,6 +357,8 @@ function buildPrompt({ vacancy, applicant, criteria, cvText }) {
         "not adjectives, and do not infer seniority from job titles alone. " +
         "You are producing an ordering aid for a human recruiter, not a decision — " +
         "say plainly in `summary` what you could NOT verify. " +
+        "Write `summary` for a recruiter: call a missing score \"not scored\", never \"null\", " +
+        "\"dimension\" or a field name from this message. " +
         "Use null for a dimension you have nothing to judge on. `salary_fit` is null " +
         "when the role states no salary band or the applicant names no figure. " +
         "Judge only what is relevant to doing the job. Ignore and never comment on age, sex, " +

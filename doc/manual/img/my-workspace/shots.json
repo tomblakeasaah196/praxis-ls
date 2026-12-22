@@ -102,21 +102,21 @@
   },
   "ws-my-hr": {
     "spec": "68ed0301da302115",
-    "source": "72d99d1ee925863d",
+    "source": "9cbe74bbc3ceaa41",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-attendance": {
     "spec": "21706db7ddb333fc",
-    "source": "5824a9767504027d",
+    "source": "0053940eb354a2d9",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-documents": {
     "spec": "df7f5e90cfe52cbf",
-    "source": "5824a9767504027d",
+    "source": "0053940eb354a2d9",
     "devices": [
       "desktop",
       "phone"
@@ -124,7 +124,7 @@
   },
   "ws-my-hr-leave": {
     "spec": "4b0e8e867ff2c129",
-    "source": "5824a9767504027d",
+    "source": "0053940eb354a2d9",
     "devices": [
       "desktop",
       "phone"
@@ -132,7 +132,7 @@
   },
   "ws-my-hr-leave-requests": {
     "spec": "9171c4b6cb6f422e",
-    "source": "5824a9767504027d",
+    "source": "0053940eb354a2d9",
     "devices": [
       "desktop",
       "phone"
@@ -140,7 +140,7 @@
   },
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
-    "source": "5824a9767504027d",
+    "source": "0053940eb354a2d9",
     "devices": [
       "desktop",
       "phone"
@@ -185,7 +185,7 @@
   },
   "ws-request-advance": {
     "spec": "6647cf5f5b617581",
-    "source": "5824a9767504027d",
+    "source": "0053940eb354a2d9",
     "devices": [
       "desktop",
       "phone"
@@ -193,7 +193,7 @@
   },
   "ws-request-leave": {
     "spec": "b1ae47d3737d0875",
-    "source": "67ad927f569336d2",
+    "source": "5edb3c89c3c19890",
     "devices": [
       "desktop",
       "phone"
@@ -233,7 +233,7 @@
   },
   "ws-send-document": {
     "spec": "fa1feb0389ba70c1",
-    "source": "67ad927f569336d2",
+    "source": "5edb3c89c3c19890",
     "devices": [
       "desktop",
       "phone"
@@ -289,7 +289,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "c663866b8ff0ed8f",
+    "source": "b009d7f0069e024c",
     "devices": [
       "desktop",
       "phone"

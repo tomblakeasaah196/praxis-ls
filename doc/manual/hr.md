@@ -163,7 +163,7 @@ Press **Templates** on the Appraisals screen to open them.
 | A template's name | Such as *Accountant* |
 | **Default** | The company default: the KPIs for anyone whose job title has no template, or who has no job title. Every company has one, named *Company Default* until you rename it |
 | The job title | The role the template is for |
-| **From the Role Library**, **Drafted by AI**, **Seeded** | Where the template came from. With none, someone at your company wrote it |
+| **From the Role Library**, **Drafted by AI**, **Built In** | Where the template came from. With none, someone at your company wrote it |
 | The KPIs | Each KPI, and its target with its unit, such as *Books closed after month end (5 days)* |
 | How many roles have no template | The job titles of your staff that have no template yet, with **Fill Now** |
 

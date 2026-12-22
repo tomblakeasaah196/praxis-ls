@@ -179,6 +179,19 @@ describe("ContractPage", () => {
     expect(screen.queryByText(/250,000/)).toBeNull();
   });
 
+  it("puts Mark Signed beside the signed paper, and says how it was signed", async () => {
+    const user = userEvent.setup();
+    const { unmount } = open({ "/contracts/c1/workspace": at({ status: "ISSUED", pdf_vault_id: "v1" }) });
+    await user.click(await screen.findByRole("tab", { name: "Signing" }));
+    expect(await screen.findByRole("button", { name: "Mark Signed" })).toBeInTheDocument();
+    expect(screen.getByText("Not signed yet.")).toBeInTheDocument();
+    unmount();
+    open({ "/contracts/c1/workspace": at({ status: "SIGNED", pdf_vault_id: "v1" }) });
+    await user.click(await screen.findByRole("tab", { name: "Signing" }));
+    expect(await screen.findByText("Signed on paper.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark Signed" })).not.toBeInTheDocument();
+  });
+
   it("offers to bring the staff record's salary up to the one signed (PEO-16)", async () => {
     const user = userEvent.setup();
     open({

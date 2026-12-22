@@ -26,11 +26,20 @@ type Stopping = Pick<
 >;
 
 /** The buttons and the question, for the state the request is in. */
-function wording(r: Stopping, mine: boolean) {
+function wording(r: Stopping, mine: boolean): { title: string; confirm: string; keep: string; reason?: string } {
   if (r.status === "REQUESTED") {
     return { title: tr("Withdraw this request?"), confirm: tr("Withdraw Request"), keep: tr("Keep Request") };
   }
   if (!isLeave(r)) return { title: tr("Cancel this mission?"), confirm: tr("Cancel Mission"), keep: tr("Keep Mission") };
+  // Leave under way ends: "cancel" promised every day back (TIM-07).
+  if (leavePhase(r) === "running") {
+    return {
+      title: mine || !r.employee_name ? tr("End this leave early?") : tv("End leave early for {{name}}?", { name: r.employee_name }),
+      confirm: tr("End Early"),
+      keep: tr("Keep Leave"),
+      reason: tr("Reason for Ending It"),
+    };
+  }
   const title =
     mine || !r.employee_name ? tr("Cancel this leave?") : tv("Cancel leave for {{name}}?", { name: r.employee_name });
   return { title, confirm: tr("Cancel Leave"), keep: tr("Keep Leave") };
@@ -100,7 +109,7 @@ export function CancelLeaveDialog({
     <Modal open onClose={onClose} title={words.title}>
       <form className="space-y-4" onSubmit={(e) => void submit(e)}>
         <Callout tone={phase === "over" && counted ? "warn" : "info"}>{effect}</Callout>
-        <Field label={tr("Reason for Cancelling")} required error={touched && noteError ? noteError : undefined}>
+        <Field label={words.reason ?? tr("Reason for Cancelling")} required error={touched && noteError ? noteError : undefined}>
           <Textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => setTouched(true)} />
         </Field>
         {counted && !mine && phase !== "ahead" && (

@@ -80,8 +80,8 @@ type Tab = "details" | "clauses" | "signing";
 
 /* ── the Signing tab ───────────────────────────────────────────────────────*/
 
-function SignaturePanel({ signatures }: { signatures: api.ContractSignature[] }) {
-  if (!signatures.length) return <p className="micro">{tr("Not signed yet.")}</p>;
+function SignaturePanel({ signatures, onPaper }: { signatures: api.ContractSignature[]; onPaper: boolean }) {
+  if (!signatures.length) return <p className="micro">{onPaper ? tr("Signed on paper.") : tr("Not signed yet.")}</p>;
   return (
     <ul className="space-y-2">
       {signatures.map((s) => (
@@ -884,7 +884,7 @@ export function ContractPage() {
                         {dossier.loading && !dossier.data ? (
                           <Skeleton className="h-16 w-full" />
                         ) : (
-                          <SignaturePanel signatures={signatures} />
+                          <SignaturePanel onPaper={status === "SIGNED" || (status === "ENDED" && !!c?.pdf_vault_id)} signatures={signatures} />
                         )}
                         {status === "ISSUED" && (
                           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -930,6 +930,12 @@ export function ContractPage() {
                             )}
                             {/* Filed in the Library first, so it needs both rights. */}
                             {can("create", "MOD-64") && <UploadSigned contract={c} onDone={() => void reloadAll()} />}
+                            {/* The next step once the paper is in: in the menu it was not found. */}
+                            {status === "ISSUED" && mayMove("SIGNED") && (
+                              <Button size="sm" variant={c.pdf_vault_id ? "default" : "outline"} onClick={() => void markSigned()}>
+                                {tr("Mark Signed")}
+                              </Button>
+                            )}
                             {c.pdf_vault_id && <Pill tone="ok">{tr("Signed Copy on File")}</Pill>}
                           </div>
                         </Panel>

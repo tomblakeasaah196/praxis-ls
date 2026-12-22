@@ -40,6 +40,7 @@
  */
 "use strict";
 const { shownAvatar } = require("../../../shared/people/shown-avatar");
+const { localToday } = require("./employees.lifecycle");
 
 /** Departments as the chart draws them. Run on the env-selected connection (15460). */
 async function departmentRows(client) {
@@ -56,10 +57,13 @@ async function peopleRows(client) {
   const { rows } = await client.query(
     `SELECT e.employee_id, e.full_name, e.job_title, e.staff_no,
             e.scope_id, e.department, e.reports_to, e.status,
+            -- Made Active by hand before the first day: on the chart, not at work yet.
+            coalesce(e.status = 'ACTIVE' AND e.hired_on > $1::date, false) AS not_started,
             EXISTS (SELECT 1 FROM app_user au WHERE au.employee_id = e.employee_id) AS has_account
        FROM employee e
       WHERE e.status <> 'TERMINATED'
       ORDER BY e.full_name ASC`,
+    [await localToday(client)],
   );
   return rows;
 }
@@ -156,6 +160,7 @@ function assemble({ departments = [], people = [] } = {}) {
     job_title: p.job_title || null,
     staff_no: p.staff_no || null,
     status: p.status || "ACTIVE",
+    not_started: Boolean(p.not_started),
     has_account: Boolean(p.has_account),
     scope_id: p.scope_id && deptIds.has(p.scope_id) ? p.scope_id : null,
     reports_to: p.reports_to && p.reports_to !== p.employee_id && personIds.has(p.reports_to) ? p.reports_to : null,

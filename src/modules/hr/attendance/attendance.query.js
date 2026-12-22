@@ -34,7 +34,7 @@
  */
 "use strict";
 const { dayFirst } = require("./attendance.text");
-const { hrDiscipline } = require("@praxis/shared");
+const { answerBy } = require("../hr_discipline/hr_discipline.deadline");
 const { logger } = require("../../../config/logger");
 
 /** Required when used: hr_query.service reaches back into this folder. */
@@ -85,7 +85,7 @@ async function upsertAutoQuery(client, {
 }) {
   // The end of a working day: counting days to the minute from the nightly run
   // asked people to answer by three in the morning (TIM-46).
-  const dueAt = hrDiscipline.defaultDueAt(new Date(), { hours: Number(rule.query_due_days) * 24, timeZone }).toISOString();
+  const dueAt = await answerBy(client, { employeeId, hours: Number(rule.query_due_days) * 24, timeZone });
   const { subject, body } = composeQuery({ rule, workDate, minutesLate, expectedStart, deduction, absent, settled });
   const { rows } = await client.query(
     `INSERT INTO hr_query (employee_id, subject, body, severity, due_at, issued_by,

@@ -68,7 +68,7 @@ const REQUIREMENTS = {
     // the bottom of this file for what they buy.
     {
       code: "EMP_DRIVING_LICENCE",
-      label: "Driving licence (number and validity)",
+      label: "Driving licence (number, issue and expiry dates)",
       severity: "required",
       when: "is_driver",
       needs: ["document_number", "issued_on", "expires_on"],

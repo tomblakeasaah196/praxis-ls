@@ -175,8 +175,13 @@ async function ensureLeave(client, { actor, log }) {
 
   // What the nightly job would have earned them: without it every balance reads zero.
   const { rows: staff } = await client.query("SELECT employee_id, gender, hired_on FROM employee WHERE status = 'ACTIVE' AND hired_on IS NOT NULL AND hired_on < '2026-12-01'");
+  // Brice's annual leave is written month by month in ground.js for My HR: December on top would change the balance there.
+  const brice = await colleague(client, "brice");
   for (const emp of staff) {
-    for (const type of types) await accrual.accrueEmployee(client, { emp, type, upto: TODAY, year: 2026 });
+    for (const type of types) {
+      if (emp.employee_id === brice.employee_id && type.code === "ANNUAL") continue;
+      await accrual.accrueEmployee(client, { emp, type, upto: TODAY, year: 2026 });
+    }
   }
 
   for (const r of REQUESTS) {

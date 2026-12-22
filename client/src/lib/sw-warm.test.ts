@@ -154,6 +154,58 @@ describe("the background download", () => {
   });
 });
 
+describe("giving way to an update", () => {
+  /** Like loadWorker, but the test holds each asset download open and sees the listener. */
+  function slowWorker() {
+    const c = fakeCaches();
+    const s = fakeServer(SERVER);
+    const waiting: Array<() => void> = [];
+    const fetchFn = (url: string, init?: { signal?: AbortSignal }) => {
+      if (url.endsWith(".json")) return s.fetchFn(url);
+      return new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+        waiting.push(() => void s.fetchFn(url).then(resolve));
+      });
+    };
+    let listener: (e: unknown) => void = () => {};
+    const self = { addEventListener: (_: string, fn: (e: unknown) => void) => { listener = fn; } };
+    new Function("self", "caches", "fetch", SOURCE)(self, c.api, fetchFn);
+    const send = (data: unknown) => {
+      let done: Promise<unknown> = Promise.resolve();
+      listener({ data, waitUntil: (p: Promise<unknown>) => { done = p; } });
+      return done;
+    };
+    return { c, waiting, send };
+  }
+
+  it("drops the files under way when the page is about to update, so the new version can take over", async () => {
+    const w = slowWorker();
+    const warming = w.send({ type: "PRAXIS_WARM", build: "/assets/index-AAAA.js" });
+    await vi.waitFor(() => expect(w.waiting.length).toBeGreaterThan(0));
+
+    void w.send({ type: "PRAXIS_WARM_STOP" });
+
+    // Never answered by the server: without the stop this would hang.
+    await warming;
+    for (const u of A_FILES) expect(w.c.store.has(u)).toBe(false);
+  });
+
+  it("downloads them the next time a page asks", async () => {
+    const w = slowWorker();
+    const warming = w.send({ type: "PRAXIS_WARM", build: "/assets/index-AAAA.js" });
+    await vi.waitFor(() => expect(w.waiting.length).toBeGreaterThan(0));
+    void w.send({ type: "PRAXIS_WARM_STOP" });
+    await warming;
+
+    w.waiting.length = 0;
+    const again = w.send({ type: "PRAXIS_WARM", build: "/assets/index-AAAA.js" });
+    await vi.waitFor(() => expect(w.waiting.length).toBeGreaterThan(0));
+    w.waiting.forEach((go) => go());
+    await again;
+    for (const u of A_FILES) expect(w.c.store.has(u)).toBe(true);
+  });
+});
+
 describe("each build's own list, as the build writes it (config/precache.ts)", () => {
   it("is named after the entry script, beside it, where the warm asks for it", () => {
     const html = '<script type="module" crossorigin src="/assets/index-AAAA.js"></script>';

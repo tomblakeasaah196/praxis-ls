@@ -190,7 +190,9 @@ export function EndEmploymentDialog({
           <Callout tone="info" title={later ? tv("They work until {{date}}", { date: dateDmy(lastDay) }) : tr("They leave now")}>
             <span className="mt-0.5 block">
               {later
-                ? tr("Nothing changes before then. The next morning Praxis marks them as left and does what is ticked above. Pay runs up to and including that day.")
+                ? (logins.length > 0 && closeLogin) || (contracts.length > 0 && endContract)
+                  ? tr("Nothing changes before then. The next morning Praxis marks them as left and does what is ticked above. Pay runs up to and including that day.")
+                  : tr("Nothing changes before then. The next morning Praxis marks them as left. Pay runs up to and including that day.")
                 : tv("Pay runs up to and including {{date}}. Leave, attendance and reminders stop, and they come off the organisation chart. Their record and history stay.", { date: dateDmy(lastDay) })}
             </span>
           </Callout>
@@ -359,6 +361,13 @@ export function DepartureNote({
   const last = day(employee.terminated_on);
   const reason = leavingReason(employee.termination_reason);
   const inTest = tokenStore.getEnv() !== "live";
+  // What there is to close and to end: a person with no login and no running
+  // contract is not promised that Praxis closes the one and ends the other.
+  const ahead = canEdit && !!last && employee.status !== "TERMINATED";
+  const eid = employee.employee_id;
+  const preview = useResource(() => (ahead ? api.getLeavingPreview(eid) : Promise.resolve(null)), [ahead, eid]);
+  const hasLogin = !preview.data || preview.data.logins.length > 0;
+  const hasContract = !preview.data || preview.data.contracts.length > 0;
 
   async function stay() {
     const ok = await confirm({
@@ -399,8 +408,8 @@ export function DepartureNote({
     }
   } else if (last) {
     const does = [
-      employee.leaving_close_login && !inTest ? tr("closes their login") : null,
-      employee.leaving_end_contract ? tr("ends their contract") : null,
+      employee.leaving_close_login && !inTest && hasLogin ? tr("closes their login") : null,
+      employee.leaving_end_contract && hasContract ? tr("ends their contract") : null,
     ].filter(Boolean);
     body = (
       <Callout tone="warn" title={tv("Leaving on {{date}}", { date: dateDmy(last) })}>

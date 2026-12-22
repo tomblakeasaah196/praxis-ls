@@ -1,42 +1,42 @@
 {
   "people-contract-configure": {
     "spec": "6990975dff1759a9",
-    "source": "8c9fc1c2e5b56686",
+    "source": "4a116b9263eee00c",
     "devices": [
       "desktop"
     ]
   },
   "people-contract-draft": {
     "spec": "b73546dc747f9d43",
-    "source": "a239d78a3ba486dd",
+    "source": "485f382ef7b6bc3b",
     "devices": [
       "desktop"
     ]
   },
   "people-contract-signing": {
     "spec": "c65cfe4d97ab10d3",
-    "source": "a239d78a3ba486dd",
+    "source": "485f382ef7b6bc3b",
     "devices": [
       "desktop"
     ]
   },
   "people-contracts": {
     "spec": "f8cd184378df9ac5",
-    "source": "9b7aee9d5ecec729",
+    "source": "5446d7ba9bbf2368",
     "devices": [
       "desktop"
     ]
   },
   "people-employees": {
     "spec": "6288f9bf486e82d5",
-    "source": "9b7aee9d5ecec729",
+    "source": "5446d7ba9bbf2368",
     "devices": [
       "desktop"
     ]
   },
   "people-end": {
     "spec": "06f6481c4e30a5c1",
-    "source": "9b7aee9d5ecec729",
+    "source": "5446d7ba9bbf2368",
     "devices": [
       "desktop"
     ]
@@ -50,28 +50,28 @@
   },
   "people-new": {
     "spec": "70402e670edb6a21",
-    "source": "9b7aee9d5ecec729",
+    "source": "5446d7ba9bbf2368",
     "devices": [
       "desktop"
     ]
   },
   "people-organisation": {
     "spec": "c2601883ea0c9e51",
-    "source": "5bd644d8deb6c272",
+    "source": "3de438719944aa03",
     "devices": [
       "desktop"
     ]
   },
   "people-papers": {
     "spec": "860b6914a0cc8d33",
-    "source": "9b7aee9d5ecec729",
+    "source": "5446d7ba9bbf2368",
     "devices": [
       "desktop"
     ]
   },
   "people-record": {
     "spec": "e50ef1f87eb33a78",
-    "source": "9b7aee9d5ecec729",
+    "source": "5446d7ba9bbf2368",
     "devices": [
       "desktop"
     ]

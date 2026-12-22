@@ -82,6 +82,7 @@ export function EmployeePicker({
   id = "employee-picker",
   source = "/employees",
   hideLabel = false,
+  required = false,
 }: {
   onPick: (employee: EmployeeHit) => void;
   /** Ids already chosen — filtered out of the results rather than greyed, so
@@ -103,6 +104,8 @@ export function EmployeePicker({
   /** The label stays for a screen reader but is not drawn, when a heading
    *  right above already names the field (audit F-10). */
   hideLabel?: boolean;
+  /** Marks the label the way `<Field required>` does. */
+  required?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   // The panel is portaled out of any Dialog, whose scroll lock would otherwise
@@ -136,9 +139,15 @@ export function EmployeePicker({
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <label className={hideLabel ? "sr-only" : "micro"} htmlFor={id}>
+    <div className="flex flex-col gap-1.5">
+      {/* The same label as `<Field>`: this sits in forms between fields. */}
+      <label className={hideLabel ? "sr-only" : "block text-sm font-medium text-foreground"} htmlFor={id}>
         {label}
+        {required && (
+          <span aria-hidden className="text-destructive">
+            {" *"}
+          </span>
+        )}
       </label>
 
       {/* The search input IS the anchor — portaled, floating on top of the
@@ -158,6 +167,7 @@ export function EmployeePicker({
               aria-expanded={open}
               aria-controls={listboxId}
               aria-autocomplete="list"
+              aria-required={required || undefined}
               aria-haspopup="listbox"
               onFocus={() => {
                 if (!disabled) setOpen(true);
@@ -245,18 +255,14 @@ export function EmployeePicker({
                         )}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-2">
-                            <span className="truncate text-sm font-medium text-foreground">
-                              {e.full_name || e.employee_id.slice(0, 8)}
-                            </span>
-                            {e.staff_no && (
-                              <span className="shrink-0 rounded border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                                {e.staff_no}
-                              </span>
-                            )}
+                          {/* The name has the line to itself: beside the staff
+                              number it was cut in a narrow column, and the name
+                              is what tells two people apart. */}
+                          <span className="block truncate text-sm font-medium text-foreground" title={e.full_name || undefined}>
+                            {e.full_name || e.employee_id.slice(0, 8)}
                           </span>
                           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                            {[e.job_title, e.department].filter(Boolean).join(" · ") ||
+                            {[e.staff_no, e.job_title, e.department].filter(Boolean).join(" · ") ||
                               tr("No job title on the record")}
                           </span>
                         </span>

@@ -104,6 +104,35 @@ describe("the interview scorecard", () => {
   });
 });
 
+describe("closing a role", () => {
+  it("asks first, says it cannot be reopened, and then nobody can be added", async () => {
+    renderScreen(<VacanciesPage />, {
+      routes: {
+        "/vacancies/board-counts": { all: 1, draft: 0, open: 1, published: 0, paused: 0, closed: 0 },
+        "/vacancies/v1/applicants": [person()],
+      },
+    });
+    await screen.findByText("Marie N.");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    const dialog = await screen.findByRole("dialog", { name: "Close Customs Officer?" });
+    expect(within(dialog).getByText(/cannot be reopened/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Keep It Open" }));
+    expect(screen.getByRole("button", { name: "Add Applicant" })).toBeInTheDocument();
+  });
+
+  it("offers no Add Applicant on a closed role", async () => {
+    paged.mockImplementation(async () => page([{ ...VACANCY, status: "CLOSED" }]));
+    renderScreen(<VacanciesPage />, {
+      routes: {
+        "/vacancies/board-counts": { all: 1, draft: 0, open: 0, published: 0, paused: 0, closed: 1 },
+        "/vacancies/v1/applicants": [person()],
+      },
+    });
+    await screen.findByText("Marie N.");
+    expect(screen.queryByRole("button", { name: "Add Applicant" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Re-score All with AI", () => {
   const board = () =>
     renderScreen(<VacanciesPage />, {

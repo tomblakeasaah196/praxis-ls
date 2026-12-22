@@ -456,7 +456,10 @@ export function Composer({
      into state, for the reason `setBodyText` documents. */
   const bodySeeded = React.useRef(false);
   React.useEffect(() => {
-    if (bodySeeded.current || !editor || (!initialBodyText && !initialBodyHtml)) return;
+    // tiptap can throw away the first editor of a slow first mount and hand over
+    // another. Writing into the discarded one is a silent no-op, so the first
+    // prefilled email after a page load opened blank. The new editor runs this again.
+    if (bodySeeded.current || !editor || editor.isDestroyed || (!initialBodyText && !initialBodyHtml)) return;
     bodySeeded.current = true;
     if (initialBodyHtml) {
       // `emitUpdate: true` so the editor's own onUpdate records the document

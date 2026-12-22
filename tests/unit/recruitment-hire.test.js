@@ -218,6 +218,13 @@ describe("putting somebody forward", () => {
     expect(mockRepo.insertApplicant).not.toHaveBeenCalled();
   });
 
+  test("nobody is added to a closed role", async () => {
+    mockRepo.findById.mockResolvedValue({ ...ROLE, status: "CLOSED" });
+    await expect(service.addApplicant({}, { vacancyId: "v-1", data: { full_name: "Ann" }, actor }))
+      .rejects.toMatchObject({ code: "VACANCY_CLOSED", status: 422 });
+    expect(mockRepo.insertApplicant).not.toHaveBeenCalled();
+  });
+
   test("adding the same email by hand is refused; the careers page is told nothing", async () => {
     mockRepo.applicantOnVacancy.mockResolvedValue({ ...ANN });
     await expect(service.addApplicant({}, { vacancyId: "v-1", data: { full_name: "Ann", email: ANN.email }, actor }))

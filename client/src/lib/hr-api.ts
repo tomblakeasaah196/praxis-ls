@@ -1541,7 +1541,7 @@ export type LeftOffRun = {
   staff_no?: string | null;
   /** Paid in the last run of this company. */
   paid_before: boolean;
-  reason: "LEFT" | "SUSPENDED" | "PENDING" | "NO_START_DATE" | "STARTS_LATER" | "OTHER_COMPANY";
+  reason: "LEFT" | "SUSPENDED" | "PENDING" | "NO_START_DATE" | "STARTS_LATER" | "OTHER_COMPANY" | "NO_COMPANY";
   /** The date that goes with the reason: the last day, the suspension, the start. */
   on: string | null;
 };

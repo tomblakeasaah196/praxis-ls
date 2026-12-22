@@ -27,7 +27,7 @@ These are the roles a new company starts with. Your company can change them in
 | Every other role | Only their own attendance, leave and queries, in **My HR** | Their own requests and answers |
 
 Nobody decides about themselves. Your own shift, your own leave, a query addressed to you: somebody else
-must do it. The CEO is the one exception, and it is written in the journal.
+must do it. The CEO is the one exception, and it is written in the [Audit Log](#ctl-audit).
 
 ## Attendance {#time-attendance screen=/hr/attendance}
 
@@ -274,7 +274,7 @@ for Lateness and Absence](#time-charge) is on.
    fixed amount**.
 4. For lateness, set the **Tiers**: after how many minutes, and how much of the day. Only the highest
    tier reached is charged, never the sum.
-5. Link the procedure that says so in **SOP Clause This Enforces**. It is shown beside every charge. When
+5. Link the procedure that says so in **Procedure This Enforces**. It is shown beside every charge. When
    you publish a new version of that procedure, the rule follows it.
 6. Tick **Ask the employee about it** to send them a query, with the days they have to answer.
 7. Press **Save Rule**.
@@ -302,11 +302,11 @@ Off**.
 |---|---|---|
 | No rule is switched on | Attendance is recorded and nothing is charged | Nothing, if that is what you want |
 | Charging is off | Rules are on, but the switch in Attendance is off | Open Attendance and turn it on when you are ready |
-| No SOP clause linked | The rule names no written procedure | Edit the rule and link one: a deduction is easier to accept when it is written down |
+| No procedure linked | The rule names no written procedure | Edit the rule and link one: a deduction is easier to accept when it is written down |
 
 #### Related
 
-- [Procedures](#hiring-procedures): write the clause a rule enforces
+- [Procedures](#hiring-procedures): write the procedure a rule enforces
 - [Charge for Lateness and Absence](#time-charge): the switch that makes rules cost
 
 ## Leave {#time-leave screen=/hr/leave}
@@ -373,7 +373,7 @@ It is approved like any other request, by the same people.
 1. In **All**, find the approved leave.
 2. If it has begun, press **End Early**. If it has not, press **Cancel**. ![Somebody comes back before the end](shot:time-leave-cancel)
 3. Say why. The employee is told.
-4. Press **Cancel Leave**.
+4. Press **End Early**, or **Cancel Leave** for leave that has not begun.
 
 Leave that has begun keeps the days already taken, and gives back the rest, today included. If it was
 never taken at all, tick **This leave was never taken: give every day back**.
@@ -475,7 +475,8 @@ list.
 4. In **Details**, say what happened, when and where, and what you want explained. Keep to the facts:
    this is what they will read.
 5. Pick the **Severity**: **Info**, **Warning** or **Serious**.
-6. Check **Answer By**. It gives them two days, up to the end of a working day.
+6. Check **Answer By**. It gives them two days or a little more, and always falls on one of their working
+   days.
 7. Press **Send Query**.
 
 They are told at once and answer in [My HR](#ws-my-hr-discipline).
@@ -757,7 +758,7 @@ do:
   - wait: 800
 crop: modal
 marks:
-  1: button "Cancel Leave" | The days left go back
+  1: button "End Early" | The days left go back
 ```
 
 ```shot time-leave-settings
