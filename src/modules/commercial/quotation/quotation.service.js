@@ -186,6 +186,26 @@ async function resolveLead(client, leadId) {
 }
 
 /**
+ * A quotation answers a request of ITS OWN company (E2E-45). A screen that had
+ * the wrong company open sent one company's `lead_id` with another's request:
+ * the price would have gone to the wrong company, and its acceptance won the
+ * other one's deal. Two rows of one client are one company, and so is a row
+ * merged into another.
+ */
+async function assertSameCompany(client, { requestLeadId, lead }) {
+  if (!requestLeadId || !lead) return;
+  const own = await resolveLead(client, requestLeadId);
+  if (!own || own.lead_id === lead.lead_id) return;
+  if (own.client_id && own.client_id === lead.client_id) return;
+  throw new AppError(
+    "QUOTE_REQUEST_OTHER_COMPANY",
+    `That request is from ${own.company_name || "another company"}, and this quotation is for ${lead.company_name || "a different one"}. Open the request on its own company and quote from there.`,
+    422,
+    { quote_request_id: ["from another company"] },
+  );
+}
+
+/**
  * Create a DRAFT. Since the lean revamp (PR 4) a quotation is the one priced
  * document: it names the client or the prospect's company row (`lead_id`), its
  * sections are copied from the template for the request's service (else the
@@ -209,6 +229,7 @@ async function createDraft(client, { data, actor = {} }) {
     if (lead && clientId && lead.client_id && lead.client_id !== clientId) {
       throw new AppError("QUOTATION_PARTY_MISMATCH", "That company row belongs to another client", 422, { lead_id: ["belongs to another client"] });
     }
+    await assertSameCompany(client, { requestLeadId: request && request.lead_id, lead });
     const template = data.template_id
       ? await repo.getTemplate(client, data.template_id)
       : await repo.templateFor(client, request ? request.service_type_id : null);
@@ -303,6 +324,13 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
       });
     }
     if (fields.lead_id) fields.lead_id = (await resolveLead(client, fields.lead_id)).lead_id;
+    // Checked only when the company or the request is what changes, so an old
+    // draft that already mixes two stays editable and can be put right.
+    if (fields.lead_id !== undefined || fields.quote_request_id !== undefined) {
+      const answers = await repo.quoteRequestHead(client, fields.quote_request_id !== undefined ? fields.quote_request_id : before.quote_request_id);
+      const forLead = fields.lead_id !== undefined ? fields.lead_id : before.lead_id;
+      await assertSameCompany(client, { requestLeadId: answers && answers.lead_id, lead: await resolveLead(client, forLead || null) });
+    }
     if (Object.keys(fields).length) await repo.update(client, id, fields);
     if (Array.isArray(patch.sections)) {
       const rows = quotationSections.merge(await quotationSections.read(client, id), patch.sections);

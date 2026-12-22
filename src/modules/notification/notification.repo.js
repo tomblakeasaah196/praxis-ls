@@ -198,6 +198,42 @@ async function roleRecipients(client, roleId) {
   );
   return rows.map((r) => r.user_id);
 }
+/**
+ * Active holders of any of these role CODES, oldest login first: only for a role
+ * the product itself defines (CEO), never for a department. A tenant names its
+ * own Finance and Sales roles (ACCT and FINCON at one company), so a list of codes
+ * for those finds nobody; ask `recipientsWithPermission` who may do the work
+ * (E2E-44). Read in the live schema, as `roleRecipients` above.
+ */
+async function roleCodeRecipients(client, codes) {
+  const wanted = (codes || []).map((c) => String(c).toUpperCase());
+  if (!wanted.length) return [];
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT u.user_id
+       FROM ${id}app_user u
+      WHERE u.status = 'ACTIVE'
+        AND EXISTS (SELECT 1 FROM ${id}user_role ur JOIN ${id}role r ON r.role_id = ur.role_id
+                     WHERE ur.user_id = u.user_id AND upper(r.code::text) = ANY($1::text[]))
+      ORDER BY u.created_at, u.user_id`,
+    [wanted],
+  );
+  return rows.map((r) => r.user_id);
+}
+/** The names of these people, in the order given, as the app shows them. */
+async function namesOf(client, userIds) {
+  const ids = [...new Set((userIds || []).filter(Boolean))];
+  if (!ids.length) return [];
+  const { identityPrefix } = require("../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT user_id, COALESCE(NULLIF(full_name, ''), email) AS name FROM ${id}app_user WHERE user_id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const by = new Map(rows.map((r) => [String(r.user_id), r.name]));
+  return ids.map((u) => by.get(String(u))).filter(Boolean);
+}
 // action → permission column. Fixed whitelist: the column is interpolated into
 // SQL below, so it must NEVER come from an untrusted/free-form source.
 const PERMISSION_COLUMN = {
@@ -519,5 +555,5 @@ module.exports = {
   savePushSubscription, deletePushSubscription,
   setRotationToken, rotatePushSubscription, countPushSubscriptions, listPushSubscriptions,
   claimDeviceLapseNotice, clearDeviceLapse,
-  roleRecipients, requesterFor, recipientsWithPermission,
+  roleRecipients, roleCodeRecipients, namesOf, requesterFor, recipientsWithPermission,
 };

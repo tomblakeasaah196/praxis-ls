@@ -299,29 +299,16 @@ async function userCard(client, userId) {
 
 /** The first active CEO-role user: today's MD, the owner of last resort (§3.2). */
 async function firstCeo(client) {
-  const { rows } = await client.query(
-    `SELECT u.user_id FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
-      WHERE r.code = 'CEO' AND u.status = 'ACTIVE'
-      ORDER BY u.created_at, u.user_id
-      LIMIT 1`,
-  );
-  return rows[0] ? rows[0].user_id : null;
+  const [first] = await require("../../notification/notification.repo").roleCodeRecipients(client, ["CEO"]);
+  return first || null;
 }
 
 /**
- * The tenant's default corporate entity, or null when the choice is genuinely
- * ambiguous. Same rule as the intake register's: one active entity is a
- * default, two is a question. Never "the oldest": that files a client, and its
- * reference number, under the wrong company.
+ * The company a client made from this lead belongs to when nobody named one:
+ * the tenant's main company, or null when that is a question for a person
+ * (corporate_entity.repo `mainEntityId`, the one rule for the whole deal).
  */
-async function defaultEntityId(client) {
-  const { rows } = await client.query(
-    "SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2",
-  );
-  return rows.length === 1 ? rows[0].entity_id : null;
-}
+const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 /**
  * Resolve a client_type CODE ('SHIPPER', 'BOTH', …) to its id.

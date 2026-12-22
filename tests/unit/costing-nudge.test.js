@@ -108,8 +108,20 @@ describe("the gate the dialog reads", () => {
     // locked account is not somebody to chase.
     const c = spy();
     await repo.usersInRole(c, "r");
-    expect(c.sql[0]).toContain("JOIN user_role");
-    expect(c.sql[0]).toContain("u.status = 'ACTIVE'");
+    const q = c.sql.find((s) => /JOIN user_role/.test(s));
+    expect(q).toContain("u.status = 'ACTIVE'");
+  });
+
+  test("in TEST, who holds a role is still read in the live schema (APR-02)", async () => {
+    // `user_role` is empty in the sandbox: read there, the dialog had nobody to chase.
+    const sql = [];
+    const c = { query: async (q) => { sql.push(q); return { rows: /current_schema/.test(q) ? [{ s: "sandbox" }] : [] }; } };
+    await repo.usersInRole(c, "r");
+    await repo.validatorCandidates(c);
+    await repo.isValidatorCandidate(c, "u");
+    const reads = sql.filter((q) => /user_role/.test(q));
+    expect(reads).toHaveLength(3);
+    for (const q of reads) expect(q).toMatch(/live\.app_user[\s\S]*live\.user_role/);
   });
 
   test("no role means no query and no recipients", async () => {

@@ -34,6 +34,7 @@ jest.mock("../../src/modules/notification/notification.service", () => ({
 }));
 jest.mock("../../src/modules/notification/notification.repo", () => ({
   recipientsWithPermission: async (c, moduleKey, action) => mockHolders[`${moduleKey}:${action}`] || [],
+  roleCodeRecipients: async (c, codes) => codes.flatMap((code) => mockHolders[`role:${code}`] || []),
 }));
 jest.mock("../../src/shared/events/emit", () => ({
   audit: async (c, a) => {
@@ -92,7 +93,18 @@ describe("the one list (D7)", () => {
     expect(list.inbox).toEqual([]);
     expect(list.all.sort()).toEqual(["am-1", "ceo-1", "jbs-1", "paul-1"]);
     // Only ACTIVE logins are ever read: someone who left drops out on their own.
-    expect(c.calls[0].sql.match(/status = 'ACTIVE'/g)).toHaveLength(3);
+    const asked = c.calls.find((x) => /'manager' AS why/.test(x.sql));
+    expect(asked.sql.match(/status = 'ACTIVE'/g)).toHaveLength(3);
+  });
+
+  test("in TEST the client is the sandbox's and the people are the live schema's", async () => {
+    const c = conn([[/current_schema/, { rows: [{ s: "sandbox" }] }], AUDIENCE([{ why: "ceo", user_id: "ceo-1" }])]);
+    const list = await accountManager.audience(c, { clientId: CLIENT });
+    expect(list.all).toContain("ceo-1");
+    const { sql } = c.calls.find((x) => /'manager' AS why/.test(x.sql));
+    expect(sql).toMatch(/FROM client_master cm\s+JOIN live\.app_user/);
+    expect(sql).toMatch(/live\.user_role/);
+    expect(sql).not.toMatch(/live\.client_/);
   });
 
   test("no reachable account manager → the Client inbox team as well", async () => {
@@ -232,9 +244,9 @@ describe("client activity reaches the client's list (D3)", () => {
 describe("a website prospect's quote request (B3)", () => {
   test("quote-request editors in-app, the CEO-role users by email", async () => {
     mockHolders["MOD-20:edit"] = ["sales-1", "ceo-1"];
+    mockHolders["role:CEO"] = ["ceo-1"];
     const c = conn([
       [/FROM quote_request WHERE quote_request_id/, { rows: [{ quote_request_id: QR, client_id: null, intake_channel: "WEBSITE", public_ref: "SQ-2026-0004", requester_company: "Bois du Sud" }] }],
-      [/WHERE r.code = 'CEO'/, { rows: [{ user_id: "ceo-1" }] }],
     ]);
     const told = await clientTeam.onEvent(c, { eventTypeKey: "quote_request.created", entityRef: `quote_request:${QR}`, payload: {} });
     expect(told.sort()).toEqual(["ceo-1", "sales-1"]);

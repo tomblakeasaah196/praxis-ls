@@ -3,6 +3,7 @@
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expense_rate/standard-rate.sql");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -428,24 +429,18 @@ async function pendingApproval(client, costingId) {
  * person. Roles are a JOIN table (`user_role`), not a column on `app_user`, and
  * a suspended or locked account is not somebody to chase.
  */
-async function usersInRole(client, roleId) {
-  if (!roleId) return [];
-  const { rows } = await client.query(
-    "SELECT u.user_id FROM app_user u "
-      + "JOIN user_role ur ON ur.user_id = u.user_id "
-      + "WHERE ur.role_id = $1 AND u.status = 'ACTIVE'",
-    [roleId],
-  );
-  return rows.map((r) => r.user_id);
+function usersInRole(client, roleId) {
+  return require("../../notification/notification.repo").roleRecipients(client, roleId);
 }
 
 /** Active users whose role explicitly grants line-manager authority. */
 async function validatorCandidates(client) {
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT DISTINCT u.user_id, u.full_name, u.email
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE u.status = 'ACTIVE' AND r.is_line_manager = true
       ORDER BY u.full_name NULLS LAST, u.email`,
   );
@@ -454,10 +449,11 @@ async function validatorCandidates(client) {
 
 async function isValidatorCandidate(client, userId) {
   if (!userId) return false;
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT 1 FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+    `SELECT 1 FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE u.user_id = $1 AND u.status = 'ACTIVE' AND r.is_line_manager = true
       LIMIT 1`,
     [userId],
@@ -472,9 +468,10 @@ async function isValidatorCandidate(client, userId) {
  */
 async function isSuperAdmin(client, userId) {
   if (!userId) return false;
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT 1 FROM user_role ur
-       JOIN role r ON r.role_id = ur.role_id
+    `SELECT 1 FROM ${id}user_role ur
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE ur.user_id = $1 AND r.code = 'SUPER_ADMIN'
       LIMIT 1`,
     [userId],

@@ -283,7 +283,7 @@ describe("actions on a quotation", () => {
     await userEvent.click(screen.getByRole("button", { name: "Quotation actions" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Record Acceptance" }));
     const confirm = await screen.findByRole("dialog");
-    expect(within(confirm).getByText(/Opens operations file for Cimencam\. Makes Cimencam a client\./)).toBeInTheDocument();
+    expect(within(confirm).getByText(/Opens an operations file for Cimencam\. Makes Cimencam a client\./)).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole("button", { name: "Record Acceptance" }));
     await waitFor(() => expect(writes("/accept")).toHaveLength(1));
   });

@@ -467,6 +467,11 @@ async function markWon(client, { id, entityId = null, actor = {} }) {
   return require("./quote_request.win").win(client, { id, entityId, actor, via: "MANUAL" });
 }
 
+/** Open File on a won request that has none (E2E-42): the win's last step, again. */
+async function openFile(client, { id, entityId = null, actor = {} }) {
+  return require("./quote_request.win").openFile(client, { id, entityId, actor });
+}
+
 /* ─── attachments ─────────────────────────────────────────────────────────── */
 
 /**
@@ -888,7 +893,7 @@ async function clientDocument(client, { clientId, id, attachmentId }) {
 
 /* ─── reads ───────────────────────────────────────────────────────────────── */
 
-const get = (client, id) => repo.get(client, id);
+const get = (client, id) => repo.view(client, id);
 
 /**
  * List + the KPI tiles.
@@ -911,7 +916,7 @@ async function list(client, q = {}) {
 const listForExport = (client, q = {}) => repo.listForExport(client, q, EXPORT_CAP);
 
 module.exports = {
-  create, update, moveStage, markLost, markWon, mailFiles, fileFromMail,
+  create, update, moveStage, markLost, markWon, openFile, mailFiles, fileFromMail,
   uploadAttachment, removeAttachment, listAttachments, fileFromChat,
   clientMatch, quoteServices, quoteServiceCard, stageTimeline,
   stageClientDocument, addClientDocument, sweepStagedDocuments, clientView, clientDocument,

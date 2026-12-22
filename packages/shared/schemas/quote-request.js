@@ -218,6 +218,13 @@ const moveStage = z.object({ stage: z.enum(MOVABLE_STAGES), ...lostReason }).str
 const markWon = z.object({ entity_id: z.string().guid().optional().nullable() }).strict();
 
 /**
+ * Open File, on a request already WON that has none (E2E-42): what stopped the
+ * file has been settled, or the tenant trades through several companies and
+ * `entity_id` now says which one the file belongs to.
+ */
+const openFile = z.object({ entity_id: z.string().guid().optional().nullable() }).strict();
+
+/**
  * A staff upload. `file` is a base64 data URL; the vault sniffs the bytes and
  * enforces the type and size ceilings, so this only bounds what is cheap to
  * bound here — 15 MB of base64 is ~11 MB of file, above the vault's 10 MB.
@@ -255,6 +262,7 @@ const aiMarkLost = z.object({
   lost_reason: z.string().trim().max(500).optional().nullable(),
 }).strict();
 const aiMarkWon = z.object({ quote_request_id: z.string().guid(), entity_id: z.string().guid().optional().nullable() }).strict();
+const aiOpenFile = openFile.extend({ quote_request_id: z.string().guid() }).strict();
 const aiLinkClient = z.object({ quote_request_id: z.string().guid(), client_id: z.string().guid() });
 const aiFileFromChat = z.object({
   quote_request_id: z.string().guid(),
@@ -454,6 +462,7 @@ module.exports = {
   staffUpdate,
   moveStage,
   markWon,
+  openFile,
   attachment,
   fromChat,
   fromMail,
@@ -461,6 +470,7 @@ module.exports = {
   aiMoveStage,
   aiMarkLost,
   aiMarkWon,
+  aiOpenFile,
   aiLinkClient,
   aiFileFromChat,
   aiFileFromMail,

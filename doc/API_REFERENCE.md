@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2223 |
-| Modules mounted | 143 |
+| Routes | 2312 |
+| Modules mounted | 145 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2223 mounted routes, grouped by path prefix.
+All 2312 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -117,6 +117,24 @@ All 2223 mounted routes, grouped by path prefix.
 | PATCH | `/api/platform/escalation/rules/:id` | — |
 | PUT | `/api/platform/escalation/rules/:id` | — |
 | POST | `/api/platform/escalation/rules/preview` | — |
+
+### `platform/feedback`
+
+| Method | Path | Body validated |
+|---|---|---|
+| POST | `/api/platform/feedback/drafts` | — |
+| GET | `/api/platform/feedback/features` | — |
+| GET | `/api/platform/feedback/organisations/:slug/people` | yes |
+| GET | `/api/platform/feedback/surveys` | — |
+| POST | `/api/platform/feedback/surveys` | — |
+| DELETE | `/api/platform/feedback/surveys/:id` | yes |
+| GET | `/api/platform/feedback/surveys/:id` | yes |
+| PATCH | `/api/platform/feedback/surveys/:id` | yes |
+| POST | `/api/platform/feedback/surveys/:id/copy` | yes |
+| PATCH | `/api/platform/feedback/surveys/:id/recipients` | yes |
+| POST | `/api/platform/feedback/surveys/:id/remind` | yes |
+| POST | `/api/platform/feedback/surveys/:id/send` | yes |
+| POST | `/api/platform/feedback/surveys/:id/summary` | yes |
 
 ### `platform/health`
 
@@ -370,6 +388,7 @@ All 2223 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/appraisals/:id` | — |
 | GET | `/api/tenant/appraisals/:id` | — |
 | PATCH | `/api/tenant/appraisals/:id` | — |
+| DELETE | `/api/tenant/appraisals/:id/reward` | — |
 | POST | `/api/tenant/appraisals/:id/reward` | — |
 | GET | `/api/tenant/appraisals/cycles` | — |
 | POST | `/api/tenant/appraisals/cycles` | — |
@@ -378,14 +397,20 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/appraisals/cycles/:cycleId/status` | — |
 | GET | `/api/tenant/appraisals/cycles/:cycleId/targets` | — |
 | POST | `/api/tenant/appraisals/cycles/:cycleId/targets` | — |
+| POST | `/api/tenant/appraisals/cycles/reach` | — |
 | GET | `/api/tenant/appraisals/departments` | — |
 | GET | `/api/tenant/appraisals/mine` | — |
 | POST | `/api/tenant/appraisals/mine/:appraisalId/self` | — |
 | GET | `/api/tenant/appraisals/reviews` | — |
+| DELETE | `/api/tenant/appraisals/reviews/:reviewId` | — |
 | GET | `/api/tenant/appraisals/reviews/:reviewId` | — |
+| POST | `/api/tenant/appraisals/reviews/:reviewId/answer` | — |
+| PUT | `/api/tenant/appraisals/reviews/:reviewId/comment` | — |
+| POST | `/api/tenant/appraisals/reviews/:reviewId/lines/:appraisalId/actual` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/lines/:appraisalId/rate` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/narrate` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/respond` | — |
+| POST | `/api/tenant/appraisals/reviews/:reviewId/send-back` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/submit` | — |
 | GET | `/api/tenant/appraisals/reviews/mine` | — |
 | DELETE | `/api/tenant/appraisals/targets/:targetId` | — |
@@ -539,6 +564,7 @@ All 2223 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/candidates/` | — |
 | GET | `/api/tenant/candidates/:id` | — |
+| PATCH | `/api/tenant/candidates/:id` | — |
 | GET | `/api/tenant/candidates/:id/access` | — |
 | DELETE | `/api/tenant/candidates/:id/access/:grantId` | — |
 | GET | `/api/tenant/candidates/:id/cv` | — |
@@ -611,6 +637,8 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/cash-requests/:id/close-balance` | — |
 | POST | `/api/tenant/cash-requests/:id/disburse` | — |
 | POST | `/api/tenant/cash-requests/:id/import-costing` | — |
+| POST | `/api/tenant/cash-requests/:id/justification/confirm` | — |
+| POST | `/api/tenant/cash-requests/:id/justification/return` | — |
 | POST | `/api/tenant/cash-requests/:id/justify` | — |
 | POST | `/api/tenant/cash-requests/:id/payments/:paymentId/receipt` | — |
 | POST | `/api/tenant/cash-requests/:id/transition` | — |
@@ -634,6 +662,25 @@ All 2223 mounted routes, grouped by path prefix.
 | DELETE | `/api/tenant/chart-of-accounts/:code` | — |
 | GET | `/api/tenant/chart-of-accounts/:code` | — |
 | PATCH | `/api/tenant/chart-of-accounts/:code` | — |
+
+### `tenant/client-applications`
+
+| Method | Path | Body validated |
+|---|---|---|
+| GET | `/api/tenant/client-applications/` | — |
+| GET | `/api/tenant/client-applications/:id` | — |
+| POST | `/api/tenant/client-applications/:id/approve` | — |
+| GET | `/api/tenant/client-applications/:id/documents/:documentId` | — |
+| GET | `/api/tenant/client-applications/:id/pdf` | — |
+| POST | `/api/tenant/client-applications/:id/reject` | — |
+| POST | `/api/tenant/client-applications/:id/return` | — |
+| GET | `/api/tenant/client-applications/count` | — |
+| GET | `/api/tenant/client-applications/forms` | — |
+| POST | `/api/tenant/client-applications/forms/:entityId` | — |
+| PUT | `/api/tenant/client-applications/forms/:entityId` | — |
+| GET | `/api/tenant/client-applications/forms/:entityId/blank.pdf` | — |
+| POST | `/api/tenant/client-applications/forms/:entityId/rotate` | — |
+| GET | `/api/tenant/client-applications/forms/:entityId/share` | — |
 
 ### `tenant/client-types`
 
@@ -737,6 +784,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/contracts/:id/preview` | — |
 | POST | `/api/tenant/contracts/:id/renew` | — |
 | POST | `/api/tenant/contracts/:id/review` | yes |
+| GET | `/api/tenant/contracts/:id/send-to-sign` | — |
 | POST | `/api/tenant/contracts/:id/send-to-sign` | — |
 | POST | `/api/tenant/contracts/:id/sign` | — |
 | POST | `/api/tenant/contracts/:id/status` | — |
@@ -975,6 +1023,9 @@ All 2223 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/employees/:id/documents/:documentId` | — |
 | POST | `/api/tenant/employees/:id/documents/:documentId/review` | — |
 | POST | `/api/tenant/employees/:id/documents/:documentId/use-as-avatar` | — |
+| DELETE | `/api/tenant/employees/:id/end-employment` | — |
+| GET | `/api/tenant/employees/:id/end-employment` | — |
+| POST | `/api/tenant/employees/:id/end-employment` | — |
 | GET | `/api/tenant/employees/:id/managers` | — |
 | GET | `/api/tenant/employees/:id/papers` | — |
 | POST | `/api/tenant/employees/:id/papers/link` | — |
@@ -1007,6 +1058,7 @@ All 2223 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/employees/papers/settings` | — |
 | GET | `/api/tenant/employees/readiness-requirements` | — |
 | GET | `/api/tenant/employees/roster` | — |
+| POST | `/api/tenant/employees/same-person` | — |
 
 ### `tenant/entities`
 
@@ -1234,12 +1286,15 @@ All 2223 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | GET | `/api/tenant/hr/discipline/` | — |
+| GET | `/api/tenant/hr/discipline/exemptions/:employeeId` | — |
+| PUT | `/api/tenant/hr/discipline/exemptions/:employeeId` | — |
 | GET | `/api/tenant/hr/discipline/summary` | — |
 | GET | `/api/tenant/hr/queries/` | — |
 | POST | `/api/tenant/hr/queries/` | — |
 | DELETE | `/api/tenant/hr/queries/:id` | — |
 | GET | `/api/tenant/hr/queries/:id` | — |
 | PATCH | `/api/tenant/hr/queries/:id` | — |
+| POST | `/api/tenant/hr/queries/:id/answer` | — |
 | POST | `/api/tenant/hr/queries/:id/close` | — |
 | POST | `/api/tenant/hr/queries/:id/respond` | — |
 | GET | `/api/tenant/hr/queries/mine` | — |
@@ -1249,6 +1304,8 @@ All 2223 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/hr/sanctions/:id` | — |
 | PATCH | `/api/tenant/hr/sanctions/:id` | — |
 | POST | `/api/tenant/hr/sanctions/:id/approve` | — |
+| POST | `/api/tenant/hr/sanctions/:id/drop` | — |
+| POST | `/api/tenant/hr/sanctions/:id/issue` | — |
 | POST | `/api/tenant/hr/sanctions/:id/lift` | — |
 | POST | `/api/tenant/hr/sanctions/:id/reject` | — |
 | GET | `/api/tenant/hr/sanctions/mine` | — |
@@ -1366,7 +1423,10 @@ All 2223 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/leave/:id` | — |
 | POST | `/api/tenant/leave/:id/cancel` | — |
 | POST | `/api/tenant/leave/:id/decision` | — |
+| GET | `/api/tenant/leave/:id/document` | — |
 | POST | `/api/tenant/leave/adjustments` | — |
+| GET | `/api/tenant/leave/approval/:taskId` | — |
+| GET | `/api/tenant/leave/approval/:taskId/document` | — |
 | GET | `/api/tenant/leave/balances/:employeeId` | — |
 | POST | `/api/tenant/leave/evidence` | — |
 | GET | `/api/tenant/leave/holidays` | — |
@@ -1378,9 +1438,11 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leave/mine/:id/cancel` | — |
 | GET | `/api/tenant/leave/mine/balances` | — |
 | POST | `/api/tenant/leave/mine/evidence` | — |
+| GET | `/api/tenant/leave/mine/quote` | — |
 | GET | `/api/tenant/leave/overrides` | — |
 | PUT | `/api/tenant/leave/overrides` | — |
 | DELETE | `/api/tenant/leave/overrides/:id` | — |
+| GET | `/api/tenant/leave/quote` | — |
 | GET | `/api/tenant/leave/types` | — |
 | POST | `/api/tenant/leave/types` | — |
 | PATCH | `/api/tenant/leave/types/:id` | — |
@@ -1718,7 +1780,9 @@ All 2223 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/onboarding/` | — |
 | POST | `/api/tenant/onboarding/` | — |
+| DELETE | `/api/tenant/onboarding/:id` | — |
 | GET | `/api/tenant/onboarding/:id` | — |
+| POST | `/api/tenant/onboarding/:id/cancel` | — |
 | POST | `/api/tenant/onboarding/:id/complete` | — |
 | POST | `/api/tenant/onboarding/:id/items` | — |
 | POST | `/api/tenant/onboarding/:id/reschedule` | — |
@@ -1800,6 +1864,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/payment-requests/mine/:id/import-costing` | — |
 | POST | `/api/tenant/payment-requests/mine/:id/justify` | — |
 | POST | `/api/tenant/payment-requests/mine/:id/payments/:paymentId/receipt` | — |
+| POST | `/api/tenant/payment-requests/mine/:id/receipts` | — |
 | POST | `/api/tenant/payment-requests/mine/:id/transition` | — |
 | GET | `/api/tenant/payment-requests/mine/files` | — |
 | GET | `/api/tenant/payment-requests/mine/files/:dossierId/costing` | — |
@@ -1811,8 +1876,11 @@ All 2223 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/payroll/` | — |
 | POST | `/api/tenant/payroll/` | — |
+| DELETE | `/api/tenant/payroll/:id` | — |
 | GET | `/api/tenant/payroll/:id` | — |
+| POST | `/api/tenant/payroll/:id/cancel` | — |
 | POST | `/api/tenant/payroll/:id/compute` | — |
+| GET | `/api/tenant/payroll/:id/pay-list` | — |
 | POST | `/api/tenant/payroll/:id/payslips/send` | — |
 | POST | `/api/tenant/payroll/:id/post` | — |
 | POST | `/api/tenant/payroll/:id/status` | — |
@@ -1832,6 +1900,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/payroll/advances` | — |
 | GET | `/api/tenant/payroll/advances/:advanceId` | — |
 | PATCH | `/api/tenant/payroll/advances/:advanceId` | — |
+| POST | `/api/tenant/payroll/advances/:advanceId/cancel` | — |
 | GET | `/api/tenant/payroll/advances/:advanceId/evidence` | — |
 | POST | `/api/tenant/payroll/advances/:advanceId/evidence` | — |
 | GET | `/api/tenant/payroll/advances/mine` | — |
@@ -1843,6 +1912,8 @@ All 2223 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/payroll/mine` | — |
 | POST | `/api/tenant/payroll/mine/:runItemId/acknowledge` | — |
 | GET | `/api/tenant/payroll/mine/:runItemId/pdf` | — |
+| DELETE | `/api/tenant/payroll/payslips/:runItemId/arrears` | — |
+| POST | `/api/tenant/payroll/payslips/:runItemId/corrections` | — |
 | GET | `/api/tenant/payroll/rates` | — |
 
 ### `tenant/permissions`
@@ -2032,6 +2103,20 @@ All 2223 mounted routes, grouped by path prefix.
 
 | Method | Path | Body validated |
 |---|---|---|
+| GET | `/api/tenant/public/account-opening/:token` | — |
+| POST | `/api/tenant/public/account-opening/:token/applications` | yes |
+| GET | `/api/tenant/public/account-opening/:token/blank.pdf` | — |
+| GET | `/api/tenant/public/account-opening/:token/countries/:country` | — |
+| GET | `/api/tenant/public/account-opening/a/:token` | — |
+| PUT | `/api/tenant/public/account-opening/a/:token` | — |
+| GET | `/api/tenant/public/account-opening/a/:token/countries/:country` | — |
+| POST | `/api/tenant/public/account-opening/a/:token/documents` | — |
+| DELETE | `/api/tenant/public/account-opening/a/:token/documents/:documentId` | — |
+| GET | `/api/tenant/public/account-opening/a/:token/pdf` | — |
+| POST | `/api/tenant/public/account-opening/a/:token/sign/complete` | — |
+| POST | `/api/tenant/public/account-opening/a/:token/sign/resend` | — |
+| POST | `/api/tenant/public/account-opening/a/:token/sign/start` | — |
+| GET | `/api/tenant/public/account-opening/companies` | — |
 | GET | `/api/tenant/public/corridors/` | — |
 | GET | `/api/tenant/public/insights/` | — |
 | GET | `/api/tenant/public/insights/:slug` | — |
@@ -2052,6 +2137,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/public/quotations/:token/accept/start` | — |
 | POST | `/api/tenant/public/quotations/:token/decline` | — |
 | GET | `/api/tenant/public/quotations/:token/pdf` | — |
+| POST | `/api/tenant/public/quotations/:token/shipment` | — |
 | GET | `/api/tenant/public/secure/:token` | — |
 | GET | `/api/tenant/public/secure/:token/download` | — |
 | GET | `/api/tenant/public/services/` | — |
@@ -2137,8 +2223,10 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/quotations/:id/send` | — |
 | POST | `/api/tenant/quotations/:id/share` | — |
 | POST | `/api/tenant/quotations/:id/share/revoke` | — |
+| POST | `/api/tenant/quotations/:id/submit-for-approval` | — |
 | POST | `/api/tenant/quotations/:id/transition` | — |
 | GET | `/api/tenant/quotations/:id/views` | — |
+| POST | `/api/tenant/quotations/:id/withdraw-approval` | — |
 | GET | `/api/tenant/quotations/decline-reasons` | — |
 | GET | `/api/tenant/quotations/from-costing/:costingId` | — |
 | POST | `/api/tenant/quotations/from-costing/:costingId` | — |
@@ -2166,6 +2254,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/quote-requests/:id/attachments/from-mail` | — |
 | GET | `/api/tenant/quote-requests/:id/mail-files` | — |
 | POST | `/api/tenant/quote-requests/:id/mark-won` | — |
+| POST | `/api/tenant/quote-requests/:id/open-file` | — |
 | POST | `/api/tenant/quote-requests/:id/stage` | — |
 | GET | `/api/tenant/quote-requests/client-match` | — |
 | GET | `/api/tenant/quote-requests/export.csv` | — |
@@ -2236,12 +2325,15 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/regie/:id/unage` | — |
 | POST | `/api/tenant/regie/:id/write-off` | — |
 | POST | `/api/tenant/regie/age-due` | — |
+| POST | `/api/tenant/regie/claims/:claimId/confirm` | — |
+| POST | `/api/tenant/regie/claims/:claimId/return` | — |
 | GET | `/api/tenant/regie/kpis` | — |
 | GET | `/api/tenant/regie/mine` | — |
 | GET | `/api/tenant/regie/mine/:id` | — |
+| POST | `/api/tenant/regie/mine/:id/claims` | — |
 | POST | `/api/tenant/regie/mine/:id/proof` | — |
-| POST | `/api/tenant/regie/mine/:id/retire` | — |
-| POST | `/api/tenant/regie/mine/:id/return-cash` | — |
+| POST | `/api/tenant/regie/mine/:id/retire` | yes |
+| POST | `/api/tenant/regie/mine/:id/return-cash` | yes |
 | GET | `/api/tenant/regie/mine/cash-boxes` | — |
 | GET | `/api/tenant/regie/watchlist` | — |
 
@@ -2701,6 +2793,11 @@ All 2223 mounted routes, grouped by path prefix.
 |---|---|---|
 | POST | `/api/tenant/support/attachments` | — |
 | GET | `/api/tenant/support/attachments/:id` | — |
+| GET | `/api/tenant/support/surveys` | — |
+| GET | `/api/tenant/support/surveys/:id` | yes |
+| GET | `/api/tenant/support/surveys/:id/colleagues` | yes |
+| POST | `/api/tenant/support/surveys/:id/forward` | yes |
+| POST | `/api/tenant/support/surveys/:id/responses` | yes |
 | GET | `/api/tenant/support/tickets` | — |
 | POST | `/api/tenant/support/tickets` | — |
 | GET | `/api/tenant/support/tickets/:id` | — |
@@ -2775,6 +2872,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/trainings/:id/status` | — |
 | POST | `/api/tenant/trainings/:id/summarise` | — |
 | GET | `/api/tenant/trainings/certificates/expiring` | — |
+| GET | `/api/tenant/trainings/mine` | — |
 | GET | `/api/tenant/trainings/requirements` | — |
 | POST | `/api/tenant/trainings/requirements` | — |
 | PATCH | `/api/tenant/trainings/requirements/:requirementId` | — |
@@ -2917,6 +3015,7 @@ All 2223 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/vacancies/:id/questions` | — |
 | DELETE | `/api/tenant/vacancies/:id/questions/:questionId` | — |
 | POST | `/api/tenant/vacancies/:id/questions/generate` | — |
+| GET | `/api/tenant/vacancies/:id/score-all` | — |
 | POST | `/api/tenant/vacancies/:id/score-all` | — |
 | POST | `/api/tenant/vacancies/:id/status` | — |
 | GET | `/api/tenant/vacancies/board-counts` | — |

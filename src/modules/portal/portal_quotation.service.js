@@ -70,15 +70,8 @@ function assertOpen(row) {
 async function sender(c, row) {
   const first = await notificationRepo.requesterFor(c, entityRef(row.quotation_id)).catch(() => null);
   if (first) return first;
-  const { rows } = await c.query(
-    `SELECT u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
-      WHERE r.code = 'CEO' AND u.status = 'ACTIVE'
-      ORDER BY u.created_at ASC LIMIT 1`,
-  );
-  if (rows[0]) return rows[0].user_id;
+  const [ceo] = await notificationRepo.roleCodeRecipients(c, ["CEO"]);
+  if (ceo) return ceo;
   throw new AppError("NO_SENDER", "This quotation cannot be signed online. Contact your account manager.", 409);
 }
 

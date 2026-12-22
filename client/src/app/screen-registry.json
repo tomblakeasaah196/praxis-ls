@@ -1668,6 +1668,7 @@
         "move_quote_request_stage",
         "mark_quote_request_lost",
         "mark_quote_request_won",
+        "open_quote_request_file",
         "list_quote_request_services",
         "suggest_quote_request_client",
         "link_quote_request_client",

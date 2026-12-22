@@ -91,6 +91,11 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.markWon(c, { id: req.params.id, entityId: req.body.entity_id || null, actor: actor(req) })) }),
   ),
 
+  /** Open File: the operations file of a won request that has none (E2E-42). */
+  openFile: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.openFile(c, { id: req.params.id, entityId: req.body.entity_id || null, actor: actor(req) })) }),
+  ),
+
   /** The tile vocabulary (one per stage), so a screen does not hard-code its own copy. */
   tiles: asyncHandler(async (_req, res) =>
     res.json({ data: { keys: rules.KPI_TILES, labels: rules.TILE_LABELS, stages: rules.STAGES } }),

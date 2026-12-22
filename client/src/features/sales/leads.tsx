@@ -48,6 +48,7 @@ import { LeadsBoard } from "./leads-board";
 import { LeadSettingsDialog } from "./lead-settings";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { DEFAULT_LEAD_VIEW, emptyViewHint, nothingAnywhere, otherLeadViews } from "./leads-view-memory";
+import { useRequestCompany, type RequestCompany } from "./request-company";
 
 const PAGE = 50;
 const VIEWS = leadShape.VIEWS as readonly LeadView[];
@@ -122,12 +123,42 @@ export function LeadsPage() {
   const tiles = res.data?.tiles ?? null;
   const moneyVisible = Boolean(tiles?.money_visible);
 
-  // Open the first company once the list arrives, on a desktop, so the right
-  // pane is never an empty frame. On a phone the record is a sheet, and opening
-  // one unasked would cover the list.
+  // E2E-45: `?request=` with no company chosen (a reload, a link) opens the
+  // request's OWN company, which may be on another page of the list or outside
+  // the chip, on a phone too: somebody asked for it.
+  const requestId = params.get("request");
+  const { company: asked, asking } = useRequestCompany(selId ? null : requestId);
+  const [named, setNamed] = React.useState<RequestCompany | null>(null);
+  const openCompany = React.useCallback((c: RequestCompany) => {
+    setNamed(c);
+    setSelId(c.lead_id);
+  }, []);
+
+  // Otherwise open the first company once the list arrives, on a desktop, so the
+  // right pane is never an empty frame. On a phone the record is a sheet, and
+  // opening one unasked would cover the list.
+  const askedId = asked?.lead_id || null;
   React.useEffect(() => {
-    if (!selId && rows && rows.length && isDesktopNow()) setSelId(rows[0].lead_id);
-  }, [rows, selId]);
+    if (selId || asking) return;
+    if (askedId && asked) openCompany(asked);
+    else if (rows && rows.length && isDesktopNow()) setSelId(rows[0].lead_id);
+    // `asked` is a new object on every render; its id is what decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, selId, asking, askedId]);
+
+  const closeCompany = () => {
+    setSelId(null);
+    // Its request goes with it, or closing the company would open it again.
+    if (requestId)
+      setParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          p.delete("request");
+          return p;
+        },
+        { replace: true },
+      );
+  };
 
   const setMode = (m: Mode) =>
     setParams(
@@ -159,7 +190,7 @@ export function LeadsPage() {
   // All Open keeps its own empty state (Capture Lead); a narrower view says it is empty everywhere.
   const emptyEverywhere = isEmpty && noFilters && view !== "open" && nothingAnywhere(elsewhere.data, others);
 
-  const selected = rows?.find((r) => r.lead_id === selId) || null;
+  const selected: RequestCompany | null = rows?.find((r) => r.lead_id === selId) || (named && named.lead_id === selId ? named : null);
   const filtered = view !== "open" || !!due || hasValue || !!q;
 
   return (
@@ -250,7 +281,7 @@ export function LeadsPage() {
             max={520}
             activeKind={tr("Company")}
             active={!!selected}
-            onClose={() => setSelId(null)}
+            onClose={closeCompany}
             sheetTitle={selected ? selected.company_name : null}
           >
             <div className="space-y-2">
@@ -303,7 +334,13 @@ export function LeadsPage() {
               <Pagination page={page} pageSize={PAGE} total={res.data?.total} onPageChange={setPage} />
             </div>
             {selected ? (
-              <LeadRecordView key={selected.lead_id} leadId={selected.lead_id} placeholder={{ title: selected.company_name }} onChanged={res.reload} />
+              <LeadRecordView
+                key={selected.lead_id}
+                leadId={selected.lead_id}
+                placeholder={{ title: selected.company_name }}
+                onChanged={res.reload}
+                onOtherCompany={openCompany}
+              />
             ) : (
               <EmptyState title={rows && rows.length ? tr("Pick a company from the list.") : tr("No company open")} />
             )}

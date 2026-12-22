@@ -185,6 +185,24 @@ commence un devis vide.
    et la prochaine étape avec sa date.
 3. Enregistrez. La prochaine étape arrive dans votre **Today** (« Aujourd'hui ») de My Workspace.
 
+### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
+
+Un client qui accepte un devis en ligne gagne la demande. **Mark Won** (« Marquer gagnée ») sur la demande
+aussi, pour ceux qui peuvent approuver. Dans les deux cas, aussitôt :
+
+- La société devient client. S'il manque à sa fiche des champs exigés par votre société, comme le NIU,
+  le RCCM ou le téléphone, elle est enregistrée en **Draft** (« Brouillon »), et la finance reçoit une
+  notification qui dit ce qui manque avant la première facture. Le responsable de la demande lit à qui
+  cela a été demandé.
+- Son dossier d'opérations s'ouvre avec ce que dit la demande : itinéraire, marchandise, poids, colis,
+  conteneurs. Une adresse saisie par le client reste telle qu'il l'a écrite. Les opérations sont prévenues
+  de ce qui reste à remplir et de l'adresse à situer sur la carte.
+- Le chiffrage passe sur ce dossier : personne ne chiffre deux fois. Ce que le client a dit en
+  acceptant y est aussi : quand la marchandise est prête, qui appeler à l'enlèvement et à la livraison.
+
+Si une demande gagnée n'a pas encore de dossier d'opérations, elle le dit. Appuyez sur **Open File**
+(« Ouvrir le dossier ») sur la demande.
+
 ### Passer en client {#sales-lead-client needs="MOD-20 edit, MOD-03 create"}
 
 Quand la demande d'un prospect est gagnée, le bouton principal indique **Make Client** (« Passer en client »).
@@ -192,16 +210,6 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
 1. Appuyez sur **Make Client**.
 2. Remplissez les champs client dont Master Data a besoin, puis enregistrez. La société devient un
    **Client**.
-
-Quand une demande est gagnée, le chiffrage fait par les opérations passe sur le nouveau dossier
-d'opérations : personne ne la chiffre deux fois.
-
-Quand un client accepte un devis en ligne, la société devient client et son dossier d'opérations s'ouvre
-aussitôt, même si sa fiche n'a pas encore les champs exigés par votre société, comme le NIU, le RCCM ou le
-téléphone. Le client est alors enregistré en **Draft** (« Brouillon »), et la Finance reçoit une
-notification qui nomme ce qui reste à compléter avant la première facture. Ce que le client a indiqué en
-acceptant (la date où la marchandise est prête, qui appeler à l'enlèvement et à la livraison) figure déjà
-sur le dossier d'opérations.
 
 ### Archiver ou rouvrir {#sales-lead-archive needs="MOD-20 approve"}
 
