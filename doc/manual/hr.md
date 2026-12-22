@@ -1,13 +1,53 @@
 ---
 title: People & HR
 area: hr
-summary: Appraisal rounds, KPI templates for each role, manager ratings and rewards.
+summary: The Empower workflow and its nine sections, from hiring to pay, then Appraisals: rounds, KPI templates for each role, manager ratings and rewards.
 ---
 
-People & HR is where your HR team keeps the company's staff records, pay, recruitment, attendance, leave,
-training and performance. This chapter covers **Appraisals**: how a round is set up and run, and how each
-person's KPIs are chosen. What an employee does in their own review is in
-[Reviews](#ws-my-hr-reviews), in My Workspace.
+People & HR is where your company looks after the people it employs: who they are, how they are hired and
+trained, when they work, what they are paid and how they are doing. Your HR team works here every day.
+Everyone else meets it from the other side, in [My HR](#ws-my-hr), where each person sees their own
+attendance, leave, pay, reviews and papers.
+
+## The Empower Workflow {#hr-empower}
+
+**Empower** is a workflow in the ribbon. It holds one area, **People & HR**. It is there only for people
+your company has given it to.
+
+![The Empower workflow and its sections](shot:hr-empower)
+
+1. Press **Empower** in the ribbon. People & HR opens on **Employees**, or on the first
+   section you can open.
+2. Press a section in the row under the ribbon, such as **Recruitment**.
+
+A section you cannot open is not in the row. On a phone, press **Empower** in the bar at the bottom, then
+the section you want ([On a Phone](#gs-find-your-way-phone)).
+
+## People & HR's Sections {#hr-sections screen=/hr}
+
+| Section | What it is for | Where it is explained |
+|---|---|---|
+| [Employees](/hr/employees) | Everyone on the staff: their record, papers and pay, from the first day to the last. Their contracts are the second view of the same page | [Employees](#people-employees), [Staff Papers](#people-papers), [Contracts](#people-contracts) |
+| [Organisation](/hr/organisation) | The organisation chart: departments, their heads, and who reports to whom | [Organisation](#people-organisation) |
+| [Payroll](/hr/payroll) | The monthly pay: prepare it, validate it, pay it, and the salary advances | |
+| [Recruitment](/hr/recruitment) | Vacancies, the people who apply, interviews and offers | |
+| [Appraisals](/hr/appraisals) | Performance reviews, KPIs and rewards | [Appraisals](#hr-appraisals), [KPI Templates](#hr-appraisal-templates) |
+| [Discipline](/hr/discipline) | Queries and sanctions, and the house rules | |
+| [Attendance](/hr/attendance) | Who is at work, who is late, and corrections | |
+| [Leave](/hr/leave) | Leave requests, balances and kinds of leave | |
+| [Training & SOPs](/hr/training) | Training sessions, written procedures and the tasks of a new colleague | |
+
+### How the Sections Work Together {#hr-together}
+
+One record on **Employees** feeds everything else, so a fact is entered once:
+
+- Their start date makes them **Active**, and starts their pay, their leave and their attendance.
+- Their working hours say when they are late. Lateness reaches their pay, and a repeated one a query.
+- Their manager decides their leave first, and rates their review.
+- Their job title chooses the KPIs of their review.
+- Their base salary and allowances are what payroll pays. Approved unpaid leave and salary advances come
+  off it.
+- Their last working day ends all of it on the same day.
 
 ## Appraisals {#hr-appraisals screen=/hr/appraisals}
 
@@ -190,6 +230,17 @@ Rounds already started keep the KPIs they were given. To remove a template, pres
 
 - [Reviews](#ws-my-hr-reviews): what an employee sees of their review, and how they answer it.
 - [Rate Yourself](#ws-rate-yourself): the employee's half of an open round.
+
+```shot hr-empower
+open: /hr/employees
+as: clarisse
+device: desktop
+crop: header.ribbon
+sources: client/src/app/layout/ribbon.tsx, client/src/app/layout/areas.ts
+marks:
+  1: link "Empower" | The Empower workflow
+  2: navigation "People & HR sections" | Its sections
+```
 
 ```shot hr-appraisals
 open: /hr/appraisals

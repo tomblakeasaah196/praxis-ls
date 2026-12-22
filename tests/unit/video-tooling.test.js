@@ -331,6 +331,20 @@ describe("the Help Center pictures' ground", () => {
     expect(typeof require("../../scripts/video/ground").ensureMyPapers).toBe("function");
   });
 
+  // The People & HR chapters read departments with their heads and four invented people of TEST only: a hire who
+  // has not started, a driver with papers to check, a fixed term that ends soon and one past its end.
+  it("grounds the People & HR records before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/people-ground"\)\.ensurePeopleData\(/);
+    const people = require("../../scripts/video/people-ground");
+    const seats = new Set(people.DEPARTMENTS.map(([code]) => code));
+    for (const [code, , under, head] of people.DEPARTMENTS) {
+      expect({ code, under: under === null || seats.has(under), head: head === null || Boolean(CAST[head]) }).toEqual({ code, under: true, head: true });
+    }
+    for (const p of people.staff()) expect({ who: p.key, seat: seats.has(p.seat), manager: Boolean(CAST[p.manager]) }).toEqual({ who: p.key, seat: true, manager: true });
+  });
+
   // The Master Data parties pictures read a complete client and supplier with verified scans, a draft,
   // the company's VAT registration and filing calendar, and a LIVE change waiting for the CEO. None of
   // it is in the sandbox seed, so a copy that skipped this ground shows empty tabs and no approval card.

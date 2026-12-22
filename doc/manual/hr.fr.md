@@ -1,13 +1,55 @@
 ---
 title: Personnel et RH
-summary: Campagnes d'évaluation, modèles de KPI pour chaque poste, notes des responsables et primes.
+summary: Le flux de travail Empower et ses neuf sections, de l'embauche à la paie, puis les évaluations : campagnes, modèles de KPI pour chaque poste, notes des responsables et primes.
 ---
 
-Personnel et RH est l'endroit où votre équipe RH tient les dossiers du personnel, la paie, le recrutement,
-les présences, les congés, la formation et la performance. Ce chapitre présente **Appraisals**
-(« Évaluations ») : comment une campagne est préparée et menée, et comment les KPI de chacun sont choisis.
-Ce que fait un employé dans sa propre évaluation se trouve dans [Évaluations](#ws-my-hr-reviews), dans
-My Workspace.
+Personnel et RH est l'endroit où votre entreprise s'occupe des personnes qu'elle emploie : qui elles sont,
+comment elles sont recrutées et formées, quand elles travaillent, ce qu'elles gagnent et comment elles
+progressent. Votre équipe RH y travaille chaque jour. Les autres la rencontrent de l'autre côté, dans
+[My HR](#ws-my-hr), où chacun voit ses présences, ses congés, sa paie, ses évaluations et ses documents.
+
+## Le flux de travail Empower {#hr-empower}
+
+**Empower** est un flux de travail du ruban. Il contient un seul domaine, **People & HR** (« Personnel &
+RH »). Il n'est là que pour les personnes à qui votre entreprise l'a donné.
+
+![Le flux de travail Empower et ses sections](shot:hr-empower)
+
+1. Appuyez sur **Empower** dans le ruban. Personnel et RH s'ouvre sur **Employees**
+   (« Employés »), ou sur la première section que vous pouvez ouvrir.
+2. Appuyez sur une section dans la rangée sous le ruban, par exemple **Recruitment**
+   (« Recrutement »).
+
+Une section que vous ne pouvez pas ouvrir n'est pas dans la rangée. Sur un téléphone, appuyez sur
+**Empower** dans la barre du bas, puis sur la section voulue ([Sur un téléphone](#gs-find-your-way-phone)).
+
+## Les sections de Personnel et RH {#hr-sections screen=/hr}
+
+| Section | À quoi elle sert | Où elle est expliquée |
+|---|---|---|
+| [Employés](/hr/employees) | Tout le personnel : la fiche, les documents et la rémunération de chacun, du premier jour au dernier. Les contrats sont la deuxième vue de la même page | [Employés](#people-employees), [Les documents du personnel](#people-papers), [Contrats](#people-contracts) |
+| [Organisation](/hr/organisation) | L'organigramme : les départements, leurs responsables et qui rend compte à qui | [Organisation](#people-organisation) |
+| [Paie](/hr/payroll) | La paie du mois : la préparer, la valider, la verser, et les avances sur salaire | |
+| [Recrutement](/hr/recruitment) | Les postes à pourvoir, les candidats, les entretiens et les offres | |
+| [Évaluations](/hr/appraisals) | Les évaluations de performance, les KPI et les primes | [Évaluations](#hr-appraisals), [Modèles de KPI](#hr-appraisal-templates) |
+| [Discipline](/hr/discipline) | Les demandes d'explication et les sanctions, et le règlement intérieur | |
+| [Présences](/hr/attendance) | Qui est au travail, qui est en retard, et les corrections | |
+| [Congés](/hr/leave) | Les demandes, les soldes et les types de congé | |
+| [Formation et SOP](/hr/training) | Les sessions de formation, les procédures écrites et les tâches d'un nouveau collègue | |
+
+### Comment les sections travaillent ensemble {#hr-together}
+
+Une seule fiche dans **Employees** (« Employés ») alimente tout le reste : une information n'est saisie
+qu'une fois.
+
+- Sa date de début la rend **Active** (« Actif »), et lance sa paie, ses congés et ses présences.
+- Ses heures de travail disent quand elle est en retard. Un retard se retrouve sur la paie, et des retards
+  répétés dans une demande d'explication.
+- Son responsable décide en premier de ses congés, et note son évaluation.
+- L'intitulé de son poste choisit les KPI de son évaluation.
+- Son salaire de base et ses indemnités sont ce que la paie verse. Les congés sans solde approuvés et les
+  avances sur salaire en sont retirés.
+- Son dernier jour de travail met fin à tout cela le même jour.
 
 ## Évaluations {#hr-appraisals screen=/hr/appraisals}
 
@@ -207,6 +249,11 @@ ne peut pas être supprimé, et il reste le modèle par défaut.
 
 - [Évaluations](#ws-my-hr-reviews) : ce qu'un employé voit de son évaluation, et comment il y répond.
 - [Se noter](#ws-rate-yourself) : la part de l'employé dans une campagne ouverte.
+
+```legend hr-empower
+1: Le flux de travail Empower
+2: Ses sections
+```
 
 ```legend hr-appraisals
 1: Les modèles de KPI
