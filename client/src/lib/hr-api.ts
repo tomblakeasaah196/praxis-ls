@@ -1579,6 +1579,9 @@ export type PayrollRateVersion = Record<string, unknown> & {
 export const getPayrollRates = () =>
   tenant<{
     jurisdiction: { jurisdiction_id: string; name: string } | null;
+    /** Work injury rates held on staff files, which win over the code's, and
+     *  how many people hold each. Absent from an API that predates 22/12/2026. */
+    own_injury_rates?: { rate: number; people: number }[];
     codes: PayrollRateVersion[];
   }>("/payroll/rates");
 /** One employee's payslips across runs — the profile 360's Payroll tab
@@ -1850,6 +1853,9 @@ export type EmployeeStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "TERMINATED";
 
 export type Employee = {
   employee_id: string;
+  /** The reader's role does not show pay: the salary and the account are blank
+   *  because they are hidden, not because nobody filled them in. */
+  pay_hidden?: boolean;
   full_name?: string | null;
   entity_id?: string | null;
   entity_name?: string | null;
@@ -2095,6 +2101,22 @@ export type EmployeeAccount = {
   }[];
   suggested: { full_name: string; email: string; employee_id: string } | null;
 };
+/** Somebody on file carrying the same ID card or CNPS number. */
+export type SamePerson = {
+  employee_id: string;
+  full_name: string | null;
+  staff_no: string | null;
+  job_title: string | null;
+  status: string | null;
+  same_id: boolean;
+  same_cnps: boolean;
+};
+/** Is somebody with one of these numbers on file already? A warning, never a refusal. */
+export const samePerson = (body: {
+  id_document_number: string | null;
+  cnps_number: string | null;
+  except: string | null;
+}) => tenant<SamePerson[]>("/employees/same-person", { method: "POST", body });
 /**
  * The roster list.
  *
@@ -2433,6 +2455,13 @@ export type Contract = {
   status: string; // DRAFT | ISSUED | SIGNED | ENDED
   effective_on?: string | null;
   end_on?: string | null;
+  /** The day it was ended (15640). Before that column, only `end_on` is known. */
+  ended_on?: string | null;
+  /** This reader's role does not see pay, so the figures came back empty and
+   *  the document itself is refused (PEO-07). */
+  pay_hidden?: boolean;
+  /** Renew found a renewal already open and answered with it (PEO-10). */
+  already_renewed?: boolean;
   pdf_vault_id?: string | null; // set once a signed copy is uploaded
   created_at?: string | null;
   /* ── The document, and the terms (0700) ────────────────────────────────
@@ -2509,6 +2538,8 @@ export type LapsingContract = {
   probation_ends_on?: string | null;
   days_left: number;
 };
+/** Delete a draft nobody has been given. Anything issued is refused by the server. */
+export const deleteContract = (id: string) => tenant<Contract>(`/contracts/${id}`, { method: "DELETE" });
 export const listContracts = (params?: {
   employee_id?: string;
   status?: string;
@@ -2586,6 +2617,8 @@ export type ContractFieldState = {
   editable: boolean;
   /** Shown in the Details panel for this kind of document. */
   shown: boolean;
+  /** Pay, for a reader whose role does not see it. */
+  hidden?: boolean;
 };
 
 /** A clause as stored on a contract or a template: the editable parts. */
@@ -2631,6 +2664,8 @@ export type ContractWorkspace = {
   acceptance: string | null;
   standard_acceptance: string | null;
   review: ContractWarning[];
+  /** The figures are empty and the page is not drawn: this role does not see pay. */
+  pay_hidden?: boolean;
   template_source: string | null;
   template_version: number | null;
 };
@@ -2680,11 +2715,19 @@ export type ContractSendResult = {
   expires_at: string | null;
 };
 
+/** An address the link can go to, and where it is written. */
+export type ContractSendAddress = { email: string; where: ("CONTRACT" | "WORK" | "PERSONAL")[] };
+/** Whether the company has signing by emailed link on, and the addresses, the
+ *  one printed on the contract first. */
+export type ContractSendOptions = { external_signing: boolean; addresses: ContractSendAddress[] };
+export const contractSendOptions = (id: string) =>
+  tenant<ContractSendOptions>(`/contracts/${id}/send-to-sign`);
+
 /** Email the person a link to sign, no account needed. Sending again replaces the earlier link. */
-export const sendContractToSign = (id: string, message?: string | null) =>
+export const sendContractToSign = (id: string, body: { email?: string; message?: string | null } = {}) =>
   tenant<ContractSendResult>(`/contracts/${id}/send-to-sign`, {
     method: "POST",
-    body: { message: message || null },
+    body: { ...(body.email ? { email: body.email } : {}), message: body.message || null },
   });
 
 /** The Company signs (AGREED): the signatory's own signature and the company seal. */
@@ -2810,15 +2853,25 @@ export type ContractSignature = {
   revoked_at?: string | null;
 };
 
+/** A salary signed in this contract that the staff record, which payroll reads,
+ *  does not have yet (PEO-16). */
+export type SalaryBehind = {
+  employee_id: string;
+  effective_on?: string | null;
+  signed_on?: string | null;
+  on_contract: number;
+  on_file: number | null;
+  currency?: string | null;
+};
 /** The page's furniture: the chain, the siblings and the signatures, in one
  *  read rather than three round trips against a 12-connection ceiling. */
 export const contractDossier = (id: string) =>
-  tenant<{ chain: ContractChainRow[]; signatures: ContractSignature[] }>(
+  tenant<{ chain: ContractChainRow[]; signatures: ContractSignature[]; salary_behind?: SalaryBehind | null }>(
     `/contracts/${id}/dossier`,
   );
 
 export const lapsingContracts = (days?: number) =>
-  tenant<{ expiring: LapsingContract[]; probation: LapsingContract[] }>(
+  tenant<{ expiring: LapsingContract[]; probation: LapsingContract[]; past_end?: LapsingContract[] }>(
     "/contracts/lapsing" + qs({ days: days ? String(days) : undefined }),
   );
 

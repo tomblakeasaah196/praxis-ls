@@ -55,6 +55,7 @@ import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
 import { testNoEmailDone, testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { transitionActions } from "@praxis/shared";
+import { PayrollLeftOff } from "./payroll-left-off";
 import {
   DEDUCTION_KIND_LABEL,
   RUN_STATUS_LABEL,
@@ -372,7 +373,9 @@ function Change({ summary, items }: { summary: api.PayrollSummary; items: api.Pa
           {c.joiners.length ? `${num(c.joiners.length)}: ${names(c.joiners)}` : "0"}
         </dd>
         <dt className="text-muted-foreground">{tr("Left")}</dt>
-        <dd className="num text-right">{num(c.leavers.length)}</dd>
+        <dd className="text-right">
+          {c.leavers.length ? [num(c.leavers.length), (c.leaver_names ?? []).join(", ")].filter(Boolean).join(": ") : "0"}
+        </dd>
         <dt className="text-muted-foreground">{tr("Paid Differently")}</dt>
         <dd className="num text-right">{num(c.moved)}</dd>
       </dl>
@@ -1168,6 +1171,8 @@ export function RunView({
         </Callout>
       )}
       {error && <ErrorState message={error} />}
+
+      <PayrollLeftOff people={d.left_off} />
 
       {t && items.length > 0 && (
         <KpiRow fit="content">

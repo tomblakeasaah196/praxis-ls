@@ -76,6 +76,7 @@ import {
   type DepartmentValue,
 } from "@/components/department-select";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
+import { todayISO } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import {
   STEPS,
@@ -86,12 +87,12 @@ import {
   ID_DOCUMENT_TYPES,
   EMPLOYMENT_TYPES,
   ALLOWANCE_KINDS,
-  EMPLOYEE_STATUSES,
   WIZARD_DOC_SLOTS,
   emptyDraft,
   draftToPayload,
   draftDocsToPayload,
   draftAllowancesToPayload,
+  startNote,
   stepForRejection,
   driverLicenceGap,
   DRIVER_LICENCE_CODE,
@@ -586,7 +587,16 @@ function EmploymentStep({
             placeholder="name@company.cm"
           />
         </Field>
-        <Field label={tr("Start Date")}>
+        <Field
+          label={tr("Start Date")}
+          hint={
+            {
+              none: tr("Without it they stay Pending: no pay, leave or attendance."),
+              now: tr("They are Active as soon as you save."),
+              later: tr("They stay Pending until this day, then become Active by themselves."),
+            }[startNote(f.hired_on, todayISO())]
+          }
+        >
           <DateField
             value={f.hired_on}
             onChange={(v) => set("hired_on", v)}
@@ -627,23 +637,6 @@ function EmploymentStep({
             onChange={(e) => set("niu", e.target.value.toUpperCase())}
             placeholder="P000000000000A"
           />
-        </Field>
-        <Field
-          label={tr("Record Status")}
-          hint={tr("Pending keeps them off the payroll roster until they start.")}
-        >
-          <Select
-            value={f.status}
-            onChange={(e) => set("status", e.target.value)}
-          >
-            {EMPLOYEE_STATUSES.filter((s) => s.value !== "TERMINATED").map(
-              (s) => (
-                <option key={s.value} value={s.value}>
-                  {tr(s.label)}
-                </option>
-              ),
-            )}
-          </Select>
         </Field>
       </div>
 

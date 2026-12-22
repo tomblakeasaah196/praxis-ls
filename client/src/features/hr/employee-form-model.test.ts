@@ -8,7 +8,7 @@
  * the operator emptied, and only for one the record actually held.
  */
 import { describe, it, expect } from "vitest";
-import { draftFrom, draftToPatch, draftToPayload, showsMobileMoney } from "./employee-form-model";
+import { draftFrom, draftToPatch, draftToPayload, showsMobileMoney, startNote } from "./employee-form-model";
 import type * as api from "@/lib/hr-api";
 
 const employee = (over: Partial<api.Employee> = {}) =>
@@ -73,12 +73,18 @@ describe("draftToPatch", () => {
     expect(draftToPatch(e, f, dept, "e-2").bank_block).toEqual({});
   });
 
-  it("never clears the entity or the status", () => {
+  it("never clears the entity, and never sends a status: it follows the start date", () => {
     const e = employee();
-    const f = { ...draftFrom(e), entity_id: "", status: "" };
-    const patch = draftToPatch(e, f, dept, "e-2");
-    expect(patch.entity_id).toBeUndefined();
-    expect(patch.status).toBeUndefined();
+    const f = { ...draftFrom(e), entity_id: "" };
+    expect(draftToPatch(e, f, dept, "e-2").entity_id).toBeUndefined();
+    expect(draftToPatch(e, f, dept, "e-2")).not.toHaveProperty("status");
+    expect(draftToPayload(f, dept, "")).not.toHaveProperty("status");
+  });
+
+  it("says before Save what a start date makes of the record", () => {
+    expect(startNote("", "2026-12-22")).toBe("none");
+    expect(startNote("2026-12-22", "2026-12-22")).toBe("now");
+    expect(startNote("2027-01-04", "2026-12-22")).toBe("later");
   });
 
   it("is not used by the wizard: a new hire's blanks stay absent", () => {

@@ -163,6 +163,22 @@ describe("payroll run page", () => {
     expect(screen.getAllByText("New").length).toBeGreaterThan(0);
   });
 
+  it("names who the run does not pay, and why, even before it is computed (PAY-02)", async () => {
+    renderRun("OPEN", undefined, [], {
+      items: [],
+      left_off: [
+        { employee_id: "e-7", employee_name: "Cy Pending", paid_before: false, reason: "NO_START_DATE", on: null },
+        { employee_id: "e-8", employee_name: "Dan Suspended", paid_before: true, reason: "SUSPENDED", on: "2026-10-20" },
+      ],
+    });
+    expect(await screen.findByText("2 people are not on this payroll")).toBeInTheDocument();
+    const rows = screen.getAllByRole("listitem").map((r) => r.textContent);
+    // Paid last month and not this one comes first.
+    expect(rows.findIndex((r) => r?.includes("Dan Suspended: Suspended since 20/10/2026 (paid last month)")))
+      .toBeLessThan(rows.findIndex((r) => r?.includes("Cy Pending: Pending, no start date on file")));
+    expect(rows.some((r) => r?.includes("Dan Suspended"))).toBe(true);
+  });
+
   it("narrows the table to the people a failing check is about", async () => {
     renderRun("COMPUTED");
     const check = await screen.findByRole("button", { name: "1 without a CNPS number" });

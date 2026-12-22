@@ -56,6 +56,7 @@ import { money, dateFmt, enumLabel } from "@/lib/format";
 import { periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
+import { DepartureNote, EmployeeLifecycleActions } from "./employee-lifecycle";
 import {
   CIVILITIES,
   GENDERS,
@@ -1713,7 +1714,6 @@ export function EmployeeDetail({
   React.useEffect(() => {
     setOpened((o) => (o[tab] ? o : { ...o, [tab]: true }));
   }, [tab]);
-  const [busy, setBusy] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const eid = employee.employee_id;
@@ -1742,8 +1742,9 @@ export function EmployeeDetail({
   // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
   const mayMail = useCan("MOD-72");
   const canMail = useCanUseModule("MOD-72") && mayMail("create");
-  // Edit, Suspend / Activate and "Fill them in" write the employee record:
-  // PATCH /employees/:id and POST /employees/:id/active, both `edit` on MOD-02.
+  // Edit, Suspend, Activate, End Employment and "Fill them in" write the
+  // employee record: PATCH /employees/:id, POST /employees/:id/active and
+  // /employees/:id/end-employment, all `edit` on MOD-02.
   const canEmployee = useCan("MOD-02");
   /*
    * ── WHAT LOADS EAGERLY, AND WHAT WAITS ─────────────────────────────────
@@ -1829,17 +1830,13 @@ export function EmployeeDetail({
       return next;
     });
 
-  async function toggleActive() {
-    setBusy(true);
-    setError(null);
-    try {
-      setEmployee(await api.setEmployeeActive(eid, !active));
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
+  /** A first day, a suspension, a departure: the record, what hangs off it and
+   *  the list all move together. */
+  function lifecycleChanged(e: api.Employee) {
+    setEmployee(e);
+    account.reload();
+    contracts.reload();
+    onChanged();
   }
 
   /** Renewal (10708): a NEW draft contract that supersedes the old one —
@@ -1956,14 +1953,7 @@ export function EmployeeDetail({
                 >
                   {tr("Edit")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant={active ? "outline" : "default"}
-                  loading={busy}
-                  onClick={toggleActive}
-                >
-                  {active ? tr("Suspend") : tr("Activate")}
-                </Button>
+                <EmployeeLifecycleActions key={eid} employee={employee} onChanged={lifecycleChanged} onError={setError} />
               </>
             )}
             {/* ── THE DEEP LINK ───────────────────────────────────────────
@@ -2012,6 +2002,7 @@ export function EmployeeDetail({
           </div>
         </div>
         <LiveCopyNotice employee={employee} />
+        <DepartureNote key={eid} employee={employee} canEdit={canEmployee("edit")} onChanged={lifecycleChanged} onError={setError} />
         {error && (
           <div className="mt-3">
             <ErrorState message={error} />

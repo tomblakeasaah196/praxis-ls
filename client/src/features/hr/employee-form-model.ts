@@ -12,7 +12,8 @@
  * `<input>` holds a string. The number/date/null conversions happen once, in
  * `draftToPayload`, rather than at fifty call sites.
  */
-import { workSchedule, type WorkSchedule } from "@shared";
+import { employeeLeaving, workSchedule, type WorkSchedule } from "@shared";
+import { tr } from "@/lib/i18n";
 import { compressImage } from "@/lib/image-compress";
 import { held } from "@/lib/clear-on-edit";
 import type {
@@ -81,12 +82,22 @@ export const ALLOWANCE_KINDS = [
   { value: "BENEFIT_IN_KIND", label: "Benefit in kind" },
   { value: "DEDUCTION", label: "Standing deduction" },
 ];
-export const EMPLOYEE_STATUSES = [
-  { value: "PENDING", label: "Pending — not in service yet" },
-  { value: "ACTIVE", label: "Active" },
-  { value: "SUSPENDED", label: "Suspended" },
-  { value: "TERMINATED", label: "Terminated" },
-];
+
+/** A stored reason in words: ours translated, an older record's as it was typed. */
+export function leavingReason(value?: string | null): string | null {
+  const label = employeeLeaving.leavingReasonLabel(value);
+  return label && employeeLeaving.isLeavingReason(value) ? tr(label) : label;
+}
+
+/**
+ * What saving this start date makes of a new record: the server's rule
+ * (employees.lifecycle statusOnCreate), said before Save. The status is not
+ * asked: it follows the date, and Pending turns into Active on the day.
+ */
+export function startNote(hiredOn: string, today: string): "none" | "now" | "later" {
+  if (!hiredOn) return "none";
+  return hiredOn <= today ? "now" : "later";
+}
 
 /** The staff document a driver must hold — `employees.rules.DRIVER_LICENCE_CODE`
  *  on the server, and 12764's registry seed before that. */
@@ -200,7 +211,6 @@ export type EmployeeDraft = {
   cnps_number: string;
   niu: string;
   is_driver: boolean;
-  status: string;
   /* pay */
   base_salary: string;
   salary_currency: string;
@@ -265,10 +275,6 @@ export const emptyDraft = (): EmployeeDraft => ({
   cnps_number: "",
   niu: "",
   is_driver: false,
-  // A record typed before someone starts is PENDING, and the 360 offers "Mark
-  // active" on their first day. Defaulting to ACTIVE would put an unstarted
-  // hire on the payroll roster.
-  status: "PENDING",
   base_salary: "",
   salary_currency: "",
   payment_method: "BANK_TRANSFER",
@@ -405,7 +411,6 @@ export function draftFrom(e: Employee): EmployeeDraft {
     cnps_number: s(e.cnps_number),
     niu: s(e.niu),
     is_driver: e.is_driver === true,
-    status: s(e.status) || "ACTIVE",
     base_salary: s(e.base_salary),
     salary_currency: s(e.salary_currency),
     payment_method: s(e.payment_method) || d.payment_method,
@@ -467,7 +472,6 @@ export function draftToPayload(
     cnps_number: t(f.cnps_number),
     niu: t(f.niu),
     is_driver: f.is_driver,
-    status: (t(f.status) as EmployeeInput["status"]) || undefined,
 
     civility: t(f.civility),
     gender: t(f.gender),
@@ -517,13 +521,12 @@ export function draftToPayload(
 
 /**
  * Never cleared by the edit form, whatever the draft says: the entity is a
- * picker with no blank option, the status and the driver flag always carry a
- * value, and the name is required.
+ * picker with no blank option, the driver flag always carries a value, and the
+ * name is required.
  */
 const NOT_CLEARABLE = new Set([
   "full_name",
   "entity_id",
-  "status",
   "is_driver",
 ]);
 
@@ -668,7 +671,7 @@ export const FIELD_STEP: Record<string, number> = {
   entity_id: 1, scope_id: 1, department: 1, reports_to: 1, job_title: 1,
   employment_type: 1, email: 1, hired_on: 1, probation_months: 1,
   place_of_work: 1, working_hours: 1, work_schedule: 1, cnps_number: 1,
-  niu: 1, is_driver: 1, status: 1,
+  niu: 1, is_driver: 1,
   base_salary: 1, salary_currency: 1, payment_method: 1, bank_block: 1,
   allowances: 1,
 
