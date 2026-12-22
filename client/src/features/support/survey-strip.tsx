@@ -2,16 +2,16 @@
  * The questionnaires Praxis sent this organisation (Feature Feedback, platform
  * migration 0149), above the tickets on Support & Feedback: the ones waiting
  * for the reader first, then the ones they answered. Nothing at all when there
- * are none, so the page is unchanged for most people most days.
+ * are none, so the page is unchanged for most people most days. Each one is
+ * named in the language its reader was asked in (platform 0150).
  */
 import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { dateFmt } from "@/lib/format";
-import { featureOf, surveyLang, titleOf, type SurveySummary } from "./survey-api";
+import { featureOf, questionnaireLang, titleOf, type SurveySummary } from "./survey-api";
 
 export function SurveyStrip({ surveys, onOpen }: { surveys: SurveySummary[] | null; onOpen: (id: string) => void }) {
-  const lang = surveyLang();
   if (!surveys || !surveys.length) return null;
   return (
     <section aria-label={tr("Questionnaires From Praxis")} className="mb-4 space-y-2">
@@ -19,6 +19,8 @@ export function SurveyStrip({ surveys, onOpen }: { surveys: SurveySummary[] | nu
       <ul className="grid gap-2 md:grid-cols-2">
         {surveys.map((s) => {
           const waiting = s.state === "OPEN" && !s.answered_at;
+          // Its name in the language the reader was asked in, as the questionnaire itself reads.
+          const lang = questionnaireLang(s);
           return (
             <li
               key={s.survey_id}

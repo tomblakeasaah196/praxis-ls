@@ -13,6 +13,7 @@ const BODY = {
   create: featureSurvey.survey,
   patch: featureSurvey.surveyPatch,
   send: featureSurvey.send,
+  language: featureSurvey.recipientLanguage,
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

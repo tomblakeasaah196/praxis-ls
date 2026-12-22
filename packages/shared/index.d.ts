@@ -2273,9 +2273,15 @@ export type FeatureSurveyQuestion = {
 /** An answer: a rating (1 to 5), yes or no, a choice's index, or words. */
 export type FeatureSurveyAnswer = number | boolean | string | null;
 export type FeatureSurveyAnswers = Record<string, FeatureSurveyAnswer>;
+/** The language a person is asked in. */
+export type FeatureSurveyLanguage = "en" | "fr";
+/** A person to ask, and the language they are asked in. */
+export type FeatureSurveyPerson = { user_id: string; language: FeatureSurveyLanguage };
 
 export declare namespace featureSurvey {
   const QUESTION_TYPES: ReadonlyArray<FeatureSurveyQuestionType>;
+  const LANGUAGES: ReadonlyArray<FeatureSurveyLanguage>;
+  const language: z.ZodType<FeatureSurveyLanguage, unknown>;
   const LIMITS: Readonly<{
     questions: number; options: number; question: number; option: number; title: number; intro: number;
     focus: number; route: number; text: number; organisations: number; people: number; forward: number;
@@ -2286,8 +2292,9 @@ export declare namespace featureSurvey {
   const draftRequest: z.ZodType<{ feature_route: string; focus: string }, unknown>;
   const survey: z.ZodType<Record<string, unknown>, unknown>;
   const surveyPatch: z.ZodType<Record<string, unknown>, unknown>;
-  const send: z.ZodType<{ organisations: { slug: string; user_ids: string[] }[]; email: boolean }, unknown>;
-  const forward: z.ZodType<{ user_ids: string[] }, unknown>;
+  const send: z.ZodType<{ organisations: { slug: string; people: FeatureSurveyPerson[] }[]; email: boolean }, unknown>;
+  const recipientLanguage: z.ZodType<{ organisation: string; email: string; language: FeatureSurveyLanguage }, unknown>;
+  const forward: z.ZodType<{ people: FeatureSurveyPerson[] }, unknown>;
   const response: z.ZodType<{ lang: "en" | "fr"; answers: FeatureSurveyAnswers }, unknown>;
   /** What is wrong with these answers, keyed by question id, in the reader's language. */
   function answerProblems(

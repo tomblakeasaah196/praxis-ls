@@ -3,7 +3,9 @@
  * Feature Feedback, the tenant's side (platform migration 0149; owner's
  * decisions, 21/12/2026). Praxis asks a few short questions about one feature;
  * the people of an organisation it was sent to answer here, on their Support &
- * Feedback page, in the language their app is set to.
+ * Feedback page. A person named is asked in the language picked for them
+ * (migration 0150), and `language` says which; anyone else reads the link's
+ * language or their app's (decided on the screen).
  *
  * WHAT THIS SIDE MAY READ. Questionnaires sent to the caller's own
  * organisation, and the caller's OWN answers. There is no query in this file
@@ -22,8 +24,10 @@ const { featureSurvey } = require("@praxis/shared");
 const platformDb = require("../../../services/platform/db");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { config } = require("../../../config/env");
 
 const ADMIN_ROLES = ["SUPER_ADMIN", "ADMIN"];
+const notice = require("../../../services/platform/feature-feedback.notice");
 
 /** Open, or closed by hand or by its last day passing. */
 const STATE_SQL =
@@ -34,7 +38,7 @@ const COLUMNS =
   "fs.survey_id, fs.feature_route, fs.feature_title, fs.feature_title_fr, fs.title_en, fs.title_fr, " +
   "fs.intro_en, fs.intro_fr, fs.closes_on, fs.sent_at, jsonb_array_length(fs.questions) AS question_count, " +
   `${STATE_SQL} AS state, a.submitted_at AS answered_at, a.updated_at AS answer_updated_at, ` +
-  "(r.email IS NOT NULL) AS invited, r.invited_by";
+  "(r.email IS NOT NULL) AS invited, r.invited_by, r.language";
 
 const FROM =
   "FROM platform.feature_survey fs " +
@@ -98,6 +102,23 @@ async function respond(tenantId, { email, fullName }, surveyId, { lang = "en", a
   return { survey_id: surveyId, answered_at: rows[0].submitted_at, answer_updated_at: rows[0].updated_at, answers: rows[0].answers, lang: rows[0].lang };
 }
 
+/**
+ * The absolute address of the questionnaire on this organisation's workspace,
+ * for the email's button. Null when the organisation has no address: the
+ * email then says where to find it instead.
+ */
+async function linkFor(tenantId, surveyId) {
+  let origin = null;
+  try {
+    const registry = require("../../../services/tenant/registry.service");
+    const ws = await registry.workspaceOrigin(tenantId);
+    origin = (ws && ws.origin) || (ws && ws.slug && config.APP_BASE_DOMAIN ? `https://${ws.slug}.${config.APP_BASE_DOMAIN}` : null);
+  } catch (err) {
+    logger.warn({ err, tenantId }, "feature feedback: workspace address not read"); // taxonomy: degraded-optional
+  }
+  return origin ? `${origin}/support?survey=${encodeURIComponent(surveyId)}` : null;
+}
+
 /** Is this person a tenant admin: the CEO, or a holder of an admin role? */
 async function isAdmin(identityClient, user) {
   if (!user) return false;
@@ -145,36 +166,43 @@ async function colleagues(identityClient, tenantId, user, surveyId, { q = "" } =
 }
 
 /**
- * Forward an open questionnaire to colleagues: each becomes a named recipient
- * (`invited_by` the forwarder) and is told in the bell, by push and by email.
+ * Forward an open questionnaire to colleagues, each in the language the
+ * forwarder picked for them: each becomes a named recipient (`invited_by` the
+ * forwarder) and is told in the bell, by push and by the questionnaire's own
+ * email, which carries the link and the questions (feature-feedback.notice.js).
  * Someone already told is not told twice.
  */
-async function forward(identityClient, tenantId, user, surveyId, userIds, { forwarderName = null } = {}) {
+async function forward(identityClient, tenantId, user, surveyId, people, { forwarderName = null } = {}) {
   const survey = await get(tenantId, user.email, surveyId);
   if (survey.state !== "OPEN") throw new AppError("SURVEY_CLOSED", "This questionnaire is closed: it cannot be forwarded.", 409);
+  const languageOf = new Map((people || []).map((p) => [p.user_id, p.language]));
   const { rows: found } = await identityClient.query(
     "SELECT user_id, full_name, email FROM app_user WHERE user_id = ANY($1::uuid[]) AND status = 'ACTIVE'",
-    [userIds],
+    [[...languageOf.keys()]],
   );
   const fresh = [];
   for (const p of found) {
     if (!p.email || p.user_id === user.user_id) continue;
+    const language = languageOf.get(p.user_id) === "en" ? "en" : "fr";
     const { rowCount } = await platformDb.query(
-      `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, full_name, user_id, invited_by, emailed)
-       VALUES ($1, $2, $3, $4, $5, $6, true)
+      `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, full_name, user_id, invited_by, emailed, language)
+       VALUES ($1, $2, $3, $4, $5, $6, true, $7)
        ON CONFLICT (survey_id, tenant_id, email) DO NOTHING`,
-      [surveyId, tenantId, p.email, p.full_name || null, p.user_id, user.email],
+      [surveyId, tenantId, p.email, p.full_name || null, p.user_id, user.email, language],
     );
-    if (rowCount) fresh.push(p);
+    if (rowCount) fresh.push({ ...p, language });
   }
   const notifications = require("../../notification/notification.service");
+  const link = fresh.length ? await linkFor(tenantId, surveyId) : null;
+  const by = forwarderName || user.full_name || user.email;
   let told = 0;
   for (const p of fresh) {
     try {
+      const words = notice.noticeFor("forward", { survey, lang: p.language, by });
       await notifications.notify(identityClient, {
         userId: p.user_id,
-        title: "A colleague shared a questionnaire · Un collègue vous transmet un questionnaire",
-        body: `${forwarderName ? `${forwarderName}: ` : ""}${survey.title_en} · ${survey.title_fr}`,
+        title: words.title,
+        body: words.body,
         entityRef: `feature_survey:${surveyId}`,
         category: "comms",
         url: `/support?survey=${encodeURIComponent(surveyId)}`,
@@ -182,6 +210,7 @@ async function forward(identityClient, tenantId, user, surveyId, userIds, { forw
         // Named, for this one questionnaire, by an admin of their own
         // organisation: the same narrow exception as Praxis naming them.
         forceEmail: true,
+        mail: notice.mailFor("forward", { survey, lang: p.language, person: p, link, by }),
         ctx: { env: "live" },
       });
       told += 1;

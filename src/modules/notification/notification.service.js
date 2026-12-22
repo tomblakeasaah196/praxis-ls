@@ -97,18 +97,45 @@ function notificationEmailHtml({ name, title, body, brand = "Praxis LS" }) {
  * notify() AFTER their commit so the DB transaction isn't held open across it —
  * or pass `ctx.tenantMeta`, which moves the whole of delivery onto the queue.
  */
-async function deliverEmail(client, { userId, person, isSecurity, title, body }) {
+/**
+ * The words of a producer's own email (`notify({ mail })`), in the frame every
+ * system email wears. Only these keys reach the frame: the spec rides the job
+ * queue as JSON, and the frame escapes every one of them.
+ */
+function producerMailHtml(mail, brand) {
+  return systemMailHtml({
+    brand,
+    heading: String(mail.heading || mail.subject || ""),
+    preheader: String(mail.preheader || ""),
+    lead: Array.isArray(mail.lead) ? mail.lead.map(String) : [],
+    facts: Array.isArray(mail.facts) ? mail.facts.map((f) => ({ label: String(f.label), value: String(f.value) })) : [],
+    list: mail.list && Array.isArray(mail.list.items) ? { title: String(mail.list.title || ""), items: mail.list.items.map(String) } : null,
+    action: mail.action && mail.action.href ? { href: String(mail.action.href), label: String(mail.action.label || "") } : null,
+    linkIntro: String(mail.linkIntro || ""),
+    notes: Array.isArray(mail.notes) ? mail.notes.map(String) : [],
+    footer: String(mail.footer || ""),
+    lang: mail.lang === "fr" ? "fr" : "en",
+  });
+}
+
+async function deliverEmail(client, { userId, person, isSecurity, title, body, mail = null }) {
   try {
     const to = person && person.email;
     if (!to) return false;
     const brand = await mailBrand(client);
+    // A producer may write its own email (`notify({ mail })`): a questionnaire
+    // says what it asks, until when, and where to answer, which one title and
+    // one line cannot. The in-app row and the push keep `title` and `body`.
+    const own = mail && typeof mail === "object" && mail.subject ? mail : null;
+    const subjectLine = own ? String(own.subject) : title;
     await emailService.send(client, {
       to,
       // The subject names the company too (D7): "Acme: Leave approved". Not
       // our product name for a tenant that has none of its own.
-      subject: brand.name && brand.name !== MAIL_PRODUCT.name ? `${brand.name}: ${title}` : title,
-      html: notificationEmailHtml({ name: person.full_name, title, body, brand }),
-      text: body ? `${title}\n\n${body}` : title,
+      subject: brand.name && brand.name !== MAIL_PRODUCT.name ? `${brand.name}: ${subjectLine}` : subjectLine,
+      html: own ? producerMailHtml(own, brand) : notificationEmailHtml({ name: person.full_name, title, body, brand }),
+      text: own ? String(own.text || subjectLine) : body ? `${title}\n\n${body}` : title,
+      ...(own && (own.lang === "en" || own.lang === "fr") ? { language: own.lang } : {}),
       purpose: "NOTIFICATIONS",
       moduleKey: events.MODULE,
       // Security notices are a different send point from ordinary alerts,
@@ -229,7 +256,7 @@ async function deliverOutbound(client, { recipients, notification }) {
   const {
     title, body = null, isSecurity = false,
     url = "/notifications", tag, renotify = false, requireInteraction = false,
-    urgency = "normal", data = null, actions = null, emailFallback = false,
+    urgency = "normal", data = null, actions = null, emailFallback = false, mail = null,
   } = notification || {};
 
   const list = (recipients || []).filter((r) => r.userId || r.user_id);
@@ -306,7 +333,7 @@ async function deliverOutbound(client, { recipients, notification }) {
     const person = people.get(userId);
     if (r.email) {
        
-      if (await deliverEmail(client, { userId, person, isSecurity, title, body })) emailed += 1;
+      if (await deliverEmail(client, { userId, person, isSecurity, title, body, mail })) emailed += 1;
     } else if (
       emailFallback
       && !suppressed
@@ -317,7 +344,7 @@ async function deliverOutbound(client, { recipients, notification }) {
       // Email is the last channel that can still reach this person today, so it
       // goes out over the (opt-in, default-off) email preference.
        
-      if (await deliverEmail(client, { userId, person, isSecurity, title, body })) {
+      if (await deliverEmail(client, { userId, person, isSecurity, title, body, mail })) {
         emailed += 1;
         fellBack += 1;
       }
@@ -715,6 +742,7 @@ async function notify(client, {
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, forceEmail = false,
   force = false, ctx = {}, emailOnceEvery = null, confirmCommitted = false, inAppOnly = false,
+  mail = null,
 } = {}) {
   if (!userId || !title) return null;
   const cat = category || categoryFor(eventTypeKey);
@@ -792,6 +820,9 @@ async function notify(client, {
     title, body, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
     data: pushData, actions, emailFallback, eventTypeKey, entityRef,
+    // `mail`: the producer's own email, when one title and one line are not
+    // enough to act on (deliverEmail). Plain JSON, so it rides the queue.
+    ...(mail ? { mail } : {}),
     // `confirmCommitted`: the worker sends only once this in-app row is visible,
     // i.e. once the transaction that wrote it (and the change it announces) has
     // committed. Queued from inside that transaction, the push could otherwise

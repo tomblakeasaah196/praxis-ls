@@ -512,6 +512,7 @@ export const en = {
   },
   strings: {
     // Feature Feedback questionnaires on Support & Feedback, owner 21/12/2026.
+    "Language for {{name}}": "Language for {{name}}",
     "Questionnaires From Praxis": "Questionnaires From Praxis",
     "Questionnaire": "Questionnaire",
     "{{n}} questions": "{{n}} questions",
@@ -11090,6 +11091,7 @@ export const fr: Dict = {
   },
   strings: {
     // Feature Feedback questionnaires on Support & Feedback, owner 21/12/2026.
+    "Language for {{name}}": "Langue pour {{name}}",
     "Questionnaires From Praxis": "Questionnaires de Praxis",
     "Questionnaire": "Questionnaire",
     "{{n}} questions": "{{n}} questions",

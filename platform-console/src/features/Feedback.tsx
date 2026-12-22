@@ -13,7 +13,7 @@
  */
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, BellRing, Copy, CopyPlus, Lock, Pencil, Send, Sparkles, Trash2, Unlock } from "lucide-react";
+import { ArrowLeft, BellRing, CopyPlus, Lock, Pencil, Send, Sparkles, Trash2, Unlock } from "lucide-react";
 import { Button, Card, ConfirmModal, Empty, Loading, PageHeader, Pill } from "@/components/ui";
 import { Segmented } from "@/components/blocks";
 import { useToast } from "@/components/Toast";
@@ -22,16 +22,18 @@ import { fmtDate, fmtDateTime } from "@/lib/format";
 import { useAsync } from "@/lib/useAsync";
 import {
   feedbackApi,
+  LANGUAGE_LABEL,
   QUESTION_TYPES,
   STATE_LABEL,
   STATE_TONE,
+  type Language,
   type Question,
   type Survey,
   type SurveyRow,
   type Tally,
 } from "@/lib/feedback-api";
 import { SurveyEditor } from "./feedback/SurveyEditor";
-import { SendModal } from "./feedback/SendModal";
+import { CopyLinks, SendModal } from "./feedback/SendModal";
 import { useCopyLink } from "@/lib/copy-link";
 
 const typeLabel = (t: string) => QUESTION_TYPES.find((x) => x.value === t)?.label || t;
@@ -289,7 +291,7 @@ function SurveyDetail({ id, onBack, onOpen }: { id: string; onBack: () => void; 
         )}
 
         {s.organisations.length > 0 && (
-          <Card title="Organisations and Links" about="Copy an organisation's link into a chat or an email. Anyone signed in there can open it and answer once." flush>
+          <Card title="Organisations and Links" about="Copy an organisation's link into a chat or an email, in the language its readers should see. Anyone signed in there can open it and answer once." flush>
             <div className="tbl-wrap" style={{ border: "none" }}>
               <table>
                 <thead>
@@ -303,9 +305,7 @@ function SurveyDetail({ id, onBack, onOpen }: { id: string; onBack: () => void; 
                       <td className="num">{o.answered}</td>
                       <td>
                         {o.link ? (
-                          <Button size="sm" onClick={() => copyLink(o.link as string)}>
-                            <Copy size={14} aria-hidden="true" /> Copy Link
-                          </Button>
+                          <CopyLinks link={o.link} name={o.name} onCopy={(l) => void copyLink(l)} />
                         ) : (
                           <span className="muted">No address yet</span>
                         )}
@@ -319,17 +319,44 @@ function SurveyDetail({ id, onBack, onOpen }: { id: string; onBack: () => void; 
         )}
 
         {s.recipients.length > 0 && (
-          <Card title="People" about="The people named by Praxis or forwarded by an admin of their organisation." flush>
+          <Card
+            title="People"
+            about="The people named by Praxis or forwarded by an admin of their organisation. Each is asked in their language, everywhere: the email, the bell and the questionnaire. Someone named before a language was picked reads their organisation's default until you pick one; Remind then sends them the full email with the link."
+            flush
+          >
             <div className="tbl-wrap" style={{ border: "none" }}>
               <table>
                 <thead>
-                  <tr><th>Person</th><th>Organisation</th><th>Asked By</th><th>Asked</th><th>Reminded</th><th>Answered</th></tr>
+                  <tr><th>Person</th><th>Organisation</th><th>Language</th><th>Asked By</th><th>Asked</th><th>Reminded</th><th>Answered</th></tr>
                 </thead>
                 <tbody>
                   {s.recipients.map((r) => (
                     <tr key={`${r.tenant_id}:${r.email}`}>
                       <td>{r.full_name || r.email}<div className="muted" style={{ fontSize: 12 }}>{r.email}</div></td>
                       <td className="mono">{r.tenant_slug}</td>
+                      <td>
+                        {canWrite && !r.answered && s.state === "OPEN" ? (
+                          <span className="row" style={{ gap: 6 }}>
+                            <Segmented
+                              label={`Language for ${r.full_name || r.email}`}
+                              value={r.language || ("" as Language)}
+                              options={[["en", LANGUAGE_LABEL.en], ["fr", LANGUAGE_LABEL.fr]] as const}
+                              onChange={(language) =>
+                                void run(
+                                  `lang:${r.email}`,
+                                  () => feedbackApi.setLanguage(s.survey_id, { organisation: r.tenant_slug, email: r.email, language }),
+                                  `${r.full_name || r.email} is asked in ${LANGUAGE_LABEL[language]}`,
+                                )
+                              }
+                            />
+                            {!r.language && <span className="muted" style={{ fontSize: 12 }}>Not picked</span>}
+                          </span>
+                        ) : r.language ? (
+                          LANGUAGE_LABEL[r.language]
+                        ) : (
+                          <span className="muted">Organisation default</span>
+                        )}
+                      </td>
                       <td>{r.invited_by === "PRAXIS" ? "Praxis" : `Forwarded by ${r.invited_by}`}</td>
                       <td>{fmtDate(r.invited_at)}{r.emailed ? ", by email" : ""}</td>
                       <td>{r.reminders ? `${r.reminders}, last ${fmtDate(r.reminded_at)}` : "—"}</td>

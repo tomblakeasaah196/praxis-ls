@@ -4,8 +4,9 @@
  *
  *   support.read   the features, the questionnaires, their answers, an
  *                  organisation's people
- *   support.write  draft, save, edit, send, remind, close, read with AI: every
- *                  one of them changes what a tenant is asked, or spends AI
+ *   support.write  draft, save, edit, send, remind, close, read with AI, and
+ *                  the language a person named is asked in: every one of them
+ *                  changes what a tenant is asked, or spends AI
  *
  * The tenant answers on its own side (/api/tenant/support/surveys/*).
  */
@@ -28,6 +29,7 @@ router.patch("/surveys/:id", requireCap("support.write"), validateParams, valida
 router.delete("/surveys/:id", requireCap("support.write"), validateParams, c.remove);
 router.post("/surveys/:id/copy", requireCap("support.write"), validateParams, c.copy);
 router.post("/surveys/:id/send", requireCap("support.write"), validateParams, validate("send"), c.send);
+router.patch("/surveys/:id/recipients", requireCap("support.write"), validateParams, validate("language"), c.setLanguage);
 router.post("/surveys/:id/remind", requireCap("support.write"), validateParams, c.remind);
 router.post("/surveys/:id/summary", requireCap("support.write"), validateParams, c.summarise);
 

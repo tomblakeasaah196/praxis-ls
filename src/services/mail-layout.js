@@ -117,6 +117,48 @@ function codeBox(code) {
       </table>`;
 }
 
+/**
+ * A few labelled facts in a quiet well: what a message is about, at a glance.
+ * A two-column table, because a definition list loses its layout in Outlook.
+ */
+function factsBox(facts) {
+  const rows = facts
+    .map(
+      (f, i) => `<tr>
+            <td valign="top" style="padding:${i ? 8 : 0}px 16px 0 0;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.quiet};white-space:nowrap">${esc(f.label)}</td>
+            <td valign="top" style="padding:${i ? 8 : 0}px 0 0;font-family:${FONT};font-size:15px;line-height:1.5;font-weight:600;color:${C.ink}">${esc(f.value)}</td>
+          </tr>`,
+    )
+    .join("\n          ");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+        <tr><td style="background:${C.well};border:1px solid ${C.rule};border-radius:10px;padding:18px 20px">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+          ${rows}
+          </table>
+        </td></tr>
+      </table>`;
+}
+
+/**
+ * A numbered list under a small heading: the questions a questionnaire asks.
+ * The number is a table cell of its own, not an <ol>, so a long line wraps
+ * under its own words and not under the number, in every client.
+ */
+function numberedList({ title = "", items = [] }) {
+  const rows = items
+    .map(
+      (t, i) => `<tr>
+            <td valign="top" width="28" style="padding:0 0 12px;font-family:${FONT};font-size:15px;line-height:1.5;font-weight:700;color:${C.quiet}">${i + 1}.</td>
+            <td valign="top" style="padding:0 0 12px;font-family:${FONT};font-size:15px;line-height:1.5;color:${C.body}">${esc(t)}</td>
+          </tr>`,
+    )
+    .join("\n          ");
+  return `${title ? `<p style="margin:0 0 12px;font-family:${FONT};font-size:13px;line-height:1.4;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${C.quiet}">${esc(title)}</p>` : ""}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">
+          ${rows}
+      </table>`;
+}
+
 function linkFallback(href, intro) {
   return `<p style="margin:0 0 6px;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.quiet}">${esc(intro)}</p>
       <p style="margin:0 0 4px;font-family:${FONT};font-size:14px;line-height:1.5;word-break:break-all"><a href="${esc(href)}" style="color:${C.link};text-decoration:underline">${esc(href)}</a></p>`;
@@ -130,13 +172,16 @@ function linkFallback(href, intro) {
  * @param {string} o.heading
  * @param {string} [o.preheader]  the grey preview line an inbox shows beside the subject
  * @param {string[]} [o.lead]     paragraphs above the action
+ * @param {{label:string,value:string}[]} [o.facts]  labelled facts in a quiet well, under the lead
+ * @param {{title?:string,items:string[]}} [o.list]   a numbered list under the facts
  * @param {string} [o.code]       a one-time code, shown large
  * @param {{href:string,label:string}} [o.action]
  * @param {string} [o.linkIntro]  the words above the pasted link under the button
  * @param {string[]} [o.notes]    small print under a rule
  * @param {string} [o.footer]     one line under the whole card
+ * @param {"en"|"fr"} [o.lang]    the language the mail is written in
  */
-function systemMailHtml({ brand, heading, preheader = "", lead = [], code = "", action = null, linkIntro = "", notes = [], footer = "" }) {
+function systemMailHtml({ brand, heading, preheader = "", lead = [], facts = [], list = null, code = "", action = null, linkIntro = "", notes = [], footer = "", lang = "en" }) {
   const l = look(brand);
   const head = l.logo
     ? `<img src="${esc(l.logo)}" alt="${esc(l.name)}" height="32" style="display:block;height:32px;max-width:200px;border:0">`
@@ -144,6 +189,8 @@ function systemMailHtml({ brand, heading, preheader = "", lead = [], code = "", 
   const rows = [
     `<h1 style="margin:0 0 20px;font-family:${FONT};font-size:26px;line-height:1.25;font-weight:700;color:${C.ink}">${esc(heading)}</h1>`,
     ...lead.map((t, i) => para(t, { after: i === lead.length - 1 ? 24 : 16 })),
+    facts && facts.length ? factsBox(facts) : "",
+    list && list.items && list.items.length ? numberedList(list) : "",
     code ? codeBox(code) : "",
     action ? button(action, l) : "",
     action && linkIntro ? linkFallback(action.href, linkIntro) : "",
@@ -156,7 +203,7 @@ function systemMailHtml({ brand, heading, preheader = "", lead = [], code = "", 
     : "";
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang === "fr" ? "fr" : "en"}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

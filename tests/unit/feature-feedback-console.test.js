@@ -116,9 +116,18 @@ function route(sql, params = []) {
     return { rows: [], rowCount: 1 };
   }
   if (sql.includes("INSERT INTO platform.feature_survey_recipient")) {
-    const [, tenantId, email, fullName, userId, , emailed] = params;
+    const [, tenantId, email, fullName, userId, emailed, language] = params;
     if (state.recipients.some((r) => r.tenant_id === tenantId && r.email === email)) return { rows: [], rowCount: 0 };
-    state.recipients.push({ tenant_id: tenantId, tenant_slug: "acme-logistics", email, full_name: fullName, user_id: userId, emailed, answered: false });
+    state.recipients.push({ tenant_id: tenantId, tenant_slug: "acme-logistics", email, full_name: fullName, user_id: userId, emailed, language, answered: false });
+    return { rows: [], rowCount: 1 };
+  }
+  if (sql.includes("SELECT r.tenant_id, tn.slug, r.email")) {
+    return { rows: state.recipients.filter((r) => !r.answered).map((r) => ({ ...r, slug: r.tenant_slug })) };
+  }
+  if (sql.startsWith("UPDATE platform.feature_survey_recipient SET language")) {
+    const hit = state.recipients.find((r) => r.tenant_id === params[1] && r.email === params[2]);
+    if (!hit) return { rows: [], rowCount: 0 };
+    hit.language = params[3];
     return { rows: [], rowCount: 1 };
   }
   if (sql.startsWith("INSERT INTO platform.platform_audit")) {
@@ -269,26 +278,25 @@ describe("editing after it was sent", () => {
   });
 });
 
+const LINK = `https://acme-logistics.example.test/support?survey=${SURVEY_ID}`;
+
 describe("send", () => {
-  test("opens the draft, links the organisation and tells only the people not told before", async () => {
-    state.recipients.push({ tenant_id: TENANT_ID, tenant_slug: "acme-logistics", email: "ama@acme.test", user_id: AMA, emailed: true, answered: false });
+  test("opens the draft, links the organisation and tells only the people not told before, in their language", async () => {
+    state.recipients.push({ tenant_id: TENANT_ID, tenant_slug: "acme-logistics", email: "ama@acme.test", user_id: AMA, emailed: true, language: "en", answered: false });
     const out = await service.send(
       SURVEY_ID,
-      { organisations: [{ slug: "acme-logistics", user_ids: [AMA, KOFI, GONE] }], email: false },
+      {
+        organisations: [
+          { slug: "acme-logistics", people: [{ user_id: AMA, language: "en" }, { user_id: KOFI, language: "fr" }, { user_id: GONE, language: "en" }] },
+        ],
+        email: false,
+      },
       { platform_user_id: "p0000000-0000-4000-8000-000000000001", full_name: "Praxis" },
     );
     expect(state.survey.status).toBe("OPEN");
     expect(state.targets).toEqual([TENANT_ID]);
-    expect(out.sent).toEqual([
-      {
-        slug: "acme-logistics",
-        name: "Acme Logistics",
-        link: `https://acme-logistics.example.test/support?survey=${SURVEY_ID}`,
-        invited: 1,
-        told: 1,
-        not_found: 1,
-      },
-    ]);
+    expect(out.sent).toEqual([{ slug: "acme-logistics", name: "Acme Logistics", link: LINK, invited: 1, told: 1, not_found: 1 }]);
+    expect(state.recipients.find((r) => r.user_id === KOFI).language).toBe("fr");
     expect(notifications.notify).toHaveBeenCalledTimes(1);
     const [, n] = notifications.notify.mock.calls[0];
     expect(n).toMatchObject({
@@ -297,19 +305,39 @@ describe("send", () => {
       url: `/support?survey=${SURVEY_ID}`,
       entityRef: `feature_survey:${SURVEY_ID}`,
       forceEmail: false,
+      mail: null,
     });
-    expect(n.body).toBe("Mail: Your Feedback · Messagerie : votre avis");
+    // Kofi was asked in French: the bell says so in French, and only in French.
+    expect(n.title).toBe("Votre avis sur Messagerie, s'il vous plaît");
+    expect(n.body).toBe("Messagerie\u00a0: votre avis\u00a0: 4 questions courtes, environ 2 minutes.");
     expect(state.audits.map((a) => a.action)).toContain("feedback.sent");
   });
 
-  test("emails the people named when the box is ticked", async () => {
-    await service.send(SURVEY_ID, { organisations: [{ slug: "acme-logistics", user_ids: [AMA] }], email: true });
-    expect(notifications.notify.mock.calls.every(([, n]) => n.forceEmail === true)).toBe(true);
+  test("emails the people named, with the link, the questions and the last day, in their language", async () => {
+    freshState({ closes_on: "2026-12-31" });
+    await service.send(SURVEY_ID, { organisations: [{ slug: "acme-logistics", people: [{ user_id: AMA, language: "en" }] }], email: true });
+    const [, n] = notifications.notify.mock.calls[0];
+    expect(n.forceEmail).toBe(true);
+    expect(n.title).toBe("Your feedback on Mail, please");
+    expect(n.mail).toMatchObject({
+      lang: "en",
+      subject: "Your feedback on Mail, in a minute or two",
+      action: { href: LINK, label: "Answer the Questions" },
+    });
+    expect(n.mail.lead[0]).toBe("Hi Ama,");
+    expect(n.mail.facts).toEqual(expect.arrayContaining([{ label: "Open until", value: "31 December 2026" }]));
+    expect(n.mail.list.items).toEqual([
+      "How useful is Mail? (a rating from 1 to 5)",
+      "Did you send mail this week? (yes or no)",
+      "Which part do you use most? (one of 2 answers)",
+      "What would make it better? (in your own words)",
+    ]);
+    expect(n.mail.text).toContain(LINK);
   });
 
   test("an organisation with nobody named still gets its link", async () => {
-    const out = await service.send(SURVEY_ID, { organisations: [{ slug: "acme-logistics", user_ids: [] }] });
-    expect(out.sent[0]).toMatchObject({ invited: 0, told: 0, link: `https://acme-logistics.example.test/support?survey=${SURVEY_ID}` });
+    const out = await service.send(SURVEY_ID, { organisations: [{ slug: "acme-logistics", people: [] }] });
+    expect(out.sent[0]).toMatchObject({ invited: 0, told: 0, link: LINK });
     expect(notifications.notify).not.toHaveBeenCalled();
     expect(registry.withTenantConnection).not.toHaveBeenCalled();
   });
@@ -327,6 +355,38 @@ describe("send", () => {
       code: "NOT_FOUND",
       status: 404,
     });
+  });
+});
+
+describe("remind", () => {
+  test("sends each person waiting the full email in their language, and the organisation's for someone named before languages", async () => {
+    freshState({ status: "OPEN", sent_at: "2026-12-21T10:00:00Z" });
+    state.targets.push(TENANT_ID);
+    state.recipients.push(
+      { tenant_id: TENANT_ID, tenant_slug: "acme-logistics", email: "ama@acme.test", full_name: "Ama Mensah", user_id: AMA, emailed: true, language: "en", answered: false },
+      { tenant_id: TENANT_ID, tenant_slug: "acme-logistics", email: "kofi@acme.test", full_name: "Kofi Owusu", user_id: KOFI, emailed: true, language: null, answered: false },
+    );
+    tenantClient.query.mockImplementation(async (sql) =>
+      sql.includes("corporate_entity") ? { rows: [{ default_language: "fr" }] } : { rows: [] },
+    );
+    const out = await service.remind(SURVEY_ID);
+    expect(out).toEqual({ reminded: 2, waiting: 2 });
+    const byUser = Object.fromEntries(notifications.notify.mock.calls.map(([, n]) => [n.userId, n]));
+    expect(byUser[AMA].mail).toMatchObject({ lang: "en", subject: "A reminder about your feedback on Mail", action: { href: LINK } });
+    expect(byUser[KOFI].mail).toMatchObject({ lang: "fr", subject: "Un petit rappel pour votre avis sur Messagerie", action: { href: LINK } });
+    expect(byUser[KOFI].title).toBe("Rappel\u00a0: votre avis sur Messagerie");
+  });
+});
+
+describe("the language of one person", () => {
+  test("is changed for someone named, and refused for someone who was not", async () => {
+    state.recipients.push({ tenant_id: TENANT_ID, tenant_slug: "acme-logistics", email: "kofi@acme.test", user_id: KOFI, emailed: true, language: null, answered: false });
+    await service.setLanguage(SURVEY_ID, { organisation: "acme-logistics", email: "kofi@acme.test", language: "en" });
+    expect(state.recipients[0].language).toBe("en");
+    expect(state.audits.map((a) => a.action)).toContain("feedback.language");
+    await expect(
+      service.setLanguage(SURVEY_ID, { organisation: "acme-logistics", email: "nobody@acme.test", language: "fr" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
   });
 });
 
