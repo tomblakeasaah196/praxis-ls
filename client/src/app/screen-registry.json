@@ -890,7 +890,8 @@
         "list_sops",
         "get_sop",
         "create_sop",
-        "update_sop"
+        "update_sop",
+        "new_sop_version"
       ],
       "title_fr": "Procédures",
       "synonyms": ["sops", "sop", "standard operating procedures", "modes opératoires"]
