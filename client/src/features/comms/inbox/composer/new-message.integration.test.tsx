@@ -11,6 +11,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderScreen } from "@/test/screen-harness";
 import type { Mailbox } from "@/lib/mail-api";
 
@@ -27,6 +28,9 @@ vi.mock("@/features/comms/inbox/composer/index", () => ({
     kind?: string;
     initialTo?: string[];
     entityRef?: string | null;
+    onSent?: () => void;
+    onDiscarded?: () => void;
+    onClose?: () => void;
   }) => (
     <div
       data-testid="composer"
@@ -34,7 +38,10 @@ vi.mock("@/features/comms/inbox/composer/index", () => ({
       data-kind={props.kind ?? ""}
       data-to={(props.initialTo ?? []).join(",")}
       data-entity={props.entityRef ?? ""}
-    />
+    >
+      <button type="button" onClick={() => props.onSent?.()}>probe send</button>
+      <button type="button" onClick={() => { props.onDiscarded?.(); props.onClose?.(); }}>probe discard</button>
+    </div>
   ),
 }));
 
@@ -197,5 +204,20 @@ describe("NewMessageDialog", () => {
     const composer = await screen.findByTestId("composer");
     expect(composer).toHaveAttribute("data-to", "client@maersk.cm");
     expect(composer).toHaveAttribute("data-entity", "transit_order:to-1");
+  });
+
+  it("A DISCARDED DRAFT IS NOT A SENT ONE: callers record an email as sent on onSent", async () => {
+    const onSent = vi.fn();
+    const onDiscarded = vi.fn();
+    const onClose = vi.fn();
+    renderScreen(<NewMessageDialog open onClose={onClose} onSent={onSent} onDiscarded={onDiscarded} />, {
+      routes: { [MINE]: [conn("c1", "ops@example.test")] },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "probe discard" }));
+    expect(onDiscarded).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onSent).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "probe send" }));
+    expect(onSent).toHaveBeenCalledTimes(1);
   });
 });
