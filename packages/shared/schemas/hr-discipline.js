@@ -184,6 +184,8 @@ const sanctionUpdate = sanctionShape
 const sanctionDecide = z.object({ note: z.string().trim().max(2000).optional().nullable() });
 /** One sanction by id: the assistant's writes carry it in the payload. */
 const sanctionRef = z.object({ hr_sanction_id: uuid });
+/** One person by id: the exemption is read and set per employee. */
+const employeeRef = z.object({ employee_id: uuid });
 
 /** Take one person out of lateness queries, or put them back. */
 const latenessExemption = z.object({
@@ -221,4 +223,5 @@ exports.sanctionIssue = sanctionIssue;
 exports.sanctionDrop = sanctionDrop;
 exports.sanctionDecide = sanctionDecide;
 exports.sanctionRef = sanctionRef;
+exports.employeeRef = employeeRef;
 exports.latenessExemption = latenessExemption;

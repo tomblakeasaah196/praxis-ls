@@ -2076,6 +2076,7 @@ export declare namespace hrDiscipline {
   const sanctionIssue: z.ZodType<SanctionIssueInput, unknown>;
   const sanctionDrop: z.ZodType<{ note: string }, unknown>;
   const sanctionRef: z.ZodType<{ hr_sanction_id: string }, unknown>;
+  const employeeRef: z.ZodType<{ employee_id: string }, unknown>;
   const latenessExemption: z.ZodType<{ exempt: boolean; note?: string | null }, unknown>;
 }
 
