@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { textRuns } from "@/lib/text-runs";
 import {
   PlusIcon,
   TrashIcon,
@@ -112,7 +113,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           />
         )}
         {leading}
-        {children}
+        {/* The spinner goes in FRONT of the label. A label that is a bare text
+            node is not where React left it once Chrome or Edge has translated
+            the page, and pressing Send on a reply took the whole mail screen
+            down (SmartLS, 22 Dec 2026). */}
+        {textRuns(children)}
       </button>
     );
   },

@@ -62,10 +62,11 @@ export function UploadProgress({
           )}
           aria-live="polite"
         >
-          {done ? "✓ " : ""}
-          {LABEL[state]}
+          {/* One string, never two side by side: the tick arriving in front of
+              translated words crashed the page (lib/text-runs.tsx). */}
+          {`${done ? "✓ " : ""}${LABEL[state]}`}
         </span>
-        {!failed && <span className="num text-muted-foreground">{pct}%</span>}
+        {!failed && <span className="num text-muted-foreground">{`${pct}%`}</span>}
       </div>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-muted"
