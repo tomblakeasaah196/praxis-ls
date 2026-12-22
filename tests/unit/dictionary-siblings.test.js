@@ -49,6 +49,16 @@ describe("@praxis/shared dictionarySibling", () => {
     expect(sib.hasSiblingSuffix("Ocean Freight")).toBe(false);
   });
 
+  it("names a service for a client without the word for how we book it, wherever it stands (E2E-49)", () => {
+    expect(sib.clientLabel("Air Freight (Client Account)")).toBe("Air Freight");
+    expect(sib.clientLabel("Fret Aérien (Pour Compte Client)")).toBe("Fret Aérien");
+    expect(sib.clientLabel("Gate-Pass Fee — Client Account")).toBe("Gate-Pass Fee");
+    expect(sib.clientLabel("THC (Client Account) 40' HC")).toBe("THC 40' HC");
+    // A name that only looks like one of ours is left alone.
+    expect(sib.clientLabel("Terminal Handling (Import)")).toBe("Terminal Handling (Import)");
+    expect(sib.clientLabel(null)).toBe("");
+  });
+
   it("presets from the context: a client-billed document → débours, our own purchase → own cost", () => {
     expect(sib.presetFor("billed", [EXP, DEB])).toBe(DEB);
     expect(sib.presetFor("own", [EXP, DEB])).toBe(EXP);

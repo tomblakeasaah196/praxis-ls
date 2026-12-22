@@ -1060,10 +1060,12 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
       ...CARD,
       payment_terms_days: 30,
       totals: { ht: 1000000, vat: 100000, ttc: 1100000 },
-      // The families exactly as the PDF prints them — the server's grouping.
+      // The price table's rows exactly as the PDF prints them.
       lines: [
-        { label: "Port charges", amount: 400000, vat_rate: 0, is_disbursement: true },
-        { label: "Our services", amount: 600000, vat_rate: 19.25, is_disbursement: false },
+        { kind: "group", label: "Port charges", qty: null, unit_price: null, amount: 400000, vat_rate: null, is_disbursement: true },
+        { kind: "family", label: "Our services", qty: null, unit_price: null, amount: null, vat_rate: null, is_disbursement: false },
+        { kind: "line", label: "Customs file", qty: 1, unit_price: 250000, amount: 250000, vat_rate: 19.25, is_disbursement: false },
+        { kind: "line", label: "Truck to the warehouse", qty: 2.5, unit_price: 140000, amount: 350000, vat_rate: 19.25, is_disbursement: false },
       ],
       decline_reason: null,
       answered_at: null,
@@ -1146,9 +1148,14 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     const { findByText, getByText, getByTestId, getAllByText } = await mount("/portal/quotations");
     fireEvent.click(await findByText("QUO-2026-0007"));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe(`/portal/quotations/${Q}`));
+    // A family as one amount; a family set to Show Lines as its name and then
+    // its lines, with the quantity only where there is more than one.
+    const row = (text: string) => getByText(text).closest("li")?.textContent?.replace(/\u00a0/g, " ");
     await findByText("Port charges");
-    getByText("Our services");
-    getByText(en.offer.atCost);
+    expect(row("Port charges")).toBe(`Port charges${en.offer.atCost}400,000 XAF`);
+    expect(row("Our services")).toBe("Our services");
+    expect(row("Customs file")).toBe("Customs file250,000 XAF");
+    expect(row("Truck to the warehouse")).toBe("Truck to the warehouse2.5 × 140,000 XAF350,000 XAF");
     getByText("FOB");
     getByText(en.offer.daysAfterInvoice.replace("{{days}}", "30"));
     getByText(en.offer.ht);

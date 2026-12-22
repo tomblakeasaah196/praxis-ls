@@ -17,7 +17,8 @@
  * into a print-only layer and prints that, so the paper is the PDF's pages, not
  * this screen.
  *
- * public-web/src/components/pdf-pages.tsx is the website's lighter copy.
+ * The website shows the same pages as pictures the server draws, so a client
+ * downloads no PDF reader (`public-web/src/components/document-pages.tsx`).
  */
 import * as React from "react";
 import { loadPdfjs } from "@/lib/pdfjs";
@@ -48,7 +49,7 @@ type Shown = { doc: PdfDoc; sizes: { w: number; h: number }[]; marks: Mark[][] }
 
 /**
  * Links in the PDF that are buttons in the app: the contract editor prints
- * every merged value as one (`FIELD_LINK` in src/services/pdf.service.js), so
+ * every merged value as one (`previewLinks` in packages/shared), so
  * the quickest way from "this is wrong" to the input that fixes it is a click.
  */
 export type PdfLinks = {
@@ -59,6 +60,14 @@ export type PdfLinks = {
   /** The one being edited: outlined, and brought into view when it changes. */
   active?: string | null;
 };
+
+/** Why the pages are not there, in words the reader can act on; pdf.js speaks to developers. */
+function whyNot(err: unknown): string {
+  const name = err instanceof Error ? err.name : "";
+  if (name === "PasswordException") return tr("This PDF is locked with a password. Download it to open it.");
+  if (name === "InvalidPDFException") return tr("This file is damaged or is not a PDF, so its pages cannot be shown.");
+  return tr("This document could not be shown.");
+}
 
 /** pdf.js draws 1 point as 1 CSS pixel; a printed page at 100% is 96/72 of that. */
 const ACTUAL = 96 / 72;
@@ -143,7 +152,7 @@ export const PdfPages = React.forwardRef<
         setCurrent((n) => Math.min(n, next.doc.numPages));
       } catch (err) {
         void loaded?.destroy();
-        if (live) setFailed(err instanceof Error && err.message ? err.message : tr("This document could not be shown."));
+        if (live) setFailed(whyNot(err));
       }
     })();
     return () => {

@@ -5,8 +5,9 @@
  *
  *     vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
  *
- * A file whose text says "pages: 3" has three, whatever the default; `links`
- * are addresses printed on the first page.
+ * A file whose text says "pages: 3" has three, whatever the default, and one
+ * that says "refused: PasswordException" is refused with that pdf.js error;
+ * `links` are addresses printed on the first page.
  */
 type Data = { data: Uint8Array };
 
@@ -22,11 +23,16 @@ const page = (links: string[]) => ({
 
 /** A file `pdfjsMock` reads as so many pages. */
 export const pdfOf = (pages: number) => new Blob([`%PDF-1.7 pages: ${pages}`], { type: "application/pdf" });
+/** A file pdf.js will not open, by the name of its error. */
+export const pdfRefused = (error: string) => new Blob([`refused: ${error}`], { type: "application/pdf" });
 
 export const pdfjsMock = (pages = 1, links: string[] = []) => ({
   loadPdfjs: async () => ({
     getDocument: ({ data }: Data) => {
-      const said = /pages: (\d+)/.exec(new TextDecoder().decode(data));
+      const text = new TextDecoder().decode(data);
+      const refused = /refused: (\w+)/.exec(text);
+      if (refused) return { promise: Promise.reject(Object.assign(new Error("Invalid PDF structure."), { name: refused[1] })) };
+      const said = /pages: (\d+)/.exec(text);
       return {
         promise: Promise.resolve({
           numPages: said ? Number(said[1]) : pages,

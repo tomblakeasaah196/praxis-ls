@@ -4,9 +4,9 @@
  * Meeting 6, PR 4 — commercial quotations in the client portal (G3, G4).
  *
  *   1. A client sees only THEIR quotations, and never a draft.
- *   2. The offer page shows the families exactly as the PDF prints them —
- *      the template's own record, grouped by the template's own groupLines,
- *      in the document's family order.
+ *   2. The offer page shows the prices exactly as the PDF prints them: the
+ *      template's own record through the template's own priceRows, a family
+ *      set to Show Lines line by line, in the document's family order.
  *   3. Accepting is signing, exactly like proposals: the signature programme's
  *      request for THIS portal user, the code verified before signing, the
  *      quotation accepted after — with who signed it, never converted.
@@ -16,6 +16,7 @@
  */
 
 let mockQuotation;
+let mockBilling;
 let mockMenu;
 let mockCalls = [];
 let mockParty = null;
@@ -105,6 +106,7 @@ jest.mock("../../src/modules/documents/template/template.service", () => ({
         { code: "TRANSPORT", fr: "Transport", en: "Transport", sort: 30 },
       ],
       family_order: ["TRANSPORT", "CUSTOMS"],
+      family_billing: mockBilling,
       totals: { service_ht: 900000, vat_total: 86625, total_ttc: 986625 },
     },
   }),
@@ -146,6 +148,7 @@ afterAll(() => {
 
 beforeEach(() => {
   mockCalls = [];
+  mockBilling = {};
   mockParty = null;
   mockMenu = { cards: [{ preset_code: "STAMP", label: "Digital stamp" }, { preset_code: "DRAWN", label: "Draw" }], blocked: [] };
   mockQuotation = {
@@ -177,6 +180,17 @@ describe("cards and the offer page", () => {
     expect(out.decline_reasons).toEqual([{ reason_code: "PRICE", label: "The price" }]);
     // The menu is the QUOTATION type's own.
     expect(mockCalls).toContainEqual(["menu", "QUOTATION"]);
+  });
+
+  it("a family set to Show Lines comes as its name and then its lines, as on the PDF", async () => {
+    mockBilling = { CUSTOMS: "LINES", TRANSPORT: "TOTAL" };
+    const out = await service.get(client, { clientId: "c1", quotationId: ID });
+    expect(out.quotation.lines).toEqual([
+      { kind: "group", label: "Transport", qty: null, unit_price: null, amount: 200000, vat_rate: 19.25, is_disbursement: false },
+      { kind: "family", label: "Customs Formalities", qty: null, unit_price: null, amount: null, vat_rate: null, is_disbursement: false },
+      { kind: "line", label: "Customs duties", qty: 1, unit_price: 450000, amount: 450000, vat_rate: null, is_disbursement: true },
+      { kind: "line", label: "Clearance fee", qty: 2, unit_price: 125000, amount: 250000, vat_rate: 19.25, is_disbursement: false },
+    ]);
   });
 
   it("never shows another company's quotation, nor a draft", async () => {

@@ -23,8 +23,8 @@ import {
 } from "@/lib/quotation-api";
 import { PublicApiError, messageFor } from "@/lib/api";
 import { useBranding } from "@/app/branding";
-import i18n, { currentLocale, detectLang, getLang, setLang, tStatic } from "@/lib/i18n";
-import { dateFmt } from "@/lib/format";
+import i18n, { detectLang, getLang, setLang, tStatic } from "@/lib/i18n";
+import { dateFmt, money } from "@/lib/format";
 import { BrandGlyph, DownloadIcon, DocumentIcon, ShieldIcon, CheckIcon, CloseIcon } from "@/components/ui/icons";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -210,19 +210,6 @@ export function QuotationPage() {
 
 const TONE: Record<string, Tone> = { SENT: "blue", ACCEPTED: "ok", CONVERTED: "ok", REJECTED: "mute", EXPIRED: "mute" };
 
-/** A round figure in its currency: no decimals where the currency has none. */
-function figure(value: number, currency: string): string {
-  let digits = 2;
-  try {
-    digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    /* @silent:fallback an unknown code keeps two decimals */
-  }
-  const grouped = value.toLocaleString(currentLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  // French groups with a thin space, which a large headline figure swallows.
-  return `${grouped.replace(/\u202f/g, "\u00a0")}\u00a0${currency}`;
-}
-
 function QuotationView({
   q,
   token,
@@ -264,7 +251,7 @@ function QuotationView({
         {total ? (
           <p className="mt-2">
             <span className="block text-sm text-muted-foreground">{t("site.quotation.total")}</span>
-            <span className="block font-display text-2xl font-semibold tabular-nums tracking-tight">{figure(total.ttc, d.currency)}</span>
+            <span className="block font-display text-2xl font-semibold tabular-nums tracking-tight">{money(total.ttc, d.currency)}</span>
           </p>
         ) : null}
       </header>

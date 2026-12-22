@@ -240,7 +240,7 @@ export function SignSheet({
             </div>
           ) : (
             <div className="pt-sign-stamp" aria-hidden="true">
-              <span className="block text-[1.05rem] font-bold text-foreground">{name.trim() || "—"}</span>
+              <span className="block text-[1.05rem] font-bold text-foreground">{name.trim() || "\u00a0"}</span>
               {role.trim() ? <span className="block text-sm text-muted-foreground">{role.trim()}</span> : null}
               <span className="pt-num mt-1 block text-xs text-muted-foreground">{dateFmt(new Date())}</span>
             </div>

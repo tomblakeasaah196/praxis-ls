@@ -131,7 +131,7 @@ describeTranslated("a quotation on a translated page", () => {
       total: 1100000, service: "Sea Freight Import", route: { from: "Shanghai", to: "Douala" }, incoterm: "FOB",
       valid_until: "2099-12-31", sent_on: "2026-09-25T09:00:00Z", request: null, dossier_ref: null, payment_terms_days: 30,
       totals: { ht: 1000000, vat: 100000, ttc: 1100000 },
-      lines: [{ label: "Port charges", amount: 400000, vat_rate: 0, is_disbursement: true }],
+      lines: [{ kind: "group", label: "Port charges", qty: null, unit_price: null, amount: 400000, vat_rate: null, is_disbursement: true }],
       decline_reason: null, answered_at: null,
     },
     signature: null,

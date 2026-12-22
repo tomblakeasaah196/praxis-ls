@@ -13,7 +13,7 @@ import i18n from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { textRuns } from "@/lib/text-runs";
 import { PortalError } from "@/lib/portal-api";
-import { CloseIcon, EyeIcon, EyeOffIcon, InfoIcon, CheckCircleIcon, AlertIcon } from "./icons";
+import { CloseIcon, EyeIcon, EyeOffIcon, InfoIcon, CheckCircleIcon, AlertIcon, ArrowRightIcon } from "./icons";
 
 /* ── the layer sheets and toasts render into ────────────────────────────── */
 
@@ -282,6 +282,39 @@ export function Pill({ tone = "mute", children, plain, className }: { tone?: Ton
   return (
     <span className={cn("pt-pill", className)} data-tone={tone === "mute" ? undefined : tone} data-plain={plain || undefined}>
       {children}
+    </span>
+  );
+}
+
+/**
+ * "Shanghai → Douala": the places we know, in order. Nothing stands in for one
+ * we do not; the arrow stays, so "→ Douala" still reads as where it goes.
+ */
+export function RouteLine({ from, to, before, after, className }: {
+  from: string | null | undefined;
+  to: string | null | undefined;
+  /** Where it is collected and delivered, said more quietly than the two ends. */
+  before?: string | null;
+  after?: string | null;
+  className?: string;
+}) {
+  const stops = [
+    { place: before, quiet: true },
+    { place: from, quiet: false },
+    { place: from || before ? null : "", quiet: false },
+    { place: to || after ? null : "", quiet: false },
+    { place: to, quiet: false },
+    { place: after, quiet: true },
+  ].filter((s) => s.place || s.place === "");
+  if (!from && !to && !before && !after) return null;
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      {stops.map((s, i) => (
+        <React.Fragment key={i}>
+          {i ? <ArrowRightIcon size={14} className="shrink-0 text-muted-foreground" /> : null}
+          {s.place ? <span className={cn("truncate", s.quiet && "text-muted-foreground")}>{s.place}</span> : null}
+        </React.Fragment>
+      ))}
     </span>
   );
 }

@@ -88,8 +88,9 @@ function lineName(l, lang) {
 
 /**
  * The price table's rows, family by family, in the document's family order:
- * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax }`.
- * Exported because the parity test reads the same rows.
+ * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax,
+ * is_disbursement }`. The client portal lists these very rows, so its page and
+ * the download cannot disagree.
  */
 function priceRows(data, cfg) {
   const lang = lang2(cfg);
@@ -111,11 +112,11 @@ function priceRows(data, cfg) {
       rows.push({ kind: "family", label: name });
       for (const l of f.lines) {
         const amount = l.amount !== undefined && l.amount !== null ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0);
-        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax });
+        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax, is_disbursement: l.is_disbursement === true });
       }
     } else {
       for (const g of groupLines(f.lines, lang, registry, null)) {
-        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax });
+        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement });
       }
     }
   }

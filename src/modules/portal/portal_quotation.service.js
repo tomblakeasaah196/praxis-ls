@@ -29,7 +29,7 @@ const quotationService = require("../commercial/quotation/quotation.service");
 const quotationEvents = require("../commercial/quotation/quotation.events");
 const notificationRepo = require("../notification/notification.repo");
 const vault = require("../vault/document_vault/document_vault.service");
-const { groupLines } = require("../../services/documents/templates/client-headings");
+const { priceRows } = require("../../services/documents/templates/quotation-document");
 const { signingKit, declineReasons, chosenReason, langOf } = require("./portal_signing");
 const { audit } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
@@ -153,19 +153,21 @@ async function pendingCount(c, { clientId }) {
 }
 
 /**
- * The families exactly as the PDF prints them: the QUOTATION template's own
- * record (template.service loadRecord) grouped by the template's own
- * `groupLines`, in the document's family order — the same two functions the
- * printer calls, so the page and the download cannot disagree.
+ * The prices exactly as the PDF prints them: the QUOTATION template's own
+ * record (template.service loadRecord) through the template's own `priceRows`,
+ * the function the printer calls, so the page and the download cannot disagree.
+ * A family set to Show Lines comes as its name (`kind: "family"`, no amount)
+ * and then its lines; any other family as one amount.
  */
 async function printedLines(c, quotationId, lang) {
   const template = require("../documents/template/template.service");
   const rec = await template.loadRecord(c, DOC_TYPE, quotationId);
   if (!rec) return { lines: [], totals: null };
-  const display = (rec.data.lines || []).map((l) => (l && l.tax_rate !== undefined ? { ...l, tax: l.tax_rate } : l));
-  const grouped = groupLines(display, langOf(lang), rec.data.client_headings, rec.data.family_order);
   return {
-    lines: grouped.map((g) => ({ label: g.label, amount: g.amount, vat_rate: g.tax, is_disbursement: g.is_disbursement === true })),
+    lines: priceRows(rec.data, { language: langOf(lang) }).map((r) => ({
+      kind: r.kind, label: r.label, qty: r.qty ?? null, unit_price: r.unit ?? null, amount: r.amount ?? null,
+      vat_rate: r.tax ?? null, is_disbursement: r.is_disbursement === true,
+    })),
     totals: rec.data.totals,
   };
 }

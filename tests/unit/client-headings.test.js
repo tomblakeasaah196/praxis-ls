@@ -41,7 +41,7 @@ describe("groupLines — the printed client lines", () => {
   });
 
   test("French headings and suffixes in a French document; English, never both, otherwise (LNG-01)", () => {
-    expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières: Débours");
+    expect(groupLines(DETAIL, "fr", REGISTRY)[0].label).toBe("Formalités Douanières\u00a0: Débours");
     expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).toBe(groupLines(DETAIL, "en", REGISTRY)[1].label);
     expect(groupLines(DETAIL, "bilingual", REGISTRY)[1].label).not.toContain(" / ");
   });

@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
-import { pdfOf } from "@/test/pdf-pages";
+import { pdfOf, pdfRefused } from "@/test/pdf-pages";
 
 vi.mock("@/lib/pdfjs", async () =>
   (await import("@/test/pdf-pages")).pdfjsMock(1, ["https://field.invalid/job_title", "https://example.test/elsewhere"]),
@@ -15,6 +15,7 @@ vi.mock("@/lib/pdfjs", async () =>
 
 import { ApiError } from "@/lib/api-client";
 import { DocumentPreview } from "./document-preview";
+import { PdfPages } from "./pdf-pages";
 
 const sheet = (n: number, of: number) => ({ name: `Quotation, Page ${n} of ${of}` });
 
@@ -84,5 +85,17 @@ describe("DocumentPreview", () => {
     expect(values).toHaveLength(1);
     await userEvent.click(values[0]);
     expect(onOpen).toHaveBeenCalledWith("job_title");
+  });
+});
+
+describe("a PDF that cannot be shown", () => {
+  it.each([
+    ["PasswordException", "This PDF is locked with a password. Download it to open it."],
+    ["InvalidPDFException", "This file is damaged or is not a PDF, so its pages cannot be shown."],
+    ["UnknownErrorException", "This document could not be shown."],
+  ])("says why in words a reader can act on (%s), never the reader's own error", async (error, said) => {
+    render(<PdfPages blob={pdfRefused(error)} title="Scan" />);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.queryByText(/Invalid PDF structure/)).toBeNull();
   });
 });

@@ -134,7 +134,7 @@ function groupLines(lines = [], lang = "en", registry = [], order = null) {
     .map((g) => {
       const mixed = naturesByHeading.get(g.heading.key).size > 1;
       const name = inLang(g.heading, lang);
-      const label = mixed ? `${name}: ${inLang(SUFFIX[g.nature], lang)}` : name;
+      const label = mixed ? `${name}${lang === "fr" ? "\u00a0" : ""}: ${inLang(SUFFIX[g.nature], lang)}` : name;
       const amount = round2(g.amount);
       return { label, qty: 1, unit: amount, tax: g.tax, amount, is_disbursement: g.nature === "disbursement" };
     });

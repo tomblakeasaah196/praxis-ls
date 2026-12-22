@@ -9,6 +9,12 @@
  *   2. Notes and Terms print as typed: bullets as bullets, numbers as numbers.
  *   3. No Full Proposal sections, whatever is stored.
  *   4. One language per sheet; dates day-first; no em dash a client reads.
+ *   5. One page, signed or not, in English and in French (owner, 22/12/2026):
+ *      the seven-line quotation of that day's test, with its notes, its terms
+ *      and both stamps, fits at a readable size.
+ *   6. What a client reads: the service's name and never the word for how we
+ *      book it (E2E-49); a contact who is never a private sign-in address
+ *      (E2E-48).
  */
 const registry = require("../../src/services/documents/templates/registry");
 const doc = require("../../src/services/documents/templates/quotation-document");
@@ -102,7 +108,7 @@ describe("one document: no Full Proposal", () => {
     const h = html();
     expect(h).not.toContain("Your Needs");
     expect(h).not.toContain("Two boxes a month");
-    expect(h).toContain("Pricing");
+    expect(h).toContain("Description");
     expect(h).toContain("Terms");
     expect(h).toContain("How to Accept");
   });
@@ -144,8 +150,159 @@ describe("what a client reads", () => {
   test("the sample record renders, for the Document Studio", () => {
     const t = registry.get("QUOTATION");
     const h = t.build(t.sampleData, cfg("en"), entity, null);
-    expect(h).toContain("Pricing");
+    expect(h).toContain("Unit Price");
     expect(h).toContain("<ol");
     expect(visible(h)).not.toContain("—");
+  });
+});
+
+/** The quotation of the 22/12/2026 test: seven lines, all shown, with real notes and terms. */
+const L7 = [
+  ["Air freight, 1,240 kg chargeable weight", "Fret aérien, 1 240 kg de poids taxable", "FREIGHT", 1240, 2650],
+  ["Fuel and security surcharges", "Surcharges carburant et sûreté", "FREIGHT", 1240, 310],
+  ["Terminal handling at Douala airport", "Manutention au terminal de l'aéroport de Douala", "PORT", 1, 185500],
+  ["Storage, first five days", "Magasinage, cinq premiers jours", "PORT", 5, 24000],
+  ["Import customs declaration", "Déclaration en douane à l'importation", "CUSTOMS", 1, 250000],
+  ["Customs duties and taxes, at cost", "Droits et taxes de douane, au réel", "CUSTOMS", 1, 3480000],
+  ["Delivery to the consignee's warehouse", "Livraison à l'entrepôt du destinataire", "DELIVERY", 1, 165000],
+];
+const HEADINGS = {
+  FREIGHT: ["Freight & Carrier Charges", "Fret et frais du transporteur"],
+  PORT: ["Port & Terminal Charges", "Frais portuaires et de terminal"],
+  CUSTOMS: ["Customs Formalities", "Formalités douanières"],
+  DELIVERY: ["Delivery & Transport", "Livraison et transport"],
+};
+const seven = (language, over = {}) => record({
+  title: language === "fr" ? "Fret aérien import et dédouanement, Paris à Douala" : "Air freight import and clearance, Paris to Douala",
+  party: { name: "Société Industrielle des Plantations du Littoral SA", lines: ["NIU P000000000000X", "RCCM RC/DLA/2019/B/0000", "Zone industrielle de Bassa, Douala"] },
+  lines: L7.map(([en, fr, h, qty, unit], i) => ({
+    label: language === "fr" ? fr : en, qty, unit, amount: qty * unit, tax: 19.25, tax_rate: h === "CUSTOMS" && i === 5 ? null : 19.25,
+    is_disbursement: h === "CUSTOMS" && i === 5, client_heading_code: h, client_heading_en: HEADINGS[h][0], client_heading_fr: HEADINGS[h][1], client_heading_sort: i,
+  })),
+  family_billing: { FREIGHT: "LINES", PORT: "LINES", CUSTOMS: "LINES", DELIVERY: "LINES" },
+  notes: "Prices include:\n- airport handling and the airway bill\n- one customs declaration\n- one delivery attempt in working hours\n\nNot included:\n1. storage after five days\n2. inspection fees asked by the authorities\n3. insurance, on request",
+  terms: "Duties, taxes and third party charges are invoiced at cost, on receipts.\nRates are subject to space and to the carrier's surcharges on the day of departure.\nAny change in weight, volume or route is quoted again before we ship.\nClaims are received within seven days of delivery.",
+  share_open: true,
+  ...over,
+});
+const seal = (party, signerName) => ({ party, signerName, signerRole: "Managing Director", reason: "Approved", signedAt: "22/12/2026 11:00 (UTC+01:00)", contentHash: "a".repeat(64), verifyCode: "ABCD-EFGH-JKLM", qr: "data:image/png;base64,AAAA" });
+const build = (data, language) => registry.get("QUOTATION").build(data, cfg(language), entity, null);
+const sheets = (h) => h.split('<div class="sheet"').slice(1);
+const size = (h) => Number([...h.matchAll(/--k:\s*([\d.]+)/g)].pop()[1]);
+
+describe("one page (owner, 22/12/2026)", () => {
+  const stages = { draft: {}, "signed by us": { seals: [seal("INTERNAL", "Awa Ndiaye")] }, "signed by both": { seals: [seal("INTERNAL", "Awa Ndiaye"), seal("CLIENT", "Marie Nguema")] } };
+  const cases = ["en", "fr"].flatMap((language) => Object.keys(stages).map((stage) => [language, stage]));
+  test.each(cases)("seven lines, notes and terms, %s, %s", (language, stage) => {
+    const h = build(seven(language, stages[stage]), language);
+    expect(sheets(h)).toHaveLength(1);
+    expect(h).toContain("Page 1 / 1");
+    // Readable: never under the approved payslip's own size.
+    expect(size(h)).toBeGreaterThanOrEqual(0.7);
+  });
+
+  test("each party's seal stands in its own box, and a box still to sign says what to write", () => {
+    const h = build(seven("en", stages["signed by us"]), "en");
+    const strip = h.slice(h.lastIndexOf('<div class="strip">'));
+    const [ours, theirs] = strip.split('<div class="sb"').slice(1);
+    expect(ours).toContain("For Smart Logistics SARL");
+    expect(ours).toContain("Awa NDIAYE");
+    expect(theirs).toContain("For Société Industrielle des Plantations du Littoral SA");
+    expect(theirs).toContain("Name, signature, date and stamp");
+    expect(theirs).not.toContain("Awa NDIAYE");
+  });
+
+  test("a truly long one continues on clean pages, the total with its last rows", () => {
+    const lines = Array.from({ length: 70 }, (_, i) => ({ ...seven("en").lines[i % 7], label: `Charge ${i + 1}` }));
+    const pages = sheets(build(seven("en", { lines }), "en"));
+    expect(pages.length).toBeGreaterThan(1);
+    const withTotal = pages.find((p) => p.includes('class="s-sum"'));
+    expect((withTotal.match(/Charge \d+</g) || []).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("the reading order and the figures", () => {
+  test("prices, totals, notes, terms, how to accept, signatures (E2E-12)", () => {
+    const h = build(seven("en"), "en");
+    const order = ["Unit Price", 'class="s-sum"', "Prices include:", "Claims are received", "How to Accept", 'class="strip"'].map((x) => h.indexOf(x));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  test("the currency is in the headings and on the total, never on every line", () => {
+    const text = visible(build(seven("en"), "en"));
+    // Unit price, amount, total, and the amount in words.
+    expect((text.match(/\bXAF\b|\bFCFA\b/g) || []).length).toBeLessThanOrEqual(4);
+    expect(text).toMatch(/3\D?286\D?000/);
+  });
+
+  test("quantity and unit price have columns only when a family shows its lines", () => {
+    expect(html()).not.toContain("Unit Price");
+    expect(html({ family_billing: { FREIGHT: "LINES" } })).toContain("Unit Price");
+  });
+});
+
+describe("the names a client reads (E2E-49)", () => {
+  const dictionary = { dictionary_label_en: "Air Freight (Client Account)", dictionary_label_fr: "Fret Aérien (Pour Compte Client)" };
+  const named = (label, extra = {}) => record({ lines: [{ ...record().lines[0], label, ...extra }], family_billing: { FREIGHT: "LINES" } });
+  const name = (data, language) => doc.priceRows(data, cfg(language)).find((r) => r.kind === "line").label;
+
+  test("never the word for how we book the charge", () => {
+    expect(name(named("Air Freight (Client Account)", dictionary), "en")).toBe("Air Freight");
+    expect(name(named("Gate-Pass Fee — Client Account"), "en")).toBe("Gate-Pass Fee");
+  });
+
+  test("the dictionary's name follows the document's language, whichever one the line was saved with", () => {
+    expect(name(named("Air Freight (Client Account)", dictionary), "fr")).toBe("Fret Aérien");
+    expect(name(named("Fret Aérien (Pour Compte Client)", dictionary), "en")).toBe("Air Freight");
+  });
+
+  test("a name typed for this client prints as typed, in either language", () => {
+    expect(name(named("Paris to Douala, direct flight", dictionary), "fr")).toBe("Paris to Douala, direct flight");
+  });
+});
+
+describe("who the client is told to call (E2E-48)", () => {
+  const document = require("../../src/modules/commercial/quotation/quotation.document");
+  const asked = [];
+  const db = ({ company = {}, person = null }) => ({
+    query: async (sql, params) => {
+      asked.push(sql);
+      if (/current_schema/.test(sql)) return { rows: [{ current_schema: "live", schema: "live" }] };
+      if (/FROM \(SELECT 1\) one/.test(sql)) return { rows: [company] };
+      if (/app_user u/.test(sql)) return { rows: person ? [person] : [] };
+      return { rows: [], params };
+    },
+  });
+  const q = { quotation_id: "q1", entity_id: "e1", quote_request_id: "r1", lead_id: "l1", sent_by: "u1" };
+  const company = { user_id: "u1", company_name: "Demo Freight SARL", company_email: "contact@demo-freight.test", company_phone: "+237 600 000 001" };
+
+  test("the person, on their work address and phone", async () => {
+    const out = await document.contact(db({ company, person: { name: "Paul Ekambi", email: "paul@demo-freight.test", phone: "+237 600 000 002" } }), q);
+    expect(out).toEqual({ name: "Paul Ekambi", email: "paul@demo-freight.test", phone: "+237 600 000 002" });
+  });
+
+  test("what the person does not have, the company answers for; the sign-in address is never read", async () => {
+    asked.length = 0;
+    const out = await document.contact(db({ company, person: { name: "Paul Ekambi", email: null, phone: null } }), q);
+    expect(out).toEqual({ name: "Paul Ekambi", email: "contact@demo-freight.test", phone: "+237 600 000 001" });
+    expect(asked.join("\n")).not.toMatch(/\bu\.(email|phone|whatsapp)/i);
+  });
+
+  test("nobody at all: the company; nothing at all: no contact block", async () => {
+    expect(await document.contact(db({ company: { ...company, user_id: null } }), q)).toEqual({ name: "Demo Freight SARL", email: "contact@demo-freight.test", phone: "+237 600 000 001" });
+    expect(await document.contact(db({ company: {} }), q)).toBeNull();
+  });
+});
+
+describe("a quotation prints in its own language, whoever asks (LNG-01)", () => {
+  const template = require("../../src/modules/documents/template/template.service");
+  const nothingSaved = { query: async () => ({ rows: [] }) };
+  test.each([
+    ["FR", "en", "fr"],
+    ["EN", "fr", "en"],
+    ["FR", null, "fr"],
+  ])("saved in %s, asked in %s: %s", async (language, asked, prints) => {
+    expect(await template.documentLanguage(nothingSaved, "QUOTATION", { entity_id: null, data: { language } }, asked)).toBe(prints);
   });
 });

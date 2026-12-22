@@ -967,12 +967,23 @@ export type QuotationCard = {
   request: { quote_request_id: string; public_ref: string | null } | null;
   dossier_ref: string | null;
 };
+/** A family as one amount ("group"), or its name ("family") and then its lines ("line"). */
+export type QuotationLine = {
+  kind: "family" | "line" | "group";
+  label: string;
+  qty: number | null;
+  unit_price: number | null;
+  /** Null on a family's name: its lines carry the amounts. */
+  amount: number | null;
+  vat_rate: number | null;
+  is_disbursement: boolean;
+};
 export type QuotationDetail = {
   quotation: QuotationCard & {
     payment_terms_days: number | null;
     totals: { ht: number; vat: number; ttc: number };
-    /** The families exactly as the PDF prints them. */
-    lines: { label: string; amount: number; vat_rate: number | null; is_disbursement: boolean }[];
+    /** The price table's rows exactly as the PDF prints them. */
+    lines: QuotationLine[];
     decline_reason: string | null;
     answered_at: string | null;
   };
