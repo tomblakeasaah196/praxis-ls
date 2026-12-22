@@ -87,4 +87,25 @@ function toText(md) {
     .join("\n\n");
 }
 
-module.exports = { toHtml, toText, inline, blocks, esc };
+/**
+ * The blank lines the grammar asks for, put into a text that lacks them.
+ *
+ * A procedure drafted by AI runs a sentence straight into its list. The blocks
+ * above are split on blank lines, so that list printed as one paragraph of
+ * lines. No word moves. The editor does the same on its side
+ * (`client/src/lib/plain-md.ts`).
+ */
+function spaced(md) {
+  const kindOf = (l) => (!l.trim() ? "blank" : BULLET.test(l.trim()) ? "ul" : ORDERED.test(l.trim()) ? "ol" : "text");
+  const out = [];
+  let prev = "blank";
+  for (const line of String(md ?? "").replace(/\r\n/g, "\n").split("\n")) {
+    const kind = kindOf(line);
+    if (kind !== "blank" && prev !== "blank" && kind !== prev) out.push("");
+    out.push(line);
+    prev = kind;
+  }
+  return out.join("\n");
+}
+
+module.exports = { spaced, toHtml, toText, inline, blocks, esc };

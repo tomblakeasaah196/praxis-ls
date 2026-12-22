@@ -32,7 +32,8 @@ const LIST_SELECT = `
   SELECT a.applicant_id, a.vacancy_id, a.full_name, a.email, a.phone, a.status,
          a.address, a.skills, a.experience_years, a.expected_salary, a.source,
          a.applied_at, a.created_at, a.ai_score, a.ai_provisional, a.rating,
-         a.cv_vault_id, a.portfolio_url, a.employee_id,
+         a.cv_vault_id, a.portfolio_url,
+         (SELECT e.employee_id FROM employee e WHERE e.employee_id = a.employee_id) AS employee_id,
          v.title AS vacancy_title, v.status AS vacancy_status,
          v.salary_currency AS vacancy_currency, v.department AS vacancy_department,
          (SELECT count(*)::int FROM job_applicant o

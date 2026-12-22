@@ -164,7 +164,6 @@ const NOTIFIABLE = {
     },
     link: ({ payload }) => (payload && payload.applicant_id ? `/hr/candidates/${payload.applicant_id}` : null),
   },
-  //
   // Both name the person in the TITLE (22/12/2026): several "Leave request
   // decided" in a row said nothing about whose, on a phone banner least of all.
   "leave_allowance.decided": {

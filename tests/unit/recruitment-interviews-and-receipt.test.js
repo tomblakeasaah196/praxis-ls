@@ -11,6 +11,9 @@ jest.mock("../../src/services/email.service", () => ({ send: (...a) => mockSend(
 const mockEnqueue = jest.fn();
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: (...a) => mockEnqueue(...a) }));
 
+const mockReceiptJob = jest.fn();
+jest.mock("../../src/jobs/handlers/application-receipt", () => (...a) => mockReceiptJob(...a));
+
 const service = require("../../src/modules/hr/candidate/candidate.service");
 const repo = require("../../src/modules/hr/candidate/candidate.repo");
 const receipt = require("../../src/modules/hr/candidate/candidate.receipt");
@@ -56,7 +59,7 @@ const interview = (over = {}) => ({
 let current;
 beforeEach(() => {
   jest.restoreAllMocks();
-  for (const m of [mockNotify, mockSend, mockEnqueue]) m.mockReset();
+  for (const m of [mockNotify, mockSend, mockEnqueue, mockReceiptJob]) m.mockReset();
   mockNotify.mockResolvedValue({ notification_id: "n" });
   current = interview();
   jest.spyOn(repo, "get").mockResolvedValue(applicant());
@@ -249,6 +252,17 @@ describe("the automatic receipt (HIR-43)", () => {
     mockEnqueue.mockClear();
     await apply("sandbox", { language: "en" });
     expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("when the queue is down it is sent from here, and a failure there stops nothing", async () => {
+    mockEnqueue.mockRejectedValue(new Error("Redis is down"));
+    // Thrown straight away, not a rejected promise: out of setImmediate that
+    // used to take the whole server with it.
+    mockReceiptJob.mockImplementation(() => { throw new Error("no mail server"); });
+    const { out } = await apply("live", { language: "fr" });
+    expect(out.received).toBe(true);
+    await new Promise((done) => { setImmediate(() => setImmediate(done)); });
+    expect(mockReceiptJob).toHaveBeenCalledWith({ data: expect.objectContaining({ applicantId: A }) });
   });
 
   it("an older page sends no language, and the browser's decides", async () => {

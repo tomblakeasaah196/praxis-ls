@@ -21,7 +21,9 @@
 --
 -- job_applicant.applied_language
 --   The language of the careers page the application was sent from: 'en' or
---   'fr'. NULL for a candidate added by staff or before this change.
+--   'fr'. NULL for a candidate added by staff or before this change. The rule is
+--   careers.validator's, not a CHECK: no constraint may be added to an existing
+--   table above 13791 (tests/unit/migration-constraint-ordering.test.js).
 --
 -- ── VERIFY ──────────────────────────────────────────────────────────────────
 -- SELECT source, count(*), count(acknowledged_at) FROM job_applicant GROUP BY 1;
@@ -30,15 +32,6 @@
 ALTER TABLE job_applicant
   ADD COLUMN IF NOT EXISTS applied_language text,
   ADD COLUMN IF NOT EXISTS acknowledged_at timestamptz;
-
--- Dropped and made again, so a second run meets the same end. Unqualified: it
--- acts on the schema being migrated, never on its twin.
-DO $$
-BEGIN
-  ALTER TABLE job_applicant DROP CONSTRAINT IF EXISTS ck_job_applicant_language;
-  ALTER TABLE job_applicant ADD CONSTRAINT ck_job_applicant_language
-    CHECK (applied_language IS NULL OR applied_language IN ('en', 'fr'));
-END $$;
 
 COMMENT ON COLUMN job_applicant.acknowledged_at IS
   'When the automatic "We received your application" email left (15662). NULL: not sent.';
@@ -70,5 +63,4 @@ ON CONFLICT (send_point_key) DO NOTHING;
 -- DOWN:
 -- DELETE FROM mail_send_point WHERE send_point_key = 'recruitment.received';
 -- ALTER TABLE talent_pool DROP COLUMN IF EXISTS is_active;
--- ALTER TABLE job_applicant DROP CONSTRAINT IF EXISTS ck_job_applicant_language;
 -- ALTER TABLE job_applicant DROP COLUMN IF EXISTS acknowledged_at, DROP COLUMN IF EXISTS applied_language;

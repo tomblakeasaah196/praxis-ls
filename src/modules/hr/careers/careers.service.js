@@ -201,10 +201,14 @@ async function queueReceipt(req, applicantId) {
     await enqueue("application-receipt", "deliver", data, { jobId: `application-receipt-${applicantId}` });
   } catch (err) {
     logger.warn({ err: { message: err && err.message } }, "[careers] could not queue the application receipt; sending in-process");
-    setImmediate(() => {
-      const handler = require("../../../jobs/handlers/application-receipt");
-      handler({ data }).catch((e) =>
-        logger.error({ err: { message: e && e.message } }, "[careers] application receipt failed in-process"));
+    // Nothing awaits this, so whatever goes wrong inside ends here: a throw out
+    // of setImmediate stops the whole server.
+    setImmediate(async () => {
+      try {
+        await require("../../../jobs/handlers/application-receipt")({ data });
+      } catch (e) {
+        logger.error({ err: { message: e && e.message } }, "[careers] application receipt failed in-process");
+      }
     });
   }
 }

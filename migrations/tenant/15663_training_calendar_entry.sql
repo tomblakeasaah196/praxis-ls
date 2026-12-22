@@ -11,15 +11,16 @@
 -- the people booked and the trainer; this column is which one, so moving or
 -- cancelling the session moves or removes the entry everybody sees.
 --
--- ON DELETE SET NULL: an entry purged from the calendar must not take the
--- training record with it.
+-- A plain column, with no foreign key: no constraint may be added to an existing
+-- table above 13791 (tests/unit/migration-constraint-ordering.test.js). Entries
+-- are only ever switched off, never removed, so the link cannot dangle.
 --
 -- ── VERIFY ──────────────────────────────────────────────────────────────────
 -- SELECT status, count(*), count(calendar_event_id) FROM training GROUP BY 1;
 -- ============================================================================
 
 ALTER TABLE training
-  ADD COLUMN IF NOT EXISTS calendar_event_id uuid REFERENCES calendar_event(calendar_event_id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS calendar_event_id uuid;
 
 CREATE INDEX IF NOT EXISTS ix_training_calendar_event ON training(calendar_event_id) WHERE calendar_event_id IS NOT NULL;
 

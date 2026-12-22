@@ -21,23 +21,17 @@
 -- SELECT count(*) FROM sop_document WHERE pdf_rendered_at < text_changed_at;
 -- ============================================================================
 
--- Dropped and made again, so a second run meets the same end. Unqualified: it
--- acts on the schema being migrated, never on its twin.
-DO $$
-BEGIN
-  ALTER TABLE onboarding_checklist DROP CONSTRAINT IF EXISTS onboarding_checklist_status_check;
-  ALTER TABLE onboarding_checklist DROP CONSTRAINT IF EXISTS ck_onboarding_checklist_status;
-  ALTER TABLE onboarding_checklist ADD CONSTRAINT ck_onboarding_checklist_status
-    CHECK (status IN ('OPEN', 'COMPLETED', 'CANCELLED'));
-END $$;
+-- DROPPED, not replaced: 0360's CHECK allowed only OPEN and COMPLETED, and no
+-- constraint may be added to an existing table above 13791 (see
+-- tests/unit/migration-constraint-ordering.test.js). The states are now
+-- onboarding.service's to keep: it is the only writer of the column, and no
+-- request can name a state.
+ALTER TABLE onboarding_checklist DROP CONSTRAINT IF EXISTS onboarding_checklist_status_check;
 
 ALTER TABLE onboarding_checklist
   ADD COLUMN IF NOT EXISTS cancelled_at  timestamptz,
-  ADD COLUMN IF NOT EXISTS cancelled_by  uuid REFERENCES app_user(user_id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS cancelled_by  uuid,
   ADD COLUMN IF NOT EXISTS cancel_reason text;
-
-CREATE INDEX IF NOT EXISTS ix_onboarding_checklist_cancelled_by
-  ON onboarding_checklist(cancelled_by) WHERE cancelled_by IS NOT NULL;
 
 ALTER TABLE sop_document ADD COLUMN IF NOT EXISTS text_changed_at timestamptz;
 
@@ -46,9 +40,7 @@ COMMENT ON COLUMN sop_document.text_changed_at IS
 
 -- DOWN:
 -- ALTER TABLE sop_document DROP COLUMN IF EXISTS text_changed_at;
--- DROP INDEX IF EXISTS ix_onboarding_checklist_cancelled_by;
 -- ALTER TABLE onboarding_checklist
 --   DROP COLUMN IF EXISTS cancel_reason, DROP COLUMN IF EXISTS cancelled_by, DROP COLUMN IF EXISTS cancelled_at;
 -- UPDATE onboarding_checklist SET status = 'COMPLETED' WHERE status = 'CANCELLED';
--- ALTER TABLE onboarding_checklist DROP CONSTRAINT IF EXISTS ck_onboarding_checklist_status;
 -- ALTER TABLE onboarding_checklist ADD CONSTRAINT onboarding_checklist_status_check CHECK (status IN ('OPEN','COMPLETED'));

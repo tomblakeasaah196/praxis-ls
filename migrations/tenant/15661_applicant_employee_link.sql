@@ -17,15 +17,16 @@
 -- first. It removes no employee: which of two records is the right one is for a
 -- person to decide.
 --
--- ON DELETE SET NULL: deleting an employee record must not delete, or be
--- refused by, an application.
+-- A plain column, with no foreign key: no constraint may be added to an existing
+-- table above 13791 (tests/unit/migration-constraint-ordering.test.js). The
+-- readers look the employee up, so a record deleted since reads as no record.
 --
 -- ── VERIFY ──────────────────────────────────────────────────────────────────
 -- SELECT count(*) FROM job_applicant WHERE status = 'HIRED' AND employee_id IS NULL;
 -- ============================================================================
 
 ALTER TABLE job_applicant
-  ADD COLUMN IF NOT EXISTS employee_id uuid REFERENCES employee(employee_id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS employee_id uuid;
 
 CREATE INDEX IF NOT EXISTS ix_job_applicant_employee
   ON job_applicant (employee_id) WHERE employee_id IS NOT NULL;
