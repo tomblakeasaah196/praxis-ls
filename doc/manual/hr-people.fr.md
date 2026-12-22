@@ -158,7 +158,7 @@ statut se change avec les boutons de la fiche, pas ici.
    | **In CNPS base** (« Dans l'assiette CNPS ») | Compte pour les cotisations CNPS |
    | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
 
-4. Appuyez sur **Add Allowance**. Elle compte dès la prochaine paie.
+4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Elle compte dès la prochaine paie.
 5. Pour en arrêter une, appuyez sur **Remove** (« Supprimer ») sur sa ligne, puis sur **Remove Allowance**.
    Les bulletins passés ne changent pas.
 
@@ -424,7 +424,7 @@ Un contrat peut être préparé, envoyé et signé avant le premier jour de la p
    **Restore Standard** (« Rétablir le standard ») pour annuler vos changements.
 5. Le document à droite est celui qui sera imprimé. **Open PDF** (« Ouvrir le PDF ») l'ouvre seul.
 
-Une clause marquée **Statutory** suit le Code du travail. Praxis vous avertit quand vous en modifiez une.
+Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du travail. Praxis vous avertit quand vous en modifiez une.
 
 ### L'émettre, le signer et le classer {#people-contract-sign needs="MOD-12 edit"}
 

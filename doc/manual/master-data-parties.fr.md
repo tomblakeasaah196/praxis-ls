@@ -162,7 +162,7 @@ argent, ses documents et ses interlocuteurs, et ses affaires en cours avec vous.
 | L'enveloppe | Rédige un e-mail à son intention, quand il a une adresse e-mail |
 | **Edit** (« Modifier ») | Ouvre le formulaire de ses informations |
 | Le ⋮ (**Client Actions** (« Actions sur le client ») ou **Supplier Actions** (« Actions sur le fournisseur »)) | Tout ce que vous pouvez faire d'autre sur cette fiche ([Les actions sur un client ou un fournisseur](#mdp-lifecycle)) |
-| Les chiffres | Pour un client : **Outstanding** (« Impayé »), **Overdue** (« En retard »), **Credit Available** (« Crédit disponible »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
+| Les chiffres | Pour un client : **Outstanding** (« Reste dû »), **Overdue** (« En retard »), **Credit Available** (« Crédit disponible »), **YTD Revenue** (« Chiffre d'affaires de l'année ») et **Files in Progress** (« Dossiers en cours »). Pour un fournisseur : **Payables** (« Dettes fournisseurs »), **Overdue**, **YTD Spend** (« Dépenses de l'année ») et **Open POs** (« Bons de commande ouverts ») |
 
 Sous les chiffres se trouvent ses onglets. Un nombre à côté d'un onglet indique combien d'éléments il
 contient.

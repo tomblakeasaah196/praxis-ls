@@ -11,7 +11,7 @@
  * Maps named `…_LABEL` carry chrome (rule six): Title Case in English, and the
  * French in i18n-dict stays sentence case.
  */
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { enumLabel } from "@/lib/format";
 
 const TERRITORY_LABEL: Record<string, string> = {
@@ -101,7 +101,8 @@ const pick = (map: Record<string, string>, v?: string | null): string => {
 };
 
 export const territoryLabel = (v?: string | null) => pick(TERRITORY_LABEL, v);
-export const fileStatusLabel = (v?: string | null) => pick(FILE_STATUS_LABEL, v);
+/** "Open" here says where the file is, not what a button does. */
+export const fileStatusLabel = (v?: string | null) => (v === "OPEN" ? trc("Open", "state") : pick(FILE_STATUS_LABEL, v));
 export const dictionaryCategoryLabel = (v?: string | null) => pick(DICTIONARY_CATEGORY_LABEL, v);
 export const fieldTypeLabel = (v?: string | null) => pick(FIELD_TYPE_LABEL, v);
 export const facetRoleLabel = (v?: string | null) => pick(FACET_ROLE_LABEL, v);

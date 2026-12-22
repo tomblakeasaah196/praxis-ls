@@ -43,6 +43,7 @@ La page s'ouvre sur **Today** (« Aujourd'hui ») : qui a pointé, qui n'a pas p
 | **Held for Approval** (« En attente d'approbation ») | Les pointages qui attendent un oui ou un non. Le tableau n'est là que s'il y en a un |
 | **Clock-ins** (« Pointages ») | Une ligne par service : les heures, le lieu et l'appareil |
 | **Not In Yet** (« Pas encore arrivés ») | Les personnes attendues aujourd'hui qui n'ont pas pointé. Pour une journée terminée, on lit **Absent** |
+| **Clock-In Rules** (« Règles de pointage ») | Ce que devient un pointage fait loin de tous les sites, ou depuis un nouvel appareil |
 | **Worksites** (« Sites de travail ») | Les endroits où un pointage compte comme fait sur site |
 | **Registered Devices** (« Appareils enregistrés ») | Les téléphones et les ordinateurs depuis lesquels on pointe |
 
@@ -85,7 +86,8 @@ pointage](#ws-my-hr-clock-reminders)).
 
 Un pointage fait depuis un appareil bloqué est toujours mis en attente. Celui dont l'heure ne peut pas être
 juste aussi, par exemple quand un téléphone l'envoie plus d'un jour après. Votre entreprise peut aussi faire
-mettre en attente les pointages faits loin d'un site, ou depuis un appareil que personne n'a approuvé.
+mettre en attente les pointages faits loin de tous les sites, ou depuis un appareil que personne n'a
+approuvé ([Règles de pointage](#time-clock-rules)).
 
 1. Ouvrez [People & HR · Attendance](/hr/attendance).
 2. Dans **Held for Approval**, lisez pourquoi il attend et où était la personne.
@@ -109,6 +111,25 @@ Pour quelqu'un qui a oublié de pointer son départ, ou qui l'a pointé par erre
 
 Pour dire que quelqu'un qui n'a jamais pointé était bien au travail, [modifiez la
 journée](#time-day-change).
+
+### Choisir ce que devient un pointage inhabituel {#time-clock-rules needs="MOD-14 approve"}
+
+1. Dans **Clock-In Rules** (« Règles de pointage »), ouvrez **Clock-In Away From Every Worksite** (« Pointage
+   loin de tous les sites ») ou **Clock-In From a New Device** (« Pointage depuis un nouvel appareil »).
+2. Choisissez ce qui se passe désormais :
+
+   | Choix | Ce qu'il fait |
+   |---|---|
+   | **Count It** (« Le compter ») | Le pointage compte comme les autres |
+   | **Count It and Flag It** (« Le compter et le signaler ») | Il compte, et le registre montre ce qui était inhabituel |
+   | **Hold It for Approval** (« Le mettre en attente ») | Il attend dans **Held for Approval**, et compte dès qu'un responsable l'approuve |
+
+3. Si vous avez choisi de les mettre en attente, lisez la question et appuyez sur **Hold Them** (« Les mettre
+   en attente »).
+
+Une nouvelle entreprise compte et signale un pointage fait loin de tous les sites, et compte celui d'un nouvel
+appareil. Approuvez les appareils que vous connaissez avant de mettre les nouveaux en attente : sinon, tout
+le monde attend le premier matin.
 
 ### Ajouter un site {#time-worksite needs="MOD-14 edit"}
 

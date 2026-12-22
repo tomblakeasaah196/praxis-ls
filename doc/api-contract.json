@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2318,
+  "route_count": 2320,
   "tiers": {
     "public": 112,
     "self-scoped": 207,
     "pick-list": 15,
-    "gated": 1984
+    "gated": 1986
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1703,6 +1703,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/attendance/charges": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/attendance/clock-rules": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13466,6 +13472,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/attendance/charges": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/attendance/clock-rules": {
       "auth": true,
       "rbac": true,
       "validated": false,

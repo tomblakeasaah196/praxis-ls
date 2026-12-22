@@ -56,7 +56,7 @@ Une paie passe par ces étapes, affichées en haut de sa page :
 | **Open** | Le mois existe et rien n'est calculé | Calculez-la |
 | **Computed** (« Calculée ») | Chacun a un bulletin. Elle peut être recalculée autant de fois que vous voulez | Vérifiez-la, puis soumettez-la |
 | **Submitted** (« Soumise ») | Elle attend l'approbation. Les montants sont figés | Approuvez ou rejetez |
-| **Approved** (« Approuvé ») | Les montants sont acceptés | Validez-la |
+| **Approved** (« Approuvée ») | Les montants sont acceptés | Validez-la |
 | **Validated** (« Validée ») | Elle est comptabilisée, les bulletins sont scellés et chacun voit le sien dans Mes RH | Demandez aux Finances de payer |
 | **Paid** (« Payé ») | L'argent est parti | Envoyez les bulletins |
 | **Rejected** (« Rejeté ») | Elle a été refusée. Rien n'a été comptabilisé | Relancez le mois |
@@ -239,7 +239,7 @@ Ce que vous pouvez faire dépend d'une question : quelqu'un a-t-il déjà été 
 | Où elle en est | Que faire |
 |---|---|
 | **Open** ou **Computed** (« Calculée ») | Corrigez le salaire, la présence ou la retenue, puis appuyez sur **Recompute** (« Recalculer ») |
-| **Submitted** (« Soumise ») ou **Approved** (« Approuvé ») | Rejetez-la, corrigez, et relancez le mois |
+| **Submitted** (« Soumise ») ou **Approved** (« Approuvée ») | Rejetez-la, corrigez, et relancez le mois |
 | **Validated** (« Validée »), rien de payé | [Annulez-la et refaites-la](#pay-cancel) |
 | **Paid** (« Payé ») | [Corrigez le prochain bulletin de la personne](#pay-correct). Un bulletin payé ne change jamais |
 
@@ -290,7 +290,7 @@ employés envoient depuis Mes RH sont en haut.
 | Élément | Ce qu'il montre |
 |---|---|
 | **Advance Requests** (« Demandes d'avance ») | Ce que des collègues ont demandé. **To Decide** (« À décider ») vous attend. **Not Signed Yet** (« Pas encore signée ») les attend, eux |
-| **Outstanding** (« Impayé ») | Tout ce qui reste dû |
+| **Outstanding** (« Reste dû ») | Tout ce qui reste dû |
 | **Next Payroll Takes** (« Prélevé à la prochaine paie ») | Ce que la prochaine paie reprend |
 | **Not Paid Out** (« Non versée ») | Les avances acceptées dont la personne n'a pas reçu l'argent |
 | **On Hold** (« En pause ») | Les retenues suspendues |
@@ -409,7 +409,7 @@ Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 |---|---|
 | **Open** | Chaque personne de la campagne se note. Les RH peuvent encore modifier les KPI de chacun |
 | **Scoring** (« Notation ») | Les autoévaluations sont verrouillées. Les notes sont saisies et chaque évaluation est soumise |
-| **Released** (« Libéré ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
+| **Released** (« Publié ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
 | **Closed** (« Clôturé ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
 
 Dans une entreprise qui démarre, seules les Ressources humaines notent. Pour que les responsables notent
@@ -573,8 +573,8 @@ deux types :
 
 | Type | Ce qu'il contient | Comment il est noté |
 |---|---|---|
-| **Number** | Un **Target** (« Objectif ») et son **Unit** (« Unité ») : **%**, **Minutes**, **Hours** (« Heures »), **Days** (« Jours »), **Count** (« Nombre de fois »), **XAF** ou **EUR**. Il se lit *Target 1 hour* ou *Target 80 %* | À la main, ou d'après les données quand **Scored From** en désigne une |
-| **Words** (« Textes ») | **What Good Looks Like** (« Ce qui est attendu »), par exemple *Keeps clients informed of every delay* | À la main, sur la même échelle |
+| **Number** (« Nombre ») | Un **Target** (« Objectif ») et son **Unit** (« Unité ») : **%**, **Minutes**, **Hours** (« Heures »), **Days** (« Jours »), **Count** (« Nombre de fois »), **XAF** ou **EUR**. Il se lit *Target 1 hour* ou *Target 80 %* | À la main, ou d'après les données quand **Scored From** en désigne une |
+| **Words** (« Texte ») | **What Good Looks Like** (« Ce qui est attendu »), par exemple *Keeps clients informed of every delay* | À la main, sur la même échelle |
 
 **Scored From** (« Noté d'après ») dit qui donne le premier chiffre :
 

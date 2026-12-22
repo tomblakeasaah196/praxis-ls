@@ -26,6 +26,12 @@ module.exports = {
       permission: { module: "MOD-14", action: "view" },
       describe: "Say whether this company charges for lateness and absence (the company-wide switch, off by default) and how many lateness or absence house rules are switched on behind it.",
     },
+    {
+      key: "get_clock_in_rules",
+      service: (c) => service.clockRules(c),
+      permission: { module: "MOD-14", action: "view" },
+      describe: "Say what happens to a clock-in away from every worksite (`away`) and to one from a device nobody has approved (`device`): off = it counts, warn = it counts and is flagged, block = it is held until a manager approves it.",
+    },
   ],
 
   writes: [
@@ -36,6 +42,14 @@ module.exports = {
       permission: { module: "MOD-14", action: "approve" },
       confirm: true,
       describe: "Switch lateness and absence charges on or off for the whole company. Off, days still read Late or Absent but cost nothing; days already charged stay as they are and the house rules are kept.",
+    },
+    {
+      key: "set_clock_in_rules",
+      service: (c, p, actor) => service.setClockRules(c, { away: p.away, device: p.device, actor }),
+      schema: validator.schemas.clockRules,
+      permission: { module: "MOD-14", action: "approve" },
+      confirm: true,
+      describe: "Choose what happens to a clock-in away from every worksite (`away`) or from a device nobody has approved (`device`), for the whole company: off = it counts, warn = it counts and is flagged, block = it is held until a manager approves it. Clock-ins already made stay as they are.",
     },
     {
       key: "create_attendance",

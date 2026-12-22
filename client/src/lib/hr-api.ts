@@ -227,6 +227,13 @@ export type AttendanceCharges = { enabled: boolean; active_rules: number };
 export const attendanceCharges = () => tenant<AttendanceCharges>("/attendance/charges");
 export const setAttendanceCharges = (enabled: boolean) =>
   tenant<AttendanceCharges>("/attendance/charges", { method: "PUT", body: { enabled } });
+/** Counted, counted and flagged, or held for a manager. */
+export type ClockRule = "off" | "warn" | "block";
+/** What happens to a clock-in away from every worksite, and to one from a device nobody has approved. */
+export type ClockRules = { away: ClockRule; device: ClockRule };
+export const clockRules = () => tenant<ClockRules>("/attendance/clock-rules");
+export const setClockRules = (rules: Partial<ClockRules>) =>
+  tenant<ClockRules>("/attendance/clock-rules", { method: "PUT", body: rules });
 /** Take back a clock-out made in the last two minutes. */
 export const undoClockOut = () =>
   tenant<AttendanceRow>("/attendance/undo-clock-out", { method: "POST", body: {} });

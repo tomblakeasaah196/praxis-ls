@@ -7,7 +7,7 @@
  * components and fast refresh keeps working on it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { currentLocale, tr, tv } from "@/lib/i18n";
+import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { ApiError } from "@/lib/api-client";
 import { addMonths, monthYear } from "@/lib/months";
 import { errMsg } from "@/lib/use-resource";
@@ -62,6 +62,8 @@ export const RUN_STATUS_LABEL: Record<string, string> = {
   DISBURSED: "Paid",
   REJECTED: "Rejected",
 };
+/** A payroll's status. "Open" and "Approved" mean something else on a button and on a request, so they are asked for by context. */
+export const runStatus = (code: string): string => trc(RUN_STATUS_LABEL[code] || code, "run");
 
 /** A run that still needs somebody: everything but Paid and Rejected. */
 export const UNFINISHED = new Set(["OPEN", "COMPUTED", "SUBMITTED", "APPROVED", "VALIDATED"]);

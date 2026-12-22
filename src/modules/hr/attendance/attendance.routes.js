@@ -51,6 +51,11 @@ router.post("/reminder/snooze", validator.snoozeReminder, controller.snoozeRemin
 // authority as waiving a day.
 router.get("/charges", view, controller.charges);
 router.put("/charges", requirePermission(M, "approve"), validator.chargesSwitch, controller.setCharges);
+// Whether a clock-in away from a worksite, or from a device nobody approved, is
+// counted, flagged or held. A held one is not paid until somebody decides, so
+// choosing is `approve`, the same authority as deciding.
+router.get("/clock-rules", view, controller.clockRules);
+router.put("/clock-rules", requirePermission(M, "approve"), validator.clockRules, controller.setClockRules);
 router.post("/clock-in", validator.clockIn, controller.clockIn);
 router.post("/clock-out", validator.clockOut, controller.clockOut);
 // A location reading that arrived after its punch (14403): the service only

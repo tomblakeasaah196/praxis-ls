@@ -297,12 +297,16 @@ const snoozeReminder = z.object({ minutes: z.union([z.literal(30), z.literal(60)
 
 /** The company-wide switch for lateness and absence charges. */
 const chargesSwitch = z.object({ enabled: z.boolean() }).strict();
+/** off = count it · warn = count it and flag it · block = hold it for a manager. Either rule, or both. */
+const clockRule = z.enum(["off", "warn", "block"]);
+const clockRules = z.object({ away: clockRule.optional(), device: clockRule.optional() }).strict()
+  .refine((b) => b.away !== undefined || b.device !== undefined, { message: "Choose a rule", path: ["away"] });
 
 const update = create.partial();
 const workSiteUpdate = workSite.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ attendance_id: z.string().guid() });
-const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, reopen, snoozeReminder, chargesSwitch, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
+const schemas = { create, update, clockIn, clockOut, attachFix, reviewDecision, noBody, reopen, snoozeReminder, chargesSwitch, clockRules, workSite, workSiteUpdate, placeSearch, deviceRegister, deviceUpdate, deviceRename, dayWindow, analyticsWindow, exportWindow, punchWindow, mapWindow, weeklyRun, justify, reconcileRun, correctDay, aiUpdate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -330,6 +334,7 @@ module.exports = {
   reopen: mw("reopen"),
   snoozeReminder: mw("snoozeReminder"),
   chargesSwitch: mw("chargesSwitch"),
+  clockRules: mw("clockRules"),
   workSite: mw("workSite"),
   workSiteUpdate: mw("workSiteUpdate"),
   placeSearch: qmw("placeSearch"),

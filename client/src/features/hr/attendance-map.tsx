@@ -121,7 +121,7 @@ function MapFooter({
       )}
       {!tiles && (
         <span className="micro normal-case text-muted-foreground">
-          {tr("Street map off: add the Geoapify key in the platform console.")}
+          {tr("The street map is not switched on. Ask Praxis to switch it on.")}
         </span>
       )}
     </div>

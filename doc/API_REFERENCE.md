@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2318 |
+| Routes | 2320 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2318 mounted routes, grouped by path prefix.
+All 2320 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -466,6 +466,8 @@ All 2318 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/attendance/charges` | — |
 | POST | `/api/tenant/attendance/clock-in` | — |
 | POST | `/api/tenant/attendance/clock-out` | — |
+| GET | `/api/tenant/attendance/clock-rules` | — |
+| PUT | `/api/tenant/attendance/clock-rules` | — |
 | GET | `/api/tenant/attendance/days` | — |
 | POST | `/api/tenant/attendance/days/:dayId/correct` | — |
 | POST | `/api/tenant/attendance/days/:dayId/justify` | — |

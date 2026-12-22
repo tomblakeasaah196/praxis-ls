@@ -58,7 +58,7 @@ import { transitionActions } from "@praxis/shared";
 import { PayrollLeftOff } from "./payroll-left-off";
 import {
   DEDUCTION_KIND_LABEL,
-  RUN_STATUS_LABEL,
+  runStatus,
   RUN_STATUS_TONE,
   francs,
   nameList,
@@ -66,6 +66,7 @@ import {
   periodLabel,
   refusalText,
 } from "./payroll-shared";
+import { daysText } from "./leave-model";
 import { PayrollPayment } from "./payroll-payment";
 import { PayListButton } from "./payroll-pay-list";
 import { PayslipCorrection } from "./payroll-correction";
@@ -473,7 +474,7 @@ function PayslipBody({ item }: { item: api.PayrollItem }) {
           <Line
             label={tr("Unpaid Leave")}
             value={-n(s.unpaid_leave_deduction)}
-            detail={att ? tv("{{d}} days", { d: att.unpaid_leave_days }) : undefined}
+            detail={att ? daysText(att.unpaid_leave_days) : undefined}
           />
         )}
         {(s.late_time_off || []).map((l, i) => (
@@ -487,7 +488,7 @@ function PayslipBody({ item }: { item: api.PayrollItem }) {
             value={-n(l.amount)}
             detail={[
               n(l.amount) < 0 ? tr("Given back: that payroll took too much") : tr("Known after that payroll was prepared"),
-              l.days ? tv("{{d}} days", { d: Math.abs(l.days) }) : null,
+              l.days ? daysText(Math.abs(l.days)) : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -1041,13 +1042,13 @@ export function RunView({
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Heading className="text-xl font-semibold">{tv("{{month}} Payroll", { month })}</Heading>
-            <Pill tone={RUN_STATUS_TONE[d.status] || "mute"}>{tr(RUN_STATUS_LABEL[d.status] || d.status)}</Pill>
+            <Pill tone={RUN_STATUS_TONE[d.status] || "mute"}>{runStatus(d.status)}</Pill>
             {d.entry_id && <Pill tone="ok">{tr("Posted to the Ledger")}</Pill>}
             {unposted && !beforeBooks && <Pill tone="warn">{tr("Not Posted")}</Pill>}
             {unposted && beforeBooks && <Pill tone="mute">{tr("Before the Books")}</Pill>}
           </div>
           {d.entity_name && <p className="text-sm text-muted-foreground">{d.entity_name}</p>}
-          {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: tr(RUN_STATUS_LABEL[k]) }))} current={d.status} />}
+          {d.status !== "REJECTED" && <StepBar steps={STEPS.map((k) => ({ key: k, label: runStatus(k) }))} current={d.status} />}
         </div>
         {(offered.length > 0 || validated || canDiscard) && (
           <div className="flex flex-wrap items-center gap-2">

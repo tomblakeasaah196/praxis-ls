@@ -27,6 +27,7 @@ import { dateFmt, dateTimeFmt, distanceFmt, num, timeFmt, todayISO } from "@/lib
 import { ZoneNote } from "./attendance-zone-note";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AttendanceCharges } from "./attendance-charges";
+import { AttendanceClockRules } from "./attendance-clock-rules";
 import { ReopenShiftModal } from "./attendance-day-dialogs";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
@@ -1135,6 +1136,9 @@ export function AttendancePage() {
           <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
             <AttendanceLog date={date} />
             <AbsencePanel date={date} />
+          </div>
+          <div className="mt-8">
+            <AttendanceClockRules />
           </div>
           <div className="mt-8">
             <Worksites />

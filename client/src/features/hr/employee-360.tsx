@@ -11,7 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { SectionTabs } from "@/components/ui/section-tabs";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useUrlTab, useFieldHighlight, useDeepLinkEdit } from "@/lib/use-url-tab";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -862,7 +862,7 @@ function PayPanel({
                 disabled={!label.trim() || !amount || busy}
                 onClick={add}
               >
-                {tr("Add Allowance")}
+                {trc("Add Allowance", "pay")}
               </Button>
             </div>
           </div>
