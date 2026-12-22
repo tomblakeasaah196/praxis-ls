@@ -169,16 +169,23 @@ deux secondes et lui indique ce qu'elle doit améliorer.
 ## Questionnaires de Praxis {#sf-questionnaires screen=/support}
 
 De temps en temps, l'équipe Praxis pose aux personnes qui utilisent une fonction quelques questions courtes
-à son sujet : cinq au plus, en français et en anglais. Cela prend une minute, et vos réponses vont
-directement à l'équipe pour améliorer cette fonction.
+à son sujet : cinq au plus. Cela prend une ou deux minutes, et vos réponses vont directement à l'équipe pour
+améliorer cette fonction.
+
+Celui qui vous sollicite choisit votre langue, français ou anglais, et tout vous parvient dans cette langue :
+la notification, l'e-mail et le questionnaire lui-même.
 
 Un questionnaire vous parvient de l'une de ces trois façons :
 
 | Comment | Ce que vous voyez |
 |---|---|
-| L'équipe Praxis vous désigne | Une notification, "Your feedback, please · Votre avis, s'il vous plaît", aussi sur votre téléphone si vous avez choisi d'y être prévenu, et un e-mail quand l'équipe en envoie un |
-| Un lien | L'équipe Praxis ou un collègue partage le lien du questionnaire dans un chat ou un e-mail. Il ouvre [Support & Feedback](/support) sur le questionnaire |
-| Un administrateur de votre entreprise vous le transfère | Une notification, "A colleague shared a questionnaire · Un collègue vous transmet un questionnaire", et un e-mail |
+| L'équipe Praxis vous désigne | Une notification comme "Votre avis sur Messagerie, s'il vous plaît", aussi sur votre téléphone si vous avez choisi d'y être prévenu, et un e-mail quand l'équipe en envoie un |
+| Un lien | L'équipe Praxis ou un collègue partage le lien du questionnaire dans un chat ou un e-mail. Il ouvre [Support & Feedback](/support) sur le questionnaire, dans la langue du lien quand il en indique une |
+| Un administrateur de votre entreprise vous le transfère | Une notification avec son nom, comme "Ama Mensah vous transmet un questionnaire sur Messagerie", et un e-mail |
+
+L'e-mail indique le sujet du questionnaire, son nombre de questions, le temps qu'il prend, son dernier jour,
+et liste ses questions. Appuyez sur "Répondre aux questions" dans l'e-mail : vous vous connectez, et le
+questionnaire s'ouvre. Vous répondez dans Praxis, pas en répondant à l'e-mail.
 
 Au-dessus des tickets, **Questionnaires From Praxis** (« Questionnaires de Praxis ») montre les
 questionnaires envoyés à votre entreprise : ceux qui attendent vos réponses d'abord, puis ceux auxquels vous
@@ -197,8 +204,9 @@ les tickets.
 ### Répondre à un questionnaire {#sf-answer}
 
 1. Sur [Support & Feedback](/support), appuyez sur **Answer** (« Répondre ») sur le questionnaire, ou appuyez
-   sur sa notification ou sur son lien. Il s'ouvre par-dessus la page, dans la langue dans laquelle vous
-   utilisez Praxis.
+   sur sa notification, sur le bouton de son e-mail ou sur son lien. Il s'ouvre par-dessus la page, dans la
+   langue dans laquelle on vous a sollicité. Si personne n'en a choisi une pour vous, il s'ouvre dans la
+   langue du lien, ou dans celle dans laquelle vous utilisez Praxis.
    ![Répondre à un questionnaire](shot:sf-answer)
 2. Répondez à chaque question. Une question marquée **optional** (« optionnel ») peut rester vide :
 
@@ -228,8 +236,10 @@ administrateur.
 1. Ouvrez le questionnaire et appuyez sur **Forward to Colleagues**.
 2. Trouvez chaque collègue avec **Find a colleague** (« Trouver un collègue »), puis cochez-le. Les collègues
    déjà sollicités ne sont pas dans la liste.
-3. Appuyez sur **Forward to** (« Transférer à ») suivi du nombre de collègues cochés. Chacun est prévenu dans
-   ses notifications et par e-mail.
+3. À côté de chaque collègue coché, choisissez la langue dans laquelle il est sollicité : **English**
+   (anglais) ou **Français**. Elle part de la langue du questionnaire.
+4. Appuyez sur **Forward to** (« Transférer à ») suivi du nombre de collègues cochés. Chacun est prévenu dans
+   ses notifications et par un e-mail avec le lien et les questions, dans la langue choisie.
 
 #### Messages que vous pouvez voir
 
@@ -240,8 +250,8 @@ administrateur.
 | This questionnaire is closed | L'équipe Praxis l'a clôturé, ou son dernier jour est passé. | Rien. Les réponses que vous avez envoyées sont conservées. |
 | This questionnaire was not sent to your organisation. | Le lien mène à un questionnaire que votre entreprise n'a pas reçu. | Demandez à la personne qui a partagé le lien. |
 | Everyone found here has already been asked. | Chaque collègue trouvé par la recherche a déjà été sollicité. | Cherchez quelqu'un d'autre. |
-| Your feedback, please · Votre avis, s'il vous plaît | Une notification : l'équipe Praxis attend vos réponses. | Appuyez dessus pour ouvrir le questionnaire. |
-| Reminder: your feedback, please · Rappel : votre avis | Une notification : le questionnaire attend encore vos réponses. | Appuyez dessus et répondez. |
+| Votre avis sur Messagerie, s'il vous plaît | Une notification : l'équipe Praxis attend vos réponses sur une fonction, ici Messagerie. | Appuyez dessus pour ouvrir le questionnaire. |
+| Rappel : votre avis sur Messagerie | Une notification : le questionnaire attend encore vos réponses. | Appuyez dessus et répondez. |
 
 #### Voir aussi
 

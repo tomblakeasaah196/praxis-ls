@@ -62,6 +62,17 @@ i18n.use(initReactI18next).init({
   nsSeparator: false,
 });
 
+/*
+ * The page says which language it is in. index.html is written in English and
+ * nothing ever corrected it, so a French session was read out by an English
+ * screen-reader voice.
+ */
+function markPage(lang: string) {
+  if (typeof document !== "undefined") document.documentElement.lang = lang === "fr" ? "fr" : "en";
+}
+markPage(i18n.language);
+i18n.on("languageChanged", markPage);
+
 export function setLang(lang: "en" | "fr") {
   try {
     if (languageOwner) window.localStorage.setItem(keyFor(languageOwner), lang);
@@ -102,6 +113,18 @@ export function tr(label: string): string {
  */
 export function tv(label: string, vars: Record<string, string | number>): string {
   const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars });
+  return typeof out === "string" ? out : label;
+}
+
+/**
+ * tr() and tv() in a GIVEN language, whatever the app is set to. For the rare
+ * surface whose language is the reader's, picked for them by someone else: a
+ * questionnaire Praxis asked a person in French reads in French, buttons
+ * included, on an app set to English (Feature Feedback, owner 22/12/2026).
+ * Everything else follows the app's language through tr() and tv().
+ */
+export function trIn(lang: "en" | "fr", label: string, vars: Record<string, string | number> = {}): string {
+  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars, lng: lang });
   return typeof out === "string" ? out : label;
 }
 

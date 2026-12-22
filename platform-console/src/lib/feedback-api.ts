@@ -100,11 +100,15 @@ export type SurveyOrganisation = {
   answered: number;
 };
 
+/** The language a person is asked in. Null: named before one was picked, so their organisation's default. */
+export type Language = "en" | "fr";
+
 export type SurveyRecipient = {
   tenant_id: string;
   tenant_slug: string;
   email: string;
   full_name: string | null;
+  language: Language | null;
   invited_by: string;
   emailed: boolean;
   invited_at: string;
@@ -172,8 +176,12 @@ export const feedbackApi = {
     api<Survey>(`/feedback/surveys/${id(surveyId)}`, { method: "PATCH", body }),
   remove: (surveyId: string) => api<{ deleted: boolean }>(`/feedback/surveys/${id(surveyId)}`, { method: "DELETE" }),
   copy: (surveyId: string) => api<Survey>(`/feedback/surveys/${id(surveyId)}/copy`, { method: "POST" }),
-  send: (surveyId: string, body: { organisations: { slug: string; user_ids: string[] }[]; email: boolean }) =>
-    api<SendResult>(`/feedback/surveys/${id(surveyId)}/send`, { method: "POST", body }),
+  send: (
+    surveyId: string,
+    body: { organisations: { slug: string; people: { user_id: string; language: Language }[] }[]; email: boolean },
+  ) => api<SendResult>(`/feedback/surveys/${id(surveyId)}/send`, { method: "POST", body }),
+  setLanguage: (surveyId: string, body: { organisation: string; email: string; language: Language }) =>
+    api<Survey>(`/feedback/surveys/${id(surveyId)}/recipients`, { method: "PATCH", body }),
   remind: (surveyId: string) =>
     api<{ reminded: number; waiting: number }>(`/feedback/surveys/${id(surveyId)}/remind`, { method: "POST" }),
   summarise: (surveyId: string) =>
@@ -182,6 +190,12 @@ export const feedbackApi = {
     }),
   people: (slug: string) => api<Person[]>(`/feedback/organisations/${id(slug)}/people`),
 };
+
+/** An organisation's link, opening the questionnaire in one language for whoever follows it. */
+export const linkIn = (link: string, language: Language) =>
+  `${link}${link.includes("?") ? "&" : "?"}lang=${language}`;
+
+export const LANGUAGE_LABEL: Record<Language, string> = { en: "English", fr: "Français" };
 
 export const STATE_LABEL: Record<SurveyState, string> = { DRAFT: "Draft", OPEN: "Open", CLOSED: "Closed" };
 export const STATE_TONE: Record<SurveyState, "mute" | "ok" | "info"> = { DRAFT: "mute", OPEN: "ok", CLOSED: "info" };

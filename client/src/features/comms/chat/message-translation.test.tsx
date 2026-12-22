@@ -12,7 +12,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import * as React from "react";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 import { MessageText } from "./message-text";
 import { MessageGuard } from "./message-guard";
 import { MentionProvider, type MentionPerson } from "./mentions";
@@ -48,7 +48,7 @@ afterEach(() => {
   mockReport.mockReset();
 });
 
-describe("chat message text under a page translator", () => {
+describeTranslated("chat message text under a page translator", () => {
   it("keeps every run of words in an element, never a bare text node beside others", () => {
     const { container } = render(<Thread members={people} />);
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);

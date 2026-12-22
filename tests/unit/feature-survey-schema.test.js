@@ -73,18 +73,36 @@ describe("feature survey patch and send", () => {
     expect(featureSurvey.surveyPatch.safeParse({ closes_on: null }).success).toBe(true);
   });
 
+  const ONE = "11111111-1111-4111-8111-111111111111";
+
   test("send needs an organisation, emails by default and people are optional", () => {
     expect(featureSurvey.send.safeParse({ organisations: [] }).success).toBe(false);
     const out = featureSurvey.send.safeParse({ organisations: [{ slug: "acme-logistics" }] });
     expect(out.success).toBe(true);
     expect(out.data.email).toBe(true);
-    expect(out.data.organisations[0].user_ids).toEqual([]);
+    expect(out.data.organisations[0].people).toEqual([]);
   });
 
-  test("forward needs one to twenty colleagues by id", () => {
-    expect(featureSurvey.forward.safeParse({ user_ids: [] }).success).toBe(false);
-    expect(featureSurvey.forward.safeParse({ user_ids: ["not-a-uuid"] }).success).toBe(false);
-    expect(featureSurvey.forward.safeParse({ user_ids: ["11111111-1111-4111-8111-111111111111"] }).success).toBe(true);
+  test("each person sent to is asked in English or French, once", () => {
+    const send = (people) => featureSurvey.send.safeParse({ organisations: [{ slug: "acme-logistics", people }] }).success;
+    expect(send([{ user_id: ONE, language: "fr" }])).toBe(true);
+    expect(send([{ user_id: ONE }])).toBe(false);
+    expect(send([{ user_id: ONE, language: "de" }])).toBe(false);
+    expect(send([{ user_id: ONE, language: "fr" }, { user_id: ONE, language: "en" }])).toBe(false);
+  });
+
+  test("forward needs one to twenty colleagues by id, each with a language", () => {
+    expect(featureSurvey.forward.safeParse({ people: [] }).success).toBe(false);
+    expect(featureSurvey.forward.safeParse({ people: [{ user_id: "not-a-uuid", language: "fr" }] }).success).toBe(false);
+    expect(featureSurvey.forward.safeParse({ people: [{ user_id: ONE }] }).success).toBe(false);
+    expect(featureSurvey.forward.safeParse({ people: [{ user_id: ONE, language: "en" }] }).success).toBe(true);
+  });
+
+  test("one person's language is changed by organisation and email", () => {
+    const ok = { organisation: "acme-logistics", email: "kofi@acme.test", language: "fr" };
+    expect(featureSurvey.recipientLanguage.safeParse(ok).success).toBe(true);
+    expect(featureSurvey.recipientLanguage.safeParse({ ...ok, email: "kofi" }).success).toBe(false);
+    expect(featureSurvey.recipientLanguage.safeParse({ ...ok, language: "es" }).success).toBe(false);
   });
 });
 

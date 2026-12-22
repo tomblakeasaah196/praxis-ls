@@ -22,6 +22,7 @@
 
 const emailService = require("../../../services/email.service");
 const { OTP } = require("../../../services/signatures/otp");
+const { mailBrand, PRODUCT } = require("../../../services/mail-brand");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
 const esc = (s) => String(s === null || s === undefined ? "" : s)
@@ -58,8 +59,12 @@ function labelOf(request, lang) {
   return String(request.doc_type || "").toLowerCase().replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase());
 }
 
-const button = (href, label) =>
-  `<p style="margin:24px 0"><a href="${esc(href)}" style="display:inline-block;padding:12px 22px;background:#101e34;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">${esc(label)}</a></p>`;
+/** The company's own colour (mail-brand checks it is a hex), else a plain dark one. */
+const button = (href, label, brand = null) => {
+  const fill = (brand && brand.primary) || "#101e34";
+  const ink = (brand && brand.primary && brand.onPrimary) || "#ffffff";
+  return `<p style="margin:24px 0"><a href="${esc(href)}" style="display:inline-block;padding:12px 22px;background:${fill};color:${ink};text-decoration:none;border-radius:8px;font-weight:600">${esc(label)}</a></p>`;
+};
 
 /**
  * "Please sign this document."
@@ -68,7 +73,7 @@ const button = (href, label) =>
  * treating it as an ordinary URL — a signer who forwards it has forwarded the
  * ability to sign as them.
  */
-function signingLinkEmail({ party, request, url, tenantName, language }) {
+function signingLinkEmail({ party, request, url, tenantName, language, brand = null }) {
   const lang = language === "en" ? "en" : "fr";
   const subject = t({
     fr: `Signature demandée : ${labelOf(request, lang)}`,
@@ -78,14 +83,18 @@ function signingLinkEmail({ party, request, url, tenantName, language }) {
   const lines = t({
     fr: [
       `Bonjour ${party.full_name},`,
-      `${tenantName} vous demande de signer un document (${labelOf(request, lang)}).`,
+      tenantName
+        ? `${tenantName} vous demande de signer un document (${labelOf(request, lang)}).`
+        : `Vous êtes invité à signer un document (${labelOf(request, lang)}).`,
       request.message ? `Message de l'expéditeur : « ${request.message} »` : "",
       "Ce lien vous est personnel : toute personne qui l'ouvre peut signer en votre nom. Ne le transférez pas.",
       request.expires_at ? `Il expire le ${new Date(request.expires_at).toLocaleDateString("fr-FR")}.` : "",
     ],
     en: [
       `Hello ${party.full_name},`,
-      `${tenantName} has asked you to sign a document (${labelOf(request, lang)}).`,
+      tenantName
+        ? `${tenantName} has asked you to sign a document (${labelOf(request, lang)}).`
+        : `You have been asked to sign a document (${labelOf(request, lang)}).`,
       request.message ? `Message from the sender: “${request.message}”` : "",
       "This link is personal to you: anyone who opens it can sign in your name. Please do not forward it.",
       request.expires_at ? `It expires on ${new Date(request.expires_at).toLocaleDateString("en-GB")}.` : "",
@@ -94,38 +103,69 @@ function signingLinkEmail({ party, request, url, tenantName, language }) {
 
   const html = shell(
     lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(l)}</p>`).join("")
-    + button(url, t({ fr: "Ouvrir le document", en: "Open the document" }, lang)),
+    + button(url, t({ fr: "Ouvrir le document", en: "Open the document" }, lang), brand),
   );
   return { subject, html, text: `${lines.join("\n\n")}\n\n${url}` };
 }
 
 /**
- * The document's own number and the company that issued it, for the code
- * email (E2E-25: it read 'This code signs "Quotation" for .', naming neither).
+ * The document's own number, the company that issued it and the language it is
+ * written in (E2E-25: the code email read 'This code signs "Quotation" for .',
+ * naming neither; the link email of an employment contract named no company and
+ * opened a French page on an English contract).
  *
  * The company is the ENTITY ON THE DOCUMENT, the one whose letterhead the
  * signer is looking at, never the workspace's name and never another entity of
  * the group. Only the record kinds a counterparty signs by link are known
  * here; anything else answers nothing and the caller keeps what it had.
  */
-const ABOUT = {
-  quotation: `SELECT q.doc_number AS number, q.entity_id, COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
-                FROM quotation q LEFT JOIN corporate_entity ce ON ce.entity_id = q.entity_id
-               WHERE q.quotation_id = $1`,
-};
+const about = (table, key, { number = "x.doc_number", language = "NULL" } = {}) =>
+  `SELECT ${number} AS number, x.entity_id, ${language} AS language,
+          COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
+     FROM ${table} x LEFT JOIN corporate_entity ce ON ce.entity_id = x.entity_id
+    WHERE x.${key} = $1`;
+const ABOUT = new Map(Object.entries({
+  quotation: about("quotation", "quotation_id", { language: "x.language" }),
+  employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)" }),
+  delivery_note: about("delivery_note", "delivery_note_id"),
+  transit_order: about("transit_order", "transit_order_id", { number: "NULL" }),
+  invoice: about("invoice", "invoice_id"),
+  purchase_order: about("purchase_order", "purchase_order_id"),
+}));
+const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null });
 async function aboutDocument(client, entityRef) {
   const [kind, id] = String(entityRef || "").split(":");
-  const sql = Object.prototype.hasOwnProperty.call(ABOUT, kind) ? ABOUT[kind] : null;
-  if (!sql || !id) return { number: null, company: null, entityId: null };
+  const sql = ABOUT.get(kind);
+  if (!sql || !id) return { ...NOTHING };
   try {
     const { rows } = await client.query(sql, [id]);
     const r = rows[0] || {};
-    return { number: r.number || null, company: r.company || null, entityId: r.entity_id || null };
+    const language = String(r.language || "").toLowerCase().slice(0, 2);
+    return {
+      number: r.number || null, company: r.company || null, entityId: r.entity_id || null,
+      language: language === "en" || language === "fr" ? language : null,
+    };
   } catch {
     /* @silent:fallback the email still names the document by its type; a
        lookup that fails must not stop the code being sent. */
-    return { number: null, company: null, entityId: null };
+    return { ...NOTHING };
   }
+}
+
+/**
+ * Who is asking, for every signing email: the company on the document, else the
+ * workspace's own name (Settings, Appearance). The request's tenant meta often
+ * carries no display name at all, which is how a signer once read
+ * " has asked you to sign a document". Its colours paint the button.
+ */
+async function senderOf(client, entityRef, tenantName = "") {
+  const doc = await aboutDocument(client, entityRef);
+  const brand = await mailBrand(client);
+  return {
+    ...doc,
+    company: doc.company || tenantName || (brand.name === PRODUCT.name ? "" : brand.name),
+    brand,
+  };
 }
 
 /**
@@ -193,7 +233,7 @@ function send(client, { to, subject, html, text, entityRef, documentVaultId = nu
  * the first message and finds it dead deserves to have been told, and a reader
  * who was not expecting any of this needs the sender named.
  */
-function reminderEmail({ party, request, url, tenantName, language, nudge }) {
+function reminderEmail({ party, request, url, tenantName, language, nudge, brand = null }) {
   const lang = language === "en" ? "en" : "fr";
   const doc = labelOf(request, lang);
   const subject = t({
@@ -204,14 +244,18 @@ function reminderEmail({ party, request, url, tenantName, language, nudge }) {
   const lines = t({
     fr: [
       `Bonjour ${party.full_name},`,
-      `${tenantName} attend toujours votre signature sur « ${doc} ».`,
+      tenantName
+        ? `${tenantName} attend toujours votre signature sur « ${doc} ».`
+        : `Votre signature est toujours attendue sur « ${doc} ».`,
       "Ce message contient un NOUVEAU lien : celui que vous avez reçu précédemment ne fonctionne plus.",
       nudge >= 2 ? "C'est notre dernier rappel." : "",
       request.expires_at ? `La demande expire le ${new Date(request.expires_at).toLocaleDateString("fr-FR")}.` : "",
     ],
     en: [
       `Hello ${party.full_name},`,
-      `${tenantName} is still waiting for your signature on “${doc}”.`,
+      tenantName
+        ? `${tenantName} is still waiting for your signature on “${doc}”.`
+        : `Your signature on “${doc}” is still awaited.`,
       "This message contains a NEW link: the one you were sent earlier no longer works.",
       nudge >= 2 ? "This is our last reminder." : "",
       request.expires_at ? `The request expires on ${new Date(request.expires_at).toLocaleDateString("en-GB")}.` : "",
@@ -220,9 +264,9 @@ function reminderEmail({ party, request, url, tenantName, language, nudge }) {
 
   const html = shell(
     lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(l)}</p>`).join("")
-    + button(url, t({ fr: "Ouvrir le document", en: "Open the document" }, lang)),
+    + button(url, t({ fr: "Ouvrir le document", en: "Open the document" }, lang), brand),
   );
   return { subject, html, text: `${lines.join("\n\n")}\n\n${url}` };
 }
 
-module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument };
+module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, senderOf };

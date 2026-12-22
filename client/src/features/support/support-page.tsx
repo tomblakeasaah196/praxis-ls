@@ -40,7 +40,7 @@ import {
 import { TicketThreadModal } from "./ticket-thread";
 import { SurveyModal } from "./survey-modal";
 import { SurveyStrip } from "./survey-strip";
-import { listSurveys } from "./survey-api";
+import { linkLanguage, listSurveys, type SurveyLanguage } from "./survey-api";
 import { openRaiseTicket, SUPPORT_CHANGED_EVENT } from "./raise-ticket-bus";
 
 function CsatModal({
@@ -138,6 +138,8 @@ export function SupportPage() {
   // the one open in its dialog (from its card, the bell or a shared link).
   const surveys = useResource(() => listSurveys(), []);
   const [survey, setSurvey] = React.useState<string | null>(null);
+  // The language the shared link names (`&lang=fr`), for a reader Praxis did not name.
+  const [surveyLinkLang, setSurveyLinkLang] = React.useState<SurveyLanguage | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const list = rows || [];
 
@@ -163,12 +165,16 @@ export function SupportPage() {
     if (id) setThread(id);
     // `?survey=` is the questionnaire's link, the one Praxis shares in a chat
     // and the bell opens: the same consume-then-strip as `?ticket=`.
-    if (asked) setSurvey(asked);
+    if (asked) {
+      setSurvey(asked);
+      setSurveyLinkLang(linkLanguage(searchParams.get("lang")));
+    }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         next.delete("ticket");
         next.delete("survey");
+        if (asked) next.delete("lang");
         return next;
       },
       { replace: true },
@@ -265,7 +271,13 @@ export function SupportPage() {
           <Button onClick={() => openRaiseTicket()}>{tr("Report a Problem")}</Button>
         }
       />
-      <SurveyStrip surveys={surveys.data} onOpen={setSurvey} />
+      <SurveyStrip
+        surveys={surveys.data}
+        onOpen={(id) => {
+          setSurveyLinkLang(null);
+          setSurvey(id);
+        }}
+      />
       <KpiRow>
         <KpiTile
           label={tr("Total Tickets")}
@@ -352,6 +364,7 @@ export function SupportPage() {
       {survey && (
         <SurveyModal
           surveyId={survey}
+          linkLang={surveyLinkLang}
           onClose={() => setSurvey(null)}
           onAnswered={surveys.reload}
         />

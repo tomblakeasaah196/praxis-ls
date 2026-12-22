@@ -155,9 +155,12 @@ function assertSignable(party, request) {
  * hidden: a counterparty who was told "you can sign this by hand" needs to see
  * why that option is greyed out, not wonder whether the page is broken.
  */
-async function resolve(client, { token, lang = "fr", markViewed = true }) {
-  const language = langOf(lang);
+async function resolve(client, { token, lang = null, markViewed = true }) {
   const { party, request } = await resolveToken(client, token);
+  const about = await mail.aboutDocument(client, request.entity_ref);
+  // The reader's own choice, else what is held for this signer, else the
+  // language the document itself is written in.
+  const language = langOf(lang || party.language || about.language);
 
   const menu = await presets.resolveMenu(client, { docType: request.doc_type, language });
   const senderAllowed = new Set(party.allowed_presets || request.allowed_presets || []);
@@ -214,6 +217,7 @@ async function resolve(client, { token, lang = "fr", markViewed = true }) {
 
   return {
     language,
+    company: about.company,
     status: party.status,
     request: {
       doc_type: request.doc_type,
@@ -257,8 +261,7 @@ async function resolve(client, { token, lang = "fr", markViewed = true }) {
  * bound to the request's snapshotted `content_hash`, so it verifies one
  * payload and cannot be replayed against another document in the same window.
  */
-async function sendOtp(client, { token, lang = "fr", tenantName = "" }) {
-  const language = langOf(lang);
+async function sendOtp(client, { token, lang = null, tenantName = "" }) {
   const { party, request } = await resolveToken(client, token);
   assertSignable(party, request);
 
@@ -269,9 +272,9 @@ async function sendOtp(client, { token, lang = "fr", tenantName = "" }) {
     sentTo: party.email,
   });
 
-  const about = await mail.aboutDocument(client, request.entity_ref);
+  const about = await mail.senderOf(client, request.entity_ref, tenantName);
   const { subject, html, text } = mail.otpEmail({
-    party, request, code, tenantName, language: langOf(party.language || language),
+    party, request, code, tenantName, language: langOf(lang || party.language || about.language),
     docNumber: about.number, company: about.company,
   });
   await mail.send(client, {

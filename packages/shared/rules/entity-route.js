@@ -121,9 +121,24 @@ const DETAIL = {
   // answer or an approval opens the case itself, not the list.
   hr_query: { path: "/hr/discipline", query: "query" },
   hr_sanction: { path: "/hr/discipline", query: "sanction" },
+  hr_contract: { prefix: "/hr/contracts/" },
+  // A leave request opens on the Leave list, that request in view (`?request=`).
+  leave_allowance: { path: "/hr/leave", query: "request" },
   task: { path: "/workspace/tasks", query: "task" },
   calendar_event: { path: "/workspace/calendar", query: "event" },
 };
+
+/**
+ * One record written under two names. The URL is built from the second, and
+ * `parseUrl` answers with the second, so a path still names one type.
+ *
+ *   - the vault and the signature chain file a contract as `employment_contract:`
+ *   - a leave request is a `leave_request` row written as `leave_allowance:`
+ */
+const SAME_RECORD = new Map([
+  ["employment_contract", "hr_contract"],
+  ["leave_request", "leave_allowance"],
+]);
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {
@@ -169,9 +184,6 @@ const SECTION = {
   payroll_run: "/hr/payroll",
   advance: "/hr/advances",
   vacancy: "/hr/recruitment",
-  hr_contract: "/hr/contracts",
-  leave_allowance: "/hr/leave",
-  leave_request: "/hr/leave",
   // Fleet
   vehicle: "/fleet/vehicles",
   driver: "/fleet/drivers",
@@ -278,7 +290,8 @@ function parseRef(entityRef) {
 function linkFor(entityRef) {
   const parsed = parseRef(entityRef);
   if (!parsed) return null;
-  const { type, id } = parsed;
+  const { id } = parsed;
+  const type = SAME_RECORD.get(parsed.type) || parsed.type;
   // The `spec &&` guard is not ceremony: `type` is the first half of a string
   // from the database, and `DETAIL_BY_TYPE.get("constructor")` is undefined
   // precisely BECAUSE these are Maps. The check keeps the shape assumption

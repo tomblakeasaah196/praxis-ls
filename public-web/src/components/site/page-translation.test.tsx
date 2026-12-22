@@ -7,7 +7,7 @@
  * press, as a browser does while a page changes, and proves the screen is still
  * there. Why a translated page crashed: `lib/text-runs.tsx`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@/lib/i18n";
 import { AppErrorBoundary } from "@/app/error-boundary";
@@ -16,7 +16,7 @@ import { MessageButton } from "@/components/site/message-button";
 import { QuoteWizard } from "@/components/site/quote-wizard";
 import { en } from "@/lib/i18n-dict";
 import type { ServiceCard } from "@/lib/services-api";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 
 const quote = en.site.quote;
 const message = en.site.message;
@@ -76,7 +76,7 @@ const type = (label: string, value: string) =>
 
 const expectScreenStillUp = () => expect(screen.queryByText(en.site.crash.title)).not.toBeInTheDocument();
 
-describe("a quote request on a translated page", () => {
+describeTranslated("a quote request on a translated page", () => {
   it("goes from the first step to Submit, and is sent once", async () => {
     render(
       <AppErrorBoundary>
@@ -107,7 +107,7 @@ describe("a quote request on a translated page", () => {
   }, 20_000);
 });
 
-describe("a message on a translated page", () => {
+describeTranslated("a message on a translated page", () => {
   async function write() {
     sessionStorage.setItem("praxis.site.message.email", "amina@example.org");
     render(

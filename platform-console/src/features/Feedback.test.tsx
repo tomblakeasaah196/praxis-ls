@@ -18,10 +18,11 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 vi.mock("@/lib/feedback-api", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/feedback-api")>();
-  return { ...real, feedbackApi: { ...real.feedbackApi, list: vi.fn(), get: vi.fn() } };
+  return { ...real, feedbackApi: { ...real.feedbackApi, list: vi.fn(), get: vi.fn(), setLanguage: vi.fn() } };
 });
 const mockList = vi.mocked(feedbackApi.list);
 const mockGet = vi.mocked(feedbackApi.get);
+const mockSetLanguage = vi.mocked(feedbackApi.setLanguage);
 
 const ROW: SurveyRow = {
   survey_id: "s1",
@@ -60,8 +61,8 @@ const SURVEY: Survey = {
     { tenant_id: "t1", slug: "acme-logistics", name: "Acme Logistics", added_at: "2026-12-21T09:00:00Z", link: "https://acme-logistics.example.test/support?survey=s1", people: 2, answered: 1 },
   ],
   recipients: [
-    { tenant_id: "t1", tenant_slug: "acme-logistics", email: "ama@acme.test", full_name: "Ama Mensah", invited_by: "PRAXIS", emailed: true, invited_at: "2026-12-21T09:00:00Z", reminded_at: null, reminders: 0, answered: true },
-    { tenant_id: "t1", tenant_slug: "acme-logistics", email: "kofi@acme.test", full_name: "Kofi Owusu", invited_by: "ama@acme.test", emailed: true, invited_at: "2026-12-21T10:00:00Z", reminded_at: null, reminders: 0, answered: false },
+    { tenant_id: "t1", tenant_slug: "acme-logistics", email: "ama@acme.test", full_name: "Ama Mensah", language: "en", invited_by: "PRAXIS", emailed: true, invited_at: "2026-12-21T09:00:00Z", reminded_at: null, reminders: 0, answered: true },
+    { tenant_id: "t1", tenant_slug: "acme-logistics", email: "kofi@acme.test", full_name: "Kofi Owusu", language: null, invited_by: "ama@acme.test", emailed: true, invited_at: "2026-12-21T10:00:00Z", reminded_at: null, reminders: 0, answered: false },
   ],
   responses: [
     { response_id: "r1", tenant_id: "t1", tenant_slug: "acme-logistics", tenant_name: "Acme Logistics", email: "ama@acme.test", full_name: "Ama Mensah", lang: "en", answers: { q1: 4, q2: "Faster search" }, submitted_at: "2026-12-21T11:00:00Z", updated_at: "2026-12-21T11:00:00Z" },
@@ -113,10 +114,26 @@ describe("Feature Feedback", () => {
     await user.click(await screen.findByRole("button", { name: "Mail: Your Feedback" }));
 
     expect(mockGet).toHaveBeenCalledWith("s1");
-    expect(await screen.findByRole("button", { name: /Copy Link/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Copy English Link for Acme Logistics" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy French Link for Acme Logistics" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Remind 1/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Send to More/ })).toBeTruthy();
     expect(screen.getAllByText("Faster search").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Kofi Owusu").length).toBeGreaterThan(0);
+  });
+
+  it("shows each person's language, and picks one for someone named before languages", async () => {
+    const user = userEvent.setup();
+    mockSetLanguage.mockResolvedValue(SURVEY);
+    renderAt("/feedback");
+    await user.click(await screen.findByRole("button", { name: "Mail: Your Feedback" }));
+
+    // Ama answered in English: her language is only read.
+    const people = await screen.findByRole("group", { name: "Language for Kofi Owusu" });
+    expect(screen.queryByRole("group", { name: "Language for Ama Mensah" })).toBeNull();
+    expect(screen.getByText("Not picked")).toBeTruthy();
+
+    await user.click(within(people).getByRole("button", { name: "Français" }));
+    expect(mockSetLanguage).toHaveBeenCalledWith("s1", { organisation: "acme-logistics", email: "kofi@acme.test", language: "fr" });
   });
 });

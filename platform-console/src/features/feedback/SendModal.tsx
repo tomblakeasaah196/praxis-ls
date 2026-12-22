@@ -1,64 +1,107 @@
 /**
- * Send a questionnaire (Feature Feedback, platform 0149; owner's decision 2).
+ * Send a questionnaire (Feature Feedback, platform 0149 and 0150; owner's
+ * decisions, 21 and 22/12/2026).
  *
  * Two ways at once: every organisation picked gets ONE link, which anyone
- * signed in there can open to answer (copy it into a chat), and the people
- * ticked in it are told by name, in the bell, by push and, with the box ticked,
- * by email. Sending again later adds organisations or people; nobody already
+ * signed in there can open to answer (copy it into a chat, in English or in
+ * French), and the people ticked in it are told by name, in the bell, by push
+ * and, with the box ticked, by an email that carries the link and the
+ * questions. Each person ticked is asked in the language picked on their row,
+ * and that language follows them: the email, the bell, the questionnaire
+ * itself. Sending again later adds organisations or people; nobody already
  * told is told twice (Remind is for that).
  */
 import { useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 import { Button, Field, Loading, Modal, Pill } from "@/components/ui";
+import { Segmented } from "@/components/blocks";
 import { useToast } from "@/components/Toast";
 import { platform } from "@/lib/api";
 import { useAsync } from "@/lib/useAsync";
-import { feedbackApi, type Person, type SendResult, type Survey } from "@/lib/feedback-api";
+import { feedbackApi, LANGUAGE_LABEL, linkIn, type Language, type Person, type SendResult, type Survey } from "@/lib/feedback-api";
 import type { TenantListRow } from "@/lib/types";
 import { copyLink } from "@/lib/copy-link";
+
+/** Who is ticked in one organisation, and the language each is asked in. */
+type Picked = Record<string, Language>;
+
+const LANGUAGES = [["en", LANGUAGE_LABEL.en], ["fr", LANGUAGE_LABEL.fr]] as const;
 
 function PeopleOf({
   slug,
   already,
   picked,
+  language,
   onChange,
 }: {
   slug: string;
   already: Set<string>;
-  picked: Set<string>;
-  onChange: (next: Set<string>) => void;
+  picked: Picked;
+  language: Language;
+  onChange: (next: Picked) => void;
 }) {
   const people = useAsync<Person[]>(() => feedbackApi.people(slug), [slug]);
   const rows = (people.data || []).filter((p) => !already.has(p.email.toLowerCase()));
   const toggle = (id: string) => {
-    const next = new Set(picked);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
+    const next = { ...picked };
+    if (next[id]) delete next[id];
+    else next[id] = language;
     onChange(next);
   };
+  // Picking a group keeps the language already chosen for anyone in it.
+  const only = (ids: string[]) => onChange(Object.fromEntries(ids.map((id) => [id, picked[id] || language])));
   if (people.loading) return <Loading label="Loading people" />;
   if (people.error) return <div className="muted">Couldn’t load the people: {people.error.message}</div>;
   if (!rows.length) return <div className="muted" style={{ fontSize: 13 }}>Nobody left to name here.</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div className="row" style={{ gap: 6 }}>
-        <Button size="sm" variant="ghost" onClick={() => onChange(new Set(rows.filter((p) => p.is_admin).map((p) => p.user_id)))}>
+        <Button size="sm" variant="ghost" onClick={() => only(rows.filter((p) => p.is_admin).map((p) => p.user_id))}>
           Admins Only
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => onChange(new Set(rows.map((p) => p.user_id)))}>Everyone</Button>
-        <Button size="sm" variant="ghost" onClick={() => onChange(new Set())}>Nobody</Button>
+        <Button size="sm" variant="ghost" onClick={() => only(rows.map((p) => p.user_id))}>Everyone</Button>
+        <Button size="sm" variant="ghost" onClick={() => onChange({})}>Nobody</Button>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 180, overflowY: "auto" }}>
-        {rows.map((p) => (
-          <label key={p.user_id} className="row" style={{ gap: 8, fontSize: 13 }}>
-            <input type="checkbox" checked={picked.has(p.user_id)} onChange={() => toggle(p.user_id)} />
-            <span>{p.full_name || p.email}</span>
-            <span className="muted">{p.email}</span>
-            {p.is_admin && <Pill tone="info">Admin</Pill>}
-          </label>
-        ))}
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 220, overflowY: "auto" }}>
+        {rows.map((p) => {
+          const lang = picked[p.user_id];
+          return (
+            <div key={p.user_id} className="between" style={{ gap: 8, minHeight: 32 }}>
+              <label className="row" style={{ gap: 8, fontSize: 13 }}>
+                <input type="checkbox" checked={!!lang} onChange={() => toggle(p.user_id)} />
+                <span>{p.full_name || p.email}</span>
+                <span className="muted">{p.email}</span>
+                {p.is_admin && <Pill tone="info">Admin</Pill>}
+              </label>
+              {lang && (
+                <Segmented
+                  label={`Language for ${p.full_name || p.email}`}
+                  value={lang}
+                  options={LANGUAGES}
+                  onChange={(v) => onChange({ ...picked, [p.user_id]: v })}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
+  );
+}
+
+/** Copy an organisation's link, in English or in French. */
+export function CopyLinks({ link, name, onCopy }: { link: string; name: string; onCopy: (link: string) => void }) {
+  return (
+    <span className="row" style={{ gap: 6 }}>
+      {LANGUAGES.map(([lang]) => {
+        const text = lang === "en" ? "Copy English Link" : "Copy French Link";
+        return (
+          <Button key={lang} size="sm" onClick={() => onCopy(linkIn(link, lang))} aria-label={`${text} for ${name}`}>
+            <Copy size={14} aria-hidden="true" /> {text}
+          </Button>
+        );
+      })}
+    </span>
   );
 }
 
@@ -67,7 +110,8 @@ export function SendModal({ survey, onClose, onSent }: { survey: Survey; onClose
   const tenants = useAsync<TenantListRow[]>(() => platform.tenants() as Promise<TenantListRow[]>, []);
   const [find, setFind] = useState("");
   const [orgs, setOrgs] = useState<string[]>(() => survey.organisations.map((o) => o.slug));
-  const [people, setPeople] = useState<Record<string, Set<string>>>({});
+  const [people, setPeople] = useState<Record<string, Picked>>({});
+  const [language, setLanguage] = useState<Language>("fr");
   const [email, setEmail] = useState(true);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
@@ -89,17 +133,21 @@ export function SendModal({ survey, onClose, onSent }: { survey: Survey; onClose
 
   const nameOf = (slug: string) => (tenants.data || []).find((t) => t.slug === slug)?.display_name || slug;
   const toggleOrg = (slug: string) => setOrgs((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]));
-  const named = Object.entries(people).reduce((n, [slug, s]) => n + (orgs.includes(slug) ? s.size : 0), 0);
+  const countOf = (slug: string) => Object.keys(people[slug] || {}).length;
+  const named = orgs.reduce((n, slug) => n + countOf(slug), 0);
 
   // Organisations that were already sent to and got nobody new need no call.
-  const fresh = orgs.filter((s) => !survey.organisations.some((o) => o.slug === s) || (people[s] && people[s].size));
+  const fresh = orgs.filter((s) => !survey.organisations.some((o) => o.slug === s) || countOf(s) > 0);
 
   const send = async () => {
     if (!fresh.length) return toast("Pick an organisation, or name someone new.", "bad");
     setSending(true);
     try {
       const out = await feedbackApi.send(survey.survey_id, {
-        organisations: fresh.map((slug) => ({ slug, user_ids: [...(people[slug] || [])] })),
+        organisations: fresh.map((slug) => ({
+          slug,
+          people: Object.entries(people[slug] || {}).map(([user_id, lang]) => ({ user_id, language: lang })),
+        })),
         email,
       });
       setResult(out);
@@ -128,9 +176,7 @@ export function SendModal({ survey, onClose, onSent }: { survey: Survey; onClose
               {s.link ? (
                 <div className="row" style={{ gap: 8, marginTop: 6 }}>
                   <input readOnly value={s.link} aria-label={`Link for ${s.name}`} onFocus={(e) => e.currentTarget.select()} />
-                  <Button size="sm" onClick={() => void copyLink(s.link as string, toast)}>
-                    <Copy size={14} aria-hidden="true" /> Copy Link
-                  </Button>
+                  <CopyLinks link={s.link} name={s.name} onCopy={(l) => void copyLink(l, toast)} />
                 </div>
               ) : (
                 <div className="muted" style={{ fontSize: 12.5 }}>This organisation has no address yet.</div>
@@ -179,12 +225,21 @@ export function SendModal({ survey, onClose, onSent }: { survey: Survey; onClose
           )}
         </Field>
 
+        {orgs.length > 0 && (
+          <Field label="Language for New People" hint="Each person you tick starts in this language; change it on their row. They are asked in it everywhere: the email, the bell and the questionnaire itself.">
+            <div>
+              <Segmented label="Language for new people" value={language} options={LANGUAGES} onChange={setLanguage} />
+            </div>
+          </Field>
+        )}
+
         {orgs.map((slug) => (
           <Field key={slug} label={`People to Tell at ${nameOf(slug)}`} hint="Told in the bell and by push, and by email when the box below is ticked. Leave everyone unticked to only share the link.">
             <PeopleOf
               slug={slug}
               already={alreadyBySlug[slug] || new Set()}
-              picked={people[slug] || new Set()}
+              picked={people[slug] || {}}
+              language={language}
               onChange={(next) => setPeople((p) => ({ ...p, [slug]: next }))}
             />
           </Field>
@@ -192,7 +247,7 @@ export function SendModal({ survey, onClose, onSent }: { survey: Survey; onClose
 
         <label className="row" style={{ gap: 8, fontSize: 13 }}>
           <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
-          Email the people named, as well as the bell and push
+          Email the people named, with the link and the questions, as well as the bell and push
         </label>
       </div>
     </Modal>

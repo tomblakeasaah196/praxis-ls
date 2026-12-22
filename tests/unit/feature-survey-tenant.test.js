@@ -14,6 +14,9 @@
 
 jest.mock("../../src/services/platform/db", () => ({ query: jest.fn() }));
 jest.mock("../../src/modules/notification/notification.service", () => ({ notify: jest.fn() }));
+jest.mock("../../src/services/tenant/registry.service", () => ({
+  workspaceOrigin: jest.fn(async () => ({ slug: "acme-logistics", origin: "https://acme-logistics.example.test" })),
+}));
 
 const platformDb = require("../../src/services/platform/db");
 const notifications = require("../../src/modules/notification/notification.service");
@@ -33,6 +36,8 @@ const QUESTIONS = [
 
 const sentHere = (over = {}) => ({
   survey_id: SURVEY_ID,
+  feature_title: "Mail",
+  feature_title_fr: "Messagerie",
   title_en: "Mail: Your Feedback",
   title_fr: "Messagerie : votre avis",
   state: "OPEN",
@@ -148,7 +153,7 @@ describe("who may forward", () => {
 
   test("a colleague who is not an admin is refused the picker and the forward", async () => {
     for (const handler of [controller.surveyColleagues, controller.surveyForward]) {
-      const { res, next } = await call(handler, reqFor(false, { body: { user_ids: [KOFI] } }));
+      const { res, next } = await call(handler, reqFor(false, { body: { people: [{ user_id: KOFI, language: "fr" }] } }));
       expect(res.json).not.toHaveBeenCalled();
       expect(next.mock.calls[0][0]).toMatchObject({ code: "PERMISSION_DENIED", status: 403 });
     }
@@ -177,9 +182,13 @@ describe("forwarding", () => {
     })),
   };
 
-  test("tells only the colleagues not told before, never the forwarder, by email too", async () => {
+  const asked = (ids, language = "fr") => ids.map((user_id) => ({ user_id, language }));
+
+  test("tells only the colleagues not told before, never the forwarder, in the language picked for each", async () => {
     recipients.push("efua@acme.test");
-    const out = await surveys.forward(people, TENANT_ID, ME, SURVEY_ID, [ME.user_id, KOFI, EFUA], { forwarderName: "Ama Mensah" });
+    const out = await surveys.forward(people, TENANT_ID, ME, SURVEY_ID, [...asked([ME.user_id, KOFI]), ...asked([EFUA], "en")], {
+      forwarderName: "Ama Mensah",
+    });
     expect(out).toEqual({ forwarded: 1, told: 1, already: 2 });
     expect(notifications.notify).toHaveBeenCalledTimes(1);
     const [client, n] = notifications.notify.mock.calls[0];
@@ -189,22 +198,31 @@ describe("forwarding", () => {
       forceEmail: true,
       category: "comms",
       url: `/support?survey=${SURVEY_ID}`,
-      body: "Ama Mensah: Mail: Your Feedback · Messagerie : votre avis",
+      title: "Ama Mensah vous transmet un questionnaire sur Messagerie",
       ctx: { env: "live" },
     });
+    // The email carries the link to the questionnaire and its questions, in French.
+    expect(n.mail).toMatchObject({
+      lang: "fr",
+      subject: "Ama Mensah vous demande votre avis sur Messagerie",
+      action: { href: `https://acme-logistics.example.test/support?survey=${SURVEY_ID}`, label: "Répondre aux questions" },
+    });
+    expect(n.mail.lead[0]).toBe("Bonjour Kofi,");
+    expect(n.mail.list.items).toHaveLength(2);
     const insert = platformDb.query.mock.calls.find(([sql]) => sql.includes("INSERT INTO platform.feature_survey_recipient"));
     expect(insert[1][5]).toBe(ME.email);
+    expect(insert[1][6]).toBe("fr");
   });
 
   test("a closed questionnaire is not forwarded", async () => {
     survey = sentHere({ state: "CLOSED" });
-    await expect(surveys.forward(people, TENANT_ID, ME, SURVEY_ID, [KOFI])).rejects.toMatchObject({ code: "SURVEY_CLOSED", status: 409 });
+    await expect(surveys.forward(people, TENANT_ID, ME, SURVEY_ID, asked([KOFI]))).rejects.toMatchObject({ code: "SURVEY_CLOSED", status: 409 });
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   test("one colleague's failed delivery does not stop the forward", async () => {
     notifications.notify.mockRejectedValueOnce(new Error("push down"));
-    const out = await surveys.forward(people, TENANT_ID, ME, SURVEY_ID, [KOFI, EFUA]);
+    const out = await surveys.forward(people, TENANT_ID, ME, SURVEY_ID, asked([KOFI, EFUA]));
     expect(out).toEqual({ forwarded: 2, told: 1, already: 1 });
   });
 });

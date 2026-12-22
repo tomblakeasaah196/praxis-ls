@@ -21,6 +21,7 @@ module.exports = {
   remove: asyncHandler(async (req, res) => res.json({ data: await service.remove(req.params.id, actor(req)) })),
   copy: asyncHandler(async (req, res) => res.status(201).json({ data: await service.copy(req.params.id, actor(req)) })),
   send: asyncHandler(async (req, res) => res.json({ data: await service.send(req.params.id, req.body, actor(req)) })),
+  setLanguage: asyncHandler(async (req, res) => res.json({ data: await service.setLanguage(req.params.id, req.body, actor(req)) })),
   remind: asyncHandler(async (req, res) => res.json({ data: await service.remind(req.params.id, actor(req)) })),
   summarise: asyncHandler(async (req, res) => res.json({ data: await service.summarise(req.params.id, actor(req)) })),
   people: asyncHandler(async (req, res) => res.json({ data: await service.people(req.params.slug) })),

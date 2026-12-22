@@ -161,16 +161,22 @@ two seconds and it tells the team what to do better.
 ## Questionnaires From Praxis {#sf-questionnaires screen=/support}
 
 From time to time the Praxis team asks the people who use a feature a few short questions about it: five
-at most, in English and in French. It takes a minute, and your answers go straight to the team to make that
-feature better.
+at most. It takes a minute or two, and your answers go straight to the team to make that feature better.
+
+Whoever asks you picks your language, English or French, and everything reaches you in it: the
+notification, the email and the questionnaire itself.
 
 A questionnaire reaches you in one of three ways:
 
 | How | What you see |
 |---|---|
-| The Praxis team names you | A notification, "Your feedback, please · Votre avis, s'il vous plaît", on your phone too when you chose to be told there, and an email when the team sends one |
-| A link | The Praxis team or a colleague shares the questionnaire's link in a chat or an email. It opens [Support & Feedback](/support) on the questionnaire |
-| An administrator of your company forwards it | A notification, "A colleague shared a questionnaire · Un collègue vous transmet un questionnaire", and an email |
+| The Praxis team names you | A notification such as "Your feedback on Mail, please", on your phone too when you chose to be told there, and an email when the team sends one |
+| A link | The Praxis team or a colleague shares the questionnaire's link in a chat or an email. It opens [Support & Feedback](/support) on the questionnaire, in the link's language when it has one |
+| An administrator of your company forwards it | A notification with their name, such as "Ama Mensah shared a questionnaire on Mail", and an email |
+
+The email says what the questionnaire is about, how many questions it has, how long it takes, its last day,
+and lists its questions. Press "Answer the Questions" in it: you sign in, and the questionnaire opens. You
+answer in Praxis, not by replying to the email.
 
 Above the tickets, **Questionnaires From Praxis** shows the questionnaires sent to your company: those
 waiting for you first, then those you answered. Each one shows its title, the feature it is about and how
@@ -187,8 +193,9 @@ page shows only the tickets.
 
 ### Answer a Questionnaire {#sf-answer}
 
-1. On [Support & Feedback](/support), press **Answer** on the questionnaire, or press its notification or
-   its link. It opens over the page, in the language you use Praxis in.
+1. On [Support & Feedback](/support), press **Answer** on the questionnaire, or press its notification, the
+   button in its email, or its link. It opens over the page, in the language you were asked in. When
+   nobody picked one for you, it opens in the link's language, or the one you use Praxis in.
    ![Answering a questionnaire](shot:sf-answer)
 2. Answer each question. A question marked **optional** can stay empty:
 
@@ -215,8 +222,10 @@ feature. **Forward to Colleagues** shows only to an administrator.
 1. Open the questionnaire and press **Forward to Colleagues**.
 2. Find each colleague with **Find a colleague**, then tick them. Colleagues who were already asked are not
    in the list.
-3. Press **Forward to** and the number of colleagues you ticked. Each one is told in their notifications
-   and by email.
+3. Beside each colleague you ticked, pick the language they are asked in: **English** or **Français**. It
+   starts as the questionnaire's language.
+4. Press **Forward to** and the number of colleagues you ticked. Each one is told in their notifications
+   and by an email with the link and the questions, in the language you picked.
 
 #### Messages You May See
 
@@ -227,8 +236,8 @@ feature. **Forward to Colleagues** shows only to an administrator.
 | This questionnaire is closed | The Praxis team closed it, or its last day has passed. | Nothing. The answers you sent are kept. |
 | This questionnaire was not sent to your organisation. | The link is for a questionnaire your company did not receive. | Ask whoever shared the link. |
 | Everyone found here has already been asked. | Every colleague the search found was asked already. | Search for someone else. |
-| Your feedback, please · Votre avis, s'il vous plaît | A notification: the Praxis team asks for your answers. | Press it to open the questionnaire. |
-| Reminder: your feedback, please · Rappel : votre avis | A notification: the questionnaire still waits for your answers. | Press it and answer. |
+| Your feedback on Mail, please | A notification: the Praxis team asks for your answers about a feature, here Mail. | Press it to open the questionnaire. |
+| Reminder: your feedback on Mail | A notification: the questionnaire still waits for your answers. | Press it and answer. |
 
 #### Related
 

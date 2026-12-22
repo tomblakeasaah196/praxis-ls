@@ -126,3 +126,16 @@ describe("the push and the in-app row agree", () => {
     expect(insertedLink()).toBe("/sales/leads/42");
   });
 });
+
+describe("People & HR alerts open the record, not the list (22/12/2026)", () => {
+  const { entityRoute } = require("@praxis/shared");
+  const ID = "11111111-2222-4333-8444-555555555555";
+  test.each([
+    [`hr_contract:${ID}`, `/hr/contracts/${ID}`],
+    [`employment_contract:${ID}`, `/hr/contracts/${ID}`],
+    [`leave_allowance:${ID}`, `/hr/leave?request=${ID}`],
+    [`leave_request:${ID}`, `/hr/leave?request=${ID}`],
+  ])("%s", (ref, url) => {
+    expect(entityRoute.linkFor(ref)).toEqual({ url, precision: "record" });
+  });
+});
