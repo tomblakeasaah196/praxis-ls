@@ -163,7 +163,7 @@ describe("guard semantics — the zero-vs-null split, one tile at a time", () =>
     expect(sql(/FROM leave_request WHERE status/)).toMatch(/COALESCE\(kind, 'leave'\) <> 'salary_advance'/);
     expect(sql(/FROM vacancy WHERE status/)).toMatch(/status = 'OPEN'/);
     expect(sql(/FROM payroll_run WHERE status/)).toMatch(/status NOT IN \('DISBURSED','REJECTED'\)/);
-    expect(sql(/FROM event_log WHERE event_type_key/)).toMatch(/event_type_key = 'employee\.deactivated'/);
+    expect(sql(/FROM event_log WHERE event_type_key/)).toMatch(/event_type_key IN \('employee\.deactivated', 'employee\.left'\)/);
     expect(sql(/FROM event_log WHERE event_type_key/)).toMatch(/interval '90 days'/);
   });
 });
@@ -275,11 +275,11 @@ describe("payroll_run_state — the sensitive_field rule, applied uniformly", ()
 /* ── attrition: event-sourced on purpose ─────────────────────────────────── */
 
 describe("attrition_90d — the event stream, not the status column", () => {
-  it("counts employee.deactivated events in a rolling 90-day window", async () => {
+  it("counts employee.deactivated and employee.left events in a rolling 90-day window", async () => {
     const { captured, client } = capturingClient();
     await valuesFor(client, ["attrition_90d"]);
     const sql = captured.find((s) => /FROM event_log/.test(s));
-    expect(sql).toMatch(/event_type_key = 'employee\.deactivated'/);
+    expect(sql).toMatch(/event_type_key IN \('employee\.deactivated', 'employee\.left'\)/);
     expect(sql).toMatch(/created_at >= now\(\) - interval '90 days'/);
     // And nothing reads employee.status — a status column IS a rewriteable
     // opinion; the append-only event_log (trg_eventlog_ro) is the record.

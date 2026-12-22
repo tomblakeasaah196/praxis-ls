@@ -88,6 +88,14 @@ router.post("/:id/active", requirePermission(MODULE, "edit"), validator.setActiv
 // The lifecycle transition (12763). `edit`, not `delete`: terminating somebody
 // keeps every row they are referenced by — it is a state change, not a removal.
 router.post("/:id/status", requirePermission(MODULE, "edit"), validator.setStatus, controller.setStatus);
+// End Employment (15640): the last working day, the reason, and whether the
+// login and the contract go with it. GET says what it will touch; DELETE
+// forgets a departure that has not happened yet. `edit` for all three, the
+// owner's decision of 22/12/2026: HR ends an employment in one step, and the
+// login and the contract are two boxes of that step, audited under their name.
+router.get("/:id/end-employment", requirePermission(MODULE, "edit"), controller.leavingPreview);
+router.post("/:id/end-employment", requirePermission(MODULE, "edit"), validator.endEmployment, controller.endEmployment);
+router.delete("/:id/end-employment", requirePermission(MODULE, "edit"), controller.cancelDeparture);
 
 router.post("/:id/documents", requirePermission(MODULE, "edit"), validator.document, controller.addDocument);
 router.patch("/:id/documents/:documentId", requirePermission(MODULE, "edit"), validator.document, controller.updateDocument);
