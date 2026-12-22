@@ -435,6 +435,7 @@ function QuotationEditor({ id }: { id: string }) {
           }}
           taxCodes={tax.codes}
           taxCodesDegraded={tax.degraded}
+          companyVat={q.sales_vat}
         />
         <Totals lines={lines} currency={ccy} taxCodes={tax.codes} />
       </section>

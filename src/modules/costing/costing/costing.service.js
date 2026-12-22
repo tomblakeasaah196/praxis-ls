@@ -29,6 +29,7 @@ const { assertNoPendingChain } = require("../../../services/workflow/pending-gua
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
+const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 
 const LOCKED = new Set(["APPROVED_LOCKED", "REJECTED"]);
@@ -899,6 +900,10 @@ async function get(client, id, { lang = "en" } = {}) {
   Object.assign(costing, {
     costing_request: costing.quote_request_id
       ? await repo.costingRequestFor(client, costing.costing_id)
+      : null,
+    // The VAT a line added by hand starts with (E2E-10), while lines can be added.
+    sales_vat: costing.status === "DRAFT"
+      ? await companySalesVat(client, { entityId: (costing.file || costing.request || {}).entity_id || null })
       : null,
   });
   // E2E-02: who it is waiting on. The sheet says "Waiting for CEO approval"

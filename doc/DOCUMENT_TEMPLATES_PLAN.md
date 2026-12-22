@@ -305,6 +305,17 @@ beyond the standard set.
 | 5   | Credit note        | `CREDIT_NOTE`      | finance/credit_note       | ▫          | reversed invoice ref, reason        | red accent option               |
 | 6   | Sales proposal     | `PROPOSAL`         | sales/proposal            | ▫          | scope, pricing, cover page          | cover image, sections           |
 
+**The VAT column is always an amount** (owner, 23/12/2026), on every document
+and on every line: what that line's VAT comes to, `0` where there is none, never
+a rate, a word or a blank. The rate is said once, beside the total ("VAT 19.25%").
+The column adds up to that total to the franc, so each line is taxed at its own
+code's rate and the rounding is shared out by `templates/vat-amounts.js`
+(`withVat`, `vatRows`); a new template with prices uses it. A document that does
+not know each line's VAT (a purchase request) has no VAT column. A line we only
+pass on shows `0` with "At cost" beside its name.
+`tests/unit/document-tax-display.test.js` reads the printed column of every
+template, in both languages, and fails on anything else.
+
 ### Phase 2 — Operations & procurement
 
 | #   | Document                         | docType            | Module                       | Status | Doc-specific beautify             |

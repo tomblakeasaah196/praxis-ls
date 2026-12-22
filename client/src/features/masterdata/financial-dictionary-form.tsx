@@ -13,7 +13,8 @@
  * optional passes. Required fields all live in Basic by design.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -107,6 +108,8 @@ function preferClass(
   side: "debit" | "credit",
   direction: api.Direction,
 ): number | undefined {
+  // A charge we only pass on clears through class 4 (4731) on every side.
+  if (direction === "DISBURSEMENT") return 4;
   if (ctx === "sale") return side === "credit" ? 7 : 4;
   if (ctx === "purchase")
     return side === "debit" ? (direction === "ASSET" ? 2 : 6) : 4;
@@ -229,22 +232,27 @@ function NewAccountPanel({
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <Segmented
-          label="Normal balance"
+          label={tr("Normal balance")}
           value={effectiveBalance}
           onChange={(v) => setBalance(v as "D" | "C")}
           options={[
-            { value: "D", label: "Debit" },
-            { value: "C", label: "Credit" },
+            { value: "D", label: tr("Debit") },
+            { value: "C", label: tr("Credit") },
           ]}
         />
         <span className="micro">
-          Class {cls || "—"} · parent {parent || "none"}
-          {accounts.loading ? " · checking chart…" : ""}
+          {[
+            cls ? tv("Class {{n}}", { n: cls }) : "",
+            parent ? tv("under {{code}}", { code: parent }) : tr("no parent account"),
+            accounts.loading ? tr("checking the chart…") : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
       {exists && (
         <p className="mt-2 text-xs text-warn-ink">
-          {code} already exists. Pick it from the list instead.
+          {tv("{{code}} already exists. Pick it from the list instead.", { code })}
         </p>
       )}
       {err && (
@@ -260,10 +268,10 @@ function NewAccountPanel({
           disabled={!valid || exists}
           onClick={create}
         >
-          Create &amp; select
+          {tr("Create and Select")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          Cancel
+          {tr("Cancel")}
         </Button>
       </div>
     </div>
@@ -288,6 +296,9 @@ function AccountField({
   createRequest?: string | null;
 }) {
   const [restrict, setRestrict] = React.useState<boolean>(!!preferredClass);
+  // The server lists what a rule may name, class included: the picker shows
+  // twenty rows, and filtering them here left it empty (E2E-65).
+  const path = `/chart-of-accounts?purpose=rule${restrict && preferredClass ? `&class=${preferredClass}` : ""}`;
   const [creating, setCreating] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (createRequest) setCreating(createRequest);
@@ -299,18 +310,12 @@ function AccountField({
   return (
     <Field label={label}>
       <SearchSelect
-        path="/chart-of-accounts"
+        path={path}
         value={value}
         label={label}
-        placeholder={value || "Search account…"}
+        placeholder={value || tr("Search account…")}
         getKey={(r) => String(r.code)}
-        getLabel={(r) => `${r.code}: ${r.label_fr ?? ""}`.trim()}
-        filter={(r) =>
-          r.is_postable !== false &&
-          (restrict && preferredClass
-            ? Number(r.class) === preferredClass
-            : true)
-        }
+        getLabel={(r) => `${r.code}: ${readerName(r.label_en as string, r.label_fr as string)}`.trim()}
         onSelect={(r) => onChange(String(r.code))}
         // Only reachable when the search returned nothing — SearchSelect gates
         // the "Add …" action on an empty result, so this never competes with
@@ -337,8 +342,8 @@ function AccountField({
           className="mt-1 text-xs text-muted-foreground underline"
         >
           {restrict
-            ? `Showing class ${preferredClass} only: browse all`
-            : "Restrict to class " + preferredClass}
+            ? tv("Showing class {{n}} only: browse all", { n: preferredClass })
+            : tv("Show class {{n}} only", { n: preferredClass })}
         </button>
       ) : null}
     </Field>
@@ -654,6 +659,25 @@ export function DictForm({
 
   // Validation — everything required lives in Basic.
   const scoped = f.applicability_mode === "SERVICE_SCOPED";
+  const overhead = f.applicability_mode === "NON_OPERATIONAL";
+  /*
+   * The services are sent only when someone changed them (E2E-67). This form
+   * used to send an empty list for every line open to any operation, and the
+   * server took it at its word: correcting an account took the line off all its
+   * services, and Suggest Charges stopped offering it.
+   */
+  const savedTiers = row?.service_tiers || [];
+  const asTierList = (rows: TierRow[]) =>
+    rows.map((t) => ({ service_type_id: t.service_type_id, tier: t.tier }));
+  const tierKey = (rows: TierRow[]) =>
+    rows.map((t) => `${t.service_type_id}:${t.tier}`).sort().join();
+  const servicesToSend = overhead
+    ? isNew || !savedTiers.length
+      ? undefined
+      : []
+    : tierKey(tiers) === tierKey(savedTiers)
+      ? undefined
+      : asTierList(tiers);
   const rulesComplete = rules.every((r) => r.debit_account && r.credit_account);
   // The shared rules (packages/shared): one rule per context, and a Sale rule
   // on a billable line. The empty-account case is the fields' own red state.
@@ -719,12 +743,7 @@ export function DictForm({
         tax_code_id: r.tax_code_id || undefined,
         is_disbursement: r.is_disbursement,
       })),
-      service_tiers: scoped
-        ? tiers.map((t) => ({
-            service_type_id: t.service_type_id,
-            tier: t.tier,
-          }))
-        : [],
+      service_tiers: servicesToSend,
       // Where the posting came from, for the audit trail: the server compares
       // it with what is saved and records "accepted" or "changed" (F3).
       posting_suggestion: applied
@@ -767,6 +786,26 @@ export function DictForm({
       }))
     )
       return;
+    // An overhead never goes on a file, so it leaves the services that offer it
+    // today. Said, and confirmed, before it is saved.
+    if (
+      overhead &&
+      savedTiers.length > 0 &&
+      !(await confirm({
+        title: tr("Take this line off its services?"),
+        body: tv(
+          "Suggest Charges offers it today on {{services}}. An overhead is never offered on a file, so saving takes it off them.",
+          {
+            services: savedTiers
+              .map((t) => readerName(t.name_en, t.name_fr))
+              .join(", "),
+          },
+        ),
+        confirmLabel: tr("Take It Off and Save"),
+        cancelLabel: tr("Keep Editing"),
+      }))
+    )
+      return;
     setBusy(true);
     setError(null);
     try {
@@ -801,7 +840,7 @@ export function DictForm({
   const taxDegraded =
     taxCodes.data?.degraded === true ||
     purchaseTaxCodes.data?.degraded === true;
-  const STEPS = ["Basics", "Details", "Review"];
+  const STEPS = [tr("Basics"), tr("Details"), trc("Review", "step")];
   // X-06: a new line is priced in the company's base currency, not XAF.
   const currency = f.currency || baseCurrency;
 
@@ -823,7 +862,7 @@ export function DictForm({
       )}
     >
       {/* Progress */}
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         {STEPS.map((s, i) => (
           <button
             key={s}
@@ -834,7 +873,7 @@ export function DictForm({
             <span className="grid h-4 w-4 place-items-center rounded-full border text-[10px]">
               {i + 1}
             </span>
-            {tr(s)}
+            {s}
           </button>
         ))}
         <span className="ml-auto num text-xs text-muted-foreground">
@@ -905,7 +944,7 @@ export function DictForm({
                   <option value="">—</option>
                   {(subcats.data || []).map((r) => (
                     <option key={r.code} value={r.code}>
-                      {r.name_en || r.name_fr}
+                      {readerName(r.name_en, r.name_fr)}
                     </option>
                   ))}
                 </Select>
@@ -936,9 +975,9 @@ export function DictForm({
                     <option key={r.ref_id} value={r.ref_id}>
                       {r.is_active === false
                         ? tv("{{name}} (retired)", {
-                            name: r.name_en || r.name_fr,
+                            name: readerName(r.name_en, r.name_fr),
                           })
-                        : r.name_en || r.name_fr}
+                        : readerName(r.name_en, r.name_fr)}
                     </option>
                   ))}
               </Select>
@@ -957,11 +996,12 @@ export function DictForm({
                 options={APPLIC.map((a) => ({ ...a, label: tr(a.label) }))}
               />
             </Field>
-            {scoped && (
+            {!overhead && (
               <ServiceTiersEditor
                 rows={tiers}
                 setRows={setTiers}
                 services={serviceRows}
+                optional={!scoped}
               />
             )}
 
@@ -1227,7 +1267,7 @@ export function DictForm({
                   <option value="">—</option>
                   {(units.data || []).map((r) => (
                     <option key={r.code} value={r.code}>
-                      {r.name_en || r.name_fr}
+                      {readerName(r.name_en, r.name_fr)}
                     </option>
                   ))}
                 </Select>
@@ -1286,7 +1326,7 @@ export function DictForm({
                   <option value="">—</option>
                   {(providers.data || []).map((r) => (
                     <option key={r.code} value={r.code}>
-                      {r.name_en || r.name_fr}
+                      {readerName(r.name_en, r.name_fr)}
                     </option>
                   ))}
                 </Select>
@@ -1299,7 +1339,7 @@ export function DictForm({
                   <option value="">—</option>
                   {(proofSources.data || []).map((r) => (
                     <option key={r.code} value={r.code}>
-                      {r.name_en || r.name_fr}
+                      {readerName(r.name_en, r.name_fr)}
                     </option>
                   ))}
                 </Select>
@@ -1464,10 +1504,14 @@ function ServiceTiersEditor({
   rows,
   setRows,
   services,
+  optional,
 }: {
   rows: TierRow[];
   setRows: React.Dispatch<React.SetStateAction<TierRow[]>>;
   services: ops.ServiceType[];
+  /** A line open to any operation: its services only say where Suggest Charges
+   *  offers it by itself. It can be added to any file without one. */
+  optional: boolean;
 }) {
   const add = () => {
     const used = new Set(rows.map((r) => r.service_type_id));
@@ -1480,18 +1524,25 @@ function ServiceTiersEditor({
         { service_type_id: next.service_type_id, tier: "FULL" },
       ]);
   };
+  const nameOf = (r: TierRow) => {
+    const s = services.find((x) => x.service_type_id === r.service_type_id);
+    return s ? readerName(s.name_en, s.name_fr) : "";
+  };
   return (
     <div className="rounded-lg border p-3">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1">
           <span className="text-sm font-semibold text-foreground">
-            {tr("Service Types")}
+            {optional ? tr("Suggested On") : tr("Service Types")}
           </span>
           {/* One tick, not three tiers (meeting 5, 01:42:48 — setting up
               Basic/Advanced/Full on every line was the burden). A core line
               is offered ticked by Suggest charges; every other mapped line is
               offered under "More charges". */}
-          <InfoHint label={tr("About Service Types")}>
+          <InfoHint label={optional ? tr("About Suggested On") : tr("About Service Types")}>
+            {optional
+              ? `${tr("This line can be added to any file. On the services listed here, Suggest Charges also offers it by itself.")} `
+              : ""}
             {tr(
               "Tick Core when this line belongs on almost every file of that service. Suggest charges offers it ticked. Other services list it under More charges.",
             )}
@@ -1508,8 +1559,10 @@ function ServiceTiersEditor({
         </Button>
       </div>
       {rows.length === 0 ? (
-        <p className="text-xs text-bad">
-          {tr("Add at least one service for a service-scoped line.")}
+        <p className={optional ? "text-xs text-muted-foreground" : "text-xs text-bad"}>
+          {optional
+            ? tr("No service offers it by itself.")
+            : tr("Add at least one service for a service-scoped line.")}
         </p>
       ) : (
         <div className="space-y-2">
@@ -1528,7 +1581,7 @@ function ServiceTiersEditor({
               >
                 {services.map((s) => (
                   <option key={s.service_type_id} value={s.service_type_id}>
-                    {s.name_en || s.name_fr}
+                    {readerName(s.name_en, s.name_fr)}
                   </option>
                 ))}
               </Select>
@@ -1546,9 +1599,7 @@ function ServiceTiersEditor({
                     {tr("Core")}
                     <span className="sr-only">
                       {": "}
-                      {services.find(
-                        (s) => s.service_type_id === r.service_type_id,
-                      )?.name_en || ""}
+                      {nameOf(r)}
                     </span>
                   </span>
                 }
@@ -1559,10 +1610,7 @@ function ServiceTiersEditor({
                 variant="ghost"
                 onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
                 aria-label={tv("Remove {{service}}", {
-                  service:
-                    services.find(
-                      (s) => s.service_type_id === r.service_type_id,
-                    )?.name_en || tr("Service"),
+                  service: nameOf(r) || tr("Service"),
                 })}
               >
                 ✕

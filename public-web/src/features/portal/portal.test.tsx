@@ -1160,6 +1160,8 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     expect(row("Our services")).toBe("Our services");
     expect(row("Customs file")).toBe("Customs file250,000 XAF");
     expect(row("Truck to the warehouse")).toBe("Truck to the warehouse2.5 × 140,000 XAF350,000 XAF");
+    // A row with no VAT is not a missing tax: the page says why, as the PDF does.
+    getByText(en.offer.atCostWhy);
     getByText("FOB");
     getByText(en.offer.daysAfterInvoice.replace("{{days}}", "30"));
     getByText(en.offer.ht);

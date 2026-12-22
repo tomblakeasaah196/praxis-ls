@@ -6,6 +6,9 @@ const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
 // An item's price is its STANDARD expense rate, never a column on the item (14120).
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../expense_rate/standard-rate.sql");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("./client-heading.sql");
+// The VAT a charge is sold at, so a line picked from the dictionary starts with it (E2E-10).
+const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
+const { ruleAccountSql } = require("../chart_of_accounts/rule-accounts.sql");
 
 /* ── item + posting rules ──────────────────────────────────────────────────── */
 const createItem = (c, d) => insertOne(c, "dictionary_item", d);
@@ -112,14 +115,14 @@ async function searchItems(c, { q, limit = 20, service_type_id = null, direction
             di.direction, di.category, di.subcategory, di.unit_of_measure,
             di.is_disbursement, di.is_billable, di.varies_by_equipment, di.is_active,
             di.sibling_group,
-            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, di.client_heading_ref_id,
+            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS}, di.client_heading_ref_id,
             GREATEST(
               CASE WHEN di.keywords && ARRAY[$2] THEN 1.0 ELSE 0 END,
               CASE WHEN di.code::text ILIKE '%' || $1 || '%' THEN 0.95 ELSE 0 END,
               similarity(di.label_en, $1), similarity(di.label_fr, $1),
               similarity(COALESCE(di.description, ''), $1) * 0.6
             ) AS score
-       FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")}
+       FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di")}
       ${wh.length ? "WHERE " + wh.join(" AND ") + " AND" : "WHERE"} (
             di.keywords && ARRAY[$2]
          OR di.code::text ILIKE '%' || $1 || '%'
@@ -141,14 +144,14 @@ const SIBLING_COLUMNS = `di.dictionary_item_id, di.code, di.label_fr, di.label_e
             di.direction, di.category, di.subcategory, di.unit_of_measure,
             di.is_disbursement, di.is_billable, di.varies_by_equipment, di.is_active,
             di.disbursement_vat_transparent, di.sibling_group, di.client_heading_ref_id,
-            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}`;
+            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS}`;
 
 /** Every member of the given groups (active only unless asked). */
 async function siblingsOfGroups(c, groups, { includeInactive = false } = {}) {
   if (!groups || !groups.length) return [];
   const { rows } = await c.query(
     `SELECT ${SIBLING_COLUMNS}
-       FROM dictionary_item di ${standardRateJoin("di")} ${clientHeadingJoin("di")}
+       FROM dictionary_item di ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di")}
       WHERE di.sibling_group = ANY($1::uuid[])
         AND ($2::boolean OR di.is_active = true)
       ORDER BY di.sibling_group, di.direction, di.code`,
@@ -162,7 +165,7 @@ async function itemsWithGroup(c, ids) {
   if (!ids || !ids.length) return [];
   const { rows } = await c.query(
     `SELECT ${SIBLING_COLUMNS}
-       FROM dictionary_item di ${standardRateJoin("di")} ${clientHeadingJoin("di")}
+       FROM dictionary_item di ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di")}
       WHERE di.dictionary_item_id = ANY($1::uuid[])`,
     [ids],
   );
@@ -266,16 +269,53 @@ async function listTiers(c, id) {
   );
   return rows;
 }
-async function replaceTiers(c, id, tiers) {
-  await c.query("DELETE FROM service_type_dictionary_item WHERE dictionary_item_id = $1", [id]);
+
+/**
+ * Make a line's services exactly `tiers`, touching only what differs.
+ *
+ * Every save used to delete the links and insert them again, so a link that had
+ * not changed lost its place in Suggest Charges (E2E-67). One that stays keeps
+ * its order unless the caller sends another.
+ */
+async function saveTiers(c, id, tiers) {
+  await c.query(
+    "DELETE FROM service_type_dictionary_item WHERE dictionary_item_id = $1 AND NOT (service_type_id = ANY($2::uuid[]))",
+    [id, tiers.map((t) => t.service_type_id)],
+  );
   for (const t of tiers) {
     await c.query(
       `INSERT INTO service_type_dictionary_item (service_type_id, dictionary_item_id, tier, sort_order)
-       VALUES ($1,$2,$3,$4)
-       ON CONFLICT (service_type_id, dictionary_item_id) DO UPDATE SET tier = EXCLUDED.tier, sort_order = EXCLUDED.sort_order`,
-      [t.service_type_id, id, t.tier || "BASIC", t.sort_order ?? 100],
+       VALUES ($1, $2, $3, COALESCE($4::int, 100))
+       ON CONFLICT (service_type_id, dictionary_item_id)
+         DO UPDATE SET tier = EXCLUDED.tier,
+                       sort_order = COALESCE($4::int, service_type_dictionary_item.sort_order)`,
+      [t.service_type_id, id, t.tier || "BASIC", t.sort_order ?? null],
     );
   }
+}
+
+/**
+ * Re-derive `dictionary_item.service_type_key` from the line's links: its first
+ * core service, else its first of any tier, else empty.
+ *
+ * A label left from before the links existed (0630). Nothing filters or counts
+ * on it; it is kept in step so it never says something untrue. Read back from
+ * the links, not from what the caller sent: the form sends ids without keys, and
+ * every save from it emptied the label.
+ */
+async function syncServiceKey(c, id) {
+  const { rows } = await c.query(
+    `UPDATE dictionary_item di SET service_type_key = (
+       SELECT st.key FROM service_type_dictionary_item sti
+         JOIN service_type st ON st.service_type_id = sti.service_type_id
+        WHERE sti.dictionary_item_id = di.dictionary_item_id
+        ORDER BY CASE sti.tier WHEN 'BASIC' THEN 1 WHEN 'ADVANCED' THEN 2 ELSE 3 END, st.key
+        LIMIT 1)
+      WHERE di.dictionary_item_id = $1
+      RETURNING di.dictionary_item_id, di.service_type_key`,
+    [id],
+  );
+  return rows[0] || null;
 }
 
 /* ── list with the new facets ──────────────────────────────────────────────── */
@@ -318,8 +358,8 @@ async function listItemsPaged(c, q = {}, { whole = false } = {}) {
   }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await c.query(
-    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, COUNT(*) OVER () AS full_count
-       FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")}
+    `SELECT di.*, ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS}, COUNT(*) OVER () AS full_count
+       FROM dictionary_item di ${join} ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di")}
        ${where} ORDER BY di.code LIMIT $1 OFFSET $2`,
     params,
   );
@@ -684,13 +724,12 @@ const expireRate = (c, rateId, effectiveTo) =>
  * One round-trip per catalogue rather than one per row: a 500-row upload
  * validated row-by-row would be 1500 lookups against three small tables. */
 async function postableAccounts(c, { partyControl = [] } = {}) {
-  // `partyControl`: the client / supplier control accounts (4111, 4011). A
-  // dictionary line names them for "this document's party", and the first
-  // activated party makes them non-postable parents (party-accounting
-  // allocateAux) — so they stay valid on a posting rule whatever their flag.
+  // The accounts a rule may name (chart_of_accounts/rule-accounts.sql): every
+  // leaf, the client and supplier control accounts whatever their flag, and
+  // never one party's own account.
   const { rows } = await c.query(
-    `SELECT code, label_fr, class FROM chart_of_accounts
-      WHERE (is_postable = true OR code = ANY($1::text[])) AND is_active IS DISTINCT FROM false
+    `SELECT code, label_fr, class FROM chart_of_accounts coa
+      WHERE ${ruleAccountSql("coa", "$1")} AND coa.is_active IS DISTINCT FROM false
       ORDER BY code`,
     [partyControl],
   );
@@ -721,7 +760,7 @@ const getRef = (c, id) => getById(c, "dictionary_ref", "ref_id", id);
 
 module.exports = {
   createItem, createRule, updateItem, getItem, getItemRow, nextCode,
-  listRules, deleteRules, listTiers, replaceTiers,
+  listRules, deleteRules, listTiers, saveTiers, syncServiceKey,
   listItems, listItemsPaged, searchItems, usageCounts, usageRows, existingLabels,
   siblingsOfGroups, itemsWithGroup, unpairedLines, setSiblingGroup, dissolveSingleton,
   spendEstimated, spendCommitted, spendActual, spendDocuments, spendDocumentsPage,

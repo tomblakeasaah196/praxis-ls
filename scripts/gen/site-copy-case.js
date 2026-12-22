@@ -220,7 +220,7 @@ const CASES = {
       "acceptTitle", "declineSend",
     ],
     PROSE: [
-      "sub", "noneHint", "awaiting", "daysAfterInvoice", "accepted", "declined",
+      "sub", "noneHint", "awaiting", "daysAfterInvoice", "atCostWhy", "accepted", "declined",
       "declinedTitle", "signAgree",
     ],
   },

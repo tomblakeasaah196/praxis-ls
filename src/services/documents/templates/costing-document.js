@@ -33,6 +33,7 @@
 
 const k = require("./kit");
 const pages = require("./costing-pages");
+const { addUp } = require("./vat-amounts");
 
 /** Lines a one-page sheet prints at full size; past this it tightens by FIT_STEP a line. */
 const FULL_SIZE_LINES = 12;
@@ -276,21 +277,26 @@ function build(data, cfg, entity, verify) {
   const seals = Array.isArray(data.seals) ? data.seals : [];
   const title = { fr: "Cotation", en: "Costing" };
 
-  const rows = (data.lines || []).map((l) => {
-    const amount = has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0);
-    const vatAmount = l.is_disbursement || !has(l.tax) ? null : (amount * Number(l.tax)) / 100;
+  const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
+  // VAT is an amount on every line, 0 where there is none, and the column adds
+  // up to the VAT under it (vat-amounts.js): our own fees at their rate, a
+  // disbursement at the VAT its supplier charged.
+  const vatAmounts = addUp(
+    (data.lines || []).map((l) => (l.is_disbursement ? Number(l.upstream_vat) || 0 : (amountOf(l) * (Number(l.tax) || 0)) / 100)),
+    t.vat_total,
+    k.decimalsOf(ccy, cfg),
+  );
+  const rows = (data.lines || []).map((l, i) => {
+    const amount = amountOf(l);
+    const vat = k.figure(vatAmounts[i], ccy, cfg);
     const [label, code] = lineName(l, lang);
     return {
       label,
       code,
       qty: has(l.qty) ? String(l.qty) : "",
       unit: has(l.unit) ? k.figure(l.unit, ccy, cfg) : "",
-      // A débours shows its supplier VAT, said in words; one with none says No VAT.
-      vat: l.is_disbursement
-        ? (has(l.upstream_vat) && l.upstream_vat > 0
-          ? `${k.figure(l.upstream_vat, ccy, cfg)} ${k.t({ fr: "(fournisseur)", en: "(supplier)" }, lang)}`
-          : k.t({ fr: "Sans TVA", en: "No VAT" }, lang))
-        : (vatAmount === null ? "" : k.figure(vatAmount, ccy, cfg)),
+      // Whose VAT it is, said beside a supplier's.
+      vat: l.is_disbursement && vatAmounts[i] > 0 ? `${vat} ${k.t({ fr: "(fournisseur)", en: "(supplier)" }, lang)}` : vat,
       amount: k.figure(amount, ccy, cfg),
     };
   });

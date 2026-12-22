@@ -242,6 +242,44 @@ describe("the reading order and the figures", () => {
   });
 });
 
+/**
+ * A charge we only pass on carries no VAT of ours. An empty cell under VAT was
+ * read as a missing tax, so the cell shows 0, two words beside the name say
+ * what the charge is, and one sentence under the total says why.
+ */
+describe("a passed-on charge says why it has no VAT", () => {
+  const why = { en: "They are billed at cost, with no VAT added.", fr: "Elles sont facturées à leur coût réel, sans TVA ajoutée." };
+  const cellOf = (h, label) => {
+    const rows = h.split("<tr").slice(1).map((r) => visible(`<tr${r.split("</tr>")[0]}`));
+    return rows.find((r) => r.includes(label)).replace(/\s+/g, " ").trim();
+  };
+
+  test.each([["en", "At cost"], ["fr", "Débours"]])("on its row and under the total (%s)", (language, words) => {
+    for (const family_billing of [{}, { CUSTOMS: "LINES" }]) {
+      const h = html({ family_billing }, language);
+      expect(cellOf(h, family_billing.CUSTOMS ? "Customs duties" : language === "fr" ? "Douane" : "Customs")).toContain(words);
+      expect(cellOf(h, "Port")).not.toContain(words);
+      expect(h).toContain(`<span class="tag">${words}</span>`);
+      expect(visible(h)).toContain(why[language]);
+      expect(h.indexOf(why[language])).toBeGreaterThan(h.indexOf('class="s-sum"'));
+    }
+  });
+
+  test("a family that mixes both says it in its name, not twice", () => {
+    const [freight, , , duties] = record().lines;
+    const h = html({ lines: [freight, { ...duties, client_heading_code: "FREIGHT", client_heading_en: "Freight", client_heading_fr: "Fret" }] });
+    expect(cellOf(h, "Freight: Disbursements")).toBeTruthy();
+    expect(h).not.toContain('class="tag"');
+  });
+
+  test("nothing of it on a quotation with only our own services", () => {
+    const lines = record().lines.filter((l) => !l.is_disbursement);
+    const text = visible(html({ lines, terms: null }));
+    expect(text).not.toContain("At cost");
+    expect(text).not.toContain(why.en);
+  });
+});
+
 describe("the names a client reads (E2E-49)", () => {
   const dictionary = { dictionary_label_en: "Air Freight (Client Account)", dictionary_label_fr: "Fret Aérien (Pour Compte Client)" };
   const named = (label, extra = {}) => record({ lines: [{ ...record().lines[0], label, ...extra }], family_billing: { FREIGHT: "LINES" } });

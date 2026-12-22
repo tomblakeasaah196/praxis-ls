@@ -1,8 +1,9 @@
 /**
  * Quotation (MOD-27) — pure lifecycle + totals.
  * DRAFT→SENT→ACCEPTED/REJECTED/EXPIRED ; ACCEPTED→CONVERTED (to a final invoice).
- * total_ht = Σ qty·unit_price; total_ttc adds VAT on taxed, non-débours lines at
- * the tenant standard rate (débours are pass-through, never taxed — KB §6/§23.5).
+ * total_ht = Σ qty·unit_price; total_ttc adds VAT on taxed, non-débours lines,
+ * each at its own tax code's rate (débours are pass-through, never taxed — KB
+ * §6/§23.5).
  */
 "use strict";
 const { AppError } = require("../../../utils/errors");
@@ -21,16 +22,27 @@ function assertTransition(from, to) {
 const round2 = (n) => Math.round(n * 100) / 100;
 const cents = (v) => Math.round(Number(v || 0) * 100);
 
-/** computeTotals(lines, vatRatePercent) → { total_ht, vat_total, total_ttc }. */
+/**
+ * computeTotals(lines, vatRatePercent) → { total_ht, vat_total, total_ttc }.
+ *
+ * A line is taxed at its own code's rate (`tax_rate_percent`, read beside the
+ * line), so an export at 0 % adds nothing. `vatRatePercent` is the company's
+ * rate, for a line whose code carries none. It used to tax every coded line at
+ * the company's rate: with a 0 % line on the quotation, the VAT printed under
+ * the column was not the sum of the column (23/12/2026).
+ */
 function computeTotals(lines, vatRatePercent = 19.25) {
   let htC = 0;
-  let taxableC = 0;
+  const taxableC = new Map();
   (lines || []).forEach((l) => {
     const lineC = Math.round(cents(l.unit_price) * Number(l.qty || 1));
     htC += lineC;
-    if (l.is_disbursement !== true && l.tax_code_id) taxableC += lineC;
+    if (l.is_disbursement === true || !l.tax_code_id) return;
+    const own = l.tax_rate_percent;
+    const rate = Number(own === null || own === undefined ? vatRatePercent : own) || 0;
+    taxableC.set(rate, (taxableC.get(rate) || 0) + lineC);
   });
-  const vatC = Math.round(taxableC * (Number(vatRatePercent) / 100));
+  const vatC = [...taxableC].reduce((sum, [rate, base]) => sum + Math.round(base * (rate / 100)), 0);
   return { total_ht: round2(htC / 100), vat_total: round2(vatC / 100), total_ttc: round2((htC + vatC) / 100) };
 }
 

@@ -7,6 +7,8 @@
  */
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
+const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
@@ -953,20 +955,31 @@ const headingFields = (l) => ({
   client_heading_sort: l.client_heading_sort ?? null,
 });
 
-/** The CLIENT_HEADING registry, for resolving a line's text override to a
- *  proper bilingual heading at print time (templates/client-headings.js). */
 /**
- * The VAT rate a quotation or invoice line PRINTS (meeting 5 follow-up): none
- * on a disbursement (pass-through, never taxed — KB §23.5), the line's own tax
- * code where it has one, else the standard 19.25 these documents always
- * printed. Display only — see registry.displayLines for why the signed `tax`
- * is left as it was.
+ * The VAT rate a quotation or invoice line is really taxed at, which its VAT
+ * in money is worked out from (templates/vat-amounts.js): none on a
+ * disbursement (pass-through, never taxed, KB §23.5) and none where no tax
+ * code applies, because the document's own total charges nothing there. Not
+ * signed: see registry.displayLines for why the signed `tax` is left as it was.
  */
 function lineTaxRate(l) {
-  if (l.is_disbursement) return null;
-  if (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined) return Number(l.tax_rate_percent);
-  return 19.25;
+  if (l.is_disbursement || l.tax_rate_percent === null || l.tax_rate_percent === undefined) return null;
+  return Number(l.tax_rate_percent);
 }
+
+/**
+ * An invoice's totals. They are stored when it is posted; until then they are
+ * worked out from its lines, so a draft shows what it will charge, not zeros.
+ */
+function totalsOfInvoice(i, lines) {
+  if (i.entry_id || !lines.length) {
+    return { service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total), vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc) };
+  }
+  return invoiceTotals(lines.map((l) => ({ amount: Number(l.line_ht), isDisbursement: l.is_disbursement === true, taxRate: lineTaxRate(l) })));
+}
+
+/** The CLIENT_HEADING registry, for resolving a line's text override to a
+ *  proper bilingual heading at print time (templates/client-headings.js). */
 
 async function clientHeadingRegistry(client) {
   const { rows } = await client.query(
@@ -983,8 +996,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
-      "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm " +
-        "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
+      "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, " +
+        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on " +
+        "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id " +
+        "LEFT JOIN journal_entry je ON je.entry_id = i.entry_id WHERE i.invoice_id = $1",
       [recordId],
     );
     const i = rows[0];
@@ -992,14 +1007,17 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // The catalogue's client heading rides beside each line (14130) so the
     // printed invoice can group by family. Grouping happens at render time
     // (templates/client-headings.js) — these lines stay the signed detail.
+    // A line that names no tax code is taxed by its charge's own sale rule, in
+    // force on the day it was posted: that is what the ledger charges.
     const lr = await client.query(
-      `SELECT il.*, tc.rate_percent AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+      `SELECT il.*, COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
          FROM invoice_line il
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
          LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id
+         ${saleVatJoin("di", { day: "$2" })}
          ${clientHeadingJoin("di")}
         WHERE il.invoice_id = $1 ORDER BY il.line_no`,
-      [recordId],
+      [recordId, i.taxed_on],
     );
     return {
       entity_id: i.entity_id,
@@ -1007,13 +1025,14 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         number: i.doc_number || String(i.invoice_id).slice(0, 8), date: i.issued_on, due: i.payment_due_on, status: i.status,
         original_ref: docType === "CREDIT_NOTE" ? null : undefined,
         party: { name: i.client_name || "—", lines: clientLines(i) },
-        // `tax` stays as signed (canonical v1); `tax_rate` is what prints.
+        // `tax` stays as signed (canonical v1); `tax_rate` is the true rate the
+        // printed VAT is worked out from.
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: the family order the client accepted on the quotation. Render
         // only — canonical.js hashes `lines`, so the order never moves a hash.
         family_order: Array.isArray(i.family_order) ? i.family_order : null,
-        totals: { service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total), vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc) },
+        totals: totalsOfInvoice(i, lr.rows),
         currency: i.currency,
       },
     };
@@ -1125,15 +1144,23 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const si = rows[0];
     if (!si) return null;
-    const lr = await client.query("SELECT * FROM supplier_invoice_line WHERE supplier_invoice_id = $1 ORDER BY supplier_invoice_line_id", [recordId]);
+    const lr = await client.query(
+      `SELECT sil.*, tc.rate_percent AS tax_rate_percent
+         FROM supplier_invoice_line sil LEFT JOIN tax_code tc ON tc.tax_code_id = sil.tax_code_id
+        WHERE sil.supplier_invoice_id = $1 ORDER BY sil.supplier_invoice_line_id`,
+      [recordId],
+    );
     const ttc = Number(si.amount_ttc || 0);
+    // The supplier's VAT is typed once, for the whole invoice. A line's own is
+    // known only when the lines name their codes; otherwise no VAT column.
+    const coded = lr.rows.some((l) => l.tax_rate_percent !== null && l.tax_rate_percent !== undefined);
     return {
       entity_id: si.entity_id,
       data: {
         number: si.doc_number || String(si.supplier_invoice_id).slice(0, 8), date: si.created_at, status: si.status, supplier_ref: si.supplier_ref,
         due: si.due_on, po_ref: si.po_doc_number,
         party: { name: si.supplier_name || "—", lines: [si.supplier_address, si.supplier_city, si.supplier_niu && `NIU ${si.supplier_niu}`].filter(Boolean) },
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price), ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
         totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc },
         amount_in_words: ttc,
         currency: si.currency || "XAF",

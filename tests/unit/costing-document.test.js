@@ -145,11 +145,14 @@ describe("the VAT column is an amount, and a débours says it is the supplier's,
     expect(render()).not.toContain("(PT)");
   });
 
-  test("a débours with no VAT says No VAT, never a rate", () => {
-    const html = render();
-    // The customs-duty line carries no supplier VAT: No VAT, no 19.25%.
-    expect(html).toContain("No VAT");
-    expect(html).not.toMatch(/Droits et taxes de douane[\s\S]{0,220}19\.25%/);
+  test("a débours with no VAT shows 0, an amount like every other line (owner, 23/12/2026)", () => {
+    for (const [language, name, words] of [["en", "Customs duties &amp; taxes", "No VAT"], ["fr", "Droits et taxes de douane", "Sans TVA"]]) {
+      const html = render({}, language);
+      expect(html).not.toContain(words);
+      const row = html.split("<tr").find((r) => r.includes(name));
+      expect(row).toMatch(/>0</);
+      expect(row).not.toContain("%");
+    }
   });
 
   test("the débours sub-total sits inside the totals — at cost, not 'untaxed'", () => {

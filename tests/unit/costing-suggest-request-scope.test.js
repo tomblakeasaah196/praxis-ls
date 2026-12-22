@@ -16,12 +16,12 @@ const mockRepo = {
   containerTypesOnFile: jest.fn(async () => []),
   containerTypesOnRequest: jest.fn(),
   ratesForItems: jest.fn(async () => new Map()),
-  defaultSalesTaxCode: jest.fn(async () => null),
 };
 jest.mock("../../src/modules/costing/costing/costing.repo", () => mockRepo);
 jest.mock("../../src/modules/master/currency/currency.service", () => ({ rateOn: jest.fn(async () => null) }));
 
 const suggest = require("../../src/modules/costing/costing/costing.suggest");
+const salesVat = require("../../src/shared/finance/sales-vat");
 
 const item = (id, category, label_en, tier, sort_order) => ({
   dictionary_item_id: id, code: `#${id}`, category, label_en, label_fr: label_en, tier, sort_order,
@@ -30,6 +30,7 @@ const item = (id, category, label_en, tier, sort_order) => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(salesVat, "companySalesVat").mockResolvedValue({ charged: true, regime: null, tax_code_id: null, code: null, rate_percent: null });
   mockRepo.requestForCosting.mockResolvedValue({
     quote_request_id: "Q1", lead_id: "L1", client_id: null, entity_id: "E1",
     service_type_id: "ST-AIR-IMP", service_territory: "INTERNATIONAL_IMPORT",

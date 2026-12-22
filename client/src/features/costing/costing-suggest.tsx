@@ -32,10 +32,10 @@ import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { defaultVat, type CompanyVat } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
 import {
   suggestionKey as keyOf,
-  defaultVatCode,
   fromSuggestion,
   qtyText,
   vatWords,
@@ -106,6 +106,7 @@ function LineRow({
   carrier,
   onSwitch,
   vatCodes,
+  companyVat,
 }: {
   line: api.SuggestedLine;
   checked: boolean;
@@ -115,6 +116,7 @@ function LineRow({
   onSwitch?: (siblingId: string) => void;
   /** The sheet's tax codes: the VAT shown is what the line WILL carry. */
   vatCodes: VatCode[];
+  companyVat?: CompanyVat | null;
 }) {
   const note = priceNote(line, carrier);
   const siblings = line.siblings || [];
@@ -122,7 +124,7 @@ function LineRow({
   // the very function the import uses, so the dialog and the sheet cannot
   // disagree (it used to say "No VAT" on lines that arrived at 19.25%).
   const carried = vatWords(
-    withVatDefault(fromSuggestion(line), defaultVatCode(vatCodes)),
+    withVatDefault(fromSuggestion(line), defaultVat(vatCodes, companyVat)),
     vatCodes,
   );
   return (
@@ -157,7 +159,7 @@ function LineRow({
             <Pill tone="blue">{line.container_type_label}</Pill>
           )}
           {line.is_disbursement && <Pill tone="mute">{tr("Débours")}</Pill>}
-          {/* A span, so the Pill keeps the code's own capitals (TVA_STD). */}
+          {/* A span, so the Pill keeps the words as written ("VAT 19.25%"). */}
           <Pill tone="mute"><span>{carried}</span></Pill>
         </div>
         <p className="micro mt-0.5">
@@ -206,6 +208,7 @@ export function SuggestDialog({
    *  overwriting what you typed into it. */
   existingKeys,
   vatCodes = [],
+  companyVat = null,
   onImport,
   onClose,
 }: {
@@ -219,6 +222,8 @@ export function SuggestDialog({
   existingKeys: Set<string>;
   /** The sheet's tax codes, so each line shows the VAT it will arrive with. */
   vatCodes?: VatCode[];
+  /** What the sheet's company charges: a franchise company charges none. */
+  companyVat?: CompanyVat | null;
   onImport: (lines: api.SuggestedLine[]) => void;
   onClose: () => void;
 }) {
@@ -300,7 +305,6 @@ export function SuggestDialog({
       return;
     }
     const disb = sib.is_disbursement === true;
-    const tax = d?.defaults;
     const moved: api.SuggestedLine = {
       ...l,
       dictionary_item_id: sib.dictionary_item_id,
@@ -312,10 +316,10 @@ export function SuggestDialog({
       mode: sib.mode,
       is_disbursement: disb,
       disbursement_vat_transparent: disb,
-      // Pass-through is never taxed; a service of ours takes the entity's VAT.
-      tax_code_id: disb ? null : (tax?.tax_code_id ?? null),
-      tax_code: disb ? null : (tax?.tax_code ?? null),
-      tax_rate_percent: disb ? null : (tax?.tax_rate_percent ?? null),
+      // Pass-through is never taxed; a service of ours has a VAT of its own.
+      tax_code_id: sib.tax_code_id ?? null,
+      tax_code: sib.tax_code ?? null,
+      tax_rate_percent: sib.tax_rate_percent ?? null,
       unit_cost: null,
       price_source: "NONE",
       price_note: null,
@@ -455,6 +459,7 @@ export function SuggestDialog({
                 carrier={d?.file.rate_provider_name ?? null}
                 onSwitch={(id) => switchLine(l, id)}
                 vatCodes={vatCodes}
+                companyVat={companyVat}
               />
             );
           })}
@@ -555,11 +560,9 @@ export function SuggestDialog({
                   {tr("line(s) need a quantity only you can know.")}
                 </p>
               )}
-              {/* E2E-07: said only when it is TRUE of the lines. The sheet gives
-                  every imported line the standard code when it has one, so "No
-                  VAT offered" beside lines arriving at 19.25% was wrong. Each
-                  line above shows the VAT it will carry. */}
-              {!defaultVatCode(vatCodes) && (
+              {/* E2E-07: said only when it is TRUE of the lines. Each line
+                  above shows the VAT it will carry. */}
+              {!defaultVat(vatCodes, companyVat) && (
                 <p>
                   {d.defaults.vat_regime
                     ? `${tr("No VAT: this entity is on the")} ${d.defaults.vat_regime} ${tr("regime.")}`

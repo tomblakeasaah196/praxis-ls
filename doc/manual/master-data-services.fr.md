@@ -285,7 +285,7 @@ pour revenir à la liste.
 ### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
 
 1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics**, **Details**
-   (« Détails ») et **Review** (« Évaluation »).
+   (« Détails ») et **Review** (« Vérification »).
    ![Le formulaire de nouvelle ligne](shot:mds-dict-new)
 2. Choisissez sa **Direction** : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
    **Disbursement** (« Débours ») ou **Asset** (« Immobilisation »). Le code en découle.
@@ -299,6 +299,7 @@ pour revenir à la liste.
    | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du dictionnaire | Non |
    | **Client Heading** (« Rubrique client ») | La rubrique sous laquelle elle est imprimée sur une facture | Non |
    | **Applicability** (« Applicabilité ») | **Service-Scoped** (« Lié à des services ») (proposée avec ses services), **Any Operation** (« Toute opération »), ou **Overhead / Admin** (« Frais généraux / administration ») (jamais sur un dossier) | Oui |
+   | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Essentiel ») quand presque tous les dossiers de ce service en ont besoin | Pour une ligne **Service-Scoped** |
 
 4. Définissez ses règles de comptabilisation sous **OHADA Posting** (« Comptabilisation OHADA »)
    ([Les règles de comptabilisation](#mds-dict-posting)).
@@ -322,7 +323,8 @@ facture ne peut la porter.
    lisez ce qui l'utilise encore et appuyez sur **Deactivate Line** (« Désactiver la ligne »).
 
 Changer la **Direction** d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
-numéro est libéré. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
+numéro est libéré. Passer une ligne en **Overhead / Admin** la retire des services qui la proposent, après
+confirmation aussi. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
 portent déjà la conservent.
 
 #### Messages que vous pouvez voir
@@ -333,6 +335,7 @@ portent déjà la conservent.
 | Every posting rule needs a debit and a credit account. | Il manque un compte à une règle | Choisissez les deux comptes |
 | Add at least one posting rule. | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | Le compte est un compte de regroupement | Choisissez un compte en dessous |
+| Account <code> belongs to one client or supplier, and this line is used for all of them. | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
 | That client heading is no longer in use. Pick another heading, or leave it empty. | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
 | That provider kind is not in your list. Add it in Dictionary Settings first. | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
 | The line could not be given a code just now. Please save again. | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** |
@@ -350,6 +353,8 @@ a au plus une règle par contexte.
    choisi pour vous.
 2. Choisissez les comptes **Debit** (« Débit ») et **Credit** (« Crédit »). La liste montre la classe sur
    laquelle un contexte comptabilise habituellement ; appuyez sur **browse all** pour tout autre compte.
+   Pour ce que les clients doivent et ce que vous devez aux fournisseurs, choisissez le compte général, 4111
+   ou 4011, jamais le compte d'un seul client ou d'un seul fournisseur.
 3. Choisissez son **Tax Code** (« Code de taxe ») quand la ligne porte de la TVA. Une règle **Sale** propose la
    TVA collectée ; une règle **Purchase** propose la TVA déductible d'une facture fournisseur.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »).

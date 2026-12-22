@@ -58,6 +58,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import { QuotationEditorPage } from "./quotation-editor";
 import { QuotationsPage } from "./quotations";
 import { ProposalLinkPage } from "@/features/sales/old-links";
+import { money } from "@/lib/format";
 import { LeadRecordView } from "@/features/sales/lead-360";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
@@ -114,8 +115,9 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>;
 }
 
-function editorAt(q: Record<string, unknown>) {
+function editorAt(q: Record<string, unknown>, more: Record<string, unknown> = {}) {
   routes.current = {
+    ...more,
     [`/quotations/${ID}/preview`]: { html: "<p>Preview</p>", language: "EN" },
     [`/quotations/${ID}`]: q,
     "/leads/l1": { lead_id: "l1", email: "buyer@cimencam.cm" },
@@ -145,10 +147,10 @@ describe("the worksheet: cost, price and margin as you type", () => {
     editorAt(quotation());
     await screen.findByRole("heading", { name: /QT-2026-001/ });
     // 1,300,000 billed against 1,100,000 of cost: 200,000, 15.4 %.
-    expect(within(marginCell()).getByText(/15[.,]4 %/)).toBeInTheDocument();
+    expect(within(marginCell()).getByText(/15[.,]4%/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Unit price of Road haulage"), { target: { value: "1100000" } });
     // 1,400,000 against 1,100,000: 300,000, 21.4 %; nothing saved yet.
-    expect(within(marginCell()).getByText(/21[.,]4 %/)).toBeInTheDocument();
+    expect(within(marginCell()).getByText(/21[.,]4%/)).toBeInTheDocument();
     expect(writes(`/quotations/${ID}`)).toHaveLength(0);
     expect(screen.getByText("Not saved yet")).toBeInTheDocument();
   });
@@ -170,6 +172,26 @@ describe("the worksheet: cost, price and margin as you type", () => {
     const body = writes(`/quotations/${ID}`)[0].body as { lines: { unit_cost: number | null }[]; family_billing: Record<string, string> };
     expect(body.lines.map((l) => l.unit_cost)).toEqual([800_000, 50_000, 200_000]);
     expect(Object.values(body.family_billing)).toEqual(["PRICE"]);
+  });
+
+  it("each line shows its VAT as an amount beside the rate chosen, 0 where there is none", async () => {
+    const q = quotation();
+    const [haulage, handling, dues] = q.lines;
+    editorAt(
+      { ...q, lines: [{ ...haulage, tax_code_id: "tc-std" }, { ...handling, tax_code_id: "tc-exp" }, dues] },
+      {
+        "/tax-jurisdictions": [{ jurisdiction_id: "j-cm", code: "CM", name: "Cameroon" }],
+        "/tax-jurisdictions/j-cm/codes": [
+          { tax_code_id: "tc-std", code: "TVA_STD", rate_percent: "19.2500", kind: "VAT" },
+          { tax_code_id: "tc-exp", code: "TVA_EXPORT", rate_percent: "0.0000", kind: "VAT" },
+        ],
+      },
+    );
+    await screen.findAllByRole("option", { name: "VAT 0% (Exports)" });
+    const row = (name: string) => screen.getByLabelText(`VAT on ${name}`).closest("tr")!;
+    expect(within(row("Road haulage")).getByText(money(192_500, "XAF"))).toBeInTheDocument();
+    expect(within(row("Handling")).getByText(money(0, "XAF"))).toBeInTheDocument();
+    expect(within(row("Port dues")).getByText(money(0, "XAF"))).toBeInTheDocument();
   });
 
   it("the Margin tab shows the margin by family", async () => {

@@ -425,21 +425,26 @@ async function clientInvoices(client, clientId) {
  */
 async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   const { CLIENT_HEADING_COLUMNS, clientHeadingJoin } = require("../master/financial_dictionary/client-heading.sql");
+  const { saleVatJoin } = require("../../shared/finance/sales-vat");
   const { rows: [invoice] } = await client.query(
-    "SELECT invoice_id, doc_number, created_at AS issued_on, payment_due_on, status, currency, service_ht, disbursement_total, vat_total, total_ttc " +
+    "SELECT invoice_id, doc_number, created_at AS issued_on, payment_due_on, status, currency, service_ht, disbursement_total, vat_total, total_ttc, " +
+      "COALESCE((SELECT je.entry_date FROM journal_entry je WHERE je.entry_id = invoice.entry_id), CURRENT_DATE)::text AS taxed_on " +
       `FROM invoice WHERE invoice_id = $1 AND client_id = $2 AND type = 'FINAL' AND ${CLIENT_VISIBLE_INVOICE}`,
     [invoiceId, clientId],
   );
   if (!invoice) return null;
+  // The rate as the printed invoice reads it (template.service): the line's
+  // own code, else the charge's sale rule, so both group the same rows.
   const { rows: lines } = await client.query(
     `SELECT il.label, il.qty, il.unit_price, il.line_ht, il.is_disbursement, il.client_heading,
-            tc.rate_percent AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+            COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
        FROM invoice_line il
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
        LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id
+       ${saleVatJoin("di", { day: "$2" })}
        ${clientHeadingJoin("di")}
       WHERE il.invoice_id = $1 ORDER BY il.line_no`,
-    [invoiceId],
+    [invoiceId, invoice.taxed_on],
   );
   const { rows: registry } = await client.query(
     "SELECT code, name_fr AS fr, name_en AS en, sort_order AS sort FROM dictionary_ref WHERE kind = 'CLIENT_HEADING'",

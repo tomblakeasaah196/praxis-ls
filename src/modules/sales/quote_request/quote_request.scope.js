@@ -19,15 +19,15 @@
  *
  * WHAT THIS CHANGES, AND WHAT IT DOES NOT. Only which list a charge is offered
  * in: a core charge for work outside the scope moves to More Charges
- * (unticked), and the freight line and the customs clearance line move up to
- * the core list when the scope includes that work. No charge is added to or
- * removed from the catalogue, none is renamed, and no charge's nature (fee,
- * disbursement, own cost) changes: the owner has not yet decided how customs
- * lines are charged (E2E-09). A request whose scope cannot be read changes
- * nothing.
+ * (unticked), and work the scope includes with no core line of its own gets one
+ * ticked: the freight, the customs clearance, the collection or the delivery.
+ * One line per part of the work, never two for the same work. No charge is
+ * added to or removed from the catalogue, none is renamed, and no charge's
+ * nature (fee, disbursement, own cost) changes. A request whose scope cannot
+ * be read changes nothing.
  *
  * Pure: no SQL, no client. costing.suggest.js calls it with the request (or
- * the file and the request that opened it) and each charge.
+ * the file and the request that opened it) and the charges on offer.
  */
 "use strict";
 
@@ -93,59 +93,149 @@ function scopeOf(row) {
 }
 
 const text = (item) => `${item.label_en || ""} ${item.label_fr || ""}`;
-const cat = (item) => String(item.category || "").toUpperCase();
+const upper = (v) => String(v || "").trim().toUpperCase();
+
+/** The kinds of charge this file reads. */
+const KINDS = new Set([
+  "TRUCKING", "SURVEY", "AIR_FREIGHT", "OCEAN_FREIGHT", "RAIL",
+  "DECLARATION", "CUSTOMS_INSPECTION", "CUSTOMS_DUTIES", "AGENCY_FEE",
+]);
+
+/**
+ * What kind of charge it is. The dictionary keeps it in `subcategory`
+ * (TRUCKING, SURVEY, DECLARATION); `category` only says how the charge is
+ * billed ("disbursement", "service", "overhead"). Reading `category` for it is
+ * why no charge ever moved on a real dictionary (retest of 22/12/2026). It is
+ * still accepted there, for a company whose lines carry it that way.
+ */
+const kindOf = (item) => {
+  const sub = upper(item.subcategory);
+  if (sub) return sub;
+  const c = upper(item.category);
+  return KINDS.has(c) ? c : "";
+};
+
+const NAMES = {
+  empty: /\bempty\b|\bvide\b/i,
+  pickup: /pick[\s-]?up|enl[eè]vement|collection/i,
+  delivery: /deliver|livraison/i,
+  roadLeg: /inland freight|transport terrestre/i,
+  cargoSurvey: /cargo|cargaison/i,
+  freight: /\bfreight\b|\bfret\b/i,
+  clearance: /\bclearance\b|d[ée]douanement/i,
+  destination: /destination/i,
+  exports: /\bexport/i,
+  imports: /\bimport/i,
+  duties: /dut|droit|tax/i,
+};
+
+/** "Customs Formalities" itself, and not one country's or one stage's formalities. */
+const customsFormalities = (item) =>
+  /^customs formalities$/i.test(String(item.label_en || "").trim()) ||
+  /^formalit[ée]s douani[èe]res$/i.test(String(item.label_fr || "").trim());
 
 /**
  * Which part of the work a charge belongs to, or null when it belongs to none
  * in particular (a documentation fee, a bank charge, a commission). Read from
- * the charge's own category and names, never its code, which differs from one
+ * the charge's own kind and names, never its code, which differs from one
  * company's dictionary to the next.
  *
- *   origin_pickup     collection before the main leg: a trucking line named
- *                     pick-up, enlèvement or collection, and a cargo survey
+ *   origin_pickup     collection before the main leg: a road line named
+ *                     pick-up, enlèvement or collection, a cargo survey, and
+ *                     the inland freight of an export
  *   main_carriage     the freight itself: an air, ocean or rail line named
  *                     freight or fret
  *   export_/import_clearance
- *                     customs clearance (dédouanement): import unless the
- *                     charge or the service says export
+ *                     customs clearance (dédouanement), its formalities and its
+ *                     declaration: import unless the charge or the service
+ *                     says export
  *   duties_taxes      customs duties and taxes
- *   final_delivery    a trucking line named delivery or livraison
+ *   final_delivery    a road line named delivery or livraison, and the inland
+ *                     freight of an import
  */
 function roleOf(item, direction = null) {
   const words = text(item);
-  const c = cat(item);
-  if (c === "TRUCKING" && /empty container/i.test(words)) return null;
-  if (c === "TRUCKING" && /pick[\s-]?up|enl[eè]vement|collection/i.test(words)) return "origin_pickup";
-  if (c === "SURVEY" && /cargo|cargaison/i.test(words)) return "origin_pickup";
-  if (c === "TRUCKING" && /deliver|livraison/i.test(words)) return "final_delivery";
-  if (["AIR_FREIGHT", "OCEAN_FREIGHT", "RAIL"].includes(c) && /\bfreight\b|\bfret\b/i.test(words)) return "main_carriage";
-  if (/customs clearance|d[ée]douanement|\bclearance\b/i.test(words) && ["DECLARATION", "CUSTOMS_INSPECTION", ""].includes(c)) {
-    if (/export/i.test(words)) return "export_clearance";
-    if (/import/i.test(words)) return "import_clearance";
+  const kind = kindOf(item);
+  if (kind === "TRUCKING") {
+    if (NAMES.empty.test(words)) return null;
+    if (NAMES.pickup.test(words)) return "origin_pickup";
+    if (NAMES.delivery.test(words)) return "final_delivery";
+    // The road between the port and a door: the client's on an import, the
+    // supplier's on an export. Either way, nobody asked for it without a door.
+    if (NAMES.roadLeg.test(words) && direction) return direction === "EXPORT" ? "origin_pickup" : "final_delivery";
+    return null;
+  }
+  if (kind === "SURVEY") return NAMES.cargoSurvey.test(words) ? "origin_pickup" : null;
+  if (["AIR_FREIGHT", "OCEAN_FREIGHT", "RAIL"].includes(kind)) return NAMES.freight.test(words) ? "main_carriage" : null;
+  if (kind === "CUSTOMS_DUTIES") return NAMES.duties.test(words) ? "duties_taxes" : null;
+  const declares = ["DECLARATION", "CUSTOMS_INSPECTION", "AGENCY_FEE", ""].includes(kind);
+  if (!declares) return null;
+  const formality = /declaration|formalit|d[ée]claration/i.test(words) && kind !== "CUSTOMS_INSPECTION";
+  if (NAMES.clearance.test(words) || customsFormalities(item) || (formality && (NAMES.exports.test(words) || NAMES.imports.test(words)))) {
+    if (NAMES.exports.test(words) && !NAMES.imports.test(words)) return "export_clearance";
+    if (NAMES.imports.test(words) && !NAMES.exports.test(words)) return "import_clearance";
     return direction === "EXPORT" ? "export_clearance" : "import_clearance";
   }
-  if (c === "CUSTOMS_DUTIES" && /dut|droit|tax/i.test(words)) return "duties_taxes";
   return null;
 }
 
-/** The roles whose charge is moved UP to the core list when the scope includes the work. */
-const PROMOTE = new Set(["main_carriage", "import_clearance", "export_clearance"]);
+/**
+ * How well a charge stands for its part of the work, when one has to be ticked
+ * for it: 1 is the line itself, 2 a line that can stand in for it, 0 a line
+ * that is never ticked for being in scope (a survey, one declaration among
+ * many, the clearance at a transit cargo's destination, the duties).
+ */
+function rankOf(item, role) {
+  const words = text(item);
+  if (role === "main_carriage") return 1;
+  if (role === "import_clearance" || role === "export_clearance") {
+    if (NAMES.destination.test(words)) return 0;
+    if (NAMES.clearance.test(words)) return 1;
+    return customsFormalities(item) ? 2 : 0;
+  }
+  if (role === "origin_pickup" || role === "final_delivery") {
+    if (kindOf(item) !== "TRUCKING") return 0;
+    return NAMES.roadLeg.test(words) ? 2 : 1;
+  }
+  return 0;
+}
+
+const unmoved = (item, role = null) => ({ tier: item.tier, moved: null, role });
 
 /**
- * Where a charge belongs for this request: its own tier, or moved, with why.
+ * Where each charge on offer belongs for this request: its own list, or moved,
+ * with why. Decided over the whole offer, not charge by charge, because "is
+ * there already a core line for this work?" is a question about the others: an
+ * export whose core list has Customs Formalities is not also ticked Customs
+ * Clearance.
  *
- * @returns {{ tier: string, moved: null | "OUT_OF_SCOPE" | "IN_SCOPE", role: string|null }}
+ * @param {object[]} items  the charges on offer, each with its `tier`
+ * @returns {{ tier: string, moved: null | "OUT_OF_SCOPE" | "IN_SCOPE", role: string|null }[]}  one per charge, in order
  */
-function placeCharge(item, scoped) {
-  const tier = item.tier;
-  if (!scoped) return { tier, moved: null, role: null };
-  const role = roleOf(item, scoped.direction);
-  if (!role) return { tier, moved: null, role: null };
-  const inScope = scoped.scope[role] === true;
-  if (tier === "BASIC" && !inScope) return { tier: "ADVANCED", moved: "OUT_OF_SCOPE", role };
-  if (tier !== "BASIC" && inScope && PROMOTE.has(role)) return { tier: "BASIC", moved: "IN_SCOPE", role };
-  return { tier, moved: null, role };
+function placeCharges(items, scoped) {
+  if (!scoped) return items.map((it) => unmoved(it));
+  const roles = items.map((it) => roleOf(it, scoped.direction));
+  const wanted = (role) => role && scoped.scope[role] === true;
+  const covered = new Set(items.map((it, i) => (it.tier === "BASIC" && wanted(roles[i]) && rankOf(it, roles[i]) > 0 ? roles[i] : null)));
+  // The one line to tick for each part of the work the core list leaves out.
+  const best = new Map();
+  items.forEach((it, i) => {
+    const role = roles[i];
+    if (it.tier === "BASIC" || !wanted(role) || covered.has(role)) return;
+    const rank = rankOf(it, role);
+    if (rank > 0 && (!best.has(role) || rank < best.get(role).rank)) best.set(role, { i, rank });
+  });
+  return items.map((it, i) => {
+    const role = roles[i];
+    if (!role) return unmoved(it);
+    if (it.tier === "BASIC" && !wanted(role)) return { tier: "ADVANCED", moved: "OUT_OF_SCOPE", role };
+    if (best.has(role) && best.get(role).i === i) return { tier: "BASIC", moved: "IN_SCOPE", role };
+    return unmoved(it, role);
+  });
 }
+
+/** One charge on its own (the rule above, for a list of one). */
+const placeCharge = (item, scoped) => placeCharges([item], scoped)[0];
 
 /** The words a pricer reads beside a moved charge, in both languages. */
 function scopeNote(moved, role) {
@@ -156,4 +246,4 @@ function scopeNote(moved, role) {
     : { en: `Ticked: the request includes ${label.en.toLowerCase()}.`, fr: `Coché : la demande inclut ${label.fr.toLowerCase()}.` };
 }
 
-module.exports = { scopeOf, roleOf, placeCharge, scopeNote, PROMOTE };
+module.exports = { scopeOf, roleOf, placeCharge, placeCharges, scopeNote };

@@ -8,6 +8,7 @@ import { quotation as shared, type QuotationFamilyMode } from "@shared";
 import { familyKeysInOrder, resolveHeading, type Heading } from "@/lib/client-headings";
 import { useFamilyRegistry } from "@/lib/client-families-state";
 import { listSalesTaxCodes, type TaxCode } from "@/lib/masterdata-api";
+import { rateText } from "@/lib/vat";
 import type { QLine } from "./quotation-model";
 
 /* ── the numbers ──────────────────────────────────────────────────────────── */
@@ -44,7 +45,7 @@ export function vatOf(lines: QLine[], taxCodes: TaxCode[]): number {
   );
 }
 
-export const pct = (p: number | null) => (p === null ? "" : `${p.toLocaleString(undefined, { maximumFractionDigits: 1 })} %`);
+export const pct = (p: number | null) => rateText(p, 1);
 
 /** The sales tax codes, once per page. A partial list says so (class E). */
 export function useSalesTaxCodes(enabled = true) {

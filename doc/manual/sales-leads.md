@@ -215,7 +215,7 @@ type, it is approved, and then it goes to the client with a link they answer on.
 
 | Tab | What it shows |
 |---|---|
-| **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
+| **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, its **VAT** as a rate and an amount, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. |
 | **Preview** | The pages the client receives, as they print, in the quotation's language. |
 
@@ -234,6 +234,10 @@ type, it is approved, and then it goes to the client with a link they answer on.
 
    **Set All Families** sets one choice for every family. The arrows beside a family move it up or down.
 4. Press **Save Worksheet**.
+
+Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
+VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
+billed at cost, and a sentence under the total says so.
 
 Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts

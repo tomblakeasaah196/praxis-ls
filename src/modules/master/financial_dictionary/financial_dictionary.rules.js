@@ -4,7 +4,6 @@
  *   - code minting format (#<L><NNN>, letter from direction),
  *   - débours follows direction,
  *   - the nested Basic ⊆ Advanced ⊆ Full tier membership,
- *   - which single service_type_key mirrors a set of tiers,
  *   - the compliance "needs attention" gap.
  *
  * PR2 adds the three families the money views need, all still DB-free:
@@ -52,16 +51,6 @@ function tierRank(tier) { return TIER_RANK[tier] || 3; }
  * `selected` tier? Nested: pulling ADVANCED yields BASIC + ADVANCED lines.
  */
 function tierIncludes(selected, itemTier) { return tierRank(itemTier) <= tierRank(selected); }
-
-/**
- * The single legacy service_type_key that mirrors a tier set (kept in step so
- * the Service-Type 360 still reads correctly): first BASIC, else first, else null.
- */
-function primaryServiceKey(tiers) {
-  if (!Array.isArray(tiers) || tiers.length === 0) return null;
-  const basic = tiers.find((t) => (t.tier || "BASIC") === "BASIC");
-  return (basic || tiers[0]).service_key || null;
-}
 
 /** A billable item that always needs a receipt but names no proof source. */
 function needsAttention(item) {
@@ -557,7 +546,7 @@ function partitionImport(rows = [], ctx = {}) {
 }
 
 module.exports = {
-  directionLetter, formatCode, titleCase, resolveDisbursement, tierRank, tierIncludes, primaryServiceKey, needsAttention,
+  directionLetter, formatCode, titleCase, resolveDisbursement, tierRank, tierIncludes, needsAttention,
   // spend
   SPEND_LENSES, normalisePeriod, monthKeys, spendSeries,
   // cost evolution

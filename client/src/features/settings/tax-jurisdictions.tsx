@@ -260,7 +260,7 @@ function AccountField({
   return (
     <Field label={label} hint={hint} about={about} required={required} error={error}>
       <SearchSelect
-        path="/chart-of-accounts"
+        path="/chart-of-accounts?purpose=rule"
         label={label}
         value={value}
         placeholder={value || tr("Search account…")}
