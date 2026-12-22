@@ -1041,7 +1041,7 @@ The table shows 25 days at a time. Press **Next** and **Previous** to move throu
 
 ### Clock Reminders {#ws-my-hr-clock-reminders}
 
-The product reminds you at the start and the end of your working day, in your workplace's time zone. Nothing is sent on a weekend, a holiday, a day off or a day of approved leave.
+The product reminds you at the start and the end of your own day. The times are yours: the working hours on your record, in your workplace's time zone. Nothing is sent on a weekend, a holiday, a day off or a day of approved leave.
 
 1. At the start of your day, a notification arrives on every device you have signed in on. Tap it and the app opens ready to clock you in.
 2. With the app open, a window covers the screen with one button, **Clock In**. It cannot be closed: press the button.
@@ -1147,7 +1147,8 @@ needs no document.
 | Whose turn it is | On a request that waits, who has to answer, such as *Waiting for the line manager* |
 | The dates | The first and last day, and the working days counted, such as *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** | On a request HR has not answered yet |
-| **Cancel Leave** | On approved leave whose last day has not passed |
+| **Cancel Leave** | On approved leave that has not started |
+| **End Early** | On approved leave that has started and is not over |
 
 [Watch: your leave requests](video:ws2-your-hr@02:15)
 
@@ -1160,10 +1161,10 @@ needs no document.
 4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows, and
    HR is told. Press **Keep Request** or **Keep Leave** to change nothing.
 
-Leave that has already started ends early. Press **Cancel Leave** on it: the window reads **End this leave
-early?**. Type why in **Reason for Ending It** and press **End Early**. The days you have taken stay taken,
-and only the days left go back, today included. The request then shows **Ended early**, with the dates that
-were approved.
+On leave that has already started, the button is **End Early**. Press it, type why in **Reason for Ending
+It**, and press **End Early** again. **Leave ended early** shows. The days you have taken stay taken, and
+only the days left go back, today included. The request then shows **Ended early**, with the dates that were
+approved.
 
 [Watch: withdrawing or cancelling leave](video:ws2-your-hr@02:48)
 
@@ -1326,7 +1327,7 @@ round is open, read your manager's ratings once they are released, and answer th
 | Part | What it shows |
 |---|---|
 | The round | Its name, such as *Annual review 2026* |
-| The stage | **Open** (rate yourself), **Scoring** (your manager is rating, your ratings are locked), **Released** or **Closed**. Once released: **Needs Your Answer** until you answer, then **Acknowledged** or **Disputed**, and **Finalised** when HR closes it |
+| The stage | **Open** (rate yourself), **Scoring** (your manager is rating, your ratings are locked), **Released** or **Closed**. Once released: **Needs Your Answer** until you answer, then **Acknowledged** or **Disputed**, and **Finalised** once your disagreement has been answered |
 | The score | Your overall score and band, once released |
 | **Metric** | Each KPI you are rated on. A KPI with a figure shows its **Target** with its unit, such as *Target 1 hour* or *Target 80 %*. A KPI in words shows what good looks like, such as *Keeps clients informed of every delay*, and your manager rates it by hand |
 | **Weight** | How much the KPI counts in the overall score |
@@ -1356,7 +1357,8 @@ Your manager sees your ratings once scoring starts. From then, they are locked.
 3. Type anything you want on the record in the comment box. It is needed if you disagree.
 4. Press **I Acknowledge This** to accept the review, or **I Disagree** to dispute it. **I Disagree**
    works only once you have typed why.
-5. The review shows **Acknowledged** or **Disputed**, and what you said. HR reads it.
+5. The review shows **Acknowledged** or **Disputed**, and what you said. If you disagree, HR and
+   whoever wrote the review are told. Their answer shows on the review, with any rating they corrected.
 
 > **Important:** You answer a review once. Your answer cannot be changed afterwards.
 
@@ -1368,7 +1370,6 @@ Your manager sees your ratings once scoring starts. From then, they are locked.
 |---|---|---|
 | Performance reviews are not turned on for your company. | Your company does not use reviews. | Nothing. |
 | Self-assessment is closed for this round | Scoring has started, so your ratings are locked. | Nothing. |
-| Rating must be between 0 and 5 | The number is outside the scale. | Type a number on the scale. |
 | Say why you disagree | You disputed the review without a reason. | Type why, then press **I Disagree**. |
 | You have already acknowledged this review | You answered it already. | Nothing. |
 | This review has not been released yet | Your manager's ratings are not out yet. | Wait until they are released. |

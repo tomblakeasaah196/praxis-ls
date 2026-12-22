@@ -261,6 +261,25 @@ describe("My HR", () => {
     await user.type(within(dialog).getByRole("textbox"), "Trip postponed");
     await user.click(within(dialog).getByRole("button", { name: "Cancel Leave" }));
     expect(cancelMyLeave).toHaveBeenCalledWith("l3", "Trip postponed");
+    expect(await screen.findByText("Leave cancelled")).toBeInTheDocument();
+  });
+
+  // The days taken stay taken, so "cancel" on the list promised what the window it opens does not do.
+  it("ends leave already under way, in the list, the window and the message", async () => {
+    cancelMyLeave.mockReset().mockResolvedValue({});
+    const user = open("/workspace/my-hr?tab=requests", {
+      "/leave/mine": [
+        { leave_request_id: "l5", kind: "leave", leave_type_name: "Annual leave", starts_on: "2020-01-06", ends_on: "2099-01-09", days: 4, status: "APPROVED" },
+      ],
+    });
+    await user.click(await screen.findByRole("button", { name: "End Early" }));
+    expect(screen.queryByRole("button", { name: "Cancel Leave" })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "End this leave early?" });
+    await user.type(within(dialog).getByRole("textbox"), "Needed at the port");
+    await user.click(within(dialog).getByRole("button", { name: "End Early" }));
+    expect(cancelMyLeave).toHaveBeenCalledWith("l5", "Needed at the port");
+    expect(await screen.findByText("Leave ended early")).toBeInTheDocument();
+    expect(screen.queryByText("Leave cancelled")).not.toBeInTheDocument();
   });
 
   it("drops the sub-tab when the tab changes", async () => {
