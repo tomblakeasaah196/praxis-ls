@@ -50,14 +50,14 @@
   },
   "mdm-tax": {
     "spec": "918588b62c29c0fa",
-    "source": "7427a71cbc3c053d",
+    "source": "35867ad4f6063b23",
     "devices": [
       "desktop"
     ]
   },
   "mdm-tax-code": {
     "spec": "6cec3f0716df4f5d",
-    "source": "7427a71cbc3c053d",
+    "source": "35867ad4f6063b23",
     "devices": [
       "desktop"
     ]

@@ -27,7 +27,7 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 
 Personne ne décide pour soi-même. Votre propre service, votre propre congé, une demande d'explication qui
 vous est adressée : quelqu'un d'autre doit s'en charger. Le CEO est la seule exception, et c'est inscrit au
-journal.
+[Journal d'audit](#ctl-audit).
 
 ## Présences {#time-attendance screen=/hr/attendance}
 
@@ -291,8 +291,8 @@ Absence](#time-charge) est activé.
    **Deduct a fixed amount** (« Retenir un montant fixe »).
 4. Pour les retards, réglez les **Tiers** (« Paliers ») : après combien de minutes, et quelle part de la
    journée. Seul le palier le plus haut atteint est retenu, jamais la somme.
-5. Reliez la procédure qui le dit dans **SOP Clause This Enforces** (« Clause de procédure appliquée par
-   cette règle »). Elle s'affiche à côté de chaque retenue. Quand vous publiez une nouvelle version de cette
+5. Reliez la procédure qui le dit dans **Procedure This Enforces** (« Procédure appliquée par cette
+   règle »). Elle s'affiche à côté de chaque retenue. Quand vous publiez une nouvelle version de cette
    procédure, la règle la suit.
 6. Cochez **Ask the employee about it** (« Interroger l'employé à ce sujet ») pour lui envoyer une demande
    d'explication, avec le nombre de jours pour répondre.
@@ -322,11 +322,11 @@ autres, utilisez **Turn Off** (« Désactiver »).
 |---|---|---|
 | No rule is switched on | Les présences sont enregistrées et rien n'est retenu | Rien, si c'est ce que vous voulez |
 | Charging is off | Des règles sont activées, mais l'interrupteur dans Attendance est désactivé | Ouvrez Attendance et activez-le quand vous êtes prêt |
-| No SOP clause linked | La règle ne cite aucune procédure écrite | Modifiez la règle et reliez-en une : une retenue s'accepte mieux quand elle est écrite |
+| No procedure linked | La règle ne cite aucune procédure écrite | Modifiez la règle et reliez-en une : une retenue s'accepte mieux quand elle est écrite |
 
 #### Voir aussi
 
-- [Procédures](#hiring-procedures) : écrire la clause qu'une règle applique
+- [Procédures](#hiring-procedures) : écrire la procédure qu'une règle applique
 - [Retenir les retards et les absences](#time-charge) : l'interrupteur qui donne un coût aux règles
 
 ## Congés {#time-leave screen=/hr/leave}
@@ -402,7 +402,8 @@ Elle est approuvée comme toutes les autres, par les mêmes personnes.
 2. S'il a commencé, appuyez sur **End Early** (« Terminer plus tôt »). Sinon, appuyez sur **Cancel**
    (« Annuler »). ![Quelqu'un revient avant la fin](shot:time-leave-cancel)
 3. Dites pourquoi. L'employé est prévenu.
-4. Appuyez sur **Cancel Leave** (« Annuler le congé »).
+4. Appuyez sur **End Early**, ou sur **Cancel Leave** (« Annuler le congé ») pour un congé qui n'a pas
+   commencé.
 
 Un congé commencé garde les jours déjà pris et rend les autres, aujourd'hui compris. S'il n'a jamais été
 pris, cochez **This leave was never taken: give every day back** (« Ce congé n'a jamais été pris : rendre tous
@@ -511,8 +512,8 @@ Les quatre nombres du haut ouvrent les dossiers correspondants. En dessous, **Op
    explique. Restez sur les faits : c'est ce qu'elle lira.
 5. Choisissez la **Severity** (« Gravité ») : **Info**, **Warning** (« Avertissement ») ou **Serious**
    (« Grave »).
-6. Vérifiez **Answer By** (« Répondre avant le »). Elle a deux jours, jusqu'à la fin d'une journée de
-   travail.
+6. Vérifiez **Answer By** (« Répondre avant le »). Elle a deux jours ou un peu plus, et la date
+   tombe toujours un de ses jours travaillés.
 7. Appuyez sur **Send Query** (« Envoyer la demande »).
 
 La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline).
