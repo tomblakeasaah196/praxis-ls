@@ -48,6 +48,31 @@ export function initials(name: string): string {
   return (a + b).toUpperCase() || "?";
 }
 
+/** Where a candidate came from, when Praxis recorded it. Anything typed by a
+ *  colleague ("Referral", "Walk-in") is shown as they wrote it. */
+const SOURCE_LABEL: Record<string, string> = {
+  careers: "Careers Page",
+  careers_open: "Open Application",
+  talent_pool: "Talent Pool",
+  bench: "Talent Pool",
+};
+export const sourceLabel = (source: string | null | undefined): string => (source ? SOURCE_LABEL[source] || source : "");
+
+/** Years of experience as somebody says them: the column keeps two decimals,
+ *  so "8.00" reads 8 and "2.50" reads 2.5. Null when there is no figure. */
+export function yearsText(v: number | string | null | undefined): string | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n) : null;
+}
+
+/** The length of an interview: "45 min", "1 h", "1 h 30". */
+export function lengthText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${String(rest).padStart(2, "0")}` : ""}`;
+}
+
 /** The salary as a figure with its currency, or null. */
 export function salaryText(v: number | string | null | undefined, currency?: string | null): string | null {
   if (v === null || v === undefined || v === "") return null;

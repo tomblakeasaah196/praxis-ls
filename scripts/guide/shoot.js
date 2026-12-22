@@ -542,6 +542,7 @@ async function main() {
     await ground.ensureControlData(console.warn);
     // People & HR: departments with their heads, and four invented people of TEST only (scripts/video/people-ground.js).
     await require("../video/people-ground").ensurePeopleData(console.warn);
+    await require("../video/hiring-ground").ensureHiringData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

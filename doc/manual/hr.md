@@ -30,12 +30,12 @@ the section you want ([On a Phone](#gs-find-your-way-phone)).
 | [Employees](/hr/employees) | Everyone on the staff: their record, papers and pay, from the first day to the last. Their contracts are the second view of the same page | [Employees](#people-employees), [Staff Papers](#people-papers), [Contracts](#people-contracts) |
 | [Organisation](/hr/organisation) | The organisation chart: departments, their heads, and who reports to whom | [Organisation](#people-organisation) |
 | [Payroll](/hr/payroll) | The monthly pay: prepare it, validate it, pay it, and the salary advances | |
-| [Recruitment](/hr/recruitment) | Vacancies, the people who apply, interviews and offers | |
-| [Appraisals](/hr/appraisals) | Performance reviews, KPIs and rewards | [Appraisals](#hr-appraisals), [KPI Templates](#hr-appraisal-templates) |
+| [Recruitment](/hr/recruitment) | Vacancies, the people who apply, interviews and offers | [Recruitment](#hiring-recruitment), [Candidates](#hiring-candidates), [Talent Pool](#hiring-pool) |
+| [Appraisals](/hr/appraisals) | Performance reviews, KPIs and rewards | [Appraisals](#hr-appraisals), [KPI Templates](#hr-appraisal-templates), [Succession Plans](#hiring-succession) |
 | [Discipline](/hr/discipline) | Queries and sanctions, and the house rules | |
 | [Attendance](/hr/attendance) | Who is at work, who is late, and corrections | |
 | [Leave](/hr/leave) | Leave requests, balances and kinds of leave | |
-| [Training & SOPs](/hr/training) | Training sessions, written procedures and the tasks of a new colleague | |
+| [Training & SOPs](/hr/training) | Training sessions, written procedures and the tasks of a new colleague | [Trainings](#hiring-trainings), [Procedures](#hiring-procedures), [Onboarding](#hiring-onboarding) |
 
 ### How the Sections Work Together {#hr-together}
 
