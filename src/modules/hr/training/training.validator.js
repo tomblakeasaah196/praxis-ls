@@ -25,7 +25,13 @@ const create = z.object({
   status: z.enum(["SCHEDULED", "LIVE", "DONE", "CANCELLED"]).optional(),
 });
 
-const status = z.object({ status: z.enum(["SCHEDULED", "LIVE", "DONE", "CANCELLED"]) });
+const status = z.object({
+  status: z.enum(["SCHEDULED", "LIVE", "DONE", "CANCELLED"]),
+  // When it really ran, for a session ended without having been started here.
+  // Without them the planned times are the record.
+  opened_at: iso.optional().nullable(),
+  closed_at: iso.optional().nullable(),
+});
 
 // `employee_id` is REQUIRED on create. It was optional, which let a roster
 // collect rows attached to nobody: they counted towards capacity, rendered as

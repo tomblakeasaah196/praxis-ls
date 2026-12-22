@@ -18,9 +18,16 @@ module.exports = {
     res.json({ data: row });
   }),
   setStatus: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actor(req) }));
+    const row = await req.tenantDb((c) => service.setStatus(c, {
+      id: req.params.id, status: req.body.status, opened_at: req.body.opened_at, closed_at: req.body.closed_at, slug: slug(req), actor: actor(req),
+    }));
     if (!row) throw new AppError("NOT_FOUND", "Training not found", 404);
     res.json({ data: row });
+  }),
+
+  /** The caller's own sessions, for My HR. */
+  mine: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.mine(c, req.user.employee_id)) });
   }),
 
   /* ── Roster ─────────────────────────────────────────────────────────── */

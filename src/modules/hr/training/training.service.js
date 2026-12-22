@@ -17,9 +17,14 @@
  *    evidence"; this file treats null as "leave it alone", never as false.
  *
  * 3. A CERTIFICATE EXPIRY IS SUGGESTED, NOT IMPOSED. When a session satisfies a
- *    requirement with `valid_months`, issuing a certificate fills the expiry
- *    from it — and the column stays editable, because a ticket awarded by an
- *    external assessor carries whatever date that body put on it.
+ *    requirement with `valid_months`, the pass lapses that long after the day of
+ *    the session (`rules.passExpiry`), and nobody has to type it. A certificate
+ *    with a date of its own wins, because a ticket awarded by an external
+ *    assessor carries whatever date that body put on it.
+ *
+ * 4. THE PEOPLE BOOKED ARE TOLD. `training.diary` keeps one calendar entry per
+ *    session and rings the people on it when they are booked, moved, taken off
+ *    or cancelled. It never throws, so it is always the last thing a write does.
  */
 "use strict";
 const { makeService } = require("../../../shared/crud/resource");
@@ -29,6 +34,8 @@ const repo = require("./training.repo");
 const events = require("./training.events");
 const rules = require("./training.rules");
 const minutes = require("./training.minutes");
+const diary = require("./training.diary");
+const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const vault = require("../../vault/document_vault/document_vault.service");
 const transcription = require("../../../services/ai/transcription.service");
 const { parseDataUrl } = require("../../../utils/data-url");
@@ -59,6 +66,7 @@ function scheduleFields(patch, before = {}) {
 
 async function create(client, { data = {}, actor = {} }) {
   const reachable = scheduleFields(data);
+  rules.assertWindow(data);
   const fields = syncLegacyDate({
     title: data.title,
     description: data.description || null,
@@ -74,6 +82,7 @@ async function create(client, { data = {}, actor = {} }) {
   const row = await repo.create(client, fields);
   await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.training_id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.training_id), after: row });
+  if (row.facilitator_employee_id) await diary.changed(client, { before: { ...row, facilitator_employee_id: null }, after: row, actor });
   return row;
 }
 
@@ -98,8 +107,15 @@ async function update(client, { id, patch = {}, actor = {} }) {
   if (patch.status !== undefined && patch.status !== before.status) {
     return setStatus(client, { id, status: patch.status, actor });
   }
+  if (patch.starts_at !== undefined || patch.ends_at !== undefined) {
+    rules.assertWindow({
+      starts_at: patch.starts_at !== undefined ? patch.starts_at : before.starts_at,
+      ends_at: patch.ends_at !== undefined ? patch.ends_at : before.ends_at,
+    });
+  }
   const row = await repo.update(client, id, syncLegacyDate(fields));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  await diary.changed(client, { before, after: row, actor });
   return row;
 }
 
@@ -116,23 +132,24 @@ async function update(client, { id, patch = {}, actor = {} }) {
  * minutes. The draft is best-effort: a session's record must not depend on a
  * model answering, so a failure there is logged and the close still succeeds.
  */
-async function setStatus(client, { id, status, actor = {} }) {
+async function setStatus(client, { id, status, opened_at: openedAt = null, closed_at: closedAt = null, slug = null, actor = {} }) {
   const before = await repo.findById(client, id);
   if (!before) return null;
   rules.assertTransition(before.status, status);
 
   const fields = { status };
   if (status === "LIVE" && !before.opened_at) fields.opened_at = new Date().toISOString();
-  if (status === "DONE" && !before.closed_at) fields.closed_at = new Date().toISOString();
+  if (status === "DONE") Object.assign(fields, rules.ranWindow({ training: before, opened_at: openedAt, closed_at: closedAt }));
 
   const row = await repo.update(client, id, fields);
   if (status === "DONE") {
     await settleAttendance(client, { training: row, actor });
-    await draftMinutes(client, { training: row, actor }).catch((err) =>
+    await draftMinutes(client, { training: row, slug, actor }).catch((err) =>
       logger.warn({ err, training_id: id }, "[training] minutes draft failed on close"));
   }
   await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  if (status === "CANCELLED") await diary.cancelled(client, { before, after: row, actor });
   return repo.get(client, id);
 }
 
@@ -157,8 +174,12 @@ async function join(client, { trainingId, employeeId, actor = {} }) {
     const cap = rules.capacityState({ capacity: training.capacity, booked });
     if (cap.is_full) throw new AppError("TRAINING_FULL", `This session is full (${cap.capacity} places).`, 422);
     row = await repo.insertAttendee(client, { training_id: trainingId, employee_id: employeeId, joined_at: new Date().toISOString() });
-  } else if (!row.joined_at) {
-    row = await repo.updateAttendee(client, row.training_attendance_id, { joined_at: new Date().toISOString(), left_at: null });
+  } else if (!row.joined_at || row.left_at) {
+    // Back after leaving: the first join still counts, and the leave no longer
+    // does, or a rejoin would be judged on the minutes before it.
+    row = await repo.updateAttendee(client, row.training_attendance_id, {
+      joined_at: row.joined_at || new Date().toISOString(), left_at: null,
+    });
   }
   await audit(client, { actorUserId: actor.user_id || null, action: events.ATTENDEE_JOINED, moduleKey: events.MODULE, entityRef: ref(trainingId), after: row });
   return row;
@@ -312,7 +333,7 @@ async function draftMinutes(client, { training, slug, actor = {} }) {
     entityRef: ref(training.training_id),
     docType: "TRAINING_MINUTES",
     dataUrl: "data:text/markdown;base64," + Buffer.from(body, "utf8").toString("base64"),
-    fileContext: `Minutes — ${training.title || "training session"}`,
+    fileContext: `Minutes: ${training.title || "training session"}`,
     originalName: `training-minutes-${String(training.training_id).slice(0, 8)}-${Date.now()}.md`,
     slug, actor,
   });
@@ -339,7 +360,22 @@ async function summarise(client, { id, slug, actor = {} }) {
 
 /* ── Roster ─────────────────────────────────────────────────────────────── */
 
-const listAttendees = (client, trainingId) => repo.listAttendees(client, trainingId);
+async function listAttendees(client, trainingId) {
+  const [training, rows] = await Promise.all([repo.get(client, trainingId), repo.listAttendees(client, trainingId)]);
+  return training ? withValidity(client, training, rows) : rows;
+}
+
+/** Each roster row with the date its pass lapses, worked out once here so the
+ *  roster and the compliance card cannot disagree. */
+async function withValidity(client, training, rows) {
+  const attendedOn = rules.sessionDate(training, await timezoneOf(client));
+  return rows.map((a) => ({
+    ...a,
+    valid_until: a.attended
+      ? rules.passExpiry({ certificateExpiresOn: a.certificate_expires_on, attendedOn, validMonths: training.requirement_valid_months })
+      : null,
+  }));
+}
 
 async function addAttendee(client, { trainingId, data, actor = {} }) {
   const training = await repo.findById(client, trainingId);
@@ -361,6 +397,7 @@ async function addAttendee(client, { trainingId, data, actor = {} }) {
   const row = await repo.insertAttendee(client, { ...data, training_id: trainingId });
   await emitEvent(client, { eventTypeKey: events.ATTENDEE_ADDED, moduleKey: events.MODULE, entityRef: ref(trainingId), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.ATTENDEE_ADDED, moduleKey: events.MODULE, entityRef: ref(trainingId), after: row });
+  await diary.booked(client, { training, employeeId: data.employee_id, actor });
   return row;
 }
 
@@ -385,6 +422,7 @@ async function removeAttendee(client, { trainingId, attendeeId, actor = {} }) {
   const row = await repo.deleteAttendee(client, attendeeId);
   await emitEvent(client, { eventTypeKey: events.ATTENDEE_REMOVED, moduleKey: events.MODULE, entityRef: ref(trainingId), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.ATTENDEE_REMOVED, moduleKey: events.MODULE, entityRef: ref(trainingId), before });
+  await diary.unbooked(client, { training, employeeId: before.employee_id, actor });
   return row;
 }
 
@@ -403,6 +441,10 @@ async function updateAttendee(client, { trainingId, attendeeId, patch = {}, acto
   const fields = { ...patch };
 
   if (patch.attended !== undefined && patch.attended !== before.attended) {
+    // A pass counts from the day of the session, so it cannot be given before it.
+    if (patch.attended && training && training.status === "SCHEDULED" && training.starts_at && new Date(training.starts_at).getTime() > Date.now()) {
+      throw new AppError("TRAINING_NOT_STARTED", "This session has not started yet, so nobody can be marked as attended.", 409);
+    }
     fields.attendance_observed = false;
     fields.marked_at = new Date().toISOString();
     fields.marked_by = await resolveActorId(client, actor.user_id);
@@ -410,10 +452,14 @@ async function updateAttendee(client, { trainingId, attendeeId, patch = {}, acto
 
   const gainsCertificate = patch.certificate_vault_id && !before.certificate_vault_id;
   if (gainsCertificate && patch.certificate_issued_on === undefined && !before.certificate_issued_on) {
-    fields.certificate_issued_on = (training && training.closed_at ? new Date(training.closed_at) : new Date()).toISOString().slice(0, 10);
+    // From the day of the session, like every other pass (HIR-07).
+    fields.certificate_issued_on = rules.sessionDate(training || {}, await timezoneOf(client)) || new Date().toISOString().slice(0, 10);
   }
   const issuedOn = fields.certificate_issued_on || patch.certificate_issued_on || before.certificate_issued_on;
-  if (patch.certificate_expires_on === undefined && issuedOn && training && training.requirement_valid_months) {
+  // Only when the certificate or its date is what changed: an expiry somebody
+  // typed must survive the next tick of "attended".
+  const redated = gainsCertificate || patch.certificate_issued_on !== undefined;
+  if (redated && patch.certificate_expires_on === undefined && issuedOn && training && training.requirement_valid_months) {
     const expiry = rules.certificateExpiry(issuedOn, training.requirement_valid_months);
     if (expiry && expiry !== before.certificate_expires_on) fields.certificate_expires_on = expiry;
   }
@@ -466,7 +512,7 @@ async function updateRequirement(client, { id, patch = {}, actor = {} }) {
 async function compliance(client, requirementId, { today = new Date() } = {}) {
   const requirement = await repo.getRequirement(client, requirementId);
   if (!requirement) throw new AppError("NOT_FOUND", "Requirement not found", 404);
-  const rows = await repo.complianceRows(client, requirementId);
+  const rows = await repo.complianceRows(client, requirementId, { timeZone: await timezoneOf(client) });
   const people = rows
     .filter((r) => rules.requirementApplies(requirement, r))
     .map((r) => ({
@@ -479,7 +525,9 @@ async function compliance(client, requirementId, { today = new Date() } = {}) {
       training_title: r.training_title,
       certificate_vault_id: r.certificate_vault_id,
       ...rules.complianceStatus({
-        expiresOn: r.certificate_expires_on,
+        expiresOn: rules.passExpiry({
+          certificateExpiresOn: r.certificate_expires_on, attendedOn: r.attended_on, validMonths: requirement.valid_months,
+        }),
         attendedOn: r.attended_on,
         warnDays: requirement.warn_days,
         today,
@@ -496,14 +544,54 @@ async function compliance(client, requirementId, { today = new Date() } = {}) {
   };
 }
 
-const expiringCertificates = (client, q = {}) => repo.expiringCertificates(client, { days: q.days ?? 60 });
+const expiringCertificates = async (client, q = {}) =>
+  repo.expiringCertificates(client, { days: q.days ?? 60, timeZone: await timezoneOf(client) });
+
+/**
+ * My Trainings: the sessions the caller is or was booked on, and how long each
+ * pass lasts. Open to anybody about themselves, like the rest of My HR. The
+ * join link is there while it is some use.
+ */
+async function mine(client, employeeId) {
+  const timeZone = await timezoneOf(client);
+  const rows = await repo.mine(client, employeeId);
+  return rows.map((t) => {
+    const attendedOn = rules.sessionDate(t, timeZone);
+    const upcoming = diary.isAhead(t);
+    const expiresOn = t.attended
+      ? rules.passExpiry({ certificateExpiresOn: t.certificate_expires_on, attendedOn, validMonths: t.requirement_valid_months })
+      : null;
+    return {
+      training_attendance_id: t.training_attendance_id,
+      training_id: t.training_id,
+      title: t.title,
+      description: t.description,
+      requirement_title: t.requirement_title,
+      facilitator_name: t.facilitator_name,
+      status: t.status,
+      mode: t.mode,
+      location: t.location,
+      join_url: upcoming ? t.join_url : null,
+      starts_at: t.starts_at,
+      ends_at: t.ends_at,
+      session_on: attendedOn,
+      attended: t.attended === true,
+      is_upcoming: upcoming,
+      valid_until: expiresOn,
+      validity: t.attended
+        ? rules.complianceStatus({ expiresOn, attendedOn, warnDays: t.requirement_warn_days ?? 30 }).status
+        : null,
+    };
+  });
+}
 
 /** One session, with the derived state a screen would otherwise recompute —
  *  and recompute differently. */
 async function get(client, id) {
   const row = await repo.get(client, id);
   if (!row) return null;
-  const [attendees, notes] = await Promise.all([repo.listAttendees(client, id), repo.listNotes(client, id)]);
+  const [listed, notes] = await Promise.all([repo.listAttendees(client, id), repo.listNotes(client, id)]);
+  const attendees = await withValidity(client, row, listed);
   return {
     ...row,
     attendees,
@@ -521,5 +609,5 @@ module.exports = {
   join, leave, settleAttendance,
   addNote, dictateAudio, appendDictation, summarise,
   listAttendees, addAttendee, updateAttendee, removeAttendee,
-  listRequirements, createRequirement, updateRequirement, compliance, expiringCertificates,
+  listRequirements, createRequirement, updateRequirement, compliance, expiringCertificates, mine,
 };

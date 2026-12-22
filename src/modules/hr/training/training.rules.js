@@ -31,6 +31,8 @@ const { AppError } = require("../../../utils/errors");
  *  forces the organiser to drop half the attendees. */
 const MODES = ["IN_PERSON", "ONLINE", "HYBRID"];
 
+const MODE_WORD = { IN_PERSON: "An in-person", ONLINE: "An online", HYBRID: "A hybrid" };
+
 const STATUSES = ["SCHEDULED", "LIVE", "DONE", "CANCELLED"];
 
 /**
@@ -77,18 +79,65 @@ const toDate = (v) => (nil(v) ? null : isDate(v) ? v : isDate(new Date(v)) ? new
 
 function assertMode(mode) {
   if (!MODES.includes(mode)) {
-    throw new AppError("BAD_TRAINING_MODE", `Unknown mode "${String(mode).slice(0, 40)}": expected one of ${MODES.join(", ")}`, 422);
+    throw new AppError("BAD_TRAINING_MODE", "Choose how the session is held: In Person, Online or Hybrid.", 422, { mode: ["Choose one"] });
   }
   return mode;
 }
 
+/** The words a person reads for each state, and for getting to it. */
+const STATUS_WORD = { SCHEDULED: "scheduled", LIVE: "in progress", DONE: "finished", CANCELLED: "cancelled" };
+const STATUS_VERB = { SCHEDULED: "scheduled again", LIVE: "started", DONE: "ended", CANCELLED: "cancelled" };
+
 function assertTransition(from, to) {
   const allowed = TRANSITIONS[from];
-  if (!allowed) throw new AppError("INVALID_TRANSITION", `Unknown training status "${String(from).slice(0, 40)}"`, 422);
+  if (!allowed) throw new AppError("INVALID_TRANSITION", "This session is in a state that cannot be changed.", 422);
   if (!allowed.includes(to)) {
-    throw new AppError("INVALID_TRANSITION", `Cannot move training ${from} → ${to}`, 422);
+    throw new AppError("INVALID_TRANSITION", from === to
+      ? `This session is already ${STATUS_WORD[from]}.`
+      : `This session is ${STATUS_WORD[from]}, so it cannot be ${STATUS_VERB[to] || "changed"}.`, 422);
   }
   return to;
+}
+
+/** The end comes after the start. Said here, on the box it concerns, rather
+ *  than by the database, whose words nobody could read (HIR-36, HIR-47). */
+function assertWindow({ starts_at, ends_at } = {}) {
+  const a = toDate(starts_at);
+  const b = toDate(ends_at);
+  if (b && !a) throw new AppError("START_REQUIRED", "Give the session a start as well as an end.", 422, { starts_at: ["Choose the start"] });
+  if (a && b && b.getTime() <= a.getTime()) {
+    throw new AppError("END_BEFORE_START", "The end must be after the start.", 422, { ends_at: ["Must be after the start"] });
+  }
+}
+
+/**
+ * When a session really ran, for one ended without anybody pressing Start.
+ *
+ * A course run away from the system is closed out afterwards, and its record
+ * read "Actually Ran ? to 22 December" (HIR-48). The times given win; without
+ * them the plan is the best account there is. A session that has not begun yet
+ * is refused: ending it is a slip, and Cancel is the button they want.
+ */
+function ranWindow({ training = {}, opened_at = null, closed_at = null, now = new Date() } = {}) {
+  const t = toDate(now) || new Date();
+  const start = toDate(training.opened_at) || toDate(opened_at) || toDate(training.starts_at);
+  if (start && start.getTime() > t.getTime()) {
+    throw new AppError("TRAINING_NOT_STARTED", "This session has not started yet. Start it, correct its date, or cancel it.", 409);
+  }
+  let end = toDate(closed_at);
+  if (end && end.getTime() > t.getTime()) throw new AppError("END_IN_FUTURE", "The session cannot have ended in the future.", 422, { closed_at: ["Must be in the past"] });
+  if (!end && !training.opened_at) {
+    const planned = toDate(training.ends_at);
+    end = planned && planned.getTime() <= t.getTime() ? planned : null;
+    // No end was ever planned: the session is known to have run on its day and
+    // nothing more, so the record says that rather than "until today".
+    if (!end && start && !planned) end = start;
+  }
+  if (!end) end = t;
+  if (start && end.getTime() < start.getTime()) {
+    throw new AppError("END_BEFORE_START", "The end must be after the start.", 422, { closed_at: ["Must be after the start"] });
+  }
+  return { opened_at: (start || end).toISOString(), closed_at: end.toISOString() };
 }
 
 /**
@@ -102,10 +151,10 @@ function assertReachable({ mode, join_url, location }) {
   const link = String(join_url || "").trim();
   const room = String(location || "").trim();
   if ((m === "ONLINE" || m === "HYBRID") && !link) {
-    throw new AppError("JOIN_LINK_REQUIRED", `A ${m.toLowerCase().replace("_", "-")} session needs a join link`, 422);
+    throw new AppError("JOIN_LINK_REQUIRED", `${MODE_WORD[m]} session needs a join link.`, 422, { join_url: ["Add the link"] });
   }
   if ((m === "IN_PERSON" || m === "HYBRID") && !room) {
-    throw new AppError("LOCATION_REQUIRED", `A ${m.toLowerCase().replace("_", "-")} session needs a location`, 422);
+    throw new AppError("LOCATION_REQUIRED", `${MODE_WORD[m]} session needs a location.`, 422, { location: ["Say where"] });
   }
   return { mode: m, join_url: link || null, location: room || null };
 }
@@ -234,6 +283,31 @@ function certificateExpiry(issuedOn, validMonths) {
 }
 
 /**
+ * The date a pass lapses: the one on the certificate when there is one, else
+ * the date of the SESSION plus the requirement's months.
+ *
+ * Nothing on screen could issue a certificate or set a date, and a pass with no
+ * date counted as valid for ever, so a twelve-month forklift course attended
+ * three years ago read Current (HIR-07). It is worked out here rather than
+ * stored when somebody is ticked, so correcting "1 month" to "12" on the
+ * requirement corrects everybody who holds it.
+ */
+function passExpiry({ certificateExpiresOn = null, attendedOn = null, validMonths = null } = {}) {
+  if (certificateExpiresOn) return ymd(certificateExpiresOn);
+  return attendedOn ? certificateExpiry(attendedOn, validMonths) : null;
+}
+
+/** The day a session is held, in the company's own time. Its planned start
+ *  first: a course of 16 December settled a week later was still that day's. */
+function sessionDate(training = {}, timeZone = "UTC") {
+  const v = toDate(training.starts_at) || toDate(training.opened_at) || null;
+  if (v) return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(v);
+  if (training.scheduled_on) return String(training.scheduled_on).slice(0, 10);
+  const closed = toDate(training.closed_at);
+  return closed ? new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(closed) : null;
+}
+
+/**
  * The four states of a qualification, with the days that separate them.
  *
  *   NEVER    — no pass on record. The person cannot do the job today.
@@ -287,7 +361,7 @@ function requirementApplies(requirement = {}, employee = {}) {
 
 module.exports = {
   MODES, STATUSES, TRANSITIONS, JOIN_LEAD_MINUTES, ATTENDANCE_RATIO, MIN_RATIO_MINUTES,
-  assertMode, assertTransition, assertReachable,
+  STATUS_WORD, assertMode, assertTransition, assertReachable, assertWindow, ranWindow, passExpiry, sessionDate,
   plannedMinutes, actualMinutes, joinState, capacityState, presenceAttendance,
   addMonths, certificateExpiry, complianceStatus, requirementApplies,
 };

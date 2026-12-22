@@ -36,12 +36,12 @@ describe("lifecycle", () => {
   });
 
   it("refuses to reopen a finished session", () => {
-    expect(() => rules.assertTransition("DONE", "LIVE")).toThrow(/Cannot move training DONE → LIVE/);
+    expect(() => rules.assertTransition("DONE", "LIVE")).toThrow("This session is finished, so it cannot be started.");
   });
 
   it("refuses an unknown starting status rather than silently allowing it", () => {
     // TRANSITIONS[from] being undefined must not read as "no restrictions".
-    expect(() => rules.assertTransition("ARCHIVED", "DONE")).toThrow(/Unknown training status/);
+    expect(() => rules.assertTransition("ARCHIVED", "DONE")).toThrow(/state that cannot be changed/);
   });
 });
 
@@ -70,7 +70,7 @@ describe("a session people can actually get to", () => {
   });
 
   it("rejects a mode nobody defined", () => {
-    expect(() => rules.assertReachable({ mode: "TELEPATHY" })).toThrow(/Unknown mode/);
+    expect(() => rules.assertReachable({ mode: "TELEPATHY" })).toThrow(/Choose how the session is held/);
   });
 });
 
