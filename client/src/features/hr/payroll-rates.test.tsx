@@ -115,3 +115,21 @@ describe("Payroll rates · a role that may edit the Tax screen", () => {
     expect(within(form).getByLabelText("Top band amount")).toHaveValue(1950);
   });
 });
+
+describe("Payroll rates · people with a rate of their own (PAY-28)", () => {
+  it("says on the work injury line how many people it does not reach, and at what rate", async () => {
+    renderScreen(shell(PAYROLL_ONLY, <PayrollRatesModal open onClose={() => {}} />), {
+      routes: {
+        ...ROUTES,
+        "/payroll/rates": {
+          ...ROUTES["/payroll/rates"],
+          codes: [
+            { tax_code_id: "i1", code: "CNPS_INJURY_ER", kind: "PAYROLL", rate_percent: "1.7500", brackets: null, effective_from: "2026-01-01", effective_to: null, legal_reference: null },
+          ],
+          own_injury_rates: [{ rate: 0.0175, people: 12 }, { rate: 0.025, people: 1 }],
+        },
+      },
+    });
+    expect(await screen.findByText("Set on the staff file instead: 1.75% for 12 people, 2.5% for 1 person.")).toBeInTheDocument();
+  });
+});

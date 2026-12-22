@@ -55,6 +55,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -328,7 +329,7 @@ export function SwitchToLiveButton({
         aria-haspopup="dialog"
         className="ml-1 underline underline-offset-2 hover:no-underline"
       >
-        Switch to live
+        {tr("Switch to live")}
       </button>
       <EnvSwitchDialog
         from="sandbox"

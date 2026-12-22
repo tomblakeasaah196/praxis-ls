@@ -142,7 +142,14 @@ export type ComposerProps = {
   quotedHtml?: string | null;
   quotedText?: string | null;
   entityRef?: string | null;
+  /** The message left (or is in its undo window). Never called for a draft thrown away. */
   onSent?: () => void;
+  /**
+   * The draft was discarded: nothing was sent. Its own signal, because callers
+   * act on `onSent` (an interview was marked "Invite Sent" and a toast read
+   * "Email sent." for an email that had just been thrown away).
+   */
+  onDiscarded?: () => void;
   onClose?: () => void;
   slots?: ComposerSlots;
 };
@@ -178,6 +185,7 @@ export function Composer({
   quotedText = null,
   entityRef = null,
   onSent,
+  onDiscarded,
   onClose,
   slots = {},
 }: ComposerProps) {
@@ -553,7 +561,7 @@ export function Composer({
     try {
       await api.discardDraft(draftId);
       setDraftId(null);
-      onSent?.();   // the list this was opened from has one fewer row
+      onDiscarded?.();   // the drafts list has one fewer row; nothing was sent
       onClose?.();
     } catch (err) {
       reportActionError(err);

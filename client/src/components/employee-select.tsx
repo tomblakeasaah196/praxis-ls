@@ -52,7 +52,7 @@ export function EmployeeSelect({
   exclude,
   /** The name the caller already knows, so the first render is not blank. */
   selectedLabel,
-  emptyLabel = "— nobody —",
+  emptyLabel = "Nobody",
   searchPlaceholder = "Search name, matricule or job title…",
   /** Shown under the control: an environment caveat, a truncation notice. */
   note,
@@ -211,7 +211,7 @@ export function EmployeeSelect({
                   )}
                 >
                   <span className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                    <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
                       {e.full_name || e.employee_id.slice(0, 8)}
                     </span>
                     {e.staff_no && (

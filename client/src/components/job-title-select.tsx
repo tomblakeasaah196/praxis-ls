@@ -40,7 +40,7 @@ export function JobTitleSelect({
   emptyLabel?: string;
   id?: string;
 }) {
-  const staff = useResource(() => api.listEmployees(), []);
+  const staff = useResource(() => api.listAllEmployees(), []);
   const titles = React.useMemo(
     () => jobTitlesOf(staff.data || [], department),
     [staff.data, department],

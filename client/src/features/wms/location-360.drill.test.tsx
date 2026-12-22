@@ -319,13 +319,13 @@ describe("the Locations rail is searched and paged on the server", () => {
     expect(paged).toContain("/locations?limit=50&offset=0");
     // The old rail stopped at slot 50 and said nothing.
     expect(screen.queryByText("C-051-R1-B1")).toBeNull();
-    expect(screen.getByText("Showing 1–50 of 120")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 to 50 of 120")).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("C-051-R1-B1")).toBeInTheDocument();
     expect(paged).toContain("/locations?limit=50&offset=50");
-    expect(screen.getByText("Showing 51–100 of 120")).toBeInTheDocument();
+    expect(screen.getByText("Showing 51 to 100 of 120")).toBeInTheDocument();
   });
 
   it("asks the server for the search — a slot past the first page is found", async () => {

@@ -302,8 +302,15 @@ describe("locate", () => {
   });
 
   it("returns nothing for a screen that is not in the ribbon", () => {
-    // My appearance, a document viewer. The ribbon keeps showing the family you
-    // last chose rather than snapping back to the first one.
+    // My appearance. The ribbon keeps showing the family you last chose rather
+    // than snapping back to the first one.
     expect(locate(families, "/my-appearance").family).toBeUndefined();
+    expect(locate(families, "/documents/SOMETHING_ELSE/1").family).toBeUndefined();
+  });
+
+  it("puts a document's page under the area whose document it is (PAY-45)", () => {
+    expect(locate(families, "/documents/PAYSLIP/abc").area?.area.key).toBe("hr");
+    expect(locate(families, "/documents/FINAL_INVOICE/abc").area?.area.key).toBe("billing");
+    expect(locate(families, "/documents/DELIVERY_NOTE/abc").area?.area.key).toBe("operations");
   });
 });

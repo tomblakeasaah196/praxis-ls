@@ -1,6 +1,7 @@
 /** Tax-jurisdiction / tax-code repository (MOD-07). All SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { CONTROL_ACCOUNTS } = require("../party-accounting.service");
 
 const insertJur = (client, data) => insertOne(client, "tax_jurisdiction", data);
 const getJur = (client, id) => getById(client, "tax_jurisdiction", "jurisdiction_id", id);
@@ -35,9 +36,17 @@ async function listCodes(client, jurisdictionId) {
   const { rows } = await client.query("SELECT * FROM tax_code WHERE jurisdiction_id = $1 ORDER BY code, effective_from DESC", [jurisdictionId]);
   return rows;
 }
-/** The postable leaf codes — what a tax code is allowed to post to. */
+/**
+ * What a tax code may name on either side: every postable leaf, plus the client
+ * and supplier control accounts. Those two stop being postable with their first
+ * client or supplier, and the entry carries that party's own account instead, so
+ * refusing them blocked every rate change on a VAT code (22 Dec 2026).
+ */
 async function postableAccountCodes(client) {
-  const { rows } = await client.query("SELECT code FROM chart_of_accounts WHERE is_postable AND is_active");
+  const { rows } = await client.query(
+    "SELECT code FROM chart_of_accounts WHERE is_active AND (is_postable OR code = ANY($1::text[]))",
+    [CONTROL_ACCOUNTS],
+  );
   return new Set(rows.map((r) => r.code));
 }
 
@@ -47,13 +56,14 @@ async function postableAccountCodes(client) {
  *
  * `reason` names what is wrong so the screen does not have to re-derive it:
  * MISSING when a side is NULL, NOT_POSTABLE when a side names a heading rather
- * than a leaf. Only the version in force TODAY per code: a historical row that
+ * than a leaf; the client and supplier control accounts count as usable, as in
+ * `postableAccountCodes` above. Only the version in force TODAY per code: a historical row that
  * was mapped differently is history, not a thing to fix.
  */
 async function unmappedCodes(client, jurisdictionId = null) {
-  const params = [];
+  const params = [CONTROL_ACCOUNTS];
   let where = "";
-  if (jurisdictionId) { params.push(jurisdictionId); where = "WHERE jurisdiction_id = $1"; }
+  if (jurisdictionId) { params.push(jurisdictionId); where = "WHERE jurisdiction_id = $2"; }
   const { rows } = await client.query(
     `WITH current AS (
        SELECT DISTINCT ON (jurisdiction_id, code) *
@@ -68,8 +78,8 @@ async function unmappedCodes(client, jurisdictionId = null) {
             CASE WHEN c.posts_debit_account IS NULL OR c.posts_credit_account IS NULL
                  THEN 'MISSING' ELSE 'NOT_POSTABLE' END AS reason
        FROM current c
-       LEFT JOIN chart_of_accounts da ON da.code = c.posts_debit_account  AND da.is_postable AND da.is_active
-       LEFT JOIN chart_of_accounts ca ON ca.code = c.posts_credit_account AND ca.is_postable AND ca.is_active
+       LEFT JOIN chart_of_accounts da ON da.code = c.posts_debit_account  AND da.is_active AND (da.is_postable OR da.code = ANY($1::text[]))
+       LEFT JOIN chart_of_accounts ca ON ca.code = c.posts_credit_account AND ca.is_active AND (ca.is_postable OR ca.code = ANY($1::text[]))
       WHERE c.posts_debit_account IS NULL OR c.posts_credit_account IS NULL
          OR da.code IS NULL OR ca.code IS NULL
       ORDER BY c.code`,

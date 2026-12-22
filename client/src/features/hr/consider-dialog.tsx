@@ -27,7 +27,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { useResource, errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 
 /** Who is being put forward — a past applicant, or a hand-entered bench row. */
 export type ConsiderSource =
@@ -79,19 +79,19 @@ export function ConsiderDialog({
     <Modal
       open
       onClose={onClose}
-      title={`Consider ${source.name}`}
+      title={tv("Consider {{name}}", { name: source.name })}
       description={
         source.kind === "applicant" && source.from
-          ? `Previously applied for ${source.from}.`
-          : "From the candidate bench."
+          ? tv("Previously applied for {{role}}.", { role: source.from })
+          : tr("From the talent pool.")
       }
     >
       <form className="space-y-4" onSubmit={submit}>
         {done ? (
           <Callout tone={done === "already" ? "info" : "ok"} title={done === "already" ? tr("Already on that pipeline") : tr("Added to the pipeline")}>
             {done === "already"
-              ? `${source.name} is already a candidate on that vacancy. Nothing was duplicated.`
-              : `${source.name} is on that vacancy now, with their CV and skills. Score them from its pipeline.`}
+              ? tv("{{name}} is already a candidate on that vacancy. Nothing was duplicated.", { name: source.name })
+              : tv("{{name}} is on that vacancy now, with their CV and skills. Score them from its pipeline.", { name: source.name })}
           </Callout>
         ) : (
           <>
@@ -110,7 +110,7 @@ export function ConsiderDialog({
             </Field>
             {!vacancies.loading && open.length === 0 && (
               <Callout tone="warn" title={tr("No open vacancies")}>
-                {tr("Every role is closed. Open or reopen one first.")}
+                {tr("Every role is closed, and a closed role cannot be reopened. Create a new role first.")}
               </Callout>
             )}
             {/* See the header: the recruiter has to know the number does not

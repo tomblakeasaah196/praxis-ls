@@ -107,7 +107,7 @@ export function DepartmentSelect({
           }
         />
         <p className="micro mt-1">
-          {tr("A typed department is a label, not a node in the organigramme, so approvals cannot route to it.")}{" "}
+          {tr("A typed department is only a name. It is not on the organisation chart, so approvals cannot be sent to it.")}{" "}
           <button
             type="button"
             onClick={() => {

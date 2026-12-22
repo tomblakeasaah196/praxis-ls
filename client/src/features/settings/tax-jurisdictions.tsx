@@ -93,6 +93,7 @@ import {
 } from "./tax-brackets-editor";
 import { useCan } from "@/lib/route-access";
 import {
+  canPostTaxTo,
   APPLIES_TO_OPTIONS,
   BASE_RULE_OPTIONS,
   TAX_KINDS,
@@ -227,6 +228,9 @@ type UnmappedBy = Map<string, UnmappedCode["reason"]>;
  * code OR the French label, so "4431" and "tva" both land it. Same control and
  * endpoint the financial-dictionary form already uses for account fields.
  *
+ * Beside the postable leaves it offers the client and supplier accounts, 4111 and
+ * 4011, as the server accepts them (tax-codes.canPostTaxTo).
+ *
  * Both sides offer the identical postable set — there is no debit-only /
  * credit-only narrowing, by design: a tax code is a self-balancing entry and
  * which leaf lands on which side is the accountant's call, not ours. `required`
@@ -262,7 +266,7 @@ function AccountField({
         placeholder={value || tr("Search account…")}
         getKey={(r) => String(r.code)}
         getLabel={(r) => `${r.code} · ${r.label_fr ?? r.label_en ?? ""}`.trim()}
-        filter={(r) => r.is_postable !== false}
+        filter={canPostTaxTo}
         onSelect={(r) => onChange(String(r.code))}
       />
     </Field>

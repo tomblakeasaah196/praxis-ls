@@ -496,8 +496,8 @@ export function FilePicker({
       >
         <UploadIcon />
         <p className="text-sm">
-          <span className="text-primary-ink underline">Choose a file</span> or
-          drag it here
+          <span className="text-primary-ink underline">{tr("Choose a file")}</span>{" "}
+          {tr("or drag it here")}
         </p>
         {hint && <p className="micro text-muted-foreground">{hint}</p>}
       </div>

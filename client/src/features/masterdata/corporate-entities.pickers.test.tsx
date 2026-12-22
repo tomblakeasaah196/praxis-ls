@@ -371,7 +371,7 @@ describe("PR-09 · the corporate-entities list is server-side", () => {
     expect(await screen.findByText(/Omega Freight 205 SAS/)).toBeTruthy();
 
     // The pager reports the TRUE total out of the X-Total-Count contract.
-    expect(screen.getByText(/Showing 1–50 of 205/)).toBeTruthy();
+    expect(screen.getByText(/Showing 1 to 50 of 205/)).toBeTruthy();
 
     // Paging forward asks the server for the second page.
     await user.click(screen.getByRole("button", { name: "Next" }));

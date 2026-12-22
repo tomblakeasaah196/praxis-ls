@@ -67,13 +67,13 @@ export function WorkScheduleField({
             <p className="text-sm text-foreground">{legacyText}</p>
             <p className="micro">
               {tr(
-                "Recorded before the weekly grid existed. Replacing it lets you say which days are remote — and rewrites the line the contract prints.",
+                "Recorded as a sentence. Replacing it lets you say which days are remote, and rewrites the line the contract prints.",
               )}
             </p>
           </>
         ) : (
           <p className="micro">
-            {tr("No working pattern recorded — a contract would have a gap here.")}
+            {tr("No working hours recorded. A contract would have a gap here.")}
           </p>
         )}
         <Button
@@ -118,7 +118,7 @@ export function WorkScheduleField({
 
       {worked.length === 0 ? (
         <p className="micro">
-          {tr("No working days ticked — pick the days this person works.")}
+          {tr("No working days ticked. Pick the days this person works.")}
         </p>
       ) : (
         <div className="space-y-1.5">
@@ -136,20 +136,20 @@ export function WorkScheduleField({
                 <Input
                   type="time"
                   value={d.start}
-                  aria-label={`${tr(label)} — ${tr("starts")}`}
+                  aria-label={`${tr(label)}, ${tr("starts")}`}
                   onChange={(e) => setDay(d.day, { start: e.target.value })}
                   className="h-8 text-xs"
                 />
                 <Input
                   type="time"
                   value={d.end}
-                  aria-label={`${tr(label)} — ${tr("ends")}`}
+                  aria-label={`${tr(label)}, ${tr("ends")}`}
                   onChange={(e) => setDay(d.day, { end: e.target.value })}
                   className="h-8 text-xs"
                 />
                 <Select
                   value={d.mode}
-                  aria-label={`${tr(label)} — ${tr("worked from")}`}
+                  aria-label={`${tr(label)}, ${tr("worked from")}`}
                   onChange={(e) =>
                     setDay(d.day, { mode: e.target.value as WorkDay["mode"] })
                   }
@@ -188,7 +188,7 @@ export function WorkScheduleField({
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-t pt-2">
         <p className="text-xs text-foreground">
           <span className="text-muted-foreground">{tr("The contract will say")}: </span>
-          {line || "—"}
+          {line}
         </p>
         <p className="micro">
           {hoursLabel(hours)} {tr("hours a week")}

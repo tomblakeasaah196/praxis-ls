@@ -60,7 +60,7 @@ describe("HeldPunches", () => {
     await userEvent.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
     const reason = await screen.findByLabelText(/Reason Shown to the Employee/i);
     await userEvent.type(reason, "Not at the yard that day");
-    await userEvent.click(screen.getByRole("button", { name: "Reject Punch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reject Clock-In" }));
     await waitFor(() =>
       expect(mocked.reviewPunch).toHaveBeenCalledWith("a1", {
         decision: "REJECTED",

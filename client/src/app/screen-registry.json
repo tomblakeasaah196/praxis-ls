@@ -890,7 +890,8 @@
         "list_sops",
         "get_sop",
         "create_sop",
-        "update_sop"
+        "update_sop",
+        "new_sop_version"
       ],
       "title_fr": "Procédures",
       "synonyms": ["sops", "sop", "standard operating procedures", "modes opératoires"]
@@ -4404,6 +4405,14 @@
       "value": "reviews",
       "title": "My HR: Reviews",
       "title_fr": "Mon RH : évaluations",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_trainings",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "trainings",
+      "title": "My HR: Trainings",
+      "title_fr": "Mon RH : formations",
       "record_types": []
     },
     {

@@ -4,7 +4,7 @@
  */
 "use strict";
 
-const mockSop = { findById: jest.fn(), update: jest.fn(), insert: jest.fn(), list: jest.fn(), summary: jest.fn() };
+const mockSop = { findById: jest.fn(), update: jest.fn(), insert: jest.fn(), list: jest.fn(), summary: jest.fn(), versions: jest.fn(async () => []) };
 const mockLlm = { chat: jest.fn() };
 const mockTemplates = { generate: jest.fn() };
 const mockOnb = {

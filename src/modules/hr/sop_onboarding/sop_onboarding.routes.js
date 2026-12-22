@@ -39,6 +39,9 @@ router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.
 // `approve`: the rendered file is what gets circulated and pinned to a notice
 // board, and issuing a procedure is a larger act than typing one.
 router.post("/:id/draft", requirePermission(M, "edit"), validator.draft, controller.draft);
+// The next version starts with the same words, so it is `edit`, like changing
+// them in place, which is the heavier of the two: that one keeps no old text.
+router.post("/:id/versions", requirePermission(M, "edit"), validator.newVersion, controller.newVersion);
 router.post("/:id/render", requirePermission(M, "approve"), controller.renderPdf);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 

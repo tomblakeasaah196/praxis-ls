@@ -1219,6 +1219,7 @@ export function ThreadView({
                 entityRef={thread.entity_ref || null}
                 onClose={() => setReplying(null)}
                 onSent={onReplied}
+                onDiscarded={onReplied}
               />
             </React.Suspense>
           </div>

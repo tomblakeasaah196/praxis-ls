@@ -130,7 +130,7 @@ function open(path = "/workspace/my-hr", routes: Record<string, RouteFixture> = 
 }
 
 describe("My HR", () => {
-  it("has the eight tabs, with a count only where there is something to do", async () => {
+  it("has the nine tabs, with a count only where there is something to do", async () => {
     open();
     const nav = screen.getByRole("navigation", { name: "My HR sections" });
     const names = () => within(nav).getAllByRole("button").map((t) => t.textContent);
@@ -140,6 +140,7 @@ describe("My HR", () => {
       "Leave",
       "Pay",
       "Reviews",
+      "Trainings",
       "Contracts",
       "Documents",
       "Discipline",
@@ -147,7 +148,7 @@ describe("My HR", () => {
     expect(within(nav).getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await screen.findByText("Late arrival on 12/11");
     await screen.findByText(/Sign for your/);
-    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Contracts", "Documents", "Discipline1"]);
+    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Trainings", "Contracts", "Documents", "Discipline1"]);
   });
 
   it("opens on what is waiting on the employee, then the four figures", async () => {
@@ -196,7 +197,7 @@ describe("My HR", () => {
   it("deep-links to Leave, with the balance and a request form", async () => {
     const user = open("/workspace/my-hr?tab=leave");
     expect(await screen.findByText("Annual leave", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByText("20 earned, 6 taken, 2026")).toBeInTheDocument();
+    expect(screen.getByText("2026: 20 earned, 6 taken")).toBeInTheDocument();
     // One list at a time: the balance is showing, the requests are a sub-tab away.
     expect(screen.queryByText("Plans changed")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Request Leave" }));
@@ -352,10 +353,10 @@ describe("a read that failed is said as a failure (audit item 52)", () => {
 });
 
 describe("sanctions say whether they are still in force (audit item 54)", () => {
-  it("pills a lifted sanction Lifted and an active one In Force", async () => {
+  it("pills a lifted sanction Lifted and an active one In Effect", async () => {
     open("/workspace/my-hr?tab=discipline&view=sanctions", {
       "/hr/sanctions/mine": [
-        { hr_sanction_id: "s1", type: "WRITTEN_WARNING", reason: "Late three times", status: "ACTIVE", effective_date: "2026-11-02" },
+        { hr_sanction_id: "s1", type: "WARNING", reason: "Late three times", status: "ACTIVE", effective_date: "2026-11-02" },
         {
           hr_sanction_id: "s2",
           type: "SUSPENSION",
@@ -368,12 +369,12 @@ describe("sanctions say whether they are still in force (audit item 54)", () => 
     });
     const active = (await screen.findByText("Late three times")).closest(".lux-card") as HTMLElement;
     const lifted = screen.getByText("Left the yard open").closest(".lux-card") as HTMLElement;
-    expect(within(active).getByText("Written warning")).toBeInTheDocument();
-    expect(within(active).getByText("In Force")).toBeInTheDocument();
+    expect(within(active).getByText("Warning")).toBeInTheDocument();
+    expect(within(active).getByText("In Effect")).toBeInTheDocument();
     expect(within(active).queryByText("Lifted")).not.toBeInTheDocument();
     expect(within(lifted).getByText("Suspension")).toBeInTheDocument();
     expect(within(lifted).getByText("Lifted")).toBeInTheDocument();
-    expect(within(lifted).queryByText("In Force")).not.toBeInTheDocument();
+    expect(within(lifted).queryByText("In Effect")).not.toBeInTheDocument();
   });
 });
 
@@ -470,5 +471,31 @@ describe("contracts are named as their reading dialog names them", () => {
     expect(screen.getByText("Salary review 2027")).toBeInTheDocument();
     expect(screen.queryByText("Employment")).not.toBeInTheDocument();
     expect(screen.queryByText("Offer letter")).not.toBeInTheDocument();
+  });
+});
+
+describe("a weekly lateness query (TIM-08)", () => {
+  it("shows the employee each late day to explain, not the stored English text", async () => {
+    const user = open("/workspace/my-hr?tab=discipline", {
+      "/hr/queries/mine": [
+        {
+          hr_query_id: "w1", subject: "Weekly lateness", body: "Stored in English.", severity: "WARNING", status: "OPEN",
+          due_at: "2099-12-23T16:00:00Z",
+          details: {
+            week_start: "2026-12-14", week_end: "2026-12-20", total_minutes: 45, waived: 1,
+            days: [
+              { work_date: "2026-12-14", due: "08:00", clock_in: "08:25", minutes_late: 25 },
+              { work_date: "2026-12-15", due: "08:00", clock_in: "08:20", minutes_late: 20 },
+            ],
+          },
+        },
+      ],
+    });
+    expect(await screen.findByText("Weekly lateness, 14 Dec 2026 to 20 Dec 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Stored in English.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Answer" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("08:25")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 more late day that week was excused and is not counted.")).toBeInTheDocument();
   });
 });

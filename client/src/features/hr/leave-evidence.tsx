@@ -29,7 +29,7 @@ export function LeaveEvidenceField({
       label={tr("Supporting Document")}
       required
       about={tr(
-        "The document this leave type asks for, such as a medical certificate. A PDF or a photograph, up to 15 MB. It is filed on the employee's record and only people with Leave access can open it.",
+        "The document this leave type asks for, such as a medical certificate. A PDF or a photograph, up to 15 MB. It is filed on the employee's record and only people with Leave access, and whoever approves the request, can open it.",
       )}
       className="sm:col-span-2"
     >

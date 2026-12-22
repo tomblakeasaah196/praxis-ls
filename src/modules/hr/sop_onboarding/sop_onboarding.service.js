@@ -1,13 +1,13 @@
 /**
  * SOP & onboarding (MOD-16). SOP documents with versioning: `newVersion`
- * supersedes the prior document (deactivates it and issues version n+1), so the
- * active set is always the current procedures. Method surface matches the shared
- * controller.
+ * archives the version in force and starts the next one, so a procedure never
+ * has two versions in force. Method surface matches the shared controller.
  */
 "use strict";
 const repo = require("./sop_onboarding.repo");
 const events = require("./sop_onboarding.events");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const drafting = require("./sop.draft");
 const templates = require("../../documents/template/template.service");
@@ -42,6 +42,63 @@ function maybeWrittenByHand(row) {
   return new Date(row.text_changed_at).getTime() > new Date(row.ai_drafted_at).getTime();
 }
 
+/** One version, with the list of all of them. */
+async function read(client, id) {
+  const row = withPdfState(await repo.findById(client, id));
+  return row && { ...row, versions: await repo.versions(client, row) };
+}
+
+/**
+ * Start the next version of the procedure in force.
+ *
+ * The new one INHERITS the text and the details, so what staff must follow does
+ * not change until somebody changes it. Before 0704 this copied the title and
+ * the category and nothing else, which would now turn a written procedure into
+ * a BLANK one, silently.
+ *
+ * The PDF is deliberately NOT carried: it prints the version number, and it
+ * stays with the version it was made from. So does an uploaded original.
+ */
+async function startVersion(client, { id, data = {}, actor = {} }) {
+  const current = await repo.lock(client, id);
+  if (!current) throw new AppError("NOT_FOUND", "Procedure not found", 404);
+  if (!current.is_active) {
+    throw new AppError("PROCEDURE_NOT_IN_FORCE", "Only the version in force can be replaced. Open that one, or restore this one first.", 409);
+  }
+  const inherited = {};
+  for (const k of SOP_FIELDS) inherited[k] = current[k];
+  const [latest] = await repo.versions(client, current);
+  await repo.update(client, id, { is_active: false });
+  const next = await repo.insert(client, {
+    ...inherited,
+    vault_id: null,
+    effective_on: data.effective_on !== undefined ? data.effective_on : current.effective_on,
+    ai_generated: current.ai_generated,
+    ai_model: current.ai_model,
+    // Whether a person wrote these words stays known, so a redraft still asks.
+    ai_drafted_at: current.ai_drafted_at,
+    text_changed_at: current.text_changed_at,
+    version_of: current.version_of || current.sop_document_id,
+    version_no: Math.max(latest?.version_no || 1, current.version_no || 1) + 1,
+    is_active: true,
+  });
+  await repo.moveLinks(client, id, next.sop_document_id);
+  await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(next.sop_document_id), actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: "sop.new_version", moduleKey: events.MODULE, entityRef: ref(next.sop_document_id), before: current, after: next });
+  return read(client, next.sop_document_id);
+}
+
+/** An archived version is never put back beside another one in force, and what
+ *  pointed at the version that had replaced it comes back with it. */
+async function bringBack(client, row) {
+  const id = row.sop_document_id;
+  const others = (await repo.versions(client, row)).filter((v) => v.sop_document_id !== id);
+  if (others.some((v) => v.is_active)) {
+    throw new AppError("PROCEDURE_HAS_VERSION_IN_FORCE", "Another version is in force. Archive it first, then restore this one.", 409);
+  }
+  for (const v of others) await repo.moveLinks(client, v.sop_document_id, id);
+}
+
 module.exports = {
   __entityMeta: { entity: "sop_onboarding", table: "sop_document", pk: "sop_document_id", activeColumn: "is_active" },
 
@@ -52,7 +109,7 @@ module.exports = {
     return rows;
   },
   summary: (client) => repo.summary(client),
-  get: async (client, id) => withPdfState(await repo.findById(client, id)),
+  get: read,
 
   async create(client, { data, actor = {} }) {
     const row = await repo.insert(client, { ...data, version_no: data.version_no || 1, is_active: data.is_active ?? true });
@@ -64,46 +121,16 @@ module.exports = {
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
-    const row = await repo.update(client, id, printedChange(before, patch) ? { ...patch, text_changed_at: new Date().toISOString() } : patch);
+    const row = await atomically(client, async () => {
+      if (patch.is_active === true && !before.is_active) await bringBack(client, before);
+      return repo.update(client, id, printedChange(before, patch) ? { ...patch, text_changed_at: new Date().toISOString() } : patch);
+    });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
     return withPdfState(row);
   },
 
-  /** Supersede a SOP: deactivate the current version, issue version n+1. */
-  async newVersion(client, { id, patch = {}, actor = {} }) {
-    const current = await repo.findById(client, id);
-    if (!current) throw new AppError("NOT_FOUND", "SOP not found", 404);
-    await repo.update(client, id, { is_active: false });
-    /*
-     * The new version INHERITS the old one's text and scope.
-     *
-     * Before 0704 this copied the title, the category and nothing else, which
-     * was harmless when an SOP was a title and an uploaded file. Now that the
-     * procedure's words live in `body_md`, copying only the title would mean
-     * superseding a written procedure produces a BLANK one — the most
-     * destructive possible reading of "new version", and silent.
-     *
-     * `pdf_vault_id` is deliberately NOT carried: the new version has not been
-     * rendered yet, and pointing at the previous version's PDF would hand
-     * somebody last month's procedure under this month's version number.
-     */
-    const inherited = {};
-    for (const k of SOP_FIELDS) {
-      inherited[k] = patch[k] !== undefined ? patch[k] : current[k];
-    }
-    const next = await repo.insert(client, {
-      ...inherited,
-      vault_id: patch.vault_id || null,
-      ai_generated: current.ai_generated,
-      ai_model: current.ai_model,
-      version_no: (current.version_no || 1) + 1,
-      is_active: true,
-    });
-    await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(next.sop_document_id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: "sop.new_version", moduleKey: events.MODULE, entityRef: ref(next.sop_document_id), before: current, after: next });
-    return next;
-  },
+  newVersion: (client, args) => atomically(client, () => startVersion(client, args)),
 
   /**
    * Draft the procedure's text from what the tenant told us (0704).

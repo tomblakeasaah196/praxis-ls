@@ -27,6 +27,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant, tenantPaged, ApiError } from "./api-client";
 import { TENANT_KEY, tenantKey } from "./query-client";
+import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
 import {
   SERVICE_PAUSED_MESSAGE,
@@ -202,22 +203,27 @@ export function errText(e: unknown): string {
   if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
   if (e instanceof ApiError) {
     if (e.status === 403)
-      return e.message || "You don't have permission to do this.";
+      return tr(e.message || "You don't have permission to do this.");
     if (e.status === 422 && e.fields && typeof e.fields === "object") {
       const parts: string[] = [];
       for (const [k, v] of Object.entries(
         e.fields as Record<string, string[] | string>,
       )) {
         for (const m of Array.isArray(v) ? v : [v]) {
+          // Details a screen reads (the people a payroll cannot pay) are not
+          // sentences: printed, they were "[object Object]".
+          if (m !== null && typeof m === "object") continue;
           const text = fieldSentence(k, String(m ?? ""));
           if (text && !parts.includes(text)) parts.push(text);
         }
       }
-      if (parts.length) return parts.join(" ");
+      if (parts.length) return parts.map((p) => tr(p)).join(" ");
     }
-    return e.message || "Something went wrong.";
+    // The server writes English. A sentence the dictionary knows is said in the
+    // reader's language, and any other is shown as it came.
+    return tr(e.message || "Something went wrong.");
   }
-  return "Something went wrong.";
+  return tr("Something went wrong.");
 }
 
 /**

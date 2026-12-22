@@ -75,6 +75,17 @@ describe("Disburse: the paying account", () => {
     spy.mockRestore();
   });
 
+  it("says when a payment dated before the books start has no ledger entry", async () => {
+    const user = userEvent.setup();
+    renderScreen(<DisburseForm request={REQUEST} onClose={() => {}} onSaved={() => {}} />, {
+      routes: { ...routes, "/cash-requests/cr-1/disburse": { cash_request: REQUEST, not_posted: { books_start: "2027-01-01" } } },
+    });
+    await screen.findByRole("option", { name: /Main bank/ });
+    await user.selectOptions(screen.getByLabelText(/^pay from/i), "bank-1");
+    await user.click(screen.getByRole("button", { name: "Disburse" }));
+    expect(await screen.findByText("The payment is recorded without a ledger entry: your books start on 01/01/2027.")).toBeInTheDocument();
+  });
+
   it("warns when a cash box would pay more than its float", async () => {
     const user = userEvent.setup();
     open();

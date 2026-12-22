@@ -134,6 +134,16 @@ describe("a round", () => {
     expect(setCycleStatus).not.toHaveBeenCalled();
   });
 
+  it("shows the six newest rounds, and every one on Show All", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...CYCLES[0], appraisal_cycle_id: `c${i}`, name: `Round ${i + 1}` }));
+    renderScreen(<AppraisalsPage />, { routes: { "/appraisals/cycles": many }, path: "/hr/appraisals" });
+    const user = userEvent.setup();
+    expect(await screen.findByText("Round 6")).toBeInTheDocument();
+    expect(screen.queryByText("Round 8")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show All 8 Rounds" }));
+    expect(screen.getByText("Round 8")).toBeInTheDocument();
+  });
+
   it("has no Calibration anywhere", async () => {
     open();
     await screen.findByText("H1 Review");

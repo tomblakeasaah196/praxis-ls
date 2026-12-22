@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { DownloadIcon, SignatureIcon } from "@/components/ui/icons";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { DateField } from "@/components/ui/date-field";
 import { Panel } from "@/components/ui/panel";
@@ -57,7 +58,6 @@ import { KIND_LABEL } from "./contract-vocab";
 import { useSearchParams } from "react-router-dom";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { usePrompt } from "@/components/ui/use-prompt";
 import { Callout } from "@/components/ui/callout";
 import { AccessLink } from "@/components/ui/access-link";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
@@ -65,10 +65,25 @@ import { MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 import { MyContractModal } from "./my-contract-sign";
 import { PagedView, SubTabs } from "./my-hr-paged";
 import { LeaveEvidenceField } from "./leave-evidence";
+import { LeaveCost } from "./leave-cost";
+import { CancelLeaveDialog } from "./leave-cancel";
+import {
+  daysText,
+  leaveKindLabel,
+  leaveStatusLabel,
+  leaveStatusTone,
+  periodText,
+  sourceText,
+  stoppable,
+  waitingText,
+} from "./leave-model";
 import { useLeaveEvidence } from "./use-leave-evidence";
+import { querySubject, sanctionStatusLabel, sanctionStatusTone, sanctionTypeLabel, type LateWeek } from "./discipline-model";
+import { QueryBody } from "./query-body";
 import { PAGE_SIZE, useRefreshPaths, useView } from "./my-hr-paged-state";
 import { MyDocumentsTab } from "./my-documents";
 import { waitingOnMe } from "./my-documents-model";
+import { MyTrainingsTab } from "./my-trainings";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
 
@@ -82,6 +97,10 @@ type Query = {
   responded_at?: string | null;
   due_at?: string | null;
   created_at?: string | null;
+  /** A weekly lateness query's facts: each late day. */
+  details?: LateWeek | null;
+  /** Set when HR wrote down an answer given on paper. */
+  answer_recorded_by?: string | null;
 };
 type Sanction = {
   hr_sanction_id: string;
@@ -92,19 +111,7 @@ type Sanction = {
   end_date?: string | null;
   status: string;
 };
-type Leave = {
-  leave_request_id: string;
-  kind?: string | null;
-  leave_type_name?: string | null;
-  starts_on?: string | null;
-  ends_on?: string | null;
-  days?: number | string | null;
-  amount?: number | null;
-  status: string;
-  reason?: string | null;
-  // Why it was cancelled (14970); absent on a cancellation made before the note.
-  cancel_note?: string | null;
-};
+type Leave = hrApi.LeaveRequest;
 type Payslip = {
   payroll_run_item_id: string;
   period_code?: string | null;
@@ -131,6 +138,7 @@ export const MY_HR_TABS = [
   "leave",
   "pay",
   "reviews",
+  "trainings",
   "contracts",
   "documents",
   "discipline",
@@ -143,6 +151,7 @@ const TAB_LABEL: Record<MyHrTab, string> = {
   leave: "Leave",
   pay: "Pay",
   reviews: "Reviews",
+  trainings: "Trainings",
   contracts: "Contracts",
   documents: "Documents",
   discipline: "Discipline",
@@ -189,13 +198,6 @@ const VIEW_OF: Record<string, MyHrTab> = {
 
 /* ── labels for the codes the server sends ────────────────────────────────── */
 
-const LEAVE_STATUS_LABEL: Record<string, string> = {
-  REQUESTED: "Requested",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
-  CANCELLED: "Cancelled",
-  TAKEN: "Taken",
-};
 const RUN_STATUS_LABEL: Record<string, string> = {
   APPROVED: "Approved",
   VALIDATED: "Validated",
@@ -218,10 +220,6 @@ const ADVANCE_STATUS_LABEL: Record<string, string> = {
   WRITTEN_OFF: "Written Off",
 };
 // What an employee sees on their record: in force, or lifted (and so over).
-const SANCTION_STATUS_LABEL: Record<string, string> = {
-  ACTIVE: "In Force",
-  LIFTED: "Lifted",
-};
 const CONTRACT_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
   ISSUED: "Issued",
@@ -230,8 +228,6 @@ const CONTRACT_STATUS_LABEL: Record<string, string> = {
   TERMINATED: "Terminated",
 };
 
-const leaveTone = (s: string): Tone =>
-  s === "APPROVED" || s === "TAKEN" ? "ok" : s === "REJECTED" ? "bad" : s === "CANCELLED" ? "mute" : "warn";
 const severityTone = (s: string): Tone =>
   s === "SERIOUS" ? "bad" : s === "WARNING" ? "warn" : "blue";
 const queryTone = (s: string): Tone =>
@@ -355,9 +351,11 @@ function RespondModal({
     }
   }
   return (
-    <Modal open onClose={onClose} title={tr("Answer the Query")} description={query.subject}>
+    <Modal open onClose={onClose} title={tr("Answer the Query")} description={querySubject(query.subject, query.details)}>
       <form onSubmit={submit} className="space-y-4">
-        <div className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">{query.body}</div>
+        <div className="rounded-lg border bg-muted/30 p-3">
+          <QueryBody body={query.body} details={query.details} />
+        </div>
         <Field label={tr("Your Response")} required>
           <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} />
         </Field>
@@ -395,6 +393,8 @@ export function RequestLeaveForm({
     ends_on: "",
     reason: "",
   });
+  const [halfStart, setHalfStart] = React.useState(false);
+  const [halfEnd, setHalfEnd] = React.useState(false);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -424,6 +424,8 @@ export function RequestLeaveForm({
           leave_type_id: f.leave_type_id || undefined,
           starts_on: f.starts_on,
           ends_on: f.ends_on,
+          half_day_start: halfStart || undefined,
+          half_day_end: halfEnd || undefined,
           reason: f.reason.trim() || undefined,
           document_vault_id: documentId || undefined,
         },
@@ -459,7 +461,9 @@ export function RequestLeaveForm({
               <Select value={f.leave_type_id} onChange={(e) => set("leave_type_id", e.target.value)}>
                 {balances.map((b) => (
                   <option key={b.leave_type_id} value={b.leave_type_id}>
-                    {b.name} ({tv("{{n}} days left", { n: num(b.balance) })})
+                    {b.limited === false
+                      ? tr(b.name)
+                      : `${tr(b.name)} (${tv("{{days}} left", { days: daysText(b.balance) })})`}
                   </option>
                 ))}
               </Select>
@@ -471,6 +475,29 @@ export function RequestLeaveForm({
           <Field label={tr("To")} required error={backwards ? tr("The leave ends before it starts.") : dateError.ends_on}>
             <DateField required min={f.starts_on || undefined} value={f.ends_on} onChange={(v) => setDate("ends_on", v)} />
           </Field>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
+            <Checkbox
+              checked={halfStart}
+              onCheckedChange={(v) => setHalfStart(v === true)}
+              label={tr("First day is a half day")}
+            />
+            <Checkbox
+              checked={halfEnd}
+              onCheckedChange={(v) => setHalfEnd(v === true)}
+              label={tr("Last day is a half day")}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <LeaveCost
+              ask={{
+                leave_type_id: f.leave_type_id || undefined,
+                starts_on: f.starts_on || undefined,
+                ends_on: f.ends_on || undefined,
+                half_day_start: halfStart,
+                half_day_end: halfEnd,
+              }}
+            />
+          </div>
           <Field label={tr("Reason")} className="sm:col-span-2">
             <Textarea rows={2} maxLength={2000} value={f.reason} onChange={(e) => set("reason", e.target.value)} />
           </Field>
@@ -646,8 +673,8 @@ function Overview({
       <KpiRow fit="content">
         <KpiTile
           label={tr("Leave Left")}
-          value={annual ? tv("{{n}} days", { n: num(annual.balance) }) : tr("None yet")}
-          hint={annual?.name}
+          value={annual ? daysText(annual.balance) : tr("None yet")}
+          hint={annual ? tr(annual.name) : undefined}
           onClick={() => onTab("leave")}
         />
         <KpiTile
@@ -688,16 +715,6 @@ function Overview({
 
 /* ── the other tabs ───────────────────────────────────────────────────────── */
 
-/** Can this request still be cancelled by the person it belongs to? A pending
- *  one can be withdrawn; an approved one until its last day has passed. */
-function cancellable(l: Leave): boolean {
-  if (l.status === "REQUESTED") return true;
-  if (l.status !== "APPROVED" || (l.kind || "leave") !== "leave") return false;
-  const ends = String(l.ends_on || "").slice(0, 10);
-  // Two ISO days compared as text; nothing here is shown to anyone.
-  return !ends || ends >= new Date().toISOString().slice(0, 10);
-}
-
 function LeaveTab({
   onRequestLeave,
   balances,
@@ -708,41 +725,21 @@ function LeaveTab({
   canWrite: boolean;
 }) {
   const [view, setView] = useView(LEAVE_TABS, "balance");
-  const [prompt, promptDialog] = usePrompt();
-  const [busy, setBusy] = React.useState<string | null>(null);
+  const [stopping, setStopping] = React.useState<Leave | null>(null);
   const refresh = useRefreshPaths();
   const toast = useToast();
 
-  async function cancel(l: Leave) {
-    const withdrawing = l.status === "REQUESTED";
-    const note = await prompt({
-      title: withdrawing ? tr("Withdraw this request?") : tr("Cancel this leave?"),
-      description: withdrawing
-        ? tr("HR will no longer see it.")
-        : tr("The days go back to your balance and HR is told."),
-      label: tr("Reason for Cancelling"),
-      multiline: true,
-      validate: (v) => (v.trim().length < 3 ? tr("Say why, in a few words.") : null),
-      confirmLabel: withdrawing ? tr("Withdraw Request") : tr("Cancel Leave"),
-      cancelLabel: tr("Keep Leave"),
-    });
-    if (note === null) return;
-    setBusy(l.leave_request_id);
-    try {
-      await hrApi.cancelMyLeave(l.leave_request_id, note);
-      toast.success(withdrawing ? tr("Request withdrawn") : tr("Leave cancelled"));
-      refresh("/leave/mine");
-      balances.reload();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
+  function stopped(l: Leave) {
+    toast.success(l.status === "REQUESTED" ? tr("Request withdrawn") : tr("Leave cancelled"));
+    refresh("/leave/mine");
+    balances.reload();
   }
 
   return (
     <div>
-      {promptDialog}
+      {stopping && (
+        <CancelLeaveDialog mine request={stopping} onClose={() => setStopping(null)} onDone={() => stopped(stopping)} />
+      )}
       <SubTabs label={tr("Leave views")} views={LEAVE_TABS} value={view} onChange={setView} names={LEAVE_VIEW_LABEL} />
       {view === "balance" && (
         <>
@@ -777,30 +774,37 @@ function LeaveTab({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-semibold text-foreground">
-                      {l.leave_type_name || humanize(l.kind || "leave")}
+                      {l.leave_type_name ? tr(l.leave_type_name) : leaveKindLabel(l.kind)}
                     </span>
-                    <Pill tone={leaveTone(l.status)}>{labelFor(LEAVE_STATUS_LABEL, l.status)}</Pill>
+                    <Pill tone={leaveStatusTone(l.status)}>{leaveStatusLabel(l.status)}</Pill>
                     {l.amount ? <span className="num text-sm">{money(l.amount)}</span> : null}
                   </div>
-                  {l.status === "CANCELLED" && l.cancel_note && (
+                  {l.status === "REQUESTED" && waitingText(l.approval) && (
+                    // @prose:keep whose turn it is, the first thing asked about a request
+                    <p className="mt-1 text-sm text-muted-foreground">{waitingText(l.approval)}</p>
+                  )}
+                  {(l.status === "CANCELLED" || l.booked_ends_on) && l.cancel_note && (
                     // @prose:keep the cancellation note is the record of why, not help text
                     <p className="mt-1 text-sm text-muted-foreground">{l.cancel_note}</p>
+                  )}
+                  {l.status === "REJECTED" && l.decision_note && (
+                    // @prose:keep the reason given for the refusal, not help text
+                    <p className="mt-1 text-sm text-muted-foreground">{l.decision_note}</p>
+                  )}
+                  {l.booked_ends_on && (
+                    // @prose:keep what was approved before it was ended early
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {tv("Ended early. Approved to {{date}}, {{days}}", { date: dateFmt(l.booked_ends_on), days: daysText(l.booked_days) })}
+                    </p>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="num text-xs text-muted-foreground">
-                    {dateFmt(l.starts_on)}
-                    {l.ends_on ? ` ${tr("to")} ${dateFmt(l.ends_on)}` : ""}
-                    {Number(l.days) > 0 ? `, ${tv("{{n}} days", { n: Number(l.days) })}` : ""}
+                    {periodText(l.starts_on, l.ends_on)}
+                    {Number(l.days) > 0 ? `, ${daysText(l.days)}` : ""}
                   </div>
-                  {cancellable(l) && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      loading={busy === l.leave_request_id}
-                      disabled={busy !== null}
-                      onClick={() => void cancel(l)}
-                    >
+                  {stoppable(l) && (
+                    <Button size="sm" variant="outline" onClick={() => setStopping(l)}>
                       {l.status === "REQUESTED" ? tr("Withdraw Request") : tr("Cancel Leave")}
                     </Button>
                   )}
@@ -816,7 +820,10 @@ function LeaveTab({
 
 function LeaveBalances({ balances: res }: { balances: MyHrData["balances"] }) {
   // A row of zeroes for a type nobody has any standing in says nothing.
-  const balances = (res.data || []).filter((b) => b.balance !== 0 || b.accrued !== 0 || b.taken !== 0);
+  // Neither does one with no set number of days: unpaid leave has no balance.
+  const balances = (res.data || []).filter(
+    (b) => b.limited !== false && (b.balance !== 0 || b.accrued !== 0 || b.taken !== 0),
+  );
   return (
     <List res={{ ...res, data: balances }} empty={tr("No leave earned yet.")}>
       {(rows) => (
@@ -824,22 +831,12 @@ function LeaveBalances({ balances: res }: { balances: MyHrData["balances"] }) {
           {rows.map((b) => (
             <div key={b.leave_type_id} className="lux-card flex items-baseline justify-between gap-3 p-4">
               <div>
-                <p className="text-sm font-semibold text-foreground">{b.name}</p>
+                <p className="text-sm font-semibold text-foreground">{tr(b.name)}</p>
                 {/* Where the number came from, so "you have 4 days" is never taken on trust.
-                    Days given back by a cancellation are said, or "6 earned, 2 taken"
-                    beside a balance of 6 reads as a sum that does not add up. */}
+                    Days given back, an opening balance brought in by an import and
+                    corrections are all named, or the sum does not add up. */}
                 <p className="text-xs text-muted-foreground">
-                  {tv(
-                    b.returned > 0
-                      ? "{{earned}} earned, {{taken}} taken, {{returned}} returned, {{year}}"
-                      : "{{earned}} earned, {{taken}} taken, {{year}}",
-                    {
-                      earned: num(b.accrued + b.carried),
-                      taken: num(b.taken),
-                      returned: num(b.returned),
-                      year: b.period_year,
-                    },
-                  )}
+                  {b.period_year}: {sourceText({ ...b, earned: b.accrued + b.carried })}
                 </p>
               </div>
               <span className={`num text-lg font-semibold ${b.balance <= 0 ? "text-[rgb(var(--bad))]" : "text-foreground"}`}>
@@ -1190,14 +1187,18 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-foreground">{q.subject}</span>
+                      <span className="text-sm font-semibold text-foreground">{querySubject(q.subject, q.details)}</span>
                       <Pill tone={severityTone(q.severity)}>{labelFor(SEVERITY_LABEL, q.severity)}</Pill>
                       <Pill tone={queryTone(q.status)}>{labelFor(QUERY_STATUS_LABEL, q.status)}</Pill>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">{q.body}</p>
+                    <div className="mt-1">
+                      <QueryBody body={q.body} details={q.details} />
+                    </div>
                     {q.response && (
                       <div className="mt-2 rounded-md border-l-2 border-primary bg-muted/40 px-3 py-1.5 text-sm">
-                        <span className="micro mb-0.5 block">{tr("Your Response")}</span>
+                        <span className="micro mb-0.5 block">
+                          {q.answer_recorded_by ? tr("Your Response, Written Down by HR") : tr("Your Response")}
+                        </span>
                         {q.response}
                       </div>
                     )}
@@ -1225,17 +1226,16 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
               <div key={s.hr_sanction_id} className="lux-card flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-foreground">{humanize(s.type)}</span>
+                    <span className="text-sm font-semibold text-foreground">{sanctionTypeLabel(s.type)}</span>
                     {/* Lifted and in force looked the same (a pill of the type, only its
                         colour differing). The state is said in words. */}
-                    <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{labelFor(SANCTION_STATUS_LABEL, s.status)}</Pill>
+                    <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
                     {s.amount_xaf ? <span className="num text-sm font-semibold">{money(s.amount_xaf)}</span> : null}
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">{s.reason}</p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{s.reason}</p>
                 </div>
                 <div className="num text-right text-xs text-muted-foreground">
-                  {dateFmt(s.effective_date)}
-                  {s.end_date ? ` ${tr("to")} ${dateFmt(s.end_date)}` : ""}
+                  {periodText(s.effective_date, s.end_date)}
                 </div>
               </div>
             ))
@@ -1371,6 +1371,7 @@ export function MyHrPage() {
         ) : (
           <ReviewsTab d={d} />
         ))}
+      {tab === "trainings" && <MyTrainingsTab />}
       {tab === "contracts" && <ContractsTab d={d} />}
       {tab === "documents" && <MyDocumentsTab res={d.papers} canWrite={canWrite} />}
       {tab === "discipline" && <DisciplineTab d={d} onAnswer={setAnswering} />}

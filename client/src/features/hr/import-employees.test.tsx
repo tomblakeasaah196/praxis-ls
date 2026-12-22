@@ -40,9 +40,9 @@ const PREVIEW: EmployeeImportPreview = {
   ],
 };
 
-async function uploadFile() {
+async function uploadFile(routes: Record<string, unknown> = {}) {
   const view = renderScreen(<ImportEmployeesPage />, {
-    routes: { "/employees/import/preview": PREVIEW },
+    routes: { "/employees/import/preview": PREVIEW, ...routes },
   });
   const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
   const file = new File(["PK"], "staff.xlsx", {
@@ -76,6 +76,36 @@ describe("Import Employees", () => {
     expect(screen.getByRole("button", { name: "Load 2 Employees" })).toBeInTheDocument();
     fireEvent.change(pick, { target: { value: "e-9" } });
     await waitFor(() => expect(screen.getByRole("button", { name: "Load 3 Employees" })).toBeInTheDocument());
+  });
+
+  it("names every row that was not loaded, and why (PEO-21, PEO-45)", async () => {
+    await uploadFile({
+      "/employees/import/commit": {
+        summary: { created: 1, updated: 0, unchanged: 0, skipped: 1, not_loaded: 1, failed: 0 },
+        results: [
+          { row: 2, status: "skip", full_name: "Ada One", message: "Left out during the review" },
+          { row: 3, status: "created", employee_id: "n1", full_name: "Mbarga Paul", message: "Saved, but the leave balance was not loaded: no leave type" },
+          { row: 4, status: "not_loaded", full_name: "Bo Two", message: "Nobody was picked for this row" },
+          { row: 5, status: "unchanged", full_name: "Cy Three", message: null },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Load \d+ Employees$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load Employees" }));
+    const rows = (await screen.findAllByRole("listitem")).map((li) => li.textContent);
+    expect(rows).toEqual([
+      "Row 2, Ada One: Left out during the review",
+      "Row 3, Mbarga Paul: Saved, but the leave balance was not loaded: no leave type",
+      "Row 4, Bo Two: Nobody was picked for this row",
+    ]);
+  });
+
+  it("says one employee, not one employees", async () => {
+    const view = await uploadFile();
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Load row 2" }));
+    expect(await screen.findByRole("button", { name: "Load 1 Employee" })).toBeInTheDocument();
+    view.unmount();
   });
 
   it("has no accessibility violations in the preview", async () => {

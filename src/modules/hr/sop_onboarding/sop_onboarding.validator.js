@@ -36,6 +36,9 @@ const draft = z.object({
   replace: z.boolean().optional(),
 });
 
+/** The next version starts from the one in force: only its date is asked. */
+const newVersion = z.object({ effective_on: ymd.optional().nullable() });
+
 /* ── House rules (0697) ─────────────────────────────────────────────────────
  *
  * A rule is what turns a clause in the handbook into a deduction on a payslip,
@@ -88,7 +91,8 @@ const ruleUpdate = withValueCheck(z.object(ruleShape).partial());
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ sop_document_id: z.string().guid() });
-const schemas = { create, update, draft, rule, ruleUpdate, aiUpdate };
+const aiNewVersion = newVersion.extend({ sop_document_id: z.string().guid() });
+const schemas = { create, update, draft, newVersion, rule, ruleUpdate, aiUpdate, aiNewVersion };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -101,6 +105,7 @@ module.exports = {
   create: mw("create"),
   update: mw("update"),
   draft: mw("draft"),
+  newVersion: mw("newVersion"),
   rule: mw("rule"),
   ruleUpdate: mw("ruleUpdate"),
   schemas,

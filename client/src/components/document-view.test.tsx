@@ -15,7 +15,8 @@ import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen, fixtures } from "@/test/screen-harness";
 import type { DocView } from "@/lib/document-api";
 
-const { getView, getPdf, sendToSign, loadPdfjs } = vi.hoisted(() => ({
+const { getView, getPdf, sendToSign, sendOptions, loadPdfjs } = vi.hoisted(() => ({
+  sendOptions: vi.fn(),
   getView: vi.fn(),
   getPdf: vi.fn(),
   sendToSign: vi.fn(),
@@ -28,7 +29,10 @@ vi.mock("@/lib/document-api", () => ({
   getDocumentView: (...a: unknown[]) => getView(...a),
   fetchDocumentPdf: (...a: unknown[]) => getPdf(...a),
 }));
-vi.mock("@/lib/hr-api", () => ({ sendContractToSign: (...a: unknown[]) => sendToSign(...a) }));
+vi.mock("@/lib/hr-api", () => ({
+  sendContractToSign: (...a: unknown[]) => sendToSign(...a),
+  contractSendOptions: (...a: unknown[]) => sendOptions(...a),
+}));
 vi.mock("@/lib/pdfjs", () => ({ loadPdfjs: () => loadPdfjs(), resetPdfjsLoader: vi.fn() }));
 // The composer is its own world; what this page owes it is the prefill.
 vi.mock("@/features/comms/inbox/composer/new-message", () => ({
@@ -104,6 +108,7 @@ beforeEach(() => {
   getView.mockReset();
   getPdf.mockReset();
   sendToSign.mockReset();
+  sendOptions.mockReset().mockResolvedValue({ external_signing: true, addresses: [{ email: "awa@example.com", where: ["WORK"] }] });
   HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as unknown as typeof HTMLCanvasElement.prototype.getContext;
 });
 
@@ -128,6 +133,16 @@ describe("DocumentPage shows the real document", () => {
     // Day-first, as every date a person reads.
     expect(within(details).getByText(/^04 Jan\.? 2027$/)).toBeInTheDocument();
     expect(screen.queryByText(/Employee —/)).toBeNull();
+  });
+
+  it("a payslip of a payroll not validated yet is a draft that cannot be sent", async () => {
+    getView.mockResolvedValue({ ...INVOICE, doc_type: "PAYSLIP", ref: "payslip:abc", title: { en: "Payslip", fr: "Bulletin de paie" }, status: "COMPUTED", draft: true });
+    pdfOf(1);
+    open("PAYSLIP");
+    const details = await screen.findByRole("complementary", { name: "Document Details" });
+    expect(await within(details).findByText("It can be sent once its payroll is validated.")).toBeInTheDocument();
+    expect(within(details).queryByRole("button", { name: "Send" })).toBeNull();
+    expect(within(details).getByRole("button", { name: "Download" })).toBeInTheDocument();
   });
 
   it("a contract signed on paper reads as signed on both sides, never 'Not yet'", async () => {
@@ -189,8 +204,11 @@ describe("Send", () => {
     const sign = await screen.findByRole("button", { name: "Send for Signature" });
     await waitFor(() => expect(sign).toBeEnabled());
     await user.click(sign);
+    // The question names the address before anything goes (PEO-27).
+    const ask = await screen.findByRole("dialog", { name: "Send the contract to sign?" });
+    expect(await within(ask).findByText("awa@example.com")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Send" }));
-    await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc"));
+    await waitFor(() => expect(sendToSign).toHaveBeenCalledWith("abc", { email: "awa@example.com" }));
   });
 
   it("an invoice opens the composer with a human file name and no dash in its note", async () => {

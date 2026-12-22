@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1018)
+## All codes (1020)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -750,6 +750,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRIVILEGED_ROLE` | 403 | 1× | — |
 | `PRIVILEGED_TARGET` | 403 | 4× | — |
 | `PROCEDURE_HAS_TEXT` | — | 1× | — |
+| `PROCEDURE_HAS_VERSION_IN_FORCE` | — | 1× | — |
+| `PROCEDURE_NOT_IN_FORCE` | — | 1× | — |
 | `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
 | `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |
 | `PROOF_REQUIRED` | 422 | 1× | — |

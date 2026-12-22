@@ -104,6 +104,7 @@ export function NewMessageDialog({
   open,
   onClose,
   onSent,
+  onDiscarded,
   title,
   to = [],
   cc = [],
@@ -120,6 +121,8 @@ export function NewMessageDialog({
   open: boolean;
   onClose: () => void;
   onSent?: () => void;
+  /** The draft was thrown away, not sent. Most callers have nothing to do. */
+  onDiscarded?: () => void;
   title?: string;
   to?: string[];
   cc?: string[];
@@ -254,6 +257,7 @@ export function NewMessageDialog({
                 entityRef={entityRef}
                 onClose={onClose}
                 onSent={() => { onSent?.(); onClose(); }}
+                onDiscarded={onDiscarded}
               />
             </div>
           </React.Suspense>

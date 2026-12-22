@@ -43,7 +43,7 @@ import { fileToDataUrl } from "@/lib/image-compress";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
 import { num } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import * as api from "@/lib/hr-api";
 
 const PAGE_SIZE = 50;
@@ -175,16 +175,24 @@ export function ImportEmployeesPage() {
   async function load() {
     if (!file || !preview || toLoad === 0) return;
     const ok = await confirm({
-      title: `${tr("Load")} ${num(counts.create)} ${tr("new and")} ${num(counts.update)} ${tr("updated employees?")}`,
+      title: tv("Load {{created}} new and {{updated}} updated?", {
+        created: num(counts.create),
+        updated: num(counts.update),
+      }),
       body: (
         <div className="space-y-2">
           <p>
-            {num(counts.fields)} {tr("fields change on existing records. Every other field is left as it is.")}
+            {counts.fields === 1
+              ? tr("1 field changes on existing records. Every other field is left as it is.")
+              : tv("{{n}} fields change on existing records. Every other field is left as it is.", { n: num(counts.fields) })}
           </p>
           {counts.review + counts.blocked > 0 && (
             <p>
-              {num(counts.review + counts.blocked)}{" "}
-              {tr("rows are not loaded. Fix them in the file and upload it again: rows already loaded will then show as unchanged.")}
+              {counts.review + counts.blocked === 1
+                ? tr("1 row is not loaded. Fix it in the file and upload it again: rows already loaded will then show as unchanged.")
+                : tv("{{n}} rows are not loaded. Fix them in the file and upload it again: rows already loaded will then show as unchanged.", {
+                    n: num(counts.review + counts.blocked),
+                  })}
             </p>
           )}
         </div>
@@ -355,7 +363,7 @@ export function ImportEmployeesPage() {
                 {tr("Choose Another File")}
               </Button>
               <Button onClick={load} loading={busy === "load"} disabled={toLoad === 0}>
-                {tr("Load")} {num(toLoad)} {tr("Employees")}
+                {toLoad === 1 ? tr("Load 1 Employee") : tv("Load {{n}} Employees", { n: num(toLoad) })}
               </Button>
             </div>
           </>
@@ -462,8 +470,12 @@ function ResultPanel({
   onAgain: () => void;
   onDone: (() => void) | null;
 }) {
-  const failed = result.results.filter((x) => x.status === "failed" || (x.message && (x.status === "created" || x.status === "updated")));
   const s = result.summary;
+  // Every row with something to say, by name and reason (PEO-21, PEO-45): the
+  // ones that failed, the ones held back or left out, and the ones that were
+  // saved with something missing. "3 not loaded" told nobody who.
+  const saved = new Set(["created", "updated"]);
+  const toRead = result.results.filter((x) => x.status !== "unchanged" && (x.message || !saved.has(x.status)));
   return (
     <Panel title={tr("Import Finished")}>
       <div className="space-y-3">
@@ -474,13 +486,16 @@ function ResultPanel({
           {s.not_loaded + s.skipped > 0 && <Pill tone="warn">{num(s.not_loaded + s.skipped)} {tr("not loaded")}</Pill>}
           {s.failed > 0 && <Pill tone="bad">{num(s.failed)} {tr("failed")}</Pill>}
         </div>
-        {failed.length > 0 && (
+        {toRead.length > 0 && (
           <Callout tone={s.failed ? "bad" : "warn"} title={tr("Rows to look at")}>
             <ul className="space-y-1">
-              {failed.map((x) => (
+              {toRead.map((x) => (
                 <li key={x.row}>
-                  {tr("Row")} {x.row}
-                  {x.full_name ? `, ${x.full_name}` : ""}: {x.message}
+                  <span className="font-medium">
+                    {tr("Row")} {x.row}
+                    {x.full_name ? `, ${x.full_name}` : ""}:
+                  </span>{" "}
+                  {x.message || tr("Not loaded")}
                 </li>
               ))}
             </ul>

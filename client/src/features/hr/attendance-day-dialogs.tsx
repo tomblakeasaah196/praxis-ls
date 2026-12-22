@@ -12,16 +12,19 @@
  * History. One file, so each decision has one wording wherever it is offered.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
+import { DateTimeField } from "@/components/ui/datetime-field";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState } from "@/components/ui/states";
 import { errMsg } from "@/lib/use-resource";
-import { money, dateFmt, enumLabel } from "@/lib/format";
+import { money, dateFmt, dateTimeFmt, isoDayIn, timeFmt, zoneCity } from "@/lib/format";
 import * as api from "@/lib/hr-api";
+import { dayStatusLabel, instantIn } from "./attendance-day";
 
 const who = (day: api.AttendanceDay) =>
   `${day.employee_name || tr("This employee")} · ${dateFmt(day.work_date)}`;
@@ -61,7 +64,7 @@ export function WaiveModal({
         {/* The figure is kept, not erased, which is what makes the waiver
             reversible and its cost visible. Saying so stops "waive" reading
             as "delete". */}
-        <Callout tone="info" title={`${money(day.deduction_amount)} ${tr("will not be deducted")}`}>
+        <Callout tone="info" title={tv("{{amount}} will not be deducted", { amount: money(day.deduction_amount) })}>
           {tr("The amount stays on the record so this can be reversed. Payroll ignores waived days.")}
         </Callout>
         <Field label={tr("Why")} required about={tr("The employee sees this on their own record.")}>
@@ -144,7 +147,7 @@ export function CorrectDayModal({
         }}
       >
         <p className="text-sm text-muted-foreground">
-          {tr("Settled as")} <span className="font-medium text-foreground">{enumLabel(day.status)}</span>
+          {tr("Settled as")} <span className="font-medium text-foreground">{dayStatusLabel(day.status)}</span>
         </p>
         <Field label={tr("Change To")} required htmlFor="att-correct-status">
           <Select
@@ -185,6 +188,85 @@ export function CorrectDayModal({
           </Button>
           <Button type="submit" loading={busy === "save"} disabled={!why.trim() || !!busy}>
             {tr("Save Change")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Correct the end of ONE shift (TIM-05).
+ *
+ * Reopening used only to remove the clock-out. A shift the system had closed
+ * was closed again a minute later, and a shift reopened the next morning ran
+ * for twenty-four hours, because there was nowhere to say when it had ended. So
+ * this asks for the time; leaving the shift running is offered only on the day
+ * itself, to somebody still at work.
+ *
+ * Times are the workplace's, not the reader's device's.
+ */
+export function ReopenShiftModal({
+  punch,
+  onClose,
+  onSaved,
+}: {
+  punch: api.AttendanceRow;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const zone = punch.timezone;
+  const wall = (at: string | null | undefined) => (at ? `${isoDayIn(new Date(at), zone)}T${timeFmt(at, zone)}` : "");
+  const sameDay = wall(punch.clock_in_at).slice(0, 10) === isoDayIn(new Date(), zone);
+  const [ended, setEnded] = React.useState(wall(punch.clock_out_at));
+  const [running, setRunning] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.reopenPunch(punch.attendance_id, running ? null : instantIn(ended, zone));
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errMsg(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={punch.employee_name ? tv("Correct the shift of {{name}}", { name: punch.employee_name }) : tr("Correct This Shift")}
+      description={tv("Clocked in {{when}}, {{city}} time.", { when: dateTimeFmt(punch.clock_in_at, zone), city: zoneCity(zone) })}
+    >
+      <form className="space-y-4" onSubmit={(e) => void submit(e)}>
+        {punch.auto_closed_at && (
+          <Callout tone="info">{tr("Praxis closed this shift by itself. Give the time they really left.")}</Callout>
+        )}
+        {!running && (
+          <Field label={tr("Shift Ended At")} required>
+            <DateTimeField required value={ended} onChange={setEnded} />
+          </Field>
+        )}
+        {sameDay && (
+          <Checkbox
+            checked={running}
+            onCheckedChange={(v) => setRunning(v === true)}
+            label={tr("They are still at work: remove the clock-out")}
+          />
+        )}
+        {error && <ErrorState message={error} />}
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={busy || (!running && !ended)}>
+            {running ? tr("Reopen Shift") : tr("Save the Time")}
           </Button>
         </div>
       </form>

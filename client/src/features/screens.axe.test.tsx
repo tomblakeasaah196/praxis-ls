@@ -105,7 +105,8 @@ import { FuelLogPage } from "./fleet/fuel";
 import { IncidentsPage } from "./fleet/incidents";
 import { WorkOrdersPage } from "./fleet/work-orders";
 import { SopsPage } from "./hr/sops";
-import { TalentPoolView, SuccessionPanel } from "./hr/talent-pool";
+import { TalentPoolView } from "./hr/talent-pool";
+import { SuccessionPanel } from "./hr/succession";
 import { SupportPage } from "./support/support-page";
 import { HelpPage } from "./help/help-page";
 

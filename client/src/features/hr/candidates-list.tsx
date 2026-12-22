@@ -151,9 +151,14 @@ export function CandidatesList({
     setBusy(true);
     try {
       const r = await api.bulkStatus(ids, status);
-      toast.success(
-        r.failed.length
-          ? tv("{{moved}} moved, {{failed}} could not be moved.", { moved: String(r.moved), failed: String(r.failed.length) })
+      // Hired people are left where they are, because an employee record stands
+      // behind the stage. They come back among the failed, so they are told
+      // apart: nothing went wrong with them.
+      const notMoved = r.failed.length - (r.hired || 0);
+      if (r.hired) toast.info(tv("{{n}} already hired, left as they are.", { n: String(r.hired) }));
+      if (r.moved || notMoved) toast.success(
+        notMoved
+          ? tv("{{moved}} moved, {{failed}} could not be moved.", { moved: String(r.moved), failed: String(notMoved) })
           : tv("{{moved}} moved to {{stage}}.", { moved: String(r.moved), stage: tr(STAGE_LABEL[status]) }),
       );
       selection.clear();

@@ -18,9 +18,8 @@ import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
 import { Button } from "@/components/ui/button";
 import { ComposeIconButton as MailIconButton } from "@/features/comms/inbox/composer/compose-icon-button";
 import { DocButton } from "@/components/doc-button";
-import { UploadSigned } from "@/features/hr/contract-upload";
 import { AttendanceHistory } from "./attendance-history";
-import { groupContracts } from "@/features/hr/contracts-grouping";
+import { EmployeeContracts } from "./employee-contracts";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -36,6 +35,7 @@ import { CurrencySelect } from "@/components/currency-select";
 import { EmployeeSelect } from "@/components/employee-select";
 import { useEmployeeSearch } from "@/lib/employee-search";
 import { WorkScheduleField } from "@/components/work-schedule-field";
+import { AmountInput } from "@/components/amount-input";
 import {
   DepartmentSelect,
   type DepartmentValue,
@@ -56,6 +56,7 @@ import { money, dateFmt, enumLabel } from "@/lib/format";
 import { periodLabel } from "./payroll-shared";
 import * as api from "@/lib/hr-api";
 import { EmployeeWizard } from "./employee-wizard";
+import { DepartureNote, EmployeeLifecycleActions } from "./employee-lifecycle";
 import {
   CIVILITIES,
   GENDERS,
@@ -71,9 +72,14 @@ import {
   payoutDetails,
   fileToDataUrl,
   fileTooLarge,
+  employmentTypeName,
+  personStatus,
+  ratePercent,
+  withCurrent,
   type EmployeeDraft,
 } from "./employee-form-model";
 import { MobileMoneyFields } from "./mobile-money-fields";
+import { SamePersonNotice } from "./same-person";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PeopleViews } from "./section-view-switch";
 import { PageSettingsButton } from "@/components/page-settings-button";
@@ -82,6 +88,8 @@ import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
 import { AddDocumentPanel } from "./employee-document-add";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
+import { sanctionStatusLabel, sanctionStatusTone, sanctionTypeLabel } from "./discipline-model";
+import { LatenessExemption } from "./lateness-exemption";
 
 /** No paper is marked Required when a filed document is being corrected. */
 const NO_CODES: ReadonlySet<string> = new Set();
@@ -93,12 +101,6 @@ const STATUS_TONE: Record<string, Tone> = {
   ACTIVE: "ok",
   SUSPENDED: "mute",
   TERMINATED: "bad",
-};
-const CONTRACT_TONE: Record<string, Tone> = {
-  DRAFT: "mute",
-  ISSUED: "blue",
-  SIGNED: "ok",
-  ENDED: "mute",
 };
 const LEAVE_TONE: Record<string, Tone> = {
   REQUESTED: "warn",
@@ -255,6 +257,13 @@ function ReadinessPanel({
   );
 }
 
+/** What was asked for, when it was not a type of leave. */
+const REQUEST_KIND: Record<string, string> = {
+  leave: "Leave",
+  salary_advance: "Salary Advance",
+  mission: "Mission",
+};
+
 /** What `dateFmt` and `money` return for nothing. Compared, never printed. */
 const EMPTY_GLYPH = "\u2014";
 const blankIfEmpty = (text: string) => (text === EMPTY_GLYPH ? "" : text);
@@ -305,8 +314,8 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
         "Identity",
         <>
           <Fact label={tr("Matricule")} value={e.staff_no} />
-          <Fact label={tr("Civility")} value={e.civility && enumLabel(e.civility)} />
-          <Fact label={tr("Gender")} value={e.gender && enumLabel(e.gender)} />
+          <Fact label={tr("Civility")} value={e.civility && tr(CIVILITIES.find((c) => c.value === e.civility)?.label || enumLabel(e.civility))} />
+          <Fact label={tr("Gender")} value={e.gender && tr(enumLabel(e.gender))} />
           <Fact label={tr("Maiden name")} value={e.maiden_name} />
           <Fact label={tr("Date of birth")} value={day(e.date_of_birth)} />
           <Fact label={tr("Place of birth")} value={e.place_of_birth} />
@@ -315,7 +324,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
           <Fact label={tr("Nationality")} value={e.nationality} />
           <Fact
             label={tr("Marital status")}
-            value={e.marital_status && enumLabel(e.marital_status)}
+            value={e.marital_status && tr(enumLabel(e.marital_status))}
           />
           <Fact label={tr("Dependent children")} value={e.dependent_children} />
         </>,
@@ -325,7 +334,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
         <>
           <Fact
             label={tr("Type")}
-            value={e.id_document_type && enumLabel(e.id_document_type)}
+            value={e.id_document_type && tr(ID_DOCUMENT_TYPES.find((t) => t.value === e.id_document_type)?.label || enumLabel(e.id_document_type))}
           />
           <Fact label={tr("Number")} value={e.id_document_number} />
           <Fact label={tr("Issued on")} value={day(e.id_document_issued_on)} />
@@ -360,7 +369,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
           <Fact label={tr("Signatory name")} value={e.signatory_name} />
           <Fact
             label={tr("Contract type")}
-            value={e.employment_type && enumLabel(e.employment_type)}
+            value={employmentTypeName(e.employment_type)}
           />
           <Fact
             label={tr("Line manager")}
@@ -371,7 +380,7 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
             }
           />
           <Fact label={tr("Start date")} value={day(e.hired_on)} />
-          <Fact label={tr("Probation")} value={e.probation_months && `${e.probation_months} months`} />
+          <Fact label={tr("Probation")} value={e.probation_months && tv("{{n}} months", { n: e.probation_months })} />
           <Fact label={tr("Place of work")} value={e.place_of_work} />
           <Fact label={tr("Working hours")} value={e.working_hours} />
           {/* The arrangement, not just the hours: a Friday worked from home is
@@ -379,9 +388,20 @@ export function ProfilePanel({ e }: { e: api.Employee }) {
               site on Friday" is a question dispatch actually asks. */}
           <Fact
             label={tr("Work mode")}
-            value={workSchedule.workMode(e.work_schedule)}
+            value={tr(workSchedule.workMode(e.work_schedule) || "")}
           />
           <Fact label={tr("CNPS number")} value={e.cnps_number} />
+          {/* Set at hiring from the department and never shown (PAY-28): it wins
+              over the company's rate, so a change in Payroll Rates did nothing
+              for this person and no screen said why. */}
+          <Fact
+            label={tr("CNPS work injury rate")}
+            value={
+              ratePercent(e.risk_class_rate)
+                ? tv("{{rate}}%, their own", { rate: ratePercent(e.risk_class_rate) })
+                : tr("The one in Payroll Rates")
+            }
+          />
           <Fact label={tr("NIU (tax number)")} value={e.niu} />
           <Fact label={tr("Drives")} value={e.is_driver ? tr("Yes") : null} />
         </>,
@@ -508,7 +528,8 @@ function DocumentsPanel(props: {
       (new Date(d.expires_on).getTime() - Date.now()) / 86_400_000,
     );
     if (days < 0) return <Pill tone="bad">{tr("Expired")}</Pill>;
-    if (days <= 60) return <Pill tone="warn">{days} {tr("days left")}</Pill>;
+    // Thirty days, as the papers checklist above and the morning reminder have it.
+    if (days <= 30) return <Pill tone="warn">{days} {tr("days left")}</Pill>;
     return null;
   };
 
@@ -753,7 +774,7 @@ function PayPanel({
                 {!a.is_taxable && <Pill tone="mute">{tr("Untaxed")}</Pill>}
               </span>
             </Td>
-            <Td>{enumLabel(a.kind || "")}</Td>
+            <Td>{tr(ALLOWANCE_KINDS.find((k) => k.value === a.kind)?.label || enumLabel(a.kind))}</Td>
             <Td r>{cash(a.amount)}</Td>
             {canEdit && (
               <Td r>
@@ -786,7 +807,7 @@ function PayPanel({
                 <Input
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder={tr("Prime de responsabilité")}
+                  placeholder={tr("Responsibility allowance")}
                 />
               </Field>
               <Field label={tr("Kind")}>
@@ -807,12 +828,7 @@ function PayPanel({
                 </Select>
               </Field>
               <Field label={tr("Monthly Amount")}>
-                <Input
-                  type="number"
-                  min={0}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                />
+                <AmountInput value={amount} onChange={setAmount} />
               </Field>
             </div>
             <div className="flex flex-wrap gap-4">
@@ -1063,6 +1079,7 @@ export function EditEmployeeForm({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const showsMaiden = api.employeeUsesMaidenName(f.gender, f.marital_status);
+  const formId = React.useId();
 
   /*
    * ── THE DRIVING LICENCE ────────────────────────────────────────────────
@@ -1081,11 +1098,12 @@ export function EditEmployeeForm({
     [employee.employee_id],
   );
   const reqs = useResource(() => api.employeeReadinessRequirements(), []);
+  // The one that runs longest: a renewed licence sits beside the one it replaced.
   const existingLicence = React.useMemo(
     () =>
-      (docs.data || []).find(
-        (d) => d.document_type_code === DRIVER_LICENCE_CODE,
-      ) || null,
+      (docs.data || [])
+        .filter((d) => d.document_type_code === DRIVER_LICENCE_CODE)
+        .sort((a, b) => String(b.expires_on || "").localeCompare(String(a.expires_on || "")))[0] || null,
     [docs.data],
   );
   const [licence, setLicence] = React.useState<LicenceDraft>(emptyLicence);
@@ -1155,7 +1173,9 @@ export function EditEmployeeForm({
   }
 
   /** Amend the licence on file, or open one. Amend, so ticking the box on
-   *  somebody who already has a licence does not leave two rows for one card. */
+   *  somebody who already has a licence does not leave two rows for one card.
+   *  With a new scan the server files a new row beside the old one: a staff
+   *  file keeps what was held and when (PEO-05). */
   async function saveLicence() {
     // "document" keeps the source format: a licence scan is evidence.
     const preparedLicence = licence.file
@@ -1205,8 +1225,43 @@ export function EditEmployeeForm({
       description={tr(
         "Everything a contract, a payslip and a dispatch are written from.",
       )}
+      // Save stays in view however far down the form is scrolled (PEO-44), and
+      // what stops it sits beside it: under the last field, a refusal was a
+      // Save that did nothing.
+      footer={
+        <div className="w-full space-y-3">
+          {error && <ErrorState message={error} />}
+          {/* The API answers the same refusal with DRIVER_LICENCE_REQUIRED;
+              saying it here means the operator sees it with the fields on
+              screen instead of after a round trip. */}
+          {licenceGap && (
+            <Callout
+              tone="bad"
+              title={tr("This person drives, so their licence is required.")}
+            >
+              <span className="mt-0.5 block">
+                {tr("Still needed:")}{" "}
+                {licenceGap.map((k) => tr(LICENCE_FIELD_LABEL[k] ?? k)).join(", ")}.
+              </span>
+            </Callout>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={busy}
+            >
+              {tr("Cancel")}
+            </Button>
+            <Button type="submit" form={formId} loading={busy} disabled={!canSave}>
+              {tr("Save Changes")}
+            </Button>
+          </div>
+        </div>
+      }
     >
-      <form className="space-y-5" onSubmit={submit}>
+      <form id={formId} className="space-y-5" onSubmit={submit}>
         <Section title={tr("Identity")}>
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label={tr("Civility")}>
@@ -1265,7 +1320,7 @@ export function EditEmployeeForm({
             {showsMaiden && (
               <Field
                 label={tr("Maiden Name")}
-                hint={tr("« Née … Epse … » on the contract.")}
+                hint={tr("The contract states both names.")}
               >
                 <Input
                   value={f.maiden_name}
@@ -1315,7 +1370,8 @@ export function EditEmployeeForm({
                 value={f.id_document_type}
                 onChange={(e) => set("id_document_type", e.target.value)}
               >
-                {ID_DOCUMENT_TYPES.map((t) => (
+                <option value="" />
+                {withCurrent(ID_DOCUMENT_TYPES, f.id_document_type).map((t) => (
                   <option key={t.value} value={t.value}>
                     {tr(t.label)}
                   </option>
@@ -1430,7 +1486,7 @@ export function EditEmployeeForm({
             </Field>
             <Field
               label={tr("Department")}
-              hint={tr("From your organigramme.")}
+              hint={tr("From your organisation chart.")}
               htmlFor="edit-department"
             >
               <DepartmentSelect
@@ -1449,7 +1505,7 @@ export function EditEmployeeForm({
               <Input
                 value={f.signatory_name}
                 onChange={(e) => set("signatory_name", e.target.value)}
-                placeholder="Joel EFALA"
+                placeholder="John DOE"
                 maxLength={160}
               />
             </Field>
@@ -1458,9 +1514,10 @@ export function EditEmployeeForm({
                 value={f.employment_type}
                 onChange={(e) => set("employment_type", e.target.value)}
               >
-                {EMPLOYMENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                <option value="" />
+                {withCurrent(EMPLOYMENT_TYPES, f.employment_type).map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {tr(t.label)}
                   </option>
                 ))}
               </Select>
@@ -1534,7 +1591,25 @@ export function EditEmployeeForm({
                 onChange={(e) => set("niu", e.target.value.toUpperCase())}
               />
             </Field>
+            <Field
+              label={tr("CNPS Work Injury Rate (%)")}
+              about={tr(
+                "This person's own rate. Payroll uses it instead of the one in Payroll Rates. Leave it blank to use the one in Payroll Rates.",
+              )}
+              data-field="risk_class_rate"
+            >
+              <Input
+                inputMode="decimal"
+                value={f.risk_class_rate}
+                onChange={(e) => set("risk_class_rate", e.target.value)}
+              />
+            </Field>
           </div>
+          <SamePersonNotice
+            idNumber={f.id_document_number}
+            cnpsNumber={f.cnps_number}
+            except={employee.employee_id}
+          />
           {/* Full width: seven days of times do not fit in half a modal. The
               record's existing sentence is passed through so a pattern typed
               before the grid existed is replaced deliberately, not silently. */}
@@ -1573,15 +1648,15 @@ export function EditEmployeeForm({
           )}
         </Section>
 
+        {/* Not for somebody whose role does not show pay (PEO-29): blanks where
+            the salary and the account are would invite them to fill them in. */}
+        {employee.pay_hidden ? (
+          <Callout tone="info" title={tr("Your role does not show pay, so it cannot be changed here.")} />
+        ) : (
         <Section title={tr("Remuneration")}>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={tr("Base Salary (Monthly)")}>
-              <Input
-                type="number"
-                min={0}
-                value={f.base_salary}
-                onChange={(e) => set("base_salary", e.target.value)}
-              />
+              <AmountInput value={f.base_salary} onChange={(v) => set("base_salary", v)} />
             </Field>
             <Field label={tr("Currency")} hint={tr("From Settings › Currencies.")}>
               <CurrencySelect
@@ -1595,7 +1670,8 @@ export function EditEmployeeForm({
                 value={f.payment_method}
                 onChange={(e) => set("payment_method", e.target.value)}
               >
-                {PAYMENT_METHODS.map((pm) => (
+                <option value="" />
+                {withCurrent(PAYMENT_METHODS, f.payment_method).map((pm) => (
                   <option key={pm.value} value={pm.value}>
                     {tr(pm.label)}
                   </option>
@@ -1641,35 +1717,7 @@ export function EditEmployeeForm({
           </div>
           <MobileMoneyFields f={f} set={set} />
         </Section>
-
-        {error && <ErrorState message={error} />}
-        {/* Why Save is refusing, next to Save. The API answers the same refusal
-            with DRIVER_LICENCE_REQUIRED; saying it here means the operator sees
-            it with the fields on screen instead of after a round trip. */}
-        {licenceGap && (
-          <Callout
-            tone="bad"
-            title={tr("This person drives, so their licence is required.")}
-          >
-            <span className="mt-0.5 block">
-              {tr("Still needed:")}{" "}
-              {licenceGap.map((k) => tr(LICENCE_FIELD_LABEL[k] ?? k)).join(", ")}.
-            </span>
-          </Callout>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            {tr("Cancel")}
-          </Button>
-          <Button type="submit" loading={busy} disabled={!canSave}>
-            {tr("Save Changes")}
-          </Button>
-        </div>
       </form>
     </Modal>
   );
@@ -1696,7 +1744,8 @@ export function EmployeeDetail({
   const held: Record<Tab, boolean> = {
     Profile: true,
     Documents: true,
-    Pay: true,
+    // Nothing but blanks for a role that is not shown pay (PEO-29).
+    Pay: !employee.pay_hidden,
     Contracts: useCanUseModule("MOD-12"),
     Payroll: useCanUseModule("MOD-17"),
     Advances: useCanUseModule("MOD-17"),
@@ -1713,7 +1762,6 @@ export function EmployeeDetail({
   React.useEffect(() => {
     setOpened((o) => (o[tab] ? o : { ...o, [tab]: true }));
   }, [tab]);
-  const [busy, setBusy] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const eid = employee.employee_id;
@@ -1742,8 +1790,9 @@ export function EmployeeDetail({
   // Compose is a send on Mail: POST /mail/send asks MOD-72 `create`.
   const mayMail = useCan("MOD-72");
   const canMail = useCanUseModule("MOD-72") && mayMail("create");
-  // Edit, Suspend / Activate and "Fill them in" write the employee record:
-  // PATCH /employees/:id and POST /employees/:id/active, both `edit` on MOD-02.
+  // Edit, Suspend, Activate, End Employment and "Fill them in" write the
+  // employee record: PATCH /employees/:id, POST /employees/:id/active and
+  // /employees/:id/end-employment, all `edit` on MOD-02.
   const canEmployee = useCan("MOD-02");
   /*
    * ── WHAT LOADS EAGERLY, AND WHAT WAITS ─────────────────────────────────
@@ -1813,51 +1862,15 @@ export function EmployeeDetail({
     () => (held.Appraisals ? api.listAppraisals({ employee_id: eid }) : Promise.resolve(null)),
     [eid, held.Appraisals],
   );
-  // What one contract row is being renewed, so the button can say so.
-  const [renewing, setRenewing] = React.useState<string | null>(null);
-  /** Which engagements have their superseded terms showing. Same rule as the
-   *  Contracts list: a renewal is a new contract row against the same person,
-   *  so successive terms collapse into the current one rather than stacking up
-   *  as what looks like the same contract listed twice. */
-  const [openTerms, setOpenTerms] = React.useState<Set<string>>(
-    () => new Set(),
-  );
-  const toggleTerms = (key: string) =>
-    setOpenTerms((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-
-  async function toggleActive() {
-    setBusy(true);
-    setError(null);
-    try {
-      setEmployee(await api.setEmployeeActive(eid, !active));
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
+  /** A first day, a suspension, a departure: the record, what hangs off it and
+   *  the list all move together. */
+  function lifecycleChanged(e: api.Employee) {
+    setEmployee(e);
+    account.reload();
+    contracts.reload();
+    onChanged();
   }
 
-  /** Renewal (10708): a NEW draft contract that supersedes the old one —
-   *  terms carried, dates defaulting to the day after the term ends. */
-  async function renewContract(c: api.Contract) {
-    setRenewing(c.hr_contract_id);
-    setError(null);
-    try {
-      await api.renewContract(c.hr_contract_id);
-      contracts.reload();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setRenewing(null);
-    }
-  }
-
-  const cGroups = groupContracts(contracts.data);
   const cRows = contracts.data || [],
     pRows = payroll.data || [],
     adRows = advances.data || [],
@@ -1905,7 +1918,7 @@ export function EmployeeDetail({
                 </span>
               )}
               <Pill tone={STATUS_TONE[employee.status || ""] || (active ? "ok" : "mute")}>
-                {tr(enumLabel(employee.status || (active ? "ACTIVE" : "SUSPENDED")))}
+                {personStatus(employee.status || (active ? "ACTIVE" : "SUSPENDED"))}
               </Pill>
               {/* Whether this person can sign in, on the record itself. Before
                   this the answer lived only on the Users screen, so "has anyone
@@ -1931,10 +1944,10 @@ export function EmployeeDetail({
             </p>
             <p className="mt-0.5 micro">
               {[
-                employee.employment_type && enumLabel(employee.employment_type),
+                employmentTypeName(employee.employment_type),
                 employee.cnps_number && `CNPS ${employee.cnps_number}`,
                 employee.base_salary != null &&
-                  `Base ${money(employee.base_salary)}`,
+                  tv("Base {{amount}}", { amount: money(employee.base_salary) }),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -1956,14 +1969,7 @@ export function EmployeeDetail({
                 >
                   {tr("Edit")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant={active ? "outline" : "default"}
-                  loading={busy}
-                  onClick={toggleActive}
-                >
-                  {active ? tr("Suspend") : tr("Activate")}
-                </Button>
+                <EmployeeLifecycleActions key={eid} employee={employee} onChanged={lifecycleChanged} onError={setError} />
               </>
             )}
             {/* ── THE DEEP LINK ───────────────────────────────────────────
@@ -1976,7 +1982,7 @@ export function EmployeeDetail({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => navigate("/control/users")}
+                  onClick={() => navigate(`/control/users?user=${account.data?.accounts[0]?.user_id || ""}`)}
                 >
                   {tr("Open Their Account")}
                 </Button>
@@ -2012,6 +2018,7 @@ export function EmployeeDetail({
           </div>
         </div>
         <LiveCopyNotice employee={employee} />
+        <DepartureNote key={eid} employee={employee} canEdit={canEmployee("edit")} onChanged={lifecycleChanged} onError={setError} />
         {error && (
           <div className="mt-3">
             <ErrorState message={error} />
@@ -2090,94 +2097,7 @@ export function EmployeeDetail({
         />
       )}
       {tab === "Contracts" && (
-        <MiniTable
-          empty={cRows.length === 0}
-          head={
-            <>
-              <Th>{tr("Kind")}</Th>
-              <Th>{tr("Status")}</Th>
-              <Th>{tr("Effective")}</Th>
-              <Th>{tr("Ends")}</Th>
-              <Th></Th>
-            </>
-          }
-        >
-          {cGroups.flatMap((g) => {
-            const isOpen = openTerms.has(g.key);
-            const row = (c: api.Contract, earlier: boolean) => (
-              <tr
-                key={c.hr_contract_id}
-                className={earlier ? "opacity-80" : undefined}
-              >
-                <Td>
-                  {earlier ? (
-                    <span className="flex items-center gap-2 pl-4 text-muted-foreground">
-                      <span aria-hidden>↳</span>
-                      <span>{tr("Earlier term")}</span>
-                      {c.doc_number && (
-                        <span className="num text-xs">{c.doc_number}</span>
-                      )}
-                    </span>
-                  ) : (
-                    <span className="flex flex-col items-start gap-0.5">
-                      <span>{enumLabel(c.kind)}</span>
-                      {g.history.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleTerms(g.key)}
-                          aria-expanded={isOpen}
-                          className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-                        >
-                          {isOpen ? tr("Hide") : tr("Show")} {g.history.length}{" "}
-                          {g.history.length === 1
-                            ? tr("earlier term")
-                            : tr("earlier terms")}
-                        </button>
-                      )}
-                    </span>
-                  )}
-                </Td>
-                <Td>
-                  <Pill tone={CONTRACT_TONE[c.status] || "mute"}>
-                    {enumLabel(c.status)}
-                  </Pill>
-                </Td>
-                <Td>{day(c.effective_on)}</Td>
-                <Td>{day(c.end_on)}</Td>
-                <Td>
-                  <div className="flex items-center justify-end gap-2">
-                    {c.pdf_vault_id && <Pill tone="ok">{tr("Signed")}</Pill>}
-                    <DocButton
-                      docType="EMPLOYMENT_CONTRACT"
-                      id={c.hr_contract_id}
-                      title={`Contract ${enumLabel(c.kind)}`}
-                      label={tr("View")}
-                    />
-                    <UploadSigned contract={c} onDone={contracts.reload} />
-                    {/* Renewal (10708): a new DRAFT that supersedes this one,
-                        terms carried, dates continuing where the term ends. A
-                        draft has no agreed term to renew. */}
-                    {c.status !== "DRAFT" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={renewing === c.hr_contract_id}
-                        disabled={!!renewing}
-                        onClick={() => renewContract(c)}
-                      >
-                        {tr("Renew")}
-                      </Button>
-                    )}
-                  </div>
-                </Td>
-              </tr>
-            );
-            return [
-              row(g.head, false),
-              ...(isOpen ? g.history.map((h) => row(h, true)) : []),
-            ];
-          })}
-        </MiniTable>
+        <EmployeeContracts key={eid} employee={employee} contracts={contracts.data} onChanged={contracts.reload} />
       )}
       {tab === "Payroll" && (
         <MiniTable
@@ -2196,7 +2116,7 @@ export function EmployeeDetail({
             <tr key={p.payroll_run_item_id}>
               <Td>{periodLabel(p.period_code)}</Td>
               <Td>
-                <Pill tone="mute">{enumLabel(p.status)}</Pill>
+                <Pill tone="mute">{tr(enumLabel(p.status))}</Pill>
               </Td>
               <Td r>{cash(p.gross)}</Td>
               <Td r>{cash(p.net_pay)}</Td>
@@ -2205,7 +2125,7 @@ export function EmployeeDetail({
                   <DocButton
                     docType="PAYSLIP"
                     id={p.payroll_run_item_id}
-                    title={`Payslip ${p.period_code}`}
+                    title={tv("Payslip {{period}}", { period: periodLabel(p.period_code) })}
                     label={tr("View")}
                   />
                 </div>
@@ -2240,8 +2160,11 @@ export function EmployeeDetail({
               </Td>
               <Td>
                 <span className="micro">
-                  {a.instalments} × {cash(a.instalment_amount)} from{" "}
-                  {periodLabel(a.first_period_code)}
+                  {tv("{{n}} × {{amount}} from {{period}}", {
+                    n: a.instalments,
+                    amount: cash(a.instalment_amount),
+                    period: periodLabel(a.first_period_code),
+                  })}
                 </span>
               </Td>
               <Td>
@@ -2256,7 +2179,7 @@ export function EmployeeDetail({
                           : "warn"
                   }
                 >
-                  {enumLabel(a.status)}
+                  {tr(enumLabel(a.status))}
                 </Pill>
               </Td>
             </tr>
@@ -2278,12 +2201,12 @@ export function EmployeeDetail({
         >
           {lRows.map((l) => (
             <tr key={l.leave_request_id}>
-              <Td>{enumLabel(l.kind)}</Td>
+              <Td>{l.leave_type_name ? tr(l.leave_type_name) : tr(REQUEST_KIND[l.kind || "leave"] || enumLabel(l.kind))}</Td>
               <Td>{day(l.starts_on)}</Td>
               <Td>{day(l.ends_on)}</Td>
               <Td>
                 <Pill tone={LEAVE_TONE[l.status] || "mute"}>
-                  {enumLabel(l.status)}
+                  {tr(enumLabel(l.status))}
                 </Pill>
               </Td>
             </tr>
@@ -2299,6 +2222,7 @@ export function EmployeeDetail({
         * and days off are rows, and the numbers are the ones payroll reads.
         */}
       {tab === "Attendance" && <AttendanceHistory scope="hr" employeeId={eid} />}
+      {tab === "Sanctions" && <LatenessExemption employeeId={eid} />}
       {tab === "Sanctions" && (
         <MiniTable
           empty={sRows.length === 0}
@@ -2314,7 +2238,7 @@ export function EmployeeDetail({
         >
           {sRows.map((s) => (
             <tr key={s.hr_sanction_id}>
-              <Td>{enumLabel(s.type)}</Td>
+              <Td>{sanctionTypeLabel(s.type)}</Td>
               <Td>
                 <span className="block max-w-md truncate text-muted-foreground">
                   {s.reason}
@@ -2323,9 +2247,7 @@ export function EmployeeDetail({
               <Td r>{cash(s.amount_xaf)}</Td>
               <Td>{day(s.effective_date)}</Td>
               <Td>
-                <Pill tone={s.status === "ACTIVE" ? "bad" : "ok"}>
-                  {enumLabel(s.status)}
-                </Pill>
+                <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
               </Td>
             </tr>
           ))}
@@ -2384,9 +2306,17 @@ export function EmployeesPage() {
   });
   // Papers chips (15280) carry their own counts and show only when non-zero:
   // a chip that always reads 0 trains people to skip the row.
-  const papersCounts = useResource(() => api.papersCounts(), []);
+  // Asked again on every visit: an import or a paper checked elsewhere moves
+  // them, and a kept copy still said the old number (PEO-46).
+  const papersCounts = useResource(() => api.papersCounts(), [], { fresh: true });
   // The chip's own count, asked of the server: the page in hand cannot know it.
   const awaiting = useListPaged<api.Employee>("/employees", { page: 0, pageSize: 1, has_account: "false" });
+  /** The list and every number on it, after any change to anybody (PEO-46). */
+  const refresh = () => {
+    employees.reload();
+    awaiting.reload();
+    papersCounts.reload();
+  };
   const [creating, setCreating] = React.useState(false);
   const navigate = useNavigate();
   const canOpen = useCanOpenRoute();
@@ -2458,17 +2388,18 @@ export function EmployeesPage() {
         title={tr("Employees")}
         description={tr("Everyone on the staff. Pick a person for their full HR record and history.")}
         action={
-          can("create") && (
+          (can("create") || can("edit")) && (
             <div className="flex flex-wrap gap-2">
+              {/* The rules are `edit`; only adding people is `create` (PEO-31). */}
               {can("edit") && (
                 <PageSettingsButton label={tr("Required Documents")} onClick={() => setPapersSettingsOpen(true)} />
               )}
-              {can("edit") && (
+              {can("create") && can("edit") && (
                 <Button variant="outline" onClick={() => navigate("/hr/employees/import")}>
                   {tr("Import")}
                 </Button>
               )}
-              <Button onClick={() => setCreating(true)}>{tr("New Employee")}</Button>
+              {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Employee")}</Button>}
             </div>
           )
         }
@@ -2557,13 +2488,7 @@ export function EmployeesPage() {
                           (e.is_active !== false ? "ok" : "mute")
                         }
                       >
-                        {tr(
-                          e.status
-                            ? enumLabel(e.status)
-                            : e.is_active !== false
-                              ? "Active"
-                              : "Suspended",
-                        )}
+                        {personStatus(e.status || (e.is_active !== false ? "ACTIVE" : "SUSPENDED"))}
                       </Pill>
                     </span>
                   </IndexRow>
@@ -2573,7 +2498,7 @@ export function EmployeesPage() {
             <Pagination page={employees.page} pageSize={employees.pageSize} total={employees.total} onPageChange={setPage} />
           </div>
           {selected ? (
-            <EmployeeDetail employee={selected} onChanged={() => { employees.reload(); awaiting.reload(); papersCounts.reload(); }} />
+            <EmployeeDetail employee={selected} onChanged={refresh} />
           ) : (
             <EmptyState
               title={tr("No employee selected")}
@@ -2586,18 +2511,14 @@ export function EmployeesPage() {
         <EmployeePapersSettingsDialog
           open
           onClose={() => setPapersSettingsOpen(false)}
-          onSaved={() => {
-            employees.reload();
-            papersCounts.reload();
-          }}
+          onSaved={refresh}
         />
       )}
       {creating && (
         <EmployeeWizard
           onClose={() => setCreating(false)}
           onSaved={(e, provision) => {
-            employees.reload();
-            awaiting.reload();
+            refresh();
             selectId(e.employee_id);
             // "Save and provision" hands straight over to Users with this
             // person's details filled in. The navigation belongs here, not in

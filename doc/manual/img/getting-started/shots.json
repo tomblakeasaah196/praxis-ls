@@ -9,7 +9,7 @@
   },
   "gs-find-your-way": {
     "spec": "9f4deb4ecf912c95",
-    "source": "5f2d5b34a7e157d7",
+    "source": "6c67eed3ed737204",
     "devices": [
       "desktop"
     ]
@@ -47,7 +47,7 @@
   },
   "gs-live-test": {
     "spec": "4bd0598ea08ea749",
-    "source": "c8f117da8b5fe926",
+    "source": "c2b09961e9184796",
     "devices": [
       "desktop",
       "phone"

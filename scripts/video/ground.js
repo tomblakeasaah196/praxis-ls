@@ -1247,13 +1247,13 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
         await c.query("UPDATE employee SET work_schedule = $2::jsonb WHERE employee_id = $1 AND work_schedule IS NULL", [brice.employee_id, JSON.stringify(week)]);
       }
 
-      // Attendance, this month to yesterday: present at 07:5x, gone at 17:10, late once (the query's day).
+      // Attendance, the month yesterday is in, up to yesterday (a run on the 1st still shows a full month): present at 07:5x, gone at 17:10, late once (the query's day).
       await live.query(
         `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
          SELECT $1, d::date, 'PRESENT', '08:00', 10,
                 (d::date + time '07:48' + (extract(day FROM d)::int % 9) * interval '1 minute') AT TIME ZONE 'Africa/Douala',
                 (d::date + time '17:10') AT TIME ZONE 'Africa/Douala', 0
-           FROM generate_series(least(date_trunc('month', $2::date), $3::date), $2::date - 1, interval '1 day') d
+           FROM generate_series(least(date_trunc('month', $2::date - 1), $3::date), $2::date - 1, interval '1 day') d
           WHERE extract(isodow FROM d) < 6
          ON CONFLICT DO NOTHING`,
         [brice.employee_id, day, late],

@@ -15,7 +15,7 @@
  *     rather than by a CHECK constraint arriving as a 500.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
@@ -99,9 +99,10 @@ beforeEach(() => {
 });
 
 describe("the vacancy editor", () => {
-  it("says which model drafted it", async () => {
+  it("says that Praxis AI drafted it, never which company's model", async () => {
     view();
-    expect(await screen.findByText("Drafted by deepseek")).toBeInTheDocument();
+    expect(await screen.findByText("Drafted by Praxis AI")).toBeInTheDocument();
+    expect(screen.queryByText(/deepseek/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/No AI wrote this/)).not.toBeInTheDocument();
   });
 
@@ -111,14 +112,21 @@ describe("the vacancy editor", () => {
     expect(screen.getByText(/Read it closely before you publish/)).toBeInTheDocument();
   });
 
-  it("previews the advert as the markdown the careers page renders", async () => {
+  // HIR-49: the box used to show the `#` signs and explain them.
+  it("edits the advert as formatted text, with no signs to learn", async () => {
+    view();
+    const box = await screen.findByRole("textbox", { name: "Advert text" });
+    expect(within(box).getByRole("heading", { name: "Senior Stylist" })).toBeInTheDocument();
+    expect(box.textContent).not.toContain("#");
+    expect(screen.queryByText(/Markdown/)).not.toBeInTheDocument();
+  });
+
+  it("sends an advert nobody touched back exactly as it was", async () => {
     const user = userEvent.setup();
     view();
-    await user.click(screen.getByRole("button", { name: "Preview" }));
-    // The heading is rendered, not shown as literal `#`.
-    expect(
-      screen.getByRole("heading", { name: "Senior Stylist" }),
-    ).toBeInTheDocument();
+    await screen.findByRole("textbox", { name: "Advert text" });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateVacancy.mock.calls[0][1].description).toBe(DRAFT.description);
   });
 
   it("saves the advert, with the skills as a list", async () => {
@@ -145,12 +153,12 @@ describe("the vacancy editor", () => {
   it("refuses an inverted salary band on the field, not at the database", async () => {
     const user = userEvent.setup();
     view();
-    const top = screen.getByLabelText("Salary To (XAF/month)");
+    const top = screen.getByLabelText("Salary To (XAF per month)");
     await user.clear(top);
     await user.type(top, "1000");
 
     expect(
-      screen.getByText("The top of the band must not be below the bottom."),
+      screen.getByText("The highest salary cannot be below the lowest."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(updateVacancy).not.toHaveBeenCalled();
@@ -192,7 +200,7 @@ describe("the vacancy editor", () => {
     view();
     await user.clear(screen.getByLabelText("Location Line"));
     await user.clear(screen.getByLabelText("Minimum Experience"));
-    await user.clear(screen.getByLabelText("Salary From (XAF/month)"));
+    await user.clear(screen.getByLabelText("Salary From (XAF per month)"));
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     const patch = updateVacancy.mock.calls[0][1];
@@ -263,7 +271,7 @@ describe("the vacancy editor", () => {
 
     // A bare "no results" would turn an unconfigured provider into a recruiter
     // believing their own city does not exist.
-    expect(await screen.findByText(/isn't configured/)).toBeInTheDocument();
+    expect(await screen.findByText(/is not set up/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("City"), "Douala");
     expect(screen.getByLabelText("City")).toHaveValue("Douala");
   });

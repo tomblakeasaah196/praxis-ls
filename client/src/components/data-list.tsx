@@ -317,7 +317,7 @@ export function DataList<T extends Record<string, unknown>>({
                     // the same trade `headerLabel` makes for the actions column.
                     label={
                       <span className="sr-only">
-                        Select all rows on this page
+                        {tr("Select all rows on this page")}
                       </span>
                     }
                   />

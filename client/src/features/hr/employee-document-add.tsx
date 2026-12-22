@@ -13,9 +13,12 @@
  * Edit (lead, 17/12/2026): a filed document's row has Edit, which opens this
  * panel on the form, prefilled, to correct a typo in Number, Issued On or
  * Expires On. It saves through PATCH /employees/:id/documents/:documentId,
- * which writes the audit line. The scan is not offered: swapping the bytes
- * behind a filed row would erase what was held (employees.service
- * updateDocument), so a new scan is a new document.
+ * which writes the audit line. The scan is not offered: a new scan is a new
+ * document, filed beside the old one (employees.service updateDocument).
+ *
+ * The ID card's number and dates are on the staff file already, so its form
+ * opens with them (PEO-40). They are only a start: what is saved is what the
+ * form says.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
@@ -32,6 +35,10 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { compressImage } from "@/lib/image-compress";
 import { fileToDataUrl, fileTooLarge } from "./employee-form-model";
+
+/** The paper whose number and dates the employee record itself holds. */
+const ID_CARD_CODE = "EMP_ID_CARD";
+const day = (v?: string | null) => (v ? String(v).slice(0, 10) : "");
 
 export function AddDocumentPanel({
   employeeId,
@@ -59,13 +66,27 @@ export function AddDocumentPanel({
    *  percentage, which is the honest number, since the scan is its weight. */
   const [progress, setProgress] = React.useState<number | null>(null);
   const [done, setDone] = React.useState(false);
-  const day = (v?: string | null) => (v ? String(v).slice(0, 10) : "");
   const [number, setNumber] = React.useState(editing?.document_number || "");
   const [issued, setIssued] = React.useState(day(editing?.issued_on));
   const [expires, setExpires] = React.useState(day(editing?.expires_on));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const toast = useToast();
+
+  // Only for the paper the record describes, and never over a correction.
+  const known = useResource(
+    () => (code === ID_CARD_CODE && !editing ? api.getEmployee(employeeId) : Promise.resolve(null)),
+    [employeeId, code, Boolean(editing)],
+  );
+  const offered = React.useRef(false);
+  React.useEffect(() => {
+    const e = known.data;
+    if (!e || code !== ID_CARD_CODE || offered.current) return;
+    offered.current = true;
+    setNumber((v) => v || e.id_document_number || "");
+    setIssued((v) => v || day(e.id_document_issued_on));
+    setExpires((v) => v || day(e.id_document_expires_on));
+  }, [known.data, code]);
 
   const all = types.data || [];
   const chosen = code ? all.find((t) => t.code === code) : undefined;
@@ -80,6 +101,7 @@ export function AddDocumentPanel({
     );
 
   function pick(next: string | null) {
+    offered.current = false;
     setCode(next);
     setFile(null);
     setProgress(null);

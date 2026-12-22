@@ -8,20 +8,23 @@
  *
  *   1. what the session IS: when, how long (planned and actual), where or the
  *      link, who runs it, how many places, and the qualification it gives;
- *   2. EVERY participant with their department, role, when they joined and
- *      left, how long they were in, whether attendance was observed or ticked,
- *      and the certificate it earned. Booking is by person, or a whole
- *      department or role at once (the pickers the owner asked for), and a
- *      booking made by mistake can be taken off again before it is evidence;
+ *   2. EVERY participant with their department, their role, whether they came
+ *      and until when the pass it gives is good. The trainer ticks who came
+ *      (owner, 22 Dec 2026): there is no Join button, and a page that said
+ *      attendance was being recorded from who joins recorded nobody. Booking is
+ *      by person, or a whole department or role at once (the pickers the owner
+ *      asked for), and a booking made by mistake can be taken off again before
+ *      it is evidence;
  *   3. the notes, the recording and the minutes the AI drafts from them.
  */
 import * as React from "react";
 import { Link, useParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/modal";
+import { Field, Modal } from "@/components/ui/modal";
+import { DateTimeField } from "@/components/ui/datetime-field";
 import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { Callout } from "@/components/ui/callout";
@@ -37,13 +40,13 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateTimeFmt, dateFmt, enumLabel } from "@/lib/format";
 import { normTitle } from "@/lib/job-titles";
-import { aiVendorLabel } from "@/lib/ai-vendor";
+import { toLocalInput } from "@/lib/local-input";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { MeetingRecorder, ScheduleForm } from "./trainings";
-import { STATUS_TONE, MODE_LABEL, minutesBetween, durationLabel } from "./training-shared";
+import { STATUS_TONE, MODE_LABEL, durationLabel } from "./training-shared";
 
 /* ── 1. What the session is ─────────────────────────────────────────────── */
 
@@ -68,11 +71,12 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
         {(t.opened_at || t.closed_at) && (
           <Detail label={tr("Actually Ran")}>
             {t.opened_at ? dateTimeFmt(t.opened_at) : "?"}
-            {t.closed_at ? ` to ${dateTimeFmt(t.closed_at)}` : ` ${tr("(still open)")}`}
+            {" "}
+            {t.closed_at ? tv("to {{date}}", { date: dateTimeFmt(t.closed_at) }) : tr("(still open)")}
             {t.actual_minutes != null ? ` · ${durationLabel(t.actual_minutes)}` : ""}
           </Detail>
         )}
-        <Detail label={tr("Mode")}>{t.mode ? MODE_LABEL[t.mode] || enumLabel(t.mode) : ""}</Detail>
+        <Detail label={tr("Mode")}>{t.mode ? tr(MODE_LABEL[t.mode] || enumLabel(t.mode)) : ""}</Detail>
         {t.location && <Detail label={tr("Location")}>{t.location}</Detail>}
         {t.join_url && (
           <Detail label={tr("Session Link")}>
@@ -87,17 +91,19 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
         )}
         <Detail label={tr("Facilitator")}>{t.facilitator_name || t.facilitator || ""}</Detail>
         <Detail label={tr("Places")}>
-          <span className="num">{booked}</span> {tr("booked")}
-          {cap?.capacity ? ` ${tr("of")} ${cap.capacity}` : ""}
+          {cap?.capacity
+            ? tv("{{n}} of {{total}} places booked", { n: String(booked), total: String(cap.capacity) })
+            : tv("{{n}} booked", { n: String(booked) })}
           {cap?.is_over && <Pill tone="warn" className="ml-2">{tr("Over capacity")}</Pill>}
         </Detail>
         <Detail label={tr("Qualification")}>
           {t.requirement_title ? (
             <>
               {t.requirement_title}
+              {" · "}
               {t.requirement_valid_months
-                ? ` · ${tr("valid")} ${t.requirement_valid_months} ${tr("months")}`
-                : ` · ${tr("never lapses")}`}
+                ? tv("valid {{n}} months", { n: String(t.requirement_valid_months) })
+                : tr("never lapses")}
             </>
           ) : (
             <span className="text-muted-foreground">{tr("None: this session gives no certificate")}</span>
@@ -130,7 +136,9 @@ function BookByGroup({
   const [busy, setBusy] = React.useState(false);
   const [result, setResult] = React.useState<{ tone: "ok" | "warn"; text: string } | null>(null);
   const [confirm, confirmDialog] = useConfirm();
-  const staff = useResource(() => api.listEmployees(), []);
+  // Everybody: the first fifty made a "whole department" of whoever happened
+  // to be in them (HIR-25).
+  const staff = useResource(() => api.listAllEmployees(), []);
 
   const booked = React.useMemo(
     () => new Set((t.attendees || []).map((a) => a.employee_id || "")),
@@ -156,10 +164,15 @@ function BookByGroup({
     const left = matches.length - take.length;
     const ok = await confirm({
       title: tr("Book these people?"),
-      body:
-        `${take.length} ${take.length === 1 ? tr("person") : tr("people")} (${group}) ${tr("will be added to the roster.")}` +
-        (left > 0 ? ` ${left} ${tr("more do not fit in the places left.")}` : ""),
-      confirmLabel: `${tr("Book")} ${take.length}`,
+      body: [
+        take.length === 1
+          ? tv("1 person ({{group}}) is booked and told, with an entry in their calendar.", { group })
+          : tv("{{n}} people ({{group}}) are booked and told, with an entry in their calendar.", { n: String(take.length), group }),
+        left > 0 && tv("{{n}} more do not fit in the places left.", { n: String(left) }),
+      ]
+        .filter(Boolean)
+        .join(" "),
+      confirmLabel: tv("Book {{n}}", { n: String(take.length) }),
       cancelLabel: tr("Cancel"),
     });
     if (!ok) return;
@@ -175,13 +188,16 @@ function BookByGroup({
       }
       setResult({
         tone: left > 0 ? "warn" : "ok",
-        text:
-          `${tr("Booked")} ${added}.` +
-          (left > 0 ? ` ${left} ${tr("did not fit: raise the capacity or schedule another session.")}` : ""),
+        text: [
+          tv("{{n}} booked.", { n: String(added) }),
+          left > 0 && tv("{{n}} did not fit: raise the capacity or schedule another session.", { n: String(left) }),
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
       setRole("");
     } catch (err) {
-      setResult({ tone: "warn", text: `${tr("Booked")} ${added}, ${tr("then stopped:")} ${errMsg(err)}` });
+      setResult({ tone: "warn", text: tv("{{n}} booked, then it stopped: {{reason}}", { n: String(added), reason: errMsg(err) }) });
     } finally {
       setBusy(false);
       onBooked();
@@ -219,7 +235,7 @@ function BookByGroup({
           onClick={book}
         >
           {matches.length
-            ? `${tr("Book")} ${room === Infinity ? matches.length : Math.min(matches.length, room)}`
+            ? tv("Book {{n}}", { n: String(room === Infinity ? matches.length : Math.min(matches.length, room)) })
             : tr("Book")}
         </Button>
       </div>
@@ -252,8 +268,9 @@ function Participants({
   const open = t.status === "SCHEDULED" || t.status === "LIVE";
   const cap = t.capacity_state;
   const attended = roster.filter((a) => a.attended).length;
-  const observed = roster.filter((a) => a.attended && a.attendance_observed).length;
-  const certified = roster.filter((a) => a.certificate_expires_on || a.certificate_issued_on).length;
+  // Nobody can be marked present at a session that has not begun: the server
+  // refuses it, so the button waits for the start.
+  const begun = t.status !== "SCHEDULED" || (Boolean(t.starts_at) && new Date(String(t.starts_at)).getTime() <= Date.now());
 
   async function run(key: string, fn: () => Promise<unknown>) {
     setBusy(key);
@@ -286,42 +303,24 @@ function Participants({
     { key: "department", label: tr("Department"), render: (a) => <span className="text-muted-foreground">{a.department || ""}</span> },
     { key: "role", label: tr("Role"), render: (a) => <span className="text-muted-foreground">{a.job_title || ""}</span> },
     {
-      key: "joined",
-      label: tr("Joined"),
-      render: (a) => <span className="num text-muted-foreground">{a.joined_at ? dateTimeFmt(a.joined_at) : ""}</span>,
-    },
-    {
-      key: "left",
-      label: tr("Left"),
-      render: (a) => <span className="num text-muted-foreground">{a.left_at ? dateTimeFmt(a.left_at) : ""}</span>,
-    },
-    {
-      key: "time",
-      label: tr("Time In"),
-      className: "num text-right",
-      render: (a) => durationLabel(minutesBetween(a.joined_at, a.left_at || t.closed_at)) || "",
-    },
-    {
       key: "attendance",
       label: tr("Attendance"),
-      // Observed and asserted are different kinds of evidence, and the
-      // appraisal scorer treats them differently, so the row says which.
       render: (a) =>
         a.attended ? (
-          <Pill tone="ok">{a.attendance_observed ? tr("Observed") : tr("Marked")}</Pill>
+          <Pill tone="ok">{tr("Attended")}</Pill>
         ) : (
-          <Pill tone="mute">{t.status === "DONE" ? tr("No evidence") : tr("Booked")}</Pill>
+          <Pill tone="mute">{t.status === "DONE" ? tr("Not Marked") : tr("Booked")}</Pill>
         ),
     },
     {
-      key: "cert",
-      label: tr("Certificate Expires"),
+      key: "valid",
+      label: tr("Valid Until"),
       render: (a) =>
-        a.certificate_expires_on ? (
-          <span className="num text-muted-foreground">{a.certificate_expires_on ? dateFmt(a.certificate_expires_on) : ""}</span>
-        ) : a.certificate_issued_on ? (
+        !a.attended || !t.training_requirement_id ? null : a.valid_until ? (
+          <span className="num text-muted-foreground">{dateFmt(a.valid_until)}</span>
+        ) : (
           <span className="text-muted-foreground">{tr("Never lapses")}</span>
-        ) : null,
+        ),
     },
     {
       key: "_a",
@@ -329,19 +328,21 @@ function Participants({
       render: (a) =>
         canEdit && t.status !== "CANCELLED" ? (
           <div className="flex justify-end gap-2">
-            <Button
-              size="sm"
-              variant={a.attended ? "default" : "outline"}
-              loading={busy === a.training_attendance_id}
-              disabled={!!busy}
-              onClick={() =>
-                run(a.training_attendance_id, () =>
-                  api.setTrainingAttendee(t.training_id, a.training_attendance_id, { attended: !a.attended }),
-                )
-              }
-            >
-              {a.attended ? tr("Attended") : tr("Mark Attended")}
-            </Button>
+            {begun && (
+              <Button
+                size="sm"
+                variant={a.attended ? "ghost" : "outline"}
+                loading={busy === a.training_attendance_id}
+                disabled={!!busy}
+                onClick={() =>
+                  run(a.training_attendance_id, () =>
+                    api.setTrainingAttendee(t.training_id, a.training_attendance_id, { attended: !a.attended }),
+                  )
+                }
+              >
+                {a.attended ? tr("Undo") : tr("Mark Attended")}
+              </Button>
+            )}
             {open && !a.attended && (
               <Button
                 size="sm"
@@ -350,7 +351,7 @@ function Participants({
                 onClick={async () => {
                   const ok = await confirm({
                     title: tr("Remove from this session?"),
-                    body: `${a.employee_name || tr("This person")} ${tr("comes off the roster and frees a place. You can book them again later.")}`,
+                    body: tv("{{name}} comes off the list and frees a place. You can book them again later.", { name: a.employee_name || tr("This person") }),
                     confirmLabel: tr("Remove from Session"),
                     cancelLabel: tr("Keep Booked"),
                   });
@@ -368,20 +369,27 @@ function Participants({
   return (
     <Panel
       title={tr("Participants")}
-      subtitle={`${roster.length} ${tr("booked")}${cap?.capacity ? ` ${tr("of")} ${cap.capacity}` : ""} · ${attended} ${tr("attended")} (${observed} ${tr("observed")}) · ${certified} ${tr("certificates")}`}
+      subtitle={[
+        cap?.capacity
+          ? tv("{{n}} of {{total}} places booked", { n: String(roster.length), total: String(cap.capacity) })
+          : tv("{{n}} booked", { n: String(roster.length) }),
+        begun && tv("{{n}} attended", { n: String(attended) }),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
     >
       <div className="flex flex-col gap-3">
-        {t.status === "LIVE" && (
+        {t.status === "LIVE" && canEdit && roster.length > 0 && (
           <Callout
             tone="info"
-            title={tr("Session is open")}
+            title={tr("Tick everybody who came")}
             action={
-              <InfoHint label={tr("About ending the session")}>
-                {tr("Ending the session marks those people attended and leaves everyone it has no evidence for exactly as they are. It never marks anybody absent.")}
+              <InfoHint label={tr("About attendance")}>
+                {tr("A pass counts from the day of the session, for as long as the requirement says. Ending the session marks nobody absent: a person you did not tick simply stays not marked.")}
               </InfoHint>
             }
           >
-            {tr("Attendance is being recorded from who joins.")}
+            {tr("Press Mark Attended beside each person. You can still do it after the session ends.")}
           </Callout>
         )}
         <DataList
@@ -470,7 +478,7 @@ function NotesAndMinutes({
         {words > 0 && (
           <details className="rounded-lg border">
             <summary className="cursor-pointer px-3 py-1.5 text-xs text-muted-foreground">
-              {tr("Transcript")} ({words} {tr("words")})
+              {tv("Transcript ({{n}} words)", { n: String(words) })}
             </summary>
             <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap px-3 pb-3 text-xs leading-relaxed text-muted-foreground">
               {transcript}
@@ -537,7 +545,7 @@ function NotesAndMinutes({
               {/* Which produced it: a raw-notes filing must never be read as a
                   reviewed summary. */}
               <Pill tone={t.ai_model && t.ai_model !== "notes" ? "blue" : "mute"}>
-                {t.ai_model && t.ai_model !== "notes" ? `${tr("Drafted by")} ${aiVendorLabel(t.ai_model)}` : tr("Your notes, filed as they are")}
+                {t.ai_model && t.ai_model !== "notes" ? tr("Drafted by Praxis AI") : tr("Your notes, filed as they are")}
               </Pill>
             </div>
             <Markdown text={t.ai_summary} />
@@ -546,6 +554,56 @@ function NotesAndMinutes({
         {error && <ErrorState message={error} />}
       </div>
     </Panel>
+  );
+}
+
+/* ── Ending one that was never started here ─────────────────────────────── */
+
+/** Nobody pressed Start on the day, so the page does not know when it ran. It
+ *  used to write down this very minute, start and end alike. The planned times
+ *  are offered, and the person who was there corrects them. */
+function EndDialog({ t, onClose, onEnd }: { t: api.TrainingDetail; onClose: () => void; onEnd: (ran: { opened_at: string; closed_at: string }) => Promise<string | null> }) {
+  const [from, setFrom] = React.useState(toLocalInput(t.starts_at));
+  const [to, setTo] = React.useState(toLocalInput(t.ends_at && new Date(t.ends_at).getTime() <= Date.now() ? t.ends_at : new Date().toISOString()));
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const start = from ? new Date(from).getTime() : NaN;
+  const end = to ? new Date(to).getTime() : NaN;
+  const wrong = end <= start ? tr("The end must be after the start.") : end > Date.now() + 60_000 ? tr("The session cannot have ended in the future.") : null;
+  return (
+    <Modal open onClose={onClose} title={tr("When did it take place?")} description={tr("The session was not started here, so say when it really ran. A pass counts from that day.")}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (wrong || Number.isNaN(start) || Number.isNaN(end)) return;
+          setBusy(true);
+          setError(null);
+          void onEnd({ opened_at: new Date(start).toISOString(), closed_at: new Date(end).toISOString() }).then((refusal) => {
+            setBusy(false);
+            if (refusal) setError(refusal);
+          });
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Started")} required>
+            <DateTimeField value={from} onChange={setFrom} />
+          </Field>
+          <Field label={tr("Ended")} required error={wrong || undefined}>
+            <DateTimeField value={to} onChange={setTo} />
+          </Field>
+        </div>
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2 border-t pt-3">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={busy || !!wrong || !from || !to}>
+            {tr("End Session")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -558,16 +616,31 @@ export function TrainingSessionPage() {
   const session = useResource(() => api.getTraining(trainingId), [trainingId]);
   const requirements = useResource(() => api.listTrainingRequirements(), []);
   const [editing, setEditing] = React.useState(false);
+  const [ending, setEnding] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const t = session.data;
 
+  /** Ended after the fact, with its real times. Answers the refusal, if any, so
+   *  the dialog can show it beside the times that caused it. */
+  async function endAt(ran: { opened_at: string; closed_at: string }): Promise<string | null> {
+    try {
+      await api.setTrainingStatus(trainingId, "DONE", ran);
+      setEnding(false);
+      await session.reload();
+      return null;
+    } catch (e) {
+      return errMsg(e);
+    }
+  }
+
   async function move(status: string) {
+    if (status === "DONE" && t && !t.opened_at) return setEnding(true);
     if (status === "CANCELLED") {
       const ok = await confirm({
         title: tr("Cancel this session?"),
-        body: tr("Everyone booked stays on the record, but the session can no longer be started, and nobody can earn its certificate from it."),
+        body: tr("Everybody booked is told and it leaves their calendar. The session can no longer be started, and nobody can pass it."),
         confirmLabel: tr("Cancel the Session"),
         cancelLabel: tr("Keep It"),
         destructive: true,
@@ -621,7 +694,7 @@ export function TrainingSessionPage() {
         description={tr("A training session: its details, everybody booked on it and what happened, with the minutes.")}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone={STATUS_TONE[t.status] || "mute"}>{enumLabel(t.status)}</Pill>
+            <Pill tone={STATUS_TONE[t.status] || "mute"}>{trc(enumLabel(t.status), "session")}</Pill>
             {t.status === "SCHEDULED" && mayMove("LIVE") && (
               <Button loading={busy === "LIVE"} disabled={!!busy} onClick={() => move("LIVE")}>
                 {tr("Start Session")}
@@ -629,7 +702,7 @@ export function TrainingSessionPage() {
             )}
             {(t.status === "SCHEDULED" || live) && mayMove("DONE") && (
               <Button variant={live ? "default" : "outline"} loading={busy === "DONE"} disabled={!!busy} onClick={() => move("DONE")}>
-                {tr("End & Settle Attendance")}
+                {tr("End Session")}
               </Button>
             )}
             {canEdit && t.status === "SCHEDULED" && (
@@ -663,6 +736,7 @@ export function TrainingSessionPage() {
           onSaved={() => session.reload()}
         />
       )}
+      {ending && <EndDialog t={t} onClose={() => setEnding(false)} onEnd={endAt} />}
       {confirmDialog}
     </section>
   );
