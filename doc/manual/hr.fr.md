@@ -30,12 +30,12 @@ Une section que vous ne pouvez pas ouvrir n'est pas dans la rangée. Sur un tél
 | [Employés](/hr/employees) | Tout le personnel : la fiche, les documents et la rémunération de chacun, du premier jour au dernier. Les contrats sont la deuxième vue de la même page | [Employés](#people-employees), [Les documents du personnel](#people-papers), [Contrats](#people-contracts) |
 | [Organisation](/hr/organisation) | L'organigramme : les départements, leurs responsables et qui rend compte à qui | [Organisation](#people-organisation) |
 | [Paie](/hr/payroll) | La paie du mois : la préparer, la valider, la verser, et les avances sur salaire | |
-| [Recrutement](/hr/recruitment) | Les postes à pourvoir, les candidats, les entretiens et les offres | |
-| [Évaluations](/hr/appraisals) | Les évaluations de performance, les KPI et les primes | [Évaluations](#hr-appraisals), [Modèles de KPI](#hr-appraisal-templates) |
+| [Recrutement](/hr/recruitment) | Les postes à pourvoir, les candidats, les entretiens et les offres | [Recrutement](#hiring-recruitment), [Candidats](#hiring-candidates), [Vivier de talents](#hiring-pool) |
+| [Évaluations](/hr/appraisals) | Les évaluations de performance, les KPI et les primes | [Évaluations](#hr-appraisals), [Modèles de KPI](#hr-appraisal-templates), [Plans de succession](#hiring-succession) |
 | [Discipline](/hr/discipline) | Les demandes d'explication et les sanctions, et le règlement intérieur | |
 | [Présences](/hr/attendance) | Qui est au travail, qui est en retard, et les corrections | |
 | [Congés](/hr/leave) | Les demandes, les soldes et les types de congé | |
-| [Formation et SOP](/hr/training) | Les sessions de formation, les procédures écrites et les tâches d'un nouveau collègue | |
+| [Formations et procédures](/hr/training) | Les sessions de formation, les procédures écrites et les tâches d'un nouveau collègue | [Formations](#hiring-trainings), [Procédures](#hiring-procedures), [Intégration](#hiring-onboarding) |
 
 ### Comment les sections travaillent ensemble {#hr-together}
 

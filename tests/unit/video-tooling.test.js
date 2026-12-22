@@ -345,6 +345,20 @@ describe("the Help Center pictures' ground", () => {
     for (const p of people.staff()) expect({ who: p.key, seat: seats.has(p.seat), manager: Boolean(CAST[p.manager]) }).toEqual({ who: p.key, seat: true, manager: true });
   });
 
+  // The Hiring and Training chapter opens a candidate and a session by their own fixed id, so the ids a picture
+  // names must be the ones the ground writes, or it photographs "not found".
+  it("grounds the hiring and training records before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/hiring-ground"\)\.ensureHiringData\(/);
+    const hiring = require("../../scripts/video/hiring-ground");
+    const known = new Set([...Object.values(hiring.CANDIDATES), ...Object.values(hiring.SESSIONS)]);
+    const chapter = fs.readFileSync(path.join(__dirname, "../../doc/manual/hr-hiring.md"), "utf8");
+    const named = [...chapter.matchAll(/^open: \/hr\/(?:candidates|training\/sessions)\/([0-9a-f-]{36})/gm)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(0);
+    for (const id of named) expect({ id, grounded: known.has(id) }).toEqual({ id, grounded: true });
+  });
+
   // The Master Data parties pictures read a complete client and supplier with verified scans, a draft,
   // the company's VAT registration and filing calendar, and a LIVE change waiting for the CEO. None of
   // it is in the sandbox seed, so a copy that skipped this ground shows empty tabs and no approval card.
