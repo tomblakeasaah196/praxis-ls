@@ -28,6 +28,31 @@ const { AppError } = require("../../../utils/errors");
 const MODULE = "MOD-16";
 const ref = (id) => `hr_rule:${id}`;
 
+/**
+ * The kinds Praxis applies. A REWARD rule was never measured or paid, and a
+ * CONDUCT one never asked anybody anything (HIR-08), so neither is offered,
+ * listed or turned on until it works. Rows already on file stay there.
+ */
+const WORKING_KINDS = ["LATENESS", "ABSENCE"];
+const KIND_WORD = { LATENESS: "lateness", ABSENCE: "absence", REWARD: "reward", CONDUCT: "conduct" };
+
+function assertWorks(kind) {
+  if (WORKING_KINDS.includes(kind)) return;
+  throw new AppError("RULE_KIND_UNAVAILABLE", `Praxis does not apply ${KIND_WORD[kind] || "these"} rules yet, so this one would do nothing.`, 422);
+}
+
+/** Attendance applies ONE rule of each kind, to everybody. A second one read On
+ *  and did nothing (HIR-33), so it is refused by the name of the first. */
+async function assertOnlyOne(client, kind, exceptId = null) {
+  const { rows } = await client.query(
+    "SELECT name FROM hr_rule WHERE kind = $1 AND is_active AND ($2::uuid IS NULL OR hr_rule_id <> $2::uuid) ORDER BY code LIMIT 1",
+    [kind, exceptId],
+  );
+  if (rows[0]) {
+    throw new AppError("RULE_KIND_TAKEN", `"${rows[0].name}" is already on, and only one ${KIND_WORD[kind]} rule applies at a time. Turn it off first.`, 409);
+  }
+}
+
 /** Tiers are the rule; a malformed list would silently charge 0% forever. */
 function assertTiers(tiers) {
   if (tiers === undefined) return;
@@ -46,11 +71,11 @@ function assertTiers(tiers) {
 }
 
 async function list(client, q = {}) {
-  const params = [];
-  const wh = [];
+  const params = [WORKING_KINDS];
+  const wh = ["r.kind = ANY($1::text[])"];
   if (q.kind) { params.push(q.kind); wh.push(`r.kind = $${params.length}`); }
   if (q.active === "true") wh.push("r.is_active");
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  const where = "WHERE " + wh.join(" AND ");
   const { rows } = await client.query(
     `SELECT r.*, s.title AS sop_title
        FROM hr_rule r
@@ -74,7 +99,9 @@ async function get(client, id) {
 }
 
 async function create(client, { data, actor = {} }) {
+  assertWorks(data.kind);
   assertTiers(data.tiers);
+  if (data.is_active) await assertOnlyOne(client, data.kind);
   const { rows: clash } = await client.query("SELECT 1 FROM hr_rule WHERE code = $1", [data.code]);
   if (clash[0]) throw new AppError("DUPLICATE", `A rule with code ${data.code} already exists`, 409);
   const { rows } = await client.query(
@@ -102,6 +129,10 @@ async function update(client, { id, patch, actor = {} }) {
   const before = await get(client, id);
   if (!before) return null;
   assertTiers(patch.tiers);
+  if (patch.is_active && !before.is_active) {
+    assertWorks(before.kind);
+    await assertOnlyOne(client, before.kind, id);
+  }
   const sets = [];
   const params = [id];
   for (const c of WRITABLE) {
@@ -122,6 +153,10 @@ async function update(client, { id, patch, actor = {} }) {
   return rows[0];
 }
 
+/**
+ * Delete a rule made by mistake (HIR-40). One that has been applied to
+ * anybody's day, or asked about, stays: the charge or the question cites it.
+ */
 async function archive(client, { id, actor = {} }) {
   const before = await get(client, id);
   if (!before) return null;
@@ -131,9 +166,17 @@ async function archive(client, { id, actor = {} }) {
     // number.
     throw new AppError("PROTECTED", `${before.name} is a built-in rule. Deactivate it instead of deleting it`, 422);
   }
-  await client.query("UPDATE hr_rule SET is_active = false, updated_at = now() WHERE hr_rule_id = $1", [id]);
-  await audit(client, { actorUserId: actor.user_id || null, action: "hr_rule.deactivated", moduleKey: MODULE, entityRef: ref(id), before });
+  const { rows: used } = await client.query(
+    `SELECT EXISTS (SELECT 1 FROM attendance_day WHERE hr_rule_id = $1)
+         OR EXISTS (SELECT 1 FROM hr_query WHERE hr_rule_id = $1) AS used`,
+    [id],
+  );
+  if (used[0] && used[0].used) {
+    throw new AppError("RULE_IN_USE", `${before.name} has already been applied to someone, so it stays on file. Turn it off instead.`, 409);
+  }
+  await client.query("DELETE FROM hr_rule WHERE hr_rule_id = $1", [id]);
+  await audit(client, { actorUserId: actor.user_id || null, action: "hr_rule.deleted", moduleKey: MODULE, entityRef: ref(id), before });
   return { archived: true, hr_rule_id: id };
 }
 
-module.exports = { list, get, create, update, archive, assertTiers };
+module.exports = { list, get, create, update, archive, assertTiers, WORKING_KINDS };

@@ -35,12 +35,19 @@ router.use(authMiddleware);
 // Self-service — the caller's own leave/allowance requests (My HR). No MOD grant.
 router.get("/mine", controller.mine);
 router.get("/mine/balances", controller.myBalances);
+router.get("/mine/quote", validator.mineQuote, controller.myQuote);
 // Self-service request — the employee is the caller, no MOD grant needed.
 // The document a leave type asks for, filed on Save before the request (APR-03).
 router.post("/mine/evidence", singleFile("file"), controller.uploadMineEvidence);
 router.post("/mine", validator.mineCreate, controller.createMine);
 // Cancelling or withdrawing your own request. A note is required, as for HR.
 router.post("/mine/:id/cancel", validator.cancel, controller.cancelMine);
+
+// The request behind one approval, and its document, for whoever that step is
+// waiting on: usually a line manager, who holds no Leave right. The step is the
+// permission (leave_allowance.service.forApprover).
+router.get("/approval/:taskId", controller.forApprover);
+router.get("/approval/:taskId/document", controller.approverDocument);
 
 /* ── Catalogues, before /:id ── */
 router.get("/types", requirePermission(M, "view"), controller.listTypes);
@@ -63,15 +70,17 @@ router.get("/ledger/:employeeId", requirePermission(M, "view"), controller.ledge
 router.post("/adjustments", requirePermission(M, "approve"), validator.adjust, controller.adjust);
 
 router.post("/evidence", requirePermission(M, "create"), singleFile("file"), validator.evidence, controller.uploadEvidence);
+router.get("/quote", requirePermission(M, "create"), validator.quote, controller.quote);
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);
+router.get("/:id/document", requirePermission(M, "view"), controller.document);
 router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.update);
 router.post("/:id/decision", requirePermission(M, "approve"), validator.decision, controller.decide);
 // `edit`, not `approve`: cancelling gives entitlement BACK. It cannot create
 // leave nobody approved, and requiring the approver's grant to undo a booking
 // is how stale approved requests accumulate.
-router.post("/:id/cancel", requirePermission(M, "edit"), validator.cancel, controller.cancel);
+router.post("/:id/cancel", requirePermission(M, "edit"), validator.deskCancel, controller.cancel);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/leave", feature: null, router };

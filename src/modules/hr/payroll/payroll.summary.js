@@ -37,6 +37,8 @@ const CHECKS = [
   { key: "deductions_taken", codes: ["CAPPED_BY_LAW", "CAPPED_BY_NET"] },
   { key: "withholding", codes: ["WITHHOLDING_SHORTFALL"] },
   { key: "one_off_dated", codes: ["ONE_OFF_UNDATED"] },
+  // An advance nobody has handed over yet is not taken back (PAY-06).
+  { key: "advance_paid", codes: ["ADVANCE_NOT_PAID"] },
 ];
 
 function slipOf(item) {
@@ -57,6 +59,8 @@ function totals(items) {
     benefits_in_kind: sum(slips, (s) => sum(s.benefits_in_kind || [], (l) => n(l.amount))),
     absence: sum(slips, (s) => n(s.absence_deduction)),
     unpaid_leave: sum(slips, (s) => n(s.unpaid_leave_deduction)),
+    // A month already paid, put right on this one: taken, or given back when negative.
+    late_time_off: sum(slips, (s) => sum(s.late_time_off || [], (l) => n(l.amount))),
     cnps_employee: ee("cnps_pension"),
     irpp: ee("irpp"),
     cac: ee("cac"),
@@ -166,12 +170,17 @@ function checks(items) {
       (byCode[w.code] ||= new Set()).add(item.employee_id);
     }
   }
-  const attendance = items.length
-    ? items.every((i) => !slipOf(i).attendance || slipOf(i).attendance.reconciled !== false)
-    : null;
+  // The same on every payslip of a run: how much of the month attendance has
+  // settled (PAY-05). A run computed before the days were counted has only the flag.
+  const read = items.map((i) => slipOf(i).attendance).filter(Boolean);
+  const unread = read.find((a) => a.reconciled === false);
+  const missing = unread ? Math.max(1, n(unread.days_expected) - n(unread.days_read)) : 0;
   const rows = [
     { key: "computed", ok: items.length > 0, count: items.length ? 0 : 1 },
-    { key: "attendance", ok: attendance !== false, count: attendance === false ? 1 : 0 },
+    {
+      key: "attendance", ok: !unread, count: missing,
+      ...(read[0] && read[0].days_expected ? { days: { read: n(read[0].days_read), expected: n(read[0].days_expected) } } : {}),
+    },
   ];
   for (const c of CHECKS) {
     const who = new Set();

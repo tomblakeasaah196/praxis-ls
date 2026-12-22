@@ -223,7 +223,9 @@ async function listRequirements(client, { includeInactive = false } = {}) {
  * with the screen — and doing it in SQL as well would be a second copy of the
  * matching rule that could drift from the first.
  */
-async function complianceRows(client, requirementId) {
+const SESSION_DAY = (tz) => `COALESCE((t.starts_at AT TIME ZONE ${tz})::date, (t.opened_at AT TIME ZONE ${tz})::date, t.scheduled_on, (t.closed_at AT TIME ZONE ${tz})::date)`;
+
+async function complianceRows(client, requirementId, { timeZone = "UTC" } = {}) {
   const { rows } = await client.query(
     `SELECT e.employee_id, e.full_name, e.department, e.job_title,
             p.attended_on, p.certificate_expires_on, p.certificate_vault_id, p.training_id, p.training_title
@@ -231,7 +233,7 @@ async function complianceRows(client, requirementId) {
        LEFT JOIN LATERAL (
          SELECT DISTINCT ON (a.employee_id)
                 a.employee_id,
-                COALESCE(t.closed_at::date, t.starts_at::date, t.scheduled_on) AS attended_on,
+                ${SESSION_DAY("$2")} AS attended_on,
                 a.certificate_expires_on, a.certificate_vault_id,
                 t.training_id, t.title AS training_title
            FROM training_attendance a
@@ -239,31 +241,96 @@ async function complianceRows(client, requirementId) {
           WHERE a.employee_id = e.employee_id
             AND a.attended = true
             AND t.training_requirement_id = $1
-          ORDER BY a.employee_id, COALESCE(t.closed_at::date, t.starts_at::date, t.scheduled_on) DESC NULLS LAST
+          ORDER BY a.employee_id, ${SESSION_DAY("$2")} DESC NULLS LAST
        ) p ON true
       WHERE e.is_active = true
       ORDER BY e.full_name`,
-    [requirementId],
+    [requirementId, timeZone],
   );
   return rows;
 }
 
-/** Certificates lapsing inside `days` — the expiry watcher's only read. */
-async function expiringCertificates(client, { days = 60 } = {}) {
+/**
+ * Passes lapsing inside `days`, or already lapsed.
+ *
+ * The date is the certificate's when one was issued, else the session's day
+ * plus the requirement's months: the same answer `rules.passExpiry` gives the
+ * compliance card. Only somebody's LATEST pass of a requirement counts, so a
+ * person who took the refresher is not chased for the course it replaced.
+ */
+async function expiringCertificates(client, { days = 60, timeZone = "UTC" } = {}) {
   const { rows } = await client.query(
-    `SELECT a.training_attendance_id, a.employee_id, a.certificate_expires_on, a.certificate_vault_id,
-            e.full_name AS employee_name, e.department, e.job_title,
-            t.title AS training_title, t.training_requirement_id,
-            r.title AS requirement_title, r.warn_days
+    `SELECT * FROM (
+       SELECT DISTINCT ON (a.employee_id, COALESCE(t.training_requirement_id, t.training_id))
+              a.training_attendance_id, a.employee_id, a.certificate_vault_id,
+              COALESCE(a.certificate_expires_on,
+                       (${SESSION_DAY("$2")} + make_interval(months => r.valid_months))::date) AS certificate_expires_on,
+              e.full_name AS employee_name, e.department, e.job_title,
+              t.title AS training_title, t.training_requirement_id,
+              r.title AS requirement_title, r.warn_days
+         FROM training_attendance a
+         JOIN employee e ON e.employee_id = a.employee_id AND e.is_active = true
+         JOIN training t ON t.training_id = a.training_id
+         LEFT JOIN training_requirement r ON r.training_requirement_id = t.training_requirement_id
+        WHERE a.attended = true
+        ORDER BY a.employee_id, COALESCE(t.training_requirement_id, t.training_id), ${SESSION_DAY("$2")} DESC NULLS LAST
+     ) p
+      WHERE p.certificate_expires_on IS NOT NULL
+        AND p.certificate_expires_on <= (CURRENT_DATE + ($1 || ' days')::interval)
+      ORDER BY p.certificate_expires_on ASC`,
+    [String(Math.max(0, Number(days) || 0)), timeZone],
+  );
+  return rows;
+}
+
+/* ── The people on a session, as accounts ───────────────────────────────── */
+
+/** The accounts of these employees. Somebody with no login has none. */
+async function accountsOf(client, employeeIds) {
+  const ids = (employeeIds || []).filter(Boolean);
+  if (!ids.length) return [];
+  const { rows } = await client.query(
+    "SELECT DISTINCT user_id FROM app_user WHERE employee_id = ANY($1::uuid[]) AND status = 'ACTIVE'",
+    [ids],
+  );
+  return rows.map((r) => r.user_id);
+}
+
+/** Everybody on a session who has an account: those booked, and the trainer. */
+async function accountsOn(client, trainingId) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT u.user_id
+       FROM app_user u
+      WHERE u.status = 'ACTIVE'
+        AND u.employee_id IN (
+          SELECT a.employee_id FROM training_attendance a WHERE a.training_id = $1 AND a.employee_id IS NOT NULL
+          UNION
+          SELECT t.facilitator_employee_id FROM training t WHERE t.training_id = $1 AND t.facilitator_employee_id IS NOT NULL)`,
+    [trainingId],
+  );
+  return rows.map((r) => r.user_id);
+}
+
+/** One person's own sessions, the next ones first: what My HR shows them. A
+ *  named list of columns, never the row: the notes and the transcript belong to
+ *  whoever ran it. */
+async function mine(client, employeeId) {
+  if (!employeeId) return [];
+  const { rows } = await listComplete(
+    client,
+    `SELECT a.training_attendance_id, a.attended, a.certificate_expires_on,
+            t.training_id, t.title, t.description, t.status, t.mode, t.location, t.join_url,
+            t.starts_at, t.ends_at, t.opened_at, t.closed_at, t.scheduled_on, t.training_requirement_id,
+            COALESCE(fe.full_name, t.facilitator) AS facilitator_name,
+            r.title AS requirement_title, r.valid_months AS requirement_valid_months, r.warn_days AS requirement_warn_days
        FROM training_attendance a
-       JOIN employee e ON e.employee_id = a.employee_id AND e.is_active = true
        JOIN training t ON t.training_id = a.training_id
        LEFT JOIN training_requirement r ON r.training_requirement_id = t.training_requirement_id
-      WHERE a.certificate_expires_on IS NOT NULL
-        AND a.attended = true
-        AND a.certificate_expires_on <= (CURRENT_DATE + ($1 || ' days')::interval)
-      ORDER BY a.certificate_expires_on ASC`,
-    [String(Math.max(0, Number(days) || 0))],
+       LEFT JOIN employee fe ON fe.employee_id = t.facilitator_employee_id
+      WHERE a.employee_id = $1
+      ORDER BY COALESCE(t.starts_at, t.created_at) DESC`,
+    [employeeId],
+    { label: "My trainings", ceiling: 1000 },
   );
   return rows;
 }
@@ -274,5 +341,5 @@ module.exports = {
   insertAttendee, getAttendee, updateAttendee, deleteAttendee, listAttendees, findAttendee, presenceRows,
   insertNote, listNotes, appendTranscript,
   insertRequirement, getRequirement, updateRequirement, listRequirements,
-  complianceRows, expiringCertificates,
+  complianceRows, expiringCertificates, accountsOf, accountsOn, mine,
 };

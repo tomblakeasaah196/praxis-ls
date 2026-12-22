@@ -35,8 +35,8 @@ jest.mock("../../src/modules/hr/attendance/attendance.repo", () => ({
   update: jest.fn(),
   findById: jest.fn(),
   lastForEmployee: jest.fn(async () => null),
+  schedulesFor: jest.fn(async () => []),
   findByClientRef: jest.fn(async () => null),
-  dayReconciled: jest.fn(async () => false),
   employeeForClock: jest.fn(async () => ({ employee_id: "emp-1", entity_id: null, work_schedule: null })),
   getDevice: jest.fn(async () => null),
   deviceForEmployee: jest.fn(async () => null),
@@ -44,6 +44,8 @@ jest.mock("../../src/modules/hr/attendance/attendance.repo", () => ({
 jest.mock("../../src/modules/hr/attendance/attendance.reconcile", () => ({
   reconcileDate: jest.fn(async () => ({})),
   timezoneOf: jest.fn(async () => "Africa/Douala"),
+  chargesEnabled: jest.fn(async () => true),
+  assertNotOwnDay: jest.fn(async () => undefined),
 }));
 jest.mock("../../src/modules/master/employees/employees.service", () => ({
   assertActive: jest.fn(async () => true),
@@ -60,6 +62,7 @@ jest.mock("../../src/services/geoapify.service", () => ({
 jest.mock("../../src/modules/hr/attendance/attendance.query", () => ({
   upsertAutoQuery: jest.fn(async () => null),
 }));
+jest.mock("../../src/modules/hr/hr_discipline/hr_discipline.exemption", () => ({ exemptAmong: jest.fn(async () => new Map()) }));
 
 const service = require("../../src/modules/hr/attendance/attendance.service");
 
@@ -83,6 +86,39 @@ const client = { query: async () => ({ rows: [] }) };
 beforeEach(() => {
   jest.clearAllMocks();
   settings();
+});
+
+describe("who is asked at the punch (22 Dec 2026)", () => {
+  const { upsertAutoQuery } = require("../../src/modules/hr/attendance/attendance.query");
+  const { exemptAmong } = require("../../src/modules/hr/hr_discipline/hr_discipline.exemption");
+  const RULE = { hr_rule_id: "r1", kind: "LATENESS", effect: "DEDUCT_PCT_DAY", auto_query: true, tiers: [{ after_minutes: 60, deduction_pct: 10 }] };
+  const emp = { employee_id: "emp-1", work_days: [0, 1, 2, 3, 4, 5, 6], expected_start_time: "08:00", grace_minutes: 0, entity_id: null, work_schedule: null };
+  const db = { query: async (sql) => {
+    if (/FROM hr_rule/.test(sql)) return { rows: [RULE] };
+    return { rows: [] };
+  } };
+  /** In at `hhmm` Douala time on a Wednesday, due at 08:00. */
+  const clockInAt = (utc) => {
+    repo.schedulesFor.mockResolvedValue([emp]);
+    repo.create.mockResolvedValue({ attendance_id: "a1", employee_id: "emp-1", clock_in_at: new Date(`2026-08-19T${utc}Z`), location_source: "none" });
+    return service.clockIn(db, { employeeId: "emp-1" });
+  };
+
+  it("asks when the morning will cost something", async () => {
+    await clockInAt("08:30:00"); // 09:30, ninety minutes late
+    expect(upsertAutoQuery).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ employeeId: "emp-1", minutesLate: 90, timeZone: "Africa/Douala" }));
+  });
+
+  it("leaves a morning below every tier to the week", async () => {
+    await clockInAt("07:20:00"); // twenty minutes late
+    expect(upsertAutoQuery).not.toHaveBeenCalled();
+  });
+
+  it("never asks somebody exempt", async () => {
+    exemptAmong.mockResolvedValueOnce(new Map([["emp-1", "HR"]]));
+    await clockInAt("08:30:00");
+    expect(upsertAutoQuery).not.toHaveBeenCalled();
+  });
 });
 
 describe("clockIn", () => {
@@ -332,7 +368,7 @@ describe("reviewPunch (14403)", () => {
   const reconcile = require("../../src/modules/hr/attendance/attendance.reconcile");
   const actor = { user_id: "mgr-1" };
 
-  it("approves a held punch and re-runs a day that was already settled", async () => {
+  it("approves a held punch and brings that one person's day up to date at once", async () => {
     repo.findById.mockResolvedValueOnce({
       attendance_id: "att-1", employee_id: "emp-1", clock_in_at: new Date("2026-10-09T07:10:00Z"),
       review_status: "PENDING", review_reasons: ["off_site"],
@@ -340,10 +376,12 @@ describe("reviewPunch (14403)", () => {
     repo.update.mockImplementation(async (_c, _id, patch) => ({
       attendance_id: "att-1", employee_id: "emp-1", clock_in_at: new Date("2026-10-09T07:10:00Z"), ...patch,
     }));
-    repo.dayReconciled.mockResolvedValueOnce(true);
     const out = await service.reviewPunch(client, { id: "att-1", decision: "APPROVED", actor });
     expect(out.review_status).toBe("APPROVED");
-    expect(reconcile.reconcileDate).toHaveBeenCalledWith(client, { date: "2026-10-09", actor });
+    // Whether or not the day was written yet (TIM-34), and never the whole
+    // company's (TIM-04): everyone still on their way was written Absent.
+    expect(reconcile.reconcileDate).toHaveBeenCalledWith(client, { date: "2026-10-09", actor, employeeIds: ["emp-1"], quiet: true });
+    expect(reconcile.assertNotOwnDay).toHaveBeenCalledWith(client, expect.objectContaining({ employeeId: "emp-1", actor }));
   });
 
   it("will not reject without a reason", async () => {
@@ -461,22 +499,52 @@ describe("undoClockOut and reopen (two-minute undo, then a manager)", () => {
     await expect(service.undoClockOut(client, { actor })).rejects.toMatchObject({ code: "UNDO_EXPIRED", status: 409 });
   });
 
-  it("lets a manager reopen a closed shift, and re-runs a settled day", async () => {
-    const reconcile = require("../../src/modules/hr/attendance/attendance.reconcile");
-    repo.findById.mockResolvedValueOnce({
-      attendance_id: "att-1", employee_id: "emp-1", clock_in_at: new Date("2026-10-14T07:00:00Z"), clock_out_at: new Date("2026-10-14T09:00:00Z"),
-    });
-    repo.update.mockImplementationOnce(async (_c, id, patch) => ({
-      attendance_id: id, employee_id: "emp-1", clock_in_at: new Date("2026-10-14T07:00:00Z"), ...patch,
-    }));
-    repo.dayReconciled.mockResolvedValueOnce(true);
-    await service.reopen(client, { id: "att-1", actor: { user_id: "mgr-1" } });
-    expect(repo.update.mock.calls[0][2].clock_out_at).toBeNull();
-    expect(reconcile.reconcileDate).toHaveBeenCalledWith(client, { date: "2026-10-14", actor: { user_id: "mgr-1" } });
+  const reconcile = require("../../src/modules/hr/attendance/attendance.reconcile");
+  const mgr = { user_id: "mgr-1" };
+  const closed = { attendance_id: "att-1", employee_id: "emp-1", clock_in_at: new Date("2026-10-14T07:00:00Z"), clock_out_at: new Date("2026-10-14T09:00:00Z") };
+  const keep = () => repo.update.mockImplementationOnce(async (_c, id, patch) => ({ ...closed, attendance_id: id, ...patch }));
+
+  it("lets a manager set a shift of today running again, and settles that person's day only", async () => {
+    repo.findById.mockResolvedValueOnce(closed);
+    keep();
+    const now = new Date("2026-10-14T10:00:00Z");
+    await service.reopen(client, { id: "att-1", actor: mgr, now });
+    // `reopened_at` is what stops the automatic clock-out undoing this within
+    // the minute (TIM-05).
+    expect(repo.update.mock.calls[0][2]).toMatchObject({ clock_out_at: null, auto_closed_at: null, reopened_at: now });
+    expect(reconcile.reconcileDate).toHaveBeenCalledTimes(1);
+    expect(reconcile.reconcileDate).toHaveBeenCalledWith(client, { date: "2026-10-14", actor: mgr, employeeIds: ["emp-1"], quiet: true });
+    expect(reconcile.assertNotOwnDay).toHaveBeenCalledWith(client, expect.objectContaining({ employeeId: "emp-1", actor: mgr }));
+  });
+
+  it("asks for the time a shift of an earlier day ended, in words, rather than setting it running", async () => {
+    repo.findById.mockResolvedValueOnce(closed);
+    await expect(service.reopen(client, { id: "att-1", actor: mgr, now: new Date("2026-10-15T08:00:00Z") }))
+      .rejects.toMatchObject({ code: "CLOCK_OUT_TIME_NEEDED", status: 422, message: "This shift was on 14/10/2026. Give the time it ended." });
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it("records the right time in place of a wrong one, even while another shift runs", async () => {
+    repo.findById.mockResolvedValueOnce({ ...closed, auto_closed_at: new Date("2026-10-14T18:00:00Z") });
+    keep();
+    const out = await service.reopen(client, { id: "att-1", clock_out_at: "2026-10-14T17:30:00+01:00", actor: mgr, now: new Date("2026-10-15T08:00:00Z") });
+    expect(out.clock_out_at.toISOString()).toBe("2026-10-14T16:30:00.000Z");
+    expect(repo.update.mock.calls[0][2].auto_closed_at).toBeNull();
+    expect(reconcile.reconcileDate).toHaveBeenCalledWith(client, expect.objectContaining({ date: "2026-10-14", employeeIds: ["emp-1"] }));
+  });
+
+  it.each([
+    ["before the clock-in", "2026-10-14T06:00:00Z", "The shift must end after it began."],
+    ["in the future", "2026-10-15T09:00:00Z", "The shift cannot end in the future."],
+    ["more than a day later", "2026-10-15T07:30:00Z", "A shift cannot last more than 24 hours."],
+  ])("refuses an end time %s", async (_name, clock_out_at, message) => {
+    repo.findById.mockResolvedValueOnce(closed);
+    await expect(service.reopen(client, { id: "att-1", clock_out_at, actor: mgr, now: new Date("2026-10-15T08:00:00Z") }))
+      .rejects.toMatchObject({ code: "VALIDATION_ERROR", details: { clock_out_at: [message] } });
   });
 
   it("will not reopen while another shift is running", async () => {
-    repo.findById.mockResolvedValueOnce({ attendance_id: "att-1", employee_id: "emp-1", clock_out_at: new Date() });
+    repo.findById.mockResolvedValueOnce({ attendance_id: "att-1", employee_id: "emp-1", clock_in_at: new Date(), clock_out_at: new Date() });
     repo.openForEmployee.mockResolvedValueOnce({ attendance_id: "att-2" });
     await expect(service.reopen(client, { id: "att-1", actor })).rejects.toMatchObject({ code: "ALREADY_CLOCKED_IN" });
   });

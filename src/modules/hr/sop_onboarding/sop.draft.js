@@ -76,6 +76,8 @@ function facts(input = {}) {
     // House rules this procedure is the written basis for. Named so the
     // document says what it enforces, which is the whole point of the link.
     rules: Array.isArray(input.rules) ? input.rules.filter(Boolean) : [],
+    // The text in force, on a redraft: it holds the steps nobody retyped.
+    current: String(input.current || "").trim(),
     entity_name: input.entity_name || null,
   };
 }
@@ -103,19 +105,21 @@ function promptMessages(f) {
         "Where the supplied material is thin, write the section as far as it honestly goes and add a line beginning 'To be completed:' naming what the company still needs to decide. That is far more useful than a plausible paragraph nobody agreed.",
         "",
         "Structure, using markdown '##' headings, in this order:",
-        "## Purpose — what this procedure is for, in two or three sentences.",
-        "## Scope — who it binds, in the audience terms given above, and when it applies.",
-        "## Responsibilities — who does what, by ROLE and never by name.",
-        "## Procedure — the numbered steps, in order, each one an instruction somebody can follow.",
-        "## Records — what must be recorded, and where.",
-        "## Compliance — what happens if it is not followed. State only the house rules supplied, verbatim in substance; if none were supplied, say that non-compliance is handled under the company's general disciplinary policy.",
+        "## Purpose: what this procedure is for, in two or three sentences.",
+        "## Scope: who it binds, in the audience terms given above, and when it applies.",
+        "## Responsibilities: who does what, by ROLE and never by name.",
+        "## Procedure: the numbered steps, in order, each one an instruction somebody can follow.",
+        "## Records: what must be recorded, and where.",
+        "## Compliance: what happens if it is not followed. State only the house rules supplied, verbatim in substance; if none were supplied, say that non-compliance is handled under the company's general disciplinary policy.",
         "",
-        "Plain British English, present tense, addressed to the person performing the work. Short sentences. No preamble, no closing remarks, no note about being an AI. Return markdown only.",
+        "Plain British English, present tense, addressed to the person performing the work. Short sentences. Never use a dash between clauses. No preamble, no closing remarks, no note about being an AI. Return markdown only. A heading is the word alone, as in '## Purpose'.",
+        "",
+        "When the text in force today is given, keep every step, rule and figure in it unless the new material changes it. Improve how it is written, not what it says.",
       ].join("\n"),
     },
     {
       role: "user",
-      content: `${bits}\n\nPurpose, in the company's own words:\n${f.purpose || "(not stated)"}\n\nSteps the company has given:\n${f.steps.length ? f.steps.map((s, i) => `${i + 1}. ${s}`).join("\n") : "(none given)"}`,
+      content: `${bits}\n\nPurpose, in the company's own words:\n${f.purpose || "(not stated)"}\n\nSteps the company has given:\n${f.steps.length ? f.steps.map((s, i) => `${i + 1}. ${s}`).join("\n") : "(none given)"}${f.current ? `\n\nThe text in force today:\n${f.current.slice(0, 30000)}` : ""}`,
     },
   ];
 }
@@ -149,7 +153,7 @@ function templateDraft(f) {
     ``,
     `## Scope`,
     `This procedure applies to ${AUDIENCE[f.scope]}${f.department ? ` (${f.department})` : ""}.`,
-    f.effective_on ? `It takes effect on ${f.effective_on}.` : "",
+    f.effective_on ? `It takes effect on ${String(f.effective_on).slice(0, 10).split("-").reverse().join("/")}.` : "",
     ``,
     `## Responsibilities`,
     f.owner_role ? `${f.owner_role} owns this procedure and is responsible for keeping it current.` : "To be completed: name the role that owns this procedure.",

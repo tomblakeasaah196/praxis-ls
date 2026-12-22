@@ -1054,6 +1054,19 @@ async function settleAccounts(client, lines) {
 }
 
 /**
+ * The day the books start, when this payment is dated before it and its source
+ * may be recorded without an entry; else null. Posting it in the first open
+ * month instead would settle a debt that month never held.
+ */
+async function beforeBooks(client, { cr, entityId, date }) {
+  const src = cr.source_kind && sources.SOURCES[cr.source_kind];
+  if (!src || !src.beforeBooks || cr.is_cash_advance || !entityId) return null;
+  const start = await journalEntry.booksStart(client, entityId);
+  const day = date || new Date().toISOString().slice(0, 10);
+  return start && day < start ? { books_start: start } : null;
+}
+
+/**
  * Disburse an APPROVED request, in full or in instalments (10719), from the
  * account Finance picks (TRX-01, TRX-32), inside the caller's transaction.
  *
@@ -1099,7 +1112,12 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
 
   const acct = await payingAccount(client, treasuryAccountId || cr.treasury_account_id);
   const payXaf = round2(pay * Number(cr.exchange_rate_to_xaf || 1));
-  if (!afterTheFact && payXaf > acct.balance + 0.005) {
+  // A payroll or an advance paid before the company's books start has no month
+  // to be posted in: it is recorded without an entry, like the payroll itself
+  // (PAY-08). The account's balance starts with the books, so it is not
+  // weighed either.
+  const unposted = await beforeBooks(client, { cr, entityId: entityId || acct.entity_id, date: entryDate });
+  if (!afterTheFact && !unposted && payXaf > acct.balance + 0.005) {
     throw new AppError(
       "INSUFFICIENT_FUNDS",
       `${acct.label} holds ${acct.balance}. It cannot pay ${payXaf}. Pick another account, or move money into this one first.`,
@@ -1135,7 +1153,7 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
     });
     const shareOf = apportionSettlement(lines, pay);
     shares = lines.map((line, i) => ({ line, amount: round2(shareOf[i] || 0) }));
-    ({ entry } = await journalEntry.buildAndInsert(client, {
+    if (!unposted) ({ entry } = await journalEntry.buildAndInsert(client, {
       // The treasury journal, as the régie issue uses (finance.regie.journals).
       journalCode: (await regie.policy(client)).journals.issue, entityId: postingEntity, entryDate: date,
       description: (cr.beneficiary ? "Paid to " + cr.beneficiary : "Payment") + " (" + (cr.doc_number || "payment request") + ")",
@@ -1223,7 +1241,7 @@ async function disburseWithin(client, { id, amount = null, entityId = null, entr
     : null;
   return {
     cash_request: updated, regie_advance_id: regieAdvanceId, payment, entry_id: entry ? entry.entry_id : null,
-    outstanding: round2(requested - paidNow), paying_account: { treasury_account_id: acct.treasury_account_id, label: acct.label, balance_after: after }, warning,
+    outstanding: round2(requested - paidNow), not_posted: unposted, paying_account: { treasury_account_id: acct.treasury_account_id, label: acct.label, balance_after: after }, warning,
   };
 }
 
@@ -1656,7 +1674,7 @@ async function acknowledgeReceipt(client, { id, paymentId, ackKind = "IN_APP", r
  * line carries the account a direct payment settles (§2.2), so the
  * disbursement needs nobody to choose an account but the paying one.
  */
-async function requestPayment(client, { sourceKind, sourceId, amount = null, principalPart = null, interestPart = null, actor = {} }) {
+async function requestPayment(client, { sourceKind, sourceId, amount = null, principalPart = null, interestPart = null, actor = {}, inTransaction = false }) {
   const kind = rules.assertSourceKind(sourceKind);
   const src = sources.sourceFor(kind);
   if (!sourceId) throw new AppError("SOURCE_REQUIRED", "Say which record the payment is for", 422);
@@ -1677,16 +1695,18 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
     if (!(total > 0) || total > left + 0.005) {
       throw new AppError("OVER_REQUESTED", `Only ${left} of ${d.label} is left to request`, 422, { left });
     }
-    lines = d.lines.map((l, i) => ({ ...l, budget_amount: i === 0 ? total : 0 })).filter((l) => l.budget_amount > 0);
+    lines = sharedOut(d.lines, { already: round2(Number(d.paid_outside || 0) + asked.asked), total });
   }
 
-  await client.query("BEGIN");
+  // `inTransaction`: the caller's own decision raises the request, and the two
+  // stand or fall together (an approved salary advance, PAY-06).
+  if (!inTransaction) await client.query("BEGIN");
   try {
     if (asked.draft_id) {
       // A draft already raised for this source and never submitted: submit it
       // rather than raise a second.
       await transition(client, { id: asked.draft_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
-      await client.query("COMMIT");
+      if (!inTransaction) await client.query("COMMIT");
       return get(client, asked.draft_id);
     }
     const cr = await createDraft(client, {
@@ -1702,9 +1722,79 @@ async function requestPayment(client, { sourceKind, sourceId, amount = null, pri
       actor, inTransaction: true,
     });
     await transition(client, { id: cr.cash_request_id, to: "SUBMITTED", entityId: d.entity_id, actor, inTransaction: true });
-    await client.query("COMMIT");
+    if (!inTransaction) await client.query("COMMIT");
     return get(client, cr.cash_request_id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  } catch (err) { if (!inTransaction) await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * The request's lines. A source with one line is asked for as a whole; one that
+ * splits what it owes (a payroll: net pay, a court attachment, union dues) gives
+ * each part its own line, in order, less what was asked for before.
+ */
+function sharedOut(parts, { already = 0, total }) {
+  if (!parts.some((l) => l.amount !== undefined)) {
+    return parts.map((l, i) => ({ ...l, budget_amount: i === 0 ? total : 0 })).filter((l) => l.budget_amount > 0);
+  }
+  let skip = already;
+  let left = total;
+  const out = [];
+  for (const l of parts) {
+    const gone = Math.min(skip, Number(l.amount));
+    skip = round2(skip - gone);
+    const take = round2(Math.min(left, Number(l.amount) - gone));
+    if (!(take > 0)) continue;
+    left = round2(left - take);
+    out.push({ ...l, budget_amount: take });
+  }
+  return out;
+}
+
+/**
+ * Where a source stands with its payment (PAY-09): what it owes, what was asked
+ * for, what was paid, and every live request, newest first. The screen that
+ * raised the request says so, links it, and stops offering another.
+ */
+async function stateForSource(client, { sourceKind, sourceId }) {
+  const kind = rules.assertSourceKind(sourceKind);
+  const src = sources.sourceFor(kind);
+  const requests = await repo.requestsForSource(client, kind, sourceId);
+  const asked = await repo.askedForSource(client, kind, sourceId);
+  const d = await src.describe(client, sourceId, { asked });
+  // A source paid before requests existed calls itself paid in full; one paid
+  // by its requests must not count that twice.
+  const outside = asked.paid > 0 ? 0 : Number(d.paid_outside || 0);
+  return {
+    total: round2(d.total),
+    asked: round2(asked.asked + outside),
+    paid: round2(asked.paid + outside),
+    left: Math.max(0, round2(Number(d.total) - asked.asked - outside)),
+    requests,
+  };
+}
+
+/**
+ * The source no longer owes this (a payroll cancelled, a deduction recorded by
+ * mistake): its requests that paid nothing are rejected with the reason, and
+ * their approvals close. Refused as soon as any of it was paid, because the
+ * money is gone and the source must say so instead. Inside the caller's
+ * transaction.
+ */
+async function withdrawForSource(client, { sourceKind, sourceId, reason, actor = {} }) {
+  const kind = rules.assertSourceKind(sourceKind);
+  const requests = await repo.requestsForSource(client, kind, sourceId);
+  const paid = requests.find((r) => Number(r.disbursed_amount) > 0);
+  if (paid) {
+    throw new AppError("ALREADY_PAID", `Payment request ${paid.doc_number || ""} has already paid ${Number(paid.disbursed_amount).toLocaleString("fr-FR")}. This can no longer be cancelled.`.replace("  ", " "), 409, { cash_request_id: paid.cash_request_id });
+  }
+  for (const r of requests) {
+    await decisions.cancel(client, ref(r.cash_request_id), reason);
+    // A draft was never sent to anybody; it goes the same way, by the same door.
+    if (r.status === "DRAFT") await transition(client, { id: r.cash_request_id, to: "SUBMITTED", actor, inTransaction: true });
+    if (r.status === "DRAFT") await decisions.cancel(client, ref(r.cash_request_id), reason);
+    await transition(client, { id: r.cash_request_id, to: "REJECTED", reason, actor, viaChain: true, inTransaction: true });
+  }
+  return requests.length;
 }
 
 /**
@@ -1923,7 +2013,7 @@ module.exports = {
   createDraft, updateDraft, transition, disburse, disburseWithin, justify, importCostingLines,
   submitJustification, confirmJustification, returnJustification, attachReceipt, assertLinesOnCosting,
   closeBalance, acknowledgeReceipt, get, list, kpis,
-  requestPayment, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
+  requestPayment, stateForSource, withdrawForSource, recordAfterTheFact, recordLoss, setCashAdvance, payingAccounts,
   /*
    * Exported for the unit tests, not for callers — every writer of lines
    * already goes through `replaceLines`, which applies it.
@@ -1935,6 +2025,7 @@ module.exports = {
    * the only thing that catches that, and it needs the function.
    */
   applyCatalogueObligations,
+  sharedOut,
   /* Exported for the unit tests: the rate a request is stamped with. */
   resolveMoney,
 };

@@ -24,6 +24,7 @@ const { asLang } = require("../../mail/signature/language");
 // same function, so the designer and the printer cannot disagree.
 const letterhead = require("../../master/entity-letterhead.service");
 const letterheadBlocks = require("../../../services/documents/templates/letterhead-blocks");
+const plainMd = require("../../hr/hr_contract/library/markdown");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -1830,7 +1831,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         version: d.version_no,
         effective_on: d.effective_on,
         review_on: d.review_on,
-        sections: contractArticles(d.body_md),
+        sections: contractArticles(d.body_md).map((a) => ({ ...a, html: plainMd.toHtml(plainMd.spaced(a.body)) })),
         currency: null,
       },
     };
@@ -2373,6 +2374,14 @@ async function reportFile(client, { layout, format, fonts = {} }) {
 async function send(client, { docType, entityId, recordId, to, subject, actor = {}, origin = null, language = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
+  // A payslip whose run is not validated can still change, and was emailed to
+  // anybody all the same (PAY-42).
+  if (docType === "PAYSLIP" && recordId) {
+    const rec = await loadRecord(client, docType, recordId);
+    if (rec && rec.data && rec.data.draft) {
+      throw new AppError("PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet.", 422);
+    }
+  }
   const recipient = to || (await resolveRecipient(client, docType, recordId));
   if (!recipient) throw new AppError("NO_RECIPIENT", "recipient email 'to' is required", 422);
   const { html } = await preview(client, { docType, entityId, recordId, origin, language });

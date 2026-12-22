@@ -440,6 +440,28 @@ async function assertNotMaker(client, task, actor, { ceoOverride = false } = {})
   });
 }
 
+/** Records about one person: that person is not the one who decides them. */
+const SUBJECT_SQL = {
+  leave_allowance: "SELECT employee_id FROM leave_request WHERE leave_request_id = $1",
+};
+
+/**
+ * Nobody decides their own leave, whoever typed it in. `assertNotMaker` reads
+ * who RAISED the record, so leave HR filed for a colleague in HR could be
+ * approved by that colleague (TIM-15's rule, applied to the chain). The CEO
+ * passes, as everywhere.
+ */
+async function assertNotOwnRequest(client, task, actor) {
+  if (actor.is_ceo === true || !actor.employee_id) return;
+  const [type, id] = String(task.entity_ref || "").split(":");
+  const sql = SUBJECT_SQL[type];
+  if (!sql || !id) return;
+  const { rows } = await client.query(sql, [id]);
+  if (rows[0] && rows[0].employee_id && String(rows[0].employee_id) === String(actor.employee_id)) {
+    throw new AppError("SELF_APPROVAL", "This is your own leave, so someone else must decide it.", 403);
+  }
+}
+
 /** The Audit Log line for one decision: approval.approved, .validated, .rejected or .skipped. */
 async function logDecision(client, { task, status, actor, note, override }) {
   const { audit } = require("../../shared/events/emit");
@@ -516,6 +538,7 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
   }
 
   assertEligible(task, actor);
+  await assertNotOwnRequest(client, task, actor);
   const { override } = await assertNotMaker(client, task, actor, { ceoOverride });
 
   await client.query(

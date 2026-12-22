@@ -26,10 +26,14 @@
  *   three other requests can be approved in between. This is the check that did
  *   not exist at all.
  *
- *   NOWHERE, for a type with `allow_negative`. Advancing next year's leave is a
- *   real decision an employer is allowed to make; what it must not be is an
+ *   NOWHERE, for a type with `allow_negative`. Going into debt is a real
+ *   decision an employer is allowed to make; what it must not be is an
  *   accident, so it is a property of the leave type rather than an override on
  *   the button.
+ *
+ * Leave that starts in a year that has not begun is measured against what the
+ * person will have earned by that date (`standing`, TIM-17), so January's leave
+ * can be approved in December.
  *
  * Salary advances and missions are NOT leave: they have no type, consume no
  * entitlement and skip all of it. They share this table because they share the
@@ -38,11 +42,15 @@
 "use strict";
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
-const { getSetting } = require("../../../shared/config/settings");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const { resettleDays } = require("../attendance/attendance.resettle");
 const repo = require("./leave_allowance.repo");
 const events = require("./leave_allowance.events");
 const rules = require("./leave.rules");
+const leaveCalendar = require("./leave.calendar");
+const leaveApproval = require("./leave-approval");
+const { unpaidDaysInPeriod } = require("./leave.pay");
 const employeeService = require("../../master/employees/employees.service");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { makerCheck } = require("../../../services/workflow/maker-checker");
@@ -57,24 +65,24 @@ const yearOf = (isoDate) => {
   return p ? p.y : new Date().getUTCFullYear();
 };
 
-/** Which days the tenant does not work. `hr.weekend_days` is a list of JS day
- *  numbers — [0,6] by default; a six-day week is [0]. */
-async function weekendDays(client) {
-  const v = await getSetting(client, "hr", "weekend_days", null);
-  const list = Array.isArray(v) ? v : v && Array.isArray(v.days) ? v.days : null;
-  if (!list) return rules.DEFAULT_WEEKEND;
-  const clean = list.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
-  // An empty or nonsense setting must not silently mean "every day is a working
-  // day" — that would over-count every request by two days a week.
-  return clean.length ? clean : rules.DEFAULT_WEEKEND;
-}
+const round = (n) => Math.round(n * 100) / 100;
 
-/** The calendar the day count is measured against, read once per operation. */
-async function calendar(client) {
-  return { weekendDays: await weekendDays(client), holidays: await repo.listHolidays(client) };
-}
+/**
+ * What a request may say. Anything else a caller sends (a status, a day count,
+ * who decided it) is dropped here, whichever door it came through: the route,
+ * the employee's own route or Praxis AI. Before, `status: "APPROVED"` in the
+ * body was stored as sent, which approved leave with nobody approving it and
+ * nothing taken off the balance (TIM-02).
+ */
+const REQUEST_FIELDS = [
+  "employee_id", "kind", "leave_type_id", "starts_on", "ends_on",
+  "half_day_start", "half_day_end", "reason", "document_vault_id", "amount",
+];
+const requestOnly = (data = {}) =>
+  Object.fromEntries(REQUEST_FIELDS.filter((k) => data[k] !== undefined).map((k) => [k, data[k]]));
 
 const isLeave = (kind) => (kind || "leave") === "leave";
+const isMission = (kind) => kind === "mission";
 
 /** What the clash is, in words: "a requested request" said nothing. */
 const CLASH_STATE = { REQUESTED: "requested", APPROVED: "approved", TAKEN: "taken" };
@@ -89,34 +97,64 @@ function overlapMessage(clash) {
   return `Overlaps leave already ${state} from ${rules.dayFirst(clash.starts_on)} to ${rules.dayFirst(clash.ends_on)}.`;
 }
 
-/**
- * Price a request: how many days it consumes, refusing rather than guessing.
- * Returns the day count; throws with the offending field named.
- */
-async function priceRequest(client, data, type) {
-  const { weekendDays: wd, holidays } = await calendar(client);
-  const days = rules.countDays({
+/** The days a request consumes for this person, one by one, or null for dates
+ *  that make no span. Their own week and the Working Calendar decide (TIM-08). */
+async function portionsFor(client, data, type, employee) {
+  return rules.dayPortions({
     starts_on: data.starts_on,
     ends_on: data.ends_on,
     counts_working_days: type ? type.counts_working_days : true,
     half_day_start: data.half_day_start,
     half_day_end: data.half_day_end,
-    weekendDays: wd,
-    holidays,
+    isWorking: await leaveCalendar.workingDayOf(client, employee),
   });
-  if (days === null) {
+}
+
+/** The two ways a pair of dates can be wrong, with the field named. */
+function assertSpan(portions) {
+  if (portions === null) {
     throw new AppError("VALIDATION_ERROR", "Check the dates on this request", 422, {
       ends_on: ["The end date must be on or after the start date."],
     });
   }
-  if (days === 0) {
-    // Every day in the span is a weekend or a public holiday. Approving it
-    // would charge nothing and mean nothing, and it is nearly always a typo.
+  if (!portions.length) {
+    // Every day in the span is a day off. Approving it would charge nothing and
+    // mean nothing, and it is nearly always a typo.
     throw new AppError("VALIDATION_ERROR", "That span contains no working days", 422, {
-      starts_on: ["Every day in that span is a weekend or a public holiday. Check the dates."],
+      starts_on: [NO_WORKING_DAYS],
     });
   }
-  return days;
+}
+const NO_WORKING_DAYS = "Every day in that span is a day off or a public holiday. Check the dates.";
+
+/**
+ * Price a request: how many days it consumes, refusing rather than guessing.
+ * Returns the day count; throws with the offending field named.
+ */
+async function priceRequest(client, data, type, employee) {
+  const portions = await portionsFor(client, data, type, employee);
+  assertSpan(portions);
+  return rules.sumDays(portions);
+}
+
+/** Dates that clash with leave or a mission already booked for this person. */
+async function assertNoClash(client, data, { exceptId = null } = {}) {
+  const existing = await repo.overlappingRequests(client, { employeeId: data.employee_id, ...(exceptId ? { exceptId } : {}) });
+  const clash = existing.find((r) => rules.overlaps(r, data));
+  if (clash) {
+    throw new AppError("LEAVE_OVERLAP", "This overlaps leave already booked for that person", 409, {
+      starts_on: [overlapMessage(clash)],
+    });
+  }
+}
+
+/** Maternity is a mother's and paternity a father's. The form hides what does
+ *  not apply; the server holds the rule too (TIM-37). */
+function assertApplies(type, employee) {
+  if (!employee || rules.appliesTo(type, employee.gender)) return;
+  throw new AppError("VALIDATION_ERROR", `${type.name} does not apply to this person`, 422, {
+    leave_type_id: [`${type.name} does not apply to this person. Choose another type.`],
+  });
 }
 
 /** The balance for one employee/type/year, folded from the ledger. */
@@ -126,6 +164,45 @@ async function balance(client, { employeeId, leaveTypeId, year }) {
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** Today on the company's own clock: what "already taken" is measured from. */
+async function localToday(client) {
+  const reconcile = require("../attendance/attendance.reconcile");
+  const { localDate } = require("../attendance/attendance.rules");
+  return localDate(new Date(), await reconcile.timezoneOf(client));
+}
+
+/**
+ * What a person has for this type of leave in the year the leave falls in, on
+ * the day it starts. One function, so the form's "7 left", the Leave list's
+ * balance and the check at approval can never be three different numbers.
+ *
+ * `limited: false` for a type with no set number of days (unpaid leave): there
+ * is nothing to run out of, so there is no balance to show (TIM-43).
+ * `projected: true` for a year that has not begun: `accrued` is what will have
+ * been earned by `by` (rules.projectBalance).
+ */
+async function standing(client, { employee, type, by }) {
+  const day = rules.isoOf(by) || todayIso();
+  const year = Number(day.slice(0, 4));
+  const thisYear = Number(todayIso().slice(0, 4));
+  if (rules.grantKind(type) === "none") return { limited: false, year, projected: false, ...rules.balanceFrom([]) };
+  const read = (y) => repo.ledgerFor(client, { employeeId: employee.employee_id, leaveTypeId: type.leave_type_id, year: y });
+  const entries = await read(year);
+  if (year <= thisYear) return { limited: true, year, projected: false, ...rules.balanceFrom(entries) };
+  const override = await repo.findOverride(client, { employeeId: employee.employee_id, leaveTypeId: type.leave_type_id });
+  const carries = Number(type.max_carryover_days) > 0 && year === thisYear + 1;
+  const now = carries ? rules.balanceFrom(await read(thisYear)) : null;
+  return {
+    limited: true,
+    year,
+    projected: true,
+    ...rules.projectBalance({
+      type, override, hired_on: employee.hired_on, entries, year, by: day,
+      thisYear: now ? { year: thisYear, balance: now.balance } : null,
+    }),
+  };
+}
 
 /**
  * Annual leave waits for the first year of service (Labour Code art. 92;
@@ -183,9 +260,14 @@ module.exports = {
 
   /* ── Catalogues ─────────────────────────────────────────────────────────── */
 
-  /** One page of the caller's own requests with the total (My HR, Leave). */
-  minePage: (client, employeeId, q = {}) =>
-    employeeId ? repo.pageFor(client, employeeId, q) : Promise.resolve({ rows: [], total: 0 }),
+  /** One page of the caller's own requests with the total (My HR, Leave), each
+   *  waiting one saying whose turn it is. */
+  async minePage(client, employeeId, q = {}, viewer = {}) {
+    if (!employeeId) return { rows: [], total: 0 };
+    const out = await repo.pageFor(client, employeeId, q);
+    await leaveApproval.attach(client, out.rows, viewer);
+    return out;
+  },
 
   listTypes: (client, q = {}) => repo.listTypes(client, { includeInactive: q.include_inactive === "true" }),
   listHolidays: (client, q = {}) => repo.listHolidays(client, { includeInactive: q.include_inactive === "true" }),
@@ -283,6 +365,9 @@ module.exports = {
     return types.map((t) => {
       const mine = entries.filter((e) => e.leave_type_id === t.leave_type_id);
       return {
+        // False for a type with no set number of days (unpaid): "0 days left"
+        // in red is not a fact about it (TIM-43).
+        limited: rules.grantKind(t) !== "none",
         leave_type_id: t.leave_type_id,
         code: t.code,
         name: t.name,
@@ -371,7 +456,8 @@ module.exports = {
     return this.create(client, { data: { ...data, employee_id: actor.employee_id }, actor });
   },
 
-  async create(client, { data, actor = {} }) {
+  async create(client, { data: sent, actor = {} }) {
+    const data = { ...requestOnly(sent), status: "REQUESTED" };
     if (!data.employee_id) {
       // Was optional in the validator, which allowed a request attached to
       // nobody — unapprovable, uncountable, and invisible in My HR.
@@ -380,7 +466,7 @@ module.exports = {
       });
     }
     await employeeService.assertActive(client, data.employee_id);
-
+    if (isMission(data.kind)) return createMission(client, { data, actor });
     if (!isLeave(data.kind)) return base.create(client, { data, actor });
 
     const type = data.leave_type_id
@@ -392,6 +478,8 @@ module.exports = {
         leave_type_id: ["Choose an active leave type."],
       });
     }
+    const employee = await repo.employeeFacts(client, data.employee_id);
+    assertApplies(type, employee);
     if (type.requires_document && !data.document_vault_id) {
       throw new AppError("VALIDATION_ERROR", `${type.name} needs supporting evidence`, 422, {
         document_vault_id: [`Attach the document ${type.name.toLowerCase()} requires.`],
@@ -400,99 +488,193 @@ module.exports = {
     if (data.document_vault_id) await assertEmployeeDocument(client, data.document_vault_id, data.employee_id);
     await assertServiceYear(client, type, data.employee_id, data.starts_on);
 
-    const days = await priceRequest(client, data, type);
+    const days = await priceRequest(client, data, type, employee);
 
     // Booked twice over the same dates is the commonest data error here, and it
     // double-charges the balance. Checked against live requests only — a
     // rejected or cancelled one occupies no calendar.
-    const existing = await repo.overlappingRequests(client, { employeeId: data.employee_id });
-    const clash = existing.find((r) => rules.overlaps(r, data));
-    if (clash) {
-      throw new AppError("LEAVE_OVERLAP", "This overlaps leave already booked for that person", 409, {
-        starts_on: [overlapMessage(clash)],
-      });
-    }
+    await assertNoClash(client, data);
 
     const row = await base.create(client, {
       data: { ...data, leave_type_id: type.leave_type_id, days },
       actor,
     });
-    // B-07: HR hears at once, by name and dates, including the HR people the
-    // approval chain does not name (leave-request-notify.js).
-    // On the Approvals list and in Awaiting Me even with no chain bound to leave:
-    // HR's direct decision is still a decision somebody is waiting on. A chain
-    // that opened its own task keeps it (open() finds it). HR is told by tellHr.
-    await decisions.open(client, {
-      entityRef: ref(row.leave_request_id), moduleKey: events.MODULE,
-      label: row.kind === "mission" ? "Mission request" : row.kind === "salary_advance" ? "Salary advance request" : "Leave request",
-      requestedBy: actor.user_id || null, notify: false,
-    });
-    await tellHr(client, { row, typeName: type.name, actor });
+    await announce(client, { row, typeName: type.name, actor });
     return row;
   },
 
+  /**
+   * What a request WOULD cost, before it is sent (TIM-42): the days it uses,
+   * the year they come from, and what is left after. Says what is wrong with
+   * the dates in the same words the refusal would use, and never throws for
+   * them: the person is still typing.
+   */
+  async quote(client, { data }) {
+    const employee = data.employee_id ? await repo.employeeFacts(client, data.employee_id) : null;
+    if (!employee) throw new AppError("NOT_FOUND", "Employee not found", 404);
+    const type = data.leave_type_id
+      ? await repo.findType(client, data.leave_type_id)
+      : await repo.findTypeByCode(client, "ANNUAL");
+    if (!type) throw new AppError("NOT_FOUND", "Leave type not found", 404);
+
+    const portions = await portionsFor(client, data, type, employee);
+    const days = portions === null ? null : rules.sumDays(portions);
+    const has = await standing(client, { employee, type, by: data.starts_on });
+    let problem = null;
+    if (days === 0) problem = NO_WORKING_DAYS;
+    else if (days !== null) {
+      const existing = await repo.overlappingRequests(client, { employeeId: employee.employee_id });
+      const clash = existing.find((r) => rules.overlaps(r, data));
+      if (clash) problem = overlapMessage(clash);
+    }
+    return {
+      days,
+      year: has.year,
+      is_paid: type.is_paid,
+      limited: has.limited,
+      allow_negative: type.allow_negative,
+      projected: has.projected,
+      // Leave that starts in a year to come is measured on the day it starts.
+      by: has.projected ? rules.isoOf(data.starts_on) : null,
+      available: has.limited ? has.balance : null,
+      left: has.limited && days !== null ? round(has.balance - days) : null,
+      earned: round(has.accrued + has.carried),
+      taken: has.taken,
+      returned: has.returned,
+      opening: has.opening,
+      adjustments: has.adjustments,
+      available_from: String(type.code).toUpperCase() === "ANNUAL" ? rules.firstAnniversary(employee.hired_on) : null,
+      problem,
+    };
+  },
+
   /** Re-price when the dates, the half days or the type move. */
-  async update(client, { id, patch, actor = {} }) {
+  async update(client, { id, patch: sent, actor = {} }) {
+    const patch = requestOnly(sent);
     const before = await repo.findById(client, id);
     if (!before) return null;
     if (before.status !== "REQUESTED") {
       throw new AppError("INVALID_TRANSITION", `A ${before.status.toLowerCase()} request can no longer be edited`, 422);
     }
-    if (!isLeave(patch.kind ?? before.kind)) return base.update(client, { id, patch, actor });
-
+    const kind = patch.kind ?? before.kind;
     const merged = { ...before, ...patch };
-    const type = await repo.findType(client, merged.leave_type_id);
-    await assertServiceYear(client, type, merged.employee_id, merged.starts_on);
-    const days = await priceRequest(client, merged, type);
-
-    const existing = await repo.overlappingRequests(client, { employeeId: merged.employee_id, exceptId: id });
-    const clash = existing.find((r) => rules.overlaps(r, merged));
-    if (clash) {
-      throw new AppError("LEAVE_OVERLAP", "This overlaps leave already booked for that person", 409, {
-        starts_on: [overlapMessage(clash)],
-      });
+    if (isMission(kind)) {
+      assertMissionDates(merged);
+      await assertNoClash(client, merged, { exceptId: id });
     }
+    if (!isLeave(kind)) return base.update(client, { id, patch, actor });
+
+    const type = await repo.findType(client, merged.leave_type_id);
+    const employee = await repo.employeeFacts(client, merged.employee_id);
+    assertApplies(type, employee);
+    await assertServiceYear(client, type, merged.employee_id, merged.starts_on);
+    const days = await priceRequest(client, merged, type, employee);
+    await assertNoClash(client, merged, { exceptId: id });
     return base.update(client, { id, patch: { ...patch, days }, actor });
+  },
+
+  /* ── Reading one request, and whose turn it is ──────────────────────────── */
+
+  /**
+   * HR's list, with what each decision needs beside it: what the person has in
+   * the year of the leave, and which step is waiting on whom (TIM-01, TIM-18).
+   */
+  async deskList(client, q = {}, viewer = {}) {
+    const rows = await base.list(client, q);
+    await leaveApproval.attach(client, rows, viewer);
+    await attachStanding(client, rows);
+    return rows;
+  },
+
+  /** One request in full, for HR on the Leave screen. */
+  async detail(client, { id, viewer = {} }) {
+    const row = await repo.findDetail(client, id);
+    if (!row) return null;
+    await leaveApproval.attach(client, [row], viewer);
+    await attachStanding(client, [row]);
+    return row;
+  },
+
+  /**
+   * One request in full, for whoever its waiting step is on (TIM-18). A line
+   * manager holds no Leave right, so Approvals could show them a name and two
+   * dates and nothing to decide on. The approval itself is the permission: the
+   * step names them, or their role, and `can_act` says so.
+   */
+  async forApprover(client, { taskId, viewer = {}, canView = false }) {
+    const leaveId = await repo.leaveIdForTask(client, taskId);
+    if (!leaveId) throw new AppError("NOT_FOUND", "Leave request not found", 404);
+    const row = await this.detail(client, { id: leaveId, viewer });
+    if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);
+    const theirs = row.approval && String(row.approval.approval_task_id) === String(taskId) && row.approval.can_act;
+    if (!theirs && !canView && viewer.is_ceo !== true) {
+      throw new AppError("PERMISSION_DENIED", "This request is waiting on someone else.", 403);
+    }
+    return row;
+  },
+
+  /** The document a request carries, once the caller may read the request. */
+  async documentOf(client, row) {
+    if (!row || !row.document_vault_id) throw new AppError("NOT_FOUND", "No document on this request", 404);
+    const vault = require("../../vault/document_vault/document_vault.service");
+    return vault.fetchBytes(client, row.document_vault_id);
   },
 
   /**
    * Approve or reject. Approving LEAVE charges the ledger — this is the moment
    * entitlement is actually consumed, and the balance is re-checked here rather
    * than trusted from request time.
+   *
+   * One transaction, with the request locked: two people pressing Approve in
+   * the same second used to read it as waiting twice and take the days twice
+   * (TIM-36).
    */
-  async decide(client, { id, status, actor, viaChain = false }) {
-    const before = await repo.findById(client, id);
-    if (!before) return null;
-    // Deciding directly while a chain is live would skip it (W4). Checked before
-    // the status guard below so the message names the real reason.
-    await assertNoPendingChain(client, ref(id), { viaChain, what: "leave request" });
-    if (before.status !== "REQUESTED") {
-      // Idempotent: if an approval chain already moved it, don't error.
-      if (before.status === status) return before;
-      throw new AppError("INVALID_TRANSITION", `Request already ${before.status}`, 422);
-    }
-    // Maker-checker on HR's direct decision (tracker APR-04). A chain applies
-    // the rule in the engine; deciding directly used to skip it, so HR could
-    // approve leave they raised, or their own. The CEO may, and it is logged.
-    if (!viaChain) await assertNotOwnLeave(client, before, actor);
+  async decide(client, { id, status, note = null, actor = {}, viaChain = false }) {
+    return atomically(client, async () => {
+      await repo.lockRequest(client, id);
+      const before = await repo.findById(client, id);
+      if (!before) return null;
+      // Deciding directly while a chain is live would skip it (W4). Checked before
+      // the status guard below so the message names the real reason.
+      await assertNoPendingChain(client, ref(id), { viaChain, what: "leave request" });
+      if (before.status !== "REQUESTED") {
+        // Idempotent: if an approval chain already moved it, don't error.
+        if (before.status === status) return before;
+        throw new AppError("INVALID_TRANSITION", `Request already ${before.status}`, 422);
+      }
+      // Maker-checker on HR's direct decision (tracker APR-04). A chain applies
+      // the rule in the engine; deciding directly used to skip it, so HR could
+      // approve leave they raised, or their own. The CEO may, and it is logged.
+      if (!viaChain) await assertNotOwnLeave(client, before, actor);
 
-    if (status === "APPROVED" && isLeave(before.kind) && before.leave_type_id) {
-      await chargeEntitlement(client, before, actor);
-    }
+      // A refusal says why, here as in Approvals (TIM-26): the employee reads it
+      // in My HR to know what to change. The chain has asked for it already, and
+      // its answer is on the step that refused.
+      let why = String(note || "").trim();
+      if (viaChain && status === "REJECTED" && !why) why = await repo.refusalNote(client, ref(id));
 
-    const row = await repo.update(client, id, {
-      status,
-      // See `adjust` above — decided_by REFERENCES app_user, which is a live
-      // table, and this row may be written in sandbox.
-      decided_by: await resolveActorId(client, actor.user_id),
-      decided_at: new Date().toISOString(),
+      if (status === "APPROVED" && isLeave(before.kind) && before.leave_type_id) {
+        await chargeEntitlement(client, before, actor);
+      }
+
+      const row = await repo.update(client, id, {
+        status,
+        // See `adjust` above — decided_by REFERENCES app_user, which is a live
+        // table, and this row may be written in sandbox.
+        decided_by: await resolveActorId(client, actor.user_id),
+        decided_at: new Date().toISOString(),
+        ...(why ? { decision_note: why } : {}),
+      });
+      await emitEvent(client, { eventTypeKey: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
+      // Off the list; the employee (and whoever filed it) told, unless the chain
+      // that decided it has told them already.
+      await decisions.settle(client, ref(id), { approved: status === "APPROVED", actor, note: why || null, notifyRequester: !viaChain });
+      await audit(client, { actorUserId: actor.user_id, action: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+      if (status === "APPROVED" && (isLeave(before.kind) || isMission(before.kind))) {
+        await resettleDays(client, { employeeId: before.employee_id, from: before.starts_on, to: before.ends_on, actor });
+      }
+      return row;
     });
-    await emitEvent(client, { eventTypeKey: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
-    // Off the list; the employee (and whoever filed it) told, unless the chain
-    // that decided it has told them already.
-    await decisions.settle(client, ref(id), { approved: status === "APPROVED", actor, notifyRequester: !viaChain });
-    await audit(client, { actorUserId: actor.user_id, action: events.DECIDED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-    return row;
   },
 
   /**
@@ -509,9 +691,8 @@ module.exports = {
     if (!row || row.employee_id !== actor.employee_id) {
       throw new AppError("NOT_FOUND", "Leave request not found", 404);
     }
-    const today = new Date().toISOString().slice(0, 10);
-    const ends = row.ends_on instanceof Date ? row.ends_on.toISOString().slice(0, 10) : String(row.ends_on || "").slice(0, 10);
-    if (row.status === "APPROVED" && isLeave(row.kind) && ends && ends < today) {
+    const ends = rules.isoOf(row.ends_on);
+    if (row.status === "APPROVED" && isLeave(row.kind) && ends && ends < (await localToday(client))) {
       throw new AppError("INVALID_TRANSITION", "That leave has already ended. Ask HR to change it.", 422);
     }
     return this.cancel(client, { id, note, actor });
@@ -525,66 +706,209 @@ module.exports = {
    * Cancelling posts the OPPOSITE ledger entry rather than deleting the
    * consumption — the record should show that leave was booked and returned,
    * not pretend it never happened.
+   *
+   * Leave that has STARTED ends the day before today, and only the days not
+   * taken come back (TIM-07): Monday to Friday cancelled on Friday returns one
+   * day, not five. The request stays Approved for the days that were taken, so
+   * Attendance and pay still read them as leave. HR can give every day back,
+   * which cancels the whole request, but has to say so (`giveBack: "ALL"`):
+   * that is a correction (the leave was never really taken), not a change of
+   * plan, and it is the only way to undo leave that is already over.
    */
-  async cancel(client, { id, note, actor = {} }) {
-    const before = await repo.findById(client, id);
-    if (!before) return null;
-    if (!["REQUESTED", "APPROVED"].includes(before.status)) {
-      throw new AppError("INVALID_TRANSITION", `A ${before.status.toLowerCase()} request cannot be cancelled`, 422);
-    }
-    // The route validates this; the service refuses it too, because the AI and
-    // any later caller reach this function without the route.
-    const why = String(note || "").trim();
-    if (why.length < 3) {
-      throw new AppError("VALIDATION_ERROR", "Say why this leave is being cancelled", 422, {
-        note: ["Say why this leave is being cancelled."],
-      });
-    }
-    const by = await resolveActorId(client, actor.user_id);
-    const returns = before.status === "APPROVED" && isLeave(before.kind) && before.leave_type_id && Number(before.days) > 0;
-    if (returns) {
-      await repo.insertLedger(client, {
-        employee_id: before.employee_id,
-        leave_type_id: before.leave_type_id,
-        period_year: yearOf(before.starts_on),
-        kind: "RETURNED",
-        days: Number(before.days),
-        leave_request_id: id,
-        note: `Cancelled after approval: ${why}`,
-        created_by: by,
-      });
-    }
-    const row = await repo.update(client, id, {
-      status: "CANCELLED",
-      cancelled_at: new Date().toISOString(),
-      cancel_note: why,
-      cancelled_by: by,
-    });
-    // A withdrawn request leaves nothing waiting in anyone's approvals queue
-    // (tracker APR-05): its open task closes in the same transaction.
-    await require("../../../services/workflow/executor").closeForEntity(client, ref(id), {
-      note: `Closed because the request was cancelled: ${why}`,
-    });
-    await emitEvent(client, { eventTypeKey: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
-    await audit(client, { actorUserId: actor.user_id || null, action: "leave_allowance.cancelled", moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  async cancel(client, { id, note, giveBack = "UNTAKEN", actor = {} }) {
+    return atomically(client, async () => {
+      await repo.lockRequest(client, id);
+      const before = await repo.findById(client, id);
+      if (!before) return null;
+      if (!["REQUESTED", "APPROVED"].includes(before.status)) {
+        throw new AppError("INVALID_TRANSITION", `A ${before.status.toLowerCase()} request cannot be cancelled`, 422);
+      }
+      // The route validates this; the service refuses it too, because the AI and
+      // any later caller reach this function without the route.
+      const why = String(note || "").trim();
+      if (why.length < 3) {
+        throw new AppError("VALIDATION_ERROR", "Say why this leave is being cancelled", 422, {
+          note: ["Say why this leave is being cancelled."],
+        });
+      }
+      const type = before.leave_type_id ? await repo.findType(client, before.leave_type_id) : null;
+      const today = await localToday(client);
+      const cut = before.status === "APPROVED" && giveBack !== "ALL" ? await earlyEnd(client, before, { type, today }) : null;
+      if (cut && cut.over) {
+        throw new AppError(
+          "LEAVE_ALREADY_TAKEN",
+          "That leave is already over. To cancel it, say that every day goes back to the balance.",
+          409,
+          { give_back: ["That leave is already over. Say that every day goes back, or keep it."] },
+        );
+      }
 
-    // The employee and HR hear what happened to the days, in the same
-    // transaction as the days coming back (best effort: see tellCancelled).
-    const type = before.leave_type_id ? await repo.findType(client, before.leave_type_id) : null;
-    const after = returns
-      ? await balance(client, { employeeId: before.employee_id, leaveTypeId: before.leave_type_id, year: yearOf(before.starts_on) })
-      : null;
-    await tellCancelled(client, {
-      row,
-      typeName: type ? type.name : null,
-      returned: returns ? Number(before.days) : 0,
-      balance: after ? after.balance : null,
-      note: why,
-      actor,
+      const by = await resolveActorId(client, actor.user_id);
+      const charged = before.status === "APPROVED" && isLeave(before.kind) && type && Number(before.days) > 0;
+      const returned = charged ? round(Number(before.days) - (cut ? cut.taken : 0)) : 0;
+      // Days going back to a year that has closed would lapse the same night
+      // (use it or lose it), so a type earned month by month gets them in the
+      // year that is open (TIM-37). A yearly allowance stays with its year.
+      const chargedYear = yearOf(before.starts_on);
+      const openYear = Number(today.slice(0, 4));
+      const year = chargedYear < openYear && type && rules.grantKind(type) === "monthly" ? openYear : chargedYear;
+      if (returned > 0) {
+        await repo.insertLedger(client, {
+          employee_id: before.employee_id,
+          leave_type_id: before.leave_type_id,
+          period_year: year,
+          kind: "RETURNED",
+          days: returned,
+          leave_request_id: id,
+          note: cut ? `Ended early on ${rules.dayFirst(cut.lastDay)}: ${why}` : `Cancelled after approval: ${why}`,
+          created_by: by,
+        });
+      }
+      const row = await repo.update(client, id, {
+        ...(cut
+          ? {
+            ends_on: cut.lastDay,
+            half_day_end: false,
+            ...(isLeave(before.kind) ? { days: cut.taken } : {}),
+            // What was approved is kept: the first cut sets it, a second does not move it.
+            booked_ends_on: before.booked_ends_on || before.ends_on,
+            booked_days: before.booked_days || before.days || null,
+          }
+          : { status: "CANCELLED" }),
+        cancelled_at: new Date().toISOString(),
+        cancel_note: why,
+        cancelled_by: by,
+      });
+      // A withdrawn request leaves nothing waiting in anyone's approvals queue
+      // (tracker APR-05): its open task closes in the same transaction.
+      await require("../../../services/workflow/executor").closeForEntity(client, ref(id), {
+        note: `Closed because the request was cancelled: ${why}`,
+      });
+      await emitEvent(client, { eventTypeKey: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id });
+      await audit(client, {
+        actorUserId: actor.user_id || null,
+        action: cut ? "leave_allowance.ended_early" : "leave_allowance.cancelled",
+        moduleKey: events.MODULE, entityRef: ref(id), before, after: row,
+      });
+      // The days given back are ordinary days again, in Attendance too.
+      if (before.status === "APPROVED") {
+        await resettleDays(client, {
+          employeeId: before.employee_id,
+          from: cut ? rules.shiftIso(cut.lastDay, 1) : before.starts_on,
+          to: before.ends_on,
+          actor,
+        });
+      }
+
+      // The employee and HR hear what happened to the days, in the same
+      // transaction as the days coming back (best effort: see tellCancelled).
+      const after = returned > 0
+        ? await balance(client, { employeeId: before.employee_id, leaveTypeId: before.leave_type_id, year })
+        : null;
+      await tellCancelled(client, {
+        row: cut ? { ...row, starts_on: before.starts_on, ends_on: before.ends_on } : row,
+        typeName: type ? type.name : isMission(before.kind) ? "mission" : null,
+        returned,
+        balance: after && type && rules.grantKind(type) !== "none" ? after.balance : null,
+        note: why,
+        endedOn: cut ? cut.lastDay : null,
+        actor,
+      });
+      return row;
     });
-    return row;
   },
+
+  /** For Payroll: approved unpaid working days per person in a period. */
+  unpaidDaysInPeriod,
 };
+
+/**
+ * Where leave that has started ends if it is cancelled today: the day before.
+ * Null when nothing has been taken yet (cancel the whole request); `over: true`
+ * when every counted day has passed.
+ */
+async function earlyEnd(client, request, { type, today }) {
+  const starts = rules.isoOf(request.starts_on);
+  const ends = rules.isoOf(request.ends_on);
+  if (!starts || !ends || starts >= today) return null;
+  if (ends < today) return { over: true };
+  const lastDay = rules.shiftIso(today, -1);
+  if (!isLeave(request.kind) || !type) return { lastDay, taken: null };
+  const portions = await portionsFor(client, request, type, await repo.employeeFacts(client, request.employee_id));
+  // Bounded by what was charged: a calendar edited since must not hand back
+  // more, or less, than this request took.
+  const taken = Math.min(rules.sumDays((portions || []).filter((p) => p.date <= lastDay)), Number(request.days) || 0);
+  return taken > 0 ? { lastDay, taken } : null;
+}
+
+/** A mission has to say when (TIM-20): the clock and the calendar read it. */
+function assertMissionDates(data) {
+  const starts = rules.isoOf(data.starts_on);
+  const ends = rules.isoOf(data.ends_on);
+  const missing = {
+    ...(starts ? {} : { starts_on: ["Say when the mission starts."] }),
+    ...(ends ? {} : { ends_on: ["Say when the mission ends."] }),
+  };
+  if (Object.keys(missing).length) {
+    throw new AppError("VALIDATION_ERROR", "A mission needs its dates", 422, missing);
+  }
+  if (ends < starts) {
+    throw new AppError("VALIDATION_ERROR", "Check the dates on this request", 422, {
+      ends_on: ["The end date must be on or after the start date."],
+    });
+  }
+}
+
+/** A mission is work somewhere else: no leave type, no balance, but dates, no
+ *  clash with leave, and HR told, exactly as for leave (TIM-20). */
+async function createMission(client, { data, actor }) {
+  assertMissionDates(data);
+  await assertNoClash(client, data);
+  const row = await base.create(client, { data, actor });
+  await announce(client, { row, typeName: null, actor });
+  return row;
+}
+
+/**
+ * On the Approvals list and in Awaiting Me even with no chain bound to leave:
+ * HR's direct decision is still a decision somebody is waiting on. A chain that
+ * opened its own task keeps it (open() finds it). HR is told by tellHr (B-07):
+ * at once, by name and dates, including the HR people the chain does not name.
+ */
+async function announce(client, { row, typeName, actor }) {
+  await decisions.open(client, {
+    entityRef: ref(row.leave_request_id), moduleKey: events.MODULE,
+    label: row.kind === "mission" ? "Mission request" : "Leave request",
+    requestedBy: actor.user_id || null, notify: false,
+  });
+  await tellHr(client, { row, typeName, actor });
+}
+
+/** `standing` on every leave row still waiting: what the person has for that
+ *  type, in the year of the leave. One read per person, type and year. */
+async function attachStanding(client, rows = []) {
+  const waiting = rows.filter((r) => r.status === "REQUESTED" && isLeave(r.kind) && r.leave_type_id && r.employee_id);
+  const types = new Map();
+  const people = new Map();
+  const known = new Map();
+  for (const r of waiting) {
+    if (!types.has(r.leave_type_id)) types.set(r.leave_type_id, await repo.findType(client, r.leave_type_id));
+    if (!people.has(r.employee_id)) people.set(r.employee_id, await repo.employeeFacts(client, r.employee_id));
+    const type = types.get(r.leave_type_id);
+    const employee = people.get(r.employee_id);
+    if (!type || !employee) continue;
+    const key = [r.employee_id, r.leave_type_id, rules.isoOf(r.starts_on)].join(":");
+    if (!known.has(key)) known.set(key, await standing(client, { employee, type, by: r.starts_on }));
+    const has = known.get(key);
+    r.standing = {
+      limited: has.limited, year: has.year, projected: has.projected,
+      available: has.limited ? has.balance : null,
+      left: has.limited ? round(has.balance - (Number(r.days) || 0)) : null,
+      allow_negative: type.allow_negative,
+    };
+  }
+  return rows;
+}
 
 const EVIDENCE_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 const EVIDENCE_MAX_BYTES = 15 * 1024 * 1024;
@@ -647,13 +971,21 @@ async function chargeEntitlement(client, request, actor) {
   // Unpaid leave has no set number of days, so nothing to run out of. Before
   // 15450 its balance was always 0 and every approval was refused.
   if (!type.allow_negative && rules.grantKind(type) !== "none") {
-    const bal = await balance(client, { employeeId: request.employee_id, leaveTypeId: type.leave_type_id, year });
-    if (bal.balance < days) {
+    const employee = (await repo.employeeFacts(client, request.employee_id)) || { employee_id: request.employee_id };
+    const has = await standing(client, { employee, type, by: request.starts_on });
+    if (has.balance < days) {
+      const name = type.name.toLowerCase();
+      const count = rules.dayCount(has.balance);
+      const verb = Number(has.balance) === 1 ? "is" : "are";
       throw new AppError(
         "INSUFFICIENT_LEAVE",
-        `Not enough ${type.name.toLowerCase()}: ${rules.dayCount(bal.balance)} available, ${rules.dayCount(days)} requested`,
+        `Not enough ${name}: ${count} available, ${rules.dayCount(days)} requested`,
         422,
-        { days: [`Only ${rules.dayCount(bal.balance)} of ${type.name.toLowerCase()} ${Number(bal.balance) === 1 ? "is" : "are"} left for ${year}.`] },
+        {
+          days: [has.projected
+            ? `Only ${count} of ${name} will be available by ${rules.dayFirst(request.starts_on)}.`
+            : `Only ${count} of ${name} ${verb} left for ${year}.`],
+        },
       );
     }
   }

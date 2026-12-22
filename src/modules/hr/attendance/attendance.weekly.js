@@ -13,9 +13,20 @@
  * the replies — is ever shown the shape of it. The pattern is the thing worth
  * asking about, and no per-day question contains it.
  *
- * So this raises exactly ONE query per person per completed week, naming the
- * count, the total minutes and the dates, and asking about the pattern rather
- * than about any one morning.
+ * So this raises exactly ONE query per person per completed week, listing each
+ * late day (when they were due, when they clocked in, how late) so the person
+ * can account for every one of them.
+ *
+ * ── THE TWO LIMITS (owner decision, 22 Dec 2026) ───────────────────────────
+ *
+ * Only at 3 late days in the week, or above 4 hours late in the week. Until
+ * then one late morning was enough, and people were asked every Monday about a
+ * bus. It never takes anything from anybody's pay: house rules do that, where a
+ * company has switched charging on.
+ *
+ * Nobody exempt is asked: the person at the top, and whoever HR took out
+ * (hr_discipline.exemption). A third query in three months prepares a formal
+ * warning for HR to decide (hr_sanction.prepared).
  *
  * ── EMPLOYEE ONLY (decision 7) ─────────────────────────────────────────────
  *
@@ -56,17 +67,27 @@
  * again on Tuesday (or a manual backfill) must not reopen it and ask again.
  */
 "use strict";
-const { dayFirst } = require("./attendance.text");
+const { dayFirst, lateDayLines } = require("./attendance.text");
 
+const { hrDiscipline } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
 const calendar = require("./attendance.calendar");
 const leaveRules = require("../leave_allowance/leave.rules");
 const rules = require("./attendance.rules");
+const shift = require("./attendance.shift");
+const exemption = require("../hr_discipline/hr_discipline.exemption");
+const prepared = require("../hr_sanction/hr_sanction.prepared");
 
+/** Required when used: hr_query.service reaches back into this folder. */
+const hrQueries = () => require("../hr_query/hr_query.service");
+
+/** Either is enough: this many late days, or MORE than this many minutes. */
+const LATE_DAYS_LIMIT = 3;
+const LATE_MINUTES_LIMIT = 4 * 60;
 /** Severity is fixed by decision 7 — a pattern is a WARNING, not a SERIOUS. */
 const WEEKLY_SEVERITY = "WARNING";
 const WEEKLY_SOURCE = "WEEKLY";
-/** How long the employee has to answer. Matches the daily query's default. */
+/** How long the employee has to answer, up to the end of a working day. */
 const WEEKLY_DUE_DAYS = 3;
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -123,22 +144,18 @@ function isMonday(isoDate) {
  * cleared", and the answer would be that we agreed and just did not say so.
  */
 function composeWeekly({ weekStart, weekEnd, lateDays = [], totalMinutes = 0, waivedCount = 0 }) {
-  const dates = lateDays.map((d) => dayFirst(d.work_date));
-  const n = dates.length;
+  const n = lateDays.length;
   const from = dayFirst(weekStart);
   const to = dayFirst(weekEnd);
   const subject = `Weekly lateness, ${from} to ${to}`;
   const head =
-    `You clocked in late on ${n} of your expected working day(s) in the week of ` +
-    `${from} to ${to}, for a total of ${totalMinutes} minute(s).`;
-  const list = `\n\nThe day(s): ${dates.join(", ")}.`;
+    `You clocked in late on ${n} working ${n === 1 ? "day" : "days"} in the week of ` +
+    `${from} to ${to}, ${totalMinutes} minutes in all.`;
+  const list = `\n\n${lateDayLines(lateDays).join("\n")}`;
   const waived = waivedCount > 0
-    ? `\n\n${waivedCount} further late day(s) that week were waived and are not counted here.`
+    ? `\n\n${waivedCount} more late ${waivedCount === 1 ? "day" : "days"} that week ${waivedCount === 1 ? "was" : "were"} excused and ${waivedCount === 1 ? "is" : "are"} not counted here.`
     : "";
-  const ask =
-    "\n\nThis is a summary of the week, not a charge for any one morning. Each of " +
-    "those days was settled on its own. Please explain the pattern, and say what " +
-    "would change it.";
+  const ask = "\n\nPlease explain each day. This question takes nothing from your pay.";
   return { subject, body: `${head}${list}${waived}${ask}` };
 }
 
@@ -149,12 +166,14 @@ function composeWeekly({ weekStart, weekEnd, lateDays = [], totalMinutes = 0, wa
  * alongside every other query in the employee's inbox, and it is the one column
  * the dedicated index keys on.
  */
-async function upsertWeeklyQuery(client, { employeeId, weekStart, weekEnd, lateDays, totalMinutes, waivedCount = 0, actorId = null }) {
+async function upsertWeeklyQuery(client, { employeeId, weekStart, weekEnd, lateDays, totalMinutes, waivedCount = 0, dueAt, actorId = null }) {
   const { subject, body } = composeWeekly({ weekStart, weekEnd, lateDays, totalMinutes, waivedCount });
+  // The same facts as data, so a screen can show them in the reader's language.
+  const details = { week_start: weekStart, week_end: weekEnd, days: lateDays, total_minutes: totalMinutes, waived: waivedCount };
   const { rows } = await client.query(
     `INSERT INTO hr_query (employee_id, subject, body, severity, due_at, issued_by,
-                           work_date, hr_rule_id, attendance_id, source, minutes_late)
-     VALUES ($1,$2,$3,$4, now() + ($5 || ' days')::interval, $6, $7, NULL, NULL, $8, $9)
+                           work_date, hr_rule_id, attendance_id, source, minutes_late, details)
+     VALUES ($1,$2,$3,$4, $5, $6, $7, NULL, NULL, $8, $9, $10::jsonb)
      ON CONFLICT (employee_id, work_date)
        WHERE source = 'WEEKLY' AND work_date IS NOT NULL
      DO UPDATE SET
@@ -164,15 +183,20 @@ async function upsertWeeklyQuery(client, { employeeId, weekStart, weekEnd, lateD
        body         = EXCLUDED.body,
        severity     = EXCLUDED.severity,
        minutes_late = EXCLUDED.minutes_late,
+       details      = EXCLUDED.details,
        -- NOT status, response or responded_at — the same rule the daily query
        -- records. Somebody who answered on Monday has answered, and a job
        -- running again on Tuesday must not reopen their query and ask twice.
        updated_at   = now()
-     RETURNING hr_query_id, status, source, work_date`,
-    [employeeId, subject, body, WEEKLY_SEVERITY, String(WEEKLY_DUE_DAYS), actorId,
-      weekEnd, WEEKLY_SOURCE, totalMinutes],
+     RETURNING hr_query_id, employee_id, subject, status, source, work_date, (xmax = 0) AS inserted`,
+    [employeeId, subject, body, WEEKLY_SEVERITY, dueAt, actorId,
+      weekEnd, WEEKLY_SOURCE, totalMinutes, JSON.stringify(details)],
   );
-  return rows[0];
+  const row = rows[0];
+  // By bell and by email (owner, 22 Dec 2026), once: running the week again
+  // sharpens the figures and does not ask twice.
+  if (row.inserted) await hrQueries().tellEmployee(client, row, { email: true });
+  return row;
 }
 
 /**
@@ -186,7 +210,8 @@ async function upsertWeeklyQuery(client, { employeeId, weekStart, weekEnd, lateD
 async function lateDaysInWeek(client, { weekStart, weekEnd }) {
   const { rows } = await client.query(
     `SELECT d.employee_id, d.work_date, d.minutes_late, d.justified,
-            e.full_name, e.entity_id, e.work_days, e.work_schedule, e.expected_start_time, e.grace_minutes
+            d.expected_start_time AS due, d.first_clock_in_at,
+            e.full_name, e.entity_id, e.work_days, e.work_schedule, e.expected_start_time, e.expected_end_time, e.grace_minutes
        FROM attendance_day d
        JOIN employee e ON e.employee_id = d.employee_id
       WHERE d.work_date BETWEEN $1 AND $2
@@ -206,7 +231,7 @@ async function lateDaysInWeek(client, { weekStart, weekEnd }) {
  * Saturday count?" — is answered by exactly the code PR1 wrote for it and can
  * be tested here without a database.
  */
-function groupForWeek(rows, expectedFor) {
+function groupForWeek(rows, expectedFor, clockTime = () => null) {
   const byEmployee = new Map();
   for (const r of rows) {
     const expected = expectedFor(r);
@@ -223,12 +248,18 @@ function groupForWeek(rows, expectedFor) {
       entry.waivedCount += 1;
       continue;
     }
-    entry.lateDays.push({ work_date: r.work_date, minutes_late: Number(r.minutes_late) || 0 });
+    entry.lateDays.push({
+      work_date: leaveRules.isoOf(r.work_date),
+      due: calendar.hhmm(r.due) || expected.expectedStart || null,
+      clock_in: clockTime(r),
+      minutes_late: Number(r.minutes_late) || 0,
+    });
     entry.totalMinutes += Number(r.minutes_late) || 0;
   }
-  // A week whose every late day was waived raises nothing: the manager has
-  // already answered the question this query would ask.
-  return [...byEmployee.values()].filter((e) => e.lateDays.length > 0);
+  // Below both limits nobody is asked. Waived days are not counted: the manager
+  // has already answered the question about them.
+  return [...byEmployee.values()].filter((e) =>
+    e.lateDays.length >= LATE_DAYS_LIMIT || e.totalMinutes > LATE_MINUTES_LIMIT);
 }
 
 /**
@@ -259,18 +290,25 @@ async function runWeekly(client, { weekStart = null, weekEnd = null, today = nul
   }
 
   const ctx = await calendar.loadContext(client, { entityIds: rows.map((r) => r.entity_id) });
-  const expectedFor = (r) => calendar.forEmployee(ctx, {
-    entity_id: r.entity_id,
-    work_days: r.work_days,
-    work_schedule: r.work_schedule,
-    expected_start_time: r.expected_start_time,
-    grace_minutes: r.grace_minutes,
-  }, r.work_date);
+  const expectedFor = (r) => calendar.forEmployee(ctx, r, r.work_date);
+  const clockTime = (r) => {
+    const wall = r.first_clock_in_at ? rules.wallClock(r.first_clock_in_at, shift.zoneFor(ctx, r)) : null;
+    return wall ? `${pad(Math.floor(wall.minutes / 60))}:${pad(wall.minutes % 60)}` : null;
+  };
 
-  const groups = groupForWeek(rows, expectedFor);
+  const reached = groupForWeek(rows, expectedFor, clockTime);
+  const exempt = await exemption.exemptAmong(client, reached.map((g) => g.employeeId));
+  const groups = reached.filter((g) => !exempt.has(g.employeeId));
+  const person = new Map(rows.map((r) => [r.employee_id, r]));
+  const now = new Date();
   let queries = 0;
+  let warnings = 0;
   for (const g of groups) {
+    const emp = person.get(g.employeeId);
     await upsertWeeklyQuery(client, {
+      dueAt: hrDiscipline.defaultDueAt(now, {
+        hours: WEEKLY_DUE_DAYS * 24, timeZone: shift.zoneFor(ctx, emp), isWorkingDay: (date) => shift.shiftOn(ctx, emp, date).owed,
+      }).toISOString(),
       employeeId: g.employeeId,
       weekStart: bounds.weekStart,
       weekEnd: bounds.weekEnd,
@@ -280,13 +318,14 @@ async function runWeekly(client, { weekStart = null, weekEnd = null, today = nul
       actorId,
     });
     queries += 1;
+    if (await prepared.prepareWarning(client, { employeeId: g.employeeId })) warnings += 1;
   }
 
   logger.info(
-    { week_start: bounds.weekStart, week_end: bounds.weekEnd, candidates: rows.length, queries },
+    { week_start: bounds.weekStart, week_end: bounds.weekEnd, candidates: rows.length, queries, warnings, exempt: exempt.size },
     "[attendance] weekly lateness summarised",
   );
-  return { ...bounds, candidates: rows.length, queries, employees: groups.length };
+  return { ...bounds, candidates: rows.length, queries, employees: groups.length, warnings };
 }
 
 module.exports = {
@@ -301,4 +340,6 @@ module.exports = {
   WEEKLY_SEVERITY,
   WEEKLY_SOURCE,
   WEEKLY_DUE_DAYS,
+  LATE_DAYS_LIMIT,
+  LATE_MINUTES_LIMIT,
 };

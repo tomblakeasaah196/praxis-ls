@@ -912,7 +912,8 @@
         "update_onboarding_item",
         "toggle_onboarding_item",
         "reschedule_onboarding_checklist",
-        "complete_onboarding_checklist"
+        "complete_onboarding_checklist",
+        "cancel_onboarding_checklist"
       ],
       "title_fr": "Intégration"
     },
@@ -995,6 +996,7 @@
         "list_payroll_deductions",
         "record_payroll_deduction",
         "update_payroll_deduction",
+        "cancel_payroll_deduction",
         "list_salary_advance_requests",
         "approve_salary_advance_request",
         "decline_salary_advance_request"
@@ -1012,6 +1014,8 @@
         "get_payroll_run",
         "compute_payroll",
         "set_payroll_status",
+        "cancel_payroll_run",
+        "correct_paid_payslip",
         "post_payroll_to_ledger"
       ],
       "title_fr": "Paie du mois"
@@ -1453,6 +1457,9 @@
         "list_hr_sanctions",
         "get_hr_sanction",
         "create_hr_sanction",
+        "issue_prepared_warning",
+        "drop_prepared_warning",
+        "set_lateness_exemption",
         "update_hr_sanction",
         "lift_hr_sanction",
         "approve_hr_sanction",

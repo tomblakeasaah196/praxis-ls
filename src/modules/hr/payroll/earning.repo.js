@@ -23,25 +23,82 @@ module.exports = {
     return rows[0] || null;
   },
 
-  /** PENDING earnings for a run's entity+period, grouped per employee. */
+  /**
+   * The month whose payroll will pay an earning recorded now: this month, or
+   * the first one after it whose run is not validated yet. A run that is only
+   * computed still counts: recomputing it picks the earning up.
+   */
+  async nextPayMonth(client, entityId, today = new Date()) {
+    const { rows } = await client.query(
+      `SELECT to_char(m.month, 'YYYY-MM') AS code
+         FROM generate_series(date_trunc('month', $2::date), date_trunc('month', $2::date) + interval '24 months', interval '1 month') AS m(month)
+        WHERE NOT EXISTS (
+          SELECT 1 FROM payroll_run r
+           WHERE r.entity_id = $1 AND r.period_code = to_char(m.month, 'YYYY-MM')
+             AND r.status IN ('VALIDATED','DISBURSED'))
+        ORDER BY m.month LIMIT 1`,
+      [entityId, today],
+    );
+    return rows[0].code;
+  },
+
+  /**
+   * PENDING earnings a run of this month pays, grouped per employee: the
+   * month's own, and any left from a month before. One recorded after its month
+   * was computed used to stay behind for good.
+   */
   async pendingByEntityPeriod(client, entityId, periodCode) {
     const { rows } = await client.query(
       "SELECT employee_id, SUM(amount)::numeric(18,2) AS total, " +
-        "json_agg(json_build_object('label', label, 'kind', kind, 'amount', amount)) AS lines " +
-        "FROM employee_earning WHERE entity_id = $1 AND period_code = $2 AND status = 'PENDING' " +
+        "json_agg(json_build_object('earning_id', employee_earning_id, 'label', label, 'kind', kind, 'amount', amount)) AS lines " +
+        "FROM employee_earning WHERE entity_id = $1 AND period_code <= $2 AND status = 'PENDING' " +
         "GROUP BY employee_id",
       [entityId, periodCode],
     );
     return rows;
   },
 
-  /** Consume the run's pending earnings (once the run is validated). */
-  async markAppliedForRun(client, { runId, entityId, periodCode }) {
-    await client.query(
-      "UPDATE employee_earning SET status = 'APPLIED', payroll_run_id = $1, updated_at = now() " +
-        "WHERE entity_id = $2 AND period_code = $3 AND status = 'PENDING'",
-      [runId, entityId, periodCode],
+  /**
+   * Consume the earnings this run PAID, once it is validated: the ones on one of
+   * its payslips, each line naming its own (`ref`). It used to take every
+   * waiting earning of the company and month, so a reward added between Compute
+   * and Validate read "Paid" and was on nobody's payslip.
+   *
+   * `period_code` becomes the run's month: the month it was paid in.
+   */
+  async markAppliedForRun(client, { runId, periodCode }) {
+    const { rows } = await client.query(
+      `UPDATE employee_earning e
+          SET status = 'APPLIED', payroll_run_id = $1, period_code = $2, updated_at = now()
+        WHERE e.status = 'PENDING'
+          AND EXISTS (
+            SELECT 1 FROM payroll_run_item i,
+                   jsonb_array_elements(coalesce(i.breakdown->'cash_lines', '[]'::jsonb)) AS line
+             WHERE i.payroll_run_id = $1 AND i.employee_id = e.employee_id
+               AND line->>'ref' = 'employee_earning:' || e.employee_earning_id)
+        RETURNING e.employee_earning_id`,
+      [runId, periodCode],
     );
+    return rows.length;
+  },
+
+  /** The run was cancelled before it was paid: what it had paid waits again. */
+  async unapplyForRun(client, runId) {
+    const { rows } = await client.query(
+      `UPDATE employee_earning SET status = 'PENDING', payroll_run_id = NULL, updated_at = now()
+        WHERE payroll_run_id = $1 AND status = 'APPLIED' RETURNING employee_earning_id`,
+      [runId],
+    );
+    return rows.length;
+  },
+
+  /** Take back an earning nobody has been paid. Null when it is paid or absent. */
+  async withdrawPending(client, sourceRef) {
+    const { rows } = await client.query(
+      "DELETE FROM employee_earning WHERE source_ref = $1 AND status = 'PENDING' RETURNING *",
+      [sourceRef],
+    );
+    return rows[0] || null;
   },
 
   /** Reward lookups for a set of source refs (e.g. appraisal list decoration). */

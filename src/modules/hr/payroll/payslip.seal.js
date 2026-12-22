@@ -170,4 +170,14 @@ async function acknowledge(client, { runItemId, actor = {}, marks = null, proof 
   });
 }
 
-module.exports = { sealRun, settleForRun, acknowledge, isolated, ISSUED, ACKNOWLEDGED, refOf };
+/**
+ * The run was cancelled before it was paid: none of its payslips is valid any
+ * more. The seals are withdrawn, not deleted, so a copy somebody downloaded
+ * verifies as withdrawn, with the reason.
+ */
+async function withdrawForRun(client, { itemIds = [], reason, actor = {} }) {
+  const signatures = require("../../vault/document_signature/document_signature.service");
+  for (const id of itemIds) await signatures.supersedeAll(client, { entityRef: refOf(id), actor, reason });
+}
+
+module.exports = { sealRun, settleForRun, withdrawForRun, acknowledge, isolated, ISSUED, ACKNOWLEDGED, refOf };

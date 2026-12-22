@@ -33,11 +33,11 @@ module.exports = {
     },
     {
       key: "decide_leave",
-      service: (c, p, actor) => service.decide(c, { id: p.leave_request_id, status: p.status, actor }),
+      service: (c, p, actor) => service.decide(c, { id: p.leave_request_id, status: p.status, note: p.note || null, actor }),
       schema: validator.schemas.aiDecision,
       permission: { module: "MOD-15", action: "approve" },
       confirm: true,
-      describe: "Approve or reject a leave / allowance request.",
+      describe: "Approve or reject a leave / allowance request. A rejection needs a note saying why.",
     },
   ],
 };

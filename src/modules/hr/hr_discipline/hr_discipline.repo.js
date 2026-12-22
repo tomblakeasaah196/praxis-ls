@@ -26,6 +26,7 @@ const CASES = `
            s.type AS sanction_type, s.status AS sanction_status,
            q.created_at,
            CASE
+             WHEN s.status = 'PROPOSED' THEN 'TO_DECIDE'
              WHEN s.status = 'PENDING_APPROVAL' THEN 'AWAITING_APPROVAL'
              WHEN s.status = 'LIFTED' THEN 'LIFTED'
              WHEN s.status IS NOT NULL THEN 'SANCTIONED'
@@ -38,17 +39,20 @@ const CASES = `
       LEFT JOIN LATERAL (
         SELECT hr_sanction_id, type, status
           FROM hr_sanction
-         WHERE hr_query_id = q.hr_query_id AND status <> 'REJECTED'
+         WHERE hr_query_id = q.hr_query_id AND status NOT IN ('REJECTED','DROPPED')
          ORDER BY created_at DESC
          LIMIT 1
       ) s ON true
     UNION ALL
     SELECT 'SANCTION', s.hr_sanction_id, NULL, s.hr_sanction_id,
-           s.employee_id, s.reason, NULL, NULL,
+           s.employee_id, split_part(s.reason, E'\n', 1), NULL,
+           CASE WHEN s.basis_query_ids IS NOT NULL THEN 'WEEKLY' END,
            NULL, NULL, NULL,
            s.type, s.status,
            s.created_at,
            CASE s.status
+             WHEN 'PROPOSED' THEN 'TO_DECIDE'
+             WHEN 'DROPPED' THEN 'CLOSED'
              WHEN 'PENDING_APPROVAL' THEN 'AWAITING_APPROVAL'
              WHEN 'LIFTED' THEN 'LIFTED'
              WHEN 'REJECTED' THEN 'REJECTED'

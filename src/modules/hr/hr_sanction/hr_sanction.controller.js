@@ -24,6 +24,13 @@ module.exports = {
     const who = await deciderActor(req);
     res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: who })) });
   }),
+  /** A warning Praxis prepared: issue it (perhaps as something else) or drop it. */
+  issue: asyncHandler(async (req, res) => {
+    const who = await deciderActor(req);
+    res.json({ data: await req.tenantDb((c) => service.issue(c, { id: req.params.id, data: req.body, actor: who })) });
+  }),
+  drop: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.drop(c, { id: req.params.id, note: req.body.note, actor: actor(req) })) })),
   mine: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.mine(c, req.user.employee_id)) })),
   approve: asyncHandler(async (req, res) =>

@@ -4,11 +4,13 @@
  * The Discipline tab's own list: a query with the sanction that followed it,
  * or a sanction that stands alone, each with its stage. It answers "what is
  * waiting on HR" and "is anything waiting for the CEO" in one read. Writes are
- * on the records themselves (hr_query.ai.js, hr_sanction.ai.js).
+ * on the records themselves (hr_query.ai.js, hr_sanction.ai.js), except who is
+ * never asked about lateness, which belongs to the person.
  */
 "use strict";
 
 const service = require("./hr_discipline.service");
+const validator = require("./hr_discipline.validator");
 
 const MOD = "MOD-71";
 
@@ -32,5 +34,14 @@ module.exports = {
     },
   ],
 
-  writes: [],
+  writes: [
+    {
+      key: "set_lateness_exemption",
+      service: (c, { employee_id: employeeId, ...data }, actor) => service.setExemption(c, { employeeId, data, actor }),
+      schema: validator.schemas.aiExemption,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Take one employee out of lateness queries (exempt: true, with a note saying why), or put them back (exempt: false). Exempting closes the lateness queries waiting on them. The person at the top of the company never gets one.",
+    },
+  ],
 };

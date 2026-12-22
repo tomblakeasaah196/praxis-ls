@@ -4,9 +4,12 @@ const { AppError } = require("../../../utils/errors");
 
 const create = z.object({
   applicant_id: z.string().guid().optional(),
-  full_name: z.string().min(1),
-  skills: z.string().optional(),
-  notes: z.string().optional(),
+  full_name: z.string().trim().min(1).max(200),
+  email: z.string().trim().email().max(200).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  job_title: z.string().trim().max(200).nullable().optional(),
+  skills: z.string().max(2000).nullable().optional(),
+  notes: z.string().max(5000).nullable().optional(),
 });
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.

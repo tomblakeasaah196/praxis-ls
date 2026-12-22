@@ -39,6 +39,7 @@ const itemUpdate = item.partial().extend({
 const toggle = z.object({ is_done: z.boolean() });
 
 const reschedule = z.object({ starts_on: ymd });
+const cancel = z.object({ reason: z.string().trim().max(500).optional().nullable() }).strict();
 
 const template = z.object({
   name: z.string().min(1).max(200),
@@ -70,12 +71,13 @@ const aiItemUpdate = itemUpdate.extend({ onboarding_item_id: z.string().guid() }
 const aiToggle = toggle.extend({ onboarding_item_id: z.string().guid() });
 const aiReschedule = reschedule.extend({ onboarding_checklist_id: checklistId });
 const aiComplete = z.object({ onboarding_checklist_id: checklistId });
+const aiCancel = cancel.extend({ onboarding_checklist_id: checklistId });
 
 const schemas = {
-  create, addItem: item, itemUpdate, toggle, reschedule,
+  create, addItem: item, itemUpdate, toggle, reschedule, cancel,
   template, templateUpdate: template.partial(),
   templateItem, templateItemUpdate: templateItem.partial(),
-  aiAddItem, aiItemUpdate, aiToggle, aiReschedule, aiComplete,
+  aiAddItem, aiItemUpdate, aiToggle, aiReschedule, aiComplete, aiCancel,
 };
 
 const mw = (k) => (req, _res, next) => {
@@ -91,6 +93,7 @@ module.exports = {
   itemUpdate: mw("itemUpdate"),
   toggle: mw("toggle"),
   reschedule: mw("reschedule"),
+  cancel: mw("cancel"),
   template: mw("template"),
   templateUpdate: mw("templateUpdate"),
   templateItem: mw("templateItem"),

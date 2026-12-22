@@ -71,6 +71,9 @@ export type ApplyInput = {
   cover_note?: string;
   cv_data_url?: string;
   cv_filename?: string;
+  /** The language the page is being read in: the confirmation email is
+   *  written in it. */
+  language?: "en" | "fr";
 };
 
 /** Deliberately thin: a reference and whether the CV landed. The server never

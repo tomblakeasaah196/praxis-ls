@@ -8,7 +8,9 @@
  * vault row and deleting the parked bytes after the TTL), and closes the
  * outbox bookkeeping those repairs resolve. Then it sweeps the quote-request
  * documents a portal client staged and never sent
- * (quote_request.service.sweepStagedDocuments).
+ * (quote_request.service.sweepStagedDocuments), and moves files that were
+ * stored under no company's name into their own folder
+ * (document_vault.folder.returnLostFiles).
  *
  * `attempts: 1` on the enqueue side, for the same reason as the SLA sweep:
  * the pass is idempotent — every action it takes stops matching on the re-run
@@ -26,6 +28,7 @@
 const registry = require("../../services/tenant/registry.service");
 const outbox = require("../../modules/vault/document_vault/attachment_outbox.service");
 const quoteRequest = require("../../modules/sales/quote_request/quote_request.service");
+const folder = require("../../modules/vault/document_vault/document_vault.folder");
 
 module.exports = async function mediaReconcile(job) {
   const { tenantMeta, env = "live", ttlMs } = job.data || {};
@@ -40,5 +43,12 @@ module.exports = async function mediaReconcile(job) {
   const staged = await registry.withTenantConnection(tenantMeta, env, (c) =>
     quoteRequest.sweepStagedDocuments(c, ttlMs ? { ttlMs } : {}),
   );
-  return { tenant: tenantMeta.slug, env, ...result, ...staged };
+  // Files stored under `tenant_undefined/` before the vault refused to: moved
+  // to this company's own folder, LIVE and TEST rows alike, since both may
+  // point at the same object.
+  const refiled = await folder.returnLostFiles(
+    (e, fn) => registry.withTenantConnection(tenantMeta, e, fn),
+    { slug: tenantMeta.slug, envs: env === "live" && tenantMeta.sandbox_schema ? ["live", "sandbox"] : [env] },
+  );
+  return { tenant: tenantMeta.slug, env, ...result, ...staged, ...refiled };
 };

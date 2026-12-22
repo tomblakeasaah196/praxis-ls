@@ -90,8 +90,11 @@ function resolveTapTime({ tappedAt = null, receivedAt = new Date(), notBefore = 
  * A reason is recorded whenever a policy is switched on and has something to
  * say, so `warn` tenants still see why a punch was flagged. A punch is HELD
  * (`review_status = 'PENDING'`, not counted as presence until a manager
- * decides) only where the tenant chose `block`, or where the punch's own time
- * cannot be trusted. Nothing here can stop the punch being written.
+ * decides) only where the tenant chose `block`, where the punch's own time
+ * cannot be trusted, or where a manager BLOCKED this very device: that decision
+ * was made about one phone, so it holds whatever the company-wide device rule
+ * says. With the rule off, which is how it ships, Block used to do nothing at
+ * all (TIM-23). Nothing here can stop the punch being written.
  */
 function reviewFor({
   geofenceMode = "warn",
@@ -99,6 +102,7 @@ function reviewFor({
   devicePolicy = "off",
   devicePresented = false,
   deviceTrusted = null,
+  deviceBlocked = false,
   timeImplausible = false,
 } = {}) {
   const reasons = [];
@@ -113,9 +117,9 @@ function reviewFor({
   // register has never approved. Under `warn` a missing id stays unflagged, as
   // it always has: an old client is not evidence of anything.
   const unapproved = devicePresented ? deviceTrusted === false : devicePolicy === "block";
-  if (devicePolicy !== "off" && unapproved) {
+  if (deviceBlocked || (devicePolicy !== "off" && unapproved)) {
     reasons.push("device");
-    if (devicePolicy === "block") held = true;
+    if (deviceBlocked || devicePolicy === "block") held = true;
   }
 
   if (timeImplausible) {

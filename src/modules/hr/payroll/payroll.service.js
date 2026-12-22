@@ -24,7 +24,8 @@ const repo = require("./payroll.repo");
 const earningRepo = require("./earning.repo");
 const advances = require("./salary_advance.service");
 const events = require("./payroll.events");
-const { computePayslip, DEFAULTS } = require("./payroll.rules");
+const { DEFAULTS } = require("./payroll.rules");
+const { prepare, changedSince, assertCountry, names } = require("./payroll.prepare");
 const inputs = require("./payroll.inputs");
 const posting = require("./payroll.posting");
 const summary = require("./payroll.summary");
@@ -36,7 +37,8 @@ const executor = require("../../../services/workflow/executor");
 const decisions = require("../../../services/workflow/decisions");
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
-const { emitEvent, audit } = require("../../../shared/events/emit");
+const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
@@ -55,6 +57,7 @@ const TRANSITIONS = {
 };
 
 async function createRun(client, { data, actor = {} }) {
+  await assertCountry(client, data.entity_id);
   const existing = await repo.runByPeriod(client, data.entity_id, data.period_code);
   /* A REJECTED month is started again, not refused (14790). One run per entity
    * and period is a unique key, and REJECTED is terminal, so before this a
@@ -78,183 +81,84 @@ async function createRun(client, { data, actor = {} }) {
   return row;
 }
 
-/** Compute a payslip for everybody employed during the month. Re-runnable while OPEN/COMPUTED. */
+/**
+ * Compute a payslip for everybody employed during the month. Re-runnable while
+ * OPEN or COMPUTED. What each payslip says is worked out in payroll.prepare;
+ * this stores it.
+ *
+ * One transaction with the run locked (PAY-14): two people pressing Recompute
+ * together put everybody on the run twice, and an error part way left a
+ * Computed run with people missing.
+ */
 async function compute(client, { id, config = null, actor = {} }) {
-  const run = await repo.findRun(client, id);
-  if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
-  if (!["OPEN", "COMPUTED"].includes(run.status)) {
-    throw new AppError("RUN_LOCKED", `Cannot recompute a ${run.status} run`, 422);
-  }
-  /* ── Where a rate comes from, in three layers ─────────────────────────────
-   *
-   * G18 — the rates come from configuration, not from the request body.
-   * Meeting 7 (1 Oct 2026), 01:20:56 added the middle layer: the effective-dated
-   * `tax_code` rows the accountant maintains on Master data › Tax, which this
-   * engine previously did not read at all. Amending CNPS there changed no
-   * payslip, against what the tenant was told on that screen.
-   *
-   *   DEFAULTS          the floor, so a tenant with no PAYROLL codes still computes
-   *   tax_code          the law, versioned, resolved AT THE RUN'S PERIOD END so a
-   *                     January run uses the January rate however late it is run
-   *   payroll_config    the per-entity override, which still wins (G18) — a
-   *                     negotiated injury class is a deliberate decision and
-   *                     overruling it silently would be the worse bug
-   *
-   * Only when NO stored config exists does a caller-supplied preview config fall
-   * back in (fresh-tenant path), so two people can never compute the same run
-   * differently once a config exists.
-   */
-  const asOf = periodEnd(run.period_code);
-  const fromTax = await payrollRates.fromTaxCodes(client, asOf);
-  const stored = await repo.configForPeriod(client, run.entity_id, asOf);
-  const override = stored ? stored.config : config || {};
-  const cfg = { ...DEFAULTS, ...fromTax, ...override };
-  const bounds = inputs.periodBounds(run.period_code);
-  // Employed for at least one day of the month: a leaver's last days are owed
-  // and a hire for next month is not (repo.payrollRoster).
-  const roster = await repo.payrollRoster(client, { entityId: run.entity_id, from: bounds.from, to: bounds.to });
-  await repo.deleteItems(client, id);
-  // A recompute starts from clean: instalments this run had merely PROPOSED are
-  // dropped, so a second pass cannot stack a second bite onto the same month.
-  // APPLIED ones are untouched — that period was validated and is not reopened.
-  await advances.clearPending(client, { payrollRunId: id });
+  return atomically(client, async () => {
+    const run = await repo.findRunForUpdate(client, id);
+    if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+    if (!["OPEN", "COMPUTED"].includes(run.status)) {
+      throw new AppError("RUN_LOCKED", `Cannot recompute a ${run.status} run`, 422);
+    }
+    const { cfg, cover, lines } = await prepare(client, run, { preview: config });
+    await repo.deleteItems(client, id);
+    // A recompute starts from clean: instalments this run had merely PROPOSED are
+    // dropped, so a second pass cannot stack a second bite onto the same month.
+    // APPLIED ones are untouched: that period was validated and is not reopened.
+    await advances.clearPending(client, { payrollRunId: id });
 
-  const ids = roster.map((e) => e.employee_id);
-  // Variable pay (appraisal rewards etc.): taxed and contributory like salary.
-  // Read-only here; the run marks them APPLIED on validate.
-  const earnings = await earningRepo.pendingByEntityPeriod(client, run.entity_id, run.period_code);
-  const earningsByEmployee = {};
-  for (const e of earnings) earningsByEmployee[e.employee_id] = e.lines || [];
-  // Standing pay lines (12765): transport, housing, responsibility. Until
-  // 14790 nothing read them, so a contract's allowances were printed on the
-  // contract and never paid.
-  const allowances = await repo.allowancesForPeriod(client, { employeeIds: ids, from: bounds.from, to: bounds.to });
-
-  /* ── What the month actually did (0697/0698) ────────────────────────────
-   *
-   * TIME NOT WORKED comes off GROSS (the employee did not earn it, so CNPS and
-   * IRPP are computed on the smaller figure), while a DEDUCTION comes off NET
-   * (they earned the full salary and were taxed on it). Getting it backwards
-   * overtaxes or undertaxes every affected employee.
-   */
-  const attendance = await repo.attendanceInputs(client, run.period_code);
-  const reconciled = await repo.periodReconciled(client, run.period_code);
-  // EVERY plan due, in the order the cap is spent in. Keyed by employee as a
-  // list: the map it replaced kept one plan per person, so somebody repaying an
-  // advance and a loan had one of them silently skipped every month.
-  const dueList = await advances.dueForPeriod(client, { periodCode: run.period_code, entityId: run.entity_id });
-  const plansByEmployee = {};
-  for (const a of dueList) (plansByEmployee[a.employee_id] ||= []).push(a);
-  const ytdBefore = await repo.yearToDate(client, { employeeIds: ids, entityId: run.entity_id, periodCode: run.period_code });
-
-  const totals = {
-    gross: 0, net: 0, employer_charges: 0, attendance_deduction: 0, unpaid_leave_deduction: 0,
-    advance_recovery: 0, cnps_employee: 0, cnps_employer: 0, irpp: 0, cac: 0, cfc_employee: 0,
-    cfc_employer: 0, fne: 0, rav: 0, tdl: 0, benefits_in_kind: 0,
-  };
-  const warnings = [];
-  let count = 0;
-  for (const emp of roster) {
-    const built = inputs.buildInputs({
-      emp,
-      periodCode: run.period_code,
-      allowances: allowances[emp.employee_id] || [],
-      earnings: earningsByEmployee[emp.employee_id] || [],
-      attendance: attendance[emp.employee_id] || {},
-      plans: plansByEmployee[emp.employee_id] || [],
-    });
-    if (built.employed.days <= 0) continue;
-    const slip = computePayslip(emp, { ...built.opts, config: cfg });
-    const att = attendance[emp.employee_id] || {};
-    slip.employment = built.employed;
-    // The counts behind the figures, so a payslip explains itself without a
-    // second query, and "why is this less than last month?" is answerable on
-    // the slip rather than by opening attendance.
-    slip.attendance = {
-      reconciled,
-      late_days: Number(att.late_days || 0),
-      absent_days: Number(att.absent_days || 0),
-      unpaid_leave_days: Number(att.unpaid_leave_days || 0),
-      waived_days: Number(att.waived_days || 0),
+    const totals = {
+      gross: 0, net: 0, employer_charges: 0, attendance_deduction: 0, unpaid_leave_deduction: 0, late_time_off: 0,
+      advance_recovery: 0, cnps_employee: 0, cnps_employer: 0, irpp: 0, cac: 0, cfc_employee: 0,
+      cfc_employer: 0, fne: 0, rav: 0, tdl: 0, benefits_in_kind: 0,
     };
-    const ytd = ytdBefore[emp.employee_id] || {};
-    // Year to date INCLUDING this month, which is what a payslip prints.
-    slip.ytd = {
-      gross: Math.round(Number(ytd.gross || 0)) + slip.gross,
-      taxable: Math.round(Number(ytd.taxable || 0)) + slip.taxable_gross,
-      cnps: Math.round(Number(ytd.cnps || 0)) + slip.employee.cnps_pension,
-      irpp: Math.round(Number(ytd.irpp || 0)) + slip.employee.irpp + slip.employee.cac,
-      net: Math.round(Number(ytd.net || 0)) + slip.net_pay,
-    };
-
-    // What the run intends to take from each plan. PENDING until validated.
-    let recovered = 0;
-    for (const d of slip.post_tax_deductions) {
-      const planId = d.ref && d.ref.startsWith("salary_advance:") ? d.ref.slice("salary_advance:".length) : null;
-      if (!planId) continue;
-      if (d.amount > 0) {
-        await advances.schedule(client, { advanceId: planId, periodCode: run.period_code, payrollRunId: id, amount: d.amount });
-        recovered += d.amount;
+    const warnings = [];
+    for (const { emp, slip, instalments } of lines) {
+      for (const x of instalments) {
+        await advances.schedule(client, { advanceId: x.advanceId, periodCode: run.period_code, payrollRunId: id, amount: x.amount });
       }
-      const plan = (plansByEmployee[emp.employee_id] || []).find((x) => x.salary_advance_id === planId);
-      // What the plan still holds once this month is taken: the payslip prints
-      // it beside the line, and the employee reads it as "still owed".
-      if (plan) Object.assign(d, { outstanding_after: Math.max(0, Math.round(Number(plan.outstanding) - d.amount)) });
+      for (const w of slip.warnings) warnings.push({ ...w, employee_id: emp.employee_id, employee_name: emp.full_name });
+      await repo.insertItem(client, {
+        payroll_run_id: id,
+        employee_id: emp.employee_id,
+        gross: slip.gross,
+        net_pay: slip.net_pay,
+        attendance_deduction: slip.absence_deduction,
+        unpaid_leave_deduction: slip.unpaid_leave_deduction,
+        advance_recovery: instalments.reduce((n, x) => n + x.amount, 0),
+        breakdown: slip,
+      });
+      totals.gross += slip.gross;
+      totals.net += slip.net_pay;
+      totals.employer_charges += slip.total_employer_charges;
+      totals.attendance_deduction += slip.absence_deduction;
+      totals.unpaid_leave_deduction += slip.unpaid_leave_deduction;
+      totals.late_time_off += slip.late_time_off.reduce((n, l) => n + l.amount, 0);
+      totals.advance_recovery += slip.total_post_tax_deductions;
+      totals.cnps_employee += slip.employee.cnps_pension;
+      totals.cnps_employer += slip.employer.pension + slip.employer.family + slip.employer.injury;
+      totals.irpp += slip.employee.irpp;
+      totals.cac += slip.employee.cac;
+      totals.cfc_employee += slip.employee.cfc;
+      totals.cfc_employer += slip.employer.cfc;
+      totals.fne += slip.employer.fne;
+      totals.rav += slip.employee.rav;
+      totals.tdl += slip.employee.tdl;
+      totals.benefits_in_kind += slip.benefits_in_kind.reduce((n, l) => n + l.amount, 0);
     }
 
-    // What the run page lists before anybody submits: each one names the
-    // employee, so the screen can link straight to the line.
-    const mine = [...built.warnings];
-    for (const d of slip.post_tax_deductions) {
-      if (d.legal_warning) mine.push({ code: d.legal_warning, label: d.label, ref: d.ref });
-      if (d.limited_by && d.amount < d.requested) mine.push({ code: d.limited_by === "LEGAL_CAP" ? "CAPPED_BY_LAW" : "CAPPED_BY_NET", label: d.label, ref: d.ref, requested: d.requested, amount: d.amount });
-    }
-    if (slip.withholding_shortfall > 0) mine.push({ code: "WITHHOLDING_SHORTFALL", amount: slip.withholding_shortfall });
-    slip.warnings = mine;
-    for (const w of mine) warnings.push({ ...w, employee_id: emp.employee_id, employee_name: emp.full_name });
-
-    await repo.insertItem(client, {
-      payroll_run_id: id,
-      employee_id: emp.employee_id,
-      gross: slip.gross,
-      net_pay: slip.net_pay,
-      attendance_deduction: slip.absence_deduction,
-      unpaid_leave_deduction: slip.unpaid_leave_deduction,
-      advance_recovery: recovered,
-      breakdown: slip,
-    });
-    totals.gross += slip.gross;
-    totals.net += slip.net_pay;
-    totals.employer_charges += slip.total_employer_charges;
-    totals.attendance_deduction += slip.absence_deduction;
-    totals.unpaid_leave_deduction += slip.unpaid_leave_deduction;
-    totals.advance_recovery += slip.total_post_tax_deductions;
-    totals.cnps_employee += slip.employee.cnps_pension;
-    totals.cnps_employer += slip.employer.pension + slip.employer.family + slip.employer.injury;
-    totals.irpp += slip.employee.irpp;
-    totals.cac += slip.employee.cac;
-    totals.cfc_employee += slip.employee.cfc;
-    totals.cfc_employer += slip.employer.cfc;
-    totals.fne += slip.employer.fne;
-    totals.rav += slip.employee.rav;
-    totals.tdl += slip.employee.tdl;
-    totals.benefits_in_kind += slip.benefits_in_kind.reduce((n, l) => n + l.amount, 0);
-    count += 1;
-  }
-
-  const updated = await repo.updateRun(client, id, { status: "COMPUTED", config_snapshot: cfg });
-  await emitEvent(client, { eventTypeKey: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { employees: count, totalGross: totals.gross, totalNet: totals.net } });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), after: updated });
-  return {
-    run: updated,
-    item_count: count,
-    // `attendance_reconciled: false` is not a detail. A month with no
-    // reconciled days produces zero deductions, and that is "nobody looked",
-    // not "nobody was late" — the screen must be able to say which.
-    attendance_reconciled: reconciled,
-    totals,
-    warnings,
-  };
+    const updated = await repo.updateRun(client, id, { status: "COMPUTED", config_snapshot: cfg });
+    await emitEvent(client, { eventTypeKey: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { employees: lines.length, totalGross: totals.gross, totalNet: totals.net } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.COMPUTED, moduleKey: events.MODULE, entityRef: ref(id), after: updated });
+    return {
+      run: updated,
+      item_count: lines.length,
+      // `attendance_reconciled: false` is not a detail. A month attendance has
+      // not settled to the end produces fewer deductions, and that is "nobody
+      // looked", not "nobody was late": the screen must be able to say which.
+      attendance_reconciled: cover.complete,
+      attendance_days: { read: cover.read, expected: cover.total },
+      totals,
+      warnings,
+    };
+  });
 }
 
 /**
@@ -294,6 +198,23 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
   if (before.status === "SUBMITTED" && status === "COMPUTED" && !viaChain) {
     throw new AppError("INVALID_TRANSITION", "A submitted run goes back to Computed only when its approver sends it back", 422);
   }
+  // Figures that changed since the compute are not sent for approval (PAY-13):
+  // a waived lateness, a new salary or a paused deduction left the payslips as
+  // they were and nobody was told.
+  if (status === "SUBMITTED") {
+    const changed = await changedSince(client, before, await repo.listItems(client, id));
+    if (changed.length) {
+      throw new AppError("RUN_OUT_OF_DATE", `Something changed since this payroll was computed: ${names(changed.map((c) => c.employee_name))}. Recompute it, then submit.`, 409, { employees: changed });
+    }
+  }
+  // An approved figure is not changed behind the approver's back, so a
+  // deduction paused or cancelled since then stops the validation instead.
+  if (status === "VALIDATED") {
+    const held = await advances.heldInRun(client, id);
+    if (held.length) {
+      throw new AppError("DEDUCTION_ON_HOLD", `A deduction in this payroll was paused or cancelled after it was computed: ${names(held)}. Resume the deduction, or reject this payroll and start it again.`, 409, { employees: held });
+    }
+  }
   // The validator's confirmation is settled before anything moves: a wrong
   // password refuses the validation, it does not leave it half-sealed.
   const settled = status === "VALIDATED" ? await payslipSeal.settleForRun(client, { runId: id, actor, proof }) : null;
@@ -316,7 +237,7 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
   const row = await repo.updateRun(client, id, patch);
   // Consume the variable-pay earnings this run paid, so they're paid once.
   if (status === "VALIDATED") {
-    await earningRepo.markAppliedForRun(client, { runId: id, entityId: before.entity_id, periodCode: before.period_code });
+    await earningRepo.markAppliedForRun(client, { runId: id, periodCode: before.period_code });
     // The same rule for advances: PENDING instalments become APPLIED only when
     // the money is real, and any plan they finish settles in the same pass — so
     // a fully-recovered advance stops being taken from the next payslip without
@@ -369,6 +290,174 @@ async function moveStatus(client, { id, status, actor = {}, viaChain = false, ma
 }
 
 /**
+ * Cancel a validated payroll that nobody has been paid for yet, so it can be
+ * corrected and run again (PAY-12; owner, 22/12/2026: "Cancel and redo if
+ * unpaid"). Once money has gone out it is corrected on the next payslip instead
+ * (`correct`).
+ *
+ * One transaction: the payment requests are withdrawn, the ledger entry is
+ * reversed, what was recovered is owed again, the pay lines wait again, the
+ * payslips are no longer valid (their seals verify as withdrawn, with the
+ * reason) and the run is Open. The payslips themselves are in the audit line.
+ */
+async function cancelRun(client, { id, reason, actor = {} }) {
+  const why = String(reason || "").trim();
+  if (!why) throw new AppError("VALIDATION_ERROR", "Say why the payroll is cancelled", 422, { reason: ["Say why. It stays on the payroll."] });
+  return atomically(client, async () => {
+    const run = await repo.findRunForUpdate(client, id);
+    if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+    if (run.status === "DISBURSED") {
+      throw new AppError("RUN_PAID", "This payroll is already paid. Correct it on the employee's next payslip instead.", 409);
+    }
+    if (run.status !== "VALIDATED") {
+      throw new AppError("INVALID_TRANSITION", "Only a validated payroll is cancelled. Before that, reject it or recompute it.", 422);
+    }
+    const month = posting.monthLabel(run.period_code);
+    const cashRequest = require("../../costing/cash_request/cash_request.service");
+    // Refuses, in plain words, when any of it has been paid.
+    await cashRequest.withdrawForSource(client, { sourceKind: "PAYROLL", sourceId: id, reason: `The payroll of ${month} was cancelled: ${why}`, actor });
+    let reversal = null;
+    if (run.entry_id) {
+      const out = await journal.reverseWithin(client, {
+        entryId: run.entry_id, reason: `Payroll ${month} cancelled: ${why}`, entryDate: await reversalDate(client, run), actor,
+      });
+      reversal = out && out.entry ? out.entry.entry_id : null;
+    }
+    const items = await repo.listItems(client, id);
+    await advances.unapplyForRun(client, { payrollRunId: id, actor });
+    await earningRepo.unapplyForRun(client, id);
+    await payslipSeal.withdrawForRun(client, { itemIds: items.map((i) => i.payroll_run_item_id), reason: `The payroll of ${month} was cancelled: ${why}`, actor });
+    await repo.deleteItems(client, id);
+    const row = await repo.updateRun(client, id, {
+      status: "OPEN", entry_id: null, config_snapshot: {},
+      cancelled_at: new Date().toISOString(), cancelled_by: await resolveActorId(client, actor.user_id), cancel_reason: why,
+    });
+    await emitEvent(client, { eventTypeKey: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { reason: why, reversal_entry_id: reversal } });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.CANCELLED, moduleKey: events.MODULE, entityRef: ref(id),
+      before: { ...run, payslips: items.map((i) => ({ payroll_run_item_id: i.payroll_run_item_id, employee_id: i.employee_id, gross: i.gross, net_pay: i.net_pay })) },
+      after: { ...row, reversal_entry_id: reversal },
+    });
+    return row;
+  });
+}
+
+/** The entry's own date while its month is open, else today: a closed month stays closed. */
+async function reversalDate(client, run) {
+  const date = periodEnd(run.period_code);
+  const period = await journal.getPeriodForDate(client, { entityId: run.entity_id, date });
+  return period && period.status === "OPEN" ? date : new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * Remove a run started by mistake (PAY-16): it had to be computed, submitted
+ * and rejected, and the month was then proposed again. Only while Open or
+ * Computed, and never one that was validated once: its entry and the reversal
+ * name it, so it stays and is computed again.
+ */
+async function discardRun(client, { id, actor = {} }) {
+  return atomically(client, async () => {
+    const run = await repo.findRunForUpdate(client, id);
+    if (!run) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
+    if (!["OPEN", "COMPUTED"].includes(run.status)) {
+      throw new AppError("INVALID_TRANSITION", "Only a payroll that has not been submitted can be discarded", 422);
+    }
+    if (run.cancelled_at) {
+      throw new AppError("RUN_ON_RECORD", "This payroll was validated once, so it stays on record. Compute it again.", 409);
+    }
+    await decisions.cancel(client, ref(id), "Closed because the payroll was discarded.");
+    await advances.clearPending(client, { payrollRunId: id });
+    await repo.deleteItems(client, id);
+    await repo.deleteRun(client, id);
+    await emitEvent(client, { eventTypeKey: events.DISCARDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.DISCARDED, moduleKey: events.MODULE, entityRef: ref(id), before: run });
+    return { payroll_run_id: id, period_code: run.period_code, discarded: true };
+  });
+}
+
+/**
+ * Correct a paid payslip on the next one (owner, 22/12/2026: once paid, "fix it
+ * next month"). ARREARS is money owed to the person: a taxed pay line in the
+ * next payroll. OVERPAYMENT is money to take back: one deduction, within the
+ * legal limit like any other. Both name the month they put right.
+ */
+async function correct(client, { runItemId, kind, amount, reason, instalments = 1, actor = {} }) {
+  const item = await repo.paidItem(client, runItemId);
+  if (!item) throw new AppError("NOT_FOUND", "No such payslip", 404);
+  if (item.status !== "DISBURSED") {
+    throw new AppError("RUN_NOT_PAID", "This payroll is not paid yet. Cancel it and run it again instead.", 422);
+  }
+  await assertNotOwn(client, {
+    actor, employeeId: item.employee_id, moduleKey: events.MODULE, action: "approve",
+    message: "You cannot correct your own pay. Ask somebody else who approves payroll.",
+  });
+  const month = posting.monthLabel(item.period_code);
+  // The next payroll that is still open, and never one before the month put right.
+  const open = await earningRepo.nextPayMonth(client, item.entity_id);
+  const payMonth = open > item.period_code ? open : monthAfter(item.period_code);
+  if (kind === "OVERPAYMENT") {
+    const plan = await advances.create(client, {
+      data: {
+        employee_id: item.employee_id, entity_id: item.entity_id, kind: "OVERPAYMENT", amount, instalments,
+        first_period_code: payMonth, reason: `${month}: ${reason}`,
+      },
+      actor,
+    });
+    return { kind, pay_month: payMonth, salary_advance_id: plan.salary_advance_id };
+  }
+  const left = await repo.leftBefore(client, item.employee_id, `${payMonth}-01`);
+  if (left) throw new AppError("NO_PAYROLL_LEFT", `${item.employee_name} left before ${posting.monthLabel(payMonth)}, so no payroll will pay this. Pay it with a payment request.`, 422);
+  return atomically(client, async () => {
+    const row = await earningRepo.upsertFromSource(client, {
+      employee_id: item.employee_id, entity_id: item.entity_id, period_code: payMonth, kind: "OTHER",
+      label: `Arrears, ${month}`, amount, source_ref: `payslip_arrears:${runItemId}`, created_by: await resolveActorId(client, actor.user_id),
+    });
+    if (!row) throw new AppError("ALREADY_PAID", `Arrears for ${month} were already paid to ${item.employee_name}.`, 409);
+    await audit(client, { actorUserId: actor.user_id || null, action: events.ARREARS, moduleKey: events.MODULE, entityRef: ref(item.payroll_run_id), after: { ...row, reason } });
+    return { kind, pay_month: payMonth, employee_earning_id: row.employee_earning_id };
+  });
+}
+
+/** "2026-12" → "2027-01". */
+function monthAfter(periodCode) {
+  const [y, m] = periodCode.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+/** Take back arrears nobody has been paid yet. */
+async function withdrawArrears(client, { runItemId, actor = {} }) {
+  const row = await earningRepo.withdrawPending(client, `payslip_arrears:${runItemId}`);
+  if (!row) throw new AppError("NOT_FOUND", "There are no arrears waiting for this payslip", 404);
+  await audit(client, { actorUserId: actor.user_id || null, action: events.ARREARS_WITHDRAWN, moduleKey: events.MODULE, entityRef: `payslip:${runItemId}`, before: row });
+  return row;
+}
+
+/**
+ * The figures above the Deductions table. What the next payroll takes is asked
+ * of the payroll itself (PAY-27): the plain sum of instalments counted plans
+ * that start later, advances nobody has paid out, and more than the legal limit
+ * lets through. `monthly_error` says why when it cannot be worked out.
+ */
+async function deductionsSummary(client) {
+  const base = await advances.summary(client);
+  let monthly = 0;
+  let next = null;
+  const blocked = [];
+  for (const entityId of await repo.entitiesWithDeductions(client)) {
+    const period = await earningRepo.nextPayMonth(client, entityId);
+    if (!next || period < next) next = period;
+    try {
+      const { lines } = await prepare(client, { entity_id: entityId, period_code: period });
+      monthly += lines.reduce((n, l) => n + l.instalments.reduce((t, x) => t + x.amount, 0), 0);
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err;
+      blocked.push(said(err));
+    }
+  }
+  return { ...base, monthly, next_period: next, monthly_error: blocked[0] || null };
+}
+
+/**
  * The run's payment request was disbursed in full (TRX-33): the run is paid.
  * Called by cash_request inside its transaction, never by a route; the 422
  * liability was cleared by the request's own posting (Dr 422 / Cr the paying
@@ -411,7 +500,7 @@ async function postRun(client, run, actor) {
       entityId: run.entity_id,
       entryDate,
       journalCode: posting.JOURNAL,
-      description: `Payroll ${run.period_code}`,
+      description: `Payroll ${month}`,
       sourceDocRef: ref(run.payroll_run_id),
       source: "SYSTEM_AUTO",
       lines,
@@ -483,7 +572,39 @@ async function get(client, id) {
   const left_off = ["OPEN", "COMPUTED"].includes(run.status)
     ? summary.leftOff(await repo.leftOff(client, { entityId: run.entity_id, from, to, paidBefore: Object.keys(previous) }), { entityId: run.entity_id, to, previous })
     : [];
-  return { ...run, items, left_off, summary: summary.summarize(items, previous), last_rejection, pending_approval, books_start };
+  return {
+    ...run, items, left_off, summary: summary.summarize(items, previous), last_rejection, pending_approval, books_start,
+    ...(await outOfDate(client, run, items)),
+    payment: await paymentOf(client, run),
+    corrections: run.status === "DISBURSED" ? await repo.correctionsFor(client, id) : [],
+    cancelled_by_name: run.cancelled_by ? await repo.userName(client, run.cancelled_by) : null,
+  };
+}
+
+/**
+ * What the page says above a computed run before anybody submits it: who would
+ * be paid something else now (`changed`), or why it cannot be computed again
+ * (`blocked`: a salary in euros, a company outside Cameroon). The code and the
+ * people come with the sentence, so a French reader is told in French.
+ */
+async function outOfDate(client, run, items) {
+  if (run.status !== "COMPUTED") return { changed: [], blocked: null };
+  try {
+    return { changed: await changedSince(client, run, items), blocked: null };
+  } catch (err) {
+    if (!(err instanceof AppError)) throw err;
+    return { changed: [], blocked: said(err) };
+  }
+}
+
+/** A refusal as the screens read it: the same three fields an API error has. */
+const said = (err) => ({ code: err.code, message: err.message, fields: err.details || null });
+
+/** The run's payment request, once there is something to pay (PAY-09). */
+async function paymentOf(client, run) {
+  if (!["VALIDATED", "DISBURSED"].includes(run.status)) return null;
+  const cashRequest = require("../../costing/cash_request/cash_request.service");
+  return cashRequest.stateForSource(client, { sourceKind: "PAYROLL", sourceId: run.payroll_run_id });
 }
 
 /**
@@ -713,4 +834,4 @@ async function effectiveRates(client, { entityId, asOf = null }) {
   };
 }
 
-module.exports = { createRun, compute, recomputeForRateChange, rates, setStatus, markPaid, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };
+module.exports = { createRun, compute, cancelRun, discardRun, correct, withdrawArrears, deductionsSummary, recomputeForRateChange, rates, setStatus, markPaid, postMissed, get, list, listPage, myPayslips, myPayslipsPage, employeePayslips, ownPayslipPdf, saveConfig, listConfig, effectiveRates };

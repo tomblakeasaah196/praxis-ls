@@ -90,6 +90,22 @@ describe("tiers", () => {
   });
 });
 
+describe("is one late morning asked about by itself? (22 Dec 2026)", () => {
+  const TIERS = [{ after_minutes: 60, deduction_pct: 10 }];
+  const charged = { auto_query: true, effect: "DEDUCT_PCT_DAY", tiers: TIERS };
+
+  it("only when it costs something: the week asks about the rest", () => {
+    expect(rules.asksAboutTheDay(charged, 75)).toBe(true);
+    expect(rules.asksAboutTheDay(charged, 20)).toBe(false);
+    expect(rules.asksAboutTheDay({ ...charged, auto_query: false }, 75)).toBe(false);
+    expect(rules.asksAboutTheDay(null, 75)).toBe(false);
+  });
+
+  it("or when the company's rule is nothing but a question", () => {
+    expect(rules.asksAboutTheDay({ auto_query: true, effect: "QUERY_ONLY", tiers: [] }, 5)).toBe(true);
+  });
+});
+
 describe("a day's pay", () => {
   it("divides by working days, not by the length of the month", () => {
     // 1/30th of a salary is smaller than the day the employee failed to work,

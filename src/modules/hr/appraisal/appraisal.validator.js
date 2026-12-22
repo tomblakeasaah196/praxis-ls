@@ -47,6 +47,9 @@ const cycle = z
   })
   .refine((v) => v.ends_on >= v.starts_on, { path: ["ends_on"], message: "The round must not end before it starts." });
 
+// The same scope, on its own: who a round would reach before it starts.
+const reach = z.object({ scope });
+
 // Three stages and an archive flag (owner, 5 Dec 2026). Draft and Calibration are gone.
 const cycleStatus = z.object({
   status: z.enum(["SCORING", "RELEASED", "CLOSED"]),
@@ -97,6 +100,16 @@ const selfRate = z.object({
 const reviewOpen = z.object({ employee_id: z.string().guid() });
 const reviewSubmit = z.object({ manager_comment: z.string().max(8000).optional() });
 
+/** The manager's comment on its own, saved when they leave the box. */
+const reviewComment = z.object({ manager_comment: z.string().max(8000).nullable() });
+/** The figure reached on a KPI scored from its target; `null` clears it. */
+const lineActual = z.object({ actual_value: z.number().min(0).max(1e15).nullable() });
+/** The one answer to a disputed review, with any rating it corrects. */
+const disputeAnswer = z.object({
+  answer: z.string().trim().min(3, "Write an answer. The employee reads it.").max(8000),
+  ratings: z.array(z.object({ appraisal_id: z.string().guid(), rating: z.number().min(0).max(1000) })).max(60).optional(),
+});
+
 /**
  * The manager's own rating for one line (10708). `null` CLEARS the decision —
  * the row falls back to the evidence suggestion and reopens to the scorer. The
@@ -125,7 +138,7 @@ const scoreRun = z.object({ employee_id: z.string().guid().optional() });
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ appraisal_id: z.string().guid() });
-const schemas = { create, update, reward, cycle, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, templateDraft, selfRate };
+const schemas = { create, update, reward, cycle, reach, cycleStatus, reviewOpen, reviewSubmit, lineRate, reviewComment, lineActual, disputeAnswer, reviewRespond, scoreRun, aiUpdate, target, targetUpdate, template, templateDraft, selfRate };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -139,10 +152,14 @@ module.exports = {
   update: mw("update"),
   reward: mw("reward"),
   cycle: mw("cycle"),
+  reach: mw("reach"),
   cycleStatus: mw("cycleStatus"),
   reviewOpen: mw("reviewOpen"),
   reviewSubmit: mw("reviewSubmit"),
   lineRate: mw("lineRate"),
+  reviewComment: mw("reviewComment"),
+  lineActual: mw("lineActual"),
+  disputeAnswer: mw("disputeAnswer"),
   reviewRespond: mw("reviewRespond"),
   scoreRun: mw("scoreRun"),
   target: mw("target"),

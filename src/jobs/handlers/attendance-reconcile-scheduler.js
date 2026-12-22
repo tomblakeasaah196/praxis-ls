@@ -1,12 +1,12 @@
 /**
- * Worker job: nightly attendance-reconcile fan-out (0697). One job per tenant
- * environment, each on its own connection.
+ * Worker job: nightly attendance-reconcile fan-out (0697). One job per tenant,
+ * on its own connection.
  *
- * Sandbox included, for the same reason the leave accrual scheduler includes
- * it: this spends nothing outside the tenant's own database, and a Test
- * environment where no day is ever reconciled cannot be used to rehearse the
- * one thing people most want to rehearse — what a lateness costs before
- * switching the rule on for real.
+ * LIVE ONLY, since 22 Dec 2026 (TIM-24). Attendance is the same set of punches
+ * in Live and Test (attendance.env), kept in the Live copy, so nobody can clock
+ * in on the Test one. Settling the Test copy every night therefore wrote the
+ * whole company Absent on it, and a payroll tried in Test then read a month
+ * nobody had worked.
  */
 "use strict";
 
@@ -18,16 +18,13 @@ module.exports = async function attendanceReconcileScheduler() {
   const tenants = await registry.listActiveTenants();
   let enqueued = 0;
   for (const meta of tenants) {
-    const envs = meta.sandbox_schema ? ["live", "sandbox"] : ["live"];
-    for (const env of envs) {
-      await enqueue(
-        "attendance-reconcile",
-        "reconcile",
-        { tenantMeta: meta, env },
-        { jobId: `attreconcile:${meta.db_name}:${env}`, attempts: 2, removeOnComplete: true, removeOnFail: true },
-      );
-      enqueued += 1;
-    }
+    await enqueue(
+      "attendance-reconcile",
+      "reconcile",
+      { tenantMeta: meta, env: "live" },
+      { jobId: `attreconcile:${meta.db_name}:live`, attempts: 2, removeOnComplete: true, removeOnFail: true },
+    );
+    enqueued += 1;
   }
   logger.debug({ tenants: tenants.length, enqueued }, "[attendance] reconcile scheduler tick");
   return { tenants: tenants.length, enqueued };

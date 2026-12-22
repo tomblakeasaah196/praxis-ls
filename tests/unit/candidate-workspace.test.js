@@ -466,7 +466,7 @@ describe("bulk stage moves", () => {
       if (applicantId === "b") throw new Error("moved by someone else");
       return {};
     });
-    expect(await service.bulkStatus(client, { ids: ["a", "b", "c"], status: "REJECTED", actor })).toEqual({ moved: 2, failed: ["b"] });
+    expect(await service.bulkStatus(client, { ids: ["a", "b", "c"], status: "REJECTED", actor })).toEqual({ moved: 2, hired: 0, failed: ["b"] });
   });
 });
 
@@ -493,18 +493,19 @@ describe("an interview moves the candidate to Interviewed (REC-03)", () => {
     }
   });
 
-  it("booking an interview moves an Applied candidate, and says why", async () => {
+  it("booking an interview leaves the stage alone: they have not been interviewed yet (HIR-46)", async () => {
     jest.spyOn(repo, "get").mockResolvedValue(applicant());
     jest.spyOn(repo, "insertInterview").mockResolvedValue({ candidate_interview_id: I, starts_at: new Date(), format: "PHONE", panel_user_ids: [] });
     await service.scheduleInterview(client, { id: A, input: { starts_at: "2026-12-20T09:00:00Z", format: "PHONE" }, actor });
-    expect(move).toHaveBeenCalledWith(client, expect.objectContaining({ applicantId: A, status: "INTERVIEWED", reason: "interview booked" }));
+    expect(move).not.toHaveBeenCalled();
   });
 
-  it("never moves a Rejected or Hired candidate back", async () => {
-    jest.spyOn(repo, "insertInterview").mockResolvedValue({ candidate_interview_id: I, starts_at: new Date(), format: "PHONE", panel_user_ids: [] });
+  it("an interview held never moves a Rejected or Hired candidate back", async () => {
+    jest.spyOn(repo, "getInterview").mockResolvedValue({ candidate_interview_id: I, status: "SCHEDULED" });
+    jest.spyOn(repo, "updateInterview").mockImplementation(async (_c, _id, out) => ({ candidate_interview_id: I, ...out }));
     for (const status of ["REJECTED", "HIRED", "INTERVIEWED"]) {
       jest.spyOn(repo, "get").mockResolvedValue(applicant({ status }));
-      await service.scheduleInterview(client, { id: A, input: { starts_at: "2026-12-20T09:00:00Z", format: "PHONE" }, actor });
+      await service.updateInterview(client, { id: A, interviewId: I, patch: { status: "DONE" }, actor });
     }
     expect(move).not.toHaveBeenCalled();
   });

@@ -37,7 +37,7 @@ const { locationStatus } = require("./attendance.location");
 /** Statuses that mean the person turned up. NOT the same as "was expected". */
 const ATTENDED = new Set(["PRESENT", "LATE"]);
 /** Statuses that mean the day was not owed as work. */
-const NOT_WORKED = new Set(["ON_LEAVE", "HOLIDAY", "WEEKEND", "OFF"]);
+const NOT_WORKED = new Set(["ON_LEAVE", "HOLIDAY", "WEEKEND", "OFF", "SUSPENDED"]);
 
 const pad = (n) => String(n).padStart(2, "0");
 const num = (v) => {
@@ -114,6 +114,8 @@ function emptyTotals() {
     late_days: 0,
     absent_days: 0,
     on_leave_days: 0,
+    on_mission_days: 0,
+    suspended_days: 0,
     holiday_days: 0,
     off_days: 0,
     days_off: 0,
@@ -140,6 +142,8 @@ function addDay(t, day) {
   if (status === "LATE") t.late_days += 1;
   if (status === "ABSENT") t.absent_days += 1;
   if (status === "ON_LEAVE") t.on_leave_days += 1;
+  if (status === "ON_MISSION") t.on_mission_days += 1;
+  if (status === "SUSPENDED") t.suspended_days += 1;
   if (status === "HOLIDAY") t.holiday_days += 1;
   if (status === "WEEKEND" || status === "OFF") t.off_days += 1;
   if (NOT_WORKED.has(status)) t.days_off += 1;
@@ -349,6 +353,8 @@ function summarize({ from, to, days = [], punches = [], employees = [], expected
       late: 0,
       absent: 0,
       on_leave: 0,
+      on_mission: 0,
+      suspended: 0,
       holiday: 0,
       off: 0,
       minutes_late: 0,
@@ -404,6 +410,8 @@ function summarize({ from, to, days = [], punches = [], employees = [], expected
     if (status === "LATE") cell.late += 1;
     if (status === "ABSENT") cell.absent += 1;
     if (status === "ON_LEAVE") cell.on_leave += 1;
+    if (status === "ON_MISSION") cell.on_mission += 1;
+    if (status === "SUSPENDED") cell.suspended += 1;
     if (status === "HOLIDAY") cell.holiday += 1;
     if (status === "WEEKEND" || status === "OFF") cell.off += 1;
     cell.minutes_late += num(day.minutes_late);

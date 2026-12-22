@@ -1,12 +1,13 @@
 /**
  * Telling people about an appraisal round when it moves (owner, 5 Dec 2026).
  *
- * Three moments, each a bell and a phone push through the usual path:
+ * Four moments, each a bell and a phone push through the usual path:
  *
  *   OPENED     every person in the round: "Rate yourself on your KPIs".
  *   RELEASED   each person: "Your review is ready"; HR: how many were released.
  *   RESPONDED  HR and the manager who submitted it: the employee acknowledged
  *              the review, or disputed it and said why. A dispute is HIGH.
+ *   ANSWERED   the employee: HR or the manager answered their disagreement.
  *
  * Best effort, like every notification: a failure here never fails the move it
  * describes. Each function returns how many people were told.
@@ -21,6 +22,7 @@ const EVENTS = {
   OPENED: "appraisal.cycle_opened",
   RELEASED: "appraisal.cycle_released",
   RESPONDED: "appraisal.review_responded",
+  ANSWERED: "appraisal.dispute_answered",
 };
 
 const MY_REVIEWS_URL = "/workspace/my-hr?tab=reviews";
@@ -49,6 +51,12 @@ function describeResponded({ employeeName, cycleName, agree, comment }) {
   if (agree) return `${who} acknowledged their review for ${round}.`;
   const why = String(comment || "").trim();
   return `${who} disputed their review for ${round}.${why ? ` They said: ${why}` : ""}`;
+}
+
+/** The line an employee reads when their disagreement is answered. Pure. */
+function describeAnswered({ cycleName, answer, changed = 0 }) {
+  const what = changed ? " Your ratings were changed." : "";
+  return `Your disagreement about your review for ${cycleName || "this round"} was answered.${what} The answer: ${String(answer || "").trim()}`;
 }
 
 /** Active user ids for a set of employees. */
@@ -166,12 +174,38 @@ async function tellResponded(client, { review, agree, comment = null, actor = {}
   }
 }
 
+/** HR or the manager answered a disputed review: the employee reads it. */
+async function tellAnswered(client, { review, answer, changed = 0, actor = {} }) {
+  try {
+    if (!review) return 0;
+    const notifService = require("../../notification/notification.service");
+    const own = (await usersOf(client, [review.employee_id])).filter((u) => u !== actor.user_id);
+    if (!own.length) return 0;
+    return await notifService.notifyMany(client, own, {
+      eventTypeKey: EVENTS.ANSWERED,
+      title: "Your disagreement was answered",
+      body: describeAnswered({ cycleName: review.cycle_name, answer, changed }),
+      entityRef: `appraisal_review:${review.appraisal_review_id}`,
+      url: MY_REVIEWS_URL,
+      category: categoryFor(EVENTS.ANSWERED),
+      priority: "HIGH",
+      ctx: envCtx(client),
+    });
+  } catch (err) {
+    logger.warn({ err }, "[appraisal] could not tell the employee their disagreement was answered");
+    return 0;
+  }
+}
+
 module.exports = {
   EVENTS,
+  usersOf,
   describeOpened,
   describeReleased,
   describeResponded,
+  describeAnswered,
   tellOpened,
   tellReleased,
   tellResponded,
+  tellAnswered,
 };

@@ -161,7 +161,7 @@ describe("a payroll code change recomputes the runs it reaches", () => {
         { payroll_run_id: "r-feb", period_code: "2027-02" },
       ]),
       // January is computable as far as this test cares; February is not there.
-      findRun: jest.fn(async (_c, id) => (id === "r-jan" ? { payroll_run_id: id, status: "SUBMITTED" } : null)),
+      findRunForUpdate: jest.fn(async (_c, id) => (id === "r-jan" ? { payroll_run_id: id, status: "SUBMITTED" } : null)),
     }));
     const payroll = require("../../src/modules/hr/payroll/payroll.service");
     const client = fakeClient();

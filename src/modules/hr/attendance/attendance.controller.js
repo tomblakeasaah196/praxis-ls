@@ -11,6 +11,7 @@ const mapTiles = require("../../../services/map-tiles.service");
 const identityCache = require("../../../shared/cache/identity-cache");
 const { resolveContext } = require("../../../services/spreadsheet");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
+const { dayFirst } = require("./attendance.text");
 
 /**
  * The clock always works in LIVE (owner's decision, 16 Oct 2026).
@@ -60,6 +61,15 @@ async function hasGrant(req, moduleKey, column = "can_read") {
     identityCache.getGrants(c, { role_ids: req.user.role_ids, module: moduleKey }),
   );
   return grants.some((g) => g[column] === true);
+}
+
+/**
+ * Who may read WHY somebody was on leave (TIM-35). "Sick" and "Maternity" are
+ * the Leave module's to show: an attendance reader without it sees On Leave,
+ * and everyone sees the type on their own days.
+ */
+async function leaveReader(req) {
+  return { leaveTypes: await hasGrant(req, "MOD-15"), own: req.user ? req.user.employee_id || null : null };
 }
 
 /** Ship a built export. The filename is the guide's contract
@@ -151,7 +161,7 @@ module.exports = {
   undoClockOut: asyncHandler(async (req, res) =>
     res.json({ data: await clockDb(req, (c) => service.undoClockOut(c, { actor: actor(req) })) })),
   reopen: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.reopen(c, { id: req.params.id, actor: actor(req) })) })),
+    res.json({ data: await req.tenantDb((c) => service.reopen(c, { id: req.params.id, clock_out_at: req.body.clock_out_at || null, actor: actor(req) })) })),
   open: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.open(c, { employeeId: req.query.employee_id || null, actor: actor(req) }));
     res.json({ data: row });
@@ -212,7 +222,9 @@ module.exports = {
    */
   days: asyncHandler(async (req, res) => {
     const { from, to, employee_id: employeeId } = req.validatedQuery;
-    res.json({ data: await req.tenantDb((c) => reconcile.daysFor(c, { employeeId: employeeId || null, from, to })) });
+    const reader = await leaveReader(req);
+    const rows = await req.tenantDb((c) => reconcile.daysFor(c, { employeeId: employeeId || null, from, to }));
+    res.json({ data: reconcile.forReader(rows, reader) });
   }),
   myDays: asyncHandler(async (req, res) => {
     const eid = req.user.employee_id;
@@ -239,7 +251,7 @@ module.exports = {
   // late, or a rule is switched on. Idempotent by construction (see the
   // reconciler), so this is safe to press twice.
   runReconcile: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => reconcile.reconcileDate(c, { date: req.body.date || null, actor: actor(req) })) })),
+    res.json({ data: await req.tenantDb((c) => reconcile.rerunDate(c, { date: req.body.date || null, actor: actor(req) })) })),
 
   /* ── History, analytics and the download (PR2) ───────────────────────────
    *
@@ -250,9 +262,10 @@ module.exports = {
    */
   analytics: asyncHandler(async (req, res) => {
     const { from, to, employee_id: employeeId, employee_ids: employeeIds, department } = req.validatedQuery;
+    const reader = await leaveReader(req);
     res.json({
       data: await req.tenantDb((c) => service.analytics(c, {
-        from, to, employeeId: employeeId || null, employeeIds: employeeIds || null, department: department || null,
+        from, to, employeeId: employeeId || null, employeeIds: employeeIds || null, department: department || null, reader,
       })),
     });
   }),
@@ -282,10 +295,11 @@ module.exports = {
    */
   exportWindow: asyncHandler(async (req, res) => {
     const { from, to, employee_id: employeeId, employee_ids: employeeIds, department, format, sheet } = req.validatedQuery;
+    const reader = await leaveReader(req);
     const file = await req.tenantDb(async (c) => {
       // registrationNumbers (PR-04): the cover's RCCM/NIU follow the caller's
       // MOD-01 view grant — an HR export is a way to obtain them like any other.
-      const context = await resolveContext(c, { title: `Attendance ${from} → ${to}`, env: req.env, actor: req.user || null, registrationNumbers: await canSeeRegistrations(req) });
+      const context = await resolveContext(c, { title: `Attendance, ${dayFirst(from)} to ${dayFirst(to)}`, env: req.env, actor: req.user || null, registrationNumbers: await canSeeRegistrations(req) });
       return service.exportWindow(c, {
         from, to,
         employeeId: employeeId || null,
@@ -295,6 +309,7 @@ module.exports = {
         sheet: sheet || "days",
         context,
         env: req.env,
+        reader,
       });
     });
     sendFile(res, file);
@@ -302,7 +317,7 @@ module.exports = {
   myExport: asyncHandler(async (req, res) => {
     const { from, to, format, sheet } = req.validatedQuery;
     const file = await req.tenantDb(async (c) => {
-      const context = await resolveContext(c, { title: `My attendance ${from} → ${to}`, env: req.env, actor: req.user || null, registrationNumbers: await canSeeRegistrations(req) });
+      const context = await resolveContext(c, { title: `My attendance, ${dayFirst(from)} to ${dayFirst(to)}`, env: req.env, actor: req.user || null, registrationNumbers: await canSeeRegistrations(req) });
       return service.myExport(c, {
         from, to, format: format || "xlsx", sheet: sheet || "days", context, env: req.env, actor: actor(req),
       });

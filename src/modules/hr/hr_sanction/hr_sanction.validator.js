@@ -9,11 +9,15 @@ const { AppError } = require("../../../utils/errors");
 const create = hrDiscipline.sanctionCreate;
 const update = hrDiscipline.sanctionUpdate;
 const decide = hrDiscipline.sanctionDecide;
+const issue = hrDiscipline.sanctionIssue;
+const drop = hrDiscipline.sanctionDrop;
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = hrDiscipline.sanctionRef.and(update);
 const aiLift = hrDiscipline.sanctionRef;
 const aiDecide = hrDiscipline.sanctionRef.and(decide);
-const schemas = { create, update, decide, aiUpdate, aiLift, aiDecide };
+const aiIssue = hrDiscipline.sanctionRef.and(issue);
+const aiDrop = hrDiscipline.sanctionRef.and(drop);
+const schemas = { create, update, decide, issue, drop, aiUpdate, aiLift, aiDecide, aiIssue, aiDrop };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body || {});
@@ -22,4 +26,4 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { create: mw("create"), update: mw("update"), decide: mw("decide"), schemas };
+module.exports = { create: mw("create"), update: mw("update"), decide: mw("decide"), issue: mw("issue"), drop: mw("drop"), schemas };

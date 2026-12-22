@@ -67,8 +67,8 @@ router.post("/undo-clock-out", validator.noBody, controller.undoClockOut);
  */
 router.get("/review", view, controller.reviewQueue);
 router.post("/:id/review", requirePermission(M, "approve"), validator.reviewDecision, controller.reviewPunch);
-// A manager reopens a closed shift: `edit`, the grant that corrects a punch.
-router.post("/:id/reopen", edit, validator.noBody, controller.reopen);
+// A manager corrects how a shift ended: `edit`, the grant that corrects a punch.
+router.post("/:id/reopen", edit, validator.reopen, controller.reopen);
 
 // Manager view — absences for a day
 router.get("/absence", view, controller.absence);

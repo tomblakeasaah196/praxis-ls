@@ -10,6 +10,7 @@ const library = require("./document_vault.library");
 const trash = require("./document_vault.trash");
 const { TRASH_DAYS } = trash;
 const { EXT_BY_MIME, contentTypeForPath } = require("./document_vault.mime");
+const { folderSlug } = require("./document_vault.folder");
 const events = require("./document_vault.events");
 const { assertDocType, moduleKeyForDocType } = require("./document_vault.types");
 const storage = require("../../../services/storage.service");
@@ -461,7 +462,7 @@ async function createDocument(client, opts) {
   const storedType = processed.master.mime_type || contentType;
   const ext = EXT[storedType] || EXT[contentType] || "bin";
   const contentHash = crypto.createHash("sha256").update(storedBuffer).digest("hex");
-  const key = `tenant_${slug}/vault/doc_${crypto.randomBytes(8).toString("hex")}.${ext}`;
+  const key = `tenant_${await folderSlug(client, slug)}/vault/doc_${crypto.randomBytes(8).toString("hex")}.${ext}`;
   await storage.put(storedBuffer, { key, contentType: storedType });
   await imagePipeline.putDerivatives(key, processed.derivatives);
   const row = await repo.insert(client, {

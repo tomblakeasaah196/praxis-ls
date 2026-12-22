@@ -85,11 +85,11 @@ const MONTHS = {
   fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
 };
-function periodLabel(code, lang) {
+function periodLabel(code, lang, { inSentence = false } = {}) {
   const [y, m] = String(code || "").split("-").map(Number);
   if (!y || !m) return code || "";
   const name = MONTHS[lang === "fr" ? "fr" : "en"][m - 1];
-  return lang === "fr" ? `${name.charAt(0).toUpperCase()}${name.slice(1)} ${y}` : `${name} ${y}`;
+  return lang === "fr" && !inSentence ? `${name.charAt(0).toUpperCase()}${name.slice(1)} ${y}` : `${name} ${y}`;
 }
 
 const DEDUCTION = {
@@ -202,6 +202,16 @@ function payRows(d, lang) {
   }
   if (s.unpaid_leave_deduction) {
     add({ code: "195", label: t(L("Congé sans solde", "Unpaid leave")) + (att.unpaid_leave_days ? ` (${att.unpaid_leave_days} ${t(L("j", "d"))})` : ""), gain: -s.unpaid_leave_deduction, neg: true });
+  }
+  // A month already paid, put right on this one: taken, or given back.
+  let late = 196;
+  for (const l of s.late_time_off || []) {
+    const what = l.kind === "UNPAID_LEAVE" ? L("Congé sans solde", "Unpaid leave") : L("Absences et retards", "Absence and lateness");
+    const back = Number(l.amount) < 0 ? `, ${t(L("rendu", "given back"))}` : "";
+    const n = Math.abs(Number(l.days) || 0);
+    const count = n ? ` (${String(n).replace(".", lang === "fr" ? "," : ".")} ${t(L("j", "d"))})` : "";
+    add({ code: String(late), label: `${t(what)}, ${periodLabel(l.period, lang, { inSentence: true })}${back}${count}`, gain: -l.amount, neg: Number(l.amount) > 0 });
+    late += 1;
   }
   sub(L("Salaire brut", "Gross pay"), { gain: s.gross });
 
@@ -335,6 +345,21 @@ function vars(cfg) {
     + `--ps-net:color-mix(in srgb, ${accent} 9%, white);--ps-accent:${accent};`;
 }
 
+/**
+ * The leave line's figures, so that they add up to the balance beside them
+ * (PAY-43). What is nil is not printed, except earned and taken.
+ */
+function leaveParts(l) {
+  const n = (v) => Number(v || 0);
+  return [
+    [L("Report", "Brought forward"), n(l.carried) + n(l.opening)],
+    [L("Acquis", "Earned"), n(l.accrued), true],
+    [L("Corrigé", "Adjusted"), n(l.adjustments)],
+    [L("pris", "taken"), n(l.taken), true],
+    [L("perdu", "lapsed"), n(l.forfeited)],
+  ].filter(([, v, always]) => always || v);
+}
+
 const PAYSLIP = {
   docType: "PAYSLIP",
   title: L("Bulletin de paie", "Payslip"),
@@ -343,8 +368,10 @@ const PAYSLIP = {
   HEIGHT_MM,
   FIXED_MM,
   payRows,
-  build: (d, cfg, entity, _verify) => {
-    const lang = cfg.language === "fr" ? "fr" : "en";
+  build: (d, given, entity, _verify) => {
+    const lang = given.language === "fr" ? "fr" : "en";
+    // Not validated: the figures can still change, and the page says so (PAY-42).
+    const cfg = d.draft ? { ...given, watermark: given.watermark || (lang === "fr" ? "BROUILLON" : "DRAFT") } : given;
     const t = (pair) => k.t(pair, lang);
     const s = d.slip || {};
     const e = d.employee || {};
@@ -412,8 +439,7 @@ const PAYSLIP = {
         : "",
       leave
         ? `<div class="ps-ln"><span class="k">${t(L("Congés payés", "Paid leave"))}</span>`
-          + `${t(L("Acquis", "Earned"))} ${days(Number(leave.accrued || 0) + Number(leave.carried || 0))}, `
-          + `${t(L("pris", "taken"))} ${days(leave.taken)}, ${t(L("solde", "left"))} <b>${days(leave.balance)}</b></div>`
+          + `${leaveParts(leave).map(([pair, v]) => `${t(pair)} ${days(v)}`).join(", ")}, ${t(L("solde", "left"))} <b>${days(leave.balance)}</b></div>`
         : "",
     ].filter(Boolean).join("");
 

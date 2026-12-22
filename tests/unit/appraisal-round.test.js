@@ -234,6 +234,22 @@ describe("notification lines", () => {
 
 /* ── Starting a round ────────────────────────────────────────────────────── */
 
+describe("who a round would reach, before it starts", () => {
+  it("counts the people in scope and those with an account to be told on, and writes nothing", async () => {
+    const client = fake([
+      [/FROM employee e/, { rows: [{ employee_id: "e-1" }, { employee_id: "e-2" }, { employee_id: "e-3" }] }],
+      [/FROM app_user/, { rows: [{ user_id: "u-1" }, { user_id: "u-2" }] }],
+    ]);
+    expect(await round.reach(client, { mode: "all" })).toEqual({ people: 3, told: 2 });
+    expect(client.calls.some((c) => /INSERT|UPDATE|DELETE/.test(c.sql))).toBe(false);
+  });
+  it("needs somebody in the scope it is asked about", () => {
+    expect(validator.schemas.reach.safeParse({ scope: { mode: "all" } }).success).toBe(true);
+    expect(validator.schemas.reach.safeParse({ scope: { mode: "people", employee_ids: [] } }).success).toBe(false);
+    expect(validator.schemas.reach.safeParse({}).success).toBe(false);
+  });
+});
+
 describe("createRound", () => {
   const TEMPLATES = [
     {
@@ -487,6 +503,7 @@ describe("setCycleStatus", () => {
   const clientFor = (status, drafts = 0) => fake([
     [/SELECT \* FROM appraisal_cycle WHERE appraisal_cycle_id/, { rows: [cycleRow(status)] }],
     [/count\(\*\)::int AS n FROM appraisal_review/, { rows: [{ n: drafts }] }],
+    [/FROM kpi_target/, { rows: [{ employee_id: "e-1", full_name: "Ama", weight: 100 }] }],
     [/UPDATE appraisal_cycle SET status/, (_s, p) => ({ rows: [cycleRow(p[1])] })],
   ]);
 

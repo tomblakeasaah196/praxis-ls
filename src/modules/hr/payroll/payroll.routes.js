@@ -6,7 +6,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const { requireTransitionPermission } = require("../../../shared/http/transition-permission");
 const { transitionActions } = require("@praxis/shared");
 const controller = require("./payroll.controller");
@@ -66,6 +66,8 @@ router.get("/advances/summary", requirePermission(M, "view"), controller.advance
 router.post("/advances", requirePermission(M, "approve"), validator.advance, controller.createAdvance);
 router.get("/advances/:advanceId", requirePermission(M, "view"), controller.getAdvance);
 router.patch("/advances/:advanceId", requirePermission(M, "approve"), validator.advanceUpdate, controller.updateAdvance);
+// Recorded by mistake, or no longer owed: with the reason (PAY-15).
+router.post("/advances/:advanceId/cancel", requirePermission(M, "approve"), validator.cancelAdvance, controller.cancelAdvance);
 // The evidence behind a deduction (14790). Filing it is part of recording the
 // deduction, so the same `approve`; reading it is `view`, the same as the
 // deduction itself, so payroll does not also need the vault's own grant.
@@ -86,9 +88,20 @@ router.get("/config/effective", requirePermission(M, "view"), controller.effecti
 // on MOD-17; changing one stays MOD-07 edit on /tax-jurisdictions. Before /:id.
 router.get("/rates", requirePermission(M, "view"), controller.rates);
 router.post("/config", requirePermission(M, "edit"), validator.saveConfig, controller.saveConfig);
+// A paid payslip put right on the next one (owner, 22/12/2026). It decides
+// money, so the same grant as validating.
+router.post("/payslips/:runItemId/corrections", requirePermission(M, "approve"), validator.correction, controller.correct);
+router.delete("/payslips/:runItemId/arrears", requirePermission(M, "approve"), controller.withdrawArrears);
 router.get("/", requirePermission(M, "view"), controller.list);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 router.post("/", requirePermission(M, "create"), validator.createRun, controller.create);
+// Started by mistake: the grant that computes it removes it, before it is submitted.
+router.delete("/:id", requirePermission(M, "edit"), controller.discard);
+// Validated by mistake and not paid yet: the grant that validates it cancels it.
+router.post("/:id/cancel", requirePermission(M, "approve"), validator.cancelRun, controller.cancel);
+// Everybody's bank details in full (PAY-11): for whoever approves the payroll,
+// or the payment that settles it. `view` is not enough.
+router.get("/:id/pay-list", requireAnyPermission([[M, "approve"], ["MOD-49", "approve"]]), validator.payListQuery, controller.payList);
 router.post("/:id/compute", requirePermission(M, "edit"), validator.compute, controller.compute);
 // Computing and submitting a run is payroll's own work; approving, validating
 // and disbursing are decisions. The SoD note above still holds — compute and

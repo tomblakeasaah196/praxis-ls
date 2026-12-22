@@ -21,7 +21,7 @@
 const registry = require("../../src/services/documents/templates/registry");
 const kit = require("../../src/services/documents/templates/kit");
 const { computePayslip } = require("../../src/modules/hr/payroll/payroll.rules");
-const { maskAccount, periodEnd, screenFields } = require("../../src/modules/hr/payroll/payslip.document");
+const { maskAccount, periodEnd, screenFields, leaveAsOf } = require("../../src/modules/hr/payroll/payslip.document");
 const { resolveDocLanguage } = require("../../src/modules/documents/template/template.service");
 
 const TPL = registry.get("PAYSLIP");
@@ -309,5 +309,62 @@ describe("the loader's helpers", () => {
     expect(periodEnd("2026-02")).toBe("2026-02-28");
     expect(periodEnd("2028-02")).toBe("2028-02-29");
     expect(periodEnd("2026-12")).toBe("2026-12-31");
+  });
+});
+
+describe("a payslip nobody has validated", () => {
+  it("says so across the page, in its own language (PAY-42)", () => {
+    const d = { ...clone(TPL.sampleData), draft: true };
+    expect(visible(render(d, "en"))).toMatch(/class="wm"><span>DRAFT</);
+    expect(visible(render(d, "fr"))).toMatch(/class="wm"><span>BROUILLON</);
+    expect(visible(render({ ...d, draft: false }))).not.toContain('class="wm"');
+  });
+  it("keeps the TEST mark when there is one", () => {
+    expect(visible(render({ ...clone(TPL.sampleData), draft: true }, "en", { watermark: "TEST SANDBOX" }))).toContain("TEST SANDBOX");
+  });
+});
+
+describe("a month already paid, put right on this one", () => {
+  const withLate = (amount) => {
+    const d = clone(TPL.sampleData);
+    d.slip.late_time_off = [{ period: "2026-06", kind: "ATTENDANCE", days: Math.sign(amount) * 2, amount }];
+    return d;
+  };
+  it("names the month and the days", () => {
+    expect(visible(render(withLate(8000), "en"))).toContain("Absence and lateness, June 2026 (2 d)");
+    expect(visible(render(withLate(8000), "fr"))).toContain("Absences et retards, juin 2026 (2 j)");
+    expect(screenFields(withLate(8000)).earnings.find((l) => /June 2026/.test(l.label)).amount).toBe(-8000);
+  });
+  it("says when it is given back", () => {
+    expect(visible(render(withLate(-8000), "en"))).toContain("given back");
+  });
+});
+
+describe("the leave line stops at the month paid (PAY-43)", () => {
+  // It read "Earned 18, taken 8, balance 7" on a November payslip.
+  const accrual = (m) => ({ kind: "ACCRUAL", days: 1.5, period_month: m });
+  const entries = [
+    { kind: "CARRYOVER", days: 4, period_month: null, created_at: "2026-12-20" },
+    ...Array.from({ length: 12 }, (_, i) => accrual(i + 1)),
+    { kind: "TAKEN", days: -5, leave_request_id: "nov", created_at: "2026-11-01" },
+    { kind: "TAKEN", days: -3, leave_request_id: "dec", created_at: "2026-11-20" },
+  ];
+  const requests = [
+    { leave_request_id: "nov", starts_on: "2026-11-02", ends_on: "2026-11-06" },
+    { leave_request_id: "dec", starts_on: "2026-12-07", ends_on: "2026-12-09" },
+  ];
+  it("leaves December out of November, and adds up", () => {
+    const b = leaveAsOf(entries, requests, "2026-11-30");
+    expect([b.carried, b.accrued, b.taken, b.balance]).toEqual([4, 16.5, 5, 15.5]);
+  });
+  it("counts only the days of a leave that runs past the month", () => {
+    const b = leaveAsOf([accrual(11), { kind: "TAKEN", days: -4, leave_request_id: "x" }],
+      [{ leave_request_id: "x", starts_on: "2026-11-27", ends_on: "2026-12-02" }], "2026-11-30");
+    expect(b.taken).toBe(2);
+  });
+  it("prints figures that make the balance beside them", () => {
+    const d = { ...clone(TPL.sampleData), leave: { carried: 4, opening: 2, accrued: 16.5, adjustments: 0, taken: 5, forfeited: 0, balance: 17.5 } };
+    const text = visible(render(d, "en")).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("Brought forward 6 d, Earned 16.5 d, taken 5 d, left 17.5 d");
   });
 });

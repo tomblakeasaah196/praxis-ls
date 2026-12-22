@@ -17,7 +17,8 @@
  * believes the number.
  */
 
-const { composeQuery } = require("../../src/modules/hr/attendance/attendance.query");
+const { composeQuery, upsertAutoQuery } = require("../../src/modules/hr/attendance/attendance.query");
+const hrQueries = require("../../src/modules/hr/hr_query/hr_query.service");
 
 const LATENESS = {
   hr_rule_id: "rule-1",
@@ -121,5 +122,36 @@ describe("missing facts do not produce nonsense", () => {
   it("treats a non-numeric deduction as no deduction", () => {
     const q = composeQuery({ rule: LATENESS, workDate: "2026-08-18", minutesLate: 45, expectedStart: "08:00", deduction: null, settled: true });
     expect(q.body).not.toMatch(/deduction of/);
+  });
+});
+
+describe("telling the person they have a question to answer (TIM-12)", () => {
+  afterEach(() => jest.restoreAllMocks());
+  const raise = (inserted) => upsertAutoQuery(
+    { query: async () => ({ rows: [{ hr_query_id: "q1", employee_id: "e1", subject: "Lateness, 18/08/2026", source: "CLOCK_IN", status: "OPEN", inserted }] }) },
+    { employeeId: "e1", workDate: "2026-08-18", rule: LATENESS, source: "CLOCK_IN", minutesLate: 90 },
+  );
+
+  it("sends the notice a manual query sends, once", async () => {
+    const tell = jest.spyOn(hrQueries, "tellEmployee").mockResolvedValue(undefined);
+    await raise(true);
+    expect(tell).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ hr_query_id: "q1", employee_id: "e1" }));
+    // The nightly run sharpening the same query does not ask twice.
+    await raise(false);
+    expect(tell).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives until the end of a working day, not three in the morning (TIM-46)", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-08-19T02:00:00Z")); // Wednesday, 03:00 Douala
+    try {
+      const query = jest.fn(async () => ({ rows: [{ inserted: false }] }));
+      await upsertAutoQuery({ query }, {
+        employeeId: "e1", workDate: "2026-08-18", rule: { ...LATENESS, query_due_days: 3 }, source: "RECONCILE", minutesLate: 90, timeZone: "Africa/Douala",
+      });
+      // Three days on is Saturday, so Monday at 17:00 in Douala.
+      expect(query.mock.calls[0][1][4]).toBe("2026-08-24T16:00:00.000Z");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -9,6 +9,7 @@
  */
 jest.mock("../../src/modules/hr/training/training.repo");
 jest.mock("../../src/modules/hr/training/training.minutes", () => ({}));
+jest.mock("../../src/modules/hr/training/training.diary", () => ({ booked: jest.fn(), unbooked: jest.fn(), changed: jest.fn(), cancelled: jest.fn() }));
 jest.mock("../../src/services/ai/transcription.service", () => ({}));
 jest.mock("../../src/modules/vault/document_vault/document_vault.service", () => ({}));
 jest.mock("../../src/shared/events/emit", () => ({
