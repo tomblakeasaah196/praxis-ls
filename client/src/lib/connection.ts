@@ -23,8 +23,8 @@
  *      that a 500 counts as reachable. The server answering "I'm broken" is
  *      proof the network is fine, and dressing a genuine server bug up as an
  *      internet problem sends the user to reboot their router over our bug.
- *   2. A fetch that REJECTS (no response at all) or a 502/503/504 from a proxy
- *      calls `reportUnreachable()`.
+ *   2. A fetch that REJECTS (no response at all) or a gateway status
+ *      (`GATEWAY_DOWN`) calls `reportUnreachable()`.
  *
  * While unreachable it polls `/api/health` — liveness, unauthenticated, and
  * documented as touching no dependency, so the probe cannot itself fail for a
@@ -41,6 +41,21 @@ import * as React from "react";
 import { reportClientError } from "./error-reporting";
 
 export type ConnectionStatus = "online" | "unreachable";
+
+/**
+ * Gateway statuses that mean the request died in front of the app, not in it.
+ *
+ * 52x and 530 are Cloudflare's own: 520 unknown, 521 origin down, 522/523/524
+ * timeouts, 525/526 TLS, 530 origin DNS. They were missing until 08/12/2026, so
+ * a 521 during a restart read as a server bug instead of the connection screen.
+ *
+ * Here rather than in api-client.ts because the probe below needs it too: it
+ * took ANY answer as "the server is back", so during a real outage nginx's own
+ * 502 for `/api/health` flipped the app online every 5 seconds, sent the outbox
+ * and every screen at a server that was down, and cut one long outage into
+ * spells too short to report (22/12/2026).
+ */
+export const GATEWAY_DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
 export type ConnectionState = {
   status: ConnectionStatus;
@@ -110,20 +125,68 @@ let installed = false;
  */
 export const REAL_OUTAGE_MS = 30_000;
 const MIN_SPELL_MS = REAL_OUTAGE_MS;
-let spell: { lastStatus: number | null; deviceOffline: boolean; failures: number } = {
+/**
+ * The longest a page that is RUNNING goes between two failures while the server
+ * is out: the slowest probe spacing (MAX_BACKOFF_MS) plus a probe's own timeout,
+ * with a little room. A longer gap means the page was not running in between: a
+ * phone with its screen off, a frozen tab, a laptop asleep. The same rule, for
+ * the same reason, as AWAKE_GAP_MS in comms-socket.ts.
+ */
+const AWAKE_GAP_MS = 45_000;
+
+type Spell = {
+  lastStatus: number | null;
+  deviceOffline: boolean;
+  /** The app's own requests that failed (a probe is not one). */
+  failures: number;
+  /**
+   * The current run of failures seen by a page that was running and in view:
+   * its first and its latest. Between the two the server is PROVEN out of
+   * reach. The time until recovery is not: fault 14fbebaa came back three times
+   * because the clock ran from the first failure to the moment the app noticed
+   * the server was back, and a phone in a pocket notices only when it is taken
+   * out. Every one of those was filed as an outage.
+   */
+  firstFailureAt: number | null;
+  lastFailureAt: number | null;
+};
+const freshSpell = (): Spell => ({
   lastStatus: null,
   deviceOffline: false,
   failures: 0,
-};
+  firstFailureAt: null,
+  lastFailureAt: null,
+});
+let spell: Spell = freshSpell();
 
-function reportSpell(since: number | null): void {
+const inView = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+
+/** Forget the current run: the next failure starts a new one. */
+function restartRun(): void {
+  spell.firstFailureAt = null;
+  spell.lastFailureAt = null;
+}
+
+/** One more failure, a request's or a probe's, while nobody reached the server. */
+function noteFailure(status?: number): void {
+  if (typeof status === "number" && status > 0) spell.lastStatus = status;
+  // What fails while nobody is looking is not what the person saw, and a
+  // hidden page's timers and network are the browser's to slow or stop.
+  if (!inView()) return;
+  const now = Date.now();
+  if (spell.lastFailureAt !== null && now - spell.lastFailureAt > AWAKE_GAP_MS) restartRun();
+  spell.firstFailureAt ??= now;
+  spell.lastFailureAt = now;
+}
+
+function reportSpell(): void {
   try {
     const s = spell;
-    spell = { lastStatus: null, deviceOffline: false, failures: 0 };
-    if (!since || s.deviceOffline) return;
-    const ms = Date.now() - since;
+    spell = freshSpell();
+    if (s.deviceOffline || s.firstFailureAt === null || s.lastFailureAt === null) return;
+    const ms = s.lastFailureAt - s.firstFailureAt;
     if (ms < MIN_SPELL_MS) {
-      console.info(`[connection] the server was out of reach for ${Math.round(ms / 1000)} s and came back`);
+      console.info(`[connection] the server was out of reach for ${Math.round((Date.now() - s.firstFailureAt) / 1000)} s and came back`);
       return;
     }
     const gateway = s.lastStatus !== null;
@@ -143,6 +206,10 @@ function reportSpell(since: number | null): void {
       detail: {
         duration_ms: ms,
         duration_s: Math.round(ms / 1000),
+        // When it began, counted back from now: the server compares the spell
+        // with its own record (unreachable-spell.service.js), and a phone's
+        // clock can be minutes out.
+        started_ms_ago: Date.now() - s.firstFailureAt,
         last_status: s.lastStatus,
         failed_requests: s.failures,
       },
@@ -199,7 +266,7 @@ export function onReconnect(fn: () => void): () => void {
  */
 export function reportReachable(): void {
   if (state.status === "online") return;
-  reportSpell(state.since);
+  reportSpell();
   clearTimer();
   set({
     status: "online",
@@ -229,7 +296,7 @@ export function reportReachable(): void {
  */
 export function reportUnreachable(status?: number): void {
   spell.failures += 1;
-  if (typeof status === "number" && status > 0) spell.lastStatus = status;
+  noteFailure(status);
   if (typeof navigator !== "undefined" && navigator.onLine === false) spell.deviceOffline = true;
   if (state.status === "unreachable") return;
   set({ status: "unreachable", since: Date.now(), attempts: 0 });
@@ -270,10 +337,11 @@ function probe(): Promise<boolean> {
   const probedWhileDown = state.status === "unreachable";
 
   inFlight = healthCheck()
-    .then((ok) => {
+    .then(({ ok, status: probeStatus }) => {
       if (ok) {
         reportReachable();
       } else if (probedWhileDown && state.status === "unreachable") {
+        noteFailure(probeStatus);
         const attempts = state.attempts + 1;
         set({
           status: "unreachable",
@@ -296,11 +364,11 @@ function probe(): Promise<boolean> {
   return inFlight;
 }
 
-async function healthCheck(): Promise<boolean> {
+async function healthCheck(): Promise<{ ok: boolean; status?: number }> {
   // A fast negative: no interface up means there is nothing to probe, and
   // issuing the request anyway just burns a timeout before the same answer.
   if (typeof navigator !== "undefined" && navigator.onLine === false)
-    return false;
+    return { ok: false };
   try {
     const res = await fetch(`/api/health?_=${Date.now()}`, {
       method: "GET",
@@ -312,14 +380,17 @@ async function healthCheck(): Promise<boolean> {
       headers: { "Cache-Control": "no-cache" },
       signal: timeoutSignal(PROBE_TIMEOUT_MS),
     });
-    // 5xx from our own liveness endpoint still proves the round trip completed.
+    // A 500 from our own liveness endpoint still proves the round trip completed.
     // The question this asks is "is the server reachable", not "is it healthy" —
     // `/api/health/ready` is the endpoint for the second question, and using it
     // here would keep the user on the offline screen during a Postgres blip
     // when the app can in fact still serve most of what they were doing.
-    return res.status > 0;
+    // A GATEWAY status proves the opposite: something in front of the app
+    // answered because the app did not (see GATEWAY_DOWN).
+    if (GATEWAY_DOWN.has(res.status)) return { ok: false, status: res.status };
+    return { ok: res.status > 0 };
   } catch {
-    return false;
+    return { ok: false };
   }
 }
 
@@ -370,11 +441,11 @@ export function installConnectionMonitor(): () => void {
   // Coming back to a tab that was backgrounded during a drop should not make
   // the user wait out the remaining backoff before the app notices it is fine.
   const onVisible = () => {
-    if (
-      document.visibilityState === "visible" &&
-      state.status === "unreachable"
-    )
-      void probe();
+    if (document.visibilityState !== "visible") return;
+    // Whatever failed before the person looked away is not one run with what
+    // fails now: in between the page was asleep, not the server down.
+    restartRun();
+    if (state.status === "unreachable") void probe();
   };
 
   window.addEventListener("offline", onOffline);
@@ -423,7 +494,7 @@ export function __resetConnectionForTests(): void {
   installed = false;
   listeners.clear();
   reconnectListeners.clear();
-  spell = { lastStatus: null, deviceOffline: false, failures: 0 };
+  spell = freshSpell();
   state = {
     status: "online",
     since: null,

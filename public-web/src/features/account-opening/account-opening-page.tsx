@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useBranding } from "@/app/branding";
 import { p } from "@/lib/base-path";
@@ -33,7 +34,7 @@ import type { WizardProps } from "./wizard";
  * heaviest part of this route, and a visitor reads the title before touching
  * the first field (public-web check:bundle, F-18).
  */
-const LazyWizard = React.lazy(() => import("./wizard").then((m) => ({ default: m.Wizard })));
+const LazyWizard = React.lazy(withChunkReload(() => import("./wizard").then((m) => ({ default: m.Wizard }))));
 function Wizard(props: WizardProps) {
   return (
     <React.Suspense fallback={<Skeleton className="h-96" />}>

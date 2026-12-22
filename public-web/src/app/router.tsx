@@ -69,7 +69,7 @@ const lazy = (
 ) =>
   // withChunkReload: a visitor holding a tab across a deploy gets one automatic
   // reload instead of the crash screen, reported (lib/report.ts).
-  React.lazy(() => withChunkReload(factory)().then((m) => ({ default: m[name] })));
+  React.lazy(withChunkReload(() => factory().then((m) => ({ default: m[name] })), 1));
 
 const Marketing = lazy(
   () => import("@/features/marketing/marketing-page"),

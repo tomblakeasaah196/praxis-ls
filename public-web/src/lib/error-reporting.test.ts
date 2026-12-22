@@ -124,6 +124,41 @@ describe("a stale chunk after a deploy", () => {
   });
 });
 
+describe("a page's stylesheet that does not arrive (six faults, 19 to 22/12/2026)", () => {
+  const CSS = new Error("Unable to preload CSS for /public-assets/hero-DkTvdCym.css");
+  /** What Vite does with a failed file: ask, then give up on the page unless told not to. */
+  function viteFails(payload: Error): boolean {
+    const e = Object.assign(new Event("vite:preloadError", { cancelable: true }), { payload });
+    window.dispatchEvent(e);
+    return !e.defaultPrevented;
+  }
+  installGlobalErrorReporting();
+  afterEach(() => document.head.querySelectorAll('link[href*="?again"]').forEach((l) => l.remove()));
+
+  it("is asked for once more, and the page is shown either way", async () => {
+    expect(viteFails(CSS)).toBe(false);
+    const again = document.head.querySelector<HTMLLinkElement>('link[rel="stylesheet"][href*="hero-DkTvdCym.css?again"]');
+    expect(again).not.toBeNull();
+    expect(beacon).not.toHaveBeenCalled(); // the second try may still work
+    again!.onerror!(new Event("error"));
+    const out = await sent();
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ name: "StylesLoadFailed", severity: "warning", fatal: false, detail: { file: "/public-assets/hero-DkTvdCym.css" } });
+  });
+
+  it("still gives up on a page whose CODE is missing: there is nothing to show", () => {
+    expect(viteFails(new TypeError("Failed to fetch dynamically imported module: https://x/a.js"))).toBe(true);
+  });
+
+  it("reloads once when it fails before the reporter was in to hear it", async () => {
+    const reload = vi.fn();
+    Object.defineProperty(window, "location", { value: { ...window.location, reload }, writable: true });
+    void withChunkReload(() => Promise.reject(CSS))().catch(() => undefined /* @silent:teardown — the reload is what is asserted */);
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the first-paint half (lib/report.ts)", () => {
   it("hands a caught failure to the reporter once its chunk is in", async () => {
     reportLater(new TypeError("handed over"), "a page");

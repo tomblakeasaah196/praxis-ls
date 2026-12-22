@@ -23,9 +23,38 @@ const MAX_READ = 16 * 1024 * 1024;
 /** `"GET /x HTTP/1.1" 502 ` in nginx's combined format: the status after the request. */
 const STATUS = /" (\d{3}) /;
 
-/** Count one chunk of access-log lines. */
+/** Its method and address. */
+const REQUEST = /"([A-Z]+) (\S+) HTTP\/[\d.]+" \d{3} /;
+/** How many different addresses a minute's gateway errors name. */
+const MAX_PLACES = 5;
+
+/**
+ * An address as a fault may keep it: no query string (it can carry a token or
+ * words a person typed), and anything that looks like an id, a code or a file
+ * hash as `:id`, so forty requests for one screen are one line.
+ */
+function placeOf(line) {
+  const m = REQUEST.exec(line);
+  if (!m) return "(not a readable request)";
+  const path = m[2]
+    .split("?")[0]
+    .split("/")
+    .map((s) => (s.length >= 16 || /^\d+(\.\w+)?$/.test(s) ? ":id" : s))
+    .join("/");
+  return `${m[1]} ${path}`.slice(0, 120);
+}
+
+/**
+ * Count one chunk of access-log lines.
+ *
+ * `gateway`: which addresses got the 502/503/504s, most first. Only there when
+ * there were some. The count alone said that 88 of 138 requests failed in one
+ * minute (fault f90abf42, 21/12/2026) while the app's own count showed it had
+ * never been asked, and nothing said what they had been asking for.
+ */
 function countStatuses(text) {
   const c = { total: 0, s5xx: 0, s500: 0, s502: 0, s503: 0, s504: 0, s429: 0 };
+  const places = new Map();
   for (const line of String(text).split("\n")) {
     const m = STATUS.exec(line);
     if (!m) continue;
@@ -34,8 +63,13 @@ function countStatuses(text) {
     if (s >= 500 && s <= 599) {
       c.s5xx += 1;
       if (s === 500 || s === 502 || s === 503 || s === 504) c[`s${s}`] += 1;
+      if (s === 502 || s === 503 || s === 504) {
+        const place = placeOf(line);
+        places.set(place, (places.get(place) || 0) + 1);
+      }
     } else if (s === 429) c.s429 += 1;
   }
+  if (places.size) c.gateway = [...places].sort((a, b) => b[1] - a[1]).slice(0, MAX_PLACES).map(([place, n]) => `${n} × ${place}`);
   return c;
 }
 

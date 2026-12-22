@@ -189,9 +189,45 @@ export function reportRender(error: Error, componentStack?: string | null): void
 /** Browser warnings that are not failures. Same list as the tenant app. */
 const BROWSER_NOISE = /^(uncaught )?(error: )?resizeobserver loop (completed with undelivered notifications|limit exceeded)\.?$/i;
 
-/** Attach the two listeners React cannot see. Call once, before render. */
+const STYLES_FAILED = /^Unable to preload CSS for (\S+)$/;
+
+/**
+ * A page's stylesheet did not arrive: ask for it once more, and show the page
+ * either way.
+ *
+ * Vite loads a lazy page's styles before its code, and one failed file rejects
+ * the whole page: the visitor got the crash screen in place of a page that was
+ * otherwise all there. Six faults of 19 to 22/12/2026 were this, every one a
+ * search engine's or an AI's crawler (Bing, OpenAI, Meta) that had skipped one
+ * file and then read our crash screen as the page. `preventDefault` is Vite's
+ * own way to say "carry on without it". Only for styles: without its CODE there
+ * is no page to show, and `recoverChunk` below deals with that.
+ */
+function recoverStyles(e: Event): void {
+  const err = (e as Event & { payload?: unknown }).payload;
+  const file = err instanceof Error ? STYLES_FAILED.exec(err.message)?.[1] : undefined;
+  if (!file) return;
+  e.preventDefault();
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  // A new address, so the failed answer is not the one we are given again.
+  link.href = `${file}?again`;
+  link.onerror = () =>
+    reportClientError({
+      kind: "chunk",
+      name: "StylesLoadFailed",
+      message: "A page's styles would not load, even on a second try: it was shown without them",
+      severity: "warning",
+      fatal: false,
+      detail: { file, online: navigator.onLine },
+    });
+  document.head.appendChild(link);
+}
+
+/** Attach the listeners React cannot see. Call once, before render. */
 export function installGlobalErrorReporting(): void {
   if (typeof window === "undefined") return;
+  window.addEventListener("vite:preloadError", recoverStyles);
   window.addEventListener("error", (e: ErrorEvent) => {
     if (!e.error && !e.message) return; // a broken image is noise
     if (BROWSER_NOISE.test(String(e.message || "").trim())) return;
@@ -225,10 +261,20 @@ export function installGlobalErrorReporting(): void {
  */
 const CHUNK_FLAG = "praxis.public.chunk-reloaded";
 const CHUNK_RETRY_WINDOW_MS = 10 * 60_000;
-const STALE = /dynamically imported module|Importing a module script failed|'text\/html' is not a valid JavaScript MIME type/i;
+/* The last one is Vite's own, for a stylesheet that failed before this file was
+ * in to hear of it (see recoverStyles, which otherwise deals with those). */
+const STALE =
+  /dynamically imported module|Importing a module script failed|'text\/html' is not a valid JavaScript MIME type|Unable to preload CSS/i;
 
-/** A lazy route failed to load: reload once if it is a stale chunk, else rethrow. */
-export function recoverChunk<T>(err: unknown): Promise<T> {
+/**
+ * Code failed to load. Reload once if it is a stale chunk; if that was tried,
+ * show the page without the piece (see `Missing` in lib/report.ts).
+ *
+ * Only a whole page is worth the crash screen. On 22/12/2026 (fault 34babcc4) a
+ * visitor's phone lost one small file of the homepage's header, twice in five
+ * seconds, and was shown "This page stopped working" in place of the homepage.
+ */
+export function recoverChunk<T>(err: unknown, missing?: Missing): Promise<T> {
   if (!STALE.test(err instanceof Error ? `${err.name}: ${err.message}` : String(err))) return Promise.reject(err);
   let tried = true;
   try {
@@ -238,17 +284,17 @@ export function recoverChunk<T>(err: unknown): Promise<T> {
   } catch {
     /* @silent:storage — no storage: never reload, a loop is worse than the crash screen */
   }
-  reportChunk(err, tried);
-  if (tried) return Promise.reject(err);
+  reportChunk(err, tried, missing);
+  if (tried) return missing === 1 ? Promise.reject(err) : Promise.resolve({ default: missing ? Nothing : MissingPiece } as T);
   window.location.reload();
   return new Promise<T>(() => {});
 }
 
 /**
  * `tried`: a reload inside the window already happened and the code still would
- * not load, so the visitor is on the crash screen.
+ * not load, so the visitor is on the crash screen, or on a page without a piece.
  */
-function reportChunk(err: unknown, tried: boolean): void {
+function reportChunk(err: unknown, tried: boolean, missing?: Missing): void {
   const detail = { error: (err instanceof Error ? err.message : String(err)).slice(0, 200) };
   if (!tried) {
     // Not a fault (owner's decision, 10/12/2026, fault 47a11d6a): a page opened
@@ -260,8 +306,11 @@ function reportChunk(err: unknown, tried: boolean): void {
   reportClientError({
     kind: "chunk",
     name: "ChunkLoadFailed",
-    message: "A page's code would not load, even after a reload",
-    severity: "error",
+    message:
+      missing === 1
+        ? "A page's code would not load, even after a reload"
+        : "Part of a page would not load, even after a reload: the page was shown without it",
+    severity: missing === 1 ? "error" : "warning",
     fatal: false,
     detail,
   });
@@ -271,4 +320,6 @@ function reportChunk(err: unknown, tried: boolean): void {
 export function __resetClientErrorReporting(): void {
   seen.clear();
   sentAt = [];
-}
+}import type { Missing } from "./report";
+import { MissingPiece, Nothing } from "./missing-piece";
+
