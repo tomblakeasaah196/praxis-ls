@@ -37,7 +37,7 @@ La page s'ouvre sur **Today** (« Aujourd'hui ») : qui a pointé, qui n'a pas p
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Charge for Lateness and Absence** (« Facturer les retards et absences ») | Si une journée de retard ou d'absence coûte quelque chose ([Retenir les retards et les absences](#time-charge)) |
+| **Charge for Lateness and Absence** (« Retenir les retards et les absences ») | Si une journée de retard ou d'absence coûte quelque chose ([Retenir les retards et les absences](#time-charge)) |
 | **Today**, **History** (« Historique »), **Map** (« Carte ») | Les trois vues : une journée, une période, et les endroits où l'on a pointé |
 | **Day** (« Jour ») | La journée affichée. Choisissez-en une autre pour revenir en arrière |
 | **Held for Approval** (« En attente d'approbation ») | Les pointages qui attendent un oui ou un non. Le tableau n'est là que s'il y en a un |
@@ -199,7 +199,7 @@ Chaque nuit, Praxis arrête la journée qui vient de se terminer : une ligne par
 | Les carrés de couleur | Un carré par jour, avec ce qui s'y est passé de pire |
 | **Compare** (« Comparer ») | Toutes les personnes du rapport côte à côte, les plus absentes d'abord |
 | **Download Excel** (« Télécharger en Excel ») | Les mêmes journées dans un classeur |
-| **More Actions** (« Autres actions ») | **Only Charged Days** (« Jours facturés seulement »), pour ne voir que ce qui coûte, et **Run a Day Again** (« Recalculer une journée ») |
+| **More Actions** (« Autres actions ») | **Only Charged Days** (« Jours avec retenue seulement »), pour ne voir que ce qui coûte, et **Run a Day Again** (« Recalculer une journée ») |
 
 ### Ce que peut dire une journée {#time-day-status}
 
@@ -266,9 +266,9 @@ Dans une nouvelle entreprise, c'est désactivé : les journées se lisent en ret
 perd rien.
 
 1. Écrivez ou vérifiez d'abord votre [règlement intérieur](#time-rules), et activez les règles voulues.
-2. Dans [Attendance](/hr/attendance), activez **Charge for Lateness and Absence** (« Facturer les retards et
+2. Dans [Attendance](/hr/attendance), activez **Charge for Lateness and Absence** (« Retenir les retards et les
    absences »). ![Avant de commencer les retenues](shot:time-charge)
-3. Lisez la question, puis appuyez sur **Start Charging** (« Commencer à facturer »).
+3. Lisez la question, puis appuyez sur **Start Charging** (« Commencer les retenues »).
 
 À partir de là, chaque journée de retard ou d'absence est comptée selon les règles activées. Désactiver
 arrête les nouvelles retenues. Ce qui a déjà été retenu le reste, jusqu'à ce que vous l'annuliez.
@@ -652,7 +652,7 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 1: La période
 2: Tout le monde côte à côte
 3: Les mêmes journées dans un classeur
-4: Les jours facturés seulement, ou recalculer une journée
+4: Les jours avec retenue seulement, ou recalculer une journée
 ```
 
 ```legend time-day-change

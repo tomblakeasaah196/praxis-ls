@@ -485,7 +485,7 @@ donc appuyer de nouveau sans risque.
    ![Une évaluation en cours de notation](shot:pay-review)
 2. Pour chaque KPI, lisez **Self** (« Auto », sa propre note) et **Evidence** (« Preuves », ce que disent
    les données).
-3. Saisissez votre note dans **Rating** (« Évaluation »). Si vous laissez le champ vide, la note des données
+3. Saisissez votre note dans **Rating** (« Note »). Si vous laissez le champ vide, la note des données
    est utilisée.
 4. Si votre note n'est pas celle que donnent les données, **Why differ from the evidence?** (« Pourquoi
    s'écarter des données ? ») s'ouvre. Écrivez une courte raison, puis appuyez sur **Save Rating**

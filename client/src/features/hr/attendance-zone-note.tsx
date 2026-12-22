@@ -5,7 +5,7 @@
  * reads the time the employee's own clock showed. Saying which zone that is
  * means nobody has to guess.
  */
-import { tr } from "@/lib/i18n";
+import { tv } from "@/lib/i18n";
 import { zoneCity } from "@/lib/format";
 
 export function ZoneNote({ timeZone }: { timeZone?: string | null }) {
@@ -13,7 +13,7 @@ export function ZoneNote({ timeZone }: { timeZone?: string | null }) {
   if (!city) return null;
   return (
     <span className="micro normal-case font-normal text-muted-foreground">
-      {tr("Times in")} {city} {tr("time")}
+      {tv("Times in {{city}} time", { city })}
     </span>
   );
 }

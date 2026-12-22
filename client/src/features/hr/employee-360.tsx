@@ -728,7 +728,7 @@ function PayPanel({
       body: tr(
         "It stops counting toward the gross from now on. Past payslips are unaffected.",
       ),
-      confirmLabel: tr("Remove Allowance"),
+      confirmLabel: trc("Remove Allowance", "pay"),
       destructive: true,
     });
     if (!ok) return;
@@ -2260,7 +2260,7 @@ export function EmployeeDetail({
             <>
               <Th>{tr("Period")}</Th>
               <Th>{tr("Metric")}</Th>
-              <Th r>{tr("Rating")}</Th>
+              <Th r>{trc("Rating", "score")}</Th>
               <Th r>{tr("Reward")}</Th>
             </>
           }
@@ -2396,7 +2396,7 @@ export function EmployeesPage() {
               )}
               {can("create") && can("edit") && (
                 <Button variant="outline" onClick={() => navigate("/hr/employees/import")}>
-                  {tr("Import")}
+                  {trc("Import", "action")}
                 </Button>
               )}
               {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Employee")}</Button>}

@@ -41,7 +41,7 @@ Cette page liste tout le personnel. Choisissez une personne à gauche : sa fiche
 | **Staff** (« Personnel »), **Contracts** (« Contrats ») | Les deux vues de la page. **Contracts** a [sa propre partie](#people-contracts) |
 | Le champ de recherche | Trouve une personne par son nom ou son matricule |
 | **New Employee** (« Nouvel employé ») | Ajoute une personne ([Ajouter un employé](#people-new)) |
-| **Import** (« Importation ») | Ajoute ou met à jour plusieurs personnes à partir d'un fichier Excel ([Importer des employés](#people-import)) |
+| **Import** (« Importer ») | Ajoute ou met à jour plusieurs personnes à partir d'un fichier Excel ([Importer des employés](#people-import)) |
 | L'engrenage | **Required Documents** (« Documents requis ») : les documents que chacun doit avoir dans son dossier ([Choisir les documents exigés](#people-papers-required)) |
 | Un point à côté d'un nom | Cette personne n'a pas encore d'accès |
 
@@ -159,8 +159,8 @@ statut se change avec les boutons de la fiche, pas ici.
    | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
 
 4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Elle compte dès la prochaine paie.
-5. Pour en arrêter une, appuyez sur **Remove** (« Supprimer ») sur sa ligne, puis sur **Remove Allowance**.
-   Les bulletins passés ne changent pas.
+5. Pour en arrêter une, appuyez sur **Remove** (« Supprimer ») sur sa ligne, puis sur **Remove Allowance**
+   (« Retirer l'indemnité »). Les bulletins passés ne changent pas.
 
 > **Important:** La paie verse ce que dit cet onglet, pas ce que dit un contrat. Quand un avenant signé
 > change la rémunération de quelqu'un, son contrat propose **Update the Salary** (« Mettre à jour le
@@ -337,7 +337,7 @@ Excel et chargez-le. C'est le plus simple quand votre entreprise commence avec P
 
 ### Importer une liste {#people-import-run needs="MOD-02 create, MOD-02 edit"}
 
-1. Ouvrez [People & HR · Employees](/hr/employees) et appuyez sur **Import** (« Importation »).
+1. Ouvrez [People & HR · Employees](/hr/employees) et appuyez sur **Import** (« Importer »).
 2. Appuyez sur **Download Template** (« Télécharger le modèle »). Il contient les colonnes à remplir et les
    listes de choix : vos sociétés, vos départements et les types de contrat.
 3. Remplissez une personne par ligne. Donnez le **Matricule** de quelqu'un qui est déjà enregistré ;

@@ -500,7 +500,7 @@ export function AppraisalReviewModal({
                           evidence column beside it is the suggestion, this is
                           the decision, and the two are never merged. */}
                       <th className="px-3 py-2 text-right font-semibold uppercase text-muted-foreground">
-                        {tr("Rating")}
+                        {trc("Rating", "score")}
                         {((!locked && !isOpen) || answering) && <span className="block text-[10px] font-normal">{tr("Yours, type to score")}</span>}
                       </th>
                     </tr>

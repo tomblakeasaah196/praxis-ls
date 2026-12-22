@@ -339,8 +339,8 @@ function DayTable({
                 <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Employee")}</th>
               )}
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Status")}</th>
-              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Clock In")}</th>
-              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("Clock Out")}</th>
+              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{trc("Clock In", "column")}</th>
+              <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{trc("Clock Out", "column")}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Late")}</th>
               <th className="whitespace-nowrap px-3 py-2 font-semibold uppercase text-muted-foreground">{tr("On Site")}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right font-semibold uppercase text-muted-foreground">{tr("Deduction")}</th>
