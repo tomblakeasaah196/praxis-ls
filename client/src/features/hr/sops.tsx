@@ -4,7 +4,7 @@
  *
  * ── WHAT AN SOP IS NOW (0704 / 10708) ─────────────────────────────────────
  *
- * A procedure is a DOCUMENT, not a title row. The "New SOP" form collects the
+ * A procedure is a DOCUMENT, not a title row. The New Procedure form collects the
  * facts the company knows — scope, owning role, effective date, the purpose in
  * the company's own words, and the steps they already have — and the AI writes
  * the prose AROUND those facts: standard sections (Purpose, Scope,
@@ -16,13 +16,13 @@
  * Clicking any procedure in the list opens the generated document itself.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
-import { ErrorState } from "@/components/ui/states";
+import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ActivePill, Pill, type Tone } from "@/components/ui/pill";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -39,13 +39,16 @@ import { Markdown } from "@/components/markdown";
 import { dateFmt } from "@/lib/format";
 import { num } from "@/lib/format";
 import { shell } from "./shared";
-import { aiVendorLabel } from "@/lib/ai-vendor";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { Callout } from "@/components/ui/callout";
+import { FormattedText } from "./formatted-text";
 import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
 import { JobTitleSelect } from "@/components/job-title-select";
 import { type TrainingView } from "./section-views";
 import { TrainingViews } from "./section-view-switch";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
+import { useDepartmentByName } from "./use-department-by-name";
 
 export const READINESS: { value: string; label: string; tone: Tone }[] = [
   { value: "ready_now", label: "Ready now", tone: "ok" },
@@ -97,18 +100,125 @@ function DraftFactsFields({
         about={tr("One per line. The AI orders and expands them. It does not invent a process it has never seen.")}
       >
         <textarea
-          className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm font-mono"
+          className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm"
           rows={5}
           value={f.steps}
           onChange={(e) => set("steps", e.target.value)}
-          placeholder={"1. Receive the manifest from the shipping line\n2. Photograph all six faces of each container\n3. Weigh at the gate and compare with the manifest"}
+          placeholder={tr("Receive the manifest from the shipping line")}
         />
       </Field>
     </>
   );
 }
 
-/* ── New SOP: the facts, then the AI writes the document ────────────────── */
+/** What a procedure is, apart from its text. Shared by New Procedure and Edit
+ *  Details so a value set at creation can always be put right (HIR-22). */
+type Details = {
+  title: string;
+  category: string;
+  scope: string;
+  owner_role: string;
+  effective_on: string;
+};
+
+const detailsOf = (sop?: api.SopDocument): Details => ({
+  title: sop?.title || "",
+  category: sop?.category || "",
+  scope: sop?.scope || "COMPANY",
+  owner_role: sop?.owner_role || "",
+  effective_on: sop?.effective_on ? String(sop.effective_on).slice(0, 10) : "",
+});
+
+function DetailsFields({
+  f,
+  set,
+  dept,
+  setDept,
+}: {
+  f: Details;
+  set: (k: keyof Details, v: string) => void;
+  dept: DepartmentValue;
+  setDept: (v: DepartmentValue) => void;
+}) {
+  return (
+    <>
+      <Field label={tr("Title")} required htmlFor="sop-title">
+        <Input
+          id="sop-title"
+          value={f.title}
+          onChange={(e) => set("title", e.target.value)}
+          placeholder={tr("Container receiving procedure")}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={tr("Category")} htmlFor="sop-category" about={tr("Keeps the register filterable.")}>
+          <Input
+            id="sop-category"
+            value={f.category}
+            maxLength={120}
+            onChange={(e) => set("category", e.target.value)}
+            placeholder={tr("Warehouse operations")}
+          />
+        </Field>
+        <Field label={tr("Effective From")}>
+          <DateField value={f.effective_on} onChange={(iso) => set("effective_on", iso)} />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label={tr("Applies To")}
+          htmlFor="sop-scope"
+          about={tr("Who the document speaks to. Getting this wrong is how a procedure ends up addressed to nobody.")}
+        >
+          <Select id="sop-scope" value={f.scope} onChange={(e) => set("scope", e.target.value)}>
+            {Object.entries(SCOPE_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {tr(label)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {f.scope === "DEPARTMENT" && (
+          <Field label={tr("Department")} required htmlFor="sop-department">
+            <DepartmentSelect
+              id="sop-department"
+              value={dept}
+              onChange={(v) => {
+                setDept(v);
+                set("owner_role", "");
+              }}
+            />
+          </Field>
+        )}
+      </div>
+      <Field
+        label={tr("Owned By")}
+        about={tr("The role that keeps this procedure up to date: a role, never a person's name, so it survives a resignation.")}
+        htmlFor="sop-owner"
+      >
+        <JobTitleSelect
+          id="sop-owner"
+          value={f.owner_role}
+          department={f.scope === "DEPARTMENT" ? dept.department : null}
+          emptyLabel={tr("No owner yet")}
+          onChange={(v) => set("owner_role", v)}
+        />
+      </Field>
+    </>
+  );
+}
+
+/** "One department" with no department is a procedure addressed to nobody. */
+const detailsReady = (f: Details, dept: DepartmentValue) =>
+  f.title.trim() !== "" && (f.scope !== "DEPARTMENT" || Boolean(dept.department?.trim()));
+
+const stepLines = (text: string) =>
+  text
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/* ── New procedure: the facts, then the AI writes the document ──────────── */
 
 function SopForm({
   onClose,
@@ -117,53 +227,39 @@ function SopForm({
   onClose: () => void;
   onSaved: (sop: api.SopDocument) => void;
 }) {
-  const [f, setF] = React.useState({
-    title: "",
-    category: "",
-    version_no: "1",
-    scope: "COMPANY",
-    owner_role: "",
-    effective_on: "",
-    purpose: "",
-    steps: "",
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const [f, setF] = React.useState<Details>(detailsOf());
+  const [facts, setFacts] = React.useState({ purpose: "", steps: "" });
   // Picked from the organigramme, like the employee and vacancy forms (4 Dec
   // 2026): a typed "Warehouse" and "warehouse " were two departments.
   const [dept, setDept] = React.useState<DepartmentValue>({ scope_id: null, department: null });
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
+  const haveWords = facts.purpose.trim().length > 0 || facts.steps.trim().length > 0;
+
   /** Create, then — when the company's own words were given — draft the
    *  document with AI. Two calls, one button press: the record exists either
    *  way, so a model outage never loses the procedure. */
   async function submit(e: React.FormEvent, withDraft: boolean) {
     e.preventDefault();
+    if (!detailsReady(f, dept)) return;
     setBusy(withDraft ? "draft" : "save");
     setError(null);
     try {
       const created = await api.createSop({
-        title: f.title,
-        category: f.category || undefined,
-        version_no: f.version_no === "" ? undefined : Number(f.version_no),
+        title: f.title.trim(),
+        category: f.category.trim() || undefined,
         scope: f.scope as "COMPANY" | "DEPARTMENT" | "OPERATIONS",
         department: f.scope === "DEPARTMENT" ? dept.department?.trim() || undefined : undefined,
         owner_role: f.owner_role.trim() || undefined,
         effective_on: f.effective_on || undefined,
-        summary: f.purpose || undefined,
+        summary: facts.purpose || undefined,
       });
-      if (withDraft && (f.purpose.trim() || f.steps.trim())) {
-        const drafted = await api.draftSop(created.sop_document_id, {
-          purpose: f.purpose,
-          steps: f.steps
-            .split("\n")
-            .map((s) => s.trim())
-            .filter(Boolean),
-        });
-        onSaved(drafted);
-      } else {
-        onSaved(created);
-      }
+      onSaved(
+        withDraft && haveWords
+          ? await api.draftSop(created.sop_document_id, { purpose: facts.purpose, steps: stepLines(facts.steps) })
+          : created,
+      );
       onClose();
     } catch (err) {
       setError(errMsg(err));
@@ -172,114 +268,36 @@ function SopForm({
     }
   }
 
-  const haveWords = f.purpose.trim().length > 0 || f.steps.trim().length > 0;
-  // "One department" with no department is a procedure addressed to nobody.
-  const needsDept = f.scope === "DEPARTMENT" && !dept.department?.trim();
-
   return (
     <Modal
       open
       onClose={onClose}
       size="lg"
-      title={tr("New SOP")}
-      description={tr("State the facts the company knows. The AI writes the professional document around them and never invents policy.")}
+      title={tr("New Procedure")}
+      description={tr("Write what the company knows. Praxis AI writes the document around it and never adds a rule of its own.")}
     >
-      <form className="space-y-4" onSubmit={(e) => submit(e, true)}>
-        <Field label={tr("Title")} required>
-          <Input
-            value={f.title}
-            onChange={(e) => set("title", e.target.value)}
-            placeholder={tr("Container receiving procedure")}
-          />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Category")} about={tr("Keeps the register filterable.")}>
-            <Input
-              value={f.category}
-              onChange={(e) => set("category", e.target.value)}
-              placeholder={tr("Warehouse operations")}
-            />
-          </Field>
-          <Field label={tr("Version")}>
-            <Input
-              type="number"
-              className="num text-right"
-              value={f.version_no}
-              onChange={(e) => set("version_no", e.target.value)}
-            />
-          </Field>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={tr("Applies To")}
-            about={tr("Who the document speaks to. Getting this wrong is how a procedure ends up addressed to nobody.")}
-          >
-            <Select value={f.scope} onChange={(e) => set("scope", e.target.value)}>
-              <option value="COMPANY">{tr("All staff")}</option>
-              <option value="DEPARTMENT">{tr("One department")}</option>
-              <option value="OPERATIONS">{tr("Whoever performs the task")}</option>
-            </Select>
-          </Field>
-          {f.scope === "DEPARTMENT" && (
-            <Field label={tr("Department")} required htmlFor="sop-department">
-              <DepartmentSelect
-                id="sop-department"
-                value={dept}
-                onChange={(v) => {
-                  setDept(v);
-                  set("owner_role", "");
-                }}
-              />
-            </Field>
-          )}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label={tr("Owned By")}
-            about={tr("The role that keeps this procedure up to date: a role, never a person's name, so it survives a resignation.")}
-            htmlFor="sop-owner"
-          >
-            <JobTitleSelect
-              id="sop-owner"
-              value={f.owner_role}
-              department={f.scope === "DEPARTMENT" ? dept.department : null}
-              emptyLabel={tr("No owner yet")}
-              onChange={(v) => set("owner_role", v)}
-            />
-          </Field>
-          <Field label={tr("Effective From")}>
-            <DateField
-              value={f.effective_on}
-              onChange={(iso) => set("effective_on", iso)}
-            />
-          </Field>
-        </div>
-
-        <DraftFactsFields
-          f={f}
-          set={(k, v) => set(k, v)}
-        />
+      <form className="space-y-4" onSubmit={(e) => submit(e, haveWords)}>
+        <DetailsFields f={f} set={(k, v) => setF((s) => ({ ...s, [k]: v }))} dept={dept} setDept={setDept} />
+        <DraftFactsFields f={facts} set={(k, v) => setFacts((s) => ({ ...s, [k]: v }))} />
 
         {error && <ErrorState message={error} />}
         <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
           <Button type="button" variant="outline" onClick={onClose} disabled={!!busy}>
             {tr("Cancel")}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            loading={busy === "save"}
-            disabled={!f.title || needsDept || !!busy}
-            onClick={(e) => submit(e, false)}
-          >
-            {tr("Save Skeleton")}
-          </Button>
-          <Button
-            type="submit"
-            loading={busy === "draft"}
-            disabled={!f.title || needsDept || !!busy}
-          >
-            {haveWords ? "Save & Draft with AI" : tr("Save & Open")}
+          {haveWords && (
+            <Button
+              type="button"
+              variant="outline"
+              loading={busy === "save"}
+              disabled={!detailsReady(f, dept) || !!busy}
+              onClick={(e) => submit(e, false)}
+            >
+              {tr("Save Without Drafting")}
+            </Button>
+          )}
+          <Button type="submit" loading={busy === "draft" || (!haveWords && busy === "save")} disabled={!detailsReady(f, dept) || !!busy}>
+            {haveWords ? tr("Save and Draft with AI") : tr("Save and Open")}
           </Button>
         </div>
       </form>
@@ -287,9 +305,53 @@ function SopForm({
   );
 }
 
+/** Rename it, move it to another department, change its owner or its date. */
+function SopDetailsForm({ sop, onClose, onSaved }: { sop: api.SopDocument; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = React.useState<Details>(detailsOf(sop));
+  const { value: dept, setValue: setDept, ready } = useDepartmentByName(sop.department);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!detailsReady(f, dept)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateSop(sop.sop_document_id, {
+        title: f.title.trim(),
+        category: f.category.trim() || null,
+        scope: f.scope as api.SopDocument["scope"],
+        department: f.scope === "DEPARTMENT" ? dept.department?.trim() || null : null,
+        owner_role: f.owner_role.trim() || null,
+        effective_on: f.effective_on || null,
+      });
+      onSaved();
+    } catch (err) {
+      setError(errMsg(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal open onClose={onClose} size="lg" title={tr("Edit Details")}>
+      {!ready ? <LoadingRow /> : <form className="space-y-4" onSubmit={(e) => void save(e)}>
+        <DetailsFields f={f} set={(k, v) => setF((s) => ({ ...s, [k]: v }))} dept={dept} setDept={setDept} />
+        {error && <ErrorState message={error} />}
+        <div className="flex justify-end gap-2 border-t pt-3">
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            {tr("Cancel")}
+          </Button>
+          <Button type="submit" loading={busy} disabled={!detailsReady(f, dept) || busy}>
+            {tr("Save")}
+          </Button>
+        </div>
+      </form>}
+    </Modal>
+  );
+}
+
 /* ── The document itself ────────────────────────────────────────────────── */
 
-function SopDocumentModal({
+export function SopDocumentModal({
   sopId,
   onClose,
 }: {
@@ -298,28 +360,21 @@ function SopDocumentModal({
 }) {
   const q = useResource(() => api.getSop(sopId), [sopId]);
   // On MOD-16: the text and the AI draft are `edit` (PATCH /sops/:id, POST
-  // /sops/:id/draft); rendering the PDF is `approve` (POST /sops/:id/render).
+  // /sops/:id/draft); rendering the PDF is `approve` (POST /sops/:id/render);
+  // archiving is `delete` (DELETE /sops/:id).
   const can = useCan("MOD-16");
+  const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [editing, setEditing] = React.useState(false);
-  const [body, setBody] = React.useState("");
-  const [facts, setFacts] = React.useState({ purpose: "", steps: "" });
-  const [factsOpen, setFactsOpen] = React.useState(false);
+  /** The text being written, from what is saved NOW. Null while reading: the
+   *  box used to keep what it held at first, so after a redraft it opened the
+   *  old text and Save put it back over the new one (HIR-04). */
+  const [draft, setDraft] = React.useState<{ from: string; md: string } | null>(null);
+  const [facts, setFacts] = React.useState<{ purpose: string; steps: string } | null>(null);
+  const [details, setDetails] = React.useState(false);
   const [note, setNote] = React.useState<string | null>(null);
 
   const sop = q.data;
-
-  // Seed the edit box and the drafting facts once the row has loaded, without
-  // clobbering anything typed since.
-  React.useEffect(() => {
-    if (!sop) return;
-    setBody((b) => b || sop.body_md || "");
-    setFacts((prev) => ({
-      purpose: prev.purpose || sop.summary || "",
-      steps: prev.steps,
-    }));
-  }, [sop]);
 
   async function run(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -335,74 +390,149 @@ function SopDocumentModal({
     }
   }
 
-  if (q.loading) return (
+  /** Leaving a text half written asks first. */
+  async function leaveText(then: () => void) {
+    if (draft && draft.md !== draft.from) {
+      const ok = await confirm({
+        title: tr("Leave without saving?"),
+        body: tr("What you changed in the text will be lost."),
+        confirmLabel: tr("Leave Without Saving"),
+        cancelLabel: tr("Keep Writing"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    then();
+  }
+
+  if (!sop) return (
     <Modal open onClose={onClose} title={tr("Procedure")}>
-      <p className="py-8 text-center micro">{tr("Loading…")}</p>
-    </Modal>
-  );
-  if (q.error || !sop) return (
-    <Modal open onClose={onClose} title={tr("Procedure")}>
-      <ErrorState message={q.error || tr("Not found")} />
+      {q.loading ? (
+        <p className="py-8 text-center micro">{tr("Loading…")}</p>
+      ) : (
+        <ErrorState message={q.error || tr("Not found")} />
+      )}
     </Modal>
   );
 
   const hasBody = !!(sop.body_md && sop.body_md.trim());
+  const active = sop.is_active !== false;
+  const canWrite = active && can("edit");
+
+  async function redraft() {
+    if (!facts) return;
+    if (hasBody) {
+      const ok = await confirm({
+        title: tr("Replace the text with a new draft?"),
+        body: tr("Praxis AI reads the text you have and what is written here, then writes a new one in its place. Anything changed by hand can be lost."),
+        confirmLabel: tr("Replace the Text"),
+        cancelLabel: tr("Keep My Text"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    await run("draft", async () => {
+      await api.draftSop(sopId, { purpose: facts.purpose, steps: stepLines(facts.steps), replace: hasBody || undefined });
+      setFacts(null);
+    });
+  }
+
+  async function archive() {
+    const ok = await confirm({
+      title: tr("Archive this procedure?"),
+      body: tr("It is no longer in force, and stays in the register marked Archived. You can bring it back at any time."),
+      confirmLabel: tr("Archive"),
+      cancelLabel: tr("Keep It Active"),
+    });
+    if (ok) await run("archive", async () => void (await api.archiveSop(sopId)));
+  }
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={() => void leaveText(onClose)}
       size="xl"
       title={sop.title || tr("Procedure")}
       description={[
         sop.category,
-        `v${num(sop.version_no)}`,
-        sop.scope && SCOPE_LABEL[sop.scope],
+        tv("Version {{n}}", { n: num(sop.version_no) }),
+        sop.scope === "DEPARTMENT" && sop.department ? sop.department : sop.scope && tr(SCOPE_LABEL[sop.scope]),
         sop.owner_role,
-        sop.effective_on && `effective ${dateFmt(sop.effective_on)}`,
+        sop.effective_on && tv("In force from {{date}}", { date: dateFmt(sop.effective_on) }),
       ]
         .filter(Boolean)
         .join(" · ")}
       headerRight={
         <div className="flex items-center gap-2">
-          {sop.is_active === false && <Pill tone="mute">{tr("Archived")}</Pill>}
+          {!active && <Pill tone="mute">{tr("Archived")}</Pill>}
           {hasBody && (
             <Pill tone={sop.ai_generated ? "blue" : "mute"}>
-              {sop.ai_generated ? `Drafted by ${aiVendorLabel(sop.ai_model)}` : tr("Skeleton: written by hand or from the template")}
+              {sop.ai_generated ? tr("Drafted by Praxis AI") : tr("Written by Hand")}
             </Pill>
           )}
         </div>
       }
     >
+      {confirmDialog}
+      {details && (
+        <SopDetailsForm
+          sop={sop}
+          onClose={() => setDetails(false)}
+          onSaved={() => {
+            setDetails(false);
+            void q.reload();
+          }}
+        />
+      )}
       <div className="space-y-4">
         {error && <ErrorState message={error} />}
-        {note && (
-          <p className="rounded-lg border border-[rgb(var(--ok))/40] bg-[rgb(var(--ok)/0.08)] px-3 py-2 text-sm">
-            {note}
-          </p>
+        {note && <Callout tone="ok">{note}</Callout>}
+        {sop.pdf_is_stale && !draft && (
+          <Callout
+            tone="warn"
+            title={tr("The filed PDF is out of date")}
+            action={
+              can("approve") ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={busy === "render"}
+                  onClick={() =>
+                    void run("render", async () => {
+                      await api.renderSopPdf(sopId);
+                      setNote(tr("The PDF is up to date again."));
+                    })
+                  }
+                >
+                  {tr("Make It Again")}
+                </Button>
+              ) : undefined
+            }
+          >
+            {tr("The procedure changed after it was made.")}
+          </Callout>
         )}
 
-        {editing ? (
-          <div className="space-y-2">
-            <label className="micro" htmlFor="sop-body">
-              {tr("Document Text (Markdown)")}
-            </label>
-            <textarea
-              id="sop-body"
-              className="h-[52vh] w-full resize-y rounded-lg border bg-background px-3 py-2 font-mono text-sm leading-relaxed"
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
+        {draft ? (
+          <div className="space-y-3">
+            <FormattedText
+              initialMd={draft.from}
+              onChange={(md) => setDraft((d) => (d ? { ...d, md } : d))}
+              ariaLabel={tr("Procedure text")}
+              placeholder={tr("Write the procedure here.")}
+              className="h-[52vh]"
             />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setEditing(false)}>
+              <Button variant="outline" onClick={() => void leaveText(() => setDraft(null))} disabled={busy === "save"}>
                 {tr("Cancel")}
               </Button>
               <Button
                 loading={busy === "save"}
                 onClick={() =>
-                  run("save", async () => {
-                    await api.updateSop(sopId, { body_md: body });
-                    setEditing(false);
+                  void run("save", async () => {
+                    // Unchanged is unchanged: opening and saving is not an edit.
+                    if (draft.md !== draft.from) await api.updateSop(sopId, { body_md: draft.md });
+                    setDraft(null);
                   })
                 }
               >
@@ -412,114 +542,115 @@ function SopDocumentModal({
           </div>
         ) : hasBody ? (
           <div className="max-h-[56vh] overflow-y-auto rounded-lg border bg-muted/20 p-5">
-            {/* The professional document, rendered. This IS the SOP. */}
+            {/* The professional document, rendered. This IS the procedure. */}
             <Markdown text={sop.body_md || ""} />
           </div>
         ) : (
           <div className="rounded-lg border border-dashed px-4 py-8 text-center">
             <div className="flex items-center justify-center gap-1.5">
               <p className="text-sm text-foreground">{tr("No document yet.")}</p>
-              {can("edit") && (
+              {canWrite && (
                 <InfoHint label={tr("About writing the document")}>
-                  {tr("State the purpose and the steps the company already knows, and the AI writes the professional document around them. Or paste the text you have with Write Text.")}
+                  {tr("Give the purpose and the steps the company already knows, and Praxis AI writes the document around them. Or type the text yourself with Write Text.")}
                 </InfoHint>
               )}
             </div>
-            {can("edit") && (
-              <>
-                <div className="mt-3 flex justify-center gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                    {tr("Write Text")}
-                  </Button>
-                  <Button size="sm" onClick={() => setFactsOpen(true)}>
+            {canWrite && (
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => setDraft({ from: "", md: "" })}>
+                  {tr("Write Text")}
+                </Button>
+                {!facts && (
+                  <Button size="sm" onClick={() => setFacts({ purpose: sop.summary || "", steps: "" })}>
                     {tr("Draft with AI")}
                   </Button>
-                </div>
-              </>
+                )}
+              </div>
             )}
           </div>
         )}
 
-        {/* The drafting input — the company's own words, only ever its own. */}
-        {factsOpen && (
+        {/* The company's own words, and only ever its own. */}
+        {facts && !draft && (
           <div className="space-y-3 rounded-lg border p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <p className="micro">{tr("What the AI Is Allowed to Use")}</p>
-                <InfoHint label={tr("About the drafting input")}>
-                  The document states only what is written here. Thin material
-                  gets a &ldquo;To be completed:&rdquo; line, never a clause the
-                  company didn&apos;t agree.
+                <p className="micro">{tr("What Praxis AI Is Allowed to Use")}</p>
+                <InfoHint label={tr("About what the AI may use")}>
+                  {tr("The document says only what is written here and in the text you already have. Where something is missing it says so, and never adds a rule the company did not agree.")}
                 </InfoHint>
               </div>
-              <Button size="sm" variant="ghost" onClick={() => setFactsOpen(false)}>
+              <Button size="sm" variant="ghost" onClick={() => setFacts(null)}>
                 {tr("Close")}
               </Button>
             </div>
-            <DraftFactsFields f={facts} set={(k, v) => setFacts((s) => ({ ...s, [k]: v }))} />
+            <DraftFactsFields f={facts} set={(k, v) => setFacts((s) => (s ? { ...s, [k]: v } : s))} />
             <div className="flex justify-end">
-              <Button
-                loading={busy === "draft"}
-                onClick={() =>
-                  run("draft", async () => {
-                    await api.draftSop(sopId, {
-                      purpose: facts.purpose,
-                      steps: facts.steps
-                        .split("\n")
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    });
-                    setFactsOpen(false);
-                  })
-                }
-              >
-                {hasBody ? "Re-draft with AI" : "Draft with AI"}
+              <Button loading={busy === "draft"} onClick={() => void redraft()}>
+                {hasBody ? tr("Redraft with AI") : tr("Draft with AI")}
               </Button>
             </div>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
-          {hasBody && !editing && can("edit") && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {tr("Edit Text")}
+        {!draft && (
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+            {active && can("delete") && (
+              <Button variant="ghost" className="sm:mr-auto" loading={busy === "archive"} onClick={() => void archive()}>
+                {tr("Archive")}
+              </Button>
+            )}
+            {!active && can("edit") && (
+              <Button
+                variant="outline"
+                loading={busy === "restore"}
+                onClick={() => void run("restore", async () => void (await api.updateSop(sopId, { is_active: true })))}
+              >
+                {tr("Bring Back")}
+              </Button>
+            )}
+            {canWrite && (
+              <Button variant="outline" onClick={() => setDetails(true)}>
+                {tr("Edit Details")}
+              </Button>
+            )}
+            {hasBody && canWrite && (
+              <Button variant="outline" onClick={() => setDraft({ from: sop.body_md || "", md: sop.body_md || "" })}>
+                {tr("Edit Text")}
+              </Button>
+            )}
+            {hasBody && canWrite && !facts && (
+              <Button variant="outline" onClick={() => setFacts({ purpose: sop.summary || "", steps: "" })}>
+                {tr("Redraft with AI")}
+              </Button>
+            )}
+            {hasBody && !sop.pdf_vault_id && can("approve") && (
+              <Button
+                variant="outline"
+                loading={busy === "render"}
+                onClick={() =>
+                  void run("render", async () => {
+                    await api.renderSopPdf(sopId);
+                    setNote(tr("The PDF is made and filed. Open it with View PDF."));
+                  })
+                }
+              >
+                {tr("Make PDF")}
+              </Button>
+            )}
+            {sop.pdf_vault_id && (
+              <DocButton
+                docType="SOP_DOCUMENT"
+                id={sopId}
+                title={sop.title || tr("Procedure")}
+                label={tr("View PDF")}
+              />
+            )}
+            <Button variant="outline" onClick={onClose}>
+              {tr("Close")}
             </Button>
-          )}
-          {hasBody && !editing && can("edit") && (
-            <Button
-              variant="outline"
-              loading={busy === "facts"}
-              onClick={() => setFactsOpen((v) => !v)}
-            >
-              {tr("Drafting Input")}
-            </Button>
-          )}
-          {hasBody && !sop.pdf_vault_id && can("approve") && (
-            <Button
-              variant="outline"
-              loading={busy === "render"}
-              onClick={() =>
-                run("render", async () => {
-                  await api.renderSopPdf(sopId);
-                  setNote("PDF rendered and filed. Use “View PDF” to print it.");
-                })
-              }
-            >
-              {tr("Render PDF")}
-            </Button>
-          )}
-          {sop.pdf_vault_id && (
-            <DocButton
-              docType="SOP_DOCUMENT"
-              id={sopId}
-              title={sop.title || tr("Procedure")}
-              label={tr("View PDF")}
-            />
-          )}
-          <Button variant="outline" onClick={onClose}>
-            {tr("Close")}
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -584,10 +715,10 @@ function ProceduresView() {
       render: (r) =>
         r.body_md ? (
           <Pill tone={r.ai_generated ? "blue" : "mute"}>
-            {r.ai_generated ? `AI · ${aiVendorLabel(r.ai_model)}` : tr("Written")}
+            {r.ai_generated ? tr("Drafted by Praxis AI") : tr("Written")}
           </Pill>
         ) : (
-          <span className="text-xs text-muted-foreground">{tr("Skeleton: not drafted yet")}</span>
+          <span className="text-xs text-muted-foreground">{tr("Not written yet")}</span>
         ),
     },
     {
@@ -615,12 +746,11 @@ function ProceduresView() {
         <KpiTile
           label={tr("Active")}
           value={num(activeCount)}
-          hint={`${total - activeCount} archived`}
+          hint={tv("{{n}} archived", { n: num(total - activeCount) })}
         />
         <KpiTile
-          label={tr("Drafted")}
+          label={tr("Written")}
           value={num(summary.data?.drafted ?? 0)}
-          hint={tr("Have a document in them")}
         />
         <KpiTile label={tr("Categories")} value={num(categories.length)} />
       </KpiRow>
@@ -640,7 +770,7 @@ function ProceduresView() {
         ) : (
           <span />
         )}
-        {can("create") && <Button onClick={() => setCreating(true)}>{tr("New SOP")}</Button>}
+        {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Procedure")}</Button>}
       </div>
       <div className="mb-3">
         <Input
@@ -660,8 +790,8 @@ function ProceduresView() {
         // The whole row opens the document — the register's reason to exist.
         onRowClick={(r) => setOpenId(r.sop_document_id)}
         empty={{
-          title: search || cat !== "ALL" ? "No SOP matches that" : "No SOPs",
-          hint: search || cat !== "ALL" ? "Try a word from the title or another category." : "Add your first procedure document.",
+          title: search || cat !== "ALL" ? tr("No procedure matches that") : tr("No procedures yet"),
+          hint: search || cat !== "ALL" ? tr("Try a word from the title or another category.") : tr("Add your first procedure."),
         }}
       />
       <Pagination page={paged.page} pageSize={paged.pageSize} total={paged.total} onPageChange={setPage} />

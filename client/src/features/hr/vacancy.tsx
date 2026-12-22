@@ -8,7 +8,7 @@ import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,12 +32,14 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { tokenStore } from "@/lib/token-store";
-import { enumLabel, withScheme } from "@/lib/format";
+import { dateFmt, enumLabel, todayISO, withScheme } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { LoadingRow } from "@/components/ui/states";
 import { CriteriaEditor } from "./applicant-drawer";
 import { CandidatesList } from "./candidates-list";
 import { TemplateEditor } from "./candidate/template-editor";
+import { HireDialog } from "./candidate/hire-dialog";
+import { reportFailure } from "@/lib/fault-capture";
 import { Segmented } from "@/components/ui/segmented";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useNavigate } from "react-router-dom";
@@ -154,7 +156,7 @@ function AddApplicantForm({
   const readDataUrl = (file: File) =>
     new Promise<string>((resolve, reject) => {
       const r = new FileReader();
-      r.onerror = () => reject(new Error("Couldn't read that file."));
+      r.onerror = () => reject(new Error(tr("Couldn't read that file.")));
       r.onload = () => resolve(String(r.result));
       r.readAsDataURL(file);
     });
@@ -283,7 +285,7 @@ function AddApplicantForm({
             />
           </Field>
           <Field
-            label={`Desired Salary${vacancyCurrency ? ` (${vacancyCurrency})` : ""}`}
+            label={vacancyCurrency ? tv("Desired Salary ({{currency}})", { currency: vacancyCurrency }) : tr("Desired Salary")}
           >
             <Input
               type="number"
@@ -324,9 +326,7 @@ function AddApplicantForm({
             // Refused here as well as server-side, because the alternative is
             // reading an 80 MB file into memory to be told no afterwards.
             if (picked && picked.size > CV_MAX_BYTES) {
-              setCvError(
-                "That file is over 8 MB. Send a smaller file.",
-              );
+              setCvError(tr("That file is over 8 MB. Send a smaller file."));
               return;
             }
             setCvError(null);
@@ -387,8 +387,9 @@ function NewVacancyForm({
   });
   // Who is hiring. Asked here for the same reason the interview asks it: the
   // vacancy is what carries `entity_id` to the employee record at hire, and a
-  // vacancy attached to no company is the link in that chain that breaks. Only
-  // shown when there is a choice — one company is not a question.
+  // vacancy attached to no company is the link in that chain that breaks (its
+  // emails read "the Driver position at ."). With one company the server fills
+  // it by itself; with several it is a question that must be answered.
   const entities = useResource(() => api.hiringEntities(), []);
   const choices = entities.data || [];
   const [entityId, setEntityId] = React.useState("");
@@ -419,7 +420,7 @@ function NewVacancyForm({
       open
       onClose={onClose}
       title={tr("New Vacancy")}
-      description={tr("Open a role and start collecting applicants.")}
+      description={tr("It is saved as a draft. Nobody outside sees it until you open the role and publish it.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Title")} required>
@@ -432,7 +433,8 @@ function NewVacancyForm({
         {choices.length > 1 && (
           <Field
             label={tr("Company")}
-            about={tr("Which corporate entity is hiring. It sets the vacancy's currency.")}
+            required
+            about={tr("Which company is hiring. Its name is in every email to the candidates, and it sets the currency of the salary.")}
           >
             <Select
               value={entityId}
@@ -441,7 +443,7 @@ function NewVacancyForm({
               options={choices.map((c) => ({
                 value: c.entity_id,
                 label: c.name,
-                hint: c.currency ? `Salaries in ${c.currency}` : undefined,
+                hint: c.currency ? tv("Salaries in {{currency}}", { currency: c.currency }) : undefined,
               }))}
             />
           </Field>
@@ -469,8 +471,8 @@ function NewVacancyForm({
           >
             {tr("Cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.title || busy}>
-            {tr("Create")}
+          <Button type="submit" loading={busy} disabled={!f.title.trim() || busy || entities.loading || (choices.length > 1 && !entityId)}>
+            {tr("Create Draft")}
           </Button>
         </div>
       </form>
@@ -557,15 +559,12 @@ function Pipeline({
 
   const paused = vacancy.status === "PAUSED";
   /**
-   * A careers link minted in Test is not on the internet.
+   * A careers link minted in Test opens for anybody who has it.
    *
-   * The public page is unauthenticated, so a candidate's browser sends no
-   * `X-Praxis-Env` header — and the server reads that absence as LIVE. A role
-   * published from a Test session therefore lives in the sandbox schema, and its
-   * link answers "This role is no longer accepting applications" to everyone,
-   * including whoever just published it. The action still works — rehearsing a
-   * posting in Test is what Test is for — but nothing said the link was not
-   * public, which is a discovery best not made through a candidate.
+   * The server finds the token in either environment, shows the advert with a
+   * TEST mark and files an application where the role lives: in Test. This
+   * banner used to say the opposite, that a candidate would be refused
+   * (HIR-19), so somebody could send the link round believing it harmless.
    */
   const inSandbox = tokenStore.getEnv() === "sandbox";
   /**
@@ -596,7 +595,7 @@ function Pipeline({
         title: tr("Unpublish this role?"),
         body: tr("The careers link stops working immediately, and re-publishing creates a different link: anyone holding the old one will not be able to apply again."),
         confirmLabel: tr("Unpublish Role"),
-        cancelLabel: "Keep Published",
+        cancelLabel: tr("Keep Published"),
         destructive: true,
       });
       if (!ok) return;
@@ -620,7 +619,7 @@ function Pipeline({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Couldn't copy. Select the link and copy it by hand.");
+      setError(tr("Couldn't copy. Select the link and copy it by hand."));
     }
   }
 
@@ -637,9 +636,8 @@ function Pipeline({
       .then((r) => {
         if (live && r?.status === "RUNNING") setRun(r);
       })
-      .catch(() => {
-        /* @silent:degraded-optional the board works without knowing about a run */
-      });
+      // The board works without knowing about a run, so nothing is shown.
+      .catch((e) => reportFailure(e, { where: "vacancy.scoreRun" }));
     return () => {
       live = false;
     };
@@ -737,7 +735,22 @@ function Pipeline({
       setBusy(null);
     }
   }
+  /** The candidate being hired: the board opens the same dialog the candidate
+   *  page does, because a hire needs a start date and a company (HIR-11). */
+  const [hiring, setHiring] = React.useState<api.Applicant | null>(null);
   async function move(a: api.Applicant, status: string) {
+    if (status === "HIRED") return setHiring(a);
+    // Out of Hired: the employee record is not undone with it, and that has to
+    // be said before, not found out at the next payroll (HIR-03).
+    if (a.status === "HIRED") {
+      const ok = await confirm({
+        title: tv("Take {{name}} out of Hired?", { name: a.full_name }),
+        body: tr("Their employee record is kept, so nothing is lost. If they are not joining after all, end their employment from their employee page."),
+        confirmLabel: tr("Take Out of Hired"),
+        cancelLabel: tr("Keep Hired"),
+      });
+      if (!ok) return;
+    }
     setBusy(a.applicant_id);
     setError(null);
     try {
@@ -761,9 +774,23 @@ function Pipeline({
     return m;
   }, [applicants.data]);
 
+  /** Past its closing date, candidates are already turned away while the board
+   *  read Open and Live (HIR-18). The day itself is still open. */
+  const applicationsClosed = vacancy.status === "OPEN" && Boolean(vacancy.closes_on) && String(vacancy.closes_on) < todayISO();
+  const hiredCount = byStatus.HIRED?.length || 0;
+  const filled = vacancy.status !== "CLOSED" && vacancy.status !== "DRAFT" && hiredCount > 0 && hiredCount >= Math.max(1, Number(vacancy.headcount) || 1);
+
   function cardActions(a: api.Applicant) {
     // Moving an applicant is PATCH /vacancies/:id/applicants/:applicantId, `edit` on MOD-11.
     if (!can("edit")) return null;
+    // A finished hire offers no Reject and no Pool: both read as an ordinary
+    // step and left an employee behind.
+    if (a.status === "HIRED")
+      return (
+        <Button size="sm" variant="ghost" loading={busy === a.applicant_id} onClick={() => void move(a, "INTERVIEWED")}>
+          {tr("Take Out of Hired")}
+        </Button>
+      );
     const i = ORDER.indexOf(a.status);
     if (i === -1)
       return (
@@ -785,7 +812,7 @@ function Pipeline({
             loading={busy === a.applicant_id}
             onClick={() => move(a, next)}
           >
-            {`Move to ${COL_LABEL[next]}`}
+            {next === "HIRED" ? tr("Hire…") : tv("Move to {{stage}}", { stage: tr(COL_LABEL[next]) })}
           </Button>
         )}
         <Button
@@ -818,12 +845,20 @@ function Pipeline({
               {vacancy.title || tr("Vacancy")}
             </h3>
             <Pill tone={VAC_TONE[vacancy.status] || "mute"}>
-              {enumLabel(vacancy.status)}
+              {trc(enumLabel(vacancy.status), "state")}
             </Pill>
+            {applicationsClosed && <Pill tone="warn">{tr("Closed to Applications")}</Pill>}
           </div>
           {vacancy.department && (
             <p className="mt-1 text-sm text-muted-foreground">
               {vacancy.department}
+            </p>
+          )}
+          {vacancy.closes_on && vacancy.status !== "CLOSED" && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {applicationsClosed
+                ? tv("Closed to applications since {{date}}. Change the closing date in Edit Advert to take more.", { date: dateFmt(vacancy.closes_on) })
+                : tv("Open to applications until {{date}}.", { date: dateFmt(vacancy.closes_on) })}
             </p>
           )}
         </div>
@@ -852,7 +887,7 @@ function Pipeline({
               loading={busy === "vac:" + s}
               onClick={() => vacStatus(s)}
             >
-              {VAC_LABEL[s] || s}
+              {tr(VAC_LABEL[s] || s)}
             </Button>
           ))}
           {/* Publishing is only offered on an OPEN role — the server refuses
@@ -867,10 +902,10 @@ function Pipeline({
               onClick={togglePublish}
             >
               {vacancy.public_token
-                ? "Unpublish"
+                ? tr("Unpublish")
                 : inSandbox
-                  ? "Publish to Careers (Test)"
-                  : "Publish to Careers"}
+                  ? tr("Publish to Careers (Test)")
+                  : tr("Publish to Careers")}
             </Button>
           )}
           {/* After the criteria or the advert change, the scores on this board
@@ -919,8 +954,8 @@ function Pipeline({
           {/* A paused role keeps its token but its page 404s, so the banner must
               not keep saying "Live" — that is how somebody carries on sharing a
               link that turns candidates away. */}
-          <Pill tone={paused || inSandbox ? "warn" : "ok"}>
-            {inSandbox ? tr("Test Only") : paused ? tr("Paused") : tr("Live")}
+          <Pill tone={paused || inSandbox || applicationsClosed ? "warn" : "ok"}>
+            {inSandbox ? tr("Test Only") : paused ? tr("Paused") : applicationsClosed ? tr("Closed to Applications") : tr("Live")}
           </Pill>
           <code className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {publicUrl}
@@ -934,27 +969,39 @@ function Pipeline({
         <div className="flex items-center gap-1.5">
           <p className="micro">{tr("Not accepting applications.")}</p>
           <InfoHint label={tr("About a paused role")}>
-            The link above is kept. Reopening the role makes it work again,
-            unchanged.
+            {tr("The link above is kept. Reopening the role makes it work again, unchanged.")}
           </InfoHint>
         </div>
       )}
       {inSandbox && publicUrl && (
         <Callout
           tone="warn"
-          title={tr("This link isn't public")}
+          title={tr("This is a Test link")}
           action={
             <InfoHint label={tr("About links published in Test")}>
-              The careers page always serves LIVE data, so this role and its link
-              exist only inside Test. A candidate opening it is told the role
-              isn&rsquo;t accepting applications.
+              {tr("The advert carries a TEST mark and is not on your careers page. An application sent from it stays in Test, where nobody works, and the person receives no email.")}
             </InfoHint>
           }
         >
-          {tr("Publish from Live to put it on the internet.")}
+          {tr("Anyone with the link can open it and apply, into Test. To advertise the role, publish it from Live.")}
         </Callout>
       )}
 
+      {filled && (
+        <Callout
+          tone="ok"
+          title={tr("All positions are filled")}
+          action={
+            (VAC_TRANSITIONS[vacancy.status] || []).includes("CLOSED") && mayMove("CLOSED") ? (
+              <Button size="sm" variant="outline" loading={busy === "vac:CLOSED"} onClick={() => void vacStatus("CLOSED")}>
+                {tr("Close the Role")}
+              </Button>
+            ) : undefined
+          }
+        >
+          {tv("{{hired}} hired for {{n}} planned. The role still takes applications until you close it.", { hired: String(hiredCount), n: String(Math.max(1, Number(vacancy.headcount) || 1)) })}
+        </Callout>
+      )}
       {error && <ErrorState message={error} />}
       {run && <ScoreRunNote run={run} />}
 
@@ -963,7 +1010,7 @@ function Pipeline({
           <div key={col} className="w-56 shrink-0">
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-sm font-medium text-foreground">
-                {COL_LABEL[col]}
+                {tr(COL_LABEL[col])}
               </span>
               <span className="micro">{byStatus[col]?.length || 0}</span>
             </div>
@@ -1008,8 +1055,13 @@ function Pipeline({
                           ★ {Number(a.rating).toFixed(1)}
                         </span>
                       )}
-                      {a.cv_vault_id && <span className="micro">CV</span>}
+                      {a.cv_vault_id && <span className="micro">{tr("CV")}</span>}
                     </div>
+                    {a.next_interview_at && (
+                      <div className="mt-1.5">
+                        <Pill tone="blue">{tv("Interview Booked, {{date}}", { date: dateFmt(a.next_interview_at) })}</Pill>
+                      </div>
+                    )}
                     {can("edit") && <div className="mt-2">{cardActions(a)}</div>}
                   </div>
                 ))
@@ -1038,6 +1090,16 @@ function Pipeline({
         >
           <CriteriaEditor vacancyId={vacancy.vacancy_id} />
         </Modal>
+      )}
+
+      {hiring && (
+        <HireDialog
+          name={hiring.full_name}
+          role={vacancy}
+          hire={(fields) => api.setApplicantStatus(vacancy.vacancy_id, hiring.applicant_id, "HIRED", fields)}
+          onClose={() => setHiring(null)}
+          onHired={applicants.reload}
+        />
       )}
 
       {adding && (
@@ -1192,7 +1254,7 @@ export function VacanciesPage() {
                         : "text-muted-foreground hover:bg-muted"
                     }`}
                   >
-                    {f.label}
+                    {trc(f.label, "state")}
                     {/* The count is the point of a filter row: it says where the
                         work is before anything is clicked. */}
                     <span className="ml-1 opacity-60">{n}</span>
@@ -1228,7 +1290,7 @@ export function VacanciesPage() {
                       {v.title || v.vacancy_id.slice(0, 8)}
                     </span>
                     <Pill tone={VAC_TONE[v.status] || "mute"}>
-                      {enumLabel(v.status)}
+                      {trc(enumLabel(v.status), "state")}
                     </Pill>
                   </IndexRow>
                 ))

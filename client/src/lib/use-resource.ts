@@ -27,6 +27,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant, tenantPaged, ApiError } from "./api-client";
 import { TENANT_KEY, tenantKey } from "./query-client";
+import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
 import {
   SERVICE_PAUSED_MESSAGE,
@@ -216,11 +217,13 @@ export function errText(e: unknown): string {
           if (text && !parts.includes(text)) parts.push(text);
         }
       }
-      if (parts.length) return parts.join(" ");
+      if (parts.length) return parts.map((p) => tr(p)).join(" ");
     }
-    return e.message || "Something went wrong.";
+    // The server writes English. A sentence the dictionary knows is said in the
+    // reader's language, and any other is shown as it came.
+    return tr(e.message || "Something went wrong.");
   }
-  return "Something went wrong.";
+  return tr("Something went wrong.");
 }
 
 /**

@@ -26,6 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import { CalendarIcon, MailIcon } from "@/components/ui/icons";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateTimeFmt } from "@/lib/format";
+import { toLocalInput } from "@/lib/local-input";
 import * as api from "@/lib/candidate-api";
 import { Stars } from "../applicant-drawer";
 import { RichEditor, RichView, type RichEditorHandle } from "./rich-text";
@@ -39,24 +40,30 @@ function toInstant(local: string): string {
   return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
+const lengthOf = (i: api.Interview) =>
+  Math.max(10, Math.round((new Date(i.ends_at).getTime() - new Date(i.starts_at).getTime()) / 60000)) || 45;
+
 export function ScheduleDialog({
   candidate,
   people,
   me,
+  interview,
   onClose,
   onScheduled,
 }: {
   candidate: api.Candidate;
   people: api.Person[];
   me: string | null;
+  /** The booked interview being moved; absent when a new one is booked. */
+  interview?: api.Interview;
   onClose: () => void;
   onScheduled: (interview: api.Interview) => void;
 }) {
-  const [when, setWhen] = React.useState("");
-  const [duration, setDuration] = React.useState(45);
-  const [format, setFormat] = React.useState<api.InterviewFormat>("IN_PERSON");
-  const [location, setLocation] = React.useState("");
-  const [link, setLink] = React.useState("");
+  const [when, setWhen] = React.useState(toLocalInput(interview?.starts_at));
+  const [duration, setDuration] = React.useState(interview ? lengthOf(interview) : 45);
+  const [format, setFormat] = React.useState<api.InterviewFormat>(interview?.format || "IN_PERSON");
+  const [location, setLocation] = React.useState(interview?.location || "");
+  const [link, setLink] = React.useState(interview?.meeting_url || "");
   const [panel, setPanel] = React.useState<string[]>(me ? [me] : []);
   const [search, setSearch] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -70,15 +77,18 @@ export function ScheduleDialog({
     setBusy(true);
     setError(null);
     try {
-      const row = await api.scheduleInterview(candidate.applicant_id, {
+      const slot = {
         starts_at: toInstant(when),
         duration_minutes: duration,
         format,
         location: format === "IN_PERSON" ? location || null : null,
         meeting_url: format === "VIDEO" ? link || null : null,
-        panel_user_ids: panel,
-      });
-      onScheduled(row);
+      };
+      onScheduled(
+        interview
+          ? await api.updateInterview(candidate.applicant_id, interview.candidate_interview_id, slot)
+          : await api.scheduleInterview(candidate.applicant_id, { ...slot, panel_user_ids: panel }),
+      );
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -91,8 +101,12 @@ export function ScheduleDialog({
       open
       onClose={onClose}
       size="lg"
-      title={tr("Schedule Interview")}
-      description={tr("Books the interview in each panelist's calendar with a reminder an hour before. You can email the candidate the invitation next.")}
+      title={interview ? tr("Reschedule Interview") : tr("Schedule Interview")}
+      description={
+        interview
+          ? tr("The panel's calendars and the reminder move with it, and they are told. The candidate is not: email them the new time next.")
+          : tr("Books the interview in each panelist's calendar with a reminder an hour before. You can email the candidate the invitation next.")
+      }
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -103,7 +117,7 @@ export function ScheduleDialog({
             disabled={!when || busy || (format === "VIDEO" && !link.trim())}
             onClick={() => void save()}
           >
-            {tr("Schedule")}
+            {interview ? tr("Reschedule") : tr("Schedule")}
           </Button>
         </>
       }
@@ -115,7 +129,7 @@ export function ScheduleDialog({
           </Field>
           <Field label={tr("Length")} htmlFor="int-duration">
             <Select id="int-duration" value={String(duration)} onChange={(e) => setDuration(Number(e.target.value))}>
-              {DURATIONS.map((m) => (
+              {[...new Set([...DURATIONS, duration])].sort((a, b) => a - b).map((m) => (
                 <option key={m} value={m}>
                   {m < 60 ? `${m} min` : `${m / 60} h${m % 60 ? ` ${m % 60}` : ""}`}
                 </option>
@@ -141,7 +155,7 @@ export function ScheduleDialog({
             <Input id="int-link" type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/…" />
           </Field>
         )}
-        <fieldset className="space-y-2">
+        {!interview && <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-foreground">{tr("Panel")}</legend>
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Find a colleague…")} aria-label={tr("Find a colleague")} />
           <div className="max-h-52 space-y-1 overflow-auto rounded-lg border p-2">
@@ -155,7 +169,7 @@ export function ScheduleDialog({
             ))}
             {!shown.length && <p className="px-1 text-sm text-muted-foreground">{tr("Nobody matches.")}</p>}
           </div>
-        </fieldset>
+        </fieldset>}
         {error && <ErrorState message={error} />}
       </div>
     </Dialog>
@@ -233,6 +247,7 @@ function InterviewCard({
   me,
   canEdit,
   onChanged,
+  onReschedule,
   onEmailInvite,
 }: {
   candidate: api.Candidate;
@@ -240,6 +255,7 @@ function InterviewCard({
   me: string | null;
   canEdit: boolean;
   onChanged: () => void;
+  onReschedule: () => void;
   onEmailInvite: (interviewId: string) => void;
 }) {
   const [confirm, confirmDialog] = useConfirm();
@@ -253,7 +269,7 @@ function InterviewCard({
     if (status === "CANCELLED") {
       const ok = await confirm({
         title: tr("Cancel this interview?"),
-        body: tr("It stays on the timeline as cancelled. The calendar entry is not removed, so tell the panel and the candidate."),
+        body: tr("It leaves the panel's calendars with its reminder, and they are told. The candidate is not: write to them yourself."),
         confirmLabel: tr("Cancel Interview"),
         cancelLabel: tr("Keep It"),
         destructive: true,
@@ -310,8 +326,11 @@ function InterviewCard({
                 {tr("Mark Held")}
               </Button>
             )}
+            <Button size="sm" variant="outline" onClick={onReschedule}>
+              {tr("Reschedule")}
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => void setStatus("CANCELLED")}>
-              {tr("Cancel")}
+              {tr("Cancel Interview")}
             </Button>
           </div>
         )}
@@ -366,8 +385,25 @@ export function InterviewsPanel({
 }) {
   const list = useResource(() => api.listInterviews(candidate.applicant_id), [candidate.applicant_id, reloadKey]);
   const rows = list.data || [];
+  const [moving, setMoving] = React.useState<api.Interview | null>(null);
+  const toast = useToast();
   return (
     <div className="space-y-3">
+      {moving && (
+        <ScheduleDialog
+          candidate={candidate}
+          people={[]}
+          me={me}
+          interview={moving}
+          onClose={() => setMoving(null)}
+          onScheduled={() => {
+            setMoving(null);
+            toast.success(tr("Interview moved. Email the candidate the new time."));
+            list.reload();
+            onCandidateChanged?.();
+          }}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">{tr("Interviews")}</h2>
         {canEdit && (
@@ -396,6 +432,7 @@ export function InterviewsPanel({
               list.reload();
               onCandidateChanged?.();
             }}
+            onReschedule={() => setMoving(i)}
             onEmailInvite={onEmailInvite}
           />
         ))}

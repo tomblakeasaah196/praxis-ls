@@ -24,6 +24,8 @@ vi.mock("@/lib/hr-api", async (importOriginal) => ({
   generateQuestions: vi.fn(async () => []),
   startScoreRun: vi.fn(),
   scoreRun: vi.fn(async () => null),
+  setApplicantStatus: vi.fn(),
+  hiringEntities: vi.fn(async () => [{ entity_id: "ent-1", name: "First Company" }]),
 }));
 
 import * as hrApi from "@/lib/hr-api";
@@ -133,5 +135,39 @@ describe("Re-score All with AI", () => {
     board();
     expect(await screen.findByText("Scoring with AI: 1 of 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Re-score All with AI" })).toBeDisabled();
+  });
+});
+
+describe("hiring from the board", () => {
+  const board = (people: Applicant[], counts: Record<string, unknown> = {}) =>
+    renderScreen(<VacanciesPage />, {
+      routes: {
+        "/vacancies/board-counts": { all: 1, draft: 0, open: 1, published: 0, paused: 0, closed: 0, ...counts },
+        "/vacancies/v1/applicants": people,
+      },
+    });
+
+  // HIR-11: one click used to make an employee with no start date and no company.
+  it("asks for the start date before anything is made", async () => {
+    vi.mocked(hrApi.setApplicantStatus).mockResolvedValue({
+      ...person({ status: "HIRED" }), provisioned_employee_id: "e1", employee_staff_no: "EMP-7", employee_status: "PENDING", onboarding_checklist_id: "c1",
+    } as never);
+    board([person({ status: "INTERVIEWED" })]);
+    await screen.findByText("Marie N.");
+    await userEvent.click(screen.getByRole("button", { name: "Hire…" }));
+    const dialog = await screen.findByRole("dialog", { name: /Hire Marie N\./ });
+    expect(hrApi.setApplicantStatus).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Hire" })).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole("textbox", { name: /Start Date/ }), "04012027");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Hire" }));
+    expect(hrApi.setApplicantStatus).toHaveBeenCalledWith("v1", "a1", "HIRED", expect.objectContaining({ starts_on: "2027-01-04" }));
+  });
+
+  // HIR-30: a hired card still offered Reject and Pool.
+  it("offers no Reject and no Pool on somebody already hired", async () => {
+    board([person({ status: "HIRED", employee_id: "e1" } as Partial<Applicant>)]);
+    await screen.findByText("Marie N.");
+    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pool" })).not.toBeInTheDocument();
   });
 });

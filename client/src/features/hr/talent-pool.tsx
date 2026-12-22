@@ -6,7 +6,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
@@ -21,11 +21,16 @@ import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { ConsiderDialog, type ConsiderSource } from "./consider-dialog";
 import { useCan } from "@/lib/route-access";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 
 type Talent = {
   talent_pool_id: string;
   full_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  job_title?: string | null;
   skills?: string | null;
   notes?: string | null;
   created_at?: string | null;
@@ -34,13 +39,23 @@ type Talent = {
 };
 
 function TalentForm({
+  entry,
   onClose,
   onSaved,
 }: {
+  /** The person being corrected; absent when one is added. */
+  entry?: Talent;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [f, setF] = React.useState({ full_name: "", skills: "", notes: "" });
+  const [f, setF] = React.useState({
+    full_name: entry?.full_name || "",
+    email: entry?.email || "",
+    phone: entry?.phone || "",
+    job_title: entry?.job_title || "",
+    skills: entry?.skills || "",
+    notes: entry?.notes || "",
+  });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -49,12 +64,15 @@ function TalentForm({
     setBusy(true);
     setError(null);
     try {
-      await tenant("/talent-pool", {
-        method: "POST",
+      await tenant(entry ? `/talent-pool/${encodeURIComponent(entry.talent_pool_id)}` : "/talent-pool", {
+        method: entry ? "PATCH" : "POST",
         body: {
-          full_name: f.full_name,
-          skills: f.skills || undefined,
-          notes: f.notes || undefined,
+          full_name: f.full_name.trim(),
+          email: f.email.trim() || null,
+          phone: f.phone.trim() || null,
+          job_title: f.job_title.trim() || null,
+          skills: f.skills.trim() || null,
+          notes: f.notes.trim() || null,
         },
       });
       onSaved();
@@ -69,8 +87,8 @@ function TalentForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("Add to Talent Pool")}
-      description={tr("Keep a candidate on file for future roles.")}
+      title={entry ? tr("Edit Entry") : tr("Add to Talent Pool")}
+      description={entry ? undefined : tr("Keep a candidate on file for future roles.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Full Name")} required>
@@ -78,6 +96,17 @@ function TalentForm({
             value={f.full_name}
             onChange={(e) => set("full_name", e.target.value)}
           />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Email")} htmlFor="tp-email" about={tr("It goes with them when you put them forward for a role, so you can write to them from their page.")}>
+            <Input id="tp-email" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} />
+          </Field>
+          <Field label={tr("Phone")} htmlFor="tp-phone">
+            <Input id="tp-phone" type="tel" value={f.phone} maxLength={40} onChange={(e) => set("phone", e.target.value)} />
+          </Field>
+        </div>
+        <Field label={tr("Current Job Title")} htmlFor="tp-title">
+          <Input id="tp-title" value={f.job_title} maxLength={200} onChange={(e) => set("job_title", e.target.value)} />
         </Field>
         <Field label={tr("Skills")}>
           <Input
@@ -102,8 +131,8 @@ function TalentForm({
           >
             {tr("Cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.full_name || busy}>
-            {tr("Add")}
+          <Button type="submit" loading={busy} disabled={!f.full_name.trim() || busy}>
+            {entry ? tr("Save") : tr("Add")}
           </Button>
         </div>
       </form>
@@ -125,6 +154,9 @@ function TalentForm({
  * the information that makes going back to somebody worthwhile.
  */
 function PastApplicants() {
+  // Putting somebody forward adds a candidate to a role: `edit` on Recruitment,
+  // not on the pool (HIR-21).
+  const canConsider = useCan("MOD-11")("edit");
   const [term, setTerm] = React.useState("");
   const [page, setPage] = React.useState(0);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
@@ -210,7 +242,7 @@ function PastApplicants() {
       // never the hard part; going back to them was.
       key: "_a",
       label: "",
-      render: (r) => (
+      render: (r) => canConsider && (
         <div className="flex justify-end">
           <Button
             size="sm"
@@ -225,7 +257,7 @@ function PastApplicants() {
                 // from a vacancy nobody can name any more".
                 from:
                   r.source === "careers_open"
-                    ? "Open application"
+                    ? tr("Open application")
                     : r.vacancy_title,
               })
             }
@@ -258,8 +290,8 @@ function PastApplicants() {
         loading={pool.loading}
         rowKey={(r) => r.applicant_id}
         empty={{
-          title: q ? "Nobody matched" : "No past applicants yet",
-          hint: q ? "Try a different skill or spelling." : undefined,
+          title: q ? tr("Nobody matched") : tr("No past applicants yet"),
+          hint: q ? tr("Try a different skill or spelling.") : undefined,
         }}
       />
       <Pagination page={pool.page} pageSize={pool.pageSize} total={pool.total} onPageChange={setPage} />
@@ -286,6 +318,10 @@ function PastApplicants() {
  */
 export function TalentPoolView() {
   const can = useCan("MOD-19");
+  const canConsider = useCan("MOD-11")("edit");
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [editing, setEditing] = React.useState<Talent | null>(null);
   const [term, setTerm] = React.useState("");
   const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 400);
@@ -304,6 +340,16 @@ export function TalentPoolView() {
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.full_name || ""}
+        </span>
+      ),
+    },
+    {
+      key: "contact",
+      label: tr("Contact"),
+      render: (r) => (
+        <span className="block min-w-0 text-muted-foreground">
+          {r.job_title && <span className="block truncate text-foreground">{r.job_title}</span>}
+          {[r.email, r.phone].filter(Boolean).join(" · ")}
         </span>
       ),
     },
@@ -354,26 +400,57 @@ export function TalentPoolView() {
       key: "_a",
       label: "",
       render: (r) => (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setConsidering({
-                kind: "bench",
-                id: r.talent_pool_id,
-                name: r.full_name || "this candidate",
-              })
-            }
-          >
-            {tr("Consider")}
-          </Button>
+        <div className="flex justify-end gap-1">
+          {canConsider && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setConsidering({
+                  kind: "bench",
+                  id: r.talent_pool_id,
+                  name: r.full_name || tr("this candidate"),
+                })
+              }
+            >
+              {tr("Consider")}
+            </Button>
+          )}
+          {can("edit") && (
+            <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
+              {tr("Edit")}
+            </Button>
+          )}
+          {can("delete") && (
+            <Button size="sm" variant="ghost" onClick={() => void remove(r)}>
+              {tr("Remove")}
+            </Button>
+          )}
         </div>
       ),
     },
   ];
+  async function remove(r: Talent) {
+    const ok = await confirm({
+      title: tv("Remove {{name}} from the talent pool?", { name: r.full_name || tr("this candidate") }),
+      body: tr("They leave this list. Any role they were already put forward for keeps them."),
+      confirmLabel: tr("Remove from Pool"),
+      cancelLabel: tr("Keep on File"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await tenant(`/talent-pool/${encodeURIComponent(r.talent_pool_id)}`, { method: "DELETE" });
+      toast.success(tr("Removed from the talent pool."));
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  }
   return (
     <>
+      {confirmDialog}
+      {editing && <TalentForm entry={editing} onClose={() => setEditing(null)} onSaved={reload} />}
       <PastApplicants />
       <div className="sec">
         <h2>{tr("Added by Hand")}</h2>
@@ -399,8 +476,8 @@ export function TalentPoolView() {
         loading={loading}
         rowKey={(r) => r.talent_pool_id}
         empty={{
-          title: q ? "Nobody matched" : "Nobody added by hand",
-          hint: q ? "Try a different skill or spelling." : undefined,
+          title: q ? tr("Nobody matched") : tr("Nobody added by hand"),
+          hint: q ? tr("Try a different skill or spelling.") : undefined,
         }}
       />
       <Pagination page={paging.page} pageSize={paging.pageSize} total={paging.total} onPageChange={setPage} />

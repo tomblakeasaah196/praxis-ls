@@ -69,6 +69,7 @@ import { useLeaveEvidence } from "./use-leave-evidence";
 import { PAGE_SIZE, useRefreshPaths, useView } from "./my-hr-paged-state";
 import { MyDocumentsTab } from "./my-documents";
 import { waitingOnMe } from "./my-documents-model";
+import { MyTrainingsTab } from "./my-trainings";
 
 /* ── what the /mine endpoints return ──────────────────────────────────────── */
 
@@ -131,6 +132,7 @@ export const MY_HR_TABS = [
   "leave",
   "pay",
   "reviews",
+  "trainings",
   "contracts",
   "documents",
   "discipline",
@@ -143,6 +145,7 @@ const TAB_LABEL: Record<MyHrTab, string> = {
   leave: "Leave",
   pay: "Pay",
   reviews: "Reviews",
+  trainings: "Trainings",
   contracts: "Contracts",
   documents: "Documents",
   discipline: "Discipline",
@@ -1371,6 +1374,7 @@ export function MyHrPage() {
         ) : (
           <ReviewsTab d={d} />
         ))}
+      {tab === "trainings" && <MyTrainingsTab />}
       {tab === "contracts" && <ContractsTab d={d} />}
       {tab === "documents" && <MyDocumentsTab res={d.papers} canWrite={canWrite} />}
       {tab === "discipline" && <DisciplineTab d={d} onAnswer={setAnswering} />}

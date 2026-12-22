@@ -98,6 +98,7 @@ export function ContractTextEditor({
   readOnly,
   mode = "document",
   tools,
+  headingLabel,
   className,
 }: {
   editor: Editor | null;
@@ -106,6 +107,9 @@ export function ContractTextEditor({
   mode?: "document" | "clause";
   /** Extra controls at the end of the toolbar (Insert Field). */
   tools?: React.ReactNode;
+  /** What a heading is called here. A contract's is an Article; a procedure's
+   *  and an advert's is just a heading. */
+  headingLabel?: string;
   className?: string;
 }) {
   /* TipTap mutates the editor outside React, so `editor.isActive(...)` read
@@ -134,7 +138,7 @@ export function ContractTextEditor({
           {mode === "document" && (
             <>
               <Tool
-                label={tr("Article Heading")}
+                label={headingLabel || tr("Article Heading")}
                 active={editor?.isActive("heading", { level: ARTICLE_LEVEL })}
                 disabled={!can}
                 onClick={() => editor?.chain().focus().toggleHeading({ level: ARTICLE_LEVEL }).run()}
@@ -142,7 +146,7 @@ export function ContractTextEditor({
                 {/* Named, not an icon: this is the one control whose meaning is
                     specific to this document. Every heading is an article, and
                     the printed contract numbers them from these. */}
-                <span className="px-0.5 text-xs font-semibold">{tr("Article")}</span>
+                <span className="px-0.5 text-xs font-semibold">{headingLabel || tr("Article")}</span>
               </Tool>
               <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
             </>

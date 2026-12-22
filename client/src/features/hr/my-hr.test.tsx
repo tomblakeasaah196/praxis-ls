@@ -130,7 +130,7 @@ function open(path = "/workspace/my-hr", routes: Record<string, RouteFixture> = 
 }
 
 describe("My HR", () => {
-  it("has the eight tabs, with a count only where there is something to do", async () => {
+  it("has the nine tabs, with a count only where there is something to do", async () => {
     open();
     const nav = screen.getByRole("navigation", { name: "My HR sections" });
     const names = () => within(nav).getAllByRole("button").map((t) => t.textContent);
@@ -140,6 +140,7 @@ describe("My HR", () => {
       "Leave",
       "Pay",
       "Reviews",
+      "Trainings",
       "Contracts",
       "Documents",
       "Discipline",
@@ -147,7 +148,7 @@ describe("My HR", () => {
     expect(within(nav).getByRole("button", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     await screen.findByText("Late arrival on 12/11");
     await screen.findByText(/Sign for your/);
-    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Contracts", "Documents", "Discipline1"]);
+    expect(names()).toEqual(["Overview", "Attendance", "Leave", "Pay1", "Reviews1", "Trainings", "Contracts", "Documents", "Discipline1"]);
   });
 
   it("opens on what is waiting on the employee, then the four figures", async () => {

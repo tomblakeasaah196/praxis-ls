@@ -3,7 +3,9 @@
  * Routes mirror src/modules/hr/attendance.
  */
 import { type employeeLeaving, type WorkSchedule } from "@shared";
-import { tenant, tenantBlob, tenantDownload, tenantWithProgress, uploadFile } from "./api-client";
+import { tenant, tenantBlob, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
+import type { HireFields, HireResult } from "./candidate-api";
+import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
 import { deviceId } from "./device-id";
 import type { SigningProof } from "./signing-proof";
@@ -615,6 +617,8 @@ export type SopDocument = {
   ai_model?: string | null;
   ai_drafted_at?: string | null;
   pdf_vault_id?: string | null;
+  /** The filed PDF was made before the text or the details last changed. */
+  pdf_is_stale?: boolean;
   created_at?: string | null;
 };
 export const listSops = () => tenant<SopDocument[]>("/sops");
@@ -636,6 +640,7 @@ export const createSop = (body: {
 }) => tenant<SopDocument>("/sops", { method: "POST", body });
 export const updateSop = (id: string, body: Partial<SopDocument>) =>
   tenant<SopDocument>(`/sops/${id}`, { method: "PATCH", body });
+export const archiveSop = (id: string) => tenant<{ archived: boolean }>(`/sops/${id}`, { method: "DELETE" });
 /**
  * Draft the procedure from the company's own words (0704). The model writes
  * the PROSE; the facts (scope, department, owner, effective date, purpose,
@@ -654,6 +659,8 @@ export const draftSop = (
     effective_on?: string;
     purpose?: string;
     steps?: string[];
+    /** The person agreed that the draft replaces the text they have. */
+    replace?: boolean;
   },
 ) => tenant<SopDocument>(`/sops/${id}/draft`, { method: "POST", body });
 /** Render the procedure to a real, vaulted PDF. Refuses an empty body — a
@@ -2149,6 +2156,30 @@ export const listEmployees = (params: EmployeeListQuery = {}) =>
         limit: params.limit === undefined ? undefined : String(params.limit),
       }),
   );
+/** Everybody, however many: the list route answers at most 200 at a time, and
+ *  50 when nobody says. For a picker or a group that must miss nobody. */
+export async function listAllEmployees(params: Omit<EmployeeListQuery, "limit"> = {}): Promise<Employee[]> {
+  const all: Employee[] = [];
+  for (;;) {
+    const page = await tenantPaged<Employee[]>(
+      "/employees" +
+        qs({
+          entity_id: params.entity_id,
+          scope_id: params.scope_id,
+          department: params.department,
+          status: params.status,
+          employment_type: params.employment_type,
+          q: params.q,
+          active: params.active === undefined ? undefined : String(params.active),
+          limit: "200",
+          offset: String(all.length),
+        }),
+    );
+    const rows = page.data || [];
+    all.push(...rows);
+    if (rows.length < 200 || (page.total !== null && all.length >= page.total)) return all;
+  }
+}
 export const getEmployee = (id: string) => tenant<Employee>(`/employees/${id}`);
 // `scope_id` is the department reference (0490); `department` is the display
 // snapshot the API keeps in step with it.
@@ -2972,6 +3003,10 @@ export type Applicant = {
   email?: string | null;
   phone?: string | null;
   status: string; // APPLIED | SHORTLISTED | INTERVIEWED | HIRED | REJECTED | TALENT_POOL
+  /** The employee record a hire made, or found. It stays if they leave Hired. */
+  employee_id?: string | null;
+  /** The next interview still to be held, for the "Interview Booked" mark. */
+  next_interview_at?: string | null;
   // 0525
   address?: string | null;
   skills?: string[] | null;
@@ -3212,10 +3247,11 @@ export const setApplicantStatus = (
   vacancyId: string,
   applicantId: string,
   status: string,
+  hire?: HireFields,
 ) =>
-  tenant<Applicant>(`/vacancies/${vacancyId}/applicants/${applicantId}`, {
+  tenant<Applicant & Partial<HireResult>>(`/vacancies/${vacancyId}/applicants/${applicantId}`, {
     method: "PATCH",
-    body: { status },
+    body: { status, ...hire },
   });
 
 /* ── The drafting interview (0526) ───────────────────────────────────────────
@@ -3328,10 +3364,10 @@ export async function openApplicantCv(
   if (!res.ok) {
     throw new Error(
       res.status === 404
-        ? "There is no CV on this application."
+        ? tr("There is no CV on this application.")
         : res.status === 409
-          ? "The file is still being stored — try again in a moment."
-          : "Couldn't open the CV.",
+          ? tr("The file is still being stored. Try again in a moment.")
+          : tr("Couldn't open the CV."),
     );
   }
   const url = URL.createObjectURL(await res.blob());
@@ -3502,6 +3538,9 @@ export type TrainingAttendee = {
   certificate_vault_id?: string | null;
   certificate_issued_on?: string | null;
   certificate_expires_on?: string | null;
+  /** Until when the pass holds, counted from the session's day. Null when it
+   *  never lapses, or when they did not attend. */
+  valid_until?: string | null;
   notes?: string | null;
 };
 
@@ -3572,11 +3611,39 @@ export const createTraining = (body: TrainingInput) =>
   tenant<Training>("/trainings", { method: "POST", body });
 export const updateTraining = (id: string, body: Partial<TrainingInput>) =>
   tenant<Training>(`/trainings/${id}`, { method: "PATCH", body });
-export const setTrainingStatus = (id: string, status: string) =>
+export const setTrainingStatus = (
+  id: string,
+  status: string,
+  /** When it really ran, for one ended here without having been started here. */
+  ran?: { opened_at?: string | null; closed_at?: string | null },
+) =>
   tenant<Training>(`/trainings/${id}/status`, {
     method: "POST",
-    body: { status },
+    body: { status, ...ran },
   });
+
+/** The signed-in person's own sessions: coming, held, and until when a pass
+ *  from one is good. */
+export type MyTraining = {
+  training_attendance_id: string;
+  training_id: string;
+  title?: string | null;
+  description?: string | null;
+  requirement_title?: string | null;
+  facilitator_name?: string | null;
+  status: string;
+  mode?: "IN_PERSON" | "ONLINE" | "HYBRID" | null;
+  location?: string | null;
+  join_url?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  session_on?: string | null;
+  attended?: boolean | null;
+  is_upcoming?: boolean;
+  valid_until?: string | null;
+  validity?: ComplianceStatus | null;
+};
+export const listMyTrainings = () => tenant<MyTraining[]>("/trainings/mine");
 
 export const listTrainingAttendees = (trainingId: string) =>
   tenant<TrainingAttendee[]>(`/trainings/${trainingId}/attendees`);
@@ -3651,8 +3718,8 @@ export const summariseTraining = (trainingId: string) =>
   });
 
 /* Requirements — the rule about a ROLE, as opposed to a session. */
-export const listTrainingRequirements = () =>
-  tenant<TrainingRequirement[]>("/trainings/requirements");
+export const listTrainingRequirements = (includeInactive = false) =>
+  tenant<TrainingRequirement[]>(`/trainings/requirements${includeInactive ? "?include_inactive=true" : ""}`);
 export const createTrainingRequirement = (
   body: Omit<TrainingRequirement, "training_requirement_id">,
 ) =>
@@ -3713,6 +3780,8 @@ export type OnboardingChecklist = {
   status: string;
   starts_on?: string | null;
   completed_at?: string | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
   onboarding_template_id?: string | null;
   template_name?: string | null;
   applicant_id?: string | null;
@@ -3770,7 +3839,7 @@ export const listChecklists = (status?: string) =>
 export const getChecklist = (id: string) =>
   tenant<OnboardingChecklistDetail>(`/onboarding/${id}`);
 export const createChecklist = (body: {
-  employee_id?: string;
+  employee_id: string;
   template_id?: string;
   starts_on?: string | null;
   items?: string[];
@@ -3800,6 +3869,12 @@ export const rescheduleChecklist = (id: string, starts_on: string) =>
 /** Refuses with MANDATORY_ITEMS_OUTSTANDING, naming the items. */
 export const completeChecklist = (id: string) =>
   tenant<OnboardingChecklistDetail>(`/onboarding/${id}/complete`, { method: "POST" });
+/** Called off, with the reason. The steps already done stay on record. */
+export const cancelChecklist = (id: string, reason?: string) =>
+  tenant<OnboardingChecklistDetail>(`/onboarding/${id}/cancel`, { method: "POST", body: { reason: reason || null } });
+/** Raised by mistake. Refused (CHECKLIST_HAS_WORK) once a step is ticked. */
+export const deleteChecklist = (id: string) =>
+  tenant<{ deleted: boolean }>(`/onboarding/${id}`, { method: "DELETE" });
 export const listOutstandingOnboarding = (days = 14) =>
   tenant<{
     onboarding_item_id: string;

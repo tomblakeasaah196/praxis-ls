@@ -30,7 +30,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
-import { DateField } from "@/components/ui/date-field";
+import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -41,6 +41,7 @@ import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { AccessLink } from "@/components/ui/access-link";
 import { Record360Header } from "@/components/record-360";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { CalendarIcon, MailIcon, SparklesIcon } from "@/components/ui/icons";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
@@ -56,6 +57,7 @@ import { NotesPanel } from "./candidate/notes-panel";
 import { InterviewsPanel, ScheduleDialog } from "./candidate/interviews-panel";
 import { DocumentsPanel, RequestDialog } from "./candidate/documents-panel";
 import { MailPanel, EmailStarter } from "./candidate/mail-panel";
+import { HireDialog } from "./candidate/hire-dialog";
 import { useComposer } from "./candidate/use-composer";
 import { OverviewPanel, TimelinePanel } from "./candidate/overview-panel";
 import { STAGE_LABEL, STAGE_TONE, initials } from "./candidate/stages";
@@ -79,28 +81,52 @@ function CvColumn({ candidate }: { candidate: api.Candidate }) {
   );
 }
 
-/** Moving into HIRED provisions an employee, so it asks for the start date. */
-function HireDialog({
-  candidate,
-  onClose,
-  onHired,
-}: {
-  candidate: api.Candidate;
-  onClose: () => void;
-  onHired: () => void;
-}) {
-  const [startsOn, setStartsOn] = React.useState("");
+/** The hire dialog with the candidate's own role read for it: the page carries
+ *  the role's title and not its company or its type of contract. */
+function HireCandidate({ candidate, onClose, onHired }: { candidate: api.Candidate; onClose: () => void; onHired: () => void }) {
+  const roles = useResource(() => (candidate.vacancy_id ? listVacancies() : Promise.resolve([])), [candidate.vacancy_id]);
+  const role = React.useMemo(() => {
+    if (!candidate.vacancy_id || roles.loading) return null;
+    return (roles.data || []).find((v) => v.vacancy_id === candidate.vacancy_id) || { title: candidate.vacancy_title };
+  }, [candidate.vacancy_id, candidate.vacancy_title, roles.data, roles.loading]);
+  return (
+    <HireDialog
+      name={candidate.full_name}
+      role={role}
+      loadingRole={Boolean(candidate.vacancy_id) && roles.loading}
+      hire={(fields) => api.setCandidateStatus(candidate.applicant_id, "HIRED", fields)}
+      onClose={onClose}
+      onHired={onHired}
+    />
+  );
+}
+
+/** A wrong or missing email used to be final: the page said to add it and no
+ *  screen could (HIR-20). */
+function DetailsDialog({ candidate, onClose, onSaved }: { candidate: api.Candidate; onClose: () => void; onSaved: () => void }) {
+  const [f, setF] = React.useState({
+    full_name: candidate.full_name || "",
+    email: candidate.email || "",
+    phone: candidate.phone || "",
+    address: candidate.address || "",
+  });
+  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  async function hire() {
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      await api.setCandidateStatus(candidate.applicant_id, "HIRED", startsOn || null);
-      onHired();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
+      await api.updateCandidateDetails(candidate.applicant_id, {
+        full_name: f.full_name.trim(),
+        email: f.email.trim() || null,
+        phone: f.phone.trim() || null,
+        address: f.address.trim() || null,
+      });
+      onSaved();
+    } catch (err) {
+      setError(errMsg(err));
       setBusy(false);
     }
   }
@@ -108,28 +134,41 @@ function HireDialog({
     <Dialog
       open
       onClose={onClose}
-      title={tv("Hire {{name}}", { name: candidate.full_name })}
-      description={tr("Hiring creates the employee record and raises the onboarding checklist, dated from the start date.")}
+      title={tr("Edit Contact Details")}
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button loading={busy} onClick={() => void hire()}>
-            {tr("Hire")}
+          <Button type="submit" form="candidate-details" loading={busy} disabled={!f.full_name.trim() || busy}>
+            {tr("Save")}
           </Button>
         </>
       }
     >
-      <Field label={tr("Start Date")}>
-        <DateField value={startsOn} onChange={setStartsOn} />
-      </Field>
-      {error && <ErrorState message={error} />}
+      <form id="candidate-details" className="space-y-4" onSubmit={(e) => void save(e)}>
+        <Field label={tr("Full Name")} required htmlFor="cd-name">
+          <Input id="cd-name" value={f.full_name} maxLength={200} onChange={(e) => set("full_name", e.target.value)} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Email")} htmlFor="cd-email">
+            <Input id="cd-email" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} />
+          </Field>
+          <Field label={tr("Phone")} htmlFor="cd-phone">
+            <Input id="cd-phone" type="tel" value={f.phone} maxLength={40} onChange={(e) => set("phone", e.target.value)} />
+          </Field>
+        </div>
+        <Field label={tr("Address")} htmlFor="cd-address">
+          <Input id="cd-address" value={f.address} maxLength={400} onChange={(e) => set("address", e.target.value)} />
+        </Field>
+        {error && <ErrorState message={error} />}
+      </form>
     </Dialog>
   );
 }
 
 /**
+ * An open application (talent pool, no role) is scored/**
  * An open application (talent pool, no role) is scored against a role the
  * recruiter picks (owner's decision, 17/12/2026, REC-01). The candidate stays
  * where they are; the score names the role it was measured against.
@@ -237,8 +276,10 @@ export function CandidatePage() {
     | { kind: "schedule" }
     | { kind: "request" }
     | { kind: "hire" }
+    | { kind: "details" }
     | { kind: "score-role" }
   >(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [scoring, setScoring] = React.useState(false);
   const [pendingInvite, setPendingInvite] = React.useState<string | null>(null);
   const composer = useComposer(applicantId, () => {
@@ -268,6 +309,15 @@ export function CandidatePage() {
   async function move(status: api.Stage) {
     if (!candidate || status === candidate.status) return;
     if (status === "HIRED") return setDialog({ kind: "hire" });
+    if (candidate.status === "HIRED") {
+      const ok = await confirm({
+        title: tv("Take {{name}} out of Hired?", { name: candidate.full_name }),
+        body: tr("Their employee record is kept, so nothing is lost. If they are not joining after all, end their employment from their employee page."),
+        confirmLabel: tr("Take Out of Hired"),
+        cancelLabel: tr("Keep Hired"),
+      });
+      if (!ok) return;
+    }
     try {
       await api.setCandidateStatus(candidate.applicant_id, status);
       toast.success(tv("Moved to {{stage}}.", { stage: tr(STAGE_LABEL[status]) }));
@@ -371,6 +421,7 @@ export function CandidatePage() {
         pills={
           <>
             <Pill tone={STAGE_TONE[candidate.status]}>{tr(STAGE_LABEL[candidate.status])}</Pill>
+            {upcoming && <Pill tone="blue">{tr("Interview Booked")}</Pill>}
             {candidate.other_applications > 0 && (
               <Pill tone="blue">{tv("{{n}} other applications", { n: String(candidate.other_applications) })}</Pill>
             )}
@@ -421,6 +472,7 @@ export function CandidatePage() {
                 {tr("Schedule Interview")}
               </Button>
               <MoreMenu label={tr("More actions")}>
+                <DropdownItem onSelect={() => setDialog({ kind: "details" })}>{tr("Edit Contact Details")}</DropdownItem>
                 <DropdownItem onSelect={() => setDialog({ kind: "request" })}>{tr("Request Documents")}</DropdownItem>
                 <DropdownItem onSelect={() => setTab("notes")}>{tr("Add Note")}</DropdownItem>
                 <DropdownItem onSelect={() => setTab("overview")}>{tr("Set Follow-Up")}</DropdownItem>
@@ -524,16 +576,20 @@ export function CandidatePage() {
         />
       )}
       {dialog?.kind === "hire" && (
-        <HireDialog
+        <HireCandidate candidate={candidate} onClose={() => setDialog(null)} onHired={refresh} />
+      )}
+      {dialog?.kind === "details" && (
+        <DetailsDialog
           candidate={candidate}
           onClose={() => setDialog(null)}
-          onHired={() => {
+          onSaved={() => {
             setDialog(null);
-            toast.success(tr("Hired. The employee record and onboarding checklist are ready."));
+            toast.success(tr("Contact details saved."));
             refresh();
           }}
         />
       )}
+      {confirmDialog}
       {dialog?.kind === "score-role" && (
         <ScoreRoleDialog candidate={candidate} onClose={() => setDialog(null)} onScore={scoreWith} />
       )}

@@ -4407,6 +4407,14 @@
       "record_types": []
     },
     {
+      "id": "my_hr_trainings",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "trainings",
+      "title": "My HR: Trainings",
+      "title_fr": "Mon RH : formations",
+      "record_types": []
+    },
+    {
       "id": "my_hr_contracts",
       "source": "client/src/features/hr/my-hr.tsx",
       "value": "contracts",

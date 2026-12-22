@@ -24,6 +24,7 @@ import * as api from "@/lib/candidate-api";
 import type { Applicant } from "@/lib/hr-api";
 import { Assessment, Scorecard } from "../applicant-drawer";
 import { STAGE_LABEL, STAGE_TONE, salaryText } from "./stages";
+import { timelineText } from "./timeline-words";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -239,7 +240,7 @@ export function TimelinePanel({ candidateId, reloadKey }: { candidateId: string;
             >
               {KIND_GLYPH[a.kind] || "•"}
             </span>
-            <p className="text-sm text-foreground">{a.summary}</p>
+            <p className="text-sm text-foreground">{timelineText(a.summary)}</p>
             <p className="micro normal-case">
               {dateTimeFmt(a.at)}
               {a.actor_name ? ` · ${a.actor_name}` : ""}
