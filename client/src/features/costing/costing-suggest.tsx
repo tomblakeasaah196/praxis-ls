@@ -30,7 +30,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/costing-api";
 import {
@@ -581,7 +581,7 @@ export function SuggestDialog({
                 >
                   {chosen.length === 1
                     ? tr("Import 1 Line")
-                    : `${tr("Import")} ${chosen.length} ${tr("Lines")}`}
+                    : tv("Import {{n}} Lines", { n: chosen.length })}
                 </Button>
               )}
             </div>

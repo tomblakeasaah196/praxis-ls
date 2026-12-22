@@ -110,6 +110,7 @@ To say that somebody who never clocked in was at work, [change the day](#time-da
 ### Choose What an Unusual Clock-In Does {#time-clock-rules needs="MOD-14 approve"}
 
 1. In **Clock-In Rules**, open **Clock-In Away From Every Worksite** or **Clock-In From a New Device**.
+   ![What an unusual clock-in does](shot:time-clock-rules)
 2. Choose what happens from now on:
 
    | Choice | What it does |
@@ -600,6 +601,20 @@ marks:
   2: textbox "dd/mm/yyyy" | Look at another day
   3: button "History" | A week, a month or a year
   4: switch "Charge for Lateness and Absence" | Whether a late day costs anything
+```
+
+```shot time-clock-rules
+open: /hr/attendance
+as: clarisse
+env: live
+device: desktop
+do:
+  - wait: 1500
+  - scroll: combobox "Clock-In Away From Every Worksite"
+crop: viewport
+marks:
+  1: text "Clock-In Away From Every Worksite" | Far from every worksite: count it, flag it or hold it
+  2: text "Clock-In From a New Device" | From a device nobody has approved: count it, flag it or hold it
 ```
 
 ```shot time-shift

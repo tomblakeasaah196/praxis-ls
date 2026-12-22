@@ -52,7 +52,7 @@ liste.
 | La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
 | **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
 | La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de référence ») ([Paramètres de Master Data](#mdp-settings)) |
-| Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importation ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
+| Le ⋮ à côté de la roue dentée | Contient **To Review** (« À vérifier ») avec le nombre en attente ([Les demandes d'ouverture de compte](#mdp-applications)), **Import** (« Importer ») ([Importer des clients ou des fournisseurs](#mdp-import)) et **Account Opening Form** (« Fiche d'ouverture de compte ») ([La fiche d'ouverture de compte](#mdp-account-opening)) |
 | La page | La page du client sélectionné ([La page d'un client ou d'un fournisseur](#mdp-party-360)) |
 
 Un lien vers un client depuis un autre endroit, par exemple ⌘K, une notification ou une approbation, ouvre cet
@@ -607,7 +607,7 @@ ligne est comparée aux fiches existantes avec le même contrôle des doublons q
 ### Importer une liste {#mdp-import-run needs="MOD-03 create, MOD-03 edit"}
 
 1. Ouvrez [Master Data · Clients](/master/clients), appuyez sur le ⋮ à côté de la roue dentée puis sur
-   **Import** (« Importation »). Pour les fournisseurs, faites de même dans
+   **Import** (« Importer »). Pour les fournisseurs, faites de même dans
    [Master Data · Suppliers](/master/suppliers).
 2. Appuyez sur **Download Template**. Le fichier contient une feuille à remplir (**Clients** ou
    **Suppliers**) et une feuille de référence avec vos sociétés, catégories, pays et types de document.

@@ -116,6 +116,7 @@ journée](#time-day-change).
 
 1. Dans **Clock-In Rules** (« Règles de pointage »), ouvrez **Clock-In Away From Every Worksite** (« Pointage
    loin de tous les sites ») ou **Clock-In From a New Device** (« Pointage depuis un nouvel appareil »).
+   ![Ce que devient un pointage inhabituel](shot:time-clock-rules)
 2. Choisissez ce qui se passe désormais :
 
    | Choix | Ce qu'il fait |
@@ -637,6 +638,11 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 2: Regarder une autre journée
 3: Une semaine, un mois ou une année
 4: Si une journée de retard coûte quelque chose
+```
+
+```legend time-clock-rules
+1: Loin de tous les sites : le compter, le signaler ou le mettre en attente
+2: Depuis un appareil que personne n'a approuvé : le compter, le signaler ou le mettre en attente
 ```
 
 ```legend time-shift
