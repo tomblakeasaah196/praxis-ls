@@ -59,9 +59,10 @@ const restore = (client, eventId) => quietly("restore", eventId, async () => {
 }, client);
 
 /**
- * Move it, or change where it is. The reminder moves by as much as the start
- * did and is armed again: one already rung for the old hour says nothing about
- * the new one.
+ * Move it, or change where it is. The reminder moves with it and is armed
+ * again: one already rung for the old hour says nothing about the new one.
+ * Entries made before 15720 hold their alarm as an instant with no minutes, so
+ * theirs moves by as much as the start did, and is put away if that has passed.
  */
 const change = (client, eventId, patch) => quietly("change", eventId, async () => {
   const before = await tasksRepo.findEvent(client, eventId);
@@ -69,24 +70,17 @@ const change = (client, eventId, patch) => quietly("change", eventId, async () =
   if (row && before && "start_at" in patch && ahead(patch.start_at)) {
     await client.query(
       `UPDATE workspace_reminder
-          SET remind_at = remind_at + ($2::timestamptz - $3::timestamptz), reminder_sent_at = NULL, updated_at = now()
-        WHERE owner_type = 'calendar_event' AND owner_id = $1 AND is_deleted = false`,
+          SET remind_at = remind_at + ($2::timestamptz - $3::timestamptz),
+              reminder_sent_at = CASE WHEN remind_at + ($2::timestamptz - $3::timestamptz) > now() THEN NULL
+                                      ELSE COALESCE(reminder_sent_at, now()) END,
+              updated_at = now()
+        WHERE owner_type = 'calendar_event' AND owner_id = $1 AND is_deleted = false AND reminder_minutes IS NULL`,
       [eventId, new Date(patch.start_at), new Date(before.start_at)],
     );
-    await tasksRepo.syncParentReminderColumns(client, "calendar_event", eventId);
+    await tasksRepo.rearmOwnerReminders(client, "calendar_event", eventId);
   }
   return row;
 }, client);
-
-/**
- * The alarm, as an instant. "An hour before" is worked out here rather than
- * stored as minutes, because the sweep that rings reminders reads instants.
- * Null when that moment has passed: a reminder for it would ring at once.
- */
-function remindAt(startAt, minutes = 60) {
-  const at = new Date(new Date(startAt).getTime() - minutes * 60000);
-  return at.getTime() > Date.now() ? at.toISOString() : null;
-}
 
 /** Put an entry in the diary for a record that has none yet. Its id, or null. */
 const create = (client, { key, title, type = "other", location = null, description = null, startAt, endAt, entityType = null, entityId = null, actorId = null, remindMinutes = 60 }) =>
@@ -98,13 +92,10 @@ const create = (client, { key, title, type = "other", location = null, descripti
       start_at: new Date(startAt).toISOString(), end_at: new Date(endAt).toISOString(),
       entity_type: entityType, entity_id: entityId, created_by: by,
     });
-    const at = remindAt(startAt, remindMinutes);
-    if (at) {
-      await tasksRepo.insertReminder(client, {
-        ownerType: "calendar_event", ownerId: event.calendar_event_id, remindAt: at, ordinal: 1, actor: { user_id: by },
-      });
-      await tasksRepo.syncParentReminderColumns(client, "calendar_event", event.calendar_event_id);
-    }
+    await tasksRepo.insertReminder(client, {
+      ownerType: "calendar_event", ownerId: event.calendar_event_id, reminderMinutes: remindMinutes, ordinal: 1, actor: { user_id: by },
+    });
+    await tasksRepo.rearmOwnerReminders(client, "calendar_event", event.calendar_event_id);
     return event.calendar_event_id;
   }, client);
 
@@ -154,4 +145,4 @@ async function tell(client, { userIds = [], actorId = null, eventTypeKey, title,
   return told;
 }
 
-module.exports = { create, setGuests, cancel, restore, change, remindAt, tell, whenOf };
+module.exports = { create, setGuests, cancel, restore, change, tell, whenOf };

@@ -197,6 +197,39 @@ describe("workspace-reminder sweep — a failure must not wedge the queue", () =
   });
 });
 
+describe("workspace-reminder sweep — too late to be worth it", () => {
+  it("puts away a minutes-before reminder for something already over, without ringing", async () => {
+    const c = mockClient({
+      dueTasks: [task({ reminder_minutes: 60, due_at: "2026-09-13T16:00:00Z" })],
+      dueEvents: [event({ reminder_minutes: 15, start_at: "2026-09-14T14:00:00Z", end_at: "2026-09-14T15:00:00Z" })],
+    });
+    const { sent, fn } = mockNotify();
+    await sweep(c, { notify: fn, timeZone: "UTC", now: NOW });
+    expect(sent).toHaveLength(0);
+    const stamped = c.statements.filter((s) => /UPDATE workspace_reminder SET reminder_sent_at/.test(s.sql)).map((s) => s.params[0]);
+    expect(stamped).toEqual(["wr-task-1", "wr-event-1"]);
+  });
+
+  it("still rings one At the Time, and one at a time somebody chose after the event", async () => {
+    const c = mockClient({
+      dueEvents: [
+        event({ reminder_minutes: 0, start_at: "2026-09-15T11:59:30Z", end_at: "2026-09-15T11:59:30Z", participant_user_ids: [] }),
+        event({ workspace_reminder_id: "wr-2", reminder_minutes: null, end_at: "2026-09-14T15:00:00Z", participant_user_ids: [] }),
+      ],
+    });
+    const { sent, fn } = mockNotify();
+    await sweep(c, { notify: fn, timeZone: "UTC", now: NOW });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("says the day of an all-day event, not midnight", async () => {
+    const c = mockClient({ dueEvents: [event({ all_day: true, start_at: "2026-09-15T23:00:00Z", end_at: "2026-09-16T22:59:00Z", location: null })] });
+    const { sent, fn } = mockNotify();
+    await sweep(c, { notify: fn, timeZone: "Africa/Douala", now: NOW });
+    expect(sent[0].body).toMatch(/is on Wed,? 16 Sept\.$/);
+  });
+});
+
 describe("workspace-reminder sweep — the reads it makes", () => {
   it("passes the sweep instant and a bound to both reads", async () => {
     const c = mockClient();
