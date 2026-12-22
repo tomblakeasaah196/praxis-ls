@@ -10,6 +10,18 @@ export const TAX_KINDS = ["VAT", "WHT", "INCOME", "PAYROLL", "OTHER"] as const;
 export type Kind = (typeof TAX_KINDS)[number];
 
 export type Code = Record<string, unknown>;
+
+/**
+ * The account a client's (4111) or supplier's (4011) own account sits under. It
+ * stops being postable with its first client or supplier, yet it is what a tax
+ * code names for "the client's side": the entry then carries that client's own
+ * account. The server accepts the same two (tax_jurisdiction.repo).
+ */
+const CONTROL_ACCOUNTS: ReadonlySet<string> = new Set(["4111", "4011"]);
+/** Whether a tax code may debit or credit this account of the chart. */
+export const canPostTaxTo = (r: Record<string, unknown>): boolean =>
+  r.is_postable !== false || CONTROL_ACCOUNTS.has(String(r.code));
+
 const iso = (d: unknown): string => (d == null ? "" : String(d).slice(0, 10));
 
 /** The version effective today, else the most recent by effective_from. */
