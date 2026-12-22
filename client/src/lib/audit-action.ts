@@ -127,6 +127,8 @@ const SPECIALS_FR: Record<string, string> = {
   "quote_request.won": "Demande de cotation gagnée",
   "reconciliation.proof_owed": "Justificatif attendu sur un rapprochement",
   "reconciliation.statement_sent": "Envoi d'un relevé de rapprochement",
+  "employee.started": "Prise de fonction d'un employé",
+  "employee.left": "Départ d'un employé",
   "training.attendee_left": "Départ d'un participant d'une formation",
   "treasury_account.primary_set": "Choix du compte de trésorerie principal",
   "treasury_account.verification_invalidated": "Annulation de la vérification d'un compte de trésorerie",

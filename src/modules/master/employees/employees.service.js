@@ -97,8 +97,9 @@ function assertDriverLicence(employee, documents) {
  */
 async function create(client, { data, slug, actor = {} }) {
   const { documents = [], allowances = [], ...fields } = data;
-  await client.query("BEGIN");
-  try {
+  // Joins the caller's transaction when there is one: a COMMIT of its own would
+  // have committed theirs half way.
+  const row = await atomically(client, async () => {
     const bank_block = normaliseBankBlock(fields.bank_block);
     const risk_class_rate =
       fields.risk_class_rate !== undefined && fields.risk_class_rate !== null
@@ -122,7 +123,7 @@ async function create(client, { data, slug, actor = {} }) {
     // Active once the start date has come, Pending before it: the same rule for
     // the wizard, the import, a hired applicant and the AI (PEO-45).
     const status = lifecycle.statusOnCreate(blankToNull(fields), await lifecycle.localToday(client));
-    const row = await repo.insert(client, {
+    const saved = await repo.insert(client, {
       // `withDerivedWorkingHours` re-renders the printed hours line from the
       // grid, so the contract's sentence cannot disagree with the days HR
       // ticked. AFTER blankToNull: an empty string for `work_schedule` is "not
@@ -130,14 +131,14 @@ async function create(client, { data, slug, actor = {} }) {
       // as a schedule that could not be parsed.
       ...withDerivedWorkingHours(blankToNull(fields)), bank_block, risk_class_rate, staff_no, status,
     });
-    for (const d of documents) await addDocumentRow(client, { employeeId: row.employee_id, body: d, slug, actor });
-    for (const a of allowances) await addAllowanceRow(client, { employeeId: row.employee_id, body: a, actor });
-    await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), after: row });
-    await client.query("COMMIT");
-    await papers.syncQuietly(client, row.employee_id);
-    return row;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    for (const d of documents) await addDocumentRow(client, { employeeId: saved.employee_id, body: d, slug, actor });
+    for (const a of allowances) await addAllowanceRow(client, { employeeId: saved.employee_id, body: a, actor });
+    await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(saved.employee_id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(saved.employee_id), after: saved });
+    return saved;
+  });
+  await papers.syncQuietly(client, row.employee_id);
+  return row;
 }
 
 async function update(client, { id, patch, actor = {} }) {

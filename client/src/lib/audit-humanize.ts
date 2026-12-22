@@ -373,6 +373,9 @@ const SPECIALS: Record<string, SpecialText> = {
   "quotation.approval_withdrawn": { text: "You withdrew a quotation from approval", kind: "update" },
   "client.account_opening": { text: "You sent an account opening application for approval", kind: "update" },
   "sop.new_version": { text: "You started a new version of an SOP", kind: "create" },
+  // The first day and the last one: things that happen to a person, not to "you".
+  "employee.started": { text: "An employee started work", kind: "update" },
+  "employee.left": { text: "An employee left the company", kind: "update" },
   "training.attendee_left": { text: "An attendee left a training", kind: "update" },
   "reconciliation.statement_sent": { text: "You sent a reconciliation statement", kind: "send" },
   "task.dependency_overridden": { text: "You overrode a task's dependency", kind: "update" },
