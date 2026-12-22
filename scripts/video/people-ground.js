@@ -262,4 +262,4 @@ async function ensurePeopleData(log = console.warn) {
   }
 }
 
-module.exports = { ensurePeopleData, CONTRACTS, DEPARTMENTS, SEATS, staff };
+module.exports = { ensurePeopleData, CONTRACTS, DEPARTMENTS, SEATS, staff, silently, colleague, ahead, mondayAfter };
