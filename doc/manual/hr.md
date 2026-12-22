@@ -32,17 +32,18 @@ the section you want ([On a Phone](#gs-find-your-way-phone)).
 | [Payroll](/hr/payroll) | The monthly pay: prepare it, validate it, pay it, and the salary advances | |
 | [Recruitment](/hr/recruitment) | Vacancies, the people who apply, interviews and offers | [Recruitment](#hiring-recruitment), [Candidates](#hiring-candidates), [Talent Pool](#hiring-pool) |
 | [Appraisals](/hr/appraisals) | Performance reviews, KPIs and rewards | [Appraisals](#hr-appraisals), [KPI Templates](#hr-appraisal-templates), [Succession Plans](#hiring-succession) |
-| [Discipline](/hr/discipline) | Queries and sanctions, and the house rules | |
-| [Attendance](/hr/attendance) | Who is at work, who is late, and corrections | |
-| [Leave](/hr/leave) | Leave requests, balances and kinds of leave | |
-| [Training & SOPs](/hr/training) | Training sessions, written procedures and the tasks of a new colleague | [Trainings](#hiring-trainings), [Procedures](#hiring-procedures), [Onboarding](#hiring-onboarding) |
+| [Discipline](/hr/discipline) | Queries, sanctions, and what follows a repeated lateness | [Discipline](#time-discipline) |
+| [Attendance](/hr/attendance) | Who is at work, who is late, and corrections | [Attendance](#time-attendance), [Attendance History](#time-history) |
+| [Leave](/hr/leave) | Leave requests, balances and kinds of leave | [Leave](#time-leave), [Leave Settings](#time-leave-settings) |
+| [Training & SOPs](/hr/training) | Training sessions, written procedures, the tasks of a new colleague, and the house rules | [Trainings](#hiring-trainings), [Procedures](#hiring-procedures), [Onboarding](#hiring-onboarding), [House Rules](#time-rules) |
 
 ### How the Sections Work Together {#hr-together}
 
 One record on **Employees** feeds everything else, so a fact is entered once:
 
 - Their start date makes them **Active**, and starts their pay, their leave and their attendance.
-- Their working hours say when they are late. Lateness reaches their pay, and a repeated one a query.
+- Their working days say when they are expected. A late or missed day can reach their pay, if your company
+  charges for it, and repeated lateness sends them a query.
 - Their manager decides their leave first, and rates their review.
 - Their job title chooses the KPIs of their review.
 - Their base salary and allowances are what payroll pays. Approved unpaid leave and salary advances come
