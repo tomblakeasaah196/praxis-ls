@@ -60,7 +60,7 @@ export function CandidateForm({
   submitLabel,
   renderSent,
 }: CandidateFormProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   /* One piece of state where there were four (`file`, `preview`, `fileError`,
      `cvDataUrl`) and no revoke effect: `FileInput` owns the object URL's
      lifetime along with everything else it owns. */
@@ -120,6 +120,7 @@ export function CandidateForm({
       cover_note: f.cover_note.trim() || undefined,
       cv_data_url: cv?.dataUrl,
       cv_filename: cv?.filename,
+      language: (i18n.language || "en").startsWith("fr") ? "fr" : "en",
     });
   }
 

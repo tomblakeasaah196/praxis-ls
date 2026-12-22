@@ -34,11 +34,11 @@ module.exports = {
     },
     {
       key: "set_training_status",
-      service: (c, p, actor) => service.setStatus(c, { id: p.training_id, status: p.status, actor }),
+      service: (c, p, actor) => service.setStatus(c, { id: p.training_id, status: p.status, opened_at: p.opened_at, closed_at: p.closed_at, actor }),
       schema: validator.schemas.aiStatus,
       permission: { module: "MOD-18", action: "edit" },
       confirm: true,
-      describe: "Advance a training (SCHEDULED → DONE, or CANCELLED).",
+      describe: "Start, end or cancel a training session.",
     },
     {
       key: "add_training_attendee",

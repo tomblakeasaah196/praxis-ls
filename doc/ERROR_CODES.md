@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1002)
+## All codes (1016)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -65,6 +65,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_LEFT` | 422 | 2× | — |
 | `ALREADY_MATCHED` | 409 | 2× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
+| `ALREADY_ON_VACANCY` | 409 | 2× | — |
 | `ALREADY_PAID` | 409 | 2× | — |
 | `ALREADY_POSTED` | 409 | 3× | — |
 | `ALREADY_PROPOSED` | 409 | 1× | — |
@@ -205,6 +206,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
+| `CHECKLIST_CANCELLED` | — | 1× | — |
+| `CHECKLIST_CLOSED` | — | 1× | — |
+| `CHECKLIST_HAS_WORK` | — | 1× | — |
 | `CLAIM_DECIDED` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
@@ -223,6 +227,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CODE_TAKEN` | 409 | 2× | — |
 | `COLUMN_TAKEN` | 422 | 1× | — |
 | `COMMS_LIVE_ONLY` | — | 2× | — |
+| `COMPANY_REQUIRED` | 422 | 2× | — |
 | `COMPANY_SIGNS_FIRST` | — | 1× | — |
 | `COMPLIANCE_BLOCKED` | 409 | 4× | — |
 | `CONFIRM_RETURN_FIRST` | 422 | 1× | — |
@@ -278,6 +283,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOC_TYPE_NOT_SIGNABLE` | 422 | 1× | — |
 | `DOSSIERS_REQUIRED` | 422 | 1× | — |
 | `DOSSIER_REQUIRED` | 422 | 1× | — |
+| `DRAFT_UNAVAILABLE` | — | 1× | — |
 | `DRIVER_LICENCE_REQUIRED` | 422 | 1× | — |
 | `DUPLICATE` | 409 | 5× | — |
 | `DUPLICATE_CODE` | 409 | 2× | — |
@@ -296,7 +302,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
 | `EMPLOYEE_LEFT` | 422 | 1× | — |
 | `EMPLOYEE_NOT_FOUND` | 404, 422 | 4× | `NOT_FOUND` |
-| `EMPLOYEE_REQUIRED` | 422 | 1× | — |
+| `EMPLOYEE_REQUIRED` | 422 | 2× | — |
 | `EMPLOYEE_SUSPENDED` | 422 | 1× | — |
 | `EMPLOYEE_TERMINATED` | 409 | 2× | — |
 | `EMPTY_ARTICLE` | 422 | 1× | — |
@@ -313,8 +319,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |
+| `END_BEFORE_START` | 422 | 1× | — |
 | `END_DATE_PAST` | 422 | 1× | — |
 | `END_DATE_REQUIRED` | 422 | 2× | — |
+| `END_IN_FUTURE` | 422 | 1× | — |
 | `ENTITLEMENT_CHECK_UNAVAILABLE` | — | 1× | — |
 | `ENTITLEMENT_EXCEEDED` | — | 1× | — |
 | `ENTITY_MISMATCH` | 422 | 1× | — |
@@ -391,6 +399,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INELIGIBLE_DOSSIER` | — | 1× | — |
 | `INSUFFICIENT_FUNDS` | — | 2× | — |
 | `INSUFFICIENT_LEAVE` | — | 1× | — |
+| `INTERVIEW_CLOSED` | 409 | 1× | — |
 | `INVALID_2FA_CODE` | 401 | 2× | — |
 | `INVALID_AMOUNT` | 422 | 7× | — |
 | `INVALID_CHALLENGE` | 400 | 12× | — |
@@ -424,7 +433,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ITINERARY_INVALID` | 422 | 2× | — |
 | `ITINERARY_LEG_LOCKED` | 422 | 1× | — |
 | `ITINERARY_LEG_NOT_FOUND` | 404 | 1× | — |
-| `JOIN_LINK_REQUIRED` | — | 1× | — |
+| `JOIN_LINK_REQUIRED` | 422 | 1× | — |
 | `JOURNAL_NOT_VALIDATED` | 422 | 1× | — |
 | `KEY_IMMUTABLE` | 422 | 1× | — |
 | `KEY_RESERVED` | 422 | 2× | — |
@@ -452,7 +461,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_NOT_ON_COSTING` | 422 | 2× | — |
 | `LINE_REQUIRED` | 422 | 1× | — |
 | `LINK_UNAVAILABLE` | — | 1× | — |
-| `LOCATION_REQUIRED` | — | 1× | — |
+| `LOCATION_REQUIRED` | 422 | 1× | — |
 | `LOCKED` | 422 | 39× | — |
 | `LOCKED_NOT_DEFAULT` | — | 1× | — |
 | `LOGIN_THROTTLED` | 429 | 1× | — |
@@ -501,6 +510,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_PAY` | 422 | 2× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 2× | — |
+| `NOTHING_TO_SCORE` | 422 | 1× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
 | `NOTHING_TO_UNDO` | 409 | 1× | — |
 | `NOT_ACTIVE` | 422 | 3× | — |
@@ -533,7 +543,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 995× | — |
+| `NOT_FOUND` | 404, 422 | 997× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -739,6 +749,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRINT_CODE_EXHAUSTED` | 500 | 1× | — |
 | `PRIVILEGED_ROLE` | 403 | 1× | — |
 | `PRIVILEGED_TARGET` | 403 | 4× | — |
+| `PROCEDURE_HAS_TEXT` | — | 1× | — |
 | `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
 | `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |
 | `PROOF_REQUIRED` | 422 | 1× | — |
@@ -919,9 +930,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | 3× | — |
 | `SPENT_ON_REQUIRED` | 422 | 1× | — |
 | `SPLIT_MISMATCH` | — | 1× | — |
+| `START_DATE_REQUIRED` | 422 | 1× | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
+| `STORAGE_FOLDER_UNKNOWN` | 500 | 1× | — |
 | `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |
@@ -966,6 +979,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TRAINING_CLOSED` | — | 1× | — |
 | `TRAINING_FULL` | 422 | 2× | — |
 | `TRAINING_NOT_JOINABLE` | 422 | 1× | — |
+| `TRAINING_NOT_STARTED` | — | 2× | — |
 | `TRANSCRIPTION_UNAVAILABLE` | 502 | 3× | — |
 | `TREASURY_READ_DENIED` | — | 2× | — |
 | `TWO_COMPANIES` | — | 1× | — |
@@ -1010,7 +1024,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 399× | — |
+| `VALIDATION_ERROR` | 400, 422 | 402× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

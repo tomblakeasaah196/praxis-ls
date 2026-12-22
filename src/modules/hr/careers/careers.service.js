@@ -172,10 +172,48 @@ async function applyToToken(req, { token, data, slug }) {
   // Written where the role lives. An application to a Test posting that landed
   // in live would be a candidate nobody is expecting, in a pipeline nobody is
   // working — and the recruiter rehearsing in Test would see nothing at all.
-  return req.tenantDbIn(found.env, (c) => apply(c, { vacancy: found.row, data, slug }));
+  let applicantId = null;
+  const receipt = await req.tenantDbIn(found.env, (c) => apply(c, {
+    vacancy: found.row, data: { ...data, language: languageOf(req, data) }, slug,
+    onSaved: (id) => { applicantId = id; },
+  }));
+  if (found.env === "live") await queueReceipt(req, applicantId);
+  return receipt;
 }
 
-async function apply(client, { vacancy, data, slug }) {
+/** The language of the page they applied from, or of their browser. */
+function languageOf(req, data) {
+  if (data.language) return data.language;
+  const asked = typeof req.get === "function" ? String(req.get("accept-language") || "") : "";
+  return /^\s*fr\b/i.test(asked) ? "fr" : "en";
+}
+
+/**
+ * Hand the "We received your application" email to the worker. When the queue
+ * will not take it (Redis down), it is sent from this process after the answer:
+ * a slower email beats no email, and the application is safe either way.
+ */
+async function queueReceipt(req, applicantId) {
+  if (!applicantId) return;
+  const data = { tenantMeta: req.tenant, applicantId, tenantName: (req.tenant && (req.tenant.display_name || req.tenant.name)) || "" };
+  try {
+    const { enqueue } = require("../../../jobs/queue-producer");
+    await enqueue("application-receipt", "deliver", data, { jobId: `application-receipt-${applicantId}` });
+  } catch (err) {
+    logger.warn({ err: { message: err && err.message } }, "[careers] could not queue the application receipt; sending in-process");
+    // Nothing awaits this, so whatever goes wrong inside ends here: a throw out
+    // of setImmediate stops the whole server.
+    setImmediate(async () => {
+      try {
+        await require("../../../jobs/handlers/application-receipt")({ data });
+      } catch (e) {
+        logger.error({ err: { message: e && e.message } }, "[careers] application receipt failed in-process");
+      }
+    });
+  }
+}
+
+async function apply(client, { vacancy, data, slug, onSaved = () => {} }) {
 
   // What the recruiter marked as required (0684). Enforced HERE and not only in
   // the page's own markup, because the endpoint is public: a toggle a curl can
@@ -238,12 +276,14 @@ async function apply(client, { vacancy, data, slug }) {
       portfolio_url: data.portfolio_url,
       cover_note: data.cover_note,
       cv_vault_id: cvVaultId,
+      applied_language: data.language || null,
       source: "careers",
     },
     // No user to attribute it to. The audit trail records an application that
     // arrived from the public page, which is the truth.
     actor: { user_id: null },
   });
+  onSaved(applicant.applicant_id);
 
   /*
    * WHAT COMES BACK, AND WHAT DOES NOT.
@@ -333,10 +373,15 @@ async function applyOpen(req, { data, slug }) {
   // of detail this surface refuses everywhere else.
   if (!settings.open_applications)
     throw new AppError("NOT_FOUND", "This page is not accepting open applications", 404);
-  return req.tenantDbIn("live", (c) => insertOpenApplication(c, { data, slug }));
+  let applicantId = null;
+  const receipt = await req.tenantDbIn("live", (c) => insertOpenApplication(c, {
+    data: { ...data, language: languageOf(req, data) }, slug, onSaved: (id) => { applicantId = id; },
+  }));
+  await queueReceipt(req, applicantId);
+  return receipt;
 }
 
-async function insertOpenApplication(client, { data, slug }) {
+async function insertOpenApplication(client, { data, slug, onSaved = () => {} }) {
   let cvVaultId = null;
   if (data.cv_data_url) {
     try {
@@ -381,8 +426,10 @@ async function insertOpenApplication(client, { data, slug }) {
     // sent for a role from one sent for the company, and so the two can be
     // counted apart later.
     source: "careers_open",
+    applied_language: data.language || null,
     applied_at: new Date(),
   });
+  onSaved(row.applicant_id);
 
   // `job_applicant:` rather than `vacancy:` — there is no vacancy, and an
   // entityRef naming one that does not exist is worse than none.
@@ -392,6 +439,7 @@ async function insertOpenApplication(client, { data, slug }) {
     moduleKey: vacancyEvents.MODULE,
     entityRef,
     actorUserId: null,
+    payload: { applicant_id: row.applicant_id, applicant_name: row.full_name, source: "careers_open" },
   });
   await audit(client, {
     actorUserId: null,

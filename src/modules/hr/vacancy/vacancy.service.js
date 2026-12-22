@@ -11,7 +11,9 @@ const questions = require("./vacancy.questions");
 const drafting = require("./vacancy.draft");
 // 0703: what a candidate carries from the bench, and the checklist a hire raises.
 const rules = require("../onboarding/onboarding.rules");
-const onboarding = require("../onboarding/onboarding.service");
+const hiring = require("./vacancy.hire");
+const { atomically, inTransaction } = require("../../../shared/db/tx");
+const papers = require("../../master/employees/employees.papers.service");
 const transcription = require("../../../services/ai/transcription.service");
 const vault = require("../../vault/document_vault/document_vault.service");
 // 14720: the careers photograph goes through the one website-media pipeline
@@ -36,6 +38,11 @@ const CV_TYPES = [
   "application/msword",
 ];
 
+/** How long a re-scoring run may show no movement before it is called
+ *  interrupted. Longer than any one AI read, and long enough for a run that is
+ *  waiting its turn behind another company's. */
+const SCORE_RUN_STALE_MS = 30 * 60 * 1000;
+
 // Recruitment: vacancy head + applicant pipeline. Vacancy lifecycle
 // DRAFT → OPEN ⇄ PAUSED → CLOSED; applicants move through their own pipeline.
 //
@@ -50,7 +57,45 @@ const TRANSITIONS = {
   CLOSED: [],
 };
 
+const unset = (v) => v === null || v === undefined;
+
+/** The states as a person says them, for the messages below. */
+const STATE_WORD = { DRAFT: "a draft", OPEN: "open", PAUSED: "paused", CLOSED: "closed" };
+
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "vacancy", events });
+
+/**
+ * May this role move there? One table for the status endpoint, the PATCH and
+ * the AI (HIR-42: a PATCH carrying a status walked past it), and a refusal in
+ * words rather than codes.
+ */
+function assertTransition(from, to) {
+  if ((TRANSITIONS[from] || []).includes(to)) return;
+  const message = from === "CLOSED"
+    ? "This role is closed, and a closed role cannot be reopened. Create a new role instead."
+    : from === to
+      ? `This role is already ${STATE_WORD[to] || "in that state"}.`
+      : from === "DRAFT"
+        ? "This role is a draft. Open it first."
+        : `This role is ${STATE_WORD[from] || "in another state"}, so it cannot become ${STATE_WORD[to] || "that"}.`;
+  throw new AppError("INVALID_TRANSITION", message, 422);
+}
+
+/**
+ * The company a role is opened under (HIR-15, HIR-45): the one named, or the
+ * only one there is. Several companies and none named is refused, because every
+ * email to a candidate says who is hiring.
+ */
+async function companyOfRole(client, entityId) {
+  if (entityId) return repo.getEntity(client, entityId);
+  const sole = await repo.soleEntity(client);
+  if (sole) return sole;
+  const choices = await repo.listHiringEntities(client);
+  if (choices.length > 1) {
+    throw new AppError("COMPANY_REQUIRED", "Choose the company that is hiring.", 422, { entity_id: ["Choose the company"] });
+  }
+  return null;
+}
 
 module.exports = {
   ...base,
@@ -59,14 +104,53 @@ module.exports = {
   boardCounts: (client, scopeIds) => repo.boardCounts(client, scopeIds),
   listApplicants: (client, vacancyId) => repo.listApplicants(client, vacancyId),
 
+  /**
+   * A new role is a DRAFT with a company, whoever makes it (HIR-45). The short
+   * form used to open it at once, so a title with no advert behind it was live
+   * for the pipeline, and with no company the emails read "at .".
+   */
+  async create(client, { data, actor }) {
+    const { status: _asked, ...fields } = data;
+    const company = await companyOfRole(client, fields.entity_id || null);
+    return base.create(client, {
+      data: {
+        ...fields,
+        entity_id: company ? company.entity_id : null,
+        salary_currency: fields.salary_currency || (company && company.default_currency) || undefined,
+        status: "DRAFT",
+      },
+      actor,
+    });
+  },
+
+  async update(client, { id, patch, actor }) {
+    const { status, ...fields } = patch;
+    return atomically(client, async () => {
+      const before = await repo.findById(client, id);
+      if (!before) return null;
+      if (status && status !== before.status) assertTransition(before.status, status);
+      // A band already typed keeps the currency it was typed in.
+      if (fields.entity_id && fields.entity_id !== before.entity_id && !fields.salary_currency
+        && unset(before.salary_min) && unset(before.salary_max)) {
+        const company = await repo.getEntity(client, fields.entity_id);
+        if (company && company.default_currency) fields.salary_currency = company.default_currency;
+      }
+      const row = Object.keys(fields).length ? await base.update(client, { id, patch: fields, actor }) : before;
+      return status && status !== before.status ? this.setStatus(client, { id, status, actor }) : row;
+    });
+  },
+
   async setStatus(client, { id, status, actor }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
-    const allowed = TRANSITIONS[before.status] || [];
-    if (!allowed.includes(status)) {
-      throw new AppError("INVALID_TRANSITION", `Cannot move vacancy ${before.status} → ${status}`, 422);
+    assertTransition(before.status, status);
+    const patch = { status };
+    // Opening is the moment the company starts to matter to somebody outside.
+    if (before.status === "DRAFT" && !before.entity_id) {
+      const company = await companyOfRole(client, null);
+      if (company) patch.entity_id = company.entity_id;
     }
-    const row = await repo.update(client, id, { status });
+    const row = await repo.update(client, id, patch);
     const entityRef = `vacancy:${id}`;
     await emitEvent(client, { eventTypeKey: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
     await audit(client, { actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE, entityRef, before, after: row });
@@ -122,7 +206,7 @@ module.exports = {
     return { deleted: true, vacancy_id: id, applicants_removed: applicants };
   },
 
-  async addApplicant(client, { vacancyId, data, actor }) {
+  async addApplicant(client, { vacancyId, data, slug = null, actor }) {
     const vacancy = await repo.findById(client, vacancyId);
     if (!vacancy) return null;
 
@@ -135,6 +219,14 @@ module.exports = {
      * on how the candidate happened to arrive.
      */
     const { cv_data_url: cvDataUrl, cv_filename: cvFilename, ...fields } = data;
+    // The same person twice on one role is counted twice on the board (HIR-30).
+    // Staff only: the careers page never tells a stranger who has applied.
+    if (fields.email && actor && actor.user_id) {
+      const twin = await repo.applicantOnVacancy(client, vacancyId, { email: fields.email });
+      if (twin) {
+        throw new AppError("ALREADY_ON_VACANCY", `${twin.full_name} is already on this role with that email address.`, 409, { email: ["Already on this role"] });
+      }
+    }
     if (cvDataUrl && !fields.cv_vault_id) {
       const doc = await vault.createDocument(client, {
         dataUrl: cvDataUrl,
@@ -144,6 +236,7 @@ module.exports = {
         maxBytes: CV_MAX_BYTES,
         allowedTypes: CV_TYPES,
         sniff: true,
+        slug,
         actor,
       });
       fields.cv_vault_id = doc.doc_id;
@@ -166,7 +259,12 @@ module.exports = {
       ...seed,
     });
     const entityRef = `vacancy:${vacancyId}`;
-    await emitEvent(client, { eventTypeKey: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
+    // The payload is what the bell needs to name the person and open their page
+    // (HIR-10); the event itself belongs to the role.
+    await emitEvent(client, {
+      eventTypeKey: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id,
+      payload: { applicant_id: row.applicant_id, applicant_name: row.full_name, vacancy_title: vacancy.title, source: row.source || null },
+    });
     await audit(client, { actorUserId: actor.user_id, action: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, after: row });
     // Only when a member of staff put them here. An application from the
     // careers page is the timeline's own first line, read from `applied_at`.
@@ -222,7 +320,7 @@ module.exports = {
     // screen, because the pool search spans vacancies and a stale tab is the
     // normal way somebody arrives at this with a role that shut yesterday.
     if (vacancy.status === "CLOSED") {
-      throw new AppError("VACANCY_CLOSED", "This vacancy is closed. Reopen it, or choose another role.", 422);
+      throw new AppError("VACANCY_CLOSED", "This role is closed. Create a new role, or choose another one.", 422);
     }
     if (!applicantId && !talentPoolId) {
       throw new AppError("VALIDATION_ERROR", "An applicant_id or a talent_pool_id is required", 422);
@@ -254,6 +352,11 @@ module.exports = {
       provenance = { sourced_from_talent_pool_id: talentPoolId };
     }
 
+    // Put forward before, or here under another application with the same email:
+    // the honest answer is the row they are already on, not a second one.
+    const twin = await repo.applicantOnVacancy(client, vacancyId, { email: source.email || null, applicantId, talentPoolId });
+    if (twin) return { ...twin, already_on_vacancy: true };
+
     const row = await this.addApplicant(client, {
       vacancyId,
       data: {
@@ -282,82 +385,55 @@ module.exports = {
   },
 
   /**
-   * Move an applicant through the pipeline. `startsOn` is accepted only for the
-   * transition into HIRED, where it becomes the employee's hire date and the
-   * base every onboarding due date is computed from — a hire with no start date
-   * gets a checklist whose items are all undated, which is the correct fallback
-   * but a poor default when the recruiter knows the date.
+   * Move an applicant through the pipeline.
+   *
+   * ONE TRANSACTION (HIR-13). The status used to be written first and the
+   * employee after it, on a connection with no transaction open: a failure half
+   * way left somebody reading Hired with no record, and pressing Hired again did
+   * nothing. The row is locked for the same reason: two people pressing Hire
+   * together must not make two employees.
+   *
+   * `startsOn`, `entityId`, `jobTitle` and `employmentType` belong to the move
+   * into HIRED only; vacancy.hire says what each is for and which it insists on.
+   *
+   * Leaving HIRED keeps the employee record. This module did not decide that
+   * the person is not joining, so the screen says the record is there and where
+   * to close it.
    */
-  async setApplicantStatus(client, { vacancyId, applicantId, status, startsOn = null, actor, reason = null }) {
-    const before = await repo.getApplicant(client, applicantId);
-    if (!before || before.vacancy_id !== vacancyId) return null;
-    const row = await repo.updateApplicant(client, applicantId, { status });
-    const entityRef = `vacancy:${vacancyId}`;
-    await emitEvent(client, { eventTypeKey: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
-    // `reason` is set when the move was not pressed by hand (REC-03: an
-    // interview booked, held or given a verdict moves the candidate on), so the
-    // ledger and the timeline both say why the stage changed.
-    await audit(client, {
-      actorUserId: actor.user_id, action: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, before, after: row,
-      metadata: reason ? { reason, automatic: true } : undefined,
+  async setApplicantStatus(client, { vacancyId, applicantId, status, startsOn = null, entityId = null, jobTitle = null, employmentType = null, actor, reason = null }) {
+    const out = await atomically(client, async () => {
+      const before = await repo.lockApplicant(client, applicantId);
+      if (!before || before.vacancy_id !== vacancyId) return null;
+      const row = await repo.updateApplicant(client, applicantId, { status });
+      const entityRef = `vacancy:${vacancyId}`;
+      await emitEvent(client, { eventTypeKey: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
+      // `reason` is set when the move was not pressed by hand (REC-03: an
+      // interview held or given a verdict moves the candidate on), so the
+      // ledger and the timeline both say why the stage changed.
+      await audit(client, {
+        actorUserId: actor.user_id, action: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef, before, after: row,
+        metadata: reason ? { reason, automatic: true } : undefined,
+      });
+      if (before.status !== status) {
+        await candidateActivity.log(client, applicantId, {
+          kind: "stage",
+          summary: `Moved from ${candidateActivity.STAGE_WORD[before.status] || before.status} to ${candidateActivity.STAGE_WORD[status] || status}${reason ? `: ${reason}` : ""}`,
+          detail: reason ? { from: before.status, to: status, reason, automatic: true } : { from: before.status, to: status },
+          actor,
+        });
+      }
+      // Only on the move INTO Hired, so saving the same stage twice does nothing.
+      if (status !== "HIRED" || before.status === "HIRED") return row;
+      const vacancy = vacancyId ? await repo.findById(client, vacancyId) : null;
+      const hired = await hiring.hire(client, { applicant: row, vacancy, startsOn, entityId, jobTitle, employmentType, actor });
+      return { ...row, employee_id: hired.provisioned_employee_id, ...hired };
     });
-    if (before.status !== status) {
-      await candidateActivity.log(client, applicantId, {
-        kind: "stage",
-        summary: `Moved from ${candidateActivity.STAGE_WORD[before.status] || before.status} to ${candidateActivity.STAGE_WORD[status] || status}${reason ? `: ${reason}` : ""}`,
-        detail: reason ? { from: before.status, to: status, reason, automatic: true } : { from: before.status, to: status },
-        actor,
-      });
+    // The papers check reads the finished record, and a miss in it must not undo
+    // the hire, so it runs once the hire is safe. The morning run heals a miss.
+    if (out && out.provisioned_employee_id && !out.employee_reused && !inTransaction(client)) {
+      await papers.syncQuietly(client, out.provisioned_employee_id);
     }
-
-    // Hiring an applicant provisions the employee record the rest of the system
-    // builds on (payroll, contracts, dispatch). Only on the transition INTO HIRED
-    // so re-saving the status can't create duplicates. Runs in the caller's tx.
-    if (status === "HIRED" && before.status !== "HIRED" && row.full_name) {
-      // Carry the vacancy's role (title) + department onto the new employee, so
-      // the profile isn't a nameless "—" the moment it's provisioned.
-      //
-      // `scope_id` rides along with the text (0490). This is the path that used
-      // to propagate whatever spelling the vacancy happened to use into the
-      // employee master, which is how one department became three; carrying the
-      // reference means the new hire lands in the same node the vacancy named.
-      const vacancy = await repo.findById(client, vacancyId);
-      // `hired_on` (0696) is stamped HERE and was not before. Leave-accrual
-      // counts service from it and 0703's onboarding dates are offsets against
-      // it, so a hire provisioned without one accrues no leave and gets a
-      // checklist with no dates on it.
-      const ins = await client.query(
-        "INSERT INTO employee (full_name, job_title, department, scope_id, hired_on, is_active) VALUES ($1, $2, $3, $4, $5, true) RETURNING *",
-        [row.full_name, vacancy?.title || null, vacancy?.department || null, vacancy?.scope_id || null, startsOn || null],
-      );
-      const employee = ins.rows[0];
-      const employeeId = employee.employee_id;
-      await emitEvent(client, { eventTypeKey: events.APPLICANT_UPDATED, moduleKey: events.MODULE, entityRef: `employee:${employeeId}`, actorUserId: actor.user_id, payload: { provisioned_from_applicant: applicantId, vacancy_id: vacancyId } });
-      await audit(client, { actorUserId: actor.user_id, action: "employee_provisioned", moduleKey: events.MODULE, entityRef: `employee:${employeeId}`, after: { employee_id: employeeId, full_name: row.full_name, source: "vacancy_hire" } });
-
-      /*
-       * Raise the onboarding checklist (0703).
-       *
-       * Until now, hiring provisioned an employee row and stopped — the
-       * checklist existed only if somebody remembered to make one, at exactly
-       * the moment everybody is busy, and the item they forgot to type was the
-       * one that got missed.
-       *
-       * `raiseForEmployee` returns null and never throws: it is idempotent on
-       * re-saving the status, and a tenant with no active template must still
-       * be able to hire somebody. A missing onboarding template is not a reason
-       * to refuse a hire, and this runs inside the hiring transaction.
-       */
-      const checklist = await onboarding.raiseForEmployee(client, {
-        employee, applicantId, startsOn: startsOn || null, actor,
-      });
-      return {
-        ...row,
-        provisioned_employee_id: employeeId,
-        onboarding_checklist_id: checklist ? checklist.onboarding_checklist_id : null,
-      };
-    }
-    return row;
+    return out;
   },
 
   /* ── Drafting a vacancy from an interview (0526) ─────────────────────────
@@ -559,7 +635,7 @@ module.exports = {
   },
 
   /**
-   * Re-score every applicant on this vacancy.
+   * Re-score everyone still in the running on this vacancy.
    *
    * WHY IT EXISTS. Criteria and the job description are what a score MEANS, and
    * both are edited after applicants have already arrived. Without this, the
@@ -567,50 +643,101 @@ module.exports = {
    * press Score — so in practice nobody does, and the column silently mixes
    * scores taken against three different versions of the role.
    *
-   * ONE AT A TIME, DELIBERATELY. Each assessment is a model call of several
-   * seconds against a 12-connection-per-tenant ceiling, so this does not fan
-   * out: parallelism here would spend the tenant's pool and its AI budget at the
-   * same time. The cap is the other half of that — an unbounded loop over a
-   * popular role is a request that never returns.
-   *
-   * A FAILURE IS COUNTED, NOT THROWN. One unreadable CV must not abandon the
-   * other forty applicants, and the caller is told how many of each so "12
-   * scored, 3 failed" can be said out loud rather than implied by a spinner
-   * that stopped.
+   * A RUN, NOT A REQUEST (15660). Each assessment is a model call of several
+   * seconds, one at a time, so a popular role takes minutes: longer than a
+   * browser or a proxy will hold a request open. This records the run and the
+   * worker does it (`src/jobs/handlers/vacancy-score-all.js`); the page reads
+   * `scoreRun` while it goes. Pressing twice returns the run already going.
    */
-  async scoreAllApplicants(client, { vacancyId, actor = {}, limit = 100 }) {
+  async startScoreAll(client, { vacancyId, actor = {} }) {
     const vacancy = await repo.findById(client, vacancyId);
     if (!vacancy) return null;
-    const applicants = await repo.listApplicants(client, vacancyId);
-    const criteria = await repo.listCriteria(client, vacancyId);
+    const going = await module.exports.scoreRun(client, vacancyId);
+    if (going && going.status === "RUNNING") return { run: going, started: false };
+    const total = (await repo.applicantsToScore(client, vacancyId)).length;
+    if (!total) {
+      throw new AppError("NOTHING_TO_SCORE", "There is nobody left to score on this role: every candidate is hired or rejected.", 422);
+    }
+    const run = await repo.insertScoreRun(client, {
+      vacancyId, total, startedBy: await resolveActorId(client, actor.user_id || null),
+    });
+    // Two people pressed at the same moment: the other one's run is the run.
+    if (!run) return { run: await repo.latestScoreRun(client, vacancyId), started: false };
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.APPLICANT_SCORED, moduleKey: events.MODULE,
+      entityRef: `vacancy:${vacancyId}`, after: { vacancy_score_run_id: run.vacancy_score_run_id, total },
+    });
+    return { run, started: true };
+  },
 
-    const queue = applicants.slice(0, limit);
-    let scored = 0;
+  /** Where the last re-scoring got to. A run nothing has touched for a while is
+   *  said to be interrupted rather than left "running" for ever. */
+  async scoreRun(client, vacancyId) {
+    const run = await repo.latestScoreRun(client, vacancyId);
+    if (!run || run.status !== "RUNNING") return run;
+    if (Date.now() - new Date(run.updated_at).getTime() < SCORE_RUN_STALE_MS) return run;
+    return repo.updateScoreRun(client, run.vacancy_score_run_id, {
+      scored: run.scored, failed: run.failed, status: "STOPPED", stopReason: "interrupted",
+    });
+  },
+
+  /**
+   * Do the run. Called by the worker, with `withClient(fn)` lending a
+   * connection for one candidate at a time: the run lasts minutes and must not
+   * sit on one of the tenant's few connections for all of it.
+   *
+   * ONE AT A TIME, DELIBERATELY: parallel model calls would spend the tenant's
+   * pool and its AI budget at the same time.
+   *
+   * A FAILURE IS COUNTED, NOT THROWN. One unreadable CV must not abandon the
+   * other forty applicants, and the page says how many of each. A pause is
+   * different: every call after it would fail the same way, so the run stops
+   * and says so.
+   */
+  async runScoreAll(withClient, { runId, actor = {} }) {
+    const start = await withClient(async (client) => {
+      const run = await repo.getScoreRun(client, runId);
+      if (!run || run.status !== "RUNNING") return null;
+      const vacancy = await repo.findById(client, run.vacancy_id);
+      if (!vacancy) return null;
+      const everyone = await repo.applicantsToScore(client, run.vacancy_id);
+      return { run, vacancy, everyone, criteria: await repo.listCriteria(client, run.vacancy_id) };
+    });
+    if (!start) return null;
+    const { run, vacancy, everyone, criteria } = start;
+    // Scored since the run began: this is the job picking up where a lost
+    // worker left off, and those reads are already paid for.
+    const isDone = (a) => !!a.ai_scored_at && new Date(a.ai_scored_at) >= new Date(run.started_at);
+    let scored = everyone.filter(isDone).length;
     let failed = 0;
-    for (const applicant of queue) {
+    for (const applicant of everyone.filter((a) => !isDone(a))) {
       try {
-        const result = await scoring.assess(client, { vacancy, applicant, criteria });
-        if (!result) {
-          failed += 1;
-          continue;
-        }
-        await repo.updateApplicant(client, applicant.applicant_id, { ...result, ai_scored_at: new Date() });
+        await withClient(async (client) => {
+          const result = await scoring.assess(client, { vacancy, applicant, criteria });
+          if (!result) throw new Error("the AI returned no usable assessment");
+          await repo.updateApplicant(client, applicant.applicant_id, { ...result, ai_scored_at: new Date() });
+        });
         scored += 1;
       } catch (err) {
+        if (err && err.code === "SERVICE_PAUSED") {
+          return withClient((client) => repo.updateScoreRun(client, runId, { scored, failed, status: "STOPPED", stopReason: "ai_paused" }));
+        }
         failed += 1;
-        logger.warn({ err, applicantId: applicant.applicant_id }, "[vacancy] re-score failed for one applicant — continuing");
+        logger.warn({ err, applicantId: applicant.applicant_id }, "[vacancy] re-score failed for one applicant, continuing");
       }
+      await withClient((client) => repo.updateScoreRun(client, runId, { scored, failed }));
     }
-
-    const entityRef = `vacancy:${vacancyId}`;
-    await audit(client, {
-      actorUserId: actor.user_id || null,
-      action: events.APPLICANT_SCORED,
-      moduleKey: events.MODULE,
-      entityRef,
-      after: { scored, failed, total: applicants.length },
+    return withClient(async (client) => {
+      const done = await repo.updateScoreRun(client, runId, { scored, failed, status: "DONE" });
+      await audit(client, {
+        actorUserId: actor.user_id || null,
+        action: events.APPLICANT_SCORED,
+        moduleKey: events.MODULE,
+        entityRef: `vacancy:${run.vacancy_id}`,
+        after: { scored, failed, total: everyone.length },
+      });
+      return done;
     });
-    return { scored, failed, total: applicants.length, skipped: Math.max(0, applicants.length - queue.length) };
   },
 
   /**
@@ -693,8 +820,13 @@ module.exports = {
     return row;
   },
   async removeQuestion(client, { vacancyId, questionId, actor = {} }) {
+    // The ratings go with the question (ON DELETE CASCADE), so the averages of
+    // the people who had one are recounted: a headline figure with nothing
+    // behind it is one a hiring decision gets defended with.
+    const rated = await repo.ratedApplicantIds(client, questionId);
     const row = await repo.deleteQuestion(client, vacancyId, questionId);
     if (!row) return null;
+    for (const applicantId of rated) await repo.recomputeRating(client, applicantId);
     await audit(client, { actorUserId: actor.user_id || null, action: events.QUESTIONS_CHANGED, moduleKey: events.MODULE, entityRef: `vacancy:${vacancyId}`, before: row });
     return row;
   },
@@ -702,11 +834,12 @@ module.exports = {
   /**
    * Draft the interview set.
    *
-   * REPLACES ONLY THE AI-DRAFTED ROWS. A question somebody wrote themselves is
+   * REPLACES ONLY THE AI-DRAFTED ROWS NOBODY HAS RATED. A question somebody wrote themselves is
    * the one thing in the set that carries a human's judgement about this role,
    * and regenerating is an act people repeat while tuning the vacancy — losing
    * hand-written questions to it, silently, once, would be enough for nobody to
-   * trust the button again.
+   * trust the button again. A question already rated for a candidate stays for
+   * the same reason: its stars hang on it. The page asks first and says so.
    */
   async generateQuestions(client, { vacancyId, actor = {} }) {
     const vacancy = await repo.findById(client, vacancyId);
@@ -721,7 +854,7 @@ module.exports = {
       );
     }
     await repo.clearGeneratedQuestions(client, vacancyId);
-    const kept = await repo.listQuestions(client, vacancyId); // the hand-written survivors
+    const kept = await repo.listQuestions(client, vacancyId); // hand-written, or already rated
     const rows = [];
     for (const [i, q] of drafted.entries()) {
       rows.push(await repo.insertQuestion(client, {

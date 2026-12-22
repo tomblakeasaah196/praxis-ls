@@ -42,10 +42,16 @@
 const llm = require("../../../services/ai/llm.service");
 const vision = require("../../../services/ai/vision.service");
 const vault = require("../../vault/document_vault/document_vault.service");
+const { contentTypeForPath, MIME_BY_EXT } = require("../../vault/document_vault/document_vault.mime");
+const soffice = require("../../../services/office-preview/soffice");
+const health = require("../../../services/platform/service-health.service");
 const { logger } = require("../../../config/logger");
 
-/** Clamp to the 0..100 the column checks, tolerating whatever a model returned. */
+/** Clamp to the 0..100 the column checks, tolerating whatever a model returned.
+ *  A missing value stays missing: `Number(null)` is 0, and "could not tell" must
+ *  not become "none at all". */
 const pct = (v) => {
+  if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
   return Math.max(0, Math.min(100, Math.round(n)));
@@ -162,6 +168,11 @@ function composite(dims) {
   return pct(vals.reduce((a, b) => a + b, 0) / vals.length);
 }
 
+/** What an estimate says about itself. The screen translates this exact text,
+ *  so a change here is a change to its French too (client/src/lib/i18n-dict.ts). */
+const ESTIMATE_SUMMARY =
+  "Estimate from the stated skills, experience and salary. The CV has not been read yet.";
+
 /**
  * TIER 1 — instant, free, provisional. Reads only what the applicant typed.
  *
@@ -179,8 +190,7 @@ function estimate(vacancy, applicant) {
   return {
     ai_score: composite(dims),
     ai_breakdown: { ...dims, criteria: [] },
-    ai_summary:
-      "Estimate from stated skills, experience and salary — a full AI read of the CV is still pending (tap Score to run it).",
+    ai_summary: ESTIMATE_SUMMARY,
     ai_provisional: true,
     ai_model: null,
   };
@@ -188,13 +198,77 @@ function estimate(vacancy, applicant) {
 
 /* ── TIER 2 ──────────────────────────────────────────────────────────────── */
 
-/** Ask the vision model to read the CV. Best-effort: a CV we cannot open is a
- *  reason to score without it and SAY so, not a reason to fail the request. */
+/** The longest CV text handed to the assessor. */
+const CV_TEXT_MAX = 20000;
+
+/** Reasons a CV went unread that are OURS and pass: the score stays an
+ *  estimate, so the recruiter is invited to run it again. */
+const RETRYABLE_REASONS = new Set(["no_provider", "ai_unavailable"]);
+
+/** Vendor answers that are about the FILE it was sent, not about the vendor. */
+const FILE_REFUSED = new Set([400, 413, 415, 422]);
+
+/**
+ * Whose problem is a failed read?
+ *
+ * Three owners wear the same face here and only one of them is the candidate.
+ * A provider nobody configured is an administrator's to fix. A provider that is
+ * out of credit, refusing our key, rate limited or down is nobody's fault on
+ * this screen and passes by itself. Only what is left, a file the reader opened
+ * and refused, is about the CV.
+ */
+function unreadReason(err) {
+  const message = String((err && err.message) || "");
+  if (/not configured/i.test(message)) return "no_provider";
+  // Google answers 400 to a bad key as well as to a bad file.
+  if (/api[ _]key/i.test(message)) return "ai_unavailable";
+  const stated = /\b([45]\d\d)\b/.exec(message);
+  const status = Number(err && err.status) || (stated ? Number(stated[1]) : 0);
+  return FILE_REFUSED.has(status) ? "unreadable" : "ai_unavailable";
+}
+
+/** The words of a .docx. Word is read here rather than by the vision model: the
+ *  model takes PDFs and pictures, and refuses a Word file outright. */
+async function wordText(buffer) {
+  const mammoth = require("mammoth");
+  const { value } = await mammoth.extractRawText({ buffer });
+  return String(value || "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * Read the CV. Best-effort: a CV we cannot open is a reason to score without it
+ * and SAY so, not a reason to fail the request.
+ *
+ * WHAT THE FILE IS comes from its storage key. `document_vault` has no type
+ * column, so `doc.mime_type || doc.content_type` was undefined on every row and
+ * every CV went to the reader labelled as a PDF: a PDF worked by luck, a Word
+ * file or a photograph was refused, and the recruiter was told the candidate's
+ * file could not be read.
+ */
 async function readCv(client, cvVaultId) {
   if (!cvVaultId) return { text: null, reason: null };
+  const done = (raw) => {
+    const text = String(raw || "").slice(0, CV_TEXT_MAX) || null;
+    return { text, reason: text ? null : "unreadable" };
+  };
+  let image;
+  let mimeType;
   try {
     const { doc, buffer } = await vault.fetchBytes(client, cvVaultId);
-    const mimeType = doc.mime_type || doc.content_type || "application/pdf";
+    mimeType = contentTypeForPath(doc.storage_path);
+    image = buffer;
+    if (mimeType === MIME_BY_EXT.docx) return done(await wordText(buffer));
+    if (mimeType === MIME_BY_EXT.doc) {
+      // The old binary Word format: LibreOffice turns it into a PDF, and the
+      // PDF is read like any other.
+      image = await soffice.convertToPdf(buffer, "doc");
+      mimeType = MIME_BY_EXT.pdf;
+    }
+  } catch (err) {
+    logger.warn({ err, cvVaultId, reason: "unreadable" }, "[recruitment] could not open the CV, scoring without it");
+    return { text: null, reason: "unreadable" };
+  }
+  try {
     /*
      * The vendor comes from the tenant's own AI Control config, not from the
      * process env alone.
@@ -208,7 +282,7 @@ async function readCv(client, cvVaultId) {
      */
     const vendor = await llm.resolveVendor(client, "gemini");
     const { raw } = await vision.extract({
-      image: buffer,
+      image,
       mimeType,
       vendor,
       prompt:
@@ -220,15 +294,10 @@ async function readCv(client, cvVaultId) {
     // reads a slightly-malformed JSON blob perfectly well, whereas
     // `JSON.parse` failing would throw away a good transcription over a stray
     // trailing comma.
-    const text = String(raw || "").slice(0, 20000) || null;
-    return { text, reason: text ? null : "unreadable" };
+    return done(raw);
   } catch (err) {
-    // Two different problems wear the same face here, and only one of them is
-    // the candidate's: a provider nobody configured is an ADMINISTRATOR's to
-    // fix, and saying "the file could not be read" about it sends a recruiter
-    // chasing a PDF that was never the problem.
-    const reason = /not configured/i.test(err && err.message) ? "no_provider" : "unreadable";
-    logger.warn({ err, cvVaultId, reason }, "[recruitment] could not read the CV — scoring without it");
+    const reason = unreadReason(err);
+    logger.warn({ err, cvVaultId, reason }, "[recruitment] could not read the CV, scoring without it");
     // Returned, not stashed on the function: two assessments can be in flight
     // at once and a shared slot would report one candidate's reason on another.
     return { text: null, reason };
@@ -243,10 +312,10 @@ async function readCv(client, cvVaultId) {
  * this" rather than writing a null into a column the UI renders as a percentage.
  */
 const ASSESS_SCHEMA = `{
-  "skills": 0-100,
-  "experience": 0-100,
-  "salary_fit": 0-100,
-  "portfolio": 0-100,
+  "skills": 0-100 or null,
+  "experience": 0-100 or null,
+  "salary_fit": 0-100 or null,
+  "portfolio": 0-100 or null,
   "criteria": [{ "label": string, "score": 0-100, "note": string }],
   "overall": 0-100,
   "summary": string
@@ -288,6 +357,8 @@ function buildPrompt({ vacancy, applicant, criteria, cvText }) {
         "not adjectives, and do not infer seniority from job titles alone. " +
         "You are producing an ordering aid for a human recruiter, not a decision — " +
         "say plainly in `summary` what you could NOT verify. " +
+        "Use null for a dimension you have nothing to judge on. `salary_fit` is null " +
+        "when the role states no salary band or the applicant names no figure. " +
         "Judge only what is relevant to doing the job. Ignore and never comment on age, sex, " +
         "marital or family status, nationality, ethnicity, religion, disability or any photograph. " +
         `Reply with ONLY a JSON object of this shape, no prose around it:\n${ASSESS_SCHEMA}`,
@@ -330,11 +401,14 @@ function parseAssessment(text) {
  */
 async function assess(client, { vacancy, applicant, criteria = [] }) {
   const { text: cvText, reason: cvUnreadReason } = await readCv(client, applicant.cv_vault_id);
-  const { text, provider } = await llm.chat({
+  const { text, provider, paused } = await llm.chat({
     client,
     messages: buildPrompt({ vacancy, applicant, criteria, cvText }),
     temperature: 0.1,
   });
+  // Paused (out of credit, refused): say so in the product's own words rather
+  // than "try again shortly" about something that will not answer shortly.
+  if (paused) throw health.pausedError(paused);
   const out = parseAssessment(text);
   if (!out) {
     logger.warn({ applicantId: applicant.applicant_id, provider }, "[recruitment] assessment was not JSON — leaving the previous score");
@@ -344,7 +418,11 @@ async function assess(client, { vacancy, applicant, criteria = [] }) {
   const dims = {
     skills: pct(out.skills),
     experience: pct(out.experience),
-    salary_fit: pct(out.salary_fit),
+    // A model asked for a salary mark invents one even when there is nothing to
+    // compare. Same rule as the estimate: no band or no figure, no mark.
+    salary_fit: salaryScore(vacancy.salary_min, vacancy.salary_max, applicant.expected_salary) === null
+      ? null
+      : pct(out.salary_fit),
     portfolio: pct(out.portfolio),
   };
   // The model's own labels are NOT trusted to match: it is asked to echo them
@@ -383,6 +461,12 @@ async function assess(client, { vacancy, applicant, criteria = [] }) {
   // The model's own `overall` is the fallback, not the answer: it is not
   // reproducible and it has not seen the recruiter's weights.
   if (overall === null) overall = pct(out.overall);
+  // An object with no usable number in it is not an assessment. Storing it
+  // would replace a real score with an empty one.
+  if (overall === null) {
+    logger.warn({ applicantId: applicant.applicant_id, provider }, "[recruitment] assessment held no usable score, leaving the previous one");
+    return null;
+  }
 
   return {
     ai_score: overall,
@@ -402,7 +486,9 @@ async function assess(client, { vacancy, applicant, criteria = [] }) {
       ...(cvUnreadReason ? { cv_unread_reason: cvUnreadReason } : {}),
     },
     ai_summary: out.summary ? String(out.summary).slice(0, 2000) : null,
-    ai_provisional: false,
+    // Still an estimate when the CV was not opened for a reason that is ours
+    // and passes: the score has not read the CV, and running it again will.
+    ai_provisional: RETRYABLE_REASONS.has(cvUnreadReason),
     ai_model: provider || null,
   };
 }
@@ -411,6 +497,8 @@ module.exports = {
   // Exported for its test: the two reasons a CV goes unread have different
   // owners, and the panel branches on which.
   readCv,
+  unreadReason,
+  ESTIMATE_SUMMARY,
   estimate,
   assess,
   // Exported for the unit tests — each is a decision with a rationale above it

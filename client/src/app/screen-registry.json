@@ -912,7 +912,8 @@
         "update_onboarding_item",
         "toggle_onboarding_item",
         "reschedule_onboarding_checklist",
-        "complete_onboarding_checklist"
+        "complete_onboarding_checklist",
+        "cancel_onboarding_checklist"
       ],
       "title_fr": "Intégration"
     },

@@ -282,6 +282,37 @@ function fieldValues({ applicant, company, sender, interview, request, lang: ask
   };
 }
 
+/**
+ * What to do with a phrase whose field has nothing to say.
+ *
+ * A field that comes out empty leaves the words around it behind: with no due
+ * date the candidate read "You can upload them securely here, before : https"
+ * (HIR-16), and with no role "for your open application position". So the
+ * phrase goes with its field, in the default text and in a tenant's own.
+ */
+const NO_DUE_DATE = [
+  [/,?\s*(?:\b(?:before|by|no later than|until)|\b(?:avant|au plus tard|d'ici|jusqu'au|pour)(?:\s+le)?)\s*(?:<[^>]+>)*\{\{\s*due_date\s*\}\}(?:<\/[^>]+>)*/gi, ""],
+];
+const ROLE = "\\{\\{\\s*role\\s*\\}\\}";
+const NO_ROLE = [
+  // French first: "portez au poste de X chez Y" becomes "portez à Y".
+  [new RegExp(`\\bau poste de ${ROLE} chez`, "gi"), (m, at, all) => (/portez\s*$/.test(all.slice(0, at)) ? "à" : "chez")],
+  [new RegExp(`\\s*\\b(?:au|pour le) poste de ${ROLE}`, "gi"), ""],
+  [new RegExp(`\\ble poste de ${ROLE}`, "gi"), "un poste"],
+  [new RegExp(`\\s*\\bfor (?:the )?${ROLE}(?: (?:position|role|job))?`, "gi"), ""],
+  [new RegExp(`\\bin the ${ROLE} (?:position|role|job) at`, "gi"), "in"],
+  [new RegExp(`\\bthe ${ROLE} (?:position|role|job)`, "gi"), "a position"],
+];
+
+function withoutGaps(template, { applicant, request } = {}) {
+  const rules = [
+    ...(request && request.due_on ? [] : NO_DUE_DATE),
+    ...(applicant && applicant.vacancy_title ? [] : NO_ROLE),
+  ];
+  const tidy = (text) => rules.reduce((s, [re, to]) => s.replace(re, to), String(text || ""));
+  return { ...template, subject: tidy(template.subject), body_html: tidy(template.body_html) };
+}
+
 /** `{{field}}` → value. An unknown field renders empty rather than as braces
  *  a candidate would read. Subjects are plain text, so their values are the
  *  text (unescaped) and the composer escapes on send. */
@@ -311,4 +342,4 @@ function resolve(stored, key, lang) {
   return def ? { subject: def.subject, body_html: def.body, customised: false } : null;
 }
 
-module.exports = { KEYS, LABELS, FIELDS, DEFAULTS, resolve, fill, fieldValues, firstNameOf, dayFirst, esc };
+module.exports = { KEYS, LABELS, FIELDS, DEFAULTS, resolve, withoutGaps, fill, fieldValues, firstNameOf, dayFirst, esc };

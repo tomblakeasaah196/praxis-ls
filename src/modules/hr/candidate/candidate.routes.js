@@ -32,6 +32,7 @@ router.put("/templates/:key/:language", requirePermission(M, "edit"), v.template
 router.delete("/templates/:key/:language", requirePermission(M, "edit"), controller.resetTemplate);
 
 router.get("/:id", requireCandidate("view"), controller.get);
+router.patch("/:id", requirePermission(M, "edit"), v.details, controller.updateDetails);
 router.get("/:id/cv", requireCandidate("view"), controller.cv);
 router.get("/:id/cv/preview", requireCandidate("view"), controller.cvPreview);
 router.get("/:id/timeline", requireCandidate("view"), controller.timeline);

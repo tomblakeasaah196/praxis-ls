@@ -5,7 +5,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const ruleService = require("./hr_rule.service");
 
 const service = require("./sop_onboarding.service");
-const base = makeController(service, "SOP");
+const base = makeController(service, "Procedure");
 const actor = (req) => req.user || { user_id: null };
 
 module.exports = {

@@ -128,6 +128,21 @@ const sampleLines = [
 const sampleTotals = { service_ht: 1080000, disbursement_total: 320000, vat_total: 207900, total_ttc: 1607900 };
 
 /* ── the six templates ───────────────────────────────────────────────────── */
+/** Who a procedure speaks to, in words. The column holds a code. */
+function sopAppliesTo(d, cfg = {}) {
+  const fr = cfg.language === "fr";
+  if (d.scope === "DEPARTMENT" && d.department) return d.department;
+  if (d.scope === "DEPARTMENT") return fr ? "Un département" : "One department";
+  if (d.scope === "OPERATIONS") return fr ? "Toute personne qui effectue la tâche" : "Whoever performs the task";
+  if (d.scope === "COMPANY") return fr ? "Tout le personnel" : "All staff";
+  return d.scope;
+}
+
+/** A procedure's section, spaced to sit inside its box. */
+const sopProse = (html) => String(html || "")
+  .replace(/<p>/g, '<p style="margin:0 0 6px">')
+  .replace(/<(ul|ol)>/g, '<$1 style="margin:0 0 6px;padding-left:18px">');
+
 const TEMPLATES = {
   FINAL_INVOICE: {
     docType: "FINAL_INVOICE",
@@ -1691,9 +1706,11 @@ const TEMPLATES = {
       // Same section-per-heading shape as EMPLOYMENT_CONTRACT: the body is
       // markdown cut at its `##` headings, so what a person edited on screen is
       // what the printed procedure is divided into.
-      const secs = (d.sections || []).map((a) => k.section({ fr: a.title, en: a.title }, `<div class="box">${k.esc(a.body).replace(/\n/g, "<br>")}</div>`, cfg)).join("");
+      // `html` is the section with its bold and its lists, already escaped by
+      // the loader; printing `body` showed the asterisks.
+      const secs = (d.sections || []).map((a) => k.section({ fr: a.title, en: a.title }, `<div class="box">${sopProse(a.html) || k.esc(a.body).replace(/\n/g, "<br>")}</div>`, cfg)).join("");
       const meta = [
-        [{ fr: "Portée", en: "Scope" }, d.scope],
+        [{ fr: "S'applique à", en: "Applies to" }, sopAppliesTo(d, cfg)],
         [{ fr: "Version", en: "Version" }, d.version],
         [{ fr: "En vigueur", en: "Effective" }, k.dateFmt(d.effective_on)],
         [{ fr: "Révision", en: "Review" }, k.dateFmt(d.review_on)],

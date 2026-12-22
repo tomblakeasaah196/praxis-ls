@@ -25,12 +25,23 @@ const stageCountsQuery = z.object({
 
 const status = z.object({
   status: z.enum(STAGES),
+  // The move into Hired makes the employee record from these (vacancy.hire).
   starts_on: isoDate.nullable().optional(),
+  entity_id: z.string().guid().nullable().optional(),
+  job_title: z.string().trim().max(200).nullable().optional(),
+  employment_type: z.string().trim().max(40).nullable().optional(),
 }).strict();
 
 const bulkStatus = z.object({
   applicant_ids: z.array(z.string().guid()).min(1).max(200),
   status: z.enum(STAGES),
+}).strict();
+
+const details = z.object({
+  full_name: z.string().trim().min(1).max(200).optional(),
+  email: z.string().trim().email().max(200).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  address: z.string().trim().max(300).nullable().optional(),
 }).strict();
 
 const note = z.object({
@@ -57,6 +68,13 @@ const interview = z.object({
 const interviewPatch = z.object({
   status: z.enum(["SCHEDULED", "DONE", "CANCELLED"]).optional(),
   invite_sent: z.boolean().optional(),
+  // Reschedule: any of these moves the interview, its calendar entry and its
+  // reminder, and tells the panel (HIR-17).
+  starts_at: z.string().datetime({ offset: true }).optional(),
+  duration_minutes: z.number().int().min(10).max(480).optional(),
+  format: z.enum(["IN_PERSON", "PHONE", "VIDEO"]).optional(),
+  location: z.string().trim().max(300).nullable().optional(),
+  meeting_url: z.string().trim().url().max(1000).nullable().optional(),
 }).strict();
 
 const feedback = z.object({
@@ -95,7 +113,7 @@ const template = z.object({
 }).strict();
 
 const schemas = {
-  listQuery, stageCountsQuery, status, bulkStatus, note, notePatch, interview, interviewPatch, feedback,
+  listQuery, stageCountsQuery, status, bulkStatus, details, note, notePatch, interview, interviewPatch, feedback,
   document, request, followup, render, template,
 };
 
@@ -120,6 +138,7 @@ module.exports = {
   note: mw("note"),
   notePatch: mw("notePatch"),
   interview: mw("interview"),
+  details: mw("details"),
   interviewPatch: mw("interviewPatch"),
   feedback: mw("feedback"),
   document: mw("document"),

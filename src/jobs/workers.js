@@ -99,6 +99,9 @@ const PROCESSORS = [
   { name: "fx-sync", concurrency: 1, handler: require("./handlers/fx-sync") },
   { name: "fx-sync-scheduler", concurrency: 1, handler: require("./handlers/fx-sync-scheduler") },
   { name: "ai-transcribe", concurrency: 2, handler: require("./handlers/ai-transcribe") },
+  // Re-score All on a vacancy (15660): one AI read per candidate, one after
+  // another. Concurrency 2, so one company's long run does not hold up another's.
+  { name: "vacancy-score-all", concurrency: 2, handler: require("./handlers/vacancy-score-all") },
   // `ai-vision` was registered here and enqueued by nothing. It fed a
   // document-scan turn to the assistant — but the assistant has no image entry
   // point: no route, no validator, no upload control, nothing. It was a worker
@@ -242,6 +245,8 @@ const PROCESSORS = [
   // concurrency 2: each job is one message, and its own stamps keep a retry
   // from sending twice.
   { name: "site-enquiry-mail", concurrency: 2, handler: require("./handlers/site-enquiry-mail") },
+  // "We received your application" (HIR-43), stamped on the applicant's row.
+  { name: "application-receipt", concurrency: 2, handler: require("./handlers/application-receipt") },
   // The Account Opening Form's emails (15620): the signed copy, the team's
   // copy, the decision and the portal invitation. Stamped per email, like the
   // website messages, so a retry never sends one twice.

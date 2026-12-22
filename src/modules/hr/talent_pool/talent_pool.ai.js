@@ -29,7 +29,7 @@ module.exports = {
       schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-19", action: "edit" },
       confirm: true,
-      describe: "Update a talent-pool entry (skills, notes).",
+      describe: "Update a talent-pool entry (name, email, phone, job title, skills, notes).",
     },
   ],
 };

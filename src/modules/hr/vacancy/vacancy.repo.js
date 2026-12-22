@@ -92,6 +92,19 @@ function poolFilter(q, params) {
   return `AND (a.full_name ILIKE ${p} OR array_to_string(a.skills, ' ') ILIKE ${p} OR a.ai_summary ILIKE ${p})`;
 }
 
+/**
+ * People who work here now are not in the pool (HIR-30). Matched on the person
+ * and not on the row: somebody rejected for one role in March and hired for
+ * another in June still had the March row offering them to every recruiter.
+ * Somebody who has since left is back in it.
+ */
+const NOT_HIRED = `AND NOT EXISTS (
+          SELECT 1 FROM job_applicant h
+            LEFT JOIN employee e ON e.employee_id = h.employee_id
+           WHERE (h.applicant_id = a.applicant_id OR (a.email IS NOT NULL AND h.email = a.email))
+             AND ( (e.employee_id IS NOT NULL AND e.status <> 'TERMINATED')
+                OR (e.employee_id IS NULL AND h.status = 'HIRED') ))`;
+
 /** The filter the board offers: a lifecycle state, or "published" (open with a public link). */
 function boardWhere(q, params, scopeIds) {
   const wh = [];
@@ -149,6 +162,30 @@ module.exports = {
 
   insertApplicant: (client, data) => insertOne(client, "job_applicant", data),
   getApplicant: (client, id) => getById(client, "job_applicant", "applicant_id", id),
+  /** The same row, held until the transaction ends: two people pressing Hire
+   *  together must not both find somebody who is not hired yet. */
+  lockApplicant(client, id) {
+    return client
+      .query("SELECT * FROM job_applicant WHERE applicant_id = $1 FOR UPDATE", [id])
+      .then((r) => r.rows[0] || null);
+  },
+  /**
+   * This person on this role already: put forward from the same place, or here
+   * with the same email address (citext, so case does not matter).
+   */
+  applicantOnVacancy(client, vacancyId, { email = null, applicantId = null, talentPoolId = null } = {}) {
+    return client
+      .query(
+        `SELECT * FROM job_applicant
+          WHERE vacancy_id = $1
+            AND ( (NULLIF(btrim($2::text), '') IS NOT NULL AND email = btrim($2::text)::citext)
+               OR ($3::uuid IS NOT NULL AND sourced_from_applicant_id = $3::uuid)
+               OR ($4::uuid IS NOT NULL AND sourced_from_talent_pool_id = $4::uuid) )
+          ORDER BY created_at LIMIT 1`,
+        [vacancyId, email, applicantId, talentPoolId],
+      )
+      .then((r) => r.rows[0] || null);
+  },
   updateApplicant: (client, id, patch) => updateOne(client, "job_applicant", "applicant_id", id, patch),
   async listApplicants(client, vacancyId) {
     // Best score first, then most recent. Was created_at alone, which put the
@@ -156,7 +193,14 @@ module.exports = {
     // an unscored applicant sits below scored ones rather than on top of them.
     const { rows } = await listComplete(
       client,
-      "SELECT * FROM job_applicant WHERE vacancy_id = $1 ORDER BY ai_score DESC NULLS LAST, created_at DESC",
+      // The next booked interview is the board's "Interview Booked" mark: the
+      // stage only moves once the interview is held (HIR-46).
+      `SELECT a.*,
+              (SELECT min(i.starts_at) FROM candidate_interview i
+                WHERE i.applicant_id = a.applicant_id AND i.status = 'SCHEDULED' AND i.starts_at >= now()) AS next_interview_at
+         FROM job_applicant a
+        WHERE a.vacancy_id = $1
+        ORDER BY a.ai_score DESC NULLS LAST, a.created_at DESC`,
       [vacancyId],
       { label: "Job applicants", ceiling: 5000 },
     );
@@ -194,7 +238,7 @@ module.exports = {
       `SELECT a.*, v.title AS vacancy_title
          FROM job_applicant a
          LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
-        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${filter}
+        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${NOT_HIRED} ${filter}
         ORDER BY a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST
         LIMIT $1`,
       params,
@@ -211,7 +255,7 @@ module.exports = {
       `SELECT a.*, v.title AS vacancy_title, ${TOTAL_COL}
          FROM job_applicant a
          LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
-        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${filter}
+        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${NOT_HIRED} ${filter}
         ORDER BY a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST, a.applicant_id
         LIMIT $1 OFFSET $2`,
       params,
@@ -275,9 +319,28 @@ module.exports = {
   },
 
   /* ── Interview questions ── */
+  /**
+   * The set, and how much of it has been answered.
+   *
+   * `rated_count` is this question's; `rated_candidates` is the whole set's (the
+   * same figure on every row), because "3 candidates are already rated on these
+   * questions" counts people, and people cannot be added up from the rows.
+   */
   listQuestions(client, vacancyId) {
     return client
-      .query("SELECT * FROM vacancy_question WHERE vacancy_id = $1 ORDER BY position, created_at", [vacancyId])
+      .query(
+        `SELECT q.*,
+                (SELECT count(*)::int FROM applicant_answer a
+                  WHERE a.vacancy_question_id = q.vacancy_question_id AND a.rating IS NOT NULL) AS rated_count,
+                (SELECT count(DISTINCT a.applicant_id)::int
+                   FROM applicant_answer a
+                   JOIN vacancy_question x ON x.vacancy_question_id = a.vacancy_question_id
+                  WHERE x.vacancy_id = q.vacancy_id AND a.rating IS NOT NULL) AS rated_candidates
+           FROM vacancy_question q
+          WHERE q.vacancy_id = $1
+          ORDER BY q.position, q.created_at`,
+        [vacancyId],
+      )
       .then((r) => r.rows);
   },
   insertQuestion: (client, data) => insertOne(client, "vacancy_question", data),
@@ -288,9 +351,78 @@ module.exports = {
       .then((r) => r.rows[0] || null);
   },
   /** Replace the AI-drafted questions only. Hand-written ones survive a
-   *  regenerate — see vacancy.questions.js. */
+   *  regenerate — see vacancy.questions.js — and so does any question an
+   *  interviewer has already answered for somebody: the ratings hang on it
+   *  (ON DELETE CASCADE) and would go with it, for every candidate on the role. */
   clearGeneratedQuestions(client, vacancyId) {
-    return client.query("DELETE FROM vacancy_question WHERE vacancy_id = $1 AND ai_generated = true", [vacancyId]);
+    return client.query(
+      `DELETE FROM vacancy_question q
+        WHERE q.vacancy_id = $1 AND q.ai_generated = true
+          AND NOT EXISTS (
+            SELECT 1 FROM applicant_answer a
+             WHERE a.vacancy_question_id = q.vacancy_question_id
+               AND (a.rating IS NOT NULL OR btrim(COALESCE(a.notes, '')) <> ''))`,
+      [vacancyId],
+    );
+  },
+  /** Who has a rating on this question: their averages are recounted when the
+   *  question goes. */
+  ratedApplicantIds(client, questionId) {
+    return client
+      .query("SELECT applicant_id FROM applicant_answer WHERE vacancy_question_id = $1 AND rating IS NOT NULL", [questionId])
+      .then((r) => r.rows.map((x) => x.applicant_id));
+  },
+
+  /* ── Re-scoring everyone, in the background (15660) ── */
+  /** The run in progress, else the last one. */
+  latestScoreRun(client, vacancyId) {
+    return client
+      .query(
+        `SELECT * FROM vacancy_score_run WHERE vacancy_id = $1
+          ORDER BY (status = 'RUNNING') DESC, started_at DESC LIMIT 1`,
+        [vacancyId],
+      )
+      .then((r) => r.rows[0] || null);
+  },
+  getScoreRun(client, runId) {
+    return client
+      .query("SELECT * FROM vacancy_score_run WHERE vacancy_score_run_id = $1", [runId])
+      .then((r) => r.rows[0] || null);
+  },
+  /** Null when a run is already going: the partial unique index is the lock. */
+  insertScoreRun(client, { vacancyId, total, startedBy }) {
+    return client
+      .query(
+        `INSERT INTO vacancy_score_run (vacancy_id, total, started_by) VALUES ($1, $2, $3)
+         ON CONFLICT (vacancy_id) WHERE status = 'RUNNING' DO NOTHING
+         RETURNING *`,
+        [vacancyId, total, startedBy],
+      )
+      .then((r) => r.rows[0] || null);
+  },
+  updateScoreRun(client, runId, { scored, failed, status = "RUNNING", stopReason = null }) {
+    return client
+      .query(
+        `UPDATE vacancy_score_run
+            SET scored = $2, failed = $3, status = $4, stop_reason = $5, updated_at = now(),
+                finished_at = CASE WHEN $4 = 'RUNNING' THEN NULL ELSE now() END
+          WHERE vacancy_score_run_id = $1
+          RETURNING *`,
+        [runId, scored, failed, status, stopReason],
+      )
+      .then((r) => r.rows[0] || null);
+  },
+  /** Everyone still in the running for the role. A decided application (hired
+   *  or rejected) is not read again: nobody is choosing between them. */
+  applicantsToScore(client, vacancyId) {
+    return client
+      .query(
+        `SELECT * FROM job_applicant
+          WHERE vacancy_id = $1 AND status NOT IN ('HIRED', 'REJECTED')
+          ORDER BY applied_at NULLS LAST, applicant_id`,
+        [vacancyId],
+      )
+      .then((r) => r.rows);
   },
 
   /* ── Interview scorecard ── */

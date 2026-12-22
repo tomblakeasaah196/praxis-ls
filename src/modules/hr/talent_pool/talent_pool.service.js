@@ -10,7 +10,7 @@ const { emitEvent, audit } = require("../../../shared/events/emit");
 const ref = (id) => "talent_pool:" + id;
 
 module.exports = {
-  __entityMeta: { entity: "talent_pool", table: "talent_pool", pk: "talent_pool_id", activeColumn: null },
+  __entityMeta: { entity: "talent_pool", table: "talent_pool", pk: "talent_pool_id", activeColumn: "is_active" },
 
   list: (client, q) => repo.list(client, q),
   get: (client, id) => repo.findById(client, id),
@@ -34,7 +34,11 @@ module.exports = {
   async archive(client, { id, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
-    await client.query("INSERT INTO soft_delete (entity_ref, payload_json, deleted_by) VALUES ($1,$2,$3)", [ref(id), before, actor.user_id || null]);
+    await repo.update(client, id, { is_active: false });
+    await client.query(
+      "INSERT INTO soft_delete (entity_ref, payload_json, deleted_by) SELECT $1,$2,(SELECT user_id FROM app_user WHERE user_id = $3)",
+      [ref(id), before, actor.user_id || null],
+    );
     await emitEvent(client, { eventTypeKey: events.ARCHIVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.ARCHIVED, moduleKey: events.MODULE, entityRef: ref(id), before });
     return { archived: true, talent_pool_id: id };

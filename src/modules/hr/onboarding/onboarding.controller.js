@@ -46,6 +46,18 @@ module.exports = {
     res.json({ data: row });
   }),
 
+  cancel: asyncHandler(async (req, res) => {
+    const row = await db(req)((c) => service.cancel(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Onboarding checklist not found", 404);
+    res.json({ data: row });
+  }),
+
+  remove: asyncHandler(async (req, res) => {
+    const row = await db(req)((c) => service.remove(c, { id: req.params.id, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Onboarding checklist not found", 404);
+    res.json({ data: row });
+  }),
+
   outstanding: asyncHandler(async (req, res) =>
     res.json({ data: await db(req)((c) => service.outstanding(c, req.query)) })),
 
