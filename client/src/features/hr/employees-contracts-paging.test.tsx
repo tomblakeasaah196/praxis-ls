@@ -97,7 +97,7 @@ describe("the staff list", () => {
     await screen.findAllByText("Ada Mbarga");
     const url = askedFor(/^\/employees\?.*limit=25/)[0];
     expect(url).toMatch(/offset=0/);
-    expect(screen.getByText(/1–25 of 88|1-25 of 88/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 88/)).toBeInTheDocument();
   });
 
   it("searches on the server, and starts again from the first page", async () => {
@@ -197,7 +197,7 @@ describe("the contract list", () => {
     const url = askedFor(/^\/contracts\?/)[0];
     expect(url).toMatch(/limit=25/);
     expect(url).toMatch(/offset=0/);
-    expect(screen.getByText(/1–25 of 40|1-25 of 40/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 40/)).toBeInTheDocument();
   });
 
   it("shows a renewal as one row, with the term it replaced behind it", async () => {

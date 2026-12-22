@@ -91,7 +91,7 @@ describe("Deductions", () => {
     const url = askedFor(/\/payroll\/advances\?/)[0];
     expect(url).toMatch(/limit=25/);
     expect(url).toMatch(/offset=0/);
-    expect(screen.getByText(/1–25 of 61|1-25 of 61/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 61/)).toBeInTheDocument();
   });
 
   it("takes the held-back warning from the summary, not from the page in view", async () => {
@@ -190,7 +190,7 @@ describe("Trainings", () => {
 
     await screen.findAllByText("Forklift safety");
     expect(askedFor(/\/trainings\?/)[0]).toMatch(/limit=25/);
-    expect(screen.getByText(/1–25 of 80|1-25 of 80/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 80/)).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Search sessions"), "fork");
     await vi.waitFor(() => expect(askedFor(/\/trainings\?.*q=fork/).length).toBeGreaterThan(0));
@@ -258,7 +258,7 @@ describe("the talent pool", () => {
 
     await screen.findAllByText("Paul K.");
     expect(askedFor(/\/vacancies\/talent-pool\?/)[0]).toMatch(/limit=25/);
-    expect(screen.getByText(/1–25 of 210|1-25 of 210/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 210/)).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Search past applicants"), "customs");
     await vi.waitFor(() => expect(askedFor(/\/vacancies\/talent-pool\?.*q=customs/).length).toBeGreaterThan(0));

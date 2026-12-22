@@ -178,7 +178,7 @@ describe("CandidatesList", () => {
     paged.mockImplementation(serve(many));
     renderList();
     await screen.findAllByText(/Marie Nguema/);
-    expect(screen.getByText(/1\u201325 of 60|1-25 of 60/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 60/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Next/ }));
     await vi.waitFor(() => expect(asked().some((u) => /offset=25/.test(u))).toBe(true));
     await userEvent.type(screen.getByLabelText("Search candidates"), "9");

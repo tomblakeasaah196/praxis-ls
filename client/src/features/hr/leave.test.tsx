@@ -159,7 +159,7 @@ describe("the leave queue", () => {
     renderScreen(<LeavePage />, {});
 
     await rowFor("Ada Mbarga");
-    expect(screen.getByText(/1\u201325 of 60|1-25 of 60/)).toBeInTheDocument();
+    expect(screen.getByText(/1 to 25 of 60/)).toBeInTheDocument();
   });
 
   it("drops the pending filter when All is chosen", async () => {
