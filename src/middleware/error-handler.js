@@ -10,6 +10,7 @@ const { ZodError } = require("zod");
 const { logger } = require("../config/logger");
 const { AppError } = require("../utils/errors");
 const { report } = require("../shared/observability/error-reporter");
+const constraintMessages = require("../shared/errors/constraint-messages");
 // A typed search keeps its words out of every report, as out of the access log.
 const { loggableUrl } = require("./access-log");
 
@@ -24,7 +25,9 @@ const PG = {
   23505: [409, "CONFLICT", "A record with these values already exists"],
   23503: [409, "REFERENCE_INVALID", "Referenced record not found"],
   23502: [400, "MISSING_VALUE", "A required value was missing"],
-  23514: [400, "INVALID_VALUE", "A value violates a domain constraint"],
+  // The sentence comes from shared/errors/constraint-messages.js, which knows
+  // which rule was refused; this one is only its fallback.
+  23514: [400, "INVALID_VALUE", "One of the values on this form is not accepted. Check them and try again."],
   22001: [400, "VALUE_TOO_LONG", "One of the values you entered is too long"],
   22003: [400, "VALUE_OUT_OF_RANGE", "One of the values you entered is out of range"],
   "22P02": [400, "INVALID_VALUE", "One of the values is in the wrong format"],
@@ -220,7 +223,11 @@ function errorHandler(err, req, res, _next) {
     // usually carries none, which is why the fix for those is to not generate
     // them rather than to report them better.
     const body = { error: { code, message }, request_id };
-    if (err.column) body.error.fields = { [err.column]: [message] };
+    if (String(err.code) === "23514") {
+      const said = constraintMessages.explain(err);
+      body.error.message = said.message;
+      if (said.fields) body.error.fields = said.fields;
+    } else if (err.column) body.error.fields = { [err.column]: [message] };
     return res.status(status).json(body);
   }
 
