@@ -245,6 +245,20 @@ describe("where a value comes from", () => {
     expect(values.residence.text).toBe("Deido, Douala");
   });
 
+  it("prints the country in words, in the contract's language (PEO-42)", () => {
+    const office = { address_type: "REGISTERED", is_active: true, line1: "Bali", city: "Douala", region: "Littoral", country_code: "CM" };
+    const entity = { ...ctxOf({}).entity, address: "Bali, Douala, Littoral, CM", registered_office: office };
+    const printed = (lang) => fields.resolve(ctxOf(rowOf("EMPLOYMENT", lang), { entity }), lang).company_address.text;
+    expect(printed("en")).toBe("Bali, Douala, Littoral, Cameroon");
+    expect(printed("fr")).toBe("Bali, Douala, Littoral, Cameroun");
+  });
+
+  it("numbers an identity document the way each language does (PEO-42)", () => {
+    const printed = (lang) => fields.resolve(ctxOf(rowOf("EMPLOYMENT", lang)), lang).id_number.text;
+    expect(printed("en")).toBe(`National ID card No.${NBSP}101417328`);
+    expect(printed("fr")).toBe(`CNI n°${NBSP}101417328`);
+  });
+
   it("masks a bank account down to its last digits", () => {
     const row = rowOf("EMPLOYMENT", "en");
     const ctx = ctxOf(row, { employee: { ...ctxOf(row).employee, bank_block: { account_number: "10005000123456789" } } });

@@ -34,6 +34,7 @@ const leaveRepo = require("../../hr/leave_allowance/leave_allowance.repo");
 const { accrueEmployee } = require("../../hr/leave_allowance/leave.accrual");
 const { OPENING_BALANCE_NOTE } = require("../../hr/leave_allowance/leave.rules");
 const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
 const { resolveActorId } = require("../../../shared/events/emit");
 
 const LICENCE_CODE = "EMP_DRIVING_LICENCE";
@@ -245,6 +246,28 @@ async function setLeaveBalance(client, { employee, annual, year, target, actor }
 }
 
 /**
+ * The balance on its own: the person is saved by the time it is posted, so a
+ * balance that fails must not read as a person who failed (PEO-21). Returns
+ * what to tell the reader, or null.
+ */
+async function leaveBalanceNote(client, args) {
+  try {
+    await setLeaveBalance(client, args);
+    return null;
+  } catch (err) {
+    logger.warn({ err, employee_id: args.employee.employee_id }, "[employees] import: leave balance not loaded");
+    return `Saved, but the leave balance was not loaded: ${err.message}`;
+  }
+}
+
+/** Why a row the plan held back was not loaded, for the result to say by name. */
+function notLoadedReason(r) {
+  if (r.action === "review") return ["Nobody was picked for this row", r.warnings[0]].filter(Boolean).join(". ");
+  if (r.action === "skip") return r.warnings[0] || "Left out during the review";
+  return r.errors[0] || r.warnings[0] || null;
+}
+
+/**
  * Load the file. Runs the plan again with the reviewer's `decisions`, then
  * writes every `create` and `update` row. Returns one result per row so the
  * screen can show exactly what landed.
@@ -259,7 +282,7 @@ async function commit(client, { buffer, departments = [], decisions = {}, slug =
 
   for (const r of p.rows) {
     if (r.action !== "create" && r.action !== "update") {
-      results.push({ row: r.row, status: r.action === "blocked" || r.action === "review" ? "not_loaded" : r.action, full_name: r.full_name, staff_no: r.staff_no, message: r.errors[0] || r.warnings[0] || null });
+      results.push({ row: r.row, status: r.action === "blocked" || r.action === "review" ? "not_loaded" : r.action, full_name: r.full_name, staff_no: r.staff_no, message: r.action === "unchanged" ? null : notLoadedReason(r) });
       continue;
     }
     try {
@@ -278,11 +301,10 @@ async function commit(client, { buffer, departments = [], decisions = {}, slug =
         if (fields.staff_no) data.staff_no = fields.staff_no;
         const row = await service.create(client, { data, slug, actor });
         createdByRow.set(r.row, row);
-        if (r.values.annual_leave_balance !== undefined) {
-          await setLeaveBalance(client, { employee: row, annual: p.annual, year: p.year, target: r.values.annual_leave_balance, actor });
-        }
+        const note = r.values.annual_leave_balance === undefined ? null
+          : await leaveBalanceNote(client, { employee: row, annual: p.annual, year: p.year, target: r.values.annual_leave_balance, actor });
         if (r.refs.reports_to && r.refs.reports_to.row) pendingManagers.push({ r, employeeId: row.employee_id });
-        results.push({ row: r.row, status: "created", employee_id: row.employee_id, staff_no: row.staff_no, full_name: row.full_name });
+        results.push({ row: r.row, status: "created", employee_id: row.employee_id, staff_no: row.staff_no, full_name: row.full_name, ...(note ? { message: note } : {}) });
       } else {
         const emp = byId.get(r.employee_id);
         const fields = changedOnly(employeeFields(r, { forCreate: false }), r);
@@ -303,12 +325,11 @@ async function commit(client, { buffer, departments = [], decisions = {}, slug =
           }
         }
         if (Object.keys(fields).length) await service.update(client, { id: emp.employee_id, patch: check(schemas.update, fields), actor });
-        if (changed.has("annual_leave_balance")) {
-          const target = r.clears.includes("annual_leave_balance") ? 0 : r.values.annual_leave_balance;
-          await setLeaveBalance(client, { employee: emp, annual: p.annual, year: p.year, target, actor });
-        }
+        const target = r.clears.includes("annual_leave_balance") ? 0 : r.values.annual_leave_balance;
+        const note = !changed.has("annual_leave_balance") ? null
+          : await leaveBalanceNote(client, { employee: emp, annual: p.annual, year: p.year, target, actor });
         if (r.refs.reports_to && r.refs.reports_to.row) pendingManagers.push({ r, employeeId: emp.employee_id });
-        results.push({ row: r.row, status: "updated", employee_id: emp.employee_id, staff_no: emp.staff_no, full_name: emp.full_name, fields: r.changes.length });
+        results.push({ row: r.row, status: "updated", employee_id: emp.employee_id, staff_no: emp.staff_no, full_name: emp.full_name, fields: r.changes.length, ...(note ? { message: note } : {}) });
       }
     } catch (err) {
       results.push({ row: r.row, status: "failed", full_name: r.full_name, staff_no: r.staff_no, message: err.message || "Could not be saved" });

@@ -21,6 +21,9 @@ const FIELD_MAP = {
     // to null across every nested object in every response; the allowance
     // endpoints redact it explicitly, via maskedKeysFor.
     "monthly_gross",
+    // What a contract agreed (PEO-07): the same confidence as the salary on the
+    // staff record it is prefilled from, in figures and in words.
+    "gross_salary", "gross_salary_words",
   ],
   /*
    * 12763's civil-identity block. Separate from `employee.salary` because they

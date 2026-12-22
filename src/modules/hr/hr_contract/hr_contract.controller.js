@@ -8,6 +8,7 @@ const repo = require("./hr_contract.repo");
 const drafter = require("./hr_contract.draft");
 const engine = require("./hr_contract.engine");
 const signing = require("./hr_contract.sign");
+const pay = require("./hr_contract.pay");
 const { KIND_KEYS } = require("./library");
 const signatureRepo = require("../../vault/document_signature/document_signature.repo");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
@@ -45,13 +46,32 @@ async function renderPreview(c, req, { id, loaded }) {
   return out.html;
 }
 
+/** An answer as this reader may see it: without the pay when their role does not see salaries (PEO-07). */
+const shown = async (req, data) => ((await pay.payHidden(req)) ? pay.hidePay(data) : data);
+
 module.exports = {
   ...base,
+  get: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data: await shown(req, row) });
+  }),
+  create: asyncHandler(async (req, res) =>
+    res.status(201).json({ data: await shown(req, await req.tenantDb((c) => service.create(c, { data: req.body, actor: actorOf(req) }))) })),
+  update: asyncHandler(async (req, res) => {
+    const patch = (await pay.payHidden(req)) ? pay.keepHiddenPay(req.body) : req.body;
+    const row = await req.tenantDb((c) => service.update(c, { id: req.params.id, patch, actor: actorOf(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data: await shown(req, row) });
+  }),
   // `limit` asks for a page of engagements and their count (X-Total-Count);
   // without it the answer is every contract row, as it always was.
   list: asyncHandler((req, res) => sendListOrPage(req, res, {
-    whole: () => req.tenantDb((c) => service.list(c, req.query)),
-    page: () => req.tenantDb((c) => service.listPage(c, req.query)),
+    whole: async () => shown(req, await req.tenantDb((c) => service.list(c, req.query))),
+    page: async () => {
+      const p = await req.tenantDb((c) => service.listPage(c, req.query));
+      return { ...p, rows: await shown(req, p.rows) };
+    },
   })),
   mine: asyncHandler(async (req, res) => {
     const eid = req.user.employee_id;
@@ -60,8 +80,8 @@ module.exports = {
     // A draft is the employer's working copy, not something the person has
     // been given: My HR lists what was issued to them.
     const list = Array.isArray(rows) ? rows : (rows && rows.data) || [];
-    const shown = list.filter((r) => r.status !== "DRAFT");
-    return res.json({ data: Array.isArray(rows) ? shown : { ...rows, data: shown } });
+    const given = list.filter((r) => r.status !== "DRAFT");
+    return res.json({ data: Array.isArray(rows) ? given : { ...rows, data: given } });
   }),
 
   /**
@@ -103,7 +123,13 @@ module.exports = {
     res.status(201).json({ data });
   }),
 
-  /** The Company signs (AGREED), with the signatory's own marks and the seal. */
+  /** What the "Send for Signature" question shows before anything is sent (PEO-13, 27, 39). */
+  sendOptions: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => require("./hr_contract.send").sendOptions(c, req.params.id));
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data });
+  }),
+
   /**
    * Email the person a link to sign (EMP-04). In one transaction, like the
    * signature request's own dispatch: if the email cannot be sent, nothing is
@@ -116,8 +142,9 @@ module.exports = {
       await c.query("BEGIN");
       try {
         const out = await sending.sendToSign(c, {
-          id: req.params.id, actor: actorOf(req), message: req.body.message || null,
+          id: req.params.id, actor: actorOf(req), email: req.body.email || null, message: req.body.message || null,
           sendEmail: dispatcher(req, c), language: (req.body && req.body.lang) || "fr",
+          origin: origin(req), env: req.env || "live",
         });
         await c.query("COMMIT");
         return out;
@@ -130,6 +157,7 @@ module.exports = {
     res.status(201).json({ data });
   }),
 
+  /** The Company signs (AGREED), with the signatory's own marks and the seal. */
   signForCompany: asyncHandler(async (req, res) => {
     const proof = await signingProof.fromRequest(req);
     const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
@@ -138,7 +166,7 @@ module.exports = {
       ip: req.ip || null, userAgent: req.get("user-agent") || null,
     }));
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.status(201).json({ data });
+    res.status(201).json({ data: { ...data, contract: await shown(req, data.contract) } });
   }),
 
   /**
@@ -147,9 +175,10 @@ module.exports = {
    * the standard, and the review.
    */
   workspace: asyncHandler(async (req, res) => {
+    const hidden = await pay.payHidden(req);
     const data = await req.tenantDb((c) => engine.workspace(c, req.params.id));
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.json({ data });
+    res.json({ data: hidden ? pay.hideWorkspace(data) : { ...data, pay_hidden: false } });
   }),
 
   /**
@@ -161,6 +190,7 @@ module.exports = {
    * and the editor shows both at once.
    */
   preview: asyncHandler(async (req, res) => {
+    await pay.assertSeesPay(req);
     const data = await req.tenantDb(async (c) => {
       const row = await repo.findById(c, req.params.id);
       if (!row) return null;
@@ -350,10 +380,11 @@ module.exports = {
            but the editor must still open. */
         logger.warn({ err, id }, "[hr_contract] signature list failed — panel left empty");
       }
-      return { chain: await repo.chain(c, id), signatures };
+      return { chain: await repo.chain(c, id), signatures, salary_behind: await repo.salaryBehind(c, id) };
     });
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.json({ data });
+    const hidden = await pay.payHidden(req);
+    res.json({ data: hidden ? { ...data, chain: pay.hidePay(data.chain), salary_behind: null } : data });
   }),
 
   /**
@@ -369,7 +400,8 @@ module.exports = {
         actor: actorOf(req),
       }));
     if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.status(201).json({ data: row });
+    // The renewal that was already open is not a new record (PEO-10).
+    res.status(row.already_renewed ? 200 : 201).json({ data: await shown(req, row) });
   }),
 
   /** What lapses soon — the query nothing could answer before 0700. */
@@ -378,6 +410,8 @@ module.exports = {
     const data = await req.tenantDb(async (c) => ({
       expiring: await repo.lapsingWithin(c, { days, kind: "expiry" }),
       probation: await repo.lapsingWithin(c, { days, kind: "probation" }),
+      // Gone by, and still signed: on the list until HR renews or ends them (PEO-15).
+      past_end: await repo.pastEnd(c),
     }));
     res.json({ data });
   }),
@@ -385,6 +419,6 @@ module.exports = {
   setStatus: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actorOf(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.json({ data: row });
+    res.json({ data: await shown(req, row) });
   }),
 };

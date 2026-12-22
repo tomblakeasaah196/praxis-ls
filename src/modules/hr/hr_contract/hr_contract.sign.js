@@ -208,6 +208,9 @@ async function signAsPerson(client, { id, actor = {}, marks = null, proof = null
   const s = await state(client, id);
   if (s.person) throw new AppError("ALREADY_SIGNED", "This contract already carries your signature.", 409);
   const signature = await sign(client, { id, reason: PERSON, actor, marks, proof, markImageB64, receipt: true, ip, userAgent });
+  // The emailed link has nothing left to ask for: without this the reminders
+  // kept coming and the link still took a second signature (PEO-12).
+  await require("./hr_contract.send").voidOpenRequests(client, id, { reason: "Signed in My HR.", actor });
   const contract = await completeIfBoth(client, id, actor);
   return { signature: present(signature), contract };
 }

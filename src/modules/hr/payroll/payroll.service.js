@@ -627,8 +627,12 @@ async function isolated(client, fn) {
  */
 async function rates(client) {
   const jurisdiction = await repo.payrollJurisdiction(client);
-  if (!jurisdiction) return { jurisdiction: null, codes: [] };
-  return { jurisdiction, codes: await repo.payrollCodes(client, jurisdiction.jurisdiction_id) };
+  if (!jurisdiction) return { jurisdiction: null, codes: [], own_injury_rates: [] };
+  return {
+    jurisdiction,
+    codes: await repo.payrollCodes(client, jurisdiction.jurisdiction_id),
+    own_injury_rates: await repo.ownInjuryRates(client),
+  };
 }
 
 // ── G18: effective-dated rate configuration ─────────────────────────────────

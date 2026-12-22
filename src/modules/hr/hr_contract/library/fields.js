@@ -199,7 +199,25 @@ function idDocument(e, lang) {
   if (!e.id_document_number) return null;
   const t = ID_TYPES[String(e.id_document_type || "").trim().toUpperCase().replace(/\s+/g, "_")];
   const label = t ? t[lang === "fr" ? "fr" : "en"] : (e.id_document_type || (lang === "fr" ? "Pièce d'identité" : "Identity document"));
-  return `${label} n°${NBSP}${e.id_document_number}`;
+  return `${label} ${lang === "fr" ? "n°" : "No."}${NBSP}${e.id_document_number}`;
+}
+
+/** `CM` in the contract's own language: Cameroon, Cameroun. Null for what is not a country code. */
+function countryName(code, lang) {
+  const c = String(code || "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return null;
+  try {
+    return new Intl.DisplayNames([lang === "fr" ? "fr" : "en"], { type: "region" }).of(c) || null;
+  } catch {
+    /* @silent:expected: a code Intl does not know is printed as it is stored. */
+    return null;
+  }
+}
+
+/** The registered office on one line, its country in words; the plain line when there is no address row. */
+function registeredOffice(entity, lang) {
+  const { addressLine } = require("../../../master/entity-letterhead.service");
+  return addressLine(entity.registered_office, { countryName, language: lang }) || entity.address;
 }
 
 /** The last four characters of an account: a contract travels by email. */
@@ -254,7 +272,7 @@ const FIELDS = [
   { key: "company_legal_form", group: "company", type: "text", label: L("Legal Form", "Forme juridique"), from: (c) => c.entity.legal_form },
   { key: "company_rccm", group: "company", type: "text", label: L("Trade Register (RCCM)", "RCCM"), from: (c) => c.entity.rccm },
   { key: "company_niu", group: "company", type: "text", label: L("Taxpayer Number (NIU)", "NIU"), from: (c) => c.entity.niu },
-  { key: "company_address", group: "company", type: "text", label: L("Registered Office", "Siège social"), from: (c) => c.entity.address },
+  { key: "company_address", group: "company", type: "text", label: L("Registered Office", "Siège social"), from: (c, lang) => registeredOffice(c.entity, lang) },
   { key: "company_cnps", group: "company", type: "text", label: L("Employer CNPS Number", "N° employeur CNPS"), from: (c) => c.entity.cnps },
   { key: "representative_name", group: "company", type: "text", label: L("Signing For the Company", "Signataire pour la société"), from: (c) => c.representative && c.representative.full_name },
   { key: "representative_title", group: "company", type: "text", label: L("Signatory's Title", "Qualité du signataire"), from: (c) => c.representative && c.representative.title, fallback: (lang) => (lang === "fr" ? "Représentant légal" : "Legal Representative") },
