@@ -76,5 +76,13 @@ module.exports = {
       confirm: true,
       describe: "Close an onboarding checklist once its mandatory items are done.",
     },
+    {
+      key: "cancel_onboarding_checklist",
+      service: (c, p, actor) => service.cancel(c, { id: p.onboarding_checklist_id, reason: p.reason, actor }),
+      schema: validator.schemas.aiCancel,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Call off an open onboarding checklist, for instance when a new hire does not turn up.",
+    },
   ],
 };

@@ -21,12 +21,38 @@ const SOP_FIELDS = [
 
 const ref = (id) => "sop_document:" + id;
 
+/** What the PDF prints. Changing any of these makes the filed copy old. */
+const PRINTED = ["title", "category", "body_md", "summary", "scope", "department", "owner_role", "effective_on"];
+const same = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ?? "");
+const printedChange = (before, patch) => PRINTED.some((k) => patch[k] !== undefined && same(patch[k]) !== same(before[k]));
+
+/** The row as a screen reads it, with whether the filed PDF still matches. */
+const withPdfState = (row) => row && ({
+  ...row,
+  pdf_is_stale: Boolean(row.pdf_vault_id && row.text_changed_at && row.pdf_rendered_at
+    && new Date(row.text_changed_at).getTime() > new Date(row.pdf_rendered_at).getTime()),
+});
+
+/** Might a person have put words in this text? A draft known to be untouched
+ *  since it was made may be replaced by another. Anything else is asked about
+ *  first, and that includes every text from before `text_changed_at` existed. */
+function maybeWrittenByHand(row) {
+  if (!String(row.body_md || "").trim()) return false;
+  if (!row.ai_drafted_at || !row.text_changed_at) return true;
+  return new Date(row.text_changed_at).getTime() > new Date(row.ai_drafted_at).getTime();
+}
+
 module.exports = {
   __entityMeta: { entity: "sop_onboarding", table: "sop_document", pk: "sop_document_id", activeColumn: "is_active" },
 
-  list: (client, q) => repo.list(client, q),
+  async list(client, q) {
+    const rows = await repo.list(client, q);
+    // In place: the array carries its count on hidden properties.
+    rows.forEach((r, i) => { rows[i] = withPdfState(r); });
+    return rows;
+  },
   summary: (client) => repo.summary(client),
-  get: (client, id) => repo.findById(client, id),
+  get: async (client, id) => withPdfState(await repo.findById(client, id)),
 
   async create(client, { data, actor = {} }) {
     const row = await repo.insert(client, { ...data, version_no: data.version_no || 1, is_active: data.is_active ?? true });
@@ -38,10 +64,10 @@ module.exports = {
   async update(client, { id, patch, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
-    const row = await repo.update(client, id, patch);
+    const row = await repo.update(client, id, printedChange(before, patch) ? { ...patch, text_changed_at: new Date().toISOString() } : patch);
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-    return row;
+    return withPdfState(row);
   },
 
   /** Supersede a SOP: deactivate the current version, issue version n+1. */
@@ -89,12 +115,30 @@ module.exports = {
    * a clause a model invented is one the company never agreed and the system
    * will then charge people for.
    *
-   * Never throws on the model's account: a tenant with no AI vendor still gets
-   * an editable skeleton, and `ai_generated` records which they got.
+   * A tenant with no AI vendor still gets an editable outline for a procedure
+   * that has no text yet, and `ai_generated` records which they got.
+   *
+   * ── WHAT A REDRAFT MAY REPLACE (HIR-04) ─────────────────────────────────────
+   *
+   * An outline never replaces a text. When Praxis AI cannot write, a procedure
+   * that already has words keeps them and the person is told so: a finished
+   * procedure was being overwritten with "To be completed: list the steps".
+   *
+   * And words somebody typed are replaced only when the caller says `replace`,
+   * which the screen sends after asking. The text in force goes to the model
+   * too, so a redraft with an empty steps box keeps the steps it had.
    */
   async draft(client, { id, input = {}, actor = {} }) {
     const before = await repo.findById(client, id);
-    if (!before) throw new AppError("NOT_FOUND", "SOP not found", 404);
+    if (!before) throw new AppError("NOT_FOUND", "Procedure not found", 404);
+    const hasText = Boolean(String(before.body_md || "").trim());
+    if (maybeWrittenByHand(before) && input.replace !== true) {
+      throw new AppError(
+        "PROCEDURE_HAS_TEXT",
+        "This procedure already has a text, and a new draft would replace it. Nothing has been changed.",
+        409,
+      );
+    }
 
     // The house rules this procedure is the written basis for, by NAME, so the
     // document states what it enforces rather than referring to an id.
@@ -113,14 +157,20 @@ module.exports = {
       purpose: input.purpose || before.summary || "",
       steps: input.steps,
       rules: rules.map((r) => r.name),
+      current: hasText ? before.body_md : "",
     };
     const drafted = await drafting.draft(client, facts);
+    if (hasText && !drafted.ai_generated) {
+      throw new AppError("DRAFT_UNAVAILABLE", "Praxis AI could not write a draft just now, so your text has been kept as it is. Try again later.", 409);
+    }
+    const now = new Date().toISOString();
 
     const row = await repo.update(client, id, {
       body_md: drafted.body_md,
       ai_generated: drafted.ai_generated,
       ai_model: drafted.ai_model,
-      ai_drafted_at: new Date().toISOString(),
+      ai_drafted_at: now,
+      text_changed_at: now,
       // The facts travel to their own columns from the INPUT, not from the
       // draft — see the header.
       title: facts.title,
@@ -132,7 +182,7 @@ module.exports = {
       summary: input.purpose !== undefined ? input.purpose : before.summary,
     });
     await audit(client, { actorUserId: actor.user_id || null, action: "sop.drafted", moduleKey: events.MODULE, entityRef: ref(id), before, after: { ai_generated: drafted.ai_generated, ai_model: drafted.ai_model } });
-    return row;
+    return withPdfState(row);
   },
 
   /**
@@ -151,11 +201,11 @@ module.exports = {
    */
   async renderPdf(client, { id, actor = {} }) {
     const before = await repo.findById(client, id);
-    if (!before) throw new AppError("NOT_FOUND", "SOP not found", 404);
+    if (!before) throw new AppError("NOT_FOUND", "Procedure not found", 404);
     if (!String(before.body_md || "").trim()) {
       throw new AppError(
         "SOP_HAS_NO_TEXT",
-        "This procedure has no text, so a PDF would print a letterhead and a signature block with nothing between them. Draft or write the body first.",
+        "This procedure has no text yet, so there is nothing to print. Write it, or have it drafted, first.",
         422,
       );
     }
@@ -170,14 +220,17 @@ module.exports = {
     });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: "sop.rendered", moduleKey: events.MODULE, entityRef: ref(id), after: { pdf_vault_id: built.doc_id } });
-    return row;
+    return withPdfState(row);
   },
 
   async archive(client, { id, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
     await repo.update(client, id, { is_active: false });
-    await client.query("INSERT INTO soft_delete (entity_ref, payload_json, deleted_by) VALUES ($1,$2,$3)", [ref(id), before, actor.user_id || null]);
+    await client.query(
+      "INSERT INTO soft_delete (entity_ref, payload_json, deleted_by) SELECT $1,$2,(SELECT user_id FROM app_user WHERE user_id = $3)",
+      [ref(id), before, actor.user_id || null],
+    );
     await emitEvent(client, { eventTypeKey: events.ARCHIVED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.ARCHIVED, moduleKey: events.MODULE, entityRef: ref(id), before });
     return { archived: true, sop_document_id: id };

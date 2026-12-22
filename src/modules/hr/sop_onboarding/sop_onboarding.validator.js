@@ -6,7 +6,7 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
 const create = z.object({
   title: z.string().min(1),
-  category: z.string().optional(),
+  category: z.string().max(120).optional().nullable(),
   vault_id: z.string().guid().optional(),
   version_no: z.number().int().positive().optional(),
   is_active: z.boolean().optional(),
@@ -32,6 +32,8 @@ const draft = z.object({
   effective_on: ymd.optional().nullable(),
   purpose: z.string().max(8000).optional(),
   steps: z.union([z.array(z.string().max(2000)), z.string().max(20000)]).optional(),
+  // The person was asked, and agreed that the draft replaces what they wrote.
+  replace: z.boolean().optional(),
 });
 
 /* ── House rules (0697) ─────────────────────────────────────────────────────
