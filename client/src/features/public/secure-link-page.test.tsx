@@ -22,6 +22,7 @@ import { screen } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
 import { SecureLinkPage } from "./secure-link-page";
+import { findSheet } from "@/test/pdf-pages";
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -59,7 +60,7 @@ beforeEach(() => vi.clearAllMocks());
 describe("what the page is willing to render", () => {
   it("shows a PDF's own pages when the SERVER says it may, and no frame", async () => {
     render(meta({ preview_kind: "pdf" }));
-    expect(await screen.findByRole("group", sheet)).toBeInTheDocument();
+    expect(await findSheet(sheet)).toBeInTheDocument();
     expect(document.querySelector("iframe")).toBeNull();
   });
 
@@ -91,7 +92,7 @@ describe("what the page is willing to render", () => {
 describe("the download is never taken away", () => {
   it("offers it alongside a preview", async () => {
     render(meta({ preview_kind: "pdf" }));
-    await screen.findByRole("group", sheet);
+    await findSheet(sheet);
     const link = screen.getByRole("button", { name: "Download" }).closest("a");
     expect(link).toHaveAttribute("href", "/api/tenant/public/secure/tok/download");
   });
@@ -113,7 +114,7 @@ describe("the download is never taken away", () => {
 describe("accessibility", () => {
   it("has no violations while previewing", async () => {
     const { container } = render(meta({ preview_kind: "pdf" }));
-    await screen.findByRole("group", sheet);
+    await findSheet(sheet);
     expect(await axe(container)).toHaveNoViolations();
   });
 

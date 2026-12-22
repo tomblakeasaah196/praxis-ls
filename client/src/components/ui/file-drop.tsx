@@ -19,6 +19,7 @@
  * put that back.
  */
 import * as React from "react";
+import { withChunkReload } from "@/lib/chunk-reload";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import type { UploadItem } from "@/lib/use-upload";
@@ -28,7 +29,7 @@ import { PdfPreview } from "@/components/ui/pdf-preview";
 import { LoadingRow } from "@/components/ui/states";
 import { acceptsOnlyImages, pasteFileFromEvent } from "@/components/ui/upload-paste";
 
-const PdfPages = React.lazy(() => import("@/components/pdf-pages"));
+const PdfPages = React.lazy(withChunkReload(() => import("@/components/pdf-pages")));
 
 /** Compact human file size for the chosen-file chip. */
 function fileSize(bytes: number): string {

@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { VaultPreviewBody } from "./vault-preview-dialog";
+import { findSheet } from "@/test/pdf-pages";
 
 vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
 
@@ -28,7 +29,7 @@ describe("VaultPreviewBody", () => {
   it("asks the preview route, and draws a converted Word file as a PDF", async () => {
     fetchMock.mockResolvedValue(answer("pdf", "%PDF-1.7", "application/pdf"));
     const { container } = render(<VaultPreviewBody docId="doc-1" title="Contract" />);
-    expect(await screen.findByRole("group", { name: "Contract, Page 1 of 1" })).toBeTruthy();
+    expect(await findSheet({ name: "Contract, Page 1 of 1" })).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/tenant/documents/doc-1/preview");
     expect(container.querySelector("iframe")).toBeNull();
   });

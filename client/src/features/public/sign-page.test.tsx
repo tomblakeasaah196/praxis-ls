@@ -11,6 +11,7 @@ import { screen } from "@testing-library/react";
 import { renderScreen } from "@/test/screen-harness";
 import { SignPage } from "./sign-page";
 import { markFromPicture, MARK_MAX_CHARS } from "./mark-picture";
+import { findSheet } from "@/test/pdf-pages";
 
 const asked: string[] = [];
 vi.mock("@/lib/api-client", async () => {
@@ -54,7 +55,7 @@ beforeEach(() => { vi.clearAllMocks(); asked.length = 0; });
 describe("what is being signed", () => {
   it("shows the document's own pages, named in the reader's language", async () => {
     render({ ...payload("fr"), as_requested: { fields: [{ key: "total", label: "Total", value: "1 000 XAF" }] } } as never);
-    expect(await screen.findByRole("group", { name: "Invoice, Page 2 sur 2" })).toBeInTheDocument();
+    expect(await findSheet({ name: "Invoice, Page 2 sur 2" })).toBeInTheDocument();
   });
 });
 

@@ -24,6 +24,7 @@ vi.mock("@/lib/pdfjs", () => ({
 }));
 
 import { FileDrop } from "./file-drop";
+import { findSheet } from "@/test/pdf-pages";
 
 const pdf = (name = "clearance.pdf") =>
   new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, {
@@ -139,7 +140,7 @@ describe("FileDrop preview", () => {
     ).toBeInTheDocument();
     // The desk every other preview shows, not the strip made larger.
     expect(
-      await screen.findByRole("group", { name: /^clearance\.pdf, Page 1 of / }),
+      await findSheet({ name: /^clearance\.pdf, Page 1 of / }),
     ).toBeInTheDocument();
   });
 });

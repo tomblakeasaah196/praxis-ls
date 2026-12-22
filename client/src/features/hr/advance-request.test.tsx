@@ -10,6 +10,7 @@ import { apiClientMock, renderScreen } from "@/test/screen-harness";
 import { AdvanceRequestQueue, MyAdvanceRequests, RequestAdvanceModal } from "./advance-request";
 import type { AdvanceRequest } from "@/lib/hr-api";
 import { ApiError } from "@/lib/api-client";
+import { findSheet } from "@/test/pdf-pages";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
@@ -239,7 +240,7 @@ describe("reading the agreement", () => {
     expect(m.downloadAdvanceAgreement).not.toHaveBeenCalled();
 
     finish(new Blob(["%PDF-1.7"], { type: "application/pdf" }));
-    expect(await screen.findByRole("group", sheet)).toBeInTheDocument();
+    expect(await findSheet(sheet)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
   });
 
@@ -284,7 +285,7 @@ describe("reading the agreement", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Agreement" }));
-    expect(await screen.findByRole("group", sheet)).toBeInTheDocument();
+    expect(await findSheet(sheet)).toBeInTheDocument();
     expect(m.advanceAgreementPages).toHaveBeenCalledWith(...asked("req-1", "en", "hr"));
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();

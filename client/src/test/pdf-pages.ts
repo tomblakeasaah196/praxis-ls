@@ -10,6 +10,8 @@
  * one that says "slow" is never answered; `links` are addresses printed on the
  * first page.
  */
+import { screen } from "@testing-library/react";
+
 type Data = { data: Uint8Array };
 
 const page = (links: string[]) => ({
@@ -48,3 +50,6 @@ export const pdfjsMock = (pages = 1, links: string[] = []) => ({
   }),
   resetPdfjsLoader: () => {},
 });
+
+/** A drawn sheet. Fetch, open, measure, draw: each step is a turn, and a busy machine takes seconds over the first. */
+export const findSheet = (sheet: { name: string | RegExp }) => screen.findByRole("group", sheet, { timeout: 5_000 });

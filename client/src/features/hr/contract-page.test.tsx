@@ -31,6 +31,7 @@ vi.mock("@/lib/hr-api", async () => {
 });
 
 import { ContractPage } from "./contract-page";
+import { findSheet } from "@/test/pdf-pages";
 
 const L = (en: string, fr = en) => ({ en, fr });
 const catalog = [
@@ -132,7 +133,7 @@ describe("ContractPage", () => {
     expect(screen.getByText("The job title is missing.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Issue Contract/ })).toBeDisabled();
     // The contract's own pages, beside the editor.
-    expect(await screen.findByRole("group", { name: "Contract Preview, Page 2 of 2" })).toBeInTheDocument();
+    expect(await findSheet({ name: "Contract Preview, Page 2 of 2" })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
     // Opening is not a change: nothing is written back until something is typed.
     await new Promise((r) => setTimeout(r, 1100));
