@@ -378,18 +378,16 @@ module.exports = {
           { fr: "Appuyez sur «Open Help Center» pour voir tout le guide.",
             en: "Press “Open Help Center” to see the whole guide.",
             do: (s) => s.click(s.page.getByRole("link", { name: /^open help center$/i }).first()) },
-          { fr: "Le «Help Center» rassemble chaque chapitre. Chacun ne montre que les écrans que vous pouvez ouvrir.",
-            en: "The Help Center holds every chapter. Each one shows only the screens you can open.",
+          { fr: "Le «Help Center» range chaque article dans un dossier, comme la barre du haut. Vous n'y voyez que les écrans que vous pouvez ouvrir.",
+            en: "The Help Center keeps every article in a folder, as the top bar does. You see only the screens you can open.",
             before: (s) => heading(s, /^help center$/i).waitFor({ state: "visible", timeout: 15000 }) },
-          { fr: "Plus bas, «Videos» rassemble les vidéos de formation. Un clic sur une ligne de leur transcription vous amène au moment exact.",
-            en: "Further down, “Videos” holds the training videos. A click on a line of their transcript takes you to that exact moment.",
+          { fr: "L'onglet «Videos» rassemble les vidéos de formation, dans les mêmes dossiers. Un clic sur une ligne de leur transcription vous amène au moment exact.",
+            en: "The “Videos” tab holds the training videos, in the same folders. A click on a line of their transcript takes you to that exact moment.",
             do: async (s) => {
-              const h = heading(s, /^videos$/i);
-              // The heading to the top of the view, so the cards under it are on screen too. The Help Center
-              // scrolls inside the shell, not the window, so scrollIntoView finds the right container.
-              await h.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "smooth" })).catch(() => null);
+              const tabs = s.page.getByRole("navigation", { name: /^help center$/i });
+              await s.click(tabs.getByRole("link", { name: /^videos$/i }));
               await s.wait(0.8);
-              await soft(s, h);
+              await soft(s, s.page.getByRole("list", { name: /^folders$/i }));
             } },
         ],
       }, {

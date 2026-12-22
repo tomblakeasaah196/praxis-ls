@@ -7,7 +7,7 @@
 | Decided | 07/12/2026, with JBS Praxis, in the planning chat (§2) |
 | Launch | First tenant live 15/12/2026. The engine (PRs 1 to 3) is what must be ready; chapters follow area by area |
 | Reads with | `doc/manual/README.md` (how to write a chapter), `doc/TRAINING_VIDEOS.md` (how to film a video), `doc/AI_KNOWLEDGE.md` (the global corpus), `doc/FRONTEND_GUIDE.md` |
-| Screens | `/help` (Help Center), `/help/videos` (the videos in folders, `?family=&module=`), `/help/videos/:slug` (player), the Help panel (every screen), platform console · Help Videos (in the same folders), `/settings/help-center` (after launch) |
+| Screens | `/help` (Help Center, its **Articles** tab: folders `?family=&module=`, an article `?chapter=`, a part of one `?id=`), `/help/videos` (its **Videos** tab, in the same folders), `/help/videos/:slug` (player), the Help panel (every screen), platform console · Help Videos (in the same folders), `/settings/help-center` (after launch) |
 
 **Read this whole file before you touch the Help Center, a chapter or a help video.** It is the
 convention every chat follows. Its decisions (§2) are not re-opened in a build chat; if a build finds
@@ -169,6 +169,18 @@ Asked on 16/12/2026 (the videos in folders, §7.5), answered by JBS Praxis:
     names**, with the access editor's forgiving match (case, accents and a small slip forgiven).
 37. **Results are one list in place of the folders**: modules first, then videos, each with its place.
 
+Asked on 22/12/2026 (the articles in folders, §5.5), answered by JBS Praxis, who opened the Help Center on
+a title over a spinner and then on one long page:
+
+38. **Two tabs, Articles and Videos, each with its own family folders.** The front page is the folders and
+    fits on one screen; no article's sections are on it. This replaces decision 20's grid of videos on
+    `/help` and the areas side by side of decision 30, and **Watch Videos** goes with them.
+39. **A topic that covers several modules is in Topics and in each of its modules.** Topics is the folder
+    after the families; the article is written once and found from every side, as a video is (decision 32).
+40. **A long article opens one part at a time**, with the part before and the part after at its foot. A short
+    one still opens whole, and every link already shared lands where it did. The left column of decision 29
+    is now the articles of the module being read.
+
 ## 3 · Where help lives in the shell
 
 | Door | Desktop (md and up) | Phone (below md) | Opens |
@@ -176,7 +188,7 @@ Asked on 16/12/2026 (the videos in folders, §7.5), answered by JBS Praxis:
 | **Help** (the one that exists) | The icon rail's **Help**, the question mark at the foot of the left rail (`icon-rail.tsx`, which renders `useQuickActions`) | The floating button's **Help** (`floating-actions.tsx`, the same `useQuickActions` list) | The Help panel, at the screen in view |
 | **Keyboard** | `?` when focus is not in a text field, as in most products; Escape closes | | The Help panel |
 | **Help panel** | A right-hand drawer built on the same Radix primitive as `praxis-drawer.tsx`; one drawer open at a time (opening Help closes Praxis AI and the other way round) | `Dialog` is already a bottom sheet at this width | See below |
-| **`/help`** | The full Help Center page | The same, one column | Search, Getting Started, chapters by area, the video library |
+| **`/help`** | The Help Center: the search, then two tabs, **Articles** and **Videos** (`/help/videos`), each in folders (§5.5, §7.5) | The same, one column | Getting Started, the families of the reader's top bar, Topics |
 | **`/help/videos/:slug?t=134`** | The player: chapters, transcript that seeks on click, the spoken line highlighted, **Copy Link at This Moment** | The same, transcript under the video | |
 | **⌘K** | A **Help** group: sections, tasks and video moments; typing `help` or `how to` first narrows to it | The same | The guide at the step, or the player at the second |
 | **Praxis AI** | A how-to question is answered from `search_help` (§10), citing sections and video moments | The same | |
@@ -314,6 +326,55 @@ chapter in French where its French file is in step, in English otherwise. A Fren
 French chapter is in step with its English, so a passage has the same key in both. ⌘K, which does not
 say who reads in which language, searches both guides and carries each result's French title.
 Video cues are in both languages from the start (decision 6).
+
+### 5.5 Folders and parts
+
+Built 22/12/2026 (decisions 38 to 40). Until then `/help` printed every chapter with all its sections, 148
+links one under another, and a chapter was one page: My Workspace was 29 sections and 20,000 words, and
+opening it fetched its 45 pictures.
+
+**The folders** are the videos' (§7.5): Getting Started, each family of the reader's own top bar, its
+modules, then **Topics**. A chapter says where it belongs in its front matter, and nothing else is set:
+
+| Front matter | Where it is |
+|---|---|
+| `area: hr` | It explains one module, and sits in it |
+| `areas: hr, master` | A **topic**: in Topics, and in the folder of each module it covers. Two modules or more, or it is that module's chapter |
+| `order: 0` | Getting Started, before the families |
+
+- **A part about another module's screen is listed in that module too.** Costing Requests is a section of the
+  Sales chapter and a tab of Costing, so someone in Operations, who cannot open Sales, finds it under Costing.
+  The section's `screen=` decides; nobody files it.
+- **A module's chapters read in the order of its tabs**, by the first tab each one explains, the same in
+  French. One named after the module alone (`People & HR`) is its **Overview** and comes first; the others drop
+  the module's name (`People & HR · Your People` reads **Your People** in its folder).
+- **A module with one long chapter opens on that chapter's parts**, and a family with one module opens on the
+  module: a page offering a single choice is a press for nothing.
+- A folder with nothing in it for the reader is not drawn (decision 34), and a module they cannot open is never
+  a folder (rule seven). `client/src/features/help/article-filing.test.ts` files the REAL guide for three real
+  roles in both languages and fails if a part they can open is in no folder of theirs.
+
+**The parts.** A chapter of 1,000 words or fewer opens whole (`packages/shared/guide/length.js`, counted on the
+English, so it opens the same way in French). A longer one opens one `##` section at a time:
+
+| Address | Opens |
+|---|---|
+| `/help?chapter=<slug>` | The chapter whole when it is short; else the list of its parts, then its introduction |
+| `/help?id=<section>` | That part |
+| `/help?id=<task>&step=4` | The part that holds the task, at the reader's own step 4 |
+
+In a list of more than twelve, the parts about a screen's tabs (`screen=/workspace/my-hr?tab=leave`) sit under
+the part about the screen, so My Workspace reads as its fifteen screens. Beside a part: the module's articles
+on the left; its tasks (**On This Page**) and the video moments its own text links to on the right. The moments
+merely spoken on the same screen are not offered there: for eighteen parts of the guide they were about
+something else.
+
+**It never opens on a spinner.** The title, the search and the tabs are drawn at once, at their full width, with
+the folders' places under them. The contents and the chapters read are kept for the visit and checked behind
+the page (`use-help.ts`), and go when the person signs out, since the next one may open less; what a person
+types is not kept at all (§8.5). And the API reads and indexes the guide before it
+listens (`help.service.js` `warm`): both languages take a second or more of its one thread, which used to be
+spent on the first person to open Help after each release, with everyone else's requests waiting behind them.
 
 ## 6 · Pictures
 
@@ -492,8 +553,9 @@ app's top bar: **Getting Started**, then each family (Monitor, Configure, Empowe
 Transact), then its modules (Control Tower, Support & Feedback, ...), then the videos.
 
 - **A video's modules come from the chapters that link to it** (`packages/shared/guide/folders.js`,
-  `videoModules`): every `video:<slug>@mm:ss` in a chapter files the video under that chapter's `area:`.
-  A chapter with no area (Getting Started) files it under Getting Started. A video several chapters link
+  `videoModules`): every `video:<slug>@mm:ss` in a chapter files the video under that chapter's `area:`, and
+  one in a topic under each of its `areas:` (§5.5). A chapter with neither (Getting Started) files it under
+  Getting Started. A video several chapters link
   is in each of their modules (decision 32). A video no chapter links yet falls back to the area most of
   its lines are filmed on, never to every area it passes: Praxis AI part 1 is filmed on Finance and is a
   Praxis AI video because `praxis-ai.md` links it. So a new video lands in its folder when its chapter
@@ -506,9 +568,9 @@ Transact), then its modules (Control Tower, Support & Feedback, ...), then the v
   console places each area with the same vote over the whole catalogue (`familyOfArea`,
   `catalogueAccess`), as a CEO's ribbon would, and `client/src/features/help/video-folders.test.tsx`
   holds the two to the same answer for three real roles.
-- **The app**: `/help` shows the folders under **Videos** with **Search Videos**; a folder opens
-  `/help/videos?family=<key>&module=<key>` (Getting Started opens straight onto its videos), with a trail
-  back. **The console**: Help Videos shows every family and module, an empty one marked No Videos Yet,
+- **The app**: the Help Center's **Videos** tab, `/help/videos`, with **Search Videos**; a folder opens
+  `/help/videos?family=<key>&module=<key>` (Getting Started, and a family with one module, open straight onto
+  the videos), with a trail back. Each folder names what is inside it. **The console**: Help Videos shows every family and module, an empty one marked No Videos Yet,
   then a module's table of files (upload, publish, preview, remove as before), and a Not In This Release
   folder when files of a slug the release no longer ships are stored.
 - **Search Videos** (`client/src/lib/fuzzy-match.ts`, one copy in `packages/shared/text/fuzzy-match.js`;
@@ -600,7 +662,7 @@ The guide and the manifests are files: parsed once at boot, kept in memory with 
 
 | Method and path | Who | Does | PR |
 |---|---|---|---|
-| `GET /api/tenant/help` | signed in | Contents cut to the reader: chapters, sections, the video library, whether Ask and the meaning search are on | 1 (videos: 2) |
+| `GET /api/tenant/help` | signed in | Contents cut to the reader: chapters (where each is filed and whether it opens whole, §5.5), sections, whether Ask and the meaning search are on | 1 (folders: 22/12/2026) |
 | `GET /api/tenant/help/chapters/:slug?lang=` | signed in | One chapter, cut to the reader, with at most six moments spoken on its screens (line in `lang`); 404 when nothing is theirs | 1 (moments: 3) |
 | `GET /api/tenant/help/for-screen?route=&lang=` | signed in | The panel's For This Screen: sections and moments for a route, each moment's line in `lang` | 1 (moments: 3) |
 | `GET /api/tenant/help/images/:chapter/:file` | signed in | A picture, only if a kept part shows it on that device | 1 |
@@ -696,7 +758,8 @@ checks again before merging.
   `shots.json`.
 - **The gate**, `scripts/check-guide.js`, `npm run check:guide` from the root, in `scripts/ci-local.js`
   and the CI workflow:
-  1. every chapter parses; slugs unique; attributes known;
+  1. every chapter parses; slugs unique; attributes known; its `area`, or each of a topic's `areas`, an
+     `areas.ts` key;
   2. every `screen=` and every link to a route is in the screen registry (with its tab, if `?tab=`);
   3. every `#slug` link names a section or task;
   4. every `needs` names a real `MOD-xx` and action;
@@ -1166,6 +1229,16 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
   Videos on both sides, with the access editor's forgiving match moved to `@praxis/shared`. Getting
   Started's Help Center section names the folders and the search; `gs-help` retaken (it counts every file
   of `client/src/features/help`, though it shows the panel).
+- 22/12/2026 · JBS Praxis with the help-articles-folders chat · Decisions 38 to 40: the articles in the same
+  folders as the videos, under two tabs; **Topics** for the articles that cover several modules, the first of
+  them Updating Rates for a New Finance Law (`areas: hr, master` in place of `order: 90`, which had put it
+  beside Getting Started); a long article one part at a time (§5.5). Asked because the page opened on a title
+  over a spinner: the guide is now read before the API listens and kept in the browser for the visit. The top
+  bar keeps an area lit on the pages inside it (Help Center on its Videos, Smart Comms on its Mail), and
+  signing out forgets what that person's pages had loaded, on every screen. Pictures
+  retaken with it: `gs-help`, `gs-find-your-way`, `ws-monitor`, `md-configure`, `hr-empower`, and
+  `gs-help-center` is new. The scene of First Steps is brought in step for its next filming; until then the
+  film on LIVE still says the videos are "further down" on the page (07:56).
 
 ## 16 · Why the guide is a gate
 

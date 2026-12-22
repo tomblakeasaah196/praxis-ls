@@ -271,18 +271,24 @@ Help stays open while you work on a computer. Press `Esc` or **Close Help** to c
 
 ### The Help Center {#gs-help-center}
 
-The [Help Center](/help) holds every chapter: this one first, then a guide for each area. Each one shows
-only the screens you can open, and its steps are numbered for you.
+The [Help Center](/help) has two tabs: **Articles**, which is this guide, and **Videos**, the training videos.
+Both keep them in the same folders: **Getting Started** first, then each family of the top bar (Monitor,
+Configure and the others), then its modules. You see only the folders of the modules you can open, and the
+steps you read are numbered for you.
+
+![The Help Center's folders](shot:gs-help-center)
 
 1. Open [Help Center](/help), or press **Open Help Center** in Help.
-2. Type in **Search Help**, or press a chapter or one of its sections. **Ask** works here too.
-3. Press **Watch Videos**, at the top beside **Report a Problem**, to open every training video at once.
-   Under **Videos**, lower down, the training videos sit in folders, as the top bar does: **Getting Started** first, then
-   each family (Monitor, Configure and the others), then its modules. Press a folder to open it. A video that
-   explains several modules is in each of them, and you see only the folders of the modules you can open.
-4. To find a video without opening folders, type in **Search Videos**: a module, a video's title or the name
-   of one of its chapters, in English or in French. A small typing slip is forgiven. Modules come first, then
-   videos, each with the folder it is in. Press `Esc` to clear the search.
+2. Press a folder. Each one names what is inside it. **Topics**, the last one, holds the articles that cover
+   several modules. They are also listed in the folder of each of those modules.
+3. Press the article you want. A long one opens one part at a time: press **Next** or **Previous** at the end
+   to turn to another part. On a computer, the parts are also listed on the left.
+4. To go back, press a folder's name in the line above the title.
+5. To find something without opening folders, type in **Search Help**. **Ask** works here too.
+6. Press **Videos** for the training videos. A video that explains several modules is in each of their folders.
+7. To find a video, type in **Search Videos**: a module, a video's title or the name of one of its chapters, in
+   English or in French. A small typing slip is forgiven. Modules come first, then videos, each with the folder
+   it is in. Press `Esc` to clear the search.
 
 A video you opened shows **Watched** on its card, and one you played to the end shows **Finished**. Your
 company can see who watched its training videos, and for how long: the ⓘ beside a video's title says so.
@@ -453,6 +459,19 @@ marks:
   1: label "Password" | Your password
   2: button "Unlock" | Back to where you were
   3: button "Not you? Switch account" | Someone else signs in
+```
+
+```shot gs-help-center
+open: /help
+as: serge
+do:
+  - wait: list "Folders"
+crop: viewport
+marks:
+  1: searchbox "Search Help" | Search the whole guide
+  2: link "Videos" | The training videos, in the same folders
+  3: ul[aria-label="Folders"] a:has-text("Getting Started") | The first things to read
+  4: ul[aria-label="Folders"] a:has-text("Monitor") | A family of the top bar
 ```
 
 ```shot gs-help

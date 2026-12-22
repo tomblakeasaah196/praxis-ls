@@ -29,12 +29,12 @@ import { useResource } from "@/lib/use-resource";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
 import { AccessLink } from "@/components/ui/access-link";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useCanUseModule } from "@/lib/route-access";
+import { FolderTrail } from "./folder-browser";
 import { useWatchRecord } from "./use-watch-record";
 import { VideoViewersDialog } from "./video-viewers";
 import {
@@ -65,7 +65,8 @@ export function VideoPlayerPage() {
         <LoadingRow label={tr("Loading the video")} />
       ) : missing ? (
         <>
-          <PageHeader eyebrow={<HubCrumb area={tr("Help")} to="/help" />} title={tr("Videos")} />
+          <BackToVideos />
+          <PageHeader title={tr("Videos")} />
           <EmptyState
             title={tr("This video is not available")}
             action={
@@ -83,6 +84,17 @@ export function VideoPlayerPage() {
     </PageContainer>
   );
 }
+
+/** Help Center › Videos: the tab a video is opened from, one press away. */
+const BackToVideos = () => (
+  <FolderTrail
+    steps={[
+      { label: tr("Help Center"), to: "/help" },
+      { label: tr("Videos"), to: "/help/videos" },
+    ]}
+    className="mb-3"
+  />
+);
 
 function Player({ video }: { video: PlayerVideo }) {
   const lang = langOf();
@@ -159,8 +171,8 @@ function Player({ video }: { video: PlayerVideo }) {
   const series = seriesLine(video, lang);
   return (
     <>
+      <BackToVideos />
       <PageHeader
-        eyebrow={<HubCrumb area={tr("Help")} to="/help" />}
         title={video.title[lang]}
         description={tr("Your company can see who watched its training videos, and for how long.")}
         action={

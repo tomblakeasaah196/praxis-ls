@@ -1,21 +1,25 @@
 /**
- * Where a reader is in a chapter, for the desktop's On This Page rail
+ * Where a reader is on a page of the guide, for the desktop's On This Page rail
  * (chapter-rails.tsx, doc/HELP_CENTER.md decision 29).
  */
 import * as React from "react";
-import type { HelpChapter } from "./help-api";
+import type { HelpBlock, HelpSection } from "./help-api";
 
-/** The sections and tasks of a chapter, in reading order, as the right rail lists them. */
-export function placesOf(
-  chapter: HelpChapter,
-): { id: string; title: string; task: boolean }[] {
-  const out: { id: string; title: string; task: boolean }[] = [];
-  for (const s of chapter.sections) {
-    out.push({ id: s.id, title: s.title, task: false });
-    for (const b of s.blocks)
-      if (b.kind === "task") out.push({ id: b.id, title: b.title, task: true });
-  }
-  return out;
+export type Place = { id: string; title: string; task: boolean };
+
+const tasksOf = (blocks: HelpBlock[]): Place[] =>
+  blocks.flatMap((b) => (b.kind === "task" ? [{ id: b.id, title: b.title, task: true }] : []));
+
+/**
+ * The places on a page, in reading order: the sections and tasks of an article
+ * that opens whole, or the tasks of the one part a page is about (its title is
+ * the page's, so it is not listed under itself).
+ */
+export function placesOf(sections: HelpSection[], onePart: boolean): Place[] {
+  return sections.flatMap((s) => [
+    ...(onePart ? [] : [{ id: s.id, title: s.title, task: false }]),
+    ...tasksOf(s.blocks),
+  ]);
 }
 
 /**

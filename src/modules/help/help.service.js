@@ -7,10 +7,10 @@
  * under `doc/manual/img/<chapter>/`, shipped with each release (the Dockerfile
  * copies `doc/manual/`, and CI's docker-build job checks it did). So are the
  * videos' words: `doc/manual/videos/<slug>.json`, read by help-video.manifests.
- * Both are read once, at first use, with the screen registry and `areas.ts` the
- * server twin of canOpenRoute reads (help-access.js), and kept in memory with
- * their words indexes. A release is a restart, so a chapter can never be newer
- * than the screens it describes.
+ * Both are read once, before the API listens (`warm`, called by server.js), with
+ * the screen registry and `areas.ts` the server twin of canOpenRoute reads
+ * (help-access.js), and kept in memory with their words indexes. A release is a
+ * restart, so a chapter can never be newer than the screens it describes.
  *
  * EVERYTHING IS CUT TO THE READER HERE, before it leaves the server (§5.3). The
  * reader is three questions answered from `navAccess()`, the same answer the
@@ -111,6 +111,26 @@ function load() {
     byHash: () => byHash || (byHash = meaning.keysByHash(state.units())),
   };
   return state;
+}
+
+/**
+ * The guide made ready before anyone asks for it (server.js, before it listens).
+ *
+ * Reading and indexing every chapter in both languages takes a second or more,
+ * all of it on the one thread the API answers from. Left to the first reader
+ * after a release, it kept them on an empty Help page and held up every other
+ * request with it, on days with fifteen releases (JBS Praxis, 22/12/2026: "Why
+ * does the help center open like this?"). It never stops the API starting: a
+ * guide that cannot be read is said here, and again when Help is opened.
+ */
+function warm() {
+  const from = Date.now();
+  try {
+    const { guide } = load();
+    logger.info({ chapters: guide.chapters.length, ms: Date.now() - from }, "[help] the guide is ready");
+  } catch (err) {
+    logger.error({ err }, "[help] the guide could not be prepared: the Help Center will not open");
+  }
 }
 
 /**
@@ -253,6 +273,7 @@ function reset(opts = {}) {
 
 module.exports = {
   load,
+  warm,
   readerFor,
   readerOf,
   contents,

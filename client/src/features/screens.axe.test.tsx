@@ -2548,9 +2548,9 @@ const AREAS: Area[] = [
         },
       },
       {
-        // The Help Center (doc/HELP_CENTER.md): its contents, already cut to
-        // the reader by the API. Getting Started stands first on its own, an
-        // area's chapter sits under Guides by Area.
+        // The Help Center (doc/HELP_CENTER.md §5.5): its contents, already cut
+        // to the reader by the API, in folders. Getting Started comes first and
+        // the topics that cover several modules last.
         name: "Help",
         render: () => <HelpPage />,
         routes: {
@@ -2562,7 +2562,9 @@ const AREAS: Area[] = [
                 summary:
                   "Your first day: signing in, finding your way, and where to look when you are stuck.",
                 area: null,
+                areas: [],
                 order: 0,
+                whole: false,
                 sections: [
                   {
                     id: "gs-sign-in",
@@ -2587,8 +2589,10 @@ const AREAS: Area[] = [
                 slug: "finance",
                 title: "Finance",
                 summary: "Invoices, receipts and the ledger.",
-                area: "finance",
+                area: null,
+                areas: ["billing", "accounting"],
                 order: null,
+                whole: true,
                 sections: [
                   {
                     id: "finance-invoices",
@@ -2604,7 +2608,7 @@ const AREAS: Area[] = [
             meaning: false,
           },
         },
-        populatedProof: /Guides by Area/,
+        populatedProof: /Topics/,
         states: ["loading", "error", "populated"],
       },
     ],

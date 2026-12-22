@@ -372,6 +372,26 @@ describe("row B is the hub's tabs, in the chrome", () => {
     ).toEqual(["Inventory", "Inbound / GRN"]);
   });
 
+  it("keeps an area lit on the pages inside it, and the Control Tower on its own page only", async () => {
+    // The Help Center's Videos and Smart Comms' Mail are pages of those areas:
+    // until 22/12/2026 the row went dark on both.
+    access.current = grant({ monitor: ["MOD-00A", "MOD-74"] });
+    const lit = async (at: string) => {
+      const { unmount } = renderRibbon(at);
+      const areas = await screen.findByRole("navigation", { name: "Monitor areas" });
+      const on = within(areas)
+        .getAllByRole("link")
+        .filter((l) => l.classList.contains("active"))
+        .map((l) => l.textContent);
+      unmount();
+      return on;
+    };
+    expect(await lit("/")).toEqual(["Control Tower"]);
+    expect(await lit("/help")).toEqual(["Help Center"]);
+    expect(await lit("/help/videos")).toEqual(["Help Center"]);
+    expect(await lit("/support/tickets/new")).toEqual(["Support & Feedback"]);
+  });
+
   it("lists the family's areas when the area you are in has no sections of its own", async () => {
     // `monitor` is single-screen areas throughout. A row that insisted on
     // sections would be a lone dropdown with nothing beside it.

@@ -7,9 +7,10 @@
  * NOTHING IS TYPED BY HAND. A video's modules are the areas of the chapters that
  * link to it (`video:<slug>@mm:ss`, the chapter's `area:`), so the chapter that
  * explains a screen also files its video: the Support & Feedback chapter links
- * Monitor part 2, so that video sits in Support & Feedback. A chapter with no
- * area (Getting Started) files its videos in the Getting Started folder, which
- * comes before the families. A video that explains several modules is listed in
+ * Monitor part 2, so that video sits in Support & Feedback. A topic (a chapter
+ * that covers several modules, `areas:`) files its videos in each of them. A
+ * chapter with neither (Getting Started) files its videos in the Getting Started
+ * folder, which comes before the families. A video that explains several modules is listed in
  * each of them (decision 32). A video no chapter links yet falls back to the
  * area most of its lines are filmed on: never to every area it passes through,
  * because Praxis AI part 1 is filmed on Finance and is not a Finance video.
@@ -22,13 +23,22 @@
  * folder for them (rule seven); the console places every module with the whole
  * catalogue, as a CEO's ribbon would.
  *
+ * The ARTICLES sit in the same families and modules (doc/HELP_CENTER.md §5.5,
+ * JBS Praxis 22/12/2026), filed in the client from the contents
+ * (`client/src/features/help/article-folders.ts`): the console has no articles.
+ * The names of the two folders that are no family live here, so there is one copy.
+ *
  * Pure: give it parsed chapters, manifests and the route model.
  */
 const { areaForPath } = require("./access");
 
-/** The folder before the families: the videos of the chapters with no area. */
+/** The folder before the families: the chapters about no module, and their videos. */
 const START = "start";
 const START_LABEL = Object.freeze({ en: "Getting Started", fr: "Premiers pas" });
+
+/** The folder after the families: the articles that cover several modules. */
+const TOPICS = "topics";
+const TOPICS_LABEL = Object.freeze({ en: "Topics", fr: "Sujets transversaux" });
 
 /**
  * The six families as the top bar names them (ribbon-model.ts imports these, so
@@ -75,17 +85,17 @@ function mainAreaOf(manifest, model) {
 /**
  * slug → its modules (areas.ts keys, or START), in the areas' own order, START first.
  *
- * @param {{chapters: {area?: string|null}[], manifests: {slug: string, cues: object[]}[], model: object}} input
+ * @param {{chapters: {area?: string|null, areas?: string[]}[], manifests: {slug: string, cues: object[]}[], model: object}} input
  *        `chapters`: parsed chapters (English); `model`: access.buildRouteModel's answer.
  */
 function videoModules({ chapters, manifests, model }) {
   const known = new Set(model.areas.map((a) => a.key));
   const linked = new Map();
   for (const c of chapters || []) {
-    const where = c.area && known.has(c.area) ? c.area : START;
+    const areas = (c.area ? [c.area] : c.areas || []).filter((k) => known.has(k));
     for (const slug of videoLinksOf(c)) {
       if (!linked.has(slug)) linked.set(slug, new Set());
-      linked.get(slug).add(where);
+      for (const where of areas.length ? areas : [START]) linked.get(slug).add(where);
     }
   }
   const rank = new Map([[START, -1], ...model.areas.map((a, i) => [a.key, i])]);
@@ -184,6 +194,8 @@ function placesOf(tree, slug) {
 module.exports = {
   START,
   START_LABEL,
+  TOPICS,
+  TOPICS_LABEL,
   FAMILY_LABEL,
   familyLabel,
   videoLinksOf,

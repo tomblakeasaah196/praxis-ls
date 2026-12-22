@@ -20,6 +20,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as React from "react";
 import type { NavAccess } from "@/lib/nav-access";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -52,7 +53,10 @@ function Where() {
 }
 
 function As({ modules, at = "/", children }: { modules: string[]; at?: string; children: React.ReactNode }) {
+  // The guide's answers are kept in the app's query cache (use-help.ts); each test has its own.
+  const [client] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   return (
+    <QueryClientProvider client={client}>
     <MemoryRouter initialEntries={[at]}>
       <ShellContext.Provider
         value={{
@@ -70,6 +74,7 @@ function As({ modules, at = "/", children }: { modules: string[]; at?: string; c
         </Routes>
       </ShellContext.Provider>
     </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 

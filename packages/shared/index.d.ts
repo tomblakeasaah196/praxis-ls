@@ -2198,12 +2198,21 @@ export type HelpBlock =
 
 export type HelpSection = { kind: "section"; id: string; title: string; screen: string | null; blocks: HelpBlock[] };
 
-export type HelpChapter = {
+/** What a chapter says of itself: its names, where it is filed and how it opens (doc/HELP_CENTER.md §5.5). */
+export type HelpChapterHead = {
   slug: string;
   title: string;
   summary: string;
+  /** The module it explains (an areas.ts key). */
   area: string | null;
+  /** The modules a topic covers; empty for a chapter about one, or none. */
+  areas: string[];
   order: number | null;
+  /** Short: it opens on one page. Otherwise each section is a page of its own. */
+  whole: boolean;
+};
+
+export type HelpChapter = HelpChapterHead & {
   /** The language its words are in: "fr" where its French file is served (doc/HELP_CENTER.md §5.4). */
   lang?: "en" | "fr";
   intro: HelpBlock[];
@@ -2212,14 +2221,9 @@ export type HelpChapter = {
 };
 
 export type HelpContents = {
-  chapters: {
-    slug: string;
-    title: string;
-    summary: string;
-    area: string | null;
-    order: number | null;
+  chapters: (HelpChapterHead & {
     sections: { id: string; title: string; screen: string | null; tasks: { id: string; title: string }[] }[];
-  }[];
+  })[];
   videos: unknown[];
   ask: boolean;
   meaning: boolean;

@@ -23,7 +23,7 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
 |---|---|
 | Le rail, à gauche | Appuyez sur **Report a Problem** |
 | Le menu de votre compte | Appuyez sur votre nom en haut à droite, puis sur **Report a Problem** |
-| L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help), à côté de **Watch Videos** (« Regarder les vidéos ») |
+| L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help) |
 | Sur un téléphone | Appuyez sur votre photo en haut à droite, puis sur **Report a Problem**. L'aide, sous **Quick actions**, se termine aussi par ce bouton |
 | [Support & Feedback](/support) | Appuyez sur **Report a Problem** en haut de la page |
 
