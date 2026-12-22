@@ -49,6 +49,7 @@ const tokens = require("../../../services/signatures/tokens");
 const presets = require("../../../services/signatures/presets");
 const otp = require("../../../services/signatures/otp");
 const summary = require("../../../services/signatures/summary");
+const { atomically } = require("../../../shared/db/tx");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -443,49 +444,57 @@ async function complete(client, opts) {
   const signerName = String(fullName || party.full_name).trim().slice(0, 200) || party.full_name;
   const signerRole = partyRole === null ? party.party_role : String(partyRole).trim().slice(0, 120) || null;
 
-  const settled = await repo.settleParty(client, party.party_id, "SIGNED");
-  if (!settled) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
-
   const vaultDoc = await sigRepo.listByRef(client, request.entity_ref).catch(() => []);
-  const row = await sigRepo.insert(client, {
-    entity_ref: request.entity_ref,
-    doc_type: request.doc_type,
-    document_vault_id: request.document_vault_id || (vaultDoc[0] && vaultDoc[0].document_vault_id) || null,
-    payload_version: version,
-    content_hash: hash,
-    content_payload: JSON.stringify(payload),
-    assurance_level: "AES_OTP",
-    visual_mark: card.visual_mark,
-    preset_code: card.preset_code,
-    sign_reason: signReason,
-    party: "EXTERNAL",
-    identity_source: "DECLARED",
-    signer_name: signerName,
-    signer_role: signerRole,
-    signer_email: party.email,
-    signature_request_id: request.request_id,
-    mark_image_b64: mark,
-    verify_code: tokens.mintVerifyCode(),
-    ip,
-    user_agent: userAgent,
-    otp_challenge_id: challenge.otp_id,
-  });
+  /*
+   * "You have signed" and the signature itself, together or not at all
+   * (PEO-12). The mark was saved first and on its own: had the second write
+   * failed, the person was told they had already signed, there was no
+   * signature, and nothing let them try again.
+   */
+  const { settled, row } = await atomically(client, async () => {
+    const done = await repo.settleParty(client, party.party_id, "SIGNED");
+    if (!done) throw new AppError("ALREADY_SETTLED", "This party has already responded.", 409);
+    const signature = await sigRepo.insert(client, {
+      entity_ref: request.entity_ref,
+      doc_type: request.doc_type,
+      document_vault_id: request.document_vault_id || (vaultDoc[0] && vaultDoc[0].document_vault_id) || null,
+      payload_version: version,
+      content_hash: hash,
+      content_payload: JSON.stringify(payload),
+      assurance_level: "AES_OTP",
+      visual_mark: card.visual_mark,
+      preset_code: card.preset_code,
+      sign_reason: signReason,
+      party: "EXTERNAL",
+      identity_source: "DECLARED",
+      signer_name: signerName,
+      signer_role: signerRole,
+      signer_email: party.email,
+      signature_request_id: request.request_id,
+      mark_image_b64: mark,
+      verify_code: tokens.mintVerifyCode(),
+      ip,
+      user_agent: userAgent,
+      otp_challenge_id: challenge.otp_id,
+    });
 
-  await emitEvent(client, {
-    eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: request.entity_ref,
-    actorUserId: null,
-    payload: {
-      signature_id: row.signature_id, request_id: request.request_id,
-      party_id: party.party_id, preset_code: card.preset_code, assurance_level: "AES_OTP",
-    },
-  });
-  await audit(client, {
-    actorUserId: null, action: events.SIGNED, moduleKey: events.MODULE, entityRef: request.entity_ref,
-    after: {
-      signature_id: row.signature_id, request_id: request.request_id, party_id: party.party_id,
-      content_hash: hash, assurance_level: "AES_OTP", otp_id: challenge.otp_id,
-    },
-    ip,
+    await emitEvent(client, {
+      eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: request.entity_ref,
+      actorUserId: null,
+      payload: {
+        signature_id: signature.signature_id, request_id: request.request_id,
+        party_id: party.party_id, preset_code: card.preset_code, assurance_level: "AES_OTP",
+      },
+    });
+    await audit(client, {
+      actorUserId: null, action: events.SIGNED, moduleKey: events.MODULE, entityRef: request.entity_ref,
+      after: {
+        signature_id: signature.signature_id, request_id: request.request_id, party_id: party.party_id,
+        content_hash: hash, assurance_level: "AES_OTP", otp_id: challenge.otp_id,
+      },
+      ip,
+    });
+    return { settled: done, row: signature };
   });
 
   const advanced = await requestService.advance(client, {
@@ -557,8 +566,36 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = "
   return { declined: true, reason };
 }
 
+/**
+ * The document of a request that was sent without one (PEO-01).
+ *
+ * "Read the full document" answered "not rendered yet", and nothing ever did
+ * render it. A contract now files its PDF when it is sent; this covers the
+ * links already out, and every other document sent for signature. Made once,
+ * under the request's own lock, and kept on the request, so what the signer
+ * reads is the file the signature is recorded against.
+ */
+async function documentFor(client, { request, origin = null }) {
+  if (request.document_vault_id) return request.document_vault_id;
+  const recordId = String(request.entity_ref || "").split(":").slice(1).join(":");
+  if (!recordId || !["SENT", "PARTIALLY_SIGNED"].includes(request.status)) return null;
+  // The document as it was sent, or the "it has changed" answer: never a newer
+  // version under an older request. Outside the transaction, because that
+  // answer records the change before it refuses.
+  await requestService.assertUnamended(client, request);
+  return atomically(client, async () => {
+    await repo.lockRequest(client, request.request_id);
+    const fresh = await repo.getRequest(client, request.request_id);
+    if (fresh && fresh.document_vault_id) return fresh.document_vault_id;
+    const templateSvc = require("../../documents/template/template.service");
+    const made = await templateSvc.generate(client, { docType: request.doc_type, recordId, actor: {}, origin, env: "live" });
+    await repo.updateRequest(client, request.request_id, { document_vault_id: made.doc_id });
+    return made.doc_id;
+  });
+}
+
 module.exports = {
-  resolve, sendOtp, verifyOtp, complete, declineSigning,
+  resolve, sendOtp, verifyOtp, complete, declineSigning, documentFor,
   resolveToken, assertSignable, langOf,
   cleanUploadedMark,
 };

@@ -775,6 +775,7 @@
         "list_contracts",
         "create_contract",
         "update_contract",
+        "issue_contract",
         "set_contract_status"
       ],
       "title_fr": "Contrats"

@@ -11,7 +11,7 @@ const repo = require("./employees.repo");
 const events = require("./employees.events");
 const {
   suggestRiskClass, normaliseBankBlock, blankToNull, contractReadiness, omit,
-  withAllowanceDefaults, withDerivedWorkingHours,
+  withAllowanceDefaults, withDerivedWorkingHours, foldIdNumber,
   CONTRACT_REQUIREMENTS, REQUIRED_DOCUMENT_CODES, driverLicenceGap,
 } = require("./employees.rules");
 const vault = require("../../vault/document_vault/document_vault.service");
@@ -141,7 +141,15 @@ async function create(client, { data, slug, actor = {} }) {
   return row;
 }
 
-async function update(client, { id, patch, actor = {} }) {
+/** Who on file already carries this ID card or CNPS number (PEO-17). */
+async function samePerson(client, { id_document_number = null, cnps_number = null, except = null }) {
+  const idNumber = foldIdNumber(id_document_number);
+  const cnpsNumber = foldIdNumber(cnps_number);
+  if (!idNumber && !cnpsNumber) return [];
+  return repo.samePerson(client, { idNumber, cnpsNumber, except });
+}
+
+async function update(client, { id, patch, mergeBank = false, actor = {} }) {
   const before = await repo.getBare(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Employee not found", 404);
   // `documents` / `allowances` are creation-time conveniences; editing them is
@@ -149,7 +157,9 @@ async function update(client, { id, patch, actor = {} }) {
   // resubmitting the rest. Dropping them here rather than letting the update
   // builder reject an unknown column keeps the error the caller sees honest.
   const fields = withDerivedWorkingHours(blankToNull(omit(patch, ["documents", "allowances"])));
-  if (fields.bank_block !== undefined) fields.bank_block = normaliseBankBlock(fields.bank_block);
+  if (fields.bank_block !== undefined) {
+    fields.bank_block = normaliseBankBlock(mergeBank ? { ...(before.bank_block || {}), ...fields.bank_block } : fields.bank_block);
+  }
   // Asked only when this patch SAYS `is_driver: true`. A patch that does not
   // mention the flag leaves a legacy driver editable — their phone number must
   // not fail with a message about a licence — while the edit form, which
@@ -305,12 +315,23 @@ async function addDocument(client, { id, body, slug, actor = {} }) {
 const listDocuments = (client, id) => repo.listDocuments(client, id);
 const documentTypes = (client) => repo.documentTypes(client);
 
-async function updateDocument(client, { id, documentId, patch, actor = {} }) {
+async function updateDocument(client, { id, documentId, patch, slug = null, actor = {} }) {
   const before = await repo.getDocument(client, documentId);
   if (!before || before.employee_id !== id) throw new AppError("NOT_FOUND", "Document not found", 404);
-  // Re-vaulting a scan is `POST /documents` with a new row, not an edit: a staff
-  // file records what was held and when, and silently swapping the bytes behind
-  // an existing row would erase that. The upload keys are dropped here.
+  // A new scan is a new row, not an edit: a staff file records what was held
+  // and when, and swapping the bytes behind an existing row would erase that.
+  // So an edit that carries one files it beside the old one, with what the form
+  // says about it. It used to be dropped without a word, and HR read "saved"
+  // over the old scan (PEO-05).
+  if (patch.file_data_url) {
+    return addDocument(client, {
+      id, slug, actor,
+      body: {
+        title: before.title, document_number: before.document_number, issued_on: before.issued_on, expires_on: before.expires_on,
+        ...omit(patch, ["document_type_code"]), document_type_id: before.document_type_id,
+      },
+    });
+  }
   const fields = omit(patch, ["file_data_url", "file_name", "document_type_code"]);
   const row = await repo.updateDocument(client, documentId, blankToNull(fields));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
@@ -507,7 +528,7 @@ async function assertCanHaveContract(client, id, { kind = "EMPLOYMENT" } = {}) {
 }
 
 module.exports = {
-  create, update, setActive, setStatus, remove, get, list, listPage, departments, roster, drivers, references, assertActive, assertCanHaveContract,
+  samePerson, create, update, setActive, setStatus, remove, get, list, listPage, departments, roster, drivers, references, assertActive, assertCanHaveContract,
   directReports, team, managerChain, assertNoReportingCycle,
   addDocument, listDocuments, documentTypes, updateDocument, removeDocument,
   addAllowance, listAllowances, updateAllowance, removeAllowance, pay,

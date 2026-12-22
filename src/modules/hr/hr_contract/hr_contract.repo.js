@@ -92,11 +92,15 @@ module.exports = {
    * Contracts whose term or probation lapses within `days`.
    *
    * ISSUED and SIGNED only: a DRAFT has not been given to anybody, and an ENDED
-   * one has already lapsed. `already` excludes the ones an event was emitted
-   * for inside the same window, so a daily watcher warns once per contract per
-   * window rather than every morning until somebody acts.
+   * one has already lapsed.
+   *
+   * `unwarned` is the daily job's, and only the job's (PEO-04). It leaves out
+   * the contracts an event was already emitted for inside the same window, so
+   * the job warns once per contract rather than every morning. The page used to
+   * share that exclusion, so a contract left the "ending soon" list on the day
+   * it was warned about, which is the day it starts to matter.
    */
-  async lapsingWithin(client, { days = 30, kind = "expiry" } = {}) {
+  async lapsingWithin(client, { days = 30, kind = "expiry", unwarned = false } = {}) {
     const column = kind === "probation" ? "probation_ends_on" : "end_on";
     const eventKey = kind === "probation" ? "hr_contract.probation_ending" : "hr_contract.expiring";
     const { rows } = await client.query(
@@ -109,16 +113,112 @@ module.exports = {
           AND hc.${column} IS NOT NULL
           AND hc.${column} >= CURRENT_DATE
           AND hc.${column} <= CURRENT_DATE + ($1 || ' days')::interval
-          AND NOT EXISTS (
+${unwarned ? `          AND NOT EXISTS (
             SELECT 1 FROM event_log o
              WHERE o.entity_ref = 'hr_contract:' || hc.hr_contract_id
                AND o.event_type_key = $2
                AND o.created_at > now() - ($1 || ' days')::interval
-          )
+          )` : ""}
         ORDER BY hc.${column}`,
-      [String(days), eventKey],
+      unwarned ? [String(days), eventKey] : [String(days)],
     );
     return rows;
+  },
+
+  /**
+   * Contracts whose end date has gone by and that nobody has renewed or ended
+   * (PEO-15). They still say Signed and are still what the person works under,
+   * so they are listed until HR decides: nothing ends a contract by itself
+   * (owner decision, 22/12/2026).
+   */
+  async pastEnd(client) {
+    const { rows } = await client.query(
+      `SELECT hc.hr_contract_id, hc.employee_id, hc.kind, hc.status, hc.effective_on,
+              hc.end_on, hc.title, hc.doc_number, e.full_name AS employee_name,
+              (hc.end_on - CURRENT_DATE)::int AS days_left
+         FROM hr_contract hc
+         LEFT JOIN employee e ON e.employee_id = hc.employee_id
+        WHERE hc.status IN ('ISSUED','SIGNED')
+          AND hc.end_on < CURRENT_DATE
+        ORDER BY hc.end_on`,
+    );
+    return rows;
+  },
+
+  /** The row, locked for the rest of the transaction, so two presses of Renew take turns. */
+  async lockOne(client, id) {
+    const { rows } = await client.query("SELECT hr_contract_id FROM hr_contract WHERE hr_contract_id = $1 FOR UPDATE", [id]);
+    return rows[0] || null;
+  },
+
+  /** The renewal of this contract that is still open: its draft, or the one already issued. */
+  async openRenewalOf(client, id) {
+    const { rows } = await client.query(
+      `SELECT * FROM hr_contract
+        WHERE renews_contract_id = $1 AND status <> 'ENDED'
+        ORDER BY created_at DESC LIMIT 1`,
+      [id],
+    );
+    return rows[0] || null;
+  },
+
+  /** Has this person ever been given a contract or a letter? A draft is not one. */
+  async hasAny(client, employeeId) {
+    const { rows } = await client.query(
+      "SELECT 1 FROM hr_contract WHERE employee_id = $1 AND status <> 'DRAFT' LIMIT 1",
+      [employeeId],
+    );
+    return rows.length > 0;
+  },
+
+  /**
+   * The addresses a contract can be sent to: the one printed on it, then the
+   * ones on the employee's file (PEO-27, PEO-39).
+   */
+  async addressesFor(client, id) {
+    const { rows } = await client.query(
+      `SELECT hc.employee_id, hc.fields->>'employee_email' AS on_contract,
+              e.full_name, e.email AS work, e.personal_email AS personal
+         FROM hr_contract hc
+         LEFT JOIN employee e ON e.employee_id = hc.employee_id
+        WHERE hc.hr_contract_id = $1`,
+      [id],
+    );
+    return rows[0] || null;
+  },
+
+  /** Is external signing on for this company? The link is not served when it is off (PEO-13). */
+  async externalSigningOn(client) {
+    const { rows } = await client.query("SELECT state FROM feature_state WHERE feature_key = 'signatures.external'");
+    return Boolean(rows[0] && rows[0].state === "on");
+  },
+
+  /**
+   * The staff record's salary beside the one a contract signed in the last
+   * ninety days agreed, when they differ (PEO-16). Payroll reads the staff
+   * record, so until somebody carries the figure across, the raise is on paper
+   * only. Ninety days, because an old contract differs from today's salary by
+   * every raise since and has nothing to say about it.
+   */
+  async salaryBehind(client, id) {
+    const { rows } = await client.query(
+      `SELECT hc.employee_id, hc.effective_on, hc.signed_on,
+              COALESCE(hc.gross_salary, (hc.fields->>'gross_salary')::numeric) AS on_contract,
+              e.base_salary AS on_file,
+              COALESCE(hc.salary_currency, e.salary_currency) AS currency
+         FROM hr_contract hc
+         JOIN employee e ON e.employee_id = hc.employee_id
+        WHERE hc.hr_contract_id = $1
+          AND hc.status = 'SIGNED'
+          AND hc.kind IN ('EMPLOYMENT', 'INTERNSHIP', 'AMENDMENT')
+          AND hc.signed_on >= CURRENT_DATE - 90
+          AND e.status <> 'TERMINATED'`,
+      [id],
+    );
+    const r = rows[0];
+    if (!r || r.on_contract === null || Number(r.on_contract) <= 0) return null;
+    if (r.on_file !== null && Number(r.on_file) === Number(r.on_contract)) return null;
+    return { ...r, on_contract: Number(r.on_contract), on_file: r.on_file === null ? null : Number(r.on_file) };
   },
   /**
    * A page of ENGAGEMENTS, each with every term it has had.
@@ -268,7 +368,13 @@ module.exports = {
         `SELECT entity_id, legal_name, legal_form, country_code, default_language
            FROM corporate_entity WHERE is_active ORDER BY created_at LIMIT 1`,
       );
-    return require("../../master/entity-facts").withFacts(client, rows[0] || null);
+    const facts = require("../../master/entity-facts");
+    const entity = await facts.withFacts(client, rows[0] || null);
+    if (!entity) return entity;
+    // The registered office as a row, so the contract prints it in its own
+    // language with the country's name (PEO-42).
+    const { registeredAddressRow } = require("../../master/entity-letterhead.service");
+    return { ...entity, registered_office: registeredAddressRow(await facts.addressesFor(client, [entity.entity_id])) || null };
   },
 
   /**

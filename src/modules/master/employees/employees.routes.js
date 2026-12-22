@@ -83,6 +83,10 @@ router.get("/:id/allowances", requirePermission(MODULE, "view"), controller.allo
 router.get("/:id/pay", requirePermission(MODULE, "view"), controller.pay);
 
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
+// Is somebody with this ID card or CNPS number on file already (PEO-17)? A
+// warning for whoever is typing, never a refusal. `view`: it names a colleague,
+// which the roster does too.
+router.post("/same-person", requirePermission(MODULE, "view"), validator.samePerson, controller.samePerson);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 router.post("/:id/active", requirePermission(MODULE, "edit"), validator.setActive, controller.setActive);
 // The lifecycle transition (12763). `edit`, not `delete`: terminating somebody

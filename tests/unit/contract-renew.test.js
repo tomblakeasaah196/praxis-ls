@@ -29,12 +29,13 @@ const mockAssertCanHaveContract = jest.fn();
 jest.mock("../../src/modules/master/employees/employees.service", () => ({
   assertCanHaveContract: (...a) => mockAssertCanHaveContract(...a),
 }));
+jest.mock("../../src/modules/master/employees/employees.lifecycle", () => ({ localToday: async () => "2026-08-20" }));
 
 const repo = require("../../src/modules/hr/hr_contract/hr_contract.repo");
 const service = require("../../src/modules/hr/hr_contract/hr_contract.service");
 
 const CID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const client = {};
+const client = { query: async () => ({ rows: [] }) };
 
 const SIGNED = {
   hr_contract_id: CID,

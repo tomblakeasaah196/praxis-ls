@@ -22,10 +22,11 @@
  *
  * ── WHY A CONTRACT IS WARNED ABOUT ONCE ────────────────────────────────────
  *
- * The repo's `lapsingWithin` excludes contracts that already got this event
- * inside the same window, so a daily job warns once per contract per window
- * rather than every morning until somebody acts. A warning that arrives thirty
- * times is a warning nobody reads.
+ * `unwarned` leaves out the contracts that already got this event inside the
+ * same window, so a daily job warns once per contract per window rather than
+ * every morning until somebody acts. A warning that arrives thirty times is a
+ * warning nobody reads. The Contracts page asks without it, and keeps showing
+ * the contract until somebody renews or ends it.
  *
  * Job data: { tenantMeta, env, days? }.
  */
@@ -44,7 +45,7 @@ async function warnOn(client, { days = DEFAULT_DAYS } = {}) {
   let expiring = 0;
   let probation = 0;
 
-  for (const row of await repo.lapsingWithin(client, { days, kind: "expiry" })) {
+  for (const row of await repo.lapsingWithin(client, { days, kind: "expiry", unwarned: true })) {
     await emitEvent(client, {
       eventTypeKey: events.EXPIRING,
       moduleKey: events.MODULE,
@@ -60,7 +61,7 @@ async function warnOn(client, { days = DEFAULT_DAYS } = {}) {
     expiring += 1;
   }
 
-  for (const row of await repo.lapsingWithin(client, { days, kind: "probation" })) {
+  for (const row of await repo.lapsingWithin(client, { days, kind: "probation", unwarned: true })) {
     await emitEvent(client, {
       eventTypeKey: events.PROBATION_ENDING,
       moduleKey: events.MODULE,

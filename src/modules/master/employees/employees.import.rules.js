@@ -31,6 +31,7 @@
 const {
   IMPORT_COLUMNS, SYNONYMS, CLEAR_MARKER, MAX_ROWS,
 } = require("./employees.import.columns");
+const { foldIdNumber } = require("./employees.rules");
 
 const COLUMN = new Map(IMPORT_COLUMNS.map((c) => [c.key, c]));
 const KEYS_NEVER_CLEARED = new Set(["full_name", "staff_no"]);
@@ -234,6 +235,11 @@ function isTemplateExample(values) {
   return foldName(values.full_name) === foldName(nameEx) && String(values.id_document_number || "") === idEx;
 }
 
+/** The numbers one person has and nobody shares. */
+const IDENTITY_NUMBERS = [
+  { key: "id_document_number", label: "ID card number" },
+  { key: "cnps_number", label: "CNPS number" },
+];
 const LICENCE_KEYS = ["licence_number", "licence_category", "licence_issued_on", "licence_expires_on"];
 const BANK_KEYS = IMPORT_COLUMNS.filter((c) => c.target === "bank").map((c) => c.key);
 
@@ -277,8 +283,14 @@ function buildPlan({ rows = [], existing = [], lookups = {}, decisions = {} } = 
   const L = { entities: lookups.entities || [], departments: lookups.departments || [] };
   const byStaffNo = new Map();
   const byName = new Map();
+  // One person's numbers, for a row whose name matches nobody (PEO-17).
+  const byNumber = { id_document_number: new Map(), cnps_number: new Map() };
   for (const e of existing) {
     if (e.staff_no) byStaffNo.set(foldStaffNo(e.staff_no), e);
+    for (const key of Object.keys(byNumber)) {
+      const no = foldIdNumber(e[key]);
+      if (no) byNumber[key].set(no, [...(byNumber[key].get(no) || []), e]);
+    }
     const k = foldName(e.full_name);
     if (!byName.has(k)) byName.set(k, []);
     byName.get(k).push(e);
@@ -346,6 +358,23 @@ function buildPlan({ rows = [], existing = [], lookups = {}, decisions = {} } = 
         r.warnings.push(`${named.length} employees on file are called ${values.full_name}. Add the Matricule, or pick one`);
       }
     }
+    // Nobody of that name or Matricule, but somebody with that ID card or CNPS
+    // number: most likely them, under a name typed another way. Creating a
+    // second record pays them twice, so a person decides.
+    if (!emp && !decision && !r.action) {
+      const matches = IDENTITY_NUMBERS.flatMap(({ key, label }) =>
+        (byNumber[key].get(foldIdNumber(values[key])) || []).map((e) => ({ e, label })));
+      if (matches.length) {
+        r.action = "review";
+        r.candidates = [...new Map(matches.map(({ e }) => [e.employee_id, e])).values()].map(candidate);
+        const labels = [...new Set(matches.map((m) => m.label))].join(" and ");
+        r.warnings.push(`Same ${labels} as ${r.candidates.map((c) => c.full_name).join(", ")}, already on file`);
+      }
+    }
+    if (emp && emp.status === "TERMINATED") {
+      const on = display({ type: "date" }, recordedShape({ type: "date" }, emp.terminated_on));
+      r.warnings.push(`${emp.full_name} left${on ? ` on ${on}` : ""}. Loading this row changes their record and does not bring them back`);
+    }
     if (emp) {
       r.employee_id = emp.employee_id;
       r.staff_no = emp.staff_no || r.staff_no;
@@ -365,10 +394,37 @@ function buildPlan({ rows = [], existing = [], lookups = {}, decisions = {} } = 
     if (!seen.has(key)) seen.set(key, []);
     seen.get(key).push(r);
   }
+  // Two new people under one name, one row with a Matricule and one without:
+  // the two keys differ and the person does not (PEO-20).
+  for (const [key, group] of seen) {
+    if (!key.startsWith("name:")) continue;
+    const name = key.slice("name:".length);
+    for (const [other, rowsOf] of seen) {
+      if (other.startsWith("no:") && rowsOf.some((g) => foldName(g.values.full_name) === name)) {
+        for (const g of rowsOf) if (!group.includes(g)) group.push(g);
+      }
+    }
+    group.sort((a, b) => a.row - b.row);
+  }
   for (const group of seen.values()) {
     if (group.length < 2) continue;
     const rowsList = group.map((g) => g.row).join(", ");
     for (const g of group) g.errors.push(`The same person appears more than once in this file (rows ${rowsList}). Keep one row`);
+  }
+
+  // The same card on two rows under two names. A warning: a clerk who copied
+  // the number down one line is likelier than the same person twice.
+  for (const { key, label } of IDENTITY_NUMBERS) {
+    const rowsWith = new Map();
+    for (const r of plan) {
+      const no = r.action === "skip" || r.action === "blocked" ? "" : foldIdNumber(r.values[key]);
+      if (no) rowsWith.set(no, [...(rowsWith.get(no) || []), r]);
+    }
+    for (const group of rowsWith.values()) {
+      if (group.length < 2 || group.some((g) => g.errors.length)) continue;
+      const rowsList = group.map((g) => g.row).join(", ");
+      for (const g of group) g.warnings.push(`Rows ${rowsList} carry the same ${label}. Check they are different people`);
+    }
   }
 
   // ── Managers named in the file (new hires can manage new hires) ─────────
