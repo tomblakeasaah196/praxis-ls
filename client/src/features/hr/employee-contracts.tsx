@@ -135,7 +135,7 @@ export function EmployeeContracts({
       ) : (
         <>
           {newButton && <div className="flex justify-end">{newButton}</div>}
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="relative overflow-x-auto rounded-lg border">
             <table className="w-full min-w-[44rem] text-sm">
               <thead className="bg-muted/50 text-muted-foreground">
                 <tr>
