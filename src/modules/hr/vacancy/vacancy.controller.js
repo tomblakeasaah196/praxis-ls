@@ -18,6 +18,14 @@ const careersLink = require("../careers/careers.link");
 const actor = (req) => req.user || { user_id: null };
 const base = makeController(service, "Vacancy");
 
+/** What the Hire dialog sends beside the stage. */
+const hireDetails = (body) => ({
+  startsOn: body.starts_on || null,
+  entityId: body.entity_id || null,
+  jobTitle: body.job_title || null,
+  employmentType: body.employment_type || null,
+});
+
 /**
  * Hand a recorded run to the worker. When the queue cannot take it (Redis
  * down), run it in this process after the response: slower for this server,
@@ -91,7 +99,7 @@ module.exports = {
     const row = await req.tenantDb((c) =>
       service.setApplicantStatus(c, {
         vacancyId: req.params.id, applicantId: req.params.applicantId,
-        status: req.body.status, startsOn: req.body.starts_on || null, actor: actor(req),
+        status: req.body.status, ...hireDetails(req.body), actor: actor(req),
       }),
     );
     if (!row) throw new AppError("NOT_FOUND", "Applicant not found", 404);

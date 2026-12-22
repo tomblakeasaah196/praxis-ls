@@ -25,7 +25,11 @@ const stageCountsQuery = z.object({
 
 const status = z.object({
   status: z.enum(STAGES),
+  // The move into Hired makes the employee record from these (vacancy.hire).
   starts_on: isoDate.nullable().optional(),
+  entity_id: z.string().guid().nullable().optional(),
+  job_title: z.string().trim().max(200).nullable().optional(),
+  employment_type: z.string().trim().max(40).nullable().optional(),
 }).strict();
 
 const bulkStatus = z.object({

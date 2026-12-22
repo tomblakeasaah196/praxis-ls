@@ -127,13 +127,16 @@ const applicant = z.object({
   cv_data_url: z.string().min(32).max(11_000_000).optional(),
   cv_filename: z.string().max(200).optional(),
 });
-// `starts_on` is meaningful only on the transition into HIRED, where it becomes
-// the employee's hire date and the base every onboarding due date is offset
-// from (0703). Optional everywhere else rather than a separate schema, so a
-// recruiter setting a start date does not need a second call.
+// The four fields under the status belong to the move into HIRED only, where they
+// make the employee record. Which of them are required is vacancy.hire's rule,
+// not this schema's: a company is only a question when there are several, and
+// the answer to that is in the database.
 const applicantStatus = z.object({
   status: z.enum(APPLICANT_STATUS),
-  starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD").optional().nullable(),
+  starts_on: z.string().date().optional().nullable(),
+  entity_id: z.string().guid().optional().nullable(),
+  job_title: z.string().trim().max(200).optional().nullable(),
+  employment_type: z.string().trim().max(40).optional().nullable(),
 });
 
 /** Put a bench candidate in front of this vacancy. Exactly one source — a past

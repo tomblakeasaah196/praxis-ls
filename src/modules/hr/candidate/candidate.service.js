@@ -203,10 +203,10 @@ function guessType(doc) {
 
 /* ── Stage moves ────────────────────────────────────────────────────────── */
 
-async function setStatus(client, { id, status, startsOn = null, actor, scopeIds = null }) {
+async function setStatus(client, { id, status, startsOn = null, entityId = null, jobTitle = null, employmentType = null, actor, scopeIds = null }) {
   const row = await must(client, id, { scopeIds });
   return vacancyService.setApplicantStatus(client, {
-    vacancyId: row.vacancy_id, applicantId: id, status, startsOn, actor,
+    vacancyId: row.vacancy_id, applicantId: id, status, startsOn, entityId, jobTitle, employmentType, actor,
   });
 }
 
@@ -246,18 +246,24 @@ async function reachInterviewed(client, applicant, { actor = {}, reason }) {
  * a single one, so the audit trail and the timeline read the same either way.
  * A failure is counted, not thrown: one candidate somebody else just moved
  * must not abandon the other nineteen.
+ *
+ * Somebody already hired is left where they are and counted apart: they have an
+ * employee record, and leaving Hired is a question the candidate page asks one
+ * person at a time (HIR-03).
  */
 async function bulkStatus(client, { ids, status, actor, scopeIds = null }) {
   if (!BULK_STAGES.includes(status)) {
     throw new AppError("VALIDATION_ERROR", "Hire one candidate at a time, from their page, so the start date is set.", 422);
   }
   let moved = 0;
+  let hired = 0;
   const failed = [];
   for (const id of [...new Set(ids)]) {
     try {
       const row = await repo.get(client, id);
       if (!row || !inScope(row, { scopeIds })) { failed.push(id); continue; }
       if (row.status === status) { moved += 1; continue; }
+      if (row.status === "HIRED") { hired += 1; failed.push(id); continue; }
       await vacancyService.setApplicantStatus(client, { vacancyId: row.vacancy_id, applicantId: id, status, actor });
       moved += 1;
     } catch (err) {
@@ -265,7 +271,7 @@ async function bulkStatus(client, { ids, status, actor, scopeIds = null }) {
       failed.push(id);
     }
   }
-  return { moved, failed };
+  return { moved, hired, failed };
 }
 
 /* ── Notes, mentions and the fourteen-day view ──────────────────────────── */

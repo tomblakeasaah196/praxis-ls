@@ -32,7 +32,7 @@ const LIST_SELECT = `
   SELECT a.applicant_id, a.vacancy_id, a.full_name, a.email, a.phone, a.status,
          a.address, a.skills, a.experience_years, a.expected_salary, a.source,
          a.applied_at, a.created_at, a.ai_score, a.ai_provisional, a.rating,
-         a.cv_vault_id, a.portfolio_url,
+         a.cv_vault_id, a.portfolio_url, a.employee_id,
          v.title AS vacancy_title, v.status AS vacancy_status,
          v.salary_currency AS vacancy_currency, v.department AS vacancy_department,
          (SELECT count(*)::int FROM job_applicant o
@@ -148,10 +148,12 @@ module.exports = {
     const { rows } = await client.query(
       `SELECT x.*, a.cover_note, a.ai_breakdown, a.ai_summary, a.ai_scored_at, a.ai_model,
               a.sourced_from_applicant_id, a.sourced_from_talent_pool_id, v.scope_id AS vacancy_scope_id,
-              v.closes_on AS vacancy_closes_on
+              v.closes_on AS vacancy_closes_on, v.entity_id AS vacancy_entity_id, v.employment_type AS vacancy_employment_type,
+              emp.staff_no AS employee_staff_no
          FROM (${LIST_SELECT} WHERE a.applicant_id = $1) x
          JOIN job_applicant a ON a.applicant_id = x.applicant_id
-         LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id`,
+         LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
+         LEFT JOIN employee emp ON emp.employee_id = a.employee_id`,
       [applicantId],
     );
     return rows[0] || null;
@@ -404,15 +406,25 @@ module.exports = {
       .then((r) => r.rows[0] || null);
   },
 
-  /** The hiring entity's display name, for {{company}} in a template. */
+  /**
+   * Who is hiring, for {{company}} in a template. A role opened before the
+   * company was asked for has none, and the email then read "the Driver
+   * position at ." (HIR-15): the main company answers for it, the active one no
+   * other active company sits above.
+   */
   companyName(client, vacancyId) {
-    const sql = vacancyId
-      ? `SELECT COALESCE(e.trading_name, e.legal_name) AS name
-           FROM vacancy v JOIN corporate_entity e ON e.entity_id = v.entity_id WHERE v.vacancy_id = $1`
-      : `SELECT COALESCE(trading_name, legal_name) AS name FROM corporate_entity
-          WHERE COALESCE(registration_status, 'ACTIVE') <> 'INACTIVE' ORDER BY created_at LIMIT 1`;
+    const sql = `
+      SELECT COALESCE(NULLIF(btrim(e.trading_name), ''), e.legal_name) AS name
+        FROM corporate_entity e
+        LEFT JOIN corporate_entity p ON p.entity_id = e.parent_entity_id
+         AND COALESCE(p.registration_status, 'ACTIVE') <> 'INACTIVE'
+       WHERE e.entity_id = (SELECT v.entity_id FROM vacancy v WHERE v.vacancy_id = $1::uuid)
+          OR ((SELECT v.entity_id FROM vacancy v WHERE v.vacancy_id = $1::uuid) IS NULL
+              AND COALESCE(e.registration_status, 'ACTIVE') <> 'INACTIVE')
+       ORDER BY (p.entity_id IS NOT NULL), e.created_at
+       LIMIT 1`;
     return client
-      .query(sql, vacancyId ? [vacancyId] : [])
+      .query(sql, [vacancyId || null])
       .then((r) => (r.rows[0] ? r.rows[0].name : null))
       .catch(() => null);
   },

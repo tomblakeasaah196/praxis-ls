@@ -117,7 +117,9 @@ module.exports = {
   }),
   setStatus: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setStatus(c, {
-      id: req.params.id, status: req.body.status, startsOn: req.body.starts_on || null, actor: actor(req), scopeIds: req.scope_ids || null,
+      id: req.params.id, status: req.body.status, startsOn: req.body.starts_on || null, entityId: req.body.entity_id || null,
+      jobTitle: req.body.job_title || null, employmentType: req.body.employment_type || null,
+      actor: actor(req), scopeIds: req.scope_ids || null,
     }));
     if (!row) throw new AppError("NOT_FOUND", "Candidate not found", 404);
     res.json({ data: row });

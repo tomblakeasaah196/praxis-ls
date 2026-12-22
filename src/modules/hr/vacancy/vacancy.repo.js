@@ -92,6 +92,19 @@ function poolFilter(q, params) {
   return `AND (a.full_name ILIKE ${p} OR array_to_string(a.skills, ' ') ILIKE ${p} OR a.ai_summary ILIKE ${p})`;
 }
 
+/**
+ * People who work here now are not in the pool (HIR-30). Matched on the person
+ * and not on the row: somebody rejected for one role in March and hired for
+ * another in June still had the March row offering them to every recruiter.
+ * Somebody who has since left is back in it.
+ */
+const NOT_HIRED = `AND NOT EXISTS (
+          SELECT 1 FROM job_applicant h
+            LEFT JOIN employee e ON e.employee_id = h.employee_id
+           WHERE (h.applicant_id = a.applicant_id OR (a.email IS NOT NULL AND h.email = a.email))
+             AND ( (e.employee_id IS NOT NULL AND e.status <> 'TERMINATED')
+                OR (e.employee_id IS NULL AND h.status = 'HIRED') ))`;
+
 /** The filter the board offers: a lifecycle state, or "published" (open with a public link). */
 function boardWhere(q, params, scopeIds) {
   const wh = [];
@@ -149,6 +162,30 @@ module.exports = {
 
   insertApplicant: (client, data) => insertOne(client, "job_applicant", data),
   getApplicant: (client, id) => getById(client, "job_applicant", "applicant_id", id),
+  /** The same row, held until the transaction ends: two people pressing Hire
+   *  together must not both find somebody who is not hired yet. */
+  lockApplicant(client, id) {
+    return client
+      .query("SELECT * FROM job_applicant WHERE applicant_id = $1 FOR UPDATE", [id])
+      .then((r) => r.rows[0] || null);
+  },
+  /**
+   * This person on this role already: put forward from the same place, or here
+   * with the same email address (citext, so case does not matter).
+   */
+  applicantOnVacancy(client, vacancyId, { email = null, applicantId = null, talentPoolId = null } = {}) {
+    return client
+      .query(
+        `SELECT * FROM job_applicant
+          WHERE vacancy_id = $1
+            AND ( (NULLIF(btrim($2::text), '') IS NOT NULL AND email = btrim($2::text)::citext)
+               OR ($3::uuid IS NOT NULL AND sourced_from_applicant_id = $3::uuid)
+               OR ($4::uuid IS NOT NULL AND sourced_from_talent_pool_id = $4::uuid) )
+          ORDER BY created_at LIMIT 1`,
+        [vacancyId, email, applicantId, talentPoolId],
+      )
+      .then((r) => r.rows[0] || null);
+  },
   updateApplicant: (client, id, patch) => updateOne(client, "job_applicant", "applicant_id", id, patch),
   async listApplicants(client, vacancyId) {
     // Best score first, then most recent. Was created_at alone, which put the
@@ -194,7 +231,7 @@ module.exports = {
       `SELECT a.*, v.title AS vacancy_title
          FROM job_applicant a
          LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
-        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${filter}
+        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${NOT_HIRED} ${filter}
         ORDER BY a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST
         LIMIT $1`,
       params,
@@ -211,7 +248,7 @@ module.exports = {
       `SELECT a.*, v.title AS vacancy_title, ${TOTAL_COL}
          FROM job_applicant a
          LEFT JOIN vacancy v ON v.vacancy_id = a.vacancy_id
-        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${filter}
+        WHERE a.status IN ('TALENT_POOL', 'REJECTED') ${NOT_HIRED} ${filter}
         ORDER BY a.ai_score DESC NULLS LAST, a.applied_at DESC NULLS LAST, a.applicant_id
         LIMIT $1 OFFSET $2`,
       params,

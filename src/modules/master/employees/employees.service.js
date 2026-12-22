@@ -19,6 +19,7 @@ const vault = require("../../vault/document_vault/document_vault.service");
 // a document filed or removed, the driver flag, nationality or employer, the
 // lifecycle. Quietly: the morning run heals one that missed.
 const papers = require("./employees.papers.service");
+const { atomically, inTransaction } = require("../../../shared/db/tx");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -94,8 +95,9 @@ function assertDriverLicence(employee, documents) {
  */
 async function create(client, { data, slug, actor = {} }) {
   const { documents = [], allowances = [], ...fields } = data;
-  await client.query("BEGIN");
-  try {
+  // Joins the caller's transaction when there is one (a hire from Recruitment
+  // writes the application and this record together), or opens its own.
+  const created = await atomically(client, async () => {
     const bank_block = normaliseBankBlock(fields.bank_block);
     const risk_class_rate =
       fields.risk_class_rate !== undefined && fields.risk_class_rate !== null
@@ -128,10 +130,11 @@ async function create(client, { data, slug, actor = {} }) {
     for (const a of allowances) await addAllowanceRow(client, { employeeId: row.employee_id, body: a, actor });
     await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), actorUserId: actor.user_id || null });
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), after: row });
-    await client.query("COMMIT");
-    await papers.syncQuietly(client, row.employee_id);
     return row;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  // After the commit: a miss in the papers check must not undo the record.
+  if (!inTransaction(client)) await papers.syncQuietly(client, created.employee_id);
+  return created;
 }
 
 async function update(client, { id, patch, actor = {} }) {

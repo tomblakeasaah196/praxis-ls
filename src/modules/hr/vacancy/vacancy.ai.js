@@ -42,7 +42,7 @@ module.exports = {
       schema: validator.schemas.create,
       permission: { module: "MOD-11", action: "create" },
       confirm: true,
-      describe: "Create a job vacancy (optionally AI-generated).",
+      describe: "Create a job vacancy. It starts as a draft; set_vacancy_status opens it. entity_id names the hiring company and is required when there are several.",
     },
     {
       key: "update_vacancy",
@@ -58,7 +58,7 @@ module.exports = {
       schema: validator.schemas.aiStatus,
       permission: { module: "MOD-11", action: "edit" },
       confirm: true,
-      describe: "Advance a vacancy (DRAFT → OPEN → CLOSED).",
+      describe: "Move a vacancy: DRAFT to OPEN, OPEN to PAUSED and back, OPEN or PAUSED to CLOSED. A closed vacancy cannot be reopened.",
     },
     {
       key: "delete_vacancy_permanently",
@@ -78,11 +78,11 @@ module.exports = {
     },
     {
       key: "set_applicant_status",
-      service: (c, p, actor) => service.setApplicantStatus(c, { vacancyId: p.vacancy_id, applicantId: p.applicant_id, status: p.status, startsOn: p.starts_on || null, actor }),
+      service: (c, p, actor) => service.setApplicantStatus(c, { vacancyId: p.vacancy_id, applicantId: p.applicant_id, status: p.status, startsOn: p.starts_on || null, entityId: p.entity_id || null, jobTitle: p.job_title || null, employmentType: p.employment_type || null, actor }),
       schema: validator.schemas.aiApplicantStatus,
       permission: { module: "MOD-11", action: "edit" },
       confirm: true,
-      describe: "Move an applicant through the pipeline (SHORTLISTED, INTERVIEWED, HIRED, REJECTED, TALENT_POOL).",
+      describe: "Move an applicant through the pipeline (SHORTLISTED, INTERVIEWED, HIRED, REJECTED, TALENT_POOL). HIRED creates the employee record and needs starts_on (YYYY-MM-DD).",
     },
   ],
 };
