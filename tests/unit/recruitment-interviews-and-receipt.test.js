@@ -80,10 +80,19 @@ describe("the calendar follows the interview (HIR-17)", () => {
 
   it("reinstating puts it back, with the reminder armed again", async () => {
     current = interview({ status: "CANCELLED" });
-    const c = recorder({ rows: (sql) => (/is_deleted = false, updated_at/.test(sql) ? [{ start_at: TOMORROW }] : []) });
+    const c = recorder({
+      rows: (sql) => {
+        if (/is_deleted = false, updated_at/.test(sql)) return [{ start_at: TOMORROW }];
+        if (/SELECT workspace_reminder_id, reminder_minutes/.test(sql)) return [{ workspace_reminder_id: "wr", reminder_minutes: 60, remind_at: null }];
+        if (/SELECT start_at AS at/.test(sql)) return [{ at: TOMORROW, all_day: false }];
+        return [];
+      },
+    });
     await service.updateInterview(c, { id: A, interviewId: I, patch: { status: "SCHEDULED" }, actor });
     expect(c.sql(/SET is_deleted = false/)).toHaveLength(1);
-    expect(c.sql(/UPDATE workspace_reminder/)).toHaveLength(1);
+    const armed = c.sql(/UPDATE workspace_reminder/);
+    expect(armed).toHaveLength(1);
+    expect(armed[0].params).toEqual(["wr", new Date(TOMORROW.getTime() - 60 * 60000).toISOString()]);
   });
 
   it("rescheduling moves the entry, keeps its length, re-arms the reminder and unsends the invitation", async () => {

@@ -36,6 +36,8 @@
  * and the drift is invisible because each query still returns rows.
  */
 const { atomically } = require("../../../shared/db/tx");
+const { timezoneOf } = require("./workspace.time");
+const { ringAt } = require("./reminder-time");
 
 function visibleWhere(v = {}, start = 1) {
   const p = [];
@@ -1248,11 +1250,12 @@ async function removeParticipant(client, eventId, participantId) {
  * columns, so several reminders on one record are one honest row each rather
  * than a race for one slot. The predicate is the same as 13810's
  * (`reminder_sent_at IS NULL` = armed, `remind_at` = due, partial index
- * keeps it compact); what changed is WHERE those columns live. Relative
- * reminders arrive here by re-materialisation, not by read: a series-level
- * row is inserted per occurrence with its `remind_at` pre-computed from the
- * occurrence's own anchor, so the row the sweep sees is always the one whose
- * alarm time is literally set. Tasks exclude DONE/CANCELLED — reminding
+ * keeps it compact); what changed is WHERE those columns live. A "minutes
+ * before" row carries its ring time in `remind_at` too, written by
+ * `armReminders` from its owner's date, so the row the sweep sees is always
+ * the one whose alarm time is literally set. A series template has none and
+ * never rings; each occurrence has a row of its own. Tasks exclude
+ * DONE/CANCELLED — reminding
  * someone about work that is finished is how an alert gets filtered forever.
  *
  * One query per owner, not a union: the two shapes differ in their sweep rule
@@ -1280,7 +1283,7 @@ async function dueTaskReminders(client, nowIso, limit) {
 async function dueEventReminders(client, nowIso, limit) {
   const { rows } = await client.query(
     `SELECT r.workspace_reminder_id, r.owner_id AS calendar_event_id, r.reminder_minutes, r.remind_at, r.email, r.label, r.ordinal,
-            e.title, e.start_at, e.location, e.created_by, e.entity_type, e.entity_id,
+            e.title, e.start_at, e.end_at, e.all_day, e.location, e.created_by, e.entity_type, e.entity_id,
             COALESCE(array_agg(DISTINCT p.user_id) FILTER (WHERE p.user_id IS NOT NULL AND p.response_status <> 'DECLINED'), '{}') AS participant_user_ids
        FROM workspace_reminder r
        JOIN calendar_event e ON e.calendar_event_id = r.owner_id AND e.is_deleted = false
@@ -1304,14 +1307,21 @@ async function dueEventReminders(client, nowIso, limit) {
  * Any reader is reading them before deciding which edits to offer which is
  * the same query for the detail read and the form's seed — never two
  * orderings re-derived by two callers.
+ *
+ * An "every occurrence" reminder is two rows on one ordinal (`addReminder`)
+ * and one line in the dialog: this occurrence's own row, which knows when it
+ * rings and whether it has, labelled `series`.
  */
 async function listReminders(client, ownerType, ownerId) {
   const { rows } = await client.query(
-    `SELECT workspace_reminder_id, owner_type, owner_id, reminder_minutes, remind_at,
-            reminder_sent_at, ordinal, email, scope, created_at, updated_at
-       FROM workspace_reminder
-      WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false
-      ORDER BY ordinal`,
+    `SELECT DISTINCT ON (r.ordinal)
+            r.workspace_reminder_id, r.owner_type, r.owner_id, r.reminder_minutes, r.remind_at,
+            r.reminder_sent_at, r.ordinal, r.email,
+            CASE WHEN bool_or(r.scope = 'series') OVER (PARTITION BY r.ordinal) THEN 'series' ELSE 'this' END AS scope,
+            r.created_at, r.updated_at
+       FROM workspace_reminder r
+      WHERE r.owner_type = $1 AND r.owner_id = $2 AND r.is_deleted = false
+      ORDER BY r.ordinal, (r.scope = 'this') DESC`,
     [ownerType, ownerId],
   );
   return rows;
@@ -1339,12 +1349,12 @@ async function deleteReminder(client, workspaceReminderId, ownerType, ownerId) {
 /**
  * Insert one row of a record's reminder set, ordered callers may rewrite.
  *
- * The variant placeholder is `remind_at` for an absolute row and null for a
- * relative one; `reminder_minutes` for a relative row and null for an
- * absolute. Both-null is the CHECK's own refusal (num_nulls = 1), both-set is
- * the other — a row the service computed is one of the two, never both, by
- * the time this is called. `email` is opt-in per row, never inherited —
- * ticking the box on one row does not say it for the others.
+ * `remindAt` is given for a reminder at a chosen time, `reminderMinutes` for a
+ * relative one; the service refuses both and neither. A relative row is
+ * written without its ring time: `armReminders` fills `remind_at` in from the
+ * owner's date, here and every time that date moves. `email` is opt-in per
+ * row, never inherited — ticking the box on one row does not say it for the
+ * others.
  */
 async function insertReminder(client, { ownerType, ownerId, reminderMinutes = null, remindAt = null, ordinal, label = null, email = false, scope = "this", actor = {} }) {
   const { rows } = await client.query(
@@ -1358,16 +1368,71 @@ async function insertReminder(client, { ownerType, ownerId, reminderMinutes = nu
 }
 
 /**
+ * Write one reminder as the author chose it.
+ *
+ * "Every occurrence" is two rows. The `series` row is the template the next
+ * occurrence copies: it has no ring time and never rings. The occurrence it is
+ * written on needs one that does, exactly as every later occurrence gets.
+ */
+async function addReminder(client, reminder) {
+  const row = await insertReminder(client, reminder);
+  // A reminder at a chosen time has no minutes, and is one row whatever its scope.
+  if (reminder.scope !== "series" || !Number.isInteger(reminder.reminderMinutes)) return row;
+  return insertReminder(client, { ...reminder, scope: "this" });
+}
+
+/**
+ * Give every reminder of one record its ring time, from the record's date as
+ * it stands now. The only writer of a relative row's `remind_at`: a create, an
+ * edit, a move and a new occurrence all end here (see reminder-time.js).
+ *
+ * A relative row whose moment has gone is left silent until the record moves.
+ * One at a chosen time stays where it is, and is armed again only while that
+ * time is still ahead, so moving a task does not ring last week's reminder.
+ * Returns how many rows it looked at.
+ */
+async function armReminders(client, ownerType, ownerId, { now = new Date(), late = false } = {}) {
+  const { rows } = await client.query(
+    `SELECT workspace_reminder_id, reminder_minutes, remind_at
+       FROM workspace_reminder
+      WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false
+        AND (scope = 'this' OR reminder_minutes IS NULL)`,
+    [ownerType, ownerId],
+  );
+  if (!rows.length) return 0;
+  const { rows: owners } = await client.query(
+    ownerType === "task"
+      ? "SELECT due_at AS at, false AS all_day FROM task WHERE task_id = $1"
+      : "SELECT start_at AS at, all_day FROM calendar_event WHERE calendar_event_id = $1",
+    [ownerId],
+  );
+  const owner = owners[0] || {};
+  const timeZone = await timezoneOf(client);
+  for (const r of rows) {
+    const fixed = r.reminder_minutes === null;
+    if (fixed && new Date(r.remind_at) <= now) continue;
+    const remindAt = fixed
+      ? r.remind_at
+      : ringAt({ at: owner.at, allDay: owner.all_day, minutes: r.reminder_minutes, timeZone, now, late });
+    await client.query(
+      `UPDATE workspace_reminder
+          SET remind_at = $2, reminder_sent_at = NULL, updated_at = now()
+        WHERE workspace_reminder_id = $1`,
+      [r.workspace_reminder_id, remindAt],
+    );
+  }
+  return rows.length;
+}
+
+/**
  * Rewrite the reminder set for one record, in one transaction.
  *
  * The previous set is soft-deleted before the new rows insert, so a row
  * number (`ordinal`) that already existed is never double-armed for the same
  * (owner, ordinal) and the sweep's armed set does not see the old and new
  * values together in one tick. A failed second row then leaves the first as
- * never-armed rather than as set replacement that was half-written. Callers
- * pass raw `remindAt` from workspace.time.toInstant — a computed conditioned
- * on the owner's due/start — so there is only one conversion per instant
- * rather than one per row.
+ * never-armed rather than as set replacement that was half-written. The rows
+ * are armed in the same transaction, from the owner's date.
  */
 async function replaceReminders(client, { ownerType, ownerId, rows, actor = {} }) {
   // `atomically` rather than a raw BEGIN: the join may arrive on a caller's
@@ -1382,8 +1447,9 @@ async function replaceReminders(client, { ownerType, ownerId, rows, actor = {} }
     );
     const out = [];
     for (const row of rows) {
-      out.push(await insertReminder(client, { ownerType, ownerId, actor, ...row }));
+      out.push(await addReminder(client, { ownerType, ownerId, actor, ...row }));
     }
+    if (out.length) await armReminders(client, ownerType, ownerId);
     return out;
   });
 }
@@ -1403,7 +1469,7 @@ async function replaceReminders(client, { ownerType, ownerId, rows, actor = {} }
 async function listReminderTemplates(client, ownerType, ownerIds) {
   if (!ownerIds || !ownerIds.length) return [];
   const { rows } = await client.query(
-    `SELECT workspace_reminder_id, owner_type, owner_id, reminder_minutes, ordinal, label, email
+    `SELECT workspace_reminder_id, owner_type, owner_id, reminder_minutes, ordinal, label, email, created_by
        FROM workspace_reminder
       WHERE owner_type = $1 AND owner_id = ANY($2::uuid[])
         AND is_deleted = false AND scope = 'series' AND reminder_minutes IS NOT NULL
@@ -1414,34 +1480,22 @@ async function listReminderTemplates(client, ownerType, ownerIds) {
 }
 
 /**
- * Materialise the per-occurrence reminders for one spawned row.
+ * Give a new occurrence the series' reminders.
  *
- * One fresh row per series template, with its `remind_at` pre-computed from
- * `anchor` (a due date or an event start, already a UTC instant) minus the
- * preset's `reminder_minutes`. This is insert-only: the sweep writes the
- * occurrence and then adds its reminders, and the template itself carries
- * nothing for this occurrence — a per-occurrence row is its own reality
- * rather than the series' memory of one, and it does not get the per-
- * occurrence anchor's date back when it is edited.
+ * Each template is written again on the new row, as the author chose it: the
+ * template itself, which the occurrence after this one will copy in turn, and
+ * this occurrence's own row, which rings. Without the first, the reminders
+ * stopped at the second occurrence.
  */
-async function materialiseReminders(client, { ownerType, ownerId, anchorIso, templates }) {
-  let n = 0;
+async function materialiseReminders(client, { ownerType, ownerId, templates, now }) {
   for (const t of templates) {
-    const remindAt = new Date(new Date(anchorIso).getTime() - Number(t.reminder_minutes) * 60000).toISOString();
-    const { rows: tpl } = await client.query(
-      "SELECT created_by FROM workspace_reminder WHERE workspace_reminder_id = $1",
-      [t.workspace_reminder_id],
-    );
-    const createdBy = tpl[0]?.created_by ?? null;
-    await client.query(
-      `INSERT INTO workspace_reminder (
-         owner_type, owner_id, reminder_minutes, remind_at, ordinal, label, email, scope, created_by, updated_by
-       ) VALUES ($1,$2,NULL,$3,$4,$5,$6,'this',$7,$7)`,
-      [ownerType, ownerId, remindAt, t.ordinal, t.label ?? null, t.email === true, createdBy],
-    );
-    n += 1;
+    await addReminder(client, {
+      ownerType, ownerId, reminderMinutes: t.reminder_minutes, ordinal: t.ordinal,
+      label: t.label, email: t.email, scope: "series", actor: { user_id: t.created_by },
+    });
   }
-  return n;
+  if (templates.length) await armReminders(client, ownerType, ownerId, { now, late: true });
+  return templates.length;
 }
 
 /**
@@ -1473,23 +1527,14 @@ async function settleRemindersForDoneTask(client, ownerId, nowIso) {
 }
 
 /**
- * Re-arm every armed reminder of an owner whose date basis moved.
+ * A record's date moved: its reminders move with it and ring again.
  *
- * A moved due date re-arms the record's reminders — the 13810 contract that
- * the captured stamp means stale, not done — deliberately applied to the
- * whole set, not one row: moving ONE reminder's arming would forget the
- * others, and a stamp that refers to a date that no longer exists is
- * precisely the alarm-clock-for-a-date-that-is-no-longer-Thursday failure
- * the sweep is meant to avoid.
+ * Applied to the whole set, not one row: a stamp that refers to a date that no
+ * longer exists is precisely the alarm-clock-for-a-date-that-is-no-longer-
+ * Thursday failure the sweep is meant to avoid.
  */
 async function rearmOwnerReminders(client, ownerType, ownerId) {
-  await client.query(
-    `UPDATE workspace_reminder
-        SET reminder_sent_at = NULL, updated_at = now()
-      WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false
-        AND reminder_sent_at IS NOT NULL`,
-    [ownerType, ownerId],
-  );
+  if (await armReminders(client, ownerType, ownerId)) await syncParentReminderColumns(client, ownerType, ownerId);
 }
 
 /**
@@ -1522,9 +1567,9 @@ async function syncParentReminderColumns(client, ownerType, ownerId) {
   const { rows } = await client.query(
     `SELECT
        (SELECT reminder_minutes FROM workspace_reminder
-         WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false ORDER BY ordinal LIMIT 1) AS reminder_minutes,
+         WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false ORDER BY ordinal, (scope = 'this') DESC LIMIT 1) AS reminder_minutes,
        (SELECT remind_at FROM workspace_reminder
-         WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false ORDER BY ordinal LIMIT 1) AS remind_at`,
+         WHERE owner_type = $1 AND owner_id = $2 AND is_deleted = false ORDER BY ordinal, (scope = 'this') DESC LIMIT 1) AS remind_at`,
     [ownerType, ownerId],
   );
   const { reminder_minutes = null, remind_at = null } = rows[0] || {};
@@ -1535,7 +1580,7 @@ async function syncParentReminderColumns(client, ownerType, ownerId) {
               WHEN $2::integer IS NULL AND $3::timestamptz IS NULL THEN reminder_sent_at
               ELSE (
                 SELECT reminder_sent_at FROM workspace_reminder
-                 WHERE owner_type = $4 AND owner_id = $1 AND is_deleted = false ORDER BY ordinal LIMIT 1
+                 WHERE owner_type = $4 AND owner_id = $1 AND is_deleted = false ORDER BY ordinal, (scope = 'this') DESC LIMIT 1
               )
             END,
             updated_at = now()
@@ -2367,7 +2412,7 @@ module.exports = {
   eventVisibleWhere, listEventsWindow, listEvents, insertEvent, findEvent, updateEvent, softDeleteEvent, findEventClashes,
   listParticipants, insertParticipant, respondParticipant, removeParticipant,
   dueTaskReminders, dueEventReminders, markReminderSent,
-  listReminders, insertReminder, replaceReminders, deleteReminder,
+  listReminders, insertReminder, addReminder, armReminders, replaceReminders, deleteReminder,
   listReminderTemplates, materialiseReminders, settleRemindersForDoneTask,
   rearmOwnerReminders, syncParentReminderColumns,
   listSpawnDueTasks, listSpawnDueEvents, countSeriesTasks, countSeriesEvents,

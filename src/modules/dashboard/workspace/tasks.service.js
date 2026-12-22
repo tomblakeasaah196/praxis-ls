@@ -357,9 +357,9 @@ async function resolveFileLink(client, input, before = null) {
  * The repo's job is to store rows and the sweep's job is to read them; which
  * of a relative/absolute pair a user asked for, what the tenant clock is,
  * and what happens when a relative reminder has an owner with no date are
- * shaping, not storage. Doing it here keeps one procedure ("what time does
- * this row fire") out of two surfaces, and keeps the sweep's relation pinned
- * on `remind_at <= now()` alone.
+ * shaping, not storage. The one thing not settled here is when a relative row
+ * rings: `repo.armReminders` works that out from the owner's own row, because
+ * it has to be worked out again every time that date moves.
  */
 function resolveReminderRows({ reminders, anchor, timeZone }) {
   const rows = [];
@@ -1894,7 +1894,10 @@ async function resolveBlockage(client, ctx, taskId, blockageId, body, audience) 
   let newDueAt = null;
   if (seconds > 0 && !DONE_STATUSES.has(task.status)) {
     newDueAt = await repo.shiftTaskDue(client, taskId, seconds);
-    if (newDueAt) await repo.setBlockageDueShift(client, blockageId, seconds);
+    if (newDueAt) {
+      await repo.setBlockageDueShift(client, blockageId, seconds);
+      await repo.rearmOwnerReminders(client, "task", taskId);
+    }
   }
 
   await emitEvent(client, {
@@ -2210,10 +2213,11 @@ async function updateEvent(client, ctx, id, input) {
       anchor: patch.start_at !== undefined ? patch.start_at : before.start_at,
       timeZone, actor: { user_id: ctx.user.user_id },
     });
-  } else if ("start_at" in input) {
+  } else if ("start_at" in input || "all_day" in input) {
     // A moved slot re-arms the whole armed set — same reason a moved task
     // re-arms its reminders; a stamp on a date that moved would silence the
-    // later alerts the record still owes.
+    // later alerts the record still owes. "All day" moves it too: those
+    // reminders count back from the morning, not from midnight.
     await repo.rearmOwnerReminders(client, "calendar_event", id);
   }
   // Series scope mirrors updateTask, minus the per-occurrence start/end: every
@@ -2568,15 +2572,13 @@ async function spawnDue(client, { now = new Date(), limit = 200 } = {}) {
     });
     if (spawned) {
       await repo.copySubtasks(client, row.task_id, spawned.task_id);
-      // Series-level relative reminders re-materialise per occurrence: the
-      // template stays on the parent (scope=series), and this row is the one
-      // fresh, armed, per-occurrence copy — computed from THIS occurrence's
-      // date, which is exactly what "the morning of every Monday" means.
+      // Series-level relative reminders re-materialise per occurrence: the new
+      // row gets the template (scope=series, never rings) for the occurrence
+      // after it, and its own armed copy, computed from THIS occurrence's date,
+      // which is exactly what "the morning of every Monday" means.
       const templates = await repo.listReminderTemplates(client, "task", [row.task_id]);
       if (templates.length) {
-        await repo.materialiseReminders(client, {
-          ownerType: "task", ownerId: spawned.task_id, anchorIso: next, templates,
-        });
+        await repo.materialiseReminders(client, { ownerType: "task", ownerId: spawned.task_id, templates, now });
         await repo.syncParentReminderColumns(client, "task", spawned.task_id);
       }
       tasks += 1;
@@ -2607,9 +2609,7 @@ async function spawnDue(client, { now = new Date(), limit = 200 } = {}) {
       await repo.copyParticipants(client, row.calendar_event_id, spawned.calendar_event_id);
       const templates = await repo.listReminderTemplates(client, "calendar_event", [row.calendar_event_id]);
       if (templates.length) {
-        await repo.materialiseReminders(client, {
-          ownerType: "calendar_event", ownerId: spawned.calendar_event_id, anchorIso: nextStart, templates,
-        });
+        await repo.materialiseReminders(client, { ownerType: "calendar_event", ownerId: spawned.calendar_event_id, templates, now });
         await repo.syncParentReminderColumns(client, "calendar_event", spawned.calendar_event_id);
       }
       eventsFired += 1;

@@ -728,7 +728,8 @@ ask for it.
 6. Save the event.
 
 A reminder that has already arrived shows **Already sent for this date**. When the event moves, its
-reminders move with it and arrive again.
+reminders move with it and arrive again. For an event that lasts all day, a reminder counts back from
+08:00. One whose time has already gone when you save does not arrive.
 
 ### Repeat an Event {#ws-calendar-repeat needs="MOD-00A create"}
 

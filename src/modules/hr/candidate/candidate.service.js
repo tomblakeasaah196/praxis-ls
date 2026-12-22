@@ -498,8 +498,7 @@ async function scheduleInterview(client, { id, input, panel = [], actor = {}, sc
           ...panel.map((p) => ({ user_id: p.user_id, is_organiser: p.user_id === actor.user_id })),
           { external_name: applicant.full_name.slice(0, 160) },
         ],
-        // An instant, not "60 minutes": see linked-events.remindAt.
-        reminders: linked.remindAt(startsAt, 60) ? [{ remind_at: linked.remindAt(startsAt, 60) }] : [],
+        reminders: [{ reminder_minutes: 60 }],
       });
       calendarEventId = ev && ev.calendar_event_id ? ev.calendar_event_id : null;
     } catch (err) {

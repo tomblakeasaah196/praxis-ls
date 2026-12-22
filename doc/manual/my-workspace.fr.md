@@ -776,7 +776,8 @@ si vous le demandez.
 6. Enregistrez l'événement.
 
 Un rappel déjà arrivé affiche **Already sent for this date**. Quand l'événement est déplacé, ses rappels se
-déplacent avec lui et arrivent de nouveau.
+déplacent avec lui et arrivent de nouveau. Pour un événement qui dure toute la journée, le rappel se compte à
+partir de 08:00. Un rappel dont l'heure est déjà passée quand vous enregistrez n'arrive pas.
 
 ### Répéter un événement {#ws-calendar-repeat needs="MOD-00A create"}
 
