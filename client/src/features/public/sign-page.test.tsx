@@ -12,9 +12,11 @@ import { renderScreen } from "@/test/screen-harness";
 import { SignPage } from "./sign-page";
 import { markFromPicture, MARK_MAX_CHARS } from "./mark-picture";
 
+const asked: string[] = [];
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
-  return apiClientMock();
+  const api = await apiClientMock();
+  return { ...api, tenant: (p: string) => { asked.push(p); return api.tenant(p); } };
 });
 vi.mock("@/app/branding/branding-context", () => ({
   useBranding: () => ({ branding: { name: "Test Company" } }),
@@ -46,7 +48,7 @@ const render = (p: ReturnType<typeof payload>) =>
     routes: { "/public/sign/tok": p as never },
   });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); asked.length = 0; });
 
 describe("three ways to sign", () => {
   it("offers an uploaded picture under the drawn card, in the reader's language", async () => {
@@ -82,4 +84,51 @@ describe("the picture meets the drawn mark's contract", () => {
     expect(out.length).toBeLessThanOrEqual(MARK_MAX_CHARS);
     expect(progress.length).toBeGreaterThan(0);
   });
+});
+
+/* Seen on 22/12/2026: the page stopped at the fold (the shell owns scrolling and
+   this page renders outside it), named no company, always asked for French, and
+   offered the contract as "PDF". */
+describe("a signer can read it, reach the button and recognise who is asking", () => {
+  const contract = () => ({
+    ...payload("en", "STAMP"),
+    company: "Test Company SARL",
+    as_requested: { title: "Employment Contract", fields: [{ key: "start_date", label: "Start date", value: "04/01/2027" }], detail: null },
+  });
+
+  it("scrolls inside its own area", async () => {
+    render(contract() as never);
+    const button = await screen.findByText("Sign the document");
+    const area = screen.getByTestId("public-scroll");
+    expect(area).toContainElement(button);
+    expect(area.className).toContain("overflow-y-auto");
+  });
+
+  it("names the company on the document and says what the link opens", async () => {
+    render(contract() as never);
+    expect(await screen.findByText("Test Company SARL")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read the full document (PDF)" })).toHaveAttribute("href", expect.stringContaining("/document"));
+    expect(screen.queryByText("PDF")).not.toBeInTheDocument();
+  });
+
+  it("asks for no language until the reader picks one, so the document's own is used", async () => {
+    render(contract() as never);
+    await screen.findByText("Sign the document");
+    expect(asked[0]).toBe("/public/sign/tok");
+  });
+
+  it("does not show the sender's tier marks", async () => {
+    const p = contract();
+    p.menu.cards = p.menu.cards.map((k) => ({ ...k, tier: "1" })) as never;
+    render(p as never);
+    await screen.findByText("Sign the document");
+    expect(screen.queryByText(/Tier/)).not.toBeInTheDocument();
+  });
+});
+
+it("says by when it must be signed, day first", async () => {
+  const p = payload("en", "STAMP");
+  Object.assign(p.request, { expires_at: "2026-12-30T10:00:00.000Z" });
+  render(p as never);
+  expect(await screen.findByText(/Please sign before 30\/12\/2026/)).toBeInTheDocument();
 });

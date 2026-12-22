@@ -411,7 +411,22 @@ async function resolveTenantMeta(ctx = {}) {
 /** How long a delivery that confirms its in-app row waits before first looking. */
 const CONFIRM_DELAY_MS = 1000;
 
-async function enqueueDelivery(ctx, { recipients, notification }) {
+/**
+ * LIVE or TEST, read from the CONNECTION the alert was written on.
+ *
+ * The caller's `ctx.env` was believed until 22/12/2026, and about thirty
+ * callers never set it: a colleague mentioned on a TEST candidate got a real
+ * email and a real push, linking to a record LIVE does not have. The
+ * connection cannot forget which schema it is on; `ctx.env` remains for a
+ * caller that passes a connection without the stamp.
+ */
+function envOf(client, ctx) {
+  const stamped = client && client[Symbol.for("praxis.conn.env")];
+  if (stamped) return stamped === "sandbox" ? "sandbox" : "live";
+  return ctx && ctx.env === "sandbox" ? "sandbox" : "live";
+}
+
+async function enqueueDelivery(client, ctx, { recipients, notification }) {
   if (!recipients || !recipients.length) return true;
   const tenantMeta = await resolveTenantMeta(ctx);
   if (!tenantMeta) return false;
@@ -421,7 +436,7 @@ async function enqueueDelivery(ctx, { recipients, notification }) {
     await enqueue(
       "notification-deliver",
       "deliver",
-      { tenantMeta, env: (ctx && ctx.env) || "live", recipients, notification },
+      { tenantMeta, env: envOf(client, ctx), recipients, notification },
       // The default five attempts with exponential backoff. A push service
       // returning 5xx is the case this exists for and it is usually over in
       // seconds; `removeOnFail` is kept so a persistent failure stays visible
@@ -682,7 +697,7 @@ async function notifyMany(client, userIds, {
   //    SMTP and web-push calls out of the caller's open transaction and buys
   //    them retries. Inline otherwise, which is what always happened and what
   //    the unit tests exercise.
-  if (!(await enqueueDelivery(ctx, { recipients, notification }))) {
+  if (!(await enqueueDelivery(client, ctx, { recipients, notification }))) {
     await deliverOutbound(client, { recipients, notification });
   }
 
@@ -837,7 +852,7 @@ async function notify(client, {
   // requester this way; the push is kept for the decision itself.
   if (inAppOnly && !isSecurity && !force) return inApp;
 
-  if (!(await enqueueDelivery(ctx, { recipients, notification }))) {
+  if (!(await enqueueDelivery(client, ctx, { recipients, notification }))) {
     await deliverOutbound(client, { recipients, notification });
   }
 
@@ -1081,5 +1096,5 @@ module.exports = {
   DEDUPE_MS, DEDUPE_TTL_S, shouldDedupe, claimDedupe, recentDedupe, claimEmailWindow, emailWindows,
   notifyMany, deliverOutbound, resolveTenantMeta,
   mine, summary, notify, listCategories, unreadCount, markRead, markAllRead, getPreferences, setPreferences,
-  pushPublicKey, subscribePush, unsubscribePush, rotatePush, pushDevices, sendPushTest,
+  pushPublicKey, subscribePush, unsubscribePush, rotatePush, pushDevices, sendPushTest, envOf,
 };

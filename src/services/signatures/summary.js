@@ -85,6 +85,11 @@ function costingStatus(status, lang) {
 const count = (v) => String(Array.isArray(v) ? v.length : 0);
 const partyName = (p) => str(p && p.name) || "—";
 const dash = (v) => (str(v).trim() || "—");
+/** A stored day ("2027-01-04") the way a person reads it, in both languages: 04/01/2027. */
+const day = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(str(v).trim());
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : dash(v);
+};
 
 /** A summary row. `label` is bilingual; the service picks a side on the way out. */
 const f = (key, fr, en, value) => ({ key, label: { fr, en }, value: str(value) });
@@ -211,7 +216,7 @@ const RESOLVERS = new Map(Object.entries({
     fields: [
       f("number", "Numéro", "Reference", dash(p.number)),
       f("party", "Client", "Counterparty", partyName(p.party)),
-      f("date", "Date", "Date", dash(p.date)),
+      f("date", "Date", "Date", day(p.date)),
       f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
       f("line_count", "Lignes", "Line items", count(p.lines)),
     ],
@@ -222,7 +227,7 @@ const RESOLVERS = new Map(Object.entries({
     fields: [
       f("number", "Numéro", "Reference", dash(p.number)),
       f("party", "Client", "Counterparty", partyName(p.party)),
-      f("date", "Date", "Date", dash(p.date)),
+      f("date", "Date", "Date", day(p.date)),
       f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
       f("line_count", "Lignes", "Line items", count(p.lines)),
     ],
@@ -236,7 +241,7 @@ const RESOLVERS = new Map(Object.entries({
       f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
       // The price dies on this date. A quotation verified after it has lapsed
       // is the single most common reason anyone scans one.
-      f("valid_until", "Valable jusqu'au", "Valid until", dash(p.valid_until)),
+      f("valid_until", "Valable jusqu'au", "Valid until", day(p.valid_until)),
     ],
   }),
 
@@ -249,7 +254,7 @@ const RESOLVERS = new Map(Object.entries({
       f("revision", "Révision", "Revision", str(p.revision)),
       f("party", "Client", "Counterparty", partyName(p.party)),
       f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
-      f("valid_until", "Valable jusqu'au", "Valid until", dash(p.valid_until)),
+      f("valid_until", "Valable jusqu'au", "Valid until", day(p.valid_until)),
     ],
   }),
 
@@ -258,7 +263,7 @@ const RESOLVERS = new Map(Object.entries({
     fields: [
       f("number", "Numéro", "Reference", dash(p.number)),
       f("party", "Fournisseur", "Supplier", partyName(p.party)),
-      f("date", "Date", "Date", dash(p.date)),
+      f("date", "Date", "Date", day(p.date)),
       f("total_ttc", "Total TTC", "Total incl. tax", money(p.totals && p.totals.total_ttc, p.currency)),
     ],
   }),
@@ -268,7 +273,7 @@ const RESOLVERS = new Map(Object.entries({
     fields: [
       f("number", "Numéro", "Reference", dash(p.number)),
       f("party", "Destinataire", "Counterparty", partyName(p.party)),
-      f("date", "Date de livraison", "Delivery date", dash(p.date)),
+      f("date", "Date de livraison", "Delivery date", day(p.date)),
       f("line_count", "Articles", "Items", count(p.lines)),
     ],
     // A delivery signed "2 pallets damaged" and one signed clean are different
@@ -309,7 +314,7 @@ const RESOLVERS = new Map(Object.entries({
       f("number", "Référence", "Reference", dash(p.number)),
       f("job_title", "Poste", "Role", dash(p.job_title)),
       f("contract_type", "Type de contrat", "Contract type", dash(p.contract_type)),
-      f("start_date", "Date de début", "Start date", dash(p.start_date)),
+      f("start_date", "Date de début", "Start date", day(p.start_date)),
     ],
     detail: Array.isArray(p.clauses) && p.clauses.length
       ? {
@@ -525,7 +530,7 @@ function describeChanges(changes, { currency = "", language = "fr" } = {}) {
     if (v === null || v === undefined) return "—";
     if (typeof v === "number") return money(v, currency);
     if (typeof v === "object") return null;
-    return String(v);
+    return day(v);
   };
   return (Array.isArray(changes) ? changes : []).map((c) => {
     const meta = CHANGED_FIELD.get(c.field);

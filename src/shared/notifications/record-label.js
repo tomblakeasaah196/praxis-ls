@@ -232,6 +232,15 @@ const REGISTRY = {
     from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id",
     pk: "t.hr_contract_id",
     label: "e.full_name",
+    party: "CASE WHEN t.doc_number IS NULL THEN lower(t.status) ELSE t.doc_number || ', ' || lower(t.status) END",
+    who: "e.full_name",
+  },
+  // The same row, as the vault and the signature chain write it.
+  employment_contract: {
+    noun: "Contract",
+    from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id",
+    pk: "t.hr_contract_id",
+    label: "e.full_name",
     party: "t.doc_number",
     who: "e.full_name",
   },
