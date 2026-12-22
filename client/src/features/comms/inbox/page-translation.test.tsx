@@ -12,7 +12,7 @@
  * reader does, and proves the screen is still there and nothing was reported.
  */
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { renderScreen } from "@/test/screen-harness";
 import { translatePage } from "@/test/page-translator";
@@ -44,6 +44,8 @@ vi.mock("@/lib/error-reporting", async (actual) => ({
 }));
 
 import { InboxPage } from "./index";
+import { DraftProvenance } from "./work/assist";
+import type { AssistDraft } from "@/lib/mail-api";
 
 const AT = "2026-12-21T09:00:00.000Z";
 
@@ -131,5 +133,56 @@ describe("the mail page, translated by the browser", () => {
 
     expectScreenStillUp();
     expect(screen.getByRole("button", { name: /^Always Show From/ })).toBeDisabled();
+  });
+
+  it("ticks a conversation and says how many are ticked", async () => {
+    await openMail();
+    expect(screen.getByText("3 conversations")).toBeInTheDocument();
+
+    translatePage();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Demurrage 0" }));
+    await settle();
+    expectScreenStillUp();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+
+    // The count comes before Trash, so a stale one is worse than none.
+    translatePage();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Demurrage 1" }));
+    await settle();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+  });
+
+  it("names the filter just chosen, not the one it was translated with", async () => {
+    await openMail();
+    translatePage();
+    const filter = screen.getByRole("button", { name: /^Filter/ });
+    fireEvent.keyDown(filter, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Unread" }));
+    await settle();
+
+    expectScreenStillUp();
+    expect(screen.getByText("Filter: Unread")).toBeInTheDocument();
+  });
+
+  it("says what a second draft was made from", () => {
+    const draft = (labels: string[], refused: string[]): AssistDraft => ({
+      draft_text: "Your invoice is due.",
+      language: "en",
+      sources: labels.map((label) => ({ key: label, label, module_key: "MOD-51", count: 2 })),
+      withheld: refused.map((label) => ({ key: label, label, reason: "no access" })),
+      fence: { ok: true, violations: [] },
+    });
+    const { container, rerender } = render(
+      <DraftProvenance draft={draft(["Invoices", "Files"], ["Payroll", "Clients"])} />,
+    );
+    expect(container).toHaveTextContent("Grounded in Invoices (2) · Files (2)");
+    expect(container).toHaveTextContent("Not used: Payroll (no access) · Clients (no access)");
+
+    translatePage();
+    rerender(<DraftProvenance draft={draft(["Files"], ["Clients", "Quotes"])} />);
+
+    expect(container).toHaveTextContent("Grounded in Files (2)");
+    expect(container).toHaveTextContent("Not used: Clients (no access) · Quotes (no access)");
+    expect(container).not.toHaveTextContent("Payroll");
   });
 });

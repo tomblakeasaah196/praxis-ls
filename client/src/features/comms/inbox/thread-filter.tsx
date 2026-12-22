@@ -73,7 +73,7 @@ export function ThreadFilter({
           )}
         >
           <FilterIcon width={14} height={14} />
-          {active ? `${tr("Filter")}: ${active}` : tr("Filter")}
+          <span>{active ? `${tr("Filter")}: ${active}` : tr("Filter")}</span>
         </button>
       }
     >

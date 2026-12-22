@@ -72,12 +72,15 @@ export function DraftProvenance({ draft }: { draft: api.AssistDraft }) {
       {sources.length > 0 && (
         <p className="text-xs text-muted-foreground">
           {tr("Grounded in")}{" "}
+          {/* Each source in an element of its own, here and below: a second
+              draft changes the list, and a page the browser has translated
+              crashes when React takes bare text away (FRONTEND_GUIDE §3.5). */}
           {sources.map((s, i) => (
-            <React.Fragment key={s.key}>
-              {i > 0 ? " · " : ""}
+            <span key={s.key}>
+              <span>{i > 0 ? " · " : ""}</span>
               <span className="font-medium text-foreground">{s.label}</span>
-              <span> ({s.count})</span>
-            </React.Fragment>
+              <span>{` (${s.count})`}</span>
+            </span>
           ))}
         </p>
       )}
@@ -88,10 +91,7 @@ export function DraftProvenance({ draft }: { draft: api.AssistDraft }) {
         <p className="text-xs text-muted-foreground">
           {tr("Not used:")}{" "}
           {withheld.map((w, i) => (
-            <React.Fragment key={w.key}>
-              {i > 0 ? " · " : ""}
-              {w.label} ({w.reason})
-            </React.Fragment>
+            <span key={w.key}>{`${i > 0 ? " · " : ""}${w.label} (${w.reason})`}</span>
           ))}
         </p>
       )}
@@ -306,7 +306,7 @@ export function AssistToolbar({
               className="chip disabled:opacity-50"
               disabled={busy !== null || !hasText()}
             >
-              {busy?.startsWith("to_") ? "…" : tr("Translate")}
+              <span>{busy?.startsWith("to_") ? "…" : tr("Translate")}</span>
               <ChevronIcon width={12} height={12} />
             </button>
           }
@@ -390,7 +390,7 @@ export function AssistToolbar({
           speaker can see what the tidy-up changed rather than trusting it. */}
       {result?.transcript && (
         <p className="text-xs text-muted-foreground">
-          {tr("Heard:")} “{result.transcript}”
+          {`${tr("Heard:")} “${result.transcript}”`}
         </p>
       )}
 

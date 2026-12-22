@@ -89,7 +89,7 @@ export function AttachmentTray({
           />
         </div>
         <span className="num text-[0.6875rem] text-muted-foreground">
-          {mb(tray.total_bytes)} {tr("of")} {mb(tray.limit_bytes)}
+          {`${mb(tray.total_bytes)} ${tr("of")} ${mb(tray.limit_bytes)}`}
         </span>
         {tray.offer_secure_link && (
           <Pill tone="warn">{tr("Large: a secure link would be better")}</Pill>

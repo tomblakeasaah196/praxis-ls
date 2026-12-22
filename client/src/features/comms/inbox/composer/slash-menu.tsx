@@ -110,7 +110,7 @@ export function SlashMenu({
       {loading && <LoadingRow label={tr("Loading commands…")} />}
       {!loading && matches.length === 0 && (
         <p className="px-3 py-2 text-sm text-muted-foreground">
-          {tr("No command matches")} “{query}”.
+          {`${tr("No command matches")} “${query}”.`}
         </p>
       )}
       {matches.map((c, i) => (

@@ -238,7 +238,8 @@ export function FolderRail({
               .filter((f) => f.last_error)
               .map((f) => (
                 <li key={f.email_folder_id} className="break-words">
-                  <span className="font-medium text-foreground">{folderLabel(f)}</span>: {f.last_error}
+                  <span className="font-medium text-foreground">{folderLabel(f)}</span>
+                  <span>{`: ${f.last_error}`}</span>
                 </li>
               ))}
           </ul>
