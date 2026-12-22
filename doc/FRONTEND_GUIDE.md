@@ -399,14 +399,16 @@ client portal (`public-web`) may still be translated by a visitor's browser.
 **Words beside something that comes and goes sit in an element of their own.** A page translator (a browser's, on
 `public-web`, or an add-on that ignores the marks above) swaps each run of text for `<font>` elements. React still holds the text node it
 made, so the next time it puts something in front of those words, or takes them away, the browser throws
-"Failed to execute 'insertBefore' on 'Node'" and the whole screen comes down. It crashed chat (16/12/2026) and
-then Send on the mail page (22/12/2026). So `{busy && <Spinner />}{label}` is wrong and
+"Failed to execute 'insertBefore' on 'Node'" and the whole screen comes down. Edge goes further than Chrome: it joins
+neighbouring texts into the first and drops the others, bare spaces included. It crashed chat (16/12/2026), then Send
+and ticking a conversation on the mail page (22/12/2026). So `{busy && <Spinner />}{label}` is wrong and
 `{busy && <Spinner />}<span>{label}</span>` is right; write `` {`${n} ${tr("selected")}`} ``, one string, not
 `{n} {tr("selected")}`, which also keeps showing the old number after a translation. `<Button>` does it for its
 label already. A shared component that draws a caller's `children` beside a sibling of its own uses `textRuns()`
 from `lib/text-runs`. Two versions of one button count too: `{open ? <button><CheckIcon />Accept</button> :
 <button><ChatIcon />Ask</button>}` is ONE button to React, which puts the new icon in front of the words, so both
-labels need their `<span>`. To test a screen, call `translatePage()` from `test/page-translator` and then use the screen
+labels need their `<span>`. To test a screen, write `describeTranslated()` in place of `describe()`, which
+runs the block as each browser translates, call `translatePage()` from `test/page-translator`, and then use the screen
 (`features/comms/inbox/page-translation.test.tsx` is the example).
 
 On `public-web` this is what keeps the page up for a visitor who translates it. It has its own copy of both files, the

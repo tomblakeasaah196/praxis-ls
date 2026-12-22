@@ -5,7 +5,7 @@
  *
  * Why that crashed on a translated page: `lib/text-runs.tsx`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import i18n from "@/lib/i18n";
@@ -13,7 +13,7 @@ import { AppErrorBoundary } from "@/app/error-boundary";
 import { BrandingProvider } from "@/app/branding";
 import { InsightPage } from "@/features/insights/insight-page";
 import { en, fr } from "@/lib/i18n-dict";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 
 const ARTICLE = {
   slug_fr: "la-douane", slug_en: "customs", title_fr: "La douane en 2026", title_en: "Customs in 2026",
@@ -41,7 +41,7 @@ afterEach(async () => {
   await i18n.changeLanguage("en");
 });
 
-describe("an article on a translated page", () => {
+describeTranslated("an article on a translated page", () => {
   it("changes language with the site's own switch", async () => {
     const { container } = render(
       <AppErrorBoundary>

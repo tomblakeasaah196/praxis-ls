@@ -6,7 +6,7 @@
  * in; only the network is faked. Why a translated page crashed:
  * `lib/text-runs.tsx`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import "@/lib/i18n";
@@ -14,7 +14,7 @@ import { AppErrorBoundary } from "@/app/error-boundary";
 import { BrandingProvider } from "@/app/branding";
 import { en as site } from "@/lib/i18n-dict";
 import { __resetServiceCache } from "@/lib/use-services";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 import { en } from "./account-opening-copy";
 import { ApplicationStatusPage } from "./account-opening-page";
 
@@ -94,7 +94,7 @@ async function press(name: string) {
   return translated;
 }
 
-describe("the account opening form on a translated page", () => {
+describeTranslated("the account opening form on a translated page", () => {
   it("ticks a service, then asks for the signing code", async () => {
     render(
       <AppErrorBoundary>
