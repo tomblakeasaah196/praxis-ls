@@ -98,8 +98,8 @@ describe("who is asked at the punch (22 Dec 2026)", () => {
     return { rows: [] };
   } };
   /** In at `hhmm` Douala time on a Wednesday, due at 08:00. */
-  const clockInAt = (utc) => {
-    repo.schedulesFor.mockResolvedValue([emp]);
+  const clockInAt = (utc, who = emp) => {
+    repo.schedulesFor.mockResolvedValue([who]);
     repo.create.mockResolvedValue({ attendance_id: "a1", employee_id: "emp-1", clock_in_at: new Date(`2026-08-19T${utc}Z`), location_source: "none" });
     return service.clockIn(db, { employeeId: "emp-1" });
   };
@@ -112,6 +112,16 @@ describe("who is asked at the punch (22 Dec 2026)", () => {
   it("leaves a morning below every tier to the week", async () => {
     await clockInAt("07:20:00"); // twenty minutes late
     expect(upsertAutoQuery).not.toHaveBeenCalled();
+  });
+
+  it("counts from the start of the person's own week, not from the company's", async () => {
+    settings({ attendance_policy: { work_start: "07:30", grace_minutes: 10 } });
+    const days = ["MON", "TUE", "WED", "THU", "FRI"].map((day) => ({ day, worked: true, start: "09:00", end: "18:00" }));
+    const own = { ...emp, work_days: null, expected_start_time: null, work_schedule: { days } };
+    await clockInAt("08:05:00", own); // 09:05: ninety-five minutes after the company's start, five after hers
+    expect(upsertAutoQuery).not.toHaveBeenCalled();
+    await clockInAt("09:30:00", own); // 10:30
+    expect(upsertAutoQuery).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ minutesLate: 90, expectedStart: "09:00" }));
   });
 
   it("never asks somebody exempt", async () => {

@@ -515,8 +515,8 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
    * punch onto the day before.
    *
    * Lateness is measured against the employee's OWN expected start from the
-   * resolver (their override, else the entity calendar's opens_at, else the
-   * tenant policy), which is the same figure the reconciler charged on. Using
+   * resolver (their override, else their own week, else the entity calendar's
+   * opens_at, else the tenant policy), the order the reconciler charges by. Using
    * the tenant policy here instead would make the punches sheet disagree with
    * the days sheet in the same workbook.
    */
@@ -525,8 +525,8 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
     const zone = zoneById.get(p.employee_id) || policy.timeZone;
     const workDate = emp ? shift.shiftDayOf(ctx, emp, p.clock_in_at) : rules.localDate(p.clock_in_at, zone);
     /*
-     * Resolved for THE PUNCH'S OWN DATE, not once per employee. A working
-     * calendar carries `opens_at` per weekday, so a yard that opens at 07:30 on
+     * Resolved for THE PUNCH'S OWN DATE, not once per employee. A person's week
+     * and a working calendar both start per weekday, so a yard that opens at 07:30 on
      * weekdays and 08:00 on Saturday would otherwise judge every Saturday punch
      * against the weekday time and report half the Saturday shift as late.
      * `decideExpected` is pure and does no I/O, so this costs a lookup.
