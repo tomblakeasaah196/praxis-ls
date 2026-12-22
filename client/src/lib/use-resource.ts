@@ -176,6 +176,12 @@ function fieldSentence(key: string, message: string): string {
  * expected number." Same shape as the calendar event dialog's `asSentence`.
  */
 export function errMsg(e: unknown): string {
+  // Already a sentence: `useResource(...).error` is this function's own answer,
+  // and about ten screens hand it back in. The error behind it was judged the
+  // first time; judged again as a bare string it lost its status, so a refusal
+  // (403) was filed as a fault and the person read "Something went wrong."
+  // instead of the reason (Treasury, fault 894f8047, 21/12/2026).
+  if (typeof e === "string" && e.trim()) return e;
   // The central hook for the ~730 screens that catch, print errMsg and tell
   // nobody (audit 08/12/2026). Only failures on OUR side are sent, and an
   // error already reported (by the api client or the query cache) is not sent

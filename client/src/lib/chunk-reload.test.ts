@@ -63,6 +63,8 @@ describe("withChunkReload", () => {
       "error loading dynamically imported module",
       "Importing a module script failed.",
       "Expected a JavaScript module script but the server responded with a MIME type of 'text/html' is not a valid JavaScript MIME type",
+      // Vite's own, when the screen's stylesheet is what did not arrive.
+      "Unable to preload CSS for /assets/mail-DkTvdCym.css",
     ]) {
       sessionStorage.clear();
       reload.mockClear();

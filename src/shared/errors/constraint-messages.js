@@ -36,6 +36,7 @@ const MESSAGES = {
   chk_itinerary_leg_actual_order: ["The arrival cannot be before the departure.", "actual_arrival"],
   ck_marketing_campaign_actuals_coherent: ["Deals won and opportunities cannot be more than the leads.", "actual_leads"],
   ck_leave_request_range: ["The last day cannot be before the first day.", "ends_on"],
+  ck_employee_suspension_days: ["The last day cannot be before the first day.", "ends_on"],
   ck_hr_contract_term: ["The contract cannot end before it starts.", "end_on"],
   ck_appraisal_cycle_range: [NOT_BEFORE, "ends_on"],
   ck_training_window: [AFTER, "ends_at"],

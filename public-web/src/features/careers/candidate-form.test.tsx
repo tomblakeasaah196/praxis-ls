@@ -23,7 +23,7 @@ describe("the application form", () => {
     await i18n.changeLanguage(lang);
     const send = vi.fn().mockResolvedValue({ received: true, reference: "R-1" });
     const { container } = render(
-      <CandidateForm send={send} submitLabel="Send" renderSent={() => <p>sent</p>} />,
+      <CandidateForm send={send} coverLabel="Cover note" coverHint="" submitLabel="Send" renderSent={() => <p>sent</p>} />,
     );
     await userEvent.click(screen.getByRole("button", { name: "no bot check here" }));
     await userEvent.type(container.querySelector('input[autocomplete="name"]') as HTMLInputElement, "Ada M.");

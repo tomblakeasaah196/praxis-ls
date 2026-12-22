@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PageContainer, PageShell } from "@/components/site/page-shell";
@@ -14,10 +15,13 @@ import { p } from "@/lib/base-path";
    this page EAGERLY (it is the boundary for switched-off routes), so the
    photo pipeline must not ride along: statically, it put first paint 5.5 kB
    over budget. The plate and its padding are here; only the picture waits. */
-const NotFoundArt = React.lazy(() =>
-  import("@/components/site/page-hero-art").then((m) => ({
-    default: () => <m.PageHeroArt slot="notfound-hero" />,
-  })),
+const NotFoundArt = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/page-hero-art").then((m) => ({
+      default: () => <m.PageHeroArt slot="notfound-hero" />,
+    })),
+    2,
+  ),
 );
 
 /**

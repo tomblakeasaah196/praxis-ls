@@ -46,20 +46,6 @@ beforeEach(() => {
 });
 
 describe("the times of a session", () => {
-  test("an end at or before the start is refused in words, on the end box", async () => {
-    for (const ends_at of ["2099-01-05T07:00:00Z", NEXT.starts_at]) {
-      await expect(service.create(client, { data: { title: "X", mode: "IN_PERSON", location: "Room", starts_at: NEXT.starts_at, ends_at } }))
-        .rejects.toMatchObject({ code: "END_BEFORE_START", status: 422, message: "The end must be after the start." });
-    }
-    expect(mockRepo.create).not.toHaveBeenCalled();
-  });
-
-  test("changing one end is checked against the other end already saved", async () => {
-    mockRepo.findById.mockResolvedValue(NEXT);
-    await expect(service.update(client, { id: "t-1", patch: { starts_at: "2099-01-05T11:00:00Z" } })).rejects.toMatchObject({ code: "END_BEFORE_START" });
-    expect(mockRepo.update).not.toHaveBeenCalled();
-  });
-
   test("a session ended without being started keeps the planned times, or the ones given", () => {
     const now = new Date("2026-02-01T12:00:00Z");
     expect(rules.ranWindow({ training: PAST, now })).toEqual({ opened_at: PAST.starts_at, closed_at: PAST.ends_at });

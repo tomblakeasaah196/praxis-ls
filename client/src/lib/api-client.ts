@@ -11,7 +11,7 @@
 import { tokenStore } from "./token-store";
 import { sessionClock } from "./session-clock";
 import { activity } from "./activity";
-import { reportReachable, reportUnreachable } from "./connection";
+import { GATEWAY_DOWN, reportReachable, reportUnreachable } from "./connection";
 import {
   BAD_RESPONSE,
   SERVICE_PAUSED,
@@ -297,15 +297,6 @@ export type Paged<T> = {
  * resource.", "Load failed") and is therefore not something to match on.
  */
 export const NETWORK_DOWN = "NETWORK_DOWN";
-
-/**
- * Gateway statuses that mean the request died in front of the app, not in it.
- *
- * 52x and 530 are Cloudflare's own: 520 unknown, 521 origin down, 522/523/524
- * timeouts, 525/526 TLS, 530 origin DNS. They were missing until 08/12/2026, so
- * a 521 during a restart read as a server bug instead of the connection screen.
- */
-const GATEWAY_DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
 /**
  * Read a response body as JSON, without letting a gateway's HTML page turn

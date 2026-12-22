@@ -31,10 +31,26 @@
             fetch("/api/client-errors", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true })["catch"](function () {});
           } catch (e) { /* the beacon must never break the page */ }
         }
+        /* One failed download of the app's own code left a blank page until the
+           person thought to reload (fault f6ee223b, 22/12/2026). So reload for
+           them, once per 10 minutes: a time, not a yes/no, and never without
+           storage to remember it, or a device that cannot fetch it would reload
+           for ever. The second failure is the one reported. */
+        function reloadOnce(src) {
+          if (navigator.onLine === false || src.indexOf(location.origin + "/assets/") !== 0) return false;
+          try {
+            var at = Number(sessionStorage.getItem("praxis.boot-reloaded"));
+            if (at > 1 && Date.now() - at < 600000) return false;
+            sessionStorage.setItem("praxis.boot-reloaded", String(Date.now()));
+          } catch (e) { return false; }
+          location.reload();
+          return true;
+        }
         function onError(e) {
           if (!on) return;
           var t = e.target;
           if (t && t !== window && t.tagName === "SCRIPT") {
+            if (reloadOnce(String(t.src || ""))) { on = false; return; }
             send("BootScriptLoadError", "An app script failed to load: " + String(t.src || "").replace(location.origin, ""));
             return;
           }

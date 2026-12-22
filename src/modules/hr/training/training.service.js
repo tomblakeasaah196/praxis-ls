@@ -107,12 +107,9 @@ async function update(client, { id, patch = {}, actor = {} }) {
   if (patch.status !== undefined && patch.status !== before.status) {
     return setStatus(client, { id, status: patch.status, actor });
   }
-  if (patch.starts_at !== undefined || patch.ends_at !== undefined) {
-    rules.assertWindow({
-      starts_at: patch.starts_at !== undefined ? patch.starts_at : before.starts_at,
-      ends_at: patch.ends_at !== undefined ? patch.ends_at : before.ends_at,
-    });
-  }
+  // Against the SAVED times too: moving only the start past the old end is the
+  // same mistake. A patch that touches neither time is not held up by them.
+  if (fields.starts_at !== undefined || fields.ends_at !== undefined) rules.assertWindow({ ...before, ...fields });
   const row = await repo.update(client, id, syncLegacyDate(fields));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   await diary.changed(client, { before, after: row, actor });

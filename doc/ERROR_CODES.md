@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (986)
+## All codes (985)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -308,7 +308,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |
-| `END_BEFORE_START` | 422 | 2× | — |
+| `END_BEFORE_START` | 422 | 1× | — |
 | `END_DATE_PAST` | 422 | 1× | — |
 | `END_DATE_REQUIRED` | 422 | 2× | — |
 | `END_IN_FUTURE` | 422 | 1× | — |
@@ -901,7 +901,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPENT_ON_REQUIRED` | 422 | 1× | — |
 | `SPLIT_MISMATCH` | — | 1× | — |
 | `START_DATE_REQUIRED` | 422 | 1× | — |
-| `START_REQUIRED` | 422 | 1× | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
@@ -994,7 +993,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 390× | — |
+| `VALIDATION_ERROR` | 400, 422 | 391× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

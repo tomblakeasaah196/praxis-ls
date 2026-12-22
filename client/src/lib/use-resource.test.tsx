@@ -136,12 +136,17 @@ describe("errMsg (F12 — the double-wrap defect)", () => {
    * real server message with the generic one. A 403's "You don't have permission
    * to do this." became "Something went wrong.", which is precisely the message
    * the helper exists to avoid.
+   *
+   * The 16 were fixed one by one and this test recorded why. More were written
+   * since (Treasury, fault 894f8047, 21/12/2026), so the helper itself now
+   * leaves a sentence alone.
    */
-  it("DESTROYS an already-formatted message if applied twice — why the 16 sites were a bug", () => {
+  it("leaves an already-formatted message as it is if applied twice", () => {
     const once = errMsg(new ApiError("FORBIDDEN", "nope", 403));
     expect(once).toBe("nope");
-    expect(errMsg(once)).toBe("Something went wrong.");
-    expect(errMsg(once)).not.toBe(once);
+    expect(errMsg(once)).toBe(once);
+    // Nothing to say is still not an answer.
+    expect(errMsg("  ")).toBe("Something went wrong.");
   });
 });
 

@@ -55,7 +55,10 @@ function isStaleChunkError(err: unknown): boolean {
     /Failed to fetch dynamically imported module/i.test(msg) ||
     /error loading dynamically imported module/i.test(msg) ||
     /Importing a module script failed/i.test(msg) ||
-    /'text\/html' is not a valid JavaScript MIME type/i.test(msg)
+    /'text\/html' is not a valid JavaScript MIME type/i.test(msg) ||
+    // Vite's own, when the screen's STYLESHEET is what would not load: the
+    // script never gets a turn, and none of the wordings above appear.
+    /Unable to preload CSS/i.test(msg)
   );
 }
 

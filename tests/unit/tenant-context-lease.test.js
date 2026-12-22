@@ -154,6 +154,37 @@ describe("tenant-context lease (incident 2026-12-07)", () => {
     expect(checkedOut()).toBe(0);
   });
 
+  it("gives the client back when the visitor had left before the request got here (fault 22/12/2026)", async () => {
+    // Over a real socket: what matters is what Node does, and after an early
+    // abort it fires neither 'finish' nor 'close' for the answer that follows.
+    const http = require("http");
+    const events = [];
+    let handled;
+    const done = new Promise((r) => (handled = r));
+    const server = http.createServer(async (req, res) => {
+      await settle(60); // finding the organisation, the rate limit, ...
+      req.tenant = TENANT;
+      await bind(req, res);
+      res.on("finish", () => events.push("finish"));
+      res.on("close", () => events.push("close"));
+      const rows = await req.tenantDb(async (c) => c.query("SELECT 1"));
+      res.end(JSON.stringify(rows));
+      await settle();
+      handled();
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const visitor = http.get({ host: "127.0.0.1", port: server.address().port, path: "/" });
+    visitor.on("error", () => {});
+    setTimeout(() => visitor.destroy(), 20);
+    await done;
+    server.close();
+
+    expect(events).toEqual([]);
+    expect(checkedOut()).toBe(0);
+    await settle(80); // past the watchdog
+    expect(mockReports).toHaveLength(0);
+  });
+
   it("does not run an aborted request's query on the late client", async () => {
     connectDelay = 20;
     const { req, res } = makeReq();

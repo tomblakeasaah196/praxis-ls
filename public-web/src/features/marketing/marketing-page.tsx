@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { getLang, tList } from "@/lib/i18n";
@@ -12,8 +13,10 @@ import { StageSequence } from "@/components/site/stage-sequence";
 import { MediaCard, MoreLink, Section } from "@/components/site/section";
 /* The featured band (website v2, PR 3) waits for the services request anyway,
    so it is a chunk of its own rather than weight on the first paint. */
-const FeaturedServicesBand = React.lazy(() =>
-  import("@/components/site/featured-services").then((m) => ({ default: m.FeaturedServicesBand })),
+const FeaturedServicesBand = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/featured-services").then((m) => ({ default: m.FeaturedServicesBand })),
+  ),
 );
 import { CorridorPanel } from "@/components/site/corridor-panel";
 import { PortalPreview, RouteGraphic } from "@/components/site/graphics";
@@ -65,10 +68,13 @@ import { useSiteImages } from "@/lib/brand-api";
  * new way. Fetching it once the browser is idle means it is already in memory
  * by the time anybody reaches it, and it costs the visitor nothing before then.
  */
-const CorridorScene = React.lazy(() =>
-  import("@/components/site/corridor-scene").then((m) => ({
-    default: m.CorridorScene,
-  })),
+const CorridorScene = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/corridor-scene").then((m) => ({
+      default: m.CorridorScene,
+    })),
+    2,
+  ),
 );
 import { p } from "@/lib/base-path";
 import { useShareMeta } from "@/lib/use-share-meta";
@@ -398,7 +404,7 @@ function ServicesBand() {
  *  the desk writes back, and the milestone ledger `GET /public/tracking/:ref`
  *  reads. The band is a description of the product, not an invention about it. */
 /** Below the fold, so it is its own chunk (see home-client-band.tsx). */
-const HomeClientBand = React.lazy(() => import("@/components/site/home-client-band"));
+const HomeClientBand = React.lazy(withChunkReload(() => import("@/components/site/home-client-band"), 2));
 
 function HowBand({ block }: { block: FeatureListBlock | null }) {
   const { t } = useTranslation();

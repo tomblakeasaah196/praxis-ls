@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { getLang } from "@/lib/i18n";
 import { useBranding } from "@/app/branding";
@@ -11,7 +12,7 @@ import { SiteFooter } from "./site-footer";
  * fallback is the same phone-width spacer the button closes the page with, so
  * nothing moves when it arrives.
  */
-const MessageButton = React.lazy(() => import("./message-button").then((m) => ({ default: m.MessageButton })));
+const MessageButton = React.lazy(withChunkReload(() => import("./message-button"), 2));
 
 /**
  * The chrome every stranger-facing page wears: skip link, header, main, footer.

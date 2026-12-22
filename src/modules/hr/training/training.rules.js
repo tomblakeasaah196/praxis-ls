@@ -99,17 +99,6 @@ function assertTransition(from, to) {
   return to;
 }
 
-/** The end comes after the start. Said here, on the box it concerns, rather
- *  than by the database, whose words nobody could read (HIR-36, HIR-47). */
-function assertWindow({ starts_at, ends_at } = {}) {
-  const a = toDate(starts_at);
-  const b = toDate(ends_at);
-  if (b && !a) throw new AppError("START_REQUIRED", "Give the session a start as well as an end.", 422, { starts_at: ["Choose the start"] });
-  if (a && b && b.getTime() <= a.getTime()) {
-    throw new AppError("END_BEFORE_START", "The end must be after the start.", 422, { ends_at: ["Must be after the start"] });
-  }
-}
-
 /**
  * When a session really ran, for one ended without anybody pressing Start.
  *
@@ -157,6 +146,21 @@ function assertReachable({ mode, join_url, location }) {
     throw new AppError("LOCATION_REQUIRED", `${MODE_WORD[m]} session needs a location.`, 422, { location: ["Say where"] });
   }
   return { mode: m, join_url: link || null, location: room || null };
+}
+
+/**
+ * A session ends after it starts. The table has said so since 0702
+ * (`ck_training_window`), but only the table: the person who swapped the two
+ * read "A value violates a domain constraint", which names nothing they can
+ * fix, and it was filed as a fault (a0cb1996, 22/12/2026). Either time may be
+ * missing, as the table allows.
+ */
+function assertWindow({ starts_at, ends_at } = {}) {
+  const a = toDate(starts_at);
+  const b = toDate(ends_at);
+  if (!a || !b || b.getTime() > a.getTime()) return;
+  const message = "The session must end after it starts. Check the end date and time.";
+  throw new AppError("VALIDATION_ERROR", message, 422, { ends_at: [message] });
 }
 
 /** Planned length in whole minutes, or null when the session has no window.

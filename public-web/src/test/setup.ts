@@ -1,6 +1,15 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
+
+/**
+ * How long `findBy…` and `waitFor` wait before they call it a failure. The
+ * default second is spent on fetching a lazily loaded piece when every suite
+ * runs at once (the push check): the account opening wizard arrived after
+ * 1,152 ms and failed a test it passes in 500 alone. Nothing waits longer for
+ * having it, except a test that is going to fail.
+ */
+configure({ asyncUtilTimeout: 5_000 });
 
 /**
  * Component tests read the dictionary AS WRITTEN.
