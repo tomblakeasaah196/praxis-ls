@@ -2,7 +2,7 @@
  * HR API helpers (typed) — attendance time-clock + worksite geofences.
  * Routes mirror src/modules/hr/attendance.
  */
-import type { WorkSchedule } from "@shared";
+import { type employeeLeaving, type WorkSchedule } from "@shared";
 import { tenant, tenantBlob, tenantDownload, tenantWithProgress, uploadFile } from "./api-client";
 import { tokenStore } from "./token-store";
 import { deviceId } from "./device-id";
@@ -1424,6 +1424,8 @@ export type PayrollSummary = {
     net: { now: number; before: number; delta: number };
     joiners: string[];
     leavers: string[];
+    /** Their names: they have no line on this run to read one from. */
+    leaver_names?: string[];
     moved: number;
   };
   checks: { key: string; ok: boolean; count: number }[];
@@ -1433,9 +1435,21 @@ export type PayrollSummary = {
     item_id?: string | null;
   })[];
 };
+export type LeftOffRun = {
+  employee_id: string;
+  employee_name: string | null;
+  staff_no?: string | null;
+  /** Paid in the last run of this company. */
+  paid_before: boolean;
+  reason: "LEFT" | "SUSPENDED" | "PENDING" | "NO_START_DATE" | "STARTS_LATER" | "OTHER_COMPANY";
+  /** The date that goes with the reason: the last day, the suspension, the start. */
+  on: string | null;
+};
 export type PayrollRunDetail = PayrollRun & {
   items: PayrollItem[];
   summary?: PayrollSummary;
+  /** Who this run does not pay, and why, while it can still be changed (PAY-02). */
+  left_off?: LeftOffRun[];
   /** Why the approver last sent it back to Computed (APR-02). */
   last_rejection?: { note: string | null; at: string | null; by: string | null } | null;
   /** Who the submitted run waits on in its approval chain. */
@@ -1780,8 +1794,14 @@ export type Employee = {
   /* ── Lifecycle (12763). `is_active` stays, derived from `status` by a DB
    * trigger, so every screen that reads the boolean keeps working. */
   status?: EmployeeStatus | null;
+  /** The last working day (15640): past or today with TERMINATED, still to come
+   *  on anybody else. `termination_reason` is a code from @praxis/shared
+   *  employeeLeaving, or free text on older records. */
   terminated_on?: string | null;
   termination_reason?: string | null;
+  termination_note?: string | null;
+  leaving_close_login?: boolean | null;
+  leaving_end_contract?: boolean | null;
 
   /* ── The login, joined on the read (employees.repo.get). This is what lets
    * an employee record answer "does this person have a way in?" without
@@ -2002,6 +2022,32 @@ export const setEmployeeStatus = (
     termination_reason?: string | null;
   },
 ) => tenant<Employee>(`/employees/${id}/status`, { method: "POST", body });
+
+/* End Employment (15640): what it will touch, doing it, and staying after all. */
+export type LeavingPreview = {
+  /** Today at the company, which the server judges "now" or "later" by. */
+  today: string;
+  employee: Pick<Employee, "employee_id" | "full_name" | "status" | "hired_on" | "terminated_on" | "termination_reason" | "termination_note" | "leaving_close_login" | "leaving_end_contract">;
+  /** The reader's own record: a colleague ends it. */
+  is_self: boolean;
+  /** False in TEST, which holds only a copy of the logins. */
+  logins_here: boolean;
+  logins: { user_id: string; email?: string | null; username?: string | null }[];
+  contracts: { hr_contract_id: string; doc_number?: string | null; kind?: string | null; status: string; end_on?: string | null }[];
+  reports: { employee_id: string; full_name: string }[];
+  heads: { scope_id: string; name: string }[];
+};
+export type EndEmploymentResult = {
+  employee: Employee;
+  when: "now" | "scheduled";
+  logins_closed: number;
+  contracts_ended: number;
+};
+export const getLeavingPreview = (id: string) => tenant<LeavingPreview>(`/employees/${id}/end-employment`);
+export const endEmployment = (id: string, body: employeeLeaving.EndEmploymentInput) =>
+  tenant<EndEmploymentResult>(`/employees/${id}/end-employment`, { method: "POST", body });
+export const cancelEndEmployment = (id: string) =>
+  tenant<Employee>(`/employees/${id}/end-employment`, { method: "DELETE" });
 
 /* Staff file (12764) */
 export const employeeDocumentTypes = () =>

@@ -7,7 +7,7 @@
  */
 "use strict";
 const { computePayslip } = require("../../src/modules/hr/payroll/payroll.rules");
-const { summarize, remittance, totals } = require("../../src/modules/hr/payroll/payroll.summary");
+const { summarize, remittance, totals, leftOff } = require("../../src/modules/hr/payroll/payroll.summary");
 
 function item(id, name, slip, extra = {}) {
   return {
@@ -111,13 +111,14 @@ describe("payroll run summary", () => {
     const previous = {
       e1: { employee_id: "e1", gross: ada.gross, net_pay: ada.net_pay, period_code: "2026-10" },
       e2: { employee_id: "e2", gross: ben.gross, net_pay: ben.net_pay - 1000, period_code: "2026-10" },
-      e9: { employee_id: "e9", gross: 200000, net_pay: 170000, period_code: "2026-10" },
+      e9: { employee_id: "e9", gross: 200000, net_pay: 170000, period_code: "2026-10", employee_name: "Dan" },
     };
     const c = summarize(items, previous).change;
     expect(c.period_code).toBe("2026-10");
     expect(c.headcount).toEqual({ now: 3, before: 3 });
     expect(c.joiners).toEqual(["e3"]);
     expect(c.leavers).toEqual(["e9"]);
+    expect(c.leaver_names).toEqual(["Dan"]);
     expect(c.moved).toBe(1);
     expect(c.net.delta).toBe(s.totals.net - (ada.net_pay + ben.net_pay - 1000 + 170000));
   });
@@ -127,5 +128,16 @@ describe("payroll run summary", () => {
     expect(out.totals.gross).toBe(1000);
     expect(out.totals.net).toBe(900);
     expect(out.warnings).toEqual([]);
+  });
+
+  it("says who the run does not pay, and why, with the date that goes with it (PAY-02)", () => {
+    const row = (over) => ({ employee_id: "x", entity_id: "co", full_name: "Name", ...over });
+    const why = (over) => leftOff([row(over)], { entityId: "co", to: "2026-12-31", previous: { x: {} } })[0];
+    expect(why({ status: "SUSPENDED", suspended_on: "2026-11-20" })).toMatchObject({ reason: "SUSPENDED", on: "2026-11-20", paid_before: true });
+    expect(why({ status: "TERMINATED", terminated_on: "2026-11-28" })).toMatchObject({ reason: "LEFT", on: "2026-11-28" });
+    expect(why({ status: "PENDING", hired_on: null })).toMatchObject({ reason: "NO_START_DATE", on: null });
+    expect(why({ status: "PENDING", hired_on: "2026-12-01" })).toMatchObject({ reason: "PENDING", on: "2026-12-01" });
+    expect(why({ status: "PENDING", hired_on: "2027-01-04" })).toMatchObject({ reason: "STARTS_LATER", on: "2027-01-04" });
+    expect(why({ status: "ACTIVE", entity_id: "other" })).toMatchObject({ reason: "OTHER_COMPANY" });
   });
 });

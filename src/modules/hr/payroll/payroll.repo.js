@@ -137,11 +137,29 @@ async function runWithTotals(client, id) {
  * Who is paid for a month (14790).
  *
  * Not the active roster. Somebody who left on the 12th is inactive by the time
- * the run is computed and is owed twelve days; somebody hired for next month is
- * active and is owed nothing yet. So: employed for at least one day of the
- * period, judged from `hired_on` and `terminated_on`, with `is_active` deciding
- * only when there is no termination date to go on.
+ * the run is computed and is owed twelve days, whether the run is computed that
+ * month or in the next one (a November run on 5 December still pays whoever
+ * left on the 3rd); somebody hired for next month is owed nothing yet. So:
+ * employed for at least one day of the period, judged from `hired_on` and
+ * `terminated_on`, with `is_active` deciding only when there is no departure to
+ * go on.
+ *
+ * Suspended people are paid for the days before the suspension (15640,
+ * PAY-02): on the run while the suspension under way began after the first day
+ * of the period. `suspensions` carries every suspension that touches the
+ * period, and `payroll.inputs` pays none of those days.
+ *
+ * The rule itself is ON_RUN, so the people left off a run (`leftOff`) are
+ * exactly the ones this does not return.
  */
+const ON_RUN = `(e.hired_on IS NULL OR e.hired_on <= $2::date)
+        AND (e.terminated_on IS NULL OR e.terminated_on >= $1::date)
+        AND (e.is_active
+             OR (e.status = 'TERMINATED' AND e.terminated_on IS NOT NULL)
+             OR (e.status = 'SUSPENDED' AND EXISTS (
+                   SELECT 1 FROM employee_suspension s
+                    WHERE s.employee_id = e.employee_id AND s.ends_on IS NULL AND s.starts_on > $1::date)))`;
+
 async function payrollRoster(client, { entityId, from, to }) {
   const params = [from, to];
   let entity = "";
@@ -149,14 +167,42 @@ async function payrollRoster(client, { entityId, from, to }) {
   const { rows } = await client.query(
     `SELECT e.employee_id, e.entity_id, e.full_name, e.department, e.job_title,
             e.employment_type, e.cnps_number, e.base_salary, e.risk_class_rate,
-            e.bank_block, e.hired_on, e.terminated_on, e.is_active
+            e.bank_block, e.hired_on, e.terminated_on, e.is_active, e.status,
+            COALESCE((SELECT json_agg(json_build_object('from', s.starts_on, 'to', s.ends_on) ORDER BY s.starts_on)
+                        FROM employee_suspension s
+                       WHERE s.employee_id = e.employee_id AND s.starts_on <= $2::date
+                         AND (s.ends_on IS NULL OR s.ends_on >= $1::date)), '[]'::json) AS suspensions
        FROM employee e
-      WHERE (e.hired_on IS NULL OR e.hired_on <= $2::date)
-        AND (e.terminated_on IS NULL OR e.terminated_on >= $1::date)
-        AND (e.is_active OR e.terminated_on BETWEEN $1::date AND $2::date)
+      WHERE ${ON_RUN}
         ${entity}
       ORDER BY e.full_name ASC`,
     params,
+  );
+  return rows;
+}
+
+/**
+ * Who this run does NOT pay (PAY-02): nobody should find out from the payslip
+ * that never came. The people the roster leaves out whom a reader could expect
+ * on it: whoever the last run paid (`paidBefore`), and in this company whoever
+ * is suspended the whole month, still pending with a start date in or before it
+ * (or none), or left since the last run. People who left long ago, or start
+ * after the month, are not news. `payroll.summary.leftOff` says why each.
+ */
+async function leftOff(client, { entityId, from, to, paidBefore = [] }) {
+  const { rows } = await client.query(
+    `SELECT e.employee_id, e.entity_id, e.full_name, e.staff_no, e.status, e.hired_on, e.terminated_on,
+            (SELECT min(s.starts_on) FROM employee_suspension s
+              WHERE s.employee_id = e.employee_id AND s.ends_on IS NULL) AS suspended_on
+       FROM employee e
+      WHERE NOT (${ON_RUN} AND e.entity_id = $3)
+        AND (e.employee_id = ANY($4::uuid[])
+             OR (e.entity_id = $3 AND (
+                   e.status = 'SUSPENDED'
+                   OR (e.status = 'PENDING' AND (e.hired_on IS NULL OR e.hired_on <= $2::date))
+                   OR (e.status = 'TERMINATED' AND e.terminated_on >= ($1::date - interval '1 month')))))
+      ORDER BY e.full_name ASC`,
+    [from, to, entityId, paidBefore],
   );
   return rows;
 }
@@ -214,9 +260,10 @@ async function yearToDate(client, { employeeIds, entityId, periodCode }) {
 /** The same employee's item in the run for the period before, for "change vs last month". */
 async function previousItems(client, { entityId, periodCode }) {
   const { rows } = await client.query(
-    `SELECT i.employee_id, i.gross, i.net_pay, r.period_code
+    `SELECT i.employee_id, i.gross, i.net_pay, r.period_code, e.full_name AS employee_name
        FROM payroll_run_item i
        JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
+       LEFT JOIN employee e ON e.employee_id = i.employee_id
       WHERE r.entity_id = $1
         AND r.period_code = (SELECT max(period_code) FROM payroll_run
                               WHERE entity_id = $1 AND period_code < $2 AND status <> 'REJECTED')`,
@@ -469,7 +516,7 @@ async function listConfig(client, entityId) {
 
 module.exports = {
   createRun, findRun, findRunForUpdate, computedRunsFrom, payrollJurisdiction, payrollCodes, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
-  payrollRoster, allowancesForPeriod, yearToDate, previousItems,
+  payrollRoster, leftOff, allowancesForPeriod, yearToDate, previousItems,
   payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
   configForPeriod, upsertConfig, listConfig,
 };

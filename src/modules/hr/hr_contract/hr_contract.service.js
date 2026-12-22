@@ -105,7 +105,7 @@ module.exports = {
         if (input[key] === undefined && amended[key] !== null && amended[key] !== undefined) input[key] = amended[key];
       }
     }
-    if (input.employee_id) await employeeService.assertActive(client, input.employee_id);
+    if (input.employee_id) await employeeService.assertCanHaveContract(client, input.employee_id, { kind: input.kind });
 
     if (!input.language) {
       const entityId = input.entity_id || (input.employee_id ? (await repo.employeeFacts(client, input.employee_id) || {}).entity_id : null);
@@ -255,7 +255,7 @@ module.exports = {
     if (!before.employee_id) {
       throw new AppError("VALIDATION_ERROR", "This contract has no employee on it. Raise a new contract instead", 422);
     }
-    await employeeService.assertActive(client, before.employee_id);
+    await employeeService.assertCanHaveContract(client, before.employee_id);
 
     const termDays =
       before.end_on && before.effective_on
@@ -318,7 +318,7 @@ module.exports = {
     return row;
   },
 
-  async setStatus(client, { id, status, actor }) {
+  async setStatus(client, { id, status, ended_on = null, actor }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
     const allowed = TRANSITIONS[before.status] || [];
@@ -328,6 +328,9 @@ module.exports = {
     // Signing is the point at which the terms become binding.
     const patch = { status };
     if (status === "SIGNED" && !before.signed_on) patch.signed_on = new Date().toISOString().slice(0, 10);
+    // The day it stopped (15640). The agreed `end_on` is on a signed document
+    // and stays as it was; End Employment gives the last working day.
+    if (status === "ENDED") patch.ended_on = ended_on || new Date().toISOString().slice(0, 10);
 
     /**
      * A REAL CONTRACT NUMBER, at issue.
@@ -425,7 +428,7 @@ module.exports = {
     if (status === "SIGNED" && before.renews_contract_id) {
       const prior = await repo.findById(client, before.renews_contract_id);
       if (prior && (prior.status === "ISSUED" || prior.status === "SIGNED")) {
-        const ended = await repo.update(client, prior.hr_contract_id, { status: "ENDED" });
+        const ended = await repo.update(client, prior.hr_contract_id, { status: "ENDED", ended_on: before.effective_on ? addDays(before.effective_on, -1) : patch.signed_on || new Date().toISOString().slice(0, 10) });
         await audit(client, {
           actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE,
           entityRef: `hr_contract:${prior.hr_contract_id}`,

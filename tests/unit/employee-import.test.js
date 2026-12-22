@@ -117,6 +117,15 @@ describe("cells", () => {
   });
 });
 
+describe("the first day decides whether a new person is Active", () => {
+  const warnings = (over) => plan([{ full_name: "NEW Person", entity_id: "SLAS", ...over }]).rows[0].warnings.join(" | ");
+  it("says a start date to come, or none at all, loads the person as Pending", () => {
+    expect(warnings({ hired_on: "04/01/2099" })).toMatch(/Pending until the start date, 04\/01\/2099/);
+    expect(warnings({})).toMatch(/Pending, with no pay, leave or attendance, until a Start date/);
+    expect(warnings({ hired_on: "04/01/2024" })).not.toMatch(/Pending/);
+  });
+});
+
 describe("who is who", () => {
   it("folds names so word order, case and accents do not split one person in two", () => {
     expect(foldName("TCHEUGOUE NANA Luc Marcel")).toBe(foldName("Luc Marcel Tchéugoué Nana"));

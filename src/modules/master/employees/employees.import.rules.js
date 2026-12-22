@@ -535,8 +535,12 @@ function crossChecks(r, emp) {
   const dob = final("date_of_birth");
   const hired = final("hired_on");
   if (dob && hired && hired < dob) r.errors.push("Start date is before Date of birth");
+  // The status follows the start date (employees.lifecycle), so say what the
+  // date in this row, or the lack of one, will make of the person.
   if (r.values.hired_on && r.values.hired_on > new Date().toISOString().slice(0, 10)) {
-    r.warnings.push("Start date is in the future");
+    r.warnings.push(`Pending until the start date, ${display({ type: "date" }, r.values.hired_on)}, then Active by itself`);
+  } else if (!emp && !hired) {
+    r.warnings.push("Pending, with no pay, leave or attendance, until a Start date is filled in");
   }
 }
 

@@ -65,16 +65,30 @@ function overlapDays(from, to, a, b) {
   return Math.round((Date.parse(hi + "T00:00:00Z") - Date.parse(lo + "T00:00:00Z")) / 86400000) + 1;
 }
 
-/** The days of the period this person was employed, from hire and leaving dates. */
+/** Days of [from, to] ∩ [a, b] that fall inside a suspension (employee_suspension, 15640). */
+function suspendedDays(suspensions, from, to, a = null, b = null) {
+  const lo = a && a > from ? a : from;
+  const hi = b && b < to ? b : to;
+  return (suspensions || []).reduce((n, s) => n + overlapDays(lo, hi, iso(s.from), iso(s.to)), 0);
+}
+
+/**
+ * The days of the period this person is paid for: from hire and leaving dates,
+ * less the days they were suspended. A suspension is unpaid, and the days
+ * worked before it are owed.
+ */
 function employment(emp, periodCode) {
   const p = periodBounds(periodCode);
   const hired = iso(emp.hired_on);
   const left = iso(emp.terminated_on);
-  const days = overlapDays(p.from, p.to, hired, left);
+  const suspensions = Array.isArray(emp.suspensions) ? emp.suspensions : [];
+  const suspended = suspendedDays(suspensions, p.from, p.to, hired, left);
+  const days = overlapDays(p.from, p.to, hired, left) - suspended;
   return {
     from: hired && hired > p.from ? hired : p.from,
     to: left && left < p.to ? left : p.to,
     days,
+    ...(suspended ? { suspended_days: suspended, suspensions } : {}),
     period_days: p.days,
     fraction: p.days ? days / p.days : 0,
     joined: !!(hired && hired > p.from && hired <= p.to),
@@ -110,7 +124,8 @@ function allowanceLine(line, periodCode, employed) {
   let amount = num(line.amount);
   let days = null;
   if ((line.periodicity || "MONTHLY") === "MONTHLY") {
-    days = overlapDays(employed.from, employed.to, iso(line.effective_on), iso(line.ends_on));
+    days = overlapDays(employed.from, employed.to, iso(line.effective_on), iso(line.ends_on))
+      - suspendedDays(employed.suspensions, employed.from, employed.to, iso(line.effective_on), iso(line.ends_on));
     amount = (amount * days) / p.days;
   } else if (employed.days <= 0) {
     return null;
@@ -205,4 +220,4 @@ function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendan
   };
 }
 
-module.exports = { DEDUCTION_LABEL, periodBounds, overlapDays, employment, dueThisMonth, allowanceLine, buildInputs };
+module.exports = { DEDUCTION_LABEL, periodBounds, overlapDays, suspendedDays, employment, dueThisMonth, allowanceLine, buildInputs };

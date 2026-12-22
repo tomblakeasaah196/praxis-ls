@@ -616,6 +616,11 @@ const Schema = z.object({
   // the same reason. Empty disables them; the Expiring Soon tile and the
   // Expired filter still answer on demand.
   DOCUMENT_EXPIRY_CRON: z.string().default("5 7 * * *"),
+  // First days and last days (15640): whoever starts today becomes Active, and a
+  // departure whose last working day was yesterday is finished. 00:20, so the
+  // person is on the attendance list when the morning starts. Empty disables
+  // it; HR can still make somebody Active and end an employment by hand.
+  EMPLOYEE_LIFECYCLE_CRON: z.string().default("20 0 * * *"),
   // Employee papers (15280): recompute each person's papers status (a date
   // passes with nobody touching the record) and remind people of papers HR
   // asked for. 07:10, after the expiry reminders. Empty disables it; the status
