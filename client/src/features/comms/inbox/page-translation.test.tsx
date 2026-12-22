@@ -11,14 +11,14 @@
  * network and the socket are faked. Each test translates the page, does what a
  * reader does, and proves the screen is still there and nothing was reported.
  */
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { renderScreen } from "@/test/screen-harness";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 
 const { net, mockReport } = vi.hoisted(() => ({
-  net: { sent: [] as string[], hold: null as RegExp | null },
+  net: { sent: [] as string[], hold: null as RegExp | null, list: null as Promise<void> | null },
   mockReport: vi.fn(),
 }));
 
@@ -31,7 +31,9 @@ vi.mock("@/lib/api-client", async () => {
       if (opts?.method === "POST") net.sent.push(path);
       // Held: the button stays busy, which is the state that crashed.
       if (net.hold?.test(path)) return new Promise(() => {});
-      return (mock.tenant as (p: string) => Promise<unknown>)(path);
+      const answer = () => (mock.tenant as (p: string) => Promise<unknown>)(path);
+      // The list still on its way, until the test lets it arrive.
+      return net.list && /^\/mail\/threads(\?|$)/.test(path) ? net.list.then(answer) : answer();
     },
   };
 });
@@ -64,7 +66,7 @@ const message = {
   body_html: '<p>Please confirm.</p><img src="https://maersk.cm/logo.png">',
 };
 
-async function openMail() {
+function drawMail(conversations = 3) {
   renderScreen(
     <ErrorBoundary name="This screen">
       <InboxPage />
@@ -76,11 +78,15 @@ async function openMail() {
           kind: "PERSONAL", status: "CONNECTED", health: { level: "OK", reason: "" },
         }],
         "/mail/folders": { folders: [], streams: { HUMAN: 3, SYSTEM: 0 } },
-        "/mail/threads": [conversation(0), conversation(1), conversation(2)],
+        "/mail/threads": Array.from({ length: conversations }, (_, i) => conversation(i)),
         "/mail/threads/t0": { ...conversation(0), messages: [message] },
       },
     },
   );
+}
+
+async function openMail() {
+  drawMail();
   await screen.findByText("Demurrage 0");
 }
 
@@ -100,11 +106,12 @@ function expectScreenStillUp() {
 beforeEach(() => {
   net.sent = [];
   net.hold = null;
+  net.list = null;
   mockReport.mockReset();
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("the mail page, translated by the browser", () => {
+describeTranslated("the mail page, translated by the browser", () => {
   it("sends a reply, once, with the screen still up", async () => {
     await openMail();
     await openConversation();
@@ -133,6 +140,24 @@ describe("the mail page, translated by the browser", () => {
 
     expectScreenStillUp();
     expect(screen.getByRole("button", { name: /^Always Show From/ })).toBeDisabled();
+  });
+
+  // The crash of 22 Dec 2026, 09:57 UTC. The count reads "0 conversations" while
+  // the list loads; a full page of 50 puts a "+" into it, in front of a space
+  // that Edge had removed.
+  it("fills a list that was still loading when the page was translated", async () => {
+    let arrive = () => {};
+    net.list = new Promise<void>((resolve) => { arrive = resolve; });
+    drawMail(50);
+    await screen.findByText("0 conversations");
+
+    translatePage();
+    arrive();
+    await waitFor(() => expect(screen.queryByText("0 conversations")).not.toBeInTheDocument());
+
+    expectScreenStillUp();
+    expect(screen.getByText("50+ conversations")).toBeInTheDocument();
+    expect(screen.getByText("Demurrage 49")).toBeInTheDocument();
   });
 
   it("ticks a conversation and says how many are ticked", async () => {

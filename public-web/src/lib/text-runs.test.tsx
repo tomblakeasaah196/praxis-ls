@@ -12,12 +12,12 @@ import { PlaceInput } from "@/components/ui/place-input";
 import { UploadList } from "@/components/ui/upload-list";
 import { Busy } from "@/features/portal/ui/kit";
 import type { Upload } from "@/lib/use-upload";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 import { textRuns } from "./text-runs";
 
 const french = () => translatePage(document.body, () => "Traduit");
 
-describe("a website button on a translated page", () => {
+describeTranslated("a website button on a translated page", () => {
   it("shows its spinner and takes it away again", () => {
     const { rerender } = render(<Button>Send</Button>);
     expect(translatePage()).toBe(1);
@@ -46,7 +46,7 @@ describe("a website button on a translated page", () => {
   });
 });
 
-describe("a portal button on a translated page", () => {
+describeTranslated("a portal button on a translated page", () => {
   it("shows its spinner in front of the words when it had no icon", () => {
     const draw = (busy: boolean) => <button type="button"><Busy busy={busy} />Sign in</button>;
     const { rerender } = render(draw(false));
@@ -69,7 +69,7 @@ describe("a portal button on a translated page", () => {
   });
 });
 
-describe("the other shared parts on a translated page", () => {
+describeTranslated("the other shared parts on a translated page", () => {
   it("a field changes its label and becomes required", () => {
     const draw = (label: string, required: boolean) => (
       <>

@@ -6,7 +6,7 @@
  * faked. Each test translates the page, does what a client does, and proves the
  * screen is still there. Why a translated page crashed: `lib/text-runs.tsx`.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import i18n from "@/lib/i18n";
@@ -14,7 +14,7 @@ import { AppErrorBoundary } from "@/app/error-boundary";
 import { BrandingProvider } from "@/app/branding";
 import { en as steps } from "@/components/quote/quote-steps-copy";
 import { en as site } from "@/lib/i18n-dict";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 import { PortalApp } from "./portal-app";
 import { en } from "./portal-copy";
 
@@ -102,7 +102,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("signing in on a translated page", () => {
+describeTranslated("signing in on a translated page", () => {
   it("asks for the emailed code", async () => {
     await openPortal("/portal/login?email=marie%40acme.cm", { "/portal/auth/code": HELD }, false);
     await press(en.signin.continue);
@@ -122,7 +122,7 @@ describe("signing in on a translated page", () => {
   });
 });
 
-describe("a quotation on a translated page", () => {
+describeTranslated("a quotation on a translated page", () => {
   const Q = "88888888-8888-4888-8888-888888888888";
   const at = `/portal/client/quotations/${Q}`;
   const detail = (status: string) => ({
@@ -176,7 +176,7 @@ describe("a quotation on a translated page", () => {
   }, 20_000);
 });
 
-describe("the other lists and searches of a translated portal", () => {
+describeTranslated("the other lists and searches of a translated portal", () => {
   it("loads more of the audit log", async () => {
     const row = (id: number) => ({
       ledger_id: String(id), action: "invoice.posted", entity_ref: `invoice:${id}`, entity_label: `INV-${id}`,

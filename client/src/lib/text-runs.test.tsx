@@ -7,10 +7,10 @@ import { render, screen } from "@testing-library/react";
 import { Button } from "@/components/ui/button";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { SendIcon } from "@/components/ui/icons";
-import { translatePage } from "@/test/page-translator";
+import { describeTranslated, translatePage } from "@/test/page-translator";
 import { textRuns } from "./text-runs";
 
-describe("a button on a translated page", () => {
+describeTranslated("a button on a translated page", () => {
   it("shows its spinner and takes it away again", () => {
     const { rerender } = render(<Button icon={<SendIcon />}>Send</Button>);
     expect(translatePage()).toBe(1);
@@ -41,7 +41,7 @@ describe("a button on a translated page", () => {
   });
 });
 
-describe("an upload on a translated page", () => {
+describeTranslated("an upload on a translated page", () => {
   it("finishes: the tick arrives with the words it stands before", () => {
     const { rerender } = render(<UploadProgress state="uploading" percent={40} />);
     translatePage();
