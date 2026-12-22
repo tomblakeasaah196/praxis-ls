@@ -213,6 +213,8 @@ const PROCESSORS = [
   { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
   { name: "compliance-checks", concurrency: 1, handler: require("./handlers/compliance-checks") },
   { name: "compliance-checks-scheduler", concurrency: 1, handler: require("./handlers/compliance-checks-scheduler") },
+  { name: "employee-lifecycle", concurrency: 1, handler: require("./handlers/employee-lifecycle") },
+  { name: "employee-lifecycle-scheduler", concurrency: 1, handler: require("./handlers/employee-lifecycle-scheduler") },
   { name: "employee-papers", concurrency: 1, handler: require("./handlers/employee-papers") },
   { name: "employee-papers-scheduler", concurrency: 1, handler: require("./handlers/employee-papers-scheduler") },
   { name: "library-trash-purge", concurrency: 1, handler: require("./handlers/library-trash-purge") },
@@ -897,6 +899,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" }, "document expiry scheduler registered");
+  }
+
+  // First days and last days (15640): whoever starts today becomes Active, and a
+  // departure whose last working day was yesterday is finished. 00:20 local.
+  const lifecycleCron = config.EMPLOYEE_LIFECYCLE_CRON;
+  if (!lifecycleCron) {
+    logger.info("employee lifecycle scheduler disabled (EMPLOYEE_LIFECYCLE_CRON empty)");
+  } else {
+    await enqueue("employee-lifecycle-scheduler", "tick", {}, {
+      repeat: { pattern: lifecycleCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: lifecycleCron, tz: config.FX_SYNC_TZ || "UTC" }, "employee lifecycle scheduler registered");
   }
 
   // Employee papers (15280): each person's papers status and the reminders for

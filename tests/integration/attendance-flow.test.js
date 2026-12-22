@@ -208,6 +208,9 @@ d("Attendance, end to end", () => {
     const lea = await person("Lea Suspended");
     const max = await person("Max Absent");
     const noa = await person("Noa Later", { hired_on: "2027-01-04" });
+    // Suspended on the employee page, not in Discipline, and back at work today.
+    const ida = await person("Ida Reactivated");
+    await c.query("INSERT INTO employee_suspension (employee_id, starts_on, ends_on) VALUES ($1, '2026-12-14', $2)", [ida.employee_id, YESTERDAY]);
     await c.query("INSERT INTO leave_request (employee_id, kind, starts_on, ends_on, days, status) VALUES ($1, 'mission', $2, $2, 1, 'APPROVED')", [kai.employee_id, YESTERDAY]);
     await c.query(
       "INSERT INTO hr_sanction (employee_id, type, reason, effective_date, end_date, status) VALUES ($1, 'SUSPENSION', 'Test', '2026-12-18', '2026-12-23', 'ACTIVE')",
@@ -226,6 +229,7 @@ d("Attendance, end to end", () => {
     expect(forYesterday.employee_ids).not.toContain(noa.employee_id);
     await reconcile.reconcileDate(c, { date: YESTERDAY, employeeIds: forYesterday.employee_ids });
     expect(await day(max, YESTERDAY)).toMatchObject({ status: "ABSENT" });
+    expect(await day(ida, YESTERDAY)).toMatchObject({ status: "SUSPENDED" });
 
     const notIn = await attendance.absence(c, { date: TODAY });
     const names = notIn.absent.map((r) => r.full_name);

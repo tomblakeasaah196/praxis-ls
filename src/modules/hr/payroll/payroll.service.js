@@ -477,7 +477,13 @@ async function get(client, id) {
   // books start is paid without one by decision; any other is offered Post to
   // the Ledger (PAY-01).
   const books_start = await journal.booksStart(client, run.entity_id);
-  return { ...run, items, summary: summary.summarize(items, previous), last_rejection, pending_approval, books_start };
+  // Named while the run can still be changed: a paid run's list would be read
+  // from what people are today, not from what they were.
+  const { from, to } = inputs.periodBounds(run.period_code);
+  const left_off = ["OPEN", "COMPUTED"].includes(run.status)
+    ? summary.leftOff(await repo.leftOff(client, { entityId: run.entity_id, from, to, paidBefore: Object.keys(previous) }), { entityId: run.entity_id, to, previous })
+    : [];
+  return { ...run, items, left_off, summary: summary.summarize(items, previous), last_rejection, pending_approval, books_start };
 }
 
 /**

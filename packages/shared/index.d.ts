@@ -2080,6 +2080,29 @@ export declare namespace hrDiscipline {
   const latenessExemption: z.ZodType<{ exempt: boolean; note?: string | null }, unknown>;
 }
 
+/**
+ * End Employment (PEO-02): the last day somebody works, why, and whether their
+ * login and contract go with them. See schemas/employee-leaving.js.
+ */
+export declare namespace employeeLeaving {
+  type LeavingReason =
+    | "RESIGNATION" | "END_OF_CONTRACT" | "PROBATION_ENDED" | "MUTUAL_AGREEMENT" | "DISMISSAL"
+    | "REDUNDANCY" | "ABANDONMENT" | "RETIREMENT" | "DEATH" | "OTHER";
+  type EndEmploymentInput = {
+    last_day: string;
+    reason: LeavingReason;
+    note?: string | null;
+    close_login?: boolean;
+    end_contract?: boolean;
+  };
+  const LEAVING_REASONS: ReadonlyArray<{ code: LeavingReason; label: string }>;
+  const LEAVING_REASON_CODES: ReadonlyArray<LeavingReason>;
+  function isLeavingReason(code: string | null | undefined): code is LeavingReason;
+  /** The words for a stored reason: the list's, or the text as it was typed. */
+  function leavingReasonLabel(value: string | null | undefined): string | null;
+  const endEmployment: z.ZodType<EndEmploymentInput, unknown>;
+}
+
 export type AccessLevel = "none" | "view" | "work" | "approve" | "full";
 export type AccessFlag =
   | "can_read" | "can_create" | "can_update" | "can_delete" | "can_approve"

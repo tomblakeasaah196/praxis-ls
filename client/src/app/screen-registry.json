@@ -666,6 +666,8 @@
         "create_employee",
         "update_employee",
         "set_employee_active",
+        "end_employment",
+        "cancel_end_of_employment",
         "request_employee_documents",
         "review_employee_document",
         "use_passport_photo_as_avatar",

@@ -16,7 +16,8 @@
  *
  * ATTRITION IS EVENT-SOURCED ON PURPOSE. A count of deactivated employees can
  * be written from `employee` status alone; it was specified against the
- * `employee.deactivated` event stream so a reactivation does not silently
+ * `employee.deactivated` event stream (and `employee.left`, which End
+ * Employment writes since 15640) so a reactivation does not silently
  * vanish from the 90-day window the way a status column rewrite would.
  */
 "use strict";
@@ -239,7 +240,7 @@ async function values(client, { count, ratio }) {
     // append-only (trg_eventlog_ro), so a later reactivation cannot rewrite
     // the window; it adds employee.reactivated beside, and the departure
     // stays counted for its 90 days.
-    "SELECT count(*) n FROM event_log WHERE event_type_key = 'employee.deactivated' AND created_at >= now() - interval '90 days'",
+    "SELECT count(*) n FROM event_log WHERE event_type_key IN ('employee.deactivated', 'employee.left') AND created_at >= now() - interval '90 days'",
   );
   return out;
 }

@@ -51,19 +51,29 @@ async function awayOn(client, day, { employeeIds = null } = {}) {
 }
 
 /**
- * The people whose suspension covers `day`. A suspension that has run its
- * course still covers the days it did cover, so its status is not asked: only
- * a lifted one, and one the CEO never approved, stop counting. Lifting ends it
- * on the day it was lifted, which `end_date` records.
+ * The people whose suspension covers `day`, whichever of the two ways HR
+ * suspended them: a sanction in Discipline, or Suspend on the employee page
+ * (employee_suspension, 15640). Without the second, somebody brought back after
+ * a week off would have that week written as absences by the catch-up.
+ *
+ * A sanction that has run its course still covers the days it did cover, so
+ * its status is not asked: only one the CEO never approved does not count.
+ * Lifting ends it on the day it was lifted, which `end_date` records.
  */
 async function suspendedOn(client, day, { employeeIds = null } = {}) {
   const { rows } = await client.query(
-    `SELECT DISTINCT employee_id
+    `SELECT employee_id
        FROM hr_sanction
       WHERE type = 'SUSPENSION'
         AND status IN ('ACTIVE','ENDED','LIFTED')
         AND effective_date <= $1::date
         AND (end_date IS NULL OR end_date >= $1::date)
+        AND ($2::uuid[] IS NULL OR employee_id = ANY($2::uuid[]))
+      UNION
+     SELECT employee_id
+       FROM employee_suspension
+      WHERE starts_on <= $1::date
+        AND (ends_on IS NULL OR ends_on >= $1::date)
         AND ($2::uuid[] IS NULL OR employee_id = ANY($2::uuid[]))`,
     [day, employeeIds],
   );

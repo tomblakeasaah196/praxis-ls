@@ -108,6 +108,24 @@ function remittance(t) {
   };
 }
 
+const day = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
+
+/**
+ * Why each of repo.leftOff's people has no payslip this month: the reason, and
+ * the date that goes with it. The page says it in words (PAY-02).
+ */
+function leftOff(rows, { entityId, to, previous = {} }) {
+  return (rows || []).map((e) => {
+    const base = { employee_id: e.employee_id, employee_name: e.full_name, staff_no: e.staff_no || null, paid_before: !!previous[e.employee_id] };
+    if (e.entity_id !== entityId) return { ...base, reason: "OTHER_COMPANY", on: null };
+    if (e.status === "TERMINATED") return { ...base, reason: "LEFT", on: day(e.terminated_on) };
+    if (e.status === "SUSPENDED") return { ...base, reason: "SUSPENDED", on: day(e.suspended_on) };
+    if (!day(e.hired_on)) return { ...base, reason: "NO_START_DATE", on: null };
+    if (day(e.hired_on) > to) return { ...base, reason: "STARTS_LATER", on: day(e.hired_on) };
+    return { ...base, reason: "PENDING", on: day(e.hired_on) };
+  });
+}
+
 /**
  * This month against the last run of the same entity.
  * `previous` is repo.previousItems: { [employee_id]: { gross, net_pay, period_code } }.
@@ -134,6 +152,8 @@ function change(items, previous = {}) {
     net: { now: net, before: prevNet, delta: net - prevNet },
     joiners,
     leavers,
+    // Named: they have no line on this run for the page to read a name from.
+    leaver_names: leavers.map((id) => previous[id] && previous[id].employee_name).filter(Boolean),
     moved,
   };
 }
@@ -183,4 +203,4 @@ function summarize(items = [], previous = {}) {
   };
 }
 
-module.exports = { summarize, totals, remittance, change, checks, warnings, CHECKS };
+module.exports = { summarize, totals, remittance, change, checks, warnings, leftOff, CHECKS };
