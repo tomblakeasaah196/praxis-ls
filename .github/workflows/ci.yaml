@@ -2078,11 +2078,31 @@ jobs:
       - name: Push the images (main only)
         # Only after every check above passed on THESE images. Tagged with the
         # full commit, which is the name scripts/deploy.sh asks for.
+        #
+        # Each push is tried four times: GHCR can accept a layer and answer
+        # "unknown blob" for it straight after, which docker never retries
+        # itself (images-arm64.yaml has the whole story). Here it would fail CI
+        # on main and hold up the deploy.
         if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # retry <command...>: 0 as soon as one try works, 1 after four fail.
+          # The same function as in images-arm64.yaml, which cannot share a
+          # script: it also builds commits older than any script added now.
+          retry() {
+            local try=1 wait
+            for wait in 10 20 30 -; do
+              "$@" && return 0
+              [ "$wait" = - ] && break
+              echo "::warning::try $try of 4 failed, trying again in ${wait}s: $*"
+              sleep "$wait"
+              try=$((try + 1))
+            done
+            echo "::error::failed 4 times: $*"
+            return 1
+          }
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # <sha> is what the main server pulls. <sha>-amd64 is the same image
           # under a second name, which images-arm64.yaml joins with its arm64
@@ -2092,11 +2112,11 @@ jobs:
           docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA"
           docker tag praxis-ls:ci "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
           docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
-          docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA" & runtime=$!
-          docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA" & worker=$!
+          retry docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA" & runtime=$!
+          retry docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA" & worker=$!
           wait "$runtime"
           wait "$worker"
-          docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
-          docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
+          retry docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
+          retry docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
           docker logout ghcr.io
           echo "pushed $IMAGE_REPO-runtime and -worker as $GITHUB_SHA and $GITHUB_SHA-amd64"
