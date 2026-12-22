@@ -33,11 +33,11 @@ let last = 0;
 function start() {
   const h = { worker: new Worker(path.join(__dirname, "pdf-pictures.worker.js")), jobs: new Map(), idle: null };
   h.worker.unref(); // never the reason a process stays
-  h.worker.on("message", ({ id, drawn, error }) => {
+  h.worker.on("message", ({ id, drawn: pages, error }) => {
     const job = h.jobs.get(id);
     if (!job) return;
     if (error) job.reject(new Error(`The pages could not be drawn: ${error}`));
-    else job.resolve(drawn);
+    else job.resolve(pages);
   });
   h.worker.on("error", (err) => stop(h, err));
   h.worker.on("exit", () => stop(h, new Error("The page-drawing thread stopped")));
