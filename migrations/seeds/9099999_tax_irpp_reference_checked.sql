@@ -1,8 +1,11 @@
 -- ============================================================================
--- TENANT: 15730 the income tax reference no longer reads "[VERIFY]".
+-- SEED (per tenant schema): 9099999 the income tax reference no longer reads
+-- "[VERIFY]".
 --
 -- ── DEPENDENCIES ───────────────────────────────────────────────────────────
 -- 0320  tax_code (code, legal_reference)
+-- 9010  the seeded IRPP row (a shipped seed is never edited, and on a FRESH
+--       tenant the seeds run after every migration: so this is a seed)
 --
 -- ── WHY ────────────────────────────────────────────────────────────────────
 -- Payroll's Rates window prints each rate with its legal reference. The IRPP

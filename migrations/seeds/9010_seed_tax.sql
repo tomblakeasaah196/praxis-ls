@@ -52,4 +52,4 @@ VALUES
  ('11111111-1111-1111-1111-111111111111','IRPP','PAYROLL',NULL,'net_taxable','salary',NULL,
     NULL,'4471',
     '{"annual_brackets":[{"upto":2000000,"rate":10},{"upto":3000000,"rate":15},{"upto":5000000,"rate":25},{"above":5000000,"rate":35}],"deductions":{"cnps_pension":true,"prof_allowance_pct":30,"annual_abatement":500000}}',
-    '2026-01-01','CGI, barème progressif de l''IRPP (DGI, Tout savoir sur l''IRPP)');
+    '2026-01-01','CGI IRPP barème progressif [VERIFY]');
