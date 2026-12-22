@@ -3957,6 +3957,8 @@ export const en = {
     "Press Ctrl+V now": "Press Ctrl+V now",
     "Preview": "Preview",
     "Previous": "Previous",
+    "The session must end after it starts. Check the end date and time.":
+      "The session must end after it starts. Check the end date and time.",
     "{{n}} {{noun}} selected": "{{n}} {{noun}} selected",
     "You don't have permission to do this.": "You don't have permission to do this.",
     "Too many attempts. Please try again later.": "Too many attempts. Please try again later.",
@@ -15585,6 +15587,8 @@ export const fr: Dict = {
     "Press Ctrl+V now": "Appuyez sur Ctrl+V maintenant",
     "Preview": "Aperçu",
     "Previous": "Précédent",
+    "The session must end after it starts. Check the end date and time.":
+      "La séance doit se terminer après avoir commencé. Vérifiez la date et l'heure de fin.",
     "{{n}} {{noun}} selected": "Sélection : {{n}} {{noun}}",
     "You don't have permission to do this.": "Vous n'avez pas l'autorisation de faire cela.",
     "Too many attempts. Please try again later.": "Trop de tentatives. Veuillez réessayer plus tard.",
