@@ -561,8 +561,11 @@ export function ThreadList({
         )}
         {selected.size > 0 ? (
           <>
+            {/* One string, here and in the count below: the two share this
+                span, and a page the browser has translated crashes when React
+                takes away one of several texts in it (FRONTEND_GUIDE §3.5). */}
             <span className="num text-xs text-muted-foreground">
-              {selected.size} {tr("selected")}
+              {`${selected.size} ${tr("selected")}`}
             </span>
             {can("edit") && BULK
               // "Move to Trash" while reading Trash is a no-op dressed as an
@@ -594,9 +597,7 @@ export function ThreadList({
         ) : (
           <>
             <span className="num text-xs text-muted-foreground">
-              {threads.length}
-              {hasMore ? "+" : ""}{" "}
-              {threads.length === 1 ? tr("conversation") : tr("conversations")}
+              {`${threads.length}${hasMore ? "+" : ""} ${threads.length === 1 ? tr("conversation") : tr("conversations")}`}
             </span>
             {/* The "Empty Trash" the product did not have — `thread.service`'s
                 own words for the endpoint it shipped without a screen. */}
@@ -626,10 +627,12 @@ export function ThreadList({
           role="status"
           className="border-b border-border bg-warning/10 px-3 py-2 text-xs text-foreground"
         >
-          {bulkFailures.length === 1
-            ? tr("1 conversation could not be updated:")
-            : tv("{{n}} conversations could not be updated:", { n: bulkFailures.length })}{" "}
-          {[...new Set(bulkFailures.map((f) => f.error))].join(" ")}
+          {[
+            bulkFailures.length === 1
+              ? tr("1 conversation could not be updated:")
+              : tv("{{n}} conversations could not be updated:", { n: bulkFailures.length }),
+            ...new Set(bulkFailures.map((f) => f.error)),
+          ].join(" ")}
         </div>
       )}
 
