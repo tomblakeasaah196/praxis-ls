@@ -15,7 +15,9 @@
  *   3. the operations file opens from the request (its client, service type,
  *      route, cargo, containers and entity), WHATEVER the client typed
  *      (E2E-42), and the request points at it. What is left for Operations, a
- *      place to pin or a field to complete, goes in the file's own notice;
+ *      place to pin or a field to complete, goes in the file's own notice.
+ *      A quotation priced on a file already open (an extra charge, a second
+ *      offer) belongs to that file: the request takes it and none opens;
  *   4. the owner is told, and told only what happened: "asked Clarisse to
  *      complete NIU" is written from who was really asked (E2E-44).
  *
@@ -58,6 +60,7 @@ const { logger } = require("../../../config/logger");
 const ref = (id) => "quote_request:" + id;
 const leads = () => require("../lead/lead.service");
 const costings = () => require("../../costing/costing/costing.service");
+const quotations = () => require("../../commercial/quotation/quotation.service");
 const costingRequests = () => require("../../costing/costing_request/costing_request.service");
 
 /** Nobody was asked: what a reminder that reached no one answers. */
@@ -185,7 +188,7 @@ function draftSentence(stillRequired, asked) {
 }
 
 /** Tell the owner what the win did and what is left for them. */
-async function tellOwner(client, { userId, request, lead, dossier, clientError, dossierError, draftNote }) {
+async function tellOwner(client, { userId, request, lead, dossier, onFile, clientError, dossierError, draftNote }) {
   if (!userId) {
     logger.warn({ quoteRequestId: request.quote_request_id }, "[quote-request] won, and nobody owns it: no owner on the request or the company, and no CEO account");
     return;
@@ -199,6 +202,7 @@ async function tellOwner(client, { userId, request, lead, dossier, clientError, 
     ...left,
     dossierError ? "Press Open File on the request when this is settled." : null,
     dossier ? `Operations file ${dossier.ref || ""} is open.`.replace("  ", " ") : null,
+    onFile ? `It is on operations file ${onFile.ref || ""}, which was already open.`.replace(" ,", ",") : null,
     draftNote,
   ].filter(Boolean);
   const { notify } = require("../../notification/notification.service");
@@ -233,6 +237,10 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
     const before = rows[0];
     if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
     if (before.stage === "WON" && before.dossier_id) {
+      // Marked won by hand before the client answered: the file is open, and
+      // the quotation accepted since is its quotation.
+      await step(client, "win_attach_quotation", () =>
+        quotations().attachToFile(client, { quoteRequestId: id, dossierId: before.dossier_id }));
       return { request: before, dossier_id: before.dossier_id, already: true };
     }
     if (before.stage === "LOST" && via === "MANUAL") {
@@ -272,10 +280,15 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
     }
     const clientId = request.client_id || (lead && lead.client_id) || null;
 
-    // 3. The operations file.
+    // 3. The operations file: the one the quotation was priced on, else a new one.
     let dossierError = null;
+    const onFile = await quotations().fileOf(client, { quoteRequestId: id, quotationId });
     const fileEntity = entityId || request.entity_id || (lead && lead.entity_id) || (await repo.defaultEntityId(client));
-    if (!fileEntity) {
+    if (onFile) {
+      request = await repo.update(client, id, { dossier_id: onFile.dossier_id });
+      await step(client, "win_attach_quotation", () =>
+        quotations().attachToFile(client, { quoteRequestId: id, dossierId: onFile.dossier_id }));
+    } else if (!fileEntity) {
       dossierError = new AppError("ENTITY_REQUIRED", "Say which corporate entity the file belongs to.", 422);
     } else {
       const opened = await step(client, "win_open_file", () =>
@@ -316,6 +329,10 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
         // file's costing. A refusal leaves it on the request, never the win.
         await step(client, "win_attach_costing", () =>
           costings().attachToFile(client, { quoteRequestId: id, dossierId: created.dossier_id }));
+        // And the quotation it accepted is the file's quotation: the invoice is
+        // made from it, and checked against it.
+        await step(client, "win_attach_quotation", () =>
+          quotations().attachToFile(client, { quoteRequestId: id, dossierId: created.dossier_id }));
       } else {
         dossierError = opened.err;
       }
@@ -327,7 +344,7 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
 
     // 4. Recorded and said. A win tried again that still opens no file changed
     // nothing, so it leaves no second "won" in the trail and repeats no notice.
-    if (firstWin || created) {
+    if (firstWin || created || onFile) {
       await emitEvent(client, {
         eventTypeKey: events.WON, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
         payload: {
@@ -355,7 +372,7 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
         : NOBODY;
       await quietly(client, "win_tell_owner", "the owner was not told", () =>
         tellOwner(client, {
-          userId: ownerId, request, lead, dossier: created, clientError, dossierError,
+          userId: ownerId, request, lead, dossier: created, onFile, clientError, dossierError,
           draftNote: draftSentence(draft ? draft.stillRequired : [], asked || NOBODY),
         }));
     }
@@ -369,7 +386,7 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
       // What Operations still have to do on the file: places to pin, fields to
       // complete, and anything the form no longer takes.
       file_left: fileLeft,
-      dossier_ref: created ? created.ref || null : null,
+      dossier_ref: (created || onFile || {}).ref || null,
       already: false,
     };
   });

@@ -73,9 +73,13 @@ const COUNTERPARTY_SQL = new Map(Object.entries({
   PROFORMA_ADVANCE:
     "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
     + "FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
+  /* A prospect's quotation names a company row and no client yet: the person
+     to ask is that row's contact, on its own address. */
   QUOTATION:
-    "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language "
-    + "FROM quotation q JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1",
+    "SELECT cm.client_id AS party_id, cm.name AS party_name, cm.email AS party_email, cm.preferred_language AS party_language, NULL AS party_source "
+    + "FROM quotation q JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1 "
+    + "UNION ALL SELECT l.lead_id, COALESCE(NULLIF(l.contact_name, ''), l.company_name), l.email, lower(q.language), 'lead' "
+    + "FROM quotation q JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1 AND q.client_id IS NULL",
   /* A contract's counterparty is the PERSON it is with (14830), on the
      address the employee file holds: the work address, else the personal
      one, which is the only one a new hire has. `party_source` names the table,

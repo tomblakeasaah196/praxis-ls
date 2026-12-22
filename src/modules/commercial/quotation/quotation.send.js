@@ -159,7 +159,11 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       sent_to: input.to,
       sent_cc: input.cc && input.cc.length ? input.cc : null,
       sent_subject: subject,
-      ...(firstSend ? {} : { sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) }),
+      // Sent again, it goes out as the records read today (`issue` did it the first time).
+      ...(firstSend ? {} : {
+        sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
+        ...(await require("./quotation.document").asSent(client, q)),
+      }),
     });
     const minted = await mint(client, q);
     if (firstSend) {
