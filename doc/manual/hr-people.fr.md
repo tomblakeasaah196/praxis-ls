@@ -113,7 +113,7 @@ manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne
    | **Reports To** (« Rend compte à ») | Son responsable, qui décide en premier de ses congés |
    | **Start Date** (« Date de début ») | Son premier jour, `04/01/2027`. S'il est à venir, la personne reste **Pending** jusque-là |
    | **Probation (Months)** (« Période d'essai (mois) ») | La durée de la période d'essai |
-   | **Working Hours** (« Heures ouvrées ») | Les jours et les heures où elle est attendue. Les retards se comptent à partir de là |
+   | **Working Hours** (« Heures ouvrées ») | Les jours et les heures où elle est attendue. La grille s'ouvre du lundi au vendredi, de `09:00` à `17:00` : saisissez les siennes. Le rappel de pointage arrive au début de chaque journée, et les retards se comptent à partir de là |
    | **This person drives** (« Cette personne conduit ») | Son permis de conduire devient obligatoire, avec son numéro et ses dates |
    | **Base Salary (Monthly)** (« Salaire de base (mensuel) ») | Avant les indemnités |
    | **Paid By** (« Payé par ») | Virement, Mobile Money, espèces ou chèque, puis le compte ou le numéro |
@@ -135,6 +135,9 @@ vous n'en donnez pas une.
 2. Appuyez sur **Edit** (« Modifier »). Vous y trouvez tous les champs du nouvel employé, plus **CNPS Work
    Injury Rate (%)** (« Taux CNPS accidents du travail (%) »).
 3. Modifiez ce qu'il faut et enregistrez.
+
+De nouvelles **Working Hours** (« Heures ouvrées ») comptent dès aujourd'hui : les jours déjà arrêtés ne
+changent pas. Une personne sans heures enregistrées est attendue à l'ouverture de votre société.
 
 Si votre rôle ne voit pas les salaires, le formulaire le dit et laisse la rémunération telle quelle. Le
 statut se change avec les boutons de la fiche, pas ici.

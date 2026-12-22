@@ -33,12 +33,12 @@
  * does not end at midnight.
  *
  * Start comes from the same resolver lateness already uses (their own
- * `expected_start_time`, else the entity's working calendar, else the tenant
- * policy, else 08:00), so "reminded at 08:00" and "late after 08:00" are the
- * same 08:00. End comes from their `expected_end_time`, else the day's end in
- * their weekly schedule, else the calendar's closing time, else 17:00. Both are
- * read in the entity's time zone: a Douala yard and an N'Djamena office are
- * different minutes.
+ * `expected_start_time`, else the day's start in their weekly schedule, else the
+ * entity's working calendar, else the tenant policy, else 08:00), so "reminded
+ * at 08:00" and "late after 08:00" are the same 08:00. End comes from their
+ * `expected_end_time`, else the day's end in their weekly schedule, else the
+ * calendar's closing time, else 17:00. Both are read in the entity's time zone:
+ * a Douala yard and an N'Djamena office are different minutes.
  *
  * `decide` is PURE. All the I/O is in `loadFacts` and `sweep`.
  */

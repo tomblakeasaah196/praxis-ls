@@ -74,7 +74,7 @@ A Douala yard on Mon–Sat 07:30–17:00 and an N’Djamena office on Sun–Thu 
 
 Holidays: union of entity `working_calendar_holiday` and tenant `public_holiday` unless the entity calendar is explicit and we decide entity-only (PR1 locks this in code comments + tests). **Recommendation:** entity holidays win when the entity has its own calendar; inherited calendars still union tenant public holidays so a national day is not missed.
 
-Expected start for lateness: prefer `employee.expected_start_time`, else that weekday’s `opens_at` on the entity calendar, else `hr.attendance_policy.work_start`.
+Expected start for lateness and reminders: prefer `employee.expected_start_time` (no screen sets it), else that weekday’s start in `employee.work_schedule` when the week works that day (since 22 Dec 2026; the week also decides whether the day is worked), else that weekday’s `opens_at` on the entity calendar, else `hr.attendance_policy.work_start`.
 
 Timezone: prefer entity calendar timezone, else `hr.timezone`.
 

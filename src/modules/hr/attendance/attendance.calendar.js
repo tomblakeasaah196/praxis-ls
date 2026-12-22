@@ -25,6 +25,10 @@
  *      (I-06): `work_days` has no input anywhere in the app, so before this the
  *      week HR actually recorded was ignored, and a Mon–Fri employee on a yard
  *      calendar open six or seven days was marked absent every Saturday.
+ *      It decides the day AND, on a day it works, when that day starts. Until
+ *      22 Dec 2026 the start was still the calendar's opening hour, so somebody
+ *      recorded 09:00 to 18:00 in a company opening at 07:30 was reminded, and
+ *      read Late, from 07:30.
  *   3. The entity working calendar (own, or inherited tenant default — same
  *      read as `corporate_entity.calendar.get`).
  *   4. Tenant `hr.weekend_days` + `hr.attendance_policy` + `public_holiday`.
@@ -85,6 +89,19 @@ function holidayMatches(isoDate, holidays, dateKey) {
 }
 
 /**
+ * What the employee's own week says about one weekday: the grid's row (worked
+ * or not, start, end), or null when the week does not decide it, because
+ * `work_days` overrides it or HR never recorded one. The start (`decideExpected`)
+ * and the end (`attendance.shift`) both read it here, so a day cannot start by
+ * one rule and end by another.
+ */
+function ownDay({ workDays = null, schedule = null, weekday = null } = {}) {
+  if (weekday === null || (Array.isArray(workDays) && workDays.length > 0)) return null;
+  const week = workSchedule.normalise(schedule);
+  return week ? week.days.find((d) => d.day === DAY_CODE[weekday]) || null : null;
+}
+
+/**
  * Decide what this ISO date is for one employee.
  *
  * @returns {{
@@ -94,7 +111,7 @@ function holidayMatches(isoDate, holidays, dateKey) {
  *   expectedStart: string,
  *   graceMinutes: number,
  *   timezone: string,
- *   source: 'employee'|'entity'|'tenant',
+ *   source: 'employee'|'schedule'|'entity'|'tenant',
  * }}
  */
 function decideExpected({
@@ -124,16 +141,15 @@ function decideExpected({
 
   const openDay = calDays.find((d) => Number(d.weekday) === weekday);
   const hasEmployeeDays = Array.isArray(workDays) && workDays.length > 0;
-  const ownWeek = hasEmployeeDays ? null : workSchedule.normalise(schedule);
+  const own = ownDay({ workDays, schedule, weekday });
 
   let isWorkingDay;
   let source;
   if (hasEmployeeDays) {
     isWorkingDay = workDays.map(Number).includes(Number(weekday));
     source = "employee";
-  } else if (ownWeek && weekday !== null) {
-    const day = ownWeek.days.find((d) => d.day === DAY_CODE[weekday]);
-    isWorkingDay = Boolean(day && day.worked);
+  } else if (own) {
+    isWorkingDay = own.worked;
     source = "schedule";
   } else if (calendar && calDays.length) {
     isWorkingDay = !!openDay;
@@ -143,7 +159,13 @@ function decideExpected({
     source = "tenant";
   }
 
-  const start = hhmm(expectedStart) || (openDay && hhmm(openDay.opens_at)) || hhmm(policyStart) || "08:00";
+  // A day their week does not work has no start of its own: the grid still
+  // holds hours for it, and they are nobody's.
+  const start = hhmm(expectedStart)
+    || (own && own.worked && hhmm(own.start))
+    || (openDay && hhmm(openDay.opens_at))
+    || hhmm(policyStart)
+    || "08:00";
   const grace = graceMinutes === null || graceMinutes === undefined
     ? Number(policyGrace)
     : Number(graceMinutes);
@@ -353,6 +375,7 @@ module.exports = {
   minutesBetween,
   DEFAULT_DAY_MINUTES,
   weekdayOf,
+  ownDay,
   decideExpected,
   workingDaysInMonth,
   loadContext,
