@@ -34,7 +34,7 @@ const create = z.object({
 });
 
 /** Approve, or refuse with the reason the employee reads (TIM-26). */
-const decision = z.object({
+const decisionShape = z.object({
   status: z.enum(["APPROVED", "REJECTED"]),
   note: z.string().trim().max(1000).optional(),
 });
@@ -42,6 +42,7 @@ const withReason = (schema) => schema.refine(
   (b) => b.status !== "REJECTED" || String(b.note || "").trim().length >= 3,
   { path: ["note"], message: "Say why this is rejected, so the employee knows what to change." },
 );
+const decision = withReason(decisionShape);
 
 /**
  * A cancellation carries a note (owner, 4 Dec 2026). It is shown to the
@@ -127,7 +128,7 @@ const evidence = z.object({ employee_id: z.string().guid("Choose who this is for
 const leaveTypeUpdate = leaveType.partial().omit({ code: true });
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ leave_request_id: z.string().guid() });
-const aiDecision = withReason(decision.extend({ leave_request_id: z.string().guid() }));
+const aiDecision = withReason(decisionShape.extend({ leave_request_id: z.string().guid() }));
 const schemas = { create, mineCreate, update, evidence, decision, cancel, deskCancel, quote, mineQuote, leaveType, leaveTypeUpdate, holiday, adjust, override, aiUpdate, aiDecision };
 
 const mw = (k) => (req, _res, next) => {

@@ -23,6 +23,8 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { useCan } from "@/lib/route-access";
 import { entityRoute } from "@praxis/shared";
+import { LeaveRequestDialog } from "@/features/hr/leave-request-dialog";
+import { daysText, leaveKindLabel, periodText } from "@/features/hr/leave-model";
 
 type ApprovalTask = {
   approval_task_id?: string;
@@ -38,6 +40,9 @@ type ApprovalTask = {
   leave_employee?: string | null;
   leave_starts?: string | null;
   leave_ends?: string | null;
+  /** "Annual leave", and what it costs in that person's working days. */
+  leave_type?: string | null;
+  leave_days?: number | string | null;
   module_key?: string | null;
   approver_kind?: string | null;
   raised_by_name?: string | null;
@@ -56,19 +61,15 @@ type ApprovalTask = {
    *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
   entity_label?: string | null;
 };
-const LEAVE_KIND: Record<string, string> = {
-  leave: "Leave",
-  salary_advance: "Salary Advance",
-  mission: "Mission",
-};
 /** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). */
 function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
   if (r.leave_employee) {
-    const kind = LEAVE_KIND[r.leave_kind || "leave"] || "Leave";
+    // The type and the number of days, not only the word Leave (TIM-18).
+    const kind = (r.leave_kind || "leave") === "leave" && r.leave_type ? tr(r.leave_type) : leaveKindLabel(r.leave_kind);
     // "from 03/07/2026 to 05/07/2026": words, never a dash (Control audit A-08).
-    const [from, to] = [r.leave_starts, r.leave_ends].filter(Boolean).map((d) => dateFmt(d));
-    const dates = from && to ? tv("{{from}} to {{to}}", { from, to }) : from;
-    return { title: `${kind} · ${r.leave_employee}`, sub: dates || undefined };
+    const dates = periodText(r.leave_starts, r.leave_ends);
+    const days = Number(r.leave_days) > 0 ? daysText(r.leave_days) : "";
+    return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
   }
   // A master-data change names the record and the change (audit A-05).
   if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
@@ -76,6 +77,9 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
   if (r.entity_label) return { title: r.entity_label, sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };
 }
+
+/** A leave or mission request opens in its own dialog; an advance has a screen. */
+const opensHere = (r: ApprovalTask) => Boolean(r.leave_employee) && r.leave_kind !== "salary_advance" && !r.decided_on_record;
 
 /**
  * A record's type and its own reference, never a piece of its id (E2E-24):
@@ -99,6 +103,9 @@ export function ApprovalsPage() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [actError, setActError] = React.useState<string | null>(null);
   const [decide, decideDialogs] = useDecideApproval();
+  /* A leave request opens here, read through the approval itself: a line
+     manager needs no Leave permission to see what they are deciding (TIM-18). */
+  const [leaveTask, setLeaveTask] = React.useState<string | null>(null);
   const list = rows || [];
   const idOf = (r: ApprovalTask) => String(r.approval_task_id || r.id || "");
   // `?focus=<approval id>`: arriving from a row in My Space's Awaiting Me
@@ -139,7 +146,11 @@ export function ApprovalsPage() {
         return (
           <div className="min-w-0">
             <div className="font-medium text-foreground">
-              {target ? (
+              {opensHere(r) ? (
+                <button type="button" className="text-left hover:underline" onClick={() => setLeaveTask(idOf(r))}>
+                  {title}
+                </button>
+              ) : target ? (
                 <AccessLink to={target.url} whenDenied="text" className="hover:underline">
                   {title}
                 </AccessLink>
@@ -256,6 +267,9 @@ export function ApprovalsPage() {
   return (
     <section className={pageShell.wide}>
       {decideDialogs}
+      {leaveTask && (
+        <LeaveRequestDialog source={{ taskId: leaveTask }} onClose={() => setLeaveTask(null)} onDecided={reload} />
+      )}
       <PageHeader
         eyebrow={<HubCrumb area="Control" to="/control" />}
         title={tr("Approvals")}

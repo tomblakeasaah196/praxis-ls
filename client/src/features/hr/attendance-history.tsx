@@ -46,7 +46,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { money, dateFmt, dateDmy, enumLabel, timeFmt } from "@/lib/format";
+import { money, dateFmt, dateDmy, timeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
 import { useLiveOnly } from "./attendance-live";
 import { cn } from "@/lib/cn";
@@ -55,6 +55,7 @@ import { SitePill } from "./attendance-site-pill";
 import { MyAttendanceMap } from "./attendance-map";
 import { CorrectDayModal, RerunDayModal, WaiveModal } from "./attendance-day-dialogs";
 import { ZoneNote } from "./attendance-zone-note";
+import { dayStatusLabel } from "./attendance-day";
 import { PERIODS, periodRange, type Period } from "./attendance-period";
 
 export type HistoryScope = "self" | "hr";
@@ -69,6 +70,8 @@ const STATUS_TONE: Record<string, Tone> = {
   LATE: "warn",
   ABSENT: "bad",
   ON_LEAVE: "blue",
+  ON_MISSION: "blue",
+  SUSPENDED: "orange",
   HOLIDAY: "mute",
   WEEKEND: "mute",
   OFF: "mute",
@@ -235,6 +238,8 @@ function cellTone(c: api.AttendanceHeatCell): { cls: string; label: string } {
   if (c.late > 0) return { cls: "bg-[rgb(var(--warn))]", label: tr("Late") };
   if (c.present > 0) return { cls: "bg-[rgb(var(--ok))]", label: tr("Present") };
   if (c.on_leave > 0) return { cls: "bg-[rgb(var(--brand-blue))]", label: tr("On Leave") };
+  if (c.on_mission) return { cls: "bg-[rgb(var(--brand-blue))]", label: tr("On Mission") };
+  if (c.suspended) return { cls: "bg-[rgb(var(--brand-orange))]", label: tr("Suspended") };
   if (c.holiday > 0) return { cls: "bg-muted", label: tr("Holiday") };
   // Expected, nothing recorded: the reconciler has not run for this date yet.
   if ((c.expected ?? 0) > 0) return { cls: "border border-dashed bg-transparent", label: tr("Not Reconciled") };
@@ -270,12 +275,12 @@ function Heatmap({ cells }: { cells: api.AttendanceHeatCell[] }) {
               {w.map((c, di) => {
                 if (!c) return <span key={di} className="h-3 w-3" />;
                 const tone = cellTone(c);
-                // `enumLabel`, not a hand-rolled underscore split: the split
+                // One shared label, not a hand-rolled underscore split: the split
                 // produced "ON LEAVE" in a tooltip whose neighbours read
                 // "Present" and "Absent", and it is the same slip the day table
                 // carried. One humaniser, used everywhere a status is shown.
                 const detail = c.status
-                  ? enumLabel(c.status)
+                  ? dayStatusLabel(c.status)
                   : `${c.present + c.late} ${tr("in")} · ${c.absent} ${tr("absent")}`;
                 return (
                   <span
@@ -356,12 +361,10 @@ function DayTable({
                   <td className="px-3 py-1.5">
                     <div className="flex items-center gap-1.5">
                       {/* Leave, holidays and days off are ROWS, not gaps.
-                          The RAW status goes to Pill, which sentence-cases an
-                          enum through the shared `enumLabel` — pre-splitting it
-                          here would defeat that and print "ON LEAVE" in a
-                          column of "Present" and "Absent". */}
-                      <Pill tone={STATUS_TONE[d.status] || "mute"}>{d.status}</Pill>
-                      {d.leave_type_name && <span className="micro normal-case">{d.leave_type_name}</span>}
+                          Their words are the shared ones, in the reader's
+                          language, on every screen that names a day. */}
+                      <Pill tone={STATUS_TONE[d.status] || "mute"}>{dayStatusLabel(d.status)}</Pill>
+                      {d.leave_type_name && <span className="micro normal-case">{tr(d.leave_type_name)}</span>}
                       {d.justified && <Pill tone="mute">{trc("Waived", "deduction")}</Pill>}
                       {d.corrected_status && (
                         <span title={d.correction_reason || undefined}>

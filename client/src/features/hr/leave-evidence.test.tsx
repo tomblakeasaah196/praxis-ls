@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
 
 const tenant = vi.fn();
@@ -33,7 +34,11 @@ const BALANCES = [
 
 beforeEach(() => {
   tenant.mockReset();
-  tenant.mockResolvedValue({ leave_request_id: "lr-1" });
+  // The form also asks what the dates would cost; that answer is not the point here.
+  tenant.mockImplementation(async (path: string) =>
+    path.startsWith("/leave/mine/quote")
+      ? { limited: false, year: 2027, projected: true, available: null, left: null, allow_negative: false, days: 5 }
+      : { leave_request_id: "lr-1" });
   uploadLeaveEvidence.mockReset();
   uploadLeaveEvidence.mockImplementation(async (_f: File, _who: string | null, ctx?: { onProgress?: (n: number) => void }) => {
     ctx?.onProgress?.(100);
@@ -43,11 +48,13 @@ beforeEach(() => {
 
 function view() {
   return render(
-    <ToastProvider>
-      <MemoryRouter>
-        <RequestLeaveForm balances={BALANCES as never} onClose={() => {}} onSaved={() => {}} />
-      </MemoryRouter>
-    </ToastProvider>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ToastProvider>
+        <MemoryRouter>
+          <RequestLeaveForm balances={BALANCES as never} onClose={() => {}} onSaved={() => {}} />
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
   );
 }
 

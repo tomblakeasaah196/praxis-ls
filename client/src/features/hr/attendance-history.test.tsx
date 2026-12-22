@@ -337,12 +337,11 @@ describe("the report", () => {
       }),
     );
     renderScreen(<AttendanceHistory scope="self" />);
-    // Sentence-cased by the shared `enumLabel` inside Pill — the same way every
-    // other enum in the product renders.
-    expect(await screen.findByText("On leave")).toBeInTheDocument();
+    // One word for each state, the one Attendance and the export use.
+    expect(await screen.findByText("On Leave")).toBeInTheDocument();
     expect(screen.getByText("Annual leave")).toBeInTheDocument();
     expect(screen.getByText("Holiday")).toBeInTheDocument();
-    expect(screen.getByText("Weekend")).toBeInTheDocument();
+    expect(screen.getByText("Day Off")).toBeInTheDocument();
     expect(screen.getByText("Absent")).toBeInTheDocument();
   });
 

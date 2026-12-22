@@ -88,6 +88,8 @@ import { PersonalAllowances } from "./leave-settings";
 import { EmployeePapersPanel } from "./employee-papers-panel";
 import { AddDocumentPanel } from "./employee-document-add";
 import { PAPERS_STATE_LABEL, PAPERS_STATE_TONE } from "./employee-papers-model";
+import { sanctionStatusLabel, sanctionStatusTone, sanctionTypeLabel } from "./discipline-model";
+import { LatenessExemption } from "./lateness-exemption";
 
 /** No paper is marked Required when a filed document is being corrected. */
 const NO_CODES: ReadonlySet<string> = new Set();
@@ -2220,6 +2222,7 @@ export function EmployeeDetail({
         * and days off are rows, and the numbers are the ones payroll reads.
         */}
       {tab === "Attendance" && <AttendanceHistory scope="hr" employeeId={eid} />}
+      {tab === "Sanctions" && <LatenessExemption employeeId={eid} />}
       {tab === "Sanctions" && (
         <MiniTable
           empty={sRows.length === 0}
@@ -2235,7 +2238,7 @@ export function EmployeeDetail({
         >
           {sRows.map((s) => (
             <tr key={s.hr_sanction_id}>
-              <Td>{tr(enumLabel(s.type))}</Td>
+              <Td>{sanctionTypeLabel(s.type)}</Td>
               <Td>
                 <span className="block max-w-md truncate text-muted-foreground">
                   {s.reason}
@@ -2244,9 +2247,7 @@ export function EmployeeDetail({
               <Td r>{cash(s.amount_xaf)}</Td>
               <Td>{day(s.effective_date)}</Td>
               <Td>
-                <Pill tone={s.status === "ACTIVE" ? "bad" : "ok"}>
-                  {tr(enumLabel(s.status))}
-                </Pill>
+                <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
               </Td>
             </tr>
           ))}

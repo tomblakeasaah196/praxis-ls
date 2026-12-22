@@ -66,10 +66,11 @@ describe("what the server accepts", () => {
     for (const schema of [create, mineCreate, update, aiUpdate]) expect(Object.keys(schema.shape)).not.toContain("status");
   });
 
-  it("takes the reason with a rejection, and Praxis AI must give one (TIM-26)", () => {
+  it("asks for the reason of a rejection, on the screen and from Praxis AI (TIM-26)", () => {
     const { decision, aiDecision } = validator.schemas;
     expect(decision.safeParse({ status: "APPROVED" }).success).toBe(true);
     expect(decision.parse({ status: "REJECTED", note: "Year end" }).note).toBe("Year end");
+    for (const note of [undefined, "", " a "]) expect(decision.safeParse({ status: "REJECTED", note }).success).toBe(false);
     expect(aiDecision.safeParse({ status: "REJECTED", leave_request_id: "11111111-1111-4111-8111-111111111111" }).success).toBe(false);
   });
 });

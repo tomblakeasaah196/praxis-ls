@@ -78,6 +78,8 @@ export type AbsenceResult = {
    *  list is the provisional "has not arrived" one, not a settled answer. */
   reconciled?: boolean;
   count: number;
+  /** How many people the day expects in all. 0: nobody works that day. */
+  expected?: number;
   absent: {
     employee_id: string;
     full_name: string;
@@ -228,9 +230,10 @@ export const setAttendanceCharges = (enabled: boolean) =>
 /** Take back a clock-out made in the last two minutes. */
 export const undoClockOut = () =>
   tenant<AttendanceRow>("/attendance/undo-clock-out", { method: "POST", body: {} });
-/** A manager reopens a closed shift: the clock-out is removed. */
-export const reopenPunch = (id: string) =>
-  tenant<AttendanceRow>(`/attendance/${id}/reopen`, { method: "POST", body: {} });
+/** A manager corrects the end of a shift. With a time, the shift ended then;
+ *  without one, and only on the day itself, it is still running. */
+export const reopenPunch = (id: string, clockOutAt: string | null = null) =>
+  tenant<AttendanceRow>(`/attendance/${id}/reopen`, { method: "POST", body: { clock_out_at: clockOutAt } });
 export type ClockInBody = Partial<Fix> & {
   employee_id?: string;
   device?: DeviceInfo | null;
@@ -297,7 +300,16 @@ export type AttendanceDay = {
   employee_id: string;
   employee_name?: string | null;
   work_date: string;
-  status: "PRESENT" | "LATE" | "ABSENT" | "ON_LEAVE" | "OFF" | "WEEKEND" | "HOLIDAY";
+  status:
+    | "PRESENT"
+    | "LATE"
+    | "ABSENT"
+    | "ON_LEAVE"
+    | "ON_MISSION"
+    | "SUSPENDED"
+    | "OFF"
+    | "WEEKEND"
+    | "HOLIDAY";
   expected_start_time?: string | null;
   first_clock_in_at?: string | null;
   last_clock_out_at?: string | null;
@@ -453,6 +465,8 @@ export type AttendanceHeatCell = {
   late: number;
   absent: number;
   on_leave: number;
+  on_mission?: number;
+  suspended?: number;
   holiday: number;
   off: number;
   minutes_late: number;
@@ -674,6 +688,8 @@ export const createHrRule = (body: Partial<HrRule> & { code: string; name: strin
   tenant<HrRule>("/sops/rules", { method: "POST", body });
 export const updateHrRule = (id: string, body: Partial<HrRule>) =>
   tenant<HrRule>(`/sops/rules/${id}`, { method: "PATCH", body });
+/** Only a rule never applied to anybody; the server names the reason otherwise. */
+export const deleteHrRule = (id: string) => tenant(`/sops/rules/${id}`, { method: "DELETE" });
 
 /* ── Payroll runs ── */
 export type PayrollRun = {
@@ -1702,7 +1718,64 @@ export type LeaveRequest = {
   status: string; // REQUESTED | APPROVED | REJECTED | CANCELLED | TAKEN
   // Why it was cancelled (14970). Null on a cancellation made before the note existed.
   cancel_note?: string | null;
+  /** Why it was refused (15680): what the employee reads in My HR. */
+  decision_note?: string | null;
+  /** What was approved, when the leave was ended early (15680): `ends_on` and
+   *  `days` then hold what was taken. Null when it never was. */
+  booked_ends_on?: string | null;
+  booked_days?: number | string | null;
+  document_vault_id?: string | null;
+  decided_by_name?: string | null;
+  cancelled_by_name?: string | null;
+  /** While it waits: whose turn it is, and whether this reader may act. */
+  approval?: LeaveApproval | null;
+  /** While it waits: what the person has for that type, in the year of the leave. */
+  standing?: LeaveStanding | null;
   created_at?: string | null;
+};
+
+/** Where a waiting request stands, for the person reading it. */
+export type LeaveApproval = {
+  approval_task_id: string | null;
+  /** True when an approval chain decides it; false when HR does, here. */
+  on_chain: boolean;
+  /** What this step asks for: a VALIDATE step is validated, not approved. */
+  action: "validate" | "approve";
+  /** The person, or the role, whose step it is. */
+  waiting_for: string | null;
+  line_manager: boolean;
+  can_act: boolean;
+  /** The CEO deciding a request they raised: asked once first (APR-01). */
+  can_override: boolean;
+  own: boolean;
+};
+
+export type LeaveStanding = {
+  /** False for a type with no set number of days (unpaid leave): no balance. */
+  limited: boolean;
+  year: number;
+  /** The year has not begun: this is what will have been earned by the day it starts. */
+  projected: boolean;
+  available: number | null;
+  left: number | null;
+  allow_negative: boolean;
+};
+
+/** What a request would cost, asked while the form is filled in. */
+export type LeaveQuote = LeaveStanding & {
+  days: number | null;
+  is_paid: boolean;
+  by: string | null;
+  earned: number;
+  taken: number;
+  returned: number;
+  /** The balance an import stated, as the difference it made. */
+  opening: number;
+  adjustments: number;
+  /** Annual leave can be taken from this date (the first year of service). */
+  available_from: string | null;
+  /** What is wrong with the dates, in the words the refusal would use. */
+  problem: string | null;
 };
 
 /** What one employee has left, per leave type, for a year. The number that did
@@ -1714,6 +1787,8 @@ export type LeaveBalance = {
   is_paid: boolean;
   allow_negative: boolean;
   requires_document: boolean;
+  /** False for a type with no set number of days (unpaid leave). */
+  limited?: boolean;
   max_days_per_year?: number | string | null;
   /** Annual leave can be taken from this ISO date, the first anniversary of
    *  service (art. 92). Null for every other type. */
@@ -1724,6 +1799,8 @@ export type LeaveBalance = {
   taken: number;
   returned: number;
   adjustments: number;
+  /** The balance an import stated, as the difference it made to the ledger. */
+  opening?: number;
   forfeited: number;
   balance: number;
 };
@@ -1790,15 +1867,54 @@ export const uploadLeaveEvidence = (
       signal: ctx?.signal,
     },
   );
-export const decideLeave = (id: string, status: "APPROVED" | "REJECTED") =>
+/** HR's own decision, for a company with no approval chain on leave. A
+ *  rejection carries the reason the employee reads. A request in a chain is
+ *  decided through its step (`useDecideApproval`). */
+export const decideLeave = (id: string, status: "APPROVED" | "REJECTED", note?: string) =>
   tenant<LeaveRequest>(`/leave/${id}/decision`, {
     method: "POST",
-    body: { status },
+    body: { status, ...(note ? { note } : {}) },
   });
 /** Give approved days back. Posts the opposite ledger entry rather than
- *  deleting the consumption. */
-export const cancelLeave = (id: string, note: string) =>
-  tenant<LeaveRequest>(`/leave/${id}/cancel`, { method: "POST", body: { note } });
+ *  deleting the consumption. Leave that has started ends the day before and
+ *  returns only what is left, unless `giveBack` says every day goes back. */
+export const cancelLeave = (id: string, note: string, giveBack: "UNTAKEN" | "ALL" = "UNTAKEN") =>
+  tenant<LeaveRequest>(`/leave/${id}/cancel`, { method: "POST", body: { note, give_back: giveBack } });
+
+/** One request with everything a decision needs. */
+export const getLeave = (id: string) => tenant<LeaveRequest>(`/leave/${id}`);
+/** The same, for the person its waiting approval is on: no Leave right needed. */
+export const leaveForApproval = (taskId: string) => tenant<LeaveRequest>(`/leave/approval/${taskId}`);
+
+/** Open the document a request carries, in a new tab. Fetched with the
+ *  session's credentials, because a plain link cannot carry the token. */
+export async function openLeaveDocument(from: { requestId: string } | { taskId: string }): Promise<void> {
+  const blob = await tenantBlob(
+    "taskId" in from ? `/leave/approval/${from.taskId}/document` : `/leave/${from.requestId}/document`,
+  );
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export type LeaveQuoteAsk = {
+  /** Who it is for; left out, the caller asks about themselves. */
+  employee_id?: string;
+  leave_type_id?: string;
+  starts_on?: string;
+  ends_on?: string;
+  half_day_start?: boolean;
+  half_day_end?: boolean;
+};
+export const leaveQuote = ({ half_day_start, half_day_end, ...ask }: LeaveQuoteAsk) =>
+  tenant<LeaveQuote>(
+    (ask.employee_id ? "/leave/quote" : "/leave/mine/quote") +
+      qs({
+        ...ask,
+        half_day_start: half_day_start ? "true" : undefined,
+        half_day_end: half_day_end ? "true" : undefined,
+      }),
+  );
 
 /** Cancel (approved) or withdraw (pending) your OWN request. The note is
  *  required, as it is when HR cancels. */
@@ -3960,11 +4076,11 @@ export type PlaceSearch = {
 export const PLACE_SEARCH_MESSAGE: Record<string, string> = {
   QUERY_TOO_SHORT: "Type at least 3 characters.",
   NO_KEY:
-    "Location search isn't configured — ask your administrator to set the Geoapify key.",
+    "Location search is not set up. Ask your administrator to set the Geoapify key.",
   TIMEOUT:
     "The location provider didn't answer in time. Try again, or enter coordinates by hand.",
   UNAUTHORISED:
-    "The location provider rejected our key — ask your administrator to check it.",
+    "The location provider rejected our key. Ask your administrator to check it.",
   RATE_LIMITED:
     "Today's location-search quota is used up. Enter coordinates by hand for now.",
   PROVIDER_ERROR:

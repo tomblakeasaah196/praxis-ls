@@ -9,9 +9,8 @@
  *     the whole point of the change, and a regression that quietly drops either
  *     would restore approving-against-nothing without failing anything else.
  *   - An overdraw is legible BEFORE the click, not in the 422 after it.
- *   - Balances are asked for once per employee, not once per row — a queue with
- *     the same person on it three times must not make three calls.
- *   - Advances and missions consume no entitlement and are not asked about.
+ *   - The balance comes with the row, for the year of the leave.
+ *   - A request in an approval chain is decided on the reader's own step of it.
  *   - An approved request can be cancelled; a rejected one cannot.
  *   - The queue is read a page at a time and searched on the SERVER, with
  *     advances left out there too. A queue that fetched the newest fifty and
@@ -20,6 +19,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 
 import {
   apiClientMock,
@@ -29,10 +29,16 @@ import {
 
 /** What the server says is behind the page it sent; a test raises it for a long queue. */
 let serverTotal: number | null = null;
+/** What the screen sent straight to the server, outside the helpers mocked below. */
+const sent: { path: string; body?: unknown }[] = [];
 vi.mock("@/lib/api-client", async () => {
   const m = await apiClientMock();
   return {
     ...m,
+    tenant: (path: string, o: { method?: string; body?: unknown } = {}) => {
+      if (o.method) sent.push({ path, body: o.body });
+      return m.tenant(path);
+    },
     // The queue reads `/leave` through the paged route: the rows are whatever
     // `listLeave` is told to return, and the URL it asked with is what is pinned.
     tenantPaged: async (url: string) => {
@@ -44,7 +50,7 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const listLeave = vi.fn();
-const leaveBalances = vi.fn();
+const getLeave = vi.fn();
 const leaveTypes = vi.fn();
 const decideLeave = vi.fn();
 const cancelLeave = vi.fn();
@@ -54,7 +60,7 @@ vi.mock("@/lib/hr-api", async () => {
   return {
     ...actual,
     listLeave: (...a: unknown[]) => listLeave(...a),
-    leaveBalances: (...a: unknown[]) => leaveBalances(...a),
+    getLeave: (...a: unknown[]) => getLeave(...a),
     leaveTypes: (...a: unknown[]) => leaveTypes(...a),
     decideLeave: (...a: unknown[]) => decideLeave(...a),
     cancelLeave: (...a: unknown[]) => cancelLeave(...a),
@@ -63,9 +69,12 @@ vi.mock("@/lib/hr-api", async () => {
 
 import { ApiError } from "@/lib/api-client";
 import { LeavePage } from "./leave";
-import type { LeaveRequest, LeaveBalance } from "@/lib/hr-api";
+import type { LeaveRequest, LeaveStanding } from "@/lib/hr-api";
 
 const ANNUAL_ID = "type-annual";
+
+const standing = (over: Partial<LeaveStanding> = {}) =>
+  ({ year: 2026, limited: true, allow_negative: false, available: 9, left: 4, projected: false, ...over }) as LeaveStanding;
 
 const REQUEST: LeaveRequest = {
   leave_request_id: "r1",
@@ -78,26 +87,8 @@ const REQUEST: LeaveRequest = {
   ends_on: "2026-08-07",
   days: 5,
   status: "REQUESTED",
+  standing: standing(),
 };
-
-const balance = (over: Partial<LeaveBalance> = {}): LeaveBalance => ({
-  leave_type_id: ANNUAL_ID,
-  code: "ANNUAL",
-  name: "Annual leave",
-  is_paid: true,
-  allow_negative: false,
-  requires_document: false,
-  max_days_per_year: null,
-  period_year: 2026,
-  accrued: 9,
-  carried: 0,
-  taken: 0,
-  returned: 0,
-  adjustments: 0,
-  forfeited: 0,
-  balance: 9,
-  ...over,
-});
 
 /**
  * Every query below is scoped to the TABLE.
@@ -114,8 +105,8 @@ const rowFor = async (name: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   serverTotal = null;
+  sent.length = 0;
   listLeave.mockResolvedValue([REQUEST]);
-  leaveBalances.mockResolvedValue([balance()]);
   leaveTypes.mockResolvedValue([
     {
       leave_type_id: ANNUAL_ID,
@@ -187,22 +178,22 @@ describe("the leave queue", () => {
     const row = await rowFor("Ada Mbarga");
     // Days: the working-day count frozen when the request was raised.
     expect(row.getByText("5")).toBeInTheDocument();
-    // Balance: the number that did not exist before 0696.
-    expect(await row.findByText("9")).toBeInTheDocument();
+    // Balance: for the year of the leave, sent with the row.
+    expect(row.getByText("9")).toBeInTheDocument();
   });
 
   it("marks a request that would overdraw the balance", async () => {
-    leaveBalances.mockResolvedValue([balance({ balance: 2 })]);
+    listLeave.mockResolvedValue([{ ...REQUEST, standing: standing({ available: 2, left: -3 }) }]);
     renderScreen(<LeavePage />, {});
 
     const cell = await (await table()).findByTitle(/overdraw/i);
-    // Legible before the click — the server still refuses it, but the approver
+    // Legible before the click: the server still refuses it, but the approver
     // should not have to discover that from a 422.
     expect(cell).toHaveTextContent("2");
   });
 
   it("does not mark an overdraw on a type that is allowed to go negative", async () => {
-    leaveBalances.mockResolvedValue([balance({ balance: -3, allow_negative: true })]);
+    listLeave.mockResolvedValue([{ ...REQUEST, standing: standing({ available: -3, left: -8, allow_negative: true }) }]);
     renderScreen(<LeavePage />, {});
 
     const tbl = await table();
@@ -210,41 +201,14 @@ describe("the leave queue", () => {
     expect(tbl.queryByTitle(/overdraw/i)).not.toBeInTheDocument();
   });
 
-  it("asks for each employee's balance once, however many rows they have", async () => {
+  it("leaves the balance blank for a type with no set number of days (TIM-43)", async () => {
     listLeave.mockResolvedValue([
-      REQUEST,
-      { ...REQUEST, leave_request_id: "r2", starts_on: "2026-09-01", ends_on: "2026-09-02", days: 2 },
-      { ...REQUEST, leave_request_id: "r3", employee_id: "e2", employee_name: "Bo Nkemi" },
+      { ...REQUEST, leave_type_name: "Unpaid leave", standing: standing({ limited: false, available: null, left: null }) },
     ]);
     renderScreen(<LeavePage />, {});
 
-    await (await table()).findByText("Bo Nkemi");
-    // Two employees, three rows. A per-row fetch would be three calls, and on a
-    // real pending queue a great many more.
-    await vi.waitFor(() => expect(leaveBalances).toHaveBeenCalledTimes(2));
-    expect(leaveBalances.mock.calls.map((c) => c[0]).sort()).toEqual(["e1", "e2"]);
-  });
-
-  it("asks for no balance at all on a salary advance", async () => {
-    listLeave.mockResolvedValue([
-      { ...REQUEST, kind: "salary_advance", leave_type_id: null, leave_type_name: null, days: null, amount: 50000 },
-    ]);
-    renderScreen(<LeavePage />, {});
-
-    await (await table()).findByText("Ada Mbarga");
-    // Advances consume no entitlement, so there is nothing to ask about.
-    expect(leaveBalances).not.toHaveBeenCalled();
-  });
-
-  it("still renders the queue when a balance cannot be read", async () => {
-    leaveBalances.mockRejectedValue(new Error("nope"));
-    renderScreen(<LeavePage />, {});
-
-    // A balance we could not fetch must not blank the row — the decision is
-    // still available, and the server remains the thing that enforces it.
-    const tbl = await table();
-    expect(await tbl.findByText("Ada Mbarga")).toBeInTheDocument();
-    expect(await tbl.findByRole("button", { name: /approve/i })).toBeInTheDocument();
+    const cells = (await rowFor("Ada Mbarga")).getAllByRole("cell");
+    expect(cells[4]).toHaveTextContent(/^$/);
   });
 
   it("offers Cancel on an approved request and nothing on a rejected one", async () => {
@@ -258,11 +222,11 @@ describe("the leave queue", () => {
     // APPROVED used to be terminal, so a booking nobody wanted stood forever.
     expect((await rowFor("Ada Mbarga")).getByRole("button", { name: /cancel/i })).toBeInTheDocument();
     // A rejected request has nothing to give back.
-    expect((await rowFor("Bo Nkemi")).queryByRole("button")).toBeNull();
+    expect((await rowFor("Bo Nkemi")).queryByRole("button", { name: /cancel|end early|approve|reject/i })).toBeNull();
   });
 
-  it("gives the days back when Cancel is pressed", async () => {
-    listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED" }]);
+  it("gives the days back when leave still ahead is cancelled", async () => {
+    listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2099-08-03", ends_on: "2099-08-07" }]);
     renderScreen(<LeavePage />, {});
 
     const row = await rowFor("Ada Mbarga");
@@ -270,14 +234,39 @@ describe("the leave queue", () => {
 
     // A note is required: the button stays inert until there is one.
     const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", { name: /cancel leave/i });
-    await userEvent.click(confirm);
+    expect(within(dialog).getByText("Back on the balance: 5 days. The employee is told.")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: /cancel leave/i }));
     expect(cancelLeave).not.toHaveBeenCalled();
 
     await userEvent.type(within(dialog).getByRole("textbox"), "Plans changed");
     await userEvent.click(within(dialog).getByRole("button", { name: /cancel leave/i }));
 
-    expect(cancelLeave).toHaveBeenCalledWith("r1", "Plans changed");
+    expect(cancelLeave).toHaveBeenCalledWith("r1", "Plans changed", "UNTAKEN");
+  });
+
+  it("cancels leave that is over only when it was never taken (TIM-07)", async () => {
+    listLeave.mockResolvedValue([{ ...REQUEST, status: "APPROVED", starts_on: "2020-08-03", ends_on: "2020-08-07" }]);
+    renderScreen(<LeavePage />, {});
+
+    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: /cancel/i }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Never went");
+    expect(within(dialog).getByRole("button", { name: /cancel leave/i })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("checkbox"));
+    await userEvent.click(within(dialog).getByRole("button", { name: /cancel leave/i }));
+    expect(cancelLeave).toHaveBeenCalledWith("r1", "Never went", "ALL");
+  });
+
+  it("asks why before HR rejects a request (TIM-26)", async () => {
+    renderScreen(<LeavePage />, {});
+
+    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: "Reject" }));
+    const send = await screen.findByRole("button", { name: "Reject Request" });
+    expect(send).toBeDisabled();
+    expect(decideLeave).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText(/Reason for Rejection/), "Year end closing");
+    await userEvent.click(send);
+    expect(decideLeave).toHaveBeenCalledWith("r1", "REJECTED", "Year end closing");
   });
 
   it("surfaces the server's refusal when an approval is short", async () => {
@@ -298,5 +287,48 @@ describe("the leave queue", () => {
     await userEvent.click(row.getByRole("button", { name: /approve/i }));
 
     expect(await screen.findByText("Only 2 days of annual leave are left for 2026.")).toBeInTheDocument();
+  });
+});
+
+describe("a request in an approval chain (TIM-01)", () => {
+  const step = (over: Partial<NonNullable<LeaveRequest["approval"]>>) =>
+    ({
+      approval_task_id: "t1", on_chain: true, can_act: true, can_override: false, action: "approve",
+      waiting_for: "Bo Nkemi", line_manager: true, ...over,
+    }) as NonNullable<LeaveRequest["approval"]>;
+
+  it("acts on the reader's own step, never around the chain", async () => {
+    listLeave.mockResolvedValue([{ ...REQUEST, approval: step({}) }]);
+    renderScreen(<LeavePage />, { routes: { "/approvals/t1/act": { approved: true } } });
+
+    await userEvent.click((await rowFor("Ada Mbarga")).getByRole("button", { name: "Approve" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ path: "/approvals/t1/act", body: { action: "approve" } });
+    expect(decideLeave).not.toHaveBeenCalled();
+  });
+
+  it("names whose turn it is, with the way to Approvals, when it is somebody else's", async () => {
+    listLeave.mockResolvedValue([{ ...REQUEST, approval: step({ can_act: false }) }]);
+    renderScreen(<LeavePage />, {});
+
+    const row = await rowFor("Ada Mbarga");
+    expect(row.getByText("Waiting for Bo Nkemi")).toBeInTheDocument();
+    expect(row.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(row.getByRole("link", { name: "Open in Approvals" })).toHaveAttribute("href", "/approvals?focus=t1");
+  });
+});
+
+describe("opened from an alert", () => {
+  it("shows the request named in ?request, marked, whatever its status, then clears the address", async () => {
+    getLeave.mockResolvedValue({ ...REQUEST, leave_request_id: "r7", employee_name: "Bo Nkemi", status: "REJECTED", decision_note: "Year end" });
+    const Where = () => <output data-testid="where">{useLocation().search}</output>;
+    renderScreen(<><LeavePage /><Where /></>, { path: "/hr/leave?request=r7" });
+
+    // The queue opens on Pending; the request asked for is not pending any more.
+    await rowFor("Bo Nkemi");
+    expect(getLeave).toHaveBeenCalledWith("r7");
+    expect(document.querySelector('[data-row-key="r7"]')?.className).toMatch(/outline-primary/);
+    expect(document.querySelector('[data-row-key="r1"]')?.className ?? "").not.toMatch(/outline-primary/);
+    expect(screen.getByTestId("where")).toHaveTextContent(/^$/);
   });
 });

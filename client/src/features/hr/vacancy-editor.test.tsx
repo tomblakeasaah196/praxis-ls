@@ -271,7 +271,7 @@ describe("the vacancy editor", () => {
 
     // A bare "no results" would turn an unconfigured provider into a recruiter
     // believing their own city does not exist.
-    expect(await screen.findByText(/isn't configured/)).toBeInTheDocument();
+    expect(await screen.findByText(/is not set up/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("City"), "Douala");
     expect(screen.getByLabelText("City")).toHaveValue("Douala");
   });

@@ -67,6 +67,7 @@ import { TaskDialog } from "./tasks/task-dialog";
 import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
+import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tr } from "@/lib/i18n";
 import { entityRoute } from "@praxis/shared";
 
@@ -96,12 +97,6 @@ const PANEL_CAP = 8;
 const reconLineLink = (r: ReceiptOwed) =>
   `/costing/reconciliation?dossier=${encodeURIComponent(r.dossier_id)}&line=${encodeURIComponent(r.costing_line_id)}`;
 
-const LEAVE_KIND: Record<string, string> = {
-  leave: "Leave",
-  salary_advance: "Salary Advance",
-  mission: "Mission",
-};
-
 /**
  * What an approval row is called: the same words the approvals queue uses
  * (a leave request names the person), else the record's own number with its
@@ -110,7 +105,7 @@ const LEAVE_KIND: Record<string, string> = {
  */
 function approvalLabel(a: WorkspaceApproval): string {
   if (a.leave_employee) {
-    return `${LEAVE_KIND[a.leave_kind || "leave"] || "Leave"} · ${a.leave_employee}`;
+    return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
   if (a.subject) return a.subject;

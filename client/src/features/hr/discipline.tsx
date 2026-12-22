@@ -17,14 +17,18 @@
  * Reprimand, Suspension, Demotion or Dismissal (no fines: deductions belong to
  * payroll); a Suspension or Dismissal waits for the CEO unless the issuer may
  * approve; an answer deadline per query, 48 hours by default, after which HR
- * may act without an answer.
+ * may act without an answer. Before it, a sanction says why it cannot wait.
+ *
+ * Since 22 Dec 2026 a sanction can also start from Praxis: the third lateness
+ * query in three months prepares a formal warning, which waits here for HR to
+ * issue it, change it or drop it. The employee hears of it only once issued.
  *
  * Employees see and answer their own cases in My HR (/workspace/my-hr?tab=discipline).
  */
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { hrDiscipline } from "@praxis/shared";
 import { Textarea } from "@/components/ui/textarea";
 import { DateField } from "@/components/ui/date-field";
@@ -38,6 +42,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Segmented } from "@/components/ui/segmented";
 import { Pagination } from "@/components/ui/pagination";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
+import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
@@ -49,6 +54,16 @@ import { useEmployeeSearch } from "@/lib/employee-search";
 import { tenant } from "@/lib/api-client";
 import { num, dateFmt, dateTimeFmt } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
+import { CloseQueryDialog, RecordAnswerDialog } from "./discipline-dialogs";
+import {
+  endEmploymentPath,
+  querySubject,
+  sanctionStatusLabel,
+  sanctionStatusTone,
+  sanctionTypeLabel,
+  type LateWeek,
+} from "./discipline-model";
+import { LateDays, QueryBody } from "./query-body";
 
 const shell = pageShell.wide;
 
@@ -78,21 +93,6 @@ const STAGE_TONE: Record<Stage, Tone> = {
   CLOSED: "mute",
   REJECTED: "mute",
 };
-const SANCTION_TYPE_LABEL: Record<string, string> = {
-  WARNING: "Warning",
-  REPRIMAND: "Reprimand",
-  SUSPENSION: "Suspension",
-  DEMOTION: "Demotion",
-  DISMISSAL: "Dismissal",
-  // Still on file from before 4 Dec 2026; no longer issued.
-  FINE: "Fine",
-};
-const SANCTION_STATUS_LABEL: Record<string, string> = {
-  PENDING_APPROVAL: "Awaiting Approval",
-  ACTIVE: "In Effect",
-  LIFTED: "Lifted",
-  REJECTED: "Declined",
-};
 const SEVERITY_LABEL: Record<string, string> = {
   INFO: "Info",
   WARNING: "Warning",
@@ -100,8 +100,6 @@ const SEVERITY_LABEL: Record<string, string> = {
 };
 const sevTone = (s?: string | null): Tone =>
   s === "SERIOUS" ? "bad" : s === "WARNING" ? "warn" : "blue";
-const sanctionStatusTone = (s: string): Tone =>
-  s === "ACTIVE" ? "bad" : s === "PENDING_APPROVAL" ? "orange" : "mute";
 const label = (map: Record<string, string>, v?: string | null) =>
   v ? tr(map[v] || v) : "";
 
@@ -131,6 +129,8 @@ type SanctionLite = {
   effective_date?: string | null;
   end_date?: string | null;
   query_unanswered?: boolean;
+  /** Why it was decided while the employee could still answer. */
+  early_reason?: string | null;
   decision_note?: string | null;
   approved_at?: string | null;
   created_at?: string | null;
@@ -152,7 +152,21 @@ type QueryDetail = {
   closed_at?: string | null;
   closed_by_name?: string | null;
   close_note?: string | null;
+  answer_recorded_by_name?: string | null;
+  details?: LateWeek | null;
+  /** What the days it is about still cost, where charges are on. */
+  deduction?: { days: number; amount: number } | null;
   sanctions: SanctionLite[];
+};
+
+/** One of the lateness queries behind a warning Praxis prepared. */
+type BasisQuery = {
+  hr_query_id: string;
+  subject: string;
+  status: string;
+  response?: string | null;
+  due_at?: string | null;
+  details?: LateWeek | null;
 };
 
 type SanctionDetail = SanctionLite & {
@@ -165,6 +179,7 @@ type SanctionDetail = SanctionLite & {
   query_body?: string | null;
   query_response?: string | null;
   query_responded_at?: string | null;
+  basis?: BasisQuery[];
 };
 
 type Summary = Record<Stage, number>;
@@ -179,6 +194,41 @@ const today = () => localInput(new Date()).slice(0, 10);
 /** The first message a shared schema gives, for a form's error line. */
 function firstIssue(issues: ReadonlyArray<{ message: string }>): string {
   return issues[0]?.message || tr("Check the form");
+}
+
+type Who = { id: string; name: string };
+
+/** Who the query or the sanction is for: labelled, and its error goes as soon
+ *  as somebody is chosen (TIM-44). */
+function WhoField({
+  id,
+  staff,
+  employee,
+  missing,
+  onChange,
+}: {
+  id: string;
+  staff: ReturnType<typeof useEmployeeSearch>;
+  employee: Who | null;
+  missing: boolean;
+  onChange: (e: Who | null) => void;
+}) {
+  return (
+    <Field label={tr("Employee")} htmlFor={id} required error={missing ? tr("Choose the employee") : undefined}>
+      <EmployeeSelect
+        id={id}
+        value={employee?.id || ""}
+        label={tr("Employee")}
+        emptyLabel="Choose an employee"
+        employees={staff.employees}
+        loading={staff.loading}
+        error={staff.error}
+        onSearch={staff.setTerm}
+        selectedLabel={employee?.name}
+        onChange={(e) => onChange(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
+      />
+    </Field>
+  );
 }
 
 /* ── New Query ────────────────────────────────────────────────────────────── */
@@ -201,11 +251,14 @@ function NewQueryDialog({
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [nobody, setNobody] = React.useState(false);
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
+    setNobody(!employee);
+    if (!employee) return;
     const body = {
-      employee_id: employee?.id || "",
+      employee_id: employee.id,
       subject: f.subject,
       body: f.body,
       severity: f.severity as hrDiscipline.QuerySeverity,
@@ -213,7 +266,7 @@ function NewQueryDialog({
     };
     const parsed = hrDiscipline.queryCreate.safeParse(body);
     if (!parsed.success) {
-      setError(employee ? firstIssue(parsed.error.issues) : tr("Choose the employee"));
+      setError(firstIssue(parsed.error.issues));
       return;
     }
     setBusy(true);
@@ -246,16 +299,15 @@ function NewQueryDialog({
       }
     >
       <form className="space-y-4" onSubmit={submit}>
-        <EmployeeSelect
+        <WhoField
           id="query-employee"
-          value={employee?.id || ""}
-          label={tr("Employee")}
-          employees={staff.employees}
-          loading={staff.loading}
-          error={staff.error}
-          onSearch={staff.setTerm}
-          selectedLabel={employee?.name}
-          onChange={(e) => setEmployee(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
+          staff={staff}
+          employee={employee}
+          missing={nobody}
+          onChange={(e) => {
+            setEmployee(e);
+            setNobody(false);
+          }}
         />
         <Field label={tr("Subject")} required>
           <Input
@@ -280,7 +332,7 @@ function NewQueryDialog({
           </Field>
           <Field
             label={tr("Answer By")}
-            about={tv("{{hours}} hours from now unless you change it.", { hours: hrDiscipline.DEFAULT_RESPONSE_HOURS })}
+            about={tv("The end of the working day that leaves them {{hours}} hours, unless you change it.", { hours: hrDiscipline.DEFAULT_RESPONSE_HOURS })}
           >
             <DateTimeField value={f.due} onChange={(v) => set("due", v)} min={localInput(new Date())} />
           </Field>
@@ -296,9 +348,17 @@ function NewQueryDialog({
 type SanctionFrom = {
   employeeId: string;
   employeeName: string;
-  queryId: string;
-  querySubject: string;
+  /** The query it follows. Null for a warning Praxis prepared. */
+  queryId: string | null;
+  /** The warning Praxis prepared, which this issues, as it is or changed. */
+  preparedId?: string;
+  /** What the reason starts as. */
+  reason: string;
+  /** The query, or what the warning is called, under the title. */
+  about: string;
   answered: boolean;
+  /** The employee can still answer until then, so a sanction says why it cannot wait. */
+  answerUntil: string | null;
 };
 
 function SanctionDialog({
@@ -306,10 +366,10 @@ function SanctionDialog({
   onClose,
   onSaved,
 }: {
-  /** The query it follows. Absent: a sanction recorded on its own. */
+  /** What it follows. Absent: a sanction recorded on its own. */
   from: SanctionFrom | null;
   onClose: () => void;
-  onSaved: (id: string) => void;
+  onSaved: (row: { hr_sanction_id: string; employee_id: string; type: string; status: string }) => void;
 }) {
   const can = useCan("MOD-71");
   const staff = useEmployeeSearch();
@@ -318,35 +378,46 @@ function SanctionDialog({
   );
   const [f, setF] = React.useState({
     type: "WARNING" as SanctionType,
-    reason: from?.querySubject || "",
+    reason: from?.reason || "",
     effective_date: today(),
     end_date: "",
+    early_reason: "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmNode] = useConfirm();
   const waits = hrDiscipline.isSeriousSanction(f.type) && !can("approve");
+  const [nobody, setNobody] = React.useState(false);
+  const answerUntil = from?.answerUntil || null;
+  const early = f.early_reason.trim();
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
-    const body = {
-      employee_id: employee?.id || "",
-      hr_query_id: from?.queryId || null,
+    setNobody(!employee);
+    if (!employee) return;
+    const decision = {
       type: f.type,
       reason: f.reason,
       effective_date: f.effective_date || undefined,
-      end_date: f.type === "SUSPENSION" || f.end_date ? f.end_date || null : null,
+      end_date: f.type === "SUSPENSION" ? f.end_date || null : null,
+      ...(answerUntil ? { early_reason: early } : {}),
     };
-    const parsed = hrDiscipline.sanctionCreate.safeParse(body);
+    const parsed = from?.preparedId
+      ? hrDiscipline.sanctionIssue.safeParse(decision)
+      : hrDiscipline.sanctionCreate.safeParse({ ...decision, employee_id: employee.id, hr_query_id: from?.queryId || null });
     if (!parsed.success) {
-      setError(employee ? firstIssue(parsed.error.issues) : tr("Choose the employee"));
+      setError(firstIssue(parsed.error.issues));
+      return;
+    }
+    if (answerUntil && early.length < 3) {
+      setError(tr("Say why this cannot wait for the answer."));
       return;
     }
     if (f.type === "DISMISSAL" && !waits) {
       const ok = await confirm({
-        title: tv("Dismiss {{name}}?", { name: employee?.name || tr("this employee") }),
-        body: tr("The dismissal takes effect now and the employee is told in My HR. It stays on their file."),
+        title: tv("Dismiss {{name}}?", { name: employee.name || tr("this employee") }),
+        body: tr("The dismissal goes on their file and they are told in My HR. End Employment opens next, for the last day, the login and the contract."),
         confirmLabel: tr("Record Dismissal"),
         cancelLabel: tr("Go Back"),
         destructive: true,
@@ -356,8 +427,8 @@ function SanctionDialog({
     setBusy(true);
     setError(null);
     try {
-      const row = await tenant<{ hr_sanction_id: string }>("/hr/sanctions", { method: "POST", body: parsed.data });
-      onSaved(row.hr_sanction_id);
+      const path = from?.preparedId ? `/hr/sanctions/${from.preparedId}/issue` : "/hr/sanctions";
+      onSaved(await tenant(path, { method: "POST", body: parsed.data }));
     } catch (err) {
       setError(errMsg(err));
     } finally {
@@ -369,15 +440,15 @@ function SanctionDialog({
     <Modal
       open
       onClose={onClose}
-      title={tr("Record Sanction")}
-      description={from ? tv("Follows the query: {{subject}}", { subject: from.querySubject }) : undefined}
+      title={from?.preparedId ? tr("Issue the Prepared Warning") : tr("Record Sanction")}
+      description={from ? (from.preparedId ? from.about : tv("Follows the query: {{subject}}", { subject: from.about })) : undefined}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
           <Button onClick={() => submit()} loading={busy} disabled={busy}>
-            {waits ? tr("Send for Approval") : tr("Record Sanction")}
+            {waits ? tr("Send for Approval") : from?.preparedId ? tr("Issue Sanction") : tr("Record Sanction")}
           </Button>
         </>
       }
@@ -388,33 +459,43 @@ function SanctionDialog({
             <Input value={from.employeeName} disabled readOnly />
           </Field>
         ) : (
-          <EmployeeSelect
+          <WhoField
             id="sanction-employee"
-            value={employee?.id || ""}
-            label={tr("Employee")}
-            employees={staff.employees}
-            loading={staff.loading}
-            error={staff.error}
-            onSearch={staff.setTerm}
-            selectedLabel={employee?.name}
-            onChange={(e) => setEmployee(e ? { id: e.employee_id, name: e.full_name || "" } : null)}
+            staff={staff}
+            employee={employee}
+            missing={nobody}
+            onChange={(e) => {
+              setEmployee(e);
+              setNobody(false);
+            }}
           />
         )}
-        {from && !from.answered && (
-          <Callout tone="info">{tr("The employee has not answered. The sanction records that no answer came.")}</Callout>
+        {answerUntil ? (
+          <>
+            <Callout tone="warn">
+              {tv("The employee can still answer until {{date}}. After that you can decide without an answer.", { date: dateTimeFmt(answerUntil) })}
+            </Callout>
+            <Field label={tr("Why This Cannot Wait")} required>
+              <Textarea value={f.early_reason} onChange={(e) => set("early_reason", e.target.value)} rows={2} maxLength={2000} />
+            </Field>
+          </>
+        ) : (
+          from && !from.answered && !from.preparedId && (
+            <Callout tone="info">{tr("The employee has not answered. The sanction records that no answer came.")}</Callout>
+          )
         )}
         <Field label={tr("Sanction")} required>
           <Select value={f.type} onChange={(e) => set("type", e.target.value as SanctionType)}>
             {hrDiscipline.SANCTION_TYPES.map((t) => (
               <option key={t} value={t}>
-                {label(SANCTION_TYPE_LABEL, t)}
+                {sanctionTypeLabel(t)}
               </option>
             ))}
           </Select>
         </Field>
         {waits && <Callout tone="warn">{tr("This takes effect once the CEO approves it.")}</Callout>}
         <Field label={tr("Reason")} required>
-          <Textarea value={f.reason} onChange={(e) => set("reason", e.target.value)} rows={3} maxLength={5000} />
+          <Textarea value={f.reason} onChange={(e) => set("reason", e.target.value)} rows={from?.preparedId ? 10 : 3} maxLength={5000} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("From")}>
@@ -450,20 +531,32 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function SanctionCard({ s }: { s: SanctionLite }) {
+  // Never took effect, so it has no dates to show.
+  const undecided = s.status === "PROPOSED" || s.status === "DROPPED";
   return (
     <div className="rounded-lg border p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{label(SANCTION_TYPE_LABEL, s.type)}</Pill>
-        <Pill tone={sanctionStatusTone(s.status)}>{label(SANCTION_STATUS_LABEL, s.status)}</Pill>
-        <span className="num text-muted-foreground">
-          {dateFmt(s.effective_date)}
-          {s.end_date ? ` to ${dateFmt(s.end_date)}` : ""}
-        </span>
+        <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{sanctionTypeLabel(s.type)}</Pill>
+        <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
+        {!undecided && (
+          <span className="num text-muted-foreground">
+            {s.end_date
+              ? tv("{{from}} to {{to}}", { from: dateFmt(s.effective_date), to: dateFmt(s.end_date) })
+              : dateFmt(s.effective_date)}
+          </span>
+        )}
       </div>
-      <p className="mt-2 whitespace-pre-line">{s.reason}</p>
-      {s.query_unanswered && <p className="hint mt-1">{tr("No answer had come when this was decided.")}</p>}
+      <p className="mt-2 whitespace-pre-line break-words">{s.reason}</p>
+      {s.query_unanswered && !undecided && <p className="hint mt-1">{tr("No answer had come when this was decided.")}</p>}
+      {s.early_reason && (
+        <p className="hint mt-1">{tv("Decided before the answer deadline: {{reason}}", { reason: s.early_reason })}</p>
+      )}
       {s.decision_note && (
-        <p className="hint mt-1">{tv("Approver's note: {{note}}", { note: s.decision_note })}</p>
+        <p className="hint mt-1">
+          {s.status === "DROPPED"
+            ? tv("Why it was dropped: {{note}}", { note: s.decision_note })
+            : tv("Approver's note: {{note}}", { note: s.decision_note })}
+        </p>
       )}
     </div>
   );
@@ -483,10 +576,12 @@ function CaseDialog({
   onSanction: (from: SanctionFrom) => void;
 }) {
   const can = useCan("MOD-71");
+  const canEmployees = useCan("MOD-02");
   const toast = useToast();
   const [confirm, confirmNode] = useConfirm();
   const [prompt, promptNode] = usePrompt();
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [asking, setAsking] = React.useState<"close" | "answer" | null>(null);
   // `fresh`: the case is re-opened right after a decision taken in another
   // dialog (Record Sanction), and a cached copy under 30 s old showed it still
   // "To Decide" on SmartLS TEST (4 Dec 2026). Re-read on every open.
@@ -498,9 +593,10 @@ function CaseDialog({
   const query = kind === "query" ? (res.data as QueryDetail | null) : null;
   const sanctionRow = kind === "sanction" ? (res.data as SanctionDetail | null) : null;
   // The live sanction: the sanction itself, or the newest one on the query
-  // that has not been declined.
+  // that has not been declined or dropped.
   const live: SanctionLite | null =
-    sanctionRow || query?.sanctions.find((s) => s.status !== "REJECTED") || null;
+    sanctionRow || query?.sanctions.find((s) => !(hrDiscipline.VOID_SANCTION_STATUSES as readonly string[]).includes(s.status)) || null;
+  const basis = sanctionRow?.basis || [];
   const stage: Stage | null = res.data
     ? hrDiscipline.caseStage({
         query: query || (sanctionRow?.hr_query_id ? { status: "CLOSED" } : null),
@@ -522,21 +618,34 @@ function CaseDialog({
     }
   }
 
-  async function closeQuery() {
-    if (!query) return;
-    const ok = await confirm({
-      title: tr("Close this query with no sanction?"),
-      body: tr("The case ends here. The query and the employee's answer stay on their file."),
-      confirmLabel: tr("Close Query"),
-      cancelLabel: tr("Keep It Open"),
+  /** A decision taken in its own dialog: say so, and read the case again. */
+  function decided(done: string) {
+    toast.success(done);
+    res.reload();
+    onChanged();
+  }
+
+  async function drop(s: SanctionLite) {
+    const note = await prompt({
+      title: tr("Drop this warning?"),
+      description: tr("The employee is not told and nothing goes on their file. The next lateness queries count from the beginning."),
+      label: tr("Reason"),
+      multiline: true,
+      validate: (v) => (hrDiscipline.sanctionDrop.safeParse({ note: v }).success ? null : tr("Say why, in a few words.")),
+      confirmLabel: tr("Drop Warning"),
+      cancelLabel: tr("Go Back"),
     });
-    if (ok) await act("close", () => tenant(`/hr/queries/${query.hr_query_id}/close`, { method: "POST", body: {} }), tr("Query closed"));
+    if (note === null) return;
+    await act("drop", () => tenant(`/hr/sanctions/${s.hr_sanction_id}/drop`, { method: "POST", body: { note } }), tr("Warning dropped"));
   }
 
   async function approve(s: SanctionLite) {
     const ok = await confirm({
-      title: tv("Approve this {{type}}?", { type: label(SANCTION_TYPE_LABEL, s.type).toLowerCase() }),
-      body: tr("It takes effect now and the employee is told in My HR."),
+      title: tv("Approve this {{type}}?", { type: sanctionTypeLabel(s.type).toLowerCase() }),
+      body:
+        s.type === "DISMISSAL"
+          ? tr("It goes on their file and they are told in My HR. Their employment ends with End Employment, on their page.")
+          : tr("It takes effect now and the employee is told in My HR."),
       confirmLabel: tr("Approve"),
       cancelLabel: tr("Go Back"),
       destructive: s.type === "DISMISSAL",
@@ -561,7 +670,7 @@ function CaseDialog({
   async function lift(s: SanctionLite) {
     const ok = await confirm({
       title: tr("Lift this sanction now?"),
-      body: tr("It ends today and cannot be put back in force. It stays on the employee's file as lifted."),
+      body: tr("It ends today, cannot be put back in force, and the employee is told. It stays on their file as lifted."),
       confirmLabel: tr("Lift Sanction"),
       cancelLabel: tr("Keep It"),
       destructive: true,
@@ -570,12 +679,25 @@ function CaseDialog({
   }
 
   const employeeName = (res.data?.employee_name as string | null | undefined) || tr("Employee");
+  const employeeId = res.data?.employee_id;
   const decidable = !!query && query.status !== "CLOSED" && !live;
+  /** The latest moment one of these queries can still be answered, if any can. */
+  const answerUntil = (queries: { status: string; response?: string | null; due_at?: string | null }[]) =>
+    queries
+      .filter((x) => hrDiscipline.stillAnswerable(x))
+      .map((x) => x.due_at as string)
+      .sort()
+      .pop() || null;
   const footer = res.data ? (
     <>
       {decidable && can("edit") && (
-        <Button variant="outline" onClick={closeQuery} loading={busy === "close"} disabled={!!busy}>
+        <Button variant="outline" onClick={() => setAsking("close")} disabled={!!busy}>
           {tr("Close Without Sanction")}
+        </Button>
+      )}
+      {decidable && query?.status === "OPEN" && can("edit") && (
+        <Button variant="outline" onClick={() => setAsking("answer")} disabled={!!busy}>
+          {tr("Record Their Answer")}
         </Button>
       )}
       {decidable && can("create") && (
@@ -585,14 +707,48 @@ function CaseDialog({
               employeeId: query!.employee_id,
               employeeName,
               queryId: query!.hr_query_id,
-              querySubject: query!.subject,
+              reason: query!.subject,
+              about: querySubject(query!.subject, query!.details),
               answered: !!query!.response,
+              answerUntil: answerUntil([query!]),
             })
           }
           disabled={!!busy}
         >
           {tr("Sanction")}
         </Button>
+      )}
+      {sanctionRow?.status === "PROPOSED" && can("create") && (
+        <>
+          <Button variant="outline" onClick={() => drop(sanctionRow)} loading={busy === "drop"} disabled={!!busy}>
+            {tr("Drop Warning")}
+          </Button>
+          <Button
+            onClick={() =>
+              onSanction({
+                employeeId: sanctionRow.employee_id,
+                employeeName,
+                queryId: null,
+                preparedId: sanctionRow.hr_sanction_id,
+                reason: sanctionRow.reason,
+                about: tr("Issue it as it is, change the words, or choose another sanction."),
+                answered: basis.every((b) => !!b.response),
+                answerUntil: answerUntil(basis),
+              })
+            }
+            disabled={!!busy}
+          >
+            {tr("Review and Issue")}
+          </Button>
+        </>
+      )}
+      {live?.status === "ACTIVE" && live.type === "DISMISSAL" && canEmployees("edit") && employeeId && (
+        <AccessLink
+          to={endEmploymentPath(employeeId)}
+          className="btn-surface inline-flex h-9 items-center rounded-lg px-3 text-[13px] no-underline"
+        >
+          {tr("End Employment")}
+        </AccessLink>
       )}
       {live?.status === "PENDING_APPROVAL" && can("approve") && (
         <>
@@ -623,6 +779,8 @@ function CaseDialog({
         due_at: query.due_at,
         created_at: query.created_at,
         by: query.issued_by_name,
+        details: query.details,
+        recordedBy: query.answer_recorded_by_name,
       }
     : sanctionRow?.hr_query_id
       ? {
@@ -634,6 +792,8 @@ function CaseDialog({
           due_at: null,
           created_at: null,
           by: null,
+          details: null,
+          recordedBy: null,
         }
       : null;
   const sanctions: SanctionLite[] = query ? query.sanctions : sanctionRow ? [sanctionRow] : [];
@@ -657,10 +817,10 @@ function CaseDialog({
           {q && (
             <Block title={tr("Query")}>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{q.subject}</span>
+                <span className="font-semibold">{querySubject(q.subject, q.details)}</span>
                 {q.severity && <Pill tone={sevTone(q.severity)}>{label(SEVERITY_LABEL, q.severity)}</Pill>}
               </div>
-              <p className="whitespace-pre-line text-sm">{q.body}</p>
+              <QueryBody body={q.body} details={q.details} />
               {(q.created_at || q.due_at) && (
                 <p className="num text-xs text-muted-foreground">
                   {q.created_at ? tv("Raised {{date}}", { date: dateFmt(q.created_at) }) : ""}
@@ -676,7 +836,11 @@ function CaseDialog({
                 <div className="rounded-md border-l-2 border-primary bg-muted/40 px-3 py-2 text-sm">
                   <p className="whitespace-pre-line">{q.response}</p>
                   {q.responded_at && (
-                    <p className="num mt-1 text-xs text-muted-foreground">{dateTimeFmt(q.responded_at)}</p>
+                    <p className="num mt-1 text-xs text-muted-foreground">
+                      {q.recordedBy
+                        ? tv("Given on {{date}}, written down by {{name}}", { date: dateFmt(q.responded_at), name: q.recordedBy })
+                        : dateTimeFmt(q.responded_at)}
+                    </p>
                   )}
                 </div>
               ) : (
@@ -686,6 +850,32 @@ function CaseDialog({
                     : tr("No answer yet.")}
                 </p>
               )}
+            </Block>
+          )}
+          {sanctionRow?.status === "PROPOSED" && (
+            <Callout tone="info">
+              {tv("Praxis prepared this warning after {{n}} lateness queries in 3 months. The employee has not been told: issue it, change it or drop it.", { n: num(basis.length) })}
+            </Callout>
+          )}
+          {basis.length > 0 && (
+            <Block title={tr("Lateness Queries Behind It")}>
+              <div className="space-y-3">
+                {basis.map((b) => (
+                  <div key={b.hr_query_id} className="space-y-2 rounded-lg border p-3">
+                    <p className="text-sm font-semibold">{querySubject(b.subject, b.details)}</p>
+                    {b.details && <LateDays week={b.details} />}
+                    {b.response ? (
+                      <p className="whitespace-pre-line border-l-2 border-primary pl-3 text-sm">{b.response}</p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {hrDiscipline.stillAnswerable(b)
+                          ? tv("No answer yet. They have until {{date}}.", { date: dateTimeFmt(b.due_at) })
+                          : tr("No answer was given.")}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
             </Block>
           )}
           {sanctions.length > 0 && (
@@ -711,6 +901,22 @@ function CaseDialog({
       )}
       {confirmNode}
       {promptNode}
+      {asking === "close" && query && (
+        <CloseQueryDialog
+          queryId={query.hr_query_id}
+          deduction={query.deduction}
+          onClose={() => setAsking(null)}
+          onDone={() => decided(tr("Query closed"))}
+        />
+      )}
+      {asking === "answer" && query && (
+        <RecordAnswerDialog
+          queryId={query.hr_query_id}
+          raisedOn={query.created_at}
+          onClose={() => setAsking(null)}
+          onDone={() => decided(tr("Answer recorded"))}
+        />
+      )}
     </Modal>
   );
 }
@@ -725,6 +931,8 @@ const VIEWS: { value: CaseView; label: string }[] = [
 
 export function DisciplinePage() {
   const can = useCan("MOD-71");
+  const canEmployees = useCan("MOD-02");
+  const navigate = useNavigate();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [view, setView] = React.useState<CaseView>("open");
@@ -801,7 +1009,8 @@ export function DisciplinePage() {
           <span className="block truncate">{r.title}</span>
           <span className="micro">
             {r.kind === "QUERY" ? tr("Query") : tr("Sanction")}
-            {r.sanction_type ? `: ${label(SANCTION_TYPE_LABEL, r.sanction_type)}` : ""}
+            {r.sanction_type ? `: ${sanctionTypeLabel(r.sanction_type)}` : ""}
+            {r.sanction_status === "PROPOSED" || r.sanction_status === "DROPPED" ? `, ${sanctionStatusLabel(r.sanction_status).toLowerCase()}` : ""}
           </span>
         </span>
       ),
@@ -908,15 +1117,21 @@ export function DisciplinePage() {
         <SanctionDialog
           from={sanctioning.from}
           onClose={() => setSanctioning(null)}
-          onSaved={(id) => {
+          onSaved={(row) => {
             setSanctioning(null);
             toast.success(tr("Sanction recorded"));
             refresh();
             setCaseVersion((v) => v + 1);
+            // A dismissal is only half done here: the last day, the login and
+            // the contract are End Employment, on the person's page (TIM-16).
+            if (row.type === "DISMISSAL" && row.status === "ACTIVE" && canEmployees("edit")) {
+              navigate(endEmploymentPath(row.employee_id));
+              return;
+            }
             // Back to the case it followed, now showing the decision; a
             // sanction on its own opens as its own case.
-            if (!sanctioning.from) openCase("sanction", id);
-            else openCase("query", sanctioning.from.queryId);
+            if (sanctioning.from?.queryId) openCase("query", sanctioning.from.queryId);
+            else openCase("sanction", row.hr_sanction_id);
           }}
         />
       )}
