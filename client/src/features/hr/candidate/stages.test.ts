@@ -17,8 +17,8 @@ describe("a candidate's facts are said as people say them", () => {
   });
 
   it("names the places Praxis records, and leaves what a colleague typed alone", () => {
-    expect(sourceLabel("careers")).toBe("Careers page");
-    expect(sourceLabel("careers_open")).toBe("Open application");
+    expect(sourceLabel("careers")).toBe("Careers Page");
+    expect(sourceLabel("careers_open")).toBe("Open Application");
     expect(sourceLabel("bench")).toBe("Talent Pool");
     expect(sourceLabel("Referral")).toBe("Referral");
     expect(sourceLabel(null)).toBe("");

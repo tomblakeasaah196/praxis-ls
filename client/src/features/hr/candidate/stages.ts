@@ -51,8 +51,8 @@ export function initials(name: string): string {
 /** Where a candidate came from, when Praxis recorded it. Anything typed by a
  *  colleague ("Referral", "Walk-in") is shown as they wrote it. */
 const SOURCE_LABEL: Record<string, string> = {
-  careers: "Careers page",
-  careers_open: "Open application",
+  careers: "Careers Page",
+  careers_open: "Open Application",
   talent_pool: "Talent Pool",
   bench: "Talent Pool",
 };
