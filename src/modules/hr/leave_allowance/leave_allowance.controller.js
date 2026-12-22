@@ -4,9 +4,38 @@ const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const service = require("./leave_allowance.service");
 const { readUpload } = require("../../../shared/http/upload.middleware");
+const identityCache = require("../../../shared/cache/identity-cache");
+const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
 
 const base = makeController(service, "Leave request");
 const actor = (req) => req.user || { user_id: null };
+
+/**
+ * The reader, with what decides whose step a waiting request is on: their
+ * roles, scopes and capabilities as the approvals engine reads them, and
+ * whether they hold the Leave rights.
+ */
+async function reader(req) {
+  const who = await require("../../workflow/workflow.controller").approvalActor(req);
+  const grants = who.is_ceo === true
+    ? [{ can_read: true, can_approve: true }]
+    : await req.identityDb((c) => identityCache.getGrants(c, { role_ids: who.role_ids || [], module: "MOD-15" }));
+  return {
+    ...who,
+    can_approve: grants.some((g) => g.can_approve === true),
+    can_view: grants.some((g) => g.can_read === true),
+  };
+}
+
+/** Send a request's document as it was filed, shown in the browser. */
+function sendDocument(res, { doc, buffer }) {
+  const meta = fileMeta(doc);
+  res.setHeader("Content-Type", meta.contentType);
+  res.setHeader("Content-Disposition", `inline; filename="${meta.filename}"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.send(buffer);
+}
 
 module.exports = {
   ...base,
@@ -19,7 +48,8 @@ module.exports = {
     if (req.query.limit === undefined) {
       return res.json({ data: await req.tenantDb((c) => service.list(c, { employee_id: eid })) });
     }
-    const out = await req.tenantDb((c) => service.minePage(c, eid, req.query));
+    const who = await reader(req);
+    const out = await req.tenantDb((c) => service.minePage(c, eid, req.query, who));
     res.set("X-Total-Count", String(out.total));
     return res.json({ data: out.rows });
   }),
@@ -61,6 +91,53 @@ module.exports = {
     });
   }),
 
+  /** What a request would cost the caller, before it is sent (TIM-42). */
+  myQuote: asyncHandler(async (req, res) => {
+    const eid = req.user.employee_id;
+    if (!eid) throw new AppError("NO_EMPLOYEE", "No employee record on this account", 422);
+    res.json({ data: await req.tenantDb((c) => service.quote(c, { data: { ...req.quote, employee_id: eid } })) });
+  }),
+
+  /** The same for someone HR is filing for. */
+  quote: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.quote(c, { data: req.quote })) })),
+
+  /** HR's list: each waiting request says whose turn it is, for this reader. */
+  list: asyncHandler(async (req, res) => {
+    const who = await reader(req);
+    const rows = await req.tenantDb((c) => service.deskList(c, req.query, who));
+    const { limit, offset } = rows._page || {};
+    const total = rows._total;
+    res.json({ data: rows, meta: { total, limit, offset, has_more: offset + rows.length < total } });
+  }),
+
+  get: asyncHandler(async (req, res) => {
+    const who = await reader(req);
+    const row = await req.tenantDb((c) => service.detail(c, { id: req.params.id, viewer: who }));
+    if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);
+    res.json({ data: row });
+  }),
+
+  document: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb(async (c) => service.documentOf(c, await service.get(c, req.params.id)));
+    sendDocument(res, out);
+  }),
+
+  /** The request behind one approval, for the person whose step it is (TIM-18). */
+  forApprover: asyncHandler(async (req, res) => {
+    const who = await reader(req);
+    res.json({
+      data: await req.tenantDb((c) => service.forApprover(c, { taskId: req.params.taskId, viewer: who, canView: who.can_view })),
+    });
+  }),
+
+  approverDocument: asyncHandler(async (req, res) => {
+    const who = await reader(req);
+    const out = await req.tenantDb(async (c) =>
+      service.documentOf(c, await service.forApprover(c, { taskId: req.params.taskId, viewer: who, canView: who.can_view })));
+    sendDocument(res, out);
+  }),
+
   /** The caller cancels their own request. No MOD grant: it is theirs, and
    *  the service refuses anyone else's. */
   cancelMine: asyncHandler(async (req, res) => {
@@ -69,13 +146,17 @@ module.exports = {
   }),
 
   decide: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.decide(c, { id: req.params.id, status: req.body.status, actor: actor(req) }));
+    const row = await req.tenantDb((c) => service.decide(c, {
+      id: req.params.id, status: req.body.status, note: req.body.note || null, actor: actor(req),
+    }));
     if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);
     res.json({ data: row });
   }),
 
   cancel: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.cancel(c, { id: req.params.id, note: req.body.note, actor: actor(req) }));
+    const row = await req.tenantDb((c) => service.cancel(c, {
+      id: req.params.id, note: req.body.note, giveBack: req.body.give_back || "UNTAKEN", actor: actor(req),
+    }));
     if (!row) throw new AppError("NOT_FOUND", "Leave request not found", 404);
     res.json({ data: row });
   }),

@@ -125,10 +125,19 @@ describe("approving leave", () => {
     jest.spyOn(repo, "findById").mockResolvedValue(REQUEST);
     const posted = withLedger([{ kind: "ACCRUAL", days: 9 }]);
 
-    const row = await service.decide(db, { id: "req-1", status: "REJECTED", actor: {} });
+    const row = await service.decide(db, { id: "req-1", status: "REJECTED", note: "Year end closing", actor: {} });
 
-    expect(row.status).toBe("REJECTED");
+    expect(row).toMatchObject({ status: "REJECTED", decision_note: "Year end closing" });
     expect(posted).toHaveLength(0);
+  });
+
+  it("holds the request while deciding it, before reading it (TIM-36)", async () => {
+    const order = [];
+    jest.spyOn(repo, "lockRequest").mockImplementation(async () => { order.push("lock"); });
+    jest.spyOn(repo, "findById").mockImplementation(async () => { order.push("read"); return REQUEST; });
+    withLedger([{ kind: "ACCRUAL", days: 9 }]);
+    await service.decide(db, { id: "req-1", status: "APPROVED", actor: { user_id: "u1" } });
+    expect(order.slice(0, 2)).toEqual(["lock", "read"]);
   });
 
   it("charges nothing for a salary advance", async () => {
@@ -157,7 +166,7 @@ describe("approving leave", () => {
 
 describe("cancelling leave", () => {
   it("gives the days back with an opposite entry, not by deleting the consumption", async () => {
-    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, status: "APPROVED" });
+    jest.spyOn(repo, "findById").mockResolvedValue({ ...REQUEST, starts_on: "2099-08-03", ends_on: "2099-08-07", status: "APPROVED" });
     const posted = withLedger([{ kind: "ACCRUAL", days: 9 }, { kind: "TAKEN", days: -5 }]);
 
     const row = await service.cancel(db, { id: "req-1", note: "Plans changed", actor: { user_id: "u1" } });
@@ -166,6 +175,40 @@ describe("cancelling leave", () => {
     // The record should show that leave was booked and returned, not pretend it
     // never happened.
     expect(posted).toEqual([expect.objectContaining({ kind: "RETURNED", days: 5, leave_request_id: "req-1", note: "Cancelled after approval: Plans changed" })]);
+  });
+
+  /** Monday to Friday, cancelled on Friday: the four days taken stay taken. */
+  describe("part-way through (TIM-07)", () => {
+    const WEEK = { ...REQUEST, starts_on: "2026-12-21", ends_on: "2026-12-25", days: 5, status: "APPROVED" };
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date("2026-12-24T09:00:00Z"), doNotFake: ["nextTick", "setImmediate"] });
+      jest.spyOn(repo, "findById").mockResolvedValue(WEEK);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it("ends the leave the day before and returns only what is left", async () => {
+      const posted = withLedger([{ kind: "ACCRUAL", days: 9 }, { kind: "TAKEN", days: -5 }]);
+      const row = await service.cancel(db, { id: "req-1", note: "Back early", actor: { user_id: "u1" } });
+      expect(row).toMatchObject({ ends_on: "2026-12-23", days: 3, booked_ends_on: "2026-12-25", booked_days: 5 });
+      // Still approved: the days that were taken are still leave.
+      expect(repo.update.mock.calls[0][2]).not.toHaveProperty("status");
+      expect(posted).toEqual([expect.objectContaining({ kind: "RETURNED", days: 2, note: "Ended early on 23/12/2026: Back early" })]);
+    });
+
+    it("gives every day back only when HR says so", async () => {
+      const posted = withLedger([{ kind: "ACCRUAL", days: 9 }, { kind: "TAKEN", days: -5 }]);
+      const row = await service.cancel(db, { id: "req-1", note: "Never taken", giveBack: "ALL", actor: { user_id: "u1" } });
+      expect(row.status).toBe("CANCELLED");
+      expect(posted).toEqual([expect.objectContaining({ kind: "RETURNED", days: 5 })]);
+    });
+
+    it("asks HR to say it for leave that is already over", async () => {
+      jest.setSystemTime(new Date("2026-12-29T09:00:00Z"));
+      const posted = withLedger([]);
+      await expect(service.cancel(db, { id: "req-1", note: "Never taken", actor: {} }))
+        .rejects.toMatchObject({ code: "LEAVE_ALREADY_TAKEN", status: 409 });
+      expect(posted).toHaveLength(0);
+    });
   });
 
   it("refuses a cancellation with no note, and returns nothing", async () => {
@@ -260,6 +303,32 @@ describe("raising a request", () => {
     expect(created[0]).toMatchObject({ days: 6, leave_type_id: "type-annual" });
   });
 
+  it("stores what the form may say and nothing else: a status or a day count sent along is dropped (TIM-02)", async () => {
+    const created = [];
+    jest.spyOn(repo, "create").mockImplementation(async (_c, data) => {
+      created.push(data);
+      return { ...data, leave_request_id: "new-1" };
+    });
+    await service.createMine(db, {
+      data: { kind: "leave", starts_on: "2026-08-03", ends_on: "2026-08-04", status: "APPROVED", days: 0.5, decided_by: "u1" },
+      actor: { user_id: "u1", employee_id: "e1" },
+    });
+    expect(created[0]).toMatchObject({ status: "REQUESTED", days: 2, employee_id: "e1" });
+    expect(created[0]).not.toHaveProperty("decided_by");
+  });
+
+  it("prices with the calendar Attendance uses for that person (TIM-08)", async () => {
+    const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => ({
+      day, worked: day !== "SUN", start: day !== "SUN" ? "08:00" : null, end: day !== "SUN" ? "17:00" : null,
+    }));
+    jest.spyOn(repo, "employeeFacts").mockResolvedValue({ employee_id: "e1", hired_on: "2020-01-01", work_schedule: { days } });
+    jest.spyOn(repo, "create").mockImplementation(async (_c, data) => ({ ...data, leave_request_id: "new-1" }));
+    // Monday to Saturday, for somebody who works Saturdays: six days, not five.
+    await expect(service.create(db, {
+      data: { employee_id: "e1", kind: "leave", starts_on: "2026-08-03", ends_on: "2026-08-08" }, actor: {},
+    })).resolves.toMatchObject({ days: 6 });
+  });
+
   it("refuses a request that overlaps leave already booked", async () => {
     jest.spyOn(repo, "overlappingRequests").mockResolvedValue([
       { leave_request_id: "other", starts_on: "2026-08-05", ends_on: "2026-08-12", status: "APPROVED" },
@@ -307,7 +376,7 @@ describe("raising a request", () => {
     expect(err).toMatchObject({ code: "VALIDATION_ERROR" });
     // A sentence, and no dash: My HR prints it as it is.
     expect(err.details.starts_on).toEqual([
-      "Every day in that span is a weekend or a public holiday. Check the dates.",
+      "Every day in that span is a day off or a public holiday. Check the dates.",
     ]);
   });
 

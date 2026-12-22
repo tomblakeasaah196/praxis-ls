@@ -28,10 +28,20 @@ const create = z.object({
   // The sick note, for types with requires_document.
   document_vault_id: z.string().guid().optional(),
   amount: z.number().nonnegative().optional(), // salary advance -> 4211 (posting deferred)
-  status: z.enum(["REQUESTED", "APPROVED", "REJECTED", "CANCELLED", "TAKEN"]).optional(),
+  // No `status`: a request is always stored as REQUESTED and moves only when
+  // somebody decides it. It was accepted here, so a person could file their own
+  // leave as already APPROVED (TIM-02). The service drops it as well.
 });
 
-const decision = z.object({ status: z.enum(["APPROVED", "REJECTED"]) });
+/** Approve, or refuse with the reason the employee reads (TIM-26). */
+const decision = z.object({
+  status: z.enum(["APPROVED", "REJECTED"]),
+  note: z.string().trim().max(1000).optional(),
+});
+const withReason = (schema) => schema.refine(
+  (b) => b.status !== "REJECTED" || String(b.note || "").trim().length >= 3,
+  { path: ["note"], message: "Say why this is rejected, so the employee knows what to change." },
+);
 
 /**
  * A cancellation carries a note (owner, 4 Dec 2026). It is shown to the
@@ -41,6 +51,22 @@ const decision = z.object({ status: z.enum(["APPROVED", "REJECTED"]) });
 const cancel = z.object({
   note: z.string().trim().min(3, "Say why this leave is being cancelled.").max(1000),
 });
+/** HR can also say that EVERY day goes back, the days already taken included
+ *  (TIM-07). Left out, only the days not yet taken do. The employee's own
+ *  cancel does not offer it: what was taken is HR's to correct. */
+const deskCancel = cancel.extend({ give_back: z.enum(["UNTAKEN", "ALL"]).optional() });
+
+/** What a request would cost, asked while the form is being filled in. The
+ *  half days arrive as text: this is a query string. */
+const flag = z.enum(["true", "false"]).optional().transform((v) => v === "true");
+const mineQuote = z.object({
+  leave_type_id: z.string().guid().optional(),
+  starts_on: d.optional(),
+  ends_on: d.optional(),
+  half_day_start: flag,
+  half_day_end: flag,
+});
+const quote = mineQuote.extend({ employee_id: z.string().guid("Choose who this is for.") });
 
 /* ── Catalogues ─────────────────────────────────────────────────────────────
  *
@@ -101,8 +127,8 @@ const evidence = z.object({ employee_id: z.string().guid("Choose who this is for
 const leaveTypeUpdate = leaveType.partial().omit({ code: true });
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ leave_request_id: z.string().guid() });
-const aiDecision = decision.extend({ leave_request_id: z.string().guid() });
-const schemas = { create, mineCreate, update, evidence, decision, cancel, leaveType, leaveTypeUpdate, holiday, adjust, override, aiUpdate, aiDecision };
+const aiDecision = withReason(decision.extend({ leave_request_id: z.string().guid() }));
+const schemas = { create, mineCreate, update, evidence, decision, cancel, deskCancel, quote, mineQuote, leaveType, leaveTypeUpdate, holiday, adjust, override, aiUpdate, aiDecision };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -111,7 +137,17 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
+const query = (k) => (req, _res, next) => {
+  const p = schemas[k].safeParse(req.query);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Check what was asked", 422, p.error.flatten().fieldErrors));
+  req.quote = p.data;
+  return next();
+};
+
 module.exports = {
+  quote: query("quote"),
+  mineQuote: query("mineQuote"),
+  deskCancel: mw("deskCancel"),
   create: mw("create"),
   mineCreate: mw("mineCreate"),
   update: mw("update"),

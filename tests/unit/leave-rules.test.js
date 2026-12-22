@@ -236,3 +236,41 @@ describe("leave settings rules (15450)", () => {
     expect(b).toMatchObject({ accrued: 2, adjustments: -1, balance: 1 });
   });
 });
+
+describe("next year's leave, asked for this year (TIM-17)", () => {
+  const ANNUAL = { accrual_days_per_month: 1.5, max_days_per_year: null, max_carryover_days: 0 };
+
+  it("counts what will have been earned by the day the leave starts", () => {
+    const b = rules.projectBalance({ type: ANNUAL, hired_on: "2020-01-01", entries: [], year: 2027, by: "2027-03-08" });
+    expect(b).toMatchObject({ accrued: 4.5, balance: 4.5 });
+  });
+
+  it("takes off what is already booked in that year", () => {
+    const b = rules.projectBalance({ type: ANNUAL, hired_on: "2020-01-01", entries: [{ kind: "TAKEN", days: -1 }], year: 2027, by: "2027-01-05" });
+    expect(b).toMatchObject({ accrued: 1.5, taken: 1, balance: 0.5 });
+  });
+
+  it("carries over no more than the type allows", () => {
+    const thisYear = { year: 2026, balance: 9 };
+    expect(rules.projectBalance({ type: ANNUAL, hired_on: "2020-01-01", year: 2027, by: "2027-01-05", thisYear }).balance).toBe(1.5);
+    expect(rules.projectBalance({ type: { ...ANNUAL, max_carryover_days: 5 }, hired_on: "2020-01-01", year: 2027, by: "2027-01-05", thisYear }))
+      .toMatchObject({ carried: 5, balance: 6.5 });
+  });
+
+  it("gives a yearly type its whole allowance, and the person their own rate", () => {
+    const SICK = { accrual_days_per_month: null, max_days_per_year: 30 };
+    expect(rules.projectBalance({ type: SICK, hired_on: "2020-01-01", year: 2027, by: "2027-01-05" }).balance).toBe(30);
+    expect(rules.projectBalance({ type: ANNUAL, override: { days: 2, effective_from: "2026-06-01" }, hired_on: "2020-01-01", year: 2027, by: "2027-02-01" }).balance).toBe(4);
+  });
+});
+
+describe("an imported opening balance is named on its own (TIM-42)", () => {
+  it("is not mixed with a correction made by hand", () => {
+    const b = rules.balanceFrom([
+      { kind: "ACCRUAL", days: 18, period_month: 1 },
+      { kind: "ADJUSTMENT", days: -8, period_month: null, note: `${rules.OPENING_BALANCE_NOTE} on 01/12/2026` },
+      { kind: "ADJUSTMENT", days: 1, period_month: null, note: "Worked a Sunday" },
+    ]);
+    expect(b).toMatchObject({ accrued: 18, opening: -8, adjustments: 1, balance: 11 });
+  });
+});

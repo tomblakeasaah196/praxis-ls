@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (966)
+## All codes (967)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -425,8 +425,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LEAD_EXISTS` | 409 | 1× | — |
 | `LEAD_MERGED` | 409 | 1× | — |
 | `LEAD_NOT_FOUND` | 422 | 2× | — |
+| `LEAVE_ALREADY_TAKEN` | — | 1× | — |
 | `LEAVE_FIRST_YEAR` | — | 1× | — |
-| `LEAVE_OVERLAP` | 409 | 2× | — |
+| `LEAVE_OVERLAP` | 409 | 1× | — |
 | `LEDGER_LINE_ALREADY_MATCHED` | 409 | 2× | — |
 | `LIMIT_REACHED` | 422 | 1× | — |
 | `LINE_ACCOUNT_REQUIRED` | 422 | 3× | — |
@@ -516,7 +517,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 962× | — |
+| `NOT_FOUND` | 404, 422 | 968× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -576,7 +577,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
 | `NO_EMAIL_ON_FILE` | — | 1× | — |
-| `NO_EMPLOYEE` | 400, 422 | 12× | — |
+| `NO_EMPLOYEE` | 400, 422 | 13× | — |
 | `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 7× | — |
@@ -683,7 +684,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 20× | — |
+| `PERMISSION_DENIED` | 403 | 21× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 5× | — |
 | `PHOTO_NOT_A_PICTURE` | — | 1× | — |
@@ -842,7 +843,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCORING_UNAVAILABLE` | 502 | 1× | — |
 | `SECTION_AUTOMATIC` | 422 | 2× | — |
 | `SELF_ACCESS_CHANGE` | 403 | 1× | — |
-| `SELF_APPROVAL` | — | 2× | — |
+| `SELF_APPROVAL` | — | 3× | — |
 | `SELF_DELETE` | 409 | 1× | — |
 | `SELF_GRANT_FORBIDDEN` | 403 | 1× | — |
 | `SELF_REMOVE` | 403, 409 | 2× | — |
@@ -974,7 +975,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 1× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 387× | — |
+| `VALIDATION_ERROR` | 400, 422 | 391× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

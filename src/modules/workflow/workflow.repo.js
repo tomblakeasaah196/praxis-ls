@@ -419,6 +419,8 @@ module.exports = {
               lr.kind       AS leave_kind,
               lr.starts_on  AS leave_starts,
               lr.ends_on    AS leave_ends,
+              lr.days       AS leave_days,
+              lvt.name      AS leave_type,
               e.full_name   AS leave_employee
          FROM approval_task at
          LEFT JOIN workflow      w  ON w.workflow_id       = at.workflow_id
@@ -426,6 +428,7 @@ module.exports = {
          LEFT JOIN party_change_request pcr ON at.entity_ref = 'party_change:' || pcr.change_request_id::text
          LEFT JOIN client_application ca ON at.entity_ref = 'client_application:' || ca.client_application_id::text
          LEFT JOIN leave_request lr ON at.entity_ref = 'leave_allowance:' || lr.leave_request_id::text
+         LEFT JOIN leave_type    lvt ON lvt.leave_type_id = lr.leave_type_id
          LEFT JOIN employee      e  ON e.employee_id = lr.employee_id
          LEFT JOIN LATERAL (
               -- Who asked: the approval says (15190); older ones fall back to
