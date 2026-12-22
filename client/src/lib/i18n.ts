@@ -65,8 +65,7 @@ i18n.use(initReactI18next).init({
 /*
  * The page says which language it is in. index.html is written in English and
  * nothing ever corrected it, so a French session was read out by an English
- * screen-reader voice and dictated to Praxis AI as English (components/ai/
- * speech.ts listens in the page's language).
+ * screen-reader voice.
  */
 function markPage(lang: string) {
   if (typeof document !== "undefined") document.documentElement.lang = lang === "fr" ? "fr" : "en";

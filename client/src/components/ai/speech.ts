@@ -205,8 +205,7 @@ export function useDictation(
     if (!Ctor) return;
     const rec = new Ctor();
     ref.current = rec;
-    // The page's language is the reader's (lib/i18n.ts keeps it current).
-    rec.lang = document.documentElement.lang === "fr" ? "fr-FR" : "en-GB";
+    rec.lang = document.documentElement.lang || navigator.language || "en-GB";
     rec.continuous = true;
     rec.interimResults = true;
     let settled = "";
