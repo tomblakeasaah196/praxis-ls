@@ -165,6 +165,12 @@ module.exports = {
     })) });
   }),
 
+  updateDetails: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.updateDetails(c, {
+      id: req.params.id, patch: req.body, actor: actor(req), scopeIds: req.scope_ids || null,
+    })) });
+  }),
+
   /* ── interviews ── */
   listInterviews: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.listInterviews(c, { id: req.params.id })) });

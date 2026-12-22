@@ -412,6 +412,10 @@ module.exports = {
    * position at ." (HIR-15): the main company answers for it, the active one no
    * other active company sits above.
    */
+  /** The automatic receipt has left; never sent again (15662). */
+  stampAcknowledged(client, id) {
+    return client.query("UPDATE job_applicant SET acknowledged_at = now() WHERE applicant_id = $1 AND acknowledged_at IS NULL", [id]);
+  },
   companyName(client, vacancyId) {
     const sql = `
       SELECT COALESCE(NULLIF(btrim(e.trading_name), ''), e.legal_name) AS name

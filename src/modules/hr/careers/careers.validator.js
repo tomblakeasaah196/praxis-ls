@@ -30,6 +30,10 @@ const apply = z.object({
   // 200 MB string being base64-decoded into memory before anything looks at it.
   cv_data_url: z.string().max(12_000_000).optional(),
   cv_filename: z.string().max(200).optional(),
+  // The language the page was being read in. The automatic "We received your
+  // application" email is written in it (HIR-43); a page opened before the
+  // field existed sends none, and the browser's own language decides.
+  language: z.enum(["en", "fr"]).optional(),
 });
 
 /**

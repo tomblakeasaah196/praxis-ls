@@ -145,6 +145,25 @@ const NOTIFIABLE = {
   "document_signature.scan_anomaly": { action: "view", title: "Unusual verification activity", priority: "HIGH" },
 
   // ── HR lifecycle ──
+  // An application, from the careers page or added by a colleague (HIR-10). It
+  // names the person and the role and opens the candidate, not the board: the
+  // recruiter's next step is to read them.
+  "vacancy.applicant_added": {
+    action: "view",
+    title: "New application",
+    compose: ({ payload }) => {
+      const p = payload || {};
+      if (!p.applicant_name) return null;
+      const fromSite = p.source === "careers" || p.source === "careers_open";
+      return {
+        title: fromSite ? "New application" : "New candidate",
+        body: p.vacancy_title
+          ? `${p.applicant_name}${fromSite ? " applied for " : " was added to "}${p.vacancy_title}.`
+          : `${p.applicant_name} sent an open application.`,
+      };
+    },
+    link: ({ payload }) => (payload && payload.applicant_id ? `/hr/candidates/${payload.applicant_id}` : null),
+  },
   //
   // Both name the person in the TITLE (22/12/2026): several "Leave request
   // decided" in a row said nothing about whose, on a phone banner least of all.
@@ -238,6 +257,17 @@ function describeEvent(cfg, { entityRef, payload, resolved }) {
   return { title: cfg.title, body: composeBody({ title: cfg.title, entityRef, payload, resolved }) };
 }
 
+/** The screen an event opens, when it is not the record it names. */
+function linkOf(cfg, { entityRef, payload }) {
+  if (typeof cfg.link !== "function") return null;
+  try {
+    return cfg.link({ payload: payload || {}, entityRef }) || null;
+  } catch (err) {
+    logger.warn({ err: err && err.message }, "[notify-events] link failed, opening the record instead");
+    return null;
+  }
+}
+
 /**
  * Raise notifications for one emitted event, if it's on the allowlist. Notifies
  * the module's permission-holders (excluding the actor). Returns the count sent.
@@ -274,7 +304,10 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
     // propagated straight out to the caller. Found by the one test in
     // notify-events.test.js that was still asserting the real contract.
     return await service.notifyMany(client, targets, {
-      eventTypeKey, title, body, entityRef, category, priority: cfg.priority || "NORMAL",
+      eventTypeKey, title, body, entityRef,
+      // Most events open the record they are about. An entry with its own
+      // `link` opens the thing to act on instead.
+      url: linkOf(cfg, { entityRef, payload }), category, priority: cfg.priority || "NORMAL",
       // The queued delivery runs in THIS connection's environment, not LIVE by
       // default: a TEST event then reaches the sandbox, where email.service
       // suppresses every send and no device is registered (devices live in

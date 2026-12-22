@@ -193,7 +193,14 @@ module.exports = {
     // an unscored applicant sits below scored ones rather than on top of them.
     const { rows } = await listComplete(
       client,
-      "SELECT * FROM job_applicant WHERE vacancy_id = $1 ORDER BY ai_score DESC NULLS LAST, created_at DESC",
+      // The next booked interview is the board's "Interview Booked" mark: the
+      // stage only moves once the interview is held (HIR-46).
+      `SELECT a.*,
+              (SELECT min(i.starts_at) FROM candidate_interview i
+                WHERE i.applicant_id = a.applicant_id AND i.status = 'SCHEDULED' AND i.starts_at >= now()) AS next_interview_at
+         FROM job_applicant a
+        WHERE a.vacancy_id = $1
+        ORDER BY a.ai_score DESC NULLS LAST, a.created_at DESC`,
       [vacancyId],
       { label: "Job applicants", ceiling: 5000 },
     );

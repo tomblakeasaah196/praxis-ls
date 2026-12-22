@@ -2,6 +2,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import * as api from "@/lib/careers-api";
 import { withScheme } from "@/lib/format";
+import { currentLocale } from "@/lib/i18n";
 import { useIntake } from "@/lib/use-intake";
 import { FileInput, type Attachment } from "@/components/ui/file-input";
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,7 @@ export function CandidateForm({
       cover_note: f.cover_note.trim() || undefined,
       cv_data_url: cv?.dataUrl,
       cv_filename: cv?.filename,
+      language: currentLocale().startsWith("fr") ? "fr" : "en",
     });
   }
 

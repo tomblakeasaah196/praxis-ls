@@ -239,6 +239,8 @@ const PROCESSORS = [
   // concurrency 2: each job is one message, and its own stamps keep a retry
   // from sending twice.
   { name: "site-enquiry-mail", concurrency: 2, handler: require("./handlers/site-enquiry-mail") },
+  // "We received your application" (HIR-43), stamped on the applicant's row.
+  { name: "application-receipt", concurrency: 2, handler: require("./handlers/application-receipt") },
   // The Account Opening Form's emails (15620): the signed copy, the team's
   // copy, the decision and the portal invitation. Stamped per email, like the
   // website messages, so a retry never sends one twice.

@@ -259,7 +259,12 @@ module.exports = {
       ...seed,
     });
     const entityRef = `vacancy:${vacancyId}`;
-    await emitEvent(client, { eventTypeKey: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id });
+    // The payload is what the bell needs to name the person and open their page
+    // (HIR-10); the event itself belongs to the role.
+    await emitEvent(client, {
+      eventTypeKey: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id,
+      payload: { applicant_id: row.applicant_id, applicant_name: row.full_name, vacancy_title: vacancy.title, source: row.source || null },
+    });
     await audit(client, { actorUserId: actor.user_id, action: events.APPLICANT_ADDED, moduleKey: events.MODULE, entityRef, after: row });
     // Only when a member of staff put them here. An application from the
     // careers page is the timeline's own first line, read from `applied_at`.
