@@ -606,7 +606,7 @@ export function SopDocumentModal({
                 loading={busy === "restore"}
                 onClick={() => void run("restore", async () => void (await api.updateSop(sopId, { is_active: true })))}
               >
-                {tr("Bring Back")}
+                {tr("Restore")}
               </Button>
             )}
             {canWrite && (

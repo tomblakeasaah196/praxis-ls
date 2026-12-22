@@ -26,7 +26,7 @@ import { dateFmt } from "@/lib/format";
 import { hiringEntities, type Vacancy } from "@/lib/hr-api";
 import type { HireFields, HireResult } from "@/lib/candidate-api";
 import { EMPLOYMENT_TYPES } from "../employee-form-model";
-import { CONTRACT_TYPE_LABEL, contractTypeOf } from "./contract-type";
+import { contractTypeOf } from "./contract-type";
 
 /** What the dialog needs to know about the role. Null for an open application. */
 export type HireRole = Pick<Vacancy, "title" | "entity_id" | "employment_type" | "target_start_date">;
@@ -178,8 +178,8 @@ export function HireDialog({
             <Field label={tr("Contract Type")} htmlFor="hire-contract">
               <Select id="hire-contract" value={contract} onChange={(e) => setContract(e.target.value)}>
                 {EMPLOYMENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {tr(CONTRACT_TYPE_LABEL[t] || t)}
+                  <option key={t.value} value={t.value}>
+                    {tr(t.label)}
                   </option>
                 ))}
               </Select>
