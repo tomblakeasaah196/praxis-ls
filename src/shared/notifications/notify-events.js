@@ -145,8 +145,19 @@ const NOTIFIABLE = {
   "document_signature.scan_anomaly": { action: "view", title: "Unusual verification activity", priority: "HIGH" },
 
   // ── HR lifecycle ──
-  "leave_allowance.decided": { action: "view", title: "Leave request decided" },
-  "hr_contract.status_changed": { action: "view", title: "Contract status changed" },
+  //
+  // Both name the person in the TITLE (22/12/2026): several "Leave request
+  // decided" in a row said nothing about whose, on a phone banner least of all.
+  "leave_allowance.decided": {
+    action: "view", title: "Leave request decided",
+    compose: ({ resolved }) =>
+      resolved && resolved.who ? { title: `Leave request: ${resolved.who}`, body: sentence(resolved.party) } : null,
+  },
+  "hr_contract.status_changed": {
+    action: "view", title: "Contract status changed",
+    compose: ({ resolved }) =>
+      resolved && resolved.who ? { title: `Contract: ${resolved.who}`, body: sentence(resolved.party) } : null,
+  },
   // Discipline (tracker I-07): an answer is the moment HR decides, so the
   // people who hold MOD-71 are told. The employee is told about their own
   // query and sanction directly by the hr_query / hr_sanction services.
@@ -169,6 +180,8 @@ const NOTIFIABLE = {
 // The old "type + short id" line, kept for a record that cannot be labelled.
 const shortEntity = recordLabel.fallbackRef;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+/** "annual leave, approved" -> "Annual leave, approved." */
+const sentence = (s) => (s ? `${cap(String(s).trim())}.` : null);
 function fmtAmount(x) {
   const n = Number(x);
   if (!Number.isFinite(n) || n <= 0) return null;
