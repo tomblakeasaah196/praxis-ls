@@ -53,6 +53,9 @@ router.post("/", requirePermission(MODULE, "create"), validator.create, controll
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 router.post("/:id/stage", validator.moveStage, requireTransitionPermission(MODULE, STAGE_ACTION, { field: "stage" }), controller.moveStage);
 router.post("/:id/mark-won", requirePermission(MODULE, "approve"), validator.markWon, controller.markWon);
+// The deal is already won here, so this decides nothing: it finishes the win, for
+// a request whose file was refused (E2E-42). Hence `edit`, not `approve`.
+router.post("/:id/open-file", requirePermission(MODULE, "edit"), validator.openFile, controller.openFile);
 
 // Attachments
 router.get("/:id/attachments", requirePermission(MODULE, "view"), controller.listAttachments);

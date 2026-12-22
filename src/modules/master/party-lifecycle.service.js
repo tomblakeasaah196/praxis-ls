@@ -326,34 +326,39 @@ async function cloneFromOrigin(c, { kind, targetId, sections = [], actor = {} })
 }
 
 /**
- * The roles that complete a client's legal details before it is invoiced.
- * Codes, not names: a tenant renames "Finance" freely, the code stays.
+ * Who completes a client's legal details before it is invoiced: the people who
+ * may raise a final invoice (MOD-51 `create`) and may edit the client record
+ * (MOD-03 `edit`). Asked by what a person MAY DO, never by a role's code: a
+ * tenant names its own Finance roles (SmartLS uses ACCT and FINCON), and the
+ * list of codes this used to hold found nobody there (E2E-44). When nobody
+ * holds both, whoever may invoice: they are the ones the missing NIU stops.
  */
-const FINANCE_ROLES = ["FINANCE", "CFO", "ACCOUNTANT", "CHIEF_ACCOUNTANT"];
+async function financePeople(c) {
+  const repo = require("../notification/notification.repo");
+  const invoicers = await repo.recipientsWithPermission(c, "MOD-51", "create");
+  if (!invoicers.length) return [];
+  const editors = new Set((await repo.recipientsWithPermission(c, "MOD-03", "edit")).map(String));
+  const both = invoicers.filter((u) => editors.has(String(u)));
+  return both.length ? both : invoicers;
+}
 
 /**
  * A DRAFT client a won request made without the details the tenant asks for
  * (E2E-15, owner 17/12/2026: the file opens at once; Finance completes NIU,
- * RCCM and phone before the first invoice). Tells Finance, by name, what is
- * missing and where; the person who owns the deal when no one holds a Finance
- * role. Best-effort: the win and the file stand whatever happens here.
+ * RCCM and phone before the first invoice). Tells Finance what is missing, with
+ * a link to the client; the people who own the deal when nobody in Finance can
+ * be told. Best-effort: the win and the file stand whatever happens here.
  *
- * Returns how many people were told.
+ * Returns WHO was told, so the caller never says Finance was asked when it was
+ * not (E2E-44): `{ told: [user_id], names: [text], finance: boolean }`.
  */
-async function remindToCompleteDraft(c, { clientId, clientName = null, stillRequired = [], fileRef = null, fallbackUserId = null }) {
-  if (!clientId || !stillRequired.length) return 0;
+async function remindToCompleteDraft(c, { clientId, clientName = null, stillRequired = [], fileRef = null, fallbackUserIds = [] }) {
+  const nobody = { told: [], names: [], finance: false };
+  if (!clientId || !stillRequired.length) return nobody;
   try {
-    const { rows } = await c.query(
-      `SELECT DISTINCT u.user_id
-         FROM app_user u
-         JOIN user_role ur ON ur.user_id = u.user_id
-         JOIN role r ON r.role_id = ur.role_id
-        WHERE u.status = 'ACTIVE' AND upper(r.code::text) = ANY($1::text[])`,
-      [FINANCE_ROLES],
-    );
-    const people = rows.map((r) => r.user_id);
-    if (!people.length && fallbackUserId) people.push(fallbackUserId);
-    if (!people.length) return 0;
+    const finance = await financePeople(c);
+    const people = finance.length ? finance : [...new Set((fallbackUserIds || []).filter(Boolean))].slice(0, 1);
+    if (!people.length) return nobody;
     const { notifyMany } = require("../notification/notification.service");
     const who = clientName || "A new client";
     await notifyMany(c, people, {
@@ -361,13 +366,16 @@ async function remindToCompleteDraft(c, { clientId, clientName = null, stillRequ
       title: `${who}: complete before the first invoice`,
       body: `Still required: ${stillRequired.join(", ")}.${fileRef ? ` Operations file ${fileRef} is open.` : ""}`,
       entityRef: `client:${clientId}`,
+      url: `/master/clients?focus=${clientId}`,
       priority: "HIGH",
-      dedupeKey: `client-draft-complete:${clientId}`,
+      // Called from inside the win: the email and the push wait for its commit.
+      confirmCommitted: true,
     });
-    return people.length;
+    const names = await require("../notification/notification.repo").namesOf(c, people);
+    return { told: people, names, finance: finance.length > 0 };
   } catch (err) {
-    require("../../config/logger").logger.warn({ err, clientId }, "[party] the Finance reminder for a draft client was not sent");
-    return 0;
+    require("../../config/logger").logger.warn({ err, clientId }, "[party] the reminder to complete a draft client was not sent");
+    return nobody;
   }
 }
 
@@ -382,5 +390,5 @@ async function onActivate(c, { kind, partyId }) {
 }
 
 module.exports = {
-  remindToCompleteDraft, FINANCE_ROLES,
+  remindToCompleteDraft, financePeople,
   assertActivatable, assertVerifiable, block, unblock, verify, convert, cloneFromOrigin, onActivate };

@@ -209,7 +209,7 @@ function QuotationEditor({ id }: { id: string }) {
     const ok = await confirm({
       title: tv("Record acceptance of {{number}}?", { number: q.doc_number || tr("this quotation") }),
       body: [
-        `${tr("Opens operations file for")} ${party}.`,
+        tv("Opens an operations file for {{company}}.", { company: party }),
         q.client_id ? "" : tv("Makes {{company}} a client.", { company: party }),
         tr("The request is marked Won. This cannot be undone."),
       ]

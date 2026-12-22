@@ -524,8 +524,7 @@ async function entityForCosting(client, costing) {
   }
   const source = costing.quote_request_id ? await repo.requestForCosting(client, costing.quote_request_id) : null;
   if (source && source.entity_id) return source.entity_id;
-  const { rows } = await client.query("SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2");
-  return rows.length === 1 ? rows[0].entity_id : null;
+  return require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 }
 
 /**

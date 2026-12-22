@@ -26,6 +26,8 @@ import { authContextMock, renderScreen } from "@/test/screen-harness";
 type Call = { path: string; method: string; body: unknown };
 const calls: Call[] = [];
 const routes: { current: Record<string, unknown> } = { current: {} };
+/** Paths the server refuses, with its code, for the screens that act on one. */
+const refuse: { current: Record<string, { status: number; code: string; message: string }> } = { current: {} };
 
 function answer(path: string): unknown {
   const bare = path.split("?")[0];
@@ -40,6 +42,8 @@ vi.mock("@/lib/api-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
   const tenant = async (path: string, o: { method?: string; body?: unknown } = {}) => {
     calls.push({ path, method: o.method || "GET", body: o.body });
+    const no = refuse.current[path.split("?")[0]];
+    if (no) throw new actual.ApiError(no.code, no.message, no.status);
     return answer(path);
   };
   return {
@@ -56,6 +60,7 @@ import { DoneDialog, ScheduleMeetingDialog } from "./lead-dialogs";
 import { CaptureLeadDialog } from "./lead-capture";
 import { RequestSheet, StageBar } from "./request-sheet";
 import { LeadRecordView } from "./lead-360";
+import { LeadsPage } from "./leads";
 import { OpportunityLinkPage, RequestLinkPage } from "./old-links";
 import { leadDoneUrl } from "@/features/workspace/lead-step";
 import { seedBody } from "./new-quotation";
@@ -81,13 +86,21 @@ const DOSSIER: LeadDossier = {
   client: null,
 };
 
-const REQUEST = { quote_request_id: "q1", lead_id: "l1", public_ref: "SQ-2026-0042", stage: "CONTACTED", intake_channel: "WEBSITE" };
+const REQUEST = {
+  quote_request_id: "q1",
+  lead_id: "l1",
+  lead_company_name: "Cimencam",
+  public_ref: "SQ-2026-0042",
+  stage: "CONTACTED",
+  intake_channel: "WEBSITE",
+};
 
 const writes = (suffix: string) => calls.filter((c) => c.method !== "GET" && c.path.endsWith(suffix));
 
 beforeEach(() => {
   calls.length = 0;
   routes.current = {};
+  refuse.current = {};
 });
 
 /* ═══════════════════════════════ the loop ═══════════════════════════════ */
@@ -166,7 +179,7 @@ describe("Capture Lead checks for the company as you type", () => {
 describe("the stage bar", () => {
   it("moves a working stage on a click", async () => {
     routes.current = { "/quote-requests/q1": REQUEST };
-    renderScreen(<RequestSheet requestId="q1" lead={LEAD} quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Meeting" }));
     await waitFor(() => expect(writes("/quote-requests/q1/stage")).toHaveLength(1));
     expect(writes("/quote-requests/q1/stage")[0].body).toEqual({ stage: "MEETING" });
@@ -174,7 +187,7 @@ describe("the stage bar", () => {
 
   it("Lost asks why, then asks to be sure, and sends the reason", async () => {
     routes.current = { "/quote-requests/q1": REQUEST };
-    renderScreen(<RequestSheet requestId="q1" lead={LEAD} quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Lost" }));
     const markLost = () => screen.getAllByRole("button", { name: "Mark Lost" }).at(-1)! as HTMLButtonElement;
     expect(markLost().disabled).toBe(true);
@@ -195,13 +208,44 @@ describe("the stage bar", () => {
 
   it("Mark Won says it opens the operations file before it does", async () => {
     routes.current = { "/quote-requests/q1": REQUEST };
-    renderScreen(<RequestSheet requestId="q1" lead={LEAD} quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Mark Won" }));
     expect(await screen.findByText("Mark SQ-2026-0042 Won?")).toBeTruthy();
-    expect(screen.getByText(/Opens operations file for Cimencam/)).toBeTruthy();
+    expect(screen.getByText(/Opens an operations file for Cimencam\. Makes Cimencam a client\./)).toBeTruthy();
     expect(writes("/mark-won")).toHaveLength(0);
     fireEvent.click(screen.getAllByRole("button", { name: "Mark Won" }).at(-1)!);
     await waitFor(() => expect(writes("/quote-requests/q1/mark-won")).toHaveLength(1));
+  });
+
+  it("says which file opened, and says so when it could not (E2E-42)", async () => {
+    routes.current = {
+      "/quote-requests/q1": REQUEST,
+      "/quote-requests/q1/mark-won": { dossier_id: null, file_pending: { code: "COMPLIANCE_BLOCKED", message: "This client is blocked by Compliance." } },
+    };
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mark Won" }));
+    await screen.findByText("Mark SQ-2026-0042 Won?");
+    fireEvent.click(screen.getAllByRole("button", { name: "Mark Won" }).at(-1)!);
+    expect(await screen.findByText("This client is blocked by Compliance.")).toBeTruthy();
+  });
+
+  it("a won request with no file offers Open File, and asks for the company only when the server must know (E2E-42)", async () => {
+    routes.current = { "/quote-requests/q1": { ...REQUEST, stage: "WON", dossier_id: null } };
+    refuse.current = { "/quote-requests/q1/open-file": { status: 422, code: "ENTITY_REQUIRED", message: "Choose the company" } };
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    expect(await screen.findByText("This request is won, and its operations file is not open yet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open File" }));
+    await waitFor(() => expect(writes("/quote-requests/q1/open-file")).toHaveLength(1));
+    expect(writes("/quote-requests/q1/open-file")[0].body).toEqual({});
+    expect(await screen.findByRole("combobox", { name: /Corporate Entity/ })).toBeTruthy();
+  });
+
+  it("a won request whose file is open goes to the file instead", async () => {
+    routes.current = { "/quote-requests/q1": { ...REQUEST, stage: "WON", dossier_id: "d1" } };
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    await screen.findByRole("list", { name: "Stage" });
+    expect(screen.queryByRole("button", { name: "Open File" })).toBeNull();
+    expect(screen.queryByText("This request is won, and its operations file is not open yet.")).toBeNull();
   });
 
   it("Won is a state the bar shows, never a button on it; a settled request reads only", () => {
@@ -248,6 +292,54 @@ describe("deep links", () => {
     renderScreen(<LeadRecordView leadId="l1" />, { path: "/sales/leads/l1?request=q1" });
     expect(await screen.findByRole("list", { name: "Stage" })).toBeTruthy();
     expect(screen.getAllByText("SQ-2026-0042").length).toBeGreaterThan(0);
+  });
+
+  it("names and sends the REQUEST's company, never the one open beside it (E2E-45)", async () => {
+    routes.current = {
+      "/quote-requests/q1": { ...REQUEST, lead_id: "l2", lead_company_name: "Kribi Timber", lead_client_id: "c2" },
+      "/quotations": { quotation_id: "qt1" },
+    };
+    const onOtherCompany = vi.fn();
+    renderScreen(
+      <RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} onOtherCompany={onOtherCompany} />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Mark Won" }));
+    expect(await screen.findByText(/Opens an operations file for Kribi Timber\.$/)).toBeTruthy();
+    expect(screen.queryByText(/Cimencam/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(onOtherCompany).toHaveBeenCalledWith({ lead_id: "l2", company_name: "Kribi Timber" }));
+    fireEvent.click(screen.getByRole("button", { name: "New Quotation" }));
+    await waitFor(() => expect(writes("/quotations")).toHaveLength(1));
+    expect(writes("/quotations")[0].body).toEqual({ lead_id: "l2", client_id: "c2", quote_request_id: "q1" });
+  });
+
+  it("?request=<id> with no company opens the request's own company, not the first of the list (E2E-45)", async () => {
+    const other = { ...LEAD, lead_id: "l2", company_name: "Kribi Timber" };
+    routes.current = {
+      "/leads": [LEAD, { ...LEAD, lead_id: "l3", company_name: "Third Company" }],
+      "/leads/l1/360": DOSSIER,
+      "/leads/l2/360": { ...DOSSIER, lead: other },
+      "/quote-requests/q1": { ...REQUEST, lead_id: "l2", lead_company_name: "Kribi Timber" },
+    };
+    renderScreen(
+      <>
+        <LeadsPage />
+        <Where />
+      </>,
+      { path: "/sales/leads?request=q1" },
+    );
+    // Not on this page of the list, and opened all the same. (`hidden`: the
+    // request's own panel is a modal, so the record behind it is out of reach.)
+    expect(await screen.findByRole("heading", { name: "Kribi Timber", hidden: true })).toBeTruthy();
+    expect(calls.some((c) => c.path === "/leads/l1/360")).toBe(false);
+    expect(await screen.findByRole("button", { name: "Mark Won" })).toBeTruthy();
+  });
+
+  it("with no request in the address, the list still opens its first company", async () => {
+    routes.current = { "/leads": [LEAD], "/leads/l1/360": DOSSIER };
+    renderScreen(<LeadsPage />, { path: "/sales/leads" });
+    expect(await screen.findByRole("heading", { name: "Cimencam" })).toBeTruthy();
+    expect(calls.some((c) => c.path.startsWith("/quote-requests/"))).toBe(false);
   });
 
   it("an old request link opens the request on its company", async () => {
@@ -326,7 +418,7 @@ describe("the Lead 360's dialogs are axe-clean", () => {
 
   it("the request sheet, with its stage bar", async () => {
     routes.current = { "/quote-requests/q1": REQUEST, "/quote-requests/q1/attachments": [] };
-    renderScreen(<RequestSheet requestId="q1" lead={LEAD} quotations={[]} onClose={() => {}} onChanged={() => {}} />);
+    renderScreen(<RequestSheet requestId="q1" leadId="l1" quotations={[]} onClose={() => {}} onChanged={() => {}} />);
     await screen.findByRole("list", { name: "Stage" });
     await scanDoc();
   });

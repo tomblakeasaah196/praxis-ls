@@ -167,13 +167,7 @@ async function quoteRequestCreated(client, { entityRef, actorUserId }) {
   const repo = require("../../modules/notification/notification.repo");
   const service = require("../../modules/notification/notification.service");
   const editors = notMe(await repo.recipientsWithPermission(client, QUOTE_MODULE, "edit"));
-  const { rows } = await client.query(
-    `SELECT DISTINCT u.user_id FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
-      WHERE r.code = 'CEO' AND u.status = 'ACTIVE'`,
-  );
-  const ceo = notMe(rows.map((r) => r.user_id));
+  const ceo = notMe(await repo.roleCodeRecipients(client, ["CEO"]));
   const from = q.requester_company || q.requester_name || "A website visitor";
   const title = `New quote request from the website`;
   const body = `${ref} · ${from}`;

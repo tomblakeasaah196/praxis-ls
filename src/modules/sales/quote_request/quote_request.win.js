@@ -13,8 +13,11 @@
  *      and Finance is asked to complete them before the first invoice
  *      (E2E-15, owner 17/12/2026);
  *   3. the operations file opens from the request (its client, service type,
- *      route, weight, cargo and entity) and the request points at it;
- *   4. the owner is told.
+ *      route, cargo, containers and entity), WHATEVER the client typed
+ *      (E2E-42), and the request points at it. What is left for Operations, a
+ *      place to pin or a field to complete, goes in the file's own notice;
+ *   4. the owner is told, and told only what happened: "asked Clarisse to
+ *      complete NIU" is written from who was really asked (E2E-44).
  *
  * ── IDEMPOTENT, BECAUSE DELIVERY IS AT-LEAST-ONCE ───────────────────────────
  *
@@ -29,11 +32,15 @@
  *
  * The client said yes; that is a fact whatever else goes wrong. Making the
  * client and opening the file each run under a SAVEPOINT: a tenant rule the
- * row cannot meet (a phone required on every client, a field the service
- * type's form requires before a file opens, a client on hard block) rolls back
- * that step alone. The request is still won, and the owner is told exactly what
- * to finish by hand. Everything else (a dead connection, a bug) rolls the whole
+ * row cannot meet (a client on hard block, two companies and nobody to say which
+ * one the file belongs to) rolls back that step alone. The request is still won,
+ * the owner is told exactly what to finish, and `openFile` below opens the file
+ * once it is settled. Everything else (a dead connection, a bug) rolls the whole
  * win back and the outbox retries it.
+ *
+ * The notices are the other way round: they are written in the same transaction,
+ * so a win and what was said about it stand or fall together, but nothing that
+ * goes wrong in one, a bug included, may undo the win (`quietly`).
  *
  * Replaces `orchestration/handlers/opportunity-won-open-dossier.js`.
  */
@@ -52,6 +59,9 @@ const ref = (id) => "quote_request:" + id;
 const leads = () => require("../lead/lead.service");
 const costings = () => require("../../costing/costing/costing.service");
 const costingRequests = () => require("../../costing/costing_request/costing_request.service");
+
+/** Nobody was asked: what a reminder that reached no one answers. */
+const NOBODY = { told: [], names: [], finance: false };
 
 /** True when the request carries file fields worth handing to the file. */
 function hasDetails(v) {
@@ -74,10 +84,23 @@ async function step(client, name, fn) {
   }
 }
 
-/** The tenant's single active entity, or null when there are several. */
-async function onlyEntity(client) {
-  const { rows } = await client.query("SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2");
-  return rows.length === 1 ? rows[0].entity_id : null;
+/**
+ * Run `fn` under a savepoint and let NOTHING in it reach the win: a failed
+ * statement inside a transaction poisons every one after it, so catching the
+ * error alone would still lose the win at its next query. Returns `fallback`
+ * when it failed.
+ */
+async function quietly(client, name, what, fn, fallback = null) {
+  await client.query(`SAVEPOINT ${name}`);
+  try {
+    const out = await fn();
+    await client.query(`RELEASE SAVEPOINT ${name}`);
+    return out;
+  } catch (err) {
+    await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+    logger.warn({ err }, `[quote-request] ${what}; the win stands`);
+    return fallback;
+  }
 }
 
 /** The ICC codes only: "Not sure" and "none" are not terms a file can carry. */
@@ -113,6 +136,8 @@ function routeOf(q) {
     data.gross_weight = Number(q.estimated_weight);
     data.weight_unit = "KG";
   }
+  if (q.package_count !== null && q.package_count !== undefined) data.package_count = Number(q.package_count);
+  if (q.volume_cbm !== null && q.volume_cbm !== undefined) data.volume_cbm = Number(q.volume_cbm);
   if (q.cargo_description) data.commodity_desc = q.cargo_description;
   return data;
 }
@@ -139,34 +164,54 @@ async function alignPlaces(client, dossier) {
   return updated || { ...dossier, ...patch };
 }
 
-/** Tell the owner, by name, what the win did and what is left for them. */
-async function tellOwner(client, { request, lead, dossier, clientError, dossierError, stillRequired = [] }) {
-  const userId = request.owner_user_id || (lead && lead.owner_user_id);
-  if (!userId) return;
+/** "A", "A and B", "A, B and C": how a sentence lists things. */
+const listed = (items) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+
+/** The people asked, by name: three at most, the rest counted. */
+const peopleListed = (names) => listed(names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names);
+
+/**
+ * What the owner reads about the draft client: who was asked to complete it, by
+ * name, or that nobody could be, which makes it theirs to pass on. It never says
+ * Finance was asked when it was not (E2E-44).
+ */
+function draftSentence(stillRequired, asked) {
+  if (!stillRequired.length) return null;
+  const missing = listed(stillRequired);
+  return asked.finance && asked.names.length
+    ? `The client was created as a draft. ${peopleListed(asked.names)} ${asked.names.length > 1 ? "were" : "was"} asked to complete ${missing} before the first invoice.`
+    : `The client was created as a draft. Nobody in Finance could be asked, so please have ${missing} completed before the first invoice.`;
+}
+
+/** Tell the owner what the win did and what is left for them. */
+async function tellOwner(client, { userId, request, lead, dossier, clientError, dossierError, draftNote }) {
+  if (!userId) {
+    logger.warn({ quoteRequestId: request.quote_request_id }, "[quote-request] won, and nobody owns it: no owner on the request or the company, and no CEO account");
+    return;
+  }
   const company = (lead && lead.company_name) || request.requester_company || "A client";
   const left = [
-    clientError ? `Make the client by hand: ${clientError.message}` : null,
-    dossierError ? `Open the operations file by hand: ${dossierError.message}` : null,
+    clientError ? `Create the client by hand: ${clientError.message}` : null,
+    dossierError ? `The operations file is not open yet: ${dossierError.message}` : null,
+  ].filter(Boolean).map((t) => (/[.!?]$/.test(t) ? t : `${t}.`));
+  const said = [
+    ...left,
+    dossierError ? "Press Open File on the request when this is settled." : null,
+    dossier ? `Operations file ${dossier.ref || ""} is open.`.replace("  ", " ") : null,
+    draftNote,
   ].filter(Boolean);
-  // Not work for the owner: Finance is asked to complete the draft client.
-  const draftNote = stillRequired.length
-    ? ` Client made as a draft; Finance is asked to complete ${stillRequired.join(", ")} before the first invoice.`
-    : "";
-  try {
-    const { notify } = require("../../notification/notification.service");
-    await notify(client, {
-      userId,
-      eventTypeKey: events.WON,
-      title: `${company}: request won`,
-      body: (left.length ? left.join(". ") : dossier ? `Operations file ${dossier.ref || ""} opened.`.replace(" .", ".") : "Request won.") + draftNote,
-      entityRef: ref(request.quote_request_id),
-      priority: left.length ? "HIGH" : "NORMAL",
-      url: `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`,
-      dedupeKey: `quote-request-won:${request.quote_request_id}:${dossier ? "file" : "nofile"}`,
-    });
-  } catch (err) {
-    logger.warn({ err, quoteRequestId: request.quote_request_id }, "[quote-request] win notice not sent");
-  }
+  const { notify } = require("../../notification/notification.service");
+  await notify(client, {
+    userId,
+    eventTypeKey: events.WON,
+    title: `${company}: request won`,
+    body: said.join(" ") || "Request won.",
+    entityRef: ref(request.quote_request_id),
+    priority: left.length ? "HIGH" : "NORMAL",
+    url: `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`,
+    confirmCommitted: true,
+  });
 }
 
 /**
@@ -181,8 +226,9 @@ async function tellOwner(client, { request, lead, dossier, clientError, dossierE
  */
 async function win(client, { id, via = "MANUAL", quotationId = null, entityId = null, actor = {} }) {
   let created = null;
-  let draft = null;
   const result = await atomically(client, async () => {
+    let draft = null;
+    let fileLeft = null;
     const { rows } = await client.query("SELECT * FROM quote_request WHERE quote_request_id = $1 FOR UPDATE", [id]);
     const before = rows[0];
     if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
@@ -228,12 +274,12 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
 
     // 3. The operations file.
     let dossierError = null;
-    const fileEntity = entityId || request.entity_id || (lead && lead.entity_id) || (await onlyEntity(client));
+    const fileEntity = entityId || request.entity_id || (lead && lead.entity_id) || (await repo.defaultEntityId(client));
     if (!fileEntity) {
-      dossierError = new AppError("ENTITY_REQUIRED", "say which corporate entity the file belongs to", 422);
+      dossierError = new AppError("ENTITY_REQUIRED", "Say which corporate entity the file belongs to.", 422);
     } else {
       const opened = await step(client, "win_open_file", () =>
-        dossierSvc.insertForCreate(client, {
+        dossierSvc.openForWin(client, {
           data: {
             entity_id: fileEntity,
             client_id: clientId,
@@ -245,10 +291,17 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
             // requested open the file with them, so nothing is typed twice.
             ...(hasDetails(request.file_details) ? { details: request.file_details } : {}),
           },
+          // E2E-46: the boxes the client asked for are the boxes on the file.
+          containers: request.containers,
           actor,
         }));
       if (opened.ok) {
-        created = opened.out;
+        created = opened.out.dossier;
+        fileLeft = opened.out.left;
+        if (fileLeft.dropped.length) {
+          logger.warn({ quoteRequestId: id, dossierId: created.dossier_id, fields: fileLeft.dropped.map((f) => f.key) },
+            "[quote-request] file details the service's form no longer takes were left off the file");
+        }
         request = await repo.update(client, id, { dossier_id: created.dossier_id });
         // E2E-36: the departure and arrival read the places they link to.
         // A failure keeps the file as opened, under its own savepoint.
@@ -272,21 +325,40 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
     await step(client, "win_settle_costing_request", () =>
       costingRequests().settleForRequest(client, { quoteRequestId: id, actor }));
 
-    // 4. Said and recorded.
-    await emitEvent(client, {
-      eventTypeKey: events.WON, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
-      payload: {
-        via, quotation_id: quotationId, lead_id: request.lead_id, client_id: clientId,
-        dossier_id: request.dossier_id || null, first_win: firstWin,
-        client_pending: clientError ? clientError.code : null, file_pending: dossierError ? dossierError.code : null,
-      },
-    });
-    await audit(client, {
-      actorUserId: actor.user_id || null, action: events.WON, moduleKey: events.MODULE, entityRef: ref(id),
-      before: { stage: before.stage, dossier_id: before.dossier_id },
-      after: { stage: "WON", dossier_id: request.dossier_id || null, client_id: clientId, via, quotation_id: quotationId },
-    });
-    await tellOwner(client, { request, lead, dossier: created, clientError, dossierError, stillRequired: draft ? draft.stillRequired : [] });
+    // 4. Recorded and said. A win tried again that still opens no file changed
+    // nothing, so it leaves no second "won" in the trail and repeats no notice.
+    if (firstWin || created) {
+      await emitEvent(client, {
+        eventTypeKey: events.WON, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
+        payload: {
+          via, quotation_id: quotationId, lead_id: request.lead_id, client_id: clientId,
+          dossier_id: request.dossier_id || null, first_win: firstWin,
+          client_pending: clientError ? clientError.code : null, file_pending: dossierError ? dossierError.code : null,
+        },
+      });
+      await audit(client, {
+        actorUserId: actor.user_id || null, action: events.WON, moduleKey: events.MODULE, entityRef: ref(id),
+        before: { stage: before.stage, dossier_id: before.dossier_id },
+        after: {
+          stage: "WON", dossier_id: request.dossier_id || null, client_id: clientId, via, quotation_id: quotationId,
+          ...(fileLeft ? { left_for_operations: fileLeft } : {}),
+        },
+      });
+      // Finance first, so the owner reads who was really asked.
+      const ownerId = request.owner_user_id || (lead && lead.owner_user_id)
+        || (await quietly(client, "win_find_owner", "nobody could be found to tell", () => require("../lead/lead.repo").firstCeo(client)));
+      const asked = draft
+        ? await quietly(client, "win_ask_finance", "Finance was not asked to complete the client", () =>
+          require("../../master/party-lifecycle.service").remindToCompleteDraft(client, {
+            ...draft, fileRef: created ? created.ref || null : null, fallbackUserIds: [ownerId],
+          }), NOBODY)
+        : NOBODY;
+      await quietly(client, "win_tell_owner", "the owner was not told", () =>
+        tellOwner(client, {
+          userId: ownerId, request, lead, dossier: created, clientError, dossierError,
+          draftNote: draftSentence(draft ? draft.stillRequired : [], asked || NOBODY),
+        }));
+    }
     return {
       request,
       dossier_id: request.dossier_id || null,
@@ -294,18 +366,13 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
       client_pending: clientError ? { code: clientError.code, message: clientError.message } : null,
       client_still_required: draft ? draft.stillRequired : [],
       file_pending: dossierError ? { code: dossierError.code, message: dossierError.message } : null,
+      // What Operations still have to do on the file: places to pin, fields to
+      // complete, and anything the form no longer takes.
+      file_left: fileLeft,
+      dossier_ref: created ? created.ref || null : null,
       already: false,
     };
   });
-
-  // Finance, told after the commit: a reminder never rolls a win back.
-  if (draft) {
-    await require("../../master/party-lifecycle.service").remindToCompleteDraft(client, {
-      ...draft,
-      fileRef: created ? created.ref || null : null,
-      fallbackUserId: result.request && result.request.owner_user_id ? result.request.owner_user_id : null,
-    });
-  }
 
   // The file's milestones and places, only once the file and its link have
   // committed: these own their transactions and may wait on a geocoder.
@@ -319,4 +386,24 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
   return result;
 }
 
-module.exports = { win, routeOf, fileTitle, fileIncoterm, alignPlaces };
+/**
+ * Open File, on a request already WON that has none (E2E-42): the win again, for
+ * the step that was refused. The person has settled what stopped it (the client
+ * off its block, or `entityId` when the tenant trades through several companies);
+ * a refusal that still stands is theirs to read, so here it is thrown, not kept
+ * for a notice.
+ */
+async function openFile(client, { id, entityId = null, actor = {} }) {
+  const request = await repo.get(client, id);
+  if (!request) throw new AppError("NOT_FOUND", "Quote request not found", 404);
+  if (request.stage !== "WON") {
+    throw new AppError("REQUEST_NOT_WON", "Only a won request has an operations file. Mark it won first.", 409, { stage: request.stage });
+  }
+  const out = await win(client, { id, via: "MANUAL", entityId, actor });
+  if (out.file_pending) {
+    throw new AppError(out.file_pending.code, out.file_pending.message, out.file_pending.code === "COMPLIANCE_BLOCKED" ? 409 : 422);
+  }
+  return out;
+}
+
+module.exports = { win, openFile, routeOf, fileTitle, fileIncoterm, alignPlaces, draftSentence };

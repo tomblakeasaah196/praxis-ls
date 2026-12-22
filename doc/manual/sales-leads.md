@@ -172,21 +172,28 @@ Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 2. Press **Log Activity**: what happened (a call, a visit, a note) and the next step with its date.
 3. Save. The next step goes to your **Today** in My Workspace.
 
+### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
+
+A client who accepts a quotation online wins the request. So does **Mark Won** on the request, for those
+who may approve. Either way, at once:
+
+- The company becomes a client. If its record still lacks fields your company requires, such as the
+  NIU, RCCM or phone, it is saved as a **Draft**, and Finance gets a notification naming what is missing
+  before the first invoice. The request's owner reads who was asked.
+- Its operations file opens with what the request says: route, cargo, weight, packages, containers. An
+  address the client typed is kept as they wrote it. Operations are told what is left to fill in, and
+  which address to pin on the map.
+- The costing goes onto that file, so nobody prices it twice. So does anything the client said when
+  accepting: when the cargo is ready, who to call at pickup and at delivery.
+
+If a won request has no operations file yet, the request says so. Press **Open File** on it.
+
 ### Make a Client {#sales-lead-client needs="MOD-20 edit, MOD-03 create"}
 
 When a prospect's request is won, the main button says **Make Client**.
 
 1. Press **Make Client**.
 2. Fill in the client fields Master Data needs, then save. The company becomes a **Client**.
-
-When a request is won, the costing Operations priced for it goes onto the new operations file, so
-nobody prices it twice.
-
-When a client accepts a quotation online, the company becomes a client and its operations file opens at
-once, even if its record still lacks fields your company requires, such as the NIU, RCCM or phone. The
-client is then saved as a **Draft**, and Finance gets a notification naming what is still required before
-the first invoice. Anything the client said when accepting (when the cargo is ready, who to call at pickup
-and at delivery) is already on the operations file.
 
 ### Archive or Reopen {#sales-lead-archive needs="MOD-20 approve"}
 

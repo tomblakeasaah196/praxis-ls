@@ -613,7 +613,7 @@ async function notifyMany(client, userIds, {
   eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null,
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, force = false, ctx = {},
-  silentFor = [], emailOnceEvery = null,
+  silentFor = [], emailOnceEvery = null, confirmCommitted = false,
 } = {}) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   if (ids.length === 0 || !title) return 0;
@@ -681,6 +681,9 @@ async function notifyMany(client, userIds, {
     title, body, category: cat, isSecurity, priority, linkUrl,
     url: pushUrl, tag: pushTag, renotify, requireInteraction, urgency,
     data: pushData, actions, emailFallback, eventTypeKey, entityRef,
+    // `confirmCommitted`, as in `notify`: one of the rows is enough, because
+    // they are written by one INSERT and appear together or not at all.
+    confirmNotificationId: confirmCommitted && inserted.length ? inserted[0].notification_id : null,
   };
 
   // Live first: the people with the app open should learn about this before the

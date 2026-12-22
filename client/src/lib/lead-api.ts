@@ -225,10 +225,36 @@ export const makeClient = (id: string, body: Record<string, unknown>) => post(`$
 
 /* ── requests: the deal ─────────────────────────────────────────────────── */
 
+/** One request as its panel reads it: its own columns, and WHOSE it is (E2E-45). */
+export type RequestRow = Record<string, unknown> & {
+  quote_request_id: string;
+  stage?: string;
+  public_ref?: string | null;
+  lead_id?: string | null;
+  lead_merged_into?: string | null;
+  lead_company_name?: string | null;
+  lead_client_id?: string | null;
+  client_id?: string | null;
+  client_name?: string | null;
+  requester_company?: string | null;
+  dossier_id?: string | null;
+};
+
+/** What a win did, and what it could not do yet (quote_request.win.js). */
+export type WinResult = {
+  dossier_id: string | null;
+  dossier_ref?: string | null;
+  client_id?: string | null;
+  file_pending?: { code: string; message: string } | null;
+  client_pending?: { code: string; message: string } | null;
+};
+
 const rq = (id: string) => `/quote-requests/${encodeURIComponent(id)}`;
-export const fetchRequest = (id: string) => tenant<Record<string, unknown>>(rq(id));
+export const fetchRequest = (id: string) => tenant<RequestRow>(rq(id));
 export const moveStage = (id: string, body: Record<string, unknown>) => post(`${rq(id)}/stage`, body);
-export const markWon = (id: string, body: Record<string, unknown> = {}) => post(`${rq(id)}/mark-won`, body);
+export const markWon = (id: string, body: Record<string, unknown> = {}) => post<WinResult>(`${rq(id)}/mark-won`, body);
+/** The operations file of a request already won that has none (E2E-42). */
+export const openRequestFile = (id: string, body: { entity_id?: string } = {}) => post<WinResult>(`${rq(id)}/open-file`, body);
 
 /** The board's cards: one column's requests, newest first. */
 export async function boardColumn(stage: string, q = "") {

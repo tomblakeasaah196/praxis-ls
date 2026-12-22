@@ -37,7 +37,24 @@ const NOTIFIABLE = {
   "period.closed": { action: "view", title: "Accounting period closed" },
 
   // ── Operations & logistics ──
-  "dossier.created": { action: "view", title: "New operations file opened" },
+  // A file a WON request opened says what is left on it (E2E-42): the client's
+  // own words for an address stay as typed, and Operations pin them.
+  "dossier.created": {
+    action: "view", title: "New operations file opened",
+    compose: ({ resolved, payload }) => {
+      const pin = labelled(payload.to_pin, (f) => `${f.label_en} (${f.value})`);
+      const fill = labelled(payload.to_fill, (f) => f.label_en);
+      if (!payload.from_request || !resolved || (!pin && !fill)) return null;
+      return {
+        title: `File to complete: ${recordLabel.describe(resolved)}`,
+        body: [
+          "Opened from a won request.",
+          pin ? `Pin on the map: ${pin}.` : null,
+          fill ? `Still to fill in: ${fill}.` : null,
+        ].filter(Boolean).join(" "),
+      };
+    },
+  },
   "delivery_note.created": { action: "view", title: "Delivery note created" },
   "transit_order.created": { action: "view", title: "Transit order created" },
 
@@ -194,6 +211,13 @@ const NOTIFIABLE = {
   // ── Assets ──
   "asset.disposed": { action: "view", title: "Asset disposed" },
 };
+
+/** Up to four things by name, the rest counted; null when there is nothing. */
+function labelled(items, one) {
+  if (!Array.isArray(items) || !items.length) return null;
+  const named = items.slice(0, 4).map(one).join(", ");
+  return items.length > 4 ? `${named} and ${items.length - 4} more` : named;
+}
 
 // The old "type + short id" line, kept for a record that cannot be labelled.
 const shortEntity = recordLabel.fallbackRef;

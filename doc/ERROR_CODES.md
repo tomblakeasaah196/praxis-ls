@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1016)
+## All codes (1018)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -229,7 +229,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COMMS_LIVE_ONLY` | — | 2× | — |
 | `COMPANY_REQUIRED` | 422 | 2× | — |
 | `COMPANY_SIGNS_FIRST` | — | 1× | — |
-| `COMPLIANCE_BLOCKED` | 409 | 4× | — |
+| `COMPLIANCE_BLOCKED` | 409 | 3× | — |
 | `CONFIRM_RETURN_FIRST` | 422 | 1× | — |
 | `CONFLICT` | 409 | 3× | — |
 | `CONTAINERS_DISABLED` | 422 | 1× | — |
@@ -543,7 +543,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 997× | — |
+| `NOT_FOUND` | 404, 422 | 998× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -803,6 +803,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTE_ANSWERS_INVALID` | 422 | 1× | — |
 | `QUOTE_REQUEST_NOT_FOUND` | 422 | 1× | — |
 | `QUOTE_REQUEST_OTHER_CLIENT` | 422 | 1× | — |
+| `QUOTE_REQUEST_OTHER_COMPANY` | — | 1× | — |
 | `RATE_IN_FORCE` | 422 | 1× | — |
 | `RATE_LIMITED` | 429 | 1× | — |
 | `RATE_NOT_EDITABLE` | 422 | 1× | — |
@@ -841,6 +842,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RELATED_IS_SELF` | 422 | 1× | — |
 | `REPORTING_CYCLE` | 422 | 2× | — |
 | `REQUEST_CLOSED` | 409 | 5× | — |
+| `REQUEST_NOT_WON` | 409 | 1× | — |
 | `REQUEST_SETTLED` | 409 | 3× | — |
 | `REQUIRED_FIELDS_MISSING` | — | 1× | — |
 | `RERUN_LIMIT` | 409 | 1× | — |

@@ -171,20 +171,26 @@ async function foldDetails(client, { data, existing = null, enforceRequired }) {
     // an absent detail value.
     write = { ...patch, ...rest };
   }
+  return withoutServerOwnedMarks(client, write, serviceTypeId);
+}
 
-  // MARKS & NUMBERS IS SERVER-OWNED ON A CONTAINERISED FILE. It mirrors the
-  // boxes (regenerated on every container write), so no form or API caller may
-  // set it — or its manual flag — by hand. Dropping both keys here, at the one
-  // choke point every create/update/promote passes through, is what makes that
-  // a guarantee rather than a hidden UI state: the derived value stands, and a
-  // file cannot silently drift from the equipment it is carrying. Non-equipment
-  // service types (break-bulk, whose marks are the shipper's own) keep the
-  // manual override untouched. Files already overridden are left as they are —
-  // this drops incoming writes, it does not clear a flag already set.
-  // Only consult the service type when there is actually a marks value to drop.
-  // Most writes carry none, and querying on every one would both waste a round
-  // trip and reach for a `client.query` that some callers (the re-plan path,
-  // whose stub client has no query method) never provide.
+/**
+ * MARKS & NUMBERS IS SERVER-OWNED ON A CONTAINERISED FILE. It mirrors the
+ * boxes (regenerated on every container write), so no form or API caller may
+ * set it — or its manual flag — by hand. Dropping both keys here, at the one
+ * choke point every create/update/promote passes through, is what makes that
+ * a guarantee rather than a hidden UI state: the derived value stands, and a
+ * file cannot silently drift from the equipment it is carrying. Non-equipment
+ * service types (break-bulk, whose marks are the shipper's own) keep the
+ * manual override untouched. Files already overridden are left as they are —
+ * this drops incoming writes, it does not clear a flag already set.
+ *
+ * Only consults the service type when there is actually a marks value to drop.
+ * Most writes carry none, and querying on every one would both waste a round
+ * trip and reach for a `client.query` that some callers (the re-plan path,
+ * whose stub client has no query method) never provide.
+ */
+async function withoutServerOwnedMarks(client, write, serviceTypeId) {
   const marksInWrite =
     Object.prototype.hasOwnProperty.call(write, "marks_numbers") ||
     Object.prototype.hasOwnProperty.call(write, "marks_numbers_is_manual");
@@ -227,10 +233,7 @@ async function capturesContainers(client, serviceTypeId) {
  * where the service type's `is_required` fields are demanded.
  */
 async function createDraft(client, { data, actor = {} }) {
-  if (data.client_id) {
-    const gate = await compliance.assertAllowed(client, { kind: "client", partyId: data.client_id, action: "dossier_create" });
-    if (!gate.allowed) throw new AppError("COMPLIANCE_BLOCKED", gate.reason || "This client is hard-blocked.", 409, { blockingFlags: gate.blockingFlags });
-  }
+  if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
   const write = await foldDetails(client, { data, enforceRequired: false });
   await client.query("BEGIN");
   try {
@@ -331,11 +334,53 @@ async function insertForCreate(client, { data, actor = {} }) {
   // This is deliberately boundary-free: callers such as opportunity.win own a
   // larger transaction that must commit the dossier link and the opportunity
   // transition together. It also performs no post-commit initialization.
-  if (data.client_id) {
-    const gate = await compliance.assertAllowed(client, { kind: "client", partyId: data.client_id, action: "dossier_create" });
-    if (!gate.allowed) throw new AppError("COMPLIANCE_BLOCKED", gate.reason || "This client is hard-blocked.", 409, { blockingFlags: gate.blockingFlags });
-  }
+  if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
   const write = await foldDetails(client, { data, enforceRequired: true });
+  return insertOpened(client, { write, actor });
+}
+
+/**
+ * Open the file a WON request is owed (E2E-42). The deal is won and nobody is at
+ * a form, so nothing the client typed, and nothing nobody has asked them yet,
+ * stops the file: a street address stays as typed, and what is left for
+ * Operations comes back as `left` (`{ to_pin, to_fill, dropped }`), in the
+ * file's own notice and in the win's answer. Only two things still refuse, both
+ * a person's to settle: a client on hard block, and no corporate entity to
+ * number the file under.
+ *
+ * `containers` are the request's own lines (`[{ container_type_ref_id, qty }]`,
+ * 15610): the boxes the client asked for are the boxes on the file (E2E-46).
+ *
+ * Boundary-free like `insertForCreate`: the win owns the transaction.
+ */
+async function openForWin(client, { data, containers = [], actor = {} }) {
+  if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
+  const { details: values, ...direct } = data;
+  const known = await details.openWithWhatIsKnown(client, { serviceTypeId: direct.service_type_id || null, values, direct });
+  const write = await withoutServerOwnedMarks(client, known.write, direct.service_type_id || null);
+  const { left } = known;
+  // On a containerised file the marks are written from the boxes, never by hand.
+  if (left.to_fill.some((f) => f.key === "marks_numbers") && (await capturesContainers(client, direct.service_type_id || null))) {
+    left.to_fill = left.to_fill.filter((f) => f.key !== "marks_numbers");
+  }
+  const dossier = await insertOpened(client, {
+    write, actor,
+    payload: { from_request: true, to_pin: left.to_pin, to_fill: left.to_fill },
+  });
+  const boxes = await require("../dossier_container/dossier_container.service").addAtOpening(client, {
+    dossierId: dossier.dossier_id, lines: containers, actor,
+  });
+  return { dossier, left, containers: boxes };
+}
+
+/** A client on hard block gets no file, whoever opens it. */
+async function assertClientMayHaveFile(client, clientId) {
+  const gate = await compliance.assertAllowed(client, { kind: "client", partyId: clientId, action: "dossier_create" });
+  if (!gate.allowed) throw new AppError("COMPLIANCE_BLOCKED", gate.reason || "This client is hard-blocked.", 409, { blockingFlags: gate.blockingFlags });
+}
+
+/** Number and insert an OPEN file, and say so. `write` has been through the form. */
+async function insertOpened(client, { write, actor = {}, payload = undefined }) {
   if (!write.entity_id) throw new AppError("REF_REQUIRED", "entity_id is required to allocate a file reference", 422);
 
   const fields = { ...write };
@@ -346,7 +391,10 @@ async function insertForCreate(client, { data, actor = {} }) {
     write: (ref) => repo.insert(client, { ...fields, ref, status: "OPEN" }),
   });
   const row = alloc.row;
-  await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "dossier:" + row.dossier_id, actorUserId: actor.user_id || null });
+  await emitEvent(client, {
+    eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: "dossier:" + row.dossier_id, actorUserId: actor.user_id || null,
+    ...(payload ? { payload } : {}),
+  });
   await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: "dossier:" + row.dossier_id, after: row });
   return row;
 }
@@ -680,7 +728,7 @@ module.exports = {
   createDraft, promote, sweepDrafts,
   // Boundary-free insertion for a wider business transaction, followed by an
   // explicit post-commit initializer.
-  insertForCreate, initializeCreated,
+  insertForCreate, openForWin, initializeCreated,
   // Exported for the marks-lock test — the one guarantee that marks & numbers
   // cannot be set by hand on a containerised file.
   foldDetails, capturesContainers,

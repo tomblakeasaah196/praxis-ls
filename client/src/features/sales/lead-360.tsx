@@ -28,7 +28,7 @@
  * visibility a value arrives null and reads as nothing, never 0.
  */
 import * as React from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { pageShell } from "@/lib/layout";
@@ -72,6 +72,8 @@ import {
   ScheduleMeetingDialog,
 } from "./lead-dialogs";
 import { RequestSheet } from "./request-sheet";
+import type { RequestCompany } from "./request-company";
+import { requestHref } from "./old-links";
 import { MeetingDialog } from "./meeting-dialog";
 import { QuoteRequestForm } from "./quote-request-forms";
 import { useStartQuotation } from "./new-quotation";
@@ -524,11 +526,14 @@ export function LeadRecordView({
   leadId,
   placeholder,
   onChanged,
+  onOtherCompany,
   titleAs: Title = "h2",
 }: {
   leadId: string;
   placeholder?: { title: string };
   onChanged?: () => void;
+  /** `?request=` names another company's request: open that company instead (E2E-45). */
+  onOtherCompany?: (company: RequestCompany) => void;
   /** `h1` on its own page, where the company's name is the page's title. */
   titleAs?: "h1" | "h2";
 }) {
@@ -804,7 +809,14 @@ export function LeadRecordView({
           if (id) openRequest(id);
         }}
       />
-      <RequestSheet requestId={requestId} lead={l} quotations={d.quotations} onClose={() => openRequest(null)} onChanged={reload} />
+      <RequestSheet
+        requestId={requestId}
+        leadId={l.lead_id}
+        quotations={d.quotations}
+        onClose={() => openRequest(null)}
+        onChanged={reload}
+        onOtherCompany={onOtherCompany}
+      />
       <MeetingDialog meetingId={meetingId} onClose={() => setMeetingId(null)} onChanged={reload} />
       <RequestCostingDialog
         open={dialog === "costing"}
@@ -825,6 +837,8 @@ export function LeadRecordView({
 /** `/sales/leads/:leadId`: the same record on its own page, for a pasted link. */
 export function LeadRecordPage() {
   const { leadId = "" } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   return (
     <section className={`${pageShell.wide} space-y-4`}>
       <div className="micro">
@@ -833,7 +847,12 @@ export function LeadRecordPage() {
         </Link>
       </div>
       {/* No PageHeader: the company's own name is this page's h1. */}
-      <LeadRecordView leadId={leadId} titleAs="h1" />
+      <LeadRecordView
+        key={leadId}
+        leadId={leadId}
+        titleAs="h1"
+        onOtherCompany={(c) => navigate(requestHref(c.lead_id, params.get("request") || "", params), { replace: true })}
+      />
     </section>
   );
 }
