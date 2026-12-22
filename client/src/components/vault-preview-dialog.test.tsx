@@ -5,6 +5,7 @@
  * goes into a frame with an EMPTY sandbox (no scripts, no same-origin), and a
  * file with nothing to show says why in one sentence pointing at Download.
  */
+import { Blob as NodeBlob } from "node:buffer";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { VaultPreviewBody } from "./vault-preview-dialog";
@@ -32,6 +33,15 @@ describe("VaultPreviewBody", () => {
     expect(await findSheet({ name: "Contract, Page 1 of 1" })).toBeTruthy();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/tenant/documents/doc-1/preview");
     expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  // A fetched file is not always the page's own kind of Blob: Node 20, which CI
+  // runs, answers with its own, and FileReader refuses it.
+  it("draws a fetched file whatever kind of blob it comes as", async () => {
+    const fetched = new NodeBlob(["%PDF-1.7"], { type: "application/pdf" }) as unknown as Blob;
+    fetchMock.mockResolvedValue(Object.assign(answer("pdf", "", "application/pdf"), { blob: async () => fetched }));
+    render(<VaultPreviewBody docId="doc-1" title="Contract" />);
+    expect(await findSheet({ name: "Contract, Page 1 of 1" })).toBeTruthy();
   });
 
   it("puts the light preview in a frame with an empty sandbox, and says the layout is approximate", async () => {

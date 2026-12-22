@@ -383,8 +383,9 @@ async function marksOf(page: PdfPage, v: PdfViewport, prefix: string): Promise<M
   });
 }
 
-/** FileReader rather than `blob.arrayBuffer()`: jsdom and a few older WebViews lack the promise API. */
+/** The file's bytes. FileReader where there is no `arrayBuffer()`: jsdom's own blobs, and a few older WebViews. */
 function readBlob(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as ArrayBuffer);
