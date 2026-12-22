@@ -32,7 +32,7 @@ nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Ro
 
 Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un
 registre voit la liste et chaque page, sans **New Service Type** (« Nouveau type de service »), **New Item**
-(« Nouvelle ligne »), **Edit** (« Modifier ») ni **Import** (« Importation »), et une cellule de tarif
+(« Nouvelle ligne »), **Edit** (« Modifier ») ni **Import** (« Importer »), et une cellule de tarif
 affiche son montant sans rien ouvrir.
 
 La chaîne de jalons d'un type de service appartient à Operations : publier une nouvelle version relève du
@@ -257,7 +257,7 @@ commande, de demande de fonds et de facture en provient.
 | La liste | Toutes les lignes, par code, avec leur sens. Au-delà d'une page de lignes, la pagination se trouve en bas |
 | **New Item** (« Nouvelle ligne ») | Ouvre le formulaire pour ajouter une ligne ([Ajouter une ligne au dictionnaire](#mds-dict-new)) |
 | La roue dentée | Ouvre **Dictionary Settings** (« Paramètres du dictionnaire ») ([Paramètres du dictionnaire](#mds-dict-settings)) |
-| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importation ») ([Importer des lignes du dictionnaire](#mds-dict-import)) |
+| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importer ») ([Importer des lignes du dictionnaire](#mds-dict-import)) |
 
 Le code d'une ligne indique son sens : `#R` pour un produit, `#E` pour une dépense, `#D` pour un débours
 (payé pour le client et refacturé à l'identique) et `#A` pour un actif, par exemple un dépôt qui vous est
@@ -384,7 +384,7 @@ une devise sans taux de change à sa date est exclu des totaux et compté à par
 
 ### Importer des lignes du dictionnaire {#mds-dict-import needs="MOD-05 create"}
 
-1. Appuyez sur le ⋮ à côté de la roue dentée, puis sur **Import** (« Importation »).
+1. Appuyez sur le ⋮ à côté de la roue dentée, puis sur **Import** (« Importer »).
 2. Appuyez sur **1 · Download Template** (« 1 · Télécharger le modèle ») et remplissez-le, une ligne par
    rangée.
 3. Appuyez sur **2 · Upload Filled Sheet** (« 2 · Importer la feuille remplie ») et choisissez le fichier.
@@ -427,7 +427,7 @@ le tarif le plus récent en vigueur à la date de la fiche, et à défaut le tar
 | Une cellule | Le tarif en vigueur, ou **Set** (« Définir ») quand il n'y en a pas. Un tarif prévu pour plus tard s'affiche en dessous, par exemple *From 01 Jan 2027: 1,720,000* |
 | **Apply One Rate to All** (« Appliquer un tarif à tous ») | Définit un même tarif pour plusieurs transporteurs à la fois ([Appliquer un tarif à plusieurs transporteurs](#mds-rate-apply)) |
 | La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Les transporteurs et les autorités que listent les grilles ([Les transporteurs et les autorités](#mds-carriers)) |
-| Le ⋮ | Contient **Import** (« Importation ») ([Importer des taux de frais](#mds-rate-import)) |
+| Le ⋮ | Contient **Import** (« Importer ») ([Importer des taux de frais](#mds-rate-import)) |
 
 Une ligne marquée **Varies by Container Type** (« Varie selon le type de conteneur ») a une colonne par type
 de conteneur, après **Any Type** (« Tout type »). Seuls les transporteurs actifs sont listés.
@@ -515,7 +515,7 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 
 ### Importer des taux de frais {#mds-rate-import needs="MOD-10 create"}
 
-1. Appuyez sur le ⋮, puis sur **Import** (« Importation »).
+1. Appuyez sur le ⋮, puis sur **Import** (« Importer »).
 2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
    avec le code de la ligne, le transporteur, le type de conteneur, le tarif, sa devise et sa date
    **Effective from** au format `dd/mm/yyyy`.

@@ -5,7 +5,7 @@
  * worksite geofences. Uses the locked kit.
  */
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -27,6 +27,7 @@ import { dateFmt, dateTimeFmt, distanceFmt, num, timeFmt, todayISO } from "@/lib
 import { ZoneNote } from "./attendance-zone-note";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AttendanceCharges } from "./attendance-charges";
+import { AttendanceClockRules } from "./attendance-clock-rules";
 import { ReopenShiftModal } from "./attendance-day-dialogs";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
@@ -132,7 +133,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     },
     {
       key: "in",
-      label: tr("Clock In"),
+      label: trc("Clock In", "column"),
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num">{dateTimeFmt(r.clock_in_at, r.timezone)}</span>
@@ -237,7 +238,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "in",
-      label: tr("Clock In"),
+      label: trc("Clock In", "column"),
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num" title={r.expected_start ? `${tr("Expected at")} ${r.expected_start}` : undefined}>
@@ -256,7 +257,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "out",
-      label: tr("Clock Out"),
+      label: trc("Clock Out", "column"),
       render: (r) =>
         r.clock_out_at ? (
           <span className="flex flex-wrap items-center gap-1">
@@ -1135,6 +1136,9 @@ export function AttendancePage() {
           <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
             <AttendanceLog date={date} />
             <AbsencePanel date={date} />
+          </div>
+          <div className="mt-8">
+            <AttendanceClockRules />
           </div>
           <div className="mt-8">
             <Worksites />

@@ -19,7 +19,7 @@
  * the person sees it was considered rather than lost.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import type { ContractClauseState, ContractFieldDef } from "@/lib/hr-api";
 import { Button } from "@/components/ui/button";
@@ -237,7 +237,7 @@ export function ClauseList({
                 {c.title || tr("Untitled Clause")}
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
-                {c.statutory && <Pill tone="blue">{tr("Statutory")}</Pill>}
+                {c.statutory && <Pill tone="blue">{trc("Statutory", "clause")}</Pill>}
                 {c.custom ? (
                   <Pill tone="orange">{tr("Custom")}</Pill>
                 ) : (

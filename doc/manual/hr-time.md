@@ -43,6 +43,7 @@ Attendance opens on **Today**: who has clocked in, who has not, and what waits f
 | **Held for Approval** | Clock-ins that wait for a yes or a no. The table is there only when one is waiting |
 | **Clock-ins** | One line for each shift: the times, the place and the device |
 | **Not In Yet** | People expected today who have not clocked in. On a day that is over, it reads **Absent** |
+| **Clock-In Rules** | What a clock-in away from every worksite does, and one from a new device |
 | **Worksites** | The places where a clock-in counts as on site |
 | **Registered Devices** | The phones and computers people clock in from |
 
@@ -83,8 +84,8 @@ Reminders](#ws-my-hr-clock-reminders)).
 ### Decide a Held Clock-In {#time-held needs="MOD-14 approve"}
 
 A clock-in from a blocked device is always held. So is one whose time cannot be right, for example sent
-by a phone more than a day later. Your company can also have clock-ins held when they are away from a
-worksite, or from a device nobody has approved.
+by a phone more than a day later. Your company can also have clock-ins held when they are away from
+every worksite, or from a device nobody has approved ([Clock-In Rules](#time-clock-rules)).
 
 1. Open [People & HR · Attendance](/hr/attendance).
 2. In **Held for Approval**, read why it is held and where they were.
@@ -105,6 +106,23 @@ For somebody who forgot to clock out, or clocked out by mistake and is still at 
    Shift**. Their clock runs again.
 
 To say that somebody who never clocked in was at work, [change the day](#time-day-change) instead.
+
+### Choose What an Unusual Clock-In Does {#time-clock-rules needs="MOD-14 approve"}
+
+1. In **Clock-In Rules**, open **Clock-In Away From Every Worksite** or **Clock-In From a New Device**.
+   ![What an unusual clock-in does](shot:time-clock-rules)
+2. Choose what happens from now on:
+
+   | Choice | What it does |
+   |---|---|
+   | **Count It** | The clock-in counts like any other |
+   | **Count It and Flag It** | It counts, and the log shows what was unusual |
+   | **Hold It for Approval** | It waits in **Held for Approval**, and counts once a manager approves it |
+
+3. If you chose to hold them, read the question and press **Hold Them**.
+
+A new company counts and flags a clock-in away from every worksite, and counts one from a new device.
+Approve the devices you know before you hold the new ones: otherwise everybody waits on the first morning.
 
 ### Add a Worksite {#time-worksite needs="MOD-14 edit"}
 
@@ -583,6 +601,20 @@ marks:
   2: textbox "dd/mm/yyyy" | Look at another day
   3: button "History" | A week, a month or a year
   4: switch "Charge for Lateness and Absence" | Whether a late day costs anything
+```
+
+```shot time-clock-rules
+open: /hr/attendance
+as: clarisse
+env: live
+device: desktop
+do:
+  - wait: 1500
+  - scroll: combobox "Clock-In Away From Every Worksite"
+crop: viewport
+marks:
+  1: text "Clock-In Away From Every Worksite" | Far from every worksite: count it, flag it or hold it
+  2: text "Clock-In From a New Device" | From a device nobody has approved: count it, flag it or hold it
 ```
 
 ```shot time-shift

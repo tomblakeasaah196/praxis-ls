@@ -1446,6 +1446,29 @@ module.exports = {
     return this.charges(client);
   },
 
+  /** What happens to a clock-in away from every worksite, and to one from a device nobody has approved. */
+  async clockRules(client) {
+    return { away: await geofenceMode(client), device: await devicePolicy(client) };
+  },
+
+  /**
+   * Choose either rule for the whole company: count it, count it and flag it,
+   * or hold it for a manager. Both settings have always been read by the clock
+   * and no screen could write them. Only clock-ins made from now on follow the
+   * new choice; a rule left out keeps its own.
+   */
+  async setClockRules(client, { away, device, actor = {} }) {
+    const before = await this.clockRules(client);
+    const after = { away: away || before.away, device: device || before.device };
+    if (after.away !== before.away) await putSetting(client, { section: "hr", key: "geofence", value: { mode: after.away }, actor });
+    if (after.device !== before.device) await putSetting(client, { section: "hr", key: "device_policy", value: { mode: after.device }, actor });
+    if (after.away === before.away && after.device === before.device) return before;
+    const entityRef = "setting:hr.clock_rules";
+    await emitEvent(client, { eventTypeKey: events.CLOCK_RULES_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null, payload: after });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CLOCK_RULES_CHANGED, moduleKey: events.MODULE, entityRef, before, after });
+    return this.clockRules(client);
+  },
+
   async reviewQueue(client) {
     const rows = await repo.reviewQueue(client);
     const timezone = (await attendancePolicy(client)).timeZone;

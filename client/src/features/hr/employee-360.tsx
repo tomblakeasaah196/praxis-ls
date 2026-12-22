@@ -11,7 +11,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { SectionTabs } from "@/components/ui/section-tabs";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useUrlTab, useFieldHighlight, useDeepLinkEdit } from "@/lib/use-url-tab";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
@@ -728,7 +728,7 @@ function PayPanel({
       body: tr(
         "It stops counting toward the gross from now on. Past payslips are unaffected.",
       ),
-      confirmLabel: tr("Remove Allowance"),
+      confirmLabel: trc("Remove Allowance", "pay"),
       destructive: true,
     });
     if (!ok) return;
@@ -862,7 +862,7 @@ function PayPanel({
                 disabled={!label.trim() || !amount || busy}
                 onClick={add}
               >
-                {tr("Add Allowance")}
+                {trc("Add Allowance", "pay")}
               </Button>
             </div>
           </div>
@@ -2260,7 +2260,7 @@ export function EmployeeDetail({
             <>
               <Th>{tr("Period")}</Th>
               <Th>{tr("Metric")}</Th>
-              <Th r>{tr("Rating")}</Th>
+              <Th r>{trc("Rating", "score")}</Th>
               <Th r>{tr("Reward")}</Th>
             </>
           }
@@ -2396,7 +2396,7 @@ export function EmployeesPage() {
               )}
               {can("create") && can("edit") && (
                 <Button variant="outline" onClick={() => navigate("/hr/employees/import")}>
-                  {tr("Import")}
+                  {trc("Import", "action")}
                 </Button>
               )}
               {can("create") && <Button onClick={() => setCreating(true)}>{tr("New Employee")}</Button>}

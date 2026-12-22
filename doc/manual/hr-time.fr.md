@@ -37,12 +37,13 @@ La page s'ouvre sur **Today** (« Aujourd'hui ») : qui a pointé, qui n'a pas p
 
 | Élément | Ce qu'il montre |
 |---|---|
-| **Charge for Lateness and Absence** (« Facturer les retards et absences ») | Si une journée de retard ou d'absence coûte quelque chose ([Retenir les retards et les absences](#time-charge)) |
+| **Charge for Lateness and Absence** (« Retenir les retards et les absences ») | Si une journée de retard ou d'absence coûte quelque chose ([Retenir les retards et les absences](#time-charge)) |
 | **Today**, **History** (« Historique »), **Map** (« Carte ») | Les trois vues : une journée, une période, et les endroits où l'on a pointé |
 | **Day** (« Jour ») | La journée affichée. Choisissez-en une autre pour revenir en arrière |
 | **Held for Approval** (« En attente d'approbation ») | Les pointages qui attendent un oui ou un non. Le tableau n'est là que s'il y en a un |
 | **Clock-ins** (« Pointages ») | Une ligne par service : les heures, le lieu et l'appareil |
 | **Not In Yet** (« Pas encore arrivés ») | Les personnes attendues aujourd'hui qui n'ont pas pointé. Pour une journée terminée, on lit **Absent** |
+| **Clock-In Rules** (« Règles de pointage ») | Ce que devient un pointage fait loin de tous les sites, ou depuis un nouvel appareil |
 | **Worksites** (« Sites de travail ») | Les endroits où un pointage compte comme fait sur site |
 | **Registered Devices** (« Appareils enregistrés ») | Les téléphones et les ordinateurs depuis lesquels on pointe |
 
@@ -85,7 +86,8 @@ pointage](#ws-my-hr-clock-reminders)).
 
 Un pointage fait depuis un appareil bloqué est toujours mis en attente. Celui dont l'heure ne peut pas être
 juste aussi, par exemple quand un téléphone l'envoie plus d'un jour après. Votre entreprise peut aussi faire
-mettre en attente les pointages faits loin d'un site, ou depuis un appareil que personne n'a approuvé.
+mettre en attente les pointages faits loin de tous les sites, ou depuis un appareil que personne n'a
+approuvé ([Règles de pointage](#time-clock-rules)).
 
 1. Ouvrez [People & HR · Attendance](/hr/attendance).
 2. Dans **Held for Approval**, lisez pourquoi il attend et où était la personne.
@@ -109,6 +111,26 @@ Pour quelqu'un qui a oublié de pointer son départ, ou qui l'a pointé par erre
 
 Pour dire que quelqu'un qui n'a jamais pointé était bien au travail, [modifiez la
 journée](#time-day-change).
+
+### Choisir ce que devient un pointage inhabituel {#time-clock-rules needs="MOD-14 approve"}
+
+1. Dans **Clock-In Rules** (« Règles de pointage »), ouvrez **Clock-In Away From Every Worksite** (« Pointage
+   loin de tous les sites ») ou **Clock-In From a New Device** (« Pointage depuis un nouvel appareil »).
+   ![Ce que devient un pointage inhabituel](shot:time-clock-rules)
+2. Choisissez ce qui se passe désormais :
+
+   | Choix | Ce qu'il fait |
+   |---|---|
+   | **Count It** (« Le compter ») | Le pointage compte comme les autres |
+   | **Count It and Flag It** (« Le compter et le signaler ») | Il compte, et le registre montre ce qui était inhabituel |
+   | **Hold It for Approval** (« Le mettre en attente ») | Il attend dans **Held for Approval**, et compte dès qu'un responsable l'approuve |
+
+3. Si vous avez choisi de les mettre en attente, lisez la question et appuyez sur **Hold Them** (« Les mettre
+   en attente »).
+
+Une nouvelle entreprise compte et signale un pointage fait loin de tous les sites, et compte celui d'un nouvel
+appareil. Approuvez les appareils que vous connaissez avant de mettre les nouveaux en attente : sinon, tout
+le monde attend le premier matin.
 
 ### Ajouter un site {#time-worksite needs="MOD-14 edit"}
 
@@ -178,7 +200,7 @@ Chaque nuit, Praxis arrête la journée qui vient de se terminer : une ligne par
 | Les carrés de couleur | Un carré par jour, avec ce qui s'y est passé de pire |
 | **Compare** (« Comparer ») | Toutes les personnes du rapport côte à côte, les plus absentes d'abord |
 | **Download Excel** (« Télécharger en Excel ») | Les mêmes journées dans un classeur |
-| **More Actions** (« Autres actions ») | **Only Charged Days** (« Jours facturés seulement »), pour ne voir que ce qui coûte, et **Run a Day Again** (« Recalculer une journée ») |
+| **More Actions** (« Autres actions ») | **Only Charged Days** (« Jours avec retenue seulement »), pour ne voir que ce qui coûte, et **Run a Day Again** (« Recalculer une journée ») |
 
 ### Ce que peut dire une journée {#time-day-status}
 
@@ -245,9 +267,9 @@ Dans une nouvelle entreprise, c'est désactivé : les journées se lisent en ret
 perd rien.
 
 1. Écrivez ou vérifiez d'abord votre [règlement intérieur](#time-rules), et activez les règles voulues.
-2. Dans [Attendance](/hr/attendance), activez **Charge for Lateness and Absence** (« Facturer les retards et
+2. Dans [Attendance](/hr/attendance), activez **Charge for Lateness and Absence** (« Retenir les retards et les
    absences »). ![Avant de commencer les retenues](shot:time-charge)
-3. Lisez la question, puis appuyez sur **Start Charging** (« Commencer à facturer »).
+3. Lisez la question, puis appuyez sur **Start Charging** (« Commencer les retenues »).
 
 À partir de là, chaque journée de retard ou d'absence est comptée selon les règles activées. Désactiver
 arrête les nouvelles retenues. Ce qui a déjà été retenu le reste, jusqu'à ce que vous l'annuliez.
@@ -618,6 +640,11 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 4: Si une journée de retard coûte quelque chose
 ```
 
+```legend time-clock-rules
+1: Loin de tous les sites : le compter, le signaler ou le mettre en attente
+2: Depuis un appareil que personne n'a approuvé : le compter, le signaler ou le mettre en attente
+```
+
 ```legend time-shift
 1: Le service se termine à l'heure donnée
 ```
@@ -631,7 +658,7 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
 1: La période
 2: Tout le monde côte à côte
 3: Les mêmes journées dans un classeur
-4: Les jours facturés seulement, ou recalculer une journée
+4: Les jours avec retenue seulement, ou recalculer une journée
 ```
 
 ```legend time-day-change

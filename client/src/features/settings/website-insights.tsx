@@ -56,7 +56,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { useList, useRefresh, errMsg } from "@/lib/use-resource";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as api from "@/lib/insights-api";
 import * as site from "@/lib/site-content-api";
 import { WebsiteFrame, WebsiteNav } from "./website-nav";
@@ -328,7 +328,7 @@ export function WebsiteInsightsPage() {
         can("edit") && (
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => setImporting(true)}>
-              {tr("Import")}
+              {trc("Import", "action")}
             </Button>
             <Button onClick={() => setCreating(true)}>{tr("New Article")}</Button>
           </div>

@@ -51,6 +51,7 @@ import { RunView } from "./payroll-run";
 import { PayrollRatesModal } from "./payroll-rates";
 import {
   RUN_STATUS_LABEL,
+  runStatus,
   RUN_STATUS_TONE,
   countryText,
   entityName,
@@ -96,7 +97,7 @@ function EntityCard({
         {last ? (
           <p className="text-sm text-muted-foreground">
             {tv("Last run: {{month}}", { month: periodLabel(last.period_code) })}{" "}
-            <Pill tone={RUN_STATUS_TONE[last.status] || "mute"}>{tr(RUN_STATUS_LABEL[last.status] || last.status)}</Pill>
+            <Pill tone={RUN_STATUS_TONE[last.status] || "mute"}>{runStatus(last.status)}</Pill>
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">{tr("No payroll run yet")}</p>
@@ -251,7 +252,7 @@ function RunHistory() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={RUN_STATUS_TONE[r.status] || "mute"}>{tr(RUN_STATUS_LABEL[r.status] || r.status)}</Pill>,
+      render: (r) => <Pill tone={RUN_STATUS_TONE[r.status] || "mute"}>{runStatus(r.status)}</Pill>,
     },
     { key: "headcount", label: tr("Employees"), className: "num text-right", render: (r) => num(r.headcount || 0) },
     { key: "gross", label: tr("Gross"), className: "num text-right", render: (r) => num(Math.round(Number(r.gross_total || 0))) },
@@ -284,7 +285,7 @@ function RunHistory() {
           <option value="">{tr("All Statuses")}</option>
           {Object.keys(RUN_STATUS_LABEL).map((s) => (
             <option key={s} value={s}>
-              {tr(RUN_STATUS_LABEL[s])}
+              {runStatus(s)}
             </option>
           ))}
         </Select>

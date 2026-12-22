@@ -14,7 +14,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { IndexRow } from "@/components/ui/index-row";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
@@ -173,7 +173,7 @@ export function FinancialDictionaryPage() {
               items={[
                 can("create") && {
                   key: "import",
-                  label: tr("Import"),
+                  label: trc("Import", "action"),
                   onSelect: () => setImporting(true),
                 },
               ]}

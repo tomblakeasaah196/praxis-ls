@@ -12,7 +12,7 @@
 import { useNavigate } from "react-router-dom";
 import type { PageMenuItem } from "@/components/page-actions-menu";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
-import { tr } from "@/lib/i18n";
+import { trc } from "@/lib/i18n";
 
 export function useImportPartiesItem(kind: "client" | "supplier"): PageMenuItem | null {
   const navigate = useNavigate();
@@ -20,5 +20,5 @@ export function useImportPartiesItem(kind: "client" | "supplier"): PageMenuItem 
   const canOpen = useCanOpenRoute();
   const to = kind === "client" ? "/master/clients/import" : "/master/suppliers/import";
   if (!(can("create") && can("edit") && canOpen(to))) return null;
-  return { key: "import", label: tr("Import"), onSelect: () => navigate(to) };
+  return { key: "import", label: trc("Import", "action"), onSelect: () => navigate(to) };
 }

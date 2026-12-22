@@ -537,7 +537,7 @@ do:
   - wait: 1500
   - click: button "Dictionary"
   - wait: 800
-  - scroll: button "Remove #D030 from SEA_FREIGHT_IMPORT"
+  - scroll: button "Remove #D028 from SEA_FREIGHT_IMPORT"
 crop: viewport
 marks:
   1: button "#D028" | Open the line in the dictionary

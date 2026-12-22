@@ -109,7 +109,7 @@ function MapFooter({
       <span className="micro normal-case text-muted-foreground">
         {pins} {tr("pin(s)")}
         {fences ? ` · ${fences} ${tr("worksite(s)")}` : ""}
-        {city ? ` · ${tr("Times in")} ${city} ${tr("time")}` : ""}
+        {city ? ` · ${tv("Times in {{city}} time", { city })}` : ""}
       </span>
       {noGps > 0 && (
         /* Counted, never placed. Inventing a coordinate for a punch that had
@@ -121,7 +121,7 @@ function MapFooter({
       )}
       {!tiles && (
         <span className="micro normal-case text-muted-foreground">
-          {tr("Street map off: add the Geoapify key in the platform console.")}
+          {tr("The street map is not switched on. Ask Praxis to switch it on.")}
         </span>
       )}
     </div>

@@ -29,4 +29,5 @@ module.exports = {
   AUTO_CLOSED: "attendance.auto_closed",
   // HR switched lateness and absence charges on or off.
   CHARGES_CHANGED: "attendance.charges_changed",
+  CLOCK_RULES_CHANGED: "attendance.clock_rules_changed",
 };

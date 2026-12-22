@@ -553,10 +553,10 @@ Si l'IA Praxis n'est pas joignable, vos notes sont classées telles quelles.
 
 | Statut | Ce qu'il signifie |
 |---|---|
-| **Current** (« Actuelle ») | La personne a réussi, et cela compte encore |
-| **Expiring** (« Expirant ») | La fin arrive dans le délai que vous avez fixé. Inscrivez-la à la prochaine séance |
-| **Expired** (« Expiré ») | C'est fini |
-| **Never Held** (« Jamais organisée ») | La règle la concerne, et elle n'a jamais réussi |
+| **Current** (« À jour ») | La personne a réussi, et cela compte encore |
+| **Expiring** (« Expire bientôt ») | La fin arrive dans le délai que vous avez fixé. Inscrivez-la à la prochaine séance |
+| **Expired** (« Expirée ») | C'est fini |
+| **Never Held** (« Jamais passée ») | La règle la concerne, et elle n'a jamais réussi |
 
 #### Messages que vous pouvez voir
 

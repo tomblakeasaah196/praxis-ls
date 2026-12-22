@@ -216,7 +216,7 @@ Page** (« Dépublier la page »). Vos textes sont conservés pour la prochaine 
 |---|---|
 | **About** (« À propos de ») | L'histoire de la page About : **Positioning** (« Positionnement »), **Our Story** (« Notre histoire »), **How We Work**, **The Leader's Message**, **Offices** (« Bureaux »), **Who We Move For**, **Standards and Closing**, **Mission and Vision** (« Mission et vision »), **Timeline** (« Chronologie »), **ESG**, **About Photographs** (« Photographies de la page À propos »), **Group Leadership** (« Direction du groupe ») et **Company Leadership** (« Direction des sociétés ») |
 | **Proof** (« Preuves ») | **Partners and Clients**, et **Certifications and Licences** : les références qu'affichent la page About, la page d'accueil, la page Trust, le pied de page et la fiche SEO and AI. Une certification expirée quitte le site d'elle-même |
-| **Insights** | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importation ») en charge un depuis un fichier |
+| **Insights** | Les articles et les annonces. **New Article** en rédige un ; **Import** (« Importer ») en charge un depuis un fichier |
 | **Documents** | **Trust Documents** : vos politiques et votre politique de confidentialité, chacune avec un brouillon que vous modifiez et une copie publiée que lisent les visiteurs |
 | **Social** | **Footer Links** (« Liens du pied de page ») : un lien par plateforme. Un lien vide n'est pas affiché |
 | **Theme** | **Website Theme** : **Brand Colours** (« Couleurs de la marque »), **Type**, **Shape and First Impression** (« Forme et première impression ») et **Labels** (« Étiquettes »), avec un aperçu clair et un aperçu sombre. Praxis fonce une couleur difficile à lire et indique ce qu'il a changé |

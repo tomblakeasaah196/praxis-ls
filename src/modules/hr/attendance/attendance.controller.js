@@ -158,6 +158,10 @@ module.exports = {
   charges: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.charges(c)) })),
   setCharges: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.setCharges(c, { enabled: req.body.enabled, actor: actor(req) })) })),
+  // What a clock-in away from a worksite, or from an unapproved device, does.
+  clockRules: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.clockRules(c)) })),
+  setClockRules: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.setClockRules(c, { away: req.body.away, device: req.body.device, actor: actor(req) })) })),
   undoClockOut: asyncHandler(async (req, res) =>
     res.json({ data: await clockDb(req, (c) => service.undoClockOut(c, { actor: actor(req) })) })),
   reopen: asyncHandler(async (req, res) =>
