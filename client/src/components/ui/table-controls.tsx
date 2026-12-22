@@ -9,6 +9,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -57,7 +58,7 @@ export function ColumnsMenu<T>({
             <rect x="3" y="4" width="18" height="16" rx="2" />
             <path d="M9 4v16M15 4v16" />
           </svg>
-          Columns
+          {tr("Columns")}
           {/* The count is the whole point of the affordance: a table missing
               four columns must say so, or the next person to use this browser
               profile reports the data as missing. */}
@@ -70,7 +71,7 @@ export function ColumnsMenu<T>({
       }
     >
       <DropdownLabel>
-        <span className="micro">Columns shown</span>
+        <span className="micro">{tr("Columns shown")}</span>
       </DropdownLabel>
       {toggles.map((t) => (
         <DropdownCheckboxItem
@@ -84,7 +85,7 @@ export function ColumnsMenu<T>({
       {hiddenCount > 0 && (
         <>
           <DropdownSeparator />
-          <DropdownItem onSelect={reset}>Show all columns</DropdownItem>
+          <DropdownItem onSelect={reset}>{tr("Show all columns")}</DropdownItem>
         </>
       )}
     </DropdownMenu>
@@ -151,12 +152,12 @@ export function BulkBar({
       )}
     >
       <span className="text-sm font-semibold text-foreground">
-        {count} {count === 1 ? noun : (nounPlural ?? `${noun}s`)} selected
+        {tv("{{n}} {{noun}} selected", { n: count, noun: count === 1 ? noun : (nounPlural ?? `${noun}s`) })}
       </span>
       <div className="flex flex-wrap items-center gap-2">
         {actions}
         <Button variant="ghost" size="sm" onClick={onClear}>
-          Clear
+          {tr("Clear")}
         </Button>
       </div>
     </div>

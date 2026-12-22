@@ -203,7 +203,7 @@ export function errText(e: unknown): string {
   if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
   if (e instanceof ApiError) {
     if (e.status === 403)
-      return e.message || "You don't have permission to do this.";
+      return tr(e.message || "You don't have permission to do this.");
     if (e.status === 422 && e.fields && typeof e.fields === "object") {
       const parts: string[] = [];
       for (const [k, v] of Object.entries(

@@ -31,6 +31,7 @@
  * Prev/Next honestly rather than inventing a page count it cannot know.
  */
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { num } from "@/lib/format";
 
@@ -67,20 +68,16 @@ export function Pagination({
 
   return (
     <nav
-      aria-label="Pagination"
+      aria-label={tr("Pages")}
       className={cn("mt-4 flex items-center justify-between gap-4", className)}
     >
       {/* aria-live so the range is announced after a page change — otherwise a
           screen-reader user hears only that the button was pressed. */}
       <p aria-live="polite" className="text-label text-muted-foreground">
         {total === undefined ? (
-          <>
-            Showing {num(from)}–{num(to)}
-          </>
+          tv("Showing {{range}}", { range: `${num(from)}–${num(to)}` })
         ) : (
-          <>
-            Showing {num(from)}–{num(to)} of {num(total)}
-          </>
+          tv("Showing {{range}} of {{total}}", { range: `${num(from)}–${num(to)}`, total: num(total) })
         )}
       </p>
 
@@ -90,19 +87,19 @@ export function Pagination({
           onClick={() => onPageChange(page - 1)}
           disabled={!canPrev}
         >
-          Previous
+          {tr("Previous")}
         </Button>
         <span className="text-label tabular-nums text-muted-foreground">
           {pageCount === undefined
-            ? `Page ${page + 1}`
-            : `Page ${page + 1} of ${num(pageCount)}`}
+            ? tv("Page {{n}}", { n: page + 1 })
+            : tv("Page {{n}} of {{total}}", { n: page + 1, total: num(pageCount) })}
         </span>
         <Button
           variant="outline"
           onClick={() => onPageChange(page + 1)}
           disabled={!canNext}
         >
-          Next
+          {tr("Next")}
         </Button>
       </div>
     </nav>

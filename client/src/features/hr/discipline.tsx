@@ -924,7 +924,7 @@ function CaseDialog({
 /* ── The tab ──────────────────────────────────────────────────────────────── */
 
 const VIEWS: { value: CaseView; label: string }[] = [
-  { value: "open", label: "Open" },
+  { value: "open", label: "Open_state" },
   { value: "closed", label: "Closed" },
   { value: "all", label: "All" },
 ];
