@@ -390,6 +390,17 @@ ESLint rule is an **error** in all three frontends and flags a `fixed` panel pin
 `fixed inset-0` column, without `--titlebar-h`; the escape hatch is `eslint-disable-next-line
 praxis/panel-below-titlebar` with a written reason.
 
+**Words beside something that comes and goes sit in an element of their own.** Staff translate pages in Chrome
+and Edge, and a page translator swaps each run of text for `<font>` elements. React still holds the text node it
+made, so the next time it puts something in front of those words, or takes them away, the browser throws
+"Failed to execute 'insertBefore' on 'Node'" and the whole screen comes down. It crashed chat (16/12/2026) and
+then Send on the mail page (22/12/2026). So `{busy && <Spinner />}{label}` is wrong and
+`{busy && <Spinner />}<span>{label}</span>` is right; write `` {`${n} ${tr("selected")}`} ``, one string, not
+`{n} {tr("selected")}`, which also keeps showing the old number after a translation. `<Button>` does it for its
+label already. A shared component that draws a caller's `children` beside a sibling of its own uses `textRuns()`
+from `lib/text-runs`. To test a screen, call `translatePage()` from `test/page-translator` and then use the screen
+(`features/comms/inbox/page-translation.test.tsx` is the example).
+
 **See them all:** `npm run workbench` in `client/` opens the Ladle workbench —
 every primitive, every state, light and dark, with an a11y panel.
 Stories: `src/components/ui/primitives.stories.tsx`.

@@ -12,6 +12,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import * as React from "react";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { translatePage } from "@/test/page-translator";
 import { MessageText } from "./message-text";
 import { MessageGuard } from "./message-guard";
 import { MentionProvider, type MentionPerson } from "./mentions";
@@ -30,21 +31,8 @@ const people: MentionPerson[] = [{ user_id: "u-tim", name: "Timothee Massomba" }
 // The message that crashed was a list inside a list, so the test uses one.
 const BODY = "- Shipments\n  - @Timothee Massomba please check the BL, see https://maersk.com\n  - then close it";
 
-/** What a page translator does: every text node becomes `<font><font>…</font></font>`. */
-function translate(root: HTMLElement) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-  for (const node of nodes) {
-    if (!node.data.trim()) continue;
-    const outer = document.createElement("font");
-    const inner = document.createElement("font");
-    inner.textContent = `[fr] ${node.data}`;
-    outer.appendChild(inner);
-    node.parentNode?.replaceChild(outer, node);
-  }
-  return nodes.length;
-}
+/** The page as the browser leaves it, in words of another language. */
+const translate = (root: HTMLElement) => translatePage(root, (text) => `[fr] ${text}`);
 
 function Thread({ members, body = BODY }: { members: MentionPerson[]; body?: string }) {
   return (
