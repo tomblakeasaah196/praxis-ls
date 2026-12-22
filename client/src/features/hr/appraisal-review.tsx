@@ -62,7 +62,12 @@ export function AppraisalReviewModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const q = useResource(() => api.getReview(reviewId), [reviewId]);
+  // Read anew each time the window opens, never from the 30-second copy. The
+  // comment box is filled once, from the first answer: filled from the copy, a
+  // review reopened just after Submit still read Draft, and leaving the box
+  // wrote the old comment over the new one.
+  const [opened] = React.useState(() => Date.now());
+  const q = useResource(() => api.getReview(reviewId), [reviewId, opened]);
   // Every write on a review (targets, ratings, the narrative, Submit) is `edit`
   // on appraisals (MOD-13). A role that can only read sees the review, frozen.
   const can = useCan("MOD-13");
@@ -396,6 +401,7 @@ export function AppraisalReviewModal({
   return (
     <Modal
       open
+      size="wide"
       onClose={() => void close()}
       title={r ? r.employee_name || tr("Review") : tr("Review")}
       description={r ? `${r.cycle_name || r.cycle_code} · ${dateFmt(r.starts_on)} ${tr("to")} ${dateFmt(r.ends_on)}` : ""}

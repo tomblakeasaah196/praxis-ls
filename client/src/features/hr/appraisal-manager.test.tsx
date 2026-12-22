@@ -12,6 +12,7 @@
  *     without asking.
  *   - A reward names the payroll that pays it, and can be withdrawn.
  */
+import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -198,6 +199,30 @@ describe("an employee who disagrees", () => {
 });
 
 describe("the comment", () => {
+  it("is read again when the window is opened again, not from the copy of a moment ago", async () => {
+    const routes: Record<string, unknown> = { "/appraisals/reviews/r1": REVIEW };
+    function Screen() {
+      const [open, setOpen] = React.useState(true);
+      return open ? (
+        <AppraisalReviewModal reviewId="r1" onClose={() => setOpen(false)} onSaved={onSaved} />
+      ) : (
+        <button type="button" onClick={() => setOpen(true)}>Open it again</button>
+      );
+    }
+    const user = userEvent.setup();
+    renderScreen(<Screen />, { routes });
+    await user.type(await screen.findByRole("textbox", { name: "Manager's Comments" }), "Good half year");
+    // The server answers with what was just saved from here on.
+    routes["/appraisals/reviews/r1"] = { ...REVIEW, manager_comment: "Good half year" };
+    await user.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    await user.click(await screen.findByRole("button", { name: "Open it again" }));
+    expect(await screen.findByDisplayValue("Good half year")).toBeInTheDocument();
+    calls.saveReviewComment.mockClear();
+    await user.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    await screen.findByRole("button", { name: "Open it again" });
+    expect(calls.saveReviewComment).not.toHaveBeenCalled();
+  });
+
   it("is kept when the box is left, once", async () => {
     await show();
     const box = screen.getByLabelText("Manager's Comments");
