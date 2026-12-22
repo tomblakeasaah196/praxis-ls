@@ -1106,7 +1106,7 @@ Le tableau affiche 25 jours à la fois. Appuyez sur **Next** et **Previous** pou
 
 ### Les rappels de pointage {#ws-my-hr-clock-reminders}
 
-Le produit vous rappelle de pointer au début et à la fin de votre propre journée. Les heures sont les vôtres : le début et la fin fixés pour vous, dans le fuseau horaire de votre lieu de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
+Le produit vous rappelle de pointer au début et à la fin de votre journée de travail, dans le fuseau horaire de votre lieu de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
 
 1. Au début de votre journée, une notification arrive sur chaque appareil sur lequel vous vous êtes connecté. Touchez-la et l'application s'ouvre, prête à enregistrer votre entrée.
 2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In**. Elle ne peut pas être fermée : appuyez sur le bouton.
