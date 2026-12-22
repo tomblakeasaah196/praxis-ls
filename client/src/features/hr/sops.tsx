@@ -404,7 +404,9 @@ export function SopDocumentModal({
   /** The version being read. It starts on the one that was opened. */
   const [sopId, setSopId] = React.useState(openedId);
   React.useEffect(() => setSopId(openedId), [openedId]);
-  const q = useResource(() => api.getSop(sopId), [sopId]);
+  // Read again each time: starting a version archives the one it replaces, and
+  // the copy of that one kept from a moment ago still says it is in force.
+  const q = useResource(() => api.getSop(sopId), [sopId], { fresh: true });
   // On MOD-16: the text and the AI draft are `edit` (PATCH /sops/:id, POST
   // /sops/:id/draft); rendering the PDF is `approve` (POST /sops/:id/render);
   // archiving is `delete` (DELETE /sops/:id).
@@ -819,7 +821,7 @@ function ProceduresView() {
         <div className="flex justify-end">
           {/* Opening the list row reads the AI-generated document itself. */}
           <Button size="sm" variant="ghost" onClick={() => setOpenId(r.sop_document_id)}>
-            {tr("Read")}
+            {tr("Open")}
           </Button>
         </div>
       ),

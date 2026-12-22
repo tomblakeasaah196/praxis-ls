@@ -865,7 +865,7 @@ export function TrainingsPage() {
         </Callout>
       ) : (
         <>
-          <div className="flex gap-2">
+          <div className="mb-3 flex gap-2">
             <button type="button" className={cn("chip", tab === "sessions" && "on")} onClick={() => setTab("sessions")}>
               {tr("Sessions")}
             </button>

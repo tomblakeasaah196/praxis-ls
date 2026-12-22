@@ -93,9 +93,8 @@ async function startVersion(client, { id, data = {}, actor = {} }) {
 async function bringBack(client, row) {
   const id = row.sop_document_id;
   const others = (await repo.versions(client, row)).filter((v) => v.sop_document_id !== id);
-  const inForce = others.find((v) => v.is_active);
-  if (inForce) {
-    throw new AppError("PROCEDURE_HAS_VERSION_IN_FORCE", `Version ${inForce.version_no} is in force. Archive it first, then restore this one.`, 409);
+  if (others.some((v) => v.is_active)) {
+    throw new AppError("PROCEDURE_HAS_VERSION_IN_FORCE", "Another version is in force. Archive it first, then restore this one.", 409);
   }
   for (const v of others) await repo.moveLinks(client, v.sop_document_id, id);
 }
