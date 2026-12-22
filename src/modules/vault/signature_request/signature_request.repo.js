@@ -62,8 +62,15 @@ async function listRequests(client, { entityRef = null, status = null, limit = 2
   if (entityRef) { params.push(entityRef); where.push(`entity_ref = $${params.length}`); }
   if (status) { params.push(status); where.push(`status = $${params.length}`); }
   params.push(Math.min(Number(limit) || 200, 1000));
+  // The same two counts `get` returns for one request. Without them every card
+  // in the list read "0 / 0 signed", whoever had signed.
   const { rows } = await client.query(
-    `SELECT ${REQ_COLS} FROM signature_request
+    `SELECT ${REQ_COLS},
+            (SELECT count(*)::int FROM signature_party p
+              WHERE p.request_id = signature_request.request_id AND p.status = 'SIGNED') AS signed_count,
+            (SELECT count(*)::int FROM signature_party p
+              WHERE p.request_id = signature_request.request_id) AS party_count
+       FROM signature_request
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY created_at DESC LIMIT $${params.length}`,
     params,

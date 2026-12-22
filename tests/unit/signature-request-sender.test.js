@@ -54,3 +54,12 @@ test("the button wears the company's colour, and a plain one without a brand", (
   expect(mail.signingLinkEmail({ party, request, url: "u", tenantName: "T", language: "en" }).html)
     .toContain("background:#101e34;color:#ffffff");
 });
+
+test("the list counts who has signed, as one request on its own does", async () => {
+  const repo = require("../../src/modules/vault/signature_request/signature_request.repo");
+  const query = jest.fn().mockResolvedValue({ rows: [] });
+  await repo.listRequests({ query }, { entityRef: "employment_contract:c1" });
+  const sql = query.mock.calls[0][0].replace(/\s+/g, " ");
+  expect(sql).toMatch(/count\(\*\)::int FROM signature_party p WHERE p\.request_id = signature_request\.request_id AND p\.status = 'SIGNED'\) AS signed_count/);
+  expect(sql).toMatch(/WHERE p\.request_id = signature_request\.request_id\) AS party_count/);
+});
