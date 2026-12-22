@@ -64,8 +64,8 @@ import { IncotermChoice } from "@/components/quote/incoterm-choice";
 import { QuoteDocumentsStep } from "@/components/quote/quote-documents";
 import { usePortal } from "../lib/portal-context";
 import { usePageChrome, PageHeader, useSummary } from "../shell/portal-shell";
-import { Sheet, Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, TextArea, StepDots, useLoad, useToast, errorText, Busy, type Load } from "../ui/kit";
-import { QuoteIcon, PlusIcon, ArrowRightIcon, ChevronRightIcon, CheckIcon, RefreshIcon, SparkIcon, ShipIcon, CloseIcon, PinIcon, DocIcon } from "../ui/icons";
+import { Sheet, Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, TextArea, StepDots, useLoad, useToast, errorText, Busy, type Load, RouteLine } from "../ui/kit";
+import { QuoteIcon, PlusIcon, ChevronRightIcon, CheckIcon, RefreshIcon, SparkIcon, ShipIcon, CloseIcon, PinIcon, DocIcon } from "../ui/icons";
 import { PlaceField, EMPTY_PLACE, placeValue, typedValue, pinExact, type PlaceValue } from "../ui/place-picker";
 import { relDayTitle } from "../lib/when";
 import { parseAmount } from "../lib/numbers";
@@ -210,11 +210,7 @@ function RequestsList({ list, onNew, onOpen }: { list: Load<PortalQuoteRequest[]
                     {q.service ? serviceName(q.service, lang) : q.service_category || t("portal.quote.request")}
                   </span>
                   {q.origin_location || q.destination_location ? (
-                    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-                      <span className="truncate">{q.origin_location || "—"}</span>
-                      <ArrowRightIcon size={14} />
-                      <span className="truncate">{q.destination_location || "—"}</span>
-                    </span>
+                    <RouteLine from={q.origin_location} to={q.destination_location} className="mt-0.5 text-sm text-muted-foreground" />
                   ) : q.warehouse_location ? (
                     <span className="mt-0.5 block truncate text-sm text-muted-foreground">{q.warehouse_location}</span>
                   ) : null}
@@ -449,7 +445,7 @@ function QuoteSheet({
         pin("destination", fields.destination, c);
       }
       if (fields.incoterm) setIncoterm(fields.incoterm);
-      const what = [fields.containers, fields.cargo].filter(Boolean).join(" — ");
+      const what = [fields.containers, fields.cargo].filter(Boolean).join(", ");
       if (what) setCargo(what.slice(0, 2000));
       if (fields.weight_kg) setWeight(String(fields.weight_kg));
       setFilled(true);

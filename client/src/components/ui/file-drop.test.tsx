@@ -24,6 +24,7 @@ vi.mock("@/lib/pdfjs", () => ({
 }));
 
 import { FileDrop } from "./file-drop";
+import { findSheet } from "@/test/pdf-pages";
 
 const pdf = (name = "clearance.pdf") =>
   new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], name, {
@@ -120,7 +121,7 @@ describe("FileDrop preview", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("opens the same preview in a dialog from Expand preview", async () => {
+  it("opens the whole document, page by page, from Expand preview", async () => {
     const user = userEvent.setup();
     render(
       <FileDrop
@@ -135,11 +136,12 @@ describe("FileDrop preview", () => {
       await screen.findByRole("button", { name: "Expand preview" }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Document preview" }),
+      await screen.findByRole("heading", { name: "Document Preview" }),
     ).toBeInTheDocument();
+    // The desk every other preview shows, not the strip made larger.
     expect(
-      screen.getAllByRole("img", { name: /PDF preview/i }).length,
-    ).toBeGreaterThanOrEqual(1);
+      await findSheet({ name: /^clearance\.pdf, Page 1 of / }),
+    ).toBeInTheDocument();
   });
 });
 

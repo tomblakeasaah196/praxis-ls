@@ -75,6 +75,19 @@ function baseLabel(label) {
   return String(label || "").replace(SUFFIX, "").trim();
 }
 
+/** The word for how WE book a charge, in parentheses anywhere in a name. */
+const BOOKING_WORDS = /\((?:client account|own cost|pour compte client|charge propre)\)/gi;
+
+/**
+ * What a client reads: the service's name, without the word for how we book it
+ * (E2E-49: a quotation printed "Air Freight (Client Account)"). "Client
+ * Account" tells our accountant which account a line posts to; to a client it
+ * reads as a mistake.
+ */
+function clientLabel(label) {
+  return baseLabel(String(label || "").replace(BOOKING_WORDS, " ")).replace(/\s{2,}/g, " ").trim();
+}
+
 /** True when a label carries one of the sibling suffixes. */
 function hasSiblingSuffix(label) {
   return SUFFIX.test(String(label || ""));
@@ -155,6 +168,7 @@ exports.ANSWERS = ANSWERS;
 exports.SUFFIX = SUFFIX;
 exports.modeOf = modeOf;
 exports.baseLabel = baseLabel;
+exports.clientLabel = clientLabel;
 exports.hasSiblingSuffix = hasSiblingSuffix;
 exports.answerFor = answerFor;
 exports.orderSiblings = orderSiblings;

@@ -2,8 +2,8 @@
  * PdfPreview — paint a local PDF onto a canvas so the operator can confirm
  * they picked the right scan, without going through Chrome's PDF plugin.
  *
- * Compact mode (the chip under FileDrop) shows the current page fitted into
- * a short strip. Expanded mode (the modal) shows a larger page with prev/next.
+ * The strip under FileDrop: one page at a time, small. The document itself,
+ * page by page on its desk, is `PdfPages`, which "Expand preview" opens.
  * A render failure falls back to "Open in a new tab" — top-level navigation
  * of a blob URL is not subject to `object-src`, so that path still works even
  * if pdf.js itself cannot load.
@@ -12,15 +12,13 @@ import * as React from "react";
 import { loadPdfjs } from "@/lib/pdfjs";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
+import { openBlob, saveBlob } from "@/lib/save-blob";
 
-/**
- * How long "Rendering preview…" may show before it gives way to Open and
- * Download (REC-02). A CV sat on that line for good when pdf.js never
- * answered: a worker the network dropped, a file it chokes on. Eight seconds
- * is past any honest render on a phone and short enough that nobody has given
- * up on the page.
- */
+/** How long "Rendering preview…" may show before it gives way to Open and
+ *  Download (REC-02; `pdf-pages.tsx` says why eight seconds). */
 const PREVIEW_STALL_MS = 8000;
+/** The strip, in CSS pixels. */
+const STRIP = { w: 280, h: 112 };
 
 type PdfDocument = {
   numPages: number;
@@ -50,15 +48,9 @@ function readAsArrayBuffer(file: File): Promise<ArrayBuffer> {
 
 export function PdfPreview({
   file,
-  full = false,
-  openLabel,
   stallMs = PREVIEW_STALL_MS,
 }: {
   file: File;
-  /** Taller page + pager, used inside the expand modal. */
-  full?: boolean;
-  /** The Open button's words when the preview stalls or fails ("Open the CV"). */
-  openLabel?: string;
   /** Test seam: how long a render may take before Open and Download show. */
   stallMs?: number;
 }) {
@@ -111,13 +103,9 @@ export function PdfPreview({
         }
 
         const unscaled = pdfPage.getViewport({ scale: 1 });
-        const targetH = full ? Math.min(window.innerHeight * 0.7, 900) : 112;
-        const targetW = full
-          ? Math.min(canvas.parentElement?.clientWidth || 720, 860)
-          : 280;
         const fit = Math.min(
-          targetW / unscaled.width,
-          targetH / unscaled.height,
+          STRIP.w / unscaled.width,
+          STRIP.h / unscaled.height,
         );
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const viewport = pdfPage.getViewport({
@@ -160,40 +148,21 @@ export function PdfPreview({
       }
       void pdf?.destroy();
     };
-  }, [file, full, page, stallMs]);
-
-  function openTab() {
-    const url = URL.createObjectURL(file);
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-
-  function download() {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    const name = file.name || "document";
-    a.download = /\.pdf$/i.test(name) ? name : `${name}.pdf`;
-    a.rel = "noopener";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
+  }, [file, page, stallMs]);
 
   const fallback = (
     <div className="flex flex-wrap items-center justify-center gap-3">
       <button
         type="button"
         className="text-sm text-primary-ink underline"
-        onClick={openTab}
+        onClick={() => openBlob(file)}
       >
-        {openLabel || tr("Open in a New Tab")}
+        {tr("Open in a New Tab")}
       </button>
       <button
         type="button"
         className="text-sm text-primary-ink underline"
-        onClick={download}
+        onClick={() => saveBlob(file, /\.pdf$/i.test(file.name) ? file.name : `${file.name || "document"}.pdf`)}
       >
         {tr("Download")}
       </button>
@@ -211,28 +180,17 @@ export function PdfPreview({
             : "PDF preview"
         }
         className={cn(
-          "max-w-full rounded-md bg-white",
-          full ? "max-h-[70vh]" : "max-h-28",
+          "max-h-28 max-w-full rounded-md bg-white",
           status !== "ready" && "hidden",
         )}
       />
       {status === "loading" && (
-        <div
-          className={cn(
-            "flex w-full items-center justify-center rounded-md border text-sm text-muted-foreground",
-            full ? "h-[70vh]" : "h-28",
-          )}
-        >
+        <div className="flex h-28 w-full items-center justify-center rounded-md border text-sm text-muted-foreground">
           {tr("Rendering preview…")}
         </div>
       )}
       {status === "stalled" && (
-        <div
-          className={cn(
-            "flex w-full flex-col items-center justify-center gap-2 rounded-md border px-3 text-center",
-            full ? "h-[40vh]" : "h-28",
-          )}
-        >
+        <div className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-md border px-3 text-center">
           <p className="text-sm text-muted-foreground">
             {tr("The preview is taking too long.")}
           </p>
@@ -240,12 +198,7 @@ export function PdfPreview({
         </div>
       )}
       {status === "error" && (
-        <div
-          className={cn(
-            "flex w-full flex-col items-center justify-center gap-2 rounded-md border px-3 text-center",
-            full ? "h-[40vh]" : "h-28",
-          )}
-        >
+        <div className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-md border px-3 text-center">
           <p className="text-sm text-muted-foreground">
             {error && /password|encrypted/i.test(error)
               ? tr("This PDF is password-protected, so it cannot be previewed here.")

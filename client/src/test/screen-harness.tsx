@@ -163,8 +163,17 @@ export async function apiClientMock() {
     return hit;
   }
 
+  // A file (a document's pages) arrives, or fails like any other read of its
+  // path. What is in it is the reader's own stand-in: `@/test/pdf-pages`.
+  const file = async (p: string) => {
+    await fake(p);
+    return new Blob(["%PDF-1.7"], { type: "application/pdf" });
+  };
+
   return {
     ...actual,
+    tenantBlob: file,
+    tenantBlobPost: file,
     api: (p: string) => fake(p),
     tenant: (p: string) => fake(p),
     tenantWithProgress: async (

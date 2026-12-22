@@ -1255,6 +1255,11 @@ export declare namespace callSummary {
 export type SiblingMode = "billed" | "own" | "deposit" | "service";
 export type SiblingLike = { direction: string; [k: string]: unknown };
 
+/** The address a preview's clickable values link to (rules/preview-links.js). */
+export declare namespace previewLinks {
+  const FIELD_LINK: string;
+}
+
 export declare namespace dictionarySibling {
   const MODE_BY_DIRECTION: Readonly<Record<string, SiblingMode>>;
   const MODE_ORDER: readonly SiblingMode[];
@@ -1263,6 +1268,8 @@ export declare namespace dictionarySibling {
   const SUFFIX: RegExp;
   function modeOf(direction: string | null | undefined): SiblingMode | null;
   function baseLabel(label: string | null | undefined): string;
+  /** What a client reads: the name without the word for how we book it. */
+  function clientLabel(label: string | null | undefined): string;
   function hasSiblingSuffix(label: string | null | undefined): boolean;
   function answerFor(mode: SiblingMode, lang: "en" | "fr" | string): string;
   function orderSiblings<T extends SiblingLike>(siblings: readonly T[]): T[];

@@ -419,15 +419,20 @@ export function DocumentsPage() {
       })
       .catch((e) => {
         if (live) setError(errMsg(e));
+      })
+      // Only once it has answered: taking it out of the address re-runs this
+      // effect, which would drop the answer and open nothing.
+      .finally(() => {
+        if (!live) return;
+        setParams(
+          (prev) => {
+            const p = new URLSearchParams(prev);
+            p.delete("focus");
+            return p;
+          },
+          { replace: true },
+        );
       });
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev);
-        p.delete("focus");
-        return p;
-      },
-      { replace: true },
-    );
     return () => {
       live = false;
     };

@@ -201,6 +201,10 @@ function textDigest(doc) {
 
 const stripTags = (html) => String(html || "").replace(/<[^>]+>/g, "");
 
+/** A composed sentence as words, for a screen that shows text: no tags, and an apostrophe is one again. */
+const plainText = (html) => stripTags(html)
+  .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+
 /** The shape the page template draws from (employment-contract.js), and the signature payload hashes. */
 function templateData(composed, row, mode) {
   const { doc } = composed;
@@ -639,6 +643,7 @@ module.exports = {
   stored,
   compose,
   templateData,
+  plainText,
   documentData,
   workspace,
   fieldStates,

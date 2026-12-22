@@ -123,7 +123,7 @@ describe("the renderer and the PDF service agree", () => {
    */
   test("neither reads PUPPETEER_EXECUTABLE_PATH directly at its launch site", () => {
     for (const f of [
-      "src/services/pdf.service.js",
+      "src/services/print-browser.js",
       "src/modules/mail/signature/signature.png.js",
     ]) {
       const src = fs.readFileSync(require("path").join(__dirname, "../../", f), "utf8");

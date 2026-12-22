@@ -3,7 +3,7 @@
  *
  * ── WHY "READ THE FULL AGREEMENT" TOOK SEVERAL CLICKS ──────────────────────
  *
- * The button downloaded the PDF. Every PDF is a headless browser launched on
+ * The button downloaded the PDF. Every PDF was a headless browser launched on
  * the server, so each click was seconds of nothing on the screen; the button
  * stayed live, so people clicked again and queued another render; and what
  * finally arrived was a file in the Downloads folder, not the agreement on the
@@ -11,10 +11,12 @@
  * and a render slower than the browser's allowance for a click-opened window
  * was silently popup-blocked.
  *
- * So reading is now a dialog that opens on the click and fetches the HTML the
- * PDF is printed from (`/agreement/view`): the same template, data and seals,
- * in milliseconds, with a placeholder while it comes. The PDF is only the
- * Download button, which shows it is working and cannot be pressed twice.
+ * So reading is a dialog that opens on the click, with an empty sheet while the
+ * agreement comes, and shows its real pages (`DocumentPreview`): what is read is
+ * what prints and what downloads. It was the PDF's HTML in a frame until
+ * 22/12/2026, when a PDF took seconds; it takes a fraction of one since the
+ * server keeps its browser warm (services/print-browser.js). Download shows it
+ * is working and cannot be pressed twice.
  *
  * ── WHICH LANGUAGE ─────────────────────────────────────────────────────────
  *
@@ -30,9 +32,10 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Segmented } from "@/components/ui/segmented";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
-import { errMsg, useResource } from "@/lib/use-resource";
+import { DocumentPreview } from "@/components/document-preview";
+import type { PdfPagesHandle } from "@/components/pdf-pages";
+import { errMsg } from "@/lib/use-resource";
 import * as hrApi from "@/lib/hr-api";
 import { openingLanguage } from "./agreement-language";
 
@@ -48,8 +51,7 @@ export function AgreementViewer({
 }) {
   const id = request.salary_advance_request_id;
   const [lang, setLang] = React.useState<hrApi.AgreementLanguage>(() => openingLanguage(request));
-  const view = useResource(() => hrApi.viewAdvanceAgreement(id, lang, scope), [id, lang, scope]);
-  const frame = React.useRef<HTMLIFrameElement>(null);
+  const pages = React.useRef<PdfPagesHandle>(null);
 
   // One download at a time: the button says it is working, and a second press
   // while the PDF renders does nothing rather than queue another render.
@@ -72,7 +74,7 @@ export function AgreementViewer({
     }
   }
 
-  const signed = request.signed_language || view.data?.signed_language || null;
+  const signed = request.signed_language || null;
 
   return (
     <Modal
@@ -86,12 +88,7 @@ export function AgreementViewer({
           <Button type="button" variant="outline" onClick={onClose}>
             {tr("Close")}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!view.data}
-            onClick={() => frame.current?.contentWindow?.print()}
-          >
+          <Button type="button" variant="outline" onClick={() => void pages.current?.print()}>
             {tr("Print")}
           </Button>
           <Button type="button" loading={downloading} disabled={downloading} onClick={() => void download()}>
@@ -113,22 +110,13 @@ export function AgreementViewer({
           />
           {signed && <Pill tone="ok">{signed === "fr" ? tr("Signed in French") : tr("Signed in English")}</Pill>}
         </div>
-        {view.error ? (
-          <ErrorState message={view.error} />
-        ) : !view.data ? (
-          <Skeleton className="h-[60vh] w-full rounded-lg" />
-        ) : (
-          /* Sandboxed and same-origin only, like the contract preview: the HTML
-             is our renderer's, with a full stylesheet that must not reach the
-             app's. `allow-modals` is what lets Print open the print dialog. */
-          <iframe
-            ref={frame}
-            title={tr("Salary Advance Agreement")}
-            srcDoc={view.data.html}
-            sandbox="allow-same-origin allow-modals"
-            className="h-[60vh] w-full rounded-md border bg-white"
-          />
-        )}
+        <DocumentPreview
+          ref={pages}
+          title={tr("Salary Advance Agreement")}
+          stamp={`${id}:${lang}`}
+          load={(signal) => hrApi.advanceAgreementPages(id, lang, scope, signal)}
+          className="h-[62vh]"
+        />
         {error && <ErrorState message={error} />}
       </div>
     </Modal>

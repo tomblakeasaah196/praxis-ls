@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2314,
+  "route_count": 2318,
   "tiers": {
-    "public": 111,
-    "self-scoped": 206,
+    "public": 112,
+    "self-scoped": 207,
     "pick-list": 15,
-    "gated": 1982
+    "gated": 1984
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -2298,6 +2298,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/contracts/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/contracts/mine/:id/pdf": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -5151,6 +5157,12 @@
       "tier": "public"
     },
     "GET /api/tenant/public/quotations/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/quotations/:token/pages": {
       "auth": false,
       "rbac": false,
       "validated": false,
@@ -9241,6 +9253,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/contracts/:id/preview/pdf": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/contracts/:id/renew": {
       "auth": true,
       "rbac": true,
@@ -9278,6 +9296,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/contracts/templates/:kind/:language/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/contracts/templates/:kind/:language/preview/pdf": {
       "auth": true,
       "rbac": true,
       "validated": false,

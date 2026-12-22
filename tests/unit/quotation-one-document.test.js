@@ -9,14 +9,13 @@
  *               Pricing cannot be switched off; automatic sections take no text
  *   templates   the leanest builder keeps only on/off and the three texts
  *   shared      the API and the editor accept the same shapes
- *   send        the covering mail carries the link and no em dash
  *   proposals   every write refused with the quotation it became; the public
  *               proposal link resolves through the quotation
  */
 const rules = require("../../src/modules/commercial/quotation/quotation.rules");
 const sections = require("../../src/modules/commercial/quotation/quotation.sections");
 const templates = require("../../src/modules/commercial/quotation/quotation.templates");
-const { mailBody, tokenHash, mintToken, linkUrl } = require("../../src/modules/commercial/quotation/quotation.send");
+const { tokenHash, mintToken, linkUrl } = require("../../src/modules/commercial/quotation/quotation.send");
 const { quotation: shared } = require("@praxis/shared");
 
 const NOW = new Date("2026-11-17T12:00:00Z");
@@ -167,16 +166,6 @@ describe("one shape for the API and the editor (@praxis/shared)", () => {
     expect(shared.template.safeParse({ name: "Sea", sections: { solution: { body_en: "x" } } }).success).toBe(true);
     expect(shared.template.safeParse({ name: "Sea", sections: { appendix: {} } }).success).toBe(false);
     expect(shared.template.safeParse({ name: "" }).success).toBe(false);
-  });
-});
-
-describe("the covering mail", () => {
-  test.each(["EN", "FR"])("carries the message, the link and no em dash (%s)", (language) => {
-    const out = mailBody({ message: "Bonjour <Awa>\nVoici l'offre.", url: "https://x.cm/q/tok", language, number: "DEV-1" });
-    expect(out.html).toContain('href="https://x.cm/q/tok"');
-    expect(out.html).toContain("Bonjour &lt;Awa&gt;<br>");
-    expect(out.text).toContain("https://x.cm/q/tok");
-    expect(`${out.html}${out.text}`).not.toContain("—");
   });
 });
 

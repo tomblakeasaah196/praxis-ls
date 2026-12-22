@@ -3,6 +3,7 @@
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendListOrPage } = require("../../../shared/http/paged");
+const { sendPdf } = require("../../../shared/http/send-pdf");
 const service = require("./hr_contract.service");
 const repo = require("./hr_contract.repo");
 const drafter = require("./hr_contract.draft");
@@ -44,6 +45,43 @@ async function renderPreview(c, req, { id, loaded }) {
     env: req.env || "live",
   });
   return out.html;
+}
+
+/**
+ * The screens show the PDF's own pages since 22/12/2026 and ask for the rest
+ * without the page's HTML (`?html=0`): half a megabyte, on every pause in
+ * typing. A tab opened before that still draws its preview from it.
+ */
+const wantsHtml = (req) => req.query.html !== "0";
+
+/** The name a contract's file goes by, like every document's. */
+const fileName = (loaded) => templateSvc.pdfFileName(DOC_TYPE, loaded.data, loaded.data.language);
+
+/** The person's own contract, as issued: its row and its sheet. Null when it is not theirs, or still a draft. */
+async function ownSheet(c, req, { html = true } = {}) {
+  const row = await repo.ownedBy(c, req.params.id, req.user.employee_id);
+  if (!row || row.status === "DRAFT") return null;
+  const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "final" });
+  return { row, loaded, html: html ? await renderPreview(c, req, { id: row.hr_contract_id, loaded }) : undefined };
+}
+
+/**
+ * The contract with the editor's unsaved state laid over it. A frozen one is
+ * shown as issued: the editor cannot change it. Null when there is none.
+ */
+async function draftSheet(c, req, { html = true } = {}) {
+  const row = await repo.findById(c, req.params.id);
+  if (!row) return null;
+  const draft = row.status === "DRAFT";
+  const loaded = await engine.documentData(c, row.hr_contract_id, { mode: draft ? "draft" : "final", override: draft ? req.body : null });
+  return { row, loaded, html: html ? await renderPreview(c, req, { id: row.hr_contract_id, loaded }) : undefined };
+}
+
+/** A template's unsaved wording on the sample contract. */
+async function templateSheet(c, req, { html = true } = {}) {
+  const { kind, language } = kindAndLanguage(req);
+  const loaded = await engine.templatePreviewData(c, { kind, language, clauses: req.body.clauses, acceptance: req.body.acceptance ?? null });
+  return { loaded, html: html ? await renderPreview(c, req, { id: null, loaded }) : undefined };
 }
 
 /** An answer as this reader may see it: without the pay when their role does not see salaries (PEO-07). */
@@ -90,23 +128,29 @@ module.exports = {
    */
   mineOne: asyncHandler(async (req, res) => {
     const data = await req.tenantDb(async (c) => {
-      const row = await repo.ownedBy(c, req.params.id, req.user.employee_id);
-      if (!row || row.status === "DRAFT") return null;
-      const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "final" });
-      const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
+      const own = await ownSheet(c, req, { html: wantsHtml(req) });
+      if (!own) return null;
+      const { row, loaded, html } = own;
       const s = await signing.state(c, row.hr_contract_id);
       return {
         contract: {
           hr_contract_id: row.hr_contract_id, kind: row.kind, status: row.status, doc_number: row.doc_number,
           title: row.title, language: row.language, effective_on: row.effective_on, end_on: row.end_on,
         },
-        acceptance: loaded.data.acceptance || null,
+        acceptance: engine.plainText(loaded.data.acceptance) || null,
         html,
         signed: { company: Boolean(s.company), person: Boolean(s.person), person_at: s.person ? s.person.signed_at : null },
       };
     });
     if (!data) throw new AppError("NOT_FOUND", "No such contract for you", 404);
     res.json({ data });
+  }),
+
+  /** The same contract as its real pages (shared/http/send-pdf.js). */
+  minePdf: asyncHandler(async (req, res) => {
+    const own = await req.tenantDb((c) => ownSheet(c, req));
+    if (!own) throw new AppError("NOT_FOUND", "No such contract for you", 404);
+    await sendPdf(req, res, { html: own.html, filename: fileName(own.loaded) });
   }),
 
   /** The person signs their own contract (READ_APPROVED). */
@@ -192,13 +236,9 @@ module.exports = {
   preview: asyncHandler(async (req, res) => {
     await pay.assertSeesPay(req);
     const data = await req.tenantDb(async (c) => {
-      const row = await repo.findById(c, req.params.id);
-      if (!row) return null;
-      // A frozen contract previews as issued: the editor cannot change it.
-      const override = row.status === "DRAFT" ? req.body : null;
-      const mode = row.status === "DRAFT" ? "draft" : "final";
-      const loaded = await engine.documentData(c, row.hr_contract_id, { mode, override });
-      const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
+      const shownNow = await draftSheet(c, req, { html: wantsHtml(req) });
+      if (!shownNow) return null;
+      const { loaded, html } = shownNow;
       // The fields and whether each clause applies, as this unsaved state
       // resolves them, so the Details panel's values and sources and the
       // clause list's "does not apply" follow the typing without a second read.
@@ -214,6 +254,14 @@ module.exports = {
     });
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.json({ data });
+  }),
+
+  /** The same preview as its real pages. The values it can be clicked on are links in it. */
+  previewPdf: asyncHandler(async (req, res) => {
+    await pay.assertSeesPay(req);
+    const shownNow = await req.tenantDb((c) => draftSheet(c, req));
+    if (!shownNow) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    await sendPdf(req, res, { html: shownNow.html, filename: fileName(shownNow.loaded), fieldLinks: true });
   }),
 
   /** Deprecated (14830): the review alone, for a bundle from before the preview carried it. */
@@ -314,13 +362,17 @@ module.exports = {
 
   /** A template's unsaved wording on the sample contract, for the Configure page's preview. */
   templatePreview: asyncHandler(async (req, res) => {
-    const { kind, language } = kindAndLanguage(req);
     const data = await req.tenantDb(async (c) => {
-      const loaded = await engine.templatePreviewData(c, { kind, language, clauses: req.body.clauses, acceptance: req.body.acceptance ?? null });
-      const html = await renderPreview(c, req, { id: null, loaded });
+      const { loaded, html } = await templateSheet(c, req, { html: wantsHtml(req) });
       return { html, review: loaded.review };
     });
     res.json({ data });
+  }),
+
+  /** The same sample as its real pages. */
+  templatePreviewPdf: asyncHandler(async (req, res) => {
+    const { loaded, html } = await req.tenantDb((c) => templateSheet(c, req));
+    await sendPdf(req, res, { html, filename: fileName(loaded) });
   }),
 
   config: asyncHandler(async (req, res) =>

@@ -108,6 +108,30 @@ test("a tenant From without its own SMTP host still falls back to the Praxis sen
   expect(cfg.sender_source).toBe("fallback");
 });
 
+// ── the signature (E2E-26): a mail goes without one rather than not at all, and says so ──
+
+test("a signature that cannot be made is reported, and the mail still goes", async () => {
+  const { logger } = require("../../src/config/logger");
+  const metrics = require("../../src/shared/observability/metrics");
+  const signature = require("../../src/modules/mail/signature/signature.service");
+  const said = jest.spyOn(logger, "error").mockImplementation(() => {});
+  const counted = jest.spyOn(metrics, "inc");
+  const refused = new Error("violates check constraint ck_signature_render_subject");
+  jest.spyOn(signature, "resolveFor").mockRejectedValue(refused);
+  mailFallback.resolve.mockResolvedValue(FB);
+  const sendMail = jest.fn(async () => ({ messageId: "<m1>" }));
+
+  const db = { query: jest.fn(async () => ({ rows: [] })) };
+  emailRepo.recordSend.mockResolvedValue({});
+  await send(db, { to: "client@example.test", subject: "Your quotation", html: "<p>Hello</p>", text: "Hello", purpose: "DOCUMENTS", sendPoint: "quotation.sent", entityRef: "quotation:q1" }, { sendMail });
+
+  expect(sendMail).toHaveBeenCalledTimes(1);
+  expect(sendMail.mock.calls[0][0].html).toContain("<p>Hello</p>");
+  expect(said).toHaveBeenCalledWith(expect.objectContaining({ err: refused, sendPoint: "quotation.sent" }), expect.stringContaining("signature could not be made"));
+  expect(counted).toHaveBeenCalledWith("praxis_mail_signature_failures_total", {}, 1, expect.any(String));
+  jest.restoreAllMocks();
+});
+
 // ── send-log ledger (G-1): every send records a row to email_send_log ──
 
 test("successful send records a SENT log row with the provider message-id", async () => {

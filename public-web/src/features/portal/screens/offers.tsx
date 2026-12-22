@@ -19,8 +19,8 @@ import { portalQuotations, type QuotationCard } from "@/lib/portal-api";
 import { money, dateFmt } from "@/lib/format";
 import { getLang } from "@/lib/i18n";
 import { usePageChrome, PageHeader } from "../shell/portal-shell";
-import { Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, useLoad, type Tone } from "../ui/kit";
-import { QuoteIcon, CheckCircleIcon, ChevronRightIcon, ArrowRightIcon } from "../ui/icons";
+import { Pill, IconDisc, SkeletonCards, EmptyState, ErrorCard, useLoad, type Tone, RouteLine } from "../ui/kit";
+import { QuoteIcon, CheckCircleIcon, ChevronRightIcon } from "../ui/icons";
 import { QuotesSwitch } from "./quotes-switch";
 
 export const OFFER_TONE: Record<string, Tone> = {
@@ -90,32 +90,19 @@ export function QuotationsPage() {
   );
 }
 
-/** "Shanghai → Douala", or nothing. */
-function Route({ from, to }: { from: string | null; to: string | null }) {
-  if (!from && !to) return null;
-  return (
-    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-      <span className="truncate">{from || "—"}</span>
-      <ArrowRightIcon size={14} />
-      <span className="truncate">{to || "—"}</span>
-    </span>
-  );
-}
-
 function QuotationCardView({ q, onOpen }: { q: QuotationCard; onOpen: () => void }) {
   const { t } = useTranslation();
   return (
     <button type="button" className="pt-card pt-card-press flex w-full items-start gap-3 p-4 text-left" onClick={onOpen}>
       <IconDisc tone={OFFER_TONE[q.status] || "mute"}>{q.status === "ACCEPTED" || q.status === "CONVERTED" ? <CheckCircleIcon /> : <QuoteIcon />}</IconDisc>
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate text-[0.95rem] font-bold text-foreground">{q.service || t("portal.offer.quotation")}</span>
-          <span className="pt-num shrink-0 text-[0.95rem] font-bold text-foreground">{money(q.total, q.currency)}</span>
-        </span>
-        {q.route ? <Route from={q.route.from} to={q.route.to} /> : null}
+        {/* What it is for, in full, and its total under it: beside the total, a
+            phone cut the subject after its second word. */}
+        <span className="block text-[0.95rem] font-semibold leading-snug text-foreground">{q.title || q.service || t("portal.offer.quotation")}</span>
+        <span className="pt-num mt-0.5 block text-[1.05rem] font-bold text-foreground">{money(q.total, q.currency)}</span>
+        {q.route ? <RouteLine from={q.route.from} to={q.route.to} className="mt-1 text-sm text-muted-foreground" /> : null}
         <span className="mt-2 flex flex-wrap items-center gap-1.5">
           <Pill tone={OFFER_TONE[q.status] || "mute"}>{t(`portal.offer.status.${q.status}`, { defaultValue: q.status })}</Pill>
-          <Pill plain>{t("portal.offer.quotation")}</Pill>
           {q.doc_number ? (
             <Pill plain>
               <span className="pt-mono">{q.doc_number}</span>

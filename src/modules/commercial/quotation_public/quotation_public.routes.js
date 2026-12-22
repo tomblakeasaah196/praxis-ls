@@ -20,6 +20,7 @@ const { quotation: shared, shipmentStart } = require("@praxis/shared");
 const { makeLimiter } = require("../../../shared/http/rate-limit");
 const { asyncHandler } = require("../../../utils/errors");
 const { body } = require("../../../shared/http/validate");
+const { sendPictures } = require("../../../shared/http/send-pdf");
 const s = require("./quotation_public.service");
 
 const router = express.Router();
@@ -35,6 +36,8 @@ const byToken = (req) => {
   return token ? `t:${token}` : `ip:${req.ip}`;
 };
 const answerLimit = makeLimiter({ name: "quotation-public-answer", max: 20, windowMs: 15 * 60 * 1000, keyGenerator: byToken });
+/** Drawing a document's pages costs a second of a processor; the same pages again, nothing (pdf-cache.js). */
+const pagesLimit = makeLimiter({ name: "quotation-public-pages", max: 60, windowMs: 15 * 60 * 1000, keyGenerator: byToken });
 
 const lang = (req) => {
   const v = String(req.query.lang || "").toUpperCase().slice(0, 2);
@@ -45,7 +48,11 @@ const live = (req, fn) => req.tenantDbIn("live", fn);
 
 router.get("/:token", limit, asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ data: await live(req, (c) => s.open(c, { token: req.params.token, language: lang(req), ip: req.ip, ua: req.get("user-agent") || "" })) });
+  res.json({ data: await live(req, (c) => s.open(c, { token: req.params.token, language: lang(req), ip: req.ip, ua: req.get("user-agent") || "", html: req.query.html !== "0" })) });
+}));
+
+router.get("/:token/pages", limit, pagesLimit, asyncHandler(async (req, res) => {
+  await sendPictures(req, res, await live(req, (c) => s.sheet(c, { token: req.params.token, language: lang(req) })));
 }));
 
 router.get("/:token/pdf", pdfLimit, asyncHandler(async (req, res) => {

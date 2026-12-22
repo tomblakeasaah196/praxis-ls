@@ -10,11 +10,9 @@
  *      `preview_kind` says so — it never sniffs `content_type` itself. A
  *      security rule duplicated in the browser is a rule that drifts, in the
  *      one place an attacker can also read it.
- *   2. A PDF FRAME CARRIES NO `sandbox`, and that is deliberate: Chromium will
- *      not start its PDF viewer inside a sandboxed frame, so `sandbox=""` ships
- *      a blank pane the recipient cannot tell from a corrupt file. This is the
- *      assertion most likely to be "fixed" by a well-meaning reviewer, so it
- *      states its reason.
+ *   2. A PDF IS DRAWN HERE, page by page, never handed to a frame: the
+ *      browser's own viewer needs an unsandboxed one, and a phone shows that as
+ *      a grey box with an Open button.
  *   3. DOWNLOAD SURVIVES EVERYTHING. Preview is an addition, never a
  *      replacement — an unpreviewable type must still be one click from the
  *      file, and the opaque 404 must stay opaque.
@@ -24,11 +22,16 @@ import { screen } from "@testing-library/react";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
 import { SecureLinkPage } from "./secure-link-page";
+import { findSheet } from "@/test/pdf-pages";
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
   return apiClientMock();
 });
+vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock());
+
+/** The one page of the PDF, as a screen reader names it. */
+const sheet = { name: "Invoice INV-2026-0311, Page 1 of 1" };
 
 type Meta = Record<string, unknown>;
 
@@ -55,26 +58,10 @@ const render = (payload: Meta | { __error: unknown }) =>
 beforeEach(() => vi.clearAllMocks());
 
 describe("what the page is willing to render", () => {
-  it("shows a PDF in a frame when the SERVER says it may", async () => {
+  it("shows a PDF's own pages when the SERVER says it may, and no frame", async () => {
     render(meta({ preview_kind: "pdf" }));
-    const frame = await screen.findByTitle("Invoice INV-2026-0311");
-    expect(frame.tagName).toBe("IFRAME");
-    expect(frame).toHaveAttribute(
-      "src",
-      "/api/tenant/public/secure/tok/download?disposition=inline",
-    );
-  });
-
-  it("does NOT sandbox the PDF frame — a sandboxed frame renders nothing in Chromium", async () => {
-    // `sandbox=""` puts the frame in an opaque origin, where Chromium refuses
-    // to instantiate its built-in PDF viewer; the response also sets
-    // `object-src 'none'`, which closes the <embed> fallback. The protection
-    // that remains is on the response (`default-src 'none'`, `nosniff`,
-    // `frame-ancestors 'self'`) and is asserted in
-    // tests/security/mail-secure-link-preview.test.js.
-    render(meta({ preview_kind: "pdf" }));
-    const frame = await screen.findByTitle("Invoice INV-2026-0311");
-    expect(frame).not.toHaveAttribute("sandbox");
+    expect(await findSheet(sheet)).toBeInTheDocument();
+    expect(document.querySelector("iframe")).toBeNull();
   });
 
   it("renders an image as an image, so no framing question arises", async () => {
@@ -89,7 +76,7 @@ describe("what the page is willing to render", () => {
     // in the browser from the type.
     render(meta({ preview_kind: null, content_type: "application/pdf" }));
     await screen.findByRole("button", { name: "Download" });
-    expect(screen.queryByTitle("Invoice INV-2026-0311")).toBeNull();
+    expect(screen.queryByRole("group", sheet)).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
   });
 
@@ -105,7 +92,7 @@ describe("what the page is willing to render", () => {
 describe("the download is never taken away", () => {
   it("offers it alongside a preview", async () => {
     render(meta({ preview_kind: "pdf" }));
-    await screen.findByTitle("Invoice INV-2026-0311");
+    await findSheet(sheet);
     const link = screen.getByRole("button", { name: "Download" }).closest("a");
     expect(link).toHaveAttribute("href", "/api/tenant/public/secure/tok/download");
   });
@@ -126,13 +113,8 @@ describe("the download is never taken away", () => {
 
 describe("accessibility", () => {
   it("has no violations while previewing", async () => {
-    // Scanned as an IMAGE preview rather than a PDF one. axe walks into frames
-    // and jsdom cannot answer from one ("Respondable target must be a frame in
-    // the current window"), so a PDF scan fails on the harness, not the markup.
-    // The image branch renders the same surrounding page and IS scannable; the
-    // iframe's own accessible name is covered by the `title` assertions above.
-    const { container } = render(meta({ preview_kind: "image", content_type: "image/png" }));
-    await screen.findByAltText("Invoice INV-2026-0311");
+    const { container } = render(meta({ preview_kind: "pdf" }));
+    await findSheet(sheet);
     expect(await axe(container)).toHaveNoViolations();
   });
 

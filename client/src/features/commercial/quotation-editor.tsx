@@ -63,7 +63,7 @@ import {
 import { requestHref } from "@/features/sales/old-links";
 import { ImportCostingDialog } from "./quotation-lines";
 import { cleanLines, partyName, toQLine, useCopy, type QLine } from "./quotation-model";
-import { DeclineDialog, PreviewFrame, SendDialog, ViewsDialog } from "./quotation-dialogs";
+import { DeclineDialog, QuotationPreview, SendDialog, ViewsDialog } from "./quotation-dialogs";
 import { MarginView, Totals, Worksheet } from "./quotation-worksheet";
 import { useSalesTaxCodes } from "./quotation-worksheet-model";
 import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone } from "./quotation-words";
@@ -520,7 +520,7 @@ function QuotationEditor({ id }: { id: string }) {
               tab === "preview" ? (
                 <div className="space-y-2">
                   {dirty ? <p className="text-sm text-muted-foreground">{tr("The preview shows the saved quotation. Save the worksheet to see your changes.")}</p> : null}
-                  <PreviewFrame id={id} language={language} stamp={stamp} />
+                  <QuotationPreview id={id} language={language} stamp={stamp} />
                 </div>
               ) : null,
           },

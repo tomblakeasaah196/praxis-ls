@@ -48,6 +48,34 @@ describe("amount in words", () => {
     expect(k.words(900000, "fr", 0)).toBe("NEUF CENT MILLE");
     expect(k.words(200200, "fr", 0)).toBe("DEUX CENT MILLE DEUX CENTS");
   });
+
+  test("French millions are a noun: they take an s, and so do the cents and vingts before them", () => {
+    expect(k.words(1000000, "fr", 0)).toBe("UN MILLION");
+    expect(k.words(4284973, "fr", 0)).toBe("QUATRE MILLIONS DEUX CENT QUATRE-VINGT-QUATRE MILLE NEUF CENT SOIXANTE-TREIZE");
+    expect(k.words(200000000, "fr", 0)).toBe("DEUX CENTS MILLIONS");
+    expect(k.words(80000000, "fr", 0)).toBe("QUATRE-VINGTS MILLIONS");
+    expect(k.words(3000000000, "fr", 0)).toBe("TROIS MILLIARDS");
+    expect(k.words(4284973, "en", 0)).toBe("FOUR MILLION TWO HUNDRED EIGHTY-FOUR THOUSAND NINE HUNDRED SEVENTY-THREE");
+  });
+
+  test("French eighties and seventies are spelled as they are said", () => {
+    expect(k.words(80, "fr", 0)).toBe("QUATRE-VINGTS");
+    expect(k.words(80000, "fr", 0)).toBe("QUATRE-VINGT MILLE");
+    expect(k.words(81, "fr", 0)).toBe("QUATRE-VINGT-UN");
+    expect(k.words(71, "fr", 0)).toBe("SOIXANTE ET ONZE");
+    expect(k.words(91, "fr", 0)).toBe("QUATRE-VINGT-ONZE");
+    expect(k.words(21, "fr", 0)).toBe("VINGT ET UN");
+    expect(k.words(1000, "fr", 0)).toBe("MILLE");
+  });
+
+  test("a whole number of millions is joined to its currency with DE", () => {
+    const fr = (n, unit) => k.wordsWithUnit(k.words(n, "fr", 0), unit, "fr");
+    expect(fr(2000000, "FRANCS CFA")).toBe("DEUX MILLIONS DE FRANCS CFA");
+    expect(fr(1000000, "EUROS")).toBe("UN MILLION D'EUROS");
+    expect(fr(2500000, "FRANCS CFA")).toBe("DEUX MILLIONS CINQ CENT MILLE FRANCS CFA");
+    expect(k.wordsWithUnit(k.words(2000000, "en", 0), "CFA FRANCS", "en")).toBe("TWO MILLION CFA FRANCS");
+    expect(k.wordsWithUnit("deux millions", "francs CFA", "fr")).toBe("deux millions de francs CFA");
+  });
 });
 
 describe("money symbol + decimals from cfg.currencies", () => {

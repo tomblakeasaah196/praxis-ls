@@ -30,6 +30,7 @@ router.use(authMiddleware);
 // is checked against the caller's employee record on every one.
 router.get("/mine", controller.mine);
 router.get("/mine/:id", controller.mineOne);
+router.get("/mine/:id/pdf", controller.minePdf);
 /* The person signs their own contract (14830). Confirmed by their passkey,
  * password or an emailed code (signing-proof), which the validator keeps. */
 router.post("/mine/:id/sign", validator.sign, controller.mineSign);
@@ -43,6 +44,7 @@ router.post("/mine/:id/sign", validator.sign, controller.mineSign);
 router.get("/templates", requirePermission(M, "view"), controller.templates);
 router.get("/templates/:kind/:language", requirePermission(M, "view"), controller.template);
 router.post("/templates/:kind/:language/preview", requirePermission(M, "view"), validator.templatePreview, controller.templatePreview);
+router.post("/templates/:kind/:language/preview/pdf", requirePermission(M, "view"), validator.templatePreview, controller.templatePreviewPdf);
 router.put("/templates/:kind/:language", requirePermission(M, "approve"), validator.template, controller.saveTemplate);
 router.delete("/templates/:kind/:language", requirePermission(M, "approve"), controller.restoreTemplate);
 router.get("/config", requirePermission(M, "view"), controller.config);
@@ -76,6 +78,7 @@ router.post("/:id/status", validator.status, requireTransitionPermission(M, TRAN
  * that same service, so the page shown and the PDF printed cannot differ. */
 router.get("/:id/workspace", requirePermission(M, "view"), controller.workspace);
 router.post("/:id/preview", requirePermission(M, "view"), validator.preview, controller.preview);
+router.post("/:id/preview/pdf", requirePermission(M, "view"), validator.preview, controller.previewPdf);
 /* Retired with 14830: the review of terms as they stand. The preview returns
  * the same review with the page, so the editor no longer asks for it on its
  * own. Kept, deprecated, so a tab still running an older bundle keeps its

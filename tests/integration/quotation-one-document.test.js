@@ -290,7 +290,8 @@ d("Sales lean revamp PR 4: quotations absorb proposals (real Postgres)", () => {
       expect(req[0]).toMatchObject({ stage: "QUOTED", lead_id: lead.lead_id });
       const opened = await link.open(c, { token: tokenOf(out), language: "FR", ip: "10.0.0.1", ua: UA });
       expect(opened).toMatchObject({ open: true, language: "FR" });
-      expect(opened.html).toContain("Tarification");
+      expect(opened.html).toContain("Pour accepter");
+      expect(opened.html).not.toContain("How to Accept");
       const { rows: seen } = await c.query("SELECT viewed_at FROM quotation WHERE quotation_id = $1", [quotation.quotation_id]);
       expect(seen[0].viewed_at).toBeTruthy();
       expect((await leads.get(c, lead.lead_id)).next_step).toMatchObject({ action: "Follow up quotation" });

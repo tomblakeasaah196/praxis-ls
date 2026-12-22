@@ -31,7 +31,7 @@ const dispatcher = (req, client) => async ({ party, request, token, language }) 
   const url = `${origin(req)}/sign/${encodeURIComponent(token)}`;
   const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
-    party, request, url, tenantName: from.company, language, brand: from.brand,
+    party, request, url, tenantName: from.company, language, brand: from.brand, docNumber: from.number,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,

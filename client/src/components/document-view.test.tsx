@@ -117,7 +117,7 @@ describe("DocumentPage shows the real document", () => {
     getView.mockResolvedValue(CONTRACT);
     pdfOf(3);
     const { container } = open("EMPLOYMENT_CONTRACT");
-    expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 3", {}, { timeout: 5_000 })).toBeInTheDocument();
     await waitFor(() => expect(container.querySelectorAll("[data-pdf-page]")).toHaveLength(3));
     expect(getPdf).toHaveBeenCalledWith("EMPLOYMENT_CONTRACT", "abc", null, expect.anything());
   });

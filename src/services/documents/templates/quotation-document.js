@@ -3,13 +3,17 @@
  * owner: "We were supposed to get just the quotation worksheet here", "No more
  * Full Proposal. We have just the commercial terms").
  *
- * ── ONE DOCUMENT ───────────────────────────────────────────────────────────
+ * ── ONE DOCUMENT, ON ONE PAGE ──────────────────────────────────────────────
  *
- *   the letterhead, the client, the title
- *   the price table, family by family, then the totals
+ * The approved payslip's look (sheet.js; owner, 22/12/2026):
+ *
+ *   the letterhead, the name and the number
+ *   who it is for, the subject, the date, the validity, the payment days
+ *   the prices       family by family, then the totals and the amount in words
  *   Notes            as typed: bullets print as bullets, numbering as numbers
- *   Terms            the validity date, the payment days, the terms text
+ *   Terms            the terms text, after the totals and after the notes
  *   How to Accept    how to say yes, and who to talk to
+ *   two boxes to sign, ours and the client's, the same height before and after
  *
  * The Full Proposal's sections (Your Needs, Our Solution, Scope of Services,
  * Case Stories) are gone. A quotation stored with them prints without them;
@@ -34,9 +38,9 @@
 "use strict";
 
 const k = require("./kit");
+const s = require("./sheet");
 const { groupLines, resolveHeading, familyRank } = require("./client-headings");
-const { listHtml } = require("./list-text");
-const { quotation: shared } = require("@praxis/shared");
+const { quotation: shared, dictionarySibling } = require("@praxis/shared");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
@@ -45,23 +49,14 @@ const DRAFT = { en: "Draft", fr: "Brouillon" };
 
 /** Section titles: English chrome in Title Case, French in sentence case. */
 const SECTION_TITLE = {
-  pricing: { en: "Pricing", fr: "Tarification" },
   notes: { en: "Notes", fr: "Notes" },
   terms: { en: "Terms", fr: "Conditions" },
   next_steps: { en: "How to Accept", fr: "Pour accepter" },
 };
 
-const COLS = [
-  { key: "label", label: { en: "Description", fr: "Désignation" } },
-  { key: "qty", label: { en: "Qty", fr: "Qté" }, num: true },
-  { key: "unit", label: { en: "Unit Price", fr: "Prix unitaire" }, num: true },
-  { key: "amount", label: { en: "Amount", fr: "Montant HT" }, num: true },
-  { key: "tax", label: { en: "VAT", fr: "TVA" }, num: true },
-];
-
 const lang2 = (cfg) => (cfg.language === "fr" ? "fr" : "en");
-const tr = (pair, cfg) => k.t(pair, lang2(cfg));
-const colon = (cfg) => (lang2(cfg) === "fr" ? " : " : ": ");
+/** A label's words in the sheet's language, not escaped: the sheet escapes what it prints. */
+const pick = (label, cfg) => label[lang2(cfg)];
 
 const modeOf = (billing, key) => {
   const m = billing && typeof billing === "object" ? billing[key] : null;
@@ -69,17 +64,33 @@ const modeOf = (billing, key) => {
 };
 
 const taxText = (tax, cfg) => (has(tax) ? `${String(tax).replace(".", lang2(cfg) === "fr" ? "," : ".")}%` : "");
-/** A quantity as typed: whole numbers whole, at most three decimals, grouped the reader's way. */
+/** A quantity as typed: whole numbers whole, at most three decimals, grouped like the amounts beside it (kit `money`). */
 const qtyText = (qty, cfg) => {
   const n = Number(qty);
   if (!Number.isFinite(n)) return "";
-  return new Intl.NumberFormat(lang2(cfg) === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: 3 }).format(n);
+  const out = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(n);
+  return lang2(cfg) === "fr" ? out : out.replace(",", ".");
 };
+
+const fold = (v) => dictionarySibling.clientLabel(v).toLowerCase();
+
+/**
+ * One line's name as the client reads it (E2E-49): never the word for how we
+ * book the charge, and in the sheet's language when the line still carries the
+ * dictionary's name. A name typed for this client prints as typed.
+ */
+function lineName(l, lang) {
+  const listed = [l.dictionary_label_en, l.dictionary_label_fr].filter(has);
+  if (has(l.label) && !listed.some((name) => fold(name) === fold(l.label))) return dictionarySibling.clientLabel(l.label);
+  const [en, fr] = [l.dictionary_label_en || l.dictionary_label_fr, l.dictionary_label_fr || l.dictionary_label_en];
+  return dictionarySibling.clientLabel((lang === "fr" ? fr : en) || l.label);
+}
 
 /**
  * The price table's rows, family by family, in the document's family order:
- * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax }`.
- * Exported because the parity test reads the same rows.
+ * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax,
+ * is_disbursement }`. The client portal lists these very rows, so its page and
+ * the download cannot disagree.
  */
 function priceRows(data, cfg) {
   const lang = lang2(cfg);
@@ -101,80 +112,96 @@ function priceRows(data, cfg) {
       rows.push({ kind: "family", label: name });
       for (const l of f.lines) {
         const amount = l.amount !== undefined && l.amount !== null ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0);
-        rows.push({ kind: "line", label: l.label, qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax });
+        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax, is_disbursement: l.is_disbursement === true });
       }
     } else {
       for (const g of groupLines(f.lines, lang, registry, null)) {
-        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax });
+        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement });
       }
     }
   }
   return rows;
 }
 
-/** The priced rows and the totals ladder, built once from the record. */
+/** What the tenant calls the currency: its symbol when it has one ("FCFA"), else the code. */
+const unitOf = (ccy, cfg) => (cfg.currencies && cfg.currencies[ccy] && cfg.currencies[ccy].symbol) || ccy;
+
+/**
+ * The priced rows and the totals, built once from the record. The currency is
+ * named in the headings and on the total, never on every line.
+ */
 function pricing(data, cfg) {
   const ccy = data.currency || cfg.base_currency || "XAF";
-  const rows = priceRows(data, cfg).map((r) => ({
-    kind: r.kind,
-    label: r.label,
-    qty: r.kind === "line" ? qtyText(r.qty, cfg) : "",
-    unit: r.kind === "line" ? k.money(r.unit, ccy, cfg) : "",
-    amount: r.kind === "family" ? "" : k.money(r.amount, ccy, cfg),
-    tax: r.kind === "family" ? "" : taxText(r.tax, cfg),
-  }));
+  const rows = priceRows(data, cfg).map((r) => (r.kind === "family"
+    ? { kind: "group", label: r.label }
+    : {
+      label: r.label,
+      qty: r.kind === "line" ? qtyText(r.qty, cfg) : "",
+      unit: r.kind === "line" ? k.figure(r.unit, ccy, cfg) : "",
+      tax: taxText(r.tax, cfg),
+      amount: k.figure(r.amount, ccy, cfg),
+      indent: r.kind === "line",
+    }));
   const t = data.totals || {};
-  const totals = [
-    [{ fr: "Total HT", en: "Subtotal" }, k.money(t.service_ht, ccy, cfg)],
-    [{ fr: "TVA", en: "VAT" }, k.money(t.vat_total, ccy, cfg)],
-    [{ fr: "Total TTC", en: "Total" }, k.money(t.total_ttc, ccy, cfg), { grand: true }],
-  ];
-  return { rows, totals, ccy };
+  return {
+    rows,
+    ccy,
+    itemised: rows.some((r) => r.qty || r.unit),
+    totals: { subtotal: k.figure(t.service_ht, ccy, cfg), vat: k.figure(t.vat_total, ccy, cfg), total: k.figure(t.total_ttc, ccy, cfg), amount: Number(t.total_ttc || 0) },
+  };
 }
 
-function priceTable(rows, cfg) {
-  const th = COLS.map((c) => `<th class="${c.num ? "num" : ""}">${tr(c.label, cfg)}</th>`).join("");
-  const body = rows.map((r) => (r.kind === "family"
-    ? `<tr class="q-fam"><td colspan="${COLS.length}">${k.esc(r.label)}</td></tr>`
-    : `<tr class="${r.kind === "line" ? "q-line" : ""}">${COLS.map((c) => `<td class="${c.num ? "num" : ""}">${k.esc(r[c.key])}</td>`).join("")}</tr>`)).join("");
-  return `<table class="items"><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table>`;
+/** The price table: quantity and unit price only when a family shows its lines. */
+function priceTable({ rows, ccy, itemised }, cfg) {
+  const inUnit = (label) => s.inCurrency(label, unitOf(ccy, cfg));
+  return s.table([
+    { key: "label", label: { en: "Description", fr: "Désignation" } },
+    itemised ? { key: "qty", label: { en: "Qty", fr: "Qté" }, num: true } : null,
+    itemised ? { key: "unit", label: inUnit({ en: "Unit Price", fr: "Prix unitaire" }), num: true } : null,
+    { key: "tax", label: { en: "VAT", fr: "TVA" }, num: true },
+    { key: "amount", label: inUnit({ en: "Amount", fr: "Montant HT" }), num: true },
+  ], rows);
 }
 
-function termsHtml(data, cfg) {
-  const lines = [];
-  if (data.valid_until) {
-    lines.push(`${tr({ en: "Valid until", fr: "Valable jusqu'au" }, cfg)}${colon(cfg)}${k.esc(k.dateFmt(data.valid_until))}`);
-  }
-  if (data.payment_terms_days !== null && data.payment_terms_days !== undefined) {
-    const n = Number(data.payment_terms_days);
-    lines.push(n === 0
-      ? `${tr({ en: "Payment", fr: "Paiement" }, cfg)}${colon(cfg)}${tr({ en: "on receipt of invoice", fr: "à réception de facture" }, cfg)}`
-      : `${tr({ en: "Payment", fr: "Paiement" }, cfg)}${colon(cfg)}${n} ${tr({ en: "days from invoice", fr: "jours à compter de la facture" }, cfg)}`);
-  }
-  return [lines.length ? `<p class="q-p">${lines.join("<br>")}</p>` : "", listHtml(data.terms, { cls: "q-p" })].join("");
+/** The payment days, in words. */
+function paymentText(days, cfg) {
+  if (days === null || days === undefined) return null;
+  const n = Number(days);
+  return n === 0
+    ? pick({ en: "On receipt of invoice", fr: "À réception de facture" }, cfg)
+    : pick({ en: `${n} days from invoice`, fr: `${n} jours à compter de la facture` }, cfg);
 }
 
-function nextStepsHtml(data, cfg) {
+/** How to say yes, and who to talk to, in one row. */
+function acceptBlock(data, cfg) {
   const how = data.share_open
-    ? tr({ en: "Accept or decline this quotation from the link you received, where you can also download it. Acceptance is signed online.", fr: "Acceptez ou déclinez ce devis depuis le lien reçu, où vous pouvez aussi le télécharger. L'acceptation se signe en ligne." }, cfg)
-    : tr({ en: "To accept this quotation, sign and return it, or reply to the email it came with.", fr: "Pour accepter ce devis, signez-le et retournez-le, ou répondez au courriel qui l'accompagne." }, cfg);
+    ? { en: "Accept or decline this quotation from the link you received, where you can also download it. Acceptance is signed online.", fr: "Acceptez ou déclinez ce devis depuis le lien reçu, où vous pouvez aussi le télécharger. L'acceptation se signe en ligne." }
+    : { en: "To accept this quotation, sign and return it, or reply to the email it came with.", fr: "Pour accepter ce devis, signez-le et retournez-le, ou répondez au courriel qui l'accompagne." };
   const c = data.contact || {};
-  const who = [c.name, c.email, c.phone].filter(has).map(k.esc).join(" · ");
-  return `<p class="q-p">${how}</p>${who ? `<p class="q-p">${tr({ en: "Your contact", fr: "Votre contact" }, cfg)}${colon(cfg)}${who}</p>` : ""}`;
+  const [who, ...reach] = [c.name, c.email, c.phone].filter(has);
+  return s.facts([
+    [SECTION_TITLE.next_steps, pick(how, cfg), { span: 2, plain: true }],
+    [{ en: "Your Contact", fr: "Votre contact" }, who, { sub: reach.join("\n") }],
+  ], { cols: 3 });
 }
 
-const STYLE = () => `<style>
-  .q-cover { padding: 14px 0 6px; }
-  .q-cover h1 { font-size: 22px; line-height: 1.2; margin: 0 0 4px; }
-  .q-p { margin: 0 0 8px; }
-  ul.q-p, ol.q-p { margin: 0 0 8px; padding-left: 20px; }
-  ul.q-p ul.q-p, ul.q-p ol.q-p, ol.q-p ol.q-p, ol.q-p ul.q-p { margin: 2px 0 2px; }
-  ul.q-p li, ol.q-p li { margin: 0 0 2px; }
-  .q-pricing { break-inside: avoid; }
-  table.items tr.q-fam td { font-weight: 600; padding-top: 10px; border-bottom: 0; }
-  table.items tr.q-line td:first-child { padding-left: 18px; }
-  .q-notes, .q-terms { break-inside: avoid; }
-</style>`;
+/**
+ * Two boxes, ours and the client's, the same height signed or not. A seal
+ * stands in the box of the party that gave it.
+ */
+function signatures(data, cfg, entity) {
+  const seals = Array.isArray(data.seals) ? data.seals.filter(Boolean) : [];
+  if (!seals.length && !(cfg.show && cfg.show.signature)) return null;
+  const theirs = (sig) => sig.party !== "INTERNAL";
+  const hint = { en: "Name, signature, date and stamp", fr: "Nom, signature, date et cachet" };
+  const client = data.party && data.party.name;
+  const own = cfg.signature || {};
+  const box = (title, list, name) => ({ title, seals: list, hint: list.length ? null : hint, name: list.length ? null : name });
+  return s.sign([
+    box({ en: `For ${entity.legal_name || "Us"}`, fr: `Pour ${entity.legal_name || "nous"}` }, seals.filter((sig) => !theirs(sig)), [own.name, own.title].filter(has).join(", ")),
+    box(has(client) ? { en: `For ${client}`, fr: `Pour ${client}` } : { en: "For the Client", fr: "Pour le client" }, seals.filter(theirs), null),
+  ]);
+}
 
 /**
  * Build the sheet. `data` is template.service loadRecord's QUOTATION record:
@@ -183,38 +210,43 @@ const STYLE = () => `<style>
  */
 function build(data, cfg, entity, verify) {
   const d = data || {};
-  const { rows, totals } = pricing(d, cfg);
-  const meta = [
-    [{ fr: "Date", en: "Date" }, k.dateFmt(d.date)],
-    d.valid_until ? [{ fr: "Valable jusqu'au", en: "Valid until" }, k.dateFmt(d.valid_until)] : null,
-    d.version && Number(d.version) > 1 ? [{ fr: "Version", en: "Version" }, String(d.version)] : null,
-  ].filter(Boolean);
-  const number = has(d.number) ? d.number : tr(DRAFT, cfg);
-
-  const parts = [
-    STYLE(),
-    k.standardHead(entity, cfg, { title: TITLE, number, meta }),
-    has(d.title) ? `<div class="q-cover"><h1 class="accent">${k.esc(d.title)}</h1></div>` : "",
-    k.parties([
-      { label: { fr: "Émetteur", en: "From" }, name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] },
-      { label: { fr: "À l'attention de", en: "Prepared for" }, name: d.party && d.party.name, lines: (d.party && d.party.lines) || [] },
-    ], cfg),
-    k.section(SECTION_TITLE.pricing, `<div class="q-pricing">${priceTable(rows, cfg)}${k.totals(totals, cfg)}</div>`, cfg),
-  ];
-  const notes = listHtml(d.notes, { cls: "q-p" });
-  if (notes) parts.push(k.section(SECTION_TITLE.notes, `<div class="q-notes">${notes}</div>`, cfg));
-  const terms = termsHtml(d, cfg);
-  if (terms) parts.push(k.section(SECTION_TITLE.terms, `<div class="q-terms">${terms}</div>`, cfg));
-  parts.push(k.section(SECTION_TITLE.next_steps, nextStepsHtml(d, cfg), cfg));
-
-  // A quotation accepted by signature carries the client's seal, and the seal
-  // carries the QR (one per page, §3.12a), so the footer then prints none.
-  const seals = Array.isArray(d.seals) ? d.seals : [];
-  parts.push(
-    seals.length ? seals.map((sig) => k.sealBlock(sig, cfg, { titled: true })).join("") : k.signatureBlock(cfg),
-    k.standardFoot(entity, cfg, seals.length ? null : verify),
-  );
-  return k.shell(`${tr(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(), parts.join(""), cfg);
+  const party = d.party || {};
+  const price = pricing(d, cfg);
+  const { totals } = price;
+  const decimals = cfg.currencies && cfg.currencies[price.ccy] ? cfg.currencies[price.ccy].decimals : null;
+  // A seal carries the QR (one per page, §3.12a), so the foot then prints none.
+  const signed = Array.isArray(d.seals) && d.seals.length > 0;
+  return s.print({
+    title: TITLE,
+    number: has(d.number) ? d.number : pick(DRAFT, cfg),
+    docTitle: `${pick(TITLE, cfg)} ${has(d.number) ? d.number : ""}`.trim(),
+    blocks: [
+      s.facts([
+        [{ en: "Prepared for", fr: "À l'attention de" }, party.name, { span: 2, sub: (party.lines || []).filter(has).join(" · ") }],
+        [{ en: "Date", fr: "Date" }, k.dateFmt(d.date)],
+        [{ en: "Valid until", fr: "Valable jusqu'au" }, k.dateFmt(d.valid_until)],
+        [{ en: "Subject", fr: "Objet" }, d.title, { span: 2 }],
+        [{ en: "Payment", fr: "Paiement" }, paymentText(d.payment_terms_days, cfg)],
+        [{ en: "Version", fr: "Version" }, Number(d.version) > 1 ? String(d.version) : null],
+      ]),
+      priceTable(price, cfg),
+      s.summary([
+        [{ en: "Subtotal", fr: "Total HT" }, totals.subtotal],
+        [{ en: "VAT", fr: "TVA" }, totals.vat],
+      ], {
+        label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(price.ccy, cfg)),
+        value: totals.total,
+        words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, price.ccy, cfg, decimals),
+      }),
+      s.pair([
+        cfg.show && cfg.show.notes === false ? null : s.text(SECTION_TITLE.notes, [{ typed: d.notes }]),
+        s.text(SECTION_TITLE.terms, [{ typed: d.terms }]),
+      ]),
+      acceptBlock(d, cfg),
+      signatures(d, cfg, entity),
+    ],
+    foot: { verify: signed ? null : verify },
+  }, cfg, entity);
 }
 
 const sampleParty = { name: "CIMENCAM SA", lines: ["Douala, Cameroun", "NIU P012345678"] };

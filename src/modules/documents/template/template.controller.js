@@ -3,7 +3,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const service = require("./template.service");
 const view = require("./template.view");
 const { logger } = require("../../../config/logger");
-const { contentDisposition } = require("../../../shared/http/content-disposition");
+const { sendPdf } = require("../../../shared/http/send-pdf");
 const actor = (req) => req.user || { user_id: null };
 
 /**
@@ -26,17 +26,19 @@ module.exports = {
   // A caller let in by the Studio grant alone sees no real records (DT-02).
   records: asyncHandler(async (req, res) =>
     res.json({ data: req.docAccess && req.docAccess.owning === false ? [] : await req.tenantDb((c) => service.records(c, req.params.docType)) })),
-  preview: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.preview(c, { docType: req.params.docType, entityId: req.body.entity_id || null, recordId: req.body.record_id || null, config: req.body.config || null, origin: origin(req), language: req.body.language || null, env: req.env })) })),
+  preview: asyncHandler(async (req, res) => {
+    const { html, ...facts } = await req.tenantDb((c) => service.preview(c, { docType: req.params.docType, entityId: req.body.entity_id || null, recordId: req.body.record_id || null, config: req.body.config || null, origin: origin(req), language: req.body.language || null, env: req.env }));
+    // The Studio shows the PDF's pages and asks for the rest without the page's
+    // own HTML, which is half a megabyte.
+    res.json({ data: req.query.html === "0" ? facts : { html, ...facts } });
+  }),
   /**
    * The Studio's PDF: what the preview shows, as a file, kept nowhere (DT-01,
    * DT-09). Sent as bytes because there is no vault row to download from.
    */
   studioPdf: asyncHandler(async (req, res) => {
-    const out = await req.tenantDb((c) => service.studioPdf(c, { docType: req.params.docType, entityId: req.body.entity_id || null, recordId: req.body.record_id || null, config: req.body.config || null, origin: origin(req), language: req.body.language || null, env: req.env }));
-    res.set("Content-Type", "application/pdf");
-    res.set("Content-Disposition", contentDisposition(out.filename, { fallback: "document.pdf" }));
-    res.send(out.buffer);
+    const out = await req.tenantDb((c) => service.studioSheet(c, { docType: req.params.docType, entityId: req.body.entity_id || null, recordId: req.body.record_id || null, config: req.body.config || null, origin: origin(req), language: req.body.language || null, env: req.env, sampleMark: !req.body.on_screen }));
+    await sendPdf(req, res, { ...out, inline: Boolean(req.body.on_screen) });
   }),
   // A vaulted PDF is always of a real record. Sample data used to be stored
   // here as an unmarked document under "adhoc" (DT-09).
@@ -80,11 +82,8 @@ module.exports = {
   pdf: asyncHandler(async (req, res) => {
     const { docType, id } = req.params;
     const language = (req.viewQuery && req.viewQuery.language) || null;
-    const out = await req.tenantDb((c) => service.generate(c, { docType, recordId: id, actor: actor(req), origin: origin(req), language, env: req.env, store: false }));
-    res.set("Content-Type", "application/pdf");
-    res.set("Content-Disposition", contentDisposition(out.filename, { fallback: "document.pdf", inline: true }));
-    res.set("Cache-Control", "private, no-store");
-    res.send(out.buffer);
+    const out = await req.tenantDb((c) => service.documentSheet(c, { docType, recordId: id, origin: origin(req), language, env: req.env }));
+    await sendPdf(req, res, out);
   }),
   send: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.send(c, { docType: req.params.docType, recordId: req.params.id, entityId: req.body.entity_id || null, to: req.body.to, subject: req.body.subject, actor: actor(req), origin: origin(req), language: req.body.language || null })) })),

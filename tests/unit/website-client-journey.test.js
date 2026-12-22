@@ -38,7 +38,6 @@ const notificationRepo = require("../../src/modules/notification/notification.re
 const { remindToCompleteDraft } = require("../../src/modules/master/party-lifecycle.service");
 const { alignPlaces, routeOf } = require("../../src/modules/sales/quote_request/quote_request.win");
 const shipment = require("../../src/modules/sales/quote_request/quote_request.shipment-start");
-const clientMail = require("../../src/modules/commercial/quotation_public/client-mail");
 const sigMail = require("../../src/modules/vault/signature_request/signature_request.mail");
 const geoPublic = require("../../src/modules/operations/geo_place_public/geo_place_public.service");
 const { resolvePlace } = require("../../src/modules/sales/public_intake/public_intake.service");
@@ -163,20 +162,6 @@ describe("E2E-37: the client's shipment answers", () => {
     await shipment.save(c, { quoteRequestId: "Q1", answers: { cargo_ready_date: "2026-12-20", delivery_contact_name: "Paul Ewane" } });
     expect(c.calls[0].sql).toMatch(/shipment_start/);
     expect(fileRepo.update).toHaveBeenCalledWith(c, "D1", expect.objectContaining({ cargo_ready_date: "2026-12-20", delivery_contact_name: "Paul Ewane" }));
-  });
-});
-
-describe("E2E-16: the client's emails", () => {
-  test("one language each, never both, and no dash a client reads", () => {
-    const en = clientMail.composeAck({ name: "Ada", reference: "SQ-2026-0042", company: "Acme Logistics", language: "EN" });
-    const fr = clientMail.composeAck({ name: "Ada", reference: "SQ-2026-0042", company: "Acme Logistics", language: "FR" });
-    expect(en.subject).toBe("We received your request SQ-2026-0042");
-    expect(fr.subject).toBe("Nous avons bien reçu votre demande SQ-2026-0042");
-    expect(en.lines.join(" ")).not.toMatch(/Bonjour|Merci/);
-    expect(fr.lines.join(" ")).not.toMatch(/Hello|Thank you/);
-    const conf = clientMail.composeConfirmation({ name: "Ada", number: "SLAS-QTE-2026-0009", company: "Acme Logistics", language: "EN" });
-    expect(conf.subject).toMatch(/SLAS-QTE-2026-0009/);
-    for (const m of [en, fr, conf]) expect([m.subject, ...m.lines].join(" ")).not.toMatch(DASH);
   });
 });
 

@@ -23,7 +23,13 @@ import { currentLocale, tr } from "./i18n";
  * exists to close.
  */
 
-/** Grouped, 2dp, currency-suffixed: `1,250,000.00 XAF` / `1 250 000,00 XAF`. */
+/**
+ * Currencies with no minor unit. The CFA francs have no cents: the documents
+ * and the staff app print them whole (owner, 08/12/2026), and so does this.
+ */
+const ZERO_DECIMAL = new Set(["XAF", "XOF"]);
+
+/** Grouped and currency-suffixed: `1,250,000 XAF` / `1 250 000 XAF`, `1,250.00 EUR`. */
 export function money(amount: unknown, currency: unknown = "XAF"): string {
   if (amount === null || amount === undefined || amount === "") return "—";
   const n = typeof amount === "number" ? amount : Number(amount);
@@ -32,7 +38,15 @@ export function money(amount: unknown, currency: unknown = "XAF"): string {
     currency === null || currency === undefined || currency === ""
       ? "XAF"
       : String(currency);
-  return `${n.toLocaleString(currentLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
+  const dp = ZERO_DECIMAL.has(cur.toUpperCase()) ? 0 : 2;
+  // French groups with a thin space, which a large figure swallows ("4284973").
+  const grouped = n.toLocaleString(currentLocale(), { minimumFractionDigits: dp, maximumFractionDigits: dp }).replace(/\u202f/g, "\u00a0");
+  return `${grouped}\u00a0${cur}`;
+}
+
+/** A quantity as typed: whole numbers whole, at most three decimals. */
+export function quantity(n: number): string {
+  return n.toLocaleString(currentLocale(), { maximumFractionDigits: 3 });
 }
 
 /** For a column whose HEADER already names the currency: grouped, no decimals,

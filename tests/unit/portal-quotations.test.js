@@ -4,9 +4,9 @@
  * Meeting 6, PR 4 — commercial quotations in the client portal (G3, G4).
  *
  *   1. A client sees only THEIR quotations, and never a draft.
- *   2. The offer page shows the families exactly as the PDF prints them —
- *      the template's own record, grouped by the template's own groupLines,
- *      in the document's family order.
+ *   2. The offer page shows the prices exactly as the PDF prints them: the
+ *      template's own record through the template's own priceRows, a family
+ *      set to Show Lines line by line, in the document's family order.
  *   3. Accepting is signing, exactly like proposals: the signature programme's
  *      request for THIS portal user, the code verified before signing, the
  *      quotation accepted after — with who signed it, never converted.
@@ -16,6 +16,7 @@
  */
 
 let mockQuotation;
+let mockBilling;
 let mockMenu;
 let mockCalls = [];
 let mockParty = null;
@@ -105,6 +106,8 @@ jest.mock("../../src/modules/documents/template/template.service", () => ({
         { code: "TRANSPORT", fr: "Transport", en: "Transport", sort: 30 },
       ],
       family_order: ["TRANSPORT", "CUSTOMS"],
+      family_billing: mockBilling,
+      payment_terms_days: 15,
       totals: { service_ht: 900000, vat_total: 86625, total_ttc: 986625 },
     },
   }),
@@ -129,6 +132,7 @@ const client = {
   query: async (sql) => {
     if (/FROM signature_party/.test(sql)) return { rows: mockParty ? [mockParty] : [] };
     if (/FROM document_signature/.test(sql)) return { rows: [{ signer_name: "Elisha Godwin", created_at: "2026-10-02T10:00:00Z", visual_mark: "STAMP", assurance_level: "AES_OTP", verify_code: "ABCDEFGH" }] };
+    // The client's account has other terms than this quotation: 30 days, against 15.
     if (/FROM client_master/.test(sql)) return { rows: [{ name: "GOUM INTERNATIONAL COMPANY SARL", payment_terms_days: 30 }] };
     if (/FROM quotation q/.test(sql)) return { rows: mockQuotation.client_id === "c1" && mockQuotation.status !== "DRAFT" ? [contextRow()] : [] };
     return { rows: [] };
@@ -146,20 +150,21 @@ afterAll(() => {
 
 beforeEach(() => {
   mockCalls = [];
+  mockBilling = {};
   mockParty = null;
   mockMenu = { cards: [{ preset_code: "STAMP", label: "Digital stamp" }, { preset_code: "DRAWN", label: "Draw" }], blocked: [] };
   mockQuotation = {
-    quotation_id: ID, client_id: "c1", status: "SENT", doc_number: "QT-2026-0004", currency: "XAF",
+    quotation_id: ID, client_id: "c1", status: "SENT", doc_number: "QT-2026-0004", title: "Two containers of tiles, Shanghai to Douala", currency: "XAF",
     total_ht: 900000, total_ttc: 986625, valid_until: "2099-12-31", quote_request_id: REQ,
     created_at: new Date(), updated_at: new Date(), sent_at: new Date(), viewed_at: null,
   };
 });
 
 describe("cards and the offer page", () => {
-  it("a card names the offer: number, service, route, total, validity, the request it answers", async () => {
+  it("a card names the offer: number, subject, service, route, total, validity, the request it answers", async () => {
     const [card] = await service.list(client, { clientId: "c1" });
     expect(card).toMatchObject({
-      doc_number: "QT-2026-0004", status: "SENT", waiting: true, service: "Sea Freight Import",
+      doc_number: "QT-2026-0004", title: "Two containers of tiles, Shanghai to Douala", status: "SENT", waiting: true, service: "Sea Freight Import",
       route: { from: "Shanghai", to: "Douala" }, total: 986625, currency: "XAF", valid_until: "2099-12-31",
       request: { quote_request_id: REQ, public_ref: "SQ-2026-0003" },
     });
@@ -172,11 +177,23 @@ describe("cards and the offer page", () => {
       ["Customs Formalities: Disbursements", 450000],
       ["Customs Formalities: Service Fee", 250000],
     ]);
-    expect(out.quotation).toMatchObject({ incoterm: "CIF", payment_terms_days: 30, totals: { ht: 900000, vat: 86625, ttc: 986625 } });
+    // The payment days are the quotation's own, as printed, never the client's account's.
+    expect(out.quotation).toMatchObject({ incoterm: "CIF", payment_terms_days: 15, totals: { ht: 900000, vat: 86625, ttc: 986625 } });
     expect(out.signing).toMatchObject({ available: true });
     expect(out.decline_reasons).toEqual([{ reason_code: "PRICE", label: "The price" }]);
     // The menu is the QUOTATION type's own.
     expect(mockCalls).toContainEqual(["menu", "QUOTATION"]);
+  });
+
+  it("a family set to Show Lines comes as its name and then its lines, as on the PDF", async () => {
+    mockBilling = { CUSTOMS: "LINES", TRANSPORT: "TOTAL" };
+    const out = await service.get(client, { clientId: "c1", quotationId: ID });
+    expect(out.quotation.lines).toEqual([
+      { kind: "group", label: "Transport", qty: null, unit_price: null, amount: 200000, vat_rate: 19.25, is_disbursement: false },
+      { kind: "family", label: "Customs Formalities", qty: null, unit_price: null, amount: null, vat_rate: null, is_disbursement: false },
+      { kind: "line", label: "Customs duties", qty: 1, unit_price: 450000, amount: 450000, vat_rate: null, is_disbursement: true },
+      { kind: "line", label: "Clearance fee", qty: 2, unit_price: 125000, amount: 250000, vat_rate: 19.25, is_disbursement: false },
+    ]);
   });
 
   it("never shows another company's quotation, nor a draft", async () => {

@@ -7,9 +7,9 @@
  * really are:
  *
  *   native    a PDF or an image. The bytes are fetched with the session's token
- *             (an `<img src>` cannot carry one) and drawn: a PDF through pdf.js
- *             onto a canvas, so a phone that would only offer a download still
- *             shows the CV, and an image as an image.
+ *             (an `<img src>` cannot carry one) and drawn: a PDF as its own
+ *             pages (`PdfPages`), so a phone that would only offer a download
+ *             still shows the CV, and an image as an image.
  *   html      a Word .docx, rendered by the server to sanitised HTML and shown
  *             in a SANDBOXED frame: no scripts, no same-origin, no requests.
  *             Its layout is approximate and the page says so.
@@ -18,34 +18,13 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { PdfPreview } from "@/components/ui/pdf-preview";
+import { PAPER_SIZE, PdfPages } from "@/components/pdf-pages";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DownloadIcon } from "@/components/ui/icons";
 import { errMsg } from "@/lib/use-resource";
+import { lightPage } from "@/lib/light-page";
+import { saveBlob } from "@/lib/save-blob";
 import * as api from "@/lib/candidate-api";
-
-const FRAME_CSS = `
-  body { font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2328;
-         background: #fff; margin: 0; padding: 24px 28px; word-wrap: break-word; }
-  h1, h2, h3, h4 { line-height: 1.25; margin: 1.1em 0 .4em; }
-  p { margin: .45em 0; }
-  table { border-collapse: collapse; width: 100%; margin: .6em 0; }
-  td, th { border: 1px solid #d0d7de; padding: 4px 8px; vertical-align: top; }
-  img { max-width: 100%; height: auto; }
-  ul, ol { padding-left: 1.4em; }
-`;
-
-function saveBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 export function FilePreview({
   path,
@@ -69,7 +48,7 @@ export function FilePreview({
   const [state, setState] = React.useState<
     | { phase: "loading" }
     | { phase: "error"; message: string }
-    | { phase: "pdf"; file: File }
+    | { phase: "pdf"; blob: Blob }
     | { phase: "image"; url: string }
     | { phase: "html"; html: string }
     | { phase: "download"; reason?: string }
@@ -89,7 +68,7 @@ export function FilePreview({
         const blob = await api.fetchFile(path);
         if (!live) return;
         if (p.content_type === "application/pdf") {
-          return setState({ phase: "pdf", file: new File([blob], filename, { type: "application/pdf" }) });
+          return setState({ phase: "pdf", blob });
         }
         if (p.content_type.startsWith("image/")) {
           url = URL.createObjectURL(blob);
@@ -104,7 +83,7 @@ export function FilePreview({
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [path, loadPreview, filename]);
+  }, [path, loadPreview]);
 
   async function download() {
     setDownloading(true);
@@ -117,10 +96,6 @@ export function FilePreview({
     }
   }
 
-  const srcDoc = state.phase === "html"
-    ? `<!doctype html><html><head><meta charset="utf-8"><style>${FRAME_CSS}</style></head><body>${state.html}</body></html>`
-    : "";
-
   return (
     <div className={className}>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -132,9 +107,13 @@ export function FilePreview({
       {state.phase === "loading" && <LoadingRow label={tr("Opening the file…")} />}
       {state.phase === "error" && <ErrorState message={state.message} />}
       {state.phase === "pdf" && (
-        <div className="rounded-lg border bg-muted/30 p-2">
-          <PdfPreview file={state.file} full openLabel={openLabel || tr("Open the File")} />
-        </div>
+        <PdfPages
+          blob={state.blob}
+          title={title}
+          className="h-[75vh]"
+          fitCap={PAPER_SIZE}
+          file={{ name: filename, openLabel: openLabel || tr("Open the File") }}
+        />
       )}
       {state.phase === "image" && (
         <div className="flex justify-center rounded-lg border bg-muted/30 p-2">
@@ -149,7 +128,7 @@ export function FilePreview({
             // top navigation. The HTML is already sanitised server-side; this
             // is the second wall, not the only one.
             sandbox=""
-            srcDoc={srcDoc}
+            srcDoc={lightPage(state.html)}
             className="h-[75vh] w-full rounded-lg border bg-white"
           />
           <p className="mt-1 micro normal-case">{tr("Word layout is approximate here. Download for the original.")}</p>

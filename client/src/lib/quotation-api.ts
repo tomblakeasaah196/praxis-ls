@@ -250,10 +250,6 @@ export type QuotationPatch = {
 };
 export const updateQuotation = (id: string, patch: QuotationPatch) => post<Quotation>(at(id), patch, "PATCH");
 
-/** The one render (§3.4): the same HTML the link shows and the PDF prints. One document since 17/12/2026. */
-export const previewQuotation = (id: string, language: "EN" | "FR") =>
-  tenant<{ html: string; language: string }>(`${at(id)}/preview?language=${language}`);
-
 export const downloadQuotationPdf = (id: string, language: "EN" | "FR", name: string) =>
   download(`/tenant${at(id)}/pdf?language=${language}`, `${name}-${language.toLowerCase()}.pdf`);
 

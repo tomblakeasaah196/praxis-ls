@@ -20,7 +20,7 @@
 "use strict";
 
 const { textContent } = require("./signature.resolve");
-const { SIGNATURE_SLOT } = require("../../../services/mail-layout");
+const { SIGNATURE_SLOT, SIGNATURE_WIDTH: COLUMN } = require("../../../services/mail-layout");
 
 const FONT = "Arial, Helvetica, sans-serif";
 
@@ -120,10 +120,11 @@ function cardHtml({ width, p, c, co, model }) {
   // full signature (including motto and contact details) in the HTML source.
   // When no image exists, the full styled text block below is used instead.
   const [resolvedName, resolvedTitle] = textContent(model).split("\n");
-  const alt = [resolvedName, resolvedTitle, co.legal_name].filter(Boolean).join(", ") || "Email signature";
+  // A Set: a company signature's second line already IS the company.
+  const alt = [...new Set([resolvedName, resolvedTitle, co.legal_name].filter(Boolean))].join(", ") || "Email signature";
 
   const image = src
-    ? `<tr><td style="padding:0 0 14px 0"><img src="${esc(src)}" alt="${esc(alt)}" width="${width}" style="display:block;width:${width}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none" /></td></tr>`
+    ? `<tr><td style="padding:0 0 14px 0"><img src="${esc(src)}" alt="${esc(alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;outline:none;text-decoration:none" /></td></tr>`
     : "";
 
   // A TEAM render carries no personal number; the company line stands in.
@@ -136,7 +137,7 @@ function cardHtml({ width, p, c, co, model }) {
   const notices = noticeRows(co, ink, src ? 0 : 14);
 
   if (src) {
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:${width}px;border-collapse:collapse;max-width:${width}px">${image}${notices}</table>`;
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:100%;max-width:${width}px;border-collapse:collapse">${image}${notices}</table>`;
   }
 
   const rows = [
@@ -164,7 +165,7 @@ function cardHtml({ width, p, c, co, model }) {
   // border-left because Outlook's Word engine drops CSS borders on a <td> but
   // renders a background-coloured cell reliably — the same reason the classic
   // layout puts its logo panel in its own cell.
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:${width}px;border-collapse:collapse;max-width:${width}px">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:100%;max-width:${width}px;border-collapse:collapse">
   ${image}
   <tr><td style="padding:0">
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse">
@@ -232,7 +233,7 @@ function webHref(v) {
 function compactHtml({ width, brand, p, c, co }) {
   const nameTitle = [p.person_line, p.job_title].filter(Boolean).join(" · ");
   const companyWeb = [co.legal_name, co.website].filter(Boolean).join(" · ");
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:${width}px;border-collapse:collapse;font-family:${FONT};font-size:13px;color:#111827;max-width:${width}px">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:100%;max-width:${width}px;border-collapse:collapse;font-family:${FONT};font-size:13px;color:#111827">
   <tr>${cell(
     line(nameTitle, `font-weight:bold;color:${brand};font-size:14px;line-height:20px`)
     + line(c.contact_line, "color:#374151;line-height:18px;margin-top:2px")
@@ -269,7 +270,7 @@ function classicHtml({ width, brand, accent, p, c, co, model }) {
     ? `<tr><td colspan="2" style="background:${brand};color:#ffffff;font-family:${FONT};font-size:11px;letter-spacing:0.04em;padding:8px 12px;text-align:center">${esc(co.motto)}</td></tr>`
     : "";
 
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:${width}px;border-collapse:collapse;font-family:${FONT};max-width:${width}px">
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${width}" style="width:100%;max-width:${width}px;border-collapse:collapse;font-family:${FONT}">
   <tr>${left}${cell(body, "padding:12px 16px;vertical-align:top")}</tr>
   ${motto}
 </table>`;
@@ -300,6 +301,15 @@ function blockText(signatureText) {
   return signatureText ? `-- \n${String(signatureText).trimStart()}` : "";
 }
 
+/**
+ * A signature is at most 650px wide and shrinks to a phone by itself
+ * (`width:100%; max-width`). Outlook obeys only the width ATTRIBUTE, so inside
+ * a system mail's column that is brought down to the column, or the signature
+ * would stretch the whole message past it.
+ */
+const withinColumn = (html) =>
+  html.replace(/(<(?:table|img)\b[^>]*? width=")(\d+)(")/g, (whole, before, width, after) => (Number(width) > COLUMN ? `${before}${COLUMN}${after}` : whole));
+
 function appendToHtml(html, signatureHtml) {
   if (!signatureHtml) return html || "";
   const block = blockHtml(signatureHtml);
@@ -308,7 +318,7 @@ function appendToHtml(html, signatureHtml) {
   // so the signature sits inside the same column as the message instead of
   // pinned to the left edge of a wide page. Anything without the marker is
   // handled exactly as before.
-  if (src.includes(SIGNATURE_SLOT)) return src.replace(SIGNATURE_SLOT, () => block);
+  if (src.includes(SIGNATURE_SLOT)) return src.replace(SIGNATURE_SLOT, () => withinColumn(block));
   if (/<\/body>/i.test(src)) return src.replace(/<\/body>/i, `${block}</body>`);
   return src + block;
 }

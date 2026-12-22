@@ -102,21 +102,21 @@
   },
   "ws-my-hr": {
     "spec": "68ed0301da302115",
-    "source": "f5dc046904f6cacd",
+    "source": "0d59c6b9f22c1e09",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-attendance": {
     "spec": "21706db7ddb333fc",
-    "source": "398bd8e799896608",
+    "source": "91047365e7b627c5",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-documents": {
     "spec": "df7f5e90cfe52cbf",
-    "source": "398bd8e799896608",
+    "source": "91047365e7b627c5",
     "devices": [
       "desktop",
       "phone"
@@ -124,7 +124,7 @@
   },
   "ws-my-hr-leave": {
     "spec": "4b0e8e867ff2c129",
-    "source": "398bd8e799896608",
+    "source": "91047365e7b627c5",
     "devices": [
       "desktop",
       "phone"
@@ -132,7 +132,7 @@
   },
   "ws-my-hr-leave-requests": {
     "spec": "9171c4b6cb6f422e",
-    "source": "398bd8e799896608",
+    "source": "91047365e7b627c5",
     "devices": [
       "desktop",
       "phone"
@@ -140,7 +140,7 @@
   },
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
-    "source": "398bd8e799896608",
+    "source": "91047365e7b627c5",
     "devices": [
       "desktop",
       "phone"
@@ -164,14 +164,14 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "efe827b9a268d193",
+    "source": "e406c6dfcb585ed0",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "35f0823f1aa794fb",
+    "source": "1a92bc812d443c58",
     "devices": [
       "phone"
     ]
@@ -185,7 +185,7 @@
   },
   "ws-request-advance": {
     "spec": "6647cf5f5b617581",
-    "source": "398bd8e799896608",
+    "source": "91047365e7b627c5",
     "devices": [
       "desktop",
       "phone"
@@ -193,7 +193,7 @@
   },
   "ws-request-leave": {
     "spec": "b1ae47d3737d0875",
-    "source": "9bd162ad92c842bc",
+    "source": "64428b1030a6b579",
     "devices": [
       "desktop",
       "phone"
@@ -225,7 +225,7 @@
   },
   "ws-security-sessions": {
     "spec": "3b8d7edb6d6876ce",
-    "source": "43bc84ca3524d696",
+    "source": "0cde536d33d557d9",
     "devices": [
       "desktop",
       "phone"
@@ -233,7 +233,7 @@
   },
   "ws-send-document": {
     "spec": "fa1feb0389ba70c1",
-    "source": "9bd162ad92c842bc",
+    "source": "64428b1030a6b579",
     "devices": [
       "desktop",
       "phone"

@@ -17,23 +17,64 @@
 
 const repo = require("./quotation.repo");
 const rules = require("./quotation.rules");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
 
-/** Who the client talks to: the request's owner, else the company row's, else whoever sent it. */
+/**
+ * Who the client talks to: the request's owner, else the company row's, else
+ * whoever sent it; the company itself when there is nobody.
+ *
+ * The name, address and phone are the ones the person's email signature shows
+ * (signature.resolve), in the same order: the mailbox they write from, then
+ * the staff file. NEVER the address they sign in with (E2E-48: a client read a
+ * private address), nor the number that receives their notices. What a person
+ * does not have, the company on the document answers for.
+ *
+ * People live in the LIVE schema in every environment, companies in the
+ * document's own.
+ */
 async function contact(client, q) {
-  const { rows } = await client.query(
-    `SELECT u.full_name, u.email, u.whatsapp_number
-       FROM app_user u
-      WHERE u.user_id = COALESCE(
+  const { rows: found } = await client.query(
+    `SELECT COALESCE(
               (SELECT owner_user_id FROM quote_request WHERE quote_request_id = $1),
               (SELECT owner_user_id FROM lead WHERE lead_id = $2),
-              $3::uuid)
-      LIMIT 1`,
-    [q.quote_request_id || null, q.lead_id || null, q.sent_by || null],
+              $3::uuid) AS user_id,
+            ce.name AS company_name, ce.email AS company_email, ce.phone AS company_phone
+       FROM (SELECT 1) one
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(NULLIF(trading_name, ''), legal_name) AS name, email::text AS email, phone
+           FROM corporate_entity WHERE entity_id = $4) ce ON true`,
+    [q.quote_request_id || null, q.lead_id || null, q.sent_by || null, q.entity_id || null],
   );
-  const u = rows[0];
-  return u ? { name: u.full_name || null, email: u.email || null, phone: u.whatsapp_number || null } : null;
+  const company = found[0] || {};
+  let person = {};
+  if (company.user_id) {
+    const live = await identityPrefix(client);
+    const { rows } = await client.query(
+      `SELECT COALESCE(NULLIF(btrim(e.signatory_name), ''), NULLIF(btrim(e.full_name), ''), u.full_name) AS name,
+              COALESCE(
+                (SELECT c.email_address::text FROM ${live}email_connection c
+                  WHERE c.owner_user_id = u.user_id AND c.kind = 'PERSONAL' AND c.archived_at IS NULL
+                    AND c.status IN ('CONNECTED', 'ERROR')
+                  ORDER BY c.is_default DESC, c.created_at LIMIT 1),
+                NULLIF(btrim(e.email::text), '')) AS email,
+              COALESCE(NULLIF(btrim(p.phone_desk), ''), NULLIF(btrim(e.phone_desk), ''),
+                       NULLIF(btrim(p.phone_mobile), ''), NULLIF(btrim(e.phone_mobile), '')) AS phone
+         FROM ${live}app_user u
+         LEFT JOIN ${live}employee e ON e.employee_id = u.employee_id
+         LEFT JOIN ${live}user_signature_profile p ON p.user_id = u.user_id
+        WHERE u.user_id = $1`,
+      [company.user_id],
+    );
+    person = rows[0] || {};
+  }
+  const out = {
+    name: person.name || company.company_name || null,
+    email: person.email || company.company_email || null,
+    phone: person.phone || company.company_phone || null,
+  };
+  return has(out.name) || has(out.email) || has(out.phone) ? out : null;
 }
 
 /**
@@ -88,6 +129,12 @@ async function render(client, { id, output = null, language = "EN", origin = nul
   return { html: out.html, data: out.data, language: lang };
 }
 
+/** What the document says, without printing it: the party, the lines, the totals. */
+async function fields(client, id) {
+  const rec = await require("../../documents/template/template.service").loadRecord(client, "QUOTATION", id);
+  return rec ? rec.data : {};
+}
+
 /** The PDF of one output in one language, vaulted like every generated document. */
 async function pdf(client, { id, output = null, language = "EN", origin = null, env = "live", actor = {} }) {
   const template = require("../../documents/template/template.service");
@@ -101,4 +148,4 @@ async function pdf(client, { id, output = null, language = "EN", origin = null, 
   return { buffer: bytes.buffer, name: `${q.doc_number || "quotation"}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
 }
 
-module.exports = { extras, prospectParty, render, pdf, contact };
+module.exports = { extras, prospectParty, render, fields, pdf, contact };

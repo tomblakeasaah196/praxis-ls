@@ -6,13 +6,13 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const crypto = require("crypto");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
+const { renderCached } = require("../../../services/pdf-cache");
 const brandLogo = require("../../../services/brand-logo.service");
 const emailSvc = require("../../../services/email.service");
 const verifyLink = require("../../../services/signatures/verify-link");
@@ -294,8 +294,8 @@ function resolveDocLanguage(picked, saved, entityDefault, docType = null, record
  * The language a RECORD fixes for itself, ahead of everything including the
  * operator's pick at print time (14402).
  *
- * Exactly one doc type does this today and the reason is specific to it. An
- * invoice is a statement OF something: re-rendering it in French for a
+ * Three doc types do this, and the reason is specific to them. An invoice is a
+ * statement OF something: re-rendering it in French for a
  * francophone consignee changes the labels and not one fact, which is why the
  * operator's pick wins everywhere else. A contract is not a statement of
  * anything. Its body IS the agreement, drafted and stored in one language
@@ -307,13 +307,18 @@ function resolveDocLanguage(picked, saved, entityDefault, docType = null, record
  *
  * Null for a contract issued before 14402, which has no recorded language and
  * falls through to the ordinary chain, exactly as it does today.
+ *
+ * A quotation is written in its one language too: its notes and terms are typed
+ * in it (`quotation.language`). Printed without a language named, a French one
+ * reached its signer on an English sheet and replaced the stored French copy
+ * (22/12/2026).
  */
 function recordLanguageFor(docType, data) {
   // An account opening application prints in the language it was signed in
   // (15620); its sheet carries its own German words, the kit only English and
   // French, so German reaches the kit as English and the sheet speaks German.
   if (docType === "ACCOUNT_OPENING") return data && data.language === "fr" ? "fr" : (data && data.language ? "en" : null);
-  if (docType !== "EMPLOYMENT_CONTRACT") return null;
+  if (docType !== "EMPLOYMENT_CONTRACT" && docType !== "QUOTATION") return null;
   return (data && data.language) || null;
 }
 
@@ -1022,7 +1027,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const q = rows[0];
     if (!q) return null;
     const lr = await client.query(
-      `SELECT ql.*, tc.rate_percent AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+      `SELECT ql.*, tc.rate_percent AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr, ${CLIENT_HEADING_COLUMNS}
          FROM quotation_line ql
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = ql.dictionary_item_id
          LEFT JOIN tax_code tc ON tc.tax_code_id = ql.tax_code_id
@@ -1041,8 +1046,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       data: {
         // A draft has no number yet: it prints "Draft", never a slice of its id (E2E-24).
         number: q.doc_number || null, date: q.created_at, valid_until: q.valid_until,
+        language: q.language,
         party,
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), ...headingFields(l) })),
+        // The dictionary's names travel beside the stored label, which is what a
+        // signature hashes: the sheet prints the client-facing one (E2E-49).
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: this quotation's own family order. Render only, like the grouping.
         family_order: Array.isArray(q.family_order) ? q.family_order : null,
@@ -2160,7 +2168,10 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
     }
   }
   const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
-  if (sampleMark && !real) cfg.watermark = SAMPLE_MARK;
+  // G2, as `documentSheet` below: a TEST record is marked TEST SANDBOX when it prints,
+  // so its preview is too.
+  if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
+  else if (sampleMark) cfg.watermark = SAMPLE_MARK;
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef: signedRef });
   const verify = await verifyBlockFor(client, { entityRef: signedRef, origin, env });
   // The preview must show the seal the PDF will carry, or the operator checks
@@ -2200,6 +2211,41 @@ async function documentLanguage(client, docType, rec, language = null) {
   return cfg.language;
 }
 
+const SAMPLE_MARK = "SAMPLE";
+
+/**
+ * A record's document as it prints, before it is printed: its HTML, its file
+ * name and its language. Nothing is stored.
+ *
+ * On its own so that a screen showing the pages can build this on its database
+ * connection and print it after giving the connection back (shared/http/
+ * send-pdf.js): printing takes a second and an organisation has ten.
+ */
+async function documentSheet(client, { docType, entityId, recordId, origin = null, language = null, env = "live", variant = null }) {
+  const tpl = registry.get(docType);
+  if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
+  const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
+  // A record that does not load is an error, never a sample stored under its
+  // ref (DT-09).
+  if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
+  const data = rec ? rec.data : tpl.sampleData;
+  // The record's own entity first (DT-01): the stored copy, and the signatures'
+  // artifact hash written from it, must be of the document as issued.
+  const ent = (rec && rec.entity_id) || entityId;
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
+  const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
+  // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
+  cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
+  const signatures = rec ? await activeSignatures(client, entityRef) : [];
+  cfg.wet_print = await wetPrintBlockFor(client, { entityRef });
+  const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
+  const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
+  const html = buildIn(cfg, () => tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify));
+  // The name to save it under (DOC-11: Settings › Document Templates downloads
+  // what it generated), the same one the composer attaches it as.
+  return { html, filename: pdfFileName(docType, data, cfg.language), language: cfg.language, sample: !rec, entityRef, signatures };
+}
+
 /**
  * Render a real, immutable, vaulted PDF for a record.
  *
@@ -2215,32 +2261,10 @@ async function documentLanguage(client, docType, rec, language = null) {
  * `origin` is the host the QR should resolve on. The HTTP path passes the
  * request's own host; the worker passes the tenant's. See verify-link.js.
  */
-const SAMPLE_MARK = "SAMPLE";
-
 async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null, store = true }) {
-  const tpl = registry.get(docType);
-  if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
-  const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
-  // A record that does not load is an error, never a sample stored under its
-  // ref (DT-09).
-  if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
-  // Sample data is never vaulted: it is a picture of the template, not a
-  // document, and it is marked so on the page.
-  if (!rec) store = false;
-  const data = rec ? rec.data : tpl.sampleData;
-  // The record's own entity first (DT-01): the stored copy, and the signatures'
-  // artifact hash written from it, must be of the document as issued.
-  const ent = (rec && rec.entity_id) || entityId;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
-  const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
-  const key = `documents/${docType}/${recordId || "adhoc"}-${Date.now()}.pdf`;
-  // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
-  cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
-  const signatures = rec ? await activeSignatures(client, entityRef) : [];
-  cfg.wet_print = await wetPrintBlockFor(client, { entityRef });
-  const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
-  const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
-  const html = buildIn(cfg, () => tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify));
+  const { html, filename, language: printed, sample, entityRef, signatures } = await documentSheet(client, {
+    docType, entityId, recordId, origin, language, env, variant,
+  });
   /*
    * `store: false` renders a COPY and keeps nothing (B-09). The vault holds one
    * row per entity_ref and a render replaces its bytes, and the signatures'
@@ -2248,17 +2272,18 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
    * agreement must not go through here with the
    * default: it would replace the signed master as the deduction's evidence
    * and as the artifact the signature attests to.
+   *
+   * Sample data is never vaulted: it is a picture of the template, not a
+   * document, and it is marked so on the page.
    */
-  const filename = pdfFileName(docType, data, cfg.language);
-  if (!store) {
+  if (!store || sample) {
     const buffer = await renderCached(html);
-    return { buffer, size: buffer.length, language: cfg.language, filename, sample: !rec };
+    return { buffer, size: buffer.length, language: printed, filename, sample };
   }
+  const key = `documents/${docType}/${recordId}-${Date.now()}.pdf`;
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
   await recordArtifact(client, signatures, out);
-  // The name to save it under (DOC-11: Settings › Document Templates downloads
-  // what it generated), the same one the composer attaches it as.
-  return { ...out, language: cfg.language, filename };
+  return { ...out, language: printed, filename };
 }
 
 /**
@@ -2274,38 +2299,19 @@ const pdfFileName = (docType, data, language = "en") => {
 };
 
 /**
- * The View page shows the PDF itself, and a reader flips FR/EN, goes Back and
- * comes again. Each of those would launch Chromium for bytes it printed a
- * minute ago. Keyed on the HTML, so a changed record, seal or language is a new
- * key and can never be served stale: identical HTML prints identical bytes.
- * Small and short-lived on purpose; it saves repeat renders, it is not storage.
- */
-const RENDER_CACHE_MAX = 16;
-const RENDER_CACHE_MS = 10 * 60 * 1000;
-const renderCache = new Map();
-async function renderCached(html) {
-  const key = crypto.createHash("sha256").update(html).digest("hex");
-  const hit = renderCache.get(key);
-  if (hit && Date.now() - hit.at < RENDER_CACHE_MS) return hit.buffer;
-  const buffer = await pdf.renderHtml(html);
-  renderCache.set(key, { buffer, at: Date.now() });
-  while (renderCache.size > RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
-  return buffer;
-}
-
-/**
- * The Studio's Generate PDF: the preview, as a file, kept nowhere.
+ * The Studio's own sheet: the preview, to be printed and kept nowhere.
  *
- * It went through `generate`, which vaults. So a PDF made to check a layout
- * replaced the record's stored copy, on whichever letterhead had been picked,
- * and rewrote the hash its signatures attest to (DT-01); and on sample data it
- * filed an unmarked FCT-2026-0001 addressed to a real company (DT-09). Here it
- * renders exactly what the preview renders, unsaved edits included, a sample
- * comes out marked SAMPLE, and nothing is stored or written back.
+ * Generate PDF went through `generate`, which vaults. So a PDF made to check a
+ * layout replaced the record's stored copy, on whichever letterhead had been
+ * picked, and rewrote the hash its signatures attest to (DT-01); and on sample
+ * data it filed an unmarked FCT-2026-0001 addressed to a real company (DT-09).
+ * Here it is exactly what the preview shows, unsaved edits included, a sample
+ * comes out marked SAMPLE (not on screen, where the tenant's own watermark is
+ * being looked at), and nothing is stored or written back.
  */
-async function studioPdf(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live" }) {
-  const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark: true });
-  return { buffer: await pdf.renderHtml(shown.html), filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }, shown.language), sample: shown.sample };
+async function studioSheet(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live", sampleMark = true }) {
+  const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark });
+  return { html: shown.html, filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }, shown.language), sample: shown.sample };
 }
 
 /**
@@ -2555,7 +2561,7 @@ function contractArticles(bodyMd) {
 
 module.exports = {
   // Exported for the test that pins it — see tests/unit/contract-draft.
-  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, generate, studioPdf, renderPdfFromData, reportFile, send, composePrefill,
+  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, documentSheet, generate, studioSheet, renderPdfFromData, reportFile, send, composePrefill,
   // resolveCfg + watermark: the documents everything-on-the-letterhead seam.
   // renderPdfFromData stamps a timestamped entity_ref, built for one-shot
   // contract PDFs; the reconciliation statement (MOD-76) vaults under a

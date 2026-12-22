@@ -92,11 +92,11 @@ function amountInWords(value, currency, lang) {
   // The kit is the one implementation of numbers in words the invoices and
   // POs print, so the contract and the payslip can never spell a figure two
   // ways. Required lazily: nothing else in this module needs the kit.
-  const { words } = require("../../../../services/documents/templates/kit");
+  const { words, wordsWithUnit } = require("../../../../services/documents/templates/kit");
   const l = lang === "fr" ? "fr" : "en";
   const body = words(Math.round(n), l, 0).toLowerCase();
   const unit = (CURRENCY_WORDS[currency] || {})[l] || currency || "";
-  return `${body} ${unit}`.trim();
+  return wordsWithUnit(body, unit, l).trim();
 }
 
 /** A count with its unit: `90 days`, `1 month`, `3 mois`. */
