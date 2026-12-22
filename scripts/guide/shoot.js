@@ -544,6 +544,7 @@ async function main() {
     await require("../video/people-ground").ensurePeopleData(console.warn);
     await require("../video/hiring-ground").ensureHiringData(console.warn);
     await require("../video/time-ground").ensureTimeData(console.warn);
+    await require("../video/pay-ground").ensurePayData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

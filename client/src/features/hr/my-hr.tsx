@@ -70,6 +70,7 @@ import { CancelLeaveDialog } from "./leave-cancel";
 import {
   daysText,
   leaveKindLabel,
+  leavePhase,
   leaveStatusLabel,
   leaveStatusTone,
   periodText,
@@ -715,6 +716,9 @@ function Overview({
 
 /* ── the other tabs ───────────────────────────────────────────────────────── */
 
+/** Leave already started ends, it is not cancelled: the words of the window its button opens. */
+const underWay = (l: Leave) => leavePhase(l) === "running";
+
 function LeaveTab({
   onRequestLeave,
   balances,
@@ -730,7 +734,7 @@ function LeaveTab({
   const toast = useToast();
 
   function stopped(l: Leave) {
-    toast.success(l.status === "REQUESTED" ? tr("Request withdrawn") : tr("Leave cancelled"));
+    toast.success(l.status === "REQUESTED" ? tr("Request withdrawn") : underWay(l) ? tr("Leave ended early") : tr("Leave cancelled"));
     refresh("/leave/mine");
     balances.reload();
   }
@@ -805,7 +809,7 @@ function LeaveTab({
                   </div>
                   {stoppable(l) && (
                     <Button size="sm" variant="outline" onClick={() => setStopping(l)}>
-                      {l.status === "REQUESTED" ? tr("Withdraw Request") : tr("Cancel Leave")}
+                      {l.status === "REQUESTED" ? tr("Withdraw Request") : underWay(l) ? tr("End Early") : tr("Cancel Leave")}
                     </Button>
                   )}
                 </div>
