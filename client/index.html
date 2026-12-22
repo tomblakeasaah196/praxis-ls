@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
   <head>
     <meta charset="UTF-8" />
     <!--
@@ -63,6 +63,13 @@
         }, 30000);
       })();
     </script>
+    <!-- The browser never translates this app (owner's decision, 22/12/2026):
+         its wording is wrong for the trade, and a translated page crashed Send.
+         BOTH marks are needed. The tag below stops Chrome and Edge offering or
+         doing it by themselves; `translate="no"` on <html> is what holds when
+         someone asks for it from the menu. French is the app's own. Pinned by
+         tests/unit/no-browser-translation.test.js. -->
+    <meta name="google" content="notranslate" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta
       name="viewport"
