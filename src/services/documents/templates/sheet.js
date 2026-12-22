@@ -319,7 +319,7 @@ function amountInWords(amount, ccy, cfg = {}, decimals = null) {
   const code = String(ccy || "XAF").toUpperCase();
   const dec = Number.isInteger(decimals) ? decimals : k.isoDecimals(code);
   const unit = UNIT_WORDS[code] ? UNIT_WORDS[code][lang] : code;
-  return `${k.words(amount, lang, dec)} ${unit}`;
+  return k.wordsWithUnit(k.words(amount, lang, dec), unit, lang);
 }
 
 /** The label of a figure that names the document's one currency. */

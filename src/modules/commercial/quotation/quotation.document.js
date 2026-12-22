@@ -129,6 +129,12 @@ async function render(client, { id, output = null, language = "EN", origin = nul
   return { html: out.html, data: out.data, language: lang };
 }
 
+/** What the document says, without printing it: the party, the lines, the totals. */
+async function fields(client, id) {
+  const rec = await require("../../documents/template/template.service").loadRecord(client, "QUOTATION", id);
+  return rec ? rec.data : {};
+}
+
 /** The PDF of one output in one language, vaulted like every generated document. */
 async function pdf(client, { id, output = null, language = "EN", origin = null, env = "live", actor = {} }) {
   const template = require("../../documents/template/template.service");
@@ -142,4 +148,4 @@ async function pdf(client, { id, output = null, language = "EN", origin = null, 
   return { buffer: bytes.buffer, name: `${q.doc_number || "quotation"}-${lang.toLowerCase()}.pdf`, doc_id: made.doc_id, language: lang };
 }
 
-module.exports = { extras, prospectParty, render, pdf, contact };
+module.exports = { extras, prospectParty, render, fields, pdf, contact };

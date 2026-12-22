@@ -4,9 +4,9 @@
  * `verify-copy.ts` gives: the entry dictionary is downloaded by every visitor,
  * and these keys are read only by someone holding a quotation link.
  *
- * Everything the quotation SAYS (its sections, lines, totals, terms) arrives
- * from the server as the one render the PDF prints. This file holds only the
- * page furniture and the two answers around it.
+ * Everything the quotation SAYS (its lines, totals, terms) arrives from the
+ * server as the pages the PDF prints. This file holds only the page furniture
+ * and the two answers around it.
  *
  * NO IMPORTS, NO TYPE ANNOTATIONS, NO EXPRESSIONS: two object literals and an
  * `as const`, read as data by `scripts/gen/gen-site-copy-catalogue.js` and
@@ -15,8 +15,15 @@
 
 export const en = {
   title: "Quotation",
-  document: "Quotation document",
   download: "Download PDF",
+  pages: {
+    page: "Quotation, page {{n}} of {{total}}",
+    loading: "Preparing the quotation.",
+    failed: "The quotation cannot be shown here right now. Try again, or download the PDF.",
+    more: "The rest of this quotation is in the PDF.",
+  },
+  total: "Total, VAT included",
+  contact: "Your Contact",
   langSwitch: "Language",
   version: "Version {{n}}",
   validUntil: "Valid until {{date}}",
@@ -31,7 +38,6 @@ export const en = {
   accept: "Accept",
   decline: "Decline",
   cancel: "Cancel",
-  back: "Back",
   next: "Next",
   name: "Your name",
   role: "Your role (optional)",
@@ -83,6 +89,7 @@ export const en = {
     calendar: "Open Calendar",
     send: "Send Answers",
     skip: "Skip",
+    sent: "Thank you. Your file starts with these answers.",
   },
   unavailable: "This link is no longer valid.",
   unavailableHint: "Ask your contact for an updated one.",
@@ -90,8 +97,15 @@ export const en = {
 
 export const fr = {
   title: "Devis",
-  document: "Document du devis",
   download: "Télécharger le PDF",
+  pages: {
+    page: "Devis, page {{n}} sur {{total}}",
+    loading: "Préparation du devis.",
+    failed: "Le devis ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF.",
+    more: "La suite de ce devis est dans le PDF.",
+  },
+  total: "Total TTC",
+  contact: "Votre contact",
   langSwitch: "Langue",
   version: "Version {{n}}",
   validUntil: "Valable jusqu’au {{date}}",
@@ -106,7 +120,6 @@ export const fr = {
   accept: "Accepter",
   decline: "Refuser",
   cancel: "Annuler",
-  back: "Retour",
   next: "Suivant",
   name: "Votre nom",
   role: "Votre fonction (facultatif)",
@@ -158,6 +171,7 @@ export const fr = {
     calendar: "Ouvrir le calendrier",
     send: "Envoyer les réponses",
     skip: "Passer",
+    sent: "Merci. Votre dossier démarre avec ces réponses.",
   },
   unavailable: "Ce lien n’est plus valide.",
   unavailableHint: "Demandez-en un nouveau à votre contact.",

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import "./quotation-i18n";
 import {
   getQuotation,
+  getQuotationPages,
   quotationPdfUrl,
   startAccept,
   resendCode,
@@ -22,9 +23,8 @@ import {
 } from "@/lib/quotation-api";
 import { PublicApiError, messageFor } from "@/lib/api";
 import { useBranding } from "@/app/branding";
-import { getLang, setLang, tStatic } from "@/lib/i18n";
+import i18n, { currentLocale, detectLang, getLang, setLang, tStatic } from "@/lib/i18n";
 import { dateFmt } from "@/lib/format";
-import { cn } from "@/lib/cn";
 import { BrandGlyph, DownloadIcon, DocumentIcon, ShieldIcon, CheckIcon, CloseIcon } from "@/components/ui/icons";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,6 +33,8 @@ import { DateField } from "@/components/ui/date-field";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { ErrorState, EmptyState } from "@/components/state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DocumentPages, useDocumentPagesWords } from "@/components/document-pages";
+import "./quotation.css";
 import { useDocumentMeta } from "@/lib/use-document-meta";
 /* The two pieces the portal signs with, reused rather than copied: the six
    boxes for the emailed code and the drawn-signature pad. They take the
@@ -47,15 +49,12 @@ import { SignaturePad } from "@/features/portal/ui/signature-pad";
  * replaces the proposal page; `/proposal/:token` and `/proposals/:token`
  * redirect here, and an old proposal token opens the quotation it became.
  *
- * ── THE DOCUMENT IS THE SERVER'S ONE RENDER ────────────────────────────────
+ * ── THE DOCUMENT IS THE PDF ────────────────────────────────────────────────
  *
- * The server sends the output chosen at send (Full Proposal or Commercial
- * Extract) as the same HTML the PDF prints. This page formats nothing inside
- * it and shows it in a sandboxed frame with no scripts, the way the staff
- * app's quotation preview does: a reader who downloads the PDF and a reader
- * who scrolls the page are reading one document. `allow-same-origin` is there
- * only so the frame can be sized to its content; without `allow-scripts`
- * nothing in the document runs.
+ * The page shows the PDF's own pages, drawn by the server, so a reader who
+ * downloads it and a reader who scrolls the page read one document, on a phone
+ * too. The page speaks the quotation's language: it was written for this
+ * reader, whatever the website's own visitors get.
  *
  * ── TWO ANSWERS, ONLY WHILE IT IS OPEN ─────────────────────────────────────
  *
@@ -64,7 +63,7 @@ import { SignaturePad } from "@/features/portal/ui/signature-pad";
  * programme). Where the tenant offers no e-signature, a named, confirmed
  * accept stands in, and is never called a signature. Decline: a reason from
  * the list and a line. Anything but SENT and in date reads as what it is,
- * with no buttons.
+ * with no buttons. An answer shows at once, before the page reads itself again.
  *
  * ── THE TOKEN IS THE CREDENTIAL ────────────────────────────────────────────
  *
@@ -72,7 +71,7 @@ import { SignaturePad } from "@/features/portal/ui/signature-pad";
  * same calm page: ask your contact for an updated link. No sign-in prompt.
  */
 export function QuotationPage() {
-  const { t } = useTranslation();
+  const { t, i18n: current } = useTranslation();
   const { token: raw = "" } = useParams();
   const token = decodeURIComponent(raw);
   const [params, setParams] = useSearchParams();
@@ -90,14 +89,18 @@ export function QuotationPage() {
     { kind: "loading" } | { kind: "found"; q: PublicQuotation } | { kind: "gone" } | { kind: "error"; message: string }
   >({ kind: "loading" });
   const [nonce, setNonce] = React.useState(0);
-  const reload = React.useCallback(() => setNonce((n) => n + 1), []);
+  /** The quotation changed: show what is known now, and read it again. */
+  const changed = React.useCallback((now?: (q: PublicQuotation) => PublicQuotation) => {
+    if (now) setState((s) => (s.kind === "found" ? { kind: "found", q: now(s.q) } : s));
+    setNonce((n) => n + 1);
+  }, []);
 
   React.useEffect(() => {
     let alive = true;
     getQuotation(token, requested)
       .then((data) => {
         if (!alive) return;
-        setState(data && typeof data.html === "string" ? { kind: "found", q: data } : { kind: "gone" });
+        setState(data && data.quotation ? { kind: "found", q: data } : { kind: "gone" });
       })
       .catch((e: unknown) => {
         if (!alive) return;
@@ -111,6 +114,11 @@ export function QuotationPage() {
 
   const q = state.kind === "found" ? state.q : null;
   const lang = q ? q.language : requested;
+  const speaks = q ? (q.language === "FR" ? "fr" : "en") : null;
+  React.useEffect(() => {
+    if (speaks && getLang() !== speaks) void i18n.changeLanguage(speaks);
+  }, [speaks, current.language]);
+  React.useEffect(() => () => void i18n.changeLanguage(detectLang()), []);
   const languages = q ? q.languages.filter((l) => l === "EN" || l === "FR") : [];
   useDocumentMeta({
     title: q ? [q.quotation.title, q.quotation.doc_number].filter(Boolean).join(" · ") || t("site.quotation.title") : t("site.quotation.title"),
@@ -119,69 +127,71 @@ export function QuotationPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="no-print border-b border-border">
-        <div className="wrap flex items-center justify-between gap-4 py-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {branding.logoUrl ? (
-              <img src={branding.logoUrl} alt={branding.name || ""} className="h-7 w-auto max-w-40 object-contain object-left" />
-            ) : (
-              <>
-                <BrandGlyph name={branding.name || "Praxis"} size={26} />
-                <span className="truncate font-display text-sm font-semibold tracking-tight">{branding.name || "Praxis"}</span>
-              </>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {languages.length > 1 ? (
-              <div
-                role="group"
-                aria-label={t("site.quotation.langSwitch")}
-                className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
-              >
-                {languages.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={lang === l}
-                    onClick={() => {
-                      // The URL is the state: a forwarded link opens in the
-                      // language the sender and the reader agreed on.
-                      const next = new URLSearchParams(params);
-                      next.set("lang", l);
-                      setParams(next);
-                      setLang(l === "FR" ? "fr" : "en");
-                    }}
-                    className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold data-[on=true]:bg-accent"
-                    data-on={lang === l}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {q ? (
-              <ButtonLink
-                href={quotationPdfUrl(token, q.language)}
-                size="sm"
-                aria-label={t("site.quotation.download")}
-                className="inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <DownloadIcon size={15} />
-                {/* "Télécharger le PDF" wraps beside the logo on a phone. */}
-                <span className="sm:hidden" aria-hidden="true">PDF</span>
-                <span className="hidden sm:inline" aria-hidden="true">{t("site.quotation.download")}</span>
-              </ButtonLink>
-            ) : null}
+        <div className="wrap">
+          <div className="quotation-frame flex items-center justify-between gap-4 py-3.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {branding.logoUrl ? (
+                <img src={branding.logoUrl} alt={branding.name || ""} className="quotation-logo" />
+              ) : (
+                <>
+                  <BrandGlyph name={branding.name || "Praxis"} size={26} />
+                  <span className="truncate font-display text-sm font-semibold tracking-tight">{branding.name || "Praxis"}</span>
+                </>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              {languages.length > 1 ? (
+                <div
+                  role="group"
+                  aria-label={t("site.quotation.langSwitch")}
+                  className="flex items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-border p-0.5"
+                >
+                  {languages.map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      aria-pressed={lang === l}
+                      onClick={() => {
+                        // The URL is the state: a forwarded link opens in the
+                        // language the sender and the reader agreed on.
+                        const next = new URLSearchParams(params);
+                        next.set("lang", l);
+                        setParams(next);
+                        setLang(l === "FR" ? "fr" : "en");
+                      }}
+                      className="h-8 rounded-[calc(var(--radius)-4px)] px-2.5 text-xs font-semibold data-[on=true]:bg-accent"
+                      data-on={lang === l}
+                    >
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {q ? (
+                <ButtonLink
+                  href={quotationPdfUrl(token, q.language)}
+                  size="sm"
+                  aria-label={t("site.quotation.download")}
+                  className="inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  <DownloadIcon size={15} />
+                  {/* "Télécharger le PDF" wraps beside the logo on a phone. */}
+                  <span className="sm:hidden" aria-hidden="true">PDF</span>
+                  <span className="hidden sm:inline" aria-hidden="true">{t("site.quotation.download")}</span>
+                </ButtonLink>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
 
       <main className="wrap py-8 md:py-12">
-        <div className="mx-auto max-w-4xl">
+        <div className="quotation-frame">
           {state.kind === "loading" ? (
             <div className="space-y-4">
               <Skeleton className="h-10 w-2/3" />
               <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-96" />
+              <Skeleton className="desk-sheet desk-wait" />
             </div>
           ) : state.kind === "error" ? (
             <ErrorState message={state.message} />
@@ -190,7 +200,7 @@ export function QuotationPage() {
               <EmptyState title={t("site.quotation.unavailable")} hint={t("site.quotation.unavailableHint")} icon={<DocumentIcon size={22} />} />
             </Card>
           ) : (
-            <QuotationView q={q} token={token} onAnswered={reload} />
+            <QuotationView q={q} token={token} onChanged={changed} />
           )}
         </div>
       </main>
@@ -200,21 +210,49 @@ export function QuotationPage() {
 
 const TONE: Record<string, Tone> = { SENT: "blue", ACCEPTED: "ok", CONVERTED: "ok", REJECTED: "mute", EXPIRED: "mute" };
 
-function QuotationView({ q, token, onAnswered }: { q: PublicQuotation; token: string; onAnswered: () => void }) {
+/** A round figure in its currency: no decimals where the currency has none. */
+function figure(value: number, currency: string): string {
+  let digits = 2;
+  try {
+    digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    /* @silent:fallback an unknown code keeps two decimals */
+  }
+  const grouped = value.toLocaleString(currentLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // French groups with a thin space, which a large headline figure swallows.
+  return `${grouped.replace(/\u202f/g, "\u00a0")}\u00a0${currency}`;
+}
+
+function QuotationView({
+  q,
+  token,
+  onChanged,
+}: {
+  q: PublicQuotation;
+  token: string;
+  onChanged: (now?: (q: PublicQuotation) => PublicQuotation) => void;
+}) {
   const { t } = useTranslation();
+  const words = useDocumentPagesWords("site.quotation");
   const d = q.quotation;
   const [said, setSaid] = React.useState<string | null>(null);
-  const answered = (words: string) => {
-    setSaid(words);
-    onAnswered();
+  /** The client accepted on this visit: the shipment questions come next (E2E-37). */
+  const [starting, setStarting] = React.useState(false);
+  const total = d.totals && Number.isFinite(d.totals.ttc) ? d.totals : null;
+
+  const answered = (status: PublicQuotation["quotation"]["status"], signature: QuotationSignature | null, say: string) => {
+    setSaid(say);
+    onChanged((was) => ({ ...was, open: false, signature: signature || was.signature, quotation: { ...was.quotation, status } }));
   };
 
   return (
-    <article className="grid gap-6">
+    <article className="quotation">
       <header className="grid gap-2">
         {d.doc_number ? <p className="eyebrow">{d.doc_number}</p> : null}
-        <h1 className="section-title text-balance">{d.title || d.doc_number || t("site.quotation.title")}</h1>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+        <h1 className="text-balance font-display text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+          {d.title || d.doc_number || t("site.quotation.title")}
+        </h1>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
           <Pill tone={TONE[d.status] || "mute"}>
             <>{t(`site.quotation.status.${d.status in TONE ? d.status : "SENT"}`)}</>
           </Pill>
@@ -223,56 +261,71 @@ function QuotationView({ q, token, onAnswered }: { q: PublicQuotation; token: st
           ) : null}
           {d.version > 1 ? <span className="text-sm text-muted-foreground">{t("site.quotation.version", { n: d.version })}</span> : null}
         </div>
+        {total ? (
+          <p className="mt-2">
+            <span className="block text-sm text-muted-foreground">{t("site.quotation.total")}</span>
+            <span className="block font-display text-2xl font-semibold tabular-nums tracking-tight">{figure(total.ttc, d.currency)}</span>
+          </p>
+        ) : null}
       </header>
 
-      {said ? (
-        <p role="status" className="rounded-[var(--radius)] border border-border bg-accent px-4 py-3 text-sm font-medium">
-          {said}
-        </p>
-      ) : null}
-      {q.signature ? <SignedCard sig={q.signature} /> : null}
-      {d.status === "REJECTED" && d.decline_reason ? (
-        <p className="text-sm text-muted-foreground">{d.decline_reason}</p>
-      ) : null}
+      <DocumentPages
+        load={() => getQuotationPages(token, q.language)}
+        stamp={`${q.language}:${d.status}:${d.version}:${q.signature?.verify_code || ""}`}
+        words={words}
+        downloadHref={quotationPdfUrl(token, q.language)}
+      />
 
-      <DocumentFrame html={q.html} title={t("site.quotation.document")} />
-
-      {q.open ? (
-        <Answer
-          q={q}
-          token={token}
-          onAccepted={() => answered(t("site.quotation.accepted"))}
-          onDeclined={() => answered(t("site.quotation.declined"))}
-          onStale={onAnswered}
-        />
-      ) : null}
+      <aside className="quotation-side grid gap-4">
+        {said ? (
+          <p role="status" className="rounded-[var(--radius)] border border-border bg-accent px-4 py-3 text-sm font-medium">
+            {said}
+          </p>
+        ) : null}
+        {q.signature ? <SignedCard sig={q.signature} /> : null}
+        {d.status === "REJECTED" && d.decline_reason ? <p className="text-sm text-muted-foreground">{d.decline_reason}</p> : null}
+        {starting ? (
+          <Card padded>
+            <ShipmentStep
+              token={token}
+              lang={q.language}
+              onDone={(sent) => {
+                setStarting(false);
+                if (sent) setSaid(t("site.quotation.ship.sent"));
+              }}
+            />
+          </Card>
+        ) : q.open ? (
+          <Answer
+            q={q}
+            token={token}
+            onAccepted={(signature) => {
+              setStarting(true);
+              answered("ACCEPTED", signature, t("site.quotation.accepted"));
+            }}
+            onDeclined={() => answered("REJECTED", null, t("site.quotation.declined"))}
+            onStale={() => onChanged()}
+          />
+        ) : null}
+        {d.contact ? <ContactCard contact={d.contact} /> : null}
+      </aside>
     </article>
   );
 }
 
-/** The server's render, in a frame that runs nothing, sized to its content. */
-function DocumentFrame({ html, title }: { html: string; title: string }) {
-  const ref = React.useRef<HTMLIFrameElement | null>(null);
-  const [height, setHeight] = React.useState<number | null>(null);
-  const fit = () => {
-    try {
-      const doc = ref.current?.contentDocument;
-      const h = doc ? Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0) : 0;
-      if (h > 0) setHeight(h + 16);
-    } catch {
-      /* @silent:fallback a frame we cannot measure keeps its fixed height */
-    }
-  };
+/** Who to ask before answering: the person the document names, one tap away. */
+function ContactCard({ contact }: { contact: NonNullable<PublicQuotation["quotation"]["contact"]> }) {
+  const { t } = useTranslation();
+  const link = "block break-words text-sm font-medium text-primary-ink underline-offset-2 hover:underline";
   return (
-    <iframe
-      ref={ref}
-      title={title}
-      srcDoc={html}
-      sandbox="allow-same-origin"
-      onLoad={fit}
-      className={cn("w-full rounded-[var(--radius)] border border-border bg-white", height ? null : "h-[80vh]")}
-      style={height ? { height } : undefined}
-    />
+    <Card padded>
+      <p className="text-sm text-muted-foreground">{t("site.quotation.contact")}</p>
+      {contact.name ? <p className="font-semibold">{contact.name}</p> : null}
+      <div className="mt-1 grid gap-1">
+        {contact.phone ? <a className={link} href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`}>{contact.phone}</a> : null}
+        {contact.email ? <a className={link} href={`mailto:${contact.email}`}>{contact.email}</a> : null}
+      </div>
+    </Card>
   );
 }
 
@@ -326,14 +379,14 @@ function Answer({
 }: {
   q: PublicQuotation;
   token: string;
-  onAccepted: () => void;
+  onAccepted: (signature: QuotationSignature | null) => void;
   onDeclined: () => void;
   onStale: () => void;
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = React.useState<"accept" | "decline" | null>(null);
   return (
-    <Card padded className="no-print grid gap-4">
+    <Card padded className="grid gap-4">
       <h2 className="text-title font-semibold tracking-tight">{t("site.quotation.answer")}</h2>
       {/* E2E-04: the tenant signs online but this server cannot right now. Said
           plainly, with what to do instead, and no Accept that would fail. */}
@@ -377,14 +430,14 @@ function AcceptFlow({
   q: PublicQuotation;
   token: string;
   onCancel: () => void;
-  onDone: () => void;
+  onDone: (signature: QuotationSignature | null) => void;
   onStale: () => void;
 }) {
   const { t } = useTranslation();
   const explain = useAnswerError();
   const lang = q.language;
   const signs = q.signing.available;
-  const [step, setStep] = React.useState<"who" | "code" | "mark" | "ship">("who");
+  const [step, setStep] = React.useState<"who" | "code" | "mark">("who");
   const [name, setName] = React.useState("");
   const [role, setRole] = React.useState("");
   const [start, setStart] = React.useState<SigningStart | null>(null);
@@ -422,7 +475,7 @@ function AcceptFlow({
     run(async () => {
       if (!signs) {
         await confirmAccept(token, lang, who);
-        setStep("ship");
+        onDone(null);
         return;
       }
       const s = await startAccept(token, lang, who);
@@ -440,14 +493,13 @@ function AcceptFlow({
 
   const sign = () =>
     run(async () => {
-      await completeAccept(token, lang, {
+      const done = await completeAccept(token, lang, {
         code,
         preset_code: card,
         ...who,
         ...(card === "DRAWN" && mark ? { mark_image_b64: mark } : {}),
       });
-      // Accepted. The shipment questions are next, and optional (E2E-37).
-      setStep("ship");
+      onDone(done.signature);
     });
 
   return (
@@ -476,8 +528,6 @@ function AcceptFlow({
             </Button>
           </div>
         </>
-      ) : step === "ship" ? (
-        <ShipmentStep token={token} lang={lang} onDone={onDone} />
       ) : step === "code" ? (
         <>
           {start ? <p className="text-sm">{t("site.quotation.codeSent", { email: start.signer.email_masked })}</p> : null}
@@ -539,7 +589,7 @@ function AcceptFlow({
               {t("site.quotation.sign")}
             </Button>
             <Button variant="ghost" onClick={() => setStep("code")} disabled={busy}>
-              {t("site.quotation.back")}
+              {t("common.back")}
             </Button>
           </div>
         </>
@@ -564,7 +614,7 @@ function AcceptFlow({
  * at pickup and at delivery. Skip is always there, and the acceptance stands
  * whatever happens here: a failed send says so and still lets them go on.
  */
-function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuotation["language"]; onDone: () => void }) {
+function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuotation["language"]; onDone: (sent: boolean) => void }) {
   const { t } = useTranslation();
   const [v, setV] = React.useState<Required<ShipmentAnswers>>({
     cargo_ready_date: "",
@@ -584,7 +634,7 @@ function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuot
     setError(null);
     try {
       await sendShipmentAnswers(token, lang, given);
-      onDone();
+      onDone(true);
     } catch (e) {
       setError(messageFor(e, t("site.quotation.failed")));
     } finally {
@@ -594,7 +644,6 @@ function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuot
 
   return (
     <div className="grid gap-4">
-      <p role="status" className="text-sm font-medium">{t("site.quotation.accepted")}</p>
       <div>
         <h3 className="font-semibold tracking-tight">{t("site.quotation.ship.title")}</h3>
         <p className="mt-1 text-sm text-muted-foreground">{t("site.quotation.ship.body")}</p>
@@ -621,7 +670,7 @@ function ShipmentStep({ token, lang, onDone }: { token: string; lang: PublicQuot
         <Button onClick={() => void send()} disabled={!any || busy} loading={busy}>
           {t("site.quotation.ship.send")}
         </Button>
-        <Button variant="ghost" onClick={onDone} disabled={busy}>
+        <Button variant="ghost" onClick={() => onDone(false)} disabled={busy}>
           {t("site.quotation.ship.skip")}
         </Button>
       </div>

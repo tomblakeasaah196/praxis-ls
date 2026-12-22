@@ -306,8 +306,20 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * the homepage. In this chunk because it is needed when nothing more can be
  * fetched. First paint and every route's own cost are where they were. Measured
  * 252.8; two tenths over it.
+ *
+ * ── 253.0 → 254.3, FOR A QUOTATION A CLIENT CAN READ ON A PHONE (22/12/2026) ──
+ *
+ * The client's quotation page shows the PDF's own pages. It framed the
+ * document's HTML before, which on a phone dropped the quantity, VAT and amount
+ * columns: a client could not read the prices they were asked to accept. The
+ * server draws the pages, so no PDF reader is downloaded (that alone is half a
+ * megabyte); what the route gains is the desk and its sheets
+ * (`document-pages.tsx`, for any public page that shows a document), the total,
+ * the contact's card, and their words in two languages. A quarter of a kilobyte
+ * of it is not new: the page's Title Case labels left the entry, so the first
+ * paint went down by as much. Measured 254.1; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 253.0;
+const DEFERRED_BUDGET_KB = 254.3;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

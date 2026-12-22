@@ -1,18 +1,20 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QuotationPage } from "@/features/quotation/quotation-page";
-import { en } from "@/features/quotation/quotation-copy";
-import "@/lib/i18n";
+import { en, fr } from "@/features/quotation/quotation-copy";
+import { setLang } from "@/lib/i18n";
 
 /**
  * The public quotation link `/q/<token>` (Sales lean revamp PR 6, guide §3.4
- * "The link"), against a stubbed `quotation_public` API: it shows the server's
- * one render, answers with a signed accept, a named confirm or a decline, then
- * reads as answered; and any 404 is the one calm page.
+ * "The link"), against a stubbed `quotation_public` API: it shows the PDF's own
+ * pages, answers with a signed accept, a named confirm or a decline, then reads
+ * as answered; and any 404 is the one calm page.
  */
 
-const HTML = "<!doctype html><html><body><h1>QT-2026-0004</h1><p>Sea freight, Shanghai to Douala</p></body></html>";
+const PAGE = { width: 1588, height: 2246, text: "QT-2026-0004\nSea freight, Shanghai to Douala", src: "data:image/webp;base64,AAAA" };
+const pageAlt = (n: number, total: number, words: { pages: { page: string } } = en) =>
+  words.pages.page.replace("{{n}}", String(n)).replace("{{total}}", String(total));
 
 const READ = (over: Record<string, unknown> = {}, quotation: Record<string, unknown> = {}) => ({
   quotation: {
@@ -28,11 +30,11 @@ const READ = (over: Record<string, unknown> = {}, quotation: Record<string, unkn
     decline_reason: null,
     totals: { ht: 1000000, vat: 192500, ttc: 1192500 },
     party: { name: "Acme Trading" },
+    contact: { name: "Paul Ekambi", email: "paul@carrier.test", phone: "+237 233 00 00 12" },
     ...quotation,
   },
   language: "EN",
   languages: ["EN", "FR"],
-  html: HTML,
   signature: null,
   open: true,
   signing: {
@@ -72,14 +74,14 @@ function stub(routes: Record<string, Handler | Reply[]>) {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ method, path: url.pathname, query: url.search, body });
     const key = `${method} ${url.pathname}`;
-    const route = routes[key];
+    const route = routes[key] || (key === `GET ${BASE}/pages` ? ONE_PAGE : undefined);
     let reply: Reply = [404, { error: { code: "NOT_FOUND" } }];
     if (Array.isArray(route)) {
       const n = served.get(key) || 0;
       served.set(key, n + 1);
       reply = route[Math.min(n, route.length - 1)];
     } else if (route) reply = route(body);
-    const [status, data] = reply;
+    const [status, data] = await reply;
     return new Response(JSON.stringify(status < 300 ? { data } : data), { status, headers: { "Content-Type": "application/json" } });
   });
   vi.stubGlobal("fetch", fetch);
@@ -87,6 +89,7 @@ function stub(routes: Record<string, Handler | Reply[]>) {
 }
 
 const BASE = "/api/tenant/public/quotations/tok123";
+const ONE_PAGE: Reply[] = [[200, { total: 1, pages: [PAGE] }]];
 
 /** A LABEL renders in Title Case (owner decision D5, lib/label-case.ts), and a
  *  required field carries its asterisk: match the words, not their casing. */
@@ -101,18 +104,26 @@ const renderAt = (path: string) =>
     </MemoryRouter>,
   );
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  setLang("auto");
+});
 
 describe("the public quotation page", () => {
-  it("shows the server's one render in a frame that runs nothing, with the languages offered and Download PDF", async () => {
+  it("shows the pages the PDF prints, with their words for a screen reader, the languages offered and Download PDF", async () => {
     const calls = stub({ [`GET ${BASE}`]: [[200, READ()]] });
     renderAt("/public/q/tok123?lang=EN");
     expect(await screen.findByRole("heading", { level: 1, name: "Tiles, Shanghai to Douala" })).toBeTruthy();
-    const frame = screen.getByTitle(en.document) as HTMLIFrameElement;
-    expect(frame.getAttribute("srcdoc")).toBe(HTML);
-    // Sandboxed: no scripts, ever.
-    expect(frame.getAttribute("sandbox")).toBe("allow-same-origin");
-    expect(calls[0].query).toBe("?lang=EN");
+    const page = (await screen.findByRole("img", { name: pageAlt(1, 1) })) as HTMLImageElement;
+    expect(page.getAttribute("src")).toBe(PAGE.src);
+    // Its size is known before it is drawn: nothing below it moves.
+    expect([page.getAttribute("width"), page.getAttribute("height")]).toEqual(["1588", "2246"]);
+    screen.getByText(/Sea freight, Shanghai to Douala/);
+    expect(new URLSearchParams(calls[0].query).get("lang")).toBe("EN");
+    // The page prints nothing itself, so it does not ask for the document's HTML.
+    expect(new URLSearchParams(calls[0].query).get("html")).toBe("0");
+    expect(calls.find((c) => c.path === `${BASE}/pages`)?.query).toBe("?lang=EN");
     const group = screen.getByRole("group", { name: L(en.langSwitch) });
     expect([...group.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["EN", "FR"]);
     const pdf = screen.getAllByRole("link").find((a) => a.getAttribute("href")?.includes("/pdf"));
@@ -121,18 +132,50 @@ describe("the public quotation page", () => {
     expect(screen.getByRole("button", { name: L(en.decline) })).toBeTruthy();
   });
 
-  it("offers only the languages the quotation is in", async () => {
+  it("speaks the language the quotation is in, whatever the link or the website says", async () => {
     stub({ [`GET ${BASE}`]: [[200, READ({ languages: ["FR"], language: "FR" })]] });
     renderAt("/public/q/tok123");
-    await screen.findByTitle(en.document);
-    expect(screen.queryByRole("group", { name: L(en.langSwitch) })).toBeNull();
+    await screen.findByRole("img", { name: pageAlt(1, 1, fr) });
+    expect(screen.queryByRole("group", { name: L(fr.langSwitch) })).toBeNull();
     const pdf = screen.getAllByRole("link").find((a) => a.getAttribute("href")?.includes("/pdf"));
     expect(pdf?.getAttribute("href")).toBe(`${BASE}/pdf?lang=FR`);
+    screen.getByText(L(fr.status.SENT));
+    expect(screen.getByRole("button", { name: L(fr.accept) })).toBeTruthy();
+    expect(screen.queryByText(L(en.status.SENT))).toBeNull();
   });
 
-  it("accepts by signing: name and role, the emailed code (resent once), then the stamp; then reads as accepted", async () => {
+  it("says the total beside the title, and who to ask, one tap away", async () => {
+    stub({ [`GET ${BASE}`]: [[200, READ()]] });
+    renderAt("/public/q/tok123");
+    await screen.findByText(L(en.total));
+    // XAF has no cents, and none are shown.
+    expect(screen.getByText(/^1,192,500\sXAF$/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "+237 233 00 00 12" }).getAttribute("href")).toBe("tel:+237233000012");
+    expect(screen.getByRole("link", { name: "paul@carrier.test" }).getAttribute("href")).toBe("mailto:paul@carrier.test");
+  });
+
+  it("says when the pages cannot be shown, tries again, and points to the PDF", async () => {
     const calls = stub({
-      [`GET ${BASE}`]: [[200, READ()], [200, ANSWERED]],
+      [`GET ${BASE}`]: [[200, READ()]],
+      [`GET ${BASE}/pages`]: [[503, { error: { code: "PDF_TIMEOUT", message: "This document took too long to print." } }], [200, { total: 14, pages: [PAGE] }]],
+    });
+    renderAt("/public/q/tok123");
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toContain(en.pages.failed);
+    expect([...said.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([`${BASE}/pdf?lang=EN`]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("img", { name: pageAlt(1, 14) });
+    // A document longer than what is drawn says where the rest is.
+    screen.getByText(en.pages.more);
+    expect(calls.filter((c) => c.path === `${BASE}/pages`)).toHaveLength(2);
+  });
+
+  it("accepts by signing: name and role, the emailed code (resent once), then the stamp; and reads as accepted at once", async () => {
+    // The page asks again after an answer; that reading is slower than the answer.
+    let release: (v: Reply) => void = () => {};
+    const later = new Promise<Reply>((resolve) => { release = resolve; });
+    const calls = stub({
+      [`GET ${BASE}`]: [[200, READ()], later as unknown as Reply],
       [`POST ${BASE}/accept/start`]: () => [200, { signer: { full_name: "Marie Nguema", email_masked: "m***@acme.cm" }, cards: READ().signing.cards, otp: null }],
       [`POST ${BASE}/accept/resend`]: () => [200, { otp: null }],
       [`POST ${BASE}/accept/complete`]: () => [200, { accepted: true, signature: ANSWERED.signature }],
@@ -160,6 +203,14 @@ describe("the public quotation page", () => {
     fireEvent.click(screen.getByRole("button", { name: L(en.sign) }));
 
     await screen.findByText(en.accepted);
+    // E2E-54: the badge and the seal's card, before the page has read itself again.
+    screen.getByText(L(en.status.ACCEPTED));
+    expect(screen.queryByText(L(en.status.SENT))).toBeNull();
+    screen.getByText(L(en.signedBy.replace("{{name}}", "Marie Nguema")));
+    expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
+    release([200, ANSWERED]);
+    // The document is drawn again: it carries the seal now.
+    await waitFor(() => expect(calls.filter((c) => c.path === `${BASE}/pages`)).toHaveLength(2));
     expect(calls.find((c) => c.path.endsWith("/accept/complete"))?.body).toEqual({
       code: "123456",
       preset_code: "STAMP",
@@ -172,7 +223,7 @@ describe("the public quotation page", () => {
     fireEvent.change(screen.getAllByLabelText(L(en.ship.name))[0], { target: { value: "Paul Ewane" } });
     fireEvent.change(screen.getAllByLabelText(L(en.ship.phone))[0], { target: { value: "+237 699 00 11 22" } });
     fireEvent.click(ship);
-    await screen.findByText(L(en.signedBy.replace("{{name}}", "Marie Nguema")));
+    await screen.findByText(en.ship.sent);
     expect(calls.find((c) => c.path.endsWith("/shipment"))?.body).toEqual({
       pickup_contact_name: "Paul Ewane",
       pickup_contact_phone: "+237 699 00 11 22",
@@ -247,7 +298,7 @@ describe("the public quotation page", () => {
   it("reads an already answered or expired quotation as such, with no answer buttons", async () => {
     stub({ [`GET ${BASE}`]: [[200, READ({ open: false, signing: { available: false, cards: [] }, decline_reasons: [] }, { status: "EXPIRED" })]] });
     renderAt("/public/q/tok123");
-    await screen.findByTitle(en.document);
+    await screen.findByRole("img", { name: pageAlt(1, 1) });
     expect(screen.getAllByText(L(en.status.EXPIRED)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: L(en.accept) })).toBeNull();
     expect(screen.queryByRole("button", { name: L(en.decline) })).toBeNull();

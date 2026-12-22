@@ -311,7 +311,7 @@ function build(data, cfg, entity, verify) {
   const decimals = data.currency_decimals ?? entity.default_currency_decimals;
   const wordsHtml = cfg.show && cfg.show.words !== false && has(data.amount_in_words)
     ? `<div class="cst-words">${k.t(L("Arrêtée la présente à la somme de :", "Amount in words:"), lang)}<b>${
-      k.esc(`${k.words(data.amount_in_words, lang, decimals === undefined ? 2 : decimals)} ${unitWord}`)
+      k.esc(k.wordsWithUnit(k.words(data.amount_in_words, lang, decimals === undefined ? 2 : decimals), unitWord, lang))
     }</b></div>`
     : "";
 

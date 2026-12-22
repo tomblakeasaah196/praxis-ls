@@ -180,36 +180,33 @@ function wordsInt(n, lang) {
   const ones = WORDS_ONES[lang];
   const tens = WORDS_TENS[lang];
   const scale = SCALE[lang];
-  const join = lang === "fr" ? " " : " ";
-  const under100 = (x) => {
+  const fr = lang === "fr";
+  // French: "cent" and "vingt" take their plural s where they end the numeral
+  // or stand before a noun, and "million" is a noun: "deux cents", "deux cents
+  // millions", "quatre-vingts"; but "deux cent trois", "deux cent mille",
+  // "quatre-vingt mille". `ends` says whether this group may carry it.
+  const under100 = (x, ends) => {
     if (x < 20) return ones[x];
     const ten = Math.floor(x / 10);
     const o = x % 10;
-    if (o === 0) return tens[ten];
-    if (lang === "fr") {
-      if (ten === 7) return "SOIXANTE-" + ones[10 + o];
+    if (o === 0) return tens[ten] + (fr && ten === 8 && ends ? "S" : "");
+    if (fr) {
+      if (ten === 7) return o === 1 ? "SOIXANTE ET ONZE" : "SOIXANTE-" + ones[10 + o];
       if (ten === 9) return "QUATRE-VINGT-" + ones[10 + o];
-      if (o === 1) return tens[ten] + " ET UN";
+      if (o === 1 && ten !== 8) return tens[ten] + " ET UN";
       return tens[ten] + "-" + ones[o];
     }
     return tens[ten] + "-" + ones[o];
   };
-  const under1000 = (x, hundredPlural) => {
+  const under1000 = (x, ends) => {
     const h = Math.floor(x / 100);
     const rest = x % 100;
     let out = "";
     if (h > 0) {
-      if (lang === "fr") {
-        // "cent" takes the plural s only when it ends the whole numeral —
-        // "deux cents" (200), "deux cent trois" (203, a number follows in the
-        // group), "deux cent mille" (200 000, a higher group follows). The
-        // `hundredPlural` flag carries whether this group is the final one.
-        out += (h === 1 ? "CENT" : ones[h] + " CENT") + (hundredPlural && rest === 0 && h > 1 ? "S" : "");
-      } else {
-        out += ones[h] + " HUNDRED";
-      }
+      if (fr) out += (h === 1 ? "CENT" : ones[h] + " CENT") + (ends && rest === 0 && h > 1 ? "S" : "");
+      else out += ones[h] + " HUNDRED";
     }
-    if (rest > 0) out += join + under100(rest);
+    if (rest > 0) out += " " + under100(rest, ends);
     return out.trim();
   };
   const groups = [];
@@ -219,12 +216,11 @@ function wordsInt(n, lang) {
   for (let i = groups.length - 1; i >= 0; i -= 1) {
     const g = groups[i];
     if (g === 0) continue;
-    const gWords = i === 0
-      ? under1000(g, true)
-      : (lang === "fr" && g === 1 && i === 1 ? "MILLE" : under1000(g, false) + " " + scale[i]);
-    parts.push(gWords);
+    if (i === 0) parts.push(under1000(g, true));
+    else if (fr && i === 1) parts.push(g === 1 ? "MILLE" : `${under1000(g, false)} MILLE`);
+    else parts.push(`${under1000(g, true)} ${scale[i]}${fr && g > 1 ? "S" : ""}`);
   }
-  return parts.join(join);
+  return parts.join(" ");
 }
 
 /**
@@ -252,12 +248,19 @@ function words(amount, lang = "en", decimals = 2) {
   return neg ? "MOINS " + body : body;
 }
 
+/** A figure in words with its currency: French says "un million DE francs CFA", but "un million deux cent mille francs CFA". */
+function wordsWithUnit(body, unit, lang) {
+  if (lang !== "fr" || !/(?:million|milliard)s?$/i.test(body)) return `${body} ${unit}`;
+  const de = /^[aeiouyéèh]/i.test(unit) ? "d'" : "de ";
+  return `${body} ${body === body.toUpperCase() ? de.toUpperCase() : de}${unit}`;
+}
+
 /** Section block rendering the amount in words, e.g. "ARRÊTÉE … À LA SOMME DE". */
 function wordsBlock(amount, ccy, cfg = {}, decimals = 2) {
   const lang = cfg.language === "fr" ? "fr" : "en";
   const cur = (cfg && cfg.currencies && cfg.currencies[ccy]) || null;
   const unit = (cur && cur.symbol) || ccy || "XAF";
-  const text = `${words(amount, lang === "fr" ? "fr" : "en", decimals)} ${unit}`;
+  const text = wordsWithUnit(words(amount, lang, decimals), unit, lang);
   return section(
     { fr: "Arrêtée la présente à la somme de :", en: "Amount in words" },
     `<div class="box"><strong>${esc(text)}</strong></div>`,
@@ -1673,7 +1676,7 @@ function shellMm(entity = {}, cfg = {}, opts = {}) {
 }
 
 module.exports = {
-  esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, t, defaults, mergeCfg, words, wordsBlock,
+  esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, t, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
   shell, letterhead, titleMeta, head, parties, lineTable, totals, section,
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, clause, clauseText, factsGrid, ruledBlock, pairRow, cargoTable, instrumentHead,

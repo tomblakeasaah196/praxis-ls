@@ -1,5 +1,6 @@
 /**
- * The PDFs printed in the last ten minutes, for whoever looks again.
+ * The documents printed in the last ten minutes, for whoever looks again: the
+ * PDF, and the pictures of its pages the website shows.
  *
  * Every preview shows the PDF itself, and a reader flips FR/EN, goes Back and
  * comes again. Each of those would print bytes that were printed a minute ago.
@@ -12,29 +13,38 @@
 
 const crypto = require("crypto");
 const pdf = require("./pdf.service");
+const pictures = require("./pdf-pictures");
 
 const MAX = 16;
 const KEEP_MS = 10 * 60 * 1000;
-const printed = new Map();
+const kept = new Map();
 
-/** The PDF of this HTML, from a moment ago when there is one. Options as `pdf.renderHtml` takes them. */
-async function renderCached(html, { signal = null, fieldLinks = false } = {}) {
-  const key = crypto.createHash("sha256").update(fieldLinks ? "fields" : "").update(html).digest("hex");
-  const hit = printed.get(key);
+/** What `make` made for this HTML, from a moment ago when it did. */
+async function keep(kind, html, make) {
+  const key = crypto.createHash("sha256").update(kind).update(html).digest("hex");
+  const hit = kept.get(key);
   if (hit && Date.now() - hit.at < KEEP_MS) {
-    const buffer = await hit.job.catch(() => null);
+    const made = await hit.job.catch(() => null);
     // The print this one leaned on failed or was given up by its own reader.
-    if (buffer) return buffer;
+    if (made) return made;
   }
-  const entry = { at: Date.now(), job: pdf.renderHtml(html, { signal, fieldLinks }) };
-  printed.set(key, entry);
-  while (printed.size > MAX) printed.delete(printed.keys().next().value);
+  const entry = { at: Date.now(), job: make() };
+  kept.set(key, entry);
+  while (kept.size > MAX) kept.delete(kept.keys().next().value);
   try {
     return await entry.job;
   } catch (err) {
-    if (printed.get(key) === entry) printed.delete(key);
+    if (kept.get(key) === entry) kept.delete(key);
     throw err;
   }
 }
 
-module.exports = { renderCached };
+/** The PDF of this HTML. Options as `pdf.renderHtml` takes them. */
+const renderCached = (html, { signal = null, fieldLinks = false } = {}) =>
+  keep(fieldLinks ? "fields" : "", html, () => pdf.renderHtml(html, { signal, fieldLinks }));
+
+/** The pictures of its pages, as `pictures.picturesOf` answers them. */
+const picturesCached = (html, { signal = null } = {}) =>
+  keep("pictures", html, async () => pictures.picturesOf(await renderCached(html, { signal })));
+
+module.exports = { renderCached, picturesCached };

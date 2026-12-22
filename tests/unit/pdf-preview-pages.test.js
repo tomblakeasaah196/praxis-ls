@@ -2,14 +2,16 @@
  * Every preview shows the document's real pages (owner, 22/12/2026: what you
  * see is what prints). Two pieces make that quick and safe: the recent prints
  * kept for ten minutes (services/pdf-cache.js), and the answer that gives the
- * database connection back before it prints (shared/http/send-pdf.js).
+ * database connection back before it prints (shared/http/send-pdf.js). The
+ * website shows the same pages as pictures (services/pdf-pictures.js).
  */
 "use strict";
 
 const { EventEmitter } = require("events");
 const pdf = require("../../src/services/pdf.service");
-const { renderCached } = require("../../src/services/pdf-cache");
-const { sendPdf } = require("../../src/shared/http/send-pdf");
+const drawing = require("../../src/services/pdf-pictures");
+const { renderCached, picturesCached } = require("../../src/services/pdf-cache");
+const { sendPdf, sendPictures } = require("../../src/shared/http/send-pdf");
 
 let n = 0;
 /** HTML no other test has printed. */
@@ -60,14 +62,51 @@ describe("recent prints", () => {
   });
 });
 
+describe("the pages as pictures", () => {
+  let draw;
+  beforeEach(() => {
+    draw = jest.spyOn(drawing, "picturesOf").mockImplementation(async (buffer) => ({ total: 1, pages: [{ width: 2, height: 3, text: String(buffer), image: Buffer.from("webp") }] }));
+  });
+
+  test("they are drawn from the very PDF a download gives, once", async () => {
+    const h = html();
+    await renderCached(h);
+    const first = await picturesCached(h);
+    const again = await picturesCached(h);
+    expect(first.pages[0].text).toBe(`PDF ${h}`);
+    expect(again).toBe(first);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(draw).toHaveBeenCalledTimes(1);
+  });
+
+  test("pages that could not be drawn are drawn again for the next reader", async () => {
+    const h = html();
+    draw.mockRejectedValueOnce(new Error("no canvas"));
+    await expect(picturesCached(h)).rejects.toThrow("no canvas");
+    await expect(picturesCached(h)).resolves.toMatchObject({ total: 1 });
+  });
+
+  test("the answer carries each picture and its words, and is kept nowhere", async () => {
+    const order = [];
+    render.mockImplementation(async () => { order.push("print"); return Buffer.from("PDF"); });
+    const res = response();
+    await sendPictures({ releaseDb: () => order.push("release") }, res, { html: html() });
+    expect(order).toEqual(["release", "print"]);
+    expect(res.headers["Cache-Control"]).toBe("private, no-store");
+    expect(res.sent).toEqual({ data: { total: 1, pages: [{ width: 2, height: 3, text: "PDF", src: `data:image/webp;base64,${Buffer.from("webp").toString("base64")}` }] } });
+  });
+});
+
+/** A response that only remembers. */
+function response() {
+  const res = Object.assign(new EventEmitter(), { headers: {}, sent: null, writableFinished: false, destroyed: false });
+  res.set = (k, v) => { res.headers[k] = v; return res; };
+  res.send = (b) => { res.sent = b; return res; };
+  res.json = res.send;
+  return res;
+}
+
 describe("answering with the pages", () => {
-  /** A response that only remembers. */
-  function response() {
-    const res = Object.assign(new EventEmitter(), { headers: {}, sent: null, writableFinished: false, destroyed: false });
-    res.set = (k, v) => { res.headers[k] = v; return res; };
-    res.send = (b) => { res.sent = b; return res; };
-    return res;
-  }
 
   test("the database connection goes back before the document is printed", async () => {
     const order = [];

@@ -3,10 +3,10 @@
  * (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.4 "The link"; owner decision D7).
  * The page is PR 6's; this is everything it reads and does.
  *
- *   read      the output chosen at send, in the language asked for (when the
- *             quotation is offered in it), as the ONE render (the same HTML the
- *             PDF prints) plus the structured figures, and how it can be answered
- *   pdf       Download PDF: the same render, vaulted
+ *   read      the figures, who it is for, and how it can be answered
+ *   pages     the PDF's own pages, as pictures (shared/http/send-pdf.js): what
+ *             the page shows is what prints
+ *   pdf       Download PDF: the same document, vaulted
  *   accept    name and role, then the signature programme: the emailed code
  *             and a stamp or a drawn mark, the counterparty being the address
  *             the quotation was SENT to. Where the tenant offers no e-signature
@@ -190,15 +190,25 @@ async function peek(c, token) {
   return { title: row.title || row.doc_number || null, doc_number: row.doc_number || null, summary: null };
 }
 
+/** The document behind the link, as it prints. Not an open and not a download: nothing is recorded. */
+async function sheet(c, { token, language = null }) {
+  const row = await resolve(c, token);
+  return quotationDocument.render(c, { id: row.quotation_id, output: row.default_output, language: rules.pickLanguage(row, language) });
+}
+
 /**
  * Open the link. `language` is the reader's pick (EN or FR); a quotation
  * offered in one language only answers in it. `output` is the one chosen at
  * send, never the reader's: the switch is the sender's decision.
+ *
+ * `html` is for a page opened before the site drew the document's own pages.
  */
-async function open(c, { token, language = null, ip = null, ua = "" }) {
+async function open(c, { token, language = null, ip = null, ua = "", html = true }) {
   const row = await resolve(c, token);
   const lang = rules.pickLanguage(row, language);
-  const rendered = await quotationDocument.render(c, { id: row.quotation_id, output: row.default_output, language: lang });
+  const rendered = html
+    ? await quotationDocument.render(c, { id: row.quotation_id, output: row.default_output, language: lang })
+    : { data: await quotationDocument.fields(c, row.quotation_id) };
   await record(c, row, "VIEW", { ip, ua });
   const data = rendered.data || {};
   const reply = await answering(c, row, lang);
@@ -214,8 +224,9 @@ async function open(c, { token, language = null, ip = null, ua = "" }) {
       sent_at: row.sent_at || null,
       answered_at: row.answered_at || null,
       decline_reason: row.status === "REJECTED" ? row.decline_reason || null : null,
-      totals: data.totals || null,
+      totals: data.totals ? { ht: Number(data.totals.service_ht) || 0, vat: Number(data.totals.vat_total) || 0, ttc: Number(data.totals.total_ttc) || 0 } : null,
       party: data.party ? { name: data.party.name } : null,
+      contact: data.contact || null,
     },
     language: lang,
     languages: rules.languagesOf(row),
@@ -332,6 +343,6 @@ async function decline(c, { token, reasonCode, note = null, lang = "en" }) {
 }
 
 module.exports = {
-  resolve, peek, open, download, startAccept, resendCode, completeAccept, confirmAccept, decline, shipment,
+  resolve, peek, open, sheet, download, startAccept, resendCode, completeAccept, confirmAccept, decline, shipment,
   recipientOf, visitorHash, shownStatus,
 };

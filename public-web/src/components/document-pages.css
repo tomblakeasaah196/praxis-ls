@@ -1,0 +1,45 @@
+/*
+ * A document as it prints (document-pages.tsx): white sheets on a desk, at
+ * paper size where there is room and whole where there is not. Out of
+ * index.css because only the pages that show a document draw it, and the entry
+ * stylesheet is on the first-paint budget (scripts/check-bundle.mjs).
+ * Unlayered, for hero.css's reason.
+ */
+.desk {
+  display: grid;
+  gap: 1rem;
+  padding: 0.625rem;
+  background: rgb(var(--ink) / 0.06);
+}
+
+/* 794px: the width of an A4 sheet on a screen. */
+.desk-sheet {
+  display: block;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 794px;
+  height: auto;
+  background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 6px 20px rgb(0 0 0 / 0.1);
+}
+.desk-wait {
+  aspect-ratio: 210 / 297;
+}
+
+@media (min-width: 640px) {
+  .desk {
+    padding: 1.5rem;
+    border-radius: var(--radius);
+  }
+}
+
+@media print {
+  .desk {
+    padding: 0;
+    background: none;
+  }
+  .desk-sheet {
+    max-width: none;
+    box-shadow: none;
+  }
+}
