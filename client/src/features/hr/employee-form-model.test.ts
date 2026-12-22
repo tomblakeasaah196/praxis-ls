@@ -8,7 +8,17 @@
  * the operator emptied, and only for one the record actually held.
  */
 import { describe, it, expect } from "vitest";
-import { draftFrom, draftToPatch, draftToPayload, showsMobileMoney, startNote } from "./employee-form-model";
+import {
+  draftFrom,
+  draftToPatch,
+  draftToPayload,
+  employmentTypeName,
+  EMPLOYMENT_TYPES,
+  personStatus,
+  showsMobileMoney,
+  startNote,
+  withCurrent,
+} from "./employee-form-model";
 import type * as api from "@/lib/hr-api";
 
 const employee = (over: Partial<api.Employee> = {}) =>
@@ -90,6 +100,56 @@ describe("draftToPatch", () => {
   it("is not used by the wizard: a new hire's blanks stay absent", () => {
     const f = { ...draftFrom(employee()), niu: "" };
     expect(draftToPayload(f, dept, "").niu).toBeUndefined();
+  });
+});
+
+/* Empower QA, 22/12/2026 */
+describe("a save changes only what was changed", () => {
+  it("keeps working hours written as a sentence when something else is edited (PEO-06)", () => {
+    const e = employee({ working_hours: "Monday to Friday, 08:00 to 17:00", work_schedule: null });
+    const patch = draftToPatch(e, { ...draftFrom(e), phone_mobile: "6 70 00 00 00" }, dept, "e-2");
+    // An empty grid is what made the API erase the sentence.
+    expect(patch.work_schedule).toBeUndefined();
+    expect(patch.working_hours).toBe("Monday to Friday, 08:00 to 17:00");
+    expect(patch.phone_mobile).toBe("6 70 00 00 00");
+  });
+
+  it("still clears a grid that HR removed", () => {
+    const e = employee({ work_schedule: { days: [{ day: "MON", worked: true, start: "08:00", end: "17:00", mode: "ON_SITE" }] } as never });
+    expect(draftToPatch(e, { ...draftFrom(e), work_schedule: null }, dept, "e-2").work_schedule).toBeNull();
+  });
+
+  it("leaves a blank contract type, payment method and ID type blank (PEO-29)", () => {
+    const e = employee({ employment_type: null, payment_method: null, id_document_type: null });
+    const f = draftFrom(e);
+    expect([f.employment_type, f.payment_method, f.id_document_type]).toEqual(["", "", ""]);
+    const patch = draftToPatch(e, f, dept, "e-2");
+    expect([patch.employment_type, patch.payment_method, patch.id_document_type]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("opens a salary without the decimals it does not use (PEO-44)", () => {
+    expect(draftFrom(employee({ base_salary: "300000.00" })).base_salary).toBe("300000");
+  });
+
+  it("types the work injury rate as a percentage, and hands it back to the company's when emptied (PAY-28)", () => {
+    const e = employee({ risk_class_rate: "0.0175" });
+    expect(draftFrom(e).risk_class_rate).toBe("1.75");
+    expect(draftToPatch(e, { ...draftFrom(e), risk_class_rate: "2,5" }, dept, "e-2").risk_class_rate).toBe(0.025);
+    expect(draftToPatch(e, { ...draftFrom(e), risk_class_rate: "" }, dept, "e-2").risk_class_rate).toBeNull();
+  });
+});
+
+describe("words for codes (PEO-32)", () => {
+  it("names a contract type, and shows a value it does not know as it stands", () => {
+    expect(employmentTypeName("STAGE")).toBe("Internship");
+    expect(employmentTypeName("APPRENTI")).toBe("Apprenti");
+    expect(employmentTypeName(null)).toBe("");
+    expect(withCurrent(EMPLOYMENT_TYPES, "APPRENTI").map((o) => o.value)).toContain("APPRENTI");
+    expect(withCurrent(EMPLOYMENT_TYPES, "CDI")).toBe(EMPLOYMENT_TYPES);
+  });
+  it("says of somebody who left that they have left", () => {
+    expect(personStatus("TERMINATED")).toBe("Has Left");
+    expect(personStatus("ACTIVE")).toBe("Active");
   });
 });
 

@@ -52,7 +52,7 @@ export function EmployeeSelect({
   exclude,
   /** The name the caller already knows, so the first render is not blank. */
   selectedLabel,
-  emptyLabel = "— nobody —",
+  emptyLabel = "Nobody",
   searchPlaceholder = "Search name, matricule or job title…",
   /** Shown under the control: an environment caveat, a truncation notice. */
   note,

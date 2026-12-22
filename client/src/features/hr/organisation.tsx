@@ -19,6 +19,10 @@
  * (Change Manager, Change Department, Move Department), because a drag cannot
  * be done from a keyboard, a screen reader or a phone.
  *
+ * A drop asks before it writes (PEO-24, 22/12/2026): a hand that slips on a
+ * crowded chart used to change somebody's manager at once, with nothing to undo
+ * it. The question offers "Also Report to the head", as the sheet does.
+ *
  * The writes are the existing ones, so nothing here can disagree with the
  * record: a person through PATCH /employees/:id (MOD-02 `edit`, loop-checked on
  * the server), a department through the scope routes (MOD-67), which keep
@@ -47,6 +51,7 @@ import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
+import { tokenStore } from "@/lib/token-store";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/org-chart-api";
 import { OrgAvatar } from "./org-avatar";
@@ -55,8 +60,10 @@ import {
   buildOrgModel,
   deptMatches,
   deptSubtree,
+  headToFollow,
   personMatches,
   reportingSubtree,
+  standing,
   suggestCode,
   type DeptNode,
   type PersonNode,
@@ -65,6 +72,8 @@ import { shell } from "./shared";
 
 type View = "departments" | "people";
 type Drag = { kind: "person" | "dept"; id: string } | null;
+/** A person dropped somewhere, waiting for a yes. `to` null: no department. */
+type Dropped = { personId: string; onto: "person" | "dept"; to: string | null } | null;
 
 /** A department box draws this many avatars before a "+N" button. An avatar is
  *  the same size whatever the name, so a box holds far more of them than it ever
@@ -81,6 +90,7 @@ export function OrganisationPage() {
   const movesPeople = can("edit");
   const addsDepts = can("create", "MOD-67");
   const editsDepts = can("edit", "MOD-67");
+  const removesDepts = can("delete", "MOD-67");
 
   const chart = useResource(() => api.fetchOrgChart(), [], { fresh: true });
   const model = React.useMemo(() => buildOrgModel(chart.data), [chart.data]);
@@ -95,6 +105,7 @@ export function OrganisationPage() {
   const [adding, setAdding] = React.useState<{ parent: string | null } | null>(null);
   const [drag, setDrag] = React.useState<Drag>(null);
   const [over, setOver] = React.useState<string | null>(null);
+  const [dropped, setDropped] = React.useState<Dropped>(null);
   const [downloading, setDownloading] = React.useState(false);
   // Department boxes showing every person rather than the first few.
   const [opened, setOpened] = React.useState<Set<string>>(() => new Set());
@@ -190,14 +201,18 @@ export function OrganisationPage() {
   /**
    * Re-parenting a department changes who can reach its records (a person
    * placed in a unit acts for everything beneath it), so it is confirmed, and
-   * the confirm says so at the moment it matters.
+   * the confirm says so at the moment it matters. In TEST it changes the
+   * drawing only: access and approvals always follow LIVE's tree (PEO-26).
    */
   async function moveDepartment(scopeId: string, parentId: string | null) {
+    const inTest = tokenStore.getEnv() === "sandbox";
     const ok = await confirm({
       title: parentId
         ? tv("Move {{department}} under {{parent}}?", { department: deptName(scopeId), parent: deptName(parentId) })
         : tv("Make {{department}} a top level unit?", { department: deptName(scopeId) }),
-      body: parentId
+      body: inTest
+        ? tr("You are in TEST: only this chart changes. Who reaches which records and approvals always follows the LIVE chart.")
+        : parentId
         ? tv(
             "People placed in {{parent}}, and in the units above it, will reach the records and approvals of {{department}}.",
             { department: deptName(scopeId), parent: deptName(parentId) },
@@ -212,6 +227,20 @@ export function OrganisationPage() {
         ? tv("{{department}} now sits under {{parent}}.", { department: deptName(scopeId), parent: deptName(parentId) })
         : tv("{{department}} is now a top level unit.", { department: deptName(scopeId) }),
     );
+  }
+
+  /** Only an empty department is offered for removal; the server checks again
+   *  and names anything the chart does not show (a vacancy, an approval step). */
+  async function removeDepartment(scopeId: string) {
+    const department = deptName(scopeId);
+    const ok = await confirm({
+      title: tv("Remove {{department}}?", { department }),
+      body: tr("Nobody is in it and nothing sits under it. It leaves the chart and every department list. This cannot be undone."),
+      confirmLabel: tr("Remove Department"),
+      destructive: true,
+    });
+    if (!ok) return;
+    if (await run(() => api.removeDepartment(scopeId), tv("{{department}} removed.", { department }))) setOpenDept(null);
   }
 
   /* ── drag and drop (desktop) ──────────────────────────────────────────── */
@@ -233,8 +262,10 @@ export function OrganisationPage() {
     if (!drag || drag.id === target.id) return false;
     if (drag.kind === "person") {
       if (!movesPeople) return false;
-      if (target.kind === "person") return !reportingSubtree(chart.data, drag.id).has(target.id);
-      return true; // a department box, or the No Department box
+      const mover = model.personById.get(drag.id);
+      // Where they already are is not a move, so it asks nothing.
+      if (target.kind === "person") return mover?.reports_to !== target.id && !reportingSubtree(chart.data, drag.id).has(target.id);
+      return (mover?.scope_id ?? UNPLACED) !== target.id; // a department box, or the No Department box
     }
     // A department lands only on another department, never inside itself.
     return editsDepts && target.kind === "dept" && target.id !== UNPLACED && !deptSubtree(chart.data, drag.id).has(target.id);
@@ -255,8 +286,7 @@ export function OrganisationPage() {
       endDrag();
       if (!d || !accepts(target)) return;
       if (d.kind === "dept") void moveDepartment(d.id, target.id);
-      else if (target.kind === "person") void changeManager(d.id, target.id);
-      else void changeDepartment(d.id, target.id === UNPLACED ? null : target.id);
+      else setDropped({ personId: d.id, onto: target.kind, to: target.id === UNPLACED ? null : target.id });
     },
   });
   const isOver = (kind: "person" | "dept", id: string) => over === `${kind}:${id}`;
@@ -473,6 +503,7 @@ export function OrganisationPage() {
         </button>
         <span className="block truncate text-xs text-muted-foreground">{n.job_title || " "}</span>
         <span className="mt-1.5 flex flex-wrap justify-center gap-1">
+          {standing(n) && <Pill tone="warn">{tr(standing(n))}</Pill>}
           {dept && <Pill tone="mute">{dept.name}</Pill>}
           {!n.has_account && <Pill tone="mute">{tr("No Login")}</Pill>}
         </span>
@@ -587,6 +618,15 @@ export function OrganisationPage() {
         </div>
       )}
 
+      {dropped && chart.data && (
+        <DroppedPersonDialog
+          chart={chart.data}
+          move={dropped}
+          onClose={() => setDropped(null)}
+          onChangeManager={changeManager}
+          onChangeDepartment={changeDepartment}
+        />
+      )}
       {openPerson && chart.data && (
         <PersonSheet
           chart={chart.data}
@@ -607,7 +647,9 @@ export function OrganisationPage() {
           scopeId={openDept}
           canEdit={editsDepts}
           canAdd={addsDepts}
+          canRemove={removesDepts}
           onClose={() => setOpenDept(null)}
+          onRemove={removeDepartment}
           onMove={moveDepartment}
           onRename={(id, next) =>
             run(() => api.renameDepartment(id, next), tv("Renamed to {{name}}.", { name: next }))
@@ -646,6 +688,89 @@ export function OrganisationPage() {
   );
 }
 
+/* ── The question a drop asks ───────────────────────────────────────────── */
+
+function DroppedPersonDialog({
+  chart,
+  move,
+  onClose,
+  onChangeManager,
+  onChangeDepartment,
+}: {
+  chart: OrgChart;
+  move: NonNullable<Dropped>;
+  onClose: () => void;
+  onChangeManager: (id: string, managerId: string | null) => Promise<boolean>;
+  onChangeDepartment: (id: string, scopeId: string | null, reportsTo?: string) => Promise<boolean>;
+}) {
+  const [followHead, setFollowHead] = React.useState(true);
+  const [busy, setBusy] = React.useState(false);
+  const p = chart.people.find((x) => x.employee_id === move.personId);
+  if (!p) return null;
+  const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
+  const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
+  const toBoss = move.onto === "person" ? chart.people.find((x) => x.employee_id === move.to) : undefined;
+  const toDept = move.onto === "dept" ? chart.departments.find((d) => d.scope_id === move.to) : undefined;
+  const head = headToFollow(chart, p, toDept?.scope_id ?? null);
+
+  const title = toBoss
+    ? tv("Make {{manager}} {{name}}'s manager?", { manager: toBoss.full_name, name: p.full_name })
+    : toDept
+      ? tv("Move {{name}} to {{department}}?", { name: p.full_name, department: toDept.name })
+      : tv("Take {{name}} out of their department?", { name: p.full_name });
+  const now =
+    move.onto === "person"
+      ? boss && tv("They report to {{manager}} now.", { manager: boss.full_name })
+      : home && tv("They are in {{department}} now.", { department: home.name });
+
+  async function save() {
+    setBusy(true);
+    const ok =
+      move.onto === "person"
+        ? await onChangeManager(p!.employee_id, move.to)
+        : await onChangeDepartment(p!.employee_id, move.to, head && followHead ? head.employee_id : undefined);
+    if (ok) onClose();
+    else setBusy(false);
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {tr("Cancel")}
+          </Button>
+          <Button loading={busy} onClick={save}>
+            {move.onto === "person" ? tr("Change Manager") : tr("Change Department")}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        <p>{now || tr("Their employee record changes too.")}</p>
+        {head && <FollowHead head={head} checked={followHead} onChange={setFollowHead} />}
+      </div>
+    </Dialog>
+  );
+}
+
+/** "Also Report to the head", ticked by default: moving someone to a department
+ *  almost always moves their line too (ORG-03). */
+function FollowHead({ head, checked, onChange }: { head: OrgPerson; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Checkbox
+      label={tv("Also Report to {{name}}", { name: head.full_name })}
+      checked={checked}
+      onCheckedChange={onChange}
+      about={tr("They head the department you picked. Reporting Lines shows the new line at once.")}
+      aboutLabel={tr("About Also Report To")}
+    />
+  );
+}
+
 /* ── The person's sheet: what the chart knows, and the keyboard moves ───── */
 
 function PersonSheet({
@@ -669,9 +794,7 @@ function PersonSheet({
   const [manager, setManager] = React.useState(p?.reports_to ?? "");
   const [dept, setDept] = React.useState(p?.scope_id ?? "");
   const [busy, setBusy] = React.useState<"manager" | "dept" | null>(null);
-  // "Also report to the head", ticked by default: moving someone to a
-  // department almost always moves their line too (ORG-03). Ticked again
-  // whenever another department is picked.
+  // Ticked again whenever another department is picked.
   const [followHead, setFollowHead] = React.useState(true);
   React.useEffect(() => {
     setManager(p?.reports_to ?? "");
@@ -687,14 +810,7 @@ function PersonSheet({
   const boss = p.reports_to ? chart.people.find((x) => x.employee_id === p.reports_to) : undefined;
   const home = p.scope_id ? chart.departments.find((d) => d.scope_id === p.scope_id) : undefined;
   const reports = chart.people.filter((x) => x.reports_to === p.employee_id).length;
-  // The head of the department picked, when they can become this person's
-  // manager: not the person themself, not someone who reports up to them (a
-  // loop), and not the manager they already have.
-  const pickedHead = dept ? chart.departments.find((d) => d.scope_id === dept)?.head_employee_id ?? null : null;
-  const head =
-    pickedHead && pickedHead !== p.employee_id && !below.has(pickedHead) && pickedHead !== p.reports_to
-      ? chart.people.find((x) => x.employee_id === pickedHead)
-      : undefined;
+  const head = headToFollow(chart, p, dept || null);
 
   async function save(kind: "manager" | "dept") {
     setBusy(kind);
@@ -710,6 +826,14 @@ function PersonSheet({
     <Dialog open onClose={onClose} title={p.full_name} placement="right">
       <div className="space-y-4">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          {standing(p) && (
+            <>
+              <dt className="text-muted-foreground">{tr("Status")}</dt>
+              <dd>
+                <Pill tone="warn">{tr(standing(p))}</Pill>
+              </dd>
+            </>
+          )}
           <dt className="text-muted-foreground">{tr("Post")}</dt>
           <dd>{p.job_title || ""}</dd>
           <dt className="text-muted-foreground">{tr("Matricule")}</dt>
@@ -775,13 +899,7 @@ function PersonSheet({
               </Button>
             </div>
             {head && dept !== (p.scope_id ?? "") && (
-              <Checkbox
-                label={tv("Also Report to {{name}}", { name: head.full_name })}
-                checked={followHead}
-                onCheckedChange={setFollowHead}
-                about={tr("They head the department you picked. Reporting Lines shows the new line at once.")}
-                aboutLabel={tr("About Also Report To")}
-              />
+              <FollowHead head={head} checked={followHead} onChange={setFollowHead} />
             )}
           </>
         )}
@@ -804,7 +922,9 @@ function DepartmentSheet({
   scopeId,
   canEdit,
   canAdd,
+  canRemove,
   onClose,
+  onRemove,
   onMove,
   onRename,
   onSetHead,
@@ -815,7 +935,9 @@ function DepartmentSheet({
   scopeId: string;
   canEdit: boolean;
   canAdd: boolean;
+  canRemove: boolean;
   onClose: () => void;
+  onRemove: (id: string) => Promise<void>;
   onMove: (id: string, parentId: string | null) => Promise<boolean>;
   onRename: (id: string, name: string) => Promise<boolean>;
   onSetHead: (id: string, employeeId: string | null) => Promise<boolean>;
@@ -846,6 +968,7 @@ function DepartmentSheet({
     .filter((x) => !inside.has(x.scope_id))
     .sort((a, b) => a.name.localeCompare(b.name));
   const above = d.parent_scope_id ? chart.departments.find((x) => x.scope_id === d.parent_scope_id) : undefined;
+  const empty = members.length === 0 && inside.size <= 1;
   const headPerson = d.head_employee_id ? chart.people.find((p) => p.employee_id === d.head_employee_id) : undefined;
 
   async function save(kind: "name" | "head" | "parent") {
@@ -957,6 +1080,7 @@ function DepartmentSheet({
                       <span className="block truncate text-sm">{p.full_name}</span>
                       {p.job_title && <span className="block truncate text-xs text-muted-foreground">{p.job_title}</span>}
                     </span>
+                    {standing(p) && <Pill tone="warn">{tr(standing(p))}</Pill>}
                     {!p.has_account && <Pill tone="mute">{tr("No Login")}</Pill>}
                   </button>
                 </li>
@@ -966,6 +1090,17 @@ function DepartmentSheet({
             <p className="text-sm text-muted-foreground">{tr("Nobody in this department")}</p>
           )}
         </div>
+
+        {canRemove && (
+          <div className="flex items-center gap-1.5 border-t border-border pt-4">
+            <Button variant="outline" size="sm" disabled={!empty} onClick={() => onRemove(d.scope_id)}>
+              {tr("Remove Department")}
+            </Button>
+            <InfoHint label={tr("About removing a department")}>
+              {tr("Only an empty department can be removed: move its people and the departments under it first.")}
+            </InfoHint>
+          </div>
+        )}
       </div>
     </Dialog>
   );

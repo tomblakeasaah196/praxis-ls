@@ -1,44 +1,41 @@
 /**
- * Contracts — lifecycle workstation (replaces the CRUD table). Issue a contract
- * to an employee and move it DRAFT → ISSUED → SIGNED → ENDED. A signed/ended
- * contract is terminal for forward flow.
+ * Contracts: issue a contract to an employee and move it DRAFT → ISSUED →
+ * SIGNED → ENDED. Every step asks first, with the question the contract's own
+ * page asks (use-contract-steps), and is offered only when the server would
+ * take it (contract-state).
  */
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
 import { DocButton } from "@/components/doc-button";
-import { Modal, Field, Select } from "@/components/ui/modal";
-import { Pill, type Tone } from "@/components/ui/pill";
+import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { TransitionButtons } from "@/components/ui/workflow";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { useToast } from "@/components/ui/toast";
+import { useResource, useListPaged } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { dateFmt, enumLabel } from "@/lib/format";
+import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import { groupContracts, type ContractGroup } from "./contracts-grouping";
 import { UploadSigned } from "./contract-upload";
-import { CONTRACT_KINDS, KIND_LABEL } from "./contract-vocab";
+import { behindLabel, canRenew, endsOn, kindName, takesSignedCopy, type ContractStep } from "./contract-state";
+import { ContractStatus } from "./contract-status";
+import { NewContractForm } from "./new-contract";
+import { useContractSteps } from "./use-contract-steps";
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { PeopleViews } from "./section-view-switch";
 
 const shell = pageShell.wide;
-const STATUS_TONE: Record<string, Tone> = {
-  DRAFT: "mute",
-  ISSUED: "blue",
-  SIGNED: "ok",
-  ENDED: "mute",
-};
-const TRANSITIONS: Record<string, string[]> = {
+const TRANSITIONS: Record<string, ContractStep[]> = {
   DRAFT: ["ISSUED"],
   ISSUED: ["SIGNED", "ENDED"],
   SIGNED: ["ENDED"],
@@ -49,163 +46,6 @@ const STATUS_LABEL: Record<string, string> = {
   SIGNED: "Mark Signed",
   ENDED: "End",
 };
-
-/** What a new contract can amend: one the person has been given. */
-const AMENDABLE = new Set(["ISSUED", "SIGNED"]);
-
-function NewContractForm({
-  onClose,
-  onCreated,
-}: {
-  onClose: () => void;
-  onCreated: (c: api.Contract) => void;
-}) {
-  const { rows: employees } = useList<{
-    employee_id: string;
-    full_name?: string;
-  }>("/employees");
-  const [f, setF] = React.useState({
-    employee_id: "",
-    kind: "EMPLOYMENT",
-    language: "",
-    effective_on: "",
-    end_on: "",
-    amends_contract_id: "",
-  });
-  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const amending = f.kind === "AMENDMENT";
-  /* The person's contracts, read only when an amendment needs one picked. */
-  const theirs = useResource(
-    () =>
-      amending && f.employee_id
-        ? api.listContracts({ employee_id: f.employee_id })
-        : Promise.resolve([] as api.Contract[]),
-    [amending, f.employee_id],
-  );
-  const amendable = (theirs.data || []).filter((c) => AMENDABLE.has(c.status) && c.kind !== "AMENDMENT");
-  React.useEffect(() => {
-    // The newest one is almost always the one being changed.
-    if (amending && !f.amends_contract_id && amendable[0]) set("amends_contract_id", amendable[0].hr_contract_id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [amending, amendable[0]?.hr_contract_id]);
-
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const created = await api.createContract({
-        employee_id: f.employee_id || undefined,
-        kind: f.kind,
-        language: f.language === "en" || f.language === "fr" ? f.language : undefined,
-        effective_on: f.effective_on || undefined,
-        end_on: amending ? undefined : f.end_on || undefined,
-        amends_contract_id: amending ? f.amends_contract_id || undefined : undefined,
-      });
-      onCreated(created);
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tr("New Contract")}
-      description={tr(
-        "It starts as a draft with the company's wording for that kind and language, and opens in the editor.",
-      )}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("Employee")} required>
-          <Select
-            value={f.employee_id}
-            onChange={(e) => setF((s) => ({ ...s, employee_id: e.target.value, amends_contract_id: "" }))}
-          >
-            <option value="">{tr("Choose a person")}</option>
-            {(employees || []).map((d) => (
-              <option key={d.employee_id} value={d.employee_id}>
-                {d.full_name || d.employee_id}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Kind")} required>
-            <Select value={f.kind} onChange={(e) => set("kind", e.target.value)}>
-              {CONTRACT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {tr(KIND_LABEL[k])}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label={tr("Language")}
-            about={tr(
-              "The language the contract is written in. The clauses are stored in it, so the choice is about the text, not about printing.",
-            )}
-          >
-            <Select value={f.language} onChange={(e) => set("language", e.target.value)}>
-              <option value="">{tr("Company Default")}</option>
-              <option value="en">English</option>
-              <option value="fr">{tr("Français")}</option>
-            </Select>
-          </Field>
-        </div>
-        {amending && (
-          <Field label={tr("Contract to Amend")} required>
-            <Select
-              value={f.amends_contract_id}
-              disabled={!f.employee_id}
-              onChange={(e) => set("amends_contract_id", e.target.value)}
-            >
-              <option value="">
-                {f.employee_id && !theirs.loading && !amendable.length
-                  ? tr("No issued contract to amend")
-                  : tr("Choose a contract")}
-              </option>
-              {amendable.map((c) => (
-                <option key={c.hr_contract_id} value={c.hr_contract_id}>
-                  {[c.doc_number || tr(KIND_LABEL[c.kind || ""] || "Contract"), dateFmt(c.effective_on)]
-                    .filter(Boolean)
-                    .join(", ")}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={amending ? tr("Takes Effect On") : tr("Start Date")}>
-            <DateField value={f.effective_on} onChange={(iso) => set("effective_on", iso)} />
-          </Field>
-          {!amending && (
-            <Field label={tr("End Date")} about={tr("Leave it empty for an open-ended contract.")}>
-              <DateField value={f.end_on} min={f.effective_on || undefined} onChange={(iso) => set("end_on", iso)} />
-            </Field>
-          )}
-        </div>
-        {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            {tr("Cancel")}
-          </Button>
-          <Button
-            type="submit"
-            loading={busy}
-            disabled={!f.employee_id || busy || (amending && !f.amends_contract_id)}
-          >
-            {tr("Create Draft")}
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
 
 /**
  * What lapses soon.
@@ -219,24 +59,36 @@ function NewContractForm({
  * Rendered as a strip rather than a table: it is a prompt to act, and it should
  * cost no vertical space at all on the common day when nothing is lapsing.
  */
+const PROMPT_ROWS = 6;
+
 function LapsingPanel({
   data,
   onOpen,
 }: {
-  data: { expiring: api.LapsingContract[]; probation: api.LapsingContract[] } | null;
+  data: Awaited<ReturnType<typeof api.lapsingContracts>> | null;
   /** By id, not by row: the contract that lapses need not be on the page in hand. */
   onOpen: (contractId: string) => void;
 }) {
+  const [all, setAll] = React.useState(false);
   if (!data) return null;
   const items = [
-    ...data.probation.map((l) => ({ ...l, what: "probation ends" as const })),
+    // Past its end and still open: it stays here until HR renews or ends it (PEO-15).
+    ...(data.past_end || []).map((l) => ({ ...l, what: "past" as const })),
+    ...data.probation.map((l) => ({ ...l, what: "probation" as const })),
     ...data.expiring.map((l) => ({ ...l, what: "expires" as const })),
   ].sort((a, b) => a.days_left - b.days_left);
   if (!items.length) return null;
+  const more = items.length - PROMPT_ROWS;
 
   return (
     <div className="mb-4 flex flex-col gap-2">
-      {items.slice(0, 6).map((l) => {
+      {(all ? items : items.slice(0, PROMPT_ROWS)).map((l) => {
+        const text =
+          l.what === "past"
+            ? tv("Ended on {{date}}, not renewed or closed", { date: dateFmt(l.end_on) })
+            : l.what === "probation"
+              ? tv("Probation ends on {{date}}", { date: dateFmt(l.probation_ends_on) })
+              : tv("Ends on {{date}}", { date: dateFmt(l.end_on) });
         return (
           <div
             key={`${l.hr_contract_id}-${l.what}`}
@@ -244,13 +96,17 @@ function LapsingPanel({
           >
             <span>
               <span className="font-medium text-foreground">{l.employee_name ? `${l.employee_name}:` : ""}</span>{" "}
-              <span className="text-muted-foreground">
-                {l.what} {dateFmt(l.what === "expires" ? l.end_on : l.probation_ends_on)}
-              </span>
+              <span className="text-muted-foreground">{text}</span>
             </span>
             <div className="flex items-center gap-2">
               <Pill tone={l.days_left <= 7 ? "bad" : "warn"}>
-                {l.days_left === 0 ? tr("Today") : l.days_left === 1 ? tr("1 day") : tv("{{n}} days", { n: l.days_left })}
+                {l.what === "past"
+                  ? tr("Past Its End")
+                  : l.days_left === 0
+                    ? tr("Today")
+                    : l.days_left === 1
+                      ? tr("1 day")
+                      : tv("{{n}} days", { n: l.days_left })}
               </Pill>
               <Button size="sm" variant="outline" onClick={() => onOpen(l.hr_contract_id)}>
                 {tr("Open")}
@@ -259,10 +115,15 @@ function LapsingPanel({
           </div>
         );
       })}
-      {items.length > 6 && (
-        <p className="text-xs text-muted-foreground">
-          …and {items.length - 6} more in the next 60 days.
-        </p>
+      {more > 0 && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll((v) => !v)}
+          className="self-start text-xs text-muted-foreground underline-offset-2 hover:underline"
+        >
+          {all ? tr("Show Less") : tv("Show {{n}} More", { n: more })}
+        </button>
       )}
     </div>
   );
@@ -299,9 +160,12 @@ export function ContractsPage() {
     (contractId: string) => navigate(`/hr/contracts/${contractId}`),
     [navigate],
   );
-  const [busy, setBusy] = React.useState<string | null>(null);
-  const [renewing, setRenewing] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const steps = useContractSteps();
+  const toast = useToast();
+  // The scan is filed in the Library and then tied to the contract: two rights,
+  // both asked for before the button, so a refusal cannot leave a file tied to
+  // nothing (PEO-14).
+  const canUpload = can("edit") && can("create", "MOD-64");
   const [open, setOpen] = React.useState<Set<string>>(() => new Set());
 
   const groups = React.useMemo(() => groupContracts(rows.rows), [rows.rows]);
@@ -330,40 +194,25 @@ export function ContractsPage() {
       return next;
     });
 
-  async function toStatus(c: api.Contract, status: string) {
-    setBusy(c.hr_contract_id + status);
-    setError(null);
-    try {
-      await api.setContractStatus(c.hr_contract_id, status);
-      rows.reload();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
+  async function step(c: api.Contract, to: ContractStep) {
+    if (!(await steps.run(to, c))) return;
+    rows.reload();
+    // What was ended, renewed or marked signed may leave or join the prompts.
+    lapsing.reload();
   }
 
   /**
-   * Renewal (10708). A NEW draft contract supersedes this one — terms carried,
-   * dates defaulting to the day after the term ends, same length. The editor
-   * opens on the new DRAFT so the text can be drafted against the new dates
-   * (the signed wording is never copied: it carries the old dates).
+   * Renewal (10708). A NEW draft contract supersedes this one: terms carried,
+   * dates defaulting to the day after the term ends, same length. Straight onto
+   * the renewal's own page, where the next thing to do happens: checking it
+   * against the new dates. A contract has one renewal at a time, so asking
+   * again opens the one that is there.
    */
   async function renew(c: api.Contract) {
-    setRenewing(c.hr_contract_id);
-    setError(null);
-    try {
-      const renewed = await api.renewContract(c.hr_contract_id);
-      rows.reload();
-      lapsing.reload();
-      // Straight onto the renewal's own page, which is where the next thing to
-      // do — redraft it against the new dates — actually happens.
-      navigate(`/hr/contracts/${renewed.hr_contract_id}`);
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setRenewing(null);
-    }
+    const renewed = await steps.run("RENEW", c);
+    if (!renewed) return;
+    if (renewed.already_renewed) toast.info(tr("This contract already has a renewal. It is open now."));
+    navigate(`/hr/contracts/${renewed.hr_contract_id}`);
   }
 
   const cols: Column<api.Contract>[] = [
@@ -376,26 +225,25 @@ export function ContractsPage() {
           return (
             <span className="flex items-center gap-2 pl-4 text-muted-foreground">
               <span aria-hidden>↳</span>
-              <span>{tr("Earlier term")}</span>
-              {c.doc_number && <span className="num text-xs">{c.doc_number}</span>}
+              {/* A renewal still being drafted is not a term anybody has had. */}
+              <span>{c.status === "DRAFT" ? tr("Draft") : tr("Earlier term")}</span>
             </span>
           );
-        const earlier = m?.group.history.length || 0;
+        const behind = m?.group.history || [];
         const isOpen = m ? open.has(m.group.key) : false;
         return (
           <span className="flex flex-col items-start gap-0.5">
             <span className="font-medium text-foreground">
               {c.employee_name || ""}
             </span>
-            {earlier > 0 && m && (
+            {behind.length > 0 && m && (
               <button
                 type="button"
                 onClick={() => toggle(m.group.key)}
                 aria-expanded={isOpen}
                 className="text-xs text-muted-foreground underline-offset-2 hover:underline"
               >
-                {isOpen ? tr("Hide") : tr("Show")} {earlier}{" "}
-                {earlier === 1 ? tr("earlier term") : tr("earlier terms")}
+                {isOpen ? tr("Hide") : tr("Show")} {behindLabel(behind)}
               </button>
             )}
           </span>
@@ -404,10 +252,11 @@ export function ContractsPage() {
     },
     {
       key: "kind",
-      label: tr("Kind"),
+      label: tr("Contract"),
       render: (c) => (
-        <span className="text-muted-foreground">
-          {KIND_LABEL[c.kind || ""] ? tr(KIND_LABEL[c.kind || ""]) : enumLabel(c.kind)}
+        <span className="flex flex-col gap-0.5 text-muted-foreground">
+          <span>{kindName(c.kind)}</span>
+          {c.doc_number && <span className="num text-xs">{c.doc_number}</span>}
         </span>
       ),
     },
@@ -424,17 +273,13 @@ export function ContractsPage() {
       key: "end",
       label: tr("Ends"),
       render: (c) => (
-        <span className="num text-muted-foreground">{c.end_on ? dateFmt(c.end_on) : ""}</span>
+        <span className="num text-muted-foreground">{endsOn(c) ? dateFmt(endsOn(c)) : ""}</span>
       ),
     },
     {
       key: "status",
       label: tr("Status"),
-      render: (c) => (
-        <Pill tone={STATUS_TONE[c.status] || "mute"}>
-          {enumLabel(c.status)}
-        </Pill>
-      ),
+      render: (c) => <ContractStatus contract={c} />,
     },
     {
       key: "_a",
@@ -442,23 +287,35 @@ export function ContractsPage() {
       render: (c) => (
         <div className="flex items-center justify-end gap-2">
           {c.pdf_vault_id && <Pill tone="ok">{tr("Signed on file")}</Pill>}
-          <DocButton
-            docType="EMPLOYMENT_CONTRACT"
-            id={c.hr_contract_id}
-            title={
-              c.employee_name || `Contract ${c.hr_contract_id.slice(0, 8)}`
-            }
-            label={tr("View")}
-          />
-          <UploadSigned contract={c} onDone={rows.reload} />
-          {/* A draft has no agreed term to renew; anything past it does. */}
-          {c.status !== "DRAFT" && (
+          {/* The document states the pay, so it is not offered to a role that does not see it. */}
+          {!c.pay_hidden && (
+            <DocButton
+              docType="EMPLOYMENT_CONTRACT"
+              id={c.hr_contract_id}
+              title={c.employee_name || kindName(c.kind)}
+              label={tr("View")}
+            />
+          )}
+          {canUpload && takesSignedCopy(c) && <UploadSigned contract={c} onDone={rows.reload} />}
+          {c.status === "DRAFT" && can("delete") && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={null}
+              loading={steps.isBusy("DELETE", c)}
+              disabled={steps.busy}
+              onClick={() => void step(c, "DELETE")}
+            >
+              {tr("Delete Draft")}
+            </Button>
+          )}
+          {canRenew(c) && can("create") && (
             <Button
               size="sm"
               variant="outline"
-              loading={renewing === c.hr_contract_id}
-              disabled={!!renewing || !!busy}
-              onClick={() => renew(c)}
+              loading={steps.isBusy("RENEW", c)}
+              disabled={steps.busy}
+              onClick={() => void renew(c)}
             >
               {tr("Renew")}
             </Button>
@@ -468,9 +325,9 @@ export function ContractsPage() {
               to: s,
               label: tr(STATUS_LABEL[s] || s),
               variant: s === "ENDED" ? "outline" : "default",
-              loading: busy === c.hr_contract_id + s,
+              loading: steps.isBusy(s, c),
             }))}
-            onTransition={(s) => toStatus(c, s)}
+            onTransition={(s) => void step(c, s as ContractStep)}
           />
         </div>
       ),
@@ -520,9 +377,9 @@ export function ContractsPage() {
       <HubTabs />{" "}
       <PeopleViews />
       <LapsingPanel data={lapsing.data} onOpen={openContract} />
-      {error && (
+      {steps.error && (
         <div className="mb-3">
-          <ErrorState message={error} />
+          <ErrorState message={steps.error} />
         </div>
       )}
       {(q || rows.loading || rows.total > 0) && (
@@ -562,6 +419,7 @@ export function ContractsPage() {
           }}
         />
       )}
+      {steps.question}
     </section>
   );
 }

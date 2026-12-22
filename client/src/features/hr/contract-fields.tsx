@@ -236,7 +236,8 @@ export function FieldsPanel({
           {rows.map((state) => {
             const def = byKey.get(state.key)!;
             const isTyped = Object.prototype.hasOwnProperty.call(typed, def.key);
-            const canEdit = !def.computed && editable(def);
+            // Pay, for a role that does not see it: neither shown nor typed over.
+            const canEdit = !state.hidden && !def.computed && editable(def);
             const value = isTyped ? typed[def.key] : state.raw;
             // A value read from elsewhere shows as that value, so editing it
             // starts from what prints. Once typed, the chip says so.
@@ -248,7 +249,7 @@ export function FieldsPanel({
                   label={
                     <span className="flex flex-wrap items-center gap-1.5">
                       <span>{name}</span>
-                      <SourceChip state={state} typed={isTyped && !blank(typed[def.key])} />
+                      {!state.hidden && <SourceChip state={state} typed={isTyped && !blank(typed[def.key])} />}
                     </span>
                   }
                 >
@@ -269,7 +270,7 @@ export function FieldsPanel({
                       {state.text ? (
                         <span className="whitespace-pre-line">{state.text}</span>
                       ) : (
-                        <span className="text-muted-foreground">{tr("Not set")}</span>
+                        <span className="text-muted-foreground">{state.hidden ? tr("Hidden for your role") : tr("Not set")}</span>
                       )}
                     </div>
                   )}

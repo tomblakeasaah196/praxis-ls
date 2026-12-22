@@ -28,6 +28,7 @@ import { employeeLeaving } from "@shared";
 import { tr, tv } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
+import { useCan } from "@/lib/route-access";
 import { ApiError, type FieldErrors } from "@/lib/api-client";
 import { tokenStore } from "@/lib/token-store";
 import * as api from "@/lib/hr-api";
@@ -68,7 +69,7 @@ export function EndEmploymentDialog({
   const p = preview.data;
 
   const [lastDay, setLastDay] = React.useState(day(employee.terminated_on));
-  const [reason, setReason] = React.useState<string>(
+  const [reason, setReason] = React.useState<employeeLeaving.LeavingReason | "">(
     employeeLeaving.isLeavingReason(asked) ? asked : employeeLeaving.isLeavingReason(employee.termination_reason) ? employee.termination_reason : "",
   );
   const [note, setNote] = React.useState(employee.termination_note || "");
@@ -97,7 +98,7 @@ export function EndEmploymentDialog({
     const missing: FieldErrors = {};
     if (!lastDay) missing.last_day = [tr("Give the last working day.")];
     if (!reason) missing.reason = [tr("Choose why they are leaving.")];
-    if (Object.keys(missing).length) {
+    if (!reason || Object.keys(missing).length) {
       setFields(missing);
       return;
     }
@@ -150,7 +151,7 @@ export function EndEmploymentDialog({
               <DateField value={lastDay} onChange={setLastDay} />
             </Field>
             <Field label={tr("Reason")} required error={said("reason")}>
-              <Select value={reason} onChange={(e) => setReason(e.target.value)}>
+              <Select value={reason} onChange={(e) => setReason(employeeLeaving.isLeavingReason(e.target.value) ? e.target.value : "")}>
                 <option value="">{tr("Choose a reason")}</option>
                 {employeeLeaving.LEAVING_REASONS.map((r) => (
                   <option key={r.code} value={r.code}>
@@ -238,6 +239,7 @@ export function EmployeeLifecycleActions({
   const eid = employee.employee_id;
   const name = employee.full_name || "";
   const status = employee.status || (employee.is_active === false ? "SUSPENDED" : "ACTIVE");
+  const can = useCan("MOD-02");
   const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState(false);
   const [ending, setEnding] = React.useState<{ reason: string | null } | null>(null);
@@ -305,26 +307,27 @@ export function EmployeeLifecycleActions({
 
   return (
     <>
-      {status === "ACTIVE" && (
+      {status === "ACTIVE" && can("edit") && (
         <Button size="sm" variant="outline" loading={busy} onClick={() => void suspend()}>
           {tr("Suspend")}
         </Button>
       )}
-      {status === "PENDING" && (
+      {status === "PENDING" && can("edit") && (
         <Button size="sm" variant="outline" loading={busy} onClick={() => void activate()}>
           {tr("Activate")}
         </Button>
       )}
-      {status === "SUSPENDED" && (
+      {status === "SUSPENDED" && can("edit") && (
         <Button size="sm" loading={busy} onClick={() => void reactivate()}>
           {tr("Reactivate")}
         </Button>
       )}
-      {status === "TERMINATED" ? (
+      {status === "TERMINATED" && can("edit") && (
         <Button size="sm" variant="outline" loading={busy} onClick={() => void bringBack()}>
           {tr("Bring Back")}
         </Button>
-      ) : (
+      )}
+      {status !== "TERMINATED" && can("edit") && (
         <Button size="sm" variant="outline" onClick={() => setEnding({ reason: null })}>
           {tr("End Employment")}
         </Button>

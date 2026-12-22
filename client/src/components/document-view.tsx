@@ -36,7 +36,7 @@ import { dateFmt, enumLabel, money, num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { downloadVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/document-api";
-import { sendContractToSign } from "@/lib/hr-api";
+import { SendContractDialog } from "@/components/send-contract-dialog";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -44,7 +44,6 @@ import { ErrorState } from "@/components/ui/states";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AccessLink } from "@/components/ui/access-link";
 import { ArrowLeftIcon, DownloadIcon, PencilIcon, SendIcon, SignatureIcon } from "@/components/ui/icons";
-import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { PdfPages, type PdfPagesHandle } from "@/components/pdf-pages";
 import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
@@ -254,7 +253,7 @@ export function DocumentPage() {
   const { docType = "", id = "" } = useParams();
   const navigate = useNavigate();
   const [sp] = useSearchParams();
-  const [confirm, confirmUi] = useConfirm();
+  const [sending, setSending] = React.useState(false);
   const toast = useToast();
   const viewer = React.useRef<PdfPagesHandle>(null);
 
@@ -365,29 +364,6 @@ export function DocumentPage() {
     }
   }
 
-  /** EMP-04: the person gets a link by email to sign, no account needed. */
-  async function sendForSignature() {
-    const ok = await confirm({
-      title: tr("Send the contract to sign?"),
-      body: tr(
-        "They get a link by email to read and sign it, with a code sent to the same address. No account is needed. The link lasts 7 days, and sending again replaces it.",
-      ),
-      confirmLabel: tr("Send"),
-      cancelLabel: tr("Cancel"),
-    });
-    if (!ok) return;
-    setBusy("sign");
-    try {
-      const r = await sendContractToSign(id);
-      toast.success(tr("Sent to {email}.").replace("{email}", r.sent_to));
-      setReload((n) => n + 1);
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const blocked = info?.signing ? blockedText(info.signing.blocked) : null;
   const languageNote = (l: string) =>
     l === "fr"
@@ -463,9 +439,8 @@ export function DocumentPage() {
                 <Button
                   className="flex-1"
                   icon={<SignatureIcon width={16} height={16} />}
-                  loading={busy === "sign"}
                   disabled={!!blocked || !!busy}
-                  onClick={() => void sendForSignature()}
+                  onClick={() => setSending(true)}
                 >
                   {tr("Send for Signature")}
                 </Button>
@@ -596,7 +571,16 @@ export function DocumentPage() {
           languageNote={languageNote(compose.language)}
         />
       )}
-      {confirmUi}
+      {sending && (
+        <SendContractDialog
+          contractId={id}
+          onClose={() => setSending(false)}
+          onSent={() => {
+            setSending(false);
+            setReload((n) => n + 1);
+          }}
+        />
+      )}
     </section>
   );
 }

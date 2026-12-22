@@ -67,6 +67,7 @@ import { tokenStore } from "@/lib/token-store";
 import { EmployeeSelect } from "@/components/employee-select";
 import { useEmployeeSearch } from "@/lib/employee-search";
 import { WorkScheduleField } from "@/components/work-schedule-field";
+import { AmountInput } from "@/components/amount-input";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
@@ -77,6 +78,7 @@ import {
 } from "@/components/department-select";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
 import { todayISO } from "@/lib/format";
+import { groupedAmount } from "@/lib/amount";
 import * as api from "@/lib/hr-api";
 import {
   STEPS,
@@ -103,6 +105,7 @@ import {
   readinessOf,
 } from "./employee-form-model";
 import { MobileMoneyFields } from "./mobile-money-fields";
+import { SamePersonNotice } from "./same-person";
 
 /* ── The progress bar ───────────────────────────────────────────────────────
  * A real `<progress>`-shaped control: `role="progressbar"` with the aria value
@@ -269,7 +272,7 @@ function IdentityStep({
         <Field
           label={tr("Maiden Name")}
           hint={tr(
-            "The birth name, where it differs. The contract states both (« Née … Epse … »).",
+            "The birth name, where it differs. The contract states both names.",
           )}
         >
           <Input
@@ -365,6 +368,7 @@ function IdentityStep({
             />
           </Field>
         </div>
+        <SamePersonNotice idNumber={f.id_document_number} cnpsNumber="" />
       </fieldset>
 
       <fieldset className="space-y-4 rounded-lg border p-4">
@@ -487,8 +491,7 @@ function EmploymentStep({
     .filter((a) => a.in_gross && a.kind !== "DEDUCTION" && a.periodicity === "MONTHLY")
     .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
   const gross = base + monthlyAdditions;
-  const fmt = (v: number) =>
-    Number.isFinite(v) ? v.toLocaleString("fr-FR") : "";
+  const fmt = (v: number) => (Number.isFinite(v) ? groupedAmount(String(v)) : "");
 
   const setRow = (i: number, patch: Partial<DraftAllowance>) =>
     setAllowances(allowances.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -514,7 +517,7 @@ function EmploymentStep({
         </Field>
         <Field
           label={tr("Department")}
-          hint={tr("From your organigramme.")}
+          hint={tr("From your organisation chart.")}
           htmlFor="wizard-department"
         >
           <DepartmentSelect
@@ -528,14 +531,14 @@ function EmploymentStep({
           <Input
             value={f.job_title}
             onChange={(e) => set("job_title", e.target.value)}
-            placeholder={tr("Responsable commercial")}
+            placeholder={tr("Sales Manager")}
           />
         </Field>
         <Field label={tr("Signatory Name")} about={tr("How they sign on paper, when it is not their full name. First name, then the surname in capitals.")}>
           <Input
             value={f.signatory_name}
             onChange={(e) => set("signatory_name", e.target.value)}
-            placeholder="Joel EFALA"
+            placeholder="John DOE"
             maxLength={160}
           />
         </Field>
@@ -545,8 +548,8 @@ function EmploymentStep({
             onChange={(e) => set("employment_type", e.target.value)}
           >
             {EMPLOYMENT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
+              <option key={t.value} value={t.value}>
+                {tr(t.label)}
               </option>
             ))}
           </Select>
@@ -604,7 +607,7 @@ function EmploymentStep({
         </Field>
         <Field
           label={tr("Probation (Months)")}
-          hint={tr("« Une période d'essai de 4 mois … renouvelable une fois »")}
+          hint={tr("The contract states it, renewable once.")}
         >
           <Input
             type="number"
@@ -639,6 +642,7 @@ function EmploymentStep({
           />
         </Field>
       </div>
+      <SamePersonNotice idNumber={f.id_document_number} cnpsNumber={f.cnps_number} />
 
       {/* Full width, outside the two-column grid: seven days of times do not
           fit in half a modal, and the contract's line is worth reading. */}
@@ -668,12 +672,10 @@ function EmploymentStep({
         </legend>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={tr("Base Salary (Monthly)")}>
-            <Input
-              type="number"
-              min={0}
+            <AmountInput
               value={f.base_salary}
-              onChange={(e) => set("base_salary", e.target.value)}
-              placeholder="600000"
+              onChange={(v) => set("base_salary", v)}
+              placeholder={groupedAmount("600000")}
             />
           </Field>
           {/* The column is char(3) REFERENCES currency(code): a typed "FCFA" or
@@ -749,7 +751,7 @@ function EmploymentStep({
                     <Input
                       value={row.label}
                       onChange={(e) => setRow(i, { label: e.target.value })}
-                      placeholder={tr("Prime de responsabilité")}
+                      placeholder={tr("Responsibility allowance")}
                     />
                   </Field>
                   <Field label={tr("Kind")} className="sm:col-span-3">
@@ -774,12 +776,10 @@ function EmploymentStep({
                     </Select>
                   </Field>
                   <Field label={tr("Amount")} className="sm:col-span-3">
-                    <Input
-                      type="number"
-                      min={0}
+                    <AmountInput
                       value={row.amount}
-                      onChange={(e) => setRow(i, { amount: e.target.value })}
-                      placeholder="50000"
+                      onChange={(v) => setRow(i, { amount: v })}
+                      placeholder={groupedAmount("50000")}
                     />
                   </Field>
                   <div className="flex items-end sm:col-span-2">

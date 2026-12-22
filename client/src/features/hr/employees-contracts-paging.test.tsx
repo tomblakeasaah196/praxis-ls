@@ -27,11 +27,13 @@ vi.mock("@/lib/api-client", async () => {
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const getEmployee = vi.fn();
+const papersCounts = vi.fn(async (): Promise<Record<string, number>> => ({}));
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
   return {
     ...actual,
     getEmployee: (...a: unknown[]) => getEmployee(...a),
+    papersCounts: () => papersCounts(),
     // Opening a person also reads their contract readiness. Left to the harness,
     // an unknown path answers `[]`, which is truthy with no `missing`, so the
     // readiness panel threw on `missing.filter` whenever that read settled before
@@ -48,6 +50,18 @@ vi.mock("@/lib/use-media-query", async () => ({
   isDesktopNow: () => false,
 }));
 
+// The hire itself has its own tests; here it is only "somebody was added".
+vi.mock("./employee-wizard", () => ({
+  EmployeeWizard: ({ onSaved }: { onSaved: (e: { employee_id: string }, provision: boolean) => void }) => (
+    <button type="button" onClick={() => onSaved({ employee_id: "e1" }, false)}>
+      Hire
+    </button>
+  ),
+}));
+
+import * as React from "react";
+import { ShellContext } from "@/app/layout/shell-context";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { EmployeesPage } from "./employee-360";
 import { ContractsPage } from "./contracts";
 
@@ -123,6 +137,42 @@ describe("the staff list", () => {
 
     await screen.findAllByText("Bo Nkemi");
     expect(getEmployee).not.toHaveBeenCalled();
+  });
+});
+
+describe("the numbers and buttons above the staff list", () => {
+  it("counts the missing papers again after a change (PEO-46)", async () => {
+    const user = userEvent.setup();
+    paged.mockImplementation(async () => reply([ADA], 1));
+    papersCounts.mockResolvedValueOnce({ MISSING: 3 }).mockResolvedValue({ MISSING: 4 });
+    renderScreen(<EmployeesPage />, { path: "/hr/employees", routes: {} });
+    expect(await screen.findByRole("button", { name: "Papers Missing (3)" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New Employee" }));
+    await user.click(await screen.findByRole("button", { name: "Hire" }));
+    expect(await screen.findByRole("button", { name: "Papers Missing (4)" })).toBeInTheDocument();
+  });
+
+  it("offers the document rules to somebody who may edit but not add people (PEO-31)", async () => {
+    paged.mockImplementation(async () => reply([ADA], 1));
+    const ui: React.ReactElement = (
+      <ShellContext.Provider
+        value={{
+          access: { modules: ["MOD-02"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-02": ["view", "edit"] } },
+          ready: true,
+          resolved: true,
+          prefs: EMPTY_SHELL_PREFS,
+          setPrefs: () => {},
+          grantNotice: null,
+          dismissGrantNotice: () => {},
+        }}
+      >
+        <EmployeesPage />
+      </ShellContext.Provider>
+    );
+    renderScreen(ui, { path: "/hr/employees", routes: {} });
+    expect(await screen.findByRole("button", { name: "Required Documents" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New Employee" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Import" })).toBeNull();
   });
 });
 
