@@ -952,6 +952,8 @@ export type QuotationStatus = "SENT" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CO
 export type QuotationCard = {
   quotation_id: string;
   doc_number: string | null;
+  /** What it is for, as its document prints it. */
+  title: string | null;
   status: QuotationStatus;
   /** SENT and still valid — the client's move. */
   waiting: boolean;

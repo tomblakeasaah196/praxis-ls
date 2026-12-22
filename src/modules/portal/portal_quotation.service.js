@@ -94,7 +94,7 @@ function kit() {
  * service (the request's, else the file's), its route and Incoterm.
  */
 const CONTEXT_SELECT = `
-  SELECT q.quotation_id, q.doc_number, q.status, q.currency, q.total_ht, q.total_ttc, q.valid_until,
+  SELECT q.quotation_id, q.doc_number, q.title, q.status, q.currency, q.total_ht, q.total_ttc, q.valid_until,
          q.sent_at, q.created_at, q.updated_at, q.answered_at, q.decline_reason, q.quote_request_id,
          qr.public_ref AS request_ref,
          COALESCE(qst.name_en, dst.name_en, qst.name_fr, dst.name_fr) AS service_en,
@@ -114,6 +114,9 @@ function cardOf(r, lang) {
   return {
     quotation_id: r.quotation_id,
     doc_number: r.doc_number || null,
+    // What it is for, as its document prints it: three offers for one client
+    // read apart by it, where the service alone reads the same three times.
+    title: r.title || null,
     status,
     waiting: status === "SENT",
     currency: r.currency || "XAF",
@@ -162,22 +165,24 @@ async function pendingCount(c, { clientId }) {
 async function printedLines(c, quotationId, lang) {
   const template = require("../documents/template/template.service");
   const rec = await template.loadRecord(c, DOC_TYPE, quotationId);
-  if (!rec) return { lines: [], totals: null };
+  if (!rec) return { lines: [], totals: null, payment_terms_days: null };
   return {
     lines: priceRows(rec.data, { language: langOf(lang) }).map((r) => ({
       kind: r.kind, label: r.label, qty: r.qty ?? null, unit_price: r.unit ?? null, amount: r.amount ?? null,
       vat_rate: r.tax ?? null, is_disbursement: r.is_disbursement === true,
     })),
     totals: rec.data.totals,
+    // The quotation's own, which the PDF prints: a client's account may have
+    // other terms, or have been given them since.
+    payment_terms_days: rec.data.payment_terms_days ?? null,
   };
 }
 
 async function get(c, { clientId, quotationId, lang = "en" }) {
   const row = await owned(c, { clientId, quotationId });
-  const [ctx, printed, clientRows] = await Promise.all([
+  const [ctx, printed] = await Promise.all([
     c.query(`${CONTEXT_SELECT} WHERE q.quotation_id = $1`, [quotationId]),
     printedLines(c, quotationId, lang),
-    c.query("SELECT COALESCE(name, legal_name) AS name, payment_terms_days FROM client_master WHERE client_id = $1", [clientId]),
   ]);
   const card = cardOf(ctx.rows[0] || row, lang);
   // "Viewed" is telemetry for sales: the first open only, never a reason to fail the read.
@@ -188,12 +193,11 @@ async function get(c, { clientId, quotationId, lang = "en" }) {
   }
   const open = row.status === "SENT" && card.status === "SENT";
   const cards = open ? await kit().digitalCards(c, langOf(lang)) : [];
-  const terms = clientRows.rows[0] ? clientRows.rows[0].payment_terms_days : null;
   const vat = Math.round((Number(row.total_ttc || 0) - Number(row.total_ht || 0)) * 100) / 100;
   return {
     quotation: {
       ...card,
-      payment_terms_days: terms === null || terms === undefined ? null : Number(terms),
+      payment_terms_days: printed.payment_terms_days,
       totals: { ht: Number(row.total_ht || 0), vat, ttc: Number(row.total_ttc || 0) },
       lines: printed.lines,
       decline_reason: row.status === "REJECTED" ? row.decline_reason || null : null,

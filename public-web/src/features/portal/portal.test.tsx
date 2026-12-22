@@ -1050,11 +1050,11 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
   const Q = "88888888-8888-4888-8888-888888888888";
   const P = "77777777-7777-4777-8777-777777777777";
   const CARD = {
-    quotation_id: Q, doc_number: "QUO-2026-0007", status: "SENT", waiting: true, currency: "XAF", total_ht: 1000000, total: 1100000,
+    quotation_id: Q, doc_number: "QUO-2026-0007", title: "Two containers of tiles", status: "SENT", waiting: true, currency: "XAF", total_ht: 1000000, total: 1100000,
     service: "Sea Freight Import", route: { from: "Shanghai", to: "Douala" }, incoterm: "FOB", valid_until: "2099-12-31",
     sent_on: "2026-09-25T09:00:00Z", request: { quote_request_id: "q-1", public_ref: "SQ-2026-0003" }, dossier_ref: null,
   };
-  const OLD = { ...CARD, quotation_id: "99999999-9999-4999-8999-999999999999", doc_number: "QUO-2026-0001", status: "ACCEPTED", waiting: false, sent_on: "2026-09-27T09:00:00Z", request: null };
+  const OLD = { ...CARD, quotation_id: "99999999-9999-4999-8999-999999999999", doc_number: "QUO-2026-0001", title: null, status: "ACCEPTED", waiting: false, sent_on: "2026-09-27T09:00:00Z", request: null };
   const DETAIL = {
     quotation: {
       ...CARD,
@@ -1111,6 +1111,10 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     expect(cards[0]).toContain("QUO-2026-0007");
     expect(cards[0]).toContain("SQ-2026-0003");
     expect(cards[0]).toContain(en.offer.status.SENT);
+    // Each says what it is for, so two offers for one service read apart; one
+    // that carries no subject says its service.
+    expect(cards[0]).toContain("Two containers of tiles");
+    expect(cards[1]).toContain("Sea Freight Import");
     // No tabs any more: there is one kind of offer.
     expect(queryByRole("group", { name: en.nav.quotations })).toBeNull();
     expect(calls.some((c) => c.includes("/proposals"))).toBe(false);

@@ -130,7 +130,7 @@ export function QuotationPage() {
           </IconDisc>
           <div className="min-w-0 flex-1">
             <h1 className="pt-mono truncate text-[1.2rem] font-bold text-foreground sm:text-[1.5rem]">{q.doc_number || t("portal.offer.quotation")}</h1>
-            <p className="truncate text-sm text-muted-foreground">{q.service || t("portal.offer.quotation")}</p>
+            <p className="text-sm text-muted-foreground">{q.title || q.service || t("portal.offer.quotation")}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-1.5">

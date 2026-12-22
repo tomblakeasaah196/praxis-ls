@@ -127,7 +127,7 @@ describeTranslated("a quotation on a translated page", () => {
   const at = `/portal/client/quotations/${Q}`;
   const detail = (status: string) => ({
     quotation: {
-      quotation_id: Q, doc_number: "QUO-2026-0007", status, waiting: status === "SENT", currency: "XAF", total_ht: 1000000,
+      quotation_id: Q, doc_number: "QUO-2026-0007", title: null, status, waiting: status === "SENT", currency: "XAF", total_ht: 1000000,
       total: 1100000, service: "Sea Freight Import", route: { from: "Shanghai", to: "Douala" }, incoterm: "FOB",
       valid_until: "2099-12-31", sent_on: "2026-09-25T09:00:00Z", request: null, dossier_ref: null, payment_terms_days: 30,
       totals: { ht: 1000000, vat: 100000, ttc: 1100000 },
