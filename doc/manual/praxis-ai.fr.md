@@ -54,9 +54,13 @@ panneau est ouvert à la fois.
 1. Ouvrez le panneau sur l'écran qui concerne votre question.
 2. Tapez votre question dans **Ask Praxis anything…**, en anglais ou en français, et appuyez sur `Enter`.
    `Shift` `Enter` passe à la ligne.
-3. Pendant que Praxis travaille, **Praxis is working…** montre ce qu'il lit. La réponse apparaît quand elle
+3. Pour parler au lieu de taper, appuyez sur le micro (**Dictate**), choisissez **English** ou **Français**,
+   et parlez. Vos mots s'affichent dans le champ, à la suite de ce qui y est déjà tapé. Appuyez à nouveau sur
+   le micro pour arrêter, vérifiez le texte, puis envoyez-le. Pour changer de langue, arrêtez et appuyez à
+   nouveau sur le micro.
+4. Pendant que Praxis travaille, **Praxis is working…** montre ce qu'il lit. La réponse apparaît quand elle
    est prête, en général en quelques secondes.
-4. Pour poursuivre, tapez à nouveau. Praxis se souvient de ce qui a été dit plus tôt dans la conversation.
+5. Pour poursuivre, tapez à nouveau. Praxis se souvient de ce qui a été dit plus tôt dans la conversation.
 
 > **Tip:** Plus la question est précise, meilleure est la réponse. `Quelles factures de SODECOTON sont en
 > retard ?` donne une liste plus courte que `Qu'est-ce qui est en retard ?`.
@@ -130,7 +134,7 @@ Sous chaque réponse :
 | Bouton | Ce qu'il fait |
 |---|---|
 | **Copy** | Copie le texte de la réponse |
-| **Listen** | Lit la réponse à voix haute. Appuyez sur **Stop** pour arrêter |
+| **Listen** | Lit la réponse à voix haute, en français si elle est écrite en français et en anglais si elle est en anglais. Appuyez sur **Stop** pour arrêter |
 | **Good answer**, **Bad answer** | Indique à votre administrateur ce que vaut la réponse. Rien ne change dans la réponse |
 | **Ask again** | Pose à nouveau la même question, pour une nouvelle réponse |
 | **Open in canvas**, **Open the tables** | Ouvre le brouillon ou les tableaux dans le panneau des réponses, sur la page Praxis AI |
@@ -248,6 +252,7 @@ dit et ne prépare rien.
 | Could not prepare the report. | Le rapport n'a pas pu être créé | Appuyez à nouveau sur **Download** ; si l'échec se répète, utilisez **Copy** |
 | Could not record your feedback. | Votre **Good answer** ou **Bad answer** n'a pas été enregistré | Appuyez à nouveau dessus |
 | The microphone is blocked for this site | Votre navigateur n'a pas autorisé Praxis à utiliser le micro | Autorisez le micro pour Praxis dans les paramètres du site de votre navigateur |
+| No French voice was found on this device | Votre ordinateur ou votre téléphone n'a pas de voix française : **Listen** peut alors lire le français avec une voix anglaise | Ajoutez une voix française dans les paramètres de langue de votre appareil |
 
 #### Voir aussi
 
