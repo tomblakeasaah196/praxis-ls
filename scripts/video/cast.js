@@ -111,6 +111,19 @@ const CAST = Object.freeze({
     place_of_work: "Douala, Akwa",
     gender: "FEMALE", civility: "MS",
   },
+  // The HR manager (People & HR chapters, 22/12/2026): HUMAN RESOURCES holds every right in People & HR (15683)
+  // and nothing in Control, which is what those chapters describe, so they are pictured as her.
+  clarisse: {
+    full_name: "Clarisse Moukouri",
+    job_title: "Human Resources Manager",
+    department: "Human Resources",
+    roles: ["HR"],
+    reports_to: "patrick",
+    hired_on: "2021-02-01",
+    mobile: "+237 698 60 33 71",
+    place_of_work: "Douala, Akwa",
+    gender: "FEMALE", civility: "MS",
+  },
 });
 
 /** An email as the ground makes it: nadege.tchouameni@smartls.test (accents dropped). */

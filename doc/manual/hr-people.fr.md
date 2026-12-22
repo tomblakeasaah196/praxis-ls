@@ -1,0 +1,622 @@
+---
+title: Personnel et RH · Votre personnel
+summary: Toutes les personnes que vous employez, du jour de l'embauche au jour du départ : leur fiche, leurs documents, leur rémunération, leurs contrats et l'organigramme où elles se trouvent.
+---
+
+Ce chapitre porte sur les personnes que votre entreprise emploie. **Employees** (« Employés ») tient une
+fiche pour chacune : qui elle est, ce qu'elle fait, ce qu'elle gagne, ses documents et tout ce qui s'est
+passé depuis son arrivée. **Contracts** (« Contrats »), sur la même page, prépare, fait signer, renouvelle
+et termine les contrats. **Organisation** dessine qui travaille dans quel département et qui rend compte à qui.
+
+Ce qu'un employé fait lui-même, par exemple envoyer un document que les RH demandent ou signer son propre
+contrat, se trouve dans [My HR](#ws-my-hr).
+
+## Qui peut faire quoi {#people-access}
+
+Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entreprise peut les modifier dans
+[Control · Roles](/control/roles).
+
+| Rôle | Ouvre | Peut modifier |
+|---|---|---|
+| CEO | Tout Personnel et RH | Tout |
+| Human Resources | Tout Personnel et RH | Tout dans Personnel et RH : embaucher, modifier, suspendre et mettre fin à l'emploi, les documents, les contrats, et signer pour l'entreprise |
+| Super Admin, Management, Finance | Tout Personnel et RH | Rien ici : ces rôles consultent. Management et Finance ne voient pas ce que les gens gagnent, ni sur la fiche ni dans un contrat, tant qu'on ne leur a pas donné le droit de voir les salaires |
+| Tous les autres rôles | Leur propre fiche seulement, dans **My HR** (« Mes RH ») | Rien ici |
+
+Trois actions de ces pages relèvent plutôt de Control, parce qu'elles décident qui peut se connecter et
+voir quoi : ouvrir un accès à quelqu'un, ajouter un département et en déplacer un. Elles reviennent au CEO
+ou aux personnes à qui votre entreprise confie [les utilisateurs](#ctl-users).
+
+Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Un onglet de la fiche que vous ne pouvez pas
+ouvrir n'y figure pas.
+
+## Employés {#people-employees screen=/hr/employees}
+
+Cette page liste tout le personnel. Choisissez une personne à gauche : sa fiche complète s'ouvre à droite.
+
+![La page des employés](shot:people-employees)
+
+| Élément | Ce qu'il fait |
+|---|---|
+| **Staff** (« Personnel »), **Contracts** (« Contrats ») | Les deux vues de la page. **Contracts** est présenté [plus bas](#people-contracts) |
+| Le champ de recherche | Trouve une personne par son nom ou son matricule |
+| **New Employee** (« Nouvel employé ») | Ajoute une personne ([Ajouter un employé](#people-new)) |
+| **Import** (« Importation ») | Ajoute ou met à jour plusieurs personnes à partir d'un fichier Excel ([Importer des employés](#people-import)) |
+| L'engrenage | **Required Documents** (« Documents requis ») : les documents que chacun doit avoir dans son dossier ([Choisir les documents exigés](#people-papers-required)) |
+| Un point à côté d'un nom | Cette personne n'a pas encore d'accès |
+
+Des filtres apparaissent au-dessus de la liste quand ils ont quelqu'un à montrer :
+
+| Filtre | Qui il garde |
+|---|---|
+| **All** (« Tous ») | Tout le monde |
+| Awaiting a login | Les personnes sans compte Praxis |
+| **Not started** (« Pas encore démarré ») | Les personnes dont le premier jour n'est pas arrivé |
+| Papers Missing | Un document exigé manque au dossier |
+| Papers to Check | Quelqu'un a envoyé un document que personne n'a vérifié |
+| Papers Expiring | Un document a expiré ou expire bientôt |
+
+Le statut d'une personne est à côté de son nom :
+
+| Statut | Ce qu'il signifie |
+|---|---|
+| **Pending** (« En attente ») | Embauchée, pas encore en poste. Ni paie, ni congés acquis, ni pointage pour l'instant |
+| **Active** (« Actif ») | En poste. Payée, acquiert des congés, attendue au travail |
+| **Suspended** (« Suspendu ») | Écartée par votre décision. À partir de ce jour : pas de paie, pas de congés acquis, pas de pointage. Son accès fonctionne toujours |
+| **Has Left** (« Parti ») | Son dernier jour de travail est passé. Sa fiche et son historique restent |
+
+### La fiche d'une personne {#people-record}
+
+![La fiche d'une personne qui n'a pas encore commencé](shot:people-record)
+
+En haut figurent son nom, son matricule et son statut, si elle a un accès, l'état de ses documents, son
+poste, son département et sa société. Tant qu'il manque à la fiche un élément nécessaire au contrat, une
+ligne en dessous indique **Not contract-ready yet** (« Pas encore prêt pour un contrat ») et nomme ce qui
+manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne manque plus rien, **Profile**
+(« Profil ») affiche **Ready for a contract** (« Prêt pour un contrat »).
+
+| Onglet | Ce qu'il contient |
+|---|---|
+| **Profile** | Son identité, sa pièce d'identité, ses coordonnées, son emploi et son mode de paiement |
+| **Documents** | Ses documents ([Les documents du personnel](#people-papers)) |
+| **Pay** (« Rémunération ») | Son salaire de base, ses indemnités et le total du mois ([Fixer la rémunération d'une personne](#people-pay)). Seulement pour ceux qui ont le droit de voir les salaires |
+| **Contracts** | Tous les contrats qu'elle a eus |
+| **Payroll** (« Paie ») | Chaque mois où elle a été payée, avec **View** (« Voir ») pour le bulletin |
+| **Advances** (« Avances ») | Ses avances sur salaire : combien a été prêté, combien est remboursé, ce qui reste |
+| **Leave** (« Congés ») | Ses droits et ses demandes |
+| **Attendance** (« Présences ») | Ses journées de travail |
+| **Sanctions** | Ses demandes d'explication et ses sanctions, et si on l'interroge sur ses retards ([Ne plus interroger quelqu'un sur ses retards](#people-lateness)) |
+| **Appraisals** (« Évaluations ») | Ses notes et ses primes |
+
+> **Tip:** Dans TEST, un collègue copié de votre vraie entreprise l'indique sur sa fiche : **A real
+> employee, copied from Live**. Ce que vous modifiez reste dans TEST, et la prochaine modification de cette
+> personne dans LIVE le remplace.
+
+### Ajouter un employé {#people-new needs="MOD-02 create"}
+
+1. Ouvrez [People & HR · Employees](/hr/employees) et appuyez sur **New Employee** (« Nouvel employé »).
+   ![La première étape du nouvel employé](shot:people-new)
+2. **Who They Are** (« Identité ») : saisissez le **Full Name** (« Nom complet »), le seul champ
+   obligatoire. Puis la civilité, la date et le lieu de naissance, le nom des parents et la nationalité ;
+   la pièce d'identité ; l'adresse et les coordonnées ; et un contact d'urgence. Appuyez sur **Continue**
+   (« Continuer »).
+3. Si Praxis trouve quelqu'un avec le même numéro de carte d'identité ou de CNPS, il affiche **This person
+   may already be on file**. Appuyez sur **Open Their Record** pour vérifier avant de continuer.
+4. **The Engagement** (« L'emploi ») : les champs principaux sont ci-dessous. Appuyez sur **Continue**.
+
+   | Champ | Ce qu'il faut saisir |
+   |---|---|
+   | **Employer Entity** (« Société employeur ») | La société qui l'emploie |
+   | **Department** (« Département ») | Pris dans votre [organigramme](#people-organisation) |
+   | **Job Title** (« Intitulé du poste ») | Son poste, `Customs Declarant`. Les KPI de son évaluation en dépendent |
+   | **Contract Type** (« Type de contrat ») | **Permanent (CDI)**, **Fixed Term (CDD)**, **Internship** (« Stage »), **Agency Worker** (« Intérimaire »), **Consultant** ou **Temporary** (« Temporaire ») |
+   | **Reports To** (« Rend compte à ») | Son responsable, qui décide en premier de ses congés |
+   | **Start Date** (« Date de début ») | Son premier jour, `04/01/2027`. S'il est à venir, la personne reste **Pending** jusque-là |
+   | **Probation (Months)** (« Période d'essai (mois) ») | La durée de la période d'essai |
+   | **Working Hours** (« Heures ouvrées ») | Les jours et les heures où elle est attendue. Les retards se comptent à partir de là |
+   | **This person drives** (« Cette personne conduit ») | Son permis de conduire devient obligatoire, avec son numéro et ses dates |
+   | **Base Salary (Monthly)** (« Salaire de base (mensuel) ») | Avant les indemnités |
+   | **Paid By** (« Payé par ») | Virement, Mobile Money, espèces ou chèque, puis le compte ou le numéro |
+
+5. **Papers & Access** (« Documents et accès ») : ajoutez les copies que vous avez. Une copie manquante ne
+   vous empêche jamais d'enregistrer. Si vous pouvez ouvrir des accès, cochez **Provision a login for this
+   person after saving** pour lui donner son compte tout de suite.
+6. Appuyez sur **Save Employee** (« Enregistrer l'employé ») ou sur **Save and Provision** (« Enregistrer
+   et créer l'accès »). Praxis lui attribue son matricule.
+
+Une personne dont la date de début est à venir devient **Active** d'elle-même ce jour-là : sa paie, ses
+congés et son pointage commencent. D'ici là, vous pouvez préparer son contrat, l'envoyer et le faire signer
+([Préparer un contrat](#people-contract-new)). Une personne sans date de début reste **Pending** tant que
+vous n'en donnez pas une.
+
+### Modifier les informations d'une personne {#people-edit needs="MOD-02 edit"}
+
+1. Ouvrez [People & HR · Employees](/hr/employees) et choisissez la personne.
+2. Appuyez sur **Edit** (« Modifier »). Vous y trouvez tous les champs du nouvel employé, plus **CNPS Work
+   Injury Rate (%)** (« Taux CNPS accidents du travail (%) »).
+3. Modifiez ce qu'il faut et enregistrez.
+
+Si votre rôle ne voit pas les salaires, le formulaire le dit et laisse la rémunération telle quelle. Le
+statut se change avec les boutons de la fiche, pas ici.
+
+### Fixer la rémunération d'une personne {#people-pay needs="MOD-02 edit"}
+
+1. Ouvrez la fiche et appuyez sur **Pay** (« Rémunération »). Cet onglet liste le salaire de base, chaque
+   indemnité et le **Total monthly gross** (le brut mensuel total).
+2. Pour changer le salaire de base, appuyez sur **Edit**.
+3. Pour ajouter une indemnité, appuyez sur **Add an Allowance** (« Ajouter une indemnité ») et remplissez :
+
+   | Champ | Ce qu'il faut saisir |
+   |---|---|
+   | **Label** (« Libellé ») | Ce qui s'imprime sur le bulletin, `Transport` |
+   | **Kind** (« Type ») | Une prime, une indemnité, une gratification régulière, un avantage en nature ou une retenue régulière |
+   | **Monthly Amount** (« Montant mensuel ») | En francs, chaque mois |
+   | **Taxable** (« Imposable ») | Compte pour l'impôt sur le revenu |
+   | **In CNPS base** (« Dans l'assiette CNPS ») | Compte pour les cotisations CNPS |
+   | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
+
+4. Appuyez sur **Add Allowance**. Elle compte dès la prochaine paie.
+5. Pour en arrêter une, appuyez sur **Remove** (« Supprimer ») sur sa ligne, puis sur **Remove Allowance**.
+   Les bulletins passés ne changent pas.
+
+> **Important:** La paie verse ce que dit cet onglet, pas ce que dit un contrat. Quand un avenant signé
+> change la rémunération de quelqu'un, son contrat propose **Update the Salary** (« Mettre à jour le
+> salaire »), qui la recopie ici.
+
+### Suspendre ou faire revenir une personne {#people-suspend needs="MOD-02 edit"}
+
+1. Ouvrez la fiche.
+2. Appuyez sur **Suspend** (« Suspendre ») et confirmez. À partir d'aujourd'hui, la personne n'est plus
+   payée, n'acquiert plus de congés et n'est plus pointée. Les jours déjà travaillés restent payés, et son
+   accès fonctionne toujours.
+3. À son retour, appuyez sur **Reactivate** (« Réactiver »).
+
+> **Tip:** Une suspension donnée comme sanction, dans Discipline, apparaît dans les présences et se termine
+> d'elle-même à son dernier jour. Elle ne touche pas à la paie. Seul **Suspend**, ici, arrête la paie.
+
+### Mettre fin à l'emploi de quelqu'un {#people-end needs="MOD-02 edit"}
+
+1. Ouvrez la fiche et appuyez sur **End Employment** (« Mettre fin à l'emploi »). ![La fin de l'emploi d'une personne](shot:people-end)
+2. Indiquez le **Last Working Day** (« Dernier jour de travail ») et la **Reason** (« Motif »). Une **Note**
+   est réservée aux RH : la personne ne la voit jamais.
+3. Laissez les deux cases cochées, sauf si vous avez une raison de faire autrement :
+   - **Close their login** (« Fermer son accès ») : la personne ne peut plus se connecter une fois partie.
+     Cette case n'apparaît que pour quelqu'un qui a un accès, et seulement dans LIVE.
+   - **End their contract** (« Mettre fin à son contrat ») : le contrat en cours se termine le même jour.
+4. Si des collègues lui rendent compte, ou si elle dirige un département, la fenêtre le dit. Appuyez sur
+   **Open Organisation** (« Ouvrir l'organisation ») pour nommer qui prend la suite.
+5. Appuyez sur **Record Last Day** (« Enregistrer le dernier jour ») quand le jour est à venir, ou sur
+   **End Employment** quand c'est aujourd'hui ou un jour passé.
+
+La personne est payée jusqu'à son dernier jour de travail inclus. Quand ce jour est à venir, elle continue
+de travailler ; le lendemain matin, Praxis la passe à **Has Left** (« Parti ») et fait ce que vous avez
+coché. Une sanction de licenciement dans Discipline ouvre cette même fenêtre.
+
+D'ici là, la fiche indique la date du départ. Appuyez sur **Change** (« Modifier ») pour corriger la date
+ou le motif, ou sur **They Are Staying** (« La personne reste ») pour l'annuler. Personne ne peut mettre
+fin à son propre emploi : demandez à un collègue des RH.
+
+### Faire revenir quelqu'un qui est parti {#people-return needs="MOD-02 edit"}
+
+1. Ouvrez la fiche. Si la personne n'est pas dans la liste, cherchez son nom.
+2. Appuyez sur **Bring Back** (« Réintégrer ») et confirmez. Elle est de nouveau **Active**, avec son
+   historique.
+3. Son accès reste fermé et son contrat reste terminé. Rouvrez l'accès dans
+   [Control · Users](/control/users) et préparez un nouveau contrat.
+
+### Ne plus interroger quelqu'un sur ses retards {#people-lateness needs="MOD-71 edit"}
+
+Chaque semaine, Praxis envoie une demande d'explication à toute personne en retard 3 jours ou plus, ou de
+plus de 4 heures au total. Pour quelqu'un dont le travail ne suit pas des heures fixes, vous pouvez l'arrêter.
+
+1. Ouvrez la fiche et appuyez sur **Sanctions**.
+2. Appuyez sur **Stop Lateness Queries** (« Arrêter les demandes pour retard ») et dites pourquoi. Une
+   demande encore ouverte est fermée avec votre motif.
+3. Pour recommencer, appuyez sur **Ask Again About Lateness** (« Reprendre les demandes pour retard »).
+
+La personne à la tête de l'entreprise, qui ne rend compte à personne, n'est jamais interrogée. Sa fiche
+l'indique.
+
+### Donner un accès à quelqu'un {#people-login needs="MOD-67 create"}
+
+1. Ouvrez une fiche qui indique **No login** (« Aucun accès »).
+2. Appuyez sur **Provision Account** (« Créer le compte ») et choisissez ce que la personne peut faire.
+   Tout est expliqué dans [Utilisateurs](#ctl-users).
+
+Une fois l'accès créé, le bouton devient **Open Their Account** (« Ouvrir son compte »).
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| This person may already be on file | Quelqu'un a le même numéro de carte d'identité ou de CNPS | Ouvrez cette fiche. Ne continuez que s'il s'agit bien de deux personnes |
+| This record cannot produce a contract yet. | Il manque des éléments nécessaires au contrat. Ils sont listés en dessous | Enregistrez quand même, puis **Fill Them In** quand vous les aurez |
+| Without it they stay Pending: no pay, leave or attendance. | Il n'y a pas de date de début | Donnez la date de début dès qu'elle est convenue |
+| Somebody can't report to themselves | Vous avez choisi la personne comme son propre responsable | Choisissez son responsable |
+| *Name* already reports to this employee, directly or through someone else, so the line would loop | Le responsable choisi travaille sous cette personne | Choisissez quelqu'un d'autre, ou déplacez d'abord cette personne |
+| Your role does not show pay, so it cannot be changed here. | Votre rôle ne voit pas les salaires | Demandez aux RH ou au CEO |
+| They started on *date*, so the last working day cannot be earlier | Le dernier jour est avant le premier | Corrigez le dernier jour, ou la date de début |
+| You cannot end your own employment. Ask a colleague in HR | Quelqu'un d'autre doit l'enregistrer | Demandez à un collègue des RH |
+| They have already left. Bring them back first, then record a later last day | Son dernier jour est passé | Appuyez sur **Bring Back**, puis sur **End Employment** |
+| Only a CEO can close a CEO's login | Vous n'êtes pas CEO | Décochez **Close their login**, ou demandez au CEO |
+| Logins are always live. Switch out of Test mode to provision one. | Un accès ne se crée jamais depuis TEST | Passez à LIVE, puis créez l'accès |
+
+## Les documents du personnel {#people-papers screen=/hr/employees}
+
+L'onglet **Documents** d'une fiche contient les documents de la personne. **Papers Checklist** (« Liste des
+pièces ») liste chaque document que votre entreprise exige ou recommande, et où il en est. Chaque document
+classé se trouve en dessous, avec sa copie.
+
+![Les documents d'un chauffeur : un à vérifier, un demandé](shot:people-papers)
+
+| Statut | Ce qu'il signifie |
+|---|---|
+| **On File** (« Enregistré ») | Il est là et valable |
+| **Expiring** (« Expirant ») | Il est là et expire bientôt |
+| **To Check** (« À vérifier ») | La personne l'a envoyé. Les RH ne l'ont pas vérifié |
+| **Requested** (« Demandé ») | Les RH l'ont demandé. Il n'est pas arrivé |
+| **Sent Back** (« Renvoyé ») | Les RH ont refusé ce qui a été envoyé, et l'ont redemandé |
+| **Expired** (« Expiré ») | Sa date est passée |
+| **Missing** (« Manquant ») | Il est exigé et n'est pas là |
+| **Not Required** (« Non requis ») | Il ne concerne pas cette personne |
+
+### Choisir les documents exigés {#people-papers-required needs="MOD-02 edit"}
+
+1. Ouvrez [People & HR · Employees](/hr/employees) et appuyez sur l'engrenage, **Required Documents**
+   (« Documents requis »).
+2. Pour chaque document, choisissez **Not Required**, **Everyone** (« Tout le monde »), **Drivers Only**
+   (« Chauffeurs uniquement ») ou **Foreign Staff Only** (« Personnel étranger uniquement »).
+3. Appuyez sur **Save** (« Enregistrer »). Chaque dossier est aussitôt vérifié de nouveau, et un message dit
+   combien de personnes cela concerne.
+
+### Demander un document à quelqu'un {#people-papers-request needs="MOD-02 edit"}
+
+1. Ouvrez la fiche, appuyez sur **Documents**, puis sur **Request Documents** (« Demander les documents »).
+2. Cochez chaque document, choisissez le jour sous **Send By** (« À envoyer avant le »), et écrivez un
+   **Message** si vous voulez dire pourquoi.
+3. Envoyez la demande. La personne reçoit un e-mail avec un lien qui s'ouvre sans compte, et la demande
+   figure aussi dans **My HR** (« Mes RH »).
+4. **Link Ready** (« Lien prêt ») montre le même lien. Appuyez sur **Copy** (« Copier ») pour l'envoyer par
+   messagerie à quelqu'un qui n'a pas d'e-mail.
+
+Le lien cesse de fonctionner 30 jours après la date que vous avez donnée. Tant qu'un document est attendu,
+**Copy Link** (« Copier le lien ») le redonne. Pour ne plus demander un document, appuyez sur **Stop
+Asking** (« Ne plus demander ») sur sa ligne.
+
+### Vérifier un document reçu {#people-papers-check needs="MOD-02 edit"}
+
+1. Filtrez la liste par Papers to Check, et ouvrez la fiche. Dans **Documents**, le document indique **To
+   Check**.
+2. Appuyez sur **Open** (« Ouvrir ») pour le lire.
+3. Appuyez sur **Accept** (« Accepter »). Saisissez son **Document Number** (« Numéro du document »), et
+   **Expires On** (« Expire le ») s'il a une date d'expiration. Il passe à **On File**.
+4. S'il ne convient pas, appuyez sur **Reject** (« Rejeter »), écrivez **What Is Wrong** (« Ce qui ne va
+   pas »), puis **Send Back** (« Renvoyer »). La personne sait pourquoi et le document lui est redemandé.
+
+### Ajouter un document vous-même {#people-papers-add needs="MOD-02 edit"}
+
+1. Dans **Documents**, appuyez sur **Add Document** (« Ajouter un document »), ou sur **Add** (« Ajouter »)
+   sur une ligne de la liste.
+2. Choisissez le type de document. **Find a Document** (« Trouver un document ») permet de le chercher.
+3. Choisissez le fichier : une photo, une copie numérisée ou un PDF, jusqu'à 6 Mo. Pour un document gardé
+   seulement au bureau, laissez le fichier vide : il est classé **Paper only** (« Papier uniquement »).
+4. Remplissez **Number** (« Numéro »), **Issued On** (« Délivré le ») et **Expires On**, puis appuyez sur
+   **Add to File** (« Ajouter au dossier »).
+
+Pour corriger un document, appuyez sur **Edit** sur sa ligne. Pour l'ôter de la fiche, appuyez sur
+**Remove**, puis sur **Remove Document** : il ne s'affiche plus ici, et la copie est gardée en archive.
+
+### Utiliser une photo d'identité comme image {#people-papers-avatar needs="MOD-02 edit"}
+
+1. Ajoutez sa **Passport photograph** (« Photo d'identité ») dans **Documents**.
+2. Appuyez sur **Use as Avatar** (« Utiliser comme avatar »), quand Praxis le propose ou plus tard sur sa
+   ligne.
+
+Une image que la personne a choisie elle-même passe toujours en premier à l'intérieur de Praxis.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| No email address on file. You will get a link to send them by chat. | Il n'y a pas d'adresse où envoyer la demande | Envoyez la demande, puis **Copy** le lien |
+| *Paper* has already been requested from this person | Il est déjà demandé | Attendez, ou appuyez sur **Copy Link** et relancez la personne |
+| They have sent it. Accept or reject it instead | Il est arrivé avant que vous arrêtiez la demande | Vérifiez-le |
+| That file is *x* MB and the limit is 6 MB. | Le fichier est trop lourd | Photographiez-le dans une résolution plus basse, ou joignez un PDF |
+| Accept this Passport photograph first, then use it as the avatar. | La personne l'a envoyée et personne ne l'a vérifiée | Appuyez d'abord sur **Accept** |
+| This person has left; papers are not asked of them | La personne ne travaille plus ici | Rien |
+
+## Importer des employés {#people-import screen=/hr/employees/import needs="MOD-02 create, MOD-02 edit"}
+
+Pour ajouter beaucoup de personnes à la fois, ou mettre à jour beaucoup de fiches, remplissez le modèle
+Excel et chargez-le. C'est le plus simple quand votre entreprise commence avec Praxis.
+
+![L'import des employés à partir du modèle](shot:people-import)
+
+### Importer une liste {#people-import-run needs="MOD-02 create, MOD-02 edit"}
+
+1. Ouvrez [People & HR · Employees](/hr/employees) et appuyez sur **Import** (« Importation »).
+2. Appuyez sur **Download Template** (« Télécharger le modèle »). Il contient les colonnes à remplir et les
+   listes de choix : vos sociétés, vos départements et les types de contrat.
+3. Remplissez une personne par ligne. Donnez le **Matricule** de quelqu'un qui est déjà enregistré ;
+   laissez-le vide pour une nouvelle personne. Une cellule vide ne change rien. Saisissez `#CLEAR` pour
+   effacer ce qui est enregistré.
+4. Déposez le fichier sur la page. Rien n'est encore enregistré : lisez ce que chaque ligne va faire.
+
+   | Résultat | Ce qui va se passer |
+   |---|---|
+   | **New** (« Nouveau ») | La personne est ajoutée |
+   | **Update** (« Mettre à jour ») | Les champs différents changent. Ils sont listés sous **What Changes** (« Ce qui change ») |
+   | **Unchanged** (« Inchangées ») | La fiche dit déjà la même chose |
+   | **Pick Who** (« Choisir la personne ») | Le nom ressemble à celui de quelqu'un d'enregistré. Choisissez la personne, ou **A different person: create them** (« Une autre personne : la créer ») |
+   | **Not Loaded** (« Non chargé ») | La ligne a une erreur, écrite à côté |
+
+5. Décochez une ligne pour la laisser de côté.
+6. Appuyez sur le bouton de chargement, qui indique combien de personnes il va charger, et confirmez avec
+   **Load Employees** (« Charger les employés »). **Import Finished** (« Import terminé ») compte ce qui a
+   été fait, et **Rows to look at** (« Lignes à vérifier ») liste ce qui ne l'a pas été.
+
+Un fichier contient au plus 2 000 personnes et pèse au plus 1,5 Mo. Les soldes de congés peuvent être
+apportés dans la même feuille, en jours.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Loaded as not contract-ready. Missing: *facts* | La personne est ajoutée, et un contrat aurait des trous | Complétez ces éléments plus tard, sur sa fiche |
+| Pending until the start date, *date*, then Active by itself | Son premier jour est à venir | Rien |
+| *Name* left on *date*. Loading this row changes their record and does not bring them back | Une ligne correspond à quelqu'un qui est parti | Appuyez sur **Bring Back** sur sa fiche si la personne revient |
+| Department "*name*" is not set up in Praxis yet. It is recorded as text | Personne n'a ajouté ce département | Ajoutez-le dans [Organisation](/hr/organisation), puis choisissez-le sur la fiche |
+| Same ID card number as *name*, already on file | C'est peut-être la même personne | Choisissez-la, ou **A different person: create them** |
+
+## Contrats {#people-contracts screen=/hr/employees?view=contracts}
+
+Cette vue contient tous les contrats que votre entreprise a établis : contrats de travail, conventions de
+stage et de prestation, avenants, lettres d'offre, certificats de travail et lettres de licenciement. Praxis
+rédige le document à partir de la fiche de la personne et de vos propres textes.
+
+![Les contrats, ceux à surveiller en premier](shot:people-contracts)
+
+La bande du haut liste les contrats à regarder dans les 60 prochains jours : les périodes d'essai et les
+durées déterminées qui se terminent, et ceux dont l'échéance est passée, **Past Its End** (« Terme
+dépassé »), que personne n'a renouvelés ni clos. En dessous se trouvent tous les contrats, le plus récent en
+premier. Un avenant a sa propre ligne. Les anciennes périodes d'un contrat renouvelé, et un brouillon
+inachevé, sont repliés sous le nom : appuyez sur la ligne qui les compte.
+
+| Statut | Ce qu'il signifie |
+|---|---|
+| **Draft** (« Brouillon ») | En préparation. Seules les RH le voient. Il peut être modifié ou supprimé |
+| **Issued** (« Émis ») | Son texte est fixé et il a son numéro. Il attend les signatures |
+| **Signed** (« Signé ») | Les deux parties ont signé |
+| **Past Its End** | Sa date de fin est passée et il n'a été ni renouvelé ni terminé |
+| **Ended** (« Terminé ») | Il a pris fin |
+
+### Préparer un contrat {#people-contract-new needs="MOD-12 create"}
+
+Un contrat peut être préparé, envoyé et signé avant le premier jour de la personne. Elle reste tout de même
+**Pending** (« En attente ») jusqu'à ce jour.
+
+1. Ouvrez [People & HR · Contracts](/hr/employees?view=contracts) et appuyez sur **New Contract**
+   (« Nouveau contrat »).
+2. Choisissez l'employé sous **Employee** (« Employé »), le type sous **Kind** (« Type ») et la langue sous
+   **Language** (« Langue ») : l'anglais, le français ou celle de votre entreprise par défaut.
+3. Vérifiez la **Start Date** (« Date de début »). Pour un premier contrat, elle vient de la fiche. Donnez
+   une **End Date** (« Date de fin ») pour une durée déterminée.
+4. Pour un avenant, **Contract Amendment** (« Avenant au contrat »), choisissez le **Contract to Amend**
+   (« Contrat à modifier »). Ses conditions sont recopiées : vous ne changez que ce qui change.
+5. Appuyez sur **Create Draft** (« Créer le brouillon »). Le contrat s'ouvre, déjà rédigé.
+
+### Compléter et vérifier un brouillon {#people-contract-write needs="MOD-12 edit"}
+
+1. Ouvrez le contrat. Ce que vous saisissez s'enregistre tout seul : **All changes saved** (« Toutes les
+   modifications sont enregistrées ») le dit.
+   ![Un brouillon de contrat et ce qui reste à compléter](shot:people-contract-draft)
+2. La ligne du haut compte ce qui reste à compléter, puis ce qui est à vérifier. Appuyez sur un élément pour
+   y aller.
+3. Dans **Details** (« Détails »), complétez chaque champ. La petite étiquette à côté d'un champ dit d'où
+   vient sa valeur : **Employee File** (« Dossier du salarié »), **Company** (« Société »), **Contract
+   Defaults** (« Valeurs des contrats »), **Standard** ou **Typed Here** (« Saisi ici »). **Draft with AI**
+   rédige les fonctions, que vous corrigez.
+4. Dans **Clauses**, lisez le texte. Décochez **Include in the Document** (« Inclure dans le document ») pour
+   laisser une clause de côté, appuyez sur **Add Clause** (« Ajouter une clause ») pour en écrire une, ou sur
+   **Restore Standard** (« Rétablir le standard ») pour annuler vos changements.
+5. Le document à droite est celui qui sera imprimé. **Open PDF** (« Ouvrir le PDF ») l'ouvre seul.
+
+Une clause marquée **Statutory** suit le Code du travail. Praxis vous avertit quand vous en modifiez une.
+
+### L'émettre, le signer et le classer {#people-contract-sign needs="MOD-12 edit"}
+
+1. Quand la ligne indique **Ready to issue** (« Prêt à émettre »), appuyez sur **Issue Contract** (« Émettre
+   le contrat ») et confirmez. Le texte est fixé à partir de là, et le contrat prend son numéro.
+2. {needs="MOD-12 approve"} Appuyez sur **Sign for the Company** (« Signer pour la société »). Praxis vous
+   demande de prouver que c'est bien vous, comme pour toute signature. L'entreprise signe avant la personne.
+   ![L'onglet Signing d'un contrat émis](shot:people-contract-signing)
+3. La personne signe de l'une de ces trois façons :
+   - Dans **My HR**, quand elle a un accès ([Contrats](#ws-my-hr-contracts)).
+   - Par e-mail : appuyez sur **Send for Signature** (« Envoyer pour signature ») et choisissez l'adresse.
+     Elle lit et signe à partir d'un lien, avec un code envoyé à la même adresse. Elle n'a besoin d'aucun
+     compte. Le lien dure 7 jours, et un nouvel envoi le remplace.
+   - Sur papier : appuyez sur **Print** (« Imprimer »), faites signer, puis **Upload Signed Copy** (« Joindre
+     l'exemplaire signé »).
+4. Quand les deux ont signé, le contrat indique **Signed** et l'exemplaire signé se trouve dans la
+   [Bibliothèque](/library/documents).
+
+S'il a été signé sur papier et que vous n'avez pas encore la copie, utilisez **Mark Signed** (« Marquer
+comme signé ») dans **More Actions** (« Autres actions »).
+
+### Renouveler ou modifier un contrat {#people-contract-renew needs="MOD-12 create"}
+
+1. Trouvez le contrat, dans la liste ou dans la bande du haut.
+2. Pour prolonger une durée déterminée, appuyez sur **Renew** (« Renouveler »). Un nouveau brouillon s'ouvre :
+   il commence le lendemain de la fin de l'ancien, pour la même durée et les mêmes conditions. Modifiez ce
+   qui a été convenu, puis émettez-le et faites-le signer. L'ancien contrat se termine quand le nouveau est
+   signé.
+3. Pour changer une condition d'un contrat en cours, par exemple le poste ou la rémunération, ouvrez-le et
+   appuyez sur **Amend** (« Modifier par avenant »).
+
+> **Important:** Une fois signé un avenant qui change la rémunération, appuyez dessus sur **Update the
+> Salary** (« Mettre à jour le salaire »). La paie lit la fiche de la personne, pas le contrat.
+
+### Mettre fin à un contrat {#people-contract-end needs="MOD-12 approve"}
+
+1. Quand quelqu'un part, utilisez [la fin de l'emploi](#people-end) : elle termine le contrat le même jour.
+2. Pour terminer un contrat et garder la personne, appuyez sur **End** (« Fin ») sur sa ligne, ou sur **End
+   Contract** (« Mettre fin au contrat ») dans **More Actions**, et donnez le jour.
+
+Un brouillon créé par erreur se supprime avec **Delete Draft** (« Supprimer le brouillon »). Un contrat émis
+n'est jamais supprimé : on y met fin.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| The start date *date* is more than two years from now. Check the year. | L'année est sans doute mal saisie | Corrigez la date de début |
+| *Name* is suspended. Reactivate them on their staff file before preparing a contract | On ne prépare pas de contrat pour une personne suspendue | Appuyez sur **Reactivate** sur sa fiche |
+| *Name* left on *date*. Bring them back on their staff file first | La personne ne travaille plus ici | Appuyez sur **Bring Back** sur sa fiche |
+| This contract cannot be issued yet | Il manque des éléments obligatoires. Le message les liste | Complétez-les dans **Details** |
+| This contract has been issued: its wording is what the parties were given | Le texte est fixé | Faites un avenant, ou terminez-le et préparez-en un autre |
+| Only a draft can be deleted. This contract was issued: end it instead. | Il a été remis à quelqu'un | Mettez-y fin |
+| Sign for the company first, then send it to the person. | L'entreprise signe en premier | Appuyez sur **Sign for the Company** |
+| Signing by emailed link is switched off for your company | Votre entreprise ne l'utilise pas | Faites signer dans **My HR**, ou sur papier |
+| Add an email address on the employee's file, then send it. | Il n'y a pas d'adresse où l'envoyer | Ajoutez-la sur la fiche |
+| This contract already has a renewal. It is open now. | Quelqu'un l'a déjà préparé | Complétez celui-là |
+| This contract states the person's pay, which your role does not see. Ask HR to open it for you. | Votre rôle ne voit pas les salaires | Demandez aux RH |
+
+## Configurer les contrats {#people-contract-configure screen=/hr/contracts/configure}
+
+Chaque nouveau contrat part du texte de votre entreprise. **Configure** (« Configurer »), dans la vue
+[Contrats](/hr/employees?view=contracts), est l'endroit où il est tenu : un texte pour chaque type de
+contrat, en anglais et en français.
+
+![Le texte dont partent les nouveaux contrats](shot:people-contract-configure)
+
+### Rédiger les textes de votre entreprise {#people-contract-wording needs="MOD-12 approve"}
+
+1. Dans [Contrats](/hr/employees?view=contracts), appuyez sur **Configure**.
+2. Dans **Wording** (« Texte »), choisissez le type de contrat et la langue. Modifiez les clauses, leur ordre
+   et leurs mots, puis appuyez sur **Save Wording** (« Enregistrer le texte »). Les nouveaux contrats
+   l'utilisent. Les contrats déjà faits gardent le leur.
+3. Pour revenir au texte livré avec Praxis, appuyez sur **Restore Standard** (« Rétablir le standard »).
+4. Dans **Company Defaults** (« Valeurs de la société »), donnez les heures par semaine, les jours de congé
+   par mois et votre convention collective dans les deux langues. Appuyez sur **Save Defaults**
+   (« Enregistrer les valeurs par défaut »).
+
+## Organisation {#people-organisation screen=/hr/organisation}
+
+Cette page dessine votre entreprise : ses départements, qui dirige chacun, qui y travaille et qui rend
+compte à qui. Deux choses en dépendent. Une demande de congé va d'abord au responsable de la personne, et
+une étape d'approbation peut être confiée à un département.
+
+![L'organigramme par département](shot:people-organisation)
+
+| Élément | Ce qu'il fait |
+|---|---|
+| **Departments** (« Départements »), **Reporting Lines** (« Liens hiérarchiques ») | L'organigramme par département, ou selon qui rend compte à qui |
+| Le champ de recherche | Trouve une personne, un poste ou un département, et y va |
+| **Expand All** (« Tout déplier »), **Collapse All** (« Tout replier ») | Ouvre ou ferme toutes les branches |
+| **Download PDF** (« Télécharger le PDF ») | L'organigramme sur une page, à imprimer ou à envoyer |
+| **Add Department** (« Ajouter un département ») | En ajoute un. Seulement pour ceux qui peuvent modifier les départements |
+| La case d'un département | Son nom, son responsable et les personnes qui s'y trouvent |
+| **No Department** (« Sans département ») | Les personnes dont la fiche ne nomme aucun département |
+
+Appuyez sur une personne pour voir son statut, son responsable, ceux qui lui rendent compte et si elle a un
+accès. Appuyez sur un département pour voir son code, son responsable, ce à quoi il est rattaché et ses
+membres.
+
+### Changer le responsable ou le département de quelqu'un {#people-org-move needs="MOD-02 edit"}
+
+1. Ouvrez [People & HR · Organisation](/hr/organisation).
+2. Faites glisser la personne sur son nouveau responsable ou département, ou appuyez dessus, puis sur
+   **Change Manager** (« Changer de responsable ») ou **Change Department** (« Changer de département »).
+3. Lisez ce qui va changer et confirmez. Quand vous placez quelqu'un dans un département, une case propose
+   qu'il rende aussi compte à son responsable. Décochez-la si son responsable ne change pas.
+
+Sa prochaine demande de congé va au nouveau responsable. Une demande déjà envoyée reste chez le
+responsable qui l'a reçue.
+
+### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
+
+1. {needs="MOD-67 create"} Appuyez sur **Add Department**. Donnez son nom ; le code est proposé. **Sits
+   Under** (« Rattaché à ») est le département au-dessus.
+2. Pour en modifier un, appuyez dessus, puis sur **Rename** (« Renommer »), **Set Head** (« Définir le
+   responsable ») ou **Move Department** (« Déplacer le département »). La fenêtre dit ce qui suit : qui peut
+   voir les dossiers du département, et qui approuve pour lui.
+3. {needs="MOD-67 delete"} Pour en ôter un, appuyez sur **Remove Department** (« Supprimer le service »). Il
+   doit d'abord être vide.
+
+Dans TEST, seul l'organigramme change. Ce que chacun peut voir et approuver se décide toujours dans LIVE.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| This department still has *3 people*. Move them first, then remove it. | Il n'est pas vide | Déplacez les personnes, les départements rattachés et ses postes ouverts |
+| *Name* already reports to this employee, directly or through someone else, so the line would loop | Le nouveau responsable travaille sous cette personne | Déplacez d'abord cette personne |
+| Nobody is in HR records yet | Il n'y a personne à dessiner | Ajoutez votre personnel dans [Employés](/hr/employees) |
+
+#### Voir aussi
+
+- [My HR](#ws-my-hr) : ce que vos employés voient et font eux-mêmes.
+- [Utilisateurs](#ctl-users) : les accès, et ce que chacun peut faire.
+- [Évaluations](#hr-appraisals) : les KPI et les évaluations, qui suivent l'intitulé du poste.
+
+```legend people-employees
+1: Ajoute une personne
+2: Ajoute ou met à jour plusieurs personnes à partir d'Excel
+3: Les documents que chacun doit avoir
+4: Trouve une personne
+```
+
+```legend people-record
+1: Modifie ses informations
+2: La fait commencer avant son premier jour
+3: Tout ce que Praxis tient à son sujet
+```
+
+```legend people-new
+1: Le seul champ obligatoire
+2: Passe à l'emploi, puis aux documents
+```
+
+```legend people-end
+1: La personne est payée jusqu'à ce jour inclus
+2: Pourquoi elle part
+3: Se terminent le même jour
+4: Nomme qui prend la suite
+```
+
+```legend people-papers
+1: Demande un document, par e-mail et par lien
+2: En classe un vous-même
+3: Il convient : il est enregistré
+4: Il ne convient pas : il est renvoyé avec le motif
+```
+
+```legend people-import
+1: Le modèle Excel
+```
+
+```legend people-contracts
+1: Prépare un contrat
+2: Les textes de votre entreprise
+```
+
+```legend people-contract-draft
+1: Fixe le texte, une fois tout complété
+2: Le document seul
+```
+
+```legend people-contract-signing
+1: L'entreprise signe en premier
+2: Puis la personne, à partir d'un lien reçu par e-mail
+3: Ou sur papier : imprime le contrat à signer
+```
+
+```legend people-contract-configure
+1: Les nouveaux contrats l'utilisent
+2: Un texte pour chaque type de contrat
+```
+
+```legend people-organisation
+1: En ajoute un
+2: L'organigramme sur une page
+```
