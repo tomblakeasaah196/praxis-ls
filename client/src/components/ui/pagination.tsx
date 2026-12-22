@@ -75,9 +75,9 @@ export function Pagination({
           screen-reader user hears only that the button was pressed. */}
       <p aria-live="polite" className="text-label text-muted-foreground">
         {total === undefined ? (
-          tv("Showing {{range}}", { range: `${num(from)}–${num(to)}` })
+          tv("Showing {{from}} to {{to}}", { from: num(from), to: num(to) })
         ) : (
-          tv("Showing {{range}} of {{total}}", { range: `${num(from)}–${num(to)}`, total: num(total) })
+          tv("Showing {{from}} to {{to}} of {{total}}", { from: num(from), to: num(to), total: num(total) })
         )}
       </p>
 

@@ -53,12 +53,12 @@ describe("a paged My HR list", () => {
     expect(await screen.findByText("Payslip 1")).toBeInTheDocument();
     expect(screen.getByText("Payslip 25")).toBeInTheDocument();
     expect(screen.queryByText("Payslip 26")).not.toBeInTheDocument();
-    expect(screen.getByText(/Showing 1.25 of 112/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 to 25 of 112/)).toBeInTheDocument();
     expect(paged.mock.calls[0][0]).toContain("limit=25");
 
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Payslip 26")).toBeInTheDocument();
-    expect(screen.getByText(/Showing 26.50 of 112/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 26 to 50 of 112/)).toBeInTheDocument();
     expect(paged.mock.calls.at(-1)?.[0]).toContain("offset=25");
   });
 

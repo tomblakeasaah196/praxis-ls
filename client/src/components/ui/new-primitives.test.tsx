@@ -172,7 +172,7 @@ describe("Pagination (F8 — the API caps lists at 50 rows and nothing paged)", 
         onPageChange={() => {}}
       />,
     );
-    expect(screen.getByText(/Showing 51–100 of 1,284/)).toBeInTheDocument();
+    expect(screen.getByText(/Showing 51 to 100 of 1,284/)).toBeInTheDocument();
     expect(screen.getByText("Page 2 of 26")).toBeInTheDocument();
   });
 
