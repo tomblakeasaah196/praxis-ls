@@ -6,14 +6,18 @@
  * sheet for the console's API, the tenant's API and the tenant's answer form,
  * so the form refuses exactly what POST /support/surveys/:id/responses refuses.
  *
- *   console  POST /api/platform/feedback/surveys            a draft (`survey`)
- *            PATCH /api/platform/feedback/surveys/:id       its changes (`surveyPatch`)
- *            POST /api/platform/feedback/surveys/:id/send   organisations and people (`send`)
- *   tenant   POST /api/tenant/support/surveys/:id/responses an answer sheet (`response`)
- *            POST /api/tenant/support/surveys/:id/forward   colleagues (`forward`)
+ *   console  POST /api/platform/feedback/surveys                  a draft (`survey`)
+ *            PATCH /api/platform/feedback/surveys/:id             its changes (`surveyPatch`)
+ *            POST /api/platform/feedback/surveys/:id/send         organisations and people (`send`)
+ *            PATCH /api/platform/feedback/surveys/:id/recipients  one person's language (`recipientLanguage`)
+ *   tenant   POST /api/tenant/support/surveys/:id/responses       an answer sheet (`response`)
+ *            POST /api/tenant/support/surveys/:id/forward         colleagues (`forward`)
  *
- * Every question is written in English AND French; the reader sees the one
- * their app is set to (owner's decision 4, 21/12/2026).
+ * Every question is written in English AND French. Each person named is asked
+ * in ONE of them, picked for them when they are named, and that language
+ * follows them everywhere: the email, the bell, the questionnaire itself
+ * (owner's decision, 22/12/2026). Someone who opens the organisation's link
+ * without being named reads the link's language, or their app's.
  */
 const { z } = require("zod");
 
@@ -36,6 +40,10 @@ const LIMITS = Object.freeze({
 });
 
 const QUESTION_ID = /^q[1-9]$/;
+
+/** The two languages a person is asked in. */
+const LANGUAGES = Object.freeze(["en", "fr"]);
+const language = z.enum(LANGUAGES);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const words = (max) => z.string().trim().min(1).max(max);
@@ -113,17 +121,31 @@ const surveyPatch = z
   .refine((v) => Object.keys(v).length > 0, "Nothing to change.");
 
 const uuid = z.string().guid();
+const slug = z.string().regex(/^[a-z0-9][a-z0-9_-]{1,62}$/, "Not an organisation.");
+
+/** A person to ask, and the language they are asked in. */
+const person = z.object({ user_id: uuid, language });
+
+/** No person twice in one list: one person, one language. */
+const onceEach = (list, ctx) => {
+  const seen = new Set();
+  list.forEach((p, i) => {
+    if (seen.has(p.user_id)) ctx.addIssue({ code: "custom", path: [i, "user_id"], message: "This person is listed twice." });
+    seen.add(p.user_id);
+  });
+};
 
 /**
  * POST /feedback/surveys/:id/send: the organisations, and in each the people
- * to tell by name. An organisation with no people still gets the link.
+ * to tell by name, each in their own language. An organisation with no people
+ * still gets the link.
  */
 const send = z.object({
   organisations: z
     .array(
       z.object({
-        slug: z.string().regex(/^[a-z0-9][a-z0-9_-]{1,62}$/, "Not an organisation."),
-        user_ids: z.array(uuid).max(LIMITS.people).optional().default([]),
+        slug,
+        people: z.array(person).max(LIMITS.people).superRefine(onceEach).optional().default([]),
       }),
     )
     .min(1, "Pick at least one organisation.")
@@ -131,16 +153,26 @@ const send = z.object({
   email: z.boolean().optional().default(true),
 });
 
-/** POST /support/surveys/:id/forward: colleagues of the same organisation. */
+/**
+ * PATCH /feedback/surveys/:id/recipients: the language one person named is
+ * asked in, for the reminders to come and the questionnaire they open.
+ */
+const recipientLanguage = z.object({
+  organisation: slug,
+  email: z.string().trim().email("Not an email address.").max(320),
+  language,
+});
+
+/** POST /support/surveys/:id/forward: colleagues of the same organisation, each in their own language. */
 const forward = z.object({
-  user_ids: z.array(uuid).min(1, "Pick at least one colleague.").max(LIMITS.forward),
+  people: z.array(person).min(1, "Pick at least one colleague.").max(LIMITS.forward).superRefine(onceEach),
 });
 
 const answer = z.union([z.number().int(), z.boolean(), z.string().max(LIMITS.text)]);
 
 /** POST /support/surveys/:id/responses: the answers, keyed by question id. */
 const response = z.object({
-  lang: z.enum(["en", "fr"]).optional().default("en"),
+  lang: language.optional().default("en"),
   answers: z.record(z.string().regex(QUESTION_ID), answer.nullable()),
 });
 
@@ -192,8 +224,10 @@ const textOf = (item, lang) => (item ? (lang === "fr" && item.fr) || item.en || 
 
 module.exports = {
   QUESTION_TYPES,
+  LANGUAGES,
   LIMITS,
   QUESTION_ID,
+  language,
   option,
   question,
   questions,
@@ -201,6 +235,7 @@ module.exports = {
   survey,
   surveyPatch,
   send,
+  recipientLanguage,
   forward,
   response,
   answerProblems,

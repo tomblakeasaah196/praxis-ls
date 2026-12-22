@@ -3,9 +3,12 @@
  * platform migration 0149; owner's decisions, 21/12/2026).
  *
  * Opened from the questionnaire's card on Support & Feedback, from the bell,
- * or from the link Praxis shared (`/support?survey=<id>`). Everything is in
- * the language the app is set to: the questions were written in English AND
- * French in the console. The reader may answer in either.
+ * from its email, or from the link Praxis shared (`/support?survey=<id>`,
+ * with `&lang=` when it names a language). The questions were written in
+ * English AND French in the console; everything here, its buttons included,
+ * reads in ONE of them: the language the reader was asked in, which followed
+ * them from the email and the bell (platform 0150), else the link's, else
+ * their app's (owner, 22/12/2026).
  *
  * The answer form checks the sheet with @praxis/shared's `answerProblems`,
  * the rule the API applies, so a missing answer is said under its question
@@ -14,16 +17,18 @@
  * own answers are ever shown here: the others' are Praxis's to read.
  *
  * A tenant admin sees Forward to Colleagues: the colleagues they pick are told
- * in the bell, by push and by email, like the people Praxis named.
+ * in the bell, by push and by email, like the people Praxis named, each in the
+ * language picked on their row (the questionnaire's own, to start with).
  */
 import * as React from "react";
 import type { FeatureSurveyAnswer, FeatureSurveyAnswers, FeatureSurveyQuestion } from "@shared";
-import { tr, tv } from "@/lib/i18n";
+import { trIn } from "@/lib/i18n";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Segmented } from "@/components/ui/segmented";
 import { Callout } from "@/components/ui/callout";
 import { ErrorState, Spinner } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
@@ -39,10 +44,20 @@ import {
   getSurvey,
   introOf,
   listColleagues,
-  surveyLang,
+  questionnaireLang,
   titleOf,
   type Survey,
+  type SurveyLanguage,
 } from "./survey-api";
+
+/** Words in the questionnaire's language, whatever the app is set to. */
+const wordsIn = (lang: SurveyLanguage) => (label: string, vars?: Record<string, string | number>) => trIn(lang, label, vars);
+
+/** The two languages, each named in itself. */
+const LANGUAGES: { value: SurveyLanguage; label: string }[] = [
+  { value: "en", label: "English" },
+  { value: "fr", label: "Français" },
+];
 
 /** A question's answer control: stars, yes or no, one choice, or words. */
 function AnswerControl({
@@ -62,6 +77,7 @@ function AnswerControl({
   labelledBy: string;
   describedBy?: string;
 }) {
+  const t = wordsIn(lang);
   if (q.type === "rating") {
     const score = typeof value === "number" ? value : 0;
     return (
@@ -75,7 +91,7 @@ function AnswerControl({
             disabled={readOnly}
             onClick={() => onChange(n)}
             className={`h-10 w-10 rounded-md border text-lg transition ${n <= score ? "border-primary bg-primary/10 text-primary-ink" : "border-input text-muted-foreground"}`}
-            aria-label={tv("{{n}} of 5", { n })}
+            aria-label={t("{{n}} of 5", { n })}
           >
             ★
           </button>
@@ -87,8 +103,8 @@ function AnswerControl({
     return (
       <div className="flex gap-2" role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy}>
         {[
-          { v: true, label: tr("Yes") },
-          { v: false, label: tr("No") },
+          { v: true, label: t("Yes") },
+          { v: false, label: t("No") },
         ].map((o) => (
           <Button
             key={String(o.v)}
@@ -137,21 +153,24 @@ function AnswerControl({
 }
 
 /** Pick colleagues to forward an open questionnaire to (tenant admins only). */
-function ForwardDialog({ survey, onClose }: { survey: Survey; onClose: () => void }) {
+function ForwardDialog({ survey, lang, onClose }: { survey: Survey; lang: SurveyLanguage; onClose: () => void }) {
   const toast = useToast();
+  const t = wordsIn(lang);
   const [find, setFind] = React.useState("");
   const term = useDebounced(find.trim(), 250);
   const people = useResource(() => listColleagues(survey.survey_id, term), [survey.survey_id, term]);
-  const [picked, setPicked] = React.useState<Set<string>>(new Set());
+  // Who is ticked, and the language each is asked in: the questionnaire's own to start with.
+  const [picked, setPicked] = React.useState<Record<string, SurveyLanguage>>({});
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const rows = (people.data || []).filter((p) => !p.invited);
+  const count = Object.keys(picked).length;
 
   const toggle = (id: string) =>
     setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      const next = { ...prev };
+      if (next[id]) delete next[id];
+      else next[id] = lang;
       return next;
     });
 
@@ -159,8 +178,11 @@ function ForwardDialog({ survey, onClose }: { survey: Survey; onClose: () => voi
     setBusy(true);
     setError(null);
     try {
-      const out = await forwardSurvey(survey.survey_id, [...picked]);
-      toast.success(tv("Forwarded to {{n}}. They are told in their notifications and by email.", { n: out.forwarded }));
+      const out = await forwardSurvey(
+        survey.survey_id,
+        Object.entries(picked).map(([user_id, language]) => ({ user_id, language })),
+      );
+      toast.success(t("Forwarded to {{n}}. They are told in their notifications and by email.", { n: out.forwarded }));
       onClose();
     } catch (e) {
       setError(errMsg(e));
@@ -173,14 +195,14 @@ function ForwardDialog({ survey, onClose }: { survey: Survey; onClose: () => voi
     <Modal
       open
       onClose={onClose}
-      title={tr("Forward to Colleagues")}
+      title={t("Forward to Colleagues")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            {tr("Cancel")}
+            {t("Cancel")}
           </Button>
-          <Button onClick={() => void send()} loading={busy} disabled={!picked.size}>
-            {picked.size ? tv("Forward to {{n}}", { n: picked.size }) : tr("Forward")}
+          <Button onClick={() => void send()} loading={busy} disabled={!count}>
+            {count ? t("Forward to {{n}}", { n: count }) : t("Forward")}
           </Button>
         </>
       }
@@ -190,31 +212,42 @@ function ForwardDialog({ survey, onClose }: { survey: Survey; onClose: () => voi
           type="search"
           value={find}
           onChange={(e) => setFind(e.target.value)}
-          placeholder={tr("Find a colleague")}
-          aria-label={tr("Find a colleague")}
+          placeholder={t("Find a colleague")}
+          aria-label={t("Find a colleague")}
         />
         {people.error ? (
           <ErrorState message={people.error} />
         ) : people.loading ? (
           <Spinner />
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{tr("Everyone found here has already been asked.")}</p>
+          <p className="text-sm text-muted-foreground">{t("Everyone found here has already been asked.")}</p>
         ) : (
           <ul className="max-h-72 space-y-1 overflow-y-auto">
-            {rows.map((p) => (
-              <li key={p.user_id} className="rounded-md px-2 py-1.5 text-sm hover:bg-muted">
-                <Checkbox
-                  checked={picked.has(p.user_id)}
-                  onCheckedChange={() => toggle(p.user_id)}
-                  label={
-                    <span>
-                      <span className="font-medium">{p.full_name || p.email}</span>{" "}
-                      <span className="text-muted-foreground">{p.email}</span>
-                    </span>
-                  }
-                />
-              </li>
-            ))}
+            {rows.map((p) => {
+              const language = picked[p.user_id];
+              return (
+                <li key={p.user_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                  <Checkbox
+                    checked={!!language}
+                    onCheckedChange={() => toggle(p.user_id)}
+                    label={
+                      <span>
+                        <span className="font-medium">{p.full_name || p.email}</span>{" "}
+                        <span className="text-muted-foreground">{p.email}</span>
+                      </span>
+                    }
+                  />
+                  {language && (
+                    <Segmented
+                      label={t("Language for {{name}}", { name: p.full_name || p.email })}
+                      value={language}
+                      options={LANGUAGES}
+                      onChange={(v) => setPicked((prev) => ({ ...prev, [p.user_id]: v }))}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
         {error && <ErrorState message={error} />}
@@ -225,16 +258,20 @@ function ForwardDialog({ survey, onClose }: { survey: Survey; onClose: () => voi
 
 export function SurveyModal({
   surveyId,
+  linkLang = null,
   onClose,
   onAnswered,
 }: {
   surveyId: string;
+  /** The language the link followed names (`&lang=`), if it named one. */
+  linkLang?: SurveyLanguage | null;
   onClose: () => void;
   onAnswered: () => void;
 }) {
   const toast = useToast();
-  const lang = surveyLang();
   const { data, error, loading, reload } = useResource(() => getSurvey(surveyId), [surveyId]);
+  const lang = questionnaireLang(data, linkLang);
+  const t = wordsIn(lang);
   const [answers, setAnswers] = React.useState<FeatureSurveyAnswers>({});
   const [problems, setProblems] = React.useState<Record<string, string>>({});
   const [editing, setEditing] = React.useState(false);
@@ -264,7 +301,7 @@ export function SurveyModal({
     setSendError(null);
     try {
       await answerSurvey(data.survey_id, { lang, answers: featureSurvey.keptAnswers(data.questions, answers) });
-      toast.success(tr("Thank you. Your answers went to the Praxis team."));
+      toast.success(t("Thank you. Your answers went to the Praxis team."));
       onAnswered();
       onClose();
     } catch (err) {
@@ -281,7 +318,7 @@ export function SurveyModal({
     }
   }
 
-  const title = data ? titleOf(data, lang) : tr("Questionnaire");
+  const title = data ? titleOf(data, lang) : t("Questionnaire");
 
   return (
     <>
@@ -296,22 +333,22 @@ export function SurveyModal({
               <div>
                 {data.can_forward && (
                   <Button type="button" variant="outline" onClick={() => setForwarding(true)}>
-                    {tr("Forward to Colleagues")}
+                    {t("Forward to Colleagues")}
                   </Button>
                 )}
               </div>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-                  {editing && open ? tr("Cancel") : tr("Close")}
+                  {editing && open ? t("Cancel") : t("Close")}
                 </Button>
                 {open && !editing && (
                   <Button type="button" onClick={() => setEditing(true)}>
-                    {tr("Change My Answers")}
+                    {t("Change My Answers")}
                   </Button>
                 )}
                 {open && editing && (
                   <Button type="submit" form="feature-survey-form" loading={busy}>
-                    {tr("Send My Answers")}
+                    {t("Send My Answers")}
                   </Button>
                 )}
               </div>
@@ -330,13 +367,13 @@ export function SurveyModal({
               {introOf(data, lang) && <p className="text-sm text-muted-foreground">{introOf(data, lang)}</p>}
             </div>
             {!open && (
-              <Callout tone="info" title={tr("This questionnaire is closed")}>
-                {data.answered_at ? tr("Your answers are below.") : tr("It no longer takes answers.")}
+              <Callout tone="info" title={t("This questionnaire is closed")}>
+                {data.answered_at ? t("Your answers are below.") : t("It no longer takes answers.")}
               </Callout>
             )}
             {open && data.answered_at && !editing && (
-              <Callout tone="ok" title={tv("Answered on {{date}}", { date: dateFmt(data.answer_updated_at || data.answered_at) })}>
-                {tr("You can change your answers until it closes.")}
+              <Callout tone="ok" title={t("Answered on {{date}}", { date: dateFmt(data.answer_updated_at || data.answered_at, lang) })}>
+                {t("You can change your answers until it closes.")}
               </Callout>
             )}
             <ol className="space-y-5">
@@ -346,7 +383,7 @@ export function SurveyModal({
                   <li key={q.id} className="space-y-2">
                     <p id={`survey-${q.id}-label`} className="text-sm font-medium text-foreground">
                       {i + 1}. {featureSurvey.textOf(q, lang)}
-                      {q.required === false && <span className="font-normal text-muted-foreground"> ({tr("optional")})</span>}
+                      {q.required === false && <span className="font-normal text-muted-foreground"> ({t("optional")})</span>}
                     </p>
                     <AnswerControl
                       q={q}
@@ -375,13 +412,13 @@ export function SurveyModal({
               })}
             </ol>
             {data.closes_on && open && (
-              <p className="text-sm text-muted-foreground">{tv("Open until {{date}}", { date: dateFmt(data.closes_on) })}</p>
+              <p className="text-sm text-muted-foreground">{t("Open until {{date}}", { date: dateFmt(data.closes_on, lang) })}</p>
             )}
             {sendError && <ErrorState message={sendError} />}
           </form>
         )}
       </Modal>
-      {forwarding && data && <ForwardDialog survey={data} onClose={() => setForwarding(false)} />}
+      {forwarding && data && <ForwardDialog survey={data} lang={lang} onClose={() => setForwarding(false)} />}
     </>
   );
 }

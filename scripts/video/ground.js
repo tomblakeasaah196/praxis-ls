@@ -2129,8 +2129,9 @@ async function ensureSupportSurveys(platform, tenantId, when) {
     );
     for (const who of s.named)
       await platform.query(
-        `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, invited_by, emailed, invited_at)
-         VALUES ($1, $2, $3, 'PRAXIS', true, $4)`,
+        // Asked in English, as the films and pictures are (platform 0150).
+        `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, invited_by, emailed, invited_at, language)
+         VALUES ($1, $2, $3, 'PRAXIS', true, $4, 'en')`,
         [s.id, tenantId, emailOf(who), when(s.at)],
       );
     for (const [who, a] of Object.entries(s.answers))

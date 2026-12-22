@@ -29,6 +29,7 @@ const platformDb = require("./db");
 const { AppError } = require("../../utils/errors");
 const { logger } = require("../../config/logger");
 const { config } = require("../../config/env");
+const notice = require("./feature-feedback.notice");
 
 const ROOT = path.resolve(__dirname, "../../..");
 const REGISTRY = path.join(ROOT, "client", "src", "app", "screen-registry.json");
@@ -359,7 +360,7 @@ async function get(id) {
     ),
     platformDb.query(
       `SELECT r.tenant_id, tn.slug AS tenant_slug, r.email, r.full_name, r.invited_by, r.emailed,
-              r.invited_at, r.reminded_at, r.reminders,
+              r.invited_at, r.reminded_at, r.reminders, r.language,
               EXISTS (SELECT 1 FROM platform.feature_survey_response a
                        WHERE a.survey_id = r.survey_id AND a.tenant_id = r.tenant_id AND a.email = r.email) AS answered
          FROM platform.feature_survey_recipient r
@@ -545,38 +546,22 @@ async function people(slug) {
 }
 
 /**
- * The bell, push and (when asked) email that tell a person about a
- * questionnaire, in both languages: the server does not know which one their
- * app is set to, and the questionnaire itself opens in it.
- */
-const NOTICE = {
-  invite: (s) => ({
-    title: "Your feedback, please · Votre avis, s'il vous plaît",
-    body: `${s.title_en} · ${s.title_fr}`,
-  }),
-  remind: (s) => ({
-    title: "Reminder: your feedback, please · Rappel : votre avis",
-    body: `${s.title_en} · ${s.title_fr}`,
-  }),
-  forward: (s, by) => ({
-    title: "A colleague shared a questionnaire · Un collègue vous transmet un questionnaire",
-    body: `${by ? `${by}: ` : ""}${s.title_en} · ${s.title_fr}`,
-  }),
-};
-
-/**
  * Tell people of one organisation, on its own notification pipeline (the same
- * one a ticket reply rides). Never throws: the invitation row is the record,
- * the notification is the courtesy, and one person's failed delivery must not
- * stop the next.
+ * one a ticket reply rides), each in the language they are asked in: the bell
+ * and push line, and with `email` the questionnaire's own email, which carries
+ * the link, what is asked and until when (feature-feedback.notice.js). Never
+ * throws: the invitation row is the record, the notification is the courtesy,
+ * and one person's failed delivery must not stop the next.
  */
-async function notifyPeople(client, meta, survey, persons, { kind = "invite", email = true, by = null } = {}) {
+async function notifyPeople(client, meta, survey, persons, { kind = "invite", email = true, by = null, link = null } = {}) {
   const notifications = require("../../modules/notification/notification.service");
-  const words = NOTICE[kind](survey, by);
+  let fallback = null;
   let told = 0;
   for (const p of persons) {
     if (!p.user_id) continue;
     try {
+      const lang = p.language || (fallback ||= await notice.organisationLanguage(client));
+      const words = notice.noticeFor(kind, { survey, lang, by });
       await notifications.notify(client, {
         userId: p.user_id,
         title: words.title,
@@ -589,6 +574,7 @@ async function notifyPeople(client, meta, survey, persons, { kind = "invite", em
         // narrow exception a reminder's author has (notification.service), not
         // a broadcast.
         forceEmail: !!email,
+        mail: email ? notice.mailFor(kind, { survey, lang, person: p, link, by }) : null,
         ctx: { tenantMeta: meta, env: "live" },
       });
       told += 1;
@@ -626,41 +612,45 @@ async function send(id, { organisations, email = true }, actor = null) {
       "INSERT INTO platform.feature_survey_target (survey_id, tenant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
       [id, tenant.tenant_id],
     );
+    const link = linkFor(await originOf(tenant.tenant_id, tenant.slug), id);
+    const named = org.people || [];
     let invited = 0;
     let told = 0;
     let notFound = 0;
-    if (org.user_ids && org.user_ids.length) {
+    if (named.length) {
+      const languageOf = new Map(named.map((p) => [p.user_id, p.language]));
       try {
         await withLive(org.slug, async (client, meta) => {
           const { rows: found } = await client.query(
             "SELECT user_id, full_name, email FROM app_user WHERE user_id = ANY($1::uuid[]) AND status = 'ACTIVE'",
-            [org.user_ids],
+            [[...languageOf.keys()]],
           );
-          notFound = org.user_ids.length - found.length;
+          notFound = named.length - found.length;
           const fresh = [];
           for (const p of found) {
             if (!p.email) continue;
+            const language = languageOf.get(p.user_id) === "en" ? "en" : "fr";
             const { rowCount } = await platformDb.query(
-              `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, full_name, user_id, invited_by, emailed)
-               VALUES ($1, $2, $3, $4, $5, 'PRAXIS', $6)
+              `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, full_name, user_id, invited_by, emailed, language)
+               VALUES ($1, $2, $3, $4, $5, 'PRAXIS', $6, $7)
                ON CONFLICT (survey_id, tenant_id, email) DO NOTHING`,
-              [id, tenant.tenant_id, p.email, p.full_name || null, p.user_id, !!email],
+              [id, tenant.tenant_id, p.email, p.full_name || null, p.user_id, !!email, language],
             );
-            if (rowCount) fresh.push(p);
+            if (rowCount) fresh.push({ ...p, language });
           }
           invited = fresh.length;
-          told = await notifyPeople(client, meta, sent, fresh, { kind: "invite", email });
+          told = await notifyPeople(client, meta, sent, fresh, { kind: "invite", email, link });
         });
       } catch (err) {
         // The organisation still has its link; the people are reported as not reached.
         logger.warn({ err, survey: id, slug: org.slug }, "feature feedback: people of an organisation not reached");
-        notFound = org.user_ids.length;
+        notFound = named.length;
       }
     }
     result.push({
       slug: tenant.slug,
       name: tenant.display_name,
-      link: linkFor(await originOf(tenant.tenant_id, tenant.slug), id),
+      link,
       invited,
       told,
       not_found: notFound,
@@ -673,12 +663,36 @@ async function send(id, { organisations, email = true }, actor = null) {
   return { survey: await get(id), sent: result };
 }
 
-/** Remind the named people who have not answered, again on every channel they were told on. */
+/**
+ * The language one person named is asked in, from now on: the reminders to
+ * come and the questionnaire when they open it. Mostly for the people named
+ * before a language was picked for each (migration 0150), who read their
+ * organisation's default until it is set here.
+ */
+async function setLanguage(id, { organisation, email, language }, actor = null) {
+  await surveyRow(id);
+  const tenant = await tenantBySlug(organisation);
+  const { rowCount } = await platformDb.query(
+    `UPDATE platform.feature_survey_recipient SET language = $4
+      WHERE survey_id = $1 AND tenant_id = $2 AND email = $3`,
+    [id, tenant.tenant_id, email, language],
+  );
+  if (!rowCount) throw new AppError("NOT_FOUND", "That person was not asked to answer this questionnaire.", 404);
+  await audit(actor && actor.platform_user_id, "feedback.language", id, { organisation, email, language });
+  return get(id);
+}
+
+/**
+ * Remind the named people who have not answered, again on every channel they
+ * were told on, each in their own language, with the questionnaire's own email
+ * (the link, what is asked, until when). Someone named before that email
+ * existed gets it now: the reminder is how they first see the link.
+ */
 async function remind(id, actor = null) {
   const survey = await surveyRow(id);
   if (survey.state !== "OPEN") throw new AppError("SURVEY_CLOSED", "Only an open questionnaire can be reminded.", 409);
   const { rows: waiting } = await platformDb.query(
-    `SELECT r.tenant_id, tn.slug, r.email, r.user_id, r.emailed
+    `SELECT r.tenant_id, tn.slug, r.email, r.full_name, r.user_id, r.emailed, r.language
        FROM platform.feature_survey_recipient r
        JOIN platform.tenant tn ON tn.tenant_id = r.tenant_id
       WHERE r.survey_id = $1
@@ -694,9 +708,10 @@ async function remind(id, actor = null) {
   let reminded = 0;
   for (const [slug, group] of bySlug) {
     try {
+      const link = linkFor(await originOf(group[0].tenant_id, slug), id);
       await withLive(slug, async (client, meta) => {
         for (const w of group) {
-          const told = await notifyPeople(client, meta, survey, [w], { kind: "remind", email: w.emailed });
+          const told = await notifyPeople(client, meta, survey, [w], { kind: "remind", email: w.emailed, link });
           if (!told) continue;
           reminded += 1;
           await platformDb.query(
@@ -778,6 +793,7 @@ module.exports = {
   copy,
   people,
   send,
+  setLanguage,
   remind,
   summarise,
   // For the tests.

@@ -106,6 +106,18 @@ export function tv(label: string, vars: Record<string, string | number>): string
 }
 
 /**
+ * tr() and tv() in a GIVEN language, whatever the app is set to. For the rare
+ * surface whose language is the reader's, picked for them by someone else: a
+ * questionnaire Praxis asked a person in French reads in French, buttons
+ * included, on an app set to English (Feature Feedback, owner 22/12/2026).
+ * Everything else follows the app's language through tr() and tv().
+ */
+export function trIn(lang: "en" | "fr", label: string, vars: Record<string, string | number> = {}): string {
+  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars, lng: lang });
+  return typeof out === "string" ? out : label;
+}
+
+/**
  * tr() for a word whose English is ambiguous and whose French is not.
  *
  * `tr()` keys on the exact English text. That is what makes it cheap, and it is

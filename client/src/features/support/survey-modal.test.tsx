@@ -7,10 +7,13 @@
  * the sheet sent is the reader's answers by question id; a closed
  * questionnaire can only be read; an answered one can be changed while it is
  * open; Forward to Colleagues is offered only where the API will allow it; and
- * the strip above the tickets says what is waiting.
+ * the strip above the tickets says what is waiting. A reader asked in French
+ * reads it in French, buttons included, on an app set to English, and a
+ * link's `&lang=` does the same for a reader nobody named (owner, 22/12/2026);
+ * Forward asks each colleague in the language picked on their row.
  */
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 
@@ -23,12 +26,17 @@ vi.mock("./survey-api", async () => {
   return {
     ...actual,
     answerSurvey: vi.fn(async (id: string) => ({ survey_id: id, answered_at: "2026-12-21T10:00:00Z", answers: {} })),
+    listColleagues: vi.fn(async () => [
+      { user_id: "u-brice", full_name: "Brice Nkoulou", email: "brice@example.test", invited: false, answered: false },
+      { user_id: "u-nadege", full_name: "Nadege Ebongue", email: "nadege@example.test", invited: false, answered: false },
+    ]),
+    forwardSurvey: vi.fn(async () => ({ forwarded: 2, told: 2, already: 0 })),
   };
 });
 
 import { SurveyModal } from "./survey-modal";
 import { SurveyStrip } from "./survey-strip";
-import { answerSurvey, type Survey, type SurveySummary } from "./survey-api";
+import { answerSurvey, forwardSurvey, type Survey, type SurveyLanguage, type SurveySummary } from "./survey-api";
 
 const SUMMARY: SurveySummary = {
   survey_id: "s1",
@@ -47,6 +55,7 @@ const SUMMARY: SurveySummary = {
   answer_updated_at: null,
   invited: true,
   invited_by: "PRAXIS",
+  language: null,
 };
 
 const SURVEY: Survey = {
@@ -61,10 +70,10 @@ const SURVEY: Survey = {
   can_forward: false,
 };
 
-function open(survey: Survey = SURVEY) {
+function open(survey: Survey = SURVEY, linkLang: SurveyLanguage | null = null) {
   const onClose = vi.fn();
   const onAnswered = vi.fn();
-  renderScreen(<SurveyModal surveyId={survey.survey_id} onClose={onClose} onAnswered={onAnswered} />, {
+  renderScreen(<SurveyModal surveyId={survey.survey_id} linkLang={linkLang} onClose={onClose} onAnswered={onAnswered} />, {
     routes: { [`/support/surveys/${survey.survey_id}`]: survey },
   });
   return { onClose, onAnswered };
@@ -73,6 +82,7 @@ function open(survey: Survey = SURVEY) {
 beforeEach(() => {
   fixtures.current = {};
   vi.mocked(answerSurvey).mockClear();
+  vi.mocked(forwardSurvey).mockClear();
 });
 
 describe("SurveyModal", () => {
@@ -146,6 +156,47 @@ describe("SurveyModal", () => {
   it("offers it to a tenant admin", async () => {
     open({ ...SURVEY, can_forward: true });
     expect(await screen.findByRole("button", { name: "Forward to Colleagues" })).toBeInTheDocument();
+  });
+
+  it("reads in French, buttons included, for a reader asked in French on an English app", async () => {
+    const user = userEvent.setup();
+    open({ ...SURVEY, language: "fr" });
+    expect(await screen.findByText("Quelle est l'utilité de Messagerie ?", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Messagerie")).toBeInTheDocument();
+    expect(screen.queryByText("How useful is Mail?", { exact: false })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "4 sur 5" }));
+    await user.click(screen.getByRole("radio", { name: "Oui" }));
+    await user.click(screen.getByRole("button", { name: "Envoyer mes réponses" }));
+    expect(answerSurvey).toHaveBeenCalledWith("s1", { lang: "fr", answers: { q1: 4, q2: true } });
+  });
+
+  it("reads in the language a shared link names, for a reader nobody named", async () => {
+    open({ ...SURVEY, invited: false, invited_by: null }, "fr");
+    expect(await screen.findByText("Quelle est l'utilité de Messagerie ?", { exact: false })).toBeInTheDocument();
+  });
+
+  it("the language a reader was asked in wins over the link's", async () => {
+    open({ ...SURVEY, language: "en" }, "fr");
+    expect(await screen.findByText("How useful is Mail?", { exact: false })).toBeInTheDocument();
+  });
+
+  it("forwards each colleague in the language picked on their row", async () => {
+    const user = userEvent.setup();
+    open({ ...SURVEY, can_forward: true, language: "fr" });
+    await user.click(await screen.findByRole("button", { name: "Transférer à des collègues" }));
+    await user.click(await screen.findByRole("checkbox", { name: /Brice Nkoulou/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Nadege Ebongue/ }));
+
+    // Each starts in the questionnaire's language; Nadege is asked in English.
+    const nadege = screen.getByRole("radiogroup", { name: "Langue pour Nadege Ebongue" });
+    await user.click(within(nadege).getByRole("radio", { name: "English" }));
+    await user.click(screen.getByRole("button", { name: "Transférer à 2" }));
+
+    expect(forwardSurvey).toHaveBeenCalledWith("s1", [
+      { user_id: "u-brice", language: "fr" },
+      { user_id: "u-nadege", language: "en" },
+    ]);
   });
 
   it("has no accessibility violations", async () => {

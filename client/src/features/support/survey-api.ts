@@ -10,6 +10,7 @@ import { tenant } from "@/lib/api-client";
 import { currentLocale } from "@/lib/i18n";
 
 export type SurveyState = "OPEN" | "CLOSED";
+export type SurveyLanguage = "en" | "fr";
 
 export type SurveySummary = {
   survey_id: string;
@@ -30,6 +31,13 @@ export type SurveySummary = {
   /** Praxis or a colleague named the reader. */
   invited: boolean;
   invited_by: string | null;
+  /**
+   * The language the reader was asked in, when they were named: it follows
+   * them everywhere, the questionnaire included. Null for someone who opened
+   * the organisation's link without being named, or was named before a
+   * language was picked for each person.
+   */
+  language: SurveyLanguage | null;
 };
 
 export type Survey = SurveySummary & {
@@ -49,14 +57,28 @@ export type Colleague = {
   answered: boolean;
 };
 
-/** The reader's language for a questionnaire: French or English. */
-export const surveyLang = (): "en" | "fr" => (currentLocale().startsWith("fr") ? "fr" : "en");
+/** The app's language, as a questionnaire's: French or English. */
+export const surveyLang = (): SurveyLanguage => (currentLocale().startsWith("fr") ? "fr" : "en");
+
+/** A link's `?lang=`, when it names one of the two. */
+export const linkLanguage = (value: string | null | undefined): SurveyLanguage | null =>
+  value === "fr" || value === "en" ? value : null;
+
+/**
+ * The language one questionnaire reads in for this reader: the one they were
+ * asked in, else the one the link they followed names, else their app's.
+ */
+export const questionnaireLang = (
+  s: Pick<SurveySummary, "language"> | null | undefined,
+  fromLink: SurveyLanguage | null = null,
+): SurveyLanguage => (s && s.language) || fromLink || surveyLang();
 
 /** A questionnaire's own words, in the reader's language. */
 export const titleOf = (s: Pick<SurveySummary, "title_en" | "title_fr">, lang = surveyLang()) =>
   lang === "fr" ? s.title_fr || s.title_en : s.title_en;
+/** No fallback to the other language: the questionnaire reads in one language or says nothing. */
 export const introOf = (s: Pick<SurveySummary, "intro_en" | "intro_fr">, lang = surveyLang()) =>
-  lang === "fr" ? s.intro_fr || s.intro_en : s.intro_en;
+  lang === "fr" ? s.intro_fr : s.intro_en;
 export const featureOf = (s: Pick<SurveySummary, "feature_title" | "feature_title_fr">, lang = surveyLang()) =>
   lang === "fr" ? s.feature_title_fr || s.feature_title : s.feature_title;
 
@@ -69,10 +91,10 @@ export const answerSurvey = (id: string, body: { lang: "en" | "fr"; answers: Fea
   );
 export const listColleagues = (id: string, q = "") =>
   tenant<Colleague[]>(`/support/surveys/${encodeURIComponent(id)}/colleagues${q ? `?q=${encodeURIComponent(q)}` : ""}`);
-export const forwardSurvey = (id: string, userIds: string[]) =>
+export const forwardSurvey = (id: string, people: { user_id: string; language: SurveyLanguage }[]) =>
   tenant<{ forwarded: number; told: number; already: number }>(`/support/surveys/${encodeURIComponent(id)}/forward`, {
     method: "POST",
-    body: { user_ids: userIds },
+    body: { people },
   });
 
 export { featureSurvey };

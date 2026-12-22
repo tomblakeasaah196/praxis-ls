@@ -101,7 +101,7 @@ const surveyHandlers = {
     const names = await namesFor(req, [email(req)]);
     res.json({
       data: await req.identityDb((c) =>
-        surveys.forward(c, tenantId(req), req.user, req.params.id, req.body.user_ids, {
+        surveys.forward(c, tenantId(req), req.user, req.params.id, req.body.people, {
           forwarderName: nameOf(names, email(req)),
         }),
       ),
