@@ -38,7 +38,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/states";
 import { useOptionalToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { currentLocale, tr } from "@/lib/i18n";
+import { currentLocale, tr, tv } from "@/lib/i18n";
+import { gapLabel } from "./shared";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -202,10 +203,10 @@ export function ChangeDateDialog({
   async function rewrite(language: EmailLang) {
     if (dirty.current) {
       const ok = await confirm({
-        title: language === lang ? "Write The Email Again?" : `Write The Email In ${language === "fr" ? "French" : "English"}?`,
-        body: "What you changed in the subject and the message will be replaced.",
-        confirmLabel: "Write It Again",
-        cancelLabel: "Keep My Edits",
+        title: language === lang ? tr("Write The Email Again?") : `Write The Email In ${language === "fr" ? "French" : "English"}?`,
+        body: tr("What you changed in the subject and the message will be replaced."),
+        confirmLabel: tr("Write It Again"),
+        cancelLabel: tr("Keep My Edits"),
         destructive: true,
       });
       if (!ok) return;
@@ -280,12 +281,12 @@ export function ChangeDateDialog({
       open
       onClose={onClose}
       size="lg"
-      title="Change Delivery Date"
-      description="Moves the date promised to the client. The stages that follow are re-forecast against it, and the first promise stays on the file. The new date shows on the portal and on public tracking."
+      title={tr("Change Delivery Date")}
+      description={tr("Moves the date promised to the client. The stages that follow are re-forecast against it, and the first promise stays on the file. The new date shows on the portal and on public tracking.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            {saved ? "Close" : "Cancel"}
+            {saved ? tr("Close") : tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
             {label}
@@ -296,24 +297,24 @@ export function ChangeDateDialog({
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
           <div>
-            <span className="micro">Committed Now</span>
+            <span className="micro">{tr("Committed Now")}</span>
             <div className="num text-sm text-foreground">{dateFmt(current)}</div>
           </div>
           {commitment.original_date && commitment.original_date !== current && (
             <div>
-              <span className="micro">First Promised</span>
+              <span className="micro">{tr("First Promised")}</span>
               <div className="num text-sm text-foreground">{dateFmt(commitment.original_date)}</div>
             </div>
           )}
         </div>
 
         {saved && (
-          <Callout tone="ok" title="The date is changed">
-            Only the email is left to send.
+          <Callout tone="ok" title={tr("The date is changed")}>
+            {tr("Only the email is left to send.")}
           </Callout>
         )}
 
-        <Field label="New Delivery Date" required>
+        <Field label={tr("New Delivery Date")} required>
           <DateField
             value={date}
             onChange={setDate}
@@ -323,16 +324,16 @@ export function ChangeDateDialog({
           />
         </Field>
         <Field
-          label="Why Is The Date Moving?"
+          label={tr("Why Is the Date Moving?")}
           required
-          about="Your team can read this in the history. It is never shown to the client and never given to the assistant."
+          about={tr("Your team can read this in the history. It is never shown to the client and never given to the assistant.")}
         >
           <Input
             value={reason}
             maxLength={500}
             disabled={saved}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Port strike at Douala"
+            placeholder={tr("Port strike at Douala")}
           />
         </Field>
 
@@ -340,7 +341,7 @@ export function ChangeDateDialog({
           <Checkbox
             checked={tell}
             onCheckedChange={setTell}
-            label="Tell the client"
+            label={tr("Tell the client")}
           />
         )}
 
@@ -348,18 +349,18 @@ export function ChangeDateDialog({
           <div className="space-y-3 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Segmented
-                label="Language Of The Email"
+                label={tr("Language of the Email")}
                 value={lang}
                 onChange={(l) => void rewrite(l)}
                 options={[
-                  { value: "en", label: "English" },
-                  { value: "fr", label: "Français" },
+                  { value: "en", label: tr("English") },
+                  { value: "fr", label: tr("Français") },
                 ]}
               />
               <div className="flex items-center gap-2">
                 {draftSource && !drafting && (
                   <Pill tone={draftSource === "assistant" ? "blue" : "mute"}>
-                    {draftSource === "assistant" ? "Written by the assistant" : "Standard wording"}
+                    {draftSource === "assistant" ? tr("Written by the assistant") : tr("Standard wording")}
                   </Pill>
                 )}
                 <Button
@@ -369,20 +370,20 @@ export function ChangeDateDialog({
                   disabled={!validDate || drafting}
                   loading={drafting}
                 >
-                  Write It Again
+                  {tr("Write It Again")}
                 </Button>
               </div>
             </div>
 
             {mailboxes !== null && sendable.length === 0 && (
-              <Callout tone="warn" title="No mailbox to send from">
-                None of your mailboxes can send right now. You can still change the date, and untick this box.
+              <Callout tone="warn" title={tr("No mailbox to send from")}>
+                {tr("None of your mailboxes can send right now. You can still change the date, and untick this box.")}
               </Callout>
             )}
 
-            <Field label="From">
+            <Field label={tr("From")}>
               <Select value={from} onChange={(e) => setFrom(e.target.value)} disabled={saved && !emailError}>
-                {sendable.length === 0 && <option value="">{mailboxes === null ? "Loading" : "No mailbox"}</option>}
+                {sendable.length === 0 && <option value="">{mailboxes === null ? tr("Loading") : tr("No mailbox")}</option>}
                 {sendable.map((m) => (
                   <option key={m.email_connection_id} value={m.email_connection_id}>
                     {m.display_name ? `${m.display_name} (${m.email_address})` : m.email_address}
@@ -390,7 +391,7 @@ export function ChangeDateDialog({
                 ))}
               </Select>
             </Field>
-            <Field label="To" required>
+            <Field label={tr("To")} required>
               <RecipientField
                 id="committed-date-to"
                 value={to}
@@ -398,23 +399,23 @@ export function ChangeDateDialog({
                 extra={contacts.map<ExtraRecipient>((c) => ({
                   name: c.name,
                   email: c.email,
-                  note: c.is_primary ? "Primary contact" : "Contact",
+                  note: c.is_primary ? tr("Primary contact") : tr("Contact"),
                 }))}
-                placeholder="Choose a contact or type an address"
+                placeholder={tr("Choose a contact or type an address")}
               />
             </Field>
             <Field
-              label="One Line For The Assistant"
-              about="Optional. The assistant sees only the file reference, the two dates and this line. It never sees the reason above."
+              label={tr("One Line for the Assistant")}
+              about={tr("Optional. The assistant sees only the file reference, the two dates and this line. It never sees the reason above.")}
             >
               <Input
                 value={note}
                 maxLength={300}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Mention that the container is already at the port"
+                placeholder={tr("Mention that the container is already at the port")}
               />
             </Field>
-            <Field label="Subject" required>
+            <Field label={tr("Subject")} required>
               <Input
                 value={subject}
                 onChange={(e) => {
@@ -424,7 +425,7 @@ export function ChangeDateDialog({
                 disabled={drafting}
               />
             </Field>
-            <Field label="Message" required>
+            <Field label={tr("Message")} required>
               <Textarea
                 rows={9}
                 value={drafting ? "" : body}
@@ -433,11 +434,11 @@ export function ChangeDateDialog({
                   setBody(e.target.value);
                 }}
                 disabled={drafting}
-                placeholder={drafting ? "Writing the email" : validDate ? "" : "Choose the new date to write the email"}
+                placeholder={drafting ? tr("Writing the email") : validDate ? "" : tr("Choose the new date to write the email")}
               />
             </Field>
             {emailError && (
-              <Callout tone="bad" title={saved ? "The date is changed but the email was not sent" : "Could not prepare the email"}>
+              <Callout tone="bad" title={saved ? tr("The date is changed but the email was not sent") : tr("Could not prepare the email")}>
                 {emailError}
               </Callout>
             )}
@@ -494,24 +495,23 @@ export function CommittedDate({
   const name = stageLabel(c.stage.label_fr, c.stage.label_en) || c.stage.code;
 
   return (
-    <section aria-label="Committed delivery date" className="rounded-md border border-border px-3 py-2">
+    <section aria-label={tr("Committed delivery date")} className="rounded-md border border-border px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="micro">Committed Delivery</span>
+            <span className="micro">{tr("Committed Delivery")}</span>
             <Pill tone="orange">{name}</Pill>
             {!c.can_change && c.blocked_message && (
-              <InfoHint label="About the committed delivery date">{c.blocked_message}</InfoHint>
+              <InfoHint label={tr("About the committed delivery date")}>{c.blocked_message}</InfoHint>
             )}
           </div>
           <div className="num text-base font-medium text-foreground">{dateFmt(c.committed_date)}</div>
           {late !== 0 && (
             <div className={`micro ${late > 0 ? "text-[rgb(var(--bad))]" : ""}`}>
-              forecast {dateFmt(c.forecast_date)} · {Math.abs(late)} {Math.abs(late) === 1 ? "day" : "days"}{" "}
-              {late > 0 ? "later" : "earlier"}
+              {tv("Forecast {{date}}, {{gap}}", { date: dateFmt(c.forecast_date), gap: gapLabel(late) })}
             </div>
           )}
-          {moved && <div className="micro">First promised {dateFmt(c.original_date)}</div>}
+          {moved && <div className="micro">{tv("First promised {{date}}", { date: dateFmt(c.original_date) })}</div>}
         </div>
         <div className="flex items-center gap-2">
           {history.length > 0 && (
@@ -521,7 +521,7 @@ export function CommittedDate({
           )}
           {canEdit && c.can_change && (
             <Button size="sm" variant="outline" onClick={() => setChanging(true)}>
-              Change Date
+              {tr("Change Date")}
             </Button>
           )}
         </div>
@@ -532,12 +532,12 @@ export function CommittedDate({
           {history.map((h) => (
             <li key={h.id} className="micro">
               <span className="num text-foreground">
-                {dateFmt(h.old_date)} to {dateFmt(h.new_date)}
+                {tv("{{from}} to {{to}}", { from: dateFmt(h.old_date), to: dateFmt(h.new_date) })}
               </span>
               {h.reason ? ` · ${h.reason}` : ""}
               {" · "}
-              {h.changed_by_name || "Someone"}
-              {SOURCE_NOTE[h.source] ? ` ${SOURCE_NOTE[h.source]}` : ""}
+              {h.changed_by_name || tr("Someone")}
+              {SOURCE_NOTE[h.source] ? ` ${tr(SOURCE_NOTE[h.source])}` : ""}
               {" · "}
               {dateTimeFmt(h.occurred_at)}
             </li>

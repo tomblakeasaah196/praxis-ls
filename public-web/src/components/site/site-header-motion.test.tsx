@@ -562,7 +562,7 @@ describe("the bar over the band", () => {
     /* THE HOLE THIS CLOSES, AND WHY IT IS ASSERTED AGAINST THE STYLESHEET.
  
        The obvious overlay keeps the bar's labels at `--foreground` and fades
-       its fill in from `--background` as `--hdr` rises. `--foreground` follows
+       its fill in from `--background` as the page moves. `--foreground` follows
        the PAGE; the band underneath is `--hero`, which is carbon in BOTH
        themes and deliberately never follows it. In the light theme that is
        dark ink on carbon — an invisible nav, not a dim one.
@@ -593,8 +593,11 @@ describe("the bar over the band", () => {
     expect(rule).not.toBeNull();
     expect(rule![0]).toMatch(/--foreground:\s*var\(--hero-foreground\)/);
     expect(rule![0]).toMatch(/--border:\s*var\(--hero-line\)/);
-    // The fill is the hero's ground scaled by --hdr, never the page's.
-    expect(rule![0]).toMatch(/background:[^;]*var\(--hero\)/);
+    // The fill is the hero's ground, never the page's, and it follows the
+    // POSITION, which reduced motion keeps too: `--hdr` is 0 on the way back up
+    // and left light labels on a light section (E2E-55).
+    expect(rule![0]).toMatch(/background:[^;]*var\(--hero\)[^;]*var\(--read\)/);
+    expect(rule![0]).not.toMatch(/background:[^;]*var\(--hdr\)/);
     expect(rule![0]).not.toMatch(/background:[^;]*var\(--background\)/);
   });
 

@@ -5,7 +5,7 @@
  *   · changed one line at a time (the line's own family picker — the keyboard
  *     path for a drag);
  *   · dragged between families, and the move announced;
- *   · ordered per document, ↑ / ↓ on each family, "Default order" to reset —
+ *   · ordered per document, ↑ / ↓ on each family, "Default Order" to reset —
  *     and the order on screen is the order `groupByFamily` gives the printer's
  *     twin.
  */
@@ -93,7 +93,7 @@ describe("ClientFamilies — G2", () => {
   it("changes one line from its own picker — the keyboard path", async () => {
     const user = userEvent.setup();
     renderHarness();
-    const picker = screen.getByRole("combobox", { name: "Family — THC 2" });
+    const picker = screen.getByRole("combobox", { name: "Family of THC, line 2" });
     // The registry's headings arrive with the registry read.
     await waitFor(() => expect(within(picker).getByRole("option", { name: "Customs Formalities" })).toBeInTheDocument());
     await user.selectOptions(picker, "CUSTOMS");
@@ -132,7 +132,7 @@ describe("ClientFamilies — G2", () => {
     expect(sectionTitles()).toEqual(["Customs Formalities", "Transport", "Port Charges"]);
     await user.click(screen.getByRole("button", { name: "Move Transport up" }));
     expect(sectionTitles()).toEqual(["Transport", "Customs Formalities", "Port Charges"]);
-    await user.click(screen.getByRole("button", { name: "Default order" }));
+    await user.click(screen.getByRole("button", { name: "Default Order" }));
     expect(onOrder).toHaveBeenLastCalledWith(null);
     expect(sectionTitles()).toEqual(["Customs Formalities", "Port Charges", "Transport"]);
   });

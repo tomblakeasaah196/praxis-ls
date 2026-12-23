@@ -204,7 +204,7 @@ describe("SSDC — one panel, every service type", () => {
       { gross_weight: 12500, weight_unit: "KG" },
       {},
     );
-    expect(sea.CARGO_WEIGHT.value).toBe("12500 KG");
+    expect(sea.CARGO_WEIGHT.value).toBe("12,500 kg");
   });
 });
 

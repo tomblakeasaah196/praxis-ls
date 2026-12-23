@@ -20,6 +20,7 @@ import {
   verificationOf,
   type VerificationState,
 } from "./place-meta";
+import { tr } from "@/lib/i18n";
 
 const TONE: Record<VerificationState, Tone> = {
   verified: "ok",
@@ -41,8 +42,8 @@ export function LocationVerificationBadge({
   const resolved = state ?? verificationOf(place);
   const copy = VERIFICATION_COPY[resolved];
   return (
-    <span title={copy.hint} className={className}>
-      <Pill tone={TONE[resolved]}>{copy.label}</Pill>
+    <span title={tr(copy.hint)} className={className}>
+      <Pill tone={TONE[resolved]}>{tr(copy.label)}</Pill>
     </span>
   );
 }

@@ -1,7 +1,7 @@
 {
   "ws-analytics": {
     "spec": "08e762ac3db5116f",
-    "source": "0a64d010fa585d74",
+    "source": "3f3651671336034f",
     "devices": [
       "desktop"
     ]
@@ -87,7 +87,7 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "8971d4128400022e",
+    "source": "ef99a8257231eaae",
     "devices": [
       "desktop"
     ]
@@ -217,7 +217,7 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "6a00b7023a39e44f",
+    "source": "f842cb580866cf8d",
     "devices": [
       "desktop",
       "phone"
@@ -289,7 +289,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "b009d7f0069e024c",
+    "source": "31d3f205081aaf00",
     "devices": [
       "desktop",
       "phone"
@@ -327,7 +327,7 @@
   },
   "ws-tasks-list": {
     "spec": "140709a18f6818f1",
-    "source": "413fe5e73acbc1e0",
+    "source": "fdea9995fc5ad8a3",
     "devices": [
       "desktop",
       "phone"
@@ -335,7 +335,7 @@
   },
   "ws-today": {
     "spec": "b359c523b21cb0ab",
-    "source": "1bca94582450ae30",
+    "source": "8445f59d59b08122",
     "devices": [
       "desktop"
     ]

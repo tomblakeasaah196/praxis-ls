@@ -82,7 +82,7 @@ describe("the company's off modules", () => {
     render(<Gate value={ceoFleetOff} path="/fleet/vehicles" />);
     expect(screen.getByRole("heading", { name: "Fleet is switched off for your company" })).toBeInTheDocument();
     expect(screen.queryByText("New Vehicle")).toBeNull();
-    expect(screen.queryByText("Request access")).toBeNull();
+    expect(screen.queryByText("Request Access")).toBeNull();
   });
 
   it("leave the refusal page for a module the role simply lacks", () => {

@@ -14,7 +14,8 @@
  * disagree eventually; the server is the one that decides.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { dictLabel } from "@/lib/dict-label";
 import { Field, Select } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Input } from "@/components/ui/input";
@@ -109,7 +110,7 @@ function RateProviderControl({
       path="/rate-providers?active=true"
       label={field.label}
       value={shown}
-      placeholder={field.placeholder || "Search a carrier…"}
+      placeholder={field.placeholder || tr("Search a carrier…")}
       getKey={(r) => String(r.rate_provider_id)}
       getLabel={(r) => [r.name, r.carrier_code].filter(Boolean).join(" · ")}
       onSelect={(r) => {
@@ -118,7 +119,7 @@ function RateProviderControl({
       }}
       filter={filter}
       onCreate={onCreate ? (term) => onCreate(term, kinds) : undefined}
-      createLabel={(term) => `Add carrier “${term}”`}
+      createLabel={(term) => tv("Add the carrier “{{name}}”", { name: term })}
       id={id}
     />
   );
@@ -155,7 +156,7 @@ function CurrencyControl({
       aria-invalid={failed || aria["aria-invalid"] || undefined}
       title={failed ? String(currencies.error) : undefined}
     >
-      <option value="">{failed ? tr("Couldn't load currencies") : "—"}</option>
+      <option value="">{failed ? tr("Couldn't load currencies") : tr("Choose…")}</option>
       {failed && asString(value) && <option value={asString(value)}>{asString(value)}</option>}
       {(currencies.data || [])
         .filter((c) => c.is_active !== false)
@@ -209,13 +210,13 @@ function GeneratedControl({
           <span className="min-w-0 truncate text-sm text-foreground">
             {asString(value) || (
               <span className="text-muted-foreground">
-                Generated from the containers on this file
+                {tr("Generated from the containers on this file")}
               </span>
             )}
           </span>
         </div>
         <p className="micro text-muted-foreground">
-          Mirrors the boxes on this file. Change it under Edit containers.
+          {tr("Mirrors the boxes on this file. Change it under Edit Containers.")}
         </p>
       </div>
     );
@@ -231,7 +232,7 @@ function GeneratedControl({
           {...aria}
         />
         <p className="micro text-muted-foreground">
-          Editing this stops it updating from the containers on this file.
+          {tr("Editing this stops it updating from the containers on this file.")}
         </p>
       </div>
     );
@@ -241,7 +242,7 @@ function GeneratedControl({
       <span className="min-w-0 truncate text-sm text-foreground">
         {asString(value) || (
           <span className="text-muted-foreground">
-            Generated from the containers on this file
+            {tr("Generated from the containers on this file")}
           </span>
         )}
       </span>
@@ -251,7 +252,7 @@ function GeneratedControl({
         onClick={() => setUnlocked(true)}
         className="shrink-0 text-xs font-medium text-primary-ink underline"
       >
-        Edit
+        {tr("Edit")}
       </button>
     </div>
   );
@@ -367,10 +368,10 @@ function Control({
           aria-label={field.label}
           {...aria}
         >
-          <option value="">—</option>
+          <option value="">{tr("Choose…")}</option>
           {(field.options || []).map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label_en || o.label_fr}
+              {dictLabel(o)}
             </option>
           ))}
         </Select>

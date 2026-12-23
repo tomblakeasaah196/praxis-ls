@@ -290,9 +290,9 @@ const STATUS_WORDS = {
   DRAFT: { fr: "Brouillon", en: "Draft" },
   SUBMITTED_FOR_VALIDATION: { fr: "À valider", en: "To validate" },
   SUBMITTED_FOR_APPROVAL: { fr: "À approuver", en: "To approve" },
-  APPROVED_LOCKED: { fr: "Approuvée", en: "Approved" },
+  APPROVED_LOCKED: { fr: "Approuvé", en: "Approved" },
   UNLOCK_REQUESTED: { fr: "Réouverture demandée", en: "Unlock requested" },
-  REJECTED: { fr: "Rejetée", en: "Rejected" },
+  REJECTED: { fr: "Rejeté", en: "Rejected" },
 };
 const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
   || { fr: String(status || ""), en: String(status || "") };

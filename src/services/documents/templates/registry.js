@@ -1143,7 +1143,7 @@ const TEMPLATES = {
         // The legacy's COSTING REF row, kept: this voucher draws on that sheet,
         // and the reader who queries a figure needs to know which one.
         data.costing_ref
-          ? [{ fr: "Cotation", en: "Costing" }, data.costing_revision > 1 ? `${data.costing_ref} · rév. ${data.costing_revision}` : data.costing_ref]
+          ? [{ fr: "Chiffrage", en: "Costing" }, data.costing_revision > 1 ? `${data.costing_ref} · rév. ${data.costing_revision}` : data.costing_ref]
           : null,
         [{ fr: "Catégorie", en: "Category" }, data.category],
         [{ fr: "Centre de coût", en: "Cost centre" }, data.cost_center],
@@ -1489,7 +1489,7 @@ const TEMPLATES = {
    * through `standardHead`, and this rebuilds only the body.
    */
   COSTING: {
-    docType: "COSTING", title: { fr: "Cotation", en: "Costing" },
+    docType: "COSTING", title: { fr: "Chiffrage", en: "Costing" },
     module: "costing/costing",
     fields: ["shipment facts", "VAT amount per line", "débours sub-total", "remarks", "seals"],
     // The sheet's layout lives in its own module: a page engine (≤17 lines on
@@ -1513,7 +1513,7 @@ const TEMPLATES = {
       validator: "Jean Mballa",
       lines: [
         { label: "Ocean freight", label_i18n: { en: "Ocean freight", fr: "Fret maritime" }, item_code: "#E014", qty: 2, unit: 500000, tax: 19.25, is_disbursement: false, amount: 1000000 },
-        { label: "Demurrage", label_i18n: { en: "Demurrage", fr: "Surestaries" }, item_code: "#D077", container_type: "45'HC", qty: 1, unit: 100000, tax: null, is_disbursement: true, upstream_vat: 19250, amount: 100000 },
+        { label: "Demurrage", label_i18n: { en: "Demurrage", fr: "Surestaries" }, item_code: "#D077", container_type: "45'HC", container: { en: "45' HC", fr: "45' HC" }, qty: 1, unit: 100000, tax: null, is_disbursement: true, upstream_vat: 19250, amount: 100000 },
         { label: "Customs duties & taxes", label_i18n: { en: "Customs duties & taxes", fr: "Droits et taxes de douane" }, item_code: "#-1047", qty: 1, unit: 320000, tax: null, is_disbursement: true, upstream_vat: null, amount: 320000 },
       ],
       // Débours VAT is in the total now (12768): HT 1,420,000; VAT 211,750

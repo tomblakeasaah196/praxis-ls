@@ -285,7 +285,7 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
   commercial: [
     {
       label: "Margin Check",
-      prompt: "Which quotations are priced below our target margin?",
+      prompt: "Which open quotations have the lowest margin?",
     },
     {
       label: "Pricing Variance",

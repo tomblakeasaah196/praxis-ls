@@ -16,6 +16,8 @@ const LINE_SELECT =
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   // The rate of the line's own tax code: its VAT, and the total's, are worked out from it.
   "tc.rate_percent AS tax_rate_percent, " +
+  // The catalogue's names, for a reader in the other language.
+  "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM quotation_line ql LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id " +
@@ -125,6 +127,21 @@ async function quoteRequestHead(client, id) {
     [id],
   );
   return rows[0] || null;
+}
+
+/**
+ * The language the party writes in, EN or FR: the one the website was read in
+ * when they asked, else what their company row records. Null when nobody knows.
+ */
+async function partyLanguage(client, q) {
+  const { rows } = await client.query(
+    `SELECT upper(COALESCE(
+              (SELECT requester_language FROM quote_request WHERE quote_request_id = $1),
+              (SELECT preferred_language FROM lead WHERE lead_id = $2),
+              (SELECT preferred_language FROM client_master WHERE client_id = $3))) AS language`,
+    [q.quote_request_id || null, q.lead_id || null, q.client_id || null],
+  );
+  return (rows[0] && rows[0].language) || null;
 }
 
 /**
@@ -358,9 +375,14 @@ async function templateFor(client, serviceTypeId) {
   return rows[0] || null;
 }
 
+/** The company of a deal nobody named one for: `mainEntityId`, the one rule
+ *  the request, the costing and the file follow too. */
+const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
+
 module.exports = {
+  defaultEntityId,
   insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting, clientName, clientParty,
-  quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
+  quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,

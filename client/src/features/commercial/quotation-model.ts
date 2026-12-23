@@ -4,6 +4,8 @@
  * is for as the confirms name it. Kept out of the component files so each of
  * those exports components only.
  */
+import { boxName } from "@/lib/container-types";
+import { lineName } from "@/lib/dict-label";
 import { tr } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import type { Quotation, QuotationLine } from "@/lib/quotation-api";
@@ -18,6 +20,8 @@ export type QLine = {
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
+  /** The container it was priced for, in words: "40' HC". Shown, not saved. */
+  container?: string;
   client_heading?: string | null;
   client_heading_code?: string | null;
   client_heading_fr?: string | null;
@@ -53,13 +57,15 @@ export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): 
   const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
   return {
     dictionary_item_id: str(l.dictionary_item_id),
-    label: l.label ? String(l.label) : "",
+    // In the reader's language, as the costing sheet shows it.
+    label: lineName(l),
     qty: l.qty != null ? plainNumber(l.qty) : "1",
     unit_price: l.unit_price != null ? plainNumber(l.unit_price) : "0",
     unit_cost: l.unit_cost != null && l.unit_cost !== "" ? plainNumber(l.unit_cost) : "",
     is_disbursement: l.is_disbursement === true,
     tax_code_id: str(l.tax_code_id),
     container_type_ref_id: str(l.container_type_ref_id),
+    container: boxName(l),
     client_heading: str(l.client_heading),
     client_heading_code: str(l.client_heading_code),
     client_heading_fr: str(l.client_heading_fr),

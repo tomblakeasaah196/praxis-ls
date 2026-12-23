@@ -74,6 +74,9 @@ function insert(client, data) {
     package_count: data.package_count ?? null,
     volume_cbm: data.volume_cbm ?? null,
     containers: JSON.stringify(Array.isArray(data.containers) ? data.containers : []),
+    // 15745: the packages as the client typed them. Never in WRITABLE: it is
+    // what they said; the desk's own figures are the two columns above.
+    package_sizes: JSON.stringify(Array.isArray(data.package_sizes) ? data.package_sizes : []),
     project_cargo_flag: data.project_cargo_flag || false,
     cargo_description: blankToNull(data.cargo_description),
     additional_notes: blankToNull(data.additional_notes),

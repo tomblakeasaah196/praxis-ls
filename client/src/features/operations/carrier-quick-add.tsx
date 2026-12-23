@@ -18,7 +18,7 @@
  * instead of becoming two rows.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -33,14 +33,14 @@ import {
 } from "@/lib/masterdata-api";
 
 const KIND_LABEL: Record<RateProviderKind, string> = {
-  SHIPPING_LINE: "Shipping line",
+  SHIPPING_LINE: "Shipping Line",
   AIRLINE: "Airline",
-  TRUCKING: "Haulier (road)",
+  TRUCKING: "Haulier (Road)",
   RAIL: "Rail",
   BARGE: "Barge",
   COURIER: "Courier",
-  PORT_AUTHORITY: "Port authority",
-  CUSTOMS_AUTHORITY: "Customs authority",
+  PORT_AUTHORITY: "Port Authority",
+  CUSTOMS_AUTHORITY: "Customs Authority",
   OTHER: "Other",
 };
 
@@ -119,8 +119,8 @@ export function CarrierQuickAdd({
     <Modal
       open
       onClose={onClose}
-      title="Add Carrier"
-      description="Added to the carrier registry. Available on every file and every rate card afterwards."
+      title={tr("Add Carrier")}
+      description={tr("Added to the carrier registry. Available on every file and every rate card afterwards.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -128,7 +128,7 @@ export function CarrierQuickAdd({
             label={tr("Name")}
             required
             className="sm:col-span-2"
-            hint={code ? `Stored as ${code}` : undefined}
+            hint={code ? tv("Saved under the code {{code}}", { code }) : undefined}
           >
             <Input
               value={name}
@@ -145,7 +145,7 @@ export function CarrierQuickAdd({
               >
                 {allowed.map((k) => (
                   <option key={k} value={k}>
-                    {KIND_LABEL[k] || k}
+                    {tr(KIND_LABEL[k] || k)}
                   </option>
                 ))}
               </Select>
@@ -156,7 +156,7 @@ export function CarrierQuickAdd({
               value={country}
               onChange={(e) => setCountry(e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{tr("Choose…")}</option>
               {countries.COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.name}
@@ -166,7 +166,7 @@ export function CarrierQuickAdd({
           </Field>
           <Field
             label="SCAC / IATA"
-            hint="The carrier's trade code, if it has one: shown beside the name in pickers."
+            hint={tr("The carrier's trade code, if it has one: shown beside the name in pickers.")}
           >
             <Input
               value={carrierCode}
@@ -180,7 +180,7 @@ export function CarrierQuickAdd({
           busy={busy}
           disabled={!canSubmit}
           onCancel={onClose}
-          saveLabel="Add carrier"
+          saveLabel={tr("Add Carrier")}
         />
       </form>
     </Modal>

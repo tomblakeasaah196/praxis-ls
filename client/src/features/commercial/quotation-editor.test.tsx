@@ -58,7 +58,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import { QuotationEditorPage } from "./quotation-editor";
 import { QuotationsPage } from "./quotations";
 import { ProposalLinkPage } from "@/features/sales/old-links";
-import { money } from "@/lib/format";
+import { amount } from "@/lib/format";
 import { LeadRecordView } from "@/features/sales/lead-360";
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
@@ -140,7 +140,7 @@ beforeEach(() => {
 
 /* ═══════════════════════════════ the worksheet ══════════════════════════ */
 
-const marginCell = () => screen.getByRole("row", { name: /Transport total/ });
+const marginCell = () => screen.getByRole("row", { name: /Transport Total/ });
 
 describe("the worksheet: cost, price and margin as you type", () => {
   it("shows each line's margin and the family's, and the margin moves the moment a price is typed", async () => {
@@ -189,9 +189,9 @@ describe("the worksheet: cost, price and margin as you type", () => {
     );
     await screen.findAllByRole("option", { name: "VAT 0% (Exports)" });
     const row = (name: string) => screen.getByLabelText(`VAT on ${name}`).closest("tr")!;
-    expect(within(row("Road haulage")).getByText(money(192_500, "XAF"))).toBeInTheDocument();
-    expect(within(row("Handling")).getByText(money(0, "XAF"))).toBeInTheDocument();
-    expect(within(row("Port dues")).getByText(money(0, "XAF"))).toBeInTheDocument();
+    expect(within(row("Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
+    expect(within(row("Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();
+    expect(within(row("Port dues")).getByText(amount(0, "XAF"))).toBeInTheDocument();
   });
 
   it("the Margin tab shows the margin by family", async () => {

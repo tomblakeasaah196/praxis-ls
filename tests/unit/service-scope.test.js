@@ -142,8 +142,8 @@ describe("Incoterm defaults — ICC 2020, the same table in JS and SQL", () => {
   });
 
   test("labels: a term names itself; Not sure reads To be determined", () => {
-    expect(incoterms.label("fob")).toBe("FOB — Free On Board");
-    expect(incoterms.label("FOB", "fr")).toBe("FOB — Franco à bord");
+    expect(incoterms.label("fob")).toBe("FOB (Free On Board)");
+    expect(incoterms.label("FOB", "fr")).toBe("FOB (Franco à bord)");
     expect(incoterms.label("TBD")).toBe("To be determined");
     expect(incoterms.label("TBD", "fr")).toBe("À déterminer");
     expect(incoterms.label("N/A")).toBe("Not applicable");

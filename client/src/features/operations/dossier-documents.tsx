@@ -20,7 +20,8 @@
  * than after; the server sniffs the actual bytes, which is the check that counts.
  */
 import * as React from "react";
-import { tr, trc } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -110,9 +111,9 @@ export function DossierDocuments({
   const fileError = !file
     ? null
     : file.size > MAX_BYTES
-      ? `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB.`
+      ? tv("That file is {{size}} MB. The limit is 5 MB.", { size: (file.size / 1024 / 1024).toFixed(1) })
       : file.type && !ACCEPTED_TYPES.includes(file.type)
-        ? "Only PDF, PNG and JPG can be attached to a file."
+        ? tr("Only PDF, PNG and JPG can be attached to a file.")
         : null;
 
   async function addType() {
@@ -130,7 +131,7 @@ export function DossierDocuments({
       await types.reload();
       setTypeId(row.ref_id);
       setNewType(null);
-      toast.success("Document type added. It is available on every file now");
+      toast.success(tr("Document type added. It is available on every file now"));
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -148,14 +149,14 @@ export function DossierDocuments({
       if (!ok || !doc) {
         // The item card names the failure; keep the form open rather than
         // reporting an attachment that never landed.
-        setError("That document did not upload. Try again.");
+        setError(tr("That document did not upload. Try again."));
         return;
       }
       const t = active.find((x) => x.ref_id === typeId);
       onAttached({
         doc_id: doc.doc_id,
         name: file.name,
-        type: t ? t.name_en || t.name_fr : "Untyped",
+        type: t ? readerName(t.name_en, t.name_fr) : tr("No type"),
       });
       docUpload.reset();
       setTypeId("");
@@ -173,7 +174,7 @@ export function DossierDocuments({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label={tr("Document Type")}
-          hint="Not listed? Add it. It stays available on every file."
+          hint={tr("Not listed? Add it. It stays available on every file.")}
         >
           <div className="flex gap-2">
             <Select
@@ -181,10 +182,10 @@ export function DossierDocuments({
               onChange={(e) => setTypeId(e.target.value)}
               aria-label={tr("Document type")}
             >
-              <option value="">—</option>
+              <option value="">{tr("Choose…")}</option>
               {active.map((t) => (
                 <option key={t.ref_id} value={t.ref_id}>
-                  {t.name_en || t.name_fr}
+                  {readerName(t.name_en, t.name_fr)}
                 </option>
               ))}
             </Select>
@@ -195,7 +196,7 @@ export function DossierDocuments({
                 variant="outline"
                 onClick={() => setNewType({ code: "", name: "" })}
               >
-                + New
+                + {tr("New")}
               </Button>
             )}
           </div>
@@ -207,7 +208,7 @@ export function DossierDocuments({
           }
           accept={ACCEPT}
           label={trc("File", "upload")}
-          hint="PDF, PNG or JPG: up to 5 MB."
+          hint={tr("PDF, PNG or JPG: up to 5 MB.")}
           error={fileError}
         />
       </div>
@@ -216,8 +217,8 @@ export function DossierDocuments({
         <div className="rounded-lg border bg-card p-3">
           <div className="grid gap-2 sm:grid-cols-2">
             <Input
-              placeholder="CODE (e.g. APEC)"
-              aria-label="New document type code"
+              placeholder={tr("CODE (e.g. APEC)")}
+              aria-label={tr("New document type code")}
               value={newType.code}
               onChange={(e) =>
                 setNewType((s) => ({
@@ -227,8 +228,8 @@ export function DossierDocuments({
               }
             />
             <Input
-              placeholder="Name (e.g. Attestation de Prise en Charge)"
-              aria-label="New document type name"
+              placeholder={tr("Name (e.g. Attestation de Prise en Charge)")}
+              aria-label={tr("New document type name")}
               value={newType.name}
               onChange={(e) =>
                 setNewType((s) => ({ ...s!, name: e.target.value }))
@@ -242,10 +243,10 @@ export function DossierDocuments({
               variant="ghost"
               onClick={() => setNewType(null)}
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="button" size="sm" loading={busy} onClick={addType}>
-              Add type
+              {tr("Add Type")}
             </Button>
           </div>
         </div>
@@ -259,7 +260,7 @@ export function DossierDocuments({
           disabled={!file || !!fileError || busy}
           onClick={upload}
         >
-          Attach
+          {tr("Attach")}
         </Button>
       </div>
       </>

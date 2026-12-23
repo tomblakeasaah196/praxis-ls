@@ -22,18 +22,20 @@
  * )}
  */
 import { Button } from "@/components/ui/button";
+import { currentLocale, tr, tv } from "@/lib/i18n";
 
 /** "just now" / "14:02" / "Tuesday 14:02" — as much precision as is useful. */
 function whenLabel(ts: number): string {
   const age = Date.now() - ts;
-  if (age < 90_000) return "moments ago";
+  if (age < 90_000) return tr("moments ago");
   const d = new Date(ts);
-  const time = d.toLocaleTimeString(undefined, {
+  const time = d.toLocaleTimeString(currentLocale(), {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
-  if (age < 12 * 60 * 60 * 1000) return `at ${time}`;
-  return `${d.toLocaleDateString("en-GB", { weekday: "long" })} at ${time}`;
+  if (age < 12 * 60 * 60 * 1000) return tv("at {{time}}", { time });
+  return tv("{{day}} at {{time}}", { day: d.toLocaleDateString(currentLocale(), { weekday: "long" }), time });
 }
 
 export function DraftBanner({
@@ -55,18 +57,19 @@ export function DraftBanner({
       role="status"
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-brand-blue/40 bg-brand-blue/10 p-3 text-sm"
     >
-      <p className="min-w-0 flex-1 text-foreground">
-        You have unsaved {what ? `${what.toLowerCase()} ` : ""}changes from{" "}
-        {whenLabel(savedAt)}.
+      <p className="min-w-0 grow basis-56 text-foreground">
+        {what
+          ? tv("You have unsaved {{what}} changes from {{when}}.", { what: what.toLowerCase(), when: whenLabel(savedAt) })
+          : tv("You have unsaved changes from {{when}}.", { when: whenLabel(savedAt) })}
       </p>
       <div className="flex gap-2">
         {/* `type="button"` is load-bearing, not boilerplate. This banner renders
             INSIDE the <form> it rescues. `Button` defaults to type="button" since
             F-02; it is written out anyway, because without it a browser treats both as submit buttons and "Restore
-            them" would restore the values and immediately submit the form with
+            Them" would restore the values and immediately submit the form with
             the pre-restore ones. */}
         <Button type="button" size="sm" icon={null} onClick={onRestore}>
-          Restore them
+          {tr("Restore Them")}
         </Button>
         <Button
           type="button"
@@ -75,7 +78,7 @@ export function DraftBanner({
           icon={null}
           onClick={onDiscard}
         >
-          Start fresh
+          {tr("Start Fresh")}
         </Button>
       </div>
     </div>

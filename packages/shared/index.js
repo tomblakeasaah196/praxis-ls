@@ -35,6 +35,7 @@ const workSchedule = require("./rules/work-schedule");
 const quickPin = require("./rules/quick-pin");
 const dictionarySibling = require("./rules/dictionary-sibling");
 const previewLinks = require("./rules/preview-links");
+const packageSizes = require("./rules/packages");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
 const pwaDesign = require("./pwa-design");
@@ -152,6 +153,7 @@ exports.quickPin = quickPin;
 // the guard from the same table (meeting 6, F2).
 exports.dictionarySibling = dictionarySibling;
 exports.previewLinks = previewLinks;
+exports.packageSizes = packageSizes;
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).
 // Shared because the Story tab blocks the save with the same answer the API

@@ -1260,6 +1260,9 @@ export declare namespace previewLinks {
   const FIELD_LINK: string;
 }
 
+/** What a cargo is packed as, and what it adds up to. See rules/packages.js. */
+export declare const packageSizes: typeof import("./rules/packages");
+
 export declare namespace dictionarySibling {
   const MODE_BY_DIRECTION: Readonly<Record<string, SiblingMode>>;
   const MODE_ORDER: readonly SiblingMode[];

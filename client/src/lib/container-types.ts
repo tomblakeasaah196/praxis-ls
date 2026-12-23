@@ -9,6 +9,8 @@
  * grouping "OTHER" differently, so it lives here once.
  */
 import type { DictRef } from "@/lib/masterdata-api";
+import { readerName } from "@/lib/dict-label";
+import { tr } from "@/lib/i18n";
 
 /** Group by family, preserving the server's sort order within each group.
  *  A type with no `family` lands in OTHER rather than vanishing — a tenant
@@ -23,9 +25,31 @@ export function groupTypes(types: DictRef[]): [string, DictRef[]][] {
   return [...out.entries()];
 }
 
-/** The name to show. English, French, then the code — the code is never blank,
- *  so a row always renders as something a person can point at. */
-export const typeLabel = (t: DictRef) => t.name_en || t.name_fr || t.code;
+/** A family's heading, in words: "Reefer", "Open Top", never OPENTOP. A family a
+ *  company added itself reads as it was typed. */
+const FAMILY: Record<string, string> = {
+  DRY: "Dry",
+  REEFER: "Reefer",
+  OPENTOP: "Open Top",
+  FLATRACK: "Flat Rack",
+  VENTILATED: "Ventilated",
+  ISOTANK: "ISO Tank",
+  BULK: "Bulk Cargo",
+  OTHER: "Other",
+};
+export const familyName = (family: string): string => tr(FAMILY[family] || family);
+
+/** The name to show, in the reader's language, then the code. The code is never
+ *  blank, so a row always renders as something a person can point at. */
+export const typeLabel = (t: DictRef) => readerName(t.name_en, t.name_fr, t.code);
+
+/** The same name for a container joined onto a line, a request or a file:
+ *  "40' HC", never FT40HC. Blank when the line has no container. */
+export const boxName = (l: {
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
+  container_type_code?: string | null;
+}) => readerName(l.container_type_en, l.container_type_fr, l.container_type_code);
 
 /** TEU for one type, 0 when the registry row never got one. Callers total on
  *  this, which is exactly why the API refuses to create a type without it. */

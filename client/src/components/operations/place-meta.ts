@@ -56,7 +56,7 @@ export const VERIFICATION_COPY: Record<
   },
   unknown: {
     label: "No Place Record",
-    hint: "This is text only — it is not linked to a place, so it cannot be mapped. Pick a place to fix that.",
+    hint: "This is text only. It is not linked to a place, so it cannot be mapped. Pick a place to fix that.",
   },
 };
 
@@ -68,7 +68,7 @@ export const VERIFICATION_COPY: Record<
  * the same code for the same place.
  *
  * An airport added before the library (15740) has its IATA code only at the head
- * of `formatted` ("NBO · Nairobi Jomo Kenyatta airport, Nairobi").
+ * of `formatted` ("NBO · Nairobi Jomo Kenyatta Airport").
  */
 export function codeOf(
   place: Pick<GeoPlace, "unlocode" | "formatted" | "iata" | "kind">,

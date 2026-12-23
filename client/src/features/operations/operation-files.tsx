@@ -19,7 +19,7 @@
  * the tenant actually configured.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,18 +40,19 @@ import * as api from "@/lib/operations-api";
 import { DossierForm } from "./dossier-form";
 import { DossierWizard } from "./dossier-wizard";
 import { OperationFile360Modal } from "./file-360";
-import { routeLabel, serviceLabel, tone } from "./shared";
+import { fileStatus, routeLabel, serviceLabel, tone } from "./shared";
+import { readerName } from "@/lib/dict-label";
 import { MilestoneCell } from "./components";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 
 const PAGE_SIZE = 25;
 /** Status chips, in lifecycle order. `null` is "all". */
-const STATUS_CHIPS: { key: string; label: string; status?: string }[] = [
-  { key: "ALL", label: "All" },
-  { key: "OPEN", label: "Open", status: "OPEN" },
-  { key: "IN_PROGRESS", label: "In progress", status: "IN_PROGRESS" },
-  { key: "COMPLETED", label: "Completed", status: "COMPLETED" },
+const STATUS_CHIPS: { key: string; status?: string }[] = [
+  { key: "ALL" },
+  { key: "OPEN", status: "OPEN" },
+  { key: "IN_PROGRESS", status: "IN_PROGRESS" },
+  { key: "COMPLETED", status: "COMPLETED" },
 ];
 
 export function OperationsFilesPage() {
@@ -115,7 +116,7 @@ export function OperationsFilesPage() {
 
   // What the back tooltip and the hold-menu call this step. The route can only
   // ever say "Files"; this screen is the one thing that knows the reference.
-  useTrailTitle(view ? `Operations file ${view.ref}` : null);
+  useTrailTitle(view ? tv("Operations File {{ref}}", { ref: view.ref }) : null);
 
   /**
    * Chip counts, honestly.
@@ -155,7 +156,7 @@ export function OperationsFilesPage() {
     COMPLETED: countDone.total,
   };
 
-  const clientOf = (r: api.Dossier) => r.client_name || "—";
+  const clientOf = (r: api.Dossier) => r.client_name || "";
 
   // try/finally with no catch swallowed every failure here — see
   // doc/PERMISSION_SWEEP_BACKLOG.md §C and lib/use-action.ts.
@@ -182,7 +183,7 @@ export function OperationsFilesPage() {
   const columns: Column<api.Dossier>[] = [
     {
       key: "ref",
-      label: "Reference",
+      label: tr("Reference"),
       className: "whitespace-nowrap",
       render: (r) => (
         <span className="num font-medium text-foreground">{r.ref}</span>
@@ -190,24 +191,22 @@ export function OperationsFilesPage() {
     },
     {
       key: "client",
-      label: "Client",
+      label: tr("Client"),
       className: "whitespace-nowrap",
       render: (r) => clientOf(r),
     },
     {
       key: "service",
-      label: "Service",
+      label: tr("Service"),
       className: "whitespace-nowrap",
       render: (r) =>
         r.service_key || r.service_name_en ? (
           <Pill tone="mute">{serviceLabel(r)}</Pill>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+        ) : null,
     },
     {
       key: "route",
-      label: "Route",
+      label: tr("Route"),
       className: "whitespace-nowrap",
       render: (r) => (
         <span className="text-muted-foreground">{routeLabel(r)}</span>
@@ -215,19 +214,19 @@ export function OperationsFilesPage() {
     },
     {
       key: "milestone",
-      label: "Milestone",
+      label: tr("Milestone"),
       render: (r) => <MilestoneCell row={r} />,
     },
     {
       key: "costing",
-      label: "Costing · XAF",
+      label: tr("Costing · XAF"),
       className: "num whitespace-nowrap text-right",
       render: (r) => money0(r.costing_total),
     },
     {
       key: "status",
-      label: "Status",
-      render: (r) => <Pill tone={tone(r.status)}>{r.status}</Pill>,
+      label: tr("Status"),
+      render: (r) => <Pill tone={tone(r.status)}>{fileStatus(r.status)}</Pill>,
     },
     {
       key: "_a",
@@ -240,7 +239,7 @@ export function OperationsFilesPage() {
         >
           {can("edit") && (
             <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
-              Edit
+              {tr("Edit")}
             </Button>
           )}
           {(r.status === "OPEN" || r.status === "IN_PROGRESS") &&
@@ -251,7 +250,7 @@ export function OperationsFilesPage() {
               loading={busyId === r.dossier_id}
               onClick={() => advance(r)}
             >
-              {r.status === "OPEN" ? "Start" : "Complete"}
+              {r.status === "OPEN" ? trc("Start", "file") : tr("Complete")}
             </Button>
           )}
         </div>
@@ -264,9 +263,9 @@ export function OperationsFilesPage() {
   return (
     <ListPage<api.Dossier>
       eyebrow={<HubCrumb area="Operations" to="/operations" />}
-      title="Operations files"
-      description="The operations file is the centre of gravity: route, milestones, costing, money and documents in one 360° view."
-      action={can("create") && <Button onClick={() => setEditing("new")}>New file</Button>}
+      title={tr("Operations Files")}
+      description={tr("The operations file is the centre of gravity: route, milestones, costing, money and documents in one 360° view.")}
+      action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New File")}</Button>}
       tabs={<HubTabs />}
       toolbar={
         <>
@@ -279,7 +278,7 @@ export function OperationsFilesPage() {
                 aria-pressed={status === c.key}
                 className={`chip ${status === c.key ? "on" : ""}`}
               >
-                {c.label} <span className="ct num">{counts[c.key] ?? 0}</span>
+                {c.status ? fileStatus(c.status) : tr("All")} <span className="ct num">{counts[c.key] ?? 0}</span>
               </button>
             ))}
           </div>
@@ -290,18 +289,18 @@ export function OperationsFilesPage() {
               aria-label={tr("Service Type")}
               className="w-full max-w-[14rem]"
             >
-              <option value="">All service types</option>
+              <option value="">{tr("All Service Types")}</option>
               {(serviceTypes || []).map((s) => (
                 <option key={s.service_type_id} value={s.service_type_id}>
-                  {s.name_en || s.name_fr}
+                  {readerName(s.name_en, s.name_fr)}
                 </option>
               ))}
             </Select>
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              aria-label="Search operations files"
-              placeholder="Search by ref, client, transport doc, vessel…"
+              aria-label={tr("Search operations files")}
+              placeholder={tr("Search by ref, client, transport doc, vessel…")}
               className="w-full max-w-xs"
             />
           </div>
@@ -315,14 +314,14 @@ export function OperationsFilesPage() {
       onRowClick={openFile}
       highlightRowKey={focusId}
       empty={{
-        title: "No operations files yet",
-        hint: "Open a file to start moving a shipment: route, milestones, costing and invoicing all hang off it.",
-        action: can("create") ? <Button onClick={() => setEditing("new")}>New file</Button> : undefined,
+        title: tr("No operations files yet"),
+        hint: tr("Open a file to start moving a shipment: route, milestones, costing and invoicing all hang off it."),
+        action: can("create") ? <Button onClick={() => setEditing("new")}>{tr("New File")}</Button> : undefined,
       }}
       filtered={filtered}
       emptyFiltered={{
-        title: "No operations files match",
-        hint: "The search covers reference, client, transport document (BL, MAWB, waybill or CIM) and vessel across every file, not just this page.",
+        title: tr("No operations files match"),
+        hint: tr("The search covers reference, client, transport document (BL, MAWB, waybill or CIM) and vessel across every file, not just this page."),
         action: (
           <Button
             variant="outline"
@@ -333,7 +332,7 @@ export function OperationsFilesPage() {
               setServiceTypeId("");
             }}
           >
-            Clear filters
+            {tr("Clear Filters")}
           </Button>
         ),
       }}

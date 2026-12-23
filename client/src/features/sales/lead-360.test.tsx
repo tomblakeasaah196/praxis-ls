@@ -65,6 +65,7 @@ import { OpportunityLinkPage, RequestLinkPage } from "./old-links";
 import { leadDoneUrl } from "@/features/workspace/lead-step";
 import { seedBody } from "./new-quotation";
 import type { LeadDossier, LeadRecord } from "@/lib/lead-api";
+import type { CostingRequest } from "@/lib/costing-request-api";
 
 const LEAD: LeadRecord = {
   lead_id: "l1",
@@ -171,6 +172,57 @@ describe("Capture Lead checks for the company as you type", () => {
     expect(save().disabled).toBe(false);
     // More Details stays shut until asked for.
     expect(screen.queryByLabelText("RCCM")).toBeNull();
+  });
+});
+
+/* ═══════════════════ the request and its costing ════════════════════════ */
+
+describe("a request leads to the quotation Operations priced", () => {
+  const ASK = { costing_request_id: "cr1", quote_request_id: "q1", status: "PRICED", costing_id: "k1", created_at: "2026-12-11T09:00:00Z", due_at: "2026-12-12T16:00:00Z" } as CostingRequest;
+  const mount = (over: Partial<React.ComponentProps<typeof RequestSheet>> = {}) => {
+    routes.current = { "/quote-requests/q1": REQUEST };
+    const onCreateQuotation = vi.fn();
+    const onRequestCosting = vi.fn();
+    renderScreen(
+      <RequestSheet
+        requestId="q1"
+        leadId="l1"
+        quotations={[]}
+        onClose={() => {}}
+        onChanged={() => {}}
+        onCreateQuotation={onCreateQuotation}
+        onRequestCosting={onRequestCosting}
+        {...over}
+      />,
+    );
+    return { onCreateQuotation, onRequestCosting };
+  };
+
+  it("costing ready: Create Quotation, from that costing, and no blank one beside it", async () => {
+    const { onCreateQuotation } = mount({ asks: [ASK] });
+    fireEvent.click(await screen.findByRole("button", { name: "Create Quotation" }));
+    expect(onCreateQuotation).toHaveBeenCalledWith("k1");
+    expect(screen.queryByRole("button", { name: "New Quotation" })).toBeNull();
+    expect(screen.getByText("Priced")).toBeTruthy();
+  });
+
+  it("nothing asked yet: Request Costing, for this request", async () => {
+    const { onRequestCosting } = mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Request Costing" }));
+    expect(onRequestCosting).toHaveBeenCalledWith("q1");
+  });
+
+  it("being priced: says so and when it is due, and asks for nothing twice", async () => {
+    mount({ asks: [{ ...ASK, status: "IN_PROGRESS" }] });
+    expect(await screen.findByText("Being Priced")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Create Quotation|Request Costing/ })).toBeNull();
+  });
+
+  it("quoted: the quotation is one click away, by its number and where it stands", async () => {
+    mount({ asks: [ASK], quotations: [{ quotation_id: "qt1", doc_number: "QTE-2026-0007", status: "SENT", total_ttc: 1, quote_request_id: "q1" }] });
+    const link = await screen.findByRole("link", { name: "QTE-2026-0007 (Sent)" });
+    expect(link.getAttribute("href")).toBe("/sales/quotations/qt1");
+    expect(screen.queryByRole("button", { name: "Create Quotation" })).toBeNull();
   });
 });
 

@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1026)
+## All codes (1027)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -379,6 +379,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `HELP_VIDEO_NO_FILE` | 404, 409 | 2× | — |
 | `HELP_VIDEO_STALE` | 409 | 1× | — |
 | `HINTERLAND_DIRECTION_REQUIRED` | 422 | 1× | — |
+| `HOLDER_IS_THE_COMPANY` | 422 | 1× | — |
 | `HOST_TAKEN` | 409 | 1× | — |
 | `HUMAN_CHECK_FAILED` | 422 | 1× | — |
 | `HUMAN_CHECK_REQUIRED` | — | 1× | — |

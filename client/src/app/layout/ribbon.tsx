@@ -31,7 +31,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
-import { navT } from "@/lib/i18n";
+import i18n, { navT, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
 import {
@@ -206,7 +206,7 @@ function NavRow({
       )}
       <nav
         className="flex min-w-0 items-center gap-0.5"
-        aria-label={`${name} ${asAreas ? "areas" : "sections"}`}
+        aria-label={asAreas ? tv("{{name}} areas", { name }) : tv("{{name}} sections", { name })}
       >
         {items.map((it, i) => (
           <NavLink
@@ -229,7 +229,7 @@ function NavRow({
             <button
               type="button"
               className={cn("ribbon-item", !hidden && "hidden")}
-              aria-label={`All ${name} destinations`}
+              aria-label={tv("All {{name}} destinations", { name })}
             >
               <MoreIcon />
             </button>
@@ -274,25 +274,26 @@ function AreaSwitcher({
   family: RibbonFamily;
   current: Area;
 }) {
+  const { t } = useTranslation();
   return (
     <DropdownMenu
       align="start"
       trigger={
         <button type="button" className="ribbon-area">
-          <span className="truncate">{current.label}</span>
+          <span className="truncate">{navT(t, current.label)}</span>
           <ChevronIcon />
         </button>
       }
     >
       <DropdownLabel>
-        <span className="micro">{family.label}</span>
+        <span className="micro">{navT(t, family.label)}</span>
       </DropdownLabel>
       {family.areas.map(({ area }) => {
         const Icon = iconForArea(area.label);
         return (
           <DropdownItem key={area.key} to={areaRoute(area)}>
             <Icon />
-            <span className="truncate">{area.label}</span>
+            <span className="truncate">{navT(t, area.label)}</span>
           </DropdownItem>
         );
       })}
@@ -309,7 +310,8 @@ function AreaSwitcher({
 export function landingLabel(area: Pick<Area, "label" | "basePath" | "to" | "sections">): string {
   const landing = area.to ?? area.basePath;
   const section = area.sections.find((s) => sectionRoute(area as Area, s) === landing);
-  return section ? `All ${section.label}` : `${area.label} Overview`;
+  const name = navT((k, o) => String(i18n.t(k, o)), section ? section.label : area.label);
+  return section ? tv("All {{name}}", { name }) : tv("{{name}} Overview", { name });
 }
 
 /** Row B's right cluster. Right-aligned, and never empty while you are inside

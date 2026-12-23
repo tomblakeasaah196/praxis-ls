@@ -31,6 +31,7 @@ import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
+import { tr } from "@/lib/i18n";
 
 /** A sensible default for a new place: the kind the field is asking for. */
 export type ManualPlaceDefaults = {
@@ -124,8 +125,8 @@ export function ManualPlaceDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Add a Place"
-      description="For a terminal, warehouse or address that the catalogue and the worldwide search both miss."
+      title={tr("Add a Place")}
+      description={tr("For a terminal, warehouse or address that the catalogue and the worldwide search both miss.")}
       footer={
         <>
           <Button
@@ -134,7 +135,7 @@ export function ManualPlaceDialog({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="button"
@@ -142,22 +143,20 @@ export function ManualPlaceDialog({
             disabled={!canSave}
             loading={busy}
           >
-            Add place
+            {tr("Add Place")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Callout tone="info" title="This becomes reference data">
-          Everyone on this tenant can pick it on future files, and it will not
-          be overwritten by an automatic lookup. Name it the way an operator
-          would search for it — including the town usually does it.
+        <Callout tone="info" title={tr("This becomes reference data")}>
+          {tr("Everyone in your company can pick it on future files, and no automatic search will overwrite it. Name it the way people would search for it: adding the town usually does it.")}
         </Callout>
 
         <Field
-          label="Name"
+          label={tr("Name")}
           required
-          hint="What people will type to find it, e.g. “Entrepôt Bonabéri, Douala”."
+          hint={tr("What people will type to find it, e.g. “Entrepôt Bonabéri, Douala”.")}
         >
           <Input
             value={name}
@@ -167,36 +166,36 @@ export function ManualPlaceDialog({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Kind">
+          <Field label={tr("Kind")}>
             <Select
               value={kind}
               onChange={(e) => setKind(e.target.value as api.PlaceKind)}
-              aria-label="Kind"
+              aria-label={tr("Kind")}
             >
               {api.PLACE_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {api.PLACE_KIND_LABEL[k]}
+                  {tr(api.PLACE_KIND_LABEL[k])}
                 </option>
               ))}
             </Select>
           </Field>
           <Field
-            label="Country"
-            hint="Two-letter code, e.g. CM."
+            label={tr("Country")}
+            hint={tr("Two-letter code, e.g. CM.")}
             error={countryOk ? undefined : "Use a two-letter ISO country code."}
           >
             <Input
               value={country}
               onChange={(e) => setCountry(e.target.value.toUpperCase())}
               maxLength={2}
-              placeholder="CM"
+              placeholder={tr("CM")}
             />
           </Field>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label="Latitude"
+            label={tr("Latitude")}
             required
             hint={COORD_HINT}
             error={
@@ -213,7 +212,7 @@ export function ManualPlaceDialog({
             />
           </Field>
           <Field
-            label="Longitude"
+            label={tr("Longitude")}
             required
             error={
               lng.trim() === "" || lngOk
@@ -231,8 +230,8 @@ export function ManualPlaceDialog({
         </div>
 
         <Field
-          label="Address or Description"
-          hint="Optional. Gate number, landmark, whatever the driver needs."
+          label={tr("Address or Description")}
+          hint={tr("Optional. Gate number, landmark, whatever the driver needs.")}
         >
           <Input
             value={formatted}
@@ -244,13 +243,10 @@ export function ManualPlaceDialog({
         <Checkbox
           checked={isReference}
           onCheckedChange={(c: boolean) => setIsReference(c === true)}
-          label="This is a nearby reference point, not the exact spot"
+          label={tr("This is a nearby reference point, not the exact spot")}
         />
         <p className="micro text-muted-foreground">
-          Tick this when the coordinate is a junction or landmark you agreed to
-          use because the real address cannot be pinned. The file still carries
-          your delivery instructions; the map just stops claiming a precision
-          nobody promised.
+          {tr("Tick this when the coordinate is a junction or landmark you agreed to use because the real address cannot be pinned. The file still carries your delivery instructions; the map just stops claiming a precision nobody promised.")}
         </p>
 
         {error && <ErrorState message={error} />}

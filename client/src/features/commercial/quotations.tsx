@@ -95,17 +95,17 @@ function QuotationsList() {
         </span>
       ),
     },
-    { key: "client_name", label: tr("Company"), render: (r) => r.client_name || r.lead_name || "—" },
-    { key: "quote_request_ref", label: tr("Request"), render: (r) => r.quote_request_ref || r.quote_request_title || "—" },
+    { key: "client_name", label: tr("Company"), render: (r) => r.client_name || r.lead_name || "" },
+    { key: "quote_request_ref", label: tr("Request"), render: (r) => r.quote_request_ref || r.quote_request_title || "" },
     {
       key: "total_ttc",
       label: tr("Total"),
       className: "num text-right",
-      render: (r) => (moneyVisible && r.total_ttc !== null && r.total_ttc !== undefined ? money(r.total_ttc, r.currency) : "—"),
+      render: (r) => (moneyVisible && r.total_ttc !== null && r.total_ttc !== undefined ? money(r.total_ttc, r.currency) : ""),
     },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
-    { key: "viewed_at", label: tr("Viewed"), render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "—") },
-    { key: "valid_until", label: tr("Valid Until"), render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "—") },
+    { key: "viewed_at", label: tr("Viewed"), render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "") },
+    { key: "valid_until", label: tr("Valid Until"), render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
   ];
 
   const filtered = Boolean(status || term);

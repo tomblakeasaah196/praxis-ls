@@ -419,6 +419,10 @@ type FieldSpec = {
     /** The column on the edited row that already carries the linked name. */
     nameKey: string;
   };
+  /** For an amount: the currency it is in, printed beside the box. */
+  unit?: (values: Record<string, unknown>) => string | null | undefined;
+  /** For `type: "entity"`: companies never offered. */
+  excludeIds?: string[];
 };
 
 /**
@@ -811,6 +815,7 @@ function ChildModal({
                   label={f.label}
                   value={(values[f.key] as string) || null}
                   onChange={(id) => set(f.key, id ?? "")}
+                  excludeIds={f.excludeIds}
                 />
               ) : f.type === "timezone" ? (
                 <TimezonePicker
@@ -869,12 +874,13 @@ function ChildModal({
                   onChange={(e) => set(f.key, e.target.value)}
                 />
               );
+            const unit = f.unit?.(values);
 
             return (
               <React.Fragment key={f.key}>
                 {groupHeading(heading)}
                 <Field
-                  label={f.label}
+                  label={unit ? `${f.label} (${unit})` : f.label}
                   about={f.about}
                   data-field={f.key}
                   className={`text-sm ${span}`}
@@ -1009,6 +1015,14 @@ const nameOpts = <T,>(
   label: (r: T) => string,
 ) => rows.map((r) => ({ value: id(r), label: label(r) }));
 
+type CompanyMoney = {
+  entityId: string;
+  /** What the company works in, and what a limit without a currency is in. */
+  currency: string;
+  /** What its shares are priced in: often, and not always, the same. */
+  capitalCurrency: string;
+};
+
 /**
  * People: shareholders, directors, officers, signatories, UBOs.
  *
@@ -1018,7 +1032,7 @@ const nameOpts = <T,>(
  * (`withPersonRules`); the grouping is so a person does not have to discover
  * that by being rejected.
  */
-const personFields = (): FieldSpec[] => [
+const personFields = ({ entityId, currency, capitalCurrency }: CompanyMoney): FieldSpec[] => [
   {
     key: "role",
     label: "Role",
@@ -1100,6 +1114,8 @@ const personFields = (): FieldSpec[] => [
     label: "Held by One of Our Entities",
     type: "entity",
     about: "For an intra-group holding. The cap table shows this as a code beside the holder. Only active entities are offered for a new holding.",
+    // A company does not hold its own shares (E2E-66); the server refuses it too.
+    excludeIds: [entityId],
   },
 
   {
@@ -1113,6 +1129,8 @@ const personFields = (): FieldSpec[] => [
     key: "share_nominal_value",
     label: "Nominal Value per Share",
     type: "number",
+    unit: () => capitalCurrency,
+    about: tr("In the currency of the company's share capital. To change it, press Edit on the company and set Capital Currency."),
   },
   { key: "ownership_percent", label: "Ownership %", type: "number" },
   {
@@ -1126,6 +1144,7 @@ const personFields = (): FieldSpec[] => [
     key: "signature_limit_amount",
     label: "Signature Limit",
     type: "number",
+    unit: (v) => String(v.signature_limit_currency || "") || currency,
     about: "The most this person may commit alone.",
     group: "Authority and Term",
   },
@@ -1133,6 +1152,7 @@ const personFields = (): FieldSpec[] => [
     key: "signature_limit_currency",
     label: "Limit Currency",
     type: "currency",
+    about: tr("Left empty, the limit is in the company's own currency."),
   },
   { key: "effective_from", label: "Held / Appointed From", type: "date" },
   {
@@ -1409,6 +1429,7 @@ const establishmentFields = (): FieldSpec[] => [
 function useChildFields(
   seg: api.EntityCollection,
   establishments: api.EntityEstablishment[],
+  { entityId, currency, capitalCurrency }: CompanyMoney,
 ) {
   const needs = (...segs: api.EntityCollection[]) => segs.includes(seg);
   const users = useList<Lookups["users"][number]>(
@@ -1427,7 +1448,7 @@ function useChildFields(
     };
     switch (seg) {
       case "people":
-        return personFields();
+        return personFields({ entityId, currency, capitalCurrency });
       case "contacts":
         return contactFields();
       case "addresses":
@@ -1448,6 +1469,9 @@ function useChildFields(
     establishments,
     users.rows,
     jurisdictions.rows,
+    entityId,
+    currency,
+    capitalCurrency,
   ]);
 }
 
@@ -1457,6 +1481,7 @@ function EntityChildModal({
   title,
   row,
   establishments,
+  company,
   onClose,
   onSubmit,
 }: {
@@ -1464,10 +1489,11 @@ function EntityChildModal({
   title: string;
   row?: Record<string, unknown> | null;
   establishments: api.EntityEstablishment[];
+  company: CompanyMoney;
   onClose: () => void;
   onSubmit: (values: Record<string, unknown>) => Promise<void>;
 }) {
-  const fields = useChildFields(seg, establishments);
+  const fields = useChildFields(seg, establishments, company);
   return (
     <ChildModal
       title={title}
@@ -3613,6 +3639,7 @@ export function EntityDossier({
           title={editing.title}
           row={editing.row}
           establishments={establishments}
+          company={{ entityId: e.entity_id, currency, capitalCurrency: e.share_capital_currency || currency }}
           onClose={() => setEditing(null)}
           onSubmit={(values) => {
             const pkBySeg: Record<api.EntityCollection, string> = {

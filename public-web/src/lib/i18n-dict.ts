@@ -436,7 +436,7 @@ export const en = {
       incotermPick: "Choose an Incoterm",
       cargo: "Cargo description",
       cargoHint:
-        "Weight, volume, container count, commodity, hazmat: anything the desk needs to price it.",
+        "What the goods are, how many containers and of which size, and anything dangerous about them.",
       /* ── WS2: the four-step wizard ─────────────────────────────────── */
       stepsLabel: "Quote steps",
       stepNeed: "What you need",
@@ -448,7 +448,7 @@ export const en = {
          service the tenant has marked as having no movement to describe, so
          "stepHint2" meant the cargo step on a four-step enquiry and the contact
          step on a three-step one. */
-      stepHint_need: "Two answers, so we know which desk this belongs to.",
+      stepHint_need: "So we know which desk this belongs to.",
       stepHint_route: "Where it starts and where it has to end up.",
       stepHint_details: "Everything here is optional. Each answer makes the price closer to final.",
       stepHint_contact: "Where to send the answer.",
@@ -1175,14 +1175,14 @@ export const fr = {
       incotermPick: "Choisir un incoterm",
       cargo: "Description de la cargaison",
       cargoHint:
-        "Poids, volume, nombre de conteneurs, marchandise, matières dangereuses : tout ce dont le bureau a besoin pour chiffrer.",
+        "La nature de la marchandise, le nombre et la taille des conteneurs, et tout ce qu’elle a de dangereux.",
       stepsLabel: "Étapes du devis",
       stepNeed: "Votre besoin",
       stepRoute: "Trajet",
       stepStorage: "Stockage",
       stepDetails: "Détails de la marchandise",
       stepContact: "Vos coordonnées",
-      stepHint_need: "Deux réponses, pour savoir à quel bureau cela revient.",
+      stepHint_need: "Pour savoir à quel bureau cela revient.",
       stepHint_route: "Où cela commence et où cela doit arriver.",
       stepHint_details: "Tout est facultatif ici. Chaque réponse rapproche le prix du prix final.",
       stepHint_contact: "Où envoyer la réponse.",

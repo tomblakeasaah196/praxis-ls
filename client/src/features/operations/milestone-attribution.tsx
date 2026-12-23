@@ -19,7 +19,8 @@
  * belongs on the party; this is the fleet-wide view.
  */
 import { Pill } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
@@ -68,8 +69,8 @@ const getAttribution = () =>
 /** Working hours read better as days once they pass a working week. */
 const asDuration = (hours: number) => {
   const h = Number(hours) || 0;
-  if (h < 10) return `${Math.round(h)}h`;
-  return `${(h / 9.5).toFixed(1)} days`;
+  if (h < 10) return tv("{{n}} h", { n: Math.round(h) });
+  return tv("{{n}} days", { n: num(Math.round((h / 9.5) * 10) / 10) });
 };
 
 export function MilestoneAttribution() {
@@ -87,8 +88,8 @@ export function MilestoneAttribution() {
   if (!tiers.length) {
     return (
       <EmptyState
-        title="No delays recorded yet"
-        hint="A stage that completes late is measured against its commitment and charged to whoever owns it. Nothing has run late so far."
+        title={tr("No delays recorded yet")}
+        hint={tr("A stage that completes late is measured against its commitment and charged to whoever owns it. Nothing has run late so far.")}
       />
     );
   }
@@ -98,19 +99,17 @@ export function MilestoneAttribution() {
   return (
     <div className="space-y-4">
       <p className="micro max-w-3xl">
-        Every completed stage that ran past its commitment is charged to the
-        tier that owns it: the one that actually slipped, not the one whose
-        dates moved as a result. Hours are working hours.
+        {tr("Every completed stage that ran past its commitment is charged to the tier that owns it: the one that actually slipped, not the one whose dates moved as a result. Hours are working hours.")}
       </p>
 
       <Table>
         <THead>
           <TR>
             <TH>{tr("Owner")}</TH>
-            <TH className="text-right">Late stages</TH>
-            <TH className="text-right">Total lost</TH>
-            <TH className="text-right">Average slip</TH>
-            <TH className="text-right">Of which excused</TH>
+            <TH className="text-right">{tr("Late Stages")}</TH>
+            <TH className="text-right">{tr("Total Lost")}</TH>
+            <TH className="text-right">{tr("Average Slip")}</TH>
+            <TH className="text-right">{tr("Of Which Excused")}</TH>
           </TR>
         </THead>
         <TBody>
@@ -125,12 +124,12 @@ export function MilestoneAttribution() {
                       answer, and it has to keep working for an owner a tenant
                       added after this screen was written (14400). */}
                   {t.is_internal ? (
-                    <Pill tone="mute">ours</Pill>
+                    <Pill tone="mute">{tr("Ours")}</Pill>
                   ) : (
-                    <Pill tone="blue">third party</Pill>
+                    <Pill tone="blue">{tr("Third Party")}</Pill>
                   )}
                   {t.owner_tier === worst.owner_tier && (
-                    <Pill tone="bad">most time lost</Pill>
+                    <Pill tone="bad">{tr("Most Time Lost")}</Pill>
                   )}
                 </div>
               </TD>
@@ -139,12 +138,10 @@ export function MilestoneAttribution() {
               <TD className="num text-right">{asDuration(t.avg_hours)}</TD>
               <TD className="num text-right">
                 {t.excused > 0 ? (
-                  <span title="Force majeure: recorded alongside the measured delay, never subtracted from it">
+                  <span title={tr("Force majeure: recorded alongside the measured delay, never subtracted from it")}>
                     {asDuration(t.excused_hours)} ({t.excused})
                   </span>
-                ) : (
-                  "—"
-                )}
+                ) : null}
               </TD>
             </TR>
           ))}
@@ -153,20 +150,19 @@ export function MilestoneAttribution() {
 
       <div>
         <h3 className="mb-2 text-sm font-medium text-foreground">
-          Where the time goes
+          {tr("Where the time goes")}
         </h3>
         <p className="micro mb-2">
-          The stages behind each tier&apos;s number, so a scorecard entry can be
-          explained rather than just asserted.
+          {tr("The stages behind each tier's number, so a scorecard entry can be explained rather than just asserted.")}
         </p>
         <Table>
           <THead>
             <TR>
               <TH>{tr("Stage")}</TH>
-              <TH>Service</TH>
+              <TH>{tr("Service")}</TH>
               <TH>{tr("Owner")}</TH>
-              <TH className="text-right">Times late</TH>
-              <TH className="text-right">Average</TH>
+              <TH className="text-right">{tr("Times Late")}</TH>
+              <TH className="text-right">{tr("Average")}</TH>
               <TH className="text-right">{tr("Total")}</TH>
             </TR>
           </THead>
@@ -174,7 +170,7 @@ export function MilestoneAttribution() {
             {stages.map((s) => (
               <TR key={s.code + s.owner_tier + (s.service_en || "")}>
                 <TD>{stageLabel(s.label, s.label_en) || s.code}</TD>
-                <TD className="micro">{s.service_en || s.service_fr || "—"}</TD>
+                <TD className="micro">{readerName(s.service_en, s.service_fr)}</TD>
                 <TD className="micro">
                   {s.owner_name || owners.label(s.owner_tier)}
                 </TD>

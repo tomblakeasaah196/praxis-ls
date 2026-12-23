@@ -91,7 +91,7 @@ export function ClientQuoteRequestsTab({
               </label>
             ) : null}
             <Button size="sm" onClick={() => setCreating(true)}>
-              {tr("New quote request")}
+              {tr("New Quote Request")}
             </Button>
           </div>
         ) : null}
@@ -126,8 +126,8 @@ export function ClientQuoteRequestsTab({
                     {String(r.public_ref || id.slice(0, 8))}
                   </Link>
                 </Td>
-                <Td>{service || String(r.service_category || "—")}</Td>
-                <Td>{String(r.requester_name || "—")}</Td>
+                <Td>{service || String(r.service_category || "")}</Td>
+                <Td>{String(r.requester_name || "")}</Td>
                 <Td>
                   <Pill tone={STAGE_TONE[String(r.stage || "")] || "mute"}>{stageLabel(String(r.stage || ""))}</Pill>
                 </Td>

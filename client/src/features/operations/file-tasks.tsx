@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { TaskList } from "@/features/workspace/tasks/task-list";
 import { TaskDialog } from "@/features/workspace/tasks/task-dialog";
 import { useCan } from "@/lib/route-access";
+import { tr } from "@/lib/i18n";
 
 export function FileTasksTab({ fileId }: { fileId: string }) {
   // A task is POST /workspace/tasks, which is the Workspace's MOD-00A `create`.
@@ -81,12 +82,11 @@ export function FileTasksTab({ fileId }: { fileId: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="micro">
-          Work people have undertaken on this file. Completing a task never moves a
-          milestone: the chain is what was promised a client.
+          {tr("Work people have undertaken on this file. Completing a task never moves a milestone: the chain is what was promised a client.")}
         </p>
         {can("create") && (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
-            New task on this file
+            {tr("New Task on This File")}
           </Button>
         )}
       </div>

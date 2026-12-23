@@ -21,7 +21,8 @@
 import * as React from "react";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
 import { useStageQuestions } from "./stage-questions-data";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { gapLabel, humanizeKey } from "./shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,11 +61,6 @@ function dayGap(a?: string | null, b?: string | null) {
   return Math.round(ms / 86400000);
 }
 
-const gapLabel = (n: number) =>
-  n === 0
-    ? ""
-    : `${Math.abs(n)} ${Math.abs(n) === 1 ? "day" : "days"} ${n > 0 ? "later" : "earlier"}`;
-
 /** Reopening is governed — a reason is required, so it gets its own dialog. */
 function ReopenDialog({
   milestone,
@@ -97,28 +93,28 @@ function ReopenDialog({
     <Modal
       open
       onClose={onClose}
-      title={`Reopen ${nameOf(milestone)}`}
-      description="Completing a stage freezes its dates and records how late it ran. Reopening discards that measurement and re-forecasts everything after it, so it is recorded with a reason."
+      title={tv("Reopen {{stage}}", { stage: nameOf(milestone) })}
+      description={tr("Completing a stage freezes its dates and records how late it ran. Reopening discards that measurement and re-forecasts everything after it, so it is recorded with a reason.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             onClick={submit}
             loading={busy}
             disabled={busy || reason.trim().length < 3}
           >
-            Reopen
+            {tr("Reopen")}
           </Button>
         </>
       }
     >
-      <Field label="Why Is This Being Reopened?" required>
+      <Field label={tr("Why Is This Being Reopened?")} required>
         <Input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Marked complete on the wrong file"
+          placeholder={tr("Marked complete on the wrong file")}
         />
       </Field>
       {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
@@ -165,24 +161,24 @@ function PublicDetailsDialog({
     <Modal
       open
       onClose={onClose}
-      title={`Public tracking · ${label}`}
-      description="Only this client-safe copy is shown on anonymous shipment tracking. Internal health, delay attribution and cause notes remain private."
+      title={tv("Public Tracking: {{stage}}", { stage: label })}
+      description={tr("Only this client-safe copy is shown on anonymous shipment tracking. Internal health, delay attribution and cause notes remain private.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>{tr("Cancel")}</Button>
-          <Button onClick={submit} loading={busy} disabled={busy}>Save public details</Button>
+          <Button onClick={submit} loading={busy} disabled={busy}>{tr("Save Public Details")}</Button>
         </>
       }
     >
       <div className="space-y-3">
-        <Field label={tr("Location")} hint="Current client-facing place for this stage (maximum 200 characters).">
-          <Input maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Port of Douala" />
+        <Field label={tr("Location")} about={tr("The place the client sees for this stage (200 characters at most).")}>
+          <Input maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tr("Port of Douala")} />
         </Field>
-        <Field label="Stage Reference" hint="Operational reference safe to share with the client (maximum 120 characters).">
+        <Field label={tr("Stage Reference")} about={tr("A reference that is safe to share with the client (120 characters at most).")}>
           <Input maxLength={120} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="BL MEDU1234567" />
         </Field>
-        <Field label="Progress Note" hint={`${note.length}/1000 characters · do not copy internal exception commentary.`}>
-          <Textarea maxLength={1000} rows={4} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Cargo discharged and awaiting terminal release." />
+        <Field label={tr("Progress Note")} hint={tv("{{n}} of 1000 characters. Never copy internal comments here.", { n: note.length })}>
+          <Textarea maxLength={1000} rows={4} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr("Cargo discharged and awaiting terminal release.")} />
         </Field>
         {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
       </div>
@@ -238,19 +234,19 @@ function InsertDialog({
     <Modal
       open
       onClose={onClose}
-      title={`Insert a stage after ${afterLabel}`}
-      description="For something this file needs that the template did not anticipate. Everything after it is re-forecast."
+      title={tv("Insert a Stage After {{stage}}", { stage: afterLabel })}
+      description={tr("For something this file needs that the template did not anticipate. Everything after it is re-forecast.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             onClick={submit}
             loading={busy}
             disabled={busy || !code.trim() || !label.trim()}
           >
-            Insert stage
+            {tr("Insert Stage")}
           </Button>
         </>
       }
@@ -267,10 +263,10 @@ function InsertDialog({
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Réserve douanière à lever"
+            placeholder={tr("Réserve douanière à lever")}
           />
         </Field>
-        <Field label={tr("Owner")} hint="Who a delay on this stage is attributed to.">
+        <Field label={tr("Owner")} hint={tr("Who a delay on this stage is attributed to.")}>
           <Select
             value={owner}
             onChange={(e) => setOwner(e.target.value as api.OwnerTier)}
@@ -286,8 +282,8 @@ function InsertDialog({
           </Select>
         </Field>
         <Field
-          label="Minimum Duration (Hours)"
-          hint="The floor this stage cannot be compressed below."
+          label={tr("Minimum Duration (Hours)")}
+          hint={tr("The floor this stage cannot be compressed below.")}
         >
           <Input
             value={hours}
@@ -298,7 +294,7 @@ function InsertDialog({
         <Checkbox
           checked={visible}
           onCheckedChange={setVisible}
-          label="Visible to the client on the portal"
+          label={tr("Visible to the client on the portal")}
         />
         {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
       </div>
@@ -379,8 +375,8 @@ export function MilestoneChain({
   if (!rows.length) {
     return (
       <EmptyState
-        title="No milestone chain yet"
-        hint="A chain is seeded from the service type's active template when the file is opened. This file has no service type, or that type has no template."
+        title={tr("No milestone chain yet")}
+        hint={tr("A chain is seeded from the service type's active template when the file is opened. This file has no service type, or that type has no template.")}
       />
     );
   }
@@ -401,23 +397,21 @@ export function MilestoneChain({
         />
       )}
       {breaching && (
-        <Callout tone="bad" title="Forecast to miss the committed date">
-          What remains will not fit before the SLA date even at each
-          stage&apos;s minimum duration. The commitment is unchanged. This is
-          the warning that it is now at risk.
+        <Callout tone="bad" title={tr("Forecast to miss the committed date")}>
+          {tr("What remains will not fit before the SLA date even at each stage's minimum duration. The commitment is unchanged. This is the warning that it is now at risk.")}
         </Callout>
       )}
       {provisional && !breaching && (
-        <Callout tone="info" title="Schedule is provisional">
-          Dates after {anchor ? nameOf(anchor) : ""} are
-          estimates until it actually happens; the rest of the chain
-          re-forecasts from the real event.
+        <Callout tone="info" title={tr("Schedule is provisional")}>
+          {tv("Dates after {{stage}} are estimates until it happens. The rest of the chain is then forecast again from the real date.", {
+            stage: anchor ? nameOf(anchor) : "",
+          })}
         </Callout>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="micro">
-          {done} of {rows.length} complete
+          {tv("{{done}} of {{total}} complete", { done, total: rows.length })}
         </span>
         {!compact && can("edit") && (
           <div className="flex items-center gap-1">
@@ -427,12 +421,10 @@ export function MilestoneChain({
               onClick={recalc}
               loading={busyId === "all"}
             >
-              Re-forecast
+              {tr("Re-forecast")}
             </Button>
-            <InfoHint label="About Re-forecast">
-              Recalculates the forecast of every open stage from today&apos;s
-              real dates. It never changes the committed date; use Change Date
-              for that.
+            <InfoHint label={tr("About Re-forecast")}>
+              {tr("Recalculates the forecast of every open stage from today's real dates. It never changes the committed date; use Change Date for that.")}
             </InfoHint>
           </div>
         )}
@@ -455,9 +447,9 @@ export function MilestoneChain({
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm text-foreground">{label}</span>
                     {m.is_target_lock && <Pill tone="orange">{tr("SLA")}</Pill>}
-                    {m.is_anchor && <Pill tone="blue">anchor</Pill>}
-                    {m.is_ad_hoc && <Pill tone="mute">added</Pill>}
-                    {!m.is_client_visible && <Pill tone="mute">internal</Pill>}
+                    {m.is_anchor && <Pill tone="blue">{tr("Anchor")}</Pill>}
+                    {m.is_ad_hoc && <Pill tone="mute">{tr("Added")}</Pill>}
+                    {!m.is_client_visible && <Pill tone="mute">{tr("Internal")}</Pill>}
                     {questions.enabled ? (
                       <StageQuestionsToggle
                         count={questions.byStage.get(m.milestone_instance_id)}
@@ -474,14 +466,16 @@ export function MilestoneChain({
                     m.attributed_to &&
                     m.variance_hours != null &&
                     m.variance_hours > 0
-                      ? ` · ${Math.round(m.variance_hours)}h late, charged to ${owners.label(m.attributed_to)}`
+                      ? ` · ${tv("{{hours}} h late, charged to {{owner}}", { hours: Math.round(m.variance_hours), owner: owners.label(m.attributed_to) })}`
                       : ""}
-                    {m.reopen_reason ? ` · reopened: ${m.reopen_reason}` : ""}
+                    {m.reopen_reason ? ` · ${tv("reopened: {{reason}}", { reason: m.reopen_reason })}` : ""}
                   </span>
                   {(m.public_location || m.public_stage_reference || m.public_progress_note) && (
                     <p className="micro mt-1">
-                      Public: {[m.public_location, m.public_stage_reference, m.public_progress_note]
-                        .filter(Boolean).join(" · ")}
+                      {tv("Public: {{text}}", {
+                        text: [m.public_location, m.public_stage_reference, m.public_progress_note]
+                          .filter(Boolean).join(" · "),
+                      })}
                     </p>
                   )}
                 </div>
@@ -495,13 +489,15 @@ export function MilestoneChain({
                       <div
                         className={`micro ${slip > 0 ? "text-[rgb(var(--bad))]" : ""}`}
                       >
-                        forecast {dateFmt(forecast)} · {gapLabel(slip)}
+                        {tv("Forecast {{date}}, {{gap}}", { date: dateFmt(forecast), gap: gapLabel(slip) })}
                       </div>
                     )}
                   </div>
                   <Pill tone={api.milestoneHealthTone(m.health || m.status)}>
-                    {api.MILESTONE_HEALTH_LABEL[String(m.health || m.status)] ||
-                      m.status}
+                    {tr(
+                      api.MILESTONE_HEALTH_LABEL[String(m.health || m.status)] ||
+                        humanizeKey(m.status),
+                    )}
                   </Pill>
                   {!compact && can("edit") && (
                     <div className="flex items-center gap-1">
@@ -512,7 +508,7 @@ export function MilestoneChain({
                           loading={busyId === m.milestone_instance_id}
                           onClick={() => advance(m)}
                         >
-                          {api.milestoneAdvanceLabel(m.status)}
+                          {tr(api.milestoneAdvanceLabel(m.status))}
                         </Button>
                       )}
                       {m.status === "DONE" && (
@@ -521,7 +517,7 @@ export function MilestoneChain({
                           variant="ghost"
                           onClick={() => setReopening(m)}
                         >
-                          Reopen
+                          {tr("Reopen")}
                         </Button>
                       )}
                       {m.is_client_visible && (
@@ -530,13 +526,13 @@ export function MilestoneChain({
                           variant="ghost"
                           onClick={() => setEditingPublic(m)}
                         >
-                          Public details
+                          {tr("Public Details")}
                         </Button>
                       )}
                       <button
                         type="button"
                         onClick={() => setInserting(m)}
-                        aria-label={`Insert a stage after ${label}`}
+                        aria-label={tv("Insert a Stage After {{stage}}", { stage: label })}
                         className="px-1 text-muted-foreground hover:text-foreground"
                       >
                         +

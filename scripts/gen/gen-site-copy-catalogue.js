@@ -88,6 +88,11 @@ const FEATURE_DICTS = [
     mount: "quoteSteps",
   },
   {
+    // The packages question of an air request, read only when it is asked.
+    file: path.join(WEB_SRC, "components", "quote", "package-sizes-copy.ts"),
+    mount: "packageSizes",
+  },
+  {
     // The quote engine's questions (website v2, PR 3), read only by the
     // wizard's lazy "Your Terms" step.
     file: path.join(WEB_SRC, "components", "quote", "quote-engine-copy.ts"),

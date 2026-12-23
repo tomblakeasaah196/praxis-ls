@@ -16,11 +16,12 @@
  * operator raising a note can see what is left, the 360 so the person looking
  * at one note can see the file it belongs to.
  */
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Panel } from "@/components/ui/panel";
 import { MeterGroup } from "@/components/ui/meter";
 import { Pill } from "@/components/ui/pill";
 import type { Tone } from "@/components/ui/pill";
+import { boxName } from "@/lib/container-types";
 import * as api from "@/lib/operations-api";
 
 const BOX_TONE: Record<string, Tone> = {
@@ -70,7 +71,7 @@ export function DeliveryProgressPanel({
   return (
     <Panel
       title={tr("Delivery Progress")}
-      subtitle="Across every live note on this file: counted from the notes themselves."
+      subtitle={tr("Across every live note on this file: counted from the notes themselves.")}
       action={
         /*
           * "0 still to go" while four boxes are on a truck is the exact
@@ -92,7 +93,7 @@ export function DeliveryProgressPanel({
     >
       <div className="space-y-4">
         <MeterGroup
-          ariaLabel={`${delivered} of ${total} containers signed for, ${inTransit} out with a driver, ${outstanding} still to go`}
+          ariaLabel={tv("{{delivered}} of {{total}} containers signed for, {{moving}} out with a driver, {{left}} still to go", { delivered, total, moving: inTransit, left: outstanding })}
           max={total}
           rows={[
             { label: tr(BOX_WORD.DELIVERED), value: delivered, display: `${delivered} / ${total}`, tone: "ok" },
@@ -123,7 +124,7 @@ export function DeliveryProgressPanel({
                 <span className="min-w-0 truncate">
                   <span className="num font-medium">{b.container_no || tr("Unnumbered")}</span>
                   {b.container_type_code && (
-                    <span className="text-muted"> · {b.container_type_code}</span>
+                    <span className="text-muted"> · {boxName(b)}</span>
                   )}
                   {(b.delivered_on_note || b.issued_on_note) && (
                     <span className="num text-muted"> · {b.delivered_on_note || b.issued_on_note}</span>
@@ -145,8 +146,8 @@ export function DeliveryProgressPanel({
             {data.groups.map((g) => (
               <li key={g.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className="font-medium">
-                  {g.qty} × {g.container_type_code || tr("container")}
-                  <span className="text-muted"> — {tr("numbers not yet on file")}</span>
+                  {g.qty} × {boxName(g) || tr("container")}
+                  <span className="text-muted"> {tr("(numbers not on the file yet)")}</span>
                 </span>
                 {/* Label: figure, joined — never a sentence built out of
                     translated fragments. */}

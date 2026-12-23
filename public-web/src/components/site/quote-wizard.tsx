@@ -37,6 +37,7 @@ import {
 } from "@/lib/quote-scope";
 import { useQuoteDocuments } from "@/lib/use-quote-documents";
 import { EMPTY_PICK, pickedService, pickProblems, type ServicePick } from "@/lib/quote-pick";
+import type { PackageAnswer } from "@/lib/package-draft";
 
 /**
  * The cards-and-flows first step and the Incoterm chips are drawn only for a
@@ -51,6 +52,12 @@ const QuoteServiceStep = React.lazy(
 const IncotermChoice = React.lazy(
   withChunkReload(() =>
     import("@/components/quote/incoterm-choice").then((m) => ({ default: m.IncotermChoice })),
+  ),
+);
+/** Asked of an air request only, so it loads with the one that needs it. */
+const PackageSizes = React.lazy(
+  withChunkReload(() =>
+    import("@/components/quote/package-sizes").then((m) => ({ default: m.PackageSizes })),
   ),
 );
 // The shared quote steps' copy lives outside the entry dictionary; see
@@ -147,6 +154,7 @@ type Draft = ServicePick & {
   /** A code, or "" for "Not sure". */
   incoterm: string;
   estimated_weight: string;
+  packages?: PackageAnswer;
   project_cargo_flag: boolean;
   cargo_description: string;
   additional_notes: string;
@@ -292,6 +300,9 @@ export function QuoteWizard({
   const warehousing = shape === "STORAGE";
   /* No movement to describe, so no step to describe it in. */
   const noRoute = shape === "NONE";
+  const routeCard = chosenWeb && chosenWeb.quote ? chosenWeb.quote.card : f.card;
+  // Air freight is priced on weight and volume, so it asks for the packages (E2E-19).
+  const byAir = routeCard === "AIR" && shape === "ROUTE";
 
   const preselectId = preselect?.service_type_id || "";
   React.useEffect(() => {
@@ -350,6 +361,8 @@ export function QuoteWizard({
         if (toDoor && f.delivery_location.trim().length < 5) out.delivery_location = t("site.quote.errDeliveryAddress");
       }
     }
+    // A flag: the question says what is missing, in words that load with it.
+    if (key === "details" && byAir && f.packages?.ok === false) out.packages = "incomplete";
     if (key === "documents" && docs.busy) out.documents = t("site.quoteSteps.docsPreparing");
     if (key === "contact") {
       if (f.requester_name.trim().length < 2) out.requester_name = t("site.quote.errName");
@@ -427,6 +440,7 @@ export function QuoteWizard({
       additional_notes: f.additional_notes.trim() || undefined,
       project_cargo_flag: f.project_cargo_flag,
       estimated_weight: Number.isFinite(weight) && weight > 0 ? weight : undefined,
+      ...(byAir ? f.packages?.send : {}),
       // The schema requires one. A service with no delivery term sends N/A,
       // "Not sure" — or the pre-launch form, which has no list to ask from —
       // sends TBD: both are answers, not blanks.
@@ -496,7 +510,6 @@ export function QuoteWizard({
     );
   }
 
-  const routeCard = chosenWeb && chosenWeb.quote ? chosenWeb.quote.card : f.card;
   const labels = routeLabelKeys(routeCard);
   // An air route is airport to airport: both fields search the app's airport
   // list (PVG, DLA), never towns (E2E-19).
@@ -692,9 +705,19 @@ export function QuoteWizard({
                 </label>
               </div>
             </div>
+            {byAir ? (
+              <React.Suspense fallback={<p className="text-sm text-muted-foreground">{t("common.loading")}</p>}>
+                <PackageSizes
+                  value={f.packages}
+                  onChange={(v) => set("packages", v)}
+                  variant="site"
+                  wrong={Boolean(err("packages") || err("package_sizes"))}
+                />
+              </React.Suspense>
+            ) : null}
             <Textarea
               label={t("site.quote.cargo")}
-              hint={t("site.quote.cargoHint")}
+              hint={t(routeCard === "SEA" ? "site.quote.cargoHint" : `site.quoteSteps.cargoHint${byAir ? "AIR" : "Other"}`)}
               rows={4}
               maxLength={5000}
               value={f.cargo_description}
@@ -782,13 +805,16 @@ export function QuoteWizard({
               {t("common.back")}
             </Button>
           )}
+          {/* Keyed: without it React turns the Continue button INTO the Submit
+              button while its own click is still being handled, and the browser
+              then submits a step nobody has read (E2E-57). */}
           {stepIndex < STEPS.length - 1 ? (
-            <Button type="button" size="lg" onClick={next}>
+            <Button key="next" type="button" size="lg" onClick={next}>
               {t("site.quote.next")}
               <ArrowRightIcon size={16} className="ml-2" />
             </Button>
           ) : (
-            <Button type="submit" size="lg" loading={intake.busy} disabled={intake.busy || (human !== "off" && human !== "ready")}>
+            <Button key="send" type="submit" size="lg" loading={intake.busy} disabled={intake.busy || (human !== "off" && human !== "ready")}>
               {intake.busy ? t("site.quote.sending") : t("site.quote.submit")}
             </Button>
           )}

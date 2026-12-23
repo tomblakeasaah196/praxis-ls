@@ -368,3 +368,16 @@ describe("the leave line stops at the month paid (PAY-43)", () => {
     expect(text).toContain("Brought forward 6 d, Earned 16.5 d, taken 5 d, left 17.5 d");
   });
 });
+
+describe("the net in words (E2E-72)", () => {
+  const net = (amount, lang) => {
+    const d = clone(TPL.sampleData);
+    d.slip.net_pay = amount;
+    return visible(render(d, lang)).replace(/&#39;|&#x27;/g, "'");
+  };
+  it("a whole million of francs takes its DE in French", () => {
+    expect(net(1000000, "fr")).toContain("UN MILLION DE FRANCS CFA");
+    expect(net(1250000, "fr")).toContain("UN MILLION DEUX CENT CINQUANTE MILLE FRANCS CFA");
+    expect(net(1000000, "en")).toContain("ONE MILLION CFA FRANCS");
+  });
+});

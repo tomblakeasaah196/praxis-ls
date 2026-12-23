@@ -144,6 +144,22 @@ describe("a port field", () => {
   });
 });
 
+describe("an airport, in one line as the request keeps it (E2E-56)", () => {
+  // Three letters and a name, whichever way the library came to hold the row.
+  test.each([
+    ["its ready-made line, the code last", { name: "Shanghai Pudong Airport", city: "Shanghai", iata: "PVG", formatted: "PVG \u00b7 Shanghai Pudong Airport" }, "Shanghai Pudong Airport (PVG)"],
+    ["no ready-made line, and a name that is only the city's", { name: "Zaria", city: "Zaria", iata: "ZAR", formatted: null }, "Zaria Airport (ZAR)"],
+    ["no ready-made line, and a name that does not say its city", { name: "Blaise Diagne International Airport", city: "Dakar", iata: "DSS", formatted: null }, "Blaise Diagne International Airport, Dakar (DSS)"],
+    ["the accents of a city already in the name", { name: "Sao Paulo Guarulhos Airport", city: "S\u00e3o Paulo", iata: "GRU", formatted: null }, "Sao Paulo Guarulhos Airport (GRU)"],
+    ["no code: the name alone", { name: "Bonaberi Airstrip", city: "Douala", iata: null, formatted: null }, "Bonaberi Airstrip"],
+  ])("%s", async (_why, over, line) => {
+    const res = await request(app([row({ kind: "AIRPORT", unlocode: null, ...over })]))
+      .get("/public/places")
+      .query({ q: over.iata || over.name, kind: "AIRPORT" });
+    expect(res.body.data.results[0].formatted).toBe(line);
+  });
+});
+
 describe("the list a field holds before anything is typed", () => {
   test("the busiest of one kind, which the browser may keep", async () => {
     const res = await request(app([row()]))

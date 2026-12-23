@@ -14,13 +14,17 @@
  * REQUEST belongs to, read from the request, never the company that happens to
  * be open beside it.
  *
+ * ITS COSTING. "Costing ready" opens this sheet, so the sheet makes the
+ * quotation from that costing (requestStep, the rule behind the lead's own
+ * button). A blank one would leave the prices Operations worked out behind.
+ *
  * WON, AND NO FILE (E2E-42). A win opens the operations file whatever the client
  * typed. Two things can still stop it (the client is blocked, or nobody can say
  * which of several companies the file belongs to), so a won request without one
  * says so and offers Open File, which asks for the company only when it must.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { money, dateFmt, cell } from "@/lib/format";
@@ -38,9 +42,12 @@ import { AccessLink } from "@/components/ui/access-link";
 import { EntityPicker } from "@/components/entity-picker";
 import { ApiError } from "@/lib/api-client";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
+import { isLive, statusLabel as costingAskLabel, statusTone as costingAskTone, type CostingRequest } from "@/lib/costing-request-api";
+import { quotationHref } from "@/lib/quotation-api";
+import { statusLabel as quotationStatusLabel } from "@/features/commercial/quotation-words";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { typeLabel } from "@/lib/container-types";
-import { containersOf, containersText, incotermText, withUnit } from "./request-facts";
+import { containersOf, containersText, incotermText, packagesText, withUnit } from "./request-facts";
 import {
   LOST_REASONS,
   OPEN_STAGES,
@@ -55,6 +62,8 @@ import {
 } from "@/lib/lead-api";
 import { AttachmentsPanel, QuoteRequestForm } from "./quote-request-forms";
 import { useStartQuotation } from "./new-quotation";
+import { askFor, requestStep } from "./lead-next-move";
+import { DueDate } from "./due-date";
 import { QuoteRoutingFacts } from "./quote-routing-facts";
 import { companyOf, type RequestCompany } from "./request-company";
 
@@ -325,18 +334,25 @@ export function RequestSheet({
   requestId,
   leadId,
   quotations,
+  asks = [],
   onClose,
   onChanged,
   onOtherCompany,
+  onRequestCosting,
+  onCreateQuotation,
 }: {
   requestId: string | null;
   /** The company open beside the sheet. The request's own company is what the sheet uses. */
   leadId?: string;
   quotations: QuotationRow[];
+  /** What Operations were asked to price for this company. */
+  asks?: CostingRequest[];
   onClose: () => void;
   onChanged: () => void;
   /** The request belongs to a company other than `leadId`: open that one instead. */
   onOtherCompany?: (company: RequestCompany) => void;
+  onRequestCosting?: (requestId: string) => void;
+  onCreateQuotation?: (costingId: string) => void;
 }) {
   const can = useCan("MOD-20");
   const canQuote = useCan("MOD-27");
@@ -373,7 +389,11 @@ export function RequestSheet({
   const ref = String(r?.public_ref || r?.title || tr("Request"));
   const settled = stage === "WON" || stage === "LOST";
   const mine = quotations.filter((q) => q.quote_request_id === requestId);
-  const costingId = mine.find((q) => q.costing_id)?.costing_id || null;
+  const ask = requestId ? askFor(asks, requestId) : null;
+  const costingId = ask?.costing_id || mine.find((q) => q.costing_id)?.costing_id || null;
+  const step = r && !settled ? requestStep(r.quote_request_id, { quotations, asks, can: { edit: can("edit"), quote: canQuote("create") } }) : null;
+  const fromCosting = step?.key === "create_quotation" && !!onCreateQuotation;
+  const toCost = step?.key === "request_costing" && !!onRequestCosting;
 
   const changed = () => {
     res.reload();
@@ -461,6 +481,7 @@ export function RequestSheet({
       placement="right"
       size="xl"
       title={ref}
+      wrapTitle
       headerRight={
         r?.intake_channel && ARRIVED_BY[String(r.intake_channel)] ? <Pill tone="blue">{tr(ARRIVED_BY[String(r.intake_channel)])}</Pill> : undefined
       }
@@ -480,9 +501,24 @@ export function RequestSheet({
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            {/* Prefilled from this request, for a client or a prospect (PR 6). */}
-            {r && !settled && canQuote("create") ? (
-              <Button size="sm" loading={quote.busy} onClick={() => void quote.start({ leadId: companyId, clientId, requestId: r.quote_request_id })}>
+            {canQuote("create") && fromCosting && step?.costingId ? (
+              <Button size="sm" onClick={() => onCreateQuotation(step.costingId!)}>
+                {tr("Create Quotation")}
+              </Button>
+            ) : null}
+            {toCost ? (
+              <Button size="sm" onClick={() => onRequestCosting(r.quote_request_id)}>
+                {tr("Request Costing")}
+              </Button>
+            ) : null}
+            {/* A blank one, prefilled from this request, for a client or a prospect (PR 6). */}
+            {!settled && canQuote("create") && !fromCosting ? (
+              <Button
+                size="sm"
+                variant={toCost || step === null ? "outline" : undefined}
+                loading={quote.busy}
+                onClick={() => void quote.start({ leadId: companyId, clientId, requestId: r.quote_request_id })}
+              >
                 {tr("New Quotation")}
               </Button>
             ) : null}
@@ -526,7 +562,7 @@ export function RequestSheet({
             <Fact label={tr("Route")}>{route}</Fact>
             <Fact label={tr("Cargo")}>{r.cargo_description ? String(r.cargo_description) : ""}</Fact>
             <Fact label={tr("Weight")}>{withUnit(r.estimated_weight, "kg")}</Fact>
-            <Fact label={tr("Packages")}>{withUnit(r.package_count, "").trim()}</Fact>
+            <Fact label={tr("Packages")}>{packagesText(r.package_count, r.package_sizes)}</Fact>
             <Fact label={tr("Volume")}>{withUnit(r.volume_cbm, "m³")}</Fact>
             <Fact label={tr("Containers")}>{boxText}</Fact>
             <Fact label={tr("Place of Collection")}>{r.collection_location ? String(r.collection_location) : ""}</Fact>
@@ -535,6 +571,25 @@ export function RequestSheet({
             <Fact label={tr("Channel")}>{channelLabel(String(r.intake_channel || ""))}</Fact>
             <Fact label={tr("Reference")}>{cell(r.public_ref)}</Fact>
             <Fact label={tr("Received")}>{dateFmt(r.created_at)}</Fact>
+            {ask ? (
+              <Fact label={trc("Costing", "sheet")}>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Pill tone={costingAskTone(ask.status)}>{costingAskLabel(ask.status)}</Pill>
+                  {isLive(ask) ? <DueDate at={ask.due_at} className="text-xs" /> : null}
+                </span>
+              </Fact>
+            ) : null}
+            {mine.length ? (
+              <Fact label={tr("Quotations")}>
+                <span className="flex flex-wrap gap-x-4 gap-y-1">
+                  {mine.map((q) => (
+                    <AccessLink key={q.quotation_id} to={quotationHref(q.quotation_id)} whenDenied="text" className="text-primary-ink hover:underline">
+                      {`${q.doc_number || tr("Draft")}${q.doc_number ? ` (${quotationStatusLabel(q.status)})` : ""}`}
+                    </AccessLink>
+                  ))}
+                </span>
+              </Fact>
+            ) : null}
             <Fact label={tr("Notes")} wide>
               {r.additional_notes ? String(r.additional_notes).trim() : ""}
             </Fact>

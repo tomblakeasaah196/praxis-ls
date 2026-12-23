@@ -13,7 +13,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { quotation as quotationShape } from "@shared";
 import { pageShell } from "@/lib/layout";
-import { tr, currentLocale } from "@/lib/i18n";
+import { currentLocale, tr, trc } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -32,7 +32,7 @@ import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { dueTone } from "@/lib/lead-api";
 import { COSTING_BASE } from "./costing-model";
-import { incotermText, withUnit } from "../sales/request-facts";
+import { incotermText, packagesText, withUnit } from "../sales/request-facts";
 import {
   VIEW_LABEL,
   assignCostingRequest,
@@ -156,7 +156,7 @@ export function CostingRequestsPage() {
     },
     {
       key: "costing",
-      label: tr("Costing"),
+      label: trc("Costing", "sheet"),
       render: (r) => <span className="num">{r.costing_doc_number || (r.costing_id ? tr("Draft") : "")}</span>,
     },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
@@ -181,7 +181,7 @@ export function CostingRequestsPage() {
       <HubTabs />
 
       <KpiRow>
-        <KpiTile label={tr("New")} value={tiles?.new ?? 0} hint={tr("Nobody assigned yet")} tone="info" />
+        <KpiTile label={trc("New", "requests")} value={tiles?.new ?? 0} hint={tr("Nobody assigned yet")} tone="info" />
         <KpiTile label={tr("Due Today")} value={tiles?.due_today ?? 0} tone="warn" />
         <KpiTile label={tr("Overdue")} value={tiles?.overdue ?? 0} tone="bad" />
         <KpiTile label={tr("Priced This Week")} value={tiles?.priced_this_week ?? 0} tone="ok" />
@@ -195,7 +195,7 @@ export function CostingRequestsPage() {
           label={tr("View")}
           value={view}
           onChange={setView}
-          options={VIEWS.map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }))}
+          options={VIEWS.map((v) => ({ value: v, label: trc(VIEW_LABEL[v], "requests") }))}
         />
       </div>
 
@@ -313,12 +313,13 @@ function CostingRequestSheet({
     }
   }
 
-  const route = [r.origin_location, r.destination_location].filter(Boolean).join(" to ");
+  const route = [r.origin_location, r.destination_location].filter(Boolean).join(" → ");
   // What the request carries since 15610 (E2E-17, E2E-18): the cargo in
   // numbers and the containers, so Operations price what was asked.
   const cargo = r as CostingRequest & {
     estimated_weight?: number | string | null;
     package_count?: number | null;
+    package_sizes?: unknown;
     volume_cbm?: number | string | null;
     containers_en?: string | null;
     containers_fr?: string | null;
@@ -333,7 +334,7 @@ function CostingRequestSheet({
     [tr("Incoterm"), incotermText(r.incoterm)],
     [tr("Cargo"), r.cargo_description || ""],
     [tr("Weight"), withUnit(cargo.estimated_weight, "kg")],
-    [tr("Packages"), cargo.package_count != null ? withUnit(cargo.package_count, "").trim() : ""],
+    [tr("Packages"), packagesText(cargo.package_count, cargo.package_sizes)],
     [tr("Volume"), withUnit(cargo.volume_cbm, "m³")],
     [tr("Containers"), (lang === "fr" ? cargo.containers_fr : cargo.containers_en) || cargo.containers_en || ""],
     [tr("Due"), <DueCell key="due" r={r} />],
@@ -346,6 +347,7 @@ function CostingRequestSheet({
       open
       onClose={onClose}
       title={requestName(r)}
+      wrapTitle
       headerRight={<Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill>}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
@@ -381,6 +383,11 @@ function CostingRequestSheet({
               onChange={(e) => assign(e.target.value)}
             >
               <option value="">{tr("Operations")}</option>
+              {/* Whoever holds it shows while the names load, and when they no
+                  longer price costings. */}
+              {r.assigned_to && !(officers.data || []).some((o) => o.user_id === r.assigned_to) && (
+                <option value={r.assigned_to}>{r.assigned_to_name}</option>
+              )}
               {(officers.data || []).map((o) => (
                 <option key={o.user_id} value={o.user_id}>
                   {o.name}

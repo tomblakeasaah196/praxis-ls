@@ -109,7 +109,7 @@ describe("COSTING is a registered doc type", () => {
 
 describe("the status is said out loud", () => {
   test("the rules answer with a pair, never a joined string", () => {
-    expect(rules.statusWords("APPROVED_LOCKED")).toEqual({ fr: "Approuvée", en: "Approved" });
+    expect(rules.statusWords("APPROVED_LOCKED")).toEqual({ fr: "Approuvé", en: "Approved" });
     // An unknown status echoes rather than resolving to a blank: a sheet in a
     // state nobody has named must still print something the reader can report.
     expect(rules.statusWords("WHAT")).toEqual({ fr: "WHAT", en: "WHAT" });
@@ -123,7 +123,7 @@ describe("the status is said out loud", () => {
 
   test("a French sheet prints French alone", () => {
     const html = render({ status_words: rules.statusWords("APPROVED_LOCKED") }, "fr");
-    expect(html).toContain("Approuvée");
+    expect(html).toContain("Approuvé<");
     expect(html).not.toContain("Approved");
   });
 });
@@ -139,10 +139,14 @@ describe("the VAT column is an amount, and a débours says it is the supplier's,
     expect(html).not.toContain("192 500 (19.25%)");
   });
 
-  test("a débours shows its supplier VAT in words (owner, 17/12/2026: no PT)", () => {
+  test("a débours shows its supplier VAT as a figure alone: the word is gone (owner, 22/12/2026, CST-07)", () => {
     // 45'HC surestaries: 100,000 net, 19,250 supplier VAT, re-billed at cost.
-    expect(render()).toContain("19 250 (supplier)");
-    expect(render()).not.toContain("(PT)");
+    expect(render()).toContain(">19 250<");
+    expect(render()).not.toMatch(/\(supplier\)|\(PT\)/);
+    expect(render({}, "fr")).not.toMatch(/\(fournisseur\)|\(PT\)/);
+    // Whose VAT it is stays said once, under the total.
+    expect(render()).toContain("of which supplier VAT on disbursements");
+    expect(render({}, "fr")).toContain("dont TVA fournisseur sur débours");
   });
 
   test("a débours with no VAT shows 0, an amount like every other line (owner, 23/12/2026)", () => {
@@ -227,7 +231,8 @@ describe("the sheet names what it is pricing", () => {
   test("a per-container charge names its box", () => {
     // Two demurrage lines that differ only by equipment are unreadable without
     // it — and demurrage IS one line per container type.
-    expect(render()).toContain("45'HC");
+    expect(render()).toContain("Demurrage, 45' HC");
+    expect(render({}, "fr")).toContain("Surestaries, 45' HC");
   });
 
   test("the shipment facts print, and an empty one is omitted rather than dashed", () => {
@@ -246,6 +251,44 @@ describe("the sheet names what it is pricing", () => {
 
   test("the amount is written out, as every other money document does", () => {
     expect(render()).toContain("Amount in words");
+  });
+});
+
+/* ── 5b. The shipment, in the service's own words ────────────────────────── */
+
+describe("the shipment and the client read like a person wrote them", () => {
+  const AIR = (fr) => ({
+    facets: {
+      ORIGIN: { label: fr ? "Origine" : "Origin", value: "Shanghai, China", parts: [{ key: "origin_airport", label: fr ? "Aéroport de départ" : "Origin airport", value: "Shanghai, China" }] },
+      DESTINATION: { label: "Destination", value: "Douala, Cameroon", parts: [
+        { key: "dest_airport", label: fr ? "Aéroport d'arrivée" : "Destination airport", value: "Douala, Cameroon" },
+        { key: "place_delivery", label: "Place of delivery", value: "0b5c3cd8-d8c2-462f-bc02-be79e18d1336" },
+      ] },
+    },
+    groups: [{ code: "TRANSPORT", fields: [{ key: "place_delivery", value: "0b5c3cd8-d8c2-462f-bc02-be79e18d1336", display: "Rue Pau, Akwa, Douala" }] }],
+  });
+  const sheet = (lang) => render({
+    pol: "Shanghai, China", pod: "Douala, Cameroon", incoterm: "FCA", carrier: null, bl_mawb: null, eta: null,
+    shipment: { ...AIR(false), facets_fr: AIR(true).facets },
+    client_block: { name: "Baobab Trading", address: "Rue Pau, Douala", country: { en: "Cameroon", fr: "Cameroun" } },
+  }, lang);
+
+  test("an air file names airports, never ports of loading, and says where the goods are delivered", () => {
+    const en = sheet("en");
+    expect(en).toContain("Origin airport");
+    expect(en).toContain("Destination airport");
+    expect(en).not.toMatch(/Port of (loading|discharge)/);
+    // The address in words, never the place's id.
+    expect(en).toContain("Rue Pau, Akwa, Douala");
+    expect(en).not.toContain("0b5c3cd8");
+    expect(sheet("fr")).toContain("Aéroport de départ");
+  });
+
+  test("the Incoterm and the country are named, in the sheet's language", () => {
+    expect(sheet("en")).toContain("FCA (Free Carrier)");
+    expect(sheet("en")).toContain("Rue Pau, Douala, Cameroon");
+    expect(sheet("fr")).toContain("FCA (Franco transporteur)");
+    expect(sheet("fr")).toContain("Rue Pau, Douala, Cameroun");
   });
 });
 
@@ -278,9 +321,62 @@ describe("the seals", () => {
     // A DRAFT printed for a desk review has nobody to seal it yet, and a page
     // with neither seals nor signature lines cannot be signed at all.
     const html = render({ seals: [] }, "fr");
-    // Three titled boxes, one per step, each with a line to sign on.
-    expect(html.match(/class="cst-sbd empty"/g)).toHaveLength(3);
-    expect(html).toContain("Approuvé pour expédition");
+    // One titled box with a line to sign on: nobody checks a costing any more
+    // (E2E-59), and who prepared it is a line, not a box (CST-08).
+    expect(html.match(/class="cst-sbd empty"/g)).toHaveLength(1);
+    expect(html).toContain("Approuvé par");
+    expect(html).not.toContain("Établi par");
+    expect(html).not.toContain("Vérifié par");
+  });
+
+  describe("one box per approval step, from the chain that is set (owner, 22/12/2026, CST-08)", () => {
+    const boxes = (html) => [...html.matchAll(/<div class="cst-sh">([^<]*)<\/div>/g)].map((m) => m[1]);
+    const step = (kind, role, extra = {}) => ({ seq: 1, kind, role, name: null, title: null, at: null, ...extra });
+    const MAKER = { ...SEAL("Acknowledged"), reasonCode: "ACKNOWLEDGED", signerName: "Awa Ndiaye" };
+    const APPROVER = { ...SEAL("Approved for Dispatch"), reasonCode: "APPROVED_DISPATCH", signerName: "Diane Mbarga" };
+
+    test("one approver is one box, signed or not, and says whose it is", () => {
+      const draft = render({ seals: [], approvals: [step("APPROVE", "General Manager")] });
+      expect(boxes(draft)).toEqual(["Approved by"]);
+      expect(draft).toContain("General Manager");
+      const signed = render({ seals: [MAKER, APPROVER], approvals: [step("APPROVE", "General Manager", { name: "Diane Mbarga", at: "2026-12-23T00:21:53Z" })] });
+      expect(boxes(signed)).toEqual(["Approved by"]);
+      expect(signed.match(/id="seal-qr"/g)).toHaveLength(1);
+      // The person who prepared it is a line at the top, in both languages.
+      expect(signed).toMatch(/Prepared by<\/div><div class="cst-mv">Awa Ndiaye</);
+      expect(render({ seals: [MAKER, APPROVER] }, "fr")).toMatch(/Établi par<\/div><div class="cst-mv">Awa Ndiaye</);
+    });
+
+    test("three steps are three boxes, each with its own person", () => {
+      const html = render({
+        seals: [MAKER, APPROVER],
+        approvals: [
+          step("VALIDATE", "Finance", { name: "Clarisse Ndongo", title: "Finance Manager", at: "2026-12-21T09:00:00Z" }),
+          step("APPROVE", "Operations", { seq: 2, name: "Serge Tchoua", title: "Operations Manager", at: "2026-12-22T09:00:00Z" }),
+          step("APPROVE", "General Manager", { seq: 3, name: "Diane Mbarga", title: "General Manager", at: "2026-12-23T09:00:00Z" }),
+        ],
+      });
+      expect(boxes(html)).toEqual(["Checked by", "Approved by", "Approved by"]);
+      expect(html).toContain("Clarisse Ndongo");
+      expect(html).toContain("Serge Tchoua");
+      expect(html).toContain("21/12/2026");
+      // The signature belongs to the last approver, whose approval it is.
+      expect(html.indexOf("seal-qr")).toBeGreaterThan(html.indexOf("Serge Tchoua"));
+    });
+
+    test("a sheet checked before the checking step was retired keeps that signature", () => {
+      const html = render({
+        seals: [MAKER, { ...SEAL("Reviewed and Accepted"), reasonCode: "REVIEWED_ACCEPTED" }, APPROVER],
+        approvals: [step("APPROVE", "General Manager")],
+      });
+      expect(boxes(html)).toEqual(["Checked by", "Approved by"]);
+    });
+  });
+
+  test("a sealed step reads in a costing's words, not the seal's generic reason", () => {
+    const html = render({ seals: [{ ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }] }, "fr");
+    expect(html).toContain("Approuvé par");
+    expect(html).not.toContain("Approuvé pour expédition");
   });
 });
 
@@ -311,6 +407,14 @@ describe("the canonical payload", () => {
       ],
     };
     expect(h(swapped)).not.toBe(h(base));
+  });
+
+  test("the box's printed name is NOT attested, its code is", () => {
+    // Every sheet sealed before the name was printed must still read as intact.
+    const [first, second] = base.lines;
+    const named = { ...first, container: { en: "40' Dry", fr: "40' Dry" } };
+    expect(h({ ...base, lines: [named, second] })).toBe(h(base));
+    expect(h({ ...base, lines: [{ ...first, container_type: "45'HC" }, second] })).not.toBe(h(base));
   });
 
   test("flipping a line's nature changes the hash, though no amount moved", () => {

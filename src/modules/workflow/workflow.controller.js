@@ -174,10 +174,13 @@ module.exports = {
     // The queue is already narrowed to what this caller may decide.
     const rows = await req.tenantDb(async (c) => {
       const list = await service.listApprovals(c, req.query, viewer);
-      const labels = list.length
-        ? await require("../dashboard/workspace/workspace.repo").refNumbers(c, list.map((r) => r.entity_ref))
+      const names = list.length
+        ? await require("../dashboard/workspace/workspace.repo").refNames(c, list.map((r) => r.entity_ref))
         : {};
-      return list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] }));
+      return list.map((r) => {
+        const name = names[r.entity_ref];
+        return r.entity_label || !name ? r : { ...r, entity_label: name.label, entity_draft_for: name.draft_for };
+      });
     });
     // What the queue needs to ask the right question: is this the caller's own
     // item, and may they decide it anyway (the CEO, APR-01).

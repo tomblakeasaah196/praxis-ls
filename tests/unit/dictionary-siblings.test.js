@@ -33,8 +33,8 @@ describe("@praxis/shared dictionarySibling", () => {
     expect(sib.modeOf("DISBURSEMENT")).toBe("billed");
     expect(sib.modeOf("EXPENSE")).toBe("own");
     expect(sib.modeOf("ASSET")).toBe("deposit");
-    expect(sib.answerFor("billed", "en")).toBe("Billed to the client at cost — débours, no VAT");
-    expect(sib.answerFor("billed", "fr")).toBe("Refacturé au client au prix coûtant — débours, sans TVA");
+    expect(sib.answerFor("billed", "en")).toBe("Billed to the client at cost (disbursement, no VAT)");
+    expect(sib.answerFor("billed", "fr")).toBe("Refacturé au client au prix coûtant (débours, sans TVA)");
     expect(sib.answerFor("own", "en")).toBe("Our own cost");
     expect(sib.answerFor("own", "fr")).toBe("Notre propre coût");
     expect(sib.answerFor("deposit", "en")).toBe("A deposit we lodge");

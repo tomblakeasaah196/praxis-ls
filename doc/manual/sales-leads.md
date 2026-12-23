@@ -122,7 +122,8 @@ When the company replies, its attachments wait on the request: see
 
 Add what you already know about the cargo: **Package Count**, **Volume (m³)** and, for sea freight,
 the **Containers** (one line per container type, such as 2 × 40' High Cube). Operations see them, and
-**Suggest Charges** uses them for the charges priced per container.
+**Suggest Charges** uses them for the charges priced per container. A request sent from your website or the
+client portal brings its packages with it: how many, their sizes and the volume they make.
 
 ### Request Costing {#sales-lead-costing needs="MOD-20 edit"}
 
@@ -161,7 +162,8 @@ When Operations send it back, the **Activity** shows **Costing ready** and the m
 
 1. Open the company's record. The main button says **Create Quotation** once the costing is approved.
 2. Press it. The quotation opens on its worksheet with the costing's lines, each at its cost, addressed
-   to the company the request came from.
+   to the company the request came from. If the client writes to you in French, the draft says so: press
+   **Switch to French** and its lines, terms and page change language.
 3. Type your prices, send it for approval, then send it: see [Quotations](#sales-quotations).
 
 Without a costing, **New Quotation** in **Company Actions** starts an empty one.

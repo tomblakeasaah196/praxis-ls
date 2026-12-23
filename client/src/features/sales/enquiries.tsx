@@ -31,7 +31,7 @@
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { tenant, tenantDownload } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,7 @@ import { Chips } from "@/components/ui/chips";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
-import { cell, dateFmt } from "@/lib/format";
+import { dateFmt, enumLabel } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { useFocusOpen } from "@/lib/use-focus-row";
 import { ManageEnquiryModal } from "./enquiry-forms";
@@ -54,8 +54,8 @@ type Kpi = Record<string, number>;
 /** Tile order and captions — lifecycle order, TOTAL first. Kept beside
  *  STATUS_FILTERS below so the two cannot drift apart. */
 const KPI_TILES: { key: string; label: string; accent: string }[] = [
-  { key: "TOTAL", label: "Total messages", accent: "text-foreground" },
-  { key: "NEW", label: "New (unread)", accent: "text-warn" },
+  { key: "TOTAL", label: "Total Messages", accent: "text-foreground" },
+  { key: "NEW", label: "New (Unread)", accent: "text-warn" },
   { key: "READ", label: "Read", accent: "text-primary-ink" },
   { key: "RESPONDED", label: "Responded", accent: "text-ok" },
   { key: "CLOSED", label: "Closed", accent: "text-muted-foreground" },
@@ -65,22 +65,22 @@ const EMPTY_KPI: Kpi = KPI_TILES.reduce((a, t) => ({ ...a, [t.key]: 0 }), {} as 
 
 const STATUS_FILTERS = [
   { value: "", label: "All" },
-  { value: "NEW", label: "New (unread)" },
+  { value: "NEW", label: "New (Unread)" },
   { value: "READ", label: "Read" },
   { value: "RESPONDED", label: "Responded" },
   { value: "CLOSED", label: "Closed" },
 ];
 
 const TYPE_FILTERS = [
-  { value: "", label: "All types" },
-  { value: "GENERAL_ENQUIRY", label: "General enquiry" },
+  { value: "", label: "All Types" },
+  { value: "GENERAL_ENQUIRY", label: "General Enquiry" },
   { value: "PARTNERSHIP", label: "Partnership" },
   { value: "CAREERS", label: "Careers" },
   { value: "MEDIA", label: "Media" },
 ];
 
 const TYPE_LABEL: Record<string, string> = {
-  GENERAL_ENQUIRY: "General enquiry",
+  GENERAL_ENQUIRY: "General Enquiry",
   PARTNERSHIP: "Partnership",
   CAREERS: "Careers",
   MEDIA: "Media",
@@ -151,15 +151,15 @@ export function EnquiriesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
         title={tr("General Enquiries")}
-        description="Messages from the website contact form. One tile per state, and they add up under every filter; replying is recorded separately from having merely read it."
+        description={tr("Messages from the website contact form. One tile per state, and they add up under every filter; replying is recorded separately from having merely read it.")}
       />
       <HubTabs />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {KPI_TILES.map((t) => (
-          <KpiCard key={t.key} label={t.label} value={kpi[t.key] ?? 0} accent={t.accent} />
+          <KpiCard key={t.key} label={tr(t.label)} value={kpi[t.key] ?? 0} accent={t.accent} />
         ))}
-        {kpi.OTHER ? <KpiCard label="Unrecognised" value={kpi.OTHER} accent="text-bad" /> : null}
+        {kpi.OTHER ? <KpiCard label={tr("Unrecognised")} value={kpi.OTHER} accent="text-bad" /> : null}
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -167,17 +167,17 @@ export function EnquiriesPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Find a message — name, company, email, subject, body…"
+            placeholder={tr("Find a message by name, company, email, subject or text…")}
           />
         </div>
         <Button variant="outline" onClick={exportCsv} disabled={!rows.length}>
-          Export CSV
+          {tr("Export CSV")}
         </Button>
       </div>
 
       <div className="mb-4 space-y-3">
-        <Chips label={tr("Filter by status")} value={statusFilter} options={STATUS_FILTERS} onChange={setStatusFilter} />
-        <Chips label="Filter by enquiry type" value={typeFilter} options={TYPE_FILTERS} onChange={setTypeFilter} />
+        <Chips label={tr("Filter by Status")} value={statusFilter} options={STATUS_FILTERS.map((o) => ({ ...o, label: tr(o.label) }))} onChange={setStatusFilter} />
+        <Chips label={tr("Filter by Enquiry Type")} value={typeFilter} options={TYPE_FILTERS.map((o) => ({ ...o, label: tr(o.label) }))} onChange={setTypeFilter} />
       </div>
 
       {error ? (
@@ -186,8 +186,8 @@ export function EnquiriesPage() {
         <SkeletonTable />
       ) : rows.length === 0 ? (
         <EmptyState
-          title="No enquiries"
-          hint="Messages from the website contact form land here to be classified, answered and routed."
+          title={tr("No enquiries")}
+          hint={tr("Messages from the website contact form land here to be classified, answered and routed.")}
         />
       ) : (
         <div className="space-y-2">
@@ -205,28 +205,28 @@ export function EnquiriesPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-sm font-semibold text-foreground">
-                      {cell(r.subject) === "—" ? "(no subject)" : cell(r.subject)}
+                      {String(r.subject || "") || tr("(no subject)")}
                     </p>
                     <StatusPill status={status} />
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      {TYPE_LABEL[String(r.enquiry_type)] || cell(r.enquiry_type)}
+                      {tr(TYPE_LABEL[String(r.enquiry_type)] || enumLabel(String(r.enquiry_type || "")))}
                     </span>
                     {routed && (
                       <span className="rounded-full bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-primary-ink">
-                        lead raised
+                        {tr("Lead Raised")}
                       </span>
                     )}
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[cell(r.name), cell(r.company_name), cell(r.email)].filter((x) => x !== "—").join(" · ") ||
-                      "Anonymous"}
+                    {[r.name, r.company_name, r.email].filter(Boolean).join(" · ") ||
+                      tr("Anonymous")}
                     {" · "}
-                    {cell(r.source).toLowerCase()} · {dateFmt(r.created_at)}
-                    {r.responded_at ? ` · answered ${dateFmt(r.responded_at)}` : ""}
+                    {tr(enumLabel(String(r.source || "WEBSITE")))} · {dateFmt(r.created_at)}
+                    {r.responded_at ? ` · ${tv("answered {{date}}", { date: dateFmt(r.responded_at) })}` : ""}
                   </p>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => setManaging(r)}>
-                  Manage
+                  {tr("Manage")}
                 </Button>
               </div>
             );

@@ -24,12 +24,18 @@ import type {
 export type FromCostingLine = {
   dictionary_item_id: string | null;
   label: string;
+  /** The catalogue's names for it, when it came from the catalogue. */
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
   qty: number;
   unit_cost: number;
   unit_price: number;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id: string | null;
+  container_type_code?: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
   client_heading: string | null;
   /** The catalogue's direction: REVENUE | DISBURSEMENT | … — null when unclassified. */
   cost_nature: string | null;
@@ -58,12 +64,10 @@ export type FromCostingPreview = {
     currency: string;
     status: string;
   };
-  /** The margin applied to services: the default margin when it is ON, 0 when it is OFF. */
+  /** Always 0: a quotation starts with no margin (owner, 17/12/2026). */
   target_margin_percent: number;
-  /** The Quotations page's default margin is switched ON (SET-08). */
-  margin_enabled?: boolean;
   lines: FromCostingLine[];
-  own_costs: { label: string; qty: number; unit_cost: number; amount: number }[];
+  own_costs: { label: string; item_label_en?: string | null; item_label_fr?: string | null; qty: number; unit_cost: number; amount: number }[];
   /** The services billed against what we pay out of pocket (G1). */
   floor: { own_cost_total: number; service_total: number; covered: boolean; shortfall: number };
   totals: { total_ht: number; vat_total: number; total_ttc: number };
@@ -152,6 +156,9 @@ export type QuotationLine = {
   quotation_line_id?: string;
   dictionary_item_id: string | null;
   label: string;
+  /** The catalogue's names for it, when it came from the catalogue. */
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
   qty: number | string;
   unit_price: number | string;
   /** What the line costs us (from the costing, or typed); never printed. */
@@ -159,6 +166,9 @@ export type QuotationLine = {
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
+  container_type_code?: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
   client_heading?: string | null;
   client_heading_code?: string | null;
   client_heading_fr?: string | null;
@@ -218,6 +228,8 @@ export type Quotation = QuotationListRow & {
   views: QuotationView[];
   open_revision_id: string | null;
   languages: ("EN" | "FR")[];
+  /** The language the client writes in, on a draft; null when nobody knows. */
+  client_language?: string | null;
   /** What this company charges when a charge names no VAT; null once it is no
    *  longer a draft. */
   sales_vat?: CompanyVat | null;

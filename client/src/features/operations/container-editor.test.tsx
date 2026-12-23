@@ -100,7 +100,7 @@ describe("ContainerEditor — per-box advanced detail", () => {
     // …but the weights/dates grid does not, until "More detail" is clicked.
     expect(screen.queryByLabelText(/Gross weight kg/)).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: /More detail/ }));
+    await userEvent.click(screen.getByRole("button", { name: /More Detail/ }));
 
     // The loaded gross weight surfaces once expanded.
     expect(await screen.findByDisplayValue("21000")).toBeInTheDocument();
@@ -116,14 +116,14 @@ describe("ContainerEditor — per-box advanced detail", () => {
       />,
     );
     await screen.findByDisplayValue("MSKU1234567");
-    await userEvent.click(screen.getByRole("button", { name: /More detail/ }));
+    await userEvent.click(screen.getByRole("button", { name: /More Detail/ }));
 
     await userEvent.type(
-      await screen.findByLabelText(/Temperature °C/),
+      await screen.findByLabelText(/Temperature in °C/),
       "-18",
     );
     await userEvent.click(
-      screen.getByRole("button", { name: /Save containers/ }),
+      screen.getByRole("button", { name: /Save Containers/ }),
     );
 
     expect(putDossierContainers).toHaveBeenCalledTimes(1);

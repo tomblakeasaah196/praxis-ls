@@ -3,6 +3,7 @@
  * delivery notes, milestones. Routes mirror src/modules/operations/*.
  */
 import { tenant, tenantWithProgress } from "./api-client";
+import { readerLang } from "./i18n";
 
 /* ── Operation files / dossiers(/operations) ── */
 export type Dossier = {
@@ -440,6 +441,8 @@ export type DeliveryProgress = {
     container_no: string | null;
     seal_no: string | null;
     container_type_code: string | null;
+    container_type_en?: string | null;
+    container_type_fr?: string | null;
     state: "DELIVERED" | "IN_TRANSIT" | "OUTSTANDING";
     delivered_on_note: string | null;
     delivered_at: string | null;
@@ -449,6 +452,8 @@ export type DeliveryProgress = {
     kind: "line";
     id: string;
     container_type_code: string | null;
+    container_type_en?: string | null;
+    container_type_fr?: string | null;
     qty: number;
     delivered_qty: number;
     in_transit_qty: number;
@@ -1087,10 +1092,10 @@ export const PLACE_KIND_LABEL: Record<PlaceKind, string> = {
   SEAPORT: "Seaport",
   AIRPORT: "Airport",
   TERMINAL: "Terminal",
-  RAIL_TERMINAL: "Rail terminal",
-  BORDER_POST: "Border post",
+  RAIL_TERMINAL: "Rail Terminal",
+  BORDER_POST: "Border Post",
   WAREHOUSE: "Warehouse",
-  INLAND: "Inland point",
+  INLAND: "Inland Point",
   CITY: "City",
   ADDRESS: "Address",
   OTHER: "Other",
@@ -1440,11 +1445,11 @@ export type MilestoneInstance = {
 
 /** Health of an open milestone against its commitment (milestone.schedule). */
 export const MILESTONE_HEALTH_LABEL: Record<string, string> = {
-  OK: "On plan",
-  DUE: "Due soon",
-  AT_RISK: "At risk",
+  OK: "On Plan",
+  DUE: "Due Soon",
+  AT_RISK: "At Risk",
   DELAYED: "Late",
-  BREACH_FORECAST: "Will miss the SLA",
+  BREACH_FORECAST: "Will Miss the SLA",
   DONE: "Done",
   BLOCKED: "Blocked",
 };
@@ -2109,6 +2114,7 @@ export type ContainerLine = {
   };
   load_mode_code?: string | null;
   load_mode_en?: string | null;
+  load_mode_fr?: string | null;
 };
 export type ContainerBlock = {
   enabled: boolean;
@@ -2142,6 +2148,11 @@ export type ShipmentDetails = {
   facet_order: FacetRole[];
   route_label: string | null;
   groups: DetailGroupValue[];
+  /** The same facts in French, beside a record that carries both languages (a
+   *  costing, a transit order), frozen or live. Switching the app's language
+   *  then needs no second read, which would lose what is typed and not saved. */
+  facets_fr?: Partial<Record<FacetRole, Facet>> | null;
+  groups_fr?: DetailGroupValue[] | null;
   containers: ContainerBlock;
   completeness: {
     total: number;
@@ -2273,14 +2284,11 @@ export const removeItineraryLeg = (dossierId: string, legId: string) =>
     method: "DELETE",
   });
 
-export const getShipmentDetails = (dossierId: string, lang?: string) =>
-  tenant<ShipmentDetails>(
-    `/operations/${dossierId}/shipment-details${lang ? `?lang=${lang}` : ""}`,
-  );
-export const getDetailForm = (serviceTypeId: string, lang?: string) =>
-  tenant<DetailForm>(
-    `/service-types/${serviceTypeId}/detail-form${lang ? `?lang=${lang}` : ""}`,
-  );
+/** The labels come back in the reader's language unless another is asked for. */
+export const getShipmentDetails = (dossierId: string, lang: string = readerLang()) =>
+  tenant<ShipmentDetails>(`/operations/${dossierId}/shipment-details?lang=${lang}`);
+export const getDetailForm = (serviceTypeId: string, lang: string = readerLang()) =>
+  tenant<DetailForm>(`/service-types/${serviceTypeId}/detail-form?lang=${lang}`);
 export const getDossierContainers = (dossierId: string) =>
   tenant<ContainerBlock>(`/operations/${dossierId}/containers`);
 export const putDossierContainers = (

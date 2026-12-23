@@ -13,14 +13,18 @@
  *    under French headings; that is the failure this rules out.
  *
  * 2. UP TO 17 LINES ON ONE PAGE. Header, client, shipment, lines, totals,
- *    the pass-through remark and the three seals, on one A4 sheet. Above 17
+ *    the pass-through remark and the approval boxes, on one A4 sheet. Above 17
  *    the split is `costing-pages.paginate`'s — 12 on page 1, the rest on the
  *    pages after it under a repeated table header. Measured, not estimated:
  *    `scripts/dev/measure-costing.js` renders every count and fails if a page
  *    count differs from the rule.
  *
- * 3. THREE SEALS, NEVER SIX. One per step — raised, validated, approved
- *    (template.service `onePerStep`, and migration 14190 underneath it).
+ * 3. ONE BOX PER STEP OF THE APPROVAL CHAIN (meeting of 22/12/2026: "one
+ *    approver means one box"). The boxes come from the chain the sheet went
+ *    through (`data.approvals`, src/services/workflow/record-steps.js), each
+ *    with its step's own title and the seal of whoever took it. Who prepared
+ *    the sheet is a line at the top, never a box. A sheet from before chains
+ *    prints one box per seal it carries.
  *
  * 4. ONE REMARK LINE ABOUT PASS-THROUGHS. Not a sentence per débours line: one
  *    line about disbursements, then the pricer's own note if any. No "(PT)":
@@ -32,6 +36,7 @@
 "use strict";
 
 const k = require("./kit");
+const incoterms = require("@praxis/shared/data/incoterms");
 const pages = require("./costing-pages");
 const { addUp } = require("./vat-amounts");
 
@@ -51,7 +56,20 @@ function lineName(l, lang) {
   // for the name in the sheet's language.
   const fromDictionary = i && (!saved || saved === i.en || saved === i.fr);
   const name = fromDictionary ? (lang === "fr" ? i.fr || i.en : i.en || i.fr) || saved : saved;
-  return [l.container_type ? `${name}, ${l.container_type}` : name, l.item_code || ""];
+  return [k.withBox(name, l.container, lang), l.item_code || ""];
+}
+
+/**
+ * Where the goods are delivered, when the file says so: on one service it is a
+ * second place under Destination, on another a field of its own. `display` is
+ * the place in words; the stored value can be an id.
+ */
+function deliveryPlace(sh) {
+  const fields = (sh.groups || []).flatMap((g) => g.fields || []);
+  const parts = Object.values(sh.facets || {}).flatMap((f) => f.parts || []);
+  const field = fields.find((f) => f.key === "place_delivery");
+  const part = parts.find((p) => p.key === "place_delivery");
+  return (field && field.display) || (part && part.value) || null;
 }
 
 /**
@@ -69,6 +87,16 @@ function shipmentFacts(data, lang) {
   const val = (v) => (has(v) ? (ISO_DAY.test(String(v)) ? k.dateFmt(String(v).slice(0, 10)) : String(v)) : null);
   const facet = (role) => (facets[role] && has(facets[role].value) ? facets[role] : null);
   const facetLabel = (role, fallback) => (facet(role) && facet(role).label) || fallback;
+  // The two ends in the service's own words: "Origin airport" on an air file,
+  // "Port of loading" on a sea one. An air sheet used to name two ports.
+  const end = (role, column, fallback) => {
+    const part = facet(role) && (facet(role).parts || [])[0];
+    const place = column || (facet(role) && facet(role).value);
+    return [role, part && part.label && (!column || part.value === column) ? part.label : facetLabel(role, fallback), place];
+  };
+  const origin = end("ORIGIN", data.pol, L("Origine", "Origin"));
+  const destination = end("DESTINATION", data.pod, L("Destination", "Destination"));
+  const delivery = deliveryPlace(sh);
 
   // [role, label, value] — the file's column first, the facet as fallback.
   const known = [
@@ -76,10 +104,11 @@ function shipmentFacts(data, lang) {
     ["CARRIER", L("Transporteur", "Carrier"), data.carrier || (facet("CARRIER") && facet("CARRIER").value)],
     ["TRANSPORT_REF", L("Connaissement / LTA", "B/L · AWB"), data.bl_mawb || (facet("TRANSPORT_REF") && facet("TRANSPORT_REF").value)],
     ["CONVEYANCE", facetLabel("CONVEYANCE", L("Moyen de transport", "Vessel / voyage")), facet("CONVEYANCE") && facet("CONVEYANCE").value],
-    ["ORIGIN", data.pol ? L("Port de chargement", "Port of loading") : facetLabel("ORIGIN", L("Origine", "Origin")), data.pol || (facet("ORIGIN") && facet("ORIGIN").value)],
-    ["DESTINATION", data.pod ? L("Port de déchargement", "Port of discharge") : facetLabel("DESTINATION", L("Destination", "Destination")), data.pod || (facet("DESTINATION") && facet("DESTINATION").value)],
+    origin,
+    destination,
+    ["PLACE_DELIVERY", L("Livraison", "Delivered to"), delivery === origin[2] || delivery === destination[2] ? null : delivery],
     ["ARRIVAL_DATE", L("ETA", "ETA"), data.eta || (facet("ARRIVAL_DATE") && facet("ARRIVAL_DATE").value)],
-    ["INCOTERM", L("Incoterm", "Incoterm"), data.incoterm || (facet("INCOTERM") && facet("INCOTERM").value)],
+    ["INCOTERM", L("Incoterm", "Incoterm"), (facet("INCOTERM") && facet("INCOTERM").value) || (data.incoterm && incoterms.label(data.incoterm, lang))],
   ];
   const taken = new Set(known.map((c) => c[0]));
   const rest = order
@@ -104,7 +133,8 @@ function clientHtml(data, lang) {
   // A projection without the block (an older snapshot, the Studio sample)
   // still prints the identifiers it has.
   const idLine = ids.length ? ids : (party.lines || []);
-  const place = [b.address, b.po_box && `${tr("BP", "PO Box")} ${b.po_box}`].filter(Boolean).join(" · ");
+  const address = [b.address, b.country && k.t(b.country, lang)].filter(Boolean).join(", ");
+  const place = [address, b.po_box && `${tr("BP", "PO Box")} ${b.po_box}`].filter(Boolean).join(" · ");
   const reach = [b.phone, b.email].filter(Boolean).join(" · ");
   const rows = [
     idLine.length ? k.esc(idLine.join(" · ")) : "",
@@ -114,17 +144,18 @@ function clientHtml(data, lang) {
   ].filter(Boolean);
   return `<div class="cst-client">
     <div class="cst-lbl">${tr("Client", "Client")}</div>
-    <div class="cst-cname">${k.esc(party.name || data.client || "—")}</div>
+    <div class="cst-cname">${k.esc(b.name || (party.name && party.name !== "—" ? party.name : "") || data.client || "")}</div>
     ${rows.map((r) => `<div class="cst-cl">${r}</div>`).join("")}
   </div>`;
 }
 
-/** Date, file, status, currency — label muted, VALUE bold. */
-function metaHtml(data, lang, ccy) {
+/** Date, file, status, who prepared it, currency: label muted, VALUE bold. */
+function metaHtml(data, lang, ccy, preparer) {
   const rows = [
     [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
-    [{ fr: "Dossier", en: "File" }, data.dossier_ref],
+    data.dossier_ref ? [{ fr: "Dossier", en: "File" }, data.dossier_ref] : [{ fr: "Demande", en: "Request" }, data.request_ref],
     [{ fr: "Statut", en: "Status" }, data.status_words ? k.t(data.status_words, lang) : data.status],
+    [{ fr: "Établi par", en: "Prepared by" }, preparer],
     [{ fr: "Devise", en: "Currency" }, ccy],
     has(data.exchange_rate) && Number(data.exchange_rate) !== 1 && ccy !== "XAF"
       ? [{ fr: "Taux", en: "Rate" }, `1 ${ccy} = ${Number(data.exchange_rate).toLocaleString("fr-FR", { maximumFractionDigits: 6 })} XAF`]
@@ -157,38 +188,81 @@ function tableHtml(rows, lang, { cont = false } = {}) {
   }`;
 }
 
-/** The three boxes. A signed step shows its seal; an unsigned one a line. */
-const STEPS = [
-  { code: "ACKNOWLEDGED", title: { fr: "Accusé de réception", en: "Acknowledged" } },
-  { code: "REVIEWED_ACCEPTED", title: { fr: "Examiné et accepté", en: "Reviewed and accepted" } },
-  { code: "APPROVED_DISPATCH", title: { fr: "Approuvé pour expédition", en: "Approved for dispatch" } },
-];
+/** What the box of an approval step is called, in a costing's own words (E2E-59). */
+const STEP_TITLE = {
+  VALIDATE: { fr: "Vérifié par", en: "Checked by" },
+  APPROVE: { fr: "Approuvé par", en: "Approved by" },
+};
+const MAKER = "ACKNOWLEDGED";
+const CHECKER = "REVIEWED_ACCEPTED";
+const APPROVER = "APPROVED_DISPATCH";
 
-function sealsHtml(seals, data, lang) {
+/** The newest seal of each step, by reason; one that names no step is loose. */
+function sealsByStep(seals) {
   const byStep = new Map();
   const loose = [];
   for (const s of seals) {
     if (s.reasonCode && !byStep.has(s.reasonCode)) byStep.set(s.reasonCode, s);
-    else loose.push(s);
+    else if (!s.reasonCode) loose.push(s);
   }
-  // A seal the projection could not tie to a step (an older row with no
-  // reason code) takes the first empty box in order — never a fourth box.
-  const boxes = STEPS.map((step) => ({ step, seal: byStep.get(step.code) || null }));
-  for (const s of loose) {
-    const free = boxes.find((b) => !b.seal);
-    if (free) free.seal = s;
+  return { byStep, loose };
+}
+
+/** Who prepared the sheet: the person whose seal sent it for approval. A line, never a box. */
+const preparedBy = (seals) => (sealsByStep(seals).byStep.get(MAKER) || {}).signerName || null;
+
+/**
+ * One box per approval step (launch review CST-08, 23/12/2026): the steps come
+ * from the chain (`data.approvals`, record-steps.js), never from a fixed list.
+ * One approver is one box; three steps are three, each with its own person.
+ */
+function boxesOf(seals, data) {
+  const { byStep, loose } = sealsByStep(seals);
+  const steps = Array.isArray(data.approvals) && data.approvals.length ? data.approvals : [{ kind: "APPROVE" }];
+  const boxes = steps.map((step) => ({ step, seal: null }));
+  // The chain's end is what seals an approval, so the seal is the last approver's.
+  const approver = byStep.get(APPROVER);
+  const last = boxes.filter((b) => b.step.kind !== "VALIDATE").pop() || boxes[boxes.length - 1];
+  if (approver) last.seal = approver;
+  // A sheet checked before 17/12/2026 carries its checker's seal: no chain has
+  // that step any more, and a signature given is never dropped from the paper.
+  const checker = byStep.get(CHECKER);
+  if (checker) {
+    const box = boxes.find((b) => b.step.kind === "VALIDATE" && !b.seal);
+    if (box) box.seal = checker;
+    else boxes.unshift({ step: { kind: "VALIDATE" }, seal: checker });
   }
-  return `<div class="cst-seals">${boxes.map(({ step, seal }) => {
-    const title = seal && seal.reason ? k.esc(seal.reason) : k.t(step.title, lang);
-    if (!seal) {
-      return `<div class="cst-sb"><div class="cst-sh">${title}</div><div class="cst-sbd empty"><div class="cst-sline"></div></div></div>`;
+  // A seal the projection could not tie to a step takes a free box, then its own.
+  for (const seal of loose) {
+    const free = boxes.find((b) => !b.seal && !b.step.name);
+    if (free) free.seal = seal;
+    else boxes.push({ step: { kind: "APPROVE" }, seal });
+  }
+  return boxes;
+}
+
+function sealsHtml(seals, data, lang) {
+  const boxes = boxesOf(seals, data);
+  const body = ({ step, seal }) => {
+    if (seal) {
+      const who = [seal.signerName, seal.signerRole].filter(Boolean).map(k.esc);
+      return `<div class="cst-sbd"><div class="cst-qr">${seal.qrSvg || ""}<div class="cst-code">${k.esc(k.formatVerifyCode(seal.code))}</div></div>`
+        + `<div class="cst-sx"><div class="cst-sn">${who[0] || ""}</div>${who[1] ? `<div class="cst-sr">${who[1]}</div>` : ""}`
+        + `<div class="cst-st">${k.esc(seal.signedAt || "")}</div><div class="cst-sm">${k.esc(seal.method || "")}</div></div></div>`;
     }
-    const who = [seal.signerName, seal.signerRole].filter(Boolean).map(k.esc);
-    return `<div class="cst-sb"><div class="cst-sh">${title}</div><div class="cst-sbd">`
-      + `<div class="cst-qr">${seal.qrSvg || ""}<div class="cst-code">${k.esc(k.formatVerifyCode(seal.code))}</div></div>`
-      + `<div class="cst-sx"><div class="cst-sn">${who[0] || ""}</div>${who[1] ? `<div class="cst-sr">${who[1]}</div>` : ""}`
-      + `<div class="cst-st">${k.esc(seal.signedAt || "")}</div><div class="cst-sm">${k.esc(seal.method || "")}</div></div>`
-      + "</div></div>";
+    const role = step.title || step.role;
+    // A step already approved in the app, before the last one: who and when.
+    if (step.name) {
+      return `<div class="cst-sbd"><div class="cst-sx"><div class="cst-sn">${k.esc(step.name)}</div>${role ? `<div class="cst-sr">${k.esc(role)}</div>` : ""}`
+        + `<div class="cst-st">${k.esc(k.dateFmt(step.at))}</div><div class="cst-sm">${
+          k.t({ fr: "Approuvé dans l'application", en: "Approved in the app" }, lang)}</div></div></div>`;
+    }
+    return `<div class="cst-sbd empty">${role ? `<div class="cst-sr">${k.esc(role)}</div>` : ""}<div class="cst-sline"></div></div>`;
+  };
+  return `<div class="cst-seals${boxes.length > 3 ? " many" : ""}">${boxes.map((b) => {
+    // A signature given for another reason keeps its own words.
+    const own = b.seal && ![APPROVER, CHECKER].includes(b.seal.reasonCode) && b.seal.reason;
+    return `<div class="cst-sb${b.seal ? " sealed" : ""}"><div class="cst-sh">${own ? k.esc(own) : k.t(STEP_TITLE[b.step.kind] || STEP_TITLE.APPROVE, lang)}</div>${body(b)}</div>`;
   }).join("")}</div>`;
 }
 
@@ -245,12 +319,15 @@ function css(cfg) {
   .cst-words b { display: block; font-size: ${K("8.2pt")}; line-height: 1.3; }
   .cst-rem { margin-top: ${K("1.6mm")}; font-size: ${K("7.4pt")}; color: #374151; line-height: 1.35; }
   .cst-rem .own { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.4mm; }
-  .cst-seals { display: flex; gap: ${K("3mm")}; margin-top: ${K("2.6mm")}; break-inside: avoid; }
-  .cst-sb { flex: 1 1 0; min-width: 0; border: 0.25mm solid ${rule}; border-radius: 3px; }
+  .cst-seals { display: flex; justify-content: flex-end; gap: ${K("3mm")}; margin-top: ${K("2.6mm")}; break-inside: avoid; }
+  .cst-sb { flex: 0 0 calc((100% - 2 * ${K("3mm")}) / 3); min-width: 0; border: 0.25mm solid ${rule}; border-radius: 3px; }
+  .cst-seals.many .cst-sb { flex: 1 1 0; }
+  /* A long chain: the box with a seal keeps the room its QR and name need. */
+  .cst-seals.many .cst-sb.sealed { flex: 2 1 0; }
   .cst-sh { background: ${band}; border-bottom: 0.25mm solid ${rule}; padding: ${K("0.8mm")} ${K("2mm")};
             font-size: ${K("6.2pt")}; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cst-sbd { display: flex; gap: 2mm; padding: 1.4mm 2mm; align-items: flex-start; }
-  .cst-sbd.empty { height: 22mm; align-items: flex-end; }
+  .cst-sbd.empty { height: 22mm; flex-direction: column; justify-content: space-between; font-size: 7pt; line-height: 1.3; }
   .cst-sline { border-top: 0.25mm solid ${c.ink}; width: 100%; }
   .cst-qr { flex: none; width: 18mm; text-align: center; }
   .cst-qr svg { width: 18mm; height: 18mm; display: block; }
@@ -275,7 +352,7 @@ function build(data, cfg, entity, verify) {
   const ccy = data.currency || cfg.base_currency || "XAF";
   const t = data.totals || {};
   const seals = Array.isArray(data.seals) ? data.seals : [];
-  const title = { fr: "Cotation", en: "Costing" };
+  const title = { fr: "Chiffrage", en: "Costing" };
 
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
   // VAT is an amount on every line, 0 where there is none, and the column adds
@@ -288,15 +365,15 @@ function build(data, cfg, entity, verify) {
   );
   const rows = (data.lines || []).map((l, i) => {
     const amount = amountOf(l);
-    const vat = k.figure(vatAmounts[i], ccy, cfg);
     const [label, code] = lineName(l, lang);
     return {
       label,
       code,
       qty: has(l.qty) ? String(l.qty) : "",
       unit: has(l.unit) ? k.figure(l.unit, ccy, cfg) : "",
-      // Whose VAT it is, said beside a supplier's.
-      vat: l.is_disbursement && vatAmounts[i] > 0 ? `${vat} ${k.t({ fr: "(fournisseur)", en: "(supplier)" }, lang)}` : vat,
+      // The figure alone (owner, 22/12/2026, CST-07): the totals below say how
+      // much of it is the suppliers', and the remark says what that means.
+      vat: k.figure(vatAmounts[i], ccy, cfg),
       amount: k.figure(amount, ccy, cfg),
     };
   });
@@ -316,7 +393,7 @@ function build(data, cfg, entity, verify) {
   const unitWord = (cur && cur.symbol) || ccy;
   const decimals = data.currency_decimals ?? entity.default_currency_decimals;
   const wordsHtml = cfg.show && cfg.show.words !== false && has(data.amount_in_words)
-    ? `<div class="cst-words">${k.t(L("Arrêtée la présente à la somme de :", "Amount in words:"), lang)}<b>${
+    ? `<div class="cst-words">${k.t(L("Arrêté le présent chiffrage à la somme de :", "Amount in words:"), lang)}<b>${
       k.esc(k.wordsWithUnit(k.words(data.amount_in_words, lang, decimals === undefined ? 2 : decimals), unitWord, lang))
     }</b></div>`
     : "";
@@ -361,7 +438,7 @@ function build(data, cfg, entity, verify) {
   const n = rows.length;
   const fit = total === 1 && n > FULL_SIZE_LINES ? 1 - (n - FULL_SIZE_LINES) * FIT_STEP : 1;
   cfg = { ...cfg, fit };
-  const number = data.number || "";
+  const number = data.draft ? k.t({ fr: "Brouillon", en: "Draft" }, lang) : data.number || "";
   const facts = shipmentFacts(data, lang);
 
   const pageHtml = chunks.map((chunkRows, i) => {
@@ -370,7 +447,7 @@ function build(data, cfg, entity, verify) {
     const top = first
       ? k.standardHead(entity, cfg, {})
         + `<div class="cst-title"><span class="t">${k.t(title, lang)}</span><span class="no accent">${k.esc(number)}</span></div>`
-        + `<div class="cst-info">${clientHtml(data, lang)}${metaHtml(data, lang, ccy)}</div>`
+        + `<div class="cst-info">${clientHtml(data, lang)}${metaHtml(data, lang, ccy, preparedBy(seals))}</div>`
         + factsHtml(facts, lang)
       : `<div class="cst-run"><b>${k.t(title, lang)}</b><span class="r">${k.esc(number)}</span></div>`;
     const bottom = last ? summaryHtml + amendHtml + sealsHtml(seals, data, lang) : "";

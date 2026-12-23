@@ -223,6 +223,7 @@ async function routeWebsiteQuote(client, data) {
     quote_routing: {
       engine: 1,
       website_service_name: found.name,
+      website_service_name_fr: found.name_fr,
       outcome: r.outcome,
       reason: r.reason,
       span: r.span,

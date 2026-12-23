@@ -1023,7 +1023,7 @@ function SimDetail({
               )}
               {mayQuote && (
                 <Button loading={busy} onClick={() => void act("quote")}>
-                  {tr("Create quotation")}
+                  {tr("Create Quotation")}
                 </Button>
               )}
             </div>

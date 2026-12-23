@@ -124,7 +124,7 @@ const dialog = (over: Partial<MilestoneCommitment> = {}, access: Partial<NavAcce
 
 async function fill(user: ReturnType<typeof userEvent.setup>, date = "13032026", reason = REASON) {
   await user.type(screen.getByLabelText(/New Delivery Date/), date);
-  await user.type(screen.getByRole("textbox", { name: /^Why Is The Date Moving/ }), reason);
+  await user.type(screen.getByRole("textbox", { name: /^Why Is the Date Moving/ }), reason);
 }
 
 beforeEach(() => {
@@ -146,9 +146,9 @@ describe("Change Date, without telling the client", () => {
     expect(go).toBeDisabled();
     await user.type(screen.getByLabelText(/New Delivery Date/), "13032026");
     expect(go).toBeDisabled();
-    await user.type(screen.getByRole("textbox", { name: /^Why Is The Date Moving/ }), "ok");
+    await user.type(screen.getByRole("textbox", { name: /^Why Is the Date Moving/ }), "ok");
     expect(go).toBeDisabled();
-    await user.type(screen.getByRole("textbox", { name: /^Why Is The Date Moving/ }), " then");
+    await user.type(screen.getByRole("textbox", { name: /^Why Is the Date Moving/ }), " then");
     expect(go).toBeEnabled();
   });
 
@@ -216,7 +216,7 @@ describe("Tell the client", () => {
     await fill(user);
     await user.click(screen.getByRole("checkbox", { name: "Tell the client" }));
     await screen.findByDisplayValue(/Bonjour Monsieur Mbarga/);
-    await user.type(screen.getByRole("textbox", { name: /^One Line For The Assistant/ }), "The container is at the port");
+    await user.type(screen.getByRole("textbox", { name: /^One Line for the Assistant/ }), "The container is at the port");
     await user.click(screen.getByRole("button", { name: "Write It Again" }));
     await waitFor(() => expect(assistCompose).toHaveBeenCalledTimes(2));
 
@@ -396,7 +396,7 @@ describe("the committed date strip", () => {
 
   it("says what the engine now forecasts when it disagrees with the promise", async () => {
     strip({ ...COMMITMENT, forecast_date: "2026-03-02" });
-    expect(await screen.findByText(/forecast 02 Mar 2026 · 3 days later/)).toBeInTheDocument();
+    expect(await screen.findByText(/Forecast 02 Mar 2026, 3 days later/)).toBeInTheDocument();
   });
 
   it("keeps the first promise on view once the date has moved, with the history behind a button", async () => {

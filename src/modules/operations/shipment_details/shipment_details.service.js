@@ -567,8 +567,12 @@ function summariseContainers(lines) {
  * service-type owner did not mark client-visible, BEFORE facets are composed,
  * so the portal cannot leak an internal contact or a charging basis through the
  * canonical strip.
+ *
+ * `bothLanguages` adds the French facts beside the English ones, for a reader
+ * who may switch language, or a copy that is frozen and printed later: a second
+ * wording of the same rows, never a second read.
  */
-async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = false } = {}) {
+async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = false, bothLanguages = false } = {}) {
   const dossier = await repo.dossierFor(client, dossierId);
   if (!dossier) throw new AppError("NOT_FOUND", "Operations file not found", 404);
 
@@ -583,16 +587,17 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
 
   const details = dossier.details_json || {};
   const resolved = { rate_provider_name: dossier.rate_provider_name };
-  const facets = rules.toFacets(fields, dossier, details, { lang, resolved });
+  const facetsIn = (l) => rules.toFacets(fields, dossier, details, { lang: l, resolved });
+  const facets = facetsIn(lang);
 
   // Groups carry the VALUE alongside each definition, so a consumer rendering
   // the full block does not have to reach back into details_json and re-apply
   // the column/json rule this module exists to own.
-  const groups = rules.toGroups(fields.filter((f) => f.is_active !== false), { lang }).map((g) => ({
+  const groupsIn = (l) => rules.toGroups(fields.filter((f) => f.is_active !== false), { lang: l }).map((g) => ({
     ...g,
     fields: g.fields.map((f) => ({
       key: f.key,
-      label: lang === "fr" ? f.label_fr : f.label_en || f.label_fr,
+      label: l === "fr" ? f.label_fr : f.label_en || f.label_fr,
       data_type: f.data_type,
       width: f.width,
       facet_role: f.facet_role,
@@ -600,9 +605,10 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
       is_client_visible: f.is_client_visible,
       is_readonly: f.is_readonly === true,
       value: rules.rawValue(f, dossier, details),
-      display: rules.displayValue(f, rules.rawValue(f, dossier, details), { lang, resolved }),
+      display: rules.displayValue(f, rules.rawValue(f, dossier, details), { lang: l, resolved }),
     })),
   }));
+  const groups = groupsIn(lang);
 
   const containers = dossier.captures_containers ? await repo.containersFor(client, dossierId) : [];
 
@@ -643,6 +649,7 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
       summary: summariseContainers(containers),
     },
     completeness: rules.completeness(fields, dossier, details),
+    ...(bothLanguages ? { facets_fr: facetsIn("fr"), groups_fr: groupsIn("fr") } : {}),
   };
 }
 
@@ -677,7 +684,7 @@ async function formFor(client, serviceTypeId, { lang = "en" } = {}) {
         help: lang === "fr" ? f.help_text_fr : f.help_text_en || f.help_text_fr,
         placeholder: f.placeholder,
         data_type: f.data_type,
-        options: f.options_json,
+        options: rules.optionsOf(f),
         ref_kind: f.ref_kind,
         validation: f.validation_json,
         default_value: f.default_value,
@@ -753,18 +760,13 @@ async function snapshotOnto(client, { table, id, dossierId }) {
   if (!sql) throw new AppError("BAD_SNAPSHOT_TARGET", `${table} does not carry a shipment-details snapshot`, 500);
   if (!dossierId || !id) return null;
   try {
-    const projection = await forDossier(client, dossierId);
-    // The French facets ride alongside, so a document printed in French from
-    // the frozen snapshot does not fall back to English values (a costing's
+    // The French facts ride alongside, so a document printed or read in French
+    // from the frozen snapshot does not fall back to English words (a costing's
     // default is English; French stays selectable at print time).
-    const fr = await forDossier(client, dossierId, { lang: "fr" }).catch(() => null);
+    const projection = await forDossier(client, dossierId, { bothLanguages: true });
     const { rows } = await client.query(sql, [
       id,
-      JSON.stringify({
-        ...projection,
-        facets_fr: fr ? fr.facets : null,
-        snapshot_at: new Date().toISOString(),
-      }),
+      JSON.stringify({ ...projection, snapshot_at: new Date().toISOString() }),
     ]);
     return rows[0] || null;
   } catch (err) {

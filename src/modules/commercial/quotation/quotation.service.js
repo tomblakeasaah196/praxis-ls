@@ -8,8 +8,8 @@
  *
  *   · FROM A COSTING IN ONE CLICK (G1) — `fromCostingPreview` / `createFromCosting`
  *     price a costing with the margin simulator's own rules (débours at cost,
- *     services at the tenant's target margin, own costs not billed but kept as
- *     the floor), open a DRAFT, and keep the workings as a linked margin
+ *     services at what the costing says, own costs not billed but kept as the
+ *     floor), open a DRAFT, and keep the workings as a linked margin
  *     simulation the pricer is never walked through.
  *   · THE REQUEST IT ANSWERS — `quote_request_id`, picked by staff (or found
  *     through an opportunity from before the lean revamp, whose request 14512
@@ -50,10 +50,9 @@ async function vatRate(client) { return getRule(client, "finance", "vat", "rate_
 
 /* ── the default margin (SET-08) ──────────────────────────────────────────
  *
- * The setting `commercial.quotation`, now kept by the Quotations page's own
- * settings button rather than Settings: a switch and a percentage. Read with
- * MOD-27 `view` (the editor's under-target warning needs it); changed with
- * MOD-27 `approve`. The write goes through the settings hub's own `put`, so it
+ * The setting `commercial.quotation`: a switch and a percentage. Nothing prices
+ * from it since 17/12/2026 (E2E-08, `targetMargin` below); it is still stored
+ * and readable. Read with MOD-27 `view`; changed with MOD-27 `approve`. The write goes through the settings hub's own `put`, so it
  * is validated by setting.rules, version-bumped and audited like any other
  * setting write.
  */
@@ -233,7 +232,9 @@ async function createDraft(client, { data, actor = {} }) {
       throw new AppError("TEMPLATE_NOT_FOUND", "That quotation template does not exist", 422, { template_id: ["no such template"] });
     }
     const q = await repo.insert(client, {
-      entity_id: data.entity_id || (request && request.entity_id) || (lead && lead.entity_id) || null,
+      // The one rule for a deal's company: Sales is asked at sending only when
+      // there is a real choice (two main companies).
+      entity_id: data.entity_id || (request && request.entity_id) || (lead && lead.entity_id) || (await repo.defaultEntityId(client)),
       client_id: clientId, lead_id: lead ? lead.lead_id : null,
       dossier_id: data.dossier_id || null,
       costing_id: data.costing_id || null, currency: data.currency || "XAF",
@@ -493,9 +494,16 @@ async function accept(client, { id, convert: convertNow = false, actor = {}, by 
     await audit(client, { actorUserId: actor.user_id || null, action: events.ACCEPTED, moduleKey: events.MODULE, entityRef: ref(id), after: { via, by } });
     return { quotation: await get(client, id), invoice_id: null };
   });
+  if (!convertNow) return accepted;
   // The invoice is a second step, after the yes has committed: a refusal there
-  // (nobody to invoice yet) never undoes the client's acceptance.
-  return convertNow ? convert(client, { id, actor }) : accepted;
+  // (nobody to invoice yet) never undoes the client's acceptance, and whoever
+  // asked for both is told which half was done.
+  try {
+    return await convert(client, { id, actor });
+  } catch (err) {
+    if (!(err instanceof AppError)) throw err;
+    throw new AppError(err.code, `The quotation is accepted. Only the invoice draft was not created: ${err.message}`, err.status, { ...(err.details || {}), accepted: true });
+  }
 }
 
 /**
@@ -662,6 +670,13 @@ const quoteLineOf = (l) => ({
   tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
   tax_rate_percent: l.is_disbursement === true ? null : l.tax_rate_percent ?? null,
   container_type_ref_id: l.container_type_ref_id || null,
+  // For the screens: the names in both languages, and which box, in words.
+  // `insertLine` stores the label and the id alone.
+  item_label_en: l.item_label_en || null,
+  item_label_fr: l.item_label_fr || null,
+  container_type_code: l.container_type_code || null,
+  container_type_en: l.container_type_en || null,
+  container_type_fr: l.container_type_fr || null,
   client_heading: l.client_heading || null,
   cost_nature: l.cost_nature || null,
 });
@@ -700,7 +715,7 @@ async function buildPreview(client, costingId) {
     // OFF: no margin, the services quoted at cost (the screen says "No margin").
     margin_enabled: marginEnabled,
     lines,
-    own_costs: priced.own.map((l) => ({ label: l.label, qty: l.qty, unit_cost: l.unit_cost, amount: Math.round(l.qty * l.unit_cost * 100) / 100 })),
+    own_costs: priced.own.map((l) => ({ label: l.label, item_label_en: l.item_label_en || null, item_label_fr: l.item_label_fr || null, qty: l.qty, unit_cost: l.unit_cost, amount: Math.round(l.qty * l.unit_cost * 100) / 100 })),
     floor: priced.floor,
     totals: computeTotals(lines, vat),
     workings: priced.totals,
@@ -843,6 +858,9 @@ async function get(client, id) {
   q.views = views;
   q.open_revision_id = revision;
   q.languages = rules.languagesOf(q);
+  // A draft opens in English (ENG-05); the editor says when the client writes
+  // in the other language, one click from switching it.
+  q.client_language = q.status === "DRAFT" ? await repo.partyLanguage(client, q) : null;
   // The VAT a line added by hand starts with (E2E-10), as on the costing.
   q.sales_vat = q.status === "DRAFT" ? await companySalesVat(client, { entityId: q.entity_id || null }) : null;
   return q;

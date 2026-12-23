@@ -57,9 +57,12 @@ export function Panel({
 }) {
   return (
     <Card className={cn("p-5", className)}>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Tag className="text-title font-semibold leading-tight tracking-tight">
+      {/* The control goes under the title when the two do not fit side by side
+          (a phone), rather than over it. */}
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 grow basis-32">
+          {/* As wide as its words, so a highlight or a focus ring hugs them. */}
+          <Tag className="w-fit max-w-full text-title font-semibold leading-tight tracking-tight">
             {title}
           </Tag>
           {subtitle && (

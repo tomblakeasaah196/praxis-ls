@@ -20,7 +20,8 @@
  *    register's chunk, and tripped `react-refresh/only-export-components` on
  *    every module that mixed a component with a helper.
  */
-import { dictLabel } from "@/lib/dict-label";
+import { boxName } from "@/lib/container-types";
+import { dictLabel, lineName } from "@/lib/dict-label";
 import { tr, tv, currentLocale } from "@/lib/i18n";
 import { amount } from "@/lib/format";
 import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
@@ -38,10 +39,10 @@ export const COSTING_BASE = "/costing/costing";
 const STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft",
   // Only costings the old flow left waiting for a validator (E2E-02).
-  SUBMITTED_FOR_VALIDATION: "To validate",
-  SUBMITTED_FOR_APPROVAL: "Waiting for approval",
+  SUBMITTED_FOR_VALIDATION: "To Validate",
+  SUBMITTED_FOR_APPROVAL: "Waiting for Approval",
   APPROVED_LOCKED: "Approved",
-  UNLOCK_REQUESTED: "Unlock requested",
+  UNLOCK_REQUESTED: "Unlock Requested",
   REJECTED: "Rejected",
 };
 
@@ -235,7 +236,7 @@ export const fromSuggestion = (s: api.SuggestedLine): LineDraft => ({
   tax_code_id: s.tax_code_id,
   tax_rate_percent: rateOf(s.tax_rate_percent),
   container_type_ref_id: s.container_type_ref_id,
-  container_type_label: s.container_type_label,
+  container_type_label: boxName(s) || s.container_type_label,
   disbursement_vat_transparent: s.disbursement_vat_transparent,
   item_code: s.item_code,
   base_unit_cost: s.unit_cost_xaf ?? null,
@@ -316,7 +317,9 @@ export function convertLines(
 /** A saved line, as the worksheet holds it. */
 export const fromSaved = (l: api.CostingLine): LineDraft => ({
   dictionary_item_id: l.dictionary_item_id,
-  label: l.label || "",
+  // The catalogue's name in the reader's language, as the printed sheet does:
+  // an English approver opens a sheet a French colleague filled in.
+  label: lineName(l),
   // Postgres numerics arrive as text ("1.0000"): numbers from here on, so the
   // sheet shows "1", not "1.0000" (E2E-33), and saves numbers (E2E-01).
   qty: rateOf(l.qty) ?? 1,
@@ -325,7 +328,7 @@ export const fromSaved = (l: api.CostingLine): LineDraft => ({
   tax_code_id: l.tax_code_id,
   tax_rate_percent: rateOf(l.tax_rate_percent),
   container_type_ref_id: l.container_type_ref_id,
-  container_type_label: l.container_type_code,
+  container_type_label: boxName(l) || null,
   upstream_vat_amount: rateOf(l.upstream_vat_amount),
   upstream_vat_rate_percent: rateOf(l.upstream_vat_rate_percent),
   upstream_vat_tax_code_id: l.upstream_vat_tax_code_id ?? null,

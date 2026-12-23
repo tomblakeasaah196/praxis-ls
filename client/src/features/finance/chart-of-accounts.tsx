@@ -314,7 +314,7 @@ export function ChartOfAccountsPage() {
         eyebrow={<HubCrumb area="Accounting" to="/accounting" />}
         title={tr("Chart of Accounts")}
         description="SYSCOHADA/OHADA statutory chart — postable leaves and analytic accounts."
-        action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New account")}</Button>}
+        action={can("create") && <Button onClick={() => setEditing("new")}>{tr("New Account")}</Button>}
       />
       <HubTabs />
       <KpiRow>

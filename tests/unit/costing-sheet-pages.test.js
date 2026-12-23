@@ -7,7 +7,7 @@
  *   1. Never two languages on one sheet; English unless French is picked.
  *   2. Up to 17 lines on ONE page; above that 12 on page 1, the rest after it;
  *      a third page from 35 lines, balanced rather than orphaned.
- *   3. Three seals, one per step — never six.
+ *   3. One box per approval step, and each signature once: never six.
  *   4. One line about pass-throughs, not one per line.
  *   5. A fuller client block, and the header's VALUES in bold.
  *   6. Each shipment fact once (the first render printed Carrier twice, and
@@ -77,7 +77,7 @@ describe("the page split", () => {
 });
 
 describe("one language per sheet", () => {
-  const FRENCH = ["Désignation", "Sous-total", "TVA", "débours", "Débours", "Transporteur", "Arrêtée", "Statut", "Approuvée", "Dédouanement"];
+  const FRENCH = ["Désignation", "Sous-total", "TVA", "débours", "Débours", "Transporteur", "Arrêté", "Statut", "Approuvé", "Dédouanement"];
   const ENGLISH = ["Description", "Subtotal", "VAT", "disbursement", "Disbursement", "Carrier", "Amount in words", "Status", "Approved", "Customs Clearance"];
 
   test("English: no French word on the page", () => {
@@ -91,7 +91,8 @@ describe("one language per sheet", () => {
     for (const w of ENGLISH) expect(t).not.toContain(w);
     // The Dictionary's French name, not the English copy the line was saved with.
     expect(t).toContain("Dédouanement");
-    expect(t).toContain("Frais de manutention terminal (THC), FT45HC");
+    expect(t).toContain("Frais de manutention terminal (THC), 45' HC");
+    expect(t).not.toContain("FT45HC");
   });
 
   test("a description somebody typed over the Dictionary name prints as typed", () => {
@@ -112,18 +113,22 @@ describe("one language per sheet", () => {
   });
 });
 
-describe("seals: three boxes, one per step", () => {
-  test("six seals (the same three steps twice) still print three boxes", () => {
+describe("seals: one box per step", () => {
+  test("six seals (the same three steps twice) print each step once", () => {
     const data = fixture.costing(5, { qrSvg: "<svg></svg>" });
     data.seals = data.seals.concat(data.seals.map((s) => ({ ...s, code: s.code + "X" })));
     const html = TPL.build(data, kit.mergeCfg({}, { language: "en" }), fixture.ENTITY, null);
-    expect(html.match(/class="cst-sb"/g)).toHaveLength(3);
+    // The checker's (a sheet of September 2026) and the approver's; the
+    // person who prepared it is a line at the top (CST-08).
+    expect(html.match(/class="cst-sb"/g)).toHaveLength(2);
   });
 
-  test("the boxes are in step order and name the step", () => {
+  test("who prepared it is said at the top, then the boxes in step order", () => {
     const t = text(render(5));
-    expect(t.indexOf("Acknowledged")).toBeLessThan(t.indexOf("Reviewed and accepted"));
-    expect(t.indexOf("Reviewed and accepted")).toBeLessThan(t.indexOf("Approved for dispatch"));
+    expect(t.indexOf("Prepared by")).toBeGreaterThan(-1);
+    expect(t.indexOf("Prepared by")).toBeLessThan(t.indexOf("Description"));
+    expect(t.indexOf("Checked by")).toBeGreaterThan(t.indexOf("Description"));
+    expect(t.indexOf("Checked by")).toBeLessThan(t.indexOf("Approved by"));
   });
 });
 

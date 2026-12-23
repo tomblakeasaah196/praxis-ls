@@ -347,7 +347,7 @@ describe("the creation wizard", () => {
     ).toBeTruthy();
     expect(promoteDossier).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Create file" }));
+    await user.click(screen.getByRole("button", { name: "Create File" }));
     await waitFor(() => expect(promoteDossier).toHaveBeenCalledTimes(1));
     expect(promoteDossier.mock.calls[0][0]).toBe("d-draft");
     expect(promoteDossier.mock.calls[0][1].details).toMatchObject({
@@ -387,7 +387,7 @@ describe("the creation wizard", () => {
     await user.type(await screen.findByLabelText(/Bill of Lading/), "X");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(
-      await screen.findByRole("button", { name: "Create file" }),
+      await screen.findByRole("button", { name: "Create File" }),
     );
 
     // Back on step 2, with the message against the control rather than a banner
@@ -443,7 +443,7 @@ describe("the creation wizard", () => {
     );
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(
-      await screen.findByRole("button", { name: "Create file" }),
+      await screen.findByRole("button", { name: "Create File" }),
     );
 
     await waitFor(() => expect(promoteDossier).toHaveBeenCalledTimes(1));
@@ -473,7 +473,7 @@ describe("the creation wizard", () => {
     await user.type(await screen.findByLabelText(/Bill of Lading/), "X");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(
-      await screen.findByRole("button", { name: "Create file" }),
+      await screen.findByRole("button", { name: "Create File" }),
     );
 
     expect(
@@ -487,7 +487,7 @@ describe("the creation wizard", () => {
     const steps = await screen.findByRole("list", { name: "Steps" });
     expect(
       within(steps)
-        .getByText(/Who & what/)
+        .getByText(/Who & What/)
         .closest("li"),
     ).toHaveAttribute("aria-current", "step");
 
@@ -495,7 +495,7 @@ describe("the creation wizard", () => {
     await waitFor(() =>
       expect(
         within(steps)
-          .getByText(/The details/)
+          .getByText(/The Details/)
           .closest("li"),
       ).toHaveAttribute("aria-current", "step"),
     );

@@ -475,7 +475,7 @@ function AddLeg({
     >
       {hasRoute && (
         <Segmented
-          label={tr("Where the leg goes")}
+          label={tr("Where the Leg Goes")}
           value={position}
           options={POSITION_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))}
           onChange={switchTo}

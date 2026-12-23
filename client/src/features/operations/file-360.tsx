@@ -39,7 +39,7 @@
 import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
 import { useParams } from "react-router-dom";
-import { tr } from "@/lib/i18n";
+import { readerLang, tr, trc, tv } from "@/lib/i18n";
 import { shipmentStart } from "@shared";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,8 @@ import { Pill } from "@/components/ui/pill";
 // owns how its own statuses are said out loud, so this reads its label map
 // rather than keeping a second copy that would drift on the next status.
 import { statusLabel } from "@/features/costing/costing-model";
+import { statusLabel as cashStatusLabel } from "@/features/costing/cash-request-model";
+import { invoiceStatus } from "@/features/finance/shared";
 import { useUrlTab } from "@/lib/use-url-tab";
 import {
   Record360Card,
@@ -71,6 +73,7 @@ import { MilestoneChain } from "./milestone-chain";
 import { FileTasksTab } from "./file-tasks";
 import { QTickets } from "./q-tickets";
 import {
+  fileStatus,
   humanizeKey,
   routeLabel,
   serviceLabel,
@@ -159,7 +162,8 @@ function DetailsTab({
   // The containers are saved with PUT /operations/:id/containers, MOD-29 `edit`.
   const can = useCan("MOD-29");
   const [editing, setEditing] = React.useState(false);
-  const details = useResource(() => api.getShipmentDetails(fileId), [fileId]);
+  const lang = readerLang();
+  const details = useResource(() => api.getShipmentDetails(fileId, lang), [fileId, lang]);
   const block = details.data?.containers;
 
   return (
@@ -169,7 +173,7 @@ function DetailsTab({
         action={
           block?.enabled && can("edit") ? (
             <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-              {block.lines.length ? "Edit containers" : "Add containers"}
+              {block.lines.length ? tr("Edit Containers") : tr("Add Containers")}
             </Button>
           ) : null
         }
@@ -198,7 +202,8 @@ function ContainersTab({ fileId }: { fileId: string }) {
   // The containers are saved with PUT /operations/:id/containers, MOD-29 `edit`.
   const can = useCan("MOD-29");
   const [editing, setEditing] = React.useState(false);
-  const details = useResource(() => api.getShipmentDetails(fileId), [fileId]);
+  const lang = readerLang();
+  const details = useResource(() => api.getShipmentDetails(fileId, lang), [fileId, lang]);
   const block = details.data?.containers;
 
   if (details.loading) return <SkeletonTable rows={3} cols={3} />;
@@ -208,7 +213,7 @@ function ContainersTab({ fileId }: { fileId: string }) {
     return (
       <EmptyState
         title={tr("No equipment on this service type")}
-        hint="This service type does not track containers."
+        hint={tr("This service type does not track containers.")}
       />
     );
 
@@ -217,7 +222,7 @@ function ContainersTab({ fileId }: { fileId: string }) {
       {can("edit") && (
         <div className="flex justify-end">
           <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            {block.lines.length ? tr("Edit containers") : tr("Add containers")}
+            {block.lines.length ? tr("Edit Containers") : tr("Add Containers")}
           </Button>
         </div>
       )}
@@ -226,11 +231,11 @@ function ContainersTab({ fileId }: { fileId: string }) {
       ) : (
         <EmptyState
           title={tr("No containers recorded yet")}
-          hint="Add a line for each type on the file. Container numbers can follow when the Bill of Lading arrives."
+          hint={tr("Add a line for each type on the file. Container numbers can follow when the Bill of Lading arrives.")}
           action={
             can("edit") && (
               <Button size="sm" onClick={() => setEditing(true)}>
-                {tr("Add containers")}
+                {tr("Add Containers")}
               </Button>
             )
           }
@@ -272,8 +277,8 @@ function RelatedRail({
     <Record360Rail title={tr("Related")}>
         <Record360Card
           label={tr("Client")}
-          value={header.client_name || "—"}
-          hint={header.client_id ? "Open the client 360" : "No client on file"}
+          value={header.client_name || tr("Not set")}
+          hint={header.client_id ? tr("Open the client 360") : tr("No client on file")}
           to={
             header.client_id
               ? `/master/clients?focus=${encodeURIComponent(header.client_id)}`
@@ -282,7 +287,7 @@ function RelatedRail({
         />
         <Record360Card
           label={tr("Milestones")}
-          value={total ? `${num(done)} of ${num(total)} done` : tr("None yet")}
+          value={total ? tv("{{done}} of {{total}} done", { done: num(done), total: num(total), context: "milestones" }) : tr("None yet")}
           hint={stageName(header.current_milestone, header.current_milestone_en) || undefined}
           onClick={() => onJump("milestones")}
         />
@@ -296,7 +301,7 @@ function RelatedRail({
           value={
             header.bl_mawb
               ? `${transportRefLabel(header.service_key)} ${header.bl_mawb}`
-              : "Open the documents"
+              : tr("Open the documents")
           }
           hint={header.vessel_flight || undefined}
           onClick={() => onJump("documents")}
@@ -312,18 +317,39 @@ function RelatedRail({
  * when they answered; nothing here is asked of the client again.
  */
 function ShipmentStartCard({ header }: { header: FileHeader }) {
-  const contact = (name?: string | null, phone?: string | null) => [name, phone].filter(Boolean).join(", ");
-  const pickup = contact(header.pickup_contact_name, header.pickup_contact_phone);
-  const delivery = contact(header.delivery_contact_name, header.delivery_contact_phone);
   // "Answered" means what the API means by it: one shared rule.
   if (!shipmentStart.answeredAny(header)) return null;
-  const hint = [pickup && `${tr("Pickup")}: ${pickup}`, delivery && `${tr("Delivery")}: ${delivery}`].filter(Boolean).join(" · ");
+  const people = [
+    { label: trc("Pickup", "cargo"), name: header.pickup_contact_name, phone: header.pickup_contact_phone },
+    { label: tr("Delivery"), name: header.delivery_contact_name, phone: header.delivery_contact_phone },
+  ].filter((c) => c.name || c.phone);
+  // Its own lines, never the shared card's one cut-off hint: a number nobody
+  // can read to the end is a number nobody can call.
   return (
-    <Record360Card
-      label={tr("Cargo Ready")}
-      value={header.cargo_ready_date ? dateFmt(header.cargo_ready_date) : tr("Not given")}
-      hint={hint || undefined}
-    />
+    <div className="w-full rounded-lg border bg-card px-3.5 py-2.5 sm:col-span-2">
+      <span className="micro uppercase tracking-wide">{tr("Cargo Ready")}</span>
+      <span className="mt-1 block text-sm font-medium text-foreground">
+        {header.cargo_ready_date ? dateFmt(header.cargo_ready_date) : tr("Not given")}
+      </span>
+      {people.length > 0 && (
+        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-sm">
+          {people.map((c) => (
+            <React.Fragment key={c.label}>
+              <dt className="text-muted-foreground">{c.label}</dt>
+              <dd className="break-words text-foreground">
+                {c.name}
+                {c.name && c.phone ? " · " : null}
+                {c.phone && (
+                  <a className="whitespace-nowrap text-primary-ink hover:underline" href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>
+                    {c.phone}
+                  </a>
+                )}
+              </dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }
 
@@ -366,20 +392,20 @@ function ReadinessBanner({
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 text-sm text-foreground">
           {readiness.milestones_complete && (
-            <Pill tone="ok">Milestones complete</Pill>
+            <Pill tone="ok">{tr("Milestones complete")}</Pill>
           )}
-          {readiness.fully_collected && <Pill tone="ok">Fully collected</Pill>}
+          {readiness.fully_collected && <Pill tone="ok">{tr("Fully collected")}</Pill>}
           <span className="text-muted-foreground">
             {done
-              ? "This file is complete."
+              ? tr("This file is complete.")
               : readiness.ready_to_complete
-                ? "Ready to complete."
-                : "In progress."}
+                ? tr("Ready to complete.")
+                : tr("In progress.")}
           </span>
         </div>
         {readiness.ready_to_complete && !done && mayMove("COMPLETED") && (
           <Button size="sm" onClick={complete} loading={busy}>
-            {tr("Mark complete")}
+            {tr("Mark Complete")}
           </Button>
         )}
       </div>
@@ -420,20 +446,20 @@ function useFileMoneyAccess() {
 
 function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
   const held = useFileMoneyAccess();
-  if (!m) return <span className="micro">No money data on this file yet.</span>;
+  if (!m) return <span className="micro">{tr("No money data on this file yet.")}</span>;
   const marginMasked = m.dossier_margin == null;
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       {held.invoices && (
       <div className="space-y-1.5">
-        <div className="micro mb-2">Billed (locked final invoices)</div>
-        <MoneyRow label="Service HT" value={money(m.service_ht)} />
+        <div className="micro mb-2">{tr("Billed (locked final invoices)")}</div>
+        <MoneyRow label={tr("Service HT")} value={money(m.service_ht)} />
         <MoneyRow
-          label="Disbursement (pass-through)"
+          label={tr("Disbursement (Pass-through)")}
           value={money(m.disbursement_total)}
         />
-        <MoneyRow label="TVA" value={money(m.vat_total)} />
-        <MoneyRow label="Revenue HT" value={money(m.revenue_ht)} />
+        <MoneyRow label={tr("VAT")} value={money(m.vat_total)} />
+        <MoneyRow label={tr("Revenue HT")} value={money(m.revenue_ht)} />
         <MoneyRow label={tr("Total TTC")} value={money(m.billed_ttc)} strong />
       </div>
       )}
@@ -443,33 +469,33 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
         {held.costing && (
           <>
             <MoneyRow
-              label="Planned service cost"
+              label={tr("Planned Service Cost")}
               value={money(m.planned_service_cost)}
             />
             <MoneyRow
-              label="Planned débours"
+              label={tr("Planned Débours")}
               value={money(m.planned_disbursement)}
             />
-            <MoneyRow label="Planned total" value={money(m.planned_cost)} />
+            <MoneyRow label={tr("Planned Total")} value={money(m.planned_cost)} />
           </>
         )}
         {held.tracking && (
-          <MoneyRow label="Actual (GL)" value={money(m.actual_cost)} strong />
+          <MoneyRow label={tr("Actual (GL)")} value={money(m.actual_cost)} strong />
         )}
       </div>
       )}
       {/* Revenue less actual cost: only for a reader who holds both halves. */}
       {held.invoices && held.tracking && (
       <div className="space-y-1.5">
-        <div className="micro mb-2">File margin</div>
+        <div className="micro mb-2">{tr("File margin")}</div>
         {marginMasked ? (
           <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-            Restricted for your role.
+            {tr("Restricted for your role.")}
           </div>
         ) : (
           <>
             <MoneyRow
-              label="Margin (HT revenue − actual costs)"
+              label={tr("Margin (Revenue HT Less Actual Costs)")}
               value={money(m.dossier_margin)}
               strong
               toneCls={
@@ -481,7 +507,7 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
             <MoneyRow
               label={tr("Margin %")}
               value={
-                m.margin_percent != null ? `${num(m.margin_percent)}%` : "—"
+                m.margin_percent != null ? `${num(m.margin_percent)}%` : ""
               }
             />
           </>
@@ -490,11 +516,11 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
       )}
       {held.costing && held.tracking && (
       <div className="space-y-1.5">
-        <div className="micro mb-2">Budget vs actual</div>
-        <MoneyRow label="Budget (costing)" value={money(m.budget?.budget)} />
+        <div className="micro mb-2">{tr("Budget vs actual")}</div>
+        <MoneyRow label={tr("Budget (Costing)")} value={money(m.budget?.budget)} />
         <MoneyRow label={tr("Actual")} value={money(m.budget?.actual)} />
         <MoneyRow
-          label={`Variance${m.budget?.variance_percent != null ? ` (${num(m.budget.variance_percent)}%)` : ""}`}
+          label={m.budget?.variance_percent != null ? tv("Variance ({{percent}}%)", { percent: num(m.budget.variance_percent) }) : tr("Variance")}
           value={money(m.budget?.variance)}
           strong
           toneCls={
@@ -518,7 +544,7 @@ function PeopleTab({
     <div className="grid gap-5 sm:grid-cols-2">
       <div className="space-y-1.5">
         <div className="mb-2 flex items-center gap-2">
-          <span className="micro">{tr("Costing")}</span>
+          <span className="micro">{trc("Costing", "sheet")}</span>
           {/* 12766: the reference is a LINK now. The one screen that tells you
               a file has a costing was the one place you could not open it. */}
           {people?.costing?.doc_number &&
@@ -541,7 +567,7 @@ function PeopleTab({
         </div>
         {people?.costing ? (
           <>
-            <PersonRow role="Validator" p={people.costing.validator} />
+            <PersonRow role={tr("Validator")} p={people.costing.validator} />
             {/* Who actually did it, when that is not the person it was
                 addressed to — crediting the named validator for someone
                 else's decision is a Separation-of-Duties record that lies. */}
@@ -549,36 +575,36 @@ function PeopleTab({
               people.costing.validated_by.user_id !==
                 people.costing.validator?.user_id && (
                 <PersonRow
-                  role="Validated by"
+                  role={tr("Validated By")}
                   p={people.costing.validated_by}
                 />
               )}
-            <PersonRow role="Approver" p={people.costing.approver} />
+            <PersonRow role={tr("Approver")} p={people.costing.approver} />
           </>
         ) : (
-          <span className="micro">No costing sheet on this file yet.</span>
+          <span className="micro">{tr("No costing sheet on this file yet.")}</span>
         )}
       </div>
       <div className="space-y-1.5">
         <div className="mb-2 flex items-center gap-2">
-          <span className="micro">Final invoice</span>
+          <span className="micro">{tr("Final Invoice")}</span>
           {people?.invoice?.doc_number && (
             <span className="num micro">{people.invoice.doc_number}</span>
           )}
           {people?.invoice?.status && (
             <Pill tone={tone(people.invoice.status)}>
-              {people.invoice.status}
+              {invoiceStatus(people.invoice.status)}
             </Pill>
           )}
         </div>
         {people?.invoice ? (
           <>
-            <PersonRow role="Issuer" p={people.invoice.issuer} />
-            <PersonRow role="Validator" p={people.invoice.validator} />
-            <PersonRow role="Approver" p={people.invoice.approver} />
+            <PersonRow role={tr("Issuer")} p={people.invoice.issuer} />
+            <PersonRow role={tr("Validator")} p={people.invoice.validator} />
+            <PersonRow role={tr("Approver")} p={people.invoice.approver} />
           </>
         ) : (
-          <span className="micro">No final invoice on this file yet.</span>
+          <span className="micro">{tr("No final invoice on this file yet.")}</span>
         )}
       </div>
     </div>
@@ -595,26 +621,26 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
         {held.invoices && <Stat label={tr("Invoices")} value={num(d.invoicing.count)} />}
         {held.purchases && (
           <Stat
-            label={tr("Purchase orders")}
+            label={tr("Purchase Orders")}
             value={`${num(d.procurement.po_count)} · ${money(d.procurement.po_total)}`}
           />
         )}
         <Stat
-          label={tr("Transit orders")}
+          label={tr("Transit Orders")}
           value={num(d.documents.transit_orders)}
         />
         <Stat
-          label={tr("Delivery notes")}
+          label={tr("Delivery Notes")}
           value={num(d.documents.delivery_notes)}
         />
         {held.costing && (
           <>
             <Stat
-              label={tr("Planned services")}
+              label={tr("Planned Services")}
               value={money(d.money?.planned_service_cost)}
             />
             <Stat
-              label={tr("Planned disbursements")}
+              label={tr("Planned Disbursements")}
               value={money(d.money?.planned_disbursement)}
             />
           </>
@@ -625,42 +651,42 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
       <DocGroup
         title={tr("Costings")}
         rows={docs?.costings || []}
-        empty="No costing documents on this file."
+        empty={tr("No costing documents on this file.")}
         keyOf={(r) => r.costing_id}
         render={(r) => (
           <DocRow
             label={
               <AccessLink whenDenied="text" className="num text-sm font-medium text-primary-ink underline underline-offset-2" to={`/costing/costing/${r.costing_id}`}>
-                {r.ref || r.costing_id.slice(0, 8)}
+                {r.ref || tr("Unnumbered Draft")}
               </AccessLink>
             }
           >
-            <Pill tone={tone(r.status)}>{r.status ? statusLabel(r.status) : "—"}</Pill>
+            {r.status ? <Pill tone={tone(r.status)}>{statusLabel(r.status)}</Pill> : null}
             <span className="num micro">{money(r.total_ttc, r.currency || undefined)}</span>
-            <DocButton docType="COSTING" id={r.costing_id} title={r.ref || tr("Costing")} label={tr("View")} />
+            <DocButton docType="COSTING" id={r.costing_id} title={r.ref || trc("Costing", "sheet")} label={tr("View")} />
           </DocRow>
         )}
       />
       )}
       {held.cash && (
       <DocGroup
-        title={tr("Cash requests")}
+        title={tr("Cash Requests")}
         rows={docs?.cashRequests || []}
-        empty="No cash requests on this file."
+        empty={tr("No cash requests on this file.")}
         keyOf={(r) => r.cash_request_id}
         render={(r) => (
           <DocRow
             label={
               <AccessLink whenDenied="text" className="num text-sm font-medium text-primary-ink underline underline-offset-2" to={`/payments/requests/${r.cash_request_id}`}>
-                {r.ref || r.cash_request_id.slice(0, 8)}
+                {r.ref || tr("Draft")}
               </AccessLink>
             }
           >
-            <Pill tone={tone(r.status)}>{r.status || "—"}</Pill>
+            {r.status ? <Pill tone={tone(r.status)}>{cashStatusLabel(r.status)}</Pill> : null}
             <span className="num micro">
               {money(r.disbursed_amount, r.currency || undefined)} / {money(r.amount, r.currency || undefined)}
             </span>
-            <DocButton docType="CASH_REQUEST" id={r.cash_request_id} title={r.ref || tr("Cash request")} label={tr("View")} />
+            <DocButton docType="CASH_REQUEST" id={r.cash_request_id} title={r.ref || tr("Cash Request")} label={tr("View")} />
           </DocRow>
         )}
       />
@@ -670,24 +696,24 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
       <DocGroup
         title={tr("Invoices")}
         rows={docs?.invoices || []}
-        empty="No invoices on this file."
+        empty={tr("No invoices on this file.")}
         keyOf={(r) => r.invoice_id}
         render={(r) => (
           <DocRow
             label={
               <span className="num text-sm text-foreground">
-                {r.ref || r.invoice_id.slice(0, 8)}
+                {r.ref || tr("Draft")}
               </span>
             }
           >
-            {r.status && <Pill tone={tone(r.status)}>{r.status}</Pill>}
+            {r.status && <Pill tone={tone(r.status)}>{invoiceStatus(r.status)}</Pill>}
             <span className="num micro">{money(r.total_ttc)}</span>
             <DocButton
               docType={
                 r.type === "CREDIT_NOTE" ? "CREDIT_NOTE" : "FINAL_INVOICE"
               }
               id={r.invoice_id}
-              title={r.ref || `Invoice ${r.invoice_id.slice(0, 8)}`}
+              title={r.ref || tr("Draft Invoice")}
               label={tr("View")}
             />
           </DocRow>
@@ -695,21 +721,21 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
       />
       )}
       <DocGroup
-        title="Vault documents"
+        title={tr("Vault Documents")}
         rows={docs?.vault || []}
-        empty="No documents in the vault for this file."
+        empty={tr("No documents in the vault for this file.")}
         keyOf={(r) => r.doc_id}
         render={(r) => (
           <DocRow
             label={
               <span className="text-sm text-foreground">
-                {r.doc_type ? humanizeKey(r.doc_type) : "Document"}
+                {r.doc_type ? humanizeKey(r.doc_type) : tr("Document")}
                 {r.version_no && r.version_no > 1 ? ` · v${r.version_no}` : ""}
               </span>
             }
           >
             <span className="micro">{dateFmt(r.created_at)}</span>
-            <Pill tone={tone(r.status)}>{r.status || "—"}</Pill>
+            {r.status ? <Pill tone={tone(r.status)}>{humanizeKey(r.status)}</Pill> : null}
             <Button
               type="button"
               size="sm"
@@ -764,7 +790,7 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
                               </span>
                             }
                           >
-                            {r.doc_status && <Pill tone={tone(r.doc_status)}>{r.doc_status}</Pill>}
+                            {r.doc_status && <Pill tone={tone(r.doc_status)}>{humanizeKey(r.doc_status)}</Pill>}
                             {r.uploaded_by_name && <span className="micro">{r.uploaded_by_name}</span>}
                             <Button
                               type="button"
@@ -794,51 +820,51 @@ function DocumentsTab({ d }: { d: api.DossierOverview }) {
         );
       })()}
       <DocGroup
-        title={tr("Transit orders")}
+        title={tr("Transit Orders")}
         rows={docs?.transit || []}
-        empty="No transit orders on this file."
+        empty={tr("No transit orders on this file.")}
         keyOf={(r) => r.transit_order_id}
         render={(r) => (
           <DocRow
             label={
               <span className="num text-sm text-foreground">
-                {r.ref || r.transit_order_id.slice(0, 8)}
+                {r.ref || tr("Draft")}
               </span>
             }
           >
             {r.customs_regime && <Pill tone="mute">{r.customs_regime}</Pill>}
-            <span className="micro">{r.service_direction || "—"}</span>
+            {r.service_direction ? <span className="micro">{humanizeKey(r.service_direction)}</span> : null}
             <span className="num micro">{money(r.declared_value)}</span>
             <DocButton
               docType="TRANSIT_ORDER"
               id={r.transit_order_id}
-              title={r.ref || `Transit order ${r.transit_order_id.slice(0, 8)}`}
+              title={r.ref || tr("Transit Order")}
               label={tr("View")}
             />
           </DocRow>
         )}
       />
       <DocGroup
-        title={tr("Delivery notes")}
+        title={tr("Delivery Notes")}
         rows={docs?.delivery || []}
-        empty="No delivery notes on this file."
+        empty={tr("No delivery notes on this file.")}
         keyOf={(r) => r.delivery_note_id}
         render={(r) => (
           <DocRow
             label={
               <span className="num text-sm text-foreground">
-                {r.ref || r.delivery_note_id.slice(0, 8)}
+                {r.ref || tr("Draft")}
               </span>
             }
           >
             <span className="text-sm text-muted-foreground">
-              {r.consignee || "—"}
+              {r.consignee || ""}
             </span>
             <span className="micro">{dateFmt(r.created_at)}</span>
             <DocButton
               docType="DELIVERY_NOTE"
               id={r.delivery_note_id}
-              title={r.ref || `Delivery note ${r.delivery_note_id.slice(0, 8)}`}
+              title={r.ref || tr("Delivery Note")}
               label={tr("View")}
             />
           </DocRow>
@@ -907,7 +933,7 @@ function FileActions({
       )}
       {next && mayMove(next) && (
         <Button size="sm" variant="outline" loading={busy} onClick={advance}>
-          {next === "IN_PROGRESS" ? "Start" : "Complete"}
+          {next === "IN_PROGRESS" ? trc("Start", "file") : tr("Complete")}
         </Button>
       )}
     </div>
@@ -934,13 +960,13 @@ function FileHeaderCard({
       subtitle={header.title}
       pills={
         <>
-          <Pill tone={tone(header.status)}>{header.status}</Pill>
-          {svc && svc !== "—" && <Pill tone="mute">{svc}</Pill>}
+          <Pill tone={tone(header.status)}>{fileStatus(header.status)}</Pill>
+          {svc && <Pill tone="mute">{svc}</Pill>}
         </>
       }
       meta={[
         header.client_name,
-        route !== "—" && route,
+        route,
         header.eta && `ETA ${dateFmt(header.eta)}`,
         header.bl_mawb &&
           `${transportRefLabel(header.service_key)} ${header.bl_mawb}`,
@@ -994,7 +1020,7 @@ export function OperationFile360({
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="This operations file could not be loaded."
+        hint={tr("This operations file could not be loaded.")}
       />
     );
 
@@ -1045,7 +1071,7 @@ export function OperationFile360({
           "why is 95.7M outstanding" is one click rather than a hunt. */}
       <KpiRow stack>
         <KpiTile
-          label={tr("Planned cost")}
+          label={tr("Planned Cost")}
           value={money(d.costing.planned_cost)}
           hint={
             d.costing.doc_number
@@ -1053,29 +1079,29 @@ export function OperationFile360({
               : undefined
           }
           onClick={() => setTab("money")}
-          ariaLabel="Planned cost: open the Money tab"
+          ariaLabel={tr("Planned cost: open the Money tab")}
         />
         <KpiTile
-          label={tr("Actual cost")}
+          label={tr("Actual Cost")}
           value={money(d.costs.actual_cost)}
-          hint={`${num(d.costs.gl_entries)} GL entries`}
+          hint={d.costs.gl_entries === 1 ? tr("1 ledger entry") : tv("{{n}} ledger entries", { n: num(d.costs.gl_entries) })}
           onClick={() => setTab("money")}
-          ariaLabel="Actual cost: open the Money tab"
+          ariaLabel={tr("Actual cost: open the Money tab")}
         />
         <KpiTile
           label={tr("Billed")}
           value={money(d.invoicing.billed_ttc)}
           tone="ok"
-          hint={`${num(d.invoicing.count)} invoices`}
+          hint={!d.invoicing.count ? tr("No invoice yet") : d.invoicing.count === 1 ? tr("1 invoice") : tv("{{n}} invoices", { n: num(d.invoicing.count) })}
           onClick={() => setTab("documents")}
-          ariaLabel="Billed: open the Documents tab"
+          ariaLabel={tr("Billed: open the Documents tab")}
         />
         <KpiTile
           label={tr("Outstanding")}
           value={money(d.invoicing.outstanding)}
           tone="warn"
           onClick={() => setTab("money")}
-          ariaLabel="Outstanding: open the Money tab"
+          ariaLabel={tr("Outstanding: open the Money tab")}
         />
       </KpiRow>
 
@@ -1092,7 +1118,7 @@ export function OperationFile360({
         )}
 
       <SectionTabs
-        label="Operations file sections"
+        label={tr("Operations File Sections")}
         value={activeTab}
         onChange={setTab}
         sticky
@@ -1136,14 +1162,14 @@ export function OperationFile360Modal({
   onChanged?: () => void;
 }) {
   const svc = serviceLabel(file);
-  const svcPart = svc && svc !== "—" ? ` · ${svc}` : "";
   return (
     <Dialog
       open
       onClose={onClose}
       size="xl"
-      title={`Operations file · ${file.ref}`}
-      description={`${clientLabel}${svcPart}`}
+      wrapTitle
+      title={tv("Operations File {{ref}}", { ref: file.ref })}
+      description={[clientLabel, svc].filter(Boolean).join(" · ")}
     >
       <OperationFile360
         fileId={file.dossier_id}
@@ -1176,14 +1202,14 @@ export function OperationFile360Page() {
    * to remove. It also names this step for the back-arrow tooltip.
    */
   const file = useResource(() => api.getDossier(fileId), [fileId]);
-  useTrailTitle(file.data?.ref ? `Operations file ${file.data.ref}` : null);
+  useTrailTitle(file.data?.ref ? tv("Operations File {{ref}}", { ref: file.data.ref }) : null);
 
   // The back link, the width and the hand-off to the phone's sheet are the same
   // three things on every 360 — see components/record-360.tsx.
   return (
     <Record360Page
       basePath="/operations/files"
-      backLabel="Operations files"
+      backLabel={tr("Operations files")}
       id={fileId}
     >
       <OperationFile360

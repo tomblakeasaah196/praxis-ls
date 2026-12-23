@@ -88,10 +88,12 @@ export function setLang(lang: "en" | "fr") {
  * Translate a navigation label by its EXACT English text. The dict's `nav`
  * section is keyed by the label itself, so a surface that renders a label
  * (areas.ts, nav-model.ts, ribbon, rail, tabs) can translate without knowing
- * an id — and anything missing falls back to the English label harmlessly.
+ * an id. A name it does not hold is read as any other text of the app, so
+ * "Quotations" is "Devis" in the menu as on its own screen; only a name with
+ * no French anywhere stays in English.
  */
 export function navT(t: (k: string, o?: { defaultValue?: string }) => string, label: string): string {
-  return t(`nav.${label}`, { defaultValue: label });
+  return t(`nav.${label}`, { defaultValue: tr(label) });
 }
 
 /**
@@ -180,5 +182,8 @@ export function useLang(): void {
 export function currentLocale(): string {
   return i18n.language?.startsWith("fr") ? "fr-FR" : "en-US";
 }
+
+/** "fr" or "en", for a call that asks the server for words in the reader's language. */
+export const readerLang = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : "en");
 
 export default i18n;

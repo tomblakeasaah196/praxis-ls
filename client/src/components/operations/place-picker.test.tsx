@@ -53,7 +53,7 @@ const DOUALA_AIRPORT: GeoPlace = {
   name: "Douala Airport",
   kind: "AIRPORT",
   unlocode: null,
-  formatted: "DLA · Douala Airport airport, Douala",
+  formatted: "DLA · Douala Airport",
 };
 
 const SUGGESTION: PlaceSuggestion = {
@@ -276,7 +276,7 @@ describe("the keyboard", () => {
     const input = await open(user);
     await user.type(input, "dou");
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("1 catalogue place"),
+      expect(screen.getByRole("status")).toHaveTextContent("1 place in the catalogue"),
     );
   });
 });
@@ -333,7 +333,7 @@ describe("the worldwide search", () => {
     });
     await user.click(worldwide);
 
-    expect(await screen.findByText(/confirm to use/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Confirm one to use it/)).toBeInTheDocument();
     expect(
       await screen.findByRole("option", { name: /Zone Industrielle Bassa/ }),
     ).toBeInTheDocument();
@@ -511,7 +511,7 @@ describe("confirming a suggestion", () => {
     expect(
       screen.getByText("Zone Industrielle Bassa, Douala, Cameroon"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/84% provider confidence/)).toBeInTheDocument();
+    expect(screen.getByText(/84% sure of the match/)).toBeInTheDocument();
     // Nothing has been stored — a suggestion is not a place until confirmed.
     expect(onSelect).not.toHaveBeenCalled();
   });

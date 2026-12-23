@@ -26,7 +26,10 @@
  * number.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { num } from "@/lib/format";
+import { readerName } from "@/lib/dict-label";
+import { containerCount } from "./container-headline";
 import { Dialog } from "@/components/ui/dialog";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
@@ -37,7 +40,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
-import { groupTypes, teuOf, typeLabel } from "@/lib/container-types";
+import { familyName, groupTypes, teuOf, typeLabel } from "@/lib/container-types";
 import * as api from "@/lib/operations-api";
 import { useCan } from "@/lib/route-access";
 
@@ -256,8 +259,8 @@ export function ContainerEditor({
       open
       onClose={onClose}
       size="lg"
-      title="Containers on this file"
-      description="What is moving, by type and count. Container numbers can be added later, when the Bill of Lading arrives."
+      title={tr("Containers on This File")}
+      description={tr("What is moving, by type and count. Container numbers can be added later, when the Bill of Lading arrives.")}
     >
       {!rows ? (
         <Skeleton className="h-40 w-full" />
@@ -265,7 +268,7 @@ export function ContainerEditor({
         <div className="space-y-4">
           {rows.length === 0 && (
             <p className="micro text-muted-foreground">
-              No equipment recorded yet. Add a line for each type on the file.
+              {tr("No equipment recorded yet. Add a line for each type on the file.")}
             </p>
           )}
 
@@ -288,9 +291,9 @@ export function ContainerEditor({
                         set(i, { container_type_ref_id: e.target.value })
                       }
                     >
-                      <option value="">—</option>
+                      <option value="">{tr("Choose…")}</option>
                       {groupTypes(typeList).map(([family, list]) => (
-                        <optgroup key={family} label={family}>
+                        <optgroup key={family} label={familyName(family)}>
                           {list.map((x) => (
                             <option key={x.ref_id} value={x.ref_id}>
                               {typeLabel(x)}
@@ -309,17 +312,17 @@ export function ContainerEditor({
                       }
                     />
                   </Field>
-                  <Field label="Load Mode" className="sm:col-span-3">
+                  <Field label={tr("Load Mode")} className="sm:col-span-3">
                     <Select
                       value={r.load_mode_ref_id}
                       onChange={(e) =>
                         set(i, { load_mode_ref_id: e.target.value })
                       }
                     >
-                      <option value="">—</option>
+                      <option value="">{tr("Choose…")}</option>
                       {(modes.data || []).map((m) => (
                         <option key={m.ref_id} value={m.ref_id}>
-                          {m.name_en || m.name_fr}
+                          {readerName(m.name_en, m.name_fr)}
                         </option>
                       ))}
                     </Select>
@@ -330,9 +333,10 @@ export function ContainerEditor({
                   <div className="space-y-2 border-t border-border pt-2">
                     <div className="flex items-center justify-between">
                       <p className="micro text-muted-foreground">
-                        Container numbers (
-                        {r.units.filter((u) => u.container_no.trim()).length} of{" "}
-                        {r.qty || 0})
+                        {tv("Container numbers: {{n}} of {{total}}", {
+                          n: r.units.filter((u) => u.container_no.trim()).length,
+                          total: r.qty || 0,
+                        })}
                       </p>
                       <Button
                         size="sm"
@@ -341,7 +345,7 @@ export function ContainerEditor({
                           set(i, { units: [...r.units, blankUnit()] })
                         }
                       >
-                        + Container
+                        + {tr("Container")}
                       </Button>
                     </div>
                     {r.units.map((u, ux) => (
@@ -353,7 +357,7 @@ export function ContainerEditor({
                           <Input
                             className="sm:col-span-5"
                             placeholder="MSKU1234567"
-                            aria-label={`Container number ${ux + 1}`}
+                            aria-label={tv("Container number {{n}}", { n: ux + 1 })}
                             value={u.container_no}
                             onChange={(e) =>
                               setUnit(i, ux, {
@@ -364,7 +368,7 @@ export function ContainerEditor({
                           <Input
                             className="sm:col-span-5"
                             placeholder={tr("Seal")}
-                            aria-label={`Seal number ${ux + 1}`}
+                            aria-label={tv("Seal number {{n}}", { n: ux + 1 })}
                             value={u.seal_no}
                             onChange={(e) =>
                               setUnit(i, ux, { seal_no: e.target.value })
@@ -390,7 +394,7 @@ export function ContainerEditor({
                           aria-expanded={u.open}
                           onClick={() => setUnit(i, ux, { open: !u.open })}
                         >
-                          {u.open ? tr("Hide detail") : tr("More detail")}
+                          {u.open ? tr("Hide Detail") : tr("More Detail")}
                         </Button>
 
                         {u.open && (
@@ -404,7 +408,7 @@ export function ContainerEditor({
                                 inputMode="decimal"
                                 min="0"
                                 step="any"
-                                aria-label={`Gross weight kg, container ${ux + 1}`}
+                                aria-label={tv("Gross weight in kg, container {{n}}", { n: ux + 1 })}
                                 value={u.gross_weight_kg}
                                 onChange={(e) =>
                                   setUnit(i, ux, { gross_weight_kg: e.target.value })
@@ -420,7 +424,7 @@ export function ContainerEditor({
                                 inputMode="decimal"
                                 min="0"
                                 step="any"
-                                aria-label={`Tare kg, container ${ux + 1}`}
+                                aria-label={tv("Tare in kg, container {{n}}", { n: ux + 1 })}
                                 value={u.tare_kg}
                                 onChange={(e) =>
                                   setUnit(i, ux, { tare_kg: e.target.value })
@@ -435,7 +439,7 @@ export function ContainerEditor({
                                 type="number"
                                 inputMode="decimal"
                                 step="any"
-                                aria-label={`Temperature °C, container ${ux + 1}`}
+                                aria-label={tv("Temperature in °C, container {{n}}", { n: ux + 1 })}
                                 value={u.temperature_c}
                                 onChange={(e) =>
                                   setUnit(i, ux, { temperature_c: e.target.value })
@@ -449,7 +453,7 @@ export function ContainerEditor({
                               <Input
                                 maxLength={10}
                                 placeholder="e.g. 3"
-                                aria-label={`IMDG class, container ${ux + 1}`}
+                                aria-label={tv("IMDG class, container {{n}}", { n: ux + 1 })}
                                 value={u.imdg_class}
                                 onChange={(e) =>
                                   setUnit(i, ux, { imdg_class: e.target.value })
@@ -461,7 +465,7 @@ export function ContainerEditor({
                               className="sm:col-span-4"
                             >
                               <DateField
-                                aria-label={`Out of port date, container ${ux + 1}`}
+                                aria-label={tv("Out of port date, container {{n}}", { n: ux + 1 })}
                                 value={u.out_of_port_on}
                                 onChange={(iso) =>
                                   setUnit(i, ux, { out_of_port_on: iso })
@@ -473,7 +477,7 @@ export function ContainerEditor({
                               className="sm:col-span-4"
                             >
                               <DateField
-                                aria-label={`Discharged date, container ${ux + 1}`}
+                                aria-label={tv("Discharged date, container {{n}}", { n: ux + 1 })}
                                 value={u.discharged_on}
                                 onChange={(iso) =>
                                   setUnit(i, ux, { discharged_on: iso })
@@ -485,7 +489,7 @@ export function ContainerEditor({
                               className="sm:col-span-4"
                             >
                               <DateField
-                                aria-label={`Returned date, container ${ux + 1}`}
+                                aria-label={tv("Returned date, container {{n}}", { n: ux + 1 })}
                                 value={u.returned_on}
                                 onChange={(iso) =>
                                   setUnit(i, ux, { returned_on: iso })
@@ -495,7 +499,7 @@ export function ContainerEditor({
                             <Field label={tr("Notes")} className="sm:col-span-12">
                               <Input
                                 maxLength={400}
-                                aria-label={`Notes, container ${ux + 1}`}
+                                aria-label={tv("Notes, container {{n}}", { n: ux + 1 })}
                                 value={u.notes}
                                 onChange={(e) =>
                                   setUnit(i, ux, { notes: e.target.value })
@@ -520,7 +524,7 @@ export function ContainerEditor({
                     variant="ghost"
                     onClick={() => setRows(rows.filter((_, x) => x !== i))}
                   >
-                    Remove line
+                    {tr("Remove Line")}
                   </Button>
                 </div>
               </div>
@@ -532,39 +536,35 @@ export function ContainerEditor({
             variant="outline"
             onClick={() => setRows([...rows, blank()])}
           >
-            + Line
+            + {tr("Line")}
           </Button>
 
           {overfilled >= 0 && (
             <Callout
               tone="warn"
-              title="More container numbers than the quantity allows"
+              title={tr("More container numbers than the quantity allows")}
             >
-              Line {overfilled + 1} lists more numbers than its quantity. Raise
-              the quantity or remove a number.
+              {tv("Line {{n}} lists more numbers than its quantity. Raise the quantity or remove a number.", { n: overfilled + 1 })}
             </Callout>
           )}
 
           <p className="text-sm text-foreground">
-            <span className="num font-medium">{totals.boxes}</span> box
-            {totals.boxes === 1 ? "" : "es"} ·{" "}
-            <span className="num font-medium">
-              {Math.round(totals.teu * 100) / 100}
-            </span>{" "}
-            TEU
+            <span className="num font-medium">{containerCount(totals.boxes)}</span>
+            {" · "}
+            <span className="num font-medium">{num(Math.round(totals.teu * 100) / 100)} TEU</span>
           </p>
 
           {error && <ErrorState message={error} />}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose} disabled={busy}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button
               onClick={save}
               loading={busy}
               disabled={busy || !complete || overfilled >= 0}
             >
-              Save containers
+              {tr("Save Containers")}
             </Button>
           </div>
         </div>

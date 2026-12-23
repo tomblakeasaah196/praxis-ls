@@ -11,6 +11,8 @@
  */
 import type { Tone } from "@/components/ui/pill";
 import type * as api from "@/lib/operations-api";
+import { readerName } from "@/lib/dict-label";
+import { tr, trc, tv } from "@/lib/i18n";
 
 /**
  * Status → tone for the Operations vocabulary.
@@ -36,11 +38,25 @@ const TONES: Record<string, Tone> = {
 export const tone = (s?: string | null): Tone =>
   TONES[String(s || "").toUpperCase()] || "mute";
 
-/** "SEA_FREIGHT_IMPORT" → "Sea freight import". */
+/** An operations file's state, in words and in the reader's language. "Open" is
+ *  also the verb on a button, hence its context (see `trc`). */
+const FILE_STATUS: Record<string, string> = {
+  DRAFT: "Draft",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+export const fileStatus = (s?: string | null): string => {
+  const k = String(s || "").toUpperCase();
+  if (k === "OPEN") return trc("Open", "state");
+  return FILE_STATUS[k] ? tr(FILE_STATUS[k]) : humanizeKey(s);
+};
+
+/** "SEA_FREIGHT_IMPORT" → "Sea freight import". Empty when there is none. */
 export const humanizeKey = (k?: string | null): string => {
-  if (!k) return "—";
+  if (!k) return "";
   const s = String(k).replace(/_/g, " ").toLowerCase();
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return tr(s.charAt(0).toUpperCase() + s.slice(1));
 };
 
 /** id → name lookup from a list payload. */
@@ -72,13 +88,21 @@ type ServiceNamed = Pick<
 type Routed = Pick<api.Dossier, "pol" | "pod">;
 type MilestoneCounted = Pick<api.Dossier, "milestone_total" | "milestone_done">;
 
-/** Service label for an operations file, preferring the joined service-type name. */
-export const serviceLabel = (r: ServiceNamed): string =>
-  r.service_name_en || r.service_name_fr || humanizeKey(r.service_key);
+/** How far a forecast sits from what was promised: "2 days later", "1 day earlier". */
+export const gapLabel = (days: number): string => {
+  if (!days) return "";
+  if (days > 0) return days === 1 ? tr("1 day later") : tv("{{n}} days later", { n: days });
+  return days === -1 ? tr("1 day earlier") : tv("{{n}} days earlier", { n: -days });
+};
 
-/** "Shanghai → Douala", or an em dash when neither end is recorded. */
+/** Service label for an operations file: the service type's name, in the
+ *  reader's language. */
+export const serviceLabel = (r: ServiceNamed): string =>
+  readerName(r.service_name_en, r.service_name_fr) || humanizeKey(r.service_key);
+
+/** "Shanghai → Douala", or nothing when neither end is recorded. */
 export const routeLabel = (r: Routed): string =>
-  r.pol || r.pod ? `${r.pol || "?"} → ${r.pod || "?"}` : "—";
+  r.pol || r.pod ? `${r.pol || "?"} → ${r.pod || "?"}` : "";
 
 /** A file's milestone completion, 0-100. */
 export const milestonePct = (r: MilestoneCounted): number =>

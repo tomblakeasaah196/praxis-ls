@@ -7,7 +7,7 @@
  * sheet drew Settle and Send back for anybody who could open it (access
  * sweep, 08/12/2026).
  *
- * A cash request's "Import costing" is `POST /cash-requests/:id/import-costing`,
+ * A cash request's "Import Costing" is `POST /cash-requests/:id/import-costing`,
  * MOD-49 `edit`, and the row drew it for a role that could only read.
  */
 import type * as React from "react";
@@ -162,16 +162,16 @@ async function rowButtons(actions: Who) {
 
 describe("Cash requests: Import costing follows MOD-49 edit", () => {
   it("draws it for a role that may edit", async () => {
-    expect(await rowButtons(["edit"])).toEqual(expect.arrayContaining(["Import costing"]));
+    expect(await rowButtons(["edit"])).toEqual(expect.arrayContaining(["Import Costing"]));
   });
 
   it("DOES NOT DRAW IT for a role that can only read", async () => {
     const names = await rowButtons([]);
-    expect(names).not.toEqual(expect.arrayContaining(["Import costing"]));
+    expect(names).not.toEqual(expect.arrayContaining(["Import Costing"]));
     expect(names).toEqual(expect.arrayContaining(["View"]));
   });
 
   it("is not satisfied by `create`", async () => {
-    expect(await rowButtons(["create"])).not.toEqual(expect.arrayContaining(["Import costing"]));
+    expect(await rowButtons(["create"])).not.toEqual(expect.arrayContaining(["Import Costing"]));
   });
 });

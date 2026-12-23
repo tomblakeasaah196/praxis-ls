@@ -25,7 +25,10 @@
  *   <ShipmentDetailsPanel dossierId={id} variant="strip" />     // one-line header
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { readerLang, tr, trc, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
+import { dateFmt, num } from "@/lib/format";
+import { containerCount } from "./container-headline";
 import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
@@ -34,6 +37,10 @@ import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 
 /* ── Small pieces ──────────────────────────────────────────────────────────── */
+
+/** A value as the reader writes it: the server sends a day as 2026-12-04. */
+const shown = (v: string | null | undefined): string =>
+  !v ? "" : /^\d{4}-\d{2}-\d{2}$/.test(v) ? dateFmt(v) : v;
 
 /**
  * One fact, as a subtle identity tile.
@@ -49,7 +56,7 @@ import * as api from "@/lib/operations-api";
 function FacetCell({ facet }: { facet: api.Facet }) {
   const provenance =
     facet.parts.length > 1
-      ? facet.parts.map((p) => `${p.label}: ${p.value}`).join(" · ")
+      ? facet.parts.map((p) => `${p.label}: ${shown(p.value)}`).join(" · ")
       : undefined;
   return (
     <div className="min-w-0 rounded-md border border-border/60 bg-muted/25 px-3 py-2">
@@ -58,9 +65,9 @@ function FacetCell({ facet }: { facet: api.Facet }) {
       </dt>
       <dd
         className="mt-0.5 truncate text-sm font-medium text-foreground"
-        title={provenance || facet.value}
+        title={provenance || shown(facet.value)}
       >
-        {facet.value}
+        {shown(facet.value)}
       </dd>
     </div>
   );
@@ -77,14 +84,16 @@ function FacetCell({ facet }: { facet: api.Facet }) {
  */
 function CompletenessPill({ c }: { c: api.ShipmentDetails["completeness"] }) {
   if (!c.total) return null;
-  if (c.is_complete) return <Pill tone="ok">{tr("Complete")}</Pill>;
+  if (c.is_complete) return <Pill tone="ok">{trc("Complete", "state")}</Pill>;
   const tone = c.missing_required.length ? "warn" : "mute";
   return (
     <Pill tone={tone}>
-      {c.filled}/{c.total} filled
-      {c.missing_required.length
-        ? ` · ${c.missing_required.length} required missing`
-        : ""}
+      {tv("{{n}} of {{total}} filled", { n: c.filled, total: c.total })}
+      {c.missing_required.length === 1
+        ? ` · ${tr("1 required answer missing")}`
+        : c.missing_required.length
+          ? ` · ${tv("{{n}} required answers missing", { n: c.missing_required.length })}`
+          : ""}
     </Pill>
   );
 }
@@ -144,8 +153,8 @@ export function ContainerSummary({ block }: { block: api.ContainerBlock }) {
         </h3>
         {s ? (
           <span className="micro text-muted-foreground">
-            {s.boxes} box{s.boxes === 1 ? "" : "es"} · {s.teu} TEU
-            {s.identified ? ` · ${s.identified} identified` : ""}
+            {containerCount(s.boxes)} · {num(s.teu)} TEU
+            {s.identified ? ` · ${tv("{{n}} identified", { n: s.identified })}` : ""}
           </span>
         ) : null}
       </header>
@@ -158,13 +167,11 @@ export function ContainerSummary({ block }: { block: api.ContainerBlock }) {
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="num font-medium text-foreground">{l.qty} ×</span>
               <span className="font-medium text-foreground">
-                {l.container_type_en ||
-                  l.container_type_fr ||
-                  l.container_type_code}
+                {readerName(l.container_type_en, l.container_type_fr, l.container_type_code)}
               </span>
-              {l.load_mode_en ? (
+              {l.load_mode_en || l.load_mode_fr ? (
                 <span className="micro text-muted-foreground">
-                  · {l.load_mode_en}
+                  · {readerName(l.load_mode_en, l.load_mode_fr)}
                 </span>
               ) : null}
             </div>
@@ -180,8 +187,7 @@ export function ContainerSummary({ block }: { block: api.ContainerBlock }) {
       </ul>
       {block.mode === "PER_BOX" && !anyUnits ? (
         <p className="micro text-muted-foreground">
-          Container numbers appear here once the Bill of Lading arrives. Open
-          Edit containers to add them.
+          {tr("Container numbers appear here once the Bill of Lading arrives. Open Edit Containers to add them.")}
         </p>
       ) : null}
     </section>
@@ -221,7 +227,7 @@ function Strip({ data }: { data: api.ShipmentDetails }) {
       {head.map((f) => (
         <span key={f.role} className="text-muted-foreground">
           <span className="micro">{f.label}: </span>
-          <span className="text-foreground">{f.value}</span>
+          <span className="text-foreground">{shown(f.value)}</span>
         </span>
       ))}
     </div>
@@ -262,9 +268,9 @@ function Groups({ groups }: { groups: api.DetailGroupValue[] }) {
                 <dt className="micro text-muted-foreground">{f.label}</dt>
                 <dd
                   className="mt-0.5 truncate text-sm text-foreground"
-                  title={f.display || undefined}
+                  title={shown(f.display) || undefined}
                 >
-                  {f.display}
+                  {shown(f.display)}
                 </dd>
               </div>
             ))}
@@ -276,6 +282,27 @@ function Groups({ groups }: { groups: api.DetailGroupValue[] }) {
 }
 
 /* ── The component ─────────────────────────────────────────────────────────── */
+
+/** The route, read off the facets themselves, as the server words it. */
+function routeOf(facets: api.ShipmentDetails["facets"]): string | null {
+  const parts = (["ORIGIN", "ROUTE_VIA", "DESTINATION"] as const)
+    .map((r) => facets[r]?.value)
+    .filter(Boolean);
+  return parts.length >= 2 ? parts.join(" → ") : null;
+}
+
+/** A record's facts in the reader's language, when it carries both. */
+function inLanguage(data: api.ShipmentDetails | null | undefined, lang: "en" | "fr") {
+  const fr = lang === "fr" ? data?.facets_fr : null;
+  if (!data || !fr) return data;
+  return {
+    ...data,
+    facets: fr,
+    facet_order: data.facet_order.filter((r) => fr[r]),
+    route_label: routeOf(fr),
+    groups: data.groups_fr || data.groups,
+  };
+}
 
 export type ShipmentDetailsPanelProps = {
   /** Fetches when given. Ignored if `data` is supplied. */
@@ -301,14 +328,16 @@ export function ShipmentDetailsPanel({
   title,
   className,
 }: ShipmentDetailsPanelProps) {
+  // The labels come from the server, in the reader's language.
+  const lang = readerLang();
   const fetched = useResource<api.ShipmentDetails | null>(
     () =>
       given || !dossierId
         ? Promise.resolve(null)
-        : api.getShipmentDetails(dossierId),
-    [dossierId, given],
+        : api.getShipmentDetails(dossierId, lang),
+    [dossierId, given, lang],
   );
-  const data = given || fetched.data;
+  const data = inLanguage(given || fetched.data, lang);
 
   if (fetched.error) return <ErrorState message={fetched.error} />;
   if (!data) return <Skeleton className="h-24 w-full" />;
@@ -339,8 +368,8 @@ export function ShipmentDetailsPanel({
         // nothing has been filled in. Say which, rather than rendering nothing.
         <p className="micro text-muted-foreground">
           {data.field_set
-            ? "No details captured on this file yet."
-            : "This service type has no detail form yet: add one under Service types → Details."}
+            ? tr("No details captured on this file yet.")
+            : tr("This service type has no detail form yet: add one under Service Types, Details.")}
         </p>
       )}
 
@@ -358,10 +387,10 @@ export function ShipmentDetailsPanel({
   return (
     <Panel
       className={className}
-      title={title || data.dossier.service_type_name || "Shipment details"}
+      title={title || data.dossier.service_type_name || tr("Shipment Details")}
       subtitle={
         data.field_set?.is_stale
-          ? `Captured with form v${data.field_set.version}, no longer the live version`
+          ? tv("Filled in on version {{n}} of the form, which has been replaced since", { n: data.field_set.version })
           : undefined
       }
       action={

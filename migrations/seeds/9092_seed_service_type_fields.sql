@@ -453,27 +453,27 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
 -- Repeating an eleven-element Incoterm array in eight places is eight chances
 -- to let one of them fall out of date.
 UPDATE _stf_field SET options = '[
-  {"value":"EXW","label_fr":"EXW — À l''usine","label_en":"EXW — Ex Works"},
-  {"value":"FCA","label_fr":"FCA — Franco transporteur","label_en":"FCA — Free Carrier"},
-  {"value":"FAS","label_fr":"FAS — Franco le long du navire","label_en":"FAS — Free Alongside Ship"},
-  {"value":"FOB","label_fr":"FOB — Franco à bord","label_en":"FOB — Free On Board"},
-  {"value":"CFR","label_fr":"CFR — Coût et fret","label_en":"CFR — Cost and Freight"},
-  {"value":"CIF","label_fr":"CIF — Coût, assurance et fret","label_en":"CIF — Cost, Insurance and Freight"},
-  {"value":"CPT","label_fr":"CPT — Port payé jusqu''à","label_en":"CPT — Carriage Paid To"},
-  {"value":"CIP","label_fr":"CIP — Port payé, assurance comprise","label_en":"CIP — Carriage and Insurance Paid To"},
-  {"value":"DAP","label_fr":"DAP — Rendu au lieu convenu","label_en":"DAP — Delivered At Place"},
-  {"value":"DPU","label_fr":"DPU — Rendu au lieu déchargé","label_en":"DPU — Delivered At Place Unloaded"},
-  {"value":"DDP","label_fr":"DDP — Rendu droits acquittés","label_en":"DDP — Delivered Duty Paid"}
+  {"value":"EXW","label_fr":"EXW (À l''usine)","label_en":"EXW (Ex Works)"},
+  {"value":"FCA","label_fr":"FCA (Franco transporteur)","label_en":"FCA (Free Carrier)"},
+  {"value":"FAS","label_fr":"FAS (Franco le long du navire)","label_en":"FAS (Free Alongside Ship)"},
+  {"value":"FOB","label_fr":"FOB (Franco à bord)","label_en":"FOB (Free On Board)"},
+  {"value":"CFR","label_fr":"CFR (Coût et fret)","label_en":"CFR (Cost and Freight)"},
+  {"value":"CIF","label_fr":"CIF (Coût, assurance et fret)","label_en":"CIF (Cost, Insurance and Freight)"},
+  {"value":"CPT","label_fr":"CPT (Port payé jusqu''à)","label_en":"CPT (Carriage Paid To)"},
+  {"value":"CIP","label_fr":"CIP (Port payé, assurance comprise)","label_en":"CIP (Carriage and Insurance Paid To)"},
+  {"value":"DAP","label_fr":"DAP (Rendu au lieu convenu)","label_en":"DAP (Delivered At Place)"},
+  {"value":"DPU","label_fr":"DPU (Rendu au lieu déchargé)","label_en":"DPU (Delivered At Place Unloaded)"},
+  {"value":"DDP","label_fr":"DDP (Rendu droits acquittés)","label_en":"DDP (Delivered Duty Paid)"}
 ]'::jsonb WHERE key = 'incoterm';
 
 -- The regimes `transit_order.customs_regime` already constrains (0310), so a
 -- file and the transit order raised from it speak the same vocabulary.
 UPDATE _stf_field SET options = '[
-  {"value":"IM4","label_fr":"IM4 — Mise à la consommation","label_en":"IM4 — Home use"},
-  {"value":"IM7","label_fr":"IM7 — Entrepôt douanier","label_en":"IM7 — Customs warehouse"},
-  {"value":"IM8","label_fr":"IM8 — Transit","label_en":"IM8 — Transit"},
-  {"value":"EX1","label_fr":"EX1 — Exportation définitive","label_en":"EX1 — Permanent export"},
-  {"value":"EX2","label_fr":"EX2 — Exportation temporaire","label_en":"EX2 — Temporary export"}
+  {"value":"IM4","label_fr":"IM4 (Mise à la consommation)","label_en":"IM4 (Home use)"},
+  {"value":"IM7","label_fr":"IM7 (Entrepôt douanier)","label_en":"IM7 (Customs warehouse)"},
+  {"value":"IM8","label_fr":"IM8 (Transit)","label_en":"IM8 (Transit)"},
+  {"value":"EX1","label_fr":"EX1 (Exportation définitive)","label_en":"EX1 (Permanent export)"},
+  {"value":"EX2","label_fr":"EX2 (Exportation temporaire)","label_en":"EX2 (Temporary export)"}
 ]'::jsonb WHERE key = 'customs_regime';
 
 -- Matches chk_dossier_weight_unit (0660) — the picker cannot offer a value the

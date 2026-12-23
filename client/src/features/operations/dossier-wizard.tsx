@@ -28,7 +28,8 @@
  * somebody correcting an ETA should not be walked through three steps.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/modal";
@@ -50,7 +51,7 @@ import { CarrierQuickAdd } from "./carrier-quick-add";
 import { WizardEquipment } from "./wizard-equipment";
 import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
 
-const STEPS = ["Who & what", "The details", "Cargo & documents"] as const;
+const STEPS = ["Who & What", "The Details", "Cargo & Documents"] as const;
 
 /** The field carrying the CARRIER role, if this service type defines one. */
 function carrierFieldOf(form: api.DetailForm | null) {
@@ -140,9 +141,9 @@ export function DossierWizard({
   // file has no carrier and must not be blocked waiting for one) and does not
   // say it is optional at opening.
   const step1Missing = [
-    !entityId && "an entity",
-    !clientId && "a client",
-    !serviceTypeId && "a service type",
+    !entityId && tr("an entity"),
+    !clientId && tr("a client"),
+    !serviceTypeId && tr("a service type"),
     carrierField &&
       carrierRequired &&
       !values[carrierField.key] &&
@@ -223,12 +224,12 @@ export function DossierWizard({
       open
       onClose={onClose}
       size="lg"
-      title="New Operations File"
-      description="Everything about a shipment hangs off its operations file: costing, transit and invoicing."
+      title={tr("New Operations File")}
+      description={tr("Everything about a shipment hangs off its operations file: costing, transit and invoicing.")}
     >
       {/* Progress, and where they are in it. `aria-current` is what makes this
           a step indicator rather than three decorative words. */}
-      <ol className="mb-5 flex flex-wrap gap-x-6 gap-y-1" aria-label="Steps">
+      <ol className="mb-5 flex flex-wrap gap-x-6 gap-y-1" aria-label={tr("Steps")}>
         {STEPS.map((s, i) => (
           <li
             key={s}
@@ -241,7 +242,7 @@ export function DossierWizard({
                   : "text-sm text-muted-foreground/60"
             }
           >
-            <span className="num">{i + 1}</span>. {s}
+            <span className="num">{i + 1}</span>. {tr(s)}
             {i < step && <span className="ml-1 text-ok">✓</span>}
           </li>
         ))}
@@ -256,7 +257,7 @@ export function DossierWizard({
                 value={entityId}
                 onChange={(e) => setEntityId(e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{tr("Choose…")}</option>
                 {(entities || []).map((en) => (
                   <option key={en.entity_id} value={en.entity_id}>
                     {en.legal_name || en.code}
@@ -269,7 +270,7 @@ export function DossierWizard({
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{tr("Choose…")}</option>
                 {(clients || []).map((c) => (
                   <option key={c.client_id} value={c.client_id}>
                     {c.name}
@@ -281,18 +282,18 @@ export function DossierWizard({
               label={tr("Service Type")}
               required
               className="sm:col-span-2"
-              hint="Decides which details this file captures, and its milestone chain."
+              hint={tr("Decides which details this file captures, and its milestone chain.")}
             >
               <Select
                 value={serviceTypeId}
                 onChange={(e) => setServiceTypeId(e.target.value)}
               >
-                <option value="">—</option>
+                <option value="">{tr("Choose…")}</option>
                 {(serviceTypes || []).map((s) => (
                   <option key={s.service_type_id} value={s.service_type_id}>
-                    {s.name_en || s.name_fr}
+                    {readerName(s.name_en, s.name_fr)}
                     {s.has_active_template === false
-                      ? " (no milestone template)"
+                      ? ` ${tr("(no milestone template)")}`
                       : ""}
                   </option>
                 ))}
@@ -310,7 +311,7 @@ export function DossierWizard({
               groups={[
                 {
                   code: "CARRIER",
-                  label: "Carrier",
+                  label: tr("Carrier"),
                   seq: 0,
                   fields: [{ ...carrierField, is_required: carrierRequired }],
                 },
@@ -329,26 +330,26 @@ export function DossierWizard({
           )}
           {form.data && !form.data.field_set && (
             <Callout tone="warn" title={tr("No detail form yet")}>
-              {chosen?.name_en || chosen?.name_fr || "This service type"} has no
-              shipment-detail form. Add one under Service types → Details; until
-              then this file records only the fields above.
+              {tv("{{service}} has no shipment detail form. Add one under Service Types, Details. Until then this file records only the fields above.", {
+                service: readerName(chosen?.name_en, chosen?.name_fr, tr("This service type")),
+              })}
             </Callout>
           )}
 
           <Field
             label={tr("Title")}
-            hint="Optional: a short name people will recognise the file by."
+            hint={tr("Optional: a short name people will recognise the file by.")}
           >
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Coffee export to Rotterdam"
+              placeholder={tr("Coffee export to Rotterdam")}
             />
           </Field>
 
           {step1Missing.length > 0 && (
             <p className="micro text-muted-foreground">
-              Still needed: {step1Missing.join(", ")}.
+              {tv("Still needed: {{list}}.", { list: step1Missing.join(", ") })}
             </p>
           )}
         </div>
@@ -382,7 +383,7 @@ export function DossierWizard({
           )}
           {detailsMissing.length > 0 && (
             <p className="micro text-muted-foreground">
-              Still needed: {detailsMissing.map((f) => f.label).join(", ")}.
+              {tv("Still needed: {{list}}.", { list: detailsMissing.map((f) => f.label).join(", ") })}
             </p>
           )}
         </div>
@@ -398,8 +399,7 @@ export function DossierWizard({
             />
           ) : (
             <p className="micro text-muted-foreground">
-              This service type does not track containers, so there is no
-              equipment to record.
+              {tr("This service type does not track containers, so there is no equipment to record.")}
             </p>
           )}
 
@@ -419,7 +419,7 @@ export function DossierWizard({
 
       <div className="mt-5 flex items-center justify-between gap-2">
         <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-          Cancel
+          {tr("Cancel")}
         </Button>
         <div className="flex gap-2">
           {step > 0 && (
@@ -429,7 +429,7 @@ export function DossierWizard({
               onClick={() => setStep((s) => s - 1)}
               disabled={busy}
             >
-              Back
+              {tr("Back")}
             </Button>
           )}
           {step === 0 && (
@@ -439,7 +439,7 @@ export function DossierWizard({
               disabled={step1Missing.length > 0 || busy}
               onClick={startDraft}
             >
-              Continue
+              {tr("Continue")}
             </Button>
           )}
           {step === 1 && (
@@ -448,7 +448,7 @@ export function DossierWizard({
               disabled={detailsMissing.length > 0 || busy}
               onClick={() => setStep(2)}
             >
-              Continue
+              {tr("Continue")}
             </Button>
           )}
           {step === 2 && (
@@ -458,7 +458,7 @@ export function DossierWizard({
               disabled={busy}
               onClick={finish}
             >
-              Create file
+              {tr("Create File")}
             </Button>
           )}
         </div>

@@ -178,6 +178,8 @@ async function progressForDossier(client, dossierId) {
             u.container_no,
             u.seal_no,
             ct.code AS container_type_code,
+            ct.name_en AS container_type_en,
+            ct.name_fr AS container_type_fr,
             -- The note that SIGNED for it, if any. MAX over a set that the
             -- unique index keeps to one row per note; a box on two delivered
             -- notes (a genuine re-delivery) reports the latest.
@@ -196,7 +198,7 @@ async function progressForDossier(client, dossierId) {
          ON dn.delivery_note_id = dnc.delivery_note_id
         AND dn.status <> 'CANCELLED'
       WHERE u.dossier_id = $1
-      GROUP BY u.dossier_container_unit_id, u.container_no, u.seal_no, ct.code
+      GROUP BY u.dossier_container_unit_id, u.container_no, u.seal_no, ct.code, ct.name_en, ct.name_fr
       ORDER BY u.container_no NULLS LAST`,
     [dossierId],
   );
@@ -204,6 +206,8 @@ async function progressForDossier(client, dossierId) {
   const { rows: lines } = await client.query(
     `SELECT l.dossier_container_line_id AS id,
             ct.code AS container_type_code,
+            ct.name_en AS container_type_en,
+            ct.name_fr AS container_type_fr,
             l.qty,
             -- How many units have been itemised out of this line. Those boxes
             -- report individually above, so only the un-itemised remainder is
@@ -220,7 +224,7 @@ async function progressForDossier(client, dossierId) {
          ON dn.delivery_note_id = dnc.delivery_note_id
         AND dn.status <> 'CANCELLED'
       WHERE l.dossier_id = $1
-      GROUP BY l.dossier_container_line_id, ct.code, l.qty, l.seq
+      GROUP BY l.dossier_container_line_id, ct.code, ct.name_en, ct.name_fr, l.qty, l.seq
       ORDER BY l.seq, l.dossier_container_line_id`,
     [dossierId],
   );

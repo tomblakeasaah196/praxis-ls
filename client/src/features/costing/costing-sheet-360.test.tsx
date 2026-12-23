@@ -25,6 +25,7 @@
  * 5. THE REGISTER'S MONEY AND COUNTS ARE THE SERVER'S. Its Total column read two
  *    fields that were never columns, and its KPI strip counted the loaded page.
  */
+import i18n from "i18next";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -158,7 +159,7 @@ describe("the costing worksheet", () => {
 
   it("humanises the status — never the raw enum on screen", async () => {
     renderSheet({ ...SHEET, status: "SUBMITTED_FOR_VALIDATION" });
-    expect(await screen.findByText("To validate")).toBeInTheDocument();
+    expect(await screen.findByText("To Validate")).toBeInTheDocument();
     expect(screen.queryByText("SUBMITTED_FOR_VALIDATION")).not.toBeInTheDocument();
   });
 
@@ -178,7 +179,7 @@ describe("the costing worksheet", () => {
     // …and says in words which VAT it carries, with its amount (E2E-07).
     const demurrage = screen.getByLabelText(/VAT rate, Demurrage/i);
     expect(demurrage).toHaveDisplayValue("VAT 19.25%");
-    expect(demurrage.closest("td")).toHaveTextContent(/Supplier VAT\s*19,250\.00$/);
+    expect(demurrage.closest("td")).toHaveTextContent(/Supplier VAT\s*19,250$/);
     // "(PT)" is on no screen any more (owner, 17/12/2026).
     expect(document.body.textContent).not.toMatch(/\(PT\)|Pass-through/);
   });
@@ -214,6 +215,46 @@ describe("the costing worksheet", () => {
     expect(
       screen.getByRole("button", { name: /Request unlock/i }),
     ).toBeInTheDocument();
+  });
+
+  it("reads the shipment in the reader's language, from the copy frozen at approval", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      const facet = (role: string, label: string, value: string) => ({ role, label, value, parts: [] });
+      renderSheet({
+        ...SHEET,
+        status: "APPROVED_LOCKED",
+        created_at: "2026-12-23T09:00:00.000Z",
+        shipment_details_source: "SNAPSHOT",
+        shipment_details: {
+          dossier: { dossier_id: "d-1", ref: "SLAS-2026-0001", status: "OPEN" },
+          field_set: null,
+          facet_order: ["ORIGIN", "DESTINATION", "WEIGHT"],
+          facets: {
+            ORIGIN: facet("ORIGIN", "Origin", "Marseille, France"),
+            DESTINATION: facet("DESTINATION", "Destination", "Douala, Cameroon"),
+            WEIGHT: facet("WEIGHT", "Weight", "24,500 kg"),
+          },
+          route_label: "Marseille, France → Douala, Cameroon",
+          facets_fr: {
+            ORIGIN: facet("ORIGIN", "Origine", "Marseille, France"),
+            DESTINATION: facet("DESTINATION", "Destination", "Douala, Cameroun"),
+            WEIGHT: facet("WEIGHT", "Poids", "24 500 kg"),
+          },
+          groups: [],
+          containers: { enabled: false, mode: "GROUPED", lines: [], summary: { total: 0, teu: 0, by_type: [] } },
+          completeness: { total: 3, filled: 3, percent: 100, required_total: 0, required_filled: 0, missing_required: [], is_complete: true },
+        },
+      });
+      expect(await screen.findByText("Marseille, France → Douala, Cameroun")).toBeInTheDocument();
+      expect(screen.getByText("Poids")).toBeInTheDocument();
+      expect(screen.getByText("24 500 kg")).toBeInTheDocument();
+      expect(screen.queryByText("Weight")).not.toBeInTheDocument();
+      // "Un chiffrage" is masculine, and it is created, not issued.
+      expect(screen.getByText(/Créé le 23 déc\. 2026/)).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("asks for the unlock reason in a real dialog, never a browser prompt", async () => {
@@ -282,7 +323,7 @@ describe("the costing worksheet", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("+450,000 XAF (+45%)")).toBeInTheDocument();
     // The whole point is that it is SHORT: unchanged lines are counted.
-    expect(screen.getByText(/12 line\(s\) unchanged/i)).toBeInTheDocument();
+    expect(screen.getByText(/12 lines unchanged/i)).toBeInTheDocument();
   });
 });
 
@@ -410,7 +451,7 @@ describe("Suggest", () => {
     // "needs a price" count truthful.
     expect(await screen.findByText(/Needs a price/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/1 line\(s\) have no rate on file/i),
+      screen.getByText(/1 line has no rate on file/i),
     ).toBeInTheDocument();
   });
 
@@ -465,9 +506,9 @@ describe("the costing register", () => {
     await waitFor(() =>
       expect(screen.getByTitle("9")).toBeInTheDocument(),
     );
-    // "Waiting for approval" is the server's to_approve (there is no "To
+    // "Waiting for Approval" is the server's to_approve (there is no "To
     // validate" tile since the validation step was retired, E2E-02).
-    expect(screen.getByTitle("Waiting for approval")).toBeInTheDocument();
+    expect(screen.getByTitle("Waiting for Approval")).toBeInTheDocument();
   });
 });
 
@@ -523,7 +564,7 @@ describe("on a phone, a costing opens as a full-screen sheet", () => {
  *    worksheet, so with edits in the buffer the preview came up without them —
  *    on a new sheet, empty — and they were gone on the way back.
  */
-describe("Print / preview", () => {
+describe("Print / Preview", () => {
   function LocationProbe() {
     const loc = useLocation();
     return <output data-testid="loc">{loc.pathname}</output>;
@@ -560,7 +601,7 @@ describe("Print / preview", () => {
     const user = userEvent.setup();
     renderWithPreview();
     await user.click(
-      await screen.findByRole("button", { name: "Print / preview" }),
+      await screen.findByRole("button", { name: "Print / Preview" }),
     );
 
     expect(await screen.findByText("document page")).toBeInTheDocument();
@@ -573,12 +614,12 @@ describe("Print / preview", () => {
     const user = userEvent.setup();
     renderWithPreview();
     await user.type(await screen.findByLabelText("Remarks"), " Rechecked.");
-    await user.click(screen.getByRole("button", { name: "Print / preview" }));
+    await user.click(screen.getByRole("button", { name: "Print / Preview" }));
 
     expect(
       await screen.findByText("Save your changes before previewing?"),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Save and preview" }));
+    await user.click(screen.getByRole("button", { name: "Save and Preview" }));
 
     // Saved BEFORE leaving — the document page reads the saved costing.
     expect(await screen.findByText("Costing saved")).toBeInTheDocument();
@@ -594,8 +635,8 @@ describe("Print / preview", () => {
     renderWithPreview();
     const remarks = await screen.findByLabelText("Remarks");
     await user.type(remarks, " Rechecked.");
-    await user.click(screen.getByRole("button", { name: "Print / preview" }));
-    await user.click(await screen.findByRole("button", { name: "Go back" }));
+    await user.click(screen.getByRole("button", { name: "Print / Preview" }));
+    await user.click(await screen.findByRole("button", { name: "Go Back" }));
 
     expect(screen.getByTestId("loc")).toHaveTextContent(
       `/costing/costing/${ID}`,

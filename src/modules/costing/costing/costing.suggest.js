@@ -262,8 +262,13 @@ async function toSheetCurrency(client, priced, sheet, cache) {
   };
 }
 
-/** The display name for a container type, matching the equipment picker's. */
+/** The display name for a container type, matching the equipment picker's.
+ *  Both names travel with it: the screen shows the reader's. */
 const typeLabel = (row) => row.container_type_en || row.container_type_fr || row.container_type_code;
+const typeNames = (row) => ({
+  container_type_en: row.container_type_en || null,
+  container_type_fr: row.container_type_fr || null,
+});
 
 /**
  * Build the proposal.
@@ -425,6 +430,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
           container_type_ref_id: box.container_type_ref_id,
           container_type_code: box.container_type_code,
           container_type_label: typeLabel(box),
+          ...typeNames(box),
           qty: box.qty,
           qty_basis: "CONTAINERS",
           ...priced,
@@ -474,6 +480,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
         container_type_ref_id: b.container_type_ref_id,
         code: b.container_type_code,
         label: typeLabel(b),
+        ...typeNames(b),
         qty: b.qty,
       })),
     },

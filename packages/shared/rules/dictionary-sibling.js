@@ -40,14 +40,14 @@ const QUESTION = Object.freeze({
 });
 const ANSWERS = Object.freeze({
   billed: Object.freeze({
-    en: "Billed to the client at cost — débours, no VAT",
-    fr: "Refacturé au client au prix coûtant — débours, sans TVA",
+    en: "Billed to the client at cost (disbursement, no VAT)",
+    fr: "Refacturé au client au prix coûtant (débours, sans TVA)",
   }),
   own: Object.freeze({ en: "Our own cost", fr: "Notre propre coût" }),
   deposit: Object.freeze({ en: "A deposit we lodge", fr: "Une caution que nous déposons" }),
   service: Object.freeze({
-    en: "Our own service — billed with our margin",
-    fr: "Notre propre prestation — facturée avec marge",
+    en: "Our own service, billed with our margin",
+    fr: "Notre propre prestation, facturée avec notre marge",
   }),
 });
 

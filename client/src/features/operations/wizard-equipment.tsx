@@ -64,7 +64,7 @@ export function WizardEquipment({
           variant="outline"
           onClick={() => setOpen(true)}
         >
-          {headline ? "Edit Containers" : "Add Containers"}
+          {headline ? tr("Edit Containers") : tr("Add Containers")}
         </Button>
       )}
       {open && (

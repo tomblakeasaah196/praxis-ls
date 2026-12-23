@@ -100,14 +100,14 @@ describe("Margin simulation detail: each step asks for its MOD-27 grant", () => 
   it("A ROLE THAT CAN ONLY READ IS OFFERED NO STEP AT ALL", async () => {
     for (const st of ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED"]) {
       const names = await detailButtons(st, []);
-      for (const write of ["Edit", "Submit", "Approve", "Reject", "Create quotation"])
+      for (const write of ["Edit", "Submit", "Approve", "Reject", "Create Quotation"])
         expect(names).not.toContain(write);
     }
   });
 
   it("a quotation is `create`", async () => {
-    expect(await detailButtons("APPROVED", ["create"])).toEqual(expect.arrayContaining(["Create quotation"]));
-    expect(await detailButtons("APPROVED", ["approve"])).not.toContain("Create quotation");
+    expect(await detailButtons("APPROVED", ["create"])).toEqual(expect.arrayContaining(["Create Quotation"]));
+    expect(await detailButtons("APPROVED", ["approve"])).not.toContain("Create Quotation");
   });
 
   it("the CEO, and an answer with no `actions`, are offered every step", async () => {

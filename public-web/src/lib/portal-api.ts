@@ -16,6 +16,7 @@
  */
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
+import type { PackageSize } from "@praxis/shared/rules/packages";
 import { getLang, tStatic } from "./i18n";
 import { reportLater } from "./report";
 import { portalSession, refreshPortalSession, PORTAL_SIGNED_OUT } from "./portal-session";
@@ -817,6 +818,9 @@ export type PortalQuoteRequest = {
   warehouse_duration: string | null;
   incoterm: string | null;
   estimated_weight: number | null;
+  /** The packages as they were typed, and what they add up to (E2E-19). */
+  package_sizes: PackageSize[];
+  volume_cbm: number | string | null;
   cargo_description: string | null;
   /** How many documents the request carries. */
   documents: number;
@@ -848,6 +852,8 @@ export const portalCreateQuote = (data: {
   warehouse_location?: string;
   warehouse_duration?: string;
   estimated_weight?: number;
+  package_sizes?: PackageSize[];
+  volume_cbm?: number;
   cargo_description?: string;
   incoterm?: string;
   /** At least one (owner decision Q4). */
@@ -871,6 +877,9 @@ export type PortalQuoteDetail = {
   warehouse_duration: string | null;
   incoterm: string | null;
   estimated_weight: number | null;
+  package_count: number | null;
+  package_sizes: PackageSize[];
+  volume_cbm: number | string | null;
   cargo_description: string | null;
   requester_name: string | null;
   documents: { id: string; name: string | null; document_kind: DocumentKind | null; kind: string; created_at: string }[];

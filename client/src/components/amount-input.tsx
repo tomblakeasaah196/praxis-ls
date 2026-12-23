@@ -6,6 +6,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { groupedAmount, plainAmount } from "@/lib/amount";
+import { useSelectOnEntry } from "@/lib/use-select-on-entry";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> & {
   value: string;
@@ -16,9 +17,11 @@ export function AmountInput({ value, onChange, onFocus, onBlur, ...rest }: Props
   // What is on screen while the field has the caret. Null when it does not:
   // the grouped amount is drawn from the value then.
   const [typing, setTyping] = React.useState<string | null>(null);
+  const box = useSelectOnEntry(typing !== null);
   return (
     <Input
       {...rest}
+      ref={box}
       type="text"
       inputMode="decimal"
       autoComplete="off"

@@ -335,7 +335,7 @@ describe("Operations File 360 · the page", () => {
       await screen.findByRole("link", { name: "CST-2026-0043" });
       expect(screen.getByText("Validator")).toBeInTheDocument();
       expect(screen.getByText("Jean Mballa")).toBeInTheDocument();
-      expect(screen.getByText("Validated by")).toBeInTheDocument();
+      expect(screen.getByText("Validated By")).toBeInTheDocument();
       expect(screen.getByText("Awa Njoya")).toBeInTheDocument();
     });
 
@@ -360,7 +360,7 @@ describe("Operations File 360 · the page", () => {
       await screen.findByRole("link", { name: "CST-2026-0043" });
       // The row is a DIFFERENCE, not a field. Rendering it when the validator
       // validated their own sheet is a duplicate line that reads as two people.
-      expect(screen.queryByText("Validated by")).toBeNull();
+      expect(screen.queryByText("Validated By")).toBeNull();
     });
   });
 });
@@ -483,7 +483,7 @@ describe("Operations Files list · how the 360 opens", () => {
       );
 
       const dialog = await screen.findByRole("dialog");
-      expect(dialog).toHaveTextContent("Operations file · SBX-2026-0001");
+      expect(dialog).toHaveTextContent("Operations File SBX-2026-0001");
       // Still a step the back arrow can reach — the sheet is in the URL, it is
       // just not a route.
       expect(screen.getByTestId("loc")).toHaveTextContent(

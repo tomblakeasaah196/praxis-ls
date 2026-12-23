@@ -101,14 +101,14 @@ function normalise(list) {
   return CODES.filter((c) => want.has(c));
 }
 
-/** The words a person reads for a stored value, in their language. */
+/** The words a person reads for a stored value, in their language: "FCA (Free Carrier)". */
 function label(code, lang = "en") {
   const c = String(code || "").toUpperCase();
   if (c === NOT_SURE) return lang === "fr" ? "À déterminer" : "To be determined";
   if (c === NOT_APPLICABLE) return lang === "fr" ? "Sans objet" : "Not applicable";
   const row = BY_CODE.get(c);
   if (!row) return code || "";
-  return `${row.code} — ${lang === "fr" ? row.name_fr : row.name_en}`;
+  return `${row.code} (${lang === "fr" ? row.name_fr : row.name_en})`;
 }
 
 /** The terms of a list, as `{ code, name_en, name_fr, sea_only }` rows — what an API sends a form. */

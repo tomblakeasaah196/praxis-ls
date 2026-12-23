@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
+import { boxName } from "@/lib/container-types";
 import { errMsg } from "@/lib/use-resource";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
@@ -333,11 +334,7 @@ export function CreditNoteEditForm({
           container_type_ref_id: l.container_type_ref_id
             ? String(l.container_type_ref_id)
             : undefined,
-          container_type_label:
-            l.container_type_en ||
-            l.container_type_fr ||
-            l.container_type_code ||
-            undefined,
+          container_type_label: boxName(l) || undefined,
         }));
         setLines(ls.length ? ls : [blankInvLine()]);
       })

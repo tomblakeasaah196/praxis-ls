@@ -71,7 +71,8 @@ import { Button } from "@/components/ui/button";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { useList } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { cn } from "@/lib/cn";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import type { Dossier } from "@/lib/operations-api";
@@ -362,7 +363,7 @@ export function OperationsFilePicker({
                 <ul className="m-0 list-none p-0">
                   {hits.map((row, i) => {
                     const service =
-                      row.service_name_en || row.service_name_fr || row.service_key;
+                      readerName(row.service_name_en, row.service_name_fr, row.service_key);
                     // A file carries a B/L or a vessel/flight, never both, so
                     // there is nothing to disambiguate.
                     const transport = row.bl_mawb || row.vessel_flight;
@@ -392,7 +393,7 @@ export function OperationsFilePicker({
                             )}
                           </span>
                           <span className="block truncate text-foreground">
-                            {str(row.client_name) || "—"}
+                            {str(row.client_name)}
                           </span>
                           {row.title && (
                             <span className="block truncate text-xs text-muted-foreground">
@@ -430,9 +431,9 @@ export function OperationsFilePicker({
         ) : hits.length === 0 ? (
           tr("No matches")
         ) : maybeMore ? (
-          `${hits.length} ${tr("files: keep typing to narrow")}`
+          tv("{{n}} files: keep typing to narrow", { n: hits.length })
         ) : (
-          `${hits.length} ${hits.length === 1 ? tr("file") : tr("files")}`
+          hits.length === 1 ? tr("1 file") : tv("{{n}} files", { n: hits.length })
         )}
       </p>
     </div>

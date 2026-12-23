@@ -35,7 +35,8 @@
  * read. See migration 0660's header for the storage split.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Select } from "@/components/ui/modal";
 import { FormButtons } from "@/components/ui/form-buttons";
@@ -189,8 +190,8 @@ export function DossierForm({
       open
       onClose={onClose}
       size="lg"
-      title={isNew ? "New Operations File" : "Edit Operations File"}
-      description="An operations file is the anchor everything (costing, transit, invoicing) tags."
+      title={isNew ? tr("New Operations File") : tr("Edit Operations File")}
+      description={tr("An operations file is the anchor everything (costing, transit, invoicing) tags.")}
     >
       <form className="space-y-5" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -199,7 +200,7 @@ export function DossierForm({
               value={entityId}
               onChange={(e) => setEntityId(e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{tr("Choose…")}</option>
               {(entities || []).map((en) => (
                 <option key={en.entity_id} value={en.entity_id}>
                   {en.legal_name || en.code}
@@ -212,7 +213,7 @@ export function DossierForm({
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{tr("None")}</option>
               {(clients || []).map((c) => (
                 <option key={c.client_id} value={c.client_id}>
                   {c.name}
@@ -223,7 +224,7 @@ export function DossierForm({
           <Field
             label={tr("Service Type")}
             className="sm:col-span-2"
-            hint="Choosing a service decides which details this file captures, and its milestone chain."
+            hint={tr("Choosing a service decides which details this file captures, and its milestone chain.")}
           >
             <Select
               value={serviceTypeId}
@@ -232,32 +233,28 @@ export function DossierForm({
               {/* A file's service type can be changed, not removed: the API
                   keeps it on a blank, so a blank on a typed file is not offered. */}
               <option value="" disabled={!isNew && !!row?.service_type_id}>
-                —
+                {tr("Choose…")}
               </option>
               {(serviceTypes || []).map((s) => (
                 <option key={s.service_type_id} value={s.service_type_id}>
-                  {s.name_en || s.name_fr}
+                  {readerName(s.name_en, s.name_fr)}
                   {s.has_active_template === false
-                    ? " (no milestone template)"
+                    ? ` ${tr("(no milestone template)")}`
                     : ""}
                 </option>
               ))}
             </Select>
             {!(serviceTypes || []).length && (
               <p className="micro mt-1">
-                No service types yet. Add them under Operations → Service
-                types. Without one, a file gets no milestone chain and no
-                detail form.
+                {tr("No service types yet. Add them under Operations, Service Types. Without one, a file gets no milestone chain and no detail form.")}
               </p>
             )}
           </Field>
         </div>
 
         {switched && (
-          <Callout tone="warn" title="Service type changed">
-            The details below belong to the new service type. Anything captured
-            under the previous one has been cleared: a warehouse location has
-            no meaning on a sea file.
+          <Callout tone="warn" title={tr("Service type changed")}>
+            {tr("The details below belong to the new service type. Anything captured under the previous one has been cleared: a warehouse location has no meaning on a sea file.")}
           </Callout>
         )}
 
@@ -266,9 +263,9 @@ export function DossierForm({
 
         {form.data && !form.data.field_set && (
           <Callout tone="warn" title={tr("No detail form yet")}>
-            {chosen?.name_en || chosen?.name_fr || "This service type"} has no
-            shipment-detail form. Add one under Service types → Details; until
-            then this file records only the fields above.
+            {tv("{{service}} has no shipment detail form. Add one under Service Types, Details. Until then this file records only the fields above.", {
+              service: readerName(chosen?.name_en, chosen?.name_fr, tr("This service type")),
+            })}
           </Callout>
         )}
 
@@ -295,7 +292,7 @@ export function DossierForm({
             is the single most common way a form wastes somebody's afternoon. */}
         {missing.length > 0 && (
           <p className="micro text-muted-foreground">
-            Still needed: {missing.map((f) => f.label).join(", ")}.
+            {tv("Still needed: {{list}}.", { list: missing.map((f) => f.label).join(", ") })}
           </p>
         )}
 
@@ -304,7 +301,7 @@ export function DossierForm({
           busy={busy}
           disabled={!canSubmit}
           onCancel={onClose}
-          saveLabel={isNew ? "Create file" : "Save changes"}
+          saveLabel={isNew ? tr("Create File") : tr("Save Changes")}
         />
       </form>
 

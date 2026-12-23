@@ -7,7 +7,8 @@
  */
 
 import { pageShell } from "@/lib/layout";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { recordName, refTitle } from "@/lib/approval-name";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -16,7 +17,7 @@ import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
 import { useList, errMsg } from "@/lib/use-resource";
-import { money, num, dateFmt, enumLabel, humanizeRef } from "@/lib/format";
+import { money, num, dateFmt, enumLabel } from "@/lib/format";
 import { RowActions } from "@/components/ui/row-actions";
 import { useDecideApproval, type DecideAction } from "./use-decide-approval";
 import { AccessLink } from "@/components/ui/access-link";
@@ -60,6 +61,8 @@ type ApprovalTask = {
   /** The record's number or name when the server read it ("SLAS-CST-2026-0004",
    *  "Draft costing for Probe SARL"): workspace.repo REF_NUMBER. */
   entity_label?: string | null;
+  /** Whose draft it is, while a quotation or a costing has no number yet. */
+  entity_draft_for?: string | null;
 };
 /** Human title + subtitle for an approval row's entity (leave summary, else humanised ref). */
 function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
@@ -74,27 +77,11 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
   // A master-data change names the record and the change (audit A-05).
   if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
-  if (r.entity_label) return { title: r.entity_label, sub: raised };
-  return { title: refTitle(r.entity_ref), sub: raised };
+  return { title: recordName(r) || refTitle(r.entity_ref), sub: raised };
 }
 
 /** A leave or mission request opens in its own dialog; an advance has a screen. */
 const opensHere = (r: ApprovalTask) => Boolean(r.leave_employee) && r.leave_kind !== "salary_advance" && !r.decided_on_record;
-
-/**
- * A record's type and its own reference, never a piece of its id (E2E-24):
- * "Costing b9ed1e9e" told nobody which costing. A reference that is a
- * number or code ("dossier:SLAS-OPS-2026-0001") is kept; an id is not, and the
- * row's link opens the record itself.
- */
-function refTitle(ref?: string | null): string {
-  if (!ref) return "";
-  const i = ref.indexOf(":");
-  const id = i === -1 ? "" : ref.slice(i + 1);
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) return humanizeRef(ref);
-  const type = ref.slice(0, i).replace(/[._]+/g, " ").trim();
-  return tr(type.charAt(0).toUpperCase() + type.slice(1));
-}
 
 export function ApprovalsPage() {
   const { rows, error, loading, reload } = useList<ApprovalTask>(
@@ -137,7 +124,7 @@ export function ApprovalsPage() {
   const columns: Column<ApprovalTask>[] = [
     {
       key: "entity_ref",
-      label: tr("Item"),
+      label: trc("Item", "approval"),
       render: (r) => {
         const { title, sub } = entityLabel(r);
         // The item's name opens the record being approved, for whoever may
@@ -167,7 +154,7 @@ export function ApprovalsPage() {
       key: "workflow",
       label: tr("Approval Chain"),
       render: (r) => (
-        <span className="text-muted-foreground">{r.workflow_name || ""}</span>
+        <span className="text-muted-foreground">{r.workflow_name ? trc(r.workflow_name, "sheet") : ""}</span>
       ),
     },
     {

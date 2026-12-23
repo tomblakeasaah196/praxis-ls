@@ -100,9 +100,8 @@ const REF_NUMBER = Object.freeze({
     from: `quotation t
       LEFT JOIN client_master cm ON cm.client_id = t.client_id
       LEFT JOIN lead ql ON ql.lead_id = t.lead_id`,
-    label: `COALESCE(t.doc_number,
-      'Draft quotation for ' || NULLIF(COALESCE(cm.name, ql.company_name), ''),
-      'Draft quotation')`,
+    draft: "Draft quotation",
+    party: "NULLIF(COALESCE(cm.name, ql.company_name), '')",
   },
   purchase_order: { table: "purchase_order", pk: "po_id", col: "doc_number" },
   po: { table: "purchase_order", pk: "po_id", col: "doc_number" },
@@ -121,19 +120,20 @@ const REF_NUMBER = Object.freeze({
       LEFT JOIN client_master cm ON cm.client_id = d.client_id
       LEFT JOIN quote_request rq ON rq.quote_request_id = t.quote_request_id
       LEFT JOIN lead rl ON rl.lead_id = rq.lead_id`,
-    label: `COALESCE(t.doc_number,
-      'Draft costing for ' || NULLIF(COALESCE(cm.name, rl.company_name, rq.requester_company, d.ref, rq.public_ref), ''),
-      'Draft costing')`,
+    draft: "Draft costing",
+    party: "NULLIF(COALESCE(cm.name, rl.company_name, rq.requester_company, d.ref, rq.public_ref), '')",
   },
   dossier: { table: "dossier", pk: "dossier_id", col: "ref" },
 });
 
 /**
- * `{ [entity_ref]: number }` for the refs given. One statement per kind
- * present. A kind that cannot be read is simply absent: the row keeps the
- * humanised ref it already had rather than failing the panel.
+ * `{ [entity_ref]: { label, draft_for } }` for the refs given: the record's
+ * number, or "Draft quotation for <company>" with the company apart, so a
+ * screen can say it in the reader's language. One statement per kind present.
+ * A kind that cannot be read is simply absent: the row keeps the humanised ref
+ * it already had rather than failing the panel.
  */
-async function refNumbers(c, refs) {
+async function refNames(c, refs) {
   const byKind = new Map();
   for (const ref of new Set((refs || []).filter(Boolean))) {
     const m = String(ref).match(/^([a-z_]+):([A-Za-z0-9-]+)$/);
@@ -147,13 +147,15 @@ async function refNumbers(c, refs) {
     try {
       const { rows } = await c.query(
         spec.from
-          ? `SELECT t.${spec.pk}::text AS id, ${spec.label} AS label FROM ${spec.from} WHERE t.${spec.pk}::text = ANY($1)`
+          ? `SELECT t.${spec.pk}::text AS id, t.${spec.col} AS label, ${spec.party} AS party FROM ${spec.from} WHERE t.${spec.pk}::text = ANY($1)`
           : `SELECT ${spec.pk}::text AS id, ${spec.col} AS label FROM ${spec.table} WHERE ${spec.pk}::text = ANY($1)`,
         [[...ids.keys()]],
       );
       for (const row of rows) {
         const ref = ids.get(String(row.id));
-        if (ref && row.label) out[ref] = String(row.label);
+        if (!ref) continue;
+        if (row.label) out[ref] = { label: String(row.label), draft_for: null };
+        else if (spec.draft) out[ref] = { label: row.party ? `${spec.draft} for ${row.party}` : spec.draft, draft_for: row.party || null };
       }
     } catch {
       /* @silent:storage a number that cannot be read is absent; the row keeps
@@ -170,4 +172,4 @@ const unread = (c, userId) =>
     [userId],
   );
 
-module.exports = { approvals, unread, refNumbers, REF_NUMBER };
+module.exports = { approvals, unread, refNames, REF_NUMBER };

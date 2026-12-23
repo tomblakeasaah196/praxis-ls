@@ -221,7 +221,7 @@ describe("the carrier field", () => {
     await user.click(
       await screen.findByRole(
         "button",
-        { name: /Add carrier/ },
+        { name: /Add the carrier/ },
         { timeout: 3000 },
       ),
     );

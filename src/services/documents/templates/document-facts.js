@@ -37,7 +37,7 @@ const TYPE_WORDS = {
   TRANSIT_ORDER: { en: "Transit order", fr: "Ordre de transit" },
   CASH_REQUEST: { en: "Cash request", fr: "Demande de fonds" },
   CASH_PAYMENT_RECEIPT: { en: "Payment receipt", fr: "Reçu de décaissement" },
-  COSTING: { en: "Costing", fr: "Cotation" },
+  COSTING: { en: "Costing", fr: "Chiffrage" },
   REGIE_ADVANCE: { en: "Cash advance", fr: "Régie d'avances" },
   SOP_DOCUMENT: { en: "Procedure", fr: "Procédure" },
   GRN: { en: "Warehouse receipt", fr: "Bon de réception entrepôt" },

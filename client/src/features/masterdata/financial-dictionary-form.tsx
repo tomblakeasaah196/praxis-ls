@@ -211,7 +211,7 @@ function NewAccountPanel({
   return (
     <div className="mt-2 rounded-lg border border-dashed bg-muted/30 p-3">
       <p className="mb-2 text-xs font-semibold text-foreground">
-        {tr("New account")}
+        {tr("New Account")}
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <Field label={tr("Code")} required>

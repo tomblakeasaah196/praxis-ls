@@ -29,6 +29,7 @@
 
 const { z } = require("zod");
 const { HINTERLAND_DIRECTIONS } = require("../rules/service-scope");
+const packages = require("../rules/packages");
 
 /**
  * The deal's stage (14511, owner decision D3). Fixed, never configurable: New,
@@ -112,6 +113,25 @@ const requestContainer = z.object({
   container_type_ref_id: z.string().guid(),
   qty: z.number().int().min(1).max(9999),
 }).strict();
+
+/**
+ * What the cargo is packed as, as a client types it (E2E-19): so many packages
+ * of one size. The size is optional and whole: three sides or none, because two
+ * sides are not a size anybody can price. rules/packages.js adds them up.
+ */
+const sideCm = z.number().positive().max(packages.MAX_SIDE_CM);
+const packageSize = z.object({
+  qty: z.number().int().min(1).max(1e6),
+  length_cm: sideCm.optional(),
+  width_cm: sideCm.optional(),
+  height_cm: sideCm.optional(),
+}).strict().refine((r) => [r.length_cm, r.width_cm, r.height_cm].filter((n) => n !== undefined).length % 3 === 0, {
+  message: "Give the length, the width and the height, or none of them.",
+});
+const clientCargo = {
+  package_sizes: z.array(packageSize).max(packages.MAX_ROWS).optional(),
+  volume_cbm: z.number().nonnegative().max(1e7).optional(),
+};
 
 /* ── the desk ─────────────────────────────────────────────────────────────── */
 
@@ -353,6 +373,7 @@ const publicQuote = z.object({
   incoterm: z.string().min(1).max(30).optional(),
   entity_id: z.string().guid().optional(),
   estimated_weight: z.coerce.number().nonnegative().max(1e9).optional(),
+  ...clientCargo,
   project_cargo_flag: z.boolean().optional(),
   warehouse_location: z.string().max(255).optional(),
   warehouse_duration: z.enum(WAREHOUSE_DURATIONS).optional(),
@@ -435,6 +456,7 @@ const portalCreate = z.object({
   warehouse_location: portalPlaceText,
   warehouse_duration: z.enum(WAREHOUSE_DURATIONS).optional(),
   estimated_weight: z.number().nonnegative().optional(),
+  ...clientCargo,
   cargo_description: z.string().max(2000).optional(),
   // Absent = "Not sure"; the service files it as TBD.
   incoterm: z.string().trim().max(30).optional(),

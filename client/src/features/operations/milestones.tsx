@@ -21,6 +21,7 @@
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { PageContainer } from "@/components/layout/page-container";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { Modal } from "@/components/ui/modal";
@@ -262,7 +263,7 @@ function NewTemplatePicker({
     .sort((a, b) => {
       const aMiss = hasActive.has(a.service_type_id) ? 1 : 0;
       const bMiss = hasActive.has(b.service_type_id) ? 1 : 0;
-      return aMiss - bMiss || (a.name_en || a.name_fr).localeCompare(b.name_en || b.name_fr);
+      return aMiss - bMiss || readerName(a.name_en, a.name_fr).localeCompare(readerName(b.name_en, b.name_fr));
     });
 
   return (
@@ -286,7 +287,7 @@ function NewTemplatePicker({
               className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
             >
               <span className="font-medium text-foreground">
-                {t.name_en || t.name_fr}
+                {readerName(t.name_en, t.name_fr)}
               </span>
               {hasActive.has(t.service_type_id) ? (
                 <span className="micro text-muted-foreground">

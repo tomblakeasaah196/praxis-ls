@@ -14,6 +14,7 @@ import { openVaultDoc } from "@/lib/vault-file";
 import * as api from "@/lib/operations-api";
 import { stageName } from "@/features/workspace/labels";
 import { humanizeKey, milestonePct } from "./shared";
+import { tr, tv } from "@/lib/i18n";
 
 /**
  * Milestone progress cell for the files table.
@@ -23,20 +24,20 @@ import { humanizeKey, milestonePct } from "./shared";
  */
 export function MilestoneCell({ row }: { row: api.Dossier }) {
   if (!row.milestone_total)
-    return <span className="micro">No milestones yet</span>;
+    return <span className="micro">{tr("No milestones yet")}</span>;
   const pct = milestonePct(row);
   return (
     <div className="min-w-[9rem] max-w-[12rem]">
       <div className="micro mb-1 truncate">
         {/* In the reader's language (QA-3): `current_milestone` is the
             chain's French name and an English reader was shown it. */}
-        {stageName(row.current_milestone, row.current_milestone_en) || (pct >= 100 ? "All milestones done" : "—")}
+        {stageName(row.current_milestone, row.current_milestone_en) || (pct >= 100 ? tr("All milestones done") : "")}
       </div>
       <div className="flex items-center gap-2">
         <div
           className="h-1.5 flex-1 rounded-full bg-[rgb(var(--ink-3)/0.15)]"
           role="progressbar"
-          aria-label={`${row.ref} milestone progress`}
+          aria-label={tv("Milestone progress of {{ref}}", { ref: row.ref })}
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -110,7 +111,7 @@ export function PersonRow({
           </span>
         </span>
       ) : (
-        <span className="micro">—</span>
+        <span className="micro">{tr("Nobody yet")}</span>
       )}
     </div>
   );
@@ -180,8 +181,7 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
   if (!loading && rows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        No documents in this file's vault yet: attach them from the file's
-        documents tab, then they will preview here.
+        {tr("No documents in this file's vault yet: attach them from the file's documents tab, then they will preview here.")}
       </p>
     );
   }
@@ -189,7 +189,7 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
   return (
     <div className="rounded-md border border-line">
       <div className="micro border-b border-line px-2 py-1.5 text-muted-foreground">
-        On this file
+        {tr("On this file")}
       </div>
       {rows.map((d) => (
         <div
@@ -198,10 +198,10 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
         >
           <div className="min-w-0 flex-1">
             <span className="block truncate text-sm text-foreground">
-              {d.doc_type ? humanizeKey(d.doc_type) : "Document"}
+              {d.doc_type ? humanizeKey(d.doc_type) : tr("Document")}
               {d.version_no && d.version_no > 1 ? ` · v${d.version_no}` : ""}
             </span>
-            <span className="micro text-muted-foreground">{d.status || "—"}</span>
+            <span className="micro text-muted-foreground">{humanizeKey(d.status)}</span>
           </div>
           <Button
             type="button"
@@ -209,7 +209,7 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
             variant="ghost"
             onClick={() => void openVaultDoc(d.doc_id)}
           >
-            Preview
+            {tr("Preview")}
           </Button>
         </div>
       ))}
@@ -235,7 +235,7 @@ export function Fact({
   return (
     <div className="min-w-0">
       <dt className="micro text-muted-foreground">{label}</dt>
-      <dd className="truncate font-medium text-foreground">{value || "—"}</dd>
+      <dd className="truncate font-medium text-foreground">{value}</dd>
     </div>
   );
 }

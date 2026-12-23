@@ -33,3 +33,14 @@ export const readerName = (
   fr: string | null | undefined,
   fallback: string | null | undefined = "",
 ): string => dictLabel({ label_en: en, label_fr: fr, code: fallback });
+
+/**
+ * A priced line's name: the catalogue's, in the reader's language, while the
+ * line still carries one of the catalogue's own names; words typed over it stay
+ * as typed. The printed sheets follow the same rule.
+ */
+export function lineName(l: { label?: string | null; item_label_en?: string | null; item_label_fr?: string | null }): string {
+  const saved = (l.label || "").trim();
+  const listed = [l.item_label_en, l.item_label_fr].map((n) => (n || "").trim());
+  return saved && !listed.includes(saved) ? saved : readerName(l.item_label_en, l.item_label_fr, saved);
+}

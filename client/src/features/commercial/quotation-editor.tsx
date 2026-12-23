@@ -23,7 +23,7 @@ import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { QuotationFamilyMode, QuotationLanguage } from "@shared";
 import { transitionActions } from "@praxis/shared";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,10 +40,13 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { DraftBanner } from "@/components/ui/draft-banner";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { dateFmt } from "@/lib/format";
+import { useFormDraft } from "@/lib/form-draft";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import { errMsg } from "@/lib/use-resource";
 import {
   convertQuotation,
@@ -71,6 +74,9 @@ import { LANGUAGE_OPTIONS, approvalLabel, approvalTone, statusLabel, statusTone 
 type Lang = "EN" | "FR";
 type DialogKind = null | "send" | "decline" | "views" | "import";
 type Tab = "worksheet" | "margin" | "preview";
+
+/** A long quotation is document-sized; the shared cap would drop its rescue copy. */
+const DRAFT_BYTES = 256 * 1024;
 
 /** `/sales/quotations/<id>`. A placeholder id from an old link goes back to the list. */
 export function QuotationEditorPage() {
@@ -130,6 +136,24 @@ function QuotationEditor({ id }: { id: string }) {
     void load();
   }, [load]);
 
+  // The worksheet is saved by a button, so typed lines are kept in this browser
+  // until then, and leaving asks first (E2E-51, the costing sheet's twin).
+  const unsaved = editable && dirty;
+  const draftValues = React.useMemo(() => ({ lines, familyOrder, billing }), [lines, familyOrder, billing]);
+  const draft = useFormDraft({
+    key: `quotation:${id}`,
+    values: draftValues,
+    label: q?.doc_number || tr("Quotation"),
+    enabled: Boolean(q) && editable,
+    changed: unsaved,
+    maxBytes: DRAFT_BYTES,
+  });
+  const dropDraft = draft.clear;
+  const leaveDialog = useLeaveGuard(
+    unsaved,
+    tr("The lines you changed are not saved yet. This browser keeps a copy and offers it when you open the quotation again."),
+  );
+
   /** One PATCH at a time, in order; a worksheet dirty on screen stays unless this save carries it. */
   const save = React.useCallback(
     (patch: QuotationPatch) => {
@@ -138,8 +162,10 @@ function QuotationEditor({ id }: { id: string }) {
         setSaveError(null);
         try {
           const out = await updateQuotation(id, patch);
-          if (patch.lines) adopt(out);
-          else setQ(out);
+          if (patch.lines) {
+            adopt(out);
+            dropDraft();
+          } else setQ(out);
           setSaving("saved");
         } catch (e) {
           setSaving("error");
@@ -149,7 +175,7 @@ function QuotationEditor({ id }: { id: string }) {
       chain.current = chain.current.then(run, run);
       return chain.current;
     },
-    [id, adopt],
+    [id, adopt, dropDraft],
   );
 
   if (error && !q) {
@@ -331,8 +357,23 @@ function QuotationEditor({ id }: { id: string }) {
     </MoreMenu>
   );
 
+  const clientLanguage = q.client_language === "FR" || q.client_language === "EN" ? q.client_language : null;
+
   const callouts = (
     <>
+      {editable && !approved && clientLanguage && clientLanguage !== language ? (
+        <Callout
+          tone="info"
+          title={clientLanguage === "FR" ? tr("This client writes in French.") : tr("This client writes in English.")}
+          action={
+            <Button size="sm" variant="outline" icon={null} onClick={() => void save({ language: clientLanguage })}>
+              {clientLanguage === "FR" ? tr("Switch to French") : tr("Switch to English")}
+            </Button>
+          }
+        >
+          {clientLanguage === "FR" ? tr("The quotation is in English.") : tr("The quotation is in French.")}
+        </Callout>
+      ) : null}
       {superseded ? <Callout tone="warn" title={tr("A newer version has been sent.")}>{tr("This version is withdrawn and its link no longer opens.")}</Callout> : null}
       {q.open_revision_id ? (
         <Callout tone="info" title={tr("A revision is being drafted.")}>
@@ -495,7 +536,7 @@ function QuotationEditor({ id }: { id: string }) {
         ) : null}
         {q.costing ? (
           <AccessLink to={`/costing/costing/${q.costing.costing_id}`} whenDenied="text" className="text-primary-ink underline">
-            {`${tr("Costing")} ${q.costing.doc_number || ""}`.trim()}
+            {`${trc("Costing", "sheet")} ${q.costing.doc_number || ""}`.trim()}
           </AccessLink>
         ) : null}
         {q.valid_until ? <span>{`${tr("Valid until")} ${dateFmt(q.valid_until)}`}</span> : null}
@@ -505,7 +546,25 @@ function QuotationEditor({ id }: { id: string }) {
         </span>
       </div>
       {saving === "error" && saveError ? <ErrorState message={saveError} /> : null}
-      <div className="mb-4 space-y-2">{callouts}</div>
+      <div className="mb-4 space-y-2">
+        {draft.pending ? (
+          <DraftBanner
+            savedAt={draft.pending.savedAt}
+            what={tr("quotation")}
+            onRestore={() => {
+              const v = draft.restore();
+              if (!v) return;
+              setLines(v.lines);
+              setFamilyOrder(v.familyOrder ?? null);
+              setBilling(v.billing || {});
+              setDirty(true);
+              setTab("worksheet");
+            }}
+            onDiscard={draft.discard}
+          />
+        ) : null}
+        {callouts}
+      </div>
 
       <Tabs
         value={tab}
@@ -555,6 +614,7 @@ function QuotationEditor({ id }: { id: string }) {
         }}
       />
       {confirmDialog}
+      {leaveDialog}
     </section>
   );
 }

@@ -243,6 +243,30 @@ d("an accepted quotation knows its client and its file (real Postgres)", () => {
       expect((await row(q.quotation_id)).status).toBe("ACCEPTED");
     });
 
+    test("asked for with the yes and refused: the yes stands, and the answer says only the invoice was not made", async () => {
+      const q = await draft(await prospect(`Euro ${tag()}`), { currency: "EUR" });
+      await send(q.quotation_id);
+      await expect(quotations.accept(c, { id: q.quotation_id, convert: true, actor })).rejects.toMatchObject({
+        code: "QUOTATION_CURRENCY", status: 422, details: { accepted: true },
+        message: expect.stringMatching(/^The quotation is accepted\. Only the invoice draft was not created: /),
+      });
+      expect((await row(q.quotation_id)).status).toBe("ACCEPTED");
+    });
+
+    test("with no title, the document says the service and the route the client asked for (E2E-70)", async () => {
+      const lead = await prospect(`Untitled ${tag()}`);
+      const service = await one("SELECT service_type_id, COALESCE(name_en, name_fr) AS en, COALESCE(name_fr, name_en) AS fr FROM service_type WHERE name_fr IS NOT NULL ORDER BY key LIMIT 1");
+      const request = uid();
+      await c.query("INSERT INTO quote_request (quote_request_id, lead_id, stage, service_type_id, origin_location, destination_location) VALUES ($1, $2, 'NEW', $3, 'Paris', 'Douala')", [request, lead.lead_id, service.service_type_id]);
+      const subject = async (extra) => {
+        const q = await draft(lead, { quote_request_id: request, ...extra });
+        return (await template.loadRecord(c, "QUOTATION", q.quotation_id)).data.subject;
+      };
+      expect(await subject({ language: "EN" })).toBe(`${service.en}, Paris → Douala`);
+      expect(await subject({ language: "FR" })).toBe(`${service.fr}, Paris → Douala`);
+      expect(await subject({ title: "Machines for the plant" })).toBe("Machines for the plant");
+    });
+
     test("nobody to invoice: said so, and nothing is made", async () => {
       const id = uid();
       await c.query("INSERT INTO quotation (quotation_id, entity_id, status, currency) VALUES ($1, $2, 'ACCEPTED', 'XAF')", [id, ENTITY]);

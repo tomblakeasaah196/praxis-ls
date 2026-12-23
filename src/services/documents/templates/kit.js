@@ -280,6 +280,16 @@ function t(pair, lang = "en") {
 }
 
 /**
+ * "Port Charges, 40' HC": a charge priced per container says which one, or the
+ * same charge stands on the page twice at two prices. `box` is `{ en, fr }`; a
+ * name that already says it is left alone. Not escaped: the caller prints it.
+ */
+function withBox(name, box, lang = "en") {
+  const b = box ? (lang === "fr" ? box.fr || box.en : box.en || box.fr) : null;
+  return b && !String(name).toLowerCase().includes(b.toLowerCase()) ? `${name}, ${b}` : name;
+}
+
+/**
  * The fit scale — the single number that keeps an instrument sheet on one page.
  *
  * Every compressible metric in the sheet stylesheet is `calc(N * var(--k))`, so
@@ -1504,7 +1514,7 @@ function composed(entity = {}, cfg = {}, doc = {}) {
 }
 
 /** One block's inner HTML. Every value here is escaped; nothing interpolates markup. */
-function blockHtml(b, cfg) {
+function blockHtml(b) {
   if (!b.visible || !b.lines.length) return "";
   const cls = [
     "lhb",
@@ -1558,7 +1568,7 @@ function zoneHtml(list = [], cfg = {}) {
       const span = Math.min(12 - col, Math.max(...cell.map((b) => b.span || 12)));
       const align = cell[0].align || "left";
       return `<div class="lhcell a-${esc(align)}" style="grid-column:${col + 1} / span ${span};">`
-        + cell.map((b) => blockHtml(b, cfg)).join("")
+        + cell.map((b) => blockHtml(b)).join("")
         + `</div>`;
     }).join("");
     return `<div class="lhrow">${cells}</div>`;
@@ -1676,7 +1686,7 @@ function shellMm(entity = {}, cfg = {}, opts = {}) {
 }
 
 module.exports = {
-  esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
+  esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
   shell, letterhead, titleMeta, head, parties, lineTable, totals, section,
   bankBlock, termsBlock, signatureBlock, signerBlock,
   tick, clause, clauseText, factsGrid, ruledBlock, pairRow, cargoTable, instrumentHead,

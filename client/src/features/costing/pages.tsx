@@ -3,7 +3,8 @@
  * requests, régie d'avance. Locked shared kit; line editors kept minimal.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import * as React from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
@@ -41,7 +42,7 @@ import {
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRef, useDossierRefs, refOf } from "@/lib/use-dossier-refs";
 import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { money, money0, num, dateFmt, todayISO } from "@/lib/format";
+import { dateFmt, enumLabel, money, money0, num, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import type { Entity } from "@/lib/masterdata-api";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -174,7 +175,7 @@ function CostingForm({
       >
         <Field label={tr("Operations File")} required>
           <OperationsFilePicker
-            label={tr("Operations file")}
+            label={tr("Operations File")}
             required
             value={dossierId || null}
             onSelect={(picked) => {
@@ -314,7 +315,7 @@ export function CostingPage() {
       label: tr("Reference"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || tr("Unnumbered draft")}
+          {r.doc_number || tr("Unnumbered Draft")}
         </span>
       ),
     },
@@ -332,11 +333,11 @@ export function CostingPage() {
     {
       key: "service",
       label: tr("Service"),
-      render: (r) => r.service_name_en || r.service_type_key || "",
+      render: (r) => readerName(r.service_name_en, r.service_name_fr, r.service_type_key),
     },
     {
       key: "date",
-      label: tr("Raised"),
+      label: trc("Raised", "costing"),
       render: (r) => (r.created_at ? dateFmt(r.created_at) : ""),
     },
     {
@@ -369,7 +370,7 @@ export function CostingPage() {
           "What each operations file will cost us: HT, VAT and TTC. Pricing lives in the quotation.",
         )}
         action={
-          can("create") && <Button onClick={() => setCreating(true)}>{tr("New costing")}</Button>
+          can("create") && <Button onClick={() => setCreating(true)}>{tr("New Costing")}</Button>
         }
       />
       <HubTabs />
@@ -392,11 +393,11 @@ export function CostingPage() {
           />
         )}
         <KpiTile
-          label={tr("Waiting for approval")}
+          label={tr("Waiting for Approval")}
           value={num(kpis.data?.to_approve ?? 0)}
         />
         <KpiTile
-          label={tr("Approved total")}
+          label={tr("Approved Total")}
           value={money0(kpis.data?.total_ttc_xaf ?? 0)}
           hint={tr("XAF, at each sheet's own rate")}
         />
@@ -410,7 +411,7 @@ export function CostingPage() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={tr("CST-2026-0043, SLAS-2026-0001, FMA…")}
+            placeholder={tr("CST-2026-0043, OPS-2026-0001, FMA…")}
           />
         </Field>
         <Chips
@@ -421,9 +422,9 @@ export function CostingPage() {
             { value: "DRAFT", label: tr("Draft") },
             // No validation step since E2E-02: a costing the old flow left
             // waiting for a validator is still found under All.
-            { value: "SUBMITTED_FOR_APPROVAL", label: tr("Waiting for approval") },
+            { value: "SUBMITTED_FOR_APPROVAL", label: tr("Waiting for Approval") },
             { value: "APPROVED_LOCKED", label: tr("Approved") },
-            { value: "UNLOCK_REQUESTED", label: tr("Unlock requested") },
+            { value: "UNLOCK_REQUESTED", label: tr("Unlock Requested") },
             { value: "REJECTED", label: tr("Rejected") },
           ]}
           onChange={setStatus}
@@ -446,7 +447,7 @@ export function CostingPage() {
           action:
             q || status || !can("create") ? undefined : (
               <Button onClick={() => setCreating(true)}>
-                {tr("New costing")}
+                {tr("New Costing")}
               </Button>
             ),
         }}
@@ -491,26 +492,26 @@ export function CostTrackingPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
-        title="Cost Tracking"
-        description="Actual costs booked against each file, vs the plan — and the advances funding them."
+        title={tr("Cost Tracking")}
+        description={tr("What each file has really cost, against its plan, and the advances that fund it.")}
       />
       <HubTabs />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Chips
-          label="Cost tracking tabs"
+          label={tr("Cost Tracking Tabs")}
           value={tab}
           onChange={setTab}
           options={[
-            { value: "summary", label: tr("Summary & balance") },
-            { value: "actuals", label: tr("Actual costs") },
-            { value: "advances", label: tr("Advances received") },
+            { value: "summary", label: tr("Summary & Balance") },
+            { value: "actuals", label: tr("Actual Costs") },
+            { value: "advances", label: tr("Advances Received") },
           ]}
         />
         {tab !== "summary" && (
           <div className="max-w-xs">
             <OperationsFilePicker
-              label="Filter by operations file"
-              placeholder="Select an operations file…"
+              label={tr("Filter by Operations File")}
+              placeholder={tr("Select an operations file…")}
               value={dossierId || null}
               onSelect={(picked) => setDossierId(picked.dossier_id)}
               onClear={() => setDossierId("")}
@@ -531,7 +532,7 @@ export function CostTrackingPage() {
         ) : (
           <EmptyState
             title={tr("Pick an operations file")}
-            hint="Actual costs are recorded against one file at a time."
+            hint={tr("Actual costs are recorded against one file at a time.")}
           />
         ))}
       {tab === "advances" &&
@@ -540,7 +541,7 @@ export function CostTrackingPage() {
         ) : (
           <EmptyState
             title={tr("Pick an operations file")}
-            hint="A client advances money against the file; earmarking part of it to a cost item is optional."
+            hint={tr("A client advances money against the file; earmarking part of it to a cost item is optional.")}
           />
         ))}
     </section>
@@ -563,16 +564,16 @@ function MatrixPanel() {
     exportCsv<api.MatrixRow>({
       filename: "cost-tracking-matrix",
       columns: [
-        { header: "File", value: (r) => r.ref || r.dossier_id },
-        { header: "Client", value: (r) => r.client_name || "" },
+        { header: tr("File"), value: (r) => r.ref || r.dossier_id },
+        { header: tr("Client"), value: (r) => r.client_name || "" },
         ...items.map((it) => ({
           header: it.code,
           value: (r: api.MatrixRow) =>
             r.cells[it.dictionary_item_id ?? "OTHER"] ?? 0,
         })),
-        { header: "TOTAL SPEND", value: (r) => r.total_spend },
-        { header: "Advance received", value: (r) => r.advance_received },
-        { header: "TOTAL BALANCE", value: (r) => r.total_balance },
+        { header: tr("TOTAL SPEND"), value: (r) => r.total_spend },
+        { header: tr("Advance Received"), value: (r) => r.advance_received },
+        { header: tr("TOTAL BALANCE"), value: (r) => r.total_balance },
       ],
       rows,
     });
@@ -581,7 +582,7 @@ function MatrixPanel() {
   return (
     <Panel
       title={tr("Master Ledger")}
-      subtitle="Files × cost items — columns grow with the dictionary, not a fixed list"
+      subtitle={tr("Every file against every cost item. A column appears when a cost is recorded for it.")}
       action={
         <Button
           size="sm"
@@ -598,13 +599,13 @@ function MatrixPanel() {
       ) : rows.length === 0 && !m.loading ? (
         <EmptyState
           title={tr("Nothing tracked yet")}
-          hint="Record an actual cost against a file and the grid grows."
+          hint={tr("Record an actual cost against a file and the grid grows.")}
         />
       ) : (
         <Table sticky maxHeight="480px" density="compact" freezeFirstColumn>
           <THead>
             <TR>
-              <TH>File</TH>
+              <TH>{tr("File")}</TH>
               {items.map((it) => (
                 <TH
                   key={it.dictionary_item_id ?? "OTHER"}
@@ -613,9 +614,9 @@ function MatrixPanel() {
                   {it.code}
                 </TH>
               ))}
-              <TH className="text-right">TOTAL SPEND</TH>
-              <TH className="text-right">Advance</TH>
-              <TH className="text-right">TOTAL BALANCE</TH>
+              <TH className="text-right">{tr("Total Spend")}</TH>
+              <TH className="text-right">{tr("Advance")}</TH>
+              <TH className="text-right">{tr("Total Balance")}</TH>
             </TR>
           </THead>
           <TBody>
@@ -638,7 +639,7 @@ function MatrixPanel() {
                       key={it.dictionary_item_id ?? "OTHER"}
                       className="num text-right"
                     >
-                      {v ? money0(v) : "—"}
+                      {v ? money0(v) : ""}
                     </TD>
                   );
                 })}
@@ -681,14 +682,14 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
   const cols: Column<api.CostEntry>[] = [
     {
       key: "label",
-      label: "Item",
-      render: (r) => r.label || r.category || "—",
+      label: tr("Item"),
+      render: (r) => r.label || r.category || "",
     },
-    { key: "category", label: "Category" },
-    { key: "entry_date", label: "Date", render: (r) => dateFmt(r.entry_date) },
+    { key: "category", label: tr("Category") },
+    { key: "entry_date", label: tr("Date"), render: (r) => dateFmt(r.entry_date) },
     {
       key: "amount",
-      label: "Amount",
+      label: tr("Amount"),
       className: "num text-right",
       render: (r) => money(r.amount),
     },
@@ -709,20 +710,20 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
           tone={rc.over_budget ? "bad" : "ok"}
         />
         <KpiTile
-          label={tr("Advance received")}
+          label={tr("Advance Received")}
           value={money(rc.advance_received)}
         />
         <KpiTile
           label={tr("Coverage")}
           value={
-            rc.coverage_percent == null ? "—" : `${num(rc.coverage_percent)}%`
+            rc.coverage_percent == null ? tr("Nothing spent yet") : `${num(rc.coverage_percent)}%`
           }
         />
       </KpiRow>
       {can("create") && (
         <div className="mb-3 flex justify-end">
           <Button onClick={() => setSheetOpen(true)}>
-            {tr("Record costs (sheet)")}
+            {tr("Record Costs (Sheet)")}
           </Button>
         </div>
       )}
@@ -733,11 +734,11 @@ function ActualCostsTab({ dossierId }: { dossierId: string }) {
         loading={entries.loading}
         rowKey={(r, i) => r.cost_entry_id || String(i)}
         empty={{
-          title: "No cost entries",
-          hint: "No actuals booked to this file yet.",
+          title: tr("No cost entries"),
+          hint: tr("No actuals booked to this file yet."),
           action: can("create") ? (
             <Button onClick={() => setSheetOpen(true)}>
-              {tr("Record costs (sheet)")}
+              {tr("Record Costs (Sheet)")}
             </Button>
           ) : undefined,
         }}
@@ -828,8 +829,8 @@ function BulkCostSheet({
     <Modal
       open
       onClose={onClose}
-      title={tr("Record costs — sheet")}
-      description="Every line posts to the ledger in ONE transaction — all or nothing, like the legacy sheet."
+      title={tr("Record Costs")}
+      description={tr("All the lines post to the ledger together, or none of them does.")}
       size="lg"
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -839,7 +840,7 @@ function BulkCostSheet({
               value={entityId}
               onChange={(e) => setEntityId(e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{tr("Choose…")}</option>
               {(entities || []).map((en) => (
                 <option key={en.entity_id} value={en.entity_id}>
                   {en.legal_name || en.code}
@@ -863,7 +864,7 @@ function BulkCostSheet({
               variant="ghost"
               onClick={() => setRows((rs) => [...rs, { ...BLANK }])}
             >
-              + {tr("Add line")}
+              + {tr("Add Line")}
             </Button>
           </div>
           {rows.map((r, i) => (
@@ -878,7 +879,7 @@ function BulkCostSheet({
                 onPick={(id, label) =>
                   setRow(i, { dictionary_item_id: id, label })
                 }
-                label={tr("Cost item")}
+                label={tr("Cost Item")}
               />
               <Field label={tr("Amount")}>
                 <Input
@@ -924,7 +925,7 @@ function BulkCostSheet({
           busy={busy}
           disabled={!entityId || !docRef || valid.length === 0 || busy}
           onCancel={onClose}
-          saveLabel={tr("Post sheet")}
+          saveLabel={tr("Post Sheet")}
         />
       </form>
     </Modal>
@@ -967,11 +968,11 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
   return (
     <div className="space-y-4">
       <KpiRow>
-        <KpiTile label={tr("Advances received")} value={money(received)} />
+        <KpiTile label={tr("Advances Received")} value={money(received)} />
         <KpiTile
-          label={tr("Earmarked to items")}
+          label={tr("Earmarked to Items")}
           value={money(earmarked)}
-          hint="Optional — an advance funds the file either way"
+          hint={tr("Optional: an advance funds the file either way")}
         />
         <KpiTile
           label={tr("Unallocated")}
@@ -984,7 +985,7 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
       ) : list.length === 0 && !adv.loading ? (
         <EmptyState
           title={tr("No advances on this file")}
-          hint="Client advances are recorded in Finance; they appear here against the file."
+          hint={tr("Client advances are recorded in Finance; they appear here against the file.")}
         />
       ) : (
         <div className="space-y-2">
@@ -1005,7 +1006,7 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
                       variant="outline"
                       onClick={() => setAllocFor(a)}
                     >
-                      {tr("Earmark to item")}
+                      {tr("Earmark to Item")}
                     </Button>
                   </span>
                 )}
@@ -1017,7 +1018,7 @@ function AdvancesTab({ dossierId }: { dossierId: string }) {
                       key={al.advance_allocation_id}
                       className="flex items-center gap-2 text-sm"
                     >
-                      <Pill tone="blue">{al.item_code || "—"}</Pill>
+                      {al.item_code ? <Pill tone="blue">{al.item_code}</Pill> : null}
                       <span className="num">{money(al.amount)}</span>
                       {al.note && (
                         <span className="text-xs text-muted-foreground">
@@ -1100,8 +1101,8 @@ function AllocateModal({
     <Modal
       open
       onClose={onClose}
-      title={tr("Earmark advance to a cost item")}
-      description={`${money(advance.amount)} received — ${money(already)} already earmarked. The advance itself stays on the file; this only records what the client said the money is for.`}
+      title={tr("Earmark Advance to a Cost Item")}
+      description={tv("{{received}} received, {{earmarked}} already earmarked. The advance stays on the file: this only records what the client said the money is for.", { received: money(advance.amount), earmarked: money(already) })}
     >
       <form className="space-y-4" onSubmit={submit}>
         <DictionaryFinder
@@ -1114,7 +1115,7 @@ function AllocateModal({
           // The client's own money earmarked: what it pays for is billed to
           // them at cost (meeting 6, F2).
           fulfilment="billed"
-          label={tr("Cost item")}
+          label={tr("Cost Item")}
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Amount")} required>
@@ -1170,31 +1171,31 @@ function CostPortfolio() {
   const cols: Column<api.CostPortfolioRow>[] = [
     {
       key: "ref",
-      label: "File",
+      label: tr("File"),
       render: (r) => (
-        <span className="num font-medium text-foreground">{r.ref || "—"}</span>
+        <span className="num font-medium text-foreground">{r.ref || ""}</span>
       ),
     },
     {
       key: "client_name",
-      label: "Client",
-      render: (r) => r.client_name || "—",
+      label: tr("Client"),
+      render: (r) => r.client_name || "",
     },
     {
       key: "budget",
-      label: "Budget",
+      label: tr("Budget"),
       className: "num text-right",
       render: (r) => money(r.budget),
     },
     {
       key: "actual",
-      label: "Actual",
+      label: tr("Actual"),
       className: "num text-right",
       render: (r) => money(r.actual),
     },
     {
       key: "variance",
-      label: "Variance",
+      label: tr("Variance"),
       className: "num text-right",
       render: (r) => (
         <span className={r.over_budget ? "text-bad" : undefined}>
@@ -1204,31 +1205,31 @@ function CostPortfolio() {
     },
     {
       key: "advance_received",
-      label: "Advanced",
+      label: tr("Advanced"),
       className: "num text-right",
       render: (r) => money(r.advance_received),
     },
     {
       key: "coverage_percent",
-      label: "Coverage",
+      label: tr("Coverage"),
       className: "num text-right",
       // null means nothing has been spent yet — "0%" would read as "nothing is
       // covered" when the true answer is "there is nothing to cover".
       render: (r) =>
-        r.coverage_percent == null ? "—" : `${num(r.coverage_percent)}%`,
+        r.coverage_percent == null ? "" : `${num(r.coverage_percent)}%`,
     },
   ];
 
   return (
     <>
       <KpiRow>
-        <KpiTile label={tr("Files tracked")} value={num(k?.files_tracked)} />
+        <KpiTile label={tr("Files Tracked")} value={num(k?.files_tracked)} />
         <KpiTile
-          label={tr("Over budget")}
+          label={tr("Over Budget")}
           value={num(k?.over_budget)}
           tone={k && k.over_budget > 0 ? "bad" : "ok"}
         />
-        <KpiTile label={tr("Total actual")} value={money(k?.total_actual)} />
+        <KpiTile label={tr("Total Actual")} value={money(k?.total_actual)} />
         <KpiTile
           label={tr("Variance")}
           value={money(k?.total_variance)}
@@ -1238,7 +1239,7 @@ function CostPortfolio() {
           label={tr("Coverage")}
           value={
             k?.overall_coverage_percent == null
-              ? "—"
+              ? tr("Nothing spent yet")
               : `${num(k.overall_coverage_percent)}%`
           }
         />
@@ -1250,8 +1251,8 @@ function CostPortfolio() {
         loading={rows.loading}
         rowKey={(r) => r.dossier_id}
         empty={{
-          title: "Nothing tracked yet",
-          hint: "Files appear here once they have an approved costing or a booked actual.",
+          title: tr("Nothing tracked yet"),
+          hint: tr("Files appear here once they have an approved costing or a booked actual."),
         }}
       />
     </>
@@ -1355,7 +1356,7 @@ export function CashRequestsPage() {
   const columns: Column<api.CashRequest>[] = [
     {
       key: "ref",
-      label: "Ref",
+      label: tr("Ref"),
       // The reference is a LINK. A request awaiting a decision has to be
       // openable from the row it is read on — the same fix 12766 made for the
       // costing, whose reference was shown everywhere and clickable nowhere.
@@ -1364,34 +1365,34 @@ export function CashRequestsPage() {
           className="num font-medium text-foreground underline-offset-2 hover:underline"
           to={`${CASH_REQUEST_BASE}/${r.cash_request_id}`}
         >
-          {r.doc_number || r.ref || r.cash_request_id?.slice(0, 8) || "—"}
+          {r.doc_number || r.ref || tr("Draft")}
         </Link>
       ),
     },
     {
       key: "dossier_id",
-      label: "File",
+      label: tr("File"),
       render: (r) => refOf(r.dossier_id ? dossierById.get(r.dossier_id) : null),
     },
     {
       key: "beneficiary",
-      label: "Beneficiary",
-      render: (r) => r.beneficiary || "—",
+      label: tr("Beneficiary"),
+      render: (r) => r.beneficiary || "",
     },
     {
       key: "category",
-      label: "Type",
-      render: (r) => (r.category ? <Pill tone="mute">{r.category}</Pill> : "—"),
+      label: tr("Type"),
+      render: (r) => (r.category ? <Pill tone="mute">{tr(enumLabel(r.category))}</Pill> : null),
     },
     {
       key: "total_budget",
-      label: "Budget",
+      label: tr("Budget"),
       className: "num text-right",
       render: (r) => money(r.total_budget),
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       // Said out loud, never raw: nobody outside the schema should read
       // PARTIALLY_DISBURSED on a screen (FRONTEND_GUIDE §5).
       render: (r) => (
@@ -1415,9 +1416,9 @@ export function CashRequestsPage() {
               variant="outline"
               loading={busyId === r.cash_request_id}
               onClick={() => importCosting(r)}
-              title="Import Budget Lines from the Approved Costing"
+              title={tr("Import Budget Lines from the Approved Costing")}
             >
-              Import costing
+              {tr("Import Costing")}
             </Button>
           )}
           <CashRequestActions
@@ -1436,9 +1437,9 @@ export function CashRequestsPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Payments" to="/payments" />}
         title={tr("Payment Requests")}
-        description="Money asked for against an operations file budget or the office's running costs."
+        description={tr("Money asked for against an operations file budget or the office's running costs.")}
         action={
-          can("create") && <Button onClick={() => setOpen(true)}>{tr("New request")}</Button>
+          can("create") && <Button onClick={() => setOpen(true)}>{tr("New Request")}</Button>
         }
       />
       <HubTabs />
@@ -1484,8 +1485,8 @@ export function CashRequestsPage() {
         // what happened.
         onRowClick={openCashRequest}
         empty={{
-          title: "No cash requests",
-          hint: "Request an advance for an operations file.",
+          title: tr("No cash requests"),
+          hint: tr("Request an advance for an operations file."),
         }}
       />
       {open && (
@@ -1583,22 +1584,22 @@ export function RegiePage() {
   const columns: Column<api.Regie>[] = [
     {
       key: "ref",
-      label: "Ref",
+      label: tr("Ref"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || r.ref || r.regie_advance_id?.slice(0, 8) || "—"}
+          {r.doc_number || r.ref || tr("Draft")}
         </span>
       ),
     },
     {
       key: "amount",
-      label: "Amount",
+      label: tr("Amount"),
       className: "num text-right",
       render: (r) => money(r.amount, r.currency),
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => {
         const st = r.state ?? r.status;
         // 15570: the holder declared a receipt or returned cash that Finance
@@ -1606,7 +1607,7 @@ export function RegiePage() {
         const waiting = Number(r.pending_claims) > 0;
         return (
           <span className="flex flex-wrap items-center gap-1.5">
-            {st ? <Pill tone={regieTone(st)}>{st}</Pill> : "—"}
+            {st ? <Pill tone={regieTone(st)}>{tr(enumLabel(st))}</Pill> : null}
             {waiting && <Pill tone="warn">{tr("To Check")}</Pill>}
           </span>
         );
@@ -1614,7 +1615,7 @@ export function RegiePage() {
     },
     {
       key: "issued_on",
-      label: "Issued",
+      label: tr("Issued"),
       render: (r) => dateFmt(r.issued_on || r.created_at),
     },
     {
@@ -1635,7 +1636,7 @@ export function RegiePage() {
           <DocButton
             docType="REGIE_ADVANCE"
             id={r.regie_advance_id}
-            title={`Régie ${r.regie_advance_id.slice(0, 8)}`}
+            title={r.doc_number || r.ref || tr("Régie Advance")}
             label={tr("View")}
           />
         </div>
@@ -1646,22 +1647,22 @@ export function RegiePage() {
   const watchColumns: Column<api.RegieWatch>[] = [
     {
       key: "ref",
-      label: "Ref",
+      label: tr("Ref"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {r.doc_number || r.ref || r.regie_advance_id?.slice(0, 8) || "—"}
+          {r.doc_number || r.ref || tr("Draft")}
         </span>
       ),
     },
     {
       key: "open_balance",
-      label: "Open",
+      label: tr("Open"),
       className: "num text-right",
       render: (r) => money(r.open_balance, r.currency),
     },
     {
       key: "days_to_window",
-      label: "Window",
+      label: tr("Window"),
       render: (r) => <WindowPill days={r.days_to_window} aged={r.is_aged} />,
     },
     {
@@ -1689,7 +1690,7 @@ export function RegiePage() {
       <PageHeader
         eyebrow={<HubCrumb area="Payments" to="/payments" />}
         title={tr("Cash Advances")}
-        description="Cash paid out by a payment request marked as a cash advance, its justification and its ageing."
+        description={tr("Cash paid out by a payment request marked as a cash advance, its justification and its ageing.")}
         action={
           can("create") && (
             <AccessLink
@@ -1727,7 +1728,7 @@ export function RegiePage() {
         <Panel
           title={tr("Ageing Watchlist")}
           subtitle={tr(
-            "Open advances at or near their own policy window — chase these before they reclassify to 4211.",
+            "Open advances at or near the end of their own policy window. Chase these before they are reclassified to 4211.",
           )}
           className="mb-4"
         >
@@ -1751,8 +1752,8 @@ export function RegiePage() {
         onRowClick={(r) => setSelected(r.regie_advance_id)}
         highlightRowKey={selected || undefined}
         empty={{
-          title: "No advances",
-          hint: "A cash advance is paid out by disbursing a payment request marked as one.",
+          title: tr("No advances"),
+          hint: tr("A cash advance is paid out by disbursing a payment request marked as one."),
         }}
       />
 
@@ -1761,7 +1762,7 @@ export function RegiePage() {
           open
           size="wide"
           onClose={() => setSelected(null)}
-          title={tr("Régie advance")}
+          title={tr("Régie Advance")}
           description={tr(
             "Balance, retirement ledger, and the actions this advance's state allows.",
           )}

@@ -52,14 +52,18 @@ export function money0(amount: number | string | null | undefined): string {
  *  Absorbs the local `money` from `features/finance/pages.tsx:106` (F6). That
  *  copy formatted fr-FR while the canonical formatters format en-US, so the
  *  same figure carried a different decimal mark depending on which Finance
- *  screen you were on. One locale now — see the consolidation commit. */
-export function amount(value: unknown): string {
+ *  screen you were on. One locale now — see the consolidation commit.
+ *
+ *  Pass the `currency` the header names and a CFA figure has no cents, as in
+ *  `money` (owner decision, 08/12/2026). */
+export function amount(value: unknown, currency?: string | null): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return "—";
+  const dp = currency && ZERO_DECIMAL.has(currency.toUpperCase()) ? 0 : 2;
   return n.toLocaleString(currentLocale(), {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: dp,
+    maximumFractionDigits: dp,
   });
 }
 
@@ -232,15 +236,10 @@ export function dateTimeFmt(d: string | Date | null | undefined, timeZone?: stri
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "—";
-  return dt.toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: usableZone(timeZone),
-  });
+  const zone = usableZone(timeZone);
+  // The month in the reader's language, as `dateFmt` writes it.
+  const day = dt.toLocaleDateString(frDateLocale(), { day: "2-digit", month: "short", year: "numeric", timeZone: zone });
+  return `${day}, ${timeFmt(dt, zone)}`;
 }
 
 /** The calendar day of an instant in a zone, as `YYYY-MM-DD`, for comparing

@@ -30,7 +30,7 @@ import { Pill } from "@/components/ui/pill";
 import { Panel } from "@/components/ui/panel";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { Tooltip } from "@/components/ui/tooltip";
-import { money } from "@/lib/format";
+import { money, num } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import {
   computeTotals,
@@ -128,7 +128,7 @@ export function CashLineGrid({
                 </TD>
                 <TD className="text-right">
                   {readOnly ? (
-                    <span className="num">{l.qty}</span>
+                    <span className="num">{num(l.qty)}</span>
                   ) : (
                     <Input
                       type="number"

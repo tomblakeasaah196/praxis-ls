@@ -102,10 +102,16 @@ async function costingLinesForLink(client, costingId) {
             di.direction   AS dict_direction,
             di.category    AS dict_category,
             di.is_disbursement AS dict_is_disbursement,
-            di.code        AS dict_code
+            di.code        AS dict_code,
+            di.label_en    AS item_label_en,
+            di.label_fr    AS item_label_fr,
+            dr.code        AS container_type_code,
+            dr.name_en     AS container_type_en,
+            dr.name_fr     AS container_type_fr
        FROM costing_line cl
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
        LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
+       LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id
       WHERE cl.costing_id = $1
       ORDER BY cl.line_no NULLS LAST, cl.costing_line_id`,
     [costingId],

@@ -20,7 +20,7 @@
 import * as React from "react";
 import { quoteRequest, emailDomain } from "@shared";
 import { tr } from "@/lib/i18n";
-import { tenant, tenantWithProgress } from "@/lib/api-client";
+import { ApiError, tenant, tenantWithProgress } from "@/lib/api-client";
 import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload } from "@/lib/use-upload";
@@ -28,6 +28,7 @@ import { fileToDataUrl } from "@/lib/image-compress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { EntityPicker } from "@/components/entity-picker";
 import { Modal, Field, Select as NativeSelect } from "@/components/ui/modal";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { SearchSelect } from "@/components/ui/search-select";
@@ -170,6 +171,23 @@ export function QuoteRequestForm({
   const [error, setError] = React.useState<string | null>(null);
   const [errors, setErrors] = React.useState<Record<string, string[] | undefined>>({});
   const [match, setMatch] = React.useState<ClientMatch | null>(null);
+  // Which of our companies the request is for. Asked only when the server cannot
+  // tell: several of them, none the main one, and a lead that names none (E2E-68).
+  const [entityId, setEntityId] = React.useState<string | null>(null);
+  const [asksEntity, setAsksEntity] = React.useState(false);
+  const body = React.useRef<HTMLDivElement>(null);
+  const at = (k: string) => ({ "data-field": k, error: fieldError(errors, k) });
+
+  // A refusal is brought to the reader: the first box it names, else its words.
+  React.useEffect(() => {
+    const field = Object.keys(errors).find((k) => errors[k]?.length);
+    if (!field && !error) return;
+    const place = body.current?.querySelector<HTMLElement>(field ? `[data-field="${field}"]` : "[data-refusal]");
+    place?.scrollIntoView?.({ block: "center" });
+    // The box itself, not the ⓘ beside its name.
+    const boxes = place ? [...place.querySelectorAll<HTMLElement>("input, select, textarea, button")] : [];
+    boxes.find((b) => !place?.firstElementChild?.contains(b))?.focus();
+  }, [errors, error]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -203,6 +221,8 @@ export function QuoteRequestForm({
     setError(null);
     setErrors({});
     setMatch(null);
+    setEntityId(null);
+    setAsksEntity(false);
   }, [open, editing, initial]);
 
   const list = services.data || [];
@@ -288,6 +308,7 @@ export function QuoteRequestForm({
       estimated_value: value.trim() === "" ? (editing?.estimated_value != null ? null : undefined) : Number(value),
       currency: value.trim() === "" ? undefined : currency.trim() || undefined,
       ...(!editing && initial?.lead_id ? { lead_id: initial.lead_id } : {}),
+      ...(!editing && entityId ? { entity_id: entityId } : {}),
     };
     // On an edit, a box the desk emptied is sent as null, or the PATCH would
     // keep the old value (see clear-emptied.ts).
@@ -312,7 +333,12 @@ export function QuoteRequestForm({
       onSaved(id);
       onClose();
     } catch (e) {
-      setError(errMsg(e));
+      if (e instanceof ApiError && e.fields && "entity_id" in (e.fields as Record<string, unknown>)) {
+        setAsksEntity(true);
+        setErrors({ entity_id: [tr("Choose the Corporate Entity this company deals with.")] });
+      } else {
+        setError(errMsg(e));
+      }
     } finally {
       setBusy(false);
     }
@@ -324,7 +350,7 @@ export function QuoteRequestForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? `${tr("Edit")} ${editing.public_ref || tr("request")}` : tr("Capture quote request")}
+      title={editing ? `${tr("Edit")} ${editing.public_ref || tr("request")}` : tr("Capture Quote Request")}
       description={tr("The logistics scope of a request for a quote, the service it asks for, and the client it is for.")}
       footer={
         <div className="flex justify-end gap-2">
@@ -332,18 +358,42 @@ export function QuoteRequestForm({
             {tr("Cancel")}
           </Button>
           <Button onClick={save} loading={busy}>
-            {editing ? tr("Save changes") : tr("Capture request")}
+            {editing ? tr("Save Changes") : tr("Capture Request")}
           </Button>
         </div>
       }
     >
-      {error && <ErrorState message={error} />}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div ref={body} className="grid gap-3 sm:grid-cols-2">
+        {error ? (
+          <div data-refusal className="sm:col-span-2">
+            <ErrorState message={error} />
+          </div>
+        ) : null}
+        {asksEntity ? (
+          <div className="sm:col-span-2">
+            <Field
+              label={tr("Corporate Entity")}
+              required
+              about={tr("Your company that deals with this one. Its name and letterhead go on the quotation.")}
+              {...at("entity_id")}
+            >
+              <EntityPicker
+                value={entityId}
+                onChange={(id) => {
+                  setEntityId(id);
+                  setErrors({});
+                }}
+                label={tr("Corporate Entity")}
+                allowEmpty={false}
+              />
+            </Field>
+          </div>
+        ) : null}
         <div className="sm:col-span-2">
           <Field
             label={tr("Client")}
-            hint={relinkable ? tr("A request tied to a client appears in their portal, and their account manager owns it.") : tr("A converted or closed request keeps the client it had.")}
-            error={fieldError(errors, "client_id")}
+            about={relinkable ? tr("A request tied to a client appears in their portal, and their account manager owns it.") : tr("A converted or closed request keeps the client it had.")}
+            {...at("client_id")}
           >
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
@@ -399,14 +449,14 @@ export function QuoteRequestForm({
           </Field>
         </div>
         <div className="sm:col-span-2">
-          <Field label={tr("Title")} error={fieldError(errors, "title")}>
+          <Field label={tr("Title")} {...at("title")}>
             <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
           </Field>
         </div>
-        <Field label={tr("Estimated Value")} error={fieldError(errors, "estimated_value")}>
+        <Field label={tr("Estimated Value")} {...at("estimated_value")}>
           <Input type="number" inputMode="decimal" min={0} step="0.01" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>
-        <Field label={tr("Currency")} error={fieldError(errors, "currency")}>
+        <Field label={tr("Currency")} {...at("currency")}>
           <Input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} />
         </Field>
         <Field label={tr("Requester Name")}>
@@ -415,13 +465,13 @@ export function QuoteRequestForm({
         <Field label={tr("Requester Company")}>
           <Input value={requesterCompany} onChange={(e) => setRequesterCompany(e.target.value)} />
         </Field>
-        <Field label={tr("Email")} error={fieldError(errors, "requester_email")}>
+        <Field label={tr("Email")} {...at("requester_email")}>
           <Input type="email" value={requesterEmail} onChange={(e) => setRequesterEmail(e.target.value)} />
         </Field>
         <Field label={tr("Phone")}>
           <Input value={requesterPhone} onChange={(e) => setRequesterPhone(e.target.value)} />
         </Field>
-        <Field label={tr("Intake Channel")} error={fieldError(errors, "intake_channel")}>
+        <Field label={tr("Intake Channel")} {...at("intake_channel")}>
           <NativeSelect value={intakeChannel} onChange={(e) => setIntakeChannel(e.target.value)}>
             {CHANNELS.map((c) => (
               <option key={c} value={c}>
@@ -430,7 +480,7 @@ export function QuoteRequestForm({
             ))}
           </NativeSelect>
         </Field>
-        <Field label={tr("Service")} error={fieldError(errors, "service_type_id")}>
+        <Field label={tr("Service")} {...at("service_type_id")}>
           <Select
             value={serviceTypeId}
             onValueChange={pickService}
@@ -443,7 +493,7 @@ export function QuoteRequestForm({
           ) : null}
         </Field>
         {service?.flow === "HINTERLAND" ? (
-          <Field label={tr("Hinterland Direction")} error={fieldError(errors, "hinterland_direction")}>
+          <Field label={tr("Hinterland Direction")} {...at("hinterland_direction")}>
             <NativeSelect value={hinterland} onChange={(e) => setHinterland(e.target.value)}>
               <option value="">{tr("Not known yet")}</option>
               <option value="INTO">{hinterlandLabel("INTO")}</option>
@@ -451,7 +501,7 @@ export function QuoteRequestForm({
             </NativeSelect>
           </Field>
         ) : null}
-        <Field label={tr("Incoterm")} required error={fieldError(errors, "incoterm")} about={service ? undefined : tr("Choose the service first: it decides which terms are offered.")}>
+        <Field label={tr("Incoterm")} required {...at("incoterm")} about={service ? undefined : tr("Choose the service first: it decides which terms are offered.")}>
           <NativeSelect value={incoterm} onChange={(e) => setIncoterm(e.target.value)}>
             {termOptions.map((c) => (
               <option key={c} value={c}>
@@ -466,10 +516,10 @@ export function QuoteRequestForm({
         <Field label={tr("Destination")}>
           <Input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={tr("City, Country")} />
         </Field>
-        <Field label={tr("Place of Collection")} hint={tr("Door to door: where we collect before the main leg.")}>
+        <Field label={tr("Place of Collection")} about={tr("Door to door: where we collect before the main leg.")}>
           <Input value={collection} onChange={(e) => setCollection(e.target.value)} placeholder={tr("Address, town or warehouse")} />
         </Field>
-        <Field label={tr("Place of Delivery")} hint={tr("Door to door: where we deliver after the main leg.")}>
+        <Field label={tr("Place of Delivery")} about={tr("Door to door: where we deliver after the main leg.")}>
           <Input value={delivery} onChange={(e) => setDelivery(e.target.value)} placeholder={tr("Address, town or warehouse")} />
         </Field>
         <Field label={tr("Warehouse Location")}>
@@ -485,14 +535,14 @@ export function QuoteRequestForm({
             ))}
           </NativeSelect>
         </Field>
-        <Field label={tr("Estimated Weight (Kg)")} error={fieldError(errors, "estimated_weight")}>
+        <Field label={tr("Estimated Weight (Kg)")} {...at("estimated_weight")}>
           <Input type="number" step="0.01" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </Field>
-        <Field label={tr("Package Count")} error={fieldError(errors, "package_count")}>
+        <Field label={tr("Package Count")} {...at("package_count")}>
           <Input type="number" inputMode="numeric" min={0} step="1" value={packages} onChange={(e) => setPackages(e.target.value)} />
         </Field>
         {/* @prose:keep m³ is a unit symbol, written lower case in any title */}
-        <Field label={tr("Volume (m³)")} error={fieldError(errors, "volume_cbm")}>
+        <Field label={tr("Volume (m³)")} {...at("volume_cbm")}>
           <Input type="number" inputMode="decimal" min={0} step="0.001" value={volume} onChange={(e) => setVolume(e.target.value)} />
         </Field>
         {asksContainers ? (
@@ -513,7 +563,7 @@ export function QuoteRequestForm({
           </NativeSelect>
         </Field>
         <div className="sm:col-span-2">
-          <Field label={tr("Cargo Description")} hint={tr("Up to 5000 characters.")} error={fieldError(errors, "cargo_description")}>
+          <Field label={tr("Cargo Description")} about={tr("Up to 5000 characters.")} {...at("cargo_description")}>
             <Textarea rows={3} value={cargo} onChange={(e) => setCargo(e.target.value)} />
           </Field>
         </div>

@@ -11,9 +11,10 @@
  * operations files. The website is MOD-80 now (D1), and a permission with a
  * name of its own is named.
  */
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import i18n from "@/lib/i18n";
 
 vi.mock("@/lib/api-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
@@ -50,6 +51,26 @@ describe("the no-access page", () => {
   it("carries no em dash", () => {
     mount("MOD-69", "/control/audit");
     expect(document.body.textContent).not.toContain("—");
+  });
+});
+
+describe("the refusal page speaks to the person refused", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("says what the module is for in plain words, never by its code", () => {
+    mount("MOD-46", "/costing/costing");
+    expect(document.body.textContent).toContain("Cost sheets for a file before it is billed.");
+    expect(document.body.textContent).not.toMatch(/MOD-\d+|dossier/);
+  });
+
+  it("reads in French for a French reader, its pages included", async () => {
+    await i18n.changeLanguage("fr");
+    mount("MOD-46", "/costing/costing");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ne fait pas partie de vos accès");
+    expect(screen.getByRole("button", { name: "Demander l'accès" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Your role|It covers|Costing Requests/);
   });
 });
 

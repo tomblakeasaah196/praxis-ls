@@ -21,11 +21,11 @@ async function approvals(client, user, viewer = null) {
   // holds `approve` on (the query already narrowed to those, or the CEO): a
   // module-less row is open to anyone, so it keeps the humanised ref.
   const named = rows.filter((r) => v.isCeo || r.module_key);
-  const labels = named.length ? await repo.refNumbers(client, named.map((r) => r.entity_ref)) : {};
-  return rows.map((r) => ({
-    ...r,
-    entity_label: (v.isCeo || r.module_key) && labels[r.entity_ref] ? labels[r.entity_ref] : null,
-  }));
+  const names = named.length ? await repo.refNames(client, named.map((r) => r.entity_ref)) : {};
+  return rows.map((r) => {
+    const name = ((v.isCeo || r.module_key) && names[r.entity_ref]) || {};
+    return { ...r, entity_label: name.label || null, entity_draft_for: name.draft_for || null };
+  });
 }
 
 async function alerts(client, user) {

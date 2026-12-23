@@ -113,6 +113,11 @@ async function fromCosting(client, { costingId, convert = true }) {
       // tax codes and quantities cross intact"). The simulator's own line has
       // no column for either and ignores them.
       container_type_ref_id: l.container_type_ref_id || null,
+      item_label_en: l.item_label_en || null,
+      item_label_fr: l.item_label_fr || null,
+      container_type_code: l.container_type_code || null,
+      container_type_en: l.container_type_en || null,
+      container_type_fr: l.container_type_fr || null,
       tax_code_id: nature.is_disbursement ? null : l.tax_code_id || null,
       tax_rate_percent: nature.is_disbursement ? null : rate,
     };

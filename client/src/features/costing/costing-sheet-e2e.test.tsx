@@ -252,8 +252,8 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
     render();
     await codesLoaded();
     const cell = (name: RegExp) => screen.getByLabelText(name).closest("td")!;
-    expect(cell(/VAT code, Ocean Freight/)).toHaveTextContent(/1,732,500\.00$/);
-    expect(cell(/VAT rate, Customs Duties/)).toHaveTextContent(/Supplier VAT\s*0\.00$/);
+    expect(cell(/VAT code, Ocean Freight/)).toHaveTextContent(/1,732,500$/);
+    expect(cell(/VAT rate, Customs Duties/)).toHaveTextContent(/Supplier VAT\s*0$/);
   });
 
   it("an approved sheet shows one VAT column: an amount and its words on every line", async () => {
@@ -263,9 +263,9 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
     const ocean = rows.find((r) => within(r).queryByText("Ocean Freight"))!;
     const customs = rows.find((r) => within(r).queryByText("Customs Duties"))!;
     await waitFor(() => expect(within(ocean).getByText("VAT 19.25%")).toBeInTheDocument());
-    expect(within(ocean).getByText("1,732,500.00")).toBeInTheDocument();
+    expect(within(ocean).getByText("1,732,500")).toBeInTheDocument();
     expect(within(customs).getByText("No VAT")).toBeInTheDocument();
-    expect(within(customs).getAllByText("0.00").length).toBeGreaterThan(0);
+    expect(within(customs).getAllByText("0").length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\(PT\)|—/);
   });
 });

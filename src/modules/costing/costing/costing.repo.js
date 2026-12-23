@@ -157,6 +157,8 @@ async function budgetForCosting(client, costingId, { excludeCashRequestId = null
             cl.is_disbursement, cl.container_type_ref_id, cl.qty, cl.unit_cost,
             di.code  AS item_code,
             dr.code  AS container_type_code,
+            dr.name_en AS container_type_en,
+            dr.name_fr AS container_type_fr,
             ROUND(cl.qty * cl.unit_cost, 2)                       AS net,
             ROUND(${LINE_VAT_SQL}, 2)                             AS vat,
             ROUND(cl.qty * cl.unit_cost + ${LINE_VAT_SQL}, 2)     AS budget,

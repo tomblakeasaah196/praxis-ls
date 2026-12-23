@@ -17,7 +17,8 @@
  * waybill's delivery note.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
@@ -332,7 +333,7 @@ function ContainerPicker({
 /* ── What the file says about itself ─────────────────────────────────────── */
 
 function FileFacts({ file }: { file: api.PrefillFile }) {
-  const service = file.service_name_en || file.service_name_fr || file.service_key;
+  const service = readerName(file.service_name_en, file.service_name_fr, file.service_key);
   const transport = file.bl_mawb || file.vessel_flight;
   const route = [file.pol, file.pod].filter(Boolean).join(" → ");
   const facts: [string, React.ReactNode][] = [
@@ -757,10 +758,10 @@ export function DeliveryForm({
           * and a delivery note for one has nothing to list.
           */}
         {file && !file.captures_cargo && !file.captures_containers && (
-          <Callout tone="info" title="Nothing to itemise on this file">
-            {(file.service_name_en || file.service_name_fr || "This service")} does
-            not move goods, so there is no cargo to list. The note still records
-            who received what was handed over, and when.
+          <Callout tone="info" title={tr("Nothing to itemise on this file")}>
+            {tv("{{service}} does not move goods, so there is no cargo to list. The note still records who received what was handed over, and when.", {
+              service: readerName(file.service_name_en, file.service_name_fr, tr("This service")),
+            })}
           </Callout>
         )}
 
