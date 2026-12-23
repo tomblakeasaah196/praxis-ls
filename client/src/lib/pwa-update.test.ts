@@ -370,6 +370,21 @@ describe("applyPendingUpdate — a click reloads at once", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("stops the running version's background download before handing over", async () => {
+    vi.useFakeTimers();
+    const reg = liveRegistration();
+    const parked = new FakeWorker("installed");
+    reg.waiting = parked;
+    const running = reg.active!;
+    installNavigator(reg);
+
+    applyPendingUpdate();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(running.postMessage).toHaveBeenCalledWith({ type: "PRAXIS_WARM_STOP" });
+    expect(running.postMessage.mock.invocationCallOrder[0]).toBeLessThan(parked.postMessage.mock.invocationCallOrder[0]);
+  });
+
   it("reloads on controllerchange, and still reloads only once", async () => {
     vi.useFakeTimers();
     const reg = liveRegistration();

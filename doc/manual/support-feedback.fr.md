@@ -1,6 +1,6 @@
 ---
 title: Support et retours
-summary: Signalez un problème à l'équipe Praxis depuis n'importe quel écran, suivez sa réponse, répondez et notez la résolution.
+summary: Signalez un problème à l'équipe Praxis depuis n'importe quel écran, suivez sa réponse, répondez, notez la résolution et répondez à ses questionnaires.
 ---
 
 Support & Feedback est le moyen pour toute personne de votre entreprise de joindre l'équipe Praxis :
@@ -12,6 +12,9 @@ personne qui les a ouverts.
 Signalez un problème dès que vous le rencontrez, depuis l'écran où il se produit. Plus tôt Praxis le sait,
 plus tôt il est corrigé.
 
+L'équipe Praxis pose aussi, de temps en temps, quelques questions courtes sur une fonction que vous utilisez.
+Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaires)).
+
 ## Signaler un problème {#sf-report}
 
 **Report a Problem** (« Signaler un problème ») se trouve sur chaque écran :
@@ -20,7 +23,7 @@ plus tôt il est corrigé.
 |---|---|
 | Le rail, à gauche | Appuyez sur **Report a Problem** |
 | Le menu de votre compte | Appuyez sur votre nom en haut à droite, puis sur **Report a Problem** |
-| L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help), à côté de **Watch Videos** (« Regarder les vidéos ») |
+| L'aide | Appuyez sur **Report a Problem** en bas de l'aide, ou en haut du [Help Center](/help) |
 | Sur un téléphone | Appuyez sur votre photo en haut à droite, puis sur **Report a Problem**. L'aide, sous **Quick actions**, se termine aussi par ce bouton |
 | [Support & Feedback](/support) | Appuyez sur **Report a Problem** en haut de la page |
 
@@ -163,6 +166,93 @@ deux secondes et lui indique ce qu'elle doit améliorer.
 | Your ticket is resolved | Une notification : il est corrigé ou une réponse a été donnée. | Vérifiez, puis appuyez sur **Rate the Fix**. |
 | Your ticket was declined | Une notification : Praxis ne le fera pas, et en donne la raison dans le ticket. | Lisez la raison. Répondez s'il manque quelque chose. |
 
+## Questionnaires de Praxis {#sf-questionnaires screen=/support}
+
+De temps en temps, l'équipe Praxis pose aux personnes qui utilisent une fonction quelques questions courtes
+à son sujet : cinq au plus. Cela prend une ou deux minutes, et vos réponses vont directement à l'équipe pour
+améliorer cette fonction.
+
+Celui qui vous sollicite choisit votre langue, français ou anglais, et tout vous parvient dans cette langue :
+la notification, l'e-mail et le questionnaire lui-même.
+
+Un questionnaire vous parvient de l'une de ces trois façons :
+
+| Comment | Ce que vous voyez |
+|---|---|
+| L'équipe Praxis vous désigne | Une notification comme "Votre avis sur Messagerie, s'il vous plaît", aussi sur votre téléphone si vous avez choisi d'y être prévenu, et un e-mail quand l'équipe en envoie un |
+| Un lien | L'équipe Praxis ou un collègue partage le lien du questionnaire dans un chat ou un e-mail. Il ouvre [Support & Feedback](/support) sur le questionnaire, dans la langue du lien quand il en indique une |
+| Un administrateur de votre entreprise vous le transfère | Une notification avec son nom, comme "Ama Mensah vous transmet un questionnaire sur Messagerie", et un e-mail |
+
+L'e-mail indique le sujet du questionnaire, son nombre de questions, le temps qu'il prend, son dernier jour,
+et liste ses questions. Appuyez sur "Répondre aux questions" dans l'e-mail : vous vous connectez, et le
+questionnaire s'ouvre. Vous répondez dans Praxis, pas en répondant à l'e-mail.
+
+Au-dessus des tickets, **Questionnaires From Praxis** (« Questionnaires de Praxis ») montre les
+questionnaires envoyés à votre entreprise : ceux qui attendent vos réponses d'abord, puis ceux auxquels vous
+avez répondu. Chacun indique son titre, la fonction concernée et son nombre de questions, avec **Open until**
+(« Ouvert jusqu'au ») et son dernier jour quand il en a un. Quand il n'y en a aucun, la page ne montre que
+les tickets.
+
+![Questionnaires de Praxis](shot:sf-questionnaires)
+
+| Sur un questionnaire | Ce que cela signifie |
+|---|---|
+| **Answer** (« Répondre ») | Il attend vos réponses |
+| **Answered** (« Répondu ») | Vous y avez répondu. Appuyez sur **View** (« Voir ») pour relire vos réponses |
+| **Closed** (« Clôturé ») | Il n'accepte plus de réponses. Vous pouvez encore relire les vôtres |
+
+### Répondre à un questionnaire {#sf-answer}
+
+1. Sur [Support & Feedback](/support), appuyez sur **Answer** (« Répondre ») sur le questionnaire, ou appuyez
+   sur sa notification, sur le bouton de son e-mail ou sur son lien. Il s'ouvre par-dessus la page, dans la
+   langue dans laquelle on vous a sollicité. Si personne n'en a choisi une pour vous, il s'ouvre dans la
+   langue du lien, ou dans celle dans laquelle vous utilisez Praxis.
+   ![Répondre à un questionnaire](shot:sf-answer)
+2. Répondez à chaque question. Une question marquée **optional** (« optionnel ») peut rester vide :
+
+   | Type de question | Comment répondre |
+   |---|---|
+   | Une note | Appuyez sur une étoile, de une pour mauvais à cinq pour très bien |
+   | Oui ou non | Appuyez sur **Yes** (« Oui ») ou **No** (« Non ») |
+   | Un choix | Choisissez une des réponses |
+   | Écrite | Saisissez votre réponse, en français ou en anglais |
+
+3. Appuyez sur **Send My Answers** (« Envoyer mes réponses »). **Thank you. Your answers went to the Praxis
+   team.** (« Merci. Vos réponses ont été transmises à l'équipe Praxis. ») s'affiche quelques secondes.
+
+L'équipe Praxis lit vos réponses avec votre nom. Vos collègues ne les voient pas, et vous ne voyez pas les
+leurs.
+
+Pour modifier vos réponses tant que le questionnaire est ouvert, appuyez sur **View** (« Voir ») sur
+celui-ci, puis sur **Change My Answers** (« Modifier mes réponses »). Changez ce qu'il faut et appuyez à
+nouveau sur **Send My Answers**.
+
+### Transférer un questionnaire à des collègues {#sf-forward}
+
+Un administrateur de votre entreprise peut envoyer un questionnaire encore ouvert à des collègues qui
+utilisent la fonction. **Forward to Colleagues** (« Transférer à des collègues ») ne s'affiche que pour un
+administrateur.
+
+1. Ouvrez le questionnaire et appuyez sur **Forward to Colleagues**.
+2. Trouvez chaque collègue avec **Find a colleague** (« Trouver un collègue »), puis cochez-le. Les collègues
+   déjà sollicités ne sont pas dans la liste.
+3. À côté de chaque collègue coché, choisissez la langue dans laquelle il est sollicité : **English**
+   (anglais) ou **Français**. Elle part de la langue du questionnaire.
+4. Appuyez sur **Forward to** (« Transférer à ») suivi du nombre de collègues cochés. Chacun est prévenu dans
+   ses notifications et par un e-mail avec le lien et les questions, dans la langue choisie.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| Answer this question. | Une question qui demande une réponse n'en a pas. | Répondez-y, puis appuyez à nouveau sur **Send My Answers**. |
+| Thank you. Your answers went to the Praxis team. | Vos réponses sont parvenues à l'équipe Praxis. | Rien. |
+| This questionnaire is closed | L'équipe Praxis l'a clôturé, ou son dernier jour est passé. | Rien. Les réponses que vous avez envoyées sont conservées. |
+| This questionnaire was not sent to your organisation. | Le lien mène à un questionnaire que votre entreprise n'a pas reçu. | Demandez à la personne qui a partagé le lien. |
+| Everyone found here has already been asked. | Chaque collègue trouvé par la recherche a déjà été sollicité. | Cherchez quelqu'un d'autre. |
+| Votre avis sur Messagerie, s'il vous plaît | Une notification : l'équipe Praxis attend vos réponses sur une fonction, ici Messagerie. | Appuyez dessus pour ouvrir le questionnaire. |
+| Rappel : votre avis sur Messagerie | Une notification : le questionnaire attend encore vos réponses. | Appuyez dessus et répondez. |
+
 #### Voir aussi
 
 - [Aide](#gs-help)
@@ -195,4 +285,17 @@ deux secondes et lui indique ce qu'elle doit améliorer.
 ```legend sf-rate
 1: De une à cinq étoiles
 2: Enregistre la note
+```
+
+```legend sf-questionnaires
+1: Attend vos réponses
+2: Vous y avez répondu
+3: Relire vos réponses
+```
+
+```legend sf-answer
+1: De une à cinq étoiles
+2: Oui ou non
+3: Un choix
+4: Envoie vos réponses
 ```

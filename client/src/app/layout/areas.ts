@@ -519,6 +519,46 @@ export function currentAreaKeys(saved: string[]): string[] {
   return out;
 }
 
+/**
+ * Where a document's own page belongs. Every document opens at
+ * /documents/<TYPE>/<id>, which is inside no area, so the ribbon stayed on
+ * whichever family was open last: a payslip opened under Monitor (Empower QA
+ * PAY-45). The type says whose document it is.
+ */
+const DOCUMENT_HOME: Record<string, string> = {
+  PAYSLIP: "/hr",
+  SALARY_ADVANCE_AGREEMENT: "/hr",
+  EMPLOYMENT_CONTRACT: "/hr",
+  SOP_DOCUMENT: "/hr",
+  TRAINING_MINUTES: "/hr",
+  FINAL_INVOICE: "/billing",
+  PROFORMA_ADVANCE: "/billing",
+  CREDIT_NOTE: "/billing",
+  PAYMENT_RECEIPT: "/billing",
+  DUNNING_LETTER: "/billing",
+  CASH_REQUEST: "/payments",
+  CASH_PAYMENT_RECEIPT: "/payments",
+  REGIE_ADVANCE: "/payments",
+  SUPPLIER_INVOICE: "/payments",
+  QUOTATION: "/sales",
+  COSTING: "/costing",
+  PURCHASE_ORDER: "/procurement",
+  PURCHASE_REQUEST: "/procurement",
+  DELIVERY_NOTE: "/operations",
+  TRANSIT_ORDER: "/operations",
+  GOODS_RECEIVED: "/wms",
+  GRN: "/wms",
+  CYCLE_COUNT_SHEET: "/wms",
+  TRIP_SHEET: "/fleet",
+  WORK_ORDER: "/fleet",
+};
+
+/** The path the ribbon should light up: a document's area, or the path itself. */
+export function homePath(pathname: string): string {
+  const type = /^\/documents\/([A-Z_]+)\//.exec(pathname)?.[1];
+  return (type && DOCUMENT_HOME[type]) || pathname;
+}
+
 export function areaForPath(pathname: string): Area | undefined {
   if (pathname === "/") return AREAS.find((a) => a.key === "tower");
   let best: Area | undefined;

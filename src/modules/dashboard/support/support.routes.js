@@ -15,6 +15,7 @@ const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { singleFile } = require("../../../shared/http/upload.middleware");
 const { validate } = require("./support.validator");
+const surveyShapes = require("./feature-survey.validator");
 const c = require("./support.controller");
 
 const router = express.Router();
@@ -25,6 +26,15 @@ router.post("/tickets", validate("create"), c.create);
 router.get("/tickets/:id", c.get);
 router.post("/tickets/:id/replies", validate("reply"), c.reply);
 router.post("/tickets/:id/csat", validate("csat"), c.csat);
+
+// Feature Feedback (platform 0149): the questionnaires Praxis sent this
+// organisation. Anyone signed in here answers; a tenant admin may forward. The
+// caller only ever reads their own answers.
+router.get("/surveys", c.surveyList);
+router.get("/surveys/:id", surveyShapes.validateId, c.surveyGet);
+router.post("/surveys/:id/responses", surveyShapes.validateId, surveyShapes.validate("response"), c.surveyRespond);
+router.get("/surveys/:id/colleagues", surveyShapes.validateId, c.surveyColleagues);
+router.post("/surveys/:id/forward", surveyShapes.validateId, surveyShapes.validate("forward"), c.surveyForward);
 
 router.post("/attachments", singleFile("file"), c.uploadAttachment);
 // Reading one attachment is a read of the ticket it belongs to. NOT the

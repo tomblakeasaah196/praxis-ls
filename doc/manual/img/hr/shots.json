@@ -1,35 +1,7 @@
 {
-  "hr-appraisal-new-round": {
-    "spec": "9fdc4c2e7defcbac",
-    "source": "0fec811acfc9d652",
-    "devices": [
-      "desktop"
-    ]
-  },
-  "hr-appraisal-template-edit": {
-    "spec": "0d3fa228b7a725bb",
-    "source": "0fec811acfc9d652",
-    "devices": [
-      "desktop"
-    ]
-  },
-  "hr-appraisal-template-new": {
-    "spec": "e866bbfdbf54ad5c",
-    "source": "0fec811acfc9d652",
-    "devices": [
-      "desktop"
-    ]
-  },
-  "hr-appraisal-templates": {
-    "spec": "bb359341b7ce8a0b",
-    "source": "0fec811acfc9d652",
-    "devices": [
-      "desktop"
-    ]
-  },
-  "hr-appraisals": {
-    "spec": "5353fc10af83b88a",
-    "source": "0fec811acfc9d652",
+  "hr-empower": {
+    "spec": "e254708f2d998ea0",
+    "source": "bfc9a0f7ee9ffaf3",
     "devices": [
       "desktop"
     ]

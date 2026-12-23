@@ -30,6 +30,8 @@
  */
 "use strict";
 
+const { moneyText } = require("../../../shared/text/figures");
+
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
 
 /** The unit price a line is actually asking for, in either payload shape. */
@@ -37,16 +39,42 @@ function unitPriceOf(ln) {
   return ln.unit_price !== undefined ? Number(ln.unit_price) : Number(ln.amount);
 }
 
+const cents = (n) => Math.round(round2(n) * 100);
+const wordsOf = (label) => String(label || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** `rows` narrowed by `test`, unless that leaves none: a hint, never a refusal. */
+const prefer = (rows, test) => {
+  const hit = rows.filter(test);
+  return hit.length ? hit : rows;
+};
+
 /**
- * Match on the catalogue item, and on the container type when BOTH sides name
- * one (0663) — a quotation may price "THC" differently for a 20' and a 40', and
- * collapsing those would let the cheaper line justify the dearer one.
+ * The quoted line an invoice line bills.
+ *
+ * By the catalogue item, then by the container type (0663): a quotation may
+ * price "THC" differently for a 20' and a 40', and collapsing those would let
+ * the cheaper line justify the dearer one. A charge quoted twice for the same
+ * box (two deliveries, two lots) is told apart by its words, then its price.
+ *
+ * A line Sales typed freely names no catalogue item, so it is known by its
+ * words; and by its price once Finance has given it the charge it posts under,
+ * which it must have before the invoice can be posted.
  */
 function findQuoted(quoted, ln) {
-  const sameItem = quoted.filter((q) => q.dictionary_item_id === ln.dictionary_item_id);
-  if (sameItem.length <= 1) return sameItem[0] || null;
-  const box = ln.container_type_ref_id || null;
-  return sameItem.find((q) => (q.container_type_ref_id || null) === box) || sameItem[0];
+  const words = wordsOf(ln.label);
+  const price = cents(unitPriceOf(ln));
+  const sameWords = (q) => wordsOf(q.label) === words;
+  const samePrice = (q) => cents(Number(q.unit_price)) === price;
+  const item = ln.dictionary_item_id || null;
+  const sameItem = item ? quoted.filter((q) => q.dictionary_item_id === item) : [];
+  if (sameItem.length) {
+    const box = ln.container_type_ref_id || null;
+    const sameBox = prefer(sameItem, (q) => (q.container_type_ref_id || null) === box);
+    return prefer(prefer(sameBox, sameWords), samePrice)[0];
+  }
+  const typed = quoted.filter((q) => !q.dictionary_item_id);
+  const said = typed.filter(sameWords);
+  return said.length ? prefer(said, samePrice)[0] : typed.find(samePrice) || null;
 }
 
 /**
@@ -65,7 +93,7 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
     if (!q) {
       violations.push({
         line_no: i + 1, label: at, code: "NOT_QUOTED",
-        message: `"${at}" is not on the accepted quotation — it cannot be billed without one`,
+        message: `"${at}" is not on the accepted quotation`,
       });
       return;
     }
@@ -79,10 +107,10 @@ function reconcileAgainstQuotation(lines = [], quotedLines = [], opts = {}) {
     // majors instead makes 210000.01 - 210000 come out as 0.010000000009313,
     // which a 0.01 tolerance then rejects — a rounding difference reported as
     // a repricing.
-    if (Math.abs(Math.round(billed * 100) - Math.round(agreed * 100)) > Math.round(tolerance * 100)) {
+    if (Math.abs(cents(billed) - cents(agreed)) > Math.round(tolerance * 100)) {
       violations.push({
         line_no: i + 1, label: at, code: "PRICE_MISMATCH", quoted: agreed, billed,
-        message: `"${at}" was quoted at ${agreed} and is being billed at ${billed}`,
+        message: `"${at}" was quoted at ${moneyText(agreed)} and is being billed at ${moneyText(billed)}`,
       });
     }
     const billedNature = ln.is_disbursement === true;

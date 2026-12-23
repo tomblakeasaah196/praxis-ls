@@ -33,6 +33,7 @@
  */
 
 const geoapify = require("../../../services/geoapify.service");
+const geoRepo = require("../geo_place/geo_place.repo");
 const { logger } = require("../../../config/logger");
 
 /** Visitors get three tokens; the browser turns them into sentences. */
@@ -92,31 +93,43 @@ async function search(q, { country = null, limit = 6 } = {}) {
   return { status, results: found.results.map(publicCandidate) };
 }
 
+/** What a port or airport field shows: name, code, city, country. Nothing about how the desk came to hold the row. */
+function publicPort(r) {
+  return {
+    geo_place_id: r.geo_place_id,
+    provider_place_id: null,
+    name: r.name,
+    official_name: r.official_name || null,
+    city: r.city || null,
+    country: r.country || null,
+    kind: r.kind || null,
+    unlocode: r.unlocode || null,
+    iata: r.iata || null,
+    icao: r.icao || null,
+    other_names: (r.other_names || []).slice(0, 6),
+    traffic_rank: Number(r.traffic_rank) || 0,
+  };
+}
+
 /**
- * The place catalogue's public ports for an airport or seaport field
- * (E2E-19): confirmed rows of that kind only, searched by name, UN/LOCODE or
- * IATA code ("PVG" finds Shanghai Pudong). Each carries its `geo_place_id`,
- * which is what the form sends back; the line it shows is the catalogue's
- * own ("PVG · Shanghai Pudong airport, Shanghai").
+ * The port and airport library, for a port or airport field (E2E-19, PRT-02):
+ * confirmed rows of that kind only, found by any name or code, best first.
+ * Each carries its `geo_place_id`, which is what the form sends back.
+ *
+ * NEVER THE PROVIDER. A port field that finds nothing says so; it does not
+ * offer a street called "Port" from the map search.
  */
 async function searchCatalogue(client, q, { kind, country = null, limit = 6 } = {}) {
   const term = String(q || "").trim();
   if (term.length < 2) return { status: "TOO_SHORT", results: [] };
-  const geoRepo = require("../geo_place/geo_place.repo");
   const rows = await geoRepo.search(client, { q: term, kinds: [kind], country, limit, confirmedOnly: true });
-  return {
-    status: "OK",
-    results: rows.map((r) => ({
-      geo_place_id: r.geo_place_id,
-      provider_place_id: null,
-      name: r.name,
-      formatted: r.formatted || r.name,
-      country: r.country || null,
-      latitude: Number(r.latitude),
-      longitude: Number(r.longitude),
-      kind: r.kind || null,
-    })),
-  };
+  return { status: "OK", results: rows.map((r) => ({ ...publicPort(r), formatted: r.formatted || r.name, latitude: Number(r.latitude), longitude: Number(r.longitude) })) };
 }
 
-module.exports = { search, searchCatalogue, publicCandidate, DEFAULT_BIAS };
+/** The busiest of a kind, so the field answers at once on a slow connection (geo_place.repo.busiest). */
+async function starter(client, { kind }) {
+  const rows = await geoRepo.busiest(client, { kinds: [kind] });
+  return rows.map(publicPort);
+}
+
+module.exports = { search, searchCatalogue, starter, publicCandidate, DEFAULT_BIAS };

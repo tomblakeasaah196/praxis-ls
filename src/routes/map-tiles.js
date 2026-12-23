@@ -63,7 +63,12 @@ router.get("/map-tiles/:z/:x/:tile", async (req, res) => {
   if (tile) remember(key, tile);
   else {
     tile = await geoapify.fetchTile({ z, x, y, retina });
-    if (!tile) return res.status(502).end();
+    // 424, not 502: we were reached and we answered; the map provider did not.
+    // The host counts nginx's 502s as "the app did not answer"
+    // (edge-watch.service.js), and one map is dozens of tiles, so a provider
+    // hiccup would have been filed as an outage of ours. The map draws the same
+    // blank square for either.
+    if (!tile) return res.status(424).end();
     remember(key, tile);
   }
   res.set("Content-Type", tile.contentType);

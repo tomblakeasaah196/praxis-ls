@@ -328,20 +328,10 @@ const PLACE_ROLES = new Set([
  * produces a value that satisfies this check.
  */
 async function assertPlacesVerified(client, fields, { columns, details }) {
-  const checked = [];
-  for (const field of fields) {
-    if (field.data_type !== "GEO_PLACE") continue;
-    if (!PLACE_ROLES.has(field.facet_role)) continue;
-    const value = field.column_name ? columns[field.column_name] : details[field.key];
-    // Blank is the business of `is_required`, not of this check: an optional
-    // waypoint that was left empty is not an unverified place.
-    if (isBlank(value)) continue;
-    checked.push({ field, value: String(value).trim() });
-  }
+  const checked = placesGiven(fields, { columns, details });
   if (!checked.length) return;
 
-  const resolved = await geoPlace.resolveVerified(client, checked.map((c) => c.value));
-  const unverified = checked.filter((c) => !resolved.get(c.value));
+  const { unverified } = await settlePlaces(client, checked, { columns, details });
 
   if (unverified.length) {
     const fieldsMap = {};
@@ -360,23 +350,143 @@ async function assertPlacesVerified(client, fields, { columns, details }) {
       fieldsMap,
     );
   }
+}
 
-  /*
-   * Everything verified — so store the CATALOGUE'S spelling, not the caller's.
-   *
-   * The picker already sends the canonical name, so this only bites the API and
-   * AI paths, and there it matters: `pol` is the display value on every document
-   * and the grouping key in every report, and "douala" / "DOUALA" / "Douala"
-   * would otherwise be three ports in a pivot table. Since the value has just
-   * been proven to name exactly one geo_place row, using that row's name loses
-   * nothing and makes the text and the reference agree by construction.
-   */
-  for (const { field, value } of checked) {
-    const row = resolved.get(value);
-    if (!row || row.name === value) continue;
-    if (field.column_name) columns[field.column_name] = row.name;
-    else details[field.key] = row.name;
+/** The places a write names: every point-role GEO_PLACE field that carries text. */
+function placesGiven(fields, { columns, details }) {
+  const out = [];
+  for (const field of fields) {
+    if (field.data_type !== "GEO_PLACE") continue;
+    if (!PLACE_ROLES.has(field.facet_role)) continue;
+    const value = field.column_name ? columns[field.column_name] : details[field.key];
+    // Blank is the business of `is_required`, not of this check: an optional
+    // waypoint that was left empty is not an unverified place.
+    if (isBlank(value)) continue;
+    out.push({ field, value: String(value).trim() });
   }
+  return out;
+}
+
+/**
+ * Look the places up and store the CATALOGUE'S spelling, not the caller's, for
+ * every one that is known; the rest come back as `unverified`, untouched.
+ *
+ * The picker already sends the canonical name, so this only bites the API, the
+ * AI and the won-request paths, and there it matters: `pol` is the display value
+ * on every document and the grouping key in every report, and "douala" /
+ * "DOUALA" / "Douala" would otherwise be three ports in a pivot table. A value
+ * proven to name exactly one geo_place row loses nothing by using that row's
+ * name, and the text and the reference then agree by construction.
+ */
+async function settlePlaces(client, given, { columns, details }) {
+  const resolved = await geoPlace.resolveVerified(client, given.map((c) => c.value));
+  const unverified = [];
+  for (const entry of given) {
+    const row = resolved.get(entry.value);
+    if (!row) {
+      unverified.push(entry);
+      continue;
+    }
+    if (row.name === entry.value) continue;
+    if (entry.field.column_name) columns[entry.field.column_name] = row.name;
+    else details[entry.field.key] = row.name;
+  }
+  return { unverified };
+}
+
+/**
+ * Open a file with whatever is known: the path of a WON request, and only that.
+ *
+ * ── WHY IT REFUSES NOTHING (E2E-42, owner 17/12/2026) ───────────────────────
+ *
+ * "The file opens at once, whatever they gave." A client types "Rue Joss,
+ * Bonanjo, Douala" as the delivery address, signs, and the file used to be
+ * refused because a street is not a catalogue place, on a deal already won, with
+ * nobody at the screen to correct it. The gates below (`partition`,
+ * `assertPlacesVerified`) are a conversation with a person filling a form; a win
+ * has nobody to have it with. So here:
+ *
+ *   · a place that is not in the catalogue KEEPS ITS TEXT, and comes back in
+ *     `to_pin` for Operations, who pin it on the file;
+ *   · a required field nobody has answered yet comes back in `to_fill`, which is
+ *     what the file's completeness figure shows as well;
+ *   · a value this service type cannot hold (retired, unknown, out of range)
+ *     comes back in `dropped`, by name, and does not stop the rest.
+ *
+ * `direct` are the dossier columns the caller sets itself (the request's own
+ * route and cargo). They win over the form's values, as in `foldDetails`, and
+ * they are checked with them: a delivery address is a place whichever way it
+ * arrived. One exception, for a PORT: when the request only has loose text for
+ * it ("Shanghai") and Sales picked the port on Request Costing, the picked port
+ * is the answer, and Operations are not asked to pin it a second time. A door
+ * address is the client's own words and always stays as typed.
+ *
+ * Staff opening a file still go through the gates.
+ */
+async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct = {} }) {
+  const labelOf = (f) => ({ key: f.key, label_en: f.label_en || f.label_fr || f.key, label_fr: f.label_fr || f.label_en || f.key });
+  const given = values || {};
+  const fieldSet = serviceTypeId ? await repo.activeFieldSet(client, serviceTypeId) : null;
+  if (!fieldSet) {
+    const dropped = Object.keys(given).filter((k) => !isBlank(given[k])).map((k) => ({ key: k, label_en: k, label_fr: k }));
+    return { write: { ...direct }, left: { to_pin: [], to_fill: [], dropped } };
+  }
+
+  const fields = await repo.fieldsOf(client, fieldSet.service_type_field_set_id);
+  const kept = {};
+  const dropped = [];
+  for (const field of fields) {
+    if (!Object.prototype.hasOwnProperty.call(given, field.key) || isBlank(given[field.key])) continue;
+    if (field.is_active === false) {
+      dropped.push(labelOf(field));
+      continue;
+    }
+    try {
+      kept[field.key] = coerce(field, given[field.key]);
+    } catch (err) {
+      if (!(err instanceof AppError)) throw err;
+      dropped.push(labelOf(field));
+    }
+  }
+  const known = new Set(fields.map((f) => f.key));
+  for (const k of Object.keys(given)) {
+    if (!known.has(k) && !isBlank(given[k])) dropped.push({ key: k, label_en: k, label_fr: k });
+  }
+
+  const { columns, details, touchedReadonly } = partition(fields, kept);
+  // What the caller sets itself wins, and only where it says something.
+  const write = { ...columns, ...Object.fromEntries(Object.entries(direct).filter(([, v]) => v !== undefined)) };
+  const { unverified } = await settlePlaces(client, placesGiven(fields, { columns: write, details }), { columns: write, details });
+  // A port linked by its id is known, whatever its text says; the win then
+  // rewrites the text from the link (quote_request.win `alignPlaces`).
+  const linked = (f) => (f.column_name === "pol" && write.pol_place_id) || (f.column_name === "pod" && write.pod_place_id);
+  let toPin = unverified.filter(({ field }) => !linked(field));
+
+  const picked = toPin
+    .filter(({ field }) => field.column_name === "pol" || field.column_name === "pod")
+    .filter(({ field, value }) => !isBlank(columns[field.column_name]) && columns[field.column_name] !== value)
+    .map(({ field }) => ({ field, value: columns[field.column_name] }));
+  if (picked.length) {
+    const { unverified: alsoLoose } = await settlePlaces(client, picked, { columns, details: {} });
+    const settled = picked.map((x) => x.field).filter((f) => !alsoLoose.some((x) => x.field === f));
+    for (const f of settled) write[f.column_name] = columns[f.column_name];
+    toPin = toPin.filter(({ field }) => !settled.includes(field));
+  }
+
+  write.details_json = details;
+  write.service_type_field_set_id = fieldSet.service_type_field_set_id;
+  if (touchedReadonly.includes("marks_numbers")) write.marks_numbers_is_manual = true;
+  return {
+    write,
+    left: {
+      to_pin: toPin.map(({ field, value }) => ({ ...labelOf(field), value })),
+      to_fill: fields
+        .filter((f) => f.is_required && f.is_active !== false)
+        .filter((f) => isBlank(f.column_name ? write[f.column_name] : details[f.key]))
+        .map(labelOf),
+      dropped,
+    },
+  };
 }
 
 /**
@@ -663,4 +773,4 @@ async function snapshotOnto(client, { table, id, dossierId }) {
   }
 }
 
-module.exports = { applyValues, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };
+module.exports = { applyValues, openWithWhatIsKnown, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };

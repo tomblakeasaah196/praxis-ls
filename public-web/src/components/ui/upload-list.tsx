@@ -33,8 +33,7 @@ export function UploadList({ upload, className }: { upload: Upload; className?: 
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-foreground">{d.name}</p>
                 <p className="num text-xs text-muted-foreground">
-                  {formatBytes(d.bytes)}
-                  {d.originalBytes ? ` · ${t("site.upload.was", { size: formatBytes(d.originalBytes) })}` : ""}
+                  {`${formatBytes(d.bytes)}${d.originalBytes ? ` · ${t("site.upload.was", { size: formatBytes(d.originalBytes) })}` : ""}`}
                 </p>
                 {d.state === "error" ? (
                   <p role="alert" className="mt-1 text-sm text-[rgb(var(--bad))]">
@@ -53,7 +52,7 @@ export function UploadList({ upload, className }: { upload: Upload; className?: 
                       ) : (
                         <span className="text-muted-foreground">{t("site.upload.sending")}</span>
                       )}
-                      <span className="num text-muted-foreground">{d.percent}%</span>
+                      <span className="num text-muted-foreground">{`${d.percent}%`}</span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[rgb(var(--ink)/0.08)]">
                       <span

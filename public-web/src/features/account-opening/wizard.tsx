@@ -792,7 +792,7 @@ function ContactsStep({
                   )}
                 >
                   {on ? <CheckIcon size={14} /> : null}
-                  {n}
+                  <span>{n}</span>
                 </button>
               );
             })}

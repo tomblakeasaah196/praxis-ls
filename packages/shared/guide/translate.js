@@ -14,7 +14,7 @@
  *   translateChapter(en, source)  → { chapter, problems }
  *
  * The chapter returned is the French one joined to its English: the English
- * area, order and covers, the English pictures with the French captions. It is
+ * area (or areas), order and covers, the English pictures with the French captions. It is
  * served only when `problems` is empty; otherwise the reader gets the English
  * (help.service), and the gate names every problem (scripts/check-guide.js).
  *
@@ -207,7 +207,7 @@ function translateChapter(en, source) {
     shots[id] = { ...spec, marks: (spec.marks || []).map((m) => ({ ...m, legend: fr.get(m.n) || m.legend })) };
   }
   const { legends: _unused, ...rest } = r.chapter;
-  const chapter = { ...rest, area: en.area, order: en.order, covers: en.covers, shots, lang: "fr" };
+  const chapter = { ...rest, area: en.area, areas: en.areas, order: en.order, covers: en.covers, shots, lang: "fr" };
   return { chapter, problems };
 }
 

@@ -33,6 +33,7 @@
 const repo = require("./onboarding.repo");
 const rules = require("./onboarding.rules");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
 const MODULE = "MOD-16";
@@ -62,8 +63,12 @@ async function get(client, id) {
 }
 
 async function create(client, { employee_id, items = [], template_id = null, starts_on = null, actor = {} }) {
+  // A checklist for nobody read "Unassigned" for good (HIR-31).
+  if (!employee_id) {
+    throw new AppError("EMPLOYEE_REQUIRED", "Choose the employee this checklist is for.", 422, { employee_id: ["Choose an employee"] });
+  }
   const checklist = await repo.insertChecklist(client, {
-    employee_id: employee_id || null,
+    employee_id,
     onboarding_template_id: template_id || null,
     starts_on: starts_on || null,
   });
@@ -143,6 +148,7 @@ async function raiseForEmployee(client, { employee, applicantId = null, startsOn
 async function reschedule(client, { id, startsOn, actor = {} }) {
   const before = await repo.getChecklist(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Checklist not found", 404);
+  assertOpen(before);
   if (!before.onboarding_template_id) {
     // Without a template there are no offsets to recompute from — the dates
     // were typed, and shifting them would be guessing at an interval nobody
@@ -173,6 +179,7 @@ async function reschedule(client, { id, startsOn, actor = {} }) {
 async function addItem(client, { checklistId, data = {}, actor = {} }) {
   const checklist = await repo.getChecklist(client, checklistId);
   if (!checklist) throw new AppError("NOT_FOUND", "Checklist not found", 404);
+  assertOpen(checklist);
   // A due date given as an offset is resolved here, so an item added by hand
   // can use the same "day 3" vocabulary the template does.
   const due = data.due_on !== undefined
@@ -204,6 +211,7 @@ async function addItem(client, { checklistId, data = {}, actor = {} }) {
 async function updateItem(client, { itemId, patch = {}, actor = {} }) {
   const before = await repo.getItem(client, itemId);
   if (!before) return null;
+  assertOpen(await repo.getChecklist(client, before.onboarding_checklist_id));
   const fields = {};
   for (const k of ["label", "description", "due_on", "owner_role", "assigned_to", "sop_document_id", "is_mandatory", "sort_order", "notes"]) {
     if (patch[k] !== undefined) fields[k] = patch[k];
@@ -233,6 +241,7 @@ const toggleItem = (client, { itemId, isDone, actor = {} }) =>
 async function complete(client, { id, actor = {} }) {
   const checklist = await repo.getChecklist(client, id);
   if (!checklist) return null;
+  assertOpen(checklist);
   const items = await repo.listItems(client, id);
   const blockers = rules.completionBlockers(items);
   if (blockers.length) {
@@ -246,6 +255,58 @@ async function complete(client, { id, actor = {} }) {
   const row = await repo.updateChecklist(client, id, { status: "COMPLETED", completed_at: new Date().toISOString() });
   await audit(client, { actorUserId: actor.user_id || null, action: "onboarding.completed", moduleKey: MODULE, entityRef: ref(id), after: row });
   return get(client, id);
+}
+
+/** A checklist that is over is a record: nothing on it moves any more. */
+function assertOpen(checklist) {
+  if (checklist && checklist.status === "CANCELLED") {
+    throw new AppError("CHECKLIST_CANCELLED", "This checklist was cancelled, so its steps can no longer be changed.", 409);
+  }
+}
+
+/**
+ * Call a checklist off: the new hire did not turn up, or it was the wrong list.
+ * What was already done stays on record, with who called it off and why.
+ */
+async function cancel(client, { id, reason = null, actor = {} }) {
+  const before = await repo.getChecklist(client, id);
+  if (!before) return null;
+  if (before.status !== "OPEN") {
+    throw new AppError("CHECKLIST_CLOSED", before.status === "COMPLETED"
+      ? "This checklist is complete, so it cannot be cancelled."
+      : "This checklist is already cancelled.", 409);
+  }
+  const row = await repo.updateChecklist(client, id, {
+    status: "CANCELLED",
+    cancelled_at: new Date().toISOString(),
+    cancelled_by: await resolveActorId(client, actor.user_id),
+    cancel_reason: reason ? String(reason).trim() || null : null,
+  });
+  await audit(client, { actorUserId: actor.user_id || null, action: "onboarding.cancelled", moduleKey: MODULE, entityRef: ref(id), before, after: row });
+  return get(client, id);
+}
+
+/**
+ * Delete a checklist made by mistake. Only while nothing on it is ticked: a
+ * done step is evidence (a CNPS registration, a signed contract), and a list
+ * that carries any is cancelled instead. The recycle bin keeps the whole of it.
+ */
+async function remove(client, { id, actor = {} }) {
+  const before = await get(client, id);
+  if (!before) return null;
+  const done = before.items.filter((i) => i.is_done).length;
+  if (done && before.employee_id) {
+    throw new AppError("CHECKLIST_HAS_WORK", `${done === 1 ? "One step is" : `${done} steps are`} already done on this checklist, so it is kept as a record. Cancel it instead.`, 409);
+  }
+  return atomically(client, async () => {
+    await client.query(
+      "INSERT INTO soft_delete (entity_ref, payload_json, deleted_by) SELECT $1,$2,(SELECT user_id FROM app_user WHERE user_id = $3)",
+      [ref(id), before, actor.user_id || null],
+    );
+    await repo.deleteChecklist(client, id);
+    await audit(client, { actorUserId: actor.user_id || null, action: "onboarding.deleted", moduleKey: MODULE, entityRef: ref(id), before, after: null });
+    return { deleted: true, onboarding_checklist_id: id };
+  });
 }
 
 /* ── Templates ──────────────────────────────────────────────────────────── */
@@ -329,7 +390,7 @@ const outstanding = (client, q = {}) => repo.outstandingItems(client, { days: q.
 
 module.exports = {
   list, get, create, applyTemplate, raiseForEmployee, reschedule,
-  addItem, updateItem, toggleItem, complete, outstanding,
+  addItem, updateItem, toggleItem, complete, cancel, remove, outstanding,
   listTemplates, getTemplate, createTemplate, updateTemplate,
   addTemplateItem, updateTemplateItem, removeTemplateItem,
 };

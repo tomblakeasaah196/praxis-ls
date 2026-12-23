@@ -96,19 +96,20 @@ async function runWeeklyStep(tenantMeta, env) {
 
 /**
  * Catch-up (owner decision, 4 Dec 2026): any of the last two weeks the nightly
- * run never wrote, oldest first, each on its own connection so one bad date
+ * run never wrote, for the people it is missing for (missingDays, TIM-25),
+ * oldest first, each on its own connection so one bad date
  * cannot stop the others or yesterday. Only on the scheduled run (no explicit
  * `date`): a job asked for one date does exactly that. Never throws.
  */
 const CATCH_UP_DAYS = 14;
 async function catchUp(tenantMeta, env) {
-  let dates = [];
+  let missing = [];
   try {
-    dates = await registry.withTenantConnection(tenantMeta, env, async (c) => {
+    missing = await registry.withTenantConnection(tenantMeta, env, async (c) => {
       const timeZone = await reconcile.timezoneOf(c);
       const yesterday = rules.localDate(new Date(Date.now() - 86400000), timeZone);
-      const missing = await reconcile.missingDates(c, { timeZone, days: CATCH_UP_DAYS });
-      return missing.filter((d) => d !== yesterday);
+      const days = await reconcile.missingDays(c, { timeZone, days: CATCH_UP_DAYS });
+      return days.filter((d) => d.day !== yesterday);
     });
   } catch (err) {
     logger.error({ tenant: tenantMeta.slug, env, err: err && err.message }, "[attendance] catch-up could not list missed days");
@@ -116,9 +117,9 @@ async function catchUp(tenantMeta, env) {
     return [];
   }
   const done = [];
-  for (const day of dates) {
+  for (const { day, employee_ids: employeeIds } of missing) {
     try {
-      await registry.withTenantConnection(tenantMeta, env, (c) => reconcile.reconcileDate(c, { date: day }));
+      await registry.withTenantConnection(tenantMeta, env, (c) => reconcile.reconcileDate(c, { date: day, employeeIds }));
       done.push(day);
     } catch (err) {
       logger.error({ tenant: tenantMeta.slug, env, day, err: err && err.message }, "[attendance] catch-up of a missed day failed");

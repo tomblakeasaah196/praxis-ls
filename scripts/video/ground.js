@@ -1247,13 +1247,13 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
         await c.query("UPDATE employee SET work_schedule = $2::jsonb WHERE employee_id = $1 AND work_schedule IS NULL", [brice.employee_id, JSON.stringify(week)]);
       }
 
-      // Attendance, this month to yesterday: present at 07:5x, gone at 17:10, late once (the query's day).
+      // Attendance, the month yesterday is in, up to yesterday (a run on the 1st still shows a full month): present at 07:5x, gone at 17:10, late once (the query's day).
       await live.query(
         `INSERT INTO attendance_day (employee_id, work_date, status, expected_start_time, grace_minutes, first_clock_in_at, last_clock_out_at, minutes_late)
          SELECT $1, d::date, 'PRESENT', '08:00', 10,
                 (d::date + time '07:48' + (extract(day FROM d)::int % 9) * interval '1 minute') AT TIME ZONE 'Africa/Douala',
                 (d::date + time '17:10') AT TIME ZONE 'Africa/Douala', 0
-           FROM generate_series(least(date_trunc('month', $2::date), $3::date), $2::date - 1, interval '1 day') d
+           FROM generate_series(least(date_trunc('month', $2::date - 1), $3::date), $2::date - 1, interval '1 day') d
           WHERE extract(isodow FROM d) < 6
          ON CONFLICT DO NOTHING`,
         [brice.employee_id, day, late],
@@ -1336,6 +1336,11 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
       data: { name: `Annual review ${year}`, starts_on: `${year}-01-01`, ends_on: `${year}-12-31`, scope: { mode: "people", employee_ids: [brice.employee_id] } },
       actor: hr,
     });
+    // A round starts with the KPIs of his role or of the company (KPI templates): his own three replace them,
+    // or his weights add up to 200 and scoring is refused.
+    for (const t of (await client.query("SELECT kpi_target_id FROM kpi_target WHERE appraisal_cycle_id = $1 AND employee_id = $2", [cycle.appraisal_cycle_id, brice.employee_id])).rows) {
+      await round.removeTarget(client, { id: t.kpi_target_id, actor: hr });
+    }
     const kpis = [
       ["Import files cleared within five days of arrival", 90, 40, [4, "Two files waited on the port in March."], [4, "Steady all year."]],
       ["Delivery orders collected before the vessel berths", 95, 30, [4, "Late only when the line was."], [3.5, "Watch the reefers: three came late."]],
@@ -2074,6 +2079,75 @@ const SUPPORT_TICKETS = [
     replies: [{ side: "PRAXIS", at: -19.8, body: "It is on the file's Documents tab, under Proof of Delivery. It appears there once the driver's phone is back online." }] },
 ];
 
+/**
+ * The questionnaires Praxis sent this company (Feature Feedback, platform 0149; doc/manual/support-feedback.md,
+ * Questionnaires From Praxis): one about Mail that Brice has not answered yet, and one about Tasks he has.
+ * Fixed ids, so every picture and take starts from the same two. No closing day: the server judges it on
+ * its own clock, not the picture's, and a date in the past would close it.
+ */
+const SUPPORT_SURVEYS = [
+  {
+    id: "5f0e5f0e-0000-4000-8000-000000000001", at: -1, route: "/comms/mail", feature: ["Mail", "Messagerie"],
+    title: ["Mail: Your Feedback", "Messagerie : votre avis"],
+    intro: ["A few short questions about Mail. Your answers go straight to the Praxis team.",
+      "Quelques questions courtes sur Messagerie. Vos réponses vont directement à l'équipe Praxis."],
+    questions: [
+      { id: "q1", type: "rating", en: "How useful is Mail in your daily work?", fr: "Quelle est l'utilité de Messagerie dans votre travail au quotidien ?" },
+      { id: "q2", type: "yes_no", en: "Do your replies reach your clients on time?", fr: "Vos réponses arrivent-elles à temps chez vos clients ?" },
+      { id: "q3", type: "choice", en: "Which part of Mail do you use most?", fr: "Quelle partie de Messagerie utilisez-vous le plus ?",
+        options: [{ en: "The shared inbox", fr: "La boîte partagée" }, { en: "Templates", fr: "Les modèles" }, { en: "Linking a mail to a file", fr: "Le lien d'un mail à un dossier" }] },
+      { id: "q4", type: "text", en: "What difficulty have you met with it?", fr: "Quelle difficulté avez-vous rencontrée ?", required: false },
+      { id: "q5", type: "text", en: "What would make it better for you?", fr: "Qu'est-ce qui l'améliorerait pour vous ?" },
+    ],
+    named: ["brice", "nadege"],
+    answers: {},
+  },
+  {
+    id: "5f0e5f0e-0000-4000-8000-000000000002", at: -8, route: "/workspace/tasks", feature: ["Tasks", "Tâches"],
+    title: ["Tasks: Your Feedback", "Tâches : votre avis"],
+    intro: ["Three short questions about Tasks.", "Trois questions courtes sur Tâches."],
+    questions: [
+      { id: "q1", type: "rating", en: "How well do Tasks keep your day in order?", fr: "Tâches vous aide-t-il à organiser votre journée ?" },
+      { id: "q2", type: "yes_no", en: "Do you assign tasks to colleagues?", fr: "Assignez-vous des tâches à vos collègues ?" },
+      { id: "q3", type: "text", en: "What would make it better for you?", fr: "Qu'est-ce qui l'améliorerait pour vous ?" },
+    ],
+    named: ["brice"],
+    answers: { brice: { at: -7, lang: "en", answers: { q1: 4, q2: true, q3: "A reminder the morning a task is due." } } },
+  },
+];
+
+async function ensureSupportSurveys(platform, tenantId, when) {
+  const ids = SUPPORT_SURVEYS.map((s) => s.id);
+  await platform.query("DELETE FROM platform.feature_survey WHERE survey_id = ANY($1::uuid[])", [ids]);
+  for (const s of SUPPORT_SURVEYS) {
+    const questions = s.questions.map((q) => ({ options: [], required: true, ...q }));
+    await platform.query(
+      `INSERT INTO platform.feature_survey
+         (survey_id, feature_route, feature_title, feature_title_fr, title_en, title_fr, intro_en, intro_fr,
+          questions, status, drafted_by_ai, created_by_label, created_at, updated_at, sent_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, 'OPEN', true, 'Praxis', $10, $10, $10)`,
+      [s.id, s.route, s.feature[0], s.feature[1], s.title[0], s.title[1], s.intro[0], s.intro[1], JSON.stringify(questions), when(s.at)],
+    );
+    await platform.query(
+      "INSERT INTO platform.feature_survey_target (survey_id, tenant_id, added_at) VALUES ($1, $2, $3)",
+      [s.id, tenantId, when(s.at)],
+    );
+    for (const who of s.named)
+      await platform.query(
+        // Asked in English, as the films and pictures are (platform 0150).
+        `INSERT INTO platform.feature_survey_recipient (survey_id, tenant_id, email, invited_by, emailed, invited_at, language)
+         VALUES ($1, $2, $3, 'PRAXIS', true, $4, 'en')`,
+        [s.id, tenantId, emailOf(who), when(s.at)],
+      );
+    for (const [who, a] of Object.entries(s.answers))
+      await platform.query(
+        `INSERT INTO platform.feature_survey_response (survey_id, tenant_id, email, lang, answers, submitted_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $6)`,
+        [s.id, tenantId, emailOf(who), a.lang, JSON.stringify(a.answers), when(a.at)],
+      );
+  }
+}
+
 async function platformClient() {
   guard();
   const c = config();
@@ -2109,6 +2183,7 @@ async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anch
           [rows[0].ticket_id, r.side, r.side === "PRAXIS" ? "support@praxisls.test" : emailOf(r.who), r.body, when(r.at)],
         );
     }
+    await ensureSupportSurveys(platform, tenant.tenant_id, when);
     await platform.query("COMMIT");
   } catch (e) {
     await platform.query("ROLLBACK").catch(() => null);
@@ -2120,14 +2195,14 @@ async function ensureSupportData(log = console.warn, { day = WORKSPACE_DAY, anch
   try {
     // What a take's answer rang: the morning's bell has none of it.
     await live.query(
-      `DELETE FROM notification WHERE entity_ref LIKE 'support_ticket:%'
+      `DELETE FROM notification WHERE (entity_ref LIKE 'support_ticket:%' OR entity_ref LIKE 'feature_survey:%')
           AND user_id IN (SELECT user_id FROM app_user WHERE lower(email::text) = ANY($1))`,
       [emails.map((e) => e.toLowerCase())],
     );
   } finally {
     await live.end();
   }
-  log(`support: ${SUPPORT_TICKETS.length + extra.length} sample tickets`);
+  log(`support: ${SUPPORT_TICKETS.length + extra.length} sample tickets, ${SUPPORT_SURVEYS.length} questionnaires`);
 }
 
 /**
@@ -2680,4 +2755,4 @@ async function resetSettingsTakes(log = console.warn) {
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataMoneyTakes, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, ensureMyHrData, ensureMyPapers, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes, resetSettingsTakes };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataMoneyTakes, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, SUPPORT_SURVEYS, ensureMyHrData, ensureMyPapers, samplePdf, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes, resetSettingsTakes };

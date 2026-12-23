@@ -10,6 +10,7 @@
 
 const k = require("./kit");
 const { groupLines } = require("./client-headings");
+const { withVat, vatRows } = require("./vat-amounts");
 const costingDocument = require("./costing-document");
 const orgChartDocument = require("./org-chart-document");
 const quotationDocument = require("./quotation-document");
@@ -32,20 +33,20 @@ const LINE_COLS = [
   { key: "amount", label: { fr: "Montant HT", en: "Amount" }, num: true },
 ];
 
-/** Format a raw line into display strings (money/qty). */
+/** Format a raw line into display strings (money/qty). VAT is an amount, never a rate (vat-amounts.js). */
 function fmtLines(lines = [], ccy, cfg = {}) {
   return lines.map((l) => ({
     label: l.label,
     qty: has(l.qty) ? String(l.qty) : "",
     unit: has(l.unit) ? k.money(l.unit, ccy, cfg) : "",
-    tax: has(l.tax) ? `${l.tax}%` : "",
+    tax: has(l.vat) ? k.money(l.vat, ccy, cfg) : "",
     amount: k.money(has(l.amount) ? l.amount : (Number(l.qty || 1) * Number(l.unit || 0)), ccy, cfg),
   }));
 }
 
 /**
- * The VAT rate a line PRINTS: its own tax code's rate (`tax_rate`) when the
- * loader supplied one, else the legacy `tax`.
+ * The VAT rate a line is taxed at: its own tax code's rate (`tax_rate`) when
+ * the loader supplied one, else the legacy `tax`.
  *
  * Why two fields. `tax` is part of the signed canonical payload (v1), which
  * must never change — and the invoice and quotation loaders have always put
@@ -60,27 +61,32 @@ function displayLines(lines = []) {
 }
 
 /**
- * The totals row's VAT label: "TVA 19,25%" when every taxed line shares that
- * one rate (the usual Cameroonian case, and the label these documents always
- * printed), plain "TVA" when the lines carry different rates or none — a single
- * rate in the label over lines at 0% and 19.25% would be a false statement.
+ * The priced table and the VAT rows under it, from one reading of the lines so
+ * they agree: `table` is the line table, `vat` the totals rows, one for each
+ * rate charged. The VAT column goes when the document does not know each
+ * line's VAT (vat-amounts.js).
  */
-function vatLabel(lines = []) {
-  const rates = new Set(displayLines(lines)
-    .filter((l) => l && !l.is_disbursement && l.tax !== null && l.tax !== undefined && l.tax !== "")
-    .map((l) => Number(l.tax)));
-  if (rates.size === 1) {
-    const r = [...rates][0];
-    return { fr: `TVA ${String(r).replace(".", ",")}%`, en: `VAT ${r}%` };
-  }
-  return { fr: "TVA", en: "VAT" };
+function pricedLines(data, ccy, cfg, { grouped = false, sign = "" } = {}) {
+  const total = data.totals ? data.totals.vat_total : null;
+  const decimals = k.decimalsOf(ccy, cfg);
+  const known = withVat(data.lines, { total, decimals });
+  const lines = displayLines(known || data.lines);
+  // `grouped`: one printed line per client heading × nature (14130). The data,
+  // and the signature over it, stays the detailed lines. `family_order`
+  // (meeting 6, G2) is the order this document chose; absent, the registry's.
+  const shown = grouped ? groupLines(lines, cfg.language, data.client_headings, data.family_order) : lines;
+  return {
+    table: k.lineTable(known ? LINE_COLS : LINE_COLS.filter((c) => c.key !== "tax"), fmtLines(shown, ccy, cfg), cfg),
+    vat: vatRows(known, total, { decimals }).map((r) => [r.label, sign + k.money(r.amount, ccy, cfg)]),
+  };
 }
 
 /**
  * Shared builder for the line-item + totals family (invoice / proforma /
- * quotation / credit note). `opts`: { title, meta, totalsRows(data), notesLabel,
- * words? } — `words` adds the amount-in-words block (the legacy PO and invoice
- * both carried it; see kit.wordsBlock).
+ * quotation / credit note). `opts`: { title, meta, totalsRows(data, ccy, cfg,
+ * vat), notesLabel, words? }: `vat` is the document's VAT rows, and `words`
+ * adds the amount-in-words block (the legacy PO and invoice both carried it;
+ * see kit.wordsBlock).
  */
 function lineDoc(opts) {
   return (data, cfg, entity, verify) => {
@@ -90,18 +96,15 @@ function lineDoc(opts) {
       : "";
     const signers = opts.signers ? opts.signers(data) : null;
     const sig = signers && signers.length ? k.signerBlock(signers, cfg) : k.signatureBlock(cfg);
+    const priced = pricedLines(data, ccy, cfg, { grouped: opts.grouped, sign: opts.sign });
     const body = [
       k.standardHead(entity, cfg, { title: opts.title, number: data.number, meta: opts.meta(data) }),
       k.parties([
         { label: { fr: "Émetteur", en: "From" }, name: entity.legal_name, lines: [entity.address, entity.niu && `NIU ${entity.niu}`] },
         { label: opts.partyLabel || { fr: "Client", en: "Bill to" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] },
       ], cfg),
-      // `grouped`: one printed line per client heading × nature (14130). The
-      // data — and the signature over it — stays the detailed lines.
-      // `family_order` (meeting 6, G2) is the order this document chose; absent,
-      // the registry's.
-      k.lineTable(LINE_COLS, fmtLines(opts.grouped ? groupLines(displayLines(data.lines), cfg.language, data.client_headings, data.family_order) : displayLines(data.lines), ccy, cfg), cfg),
-      k.totals(opts.totalsRows(data, ccy, cfg), cfg),
+      priced.table,
+      k.totals(opts.totalsRows(data, ccy, cfg, priced.vat), cfg),
       words,
       cfg.show && cfg.show.notes && data.notes ? k.section({ fr: "Notes", en: "Notes" }, `<div class="box">${k.esc(data.notes).replace(/\n/g, "<br>")}</div>`, cfg) : "",
       cfg.show && cfg.show.bank ? k.bankBlock(entity, cfg) : "",
@@ -128,6 +131,21 @@ const sampleLines = [
 const sampleTotals = { service_ht: 1080000, disbursement_total: 320000, vat_total: 207900, total_ttc: 1607900 };
 
 /* ── the six templates ───────────────────────────────────────────────────── */
+/** Who a procedure speaks to, in words. The column holds a code. */
+function sopAppliesTo(d, cfg = {}) {
+  const fr = cfg.language === "fr";
+  if (d.scope === "DEPARTMENT" && d.department) return d.department;
+  if (d.scope === "DEPARTMENT") return fr ? "Un département" : "One department";
+  if (d.scope === "OPERATIONS") return fr ? "Toute personne qui effectue la tâche" : "Whoever performs the task";
+  if (d.scope === "COMPANY") return fr ? "Tout le personnel" : "All staff";
+  return d.scope;
+}
+
+/** A procedure's section, spaced to sit inside its box. */
+const sopProse = (html) => String(html || "")
+  .replace(/<p>/g, '<p style="margin:0 0 6px">')
+  .replace(/<(ul|ol)>/g, '<$1 style="margin:0 0 6px;padding-left:18px">');
+
 const TEMPLATES = {
   FINAL_INVOICE: {
     docType: "FINAL_INVOICE",
@@ -140,10 +158,10 @@ const TEMPLATES = {
       grouped: true,
       title: { fr: "Facture", en: "Invoice" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "Dossier", en: "File" }, d.dossier_ref]],
-      totalsRows: (d, ccy, cfg) => [
+      totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
         [{ fr: "Débours", en: "Disbursements" }, k.money(d.totals.disbursement_total, ccy, cfg)],
-        [vatLabel(d.lines), k.money(d.totals.vat_total, ccy, cfg)],
+        ...vat,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
       // The legacy invoice printed "ARRÊTÉE LA PRÉSENTE FACTURE À LA SOMME DE :"
@@ -161,9 +179,9 @@ const TEMPLATES = {
     build: lineDoc({
       title: { fr: "Facture proforma", en: "Proforma invoice" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Valable jusqu'au", en: "Valid until" }, k.dateFmt(d.valid_until)], [{ fr: "Acompte", en: "Advance" }, has(d.advance_pct) ? `${d.advance_pct}%` : ""]],
-      totalsRows: (d, ccy, cfg) => [
+      totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
-        [vatLabel(d.lines), k.money(d.totals.vat_total, ccy, cfg)],
+        ...vat,
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
         has(d.advance_pct) ? [{ fr: `Acompte ${d.advance_pct}%`, en: `Advance ${d.advance_pct}%` }, k.money(d.totals.total_ttc * (d.advance_pct / 100), ccy, cfg)] : null,
       ],
@@ -191,9 +209,10 @@ const TEMPLATES = {
     build: lineDoc({
       title: { fr: "Avoir", en: "Credit note" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "Facture d'origine", en: "Original invoice" }, d.original_ref], [{ fr: "Motif", en: "Reason" }, d.reason]],
-      totalsRows: (d, ccy, cfg) => [
+      sign: "-",
+      totalsRows: (d, ccy, cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, "-" + k.money(d.totals.service_ht, ccy, cfg)],
-        [vatLabel(d.lines), "-" + k.money(d.totals.vat_total, ccy, cfg)],
+        ...vat,
         [{ fr: "Total avoir TTC", en: "Credit total" }, "-" + k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
     }),
@@ -240,6 +259,7 @@ const TEMPLATES = {
       const terms = data.payment_means
         ? `${data.pay_days > 0 ? `${data.pay_days} ${cfg.language === "fr" ? "jours" : "days"}` : (cfg.language === "fr" ? "immédiat" : "immediate")} (${data.payment_means})`
         : "";
+      const priced = pricedLines(data, ccy, cfg);
       const body = [
         k.standardHead(entity, cfg, { title: { fr: "Bon de commande", en: "Purchase order" }, number: data.number, meta: [
           [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
@@ -252,10 +272,10 @@ const TEMPLATES = {
           { label: { fr: "Fournisseur", en: "Supplier" }, name: data.party && data.party.name, lines: (data.party && data.party.lines) || [] },
           { label: { fr: "Destinataire", en: "Ship to" }, name: data.ship_to || entity.legal_name, lines: [data.delivery_location].filter(Boolean) },
         ], cfg),
-        k.lineTable(LINE_COLS, fmtLines(data.lines, ccy, cfg), cfg),
+        priced.table,
         k.totals([
           [{ fr: "Total HT", en: "Subtotal" }, k.money(data.totals.service_ht, ccy, cfg)],
-          [{ fr: "TVA", en: "VAT" }, k.money(data.totals.vat_total, ccy, cfg)],
+          ...priced.vat,
           [{ fr: "Total TTC", en: "Total" }, k.money(data.totals.total_ttc, ccy, cfg), { grand: true }],
           has(data.air_rate) && data.air_rate > 0 ? [{ fr: `Retenue à la source ${data.air_rate}%`, en: `Withholding ${data.air_rate}%` }, "- " + k.money(data.totals.withholding, ccy, cfg)] : null,
           has(data.adv_paid) && data.adv_paid > 0 ? [{ fr: "Acompte versé", en: "Advance paid" }, "- " + k.money(data.adv_paid, ccy, cfg)] : null,
@@ -280,9 +300,9 @@ const TEMPLATES = {
     build: (data, cfg, entity, verify) => lineDoc({
       title: { fr: "Facture fournisseur", en: "Supplier invoice" }, partyLabel: { fr: "Fournisseur", en: "Supplier" },
       meta: (d) => [[{ fr: "Date", en: "Date" }, k.dateFmt(d.date)], [{ fr: "N° fournisseur", en: "Supplier ref" }, d.supplier_ref], [{ fr: "Échéance", en: "Due" }, k.dateFmt(d.due)], [{ fr: "PO", en: "PO" }, d.po_ref]],
-      totalsRows: (d, ccy) => [
+      totalsRows: (d, ccy, _cfg, vat) => [
         [{ fr: "Total HT", en: "Subtotal" }, k.money(d.totals.service_ht, ccy, cfg)],
-        [{ fr: "TVA", en: "VAT" }, k.money(d.totals.vat_total, ccy, cfg)],
+        ...vat,
         [{ fr: "Retenue à la source", en: "Withholding" }, "- " + k.money(d.totals.wht_total || 0, ccy, cfg)],
         [{ fr: "Total TTC", en: "Total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }],
       ],
@@ -300,7 +320,7 @@ const TEMPLATES = {
       totalsRows: (d, ccy, cfg) => [[{ fr: "Total estimé", en: "Estimated total" }, k.money(d.totals.total_ttc, ccy, cfg), { grand: true }]],
       signers: (d) => [{ label: { fr: "Demandé par", en: "Requested by" }, name: d.requester_name, title: d.requester_title }],
     }),
-    sampleData: { number: "DA-2026-0014", date: "2026-07-27", department: "Opérations", party: { name: "Jean Mballa", lines: ["Chef de quai"] }, lines: sampleLines.slice(0, 2), totals: { total_ttc: 1080000 }, currency: "XAF" },
+    sampleData: { number: "DA-2026-0014", date: "2026-07-27", department: "Opérations", party: { name: "Jean Mballa", lines: ["Chef de quai"] }, lines: sampleLines.slice(0, 2).map(({ tax: _tax, ...l }) => l), totals: { total_ttc: 1080000 }, currency: "XAF" },
   },
 
   /**
@@ -364,12 +384,12 @@ const TEMPLATES = {
         en: "Delivery note {number}[[, file {dossier_ref}]]",
       },
       body: {
-        fr: "Bonjour,\n\n"
+        fr: "Madame, Monsieur,\n\n"
           + "Veuillez trouver ci-joint le bon de livraison {number}[[ relatif au dossier {dossier_ref}]].\n\n"
           + "Nous vous remercions de bien vouloir contrôler la marchandise à la réception, puis de nous "
           + "retourner un exemplaire signé et cacheté en y portant vos éventuelles réserves.\n\n"
           + "Cordialement,\n{entity_name}",
-        en: "Hello,\n\n"
+        en: "Dear Sir or Madam,\n\n"
           + "Please find attached delivery note {number}[[ for file {dossier_ref}]].\n\n"
           + "Kindly check the goods on receipt, then return a signed and stamped copy to us, noting any "
           + "reservations on it.\n\n"
@@ -734,14 +754,14 @@ const TEMPLATES = {
         en: "Transit order {number}[[, file {dossier_ref}]]: signature required",
       },
       body: {
-        fr: "Bonjour,\n\n"
+        fr: "Madame, Monsieur,\n\n"
           + "Veuillez trouver ci-joint l'ordre de transit {number}[[ relatif au dossier {dossier_ref}]].\n\n"
           + "Nous vous prions de bien vouloir nous le retourner signé et cacheté : il constitue notre "
           + "autorisation d'engager les formalités de dédouanement pour votre compte, qui ne peuvent "
           + "commencer sans lui.\n\n"
           + "Nous restons à votre disposition pour toute précision.\n\n"
           + "Cordialement,\n{entity_name}",
-        en: "Hello,\n\n"
+        en: "Dear Sir or Madam,\n\n"
           + "Please find attached transit order {number}[[ for file {dossier_ref}]].\n\n"
           + "Please return it to us signed and stamped: it is our authority to begin the customs "
           + "formalities on your behalf, and they cannot start without it.\n\n"
@@ -1335,7 +1355,7 @@ const TEMPLATES = {
       amount_in_words: 2848000,
       beneficiary: "DHL Global Forwarding",
       remarks: "Joindre les factures acquittées au dossier.",
-      party: { name: "Jean Mballa", lines: ["jean.mballa@example.cm"] },
+      party: { name: "Jean Mballa", lines: ["jean.mballa@candidat.example"] },
       seals: [], currency: "XAF",
     },
   },
@@ -1691,9 +1711,11 @@ const TEMPLATES = {
       // Same section-per-heading shape as EMPLOYMENT_CONTRACT: the body is
       // markdown cut at its `##` headings, so what a person edited on screen is
       // what the printed procedure is divided into.
-      const secs = (d.sections || []).map((a) => k.section({ fr: a.title, en: a.title }, `<div class="box">${k.esc(a.body).replace(/\n/g, "<br>")}</div>`, cfg)).join("");
+      // `html` is the section with its bold and its lists, already escaped by
+      // the loader; printing `body` showed the asterisks.
+      const secs = (d.sections || []).map((a) => k.section({ fr: a.title, en: a.title }, `<div class="box">${sopProse(a.html) || k.esc(a.body).replace(/\n/g, "<br>")}</div>`, cfg)).join("");
       const meta = [
-        [{ fr: "Portée", en: "Scope" }, d.scope],
+        [{ fr: "S'applique à", en: "Applies to" }, sopAppliesTo(d, cfg)],
         [{ fr: "Version", en: "Version" }, d.version],
         [{ fr: "En vigueur", en: "Effective" }, k.dateFmt(d.effective_on)],
         [{ fr: "Révision", en: "Review" }, k.dateFmt(d.review_on)],
@@ -2394,56 +2416,57 @@ const EMAIL_TOKENS = (data = {}, entity = {}, language = "fr") => {
  * through Send for Signature (EMP-04).
  *
  * Same rules as above: one language per note, no dashes, an optional segment
- * vanishes when its token is empty.
+ * vanishes when its token is empty. A client or a supplier is greeted formally
+ * (EML-01); only the payslip, which goes to a colleague, uses a name.
  */
 const EMAIL_COPY = {
   FINAL_INVOICE: {
     subject: { fr: "Facture {number}[[, dossier {dossier_ref}]]", en: "Invoice {number}[[, file {dossier_ref}]]" },
     body: {
-      fr: "Bonjour,\n\nVeuillez trouver ci-joint la facture {number}[[ relative au dossier {dossier_ref}]][[, d'un montant de {total}]][[, payable au plus tard le {due}]].\n\n"
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint la facture {number}[[ relative au dossier {dossier_ref}]][[, d'un montant de {total}]][[, payable au plus tard le {due}]].\n\n"
         + "Nous restons à votre disposition pour toute question.\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nPlease find attached invoice {number}[[ for file {dossier_ref}]][[, for {total}]][[, due on {due}]].\n\n"
+      en: "Dear Sir or Madam,\n\nPlease find attached invoice {number}[[ for file {dossier_ref}]][[, for {total}]][[, due on {due}]].\n\n"
         + "Please let us know if you have any question.\n\nKind regards,\n{entity_name}",
     },
   },
   PROFORMA_ADVANCE: {
     subject: { fr: "Facture proforma {number}", en: "Proforma invoice {number}" },
     body: {
-      fr: "Bonjour,\n\nVeuillez trouver ci-joint la facture proforma {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint la facture proforma {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
         + "Son règlement nous permet d'engager les opérations pour votre compte.\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nPlease find attached proforma invoice {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
+      en: "Dear Sir or Madam,\n\nPlease find attached proforma invoice {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
         + "Its payment lets us start the work on your behalf.\n\nKind regards,\n{entity_name}",
     },
   },
   QUOTATION: {
     subject: { fr: "Devis {number}", en: "Quotation {number}" },
     body: {
-      fr: "Bonjour,\n\nVeuillez trouver ci-joint notre devis {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre devis {number}[[ d'un montant de {total}]][[, valable jusqu'au {valid_until}]].\n\n"
         + "Nous restons à votre disposition pour toute précision.\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nPlease find attached our quotation {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
+      en: "Dear Sir or Madam,\n\nPlease find attached our quotation {number}[[ for {total}]][[, valid until {valid_until}]].\n\n"
         + "We are happy to answer any question.\n\nKind regards,\n{entity_name}",
     },
   },
   CREDIT_NOTE: {
     subject: { fr: "Avoir {number}", en: "Credit note {number}" },
     body: {
-      fr: "Bonjour,\n\nVeuillez trouver ci-joint l'avoir {number}[[ d'un montant de {total}]][[, sur la facture {original_ref}]].\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nPlease find attached credit note {number}[[ for {total}]][[, against invoice {original_ref}]].\n\nKind regards,\n{entity_name}",
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint l'avoir {number}[[ d'un montant de {total}]][[, sur la facture {original_ref}]].\n\nCordialement,\n{entity_name}",
+      en: "Dear Sir or Madam,\n\nPlease find attached credit note {number}[[ for {total}]][[, against invoice {original_ref}]].\n\nKind regards,\n{entity_name}",
     },
   },
   PAYMENT_RECEIPT: {
     subject: { fr: "Reçu de paiement {number}", en: "Payment receipt {number}" },
     body: {
-      fr: "Bonjour,\n\nNous vous remercions de votre règlement. Veuillez trouver ci-joint le reçu {number}[[ de {amount}]][[, reçu le {date}]].\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nThank you for your payment. Please find attached receipt {number}[[ for {amount}]][[, received on {date}]].\n\nKind regards,\n{entity_name}",
+      fr: "Madame, Monsieur,\n\nNous vous remercions de votre règlement. Veuillez trouver ci-joint le reçu {number}[[ de {amount}]][[, reçu le {date}]].\n\nCordialement,\n{entity_name}",
+      en: "Dear Sir or Madam,\n\nThank you for your payment. Please find attached receipt {number}[[ for {amount}]][[, received on {date}]].\n\nKind regards,\n{entity_name}",
     },
   },
   PURCHASE_ORDER: {
     subject: { fr: "Bon de commande {number}", en: "Purchase order {number}" },
     body: {
-      fr: "Bonjour,\n\nVeuillez trouver ci-joint notre bon de commande {number}[[ d'un montant de {total}]][[, pour une livraison le {delivery_on}]].\n\n"
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre bon de commande {number}[[ d'un montant de {total}]][[, pour une livraison le {delivery_on}]].\n\n"
         + "Merci de nous confirmer sa bonne réception et la date de livraison.\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nPlease find attached our purchase order {number}[[ for {total}]][[, for delivery on {delivery_on}]].\n\n"
+      en: "Dear Sir or Madam,\n\nPlease find attached our purchase order {number}[[ for {total}]][[, for delivery on {delivery_on}]].\n\n"
         + "Please confirm that you received it, and the delivery date.\n\nKind regards,\n{entity_name}",
     },
   },
@@ -2459,9 +2482,9 @@ const EMAIL_COPY = {
   DUNNING_LETTER: {
     subject: { fr: "Relance de paiement[[, {party_name}]]", en: "Payment reminder[[, {party_name}]]" },
     body: {
-      fr: "Bonjour,\n\nVeuillez trouver ci-joint notre relance au sujet des factures restant dues sur votre compte[[, pour un total de {total}]].\n\n"
+      fr: "Madame, Monsieur,\n\nVeuillez trouver ci-joint notre relance au sujet des factures restant dues sur votre compte[[, pour un total de {total}]].\n\n"
         + "Si votre règlement est déjà parti, merci de ne pas tenir compte de ce message.\n\nCordialement,\n{entity_name}",
-      en: "Hello,\n\nPlease find attached our reminder about the invoices still open on your account[[, for a total of {total}]].\n\n"
+      en: "Dear Sir or Madam,\n\nPlease find attached our reminder about the invoices still open on your account[[, for a total of {total}]].\n\n"
         + "If you have already paid, please disregard this message, with our thanks.\n\nKind regards,\n{entity_name}",
     },
   },

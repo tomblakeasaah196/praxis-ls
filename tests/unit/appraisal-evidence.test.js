@@ -193,11 +193,35 @@ describe("weights", () => {
       total: 70,
       target: 100,
       balanced: false,
+      unweighted: 0,
     });
     expect(ev.weightCheck([{ weight: 40 }, { weight: 60 }]).balanced).toBe(true);
   });
 
   it("is zero and unbalanced for an empty set", () => {
     expect(ev.weightCheck([])).toMatchObject({ total: 0, balanced: false });
+  });
+});
+
+describe("scores against the target the KPI shows", () => {
+  const target = (over) => ({ auto_source: "attendance_punctuality", target_value: 95, target_unit: "percent", scale_max: 5, ...over });
+  it("gives full marks at the target, and no more above it", () => {
+    expect(ev.scoreTarget(target(), { present_days: 20, late_days: 1 }).rating).toBe(5);
+    expect(ev.scoreTarget(target(), { present_days: 20, late_days: 0 }).rating).toBe(5);
+    expect(ev.scoreTarget(target({ auto_source: "attendance_absence", target_value: 98 }), { expected_days: 100, absent_days: 2 }).rating).toBe(5);
+  });
+  it("still falls below it in proportion", () => {
+    expect(ev.scoreTarget(target({ target_value: 100 }), { present_days: 20, late_days: 5 }).rating).toBe(3.75);
+  });
+  it("gives no conduct score to somebody nobody recorded, and counts a sanction", () => {
+    const conduct = { auto_source: "rule_breaches", target_value: 0, target_unit: "count", scale_max: 5 };
+    expect(ev.scoreTarget(conduct, { breaches: 0, sanctions: 0, expected_days: 0 }).rating).toBeNull();
+    expect(ev.scoreTarget(conduct, { breaches: 0, sanctions: 0, expected_days: 20 }).rating).toBe(5);
+    expect(ev.scoreTarget(conduct, { breaches: 1, sanctions: 1, expected_days: 20 }).rating).toBe(4);
+  });
+  it("does not read a figure nobody typed as zero", () => {
+    const t = { auto_source: "kpi_attainment", target_value: 200, scale_max: 5 };
+    expect(ev.scoreTarget(t, { actual: null, target: 200 })).toMatchObject({ rating: null, reason: "no_actual" });
+    expect(ev.scoreTarget(t, { actual: 0, target: 200 }).rating).toBe(0);
   });
 });

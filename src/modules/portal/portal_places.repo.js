@@ -23,7 +23,7 @@
  */
 "use strict";
 
-const { normalise } = require("../operations/geo_place/geo_place.repo");
+const { placeSearch } = require("@praxis/shared");
 
 /**
  * What the portal reads about a place. Narrower than geo_place's own COLUMNS on
@@ -32,7 +32,7 @@ const { normalise } = require("../operations/geo_place/geo_place.repo");
  */
 const PLACE_COLUMNS =
   "g.geo_place_id, g.name, g.country, g.region, g.kind, g.unlocode, g.formatted, " +
-  "g.latitude, g.longitude";
+  "g.latitude, g.longitude, g.official_name, g.city, g.iata, g.icao, g.other_names, g.traffic_rank";
 
 /**
  * Every place this client's own records point at, as (id, when).
@@ -63,9 +63,7 @@ async function recentPlaces(client, clientId, { kinds = null, q = null, limit = 
   };
   const where = ["g.is_active"];
   if (Array.isArray(kinds) && kinds.length) where.push("g.kind = ANY(" + add(kinds) + "::text[])");
-  const term = normalise(q);
-  // `normalise` leaves only [a-z0-9 ], so no LIKE wildcard can arrive in it.
-  if (term) where.push("g.query_key LIKE " + add("%" + term + "%"));
+  const typed = String(q || "").trim();
   const { rows } = await client.query(
     `SELECT ${PLACE_COLUMNS}, max(u.used_at) AS last_used
        FROM (${CLIENT_PLACES}) u
@@ -73,10 +71,12 @@ async function recentPlaces(client, clientId, { kinds = null, q = null, limit = 
       WHERE ${where.join(" AND ")}
       GROUP BY g.geo_place_id
       ORDER BY max(u.used_at) DESC, g.name, g.geo_place_id
-      LIMIT ${add(limit)}`,
+      LIMIT ${add(typed ? 200 : limit)}`,
     params,
   );
-  return rows;
+  // One way of matching a typed place everywhere (PRT-02): "Roissy" finds the
+  // Paris CDG they used last month too.
+  return typed ? placeSearch.rank(typed, rows, { limit }) : rows;
 }
 
 /**

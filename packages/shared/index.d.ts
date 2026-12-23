@@ -1255,6 +1255,11 @@ export declare namespace callSummary {
 export type SiblingMode = "billed" | "own" | "deposit" | "service";
 export type SiblingLike = { direction: string; [k: string]: unknown };
 
+/** The address a preview's clickable values link to (rules/preview-links.js). */
+export declare namespace previewLinks {
+  const FIELD_LINK: string;
+}
+
 export declare namespace dictionarySibling {
   const MODE_BY_DIRECTION: Readonly<Record<string, SiblingMode>>;
   const MODE_ORDER: readonly SiblingMode[];
@@ -1263,6 +1268,8 @@ export declare namespace dictionarySibling {
   const SUFFIX: RegExp;
   function modeOf(direction: string | null | undefined): SiblingMode | null;
   function baseLabel(label: string | null | undefined): string;
+  /** What a client reads: the name without the word for how we book it. */
+  function clientLabel(label: string | null | undefined): string;
   function hasSiblingSuffix(label: string | null | undefined): boolean;
   function answerFor(mode: SiblingMode, lang: "en" | "fr" | string): string;
   function orderSiblings<T extends SiblingLike>(siblings: readonly T[]): T[];
@@ -1522,6 +1529,8 @@ export declare namespace serviceScope {
 
 /** The quote engine: website service + answers to one service type or desk review. See rules/quote-engine.js. */
 export declare const quoteEngine: typeof import("./rules/quote-engine");
+/** How a typed port or airport is matched, for the API and every picker. See rules/place-search.js. */
+export declare const placeSearch: typeof import("./rules/place-search");
 
 /**
  * Which part of an email says who the sender works for, and the public
@@ -2010,7 +2019,7 @@ export declare namespace websiteMessages {
 export declare namespace hrDiscipline {
   type QuerySeverity = "INFO" | "WARNING" | "SERIOUS";
   type SanctionType = "WARNING" | "REPRIMAND" | "SUSPENSION" | "DEMOTION" | "DISMISSAL";
-  type SanctionStatus = "PENDING_APPROVAL" | "ACTIVE" | "LIFTED" | "REJECTED";
+  type SanctionStatus = "PROPOSED" | "PENDING_APPROVAL" | "ACTIVE" | "ENDED" | "LIFTED" | "REJECTED" | "DROPPED";
   type CaseStage =
     | "TO_DECIDE" | "OVERDUE" | "AWAITING_APPROVAL" | "AWAITING_ANSWER"
     | "SANCTIONED" | "LIFTED" | "CLOSED" | "REJECTED";
@@ -2029,18 +2038,37 @@ export declare namespace hrDiscipline {
     reason: string;
     effective_date?: string;
     end_date?: string | null;
+    early_reason?: string | null;
+  };
+  type SanctionIssueInput = Partial<Omit<SanctionCreateInput, "employee_id" | "hr_query_id">>;
+  /** One late day, as a weekly lateness query lists it. */
+  type LateDay = {
+    work_date: string;
+    due: string | null;
+    clock_in: string | null;
+    minutes_late: number;
   };
   const QUERY_SEVERITIES: ReadonlyArray<QuerySeverity>;
   const SANCTION_TYPES: ReadonlyArray<SanctionType>;
   const LEGACY_SANCTION_TYPES: ReadonlyArray<string>;
   const SERIOUS_SANCTION_TYPES: ReadonlyArray<SanctionType>;
   const SANCTION_STATUSES: ReadonlyArray<SanctionStatus>;
+  const VOID_SANCTION_STATUSES: ReadonlyArray<SanctionStatus>;
   const DEFAULT_RESPONSE_HOURS: number;
   const OPEN_STAGES: ReadonlyArray<CaseStage>;
   const CASE_STAGES: ReadonlyArray<CaseStage>;
   const CASE_VIEWS: ReadonlyArray<CaseView>;
   function isSeriousSanction(type: string | null | undefined): boolean;
-  function defaultDueAt(from?: Date): Date;
+  function defaultDueAt(from?: Date, options?: {
+    hours?: number;
+    timeZone?: string;
+    time?: string;
+    isWorkingDay?: (iso: string) => boolean;
+  }): Date;
+  function stillAnswerable(
+    query: { status: string; response?: string | null; due_at?: string | null } | null | undefined,
+    now?: Date,
+  ): boolean;
   function caseStage(input: {
     query?: { status: string; due_at?: string | null } | null;
     sanction?: { status: string } | null;
@@ -2049,11 +2077,39 @@ export declare namespace hrDiscipline {
   const queryCreate: z.ZodType<QueryCreateInput, unknown>;
   const queryUpdate: z.ZodType<Partial<QueryCreateInput>, unknown>;
   const queryRespond: z.ZodType<{ response: string }, unknown>;
-  const queryClose: z.ZodType<{ note?: string | null }, unknown>;
+  const queryClose: z.ZodType<{ note?: string | null; waive_deduction?: boolean }, unknown>;
+  const queryAnswer: z.ZodType<{ response: string; answered_on?: string | null }, unknown>;
   const sanctionCreate: z.ZodType<SanctionCreateInput, unknown>;
   const sanctionUpdate: z.ZodType<Partial<Pick<SanctionCreateInput, "reason" | "effective_date" | "end_date">>, unknown>;
   const sanctionDecide: z.ZodType<{ note?: string | null }, unknown>;
+  const sanctionIssue: z.ZodType<SanctionIssueInput, unknown>;
+  const sanctionDrop: z.ZodType<{ note: string }, unknown>;
   const sanctionRef: z.ZodType<{ hr_sanction_id: string }, unknown>;
+  const employeeRef: z.ZodType<{ employee_id: string }, unknown>;
+  const latenessExemption: z.ZodType<{ exempt: boolean; note?: string | null }, unknown>;
+}
+
+/**
+ * End Employment (PEO-02): the last day somebody works, why, and whether their
+ * login and contract go with them. See schemas/employee-leaving.js.
+ */
+export declare namespace employeeLeaving {
+  type LeavingReason =
+    | "RESIGNATION" | "END_OF_CONTRACT" | "PROBATION_ENDED" | "MUTUAL_AGREEMENT" | "DISMISSAL"
+    | "REDUNDANCY" | "ABANDONMENT" | "RETIREMENT" | "DEATH" | "OTHER";
+  type EndEmploymentInput = {
+    last_day: string;
+    reason: LeavingReason;
+    note?: string | null;
+    close_login?: boolean;
+    end_contract?: boolean;
+  };
+  const LEAVING_REASONS: ReadonlyArray<{ code: LeavingReason; label: string }>;
+  const LEAVING_REASON_CODES: ReadonlyArray<LeavingReason>;
+  function isLeavingReason(code: string | null | undefined): code is LeavingReason;
+  /** The words for a stored reason: the list's, or the text as it was typed. */
+  function leavingReasonLabel(value: string | null | undefined): string | null;
+  const endEmployment: z.ZodType<EndEmploymentInput, unknown>;
 }
 
 export type AccessLevel = "none" | "view" | "work" | "approve" | "full";
@@ -2144,12 +2200,21 @@ export type HelpBlock =
 
 export type HelpSection = { kind: "section"; id: string; title: string; screen: string | null; blocks: HelpBlock[] };
 
-export type HelpChapter = {
+/** What a chapter says of itself: its names, where it is filed and how it opens (doc/HELP_CENTER.md §5.5). */
+export type HelpChapterHead = {
   slug: string;
   title: string;
   summary: string;
+  /** The module it explains (an areas.ts key). */
   area: string | null;
+  /** The modules a topic covers; empty for a chapter about one, or none. */
+  areas: string[];
   order: number | null;
+  /** Short: it opens on one page. Otherwise each section is a page of its own. */
+  whole: boolean;
+};
+
+export type HelpChapter = HelpChapterHead & {
   /** The language its words are in: "fr" where its French file is served (doc/HELP_CENTER.md §5.4). */
   lang?: "en" | "fr";
   intro: HelpBlock[];
@@ -2158,14 +2223,9 @@ export type HelpChapter = {
 };
 
 export type HelpContents = {
-  chapters: {
-    slug: string;
-    title: string;
-    summary: string;
-    area: string | null;
-    order: number | null;
+  chapters: (HelpChapterHead & {
     sections: { id: string; title: string; screen: string | null; tasks: { id: string; title: string }[] }[];
-  }[];
+  })[];
   videos: unknown[];
   ask: boolean;
   meaning: boolean;
@@ -2257,6 +2317,55 @@ export declare namespace help {
   function helpHref(id: string, step?: number | null): string;
   /** `/help/videos/<slug>?t=<seconds>`: where a video moment opens. */
   function momentHref(slug: string, at: number): string;
+}
+
+/** One question of a Feature Feedback questionnaire, in both languages. */
+export type FeatureSurveyQuestionType = "rating" | "yes_no" | "choice" | "text";
+export type FeatureSurveyOption = { en: string; fr: string };
+export type FeatureSurveyQuestion = {
+  id: string;
+  type: FeatureSurveyQuestionType;
+  en: string;
+  fr: string;
+  options?: FeatureSurveyOption[];
+  required?: boolean;
+};
+/** An answer: a rating (1 to 5), yes or no, a choice's index, or words. */
+export type FeatureSurveyAnswer = number | boolean | string | null;
+export type FeatureSurveyAnswers = Record<string, FeatureSurveyAnswer>;
+/** The language a person is asked in. */
+export type FeatureSurveyLanguage = "en" | "fr";
+/** A person to ask, and the language they are asked in. */
+export type FeatureSurveyPerson = { user_id: string; language: FeatureSurveyLanguage };
+
+export declare namespace featureSurvey {
+  const QUESTION_TYPES: ReadonlyArray<FeatureSurveyQuestionType>;
+  const LANGUAGES: ReadonlyArray<FeatureSurveyLanguage>;
+  const language: z.ZodType<FeatureSurveyLanguage, unknown>;
+  const LIMITS: Readonly<{
+    questions: number; options: number; question: number; option: number; title: number; intro: number;
+    focus: number; route: number; text: number; organisations: number; people: number; forward: number;
+  }>;
+  const QUESTION_ID: RegExp;
+  const question: z.ZodType<FeatureSurveyQuestion, unknown>;
+  const questions: z.ZodType<FeatureSurveyQuestion[], unknown>;
+  const draftRequest: z.ZodType<{ feature_route: string; focus: string }, unknown>;
+  const survey: z.ZodType<Record<string, unknown>, unknown>;
+  const surveyPatch: z.ZodType<Record<string, unknown>, unknown>;
+  const send: z.ZodType<{ organisations: { slug: string; people: FeatureSurveyPerson[] }[]; email: boolean }, unknown>;
+  const recipientLanguage: z.ZodType<{ organisation: string; email: string; language: FeatureSurveyLanguage }, unknown>;
+  const forward: z.ZodType<{ people: FeatureSurveyPerson[] }, unknown>;
+  const response: z.ZodType<{ lang: "en" | "fr"; answers: FeatureSurveyAnswers }, unknown>;
+  /** What is wrong with these answers, keyed by question id, in the reader's language. */
+  function answerProblems(
+    questions: FeatureSurveyQuestion[],
+    answers: FeatureSurveyAnswers | null | undefined,
+    lang?: "en" | "fr",
+  ): Record<string, string>;
+  /** Only the answers to these questions, blanks dropped, text trimmed. */
+  function keptAnswers(questions: FeatureSurveyQuestion[], answers: FeatureSurveyAnswers | null | undefined): FeatureSurveyAnswers;
+  /** The words in the reader's language, falling back to English. */
+  function textOf(item: { en: string; fr?: string } | null | undefined, lang: "en" | "fr"): string;
 }
 
 /** `GET /permissions/mine`'s answer, as much of it as the route rules read. */

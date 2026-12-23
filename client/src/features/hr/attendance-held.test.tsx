@@ -9,10 +9,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { HeldPunches } from "./attendance";
 import * as api from "@/lib/hr-api";
+import { useResource } from "@/lib/use-resource";
 
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
-  return { ...actual, reviewQueue: vi.fn(), reviewPunch: vi.fn() };
+  return { ...actual, reviewQueue: vi.fn(), reviewPunch: vi.fn(), absence: vi.fn() };
 });
 
 const mocked = vi.mocked(api);
@@ -55,12 +56,23 @@ describe("HeldPunches", () => {
     await waitFor(() => expect(mocked.reviewPunch).toHaveBeenCalledWith("a1", { decision: "APPROVED" }));
   });
 
+  it("refreshes the day's other lists too, which showed the clock-in as held", async () => {
+    mocked.absence.mockResolvedValue({ absent: [], count: 0 } as unknown as Awaited<ReturnType<typeof api.absence>>);
+    const OtherList = () => <span>{useResource(() => api.absence("2026-10-15"), []).data ? "read" : ""}</span>;
+    render(<><HeldPunches /><OtherList /></>);
+    await screen.findByText("read");
+    expect(mocked.absence).toHaveBeenCalledTimes(1);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
+    await waitFor(() => expect(mocked.absence).toHaveBeenCalledTimes(2));
+    expect(mocked.reviewQueue).toHaveBeenCalledTimes(2);
+  });
+
   it("asks why before rejecting, because the employee is told", async () => {
     render(<HeldPunches />);
     await userEvent.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
     const reason = await screen.findByLabelText(/Reason Shown to the Employee/i);
     await userEvent.type(reason, "Not at the yard that day");
-    await userEvent.click(screen.getByRole("button", { name: "Reject Punch" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reject Clock-In" }));
     await waitFor(() =>
       expect(mocked.reviewPunch).toHaveBeenCalledWith("a1", {
         decision: "REJECTED",

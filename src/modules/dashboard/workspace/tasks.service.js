@@ -357,9 +357,9 @@ async function resolveFileLink(client, input, before = null) {
  * The repo's job is to store rows and the sweep's job is to read them; which
  * of a relative/absolute pair a user asked for, what the tenant clock is,
  * and what happens when a relative reminder has an owner with no date are
- * shaping, not storage. Doing it here keeps one procedure ("what time does
- * this row fire") out of two surfaces, and keeps the sweep's relation pinned
- * on `remind_at <= now()` alone.
+ * shaping, not storage. The one thing not settled here is when a relative row
+ * rings: `repo.armReminders` works that out from the owner's own row, because
+ * it has to be worked out again every time that date moves.
  */
 function resolveReminderRows({ reminders, anchor, timeZone }) {
   const rows = [];
@@ -944,6 +944,8 @@ async function updateTask(client, ctx, id, input) {
   }
   const rule = ruleOrThrow(input);
   if (rule !== undefined) patch.recurrence_rule = rule;
+  // A repeat put on a saved task makes it the first of a series, as at creation.
+  if (rule && !before.recurrence_series_id) patch.recurrence_series_id = id;
   // The link is settled against the row AS IT STANDS, so a PATCH naming only
   // the stage is checked against the file the task already carries (13920).
   Object.assign(patch, await resolveFileLink(client, input, before));
@@ -987,6 +989,9 @@ async function updateTask(client, ctx, id, input) {
       delete seriesPatch.due_at;
       await repo.updateSeriesTasks(client, before.recurrence_series_id, seriesPatch, { exclude: id });
     }
+    if (rule !== undefined && rule !== before.recurrence_rule) {
+      await repo.changeRecurrence(client, "task", id, { rule, seriesId: input.series === "series" ? before.recurrence_series_id : null });
+    }
     await emitEvent(client, {
       eventTypeKey: events.TASK_UPDATED, moduleKey: events.MODULE,
       entityRef: `task:${id}`, actorUserId: ctx.user.user_id, payload: { fields: Object.keys(input) },
@@ -1001,7 +1006,7 @@ async function updateTask(client, ctx, id, input) {
   // Read back AFTER the commit, so the answer carries the reminder projection
   // and the stage set the transaction just wrote, not the row mid-flight.
   let after = await getTask(client, ctx, id, ctx.audience);
-  if (input.assigned_to && input.assigned_to !== before.assigned_to) await notifyAssignee(client, after);
+  if (input.assigned_to && input.assigned_to !== before.assigned_to) await notifyAssignee(client, after, ctx.user.user_id);
   // The one status path. Replayed AFTER the field edits so the transition sees
   // the task as the user left it (a due date moved in the same save is already
   // stored when the completion stamp is written).
@@ -1065,6 +1070,9 @@ async function changeStatus(client, ctx, id, status, audience) {
   // stops a stampless row from being the record's quiet lie.
   if (DONE_STATUSES.has(status)) {
     await repo.settleRemindersForDoneTask(client, id, new Date().toISOString());
+  } else if (DONE_STATUSES.has(before.status)) {
+    // Reopened: it owes the alerts that are still to come, never the past ones.
+    await repo.rearmOwnerReminders(client, "task", id);
   }
   await emitEvent(client, {
     eventTypeKey: events.TASK_STATUS_CHANGED, moduleKey: events.MODULE,
@@ -1687,6 +1695,7 @@ async function pingTask(client, ctx, taskId, { user_ids, message }, audience) {
     eventTypeKey: events.TASK_PINGED,
     title: `${from} pinged you about a task`,
     body: message ? `${task.title}: ${message}` : task.title,
+    about: { actor: from, text: message || null, textBy: from },
     entityRef: `task:${taskId}`,
     priority: task.priority === "URGENT" ? "HIGH" : "NORMAL",
     url: entityRouteFor(taskId),
@@ -1805,6 +1814,7 @@ async function raiseBlockage(client, ctx, taskId, body, audience) {
       eventTypeKey: events.TASK_BLOCKAGE_RAISED,
       title: `${from} registered a blockage on a task`,
       body: message,
+      about: { actor: from, text: body.note, textBy: from, on: eta || null },
       entityRef: `task:${taskId}`,
       priority: "HIGH",
       url: entityRouteFor(taskId),
@@ -1894,7 +1904,10 @@ async function resolveBlockage(client, ctx, taskId, blockageId, body, audience) 
   let newDueAt = null;
   if (seconds > 0 && !DONE_STATUSES.has(task.status)) {
     newDueAt = await repo.shiftTaskDue(client, taskId, seconds);
-    if (newDueAt) await repo.setBlockageDueShift(client, blockageId, seconds);
+    if (newDueAt) {
+      await repo.setBlockageDueShift(client, blockageId, seconds);
+      await repo.rearmOwnerReminders(client, "task", taskId);
+    }
   }
 
   await emitEvent(client, {
@@ -1925,6 +1938,10 @@ async function resolveBlockage(client, ctx, taskId, blockageId, body, audience) 
       body: newDueDay
         ? `${from} cleared "${row.note}" after ${duration}. The due date moved to ${newDueDay}.`
         : `${from} cleared "${row.note}" after ${duration}.`,
+      about: {
+        actor: from, on: newDueAt || null,
+        facts: [[["It was blocked by", "Ce qui bloquait"], row.note], [["How it was cleared", "Comment"], body.resolve_note || null]],
+      },
       entityRef: `task:${taskId}`,
       priority: "NORMAL",
       url: entityRouteFor(taskId),
@@ -1970,6 +1987,9 @@ function humanDuration(seconds) {
 /** A status as the board's columns name it: a person reads "To Do → Done", never the stored "TO_DO → DONE". */
 const STATUS_WORDS = { TO_DO: "To Do", IN_PROGRESS: "In Progress", IN_REVIEW: "In Review", DONE: "Done", CANCELLED: "Cancelled" };
 const statusWords = (s) => STATUS_WORDS[s] || s;
+/** The same in both languages, for the email of somebody who reads French. */
+const STATUS_WORDS_FR = { TO_DO: "À faire", IN_PROGRESS: "En cours", IN_REVIEW: "En revue", DONE: "Terminé", CANCELLED: "Annulé" };
+const statusPair = (s) => [statusWords(s), STATUS_WORDS_FR[s] || statusWords(s)];
 
 async function notifyStatusWatchers(client, ctx, task, watchers, { from, to }) {
   const targets = recipientsOf(task, watchers, { exclude: ctx.user.user_id });
@@ -1978,6 +1998,7 @@ async function notifyStatusWatchers(client, ctx, task, watchers, { from, to }) {
     eventTypeKey: events.TASK_STATUS_CHANGED,
     title: "A task you follow moved",
     body: `${task.title}: ${statusWords(from)} → ${statusWords(to)}`,
+    about: { actorUserId: ctx.user.user_id, state: statusPair(to), was: statusPair(from) },
     entityRef: `task:${task.task_id}`,
     priority: "NORMAL",
     url: entityRouteFor(task.task_id),
@@ -1999,7 +2020,7 @@ async function notifyStatusWatchers(client, ctx, task, watchers, { from, to }) {
  * `link_url` comes from the same derivation the UI uses, so the phone and the
  * screen open the same place.
  */
-async function notifyAssignee(client, task) {
+async function notifyAssignee(client, task, actorUserId = null) {
   if (!task || !task.assigned_to) return null;
   if (task.assigned_to === task.created_by) return null; // assigning it to yourself is not news
   try {
@@ -2009,6 +2030,7 @@ async function notifyAssignee(client, task) {
       eventTypeKey: events.TASK_ASSIGNED,
       title: "A task was assigned to you",
       body: task.title,
+      about: { actorUserId: actorUserId || task.created_by || null },
       entityRef: `task:${task.task_id}`,
       priority: task.priority === "URGENT" ? "HIGH" : "NORMAL",
       url: task.link_url,
@@ -2202,6 +2224,7 @@ async function updateEvent(client, ctx, id, input) {
   delete patch.remind_at;
   const rule = ruleOrThrow(input);
   if (rule !== undefined) patch.recurrence_rule = rule;
+  if (rule && !before.recurrence_series_id) patch.recurrence_series_id = id;
 
   await repo.updateEvent(client, id, patch);
   if (reminderTouched) {
@@ -2210,10 +2233,11 @@ async function updateEvent(client, ctx, id, input) {
       anchor: patch.start_at !== undefined ? patch.start_at : before.start_at,
       timeZone, actor: { user_id: ctx.user.user_id },
     });
-  } else if ("start_at" in input) {
+  } else if ("start_at" in input || "all_day" in input) {
     // A moved slot re-arms the whole armed set — same reason a moved task
     // re-arms its reminders; a stamp on a date that moved would silence the
-    // later alerts the record still owes.
+    // later alerts the record still owes. "All day" moves it too: those
+    // reminders count back from the morning, not from midnight.
     await repo.rearmOwnerReminders(client, "calendar_event", id);
   }
   // Series scope mirrors updateTask, minus the per-occurrence start/end: every
@@ -2223,6 +2247,9 @@ async function updateEvent(client, ctx, id, input) {
     delete seriesPatch.start_at;
     delete seriesPatch.end_at;
     await repo.updateSeriesEvents(client, before.recurrence_series_id, seriesPatch, { exclude: id });
+  }
+  if (rule !== undefined && rule !== before.recurrence_rule) {
+    await repo.changeRecurrence(client, "calendar_event", id, { rule, seriesId: input.series === "series" ? before.recurrence_series_id : null });
   }
   await emitEvent(client, {
     eventTypeKey: events.EVENT_UPDATED, moduleKey: events.MODULE,
@@ -2280,6 +2307,7 @@ async function notifyInvitation(client, event, row, actorId) {
       eventTypeKey: events.EVENT_PARTICIPANT_INVITED,
       title: "You're invited",
       body: when ? `“${event.title}”, ${when}${event.location ? `, ${event.location}` : ""}.` : `You're invited to “${event.title}”.`,
+      about: { actorUserId: actorId },
       entityRef: `calendar_event:${event.calendar_event_id}`,
       priority: "NORMAL",
       url: `/workspace/calendar?event=${event.calendar_event_id}`,
@@ -2345,6 +2373,7 @@ async function respondParticipant(client, ctx, eventId, participantId, status) {
         userId: event.created_by,
         eventTypeKey: events.EVENT_PARTICIPANT_RESPONDED,
         title: `${whoName} ${status === "ACCEPTED" ? "accepted" : status === "DECLINED" ? "declined" : "answered maybe to"} “${event.title}”`,
+        about: { person: whoName, variant: status },
         entityRef: `calendar_event:${eventId}`,
         url: `/workspace/calendar?event=${eventId}`,
         dedupeKey: `event-response:${participantId}:${status}`,
@@ -2568,15 +2597,13 @@ async function spawnDue(client, { now = new Date(), limit = 200 } = {}) {
     });
     if (spawned) {
       await repo.copySubtasks(client, row.task_id, spawned.task_id);
-      // Series-level relative reminders re-materialise per occurrence: the
-      // template stays on the parent (scope=series), and this row is the one
-      // fresh, armed, per-occurrence copy — computed from THIS occurrence's
-      // date, which is exactly what "the morning of every Monday" means.
+      // Series-level relative reminders re-materialise per occurrence: the new
+      // row gets the template (scope=series, never rings) for the occurrence
+      // after it, and its own armed copy, computed from THIS occurrence's date,
+      // which is exactly what "the morning of every Monday" means.
       const templates = await repo.listReminderTemplates(client, "task", [row.task_id]);
       if (templates.length) {
-        await repo.materialiseReminders(client, {
-          ownerType: "task", ownerId: spawned.task_id, anchorIso: next, templates,
-        });
+        await repo.materialiseReminders(client, { ownerType: "task", ownerId: spawned.task_id, templates, now });
         await repo.syncParentReminderColumns(client, "task", spawned.task_id);
       }
       tasks += 1;
@@ -2607,9 +2634,7 @@ async function spawnDue(client, { now = new Date(), limit = 200 } = {}) {
       await repo.copyParticipants(client, row.calendar_event_id, spawned.calendar_event_id);
       const templates = await repo.listReminderTemplates(client, "calendar_event", [row.calendar_event_id]);
       if (templates.length) {
-        await repo.materialiseReminders(client, {
-          ownerType: "calendar_event", ownerId: spawned.calendar_event_id, anchorIso: nextStart, templates,
-        });
+        await repo.materialiseReminders(client, { ownerType: "calendar_event", ownerId: spawned.calendar_event_id, templates, now });
         await repo.syncParentReminderColumns(client, "calendar_event", spawned.calendar_event_id);
       }
       eventsFired += 1;

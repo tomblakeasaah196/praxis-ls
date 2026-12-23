@@ -340,6 +340,7 @@ return `{ rows | data, error, loading, reload }`.
 | Text input                       | `<Input>` / `<Textarea>`                                                                  |                                                                                                                                                                 |
 | Date input                       | `<DateField>`                                                                             | **Never `<Input type="date">`.** Reads and writes dd/mm/yyyy whatever the OS locale is; stores ISO. Takes `min`/`max`/`required` and an RHF `{...field}` spread (§3.12). |
 | Date **and time** input           | `<DateTimeField>`                                                                         | **Never `<Input type="datetime-local">`** — it renders its date part in the OS locale too. dd/mm/yyyy HH:mm, 24-hour; stores `YYYY-MM-DDTHH:mm` (§3.12). |
+| Month input                      | `<MonthSelect>`                                                                           | **Never `<Input type="month">`**: Chrome draws it in the browser's language and Firefox as a plain text box. A labelled list, "December 2026"; stores `YYYY-MM`; `from`/`to` bound it, and an old value outside them is still listed. |
 | Choose one                       | `<NativeSelect>` (default) · `<Select>` (rich options) · `<SearchSelect>` (server-backed) · `<EntityPicker>` (server-searched corporate entities, ACTIVE-only) |                                                                                                                            |
 | Tick / pick one                  | `<Checkbox>` / `<RadioGroup>`                                                             |                                                                                                                                                                 |
 | On/off switch                    | `<Switch>` (`components/ui/switch`) · `<Toggle>` for a labelled settings row              | **Never a hand-rolled `role="switch"`.** The knob is a child of the track, so it cannot be drawn outside it. Takes `checked`, `onChange(next)`, `label`, `busy`, `disabled`. `no-hand-rolled-switch` fails the lint. |
@@ -389,6 +390,32 @@ hidden; pad the panel's top with `var(--below-titlebar-pad)` for the notch there
 ESLint rule is an **error** in all three frontends and flags a `fixed` panel pinned to a side and the top, or a
 `fixed inset-0` column, without `--titlebar-h`; the escape hatch is `eslint-disable-next-line
 praxis/panel-below-titlebar` with a written reason.
+
+**The browser never translates the staff app or the admin console** (owner's decision, 22/12/2026). `client/index.html`
+and `platform-console/index.html` carry `translate="no"` and `class="notranslate"` on `<html>`, and
+`<meta name="google" content="notranslate">`; `tests/unit/no-browser-translation.test.js` fails without them. The tag
+alone is not enough: it stops the browser offering, not a reader who picks Translate from the menu. The public site and
+client portal (`public-web`) may still be translated by a visitor's browser.
+
+**Words beside something that comes and goes sit in an element of their own.** A page translator (a browser's, on
+`public-web`, or an add-on that ignores the marks above) swaps each run of text for `<font>` elements. React still holds the text node it
+made, so the next time it puts something in front of those words, or takes them away, the browser throws
+"Failed to execute 'insertBefore' on 'Node'" and the whole screen comes down. Edge goes further than Chrome: it joins
+neighbouring texts into the first and drops the others, bare spaces included. It crashed chat (16/12/2026), then Send
+and ticking a conversation on the mail page (22/12/2026). So `{busy && <Spinner />}{label}` is wrong and
+`{busy && <Spinner />}<span>{label}</span>` is right; write `` {`${n} ${tr("selected")}`} ``, one string, not
+`{n} {tr("selected")}`, which also keeps showing the old number after a translation. `<Button>` does it for its
+label already. A shared component that draws a caller's `children` beside a sibling of its own uses `textRuns()`
+from `lib/text-runs`. Two versions of one button count too: `{open ? <button><CheckIcon />Accept</button> :
+<button><ChatIcon />Ask</button>}` is ONE button to React, which puts the new icon in front of the words, so both
+labels need their `<span>`. To test a screen, write `describeTranslated()` in place of `describe()`, which
+runs the block as each browser translates, call `translatePage()` from `test/page-translator`, and then use the screen
+(`features/comms/inbox/page-translation.test.tsx` is the example).
+
+On `public-web` this is what keeps the page up for a visitor who translates it. It has its own copy of both files, the
+same as the client's (change both), and the busy spinner in `features/portal/ui/kit.tsx` may stand in front of words. Its examples are
+the `page-translation.test.tsx` files under `components/site`, `features/portal`, `features/account-opening` and
+`features/insights`.
 
 **See them all:** `npm run workbench` in `client/` opens the Ladle workbench —
 every primitive, every state, light and dark, with an a11y panel.

@@ -32,7 +32,7 @@ nouvelle entreprise ; votre administrateur peut les modifier dans [Control · Ro
 
 Un bouton que vous ne pouvez pas utiliser n'est pas affiché. Une personne qui peut seulement consulter un
 registre voit la liste et chaque page, sans **New Service Type** (« Nouveau type de service »), **New Item**
-(« Nouvelle ligne »), **Edit** (« Modifier ») ni **Import** (« Importation »), et une cellule de tarif
+(« Nouvelle ligne »), **Edit** (« Modifier ») ni **Import** (« Importer »), et une cellule de tarif
 affiche son montant sans rien ouvrir.
 
 La chaîne de jalons d'un type de service appartient à Operations : publier une nouvelle version relève du
@@ -257,7 +257,7 @@ commande, de demande de fonds et de facture en provient.
 | La liste | Toutes les lignes, par code, avec leur sens. Au-delà d'une page de lignes, la pagination se trouve en bas |
 | **New Item** (« Nouvelle ligne ») | Ouvre le formulaire pour ajouter une ligne ([Ajouter une ligne au dictionnaire](#mds-dict-new)) |
 | La roue dentée | Ouvre **Dictionary Settings** (« Paramètres du dictionnaire ») ([Paramètres du dictionnaire](#mds-dict-settings)) |
-| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importation ») ([Importer des lignes du dictionnaire](#mds-dict-import)) |
+| Le ⋮ à côté de la roue dentée | Contient **Import** (« Importer ») ([Importer des lignes du dictionnaire](#mds-dict-import)) |
 
 Le code d'une ligne indique son sens : `#R` pour un produit, `#E` pour une dépense, `#D` pour un débours
 (payé pour le client et refacturé à l'identique) et `#A` pour un actif, par exemple un dépôt qui vous est
@@ -285,7 +285,7 @@ pour revenir à la liste.
 ### Ajouter une ligne au dictionnaire {#mds-dict-new needs="MOD-05 create"}
 
 1. Appuyez sur **New Item** (« Nouvelle ligne »). Le formulaire a trois étapes : **Basics**, **Details**
-   (« Détails ») et **Review** (« Évaluation »).
+   (« Détails ») et **Review** (« Vérification »).
    ![Le formulaire de nouvelle ligne](shot:mds-dict-new)
 2. Choisissez sa **Direction** : **Revenue** (« Chiffre d'affaires »), **Expense** (« Dépense »),
    **Disbursement** (« Débours ») ou **Asset** (« Immobilisation »). Le code en découle.
@@ -299,6 +299,7 @@ pour revenir à la liste.
    | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du dictionnaire | Non |
    | **Client Heading** (« Rubrique client ») | La rubrique sous laquelle elle est imprimée sur une facture | Non |
    | **Applicability** (« Applicabilité ») | **Service-Scoped** (« Lié à des services ») (proposée avec ses services), **Any Operation** (« Toute opération »), ou **Overhead / Admin** (« Frais généraux / administration ») (jamais sur un dossier) | Oui |
+   | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Essentiel ») quand presque tous les dossiers de ce service en ont besoin | Pour une ligne **Service-Scoped** |
 
 4. Définissez ses règles de comptabilisation sous **OHADA Posting** (« Comptabilisation OHADA »)
    ([Les règles de comptabilisation](#mds-dict-posting)).
@@ -322,7 +323,8 @@ facture ne peut la porter.
    lisez ce qui l'utilise encore et appuyez sur **Deactivate Line** (« Désactiver la ligne »).
 
 Changer la **Direction** d'une ligne lui donne un nouveau code, et demande d'abord confirmation : son ancien
-numéro est libéré. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
+numéro est libéré. Passer une ligne en **Overhead / Admin** la retire des services qui la proposent, après
+confirmation aussi. Une ligne désactivée n'est plus proposée sur les nouveaux documents ; les documents qui la
 portent déjà la conservent.
 
 #### Messages que vous pouvez voir
@@ -333,6 +335,7 @@ portent déjà la conservent.
 | Every posting rule needs a debit and a credit account. | Il manque un compte à une règle | Choisissez les deux comptes |
 | Add at least one posting rule. | La ligne n'a aucune règle | Appuyez sur **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | Le compte est un compte de regroupement | Choisissez un compte en dessous |
+| Account <code> belongs to one client or supplier, and this line is used for all of them. | Une règle nomme le compte propre à un seul tiers | Choisissez le compte général : 4111 pour les clients, 4011 pour les fournisseurs |
 | That client heading is no longer in use. Pick another heading, or leave it empty. | La rubrique a été retirée dans les paramètres du dictionnaire | Choisissez une autre rubrique |
 | That provider kind is not in your list. Add it in Dictionary Settings first. | Ce type de prestataire ne fait pas partie des vôtres | Ajoutez-le dans **Dictionary Settings** (« Paramètres du dictionnaire ») › **Provider Kinds** (« Types de prestataire ») |
 | The line could not be given a code just now. Please save again. | Deux lignes ont été enregistrées au même moment | Appuyez de nouveau sur **Save Changes** |
@@ -350,6 +353,8 @@ a au plus une règle par contexte.
    choisi pour vous.
 2. Choisissez les comptes **Debit** (« Débit ») et **Credit** (« Crédit »). La liste montre la classe sur
    laquelle un contexte comptabilise habituellement ; appuyez sur **browse all** pour tout autre compte.
+   Pour ce que les clients doivent et ce que vous devez aux fournisseurs, choisissez le compte général, 4111
+   ou 4011, jamais le compte d'un seul client ou d'un seul fournisseur.
 3. Choisissez son **Tax Code** (« Code de taxe ») quand la ligne porte de la TVA. Une règle **Sale** propose la
    TVA collectée ; une règle **Purchase** propose la TVA déductible d'une facture fournisseur.
 4. Appuyez sur **Save Changes** (« Enregistrer les modifications »).
@@ -384,7 +389,7 @@ une devise sans taux de change à sa date est exclu des totaux et compté à par
 
 ### Importer des lignes du dictionnaire {#mds-dict-import needs="MOD-05 create"}
 
-1. Appuyez sur le ⋮ à côté de la roue dentée, puis sur **Import** (« Importation »).
+1. Appuyez sur le ⋮ à côté de la roue dentée, puis sur **Import** (« Importer »).
 2. Appuyez sur **1 · Download Template** (« 1 · Télécharger le modèle ») et remplissez-le, une ligne par
    rangée.
 3. Appuyez sur **2 · Upload Filled Sheet** (« 2 · Importer la feuille remplie ») et choisissez le fichier.
@@ -427,7 +432,7 @@ le tarif le plus récent en vigueur à la date de la fiche, et à défaut le tar
 | Une cellule | Le tarif en vigueur, ou **Set** (« Définir ») quand il n'y en a pas. Un tarif prévu pour plus tard s'affiche en dessous, par exemple *From 01 Jan 2027: 1,720,000* |
 | **Apply One Rate to All** (« Appliquer un tarif à tous ») | Définit un même tarif pour plusieurs transporteurs à la fois ([Appliquer un tarif à plusieurs transporteurs](#mds-rate-apply)) |
 | La roue dentée, **Carriers & Authorities** (« Transporteurs et autorités ») | Les transporteurs et les autorités que listent les grilles ([Les transporteurs et les autorités](#mds-carriers)) |
-| Le ⋮ | Contient **Import** (« Importation ») ([Importer des taux de frais](#mds-rate-import)) |
+| Le ⋮ | Contient **Import** (« Importer ») ([Importer des taux de frais](#mds-rate-import)) |
 
 Une ligne marquée **Varies by Container Type** (« Varie selon le type de conteneur ») a une colonne par type
 de conteneur, après **Any Type** (« Tout type »). Seuls les transporteurs actifs sont listés.
@@ -515,7 +520,7 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 
 ### Importer des taux de frais {#mds-rate-import needs="MOD-10 create"}
 
-1. Appuyez sur le ⋮, puis sur **Import** (« Importation »).
+1. Appuyez sur le ⋮, puis sur **Import** (« Importer »).
 2. Appuyez sur **Download Template** (« Télécharger le modèle ») et remplissez-le : un tarif par rangée,
    avec le code de la ligne, le transporteur, le type de conteneur, le tarif, sa devise et sa date
    **Effective from** au format `dd/mm/yyyy`.

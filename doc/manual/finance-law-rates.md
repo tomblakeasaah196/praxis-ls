@@ -1,6 +1,6 @@
 ---
 title: Updating Rates for a New Finance Law
-order: 90
+areas: hr, master
 summary: When a Finance Law changes a tax or payroll rate, enter the new rate from the day it applies. Earlier months keep the old one.
 covers: client/src/features/hr/payroll-rates.tsx, client/src/features/settings/tax-brackets-editor.tsx, src/services/accounting/payroll-rates.js, src/modules/master/tax_jurisdiction
 ---
@@ -19,7 +19,7 @@ Every rate lives on one screen, [Master Data · Tax](/master/tax-jurisdictions),
 VAT, withholding, corporate tax, payroll and other taxes. The payroll family, **Payroll & Social**,
 holds CNPS, CFC, FNE, CAC, IRPP, RAV and TDL. Payroll reads them from there for the month it computes.
 
-You can also see the payroll rates from [Human Capital · Payroll](/hr/payroll): press **Rates**. It lists
+You can also see the payroll rates from [People & HR · Payroll](/hr/payroll): press **Rates**. It lists
 each payroll rate in force, the day it applies from and its legal reference. Press **History** on a rate
 to see its earlier versions with their dates, for example `01/01/2026 to 31/12/2026`.
 

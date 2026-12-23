@@ -127,13 +127,16 @@ const applicant = z.object({
   cv_data_url: z.string().min(32).max(11_000_000).optional(),
   cv_filename: z.string().max(200).optional(),
 });
-// `starts_on` is meaningful only on the transition into HIRED, where it becomes
-// the employee's hire date and the base every onboarding due date is offset
-// from (0703). Optional everywhere else rather than a separate schema, so a
-// recruiter setting a start date does not need a second call.
+// The four fields under the status belong to the move into HIRED only, where they
+// make the employee record. Which of them are required is vacancy.hire's rule,
+// not this schema's: a company is only a question when there are several, and
+// the answer to that is in the database.
 const applicantStatus = z.object({
   status: z.enum(APPLICANT_STATUS),
-  starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD").optional().nullable(),
+  starts_on: z.string().date().optional().nullable(),
+  entity_id: z.string().guid().optional().nullable(),
+  job_title: z.string().trim().max(200).optional().nullable(),
+  employment_type: z.string().trim().max(40).optional().nullable(),
 });
 
 /** Put a bench candidate in front of this vacancy. Exactly one source — a past
@@ -164,6 +167,8 @@ const answer = z.object({
   notes: z.string().max(4000).optional(),
 });
 const publish = z.object({ published: z.boolean() });
+/** `background`: answer with the run now and let the worker do the reading. */
+const scoreAll = z.object({ background: z.boolean().optional() });
 
 /**
  * The careers photograph (14720). The same three provenance values the website
@@ -224,7 +229,7 @@ const aiStatus = status.extend({ vacancy_id: z.string().guid() });
 const aiApplicant = applicant.extend({ vacancy_id: z.string().guid() });
 const aiApplicantStatus = applicantStatus.extend({ vacancy_id: z.string().guid(), applicant_id: z.string().guid() });
 const aiDelete = z.object({ vacancy_id: z.string().guid() }).strict();
-const schemas = { create, update, status, applicant, applicantStatus, consider, criterion, question, answer, publish, cover, intake, transcribe, placeSearch, aiUpdate, aiStatus, aiApplicant, aiApplicantStatus, aiDelete };
+const schemas = { create, update, status, applicant, applicantStatus, consider, criterion, question, answer, publish, scoreAll, cover, intake, transcribe, placeSearch, aiUpdate, aiStatus, aiApplicant, aiApplicantStatus, aiDelete };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -253,6 +258,7 @@ module.exports = {
   question: mw("question"),
   answer: mw("answer"),
   publish: mw("publish"),
+  scoreAll: mw("scoreAll"),
   cover: mw("cover"),
   intake: mw("intake"),
   transcribe: mw("transcribe"),

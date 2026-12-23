@@ -61,7 +61,8 @@ function planOf(scene) {
         throw new Error(`${id} is a phone shot: give it a label { eyebrow, title, subtitle } for the ground it stands on.`);
       }
       shots.push({
-        ...shot, id, chapter: ci + 1, chapterName: chapter.name, chapterEn: chapter.en,
+        // A scene's own clock is every shot's, unless the shot names another.
+        ...(scene.clock ? { clock: scene.clock } : {}), ...shot, id, chapter: ci + 1, chapterName: chapter.name, chapterEn: chapter.en,
         lines: shot.lines.map((line, li) => {
           if (!line.fr || !line.en) throw new Error(`${id} line ${li + 1} needs both fr (spoken) and en (subtitle).`);
           return { ...line, id: `${id}l${String(li + 1).padStart(2, "0")}`, speech: speechOf(line) };

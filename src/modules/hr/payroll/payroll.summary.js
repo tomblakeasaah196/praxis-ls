@@ -37,6 +37,8 @@ const CHECKS = [
   { key: "deductions_taken", codes: ["CAPPED_BY_LAW", "CAPPED_BY_NET"] },
   { key: "withholding", codes: ["WITHHOLDING_SHORTFALL"] },
   { key: "one_off_dated", codes: ["ONE_OFF_UNDATED"] },
+  // An advance nobody has handed over yet is not taken back (PAY-06).
+  { key: "advance_paid", codes: ["ADVANCE_NOT_PAID"] },
 ];
 
 function slipOf(item) {
@@ -57,6 +59,8 @@ function totals(items) {
     benefits_in_kind: sum(slips, (s) => sum(s.benefits_in_kind || [], (l) => n(l.amount))),
     absence: sum(slips, (s) => n(s.absence_deduction)),
     unpaid_leave: sum(slips, (s) => n(s.unpaid_leave_deduction)),
+    // A month already paid, put right on this one: taken, or given back when negative.
+    late_time_off: sum(slips, (s) => sum(s.late_time_off || [], (l) => n(l.amount))),
     cnps_employee: ee("cnps_pension"),
     irpp: ee("irpp"),
     cac: ee("cac"),
@@ -108,6 +112,25 @@ function remittance(t) {
   };
 }
 
+const day = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
+
+/**
+ * Why each of repo.leftOff's people has no payslip this month: the reason, and
+ * the date that goes with it. The page says it in words (PAY-02).
+ */
+function leftOff(rows, { entityId, to, previous = {} }) {
+  return (rows || []).map((e) => {
+    const base = { employee_id: e.employee_id, employee_name: e.full_name, staff_no: e.staff_no || null, paid_before: !!previous[e.employee_id] };
+    if (!e.entity_id && e.status === "ACTIVE") return { ...base, reason: "NO_COMPANY", on: null };
+    if (e.entity_id !== entityId) return { ...base, reason: "OTHER_COMPANY", on: null };
+    if (e.status === "TERMINATED") return { ...base, reason: "LEFT", on: day(e.terminated_on) };
+    if (e.status === "SUSPENDED") return { ...base, reason: "SUSPENDED", on: day(e.suspended_on) };
+    if (!day(e.hired_on)) return { ...base, reason: "NO_START_DATE", on: null };
+    if (day(e.hired_on) > to) return { ...base, reason: "STARTS_LATER", on: day(e.hired_on) };
+    return { ...base, reason: "PENDING", on: day(e.hired_on) };
+  });
+}
+
 /**
  * This month against the last run of the same entity.
  * `previous` is repo.previousItems: { [employee_id]: { gross, net_pay, period_code } }.
@@ -134,6 +157,8 @@ function change(items, previous = {}) {
     net: { now: net, before: prevNet, delta: net - prevNet },
     joiners,
     leavers,
+    // Named: they have no line on this run for the page to read a name from.
+    leaver_names: leavers.map((id) => previous[id] && previous[id].employee_name).filter(Boolean),
     moved,
   };
 }
@@ -146,12 +171,17 @@ function checks(items) {
       (byCode[w.code] ||= new Set()).add(item.employee_id);
     }
   }
-  const attendance = items.length
-    ? items.every((i) => !slipOf(i).attendance || slipOf(i).attendance.reconciled !== false)
-    : null;
+  // The same on every payslip of a run: how much of the month attendance has
+  // settled (PAY-05). A run computed before the days were counted has only the flag.
+  const read = items.map((i) => slipOf(i).attendance).filter(Boolean);
+  const unread = read.find((a) => a.reconciled === false);
+  const missing = unread ? Math.max(1, n(unread.days_expected) - n(unread.days_read)) : 0;
   const rows = [
     { key: "computed", ok: items.length > 0, count: items.length ? 0 : 1 },
-    { key: "attendance", ok: attendance !== false, count: attendance === false ? 1 : 0 },
+    {
+      key: "attendance", ok: !unread, count: missing,
+      ...(read[0] && read[0].days_expected ? { days: { read: n(read[0].days_read), expected: n(read[0].days_expected) } } : {}),
+    },
   ];
   for (const c of CHECKS) {
     const who = new Set();
@@ -183,4 +213,4 @@ function summarize(items = [], previous = {}) {
   };
 }
 
-module.exports = { summarize, totals, remittance, change, checks, warnings, CHECKS };
+module.exports = { summarize, totals, remittance, change, checks, warnings, leftOff, CHECKS };

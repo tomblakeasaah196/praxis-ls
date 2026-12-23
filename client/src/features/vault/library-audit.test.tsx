@@ -230,3 +230,20 @@ describe("Upload Documents says what arrived (found filming the Library video, 1
     expect(strings(fr)["The new version is in the Library."]).toBe("La nouvelle version est dans la bibliothèque.");
   });
 });
+
+describe("a link to one document (`?focus=`)", () => {
+  it("opens it, on a phone too, where nothing else opens by itself", async () => {
+    compact.on = true;
+    renderScreen(<DocumentsPage />, {
+      path: "/library/documents?focus=doc-9",
+      pattern: "/library/documents",
+      routes: {
+        "/documents/doc-9": { doc_id: "doc-9", name: "Delivery Terms", title: "Delivery Terms", status: "VERIFIED", doc_type: null, created_at: "2026-12-22T10:00:00Z" },
+        "/documents": [],
+        "/documents/tiles": { all: 0 },
+        "/documents/types": [],
+      },
+    });
+    expect((await screen.findAllByText("Delivery Terms")).length).toBeGreaterThan(0);
+  });
+});

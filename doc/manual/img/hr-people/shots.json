@@ -1,0 +1,79 @@
+{
+  "people-contract-configure": {
+    "spec": "6990975dff1759a9",
+    "source": "0b35d438c430412f",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-contract-draft": {
+    "spec": "b73546dc747f9d43",
+    "source": "c29e105c9ba802c3",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-contract-signing": {
+    "spec": "c65cfe4d97ab10d3",
+    "source": "c29e105c9ba802c3",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-contracts": {
+    "spec": "f8cd184378df9ac5",
+    "source": "975ab9becf72d33d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-employees": {
+    "spec": "6288f9bf486e82d5",
+    "source": "975ab9becf72d33d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-end": {
+    "spec": "06f6481c4e30a5c1",
+    "source": "975ab9becf72d33d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-import": {
+    "spec": "a5e11437e909f12b",
+    "source": "2f498276b6280632",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-new": {
+    "spec": "70402e670edb6a21",
+    "source": "975ab9becf72d33d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-organisation": {
+    "spec": "c2601883ea0c9e51",
+    "source": "65037a7c2d2f6b2b",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-papers": {
+    "spec": "860b6914a0cc8d33",
+    "source": "975ab9becf72d33d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "people-record": {
+    "spec": "e50ef1f87eb33a78",
+    "source": "975ab9becf72d33d",
+    "devices": [
+      "desktop"
+    ]
+  }
+}

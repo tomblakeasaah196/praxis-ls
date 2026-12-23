@@ -234,9 +234,10 @@ function CompanyFormPanel({ form, onChanged }: { form: api.CompanyForm; onChange
           bodyText={mail.text}
           entityRef={`corporate_entity:${form.entity_id}`}
           onClose={() => setMail(null)}
-          // The composer also calls this when its draft is discarded, so it
-          // closes quietly: "sent" would be untrue half the time.
-          onSent={() => setMail(null)}
+          onSent={() => {
+            setMail(null);
+            toast.success(tr("Link sent"));
+          }}
         />
       ) : null}
     </div>

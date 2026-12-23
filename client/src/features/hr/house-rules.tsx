@@ -15,12 +15,18 @@
  * money terms and the inactive state is stated rather than implied by a pale
  * switch nobody reads.
  *
+ * ── ONLY WHAT WORKS IS OFFERED (22 Dec 2026) ──────────────────────────────
+ *
+ * Lateness and absence rules are applied to attendance. Reward and Conduct
+ * rules were offered too, with Turn On, and nothing ever measured or paid them
+ * (HIR-08), so they stay out of this screen until they do.
+ *
  * Desktop-first: a two-column grid of rule cards on a laptop, one column on a
  * phone, with the tier editor inline rather than behind another modal — editing
  * a tier is the main thing anybody comes here to do.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -32,25 +38,23 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { money } from "@/lib/format";
+import { money, num } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanOpenRoute } from "@/lib/route-access";
+import { AccessLink } from "@/components/ui/access-link";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { HR_RULE_CLEARABLE } from "./clear-on-edit";
 import { withClears } from "@/lib/clear-on-edit";
 
 const KIND_TONE: Record<string, Tone> = {
   LATENESS: "warn",
   ABSENCE: "bad",
-  REWARD: "ok",
-  CONDUCT: "blue",
 };
 
 const KIND_LABEL: Record<string, string> = {
   LATENESS: "Lateness",
   ABSENCE: "Absence",
-  REWARD: "Reward",
-  CONDUCT: "Conduct",
 };
 
 /** What the rule does, in the terms an HR manager would use out loud. */
@@ -59,19 +63,26 @@ function effectLine(r: api.HrRule): string {
   switch (r.effect) {
     case "DEDUCT_PCT_DAY":
       return r.tiers?.length
-        ? `Deducts a share of the day's pay: ${r.tiers.map((t) => `${t.deduction_pct}% after ${t.after_minutes} min`).join(", ")}`
-        : `Deducts ${v}% of the day's pay`;
+        ? tv("Deducts a share of the day's pay: {{tiers}}", {
+            tiers: r.tiers.map((t) => tv("{{pct}}% after {{n}} min", { pct: num(t.deduction_pct), n: num(t.after_minutes) })).join(", "),
+          })
+        : tv("Deducts {{pct}}% of the day's pay", { pct: num(v) });
     case "DEDUCT_FIXED":
-      return `Deducts ${money(v)}`;
-    case "BONUS_FIXED":
-      return `Awards ${money(v)}`;
-    case "BONUS_PCT_SALARY":
-      return `Awards ${v}% of monthly salary`;
-    case "SALARY_INCREASE_PCT":
-      return `Proposes a ${v}% salary increase`;
+      return tv("Deducts {{amount}}", { amount: money(v) });
     default:
-      return "Raises a query. Costs nothing.";
+      return tr("Raises a query. Costs nothing.");
   }
+}
+
+/** What a lateness or absence rule can do: ask, or take money off the day. */
+function EffectOptions() {
+  return (
+    <>
+      <option value="QUERY_ONLY">{tr("Raise a query only")}</option>
+      <option value="DEDUCT_PCT_DAY">{tr("Deduct a share of the day")}</option>
+      <option value="DEDUCT_FIXED">{tr("Deduct a fixed amount")}</option>
+    </>
+  );
 }
 
 type SopDoc = { sop_document_id: string; title: string };
@@ -84,10 +95,6 @@ type SopDoc = { sop_document_id: string; title: string };
  * API client function have existed the whole time; the screen simply never
  * offered the action.
  *
- * The practical effect was worse than "cannot add a rule": REWARD and CONDUCT
- * are valid kinds with tones and labels in this very file, and nothing seeded
- * one, so the two halves of the engine that PAY people and ASK people were
- * unreachable while the two that CHARGE them shipped ready to switch on.
  */
 function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   // Every procedure a rule can point at (200 is the ceiling of one read).
@@ -95,13 +102,10 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [f, setF] = React.useState({
     code: "",
     name: "",
-    kind: "REWARD",
+    kind: "LATENESS",
     description: "",
-    effect: "BONUS_FIXED",
+    effect: "DEDUCT_PCT_DAY",
     effect_value: "",
-    metric: "",
-    comparator: "gte",
-    threshold: "",
     auto_query: false,
     query_severity: "WARNING",
     query_due_days: "2",
@@ -111,7 +115,6 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const isReward = f.kind === "REWARD";
   const charges = f.effect !== "QUERY_ONLY";
   // The server refuses a charging rule with no figure — a rule that deducts
   // "nothing" silently charges 0% for ever, which is worse than no rule. Said
@@ -130,13 +133,6 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         description: f.description || undefined,
         effect: f.effect as api.HrRule["effect"],
         effect_value: f.effect_value === "" ? null : Number(f.effect_value),
-        ...(isReward
-          ? {
-              metric: f.metric || null,
-              comparator: f.comparator as "gte" | "lte",
-              threshold: f.threshold === "" ? null : Number(f.threshold),
-            }
-          : {}),
         auto_query: f.auto_query,
         query_severity: f.query_severity as api.HrRule["query_severity"],
         query_due_days: Number(f.query_due_days) || 0,
@@ -169,28 +165,20 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             <Input
               value={f.code}
               onChange={(e) => set("code", e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "_"))}
-              placeholder="REWARD_LONG_SERVICE"
+              placeholder="LATE_DRIVERS"
             />
           </Field>
           <Field label={tr("Name")} required>
-            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={tr("Long-service bonus")} />
+            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={tr("Lateness, drivers")} />
           </Field>
         </div>
         <Field label={tr("Kind")} required>
           <Select
             value={f.kind}
-            onChange={(e) => {
-              const kind = e.target.value;
-              set("kind", kind);
-              // A sensible effect for the kind, so the form is never in a
-              // combination the server will refuse.
-              set("effect", kind === "REWARD" ? "BONUS_FIXED" : kind === "CONDUCT" ? "QUERY_ONLY" : "DEDUCT_PCT_DAY");
-            }}
+            onChange={(e) => set("kind", e.target.value)}
           >
-            <option value="REWARD">{tr("Reward: pays")}</option>
-            <option value="CONDUCT">{tr("Conduct: asks")}</option>
-            <option value="LATENESS">{tr("Lateness: charges")}</option>
-            <option value="ABSENCE">{tr("Absence: charges")}</option>
+            <option value="LATENESS">{tr("Lateness")}</option>
+            <option value="ABSENCE">{tr("Absence")}</option>
           </Select>
         </Field>
         <Field label={tr("Description")}>
@@ -199,12 +187,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Effect")}>
             <Select value={f.effect} onChange={(e) => set("effect", e.target.value)}>
-              <option value="QUERY_ONLY">{tr("Raise a query only")}</option>
-              <option value="BONUS_FIXED">{tr("Award a fixed amount")}</option>
-              <option value="BONUS_PCT_SALARY">{tr("Award a % of monthly salary")}</option>
-              <option value="SALARY_INCREASE_PCT">{tr("Propose a % salary increase")}</option>
-              <option value="DEDUCT_PCT_DAY">{tr("Deduct a % of the day")}</option>
-              <option value="DEDUCT_FIXED">{tr("Deduct a fixed amount")}</option>
+              <EffectOptions />
             </Select>
           </Field>
           {charges && (
@@ -219,32 +202,6 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
             </Field>
           )}
         </div>
-
-        {isReward && (
-          /* A reward is MEASURED over a month. Without a metric it is a payment
-             somebody authorises by hand, which is not what this table is for —
-             and it would sit in the list looking configured while computing
-             nothing. */
-          <div className="grid gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-3">
-            <Field label={tr("Measured On")}>
-              <Input value={f.metric} onChange={(e) => set("metric", e.target.value)} placeholder="punctuality_pct" />
-            </Field>
-            <Field label={tr("Comparison")}>
-              <Select value={f.comparator} onChange={(e) => set("comparator", e.target.value)}>
-                <option value="gte">{tr("At or above")}</option>
-                <option value="lte">{tr("At or below")}</option>
-              </Select>
-            </Field>
-            <Field label={tr("Threshold")}>
-              <Input
-                type="number"
-                className="num text-right"
-                value={f.threshold}
-                onChange={(e) => set("threshold", e.target.value)}
-              />
-            </Field>
-          </div>
-        )}
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={tr("Ask the Employee")}>
@@ -273,7 +230,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
           </Field>
         </div>
 
-        <Field label={tr("SOP Clause It Enforces")} about={tr("A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.")}>
+        <Field label={tr("Procedure It Enforces")} about={tr("A deduction an employee can trace to the handbook is a rule; one they cannot is a surprise.")}>
           <Select value={f.sop_document_id} onChange={(e) => set("sop_document_id", e.target.value)}>
             <option value="">{tr("None yet")}</option>
             {(sops || []).map((d) => (
@@ -354,7 +311,7 @@ function RuleEditor({
   }
 
   return (
-    <Modal open onClose={onClose} title={rule.name} description={KIND_LABEL[rule.kind]}>
+    <Modal open onClose={onClose} title={rule.name} description={tr(KIND_LABEL[rule.kind] || rule.kind)}>
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Name")} required className="sm:col-span-2">
@@ -365,20 +322,15 @@ function RuleEditor({
             required
             hint={
               f.effect === "QUERY_ONLY"
-                ? "Flags the breach and asks the employee about it. No money moves."
-                : "This moves money on a payslip."
+                ? tr("Flags the breach and asks the employee about it. No money moves.")
+                : tr("This moves money on a payslip.")
             }
           >
             <Select value={f.effect} onChange={(e) => set("effect", e.target.value)}>
-              <option value="QUERY_ONLY">{tr("Raise a query only")}</option>
-              <option value="DEDUCT_PCT_DAY">{tr("Deduct a share of the day")}</option>
-              <option value="DEDUCT_FIXED">{tr("Deduct a fixed amount")}</option>
-              <option value="BONUS_FIXED">{tr("Award a fixed bonus")}</option>
-              <option value="BONUS_PCT_SALARY">{tr("Award a % of salary")}</option>
-              <option value="SALARY_INCREASE_PCT">{tr("Propose a salary increase")}</option>
+              <EffectOptions />
             </Select>
           </Field>
-          {f.effect !== "QUERY_ONLY" && !(isLateness && f.effect === "DEDUCT_PCT_DAY") && (
+          {f.effect !== "QUERY_ONLY" && !(isLateness && f.effect === "DEDUCT_PCT_DAY" && tiers.length > 0) && (
             <Field label={tr("Amount or Percentage")} required>
               <Input
                 type="number"
@@ -395,7 +347,7 @@ function RuleEditor({
               employee can trace to a document is a rule, one they cannot is a
               surprise. */}
           <Field
-            label={tr("SOP Clause This Enforces")}
+            label={tr("Procedure This Enforces")}
             className="sm:col-span-2"
             about={tr("Shown beside every charge this rule makes.")}
           >
@@ -435,9 +387,9 @@ function RuleEditor({
                         list.map((x, j) => (j === i ? { ...x, after_minutes: Number(e.target.value) } : x)),
                       )
                     }
-                    aria-label={`Tier ${i + 1} minutes`}
+                    aria-label={tv("Tier {{n}}, minutes", { n: num(i + 1) })}
                   />
-                  <span className="text-xs text-muted-foreground">min, deduct</span>
+                  <span className="text-xs text-muted-foreground">{tr("min, deduct")}</span>
                   <Input
                     type="number"
                     min="0"
@@ -449,7 +401,7 @@ function RuleEditor({
                         list.map((x, j) => (j === i ? { ...x, deduction_pct: Number(e.target.value) } : x)),
                       )
                     }
-                    aria-label={`Tier ${i + 1} percentage`}
+                    aria-label={tv("Tier {{n}}, percentage", { n: num(i + 1) })}
                   />
                   <span className="text-xs text-muted-foreground">%</span>
                   <Button
@@ -529,6 +481,13 @@ export function HouseRulesView() {
   const [error, setError] = React.useState<string | null>(null);
   const rules = React.useMemo(() => q.data || [], [q.data]);
   const anyActive = rules.some((r) => r.is_active);
+  /* A rule charges only while the company-wide switch in Attendance is on too,
+     and this page never mentioned it (HIR-32). Null for somebody who may not
+     read that switch, and while it loads. */
+  const seesSwitch = useCanOpenRoute()("/hr/attendance");
+  const charges = useResource(() => (seesSwitch ? api.attendanceCharges() : Promise.resolve(null)), [seesSwitch]);
+  const charging = charges.data ? charges.data.enabled : null;
+  const [confirm, confirmNode] = useConfirm();
   /* The rules arrive whole (the server returns every one), so the list pages
      and searches that complete set. The "none is switched on" notice above is
      about all of them, not about the page in view. */
@@ -558,8 +517,30 @@ export function HouseRulesView() {
     }
   }
 
+  async function remove(r: api.HrRule) {
+    const ok = await confirm({
+      title: tv("Delete {{name}}?", { name: r.name }),
+      body: tr("Only a rule never applied to anyone can be deleted. This cannot be undone."),
+      confirmLabel: tr("Delete Rule"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(r.hr_rule_id);
+    setError(null);
+    try {
+      await api.deleteHrRule(r.hr_rule_id);
+      q.reload();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      {confirmNode}
       {can("approve") && (
         <div className="flex items-center justify-end gap-2">
           <Button onClick={() => setCreating(true)}>{tr("New Rule")}</Button>
@@ -570,6 +551,21 @@ export function HouseRulesView() {
       {!anyActive && rules.length > 0 && (
         <Callout tone="info" title={tr("No rule is switched on")}>
           {tr("Attendance is being recorded and nothing is being charged.")}
+        </Callout>
+      )}
+      {anyActive && charging !== null && (
+        <Callout
+          tone={charging ? "warn" : "info"}
+          title={charging ? tr("Charging is on") : tr("Charging is off")}
+          action={
+            <AccessLink to="/hr/attendance" className="text-sm text-primary-ink underline">
+              {tr("Open Attendance")}
+            </AccessLink>
+          }
+        >
+          {charging
+            ? tr("The rules that are on take money off late and absent days.")
+            : tr("The rules that are on charge nobody until Charge for Lateness and Absence is switched on in Attendance.")}
         </Callout>
       )}
       {error && <ErrorState message={error} />}
@@ -598,20 +594,27 @@ export function HouseRulesView() {
           {shown.map((r) => (
             <div
               key={r.hr_rule_id}
-              className={cn("lux-card flex flex-col gap-2 p-4", !r.is_active && "opacity-70")}
+              className="lux-card flex flex-col gap-2 p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Off is muted by its words, never by dimming the card: a dimmed
+                    Turn On reads as a button that does not work. */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">{r.name}</span>
-                  <Pill tone={KIND_TONE[r.kind] || "mute"}>{KIND_LABEL[r.kind] || r.kind}</Pill>
-                  <Pill tone={r.is_active ? "ok" : "mute"}>{r.is_active ? "On" : tr("Off")}</Pill>
+                  <span className={cn("text-sm font-semibold", r.is_active ? "text-foreground" : "text-muted-foreground")}>{r.name}</span>
+                  <Pill tone={KIND_TONE[r.kind] || "mute"}>{tr(KIND_LABEL[r.kind] || r.kind)}</Pill>
+                  <Pill tone={r.is_active ? "ok" : "mute"}>{r.is_active ? tr("On") : tr("Off")}</Pill>
                 </div>
                 {/* PATCH /sops/rules/:id, for an edit or the switch, is `approve` on MOD-16. */}
                 {can("approve") && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="outline" onClick={() => setEditing(r)}>
                       {tr("Edit")}
                     </Button>
+                    {!r.is_active && !r.is_system && (
+                      <Button size="sm" variant="outline" disabled={busy === r.hr_rule_id} onClick={() => void remove(r)}>
+                        {tr("Delete")}
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant={r.is_active ? "outline" : "default"}
@@ -624,17 +627,17 @@ export function HouseRulesView() {
                 )}
               </div>
               {r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}
-              <p className="text-xs text-foreground">{effectLine(r)}</p>
+              <p className={cn("text-xs", r.is_active ? "text-foreground" : "text-muted-foreground")}>{effectLine(r)}</p>
               <p className="text-[11px] text-muted-foreground">
                 {r.sop_title ? (
-                  <>Enforces: {r.sop_title}</>
+                  tv("Enforces: {{title}}", { title: r.sop_title })
                 ) : (
                   // Named as a gap rather than left blank: a rule that charges
                   // money with no document behind it is the one an employee
                   // will successfully contest.
-                  <span className="text-[rgb(var(--warn))]">{tr("No SOP clause linked")}</span>
+                  <span className="text-[rgb(var(--warn))]">{tr("No procedure linked")}</span>
                 )}
-                {r.auto_query && <> · Asks the employee, {r.query_due_days} day(s) to answer</>}
+                {r.auto_query && ` · ${tv(r.query_due_days === 1 ? "Asks the employee, {{n}} day to answer" : "Asks the employee, {{n}} days to answer", { n: num(r.query_due_days) })}`}
               </p>
             </div>
           ))}

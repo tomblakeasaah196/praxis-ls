@@ -40,7 +40,15 @@
  * what the meeting found: nobody had ticked Email, so nothing arrived.
  * Opt-out per person, exactly like tasks.
  */
-const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients"]);
+/*
+ * `approvals` is the third (owner, 23/12/2026), and it makes the rule plain: the
+ * categories that email by default are the ones where SOMEBODY IS WAITING ON THE
+ * READER. A decision asked of one named person, or the answer to what they asked
+ * for, is a truck not loading while it sits in a bell. The news of the same
+ * workflow (a costing approved, a request paid) waits on nobody and has its own
+ * category, `cash`, which stays opt-in.
+ */
+const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals"]);
 
 /**
  * Does this category email by default, absent any preference from the user?

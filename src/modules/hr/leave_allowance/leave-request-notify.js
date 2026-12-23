@@ -52,10 +52,10 @@ function daysText(days) {
 }
 
 /** The one line HR reads. Pure, so the test can read it. */
-function describe({ employeeName, days, typeName, startsOn, endsOn }) {
+function describe({ employeeName, days, typeName, startsOn, endsOn, mission = false }) {
   const who = employeeName || "An employee";
   const span = daysText(days);
-  const what = typeName || "leave";
+  const what = mission ? "a mission" : typeName || "leave";
   const amount = span ? `${span} of ${what}` : what;
   const from = dmy(startsOn);
   const to = dmy(endsOn);
@@ -101,12 +101,14 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
       typeName,
       startsOn: row.starts_on,
       endsOn: row.ends_on,
+      mission: row.kind === "mission",
     });
     return await notifService.notifyMany(client, targets, {
       eventTypeKey: EVENT,
-      title: "New leave request",
+      title: row.kind === "mission" ? "New mission request" : "New leave request",
       body,
       entityRef,
+      about: { variant: row.kind === "mission" ? "mission" : null },
       category: categoryFor(EVENT),
       priority: "NORMAL",
       // The approval push contract (high urgency, one banner per request, email
@@ -125,11 +127,12 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
  * "Your Annual leave, 07/12/2026 to 08/12/2026, was cancelled. 2 days returned,
  * balance 6 days. Note: Plans changed."
  */
-function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note, byName }) {
+function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note, byName, endedOn = null }) {
   const from = dmy(startsOn);
   const to = dmy(endsOn);
   const when = from && to ? (from === to ? ` on ${from}` : `, ${from} to ${to},`) : "";
-  const head = `Your ${typeName || "leave"}${when} was cancelled${byName ? ` by ${byName}` : ""}.`;
+  // Leave stopped part-way keeps the days taken, so it "ends", it is not cancelled.
+  const head = `Your ${typeName || "leave"}${when} ${endedOn ? `now ends on ${dmy(endedOn)}` : `was cancelled${byName ? ` by ${byName}` : ""}`}.`;
   const back = daysText(returned);
   const left = balance === null || balance === undefined ? null : daysText(balance) || "0 days";
   const money = back ? ` ${back} returned${left ? `, balance ${left}` : ""}.` : "";
@@ -144,7 +147,7 @@ function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note
  * did it. Best effort, like every notification: the days are already back.
  * Returns the number told.
  */
-async function tellCancelled(client, { row, typeName = null, returned = 0, balance = null, note = "", actor = {} }) {
+async function tellCancelled(client, { row, typeName = null, returned = 0, balance = null, note = "", endedOn = null, actor = {} }) {
   try {
     if (!row || !row.leave_request_id) return 0;
     const notifRepo = require("../../notification/notification.repo");
@@ -162,6 +165,11 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
     );
     const employeeUsers = (emp[0] && emp[0].user_ids) || [];
     const name = emp[0] ? emp[0].full_name : null;
+    // What both emails say: who did it, why, and the days that came back.
+    const about = {
+      actorUserId: actor.user_id || null, note, on: endedOn,
+      facts: [[["Days returned", "Jours rendus"], Number(returned) > 0 ? { days: returned } : null]],
+    };
     let told = 0;
 
     // The employee, unless they are the one who cancelled.
@@ -169,10 +177,14 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
     if (own.length) {
       told += await notifService.notifyMany(client, own, {
         eventTypeKey: EVENT_CANCELLED,
-        title: "Your leave was cancelled",
-        body: describeCancelled({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance, note }),
+        title: endedOn ? "Your leave ends early" : "Your leave was cancelled",
+        body: describeCancelled({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance, note, endedOn }),
         entityRef,
         url: "/workspace/my-hr?tab=leave",
+        about: {
+          ...about, variant: endedOn ? "own_early" : "own",
+          facts: [...about.facts, [["Your balance now", "Votre solde"], balance === null || balance === undefined ? null : { days: balance }]],
+        },
         category: categoryFor(EVENT_CANCELLED),
         priority: "NORMAL",
         ctx,
@@ -190,9 +202,10 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
       const when = from && to ? (from === to ? ` on ${from}` : `, ${from} to ${to}`) : "";
       told += await notifService.notifyMany(client, targets, {
         eventTypeKey: EVENT_CANCELLED,
-        title: "Leave cancelled",
-        body: `${who}'s ${typeName || "leave"}${when} was cancelled.${span ? ` ${span} returned.` : ""} Note: ${note}`,
+        title: endedOn ? "Leave ended early" : "Leave cancelled",
+        body: `${who}'s ${typeName || "leave"}${when} ${endedOn ? `now ends on ${dmy(endedOn)}` : "was cancelled"}.${span ? ` ${span} returned.` : ""} Note: ${note}`,
         entityRef,
+        about: { ...about, variant: endedOn ? "early" : null, person: name },
         category: categoryFor(EVENT_CANCELLED),
         priority: "NORMAL",
         ctx,

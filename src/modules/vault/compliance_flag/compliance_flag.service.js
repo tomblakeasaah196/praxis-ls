@@ -97,8 +97,13 @@ async function run(client, { rules = null, actor = {}, everyone = null } = {}) {
       const staff = await staffPapers().syncAll(client);
       rechecked.employees = staff.people;
     }
-    if (raised.some((f) => f.severity === "RED")) {
-      await emitEvent(client, { eventTypeKey: events.RAISED, moduleKey: events.MODULE, entityRef: "compliance:run", actorUserId: actor.user_id || null, priority: "HIGH" });
+    const red = raised.filter((f) => f.severity === "RED");
+    if (red.length) {
+      await emitEvent(client, {
+        eventTypeKey: events.RAISED, moduleKey: events.MODULE, entityRef: "compliance:run", actorUserId: actor.user_id || null, priority: "HIGH",
+        // What was found, so the email names it (notify-events.js).
+        payload: { count: red.length, flags: red.slice(0, 6).map((f) => f.message) },
+      });
     }
     await audit(client, { actorUserId: actor.user_id || null, action: events.RAISED, moduleKey: events.MODULE, entityRef: "compliance:run", after: summarize(raised) });
     await client.query("COMMIT");

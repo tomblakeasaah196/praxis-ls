@@ -36,7 +36,7 @@
  */
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { PageSettingsButton } from "@/components/page-settings-button";
@@ -1069,7 +1069,7 @@ export function ExpenseRatesPage() {
                 // The import routes are MOD-10 `create` (expense_rate.routes.js).
                 can("create") && {
                   key: "import",
-                  label: tr("Import"),
+                  label: trc("Import", "action"),
                   onSelect: () => setImporting(true),
                 },
               ]}

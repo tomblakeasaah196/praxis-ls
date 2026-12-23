@@ -206,6 +206,7 @@ async function warnOn(client) {
     const { title, body } = wording(it);
     await notificationService.notifyMany(client, [...audiences.get(key), ...it.alsoTell], {
       eventTypeKey, title, body, entityRef: it.entityRef, url: it.url, priority,
+      about: { title: it.name, due: dayIso(it.expiresOn), days: it.daysLeft > 0 ? it.daysLeft : null, variant: it.daysLeft === 0 ? "today" : null },
     });
     sent += 1;
   }

@@ -3,6 +3,10 @@
 /**
  * The two emails a website message causes.
  *
+ * Both wear the letterhead every email wears (services/mail-layout.js). The
+ * inbox copy is in the company's language; the acknowledgement in the language
+ * the visitor read the site in.
+ *
  *   1. THE INBOX COPY, to the tenant's website inbox (Settings › Website ›
  *      Messages; SmartLS: info@smartlsgroup.com). Reply-To is the visitor, so
  *      answering the email answers them. The reference is in the subject, so a
@@ -36,122 +40,145 @@ const links = require("./attachment-link");
 const vault = require("../../vault/document_vault/document_vault.service");
 const emailService = require("../../../services/email.service");
 const emailRepo = require("../../../services/email.repo");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand, contextOrigin } = require("../../../services/mail-brand");
+const { organisationLanguage } = require("../../../shared/notifications/mail/language");
 const origin = require("../../mail/mail/origin");
 const { mapSmtpError, isSmtpError } = require("../../mail/mail/smtp-error.map");
 const { smtpTimeouts } = require("../../../shared/mail/smtp-timeouts");
+const { formalGreeting } = require("../../../shared/text/greeting");
 const { config } = require("../../../config/env");
-const { websiteMessages } = require("@praxis/shared");
+const { websiteMessages, entityRoute: { urlFor } } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
+/** What the message is about, as the contact form offered it. */
 const TYPE_LABEL = {
-  GENERAL_ENQUIRY: "A shipment or a quote",
-  PARTNERSHIP: "Agency or vendor partnership",
-  CAREERS: "A job application",
-  MEDIA: "Press or media",
+  GENERAL_ENQUIRY: ["A shipment or a quote", "Une expédition ou un devis"],
+  PARTNERSHIP: ["Agency or vendor partnership", "Un partenariat"],
+  CAREERS: ["A job application", "Une candidature"],
+  MEDIA: ["Press or media", "La presse"],
 };
 
-const esc = (v) =>
-  String(v === null || v === undefined ? "" : v)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+/** "12.0 MB", "12,0 Mo": a file's weight in the reader's language. */
+const size = (n, lang) => {
+  const big = n >= 1024 * 1024;
+  const figure = big ? (n / (1024 * 1024)).toFixed(1) : String(Math.max(1, Math.round(n / 1024)));
+  return lang === "fr" ? `${figure.replace(".", ",")}\u00a0${big ? "Mo" : "Ko"}` : `${figure} ${big ? "MB" : "KB"}`;
+};
 
-const size = (n) => (n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+/** Where the desk opens it: the list with this enquiry in view, when the screen can. */
+const enquiryPath = (id) => urlFor(`contact_enquiry:${id}`) || "/sales/enquiries";
 
 /** Header-safe: one line, no angle brackets or quotes a display name could break out with. */
 const oneLine = (v, max = 120) => String(v || "").replace(/[\r\n<>"]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
 /* ── composing ──────────────────────────────────────────────────────────── */
 
+const NBSP = "\u00a0";
+const langOf = (language) => (String(language || "").toLowerCase().startsWith("fr") ? "fr" : "en");
+
+/** The words as they leave: the company's letterhead, and the same as plain text. */
+const dressed = ({ subject, ...mail }, brand) => ({
+  subject, html: systemMailHtml({ ...mail, brand }), text: systemMailText(mail),
+});
+
 /**
  * The inbox copy. Pure: everything it needs is passed in, so the tests can read
  * the subject, the headers and both bodies without a mail server.
+ *
+ * It is worked from, not only read: the message is shown whole, the visitor's
+ * address and number can be pressed, a reply answers them, and the button opens
+ * the enquiry where the answer is recorded.
  */
-function composeInbox({ row, attachments, mode, linkFor, siteOrigin, tenantName }) {
-  const who = oneLine(row.name) || oneLine(row.email) || "a visitor";
+function composeInbox({ row, attachments, mode, linkFor, siteOrigin, tenantName, language = "en", workspace = null, brand = null }) {
+  const lang = langOf(language);
+  const fr = lang === "fr";
+  const colon = fr ? `${NBSP}:` : ":";
+  const name = oneLine(row.name);
+  const who = name || oneLine(row.email) || (fr ? "un visiteur" : "a visitor");
   const company = oneLine(row.company_name);
+  const phone = oneLine(row.phone, 60);
   const ref = row.public_ref || row.contact_enquiry_id;
-  const subject = `Website message ${ref} from ${who}${company ? `, ${company}` : ""}`;
   const page = row.origin_page ? `${siteOrigin || ""}${row.origin_page}` : null;
-
-  const facts = [
-    ["Reference", ref],
-    ["From", row.email ? `${row.name ? `${oneLine(row.name)} ` : ""}<${row.email}>` : oneLine(row.name) || "Not given"],
-    ["Company", company || null],
-    ["Phone", oneLine(row.phone, 60) || null],
-    ["Topic", TYPE_LABEL[row.enquiry_type] || null],
-    ["Subject", oneLine(row.subject, 255) || null],
-    ["Written on", page],
-  ].filter(([, v]) => v);
-
   const files = attachments.map((a) => ({
-    name: a.original_name || "attachment",
-    size: size(a.byte_size),
+    title: `${a.original_name || (fr ? "Pièce jointe" : "Attachment")} (${size(a.byte_size, lang)})`,
     href: mode === "link" ? linkFor(a) : null,
   }));
+  const type = TYPE_LABEL[row.enquiry_type];
+  const days = websiteMessages.ATTACHMENT_LINK_DAYS;
 
-  const replyLine = row.email
-    ? `Reply to this email to answer ${who} directly.`
-    : "The visitor left no email address. Use the phone number above if there is one.";
-  const where = "The message is also in Praxis LS under Sales, General Enquiries.";
-  const linkNote = mode === "link"
-    ? `The files are too large to attach, so each link below opens one of them for ${websiteMessages.ATTACHMENT_LINK_DAYS} days.`
-    : null;
-
-  const text = [
-    `New message from the ${tenantName || "company"} website.`,
-    "",
-    ...facts.map(([k, v]) => `${k}: ${v}`),
-    "",
-    "Message:",
-    String(row.message || ""),
-    ...(files.length
-      ? ["", `Attachments (${files.length}):`, ...(linkNote ? [linkNote] : []), ...files.map((f) => `- ${f.name} (${f.size})${f.href ? `: ${f.href}` : ", attached"}`)]
-      : []),
-    "",
-    replyLine,
-    where,
-  ].join("\n");
-
-  const html = [
-    `<p>New message from the ${esc(tenantName || "company")} website.</p>`,
-    `<table cellpadding="4" cellspacing="0" style="border-collapse:collapse">`,
-    ...facts.map(([k, v]) => `<tr><td style="color:#555;vertical-align:top"><strong>${esc(k)}</strong></td><td>${k === "Written on" ? `<a href="${esc(v)}">${esc(v)}</a>` : esc(v)}</td></tr>`),
-    `</table>`,
-    `<p><strong>Message</strong></p>`,
-    `<p style="white-space:pre-wrap">${esc(row.message)}</p>`,
-    ...(files.length
-      ? [
-        `<p><strong>Attachments (${files.length})</strong>${linkNote ? `<br>${esc(linkNote)}` : ""}</p>`,
-        `<ul>${files.map((f) => `<li>${f.href ? `<a href="${esc(f.href)}">${esc(f.name)}</a>` : esc(f.name)} (${esc(f.size)})</li>`).join("")}</ul>`,
-      ]
-      : []),
-    `<p>${esc(replyLine)}<br>${esc(where)}</p>`,
-  ].join("\n");
-
-  return { subject, text, html };
+  return dressed({
+    lang,
+    subject: fr
+      ? `Message du site web ${ref}${colon} ${who}${company ? `, ${company}` : ""}`
+      : `Website message ${ref} from ${who}${company ? `, ${company}` : ""}`,
+    heading: fr ? `${name || "Un visiteur"} vous a écrit depuis le site web` : `${name || "A visitor"} wrote to you from the website`,
+    reference: ref,
+    preheader: oneLine(row.message, 140),
+    lead: [
+      fr
+        ? "Un visiteur a rempli le formulaire de contact de votre site web. Voici son message."
+        : "A visitor filled in the contact form on your website. Here is their message.",
+    ],
+    hero: { kind: "quote", text: String(row.message || "").trim(), by: [name, company].filter(Boolean).join(", ") },
+    facts: [
+      { label: "Email", value: row.email, href: row.email ? `mailto:${row.email}` : undefined },
+      { label: fr ? "Téléphone" : "Phone", value: phone, href: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : undefined },
+      { label: fr ? "Entreprise" : "Company", value: company },
+      { label: fr ? "Sujet" : "Topic", value: type && type[fr ? 1 : 0] },
+      { label: fr ? "Objet" : "Subject", value: oneLine(row.subject, 255) },
+      { label: fr ? "Écrit sur la page" : "Written on", value: page, href: page && /^https?:/.test(page) ? page : undefined },
+    ].filter((f) => f.value),
+    entries: files.length ? {
+      title: `${fr ? "Pièces jointes" : "Attachments"} (${files.length})`,
+      items: files,
+      more: mode === "link"
+        ? (fr
+          ? `Les fichiers sont trop volumineux pour être joints. Chaque lien ci-dessus en ouvre un pendant ${days} jours.`
+          : `The files are too large to attach, so each link above opens one of them for ${days} days.`)
+        : (fr ? "Joints à cet e-mail." : "Attached to this email."),
+    } : null,
+    action: workspace
+      ? { href: `${workspace}${enquiryPath(row.contact_enquiry_id)}`, label: fr ? "Ouvrir la demande" : "Open the Enquiry" }
+      : null,
+    notes: [
+      row.email
+        ? (fr ? `Répondez à cet e-mail pour écrire directement à ${who}.` : `Reply to this email to answer ${who} directly.`)
+        : phone
+          ? (fr ? "Le visiteur n'a pas laissé d'adresse e-mail. Appelez-le au numéro ci-dessus." : "The visitor left no email address. Call them on the number above.")
+          : (fr ? `Le visiteur n'a laissé ni adresse e-mail ni numéro${colon} il n'attend pas de réponse.` : "The visitor left no email address and no phone number, so there is nobody to answer."),
+    ],
+  }, brand || { name: tenantName });
 }
 
-/** The visitor's acknowledgement. Pure, for the same reason. */
-function composeAck({ row, tenantName }) {
+/**
+ * The visitor's acknowledgement. Pure, for the same reason. It never repeats
+ * what they wrote: anybody can type anybody's address into a public form, and a
+ * stranger's words must not leave under the company's letterhead.
+ */
+function composeAck({ row, tenantName, language = "en", brand = null }) {
+  const lang = langOf(language);
+  const fr = lang === "fr";
   const ref = row.public_ref || row.contact_enquiry_id;
-  const name = oneLine(row.name);
-  const company = oneLine(tenantName) || "us";
-  const subject = `We have your message, reference ${ref}`;
-  const lines = [
-    name ? `Hello ${name},` : "Hello,",
-    "",
-    `Thank you for writing to ${company}. Your message has reached our team, and we will reply to this address.`,
-    "",
-    `Your reference is ${ref}. Please quote it if you contact us about this message.`,
-    "",
-    company,
-  ];
-  const text = lines.join("\n");
-  const html = lines.map((l) => (l ? `<p>${esc(l).replace(esc(ref), `<strong>${esc(ref)}</strong>`)}</p>` : "")).join("\n");
-  return { subject, text, html };
+  const company = oneLine(tenantName) || (fr ? "nous" : "us");
+  return dressed({
+    lang,
+    subject: fr ? `Nous avons bien reçu votre message, référence ${ref}` : `We have your message, reference ${ref}`,
+    heading: fr ? "Nous avons bien reçu votre message" : "We have your message",
+    reference: ref,
+    preheader: fr ? "Nous vous répondrons à cette adresse." : "We will reply to this address.",
+    lead: [
+      formalGreeting(lang),
+      fr
+        ? `Nous vous remercions de votre message à ${company}. Nous l'avons bien reçu et vous répondrons à cette adresse.`
+        : `Thank you for writing to ${company}. We have received your message and will reply to this address.`,
+    ],
+    facts: [{ label: fr ? "Votre référence" : "Your reference", value: ref }],
+    notes: [fr
+      ? "Merci de rappeler cette référence si vous nous contactez au sujet de ce message."
+      : "Please quote this reference if you contact us about this message."],
+  }, brand || { name: tenantName });
 }
 
 /** The tenant's display name from its branding, or "" (never throws). */
@@ -237,7 +264,7 @@ async function attachmentsFor(client, { row, attachments, slug }) {
  * Deliver both emails for one message. Throws when either failed, after
  * recording what did go out, so the worker retries only the rest.
  */
-async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin }, tx = null) {
+async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin, language = null }, tx = null) {
   // The request's tenant meta does not always carry a display name; the
   // tenant's own branding does (Settings › Branding).
   if (!tenantName) tenantName = await brandName(client);
@@ -248,6 +275,10 @@ async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin 
   const entityRef = "contact_enquiry:" + enquiryId;
   const failures = [];
   const out = { inbox: null, ack: null };
+  const workspace = await contextOrigin();
+  const look = await mailBrand(client, { origin: workspace });
+  const brand = { ...look, name: tenantName || look.name };
+  const company = await organisationLanguage(client);
 
   if (!row.inbox_notified_at && delivery.inbox) {
     try {
@@ -255,7 +286,7 @@ async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin 
       const att = await attachmentsFor(client, { row, attachments, slug });
       const linkBase = `${siteOrigin || ""}/api/tenant/public/intake/attachments/`;
       const mail = composeInbox({
-        row, attachments, mode: att.mode, siteOrigin, tenantName,
+        row, attachments, mode: att.mode, siteOrigin, tenantName, language: company, workspace, brand,
         linkFor: (a) => linkBase + encodeURIComponent(att.linkFor(a)),
       });
       await sendVia(client, {
@@ -274,7 +305,7 @@ async function deliverEnquiry(client, { enquiryId, slug, tenantName, siteOrigin 
 
   if (!row.visitor_acked_at && row.email) {
     try {
-      const mail = composeAck({ row, tenantName });
+      const mail = composeAck({ row, tenantName, language: language || company, brand });
       await sendVia(client, {
         mailbox, to: row.email, replyTo: delivery.inbox || undefined, ...mail,
         sendPoint: "site.enquiry.ack", entityRef, tenantSlug: slug,
@@ -305,15 +336,24 @@ async function sendTest(client, { tenantName = "" } = {}, tx = null) {
     throw new AppError("NO_WEBSITE_INBOX", "Enter the website inbox and save it before sending a test", 422, { inbox: ["required for a test"] });
   }
   const mailbox = await settings.senderMailbox(client);
-  const subject = "Test message from your website settings";
-  const text = [
-    `This is a test from Settings, Website, Messages${tenantName ? ` for ${tenantName}` : ""}.`,
-    "",
-    "Messages that visitors send from the website will arrive at this address like this one.",
-  ].join("\n");
+  const look = await mailBrand(client);
+  const lang = await organisationLanguage(client);
+  const fr = lang === "fr";
+  const mail = dressed({
+    lang,
+    subject: fr ? "Message de test des réglages de votre site web" : "Test message from your website settings",
+    heading: fr ? "Votre boîte de réception du site web fonctionne" : "Your website inbox works",
+    lead: [fr
+      ? "Ceci est un test. Les messages que les visiteurs envoient depuis le site web arriveront à cette adresse, comme celui-ci."
+      : "This is a test. Messages that visitors send from the website will arrive at this address like this one."],
+    facts: [
+      { label: fr ? "Boîte de réception" : "Inbox", value: delivery.inbox },
+      ...(mailbox ? [{ label: fr ? "Envoyé depuis" : "Sent from", value: mailbox.from_address }] : []),
+    ],
+  }, { ...look, name: tenantName || look.name });
   try {
     await sendVia(client, {
-      mailbox, to: delivery.inbox, subject, text, html: text.split("\n").map((l) => (l ? `<p>${esc(l)}</p>` : "")).join("\n"),
+      mailbox, to: delivery.inbox, ...mail,
       sendPoint: "site.enquiry.notify", entityRef: "setting:website_messages.delivery",
     }, tx);
   } catch (err) {

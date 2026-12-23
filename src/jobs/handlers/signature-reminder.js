@@ -63,11 +63,15 @@ module.exports = async function signatureReminder(job) {
         if (!minted) continue;
 
         const url = `${origin}/sign/${encodeURIComponent(minted.token)}`;
+        // eslint-disable-next-line no-await-in-loop
+        const from = await mail.senderOf(client, row.entity_ref, tenantMeta.name || "");
         const { subject, html, text } = mail.reminderEmail({
           party: row,
           request: { doc_type: row.doc_type, entity_ref: row.entity_ref, expires_at: row.sign_expires_at },
           url,
-          tenantName: tenantMeta.name || "",
+          tenantName: from.company,
+          brand: from.brand,
+          docNumber: from.number,
           language,
           nudge: Number(row.reminder_count || 0) + 1,
         });
@@ -75,7 +79,7 @@ module.exports = async function signatureReminder(job) {
         // eslint-disable-next-line no-await-in-loop
         await mail.send(client, {
           to: row.email, subject, html, text,
-          entityRef: row.entity_ref, sendPoint: "signature.reminder",
+          entityRef: row.entity_ref, sendPoint: "signature.reminder", entityId: from.entityId,
         });
         // eslint-disable-next-line no-await-in-loop
         const recorded = await service.recordReminder(client, {

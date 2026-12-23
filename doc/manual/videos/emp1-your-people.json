@@ -1,0 +1,721 @@
+{
+  "schema": 1,
+  "slug": "emp1-your-people",
+  "title": {
+    "fr": "Empower, partie 1 : vos employés",
+    "en": "Empower, Part 1: Your People"
+  },
+  "series": "Empower",
+  "part": 1,
+  "parts": 4,
+  "voice": "fr",
+  "duration": 420.63,
+  "file": "Praxis-LS-13-Vos-Employes-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-13-Vos-Employes-FR-EN.en.vtt",
+    "fr": "Praxis-LS-13-Vos-Employes-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-13-Vos-Employes-FR-EN.jpg",
+  "routes": [
+    "/hr/employees",
+    "/hr",
+    "/hr/organisation",
+    "/hr/employees/import"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 31.27
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "La liste du personnel",
+        "en": "The staff list"
+      },
+      "start": 31.27,
+      "end": 70.9
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Une fiche, onglet par onglet",
+        "en": "A record, tab by tab"
+      },
+      "start": 70.9,
+      "end": 108.01
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "Ajouter une employée",
+        "en": "Adding an employee"
+      },
+      "start": 108.01,
+      "end": 158.42
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Les papiers",
+        "en": "Staff papers"
+      },
+      "start": 158.42,
+      "end": 209.18
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Quand quelqu'un s'en va",
+        "en": "When someone leaves"
+      },
+      "start": 209.18,
+      "end": 241.96
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Préparer un contrat",
+        "en": "Preparing a contract"
+      },
+      "start": 241.96,
+      "end": 294.43
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Signer un contrat",
+        "en": "Signing a contract"
+      },
+      "start": 294.43,
+      "end": 320.56
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On a phone"
+      },
+      "start": 320.56,
+      "end": 334.9
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "L'organigramme",
+        "en": "The organisation chart"
+      },
+      "start": 334.9,
+      "end": 370.55
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Importer tout le personnel",
+        "en": "Importing your whole staff"
+      },
+      "start": 370.55,
+      "end": 405.31
+    },
+    {
+      "n": 12,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 405.31,
+      "end": 420.63
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 5.38,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la première vidéo sur les ressources humaines, dans «Empower» : vos employés.",
+      "en": "Welcome to the first video about human resources, in Empower: your people."
+    },
+    {
+      "start": 6.08,
+      "end": 10.6,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous verrons les fiches du personnel, leurs papiers, leurs contrats, et l'organigramme.",
+      "en": "We will see staff records, their papers, their contracts, and the organisation chart."
+    },
+    {
+      "start": 11.3,
+      "end": 16.47,
+      "chapter": 1,
+      "route": null,
+      "fr": "Ce que chacun fait pour soi, dans «My HR», est dans la vidéo sur «My Workspace».",
+      "en": "What people do for themselves, in My HR, is in the video about My Workspace."
+    },
+    {
+      "start": 17.17,
+      "end": 21.24,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 21.94,
+      "end": 28.02,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous rencontrerez Clarisse Moukouri, des ressources humaines, et Patrick Etoundi, le directeur général.",
+      "en": "You will meet Clarisse Moukouri, from Human Resources, and Patrick Etoundi, the managing director."
+    },
+    {
+      "start": 28.72,
+      "end": 30.82,
+      "chapter": 1,
+      "route": null,
+      "fr": "Les personnes et les données sont fictives.",
+      "en": "The people and data are fictional."
+    },
+    {
+      "start": 31.62,
+      "end": 37.85,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "«Employees» se trouve dans «Empower». Clarisse y trouve une fiche pour chaque personne de l'entreprise.",
+      "en": "Employees is under Empower. Clarisse finds one record there for each person in the company."
+    },
+    {
+      "start": 38.56,
+      "end": 42.57,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "«Staff» montre les personnes, et «Contracts», leurs contrats.",
+      "en": "Staff shows the people, and Contracts, their contracts."
+    },
+    {
+      "start": 43.28,
+      "end": 46.41,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "La recherche trouve quelqu'un par son nom ou son matricule.",
+      "en": "The search finds someone by name or staff number."
+    },
+    {
+      "start": 47.11,
+      "end": 53.1,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "Les filtres n'apparaissent que s'ils servent : ici, une personne pas encore arrivée, et des papiers à vérifier.",
+      "en": "The filters appear only when they are useful: here, someone not started yet, and papers to check."
+    },
+    {
+      "start": 53.81,
+      "end": 58.25,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "«Active» : au travail, et payé. «Pending» : embauché, mais pas encore arrivé.",
+      "en": "Active: at work, and paid. Pending: hired, but not here yet."
+    },
+    {
+      "start": 58.95,
+      "end": 63.57,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "Un point à côté d'un nom veut dire que cette personne n'a pas encore d'accès à Praxis.",
+      "en": "A dot beside a name means this person has no login yet."
+    },
+    {
+      "start": 64.27,
+      "end": 70.44,
+      "chapter": 2,
+      "route": "/hr/employees",
+      "fr": "La direction et la finance voient ces fiches, sans les modifier et sans les salaires. Les autres ne voient que la leur.",
+      "en": "Management and Finance see these records, without changing them and without pay. Everyone else sees only their own."
+    },
+    {
+      "start": 71.25,
+      "end": 77.24,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "Estelle Manga, déclarante en douane, commence le quatre janvier. Clarisse la cherche, et ouvre sa fiche.",
+      "en": "Estelle Manga, a customs declarant, starts on the fourth of January. Clarisse finds her, and opens her record."
+    },
+    {
+      "start": 77.95,
+      "end": 83.14,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "Elle est «Pending». Ce jour-là, elle passera toute seule à «Active», et sa paie commencera.",
+      "en": "She is Pending. On that day she becomes Active by herself, and her pay begins."
+    },
+    {
+      "start": 83.84,
+      "end": 87.86,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "«Ready for a contract» : sa fiche contient tout ce qu'un contrat doit dire.",
+      "en": "Ready for a contract: her record holds everything a contract must say."
+    },
+    {
+      "start": 88.57,
+      "end": 94.25,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "Chaque onglet garde une partie de son histoire : ses papiers, ses contrats, ses congés, ses évaluations.",
+      "en": "Each tab holds part of her history: her papers, her contracts, her leave, her appraisals."
+    },
+    {
+      "start": 94.96,
+      "end": 98.95,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "«Pay» donne son salaire de base, ses primes, et le total de chaque mois.",
+      "en": "Pay gives her base salary, her allowances, and each month's total."
+    },
+    {
+      "start": 99.65,
+      "end": 103.21,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "«Add an Allowance» ajoute une prime, comptée dès la prochaine paie.",
+      "en": "Add an Allowance adds one, counted from the next payroll."
+    },
+    {
+      "start": 103.91,
+      "end": 107.56,
+      "chapter": 3,
+      "route": "/hr/employees",
+      "fr": "Attention : la paie suit cet onglet, pas ce qui est écrit dans le contrat.",
+      "en": "Take care: payroll follows this tab, not what the contract says."
+    },
+    {
+      "start": 108.37,
+      "end": 112.85,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "Solange Ebanda rejoint le magasin. Clarisse appuie sur «New Employee».",
+      "en": "Solange Ebanda is joining the warehouse. Clarisse presses “New Employee”."
+    },
+    {
+      "start": 113.55,
+      "end": 118.35,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "Seul le nom complet est obligatoire. Elle le tape, puis appuie sur «Continue».",
+      "en": "Only the full name is required. She types it, then presses “Continue”."
+    },
+    {
+      "start": 119.05,
+      "end": 123.24,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "«The Engagement» : la société qui l'emploie, son service, et son poste.",
+      "en": "The Engagement: the company that employs her, her department, and her post."
+    },
+    {
+      "start": 123.94,
+      "end": 129.57,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "«Reports To» désigne son responsable : c'est lui qui répond en premier à ses demandes de congé.",
+      "en": "Reports To names her manager: the first to answer her leave requests."
+    },
+    {
+      "start": 130.28,
+      "end": 135.35,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "Elle commence le onze janvier. Sans cette date, elle resterait «Pending», sans paie ni congés.",
+      "en": "She starts on the eleventh of January. Without that date she would stay Pending, with no pay and no leave."
+    },
+    {
+      "start": 136.05,
+      "end": 140.59,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "«Working Hours» : ses jours et ses heures. Un retard se compte à partir de là.",
+      "en": "Working Hours: her days and her hours. Lateness is counted from there."
+    },
+    {
+      "start": 141.3,
+      "end": 144.02,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "Plus bas, son salaire de base, et comment elle est payée.",
+      "en": "Further down, her base salary, and how she is paid."
+    },
+    {
+      "start": 144.82,
+      "end": 150.39,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "«Papers & Access» prend les scans que vous avez. Un papier manquant n'empêche jamais d'enregistrer.",
+      "en": "Papers & Access takes the scans you have. A missing paper never stops you saving."
+    },
+    {
+      "start": 151.1,
+      "end": 157.97,
+      "chapter": 4,
+      "route": "/hr/employees",
+      "fr": "Elle appuie sur «Save Employee». Praxis donne à Solange son matricule, et liste ce qui manque pour son contrat.",
+      "en": "She presses “Save Employee”. Praxis gives Solange her staff number, and lists what her contract still needs."
+    },
+    {
+      "start": 158.78,
+      "end": 165,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "Rodrigue Talla, chauffeur, a envoyé sa carte d'identité. Le filtre «Papers to Check» mène à lui.",
+      "en": "Rodrigue Talla, a driver, has sent his identity card. The Papers to Check filter leads to him."
+    },
+    {
+      "start": 165.7,
+      "end": 170.8,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "Dans «Documents», chaque papier dit où il en est : à vérifier, demandé, bientôt expiré.",
+      "en": "In Documents, each paper says where it stands: to check, requested, expiring soon."
+    },
+    {
+      "start": 171.5,
+      "end": 176.6,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "«Open» montre la carte. Si elle n'est pas bonne, «Reject» la renvoie, avec la raison.",
+      "en": "Open shows the card. If it is not right, Reject sends it back, with the reason."
+    },
+    {
+      "start": 177.32,
+      "end": 182.48,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "Elle est bonne : Clarisse appuie sur «Accept», et tape son numéro et sa date d'expiration.",
+      "en": "It is right: Clarisse presses Accept, and types its number and its expiry date."
+    },
+    {
+      "start": 185.48,
+      "end": 188.75,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "La carte est maintenant «On File» : au dossier, et en règle.",
+      "en": "The card is now On File: recorded, and in order."
+    },
+    {
+      "start": 189.45,
+      "end": 194.41,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "«Request Documents» en demande d'autres : elle coche chaque papier, et donne une date limite.",
+      "en": "Request Documents asks for more: she ticks each paper, and gives a deadline."
+    },
+    {
+      "start": 195.11,
+      "end": 200.29,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "Il reçoit un lien par e-mail, sans compte à créer. La demande est aussi dans «My HR».",
+      "en": "He gets a link by email, with no account to create. The request is in My HR too."
+    },
+    {
+      "start": 202.23,
+      "end": 208.72,
+      "chapter": 5,
+      "route": "/hr/employees",
+      "fr": "La roue dentée, «Required Documents», dit quels papiers sont exigés : de tous, des chauffeurs, ou des étrangers.",
+      "en": "The gear, Required Documents, says which papers are required: of everyone, of drivers, or of foreign staff."
+    },
+    {
+      "start": 209.53,
+      "end": 216.31,
+      "chapter": 6,
+      "route": "/hr/employees",
+      "fr": "Sur une fiche, «Suspend» arrête la paie, les congés et la présence, dès aujourd'hui. «Reactivate» les reprend.",
+      "en": "On a record, Suspend stops pay, leave and attendance, from today. Reactivate starts them again."
+    },
+    {
+      "start": 217.02,
+      "end": 222.39,
+      "chapter": 6,
+      "route": "/hr/employees",
+      "fr": "Pour un départ, c'est «End Employment». Clarisse regarde ce qu'il ferait pour Brice Mbarga.",
+      "en": "For a departure, it is End Employment. Clarisse looks at what it would do for Brice Mbarga."
+    },
+    {
+      "start": 223.1,
+      "end": 228.09,
+      "chapter": 6,
+      "route": "/hr/employees",
+      "fr": "On donne le dernier jour de travail, et la raison. La note reste aux ressources humaines.",
+      "en": "You give the last working day, and the reason. The note stays with Human Resources."
+    },
+    {
+      "start": 228.8,
+      "end": 234.85,
+      "chapter": 6,
+      "route": "/hr/employees",
+      "fr": "Ses contrats se terminent le même jour. Et comme il dirige un service, la fenêtre demande qui le remplace.",
+      "en": "His contracts end on the same day. And because he heads a department, the window asks who takes over."
+    },
+    {
+      "start": 235.55,
+      "end": 241.51,
+      "chapter": 6,
+      "route": "/hr/employees",
+      "fr": "Clarisse annule. Après un vrai départ, la fiche et son histoire restent, et «Bring Back» ramène la personne.",
+      "en": "Clarisse cancels. After a real departure, the record and its history stay, and Bring Back returns the person."
+    },
+    {
+      "start": 242.32,
+      "end": 247.61,
+      "chapter": 7,
+      "route": "/hr/employees",
+      "fr": "«Contracts» réunit tous les contrats. En haut, ceux à regarder dans les soixante prochains jours.",
+      "en": "Contracts holds every contract. At the top, the ones to look at in the next sixty days."
+    },
+    {
+      "start": 248.32,
+      "end": 255.01,
+      "chapter": 7,
+      "route": "/hr/employees",
+      "fr": "Celui de Yannick Essomba est «Past Its End» : terminé, sans suite. Celui de Mireille Atangana le sera bientôt.",
+      "en": "Yannick Essomba's is Past Its End: over, with nothing after it. Mireille Atangana's soon will be."
+    },
+    {
+      "start": 255.72,
+      "end": 259.48,
+      "chapter": 7,
+      "route": "/hr/employees",
+      "fr": "Sur sa ligne, «Renew» prépare la suite, aux mêmes conditions.",
+      "en": "On her row, Renew prepares the next one, on the same terms."
+    },
+    {
+      "start": 260.19,
+      "end": 265.36,
+      "chapter": 7,
+      "route": "/hr/employees",
+      "fr": "Pour un nouveau contrat, «New Contract» : la personne, le type, la langue, et la date de début.",
+      "en": "For a new contract, New Contract: the person, the kind, the language, and the start date."
+    },
+    {
+      "start": 266.06,
+      "end": 272.02,
+      "chapter": 7,
+      "route": "/hr/employees",
+      "fr": "«Create Draft» ouvre un contrat déjà écrit, à partir de la fiche et des textes de votre entreprise.",
+      "en": "Create Draft opens a contract already written, from the record and your company's own wording."
+    },
+    {
+      "start": 272.82,
+      "end": 276.24,
+      "chapter": 7,
+      "route": "/hr",
+      "fr": "Voici celui de Rodrigue. En haut, ce qu'il reste à compléter.",
+      "en": "Here is Rodrigue's. At the top, what is left to complete."
+    },
+    {
+      "start": 276.96,
+      "end": 282.88,
+      "chapter": 7,
+      "route": "/hr",
+      "fr": "Clarisse appuie sur la ligne «Main Duties», et décrit son travail. Le document se complète à droite.",
+      "en": "Clarisse presses the Main Duties line, and describes his work. The document fills in on the right."
+    },
+    {
+      "start": 283.58,
+      "end": 288.53,
+      "chapter": 7,
+      "route": "/hr",
+      "fr": "«Clauses» montre les articles. Un article «Statutory» suit le Code du travail.",
+      "en": "Clauses shows the articles. One marked Statutory follows the Labour Code."
+    },
+    {
+      "start": 289.23,
+      "end": 293.98,
+      "chapter": 7,
+      "route": "/hr",
+      "fr": "Quand plus rien ne manque, «Issue Contract» fige le texte, et lui donne son numéro.",
+      "en": "When nothing is missing, Issue Contract fixes the words, and gives it its number."
+    },
+    {
+      "start": 294.78,
+      "end": 300.36,
+      "chapter": 8,
+      "route": "/hr",
+      "fr": "Le contrat d'Estelle est «Issued» : il attend les signatures. Patrick Etoundi ouvre «Signing».",
+      "en": "Estelle's contract is Issued: it waits for the signatures. Patrick Etoundi opens Signing."
+    },
+    {
+      "start": 301.07,
+      "end": 307.03,
+      "chapter": 8,
+      "route": "/hr",
+      "fr": "L'entreprise signe en premier, avec «Sign for the Company». Praxis lui demande de prouver que c'est bien lui.",
+      "en": "The company signs first, with Sign for the Company. Praxis asks him to prove it is him."
+    },
+    {
+      "start": 307.74,
+      "end": 314.22,
+      "chapter": 8,
+      "route": "/hr",
+      "fr": "Ensuite, Estelle signe dans «My HR», ou depuis un lien reçu par e-mail, avec «Send for Signature».",
+      "en": "Then Estelle signs in My HR, or from a link she gets by email, with Send for Signature."
+    },
+    {
+      "start": 314.93,
+      "end": 320.11,
+      "chapter": 8,
+      "route": "/hr",
+      "fr": "Sur papier aussi : «Print», puis «Upload Signed Copy» et «Mark Signed».",
+      "en": "On paper too: Print, then Upload Signed Copy and Mark Signed."
+    },
+    {
+      "start": 320.91,
+      "end": 325.06,
+      "chapter": 9,
+      "route": "/hr/employees",
+      "fr": "Sur son téléphone, Clarisse retrouve la même liste. Elle touche Rodrigue.",
+      "en": "On her phone, Clarisse finds the same list. She taps Rodrigue."
+    },
+    {
+      "start": 325.77,
+      "end": 328.68,
+      "chapter": 9,
+      "route": "/hr/employees",
+      "fr": "Sa fiche s'ouvre en plein écran, avec les mêmes boutons.",
+      "en": "His record opens on the full screen, with the same buttons."
+    },
+    {
+      "start": 329.38,
+      "end": 334.45,
+      "chapter": 9,
+      "route": "/hr/employees",
+      "fr": "Les onglets défilent sous le doigt. Elle touche «Documents», et vérifie sa carte d'où qu'elle soit.",
+      "en": "The tabs slide under a finger. She taps Documents, and checks his card from anywhere."
+    },
+    {
+      "start": 335.26,
+      "end": 340.43,
+      "chapter": 10,
+      "route": "/hr/organisation",
+      "fr": "«Organisation» dessine l'entreprise : ses services, qui les dirige, et qui y travaille.",
+      "en": "Organisation draws the company: its departments, who heads them, and who works there."
+    },
+    {
+      "start": 341.14,
+      "end": 344.29,
+      "chapter": 10,
+      "route": "/hr/organisation",
+      "fr": "«Reporting Lines» montre plutôt qui dépend de qui.",
+      "en": "Reporting Lines shows who reports to whom instead."
+    },
+    {
+      "start": 345,
+      "end": 350.91,
+      "chapter": 10,
+      "route": "/hr/organisation",
+      "fr": "Dans «Departments», Patrick appuie sur Lydie Abena : son poste, son responsable, ses coordonnées.",
+      "en": "In Departments, Patrick presses Lydie Abena: her post, her manager, her contact details."
+    },
+    {
+      "start": 351.62,
+      "end": 359.12,
+      "chapter": 10,
+      "route": "/hr/organisation",
+      "fr": "Avec «Manage», il peut changer son responsable ou son service. La faire glisser sur l'organigramme fait la même chose.",
+      "en": "With Manage, he can change her manager or her department. Dragging her on the chart does the same."
+    },
+    {
+      "start": 359.83,
+      "end": 363.21,
+      "chapter": 10,
+      "route": "/hr/organisation",
+      "fr": "Sa prochaine demande de congé ira au nouveau responsable.",
+      "en": "Her next leave request will go to the new manager."
+    },
+    {
+      "start": 363.91,
+      "end": 370.11,
+      "chapter": 10,
+      "route": "/hr/organisation",
+      "fr": "«Add Department» ajoute un service, et «Download PDF» met tout l'organigramme sur une page.",
+      "en": "Add Department adds a department, and Download PDF puts the whole chart on one page."
+    },
+    {
+      "start": 370.92,
+      "end": 377.4,
+      "chapter": 11,
+      "route": "/hr/employees/import",
+      "fr": "Vous démarrez avec Praxis ? «Import», sur la page «Employees», charge tout le personnel depuis Excel.",
+      "en": "Starting with Praxis? Import, on the Employees page, loads your whole staff from Excel."
+    },
+    {
+      "start": 378.1,
+      "end": 384.53,
+      "chapter": 11,
+      "route": "/hr/employees/import",
+      "fr": "«Download Template» donne le modèle, avec les listes de vos sociétés et de vos services. Une personne par ligne.",
+      "en": "Download Template gives the template, with the lists of your companies and departments. One person per row."
+    },
+    {
+      "start": 385.24,
+      "end": 391.15,
+      "chapter": 11,
+      "route": "/hr/employees/import",
+      "fr": "Clarisse choisit son fichier rempli. Rien n'est encore enregistré : Praxis dit ce que fera chaque ligne.",
+      "en": "Clarisse chooses her filled file. Nothing is saved yet: Praxis says what each row will do."
+    },
+    {
+      "start": 391.86,
+      "end": 397.85,
+      "chapter": 11,
+      "route": "/hr/employees/import",
+      "fr": "Deux personnes sont nouvelles, une fiche change de téléphone, et une date de naissance impossible est refusée.",
+      "en": "Two people are new, one record changes its telephone number, and one impossible date of birth is refused."
+    },
+    {
+      "start": 398.55,
+      "end": 404.86,
+      "chapter": 11,
+      "route": "/hr/employees/import",
+      "fr": "Elle appuie sur «Load 3 Employees», puis confirme. «Rows to look at» rappelle la ligne à corriger.",
+      "en": "She presses “Load 3 Employees”, then confirms. Rows to look at recalls the row to correct."
+    },
+    {
+      "start": 405.66,
+      "end": 408.8,
+      "chapter": 12,
+      "route": null,
+      "fr": "Voilà pour vos employés, leurs contrats et l'organigramme.",
+      "en": "That wraps up your people, their contracts and the organisation chart."
+    },
+    {
+      "start": 409.5,
+      "end": 413.92,
+      "chapter": 12,
+      "route": null,
+      "fr": "Une fiche complète dès l'embauche, et le contrat, la paie et les congés en découlent.",
+      "en": "A complete record from the day of hiring, and the contract, the pay and the leave follow from it."
+    },
+    {
+      "start": 414.62,
+      "end": 418.02,
+      "chapter": 12,
+      "route": null,
+      "fr": "La prochaine vidéo présente le recrutement et la formation.",
+      "en": "The next video covers hiring and training."
+    },
+    {
+      "start": 418.72,
+      "end": 420.18,
+      "chapter": 12,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

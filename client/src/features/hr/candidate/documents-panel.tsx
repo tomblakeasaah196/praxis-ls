@@ -11,6 +11,8 @@
  *
  * Requesting mints the link and fills the Document Request template in one
  * call (the link exists only in that response), and the composer opens on it.
+ * A reader with no right to send mail is shown the link itself, once, to pass on:
+ * nobody can read it again, so telling them to ask a colleague was a dead end.
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
@@ -94,13 +96,17 @@ function AddDocument({ candidateId, onAdded }: { candidateId: string; onAdded: (
 
 export function RequestDialog({
   candidate,
+  canMail,
   onClose,
   onCreated,
 }: {
   candidate: api.Candidate;
+  /** Whether the reader can send the email that carries the link. */
+  canMail: boolean;
   onClose: () => void;
-  onCreated: (email: api.FilledEmail) => void;
+  onCreated: (email: api.FilledEmail, uploadUrl: string) => void;
 }) {
+  const needsEmail = canMail && !candidate.email;
   const [items, setItems] = React.useState<string[]>([]);
   const [other, setOther] = React.useState("");
   const [due, setDue] = React.useState("");
@@ -128,7 +134,7 @@ export function RequestDialog({
         setError(tr("The request was saved, but this workspace has no careers address, so there is no link to send. Set the website address under Settings, then request again."));
         return;
       }
-      onCreated(out.email);
+      onCreated(out.email, out.request.upload_url);
     } catch (e) {
       setError(errMsg(e));
     } finally {
@@ -148,14 +154,14 @@ export function RequestDialog({
           <Button variant="outline" onClick={onClose}>
             {tr("Cancel")}
           </Button>
-          <Button loading={busy} disabled={!all.length || busy || !candidate.email} onClick={() => void go()}>
-            {tr("Continue to Email")}
+          <Button loading={busy} disabled={!all.length || busy || needsEmail} onClick={() => void go()}>
+            {canMail ? tr("Continue to Email") : tr("Create Link")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        {!candidate.email && (
+        {needsEmail && (
           <Callout tone="warn" title={tr("No email address on file")}>
             {tr("The link is sent by email, so the candidate needs an address first.")}
           </Callout>
@@ -178,9 +184,9 @@ export function RequestDialog({
           <Field label={tr("Due By")}>
             <DateField value={due} onChange={setDue} min={new Date().toISOString().slice(0, 10)} />
           </Field>
-          <Field label={tr("Email Language")}>
+          <Field label={canMail ? tr("Email Language") : tr("Language")}>
             <Segmented
-              label={tr("Email Language")}
+              label={canMail ? tr("Email Language") : tr("Language")}
               value={language}
               onChange={setLanguage}
               options={[
@@ -194,6 +200,36 @@ export function RequestDialog({
           <Textarea id="req-message" rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tr("Scans or clear phone photos are fine.")} />
         </Field>
         {error && <ErrorState message={error} />}
+      </div>
+    </Dialog>
+  );
+}
+
+/** The private link, once, for somebody who cannot email it from here. */
+export function UploadLinkDialog({ url, onClose }: { url: string; onClose: () => void }) {
+  const [copied, setCopied] = React.useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      /* @silent:storage the clipboard is refused in some browsers; the link stays selectable in the field */
+    }
+  }
+  return (
+    <Dialog open onClose={onClose} title={tr("Link Ready")} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
+      <div className="space-y-3">
+        <Callout tone="info">
+          {tr("It is shown only this once. Send it to the candidate yourself, or give it to a colleague who can send email.")}
+        </Callout>
+        <Field label={tr("Link to Send by Chat")}>
+          <div className="flex gap-2">
+            <Input aria-label={tr("Link to Send by Chat")} readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+            <Button variant="outline" onClick={() => void copy()}>
+              {copied ? tr("Copied") : tr("Copy")}
+            </Button>
+          </div>
+        </Field>
       </div>
     </Dialog>
   );

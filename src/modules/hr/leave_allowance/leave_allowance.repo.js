@@ -10,6 +10,7 @@
 "use strict";
 const { makeRepo } = require("../../../shared/crud/resource");
 const { page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { FACTS } = require("./leave.calendar");
 
 const base = makeRepo({ table: "leave_request", pk: "leave_request_id", activeColumn: null, searchColumn: null, orderBy: "created_at DESC",
   // API F-29: explicit allow-list; anything else is refused, not interpolated.
@@ -88,7 +89,8 @@ module.exports = {
       params.push(`%${text}%`);
       const n = params.length;
       wh.push(`(lt.name ILIKE $${n} OR lr.status ILIKE $${n} OR lr.kind ILIKE $${n}
-                OR coalesce(lr.reason, '') ILIKE $${n} OR coalesce(lr.cancel_note, '') ILIKE $${n})`);
+                OR coalesce(lr.reason, '') ILIKE $${n} OR coalesce(lr.cancel_note, '') ILIKE $${n}
+                OR coalesce(lr.decision_note, '') ILIKE $${n})`);
     }
     const { rows } = await client.query(
       `SELECT lr.*, lt.code AS leave_type_code, lt.name AS leave_type_name,
@@ -101,6 +103,55 @@ module.exports = {
       params,
     );
     return splitTotal(rows);
+  },
+
+  /**
+   * Hold one request until the caller's transaction ends (TIM-36): two
+   * decisions on it wait for each other instead of both reading it as waiting.
+   * Read the row after this, never before.
+   */
+  async lockRequest(client, id) {
+    await client.query("SELECT 1 FROM leave_request WHERE leave_request_id = $1 FOR UPDATE", [id]);
+  },
+
+  /** One request with every name the reader needs: who it is for, the type, who
+   *  decided it and who cancelled it, and the document it carries. */
+  async findDetail(client, id) {
+    const { identityPrefix } = require("../../../shared/db/identity-schema");
+    const idp = await identityPrefix(client);
+    const { rows } = await client.query(
+      `SELECT lr.*, e.full_name AS employee_name, e.job_title AS employee_job_title,
+              lt.code AS leave_type_code, lt.name AS leave_type_name, lt.is_paid AS leave_type_is_paid,
+              du.full_name AS decided_by_name, cu.full_name AS cancelled_by_name
+         FROM leave_request lr
+         LEFT JOIN employee e ON e.employee_id = lr.employee_id
+         LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
+         LEFT JOIN ${idp}app_user du ON du.user_id = lr.decided_by
+         LEFT JOIN ${idp}app_user cu ON cu.user_id = lr.cancelled_by
+        WHERE lr.leave_request_id = $1`,
+      [id],
+    );
+    return rows[0] || null;
+  },
+
+  /** The leave request one approval task is about, or null. */
+  async leaveIdForTask(client, taskId) {
+    const { rows } = await client.query(
+      "SELECT entity_ref FROM approval_task WHERE approval_task_id = $1 AND entity_ref LIKE 'leave\\_allowance:%'",
+      [taskId],
+    );
+    return rows[0] ? String(rows[0].entity_ref).split(":")[1] : null;
+  },
+
+  /** What the step that refused a request said, or "". */
+  async refusalNote(client, entityRef) {
+    const { rows } = await client.query(
+      `SELECT note FROM approval_task
+        WHERE entity_ref = $1 AND status = 'REJECTED' AND note IS NOT NULL
+        ORDER BY acted_at DESC NULLS LAST LIMIT 1`,
+      [entityRef],
+    );
+    return rows[0] ? String(rows[0].note).trim() : "";
   },
 
   /* ── Leave types ────────────────────────────────────────────────────────── */
@@ -253,10 +304,11 @@ module.exports = {
     return rows;
   },
 
-  /** What the leave rules need to know about one person. */
+  /** What the leave rules need to know about one person, their working week
+   *  included: leave is priced with it (leave.calendar). */
   async employeeFacts(client, employeeId) {
     const { rows } = await client.query(
-      "SELECT employee_id, full_name, hired_on, gender, is_active FROM employee WHERE employee_id = $1",
+      `SELECT ${FACTS} FROM employee WHERE employee_id = $1`,
       [employeeId],
     );
     return rows[0] || null;

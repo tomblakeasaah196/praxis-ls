@@ -122,34 +122,12 @@ async function update(client, id, fields) {
 }
 
 /**
- * The tenant's default corporate entity, for numbering.
- *
- * Returns the single active entity, or null when there are none or more than
- * one. Null is deliberate and is NOT "pick the oldest": a tenant trading
- * through two entities has no default, and guessing would file an enquiry — and
- * its reference number — under the wrong company. The service turns null into a
- * 422 naming the field, so the operator chooses.
+ * The tenant's default corporate entity, for numbering: its main company
+ * (corporate_entity.repo `mainEntityId`, one rule for the whole deal). Null when
+ * there is none or a real choice; the service turns null into a 422 naming the
+ * field, so the operator chooses.
  */
-async function defaultEntityId(client) {
-  const { rows } = await client.query(
-    "SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2",
-  );
-  if (rows.length === 1) return rows[0].entity_id;
-  if (!rows.length) return null;
-  // E2E-30: a group of companies has a MAIN one, the active company no other
-  // active company sits above. Capture Lead refused to save until a Corporate
-  // Entity hidden under More Details was picked; the main company is the
-  // answer the desk gives anyway. Two main companies are still two, and still
-  // a question for the person.
-  const { rows: main } = await client.query(
-    `SELECT e.entity_id FROM corporate_entity e
-      WHERE e.is_active IS NOT false
-        AND NOT EXISTS (SELECT 1 FROM corporate_entity p
-                         WHERE p.entity_id = e.parent_entity_id AND p.is_active IS NOT false)
-      LIMIT 2`,
-  );
-  return main.length === 1 ? main[0].entity_id : null;
-}
+const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 /* ─── filtering ───────────────────────────────────────────────────────────── */
 
@@ -216,6 +194,21 @@ const LIST_FROM = `quote_request q
 const LIST_COLUMNS = `q.*, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
   st.transport_mode AS service_mode, st.territory AS service_territory, cm.name AS client_name,
   ld.company_name AS lead_company_name`;
+
+/**
+ * One request as a screen reads it: its own columns and the names of its
+ * service, its client and its COMPANY (E2E-45). The request panel on Leads used
+ * the company open beside it, so after a reload it named the wrong one in Mark
+ * Won; now the request says whose it is.
+ */
+async function view(client, id) {
+  const { rows } = await client.query(
+    `SELECT ${LIST_COLUMNS}, ld.client_id AS lead_client_id, ld.merged_into_lead_id AS lead_merged_into
+       FROM ${LIST_FROM} WHERE q.quote_request_id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
 
 /**
  * List + total + the KPI GROUP BY.
@@ -603,7 +596,7 @@ async function mailFiles(client, { quoteRequestId, leadId, userId, attachmentId 
 
 module.exports = {
   mailFiles,
-  insert, get, update, list, listForExport, defaultEntityId,
+  insert, get, view, update, list, listForExport, defaultEntityId,
   addAttachment, listAttachments, getAttachment, removeAttachment, demotePrimary,
   attachmentByVault, hasPrimary, refileVault,
   serviceTypeById, quoteServices, clientForLink, clientCandidates,

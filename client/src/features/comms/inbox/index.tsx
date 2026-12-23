@@ -708,6 +708,11 @@ export function InboxPage() {
               // be read from but never, in practice, sent from.
               connectionId={connectionId}
               onClose={() => { setComposeOpen(false); setResuming(null); }}
+              onDiscarded={() => {
+                setResuming(null);
+                setSel((cur) => ({ ...cur }));
+                reload();
+              }}
               onSent={() => {
                 setResuming(null);
                 // The Drafts list has one fewer row after a send, and the Outbox

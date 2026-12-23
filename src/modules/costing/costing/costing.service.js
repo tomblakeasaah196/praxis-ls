@@ -29,6 +29,7 @@ const { assertNoPendingChain } = require("../../../services/workflow/pending-gua
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
+const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
 
 const LOCKED = new Set(["APPROVED_LOCKED", "REJECTED"]);
@@ -524,8 +525,7 @@ async function entityForCosting(client, costing) {
   }
   const source = costing.quote_request_id ? await repo.requestForCosting(client, costing.quote_request_id) : null;
   if (source && source.entity_id) return source.entity_id;
-  const { rows } = await client.query("SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2");
-  return rows.length === 1 ? rows[0].entity_id : null;
+  return require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 }
 
 /**
@@ -901,6 +901,10 @@ async function get(client, id, { lang = "en" } = {}) {
     costing_request: costing.quote_request_id
       ? await repo.costingRequestFor(client, costing.costing_id)
       : null,
+    // The VAT a line added by hand starts with (E2E-10), while lines can be added.
+    sales_vat: costing.status === "DRAFT"
+      ? await companySalesVat(client, { entityId: (costing.file || costing.request || {}).entity_id || null })
+      : null,
   });
   // E2E-02: who it is waiting on. The sheet says "Waiting for CEO approval"
   // and links to Approvals rather than drawing an Approve button the chain
@@ -1219,8 +1223,12 @@ async function nudge(client, { id, actor = {} }) {
       // decides what to open by what it costs, and a reminder that makes them
       // open the sheet to find out has spent its one chance at their attention.
       body: costing.total_ttc
-        ? `${Number(costing.total_ttc).toLocaleString("fr-FR")} ${costing.currency || "XAF"} — a cash request for this file cannot be funded until it is approved.`
+        ? `${Number(costing.total_ttc).toLocaleString("fr-FR")} ${costing.currency || "XAF"}. A cash request for this file cannot be funded until it is approved.`
         : "A cash request for this file cannot be funded until it is approved.",
+      about: { actorUserId: actor.user_id || null, variant: stage },
+      // A decision somebody is chasing by hand: it is an approval, whoever's list
+      // it sits on (categories.js).
+      category: "approvals",
       entityRef: ref,
       priority: "HIGH",
       // `/costing/costing/`, singular. The route is `costing/costing/:costingId`

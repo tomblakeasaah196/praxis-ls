@@ -32,6 +32,7 @@
 import {
   AREAS,
   areaRoute,
+  homePath,
   sectionOffered,
   sectionRoute,
   type Area,
@@ -244,12 +245,13 @@ export function buildRibbon(access: NavAccess): RibbonFamily[] {
 }
 
 /** The family a path is in, and the area within it. Both undefined off-ribbon
- *  (My appearance, a document viewer) — the ribbon then falls back to whichever
+ *  (My appearance) — the ribbon then falls back to whichever
  *  family the user last chose. */
 export function locate(
   families: RibbonFamily[],
-  pathname: string,
+  path: string,
 ): { family?: RibbonFamily; area?: RibbonArea } {
+  const pathname = homePath(path);
   let hit: { family: RibbonFamily; area: RibbonArea } | undefined;
   let best = -1;
   for (const family of families) {

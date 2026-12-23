@@ -53,6 +53,36 @@ async function first(client) {
   return rows[0] || null;
 }
 
+/**
+ * The tenant's MAIN company: what a record nobody named a company for belongs to.
+ *
+ * The one active company, else (E2E-30) the active company no other active
+ * company sits above: that is the answer the desk gives anyway. Null is
+ * deliberate and is NOT "pick the oldest": two main companies are a question for
+ * a person, and guessing would file a deal, and its reference number, under the
+ * wrong one.
+ *
+ * ONE rule for every step of a deal. The request used it while the client it
+ * became, its costing and its operations file each asked "is there exactly one
+ * company?", so a group of companies captured a request without a question and
+ * then could not open the file it won.
+ */
+async function mainEntityId(client) {
+  const { rows } = await client.query(
+    "SELECT entity_id FROM corporate_entity WHERE is_active IS NOT false LIMIT 2",
+  );
+  if (rows.length === 1) return rows[0].entity_id;
+  if (!rows.length) return null;
+  const { rows: main } = await client.query(
+    `SELECT e.entity_id FROM corporate_entity e
+      WHERE e.is_active IS NOT false
+        AND NOT EXISTS (SELECT 1 FROM corporate_entity p
+                         WHERE p.entity_id = e.parent_entity_id AND p.is_active IS NOT false)
+      LIMIT 2`,
+  );
+  return main.length === 1 ? main[0].entity_id : null;
+}
+
 async function update(client, id, fields, { allow = WRITABLE } = {}) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
@@ -781,7 +811,7 @@ const deleteLetterheadLine = async (client, id, lineId) => (await client.query(
 module.exports = {
   letterheadLines, addLetterheadLine, updateLetterheadLine, deleteLetterheadLine,
   WRITABLE, LETTERHEAD_WRITABLE,
-  insert, get, getByCode, first, update, updateInternal, list, listPaged,
+  insert, get, getByCode, first, mainEntityId, update, updateInternal, list, listPaged,
   parentMap, children, ancestors, collections, usage, treasuryAccounts,
   documentsAndTax, taxObligations, obligations, obligationsDueWithin,
   // Tax obligation generator (PR-05)

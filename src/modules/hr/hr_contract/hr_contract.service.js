@@ -1,6 +1,7 @@
 "use strict";
 const { makeService } = require("../../../shared/crud/resource");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const repo = require("./hr_contract.repo");
 const events = require("./hr_contract.events");
@@ -52,8 +53,41 @@ function probationEnd(effectiveOn, { months = null, days = null } = {}) {
   return null;
 }
 
+/** Today at the company. Required lazily: the lifecycle requires this service back. */
+const today = (client) => require("../../master/employees/employees.lifecycle").localToday(client);
+const dayFirst = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+
+/** How far ahead a new contract may start. The screen asks from one year; past two it is a typing mistake (PEO-34). */
+const MAX_YEARS_AHEAD = 2;
+
+/** Refuse a start more than two years away: 2066 for 2026 was accepted without a word. */
+async function assertStartIsNear(client, effectiveOn) {
+  if (!effectiveOn) return;
+  const limit = addMonths(await today(client), 12 * MAX_YEARS_AHEAD);
+  const start = String(effectiveOn).slice(0, 10);
+  if (start <= limit) return;
+  throw new AppError(
+    "CONTRACT_START_TOO_FAR",
+    `The start date ${dayFirst(start)} is more than two years from now. Check the year.`,
+    422,
+    { effective_on: ["Choose a date within two years."] },
+  );
+}
+
+/**
+ * Close the signing link that is still out (PEO-12). Someone who has signed in
+ * My HR kept receiving the reminders, and the link to a contract that had ended
+ * still took a signature.
+ */
+async function closeSigningLinks(client, id, { reason, actor = {} }) {
+  await require("./hr_contract.send").voidOpenRequests(client, id, { reason, actor });
+}
+
 /** Cameroon's ordinary notice, a default the operator changes. */
 const DEFAULT_NOTICE_DAYS = 30;
+
+/** The kinds that begin on the day the person does. */
+const STARTS_WITH_THE_JOB = new Set(["EMPLOYMENT", "INTERNSHIP", "CONSULTANCY", "OFFER_LETTER"]);
 
 /** What a renewal carries from the contract it renews: what was typed for the person, not what was read about them. */
 const CARRIED_FIELDS = ["duties", "reports_to", "objectives", "scope", "fee_basis", "payment_days", "non_compete_months", "non_compete_area", "school_name", "supervisor", "signing_place"];
@@ -70,7 +104,31 @@ function serialise(row) {
 /** Required lazily: the engine reads the repo and settings, and is not needed to list contracts. */
 const engine = () => require("./hr_contract.engine");
 
-const base = makeService({ repo, moduleKey: events.MODULE, entity: "hr_contract", events });
+// `hard`: a contract is deleted only as a draft (`archive` below), and a draft
+// that is still in the list after Delete was not deleted. The Trash's restore
+// path keeps the row (shared/crud/resource.js).
+const base = makeService({ repo, moduleKey: events.MODULE, entity: "hr_contract", events, deleteMode: "hard" });
+
+/**
+ * The terms the register, a renewal and the expiry watcher read from the
+ * contract's columns, taken from what was issued when the operator left them
+ * to the staff file. Without this a contract whose salary came from the file
+ * was issued with an empty salary column: its amendment could not say what the
+ * figure was before, and a probation nobody typed was never watched.
+ */
+function termsFromSnapshot(row, values) {
+  const out = {};
+  for (const key of ["job_title", "gross_salary", "place_of_work", "professional_category"]) {
+    if ((row[key] === null || row[key] === undefined || row[key] === "") && values[key] !== null && values[key] !== undefined) out[key] = values[key];
+  }
+  const p = values.probation;
+  if (row.kind === "EMPLOYMENT" && !row.probation_months && !row.probation_days && p && typeof p === "object" && Number(p.amount) > 0) {
+    out[p.unit === "days" ? "probation_days" : "probation_months"] = Number(p.amount);
+    out.probation_ends_on = probationEnd(row.effective_on ? String(row.effective_on).slice(0, 10) : null,
+      p.unit === "days" ? { days: Number(p.amount) } : { months: Number(p.amount) });
+  }
+  return out;
+}
 
 module.exports = {
   ...base,
@@ -92,6 +150,12 @@ module.exports = {
    */
   async create(client, { data, actor = {} }) {
     const input = { ...data };
+    // Every contract starts as a draft. One created straight at Issued or
+    // Signed had no number, no frozen text and nobody's approval (PEO-19).
+    if (input.status && input.status !== "DRAFT") {
+      throw new AppError("CONTRACT_STATUS_BY_STEP", "A new contract starts as a draft. Issue it, then record the signatures.", 422, { status: ["A new contract starts as a draft."] });
+    }
+    await assertStartIsNear(client, input.effective_on);
     if (input.kind === "AMENDMENT") {
       if (!input.amends_contract_id) {
         throw new AppError("VALIDATION_ERROR", "Choose the contract this amendment changes", 422, { amends_contract_id: ["Required for an amendment."] });
@@ -105,7 +169,16 @@ module.exports = {
         if (input[key] === undefined && amended[key] !== null && amended[key] !== undefined) input[key] = amended[key];
       }
     }
-    if (input.employee_id) await employeeService.assertActive(client, input.employee_id);
+    if (input.employee_id) await employeeService.assertCanHaveContract(client, input.employee_id, { kind: input.kind });
+    // The start date the staff file already holds (PEO-40). Only for the first
+    // contract: a later one starts on its own date, not on the day the person joined.
+    if (!input.effective_on && input.employee_id && STARTS_WITH_THE_JOB.has(input.kind) && !(await repo.hasAny(client, input.employee_id))) {
+      const facts = await repo.employeeFacts(client, input.employee_id);
+      if (facts && facts.hired_on) input.effective_on = String(facts.hired_on).slice(0, 10);
+    }
+    if (input.effective_on && input.probation_ends_on === undefined && (input.probation_months || input.probation_days)) {
+      input.probation_ends_on = probationEnd(input.effective_on, { months: input.probation_months, days: input.probation_days });
+    }
 
     if (!input.language) {
       const entityId = input.entity_id || (input.employee_id ? (await repo.employeeFacts(client, input.employee_id) || {}).entity_id : null);
@@ -149,6 +222,16 @@ module.exports = {
     const before = await repo.findById(client, id);
     if (!before) return null;
 
+    // The status moves by its own steps (`setStatus`), which freeze the text,
+    // take the number and close the links. An edit skipped all of it, and could
+    // take a signed contract back to a draft (PEO-19).
+    if (patch.status !== undefined && patch.status !== before.status) {
+      throw new AppError("CONTRACT_STATUS_BY_STEP", "An edit cannot change the contract's status. Use Issue, Mark Signed or End.", 422, { status: ["Use Issue, Mark Signed or End."] });
+    }
+    if (before.status === "DRAFT" && patch.effective_on !== undefined && String(patch.effective_on || "") !== String(before.effective_on || "").slice(0, 10)) {
+      await assertStartIsNear(client, patch.effective_on);
+    }
+
     if (before.status !== "DRAFT") {
       // The wording, and the document rendered from it. Named explicitly so the
       // message says which field was refused rather than rejecting the whole
@@ -172,6 +255,7 @@ module.exports = {
     // recording a probation on an already signed contract is precisely the
     // case the watcher exists for.
     const next = { ...patch };
+    delete next.status;
     // `!== undefined`, NOT `??`: null is nullish, so `patch.probation_months ??
     // before.probation_months` read an explicit "clear this" as "not
     // provided" and kept the old figure — leaving the watcher warning about a
@@ -227,6 +311,21 @@ module.exports = {
   },
 
   /**
+   * Delete a contract made by mistake: a DRAFT, and only a draft (PEO-10).
+   * Anything issued was given to somebody and is ended, never deleted.
+   */
+  async archive(client, { id, actor = {} }) {
+    return atomically(client, async () => {
+      const before = await repo.findById(client, id);
+      if (!before) return null;
+      if (before.status !== "DRAFT") {
+        throw new AppError("CONTRACT_NOT_DRAFT", "Only a draft can be deleted. This contract was issued: end it instead.", 422, { status: before.status });
+      }
+      return base.archive(client, { id, actor });
+    });
+  },
+
+  /**
    * Renew a contract (10708) — the action 0700's `renews_contract_id` has
    * been waiting for since the column landed.
    *
@@ -246,7 +345,17 @@ module.exports = {
    * new one. Both are overridable, because a tenant that renegotiated the
    * term before pressing the button knows better than a default.
    */
-  async renew(client, { id, effective_on = null, end_on = null, actor = {} }) {
+  async renew(client, opts) {
+    return atomically(client, () => module.exports.renewNow(client, opts));
+  },
+
+  /**
+   * A contract has one renewal at a time (PEO-10). Pressing Renew twice made
+   * two drafts, neither of which could be deleted: the second press now opens
+   * the first one's draft. The row is locked so two presses take turns.
+   */
+  async renewNow(client, { id, effective_on = null, end_on = null, actor = {} }) {
+    await repo.lockOne(client, id);
     const before = await repo.findById(client, id);
     if (!before) return null;
     if (before.status === "DRAFT") {
@@ -255,7 +364,9 @@ module.exports = {
     if (!before.employee_id) {
       throw new AppError("VALIDATION_ERROR", "This contract has no employee on it. Raise a new contract instead", 422);
     }
-    await employeeService.assertActive(client, before.employee_id);
+    await employeeService.assertCanHaveContract(client, before.employee_id);
+    const already = await repo.openRenewalOf(client, id);
+    if (already) return { ...already, already_renewed: true };
 
     const termDays =
       before.end_on && before.effective_on
@@ -267,6 +378,7 @@ module.exports = {
       (termDays !== null && termDays !== undefined && termDays > 0 && effective
         ? addDays(effective, termDays)
         : null);
+    await assertStartIsNear(client, effective);
 
     // The renewal's wording is the template's as it stands TODAY, not the old
     // contract's: a renewal is a new instrument. What carries over is what was
@@ -318,7 +430,16 @@ module.exports = {
     return row;
   },
 
-  async setStatus(client, { id, status, actor }) {
+  /**
+   * Move a contract one step. ONE transaction (PEO-09): the number, the frozen
+   * text, the amended contract, the renewed one and the open signing link move
+   * together or not at all.
+   */
+  async setStatus(client, opts) {
+    return atomically(client, () => module.exports.move(client, opts));
+  },
+
+  async move(client, { id, status, ended_on = null, actor = {} }) {
     const before = await repo.findById(client, id);
     if (!before) return null;
     const allowed = TRANSITIONS[before.status] || [];
@@ -327,7 +448,25 @@ module.exports = {
     }
     // Signing is the point at which the terms become binding.
     const patch = { status };
-    if (status === "SIGNED" && !before.signed_on) patch.signed_on = new Date().toISOString().slice(0, 10);
+    const day = await today(client);
+    if (status === "SIGNED" && !before.signed_on) patch.signed_on = day;
+    // The day it stopped (15640). The agreed `end_on` is on a signed document
+    // and stays as it was; End Employment gives the last working day.
+    if (status === "ENDED") patch.ended_on = ended_on || day;
+
+    /*
+     * ISSUE FREEZES THE DOCUMENT (14830). Every field is resolved one last
+     * time into `fields`, the merged text into `body_md`, and from then on the
+     * contract renders from that snapshot alone. Refused while the review
+     * has an error: a contract with a blank in it is not handed to anybody.
+     *
+     * Before the number is taken (PEO-09): a refused issue used to have used
+     * one up already, and left a gap in the register.
+     */
+    if (status === "ISSUED" && !before.fields_frozen_at) {
+      const frozen = await engine().freeze(client, { ...before, ...patch });
+      Object.assign(patch, termsFromSnapshot(before, frozen.fields), serialise(frozen));
+    }
 
     /**
      * A REAL CONTRACT NUMBER, at issue.
@@ -356,17 +495,12 @@ module.exports = {
       }
     }
 
-    /*
-     * ISSUE FREEZES THE DOCUMENT (14830). Every field is resolved one last
-     * time into `fields`, the merged text into `body_md`, and from then on the
-     * contract renders from that snapshot alone. Refused while the review
-     * has an error: a contract with a blank in it is not handed to anybody.
-     */
-    if (status === "ISSUED" && !before.fields_frozen_at) {
-      Object.assign(patch, serialise(await engine().freeze(client, { ...before, ...patch })));
-    }
-
     const row = await repo.update(client, id, patch);
+    // Signed however it was signed, or ended: the link to sign it closes. A
+    // chain that has just completed is not open, so its own request stands.
+    if (status === "SIGNED" || status === "ENDED") {
+      await closeSigningLinks(client, id, { reason: status === "ENDED" ? "The contract has ended." : "The contract is signed.", actor });
+    }
     const entityRef = `hr_contract:${id}`;
 
     /*
@@ -425,7 +559,8 @@ module.exports = {
     if (status === "SIGNED" && before.renews_contract_id) {
       const prior = await repo.findById(client, before.renews_contract_id);
       if (prior && (prior.status === "ISSUED" || prior.status === "SIGNED")) {
-        const ended = await repo.update(client, prior.hr_contract_id, { status: "ENDED" });
+        const ended = await repo.update(client, prior.hr_contract_id, { status: "ENDED", ended_on: before.effective_on ? addDays(before.effective_on, -1) : patch.signed_on || day });
+        await closeSigningLinks(client, prior.hr_contract_id, { reason: "The contract was renewed.", actor });
         await audit(client, {
           actorUserId: actor.user_id, action: events.STATUS_CHANGED, moduleKey: events.MODULE,
           entityRef: `hr_contract:${prior.hr_contract_id}`,

@@ -5,9 +5,11 @@
  *
  *   - the old set is SOFT-DELETED before the new rows land (a replaced slot
  *     does not stack a duplicate alarm);
- *   - one INSERT per row, ordinals 1..n, relative rows with remind_at NULL
- *     and absolute rows with reminder_minutes NULL (the sweep reads only
- *     remind_at, and the CHECK refuses both-set);
+ *   - one INSERT per row, ordinals 1..n, absolute rows with
+ *     reminder_minutes NULL; an "every occurrence" row is written twice, the
+ *     template and this occurrence's own;
+ *   - a relative row is then given its ring time from its owner's date,
+ *     because the sweep reads only remind_at;
  *   - the 3-row cap is enforced before any statement reaches the client;
  *   - an empty list is the explicit "clear them all";
  *   - the parent's legacy columns are re-projected so an older reader sees
@@ -19,6 +21,7 @@
 "use strict";
 
 const service = require("../../src/modules/dashboard/workspace/tasks.service");
+const repo = require("../../src/modules/dashboard/workspace/tasks.repo");
 
 function mockClient() {
   const statements = [];
@@ -65,7 +68,7 @@ describe("writeReminders — replacing, not stacking", () => {
     expect(clearers(c)[0].params).toEqual(["task", "t1"]);
   });
 
-  it("writes relative rows with remind_at NULL and absolute rows with minutes NULL", async () => {
+  it("writes an every-occurrence reminder as a template and this occurrence's own row, and an absolute one once", async () => {
     const c = mockClient();
     await service.writeReminders(c, {
       ownerType: "calendar_event",
@@ -80,7 +83,8 @@ describe("writeReminders — replacing, not stacking", () => {
       timeZone: "UTC",
       actor: { user_id: "u1" },
     });
-    const [first, second] = inserts(c);
+    expect(inserts(c)).toHaveLength(3);
+    const [first, own, second] = inserts(c);
     // owner_type, owner_id, reminder_minutes, remind_at, ordinal, label, email, scope, created_by, updated_by
     expect(first.params[0]).toBe("calendar_event");
     expect(first.params[1]).toBe("e1");
@@ -89,6 +93,7 @@ describe("writeReminders — replacing, not stacking", () => {
     expect(first.params[4]).toBe(1);
     expect(first.params[6]).toBe(true);
     expect(first.params[7]).toBe("series");
+    expect(own.params.slice(2, 8)).toEqual([60, null, 1, null, true, "this"]);
     expect(second.params[2]).toBeNull();
     expect(second.params[3]).not.toBeNull();
     expect(second.params[4]).toBe(2);
@@ -184,6 +189,86 @@ describe("writeReminders — replacing, not stacking", () => {
       // Nothing is bound twice under two meanings.
       expect(sync.params).toHaveLength(4);
     }
+  });
+
+  /** A record that exists: its date, and the reminder rows it carries. */
+  function recordWith({ owner, rows }) {
+    const c = mockClient();
+    const { query } = c;
+    c.query = async (sql, params) => {
+      const out = await query(sql, params);
+      if (/SELECT workspace_reminder_id, reminder_minutes, remind_at/.test(sql)) return { rows };
+      if (/AS at, .*all_day FROM (task|calendar_event)/.test(sql)) return { rows: [owner] };
+      return out;
+    };
+    return c;
+  }
+  const rung = (c) => c.statements.filter((s) => /SET remind_at = \$2, reminder_sent_at = NULL/.test(s.sql)).map((s) => s.params);
+  const HOUR = 3600000;
+  const inHours = (n) => new Date(Date.now() + n * HOUR);
+
+  it("gives a minutes-before reminder the instant it rings at", async () => {
+    const due = inHours(48);
+    const c = recordWith({ owner: { at: due, all_day: false }, rows: [{ workspace_reminder_id: "wr", reminder_minutes: 60, remind_at: null }] });
+    await service.writeReminders(c, {
+      ownerType: "task", ownerId: "t1", input: { reminders: [{ reminder_minutes: 60 }] }, anchor: due.toISOString(), timeZone: "UTC",
+    });
+    expect(rung(c)).toEqual([["wr", new Date(due.getTime() - HOUR).toISOString()]]);
+    // Before the parent's copy is taken, so the panel shows the same time.
+    const order = c.statements.map((s) => s.sql);
+    expect(order.findIndex((s) => /SET remind_at = \$2/.test(s))).toBeLessThan(order.findIndex((s) => /SET reminder_minutes = \$2/.test(s)));
+  });
+
+  it("a moved record moves its relative reminders, and never re-rings one at a chosen time that has gone", async () => {
+    const start = inHours(72);
+    const c = recordWith({
+      owner: { at: start, all_day: false },
+      rows: [
+        { workspace_reminder_id: "relative", reminder_minutes: 30, remind_at: inHours(-5) },
+        { workspace_reminder_id: "rang", reminder_minutes: null, remind_at: inHours(-5) },
+        { workspace_reminder_id: "ahead", reminder_minutes: null, remind_at: inHours(5) },
+      ],
+    });
+    await repo.rearmOwnerReminders(c, "calendar_event", "e1");
+    expect(rung(c).map(([id]) => id)).toEqual(["relative", "ahead"]);
+    expect(rung(c)[0][1]).toBe(new Date(start.getTime() - HOUR / 2).toISOString());
+    expect(syncs(c)).toHaveLength(1);
+  });
+
+  it("a reminder whose moment has gone is written silent", async () => {
+    const c = recordWith({ owner: { at: inHours(1), all_day: false }, rows: [{ workspace_reminder_id: "wr", reminder_minutes: 1440, remind_at: null }] });
+    await repo.rearmOwnerReminders(c, "task", "t1");
+    expect(rung(c)).toEqual([["wr", null]]);
+  });
+
+  it("one that rang keeps its stamp when its moment has gone, and rings again when it is ahead", async () => {
+    const row = { workspace_reminder_id: "wr", reminder_minutes: 60, remind_at: inHours(-1), reminder_sent_at: inHours(-1) };
+    const gone = recordWith({ owner: { at: inHours(0.5), all_day: false }, rows: [row] });
+    await repo.rearmOwnerReminders(gone, "task", "t1");
+    expect(rung(gone)).toEqual([]);
+    const at = inHours(5);
+    const again = recordWith({ owner: { at, all_day: false }, rows: [row] });
+    await repo.rearmOwnerReminders(again, "task", "t1");
+    expect(rung(again)).toEqual([["wr", new Date(at.getTime() - HOUR).toISOString()]]);
+  });
+
+  it("reopening a finished or cancelled task looks at its reminders again; other moves do not", async () => {
+    const reads = async (from, to) => {
+      const c = recordWith({ owner: { at: inHours(5), all_day: false }, rows: [{ workspace_reminder_id: "wr", reminder_minutes: 60, remind_at: inHours(4), reminder_sent_at: inHours(-1) }] });
+      const { query } = c;
+      c.query = async (sql, params) => {
+        const out = await query(sql, params);
+        return /SELECT t\.\*[\s\S]*FROM task t[\s\S]*WHERE t\.task_id = \$1/.test(sql)
+          ? { rows: [{ task_id: "t1", title: "T", status: from, created_by: "u1", assigned_to: "u1" }] } : out;
+      };
+      await service.changeStatus(c, { user: { user_id: "u1" }, permission_scope: "all", audience: "mine" }, "t1", to, "mine");
+      return rung(c).length;
+    };
+    expect(await reads("DONE", "TO_DO")).toBe(1);
+    expect(await reads("CANCELLED", "IN_PROGRESS")).toBe(1);
+    expect(await reads("TO_DO", "IN_PROGRESS")).toBe(0);
+    expect(await reads("TO_DO", "DONE")).toBe(0);
+    expect(await reads("DONE", "CANCELLED")).toBe(0);
   });
 
   it("the 13810 pair is still honoured as one row, so the older client still arms", async () => {

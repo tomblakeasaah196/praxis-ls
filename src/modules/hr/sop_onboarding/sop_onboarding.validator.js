@@ -6,7 +6,7 @@ const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
 const create = z.object({
   title: z.string().min(1),
-  category: z.string().optional(),
+  category: z.string().max(120).optional().nullable(),
   vault_id: z.string().guid().optional(),
   version_no: z.number().int().positive().optional(),
   is_active: z.boolean().optional(),
@@ -32,7 +32,12 @@ const draft = z.object({
   effective_on: ymd.optional().nullable(),
   purpose: z.string().max(8000).optional(),
   steps: z.union([z.array(z.string().max(2000)), z.string().max(20000)]).optional(),
+  // The person was asked, and agreed that the draft replaces what they wrote.
+  replace: z.boolean().optional(),
 });
+
+/** The next version starts from the one in force: only its date is asked. */
+const newVersion = z.object({ effective_on: ymd.optional().nullable() });
 
 /* ── House rules (0697) ─────────────────────────────────────────────────────
  *
@@ -86,7 +91,8 @@ const ruleUpdate = withValueCheck(z.object(ruleShape).partial());
 const update = create.partial();
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ sop_document_id: z.string().guid() });
-const schemas = { create, update, draft, rule, ruleUpdate, aiUpdate };
+const aiNewVersion = newVersion.extend({ sop_document_id: z.string().guid() });
+const schemas = { create, update, draft, newVersion, rule, ruleUpdate, aiUpdate, aiNewVersion };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -99,6 +105,7 @@ module.exports = {
   create: mw("create"),
   update: mw("update"),
   draft: mw("draft"),
+  newVersion: mw("newVersion"),
   rule: mw("rule"),
   ruleUpdate: mw("ruleUpdate"),
   schemas,

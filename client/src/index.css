@@ -3235,3 +3235,13 @@ button.chat-mention:focus-visible {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
 }
+
+/* An open window turns presses off for everything outside it (Radix sets
+ * `pointer-events: none` on the body). What floats above windows takes its own:
+ * a call to answer, an error to dismiss (lib/overlay.ts). */
+[data-above-windows],
+[data-call-surface="ring"],
+[data-call-surface="screen"],
+[data-call-surface="bar"] {
+  pointer-events: auto;
+}

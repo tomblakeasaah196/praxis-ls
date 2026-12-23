@@ -1,0 +1,54 @@
+/*
+ * The client's quotation page: one frame for the header and the page, and on a
+ * wide screen the answer beside the sheet. Out of index.css, like
+ * document-pages.css and for the same reason.
+ */
+.quotation-frame {
+  margin-inline: auto;
+  max-width: 76rem;
+}
+.quotation-logo {
+  height: 2.5rem;
+  width: auto;
+  max-width: 10rem;
+  object-fit: contain;
+  object-position: left;
+}
+.quotation {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 640px) {
+  .quotation-logo {
+    height: 3rem;
+    max-width: 18rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .quotation {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    column-gap: 2rem;
+    align-items: start;
+  }
+  .quotation-side {
+    position: sticky;
+    top: 1.5rem;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* On a phone the desk runs to the edges of the screen, so the sheet is as large as it can be. */
+@media (max-width: 639px) {
+  .quotation .desk {
+    margin-inline: calc(-1 * clamp(1rem, 4vw, 2.5rem));
+  }
+}
+
+@media print {
+  .quotation-side {
+    display: none;
+  }
+}

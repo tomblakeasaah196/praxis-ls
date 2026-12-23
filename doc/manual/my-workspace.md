@@ -728,7 +728,8 @@ ask for it.
 6. Save the event.
 
 A reminder that has already arrived shows **Already sent for this date**. When the event moves, its
-reminders move with it and arrive again.
+reminders move with it and arrive again. For an event that lasts all day, a reminder counts back from
+08:00. One whose time has already gone when you save does not arrive.
 
 ### Repeat an Event {#ws-calendar-repeat needs="MOD-00A create"}
 
@@ -958,7 +959,7 @@ check. Only you and HR see this page. You can also open it from your name at the
 | **Request an Advance** | Asks HR for a salary advance ([Request an Advance](#ws-request-advance)) |
 
 The row of tabs under the title holds **Overview**, **Attendance**, **Leave**, **Pay**, **Reviews**,
-**Contracts**, **Documents** and **Discipline**. A number beside **Pay**, **Reviews**, **Documents** or
+**Trainings**, **Contracts**, **Documents** and **Discipline**. A number beside **Pay**, **Reviews**, **Documents** or
 **Discipline** counts what is waiting on you there. **Reviews** is not shown when your company does not use performance reviews.
 
 On a phone, the My Workspace sections sit in a strip at the top of the page, and the My HR tabs under the
@@ -1040,7 +1041,7 @@ The table shows 25 days at a time. Press **Next** and **Previous** to move throu
 
 ### Clock Reminders {#ws-my-hr-clock-reminders}
 
-The product reminds you at the start and the end of your own day. The times are yours: the start and end set for you, in your workplace's time zone. Nothing is sent on a weekend, a holiday, a day off or a day of approved leave.
+The product reminds you at the start and the end of your own day. The times are yours: the working hours on your record, in your workplace's time zone. Nothing is sent on a weekend, a holiday, a day off or a day of approved leave.
 
 1. At the start of your day, a notification arrives on every device you have signed in on. Tap it and the app opens ready to clock you in.
 2. With the app open, a window covers the screen with one button, **Clock In**. It cannot be closed: press the button.
@@ -1073,10 +1074,11 @@ Requests**, every leave you have asked for.
 
 ![Your leave balance](shot:ws-my-hr-leave)
 
-Each card of **Leave Balance** shows a type of leave, such as *Annual leave*, how many days you earned and
-took this year, such as *27.5 earned, 5 taken, 2026*, and on the right the days left. Days given back by a
-cancelled leave are counted as returned. A balance of zero or less is in red. A type you have no days in is
-not shown.
+Each card of **Leave Balance** shows a type of leave, such as *Annual leave*, the year and where your days
+come from, such as *2026: 27.5 earned, 5 taken*, and on the right the days left. Days given back by a
+cancelled leave show as *returned*, days brought in when your company started with Praxis as *opening
+balance*, and a change HR made as *corrected by HR*. A balance of zero or less is in red. A type you have no
+days in is not shown, and neither is unpaid leave, which has no set number of days.
 
 How you get your days:
 
@@ -1101,8 +1103,11 @@ How you get your days:
    | **Type** | The type of leave. Each type shows the days you have left in it | Yes, when you hold more than one type |
    | **From** | The first day of leave, `21/12/2026` | Yes |
    | **To** | The last day of leave, `24/12/2026` | Yes |
+   | **First day is a half day** and **Last day is a half day** | Tick one when you are off for half of that day | No |
    | **Reason** | A few words for HR | No |
 
+   Under the dates, Praxis says what the leave uses, such as *This uses 4 days of 2026, 18.5 left.*, and
+   where your days come from.
 4. Press **Send Request**. **Leave request sent to HR.** shows, and the request is under **My Requests**
    as **Requested**. HR is told.
 
@@ -1138,10 +1143,12 @@ needs no document.
 | **Search** | Finds a request by its words |
 | **All Years** | Shows one year only |
 | The type | The type of leave, such as *Annual leave* |
-| The status | **Requested** (HR has not answered), **Approved**, **Rejected**, **Cancelled** or **Taken**. A cancelled request shows why it was cancelled |
+| The status | **Requested** (nobody has answered yet), **Approved**, **Rejected**, **Cancelled** or **Taken**. A rejected or cancelled request shows why |
+| Whose turn it is | On a request that waits, who has to answer, such as *Waiting for the line manager* |
 | The dates | The first and last day, and the working days counted, such as *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** | On a request HR has not answered yet |
-| **Cancel Leave** | On approved leave whose last day has not passed |
+| **Cancel Leave** | On approved leave that has not started |
+| **End Early** | On approved leave that has started and is not over |
 
 [Watch: your leave requests](video:ws2-your-hr@02:15)
 
@@ -1149,11 +1156,15 @@ needs no document.
 
 1. Open [My Workspace · My HR](/workspace/my-hr), press **Leave**, then **My Requests**.
 2. On the request, press **Withdraw Request** (not answered yet) or **Cancel Leave** (approved).
-3. **Withdraw this request?** or **Cancel this leave?** opens. Type why in **Reason for Cancelling**, in a
-   few words.
-4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows. The
-   days of a cancelled leave go back to your balance, and HR is told. Press **Keep Leave** to change
-   nothing.
+3. **Withdraw this request?** or **Cancel this leave?** opens and says how many days go back to your
+   balance. Type why in **Reason for Cancelling**, in a few words.
+4. Press **Withdraw Request** or **Cancel Leave**. **Request withdrawn** or **Leave cancelled** shows, and
+   HR is told. Press **Keep Request** or **Keep Leave** to change nothing.
+
+On leave that has already started, the button is **End Early**. Press it, type why in **Reason for Ending
+It**, and press **End Early** again. **Leave ended early** shows. The days you have taken stay taken, and
+only the days left go back, today included. The request then shows **Ended early**, with the dates that were
+approved.
 
 [Watch: withdrawing or cancelling leave](video:ws2-your-hr@02:48)
 
@@ -1177,7 +1188,7 @@ Pay has three views: **Payslips**, **Advance Requests** and **Advances and Deduc
 |---|---|
 | **Search** and **All Years** | Find a payslip, or show one year |
 | The month | The month paid, such as *November 2026* |
-| The status | **Approved**, **Validated** or **Paid**, once Finance has paid the month through a payment request |
+| The status | **Validated**, then **Paid** once Finance has paid the month through a payment request. A payslip shows here once its payroll is validated |
 | **Gross** and **Net** | Your pay before and after deductions, such as *850,000 XAF* and *702,400 XAF* |
 | **Confirm Receipt** (the signature icon) | Signs your payslip as received, once it is validated or paid |
 | **Receipt Confirmed** | You have already confirmed it |
@@ -1215,7 +1226,7 @@ payslip opens by itself. Press **Apply My Signature** to confirm, or **Not Now**
 
 | Message | What it means | What to do |
 |---|---|---|
-| No payslip yet. | No payroll has been approved for you yet. | Wait for your first payroll. |
+| No payslip yet. | No payroll has been validated for you yet. | Wait for your first payroll. |
 | No payslip matches that. | Nothing matches your search or year. | Clear **Search**, or choose **All Years**. |
 | Add your signature first. | You have no saved signature, and it is what confirms receipt. | Press **Open My Signature**, add it, then come back. |
 | You have already confirmed receipt of this payslip. | It is signed already. | Nothing. |
@@ -1316,7 +1327,7 @@ round is open, read your manager's ratings once they are released, and answer th
 | Part | What it shows |
 |---|---|
 | The round | Its name, such as *Annual review 2026* |
-| The stage | **Open** (rate yourself), **Scoring** (your manager is rating, your ratings are locked), **Released** or **Closed**. Once released: **Needs Your Answer** until you answer, then **Acknowledged** or **Disputed**, and **Finalised** when HR closes it |
+| The stage | **Open** (rate yourself), **Scoring** (your manager is rating, your ratings are locked), **Released** or **Closed**. Once released: **Needs Your Answer** until you answer, then **Acknowledged** or **Disputed**, and **Finalised** once your disagreement has been answered |
 | The score | Your overall score and band, once released |
 | **Metric** | Each KPI you are rated on. A KPI with a figure shows its **Target** with its unit, such as *Target 1 hour* or *Target 80 %*. A KPI in words shows what good looks like, such as *Keeps clients informed of every delay*, and your manager rates it by hand |
 | **Weight** | How much the KPI counts in the overall score |
@@ -1346,7 +1357,8 @@ Your manager sees your ratings once scoring starts. From then, they are locked.
 3. Type anything you want on the record in the comment box. It is needed if you disagree.
 4. Press **I Acknowledge This** to accept the review, or **I Disagree** to dispute it. **I Disagree**
    works only once you have typed why.
-5. The review shows **Acknowledged** or **Disputed**, and what you said. HR reads it.
+5. The review shows **Acknowledged** or **Disputed**, and what you said. If you disagree, HR and
+   whoever wrote the review are told. Their answer shows on the review, with any rating they corrected.
 
 > **Important:** You answer a review once. Your answer cannot be changed afterwards.
 
@@ -1358,10 +1370,24 @@ Your manager sees your ratings once scoring starts. From then, they are locked.
 |---|---|---|
 | Performance reviews are not turned on for your company. | Your company does not use reviews. | Nothing. |
 | Self-assessment is closed for this round | Scoring has started, so your ratings are locked. | Nothing. |
-| Rating must be between 0 and 5 | The number is outside the scale. | Type a number on the scale. |
 | Say why you disagree | You disputed the review without a reason. | Type why, then press **I Disagree**. |
 | You have already acknowledged this review | You answered it already. | Nothing. |
 | This review has not been released yet | Your manager's ratings are not out yet. | Wait until they are released. |
+
+## Trainings {#ws-my-hr-trainings screen=/workspace/my-hr?tab=trainings}
+
+Trainings lists the sessions HR booked you on. You are told when you are booked, and the session is in your
+[Calendar](#ws-calendar).
+
+| Part | What it shows |
+|---|---|
+| **Coming Up** | Each session to come: its title, when it starts and ends, where it is, and who leads it. **Open the session link** joins an online session |
+| **Past Sessions** | The sessions that have passed |
+| The status | **Booked**, **Attended** once the trainer has ticked that you came, or **Cancelled** |
+| Your pass | For a training your job requires, until when it counts, such as *Forklift Safety, valid until 14/01/2028*, with **Current**, **Expiring** or **Expired** |
+
+**No trainings yet** shows when you have never been booked. If a session shows no **Attended** although you
+came, ask HR to tick you.
 
 ## Contracts {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
 
@@ -1474,10 +1500,10 @@ ones waiting for your answer.
 
 | Part | What it shows |
 |---|---|
-| The subject | What the query is about, and HR's question under it |
+| The subject | What the query is about, and HR's question under it. A **Weekly lateness** query lists each late day: **Due At**, **Clocked In** and **Late By** |
 | The severity | **Information**, **Warning** or **Serious** |
 | The status | **Awaiting You**, **Answered** or **Closed** |
-| **Your Response** | What you answered |
+| **Your Response** | What you answered. **Your Response, Written Down by HR** when you answered on paper |
 | The dates | When HR asked and, while it waits, the deadline to answer by |
 | **Answer** | Opens the answer form |
 
@@ -1508,9 +1534,9 @@ ones waiting for your answer.
 ## Sanctions {#ws-my-hr-sanctions screen=/workspace/my-hr?tab=sanctions}
 
 **Sanctions** is your disciplinary record: each sanction, such as a *Warning* or a *Suspension*, with
-**In Force** while it applies or **Lifted** once it no longer does, the amount when there is one, the
-reason, and the dates it starts and ends. **Nothing on your disciplinary record.** shows when there is
-none.
+**Upcoming** until its first day, **In Effect** while it applies, **Ended** once its last day has passed or
+**Lifted** when HR took it back, the reason, and the dates it starts and ends. **Nothing on your
+disciplinary record.** shows when there is none.
 
 #### Related
 
@@ -1855,7 +1881,7 @@ number beside **Inbox** is how many you have not read yet.
 | **All** and **Unread** | Show every notification, or only the ones you have not read |
 | **Search** | Finds words in a notification's title, its message or the event it is about |
 | **Priority** | **All Priorities**, **High** or **Normal** |
-| **Category** | **All Categories**, or one kind: Security, Approvals, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance or System |
+| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance or System |
 | **From** and **To** | Only notifications that arrived between these two days, `01/12/2026` |
 
 The list:
@@ -1928,14 +1954,19 @@ quietly. These settings are yours alone: they change nothing for anyone else.
    | Column | What a ticked box does |
    |---|---|
    | **In-app** | The notification arrives in the bell and on this page |
-   | **Email** | It is also sent to your email. Ticked from the start for Tasks and Client activity only |
+   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity and Tasks only, because somebody is waiting on you |
    | **Interrupt** | It plays a sound, keeps its banner on screen until you deal with it, and vibrates a phone. A **High** notification interrupts whatever this box says |
 
 5. Press **Save Preferences**. **Preferences saved.** shows beside it. Press **Discard** instead to put
    the boxes back as they were.
 
-The Security row is **Always on**: its boxes cannot be unticked, so you always hear about a change to how
+The Security row is **Always On**: its boxes cannot be unticked, so you always hear about a change to how
 you sign in. On a phone, the table scrolls sideways to show every column.
+
+An email says what happened, with the facts and a button that opens the record in Praxis. It is written in
+the language you use Praxis in: press **FR** or **EN** at the top to change it. An email about pay, a
+salary advance, a sanction, an HR query or a review never shows the amount or the reason. You read those
+in Praxis, after signing in. The last line of an email opens these settings, so you can change what you get.
 
 To stop push alerts on this device, press **Turn off**. If this device stopped receiving them by itself,
 press **Reconnect**.
@@ -2667,7 +2698,7 @@ crop: viewport
 sources: client/src/features/hr/my-hr-paged.tsx
 marks:
   1: navigation "Leave views" | Leave Balance and My Requests
-  2: text "27.5 earned, 5 taken, 2026" | Where the days come from
+  2: text "2026: 27.5 earned, 5 taken" | Where the days come from
   3: button "Request Leave" | Ask HR for leave
 ```
 
@@ -2725,7 +2756,7 @@ sources: client/src/features/hr/advance-request.tsx
 marks:
   1: [role="dialog"] input[step="1"] | The amount you ask for
   2: [role="dialog"] input[max="60"] | Over how many months
-  3: [role="dialog"] input[type="month"] | The first month it is taken
+  3: [role="dialog"] select | The first month it is taken
   4: text "3 × 50,000 XAF" | Taken from each month's pay
   5: button "Continue" | On to the agreement
 ```
@@ -2796,7 +2827,7 @@ crop: viewport
 sources: client/src/components/pwa/push-opt-in.tsx, client/src/components/ui/checkbox.tsx
 marks:
   1: button "Enable" | Push alerts on this device
-  2: text "Always on" | Security alerts cannot be turned off
+  2: text "Always On" | Security alerts cannot be turned off
   3: checkbox "Email: Tasks" | One box per category and way
   4: button "Save Preferences" | Saves your choices
 ```

@@ -773,7 +773,7 @@ export function PaySheet({
             onClick={() => (step < 2 ? setStep((s) => s + 1) : void submit())}
           >
             <Busy busy={state === "sending"}>{step === 2 ? <CheckIcon size={20} /> : null}</Busy>
-            {step < 2 ? t("portal.common.next") : t("portal.pay.send")}
+            <span>{step < 2 ? t("portal.common.next") : t("portal.pay.send")}</span>
             {step < 2 ? <ChevronRightIcon size={20} /> : null}
           </button>
         </div>

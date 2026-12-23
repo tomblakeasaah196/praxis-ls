@@ -14,9 +14,12 @@ async function deleteLines(client, id) { await client.query("DELETE FROM quotati
 const LINE_SELECT =
   "SELECT ql.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
+  // The rate of the line's own tax code: its VAT, and the total's, are worked out from it.
+  "tc.rate_percent AS tax_rate_percent, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM quotation_line ql LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id " +
+  "LEFT JOIN tax_code tc ON tc.tax_code_id = ql.tax_code_id " +
   "LEFT JOIN dictionary_item di ON di.dictionary_item_id = ql.dictionary_item_id " +
   clientHeadingJoin("di") + " ";
 async function listLines(client, id) {
@@ -93,6 +96,13 @@ async function clientName(client, clientId) {
   if (!clientId) return null;
   const { rows } = await client.query("SELECT COALESCE(name, legal_name) AS name FROM client_master WHERE client_id = $1", [clientId]);
   return rows[0] ? rows[0].name : null;
+}
+
+/** What a document prints about a client: its name and its registrations. Null when none. */
+async function clientParty(client, clientId) {
+  if (!clientId) return null;
+  const { rows } = await client.query("SELECT name, niu, rccm FROM client_master WHERE client_id = $1", [clientId]);
+  return rows[0] || null;
 }
 
 /**
@@ -273,6 +283,36 @@ async function leadHead(client, leadId) {
   return rows[0] || null;
 }
 
+/** A company row's quotations that name no client yet, whatever their state. */
+async function withoutClient(client, leadId) {
+  const { rows } = await client.query("SELECT * FROM quotation WHERE lead_id = $1 AND client_id IS NULL ORDER BY created_at", [leadId]);
+  return rows;
+}
+
+/** The open file a request's quotation was priced on: `{ dossier_id, ref }`, or null. */
+async function fileOfRequest(client, { quoteRequestId, quotationId = null }) {
+  const { rows } = await client.query(
+    `SELECT d.dossier_id, d.ref
+       FROM quotation q JOIN dossier_visible d ON d.dossier_id = q.dossier_id
+      WHERE q.quote_request_id = $1 AND q.status IN ('SENT', 'ACCEPTED', 'CONVERTED')
+      ORDER BY (q.quotation_id = $2) DESC NULLS LAST, (q.status <> 'SENT') DESC, q.created_at DESC
+      LIMIT 1`,
+    [quoteRequestId, quotationId],
+  );
+  return rows[0] || null;
+}
+
+/** The accepted quotations of a request take its file, when they name none. Returns their ids. */
+async function attachAccepted(client, { quoteRequestId, dossierId }) {
+  const { rows } = await client.query(
+    `UPDATE quotation SET dossier_id = $2
+      WHERE quote_request_id = $1 AND dossier_id IS NULL AND status IN ('ACCEPTED', 'CONVERTED')
+      RETURNING quotation_id`,
+    [quoteRequestId, dossierId],
+  );
+  return rows.map((r) => r.quotation_id);
+}
+
 /** The client's own company row (one per client since 14512), for a quotation typed for a client. */
 async function leadOfClient(client, clientId) {
   if (!clientId) return null;
@@ -319,9 +359,9 @@ async function templateFor(client, serviceTypeId) {
 }
 
 module.exports = {
-  insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting, clientName,
+  insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting, clientName, clientParty,
   quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
-  openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient,
+  openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,
 };

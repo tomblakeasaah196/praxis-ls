@@ -57,6 +57,8 @@ let mockUsers = [];
 let mockInvites = [];
 let mockAccessGrant = { allowed: false, grant: null };
 let mockMailFails = false;
+/** What the portal knows of the reader's language; null when it knows nothing. */
+let mockLanguage = null;
 
 const mockCalls = {
   bumpFailed: [],
@@ -156,6 +158,7 @@ jest.mock("../../src/modules/portal_auth/portal_auth.repo", () => ({
     mockCalls.markInviteUsed.push(inviteId);
   },
   inviteStatus: async () => ({ pending: false }),
+  languageOf: async () => mockLanguage,
   // 14150 — a password set by staff, a reset and a disable end every
   // remembered device. The trusted-session behaviour itself is covered in
   // portal-sessions.test.js; here it only has to exist.
@@ -505,6 +508,33 @@ describe("portal auth (TC-C10)", () => {
         svc.login(client, { email: "invitee@acme.example", password: GOOD }),
       );
       expect(err.code).toBe("BAD_CREDENTIALS");
+    });
+
+    it("writes to the client formally, and says we", async () => {
+      mockLanguage = "en";
+      await invite();
+      await svc.requestReset(client, { email: "client@acme.example" });
+      expect(mockCalls.mail).toHaveLength(2);
+      for (const { html, text } of mockCalls.mail) {
+        for (const words of [html, text]) {
+          expect(words).toContain("Dear Sir or Madam,");
+          expect(words).not.toMatch(/\bHi\b|their client portal/);
+        }
+      }
+      expect(mockCalls.mail[0].text).toContain("We have given you access to our client portal");
+    });
+
+    it("writes in the reader's language: the page they asked from, then the one they are written to in", async () => {
+      mockLanguage = "en";
+      await svc.requestReset(client, { email: "client@acme.example", language: "fr" });
+      await svc.requestReset(client, { email: "client@acme.example" });
+      // Not a language we write: the next answer in line, never a half-translated mail.
+      await svc.requestReset(client, { email: "client@acme.example", language: "de" });
+      mockLanguage = null;
+      await svc.requestReset(client, { email: "client@acme.example" });
+      expect(mockCalls.mail.map((m) => m.language)).toEqual(["fr", "en", "en", "fr"]);
+      expect(mockCalls.mail[0].text).toContain("Madame, Monsieur,");
+      expect(mockCalls.mail[0].subject).toBe("Réinitialisez le mot de passe de votre portail");
     });
 
     it("reuses an existing login rather than failing on a second grant", async () => {

@@ -9,10 +9,11 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { tenant, ApiError } from "@/lib/api-client";
 import { useFocusRow } from "@/lib/use-focus-row";
-import { dateFmt, money as moneyFmt, enumLabel, smartCell } from "@/lib/format";
+import { dateFmt, money as moneyFmt, smartCell } from "@/lib/format";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { InvoiceViews } from "./invoice-view-switch";
+import { invoiceStatus } from "./shared";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
@@ -71,8 +72,8 @@ export function InvoicesPage() {
       .catch((e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 403)
-          setError("You don't have permission to view this.");
-        else setError(e instanceof ApiError ? e.message : "Failed to load.");
+          setError(tr("You don't have permission to view this."));
+        else setError(e instanceof ApiError ? e.message : tr("Failed to load."));
       });
     return () => {
       live = false;
@@ -94,31 +95,22 @@ export function InvoicesPage() {
   const columns: Column<Record<string, unknown>>[] = [
     {
       key: "ref",
-      label: "Number",
+      label: tr("Number"),
       render: (r) => (
         <span className="num font-medium text-foreground">
-          {smartCell(invField(r, ["doc_number", "ref"]) ?? "— (draft)")}
+          {smartCell(invField(r, ["doc_number", "ref"]) ?? tr("Draft"))}
         </span>
       ),
     },
     {
       key: "client",
-      label: "Client",
+      label: tr("Client"),
       render: (r) =>
-        clientName[String(invField(r, ["client_id"]) ?? "")] || "—",
-    },
-    {
-      key: "type",
-      label: "Type",
-      render: (r) => (
-        <span className="text-muted-foreground">
-          {smartCell(invField(r, ["type"]))}
-        </span>
-      ),
+        clientName[String(invField(r, ["client_id"]) ?? "")] || "",
     },
     {
       key: "status",
-      label: "Status",
+      label: tr("Status"),
       render: (r) => {
         const s = String(invField(r, ["status", "state"]) ?? "");
         return s ? (
@@ -131,7 +123,7 @@ export function InvoicesPage() {
                   : "blue"
             }
           >
-            {enumLabel(s)}
+            {invoiceStatus(s)}
           </Pill>
         ) : (
           <Pill tone="mute">{tr("Draft")}</Pill>
@@ -140,13 +132,22 @@ export function InvoicesPage() {
     },
     {
       key: "total",
-      label: "Total TTC",
+      label: tr("Total TTC"),
       className: "num text-right",
-      render: (r) => money0(invField(r, ["total_ttc", "total", "amount_ttc"])),
+      // A draft has no VAT yet, so it has no total: its lines' amount is shown, and says so.
+      render: (r) =>
+        r.lines_ht !== null && r.lines_ht !== undefined ? (
+          <>
+            {money0(r.lines_ht)}
+            <span className="block text-xs font-normal text-muted-foreground">{tr("before VAT")}</span>
+          </>
+        ) : (
+          money0(invField(r, ["total_ttc", "total", "amount_ttc"]))
+        ),
     },
     {
       key: "created",
-      label: "Created",
+      label: tr("Created"),
       render: (r) =>
         dateFmt(invField(r, ["created_at", "issued_on"]) as string | null),
     },
@@ -165,14 +166,14 @@ export function InvoicesPage() {
                   setEditId(String(invField(r, ["invoice_id", "id"]) ?? ""))
                 }
               >
-                Edit
+                {tr("Edit")}
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => setSubmitTarget(r)}
               >
-                Submit
+                {tr("Submit")}
               </Button>
             </>
           )}
@@ -183,7 +184,7 @@ export function InvoicesPage() {
               onClick={() => setShareId(String(invField(r, ["invoice_id", "id"]) ?? ""))}
               title={tr("Send the invoice and its supporting documents to the client's portal")}
             >
-              {tr("Share with client")}
+              {tr("Share with Client")}
             </Button>
           )}
           <Button
@@ -191,11 +192,11 @@ export function InvoicesPage() {
             variant="ghost"
             onClick={() =>
               navigate(
-                `/documents/FINAL_INVOICE/${String(invField(r, ["invoice_id", "id"]) ?? "")}?title=${encodeURIComponent(String(invField(r, ["doc_number", "ref"]) ?? "Invoice"))}`,
+                `/documents/FINAL_INVOICE/${String(invField(r, ["invoice_id", "id"]) ?? "")}?title=${encodeURIComponent(String(invField(r, ["doc_number", "ref"]) ?? tr("Invoice")))}`,
               )
             }
           >
-            View
+            {tr("View")}
           </Button>
         </div>
       ),
@@ -207,15 +208,15 @@ export function InvoicesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Invoices")}
-        description="Final invoices — revenue recognition, clears advance + débours."
-        action={can("create") && <Button onClick={() => setDraftOpen(true)}>New draft</Button>}
+        description={tr("Final invoices. Once approved, each one is numbered and posted, and the advances paid on its file are deducted.")}
+        action={can("create") && <Button onClick={() => setDraftOpen(true)}>{tr("New Draft")}</Button>}
       />
       <HubTabs />
       <InvoiceViews />
       <KpiRow>
         <KpiTile label={tr("Invoices")} value={String(list.length)} />
         <KpiTile label={tr("Drafts")} value={String(list.filter(isDraft).length)} />
-        <KpiTile label="Billed (TTC)" value={money0(totalTtc)} />
+        <KpiTile label={tr("Billed (TTC)")} value={money0(totalTtc)} />
       </KpiRow>
       <DataList
         columns={columns}
@@ -225,8 +226,8 @@ export function InvoicesPage() {
         rowKey={(r, i) => String(invField(r, ["invoice_id", "id"]) ?? i)}
         highlightRowKey={focusId}
         empty={{
-          title: "No invoices yet",
-          hint: "Create a draft to get started.",
+          title: tr("No invoices yet"),
+          hint: tr("Create a draft to get started."),
         }}
       />
 

@@ -35,6 +35,7 @@ const { parseNeeds, holds } = require("./needs");
 const access = require("./access");
 const moments = require("./moments");
 const { translateChapter } = require("./translate");
+const { opensWhole } = require("./length");
 const { stemFr } = require("./stem");
 
 /**
@@ -55,15 +56,22 @@ function buildGuide(files, opts = {}) {
     // A chapter with a problem is not served: the gate names it, and a reader
     // never receives half a chapter.
     if (r.problems.length) continue;
+    // Counted on the English, so a chapter opens the same way in both languages.
+    const whole = opensWhole(r.chapter);
     if (lang === "fr" && typeof f.fr === "string") {
       const t = translateChapter(r.chapter, f.fr);
       for (const p of t.problems) problems.push({ chapter: `${f.slug}.fr`, ...p });
-      if (!t.problems.length) { chapters.push(t.chapter); continue; }
+      if (!t.problems.length) { chapters.push({ ...t.chapter, whole }); continue; }
     }
-    chapters.push({ ...r.chapter, lang: "en" });
+    chapters.push({ ...r.chapter, lang: "en", whole });
   }
   const areaRank = new Map((opts.areaOrder || []).map((k, i) => [k, i]));
-  const rank = (c) => (c.order !== null ? [0, c.order] : [1, areaRank.has(c.area) ? areaRank.get(c.area) : 999]);
+  // Getting Started, then each module's chapters in the ribbon's order, then the topics.
+  const rank = (c) => {
+    if (c.order !== null) return [0, c.order];
+    if (c.areas.length) return [2, 0];
+    return [1, areaRank.has(c.area) ? areaRank.get(c.area) : 999];
+  };
   chapters.sort((a, b) => {
     const [x1, x2] = rank(a);
     const [y1, y2] = rank(b);
@@ -276,6 +284,7 @@ module.exports = {
   walk,
   cutChapter: filter.cutChapter,
   outline: filter.outline,
+  opensWhole,
   readableIds: filter.readableIds,
   stepNumber: filter.stepNumber,
   passagesOf,

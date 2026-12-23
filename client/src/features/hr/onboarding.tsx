@@ -30,7 +30,7 @@
  * mean leaving the checklist you were looking at to see the list it came from.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,9 @@ import { cn } from "@/lib/cn";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { DepartmentSelect, type DepartmentValue } from "@/components/department-select";
+import { JobTitleSelect } from "@/components/job-title-select";
 import { useCan } from "@/lib/route-access";
 
 /** Five states, not a boolean `is_late`. DUE_SOON is the only one where acting
@@ -74,9 +77,18 @@ const STATE_LABEL: Record<string, string> = {
  *  as a plan. The template stores the offset; this is how it is spoken. */
 function offsetLabel(days: number): string {
   const n = Number(days) || 0;
-  if (n === 0) return "First day";
-  if (n < 0) return `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"} before`;
-  return `Day ${n}`;
+  if (n === 0) return tr("First day");
+  if (n === -1) return tr("1 day before the start");
+  if (n < 0) return tv("{{n}} days before the start", { n: num(Math.abs(n)) });
+  if (n === 1) return tr("1 day after the start");
+  return tv("{{n}} days after the start", { n: num(n) });
+}
+
+/** Where a checklist stands. A cancelled one is neither work nor finished. */
+function statusPill(status: string): { tone: Tone; label: string } {
+  if (status === "COMPLETED") return { tone: "ok", label: trc("Completed", "checklist") };
+  if (status === "CANCELLED") return { tone: "mute", label: trc("Cancelled", "checklist") };
+  return { tone: "warn", label: tr("In Progress") };
 }
 
 /* ══ New checklist ═════════════════════════════════════════════════════════ */
@@ -94,11 +106,14 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // A checklist belongs to somebody (HIR-31): one for nobody could be
+    // neither chased nor removed.
+    if (!employeeId) return;
     setBusy(true);
     setError(null);
     try {
       await api.createChecklist({
-        employee_id: employeeId || undefined,
+        employee_id: employeeId,
         template_id: templateId || undefined,
         starts_on: startsOn || null,
         items: itemsText.split("\n").map((x) => x.trim()).filter(Boolean),
@@ -138,7 +153,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
               <option value="">{tr("None")}</option>
               {(templates.data || []).map((t) => (
                 <option key={t.onboarding_template_id} value={t.onboarding_template_id}>
-                  {t.name} ({t.item_count ?? 0} items)
+                  {tv("{{name}} ({{n}} steps)", { name: t.name, n: num(t.item_count ?? 0) })}
                 </option>
               ))}
             </Select>
@@ -149,7 +164,7 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
         </div>
         {tpl && !startsOn && (
           <Callout tone="warn" title={tr("No start date")}>
-            {tr("The template's items will be raised without dates, so nothing can be chased. Set a start date, or reschedule the checklist later.")}
+            {tr("The template's steps will have no dates, so nothing can be chased. Set a start date, or change it on the checklist later.")}
           </Callout>
         )}
         <Field label={tr("Extra Steps")} about={tr("For anything the template does not cover.")}>
@@ -166,7 +181,8 @@ function NewChecklistForm({ onClose, onSaved }: { onClose: () => void; onSaved: 
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={busy}>
+          {!employeeId && <p className="mr-auto self-center text-xs text-muted-foreground">{tr("Choose the employee first.")}</p>}
+          <Button type="submit" loading={busy} disabled={busy || !employeeId}>
             {tr("Create")}
           </Button>
         </div>
@@ -190,11 +206,16 @@ function ChecklistDrawer({
   // Ticking, adding, rescheduling and completing are all `edit` on MOD-16.
   const can = useCan("MOD-16");
   const canEdit = can("edit");
-  const [newItem, setNewItem] = React.useState("");
+  const [newItem, setNewItem] = React.useState({ label: "", due_on: "", owner_role: "" });
+  const [confirm, confirmDialog] = useConfirm();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
   const c = detail.data;
+  const open = Boolean(c) && c?.status !== "COMPLETED" && c?.status !== "CANCELLED";
+  // The server's rule, asked the same way: ticks are a record, unless the list
+  // belongs to nobody.
+  const mayDelete = Boolean(c) && can("delete") && (c?.progress.done === 0 || !c?.employee_id);
 
   async function run(key: string, fn: () => Promise<unknown>) {
     setBusy(key);
@@ -210,6 +231,43 @@ function ChecklistDrawer({
     }
   }
 
+  /** They are not coming after all, or somebody else takes it over: the list
+   *  leaves everybody's queue and what was done stays on record. */
+  async function cancelIt() {
+    const reason = await prompt({
+      title: tr("Cancel this checklist?"),
+      description: tr("Nobody is chased for its steps any more. The steps already done stay on record."),
+      label: tr("Reason"),
+      placeholder: tr("They are not joining after all"),
+      confirmLabel: tr("Cancel Checklist"),
+      cancelLabel: tr("Keep It"),
+      validate: (v) => (v.trim() ? null : tr("Say why in a few words.")),
+    });
+    if (reason) await run("cancel", () => api.cancelChecklist(id, reason));
+  }
+
+  /** Raised by mistake. Only offered while nothing in it is done. */
+  async function deleteIt() {
+    const ok = await confirm({
+      title: tr("Delete this checklist?"),
+      body: tr("Use this for one made by mistake. An administrator can bring it back from the recycle bin."),
+      confirmLabel: tr("Delete Checklist"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy("delete");
+    setError(null);
+    try {
+      await api.deleteChecklist(id);
+      onChanged();
+      onClose();
+    } catch (e) {
+      setError(errMsg(e));
+      setBusy(null);
+    }
+  }
+
   return (
     <Modal
       open
@@ -218,32 +276,47 @@ function ChecklistDrawer({
       title={c?.employee_name ? tv("Onboarding · {{name}}", { name: c.employee_name }) : tr("Onboarding Checklist")}
       description={
         c
-          ? `${c.progress.done}/${c.progress.total} done${c.starts_on ? ` · starts ${dateFmt(c.starts_on)}` : ""}${c.template_name ? ` · ${c.template_name}` : ""}`
+          ? [
+              tv("{{done}} of {{total}} done", { done: num(c.progress.done), total: num(c.progress.total) }),
+              c.starts_on && tv("Starts {{date}}", { date: dateFmt(c.starts_on) }),
+              c.template_name,
+            ]
+              .filter(Boolean)
+              .join(" · ")
           : undefined
       }
     >
       {promptDialog}
+      {confirmDialog}
       {detail.error ? (
         <ErrorState message={detail.error} />
       ) : !c ? (
         <LoadingRow />
       ) : (
         <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto">
-          {c.progress.overdue > 0 && (
-            <Callout tone="bad" title={`${c.progress.overdue} item${c.progress.overdue === 1 ? "" : "s"} overdue`}>
+          {c.status === "CANCELLED" && (
+            <Callout tone="info" title={c.cancelled_at ? tv("Cancelled on {{date}}", { date: dateFmt(c.cancelled_at) }) : tr("Cancelled")}>
+              {c.cancel_reason || tr("No reason was given.")}
+            </Callout>
+          )}
+          {open && c.progress.overdue > 0 && (
+            <Callout
+              tone="bad"
+              title={c.progress.overdue === 1 ? tr("1 step overdue") : tv("{{n}} steps overdue", { n: num(c.progress.overdue) })}
+            >
               {tr("Past their date and not done.")}
             </Callout>
           )}
           {/* The refusal, stated before the button is pressed. */}
-          {c.blockers.length > 0 && c.status !== "COMPLETED" && (
+          {c.blockers.length > 0 && open && (
             <Callout tone="warn" title={tr("Cannot be completed yet")}>
-              These must be done first: {c.blockers.map((b) => b.label).join("; ")}.
+              {tv("These must be done first: {{steps}}.", { steps: c.blockers.map((b) => b.label).join("; ") })}
             </Callout>
           )}
 
           <div className="space-y-1.5">
             {c.items.length === 0 ? (
-              <p className="micro">{tr("No items yet. Add the first step below.")}</p>
+              <p className="micro">{tr("No steps yet. Add the first one below.")}</p>
             ) : (
               c.items.map((item) => (
                 <div
@@ -255,7 +328,7 @@ function ChecklistDrawer({
                     className="mt-1"
                     checked={!!item.is_done}
                     aria-label={item.label}
-                    disabled={!canEdit || busy === item.onboarding_item_id || c.status === "COMPLETED"}
+                    disabled={!canEdit || busy === item.onboarding_item_id || !open}
                     onChange={() =>
                       run(item.onboarding_item_id, () =>
                         api.updateChecklistItem(item.onboarding_item_id, { is_done: !item.is_done }),
@@ -269,7 +342,7 @@ function ChecklistDrawer({
                       </span>
                       {item.is_mandatory && <Pill tone="orange">{tr("Required")}</Pill>}
                       {item.state && item.state !== "DONE" && (
-                        <Pill tone={STATE_TONE[item.state] || "mute"}>{STATE_LABEL[item.state]}</Pill>
+                        <Pill tone={STATE_TONE[item.state] || "mute"}>{tr(STATE_LABEL[item.state])}</Pill>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -279,7 +352,7 @@ function ChecklistDrawer({
                       {/* Who ticked it. `done_at` records that it happened and
                           not who, and for a statutory registration that is the
                           question asked afterwards. */}
-                      {item.is_done && item.done_by_name ? ` · done by ${item.done_by_name}` : ""}
+                      {item.is_done && item.done_by_name ? ` · ${tv("done by {{name}}", { name: item.done_by_name })}` : ""}
                     </p>
                   </div>
                 </div>
@@ -287,20 +360,42 @@ function ChecklistDrawer({
             )}
           </div>
 
-          {c.status !== "COMPLETED" && canEdit && (
+          {open && canEdit && (
             <form
-              className="flex gap-2"
+              className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_11rem_11rem_auto] sm:items-end"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!newItem.trim()) return;
+                if (!newItem.label.trim()) return;
                 run("add", async () => {
-                  await api.addChecklistItem(id, { label: newItem.trim() });
-                  setNewItem("");
+                  await api.addChecklistItem(id, {
+                    label: newItem.label.trim(),
+                    due_on: newItem.due_on || null,
+                    owner_role: newItem.owner_role || null,
+                  });
+                  setNewItem({ label: "", due_on: "", owner_role: "" });
                 });
               }}
             >
-              <Input value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder={tr("Add a step…")} />
-              <Button type="submit" loading={busy === "add"} disabled={!newItem.trim()}>
+              <Field label={tr("Step")} htmlFor="new-step">
+                <Input
+                  id="new-step"
+                  value={newItem.label}
+                  onChange={(e) => setNewItem((s) => ({ ...s, label: e.target.value }))}
+                  placeholder={tr("Add a step…")}
+                />
+              </Field>
+              <Field label={tr("Due Date")}>
+                <DateField value={newItem.due_on} onChange={(v) => setNewItem((s) => ({ ...s, due_on: v }))} />
+              </Field>
+              <Field label={tr("Who Does It")} htmlFor="new-step-owner">
+                <JobTitleSelect
+                  id="new-step-owner"
+                  value={newItem.owner_role}
+                  emptyLabel={tr("No one yet")}
+                  onChange={(v) => setNewItem((s) => ({ ...s, owner_role: v }))}
+                />
+              </Field>
+              <Button type="submit" loading={busy === "add"} disabled={!newItem.label.trim()}>
                 {tr("Add")}
               </Button>
             </form>
@@ -308,15 +403,25 @@ function ChecklistDrawer({
 
           {error && <ErrorState message={error} />}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-            <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
-              {c.status === "COMPLETED" ? tr("Completed") : tr("In Progress")}
-            </Pill>
-            {c.status !== "COMPLETED" && canEdit && (
-              <div className="flex gap-2">
+            <Pill tone={statusPill(c.status).tone}>{statusPill(c.status).label}</Pill>
+            {(open && canEdit) || mayDelete ? (
+              <div className="flex flex-wrap gap-2">
+                {/* One with work in it is cancelled, never deleted: the ticks
+                    are the record of who registered this person and when. */}
+                {mayDelete && (
+                  <Button variant="ghost" loading={busy === "delete"} onClick={() => void deleteIt()}>
+                    {tr("Delete")}
+                  </Button>
+                )}
+                {open && canEdit && (
+                  <Button variant="outline" loading={busy === "cancel"} onClick={() => void cancelIt()}>
+                    {tr("Cancel Checklist")}
+                  </Button>
+                )}
                 {/* Rescheduling is an ACT: silently re-dating a checklist
                     somebody is working through turns a task they did yesterday
                     into one that is overdue tomorrow. */}
-                {c.onboarding_template_id && (
+                {open && canEdit && c.onboarding_template_id && (
                   <Button
                     variant="outline"
                     loading={busy === "resched"}
@@ -328,13 +433,14 @@ function ChecklistDrawer({
                         const next = await prompt({
                           title: tr("Change the start date"),
                           description:
-                            "Every task in the checklist shifts to keep its offset from day one.",
+                            tr("Every step still to do moves with it."),
                           label: tr("New Start Date"),
                           type: "date",
                           defaultValue: c.starts_on || todayISO(),
                           confirmLabel: tr("Reschedule Checklist"),
+                          cancelLabel: tr("Cancel"),
                           validate: (v) =>
-                            /^\d{4}-\d{2}-\d{2}$/.test(v) ? null : "Pick a date.",
+                            /^\d{4}-\d{2}-\d{2}$/.test(v) ? null : tr("Pick a date."),
                         });
                         if (next) run("resched", () => api.rescheduleChecklist(id, next));
                       })();
@@ -343,18 +449,20 @@ function ChecklistDrawer({
                     {tr("Change Start Date")}
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  loading={busy === "complete"}
-                  disabled={c.blockers.length > 0}
-                  onClick={() =>
-                    run("complete", () => api.completeChecklist(id)).catch(reportActionError)
-                  }
-                >
-                  {tr("Mark Complete")}
-                </Button>
+                {open && canEdit && (
+                  <Button
+                    variant="outline"
+                    loading={busy === "complete"}
+                    disabled={c.blockers.length > 0}
+                    onClick={() =>
+                      run("complete", () => api.completeChecklist(id)).catch(reportActionError)
+                    }
+                  >
+                    {tr("Mark Complete")}
+                  </Button>
+                )}
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       )}
@@ -396,7 +504,7 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
       title={t?.name || tr("Template")}
       description={
         t
-          ? [t.department, t.job_title].filter(Boolean).join(" · ") || "Applies to every new hire"
+          ? [t.department, t.job_title].filter(Boolean).join(" · ") || tr("Every new hire")
           : undefined
       }
     >
@@ -470,7 +578,7 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
 
           {canApprove && (
             <form
-              className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_7rem_9rem_auto] sm:items-end"
+              className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_8rem_11rem_auto] sm:items-end"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!f.label.trim()) return;
@@ -488,19 +596,21 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
               <Field label={tr("Step")}>
                 <Input value={f.label} onChange={(e) => setF((s) => ({ ...s, label: e.target.value }))} />
               </Field>
-              <Field label={tr("Day")} hint={tr("Negative = before")}>
+              <Field label={tr("Day")} htmlFor="tpl-day" hint={tr("-7 is a week before")} about={tr("Counted from the first day. 0 is the first day, 7 is a week later, -7 is a week before.")}>
                 <Input
+                  id="tpl-day"
                   type="number"
                   className="num text-right"
                   value={f.due_days}
                   onChange={(e) => setF((s) => ({ ...s, due_days: e.target.value }))}
                 />
               </Field>
-              <Field label={tr("Owner Role")}>
-                <Input
+              <Field label={tr("Who Does It")} htmlFor="tpl-owner">
+                <JobTitleSelect
+                  id="tpl-owner"
                   value={f.owner_role}
-                  placeholder={tr("HR, IT, Finance…")}
-                  onChange={(e) => setF((s) => ({ ...s, owner_role: e.target.value }))}
+                  emptyLabel={tr("No one yet")}
+                  onChange={(v) => setF((s) => ({ ...s, owner_role: v }))}
                 />
               </Field>
               <div className="flex items-center gap-3 pb-2">
@@ -526,7 +636,10 @@ function TemplateDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
 }
 
 function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = React.useState({ name: "", department: "", job_title: "" });
+  const [f, setF] = React.useState({ name: "", job_title: "" });
+  // Picked, never typed: a hire is matched on the exact department and title,
+  // and "warehouse" never matched "Warehouse" (HIR-39).
+  const [dept, setDept] = React.useState<DepartmentValue>({ scope_id: null, department: null });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   return (
@@ -545,7 +658,7 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           try {
             await api.createOnboardingTemplate({
               name: f.name,
-              department: f.department || null,
+              department: dept.department?.trim() || null,
               job_title: f.job_title || null,
               // Created inactive: a template that starts raising real checklists
               // against real people the moment it is saved changes somebody's
@@ -565,11 +678,17 @@ function NewTemplateForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
           <Input value={f.name} onChange={(e) => setF((s) => ({ ...s, name: e.target.value }))} placeholder={tr("Warehouse new starter")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Department")}>
-            <Input value={f.department} onChange={(e) => setF((s) => ({ ...s, department: e.target.value }))} />
+          <Field label={tr("Department")} htmlFor="tpl-department">
+            <DepartmentSelect id="tpl-department" value={dept} onChange={setDept} placeholder={tr("Every department")} />
           </Field>
-          <Field label={tr("Job Title")}>
-            <Input value={f.job_title} onChange={(e) => setF((s) => ({ ...s, job_title: e.target.value }))} />
+          <Field label={tr("Job Title")} htmlFor="tpl-title">
+            <JobTitleSelect
+              id="tpl-title"
+              value={f.job_title}
+              department={dept.department}
+              emptyLabel={tr("Every role")}
+              onChange={(v) => setF((s) => ({ ...s, job_title: v }))}
+            />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
@@ -599,8 +718,10 @@ export function OnboardingView() {
   const [openTemplate, setOpenTemplate] = React.useState<string | null>(null);
 
   const list = board.data || [];
-  const openCount = list.filter((c) => c.status !== "COMPLETED").length;
-  const overdue = list.reduce((a, c) => a + (c.overdue_items || 0), 0);
+  const openCount = list.filter((c) => c.status !== "COMPLETED" && c.status !== "CANCELLED").length;
+  const doneCount = list.filter((c) => c.status === "COMPLETED").length;
+  const overdue = list.reduce((a, c) => a + (c.status === "CANCELLED" ? 0 : c.overdue_items || 0), 0);
+  const anyActiveTemplate = (templates.data || []).some((t) => t.is_active);
   /* Both boards arrive whole (the server returns every checklist and every
      template, and says so loudly if it ever cannot), and the four figures above
      are counted over all of them. So a board pages and searches the complete
@@ -625,8 +746,8 @@ export function OnboardingView() {
         <KpiTile label={tr("In Progress")} value={num(openCount)} />
         {/* The number nobody could see before. It is what turns a set of
             checklists into a queue somebody works. */}
-        <KpiTile label={tr("Overdue Items")} value={num(overdue)} />
-        <KpiTile label={tr("Completed")} value={num(list.length - openCount)} />
+        <KpiTile label={tr("Overdue Steps")} value={num(overdue)} />
+        <KpiTile label={tr("Completed")} value={num(doneCount)} />
       </KpiRow>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -678,7 +799,9 @@ export function OnboardingView() {
                 <p className="mt-2 text-xs text-muted-foreground">
                   {[t.department, t.job_title].filter(Boolean).join(" · ") || tr("Every new hire")}
                 </p>
-                <p className="mt-1 num text-xs text-muted-foreground">{t.item_count ?? 0} steps</p>
+                <p className="mt-1 num text-xs text-muted-foreground">
+                  {t.item_count === 1 ? tr("1 step") : tv("{{n}} steps", { n: num(t.item_count ?? 0) })}
+                </p>
               </button>
             ))}
           </div>
@@ -686,7 +809,21 @@ export function OnboardingView() {
       ) : board.error ? (
         <ErrorState message={board.error} />
       ) : list.length === 0 ? (
-        <EmptyState title={tr("No onboarding checklists")} hint={tr("Hiring an applicant raises one automatically.")} />
+        <EmptyState
+          title={tr("No onboarding checklists")}
+          hint={
+            anyActiveTemplate
+              ? tr("Hiring a candidate makes one automatically.")
+              : tr("Activate a template and every hire gets its checklist automatically.")
+          }
+          action={
+            !anyActiveTemplate && (
+              <Button variant="outline" onClick={() => setTab("templates")}>
+                {tr("Open Templates")}
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {checklists.length === 0 && <p className="micro sm:col-span-2 lg:col-span-3">{tr("No checklist matches that.")}</p>}
@@ -701,14 +838,12 @@ export function OnboardingView() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate font-medium text-foreground">{c.employee_name || tr("Unassigned")}</div>
-                    {c.starts_on && <p className="num text-xs text-muted-foreground">Starts {dateFmt(c.starts_on)}</p>}
+                    {c.starts_on && <p className="num text-xs text-muted-foreground">{tv("Starts {{date}}", { date: dateFmt(c.starts_on) })}</p>}
                   </div>
-                  {c.overdue_items ? (
-                    <Pill tone="bad">{c.overdue_items} overdue</Pill>
+                  {c.overdue_items && c.status !== "CANCELLED" ? (
+                    <Pill tone="bad">{tv("{{n}} overdue", { n: num(c.overdue_items) })}</Pill>
                   ) : (
-                    <Pill tone={c.status === "COMPLETED" ? "ok" : "warn"}>
-                      {c.status === "COMPLETED" ? tr("Completed") : tr("In Progress")}
-                    </Pill>
+                    <Pill tone={statusPill(c.status).tone}>{statusPill(c.status).label}</Pill>
                   )}
                 </div>
                 <div className="mt-3 flex items-center gap-2">

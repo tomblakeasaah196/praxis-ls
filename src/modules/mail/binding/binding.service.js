@@ -10,6 +10,9 @@ const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 
+/** The records a conversation can be named after: `LABEL_COLUMN` in mail-context.service. */
+const LINKABLE = /^(client|supplier|dossier|lead):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 async function lookupWorld(client, fromAddress) {
   // The sender's party comes from the one rule the Library files attachments
   // by (sender-party.js, DOC-04): exact address, then company domain, never a
@@ -102,19 +105,51 @@ async function accept(client, { threadId, suggestionId, entityRef, actor = {}, a
       WHERE email_thread_id = $1 AND status='SUGGESTED' AND entity_ref <> $2`,
     [threadId, entityRef],
   );
-  if (!auto) {
-    await emitEvent(client, {
-      eventTypeKey: "email.thread.bound", moduleKey: "MOD-72",
-      entityRef: `email_thread:${threadId}`, actorUserId: actor.user_id || null,
-      payload: { bound: entityRef, signal: row && row.signal },
-    }).catch(() => { /* @silent:storage the bound row is the outcome */ });
-    await audit(client, {
-      actorUserId: actor.user_id || null, action: "email.thread.bound",
-      moduleKey: "MOD-72", entityRef: `email_thread:${threadId}`,
-      after: { entity_ref: entityRef },
-    }).catch(() => { /* @silent:storage the bound row is the outcome */ });
-  }
+  if (!auto) await recordBound(client, { threadId, entityRef, actor, signal: row && row.signal });
   return { email_thread_id: threadId, entity_ref: entityRef };
+}
+
+async function recordBound(client, { threadId, entityRef, actor = {}, signal = null }) {
+  await emitEvent(client, {
+    eventTypeKey: "email.thread.bound", moduleKey: "MOD-72",
+    entityRef: `email_thread:${threadId}`, actorUserId: actor.user_id || null,
+    payload: { bound: entityRef, signal },
+  }).catch(() => { /* @silent:storage the bound row is the outcome */ });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: "email.thread.bound",
+    moduleKey: "MOD-72", entityRef: `email_thread:${threadId}`,
+    after: { entity_ref: entityRef },
+  }).catch(() => { /* @silent:storage the bound row is the outcome */ });
+}
+
+/**
+ * Link a conversation to the record its message was written from (LED-01).
+ *
+ * The composer opened from a lead knows the lead. Writing from there is the
+ * person's own act, like picking the record in the inbox, so it is recorded the
+ * same way. It only fills an empty link: a conversation somebody has already
+ * filed under another record stays there.
+ *
+ * Only the kinds the inbox can name are linked. The composer also opens from a
+ * payslip or a company profile, and a conversation filed under one of those
+ * would show an id where a name belongs.
+ */
+async function linkWritten(client, { threadId, entityRef, actor = {} }) {
+  if (!threadId || !LINKABLE.test(String(entityRef || ""))) return null;
+  const { rows } = await client.query(
+    `UPDATE email_thread SET entity_ref = $2, updated_at = now()
+      WHERE email_thread_id = $1 AND entity_ref IS NULL
+      RETURNING email_thread_id, entity_ref`,
+    [threadId, entityRef],
+  );
+  if (!rows[0]) return null;
+  await client.query(
+    `UPDATE email_binding_suggestion SET status='SUPERSEDED'
+      WHERE email_thread_id = $1 AND status='SUGGESTED' AND entity_ref <> $2`,
+    [threadId, entityRef],
+  );
+  await recordBound(client, { threadId, entityRef, actor, signal: "WRITTEN_FROM" });
+  return rows[0];
 }
 
 async function reject(client, { threadId, suggestionId, actor = {} }) {
@@ -168,4 +203,4 @@ async function acceptBatch(client, { threadIds = [], minConfidence = 0.9, actor 
   return { accepted: results.length, results };
 }
 
-module.exports = { suggestOnIngest, list, accept, reject, bind, unbind, acceptBatch };
+module.exports = { suggestOnIngest, list, accept, reject, bind, unbind, linkWritten, acceptBatch };

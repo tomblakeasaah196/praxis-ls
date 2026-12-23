@@ -204,18 +204,20 @@ describe("tasks.repo — placeholders match parameters", () => {
   it("updateTask never touches a reminder column; re-arm has its own statement", async () => {
     // 13890 moved the armed-set to workspace_reminder: the parent's UPDATE
     // must not carry reminder_sent_at at all, and re-arming after a moved due
-    // date is a deliberate, named statement against the rows — not a side
-    // effect of writing the parent.
+    // date is a deliberate, named call against the rows — not a side effect of
+    // writing the parent.
     const plain = mockClient([{ task_id: "t1" }]);
     await repo.updateTask(plain, "t1", { title: "new" });
     expect(plain.calls[0].sql).not.toMatch(/reminder_sent_at/);
     expect(plain.calls[0].sql).not.toMatch(/reminder_minutes/);
     expectBound(plain.calls[0]);
 
+    // With no reminder on the task there is nothing to arm, and its columns
+    // are left alone. A series template is never picked up: it does not ring.
     const rearm = mockClient();
     await repo.rearmOwnerReminders(rearm, "task", "t1");
-    expect(rearm.calls[0].sql).toMatch(/UPDATE workspace_reminder/);
-    expect(rearm.calls[0].sql).toMatch(/reminder_sent_at = NULL/);
+    expect(rearm.calls).toHaveLength(1);
+    expect(rearm.calls[0].sql).toMatch(/scope = 'this' OR reminder_minutes IS NULL/);
     expect(rearm.calls[0].params).toEqual(["task", "t1"]);
   });
 

@@ -34,7 +34,7 @@ import { KpiLineRow } from "./appraisal-kpi-line";
 const ORIGIN_LABEL: Record<string, string> = {
   library: "From the Role Library",
   ai: "Drafted by AI",
-  seed: "Seeded",
+  seed: "Built In",
 };
 
 /* ── Starting a round ────────────────────────────────────────────────────── */
@@ -45,7 +45,9 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
   const [name, setName] = React.useState("");
   const [starts, setStarts] = React.useState("");
   const [ends, setEnds] = React.useState("");
-  const [mode, setMode] = React.useState<Mode>("all");
+  // Nobody is chosen for HR: the round tells everyone in it at once (PAY-46).
+  const [mode, setMode] = React.useState<Mode | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const [departments, setDepartments] = React.useState<string[]>([]);
   const [people, setPeople] = React.useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = React.useState(false);
@@ -61,6 +63,7 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!mode) return;
     setBusy(true);
     setError(null);
     try {
@@ -70,6 +73,21 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
           : mode === "people"
             ? { mode, employee_ids: people.map((p) => p.id) }
             : { mode };
+      const reach = await api.roundReach(scope);
+      const without = reach.people - reach.told;
+      // Nobody in scope is the server's refusal to give, not a question to ask.
+      const ok = !reach.people || await confirm({
+        title: reach.told === 1 ? tr("1 person will be told. Start?") : tv("{{n}} people will be told. Start?", { n: reach.told }),
+        body: [
+          tr("Each one is asked to rate themselves now."),
+          without === 1 ? tr("1 person in it has no Praxis account and will not be told.") : "",
+          without > 1 ? tv("{{n}} people in it have no Praxis account and will not be told.", { n: without }) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        confirmLabel: tr("Start Round"),
+      });
+      if (!ok) return;
       const out = await api.startAppraisalRound({ name: name.trim(), starts_on: starts, ends_on: ends, scope });
       setDone(out);
       onStarted();
@@ -127,6 +145,7 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
       title={tr("New Round")}
       description={tr("Everyone in it is told to rate themselves.")}
     >
+      {confirmDialog}
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Round Name")} required>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("H1 2026 Review")} />
@@ -149,7 +168,7 @@ export function NewRoundDialog({ onClose, onStarted }: { onClose: () => void; on
           <RadioGroup
             aria-label={tr("Who Is In It")}
             layout="inline"
-            value={mode}
+            value={mode ?? ""}
             onValueChange={(v) => setMode(v as Mode)}
             options={[
               { value: "all", label: tr("Everyone") },
@@ -417,7 +436,9 @@ export function TemplatesDialog({ onClose }: { onClose: () => void }) {
       setFilled(
         out.added.length
           ? tv("Added: {{roles}}.", { roles: out.added.map((a) => a.job_title).join(", ") })
-          : tr("No template was added."),
+          : tv("No template was added: the role library has none for {{roles}} and Praxis AI could not draft them. Add them with New Template.", {
+              roles: (out.unfilled.length ? out.unfilled : roles).join(", "),
+            }),
       );
       reload();
     } catch (e) {

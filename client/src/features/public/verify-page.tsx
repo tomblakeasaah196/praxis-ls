@@ -37,6 +37,7 @@ import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { tenant } from "@/lib/api-client";
 import { useBranding } from "@/app/branding/branding-context";
+import { PublicPage } from "./public-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
@@ -494,7 +495,8 @@ export function VerifyPage() {
           : null;
 
   return (
-    <main className="mx-auto min-h-screen max-w-2xl bg-background px-4 py-8 text-foreground">
+    <PublicPage>
+    <main className="mx-auto min-h-full max-w-2xl bg-background px-4 py-8 text-foreground">
       <header className="flex items-start justify-between gap-4 border-b border-border pb-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{brand.branding.name || ""}</p>
@@ -713,5 +715,6 @@ export function VerifyPage() {
 
       <HowDialog open={how} onClose={() => setHow(false)} c={c} />
     </main>
+    </PublicPage>
   );
 }

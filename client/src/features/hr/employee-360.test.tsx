@@ -26,6 +26,7 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 
 import {
   apiClientMock,
@@ -41,6 +42,8 @@ const employeeDocuments = vi.fn();
 const addEmployeeDocument = vi.fn();
 const updateEmployeeDocument = vi.fn();
 const employeePapers = vi.fn();
+const employeeAccount = vi.fn(async (..._a: unknown[]): Promise<unknown> => null);
+const samePerson = vi.fn(async (..._a: unknown[]): Promise<unknown[]> => []);
 
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
@@ -53,7 +56,8 @@ vi.mock("@/lib/hr-api", async () => {
     employeeReadinessRequirements: async () => REQUIREMENTS,
     employeePapers: (...a: unknown[]) => employeePapers(...a),
     employeeReadiness: async () => null,
-    employeeAccount: async () => null,
+    employeeAccount: (...a: unknown[]) => employeeAccount(...a),
+    samePerson: (...a: unknown[]) => samePerson(...a),
   };
 });
 
@@ -74,7 +78,7 @@ const REQUIREMENTS = {
     { code: "EMP_ID_CARD", label: "ID card / passport", severity: "required" },
     {
       code: "EMP_DRIVING_LICENCE",
-      label: "Driving licence (number and validity)",
+      label: "Driving licence (number, issue and expiry dates)",
       severity: "required",
       when: "is_driver",
       needs: ["document_number", "issued_on", "expires_on"],
@@ -541,5 +545,108 @@ describe("Employee 360: Documents follows the person picked", () => {
     renderScreen(<EmployeeDetail employee={EMPLOYEE} onChanged={() => {}} />, { path: "/?tab=Documents" });
     const row = (await screen.findByText("CV of the first")).closest("tr")!;
     expect(row.textContent).not.toMatch(/\u2014/);
+  });
+});
+
+/* ── Empower QA, 22/12/2026 ────────────────────────────────────────────────── */
+describe("Edit employee: what the form shows and says", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    employeeDocuments.mockResolvedValue([]);
+    updateEmployee.mockResolvedValue(EMPLOYEE);
+    samePerson.mockResolvedValue([]);
+  });
+
+  it("keeps Save outside the part that scrolls, and it still saves the form (PEO-44)", async () => {
+    const user = userEvent.setup();
+    openForm({ ...EMPLOYEE, base_salary: "300000.00" } as api.Employee);
+    const salary = await screen.findByRole("textbox", { name: /Base Salary/ });
+    // Grouped while it is read, plain while it is typed.
+    expect(salary).toHaveValue("300,000");
+    await user.click(salary);
+    expect(salary).toHaveValue("300000");
+    await user.clear(salary);
+    await user.type(salary, "350 000");
+    const save = screen.getByRole("button", { name: /Save Changes/ });
+    expect(save.closest("form")).toBeNull();
+    expect(save.closest("footer")).not.toBeNull();
+    await user.click(save);
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalled());
+    expect(updateEmployee.mock.calls[0][1].base_salary).toBe(350000);
+  });
+
+  it("offers no pay fields to somebody whose role does not show pay (PEO-29)", async () => {
+    openForm({ ...EMPLOYEE, base_salary: null, bank_block: null, pay_hidden: true } as unknown as api.Employee);
+    await screen.findByRole("textbox", { name: /Full Name/ });
+    expect(screen.queryByRole("textbox", { name: /Base Salary/ })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Account Number/ })).toBeNull();
+    expect(screen.getByText(/Your role does not show pay/)).toBeInTheDocument();
+  });
+
+  it("sends a new licence scan with the licence it renews (PEO-05)", async () => {
+    const user = userEvent.setup();
+    updateEmployeeDocument.mockResolvedValue({ document_id: "doc-2" });
+    // The one it already renewed is kept on file: the form opens on the current one.
+    employeeDocuments.mockResolvedValue([
+      { document_id: "doc-old", document_type_code: "EMP_DRIVING_LICENCE", document_number: "L-1", issued_on: "2016-01-04", expires_on: "2021-01-04", has_file: true },
+      { document_id: "doc-now", document_type_code: "EMP_DRIVING_LICENCE", document_number: "L-1", issued_on: "2021-01-04", expires_on: "2026-12-30", has_file: true },
+    ]);
+    const { baseElement } = openForm({ ...EMPLOYEE, is_driver: true } as api.Employee);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /Valid Until/ })).toHaveValue("30/12/2026"));
+    const file = new File(["%PDF-1.4"], "renewed.pdf", { type: "application/pdf" });
+    await user.upload(baseElement.querySelector('input[type="file"]') as HTMLInputElement, file);
+    await user.click(screen.getByRole("button", { name: /Save Changes/ }));
+    await waitFor(() => expect(updateEmployeeDocument).toHaveBeenCalled());
+    expect(updateEmployeeDocument.mock.calls[0][1]).toBe("doc-now");
+    expect(updateEmployeeDocument.mock.calls[0][2]).toMatchObject({ file_name: "renewed.pdf" });
+    expect(updateEmployeeDocument.mock.calls[0][2].file_data_url).toMatch(/^data:/);
+  });
+
+  it("warns that the ID card is somebody else's on file, and offers their record (PEO-17)", async () => {
+    samePerson.mockResolvedValue([
+      { employee_id: "emp-7", full_name: "Ada Second", staff_no: "SLAS-007", job_title: null, status: "ACTIVE", same_id: true, same_cnps: false },
+    ]);
+    openForm({ ...EMPLOYEE, id_document_number: "112233445" } as api.Employee);
+    expect(await screen.findByText("Same ID card number as Ada Second, SLAS-007.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Their Record" })).toHaveAttribute("href", "/hr/employees?focus=emp-7");
+    expect(samePerson).toHaveBeenCalledWith({ id_document_number: "112233445", cnps_number: null, except: "emp-1" });
+    // A warning: Save is still offered.
+    expect(screen.getByRole("button", { name: /Save Changes/ })).toBeEnabled();
+  });
+});
+
+describe("Employee 360: the record in words", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    employeeDocuments.mockResolvedValue([]);
+  });
+  const fact = (label: string) => screen.getByText(label).nextElementSibling?.textContent;
+
+  it("shows the work injury rate the person carries (PAY-28)", () => {
+    renderScreen(<ProfilePanel e={{ ...EMPLOYEE, risk_class_rate: "0.0250", employment_type: "CDD" }} />);
+    expect(fact("CNPS work injury rate")).toBe("2.5%, their own");
+    expect(fact("Contract type")).toBe("Fixed Term (CDD)");
+  });
+
+  it("leaves out the Pay tab when pay is hidden (PEO-29)", async () => {
+    renderScreen(<EmployeeDetail employee={{ ...EMPLOYEE, pay_hidden: true }} onChanged={() => {}} />);
+    expect(await screen.findByRole("button", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay" })).toBeNull();
+  });
+
+  it("opens this person's login, not the whole list of users (PEO-31)", async () => {
+    employeeAccount.mockResolvedValue({ employee_id: "emp-1", provisioned: true, accounts: [{ user_id: "user-9" }], suggested: null });
+    function Where() {
+      const at = useLocation();
+      return <output aria-label="where">{at.pathname + at.search}</output>;
+    }
+    renderScreen(
+      <>
+        <EmployeeDetail employee={EMPLOYEE} onChanged={() => {}} />
+        <Where />
+      </>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Open Their Account" }));
+    expect(screen.getByLabelText("where").textContent).toBe("/control/users?user=user-9");
   });
 });

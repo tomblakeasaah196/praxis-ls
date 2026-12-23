@@ -776,7 +776,8 @@ si vous le demandez.
 6. Enregistrez l'événement.
 
 Un rappel déjà arrivé affiche **Already sent for this date**. Quand l'événement est déplacé, ses rappels se
-déplacent avec lui et arrivent de nouveau.
+déplacent avec lui et arrivent de nouveau. Pour un événement qui dure toute la journée, le rappel se compte à
+partir de 08:00. Un rappel dont l'heure est déjà passée quand vous enregistrez n'arrive pas.
 
 ### Répéter un événement {#ws-calendar-repeat needs="MOD-00A create"}
 
@@ -1019,9 +1020,9 @@ Cette page n'est visible que par vous et par les RH. Vous pouvez aussi l'ouvrir 
 | **Request an Advance** (« Demander une avance ») | Demande une avance sur salaire aux RH ([Demander une avance](#ws-request-advance)) |
 
 La rangée d'onglets sous le titre contient **Overview**, **Attendance** (« Présences »), **Leave**
-(« Congés »), **Pay** (« Rémunération »), **Reviews** (« Évaluations »), **Contracts** (« Contrats »),
-**Documents** et **Discipline**. Un nombre à côté de **Pay**, **Reviews**, **Documents** ou **Discipline**
-compte ce qui vous y attend. **Reviews** n'est pas affiché quand votre entreprise n'utilise pas les
+(« Congés »), **Pay** (« Rémunération »), **Reviews** (« Évaluations »), **Trainings** (« Formations »),
+**Contracts** (« Contrats »), **Documents** et **Discipline**. Un nombre à côté de **Pay**, **Reviews**,
+**Documents** ou **Discipline** compte ce qui vous y attend. **Reviews** n'est pas affiché quand votre entreprise n'utilise pas les
 évaluations de performance.
 
 Sur un téléphone, les sections de My Workspace sont dans une bande en haut de la page, et les onglets de
@@ -1105,7 +1106,7 @@ Le tableau affiche 25 jours à la fois. Appuyez sur **Next** et **Previous** pou
 
 ### Les rappels de pointage {#ws-my-hr-clock-reminders}
 
-Le produit vous rappelle de pointer au début et à la fin de votre propre journée. Les heures sont les vôtres : le début et la fin fixés pour vous, dans le fuseau horaire de votre lieu de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
+Le produit vous rappelle de pointer au début et à la fin de votre propre journée. Les heures sont les vôtres : les heures ouvrées de votre fiche, dans le fuseau horaire de votre lieu de travail. Rien n'est envoyé un week-end, un jour férié, un jour de repos ou un jour de congé approuvé.
 
 1. Au début de votre journée, une notification arrive sur chaque appareil sur lequel vous vous êtes connecté. Touchez-la et l'application s'ouvre, prête à enregistrer votre entrée.
 2. Avec l'application ouverte, une fenêtre couvre l'écran avec un seul bouton, **Clock In**. Elle ne peut pas être fermée : appuyez sur le bouton.
@@ -1141,10 +1142,12 @@ congé, et **My Requests** (« Mes demandes »), tous les congés que vous avez 
 
 ![Votre solde de congés](shot:ws-my-hr-leave)
 
-Chaque carte de **Leave Balance** affiche un type de congé, par exemple *Annual leave*, le nombre de jours
-acquis et pris cette année, par exemple *27.5 earned, 5 taken, 2026*, et à droite les jours restants. Les
-jours rendus par un congé annulé sont comptés comme restitués. Un solde nul ou négatif est en rouge. Un type
-pour lequel vous n'avez aucun jour n'est pas affiché.
+Chaque carte de **Leave Balance** affiche un type de congé, par exemple *Annual leave*, l'année et l'origine
+de vos jours, par exemple *2026: 27.5 earned, 5 taken* (« 27,5 acquis, 5 pris »), et à droite les jours
+restants. Les jours rendus par un congé annulé s'affichent comme *returned* (« rendus »), ceux repris quand
+votre entreprise a commencé avec Praxis comme *opening balance* (« solde initial »), et une modification des
+RH comme *corrected by HR* (« corrigés par les RH »). Un solde nul ou négatif est en rouge. Un type pour
+lequel vous n'avez aucun jour n'est pas affiché, ni le congé sans solde, qui n'a pas de nombre de jours fixé.
 
 Comment vous obtenez vos jours :
 
@@ -1171,8 +1174,11 @@ Comment vous obtenez vos jours :
    | **Type** | Le type de congé. Chaque type affiche les jours qui vous y restent | Oui, quand vous avez plus d'un type |
    | **From** (« De ») | Le premier jour de congé, `21/12/2026` | Oui |
    | **To** (« À ») | Le dernier jour de congé, `24/12/2026` | Oui |
+   | **First day is a half day** (« Le premier jour est une demi-journée ») et **Last day is a half day** (« Le dernier jour est une demi-journée ») | Cochez quand vous n'êtes absent que la moitié de ce jour | Non |
    | **Reason** (« Motif ») | Quelques mots pour les RH | Non |
 
+   Sous les dates, Praxis indique ce que le congé utilise, par exemple *This uses 4 days of 2026, 18.5 left.*
+   (« Cette demande utilise 4 jours de 2026, il en restera 18,5. »), et l'origine de vos jours.
 4. Appuyez sur **Send Request** (« Envoyer la demande »). **Leave request sent to HR.** s'affiche, et la
    demande se trouve sous **My Requests** (« Mes demandes ») avec le statut **Requested** (« Demandé »). Les
    RH sont prévenues.
@@ -1211,10 +1217,12 @@ ancien, 25 à la fois.
 | **Search** (« Rechercher ») | Trouve une demande par ses mots |
 | **All Years** (« Toutes les années ») | N'affiche qu'une seule année |
 | Le type | Le type de congé, par exemple *Annual leave* |
-| Le statut | **Requested** (« Demandé ») (les RH n'ont pas répondu), **Approved** (« Approuvé »), **Rejected** (« Rejeté »), **Cancelled** (« Annulé ») ou **Taken** (« Pris »). Une demande annulée indique pourquoi elle l'a été |
+| Le statut | **Requested** (« Demandé ») (personne n'a encore répondu), **Approved** (« Approuvé »), **Rejected** (« Rejeté »), **Cancelled** (« Annulé ») ou **Taken** (« Pris »). Une demande rejetée ou annulée indique pourquoi elle l'a été |
+| À qui le tour | Sur une demande en attente, qui doit répondre, par exemple *Waiting for the line manager* (« En attente du responsable direct ») |
 | Les dates | Le premier et le dernier jour, et les jours ouvrés comptés, par exemple *21 Dec 2026 to 24 Dec 2026, 4 days* |
 | **Withdraw Request** (« Retirer la demande ») | Sur une demande à laquelle les RH n'ont pas encore répondu |
-| **Cancel Leave** (« Annuler le congé ») | Sur un congé approuvé dont le dernier jour n'est pas passé |
+| **Cancel Leave** (« Annuler le congé ») | Sur un congé approuvé qui n'a pas commencé |
+| **End Early** (« Terminer plus tôt ») | Sur un congé approuvé qui a commencé et n'est pas fini |
 
 [Vidéo : vos demandes de congé](video:ws2-your-hr@02:15)
 
@@ -1225,10 +1233,17 @@ ancien, 25 à la fois.
 2. Sur la demande, appuyez sur **Withdraw Request** (« Retirer la demande ») (pas encore de réponse) ou sur
    **Cancel Leave** (« Annuler le congé ») (approuvé).
 3. **Withdraw this request?** (« Retirer cette demande ? ») ou **Cancel this leave?** (« Annuler ce congé ? »)
-   s'ouvre. Tapez la raison dans **Reason for Cancelling** (« Motif de l'annulation »), en quelques mots.
+   s'ouvre et indique combien de jours reviennent dans votre solde. Tapez la raison dans **Reason for
+   Cancelling** (« Motif de l'annulation »), en quelques mots.
 4. Appuyez sur **Withdraw Request** ou **Cancel Leave**. **Request withdrawn** (« Demande retirée ») ou
-   **Leave cancelled** (« Congé annulé ») s'affiche. Les jours d'un congé annulé reviennent dans votre solde,
-   et les RH sont prévenues. Appuyez sur **Keep Leave** (« Garder le congé ») pour ne rien changer.
+   **Leave cancelled** (« Congé annulé ») s'affiche, et les RH sont prévenues. Appuyez sur **Keep Request**
+   (« Garder la demande ») ou **Keep Leave** (« Garder le congé ») pour ne rien changer.
+
+Sur un congé déjà commencé, le bouton est **End Early** (« Terminer plus tôt »). Appuyez dessus, tapez la
+raison dans **Reason for Ending It** (« Motif de la fin anticipée »), puis appuyez de nouveau sur **End
+Early**. **Leave ended early** (« Congé écourté ») s'affiche. Les jours déjà pris restent pris, et seuls les
+jours restants reviennent, celui d'aujourd'hui compris. La demande affiche alors **Ended early** (« Terminé
+plus tôt »), avec les dates qui avaient été approuvées.
 
 [Vidéo : retirer ou annuler un congé](video:ws2-your-hr@02:48)
 
@@ -1253,7 +1268,7 @@ mois, son PDF, et l'endroit où vous confirmez l'avoir reçue.
 |---|---|
 | **Search** (« Rechercher ») et **All Years** (« Toutes les années ») | Trouver un bulletin de paie, ou afficher une seule année |
 | Le mois | Le mois payé, par exemple *November 2026* |
-| Le statut | **Approved** (« Approuvé »), **Validated** (« Validée ») ou **Paid** (« Payé »), une fois que la finance a payé le mois par une demande de paiement |
+| Le statut | **Validated** (« Validée »), puis **Paid** (« Payé ») une fois que la finance a payé le mois par une demande de paiement. Un bulletin de paie s'affiche ici dès que la paie est validée |
 | **Gross** (« Brut ») et **Net** | Votre paie avant et après retenues, par exemple *850,000 XAF* et *702,400 XAF* |
 | **Confirm Receipt** (« Confirmer la réception ») (l'icône de signature) | Signe votre bulletin de paie comme reçu, une fois qu'il est validé ou payé |
 | **Receipt Confirmed** (« Réception confirmée ») | Vous l'avez déjà confirmé |
@@ -1294,7 +1309,7 @@ signature ») pour confirmer, ou sur **Not Now** (« Plus tard ») pour le faire
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| No payslip yet. | Aucune paie n'a encore été approuvée pour vous. | Attendez votre première paie. |
+| No payslip yet. | Aucune paie n'a encore été validée pour vous. | Attendez votre première paie. |
 | No payslip matches that. | Rien ne correspond à votre recherche ou à l'année choisie. | Videz **Search**, ou choisissez **All Years**. |
 | Add your signature first. | Vous n'avez pas de signature enregistrée, et c'est elle qui confirme la réception. | Appuyez sur **Open My Signature** (« Ouvrir Ma signature »), ajoutez-la, puis revenez. |
 | You have already confirmed receipt of this payslip. | Il est déjà signé. | Rien. |
@@ -1407,7 +1422,7 @@ vous y répondez.
 | Élément | Ce qu'il affiche |
 |---|---|
 | La campagne | Son nom, par exemple *Annual review 2026* |
-| L'étape | **Open** (« Ouvert ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Libéré ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** quand les RH la clôturent |
+| L'étape | **Open** (« Ouvert ») (notez-vous), **Scoring** (votre responsable note, vos notes sont verrouillées), **Released** (« Publié ») ou **Closed** (« Clôturé »). Une fois publiée : **Needs Your Answer** (« Attend votre réponse ») tant que vous n'avez pas répondu, puis **Acknowledged** ou **Disputed**, et **Finalised** une fois que votre désaccord a reçu une réponse |
 | La note | Votre note globale et votre niveau, une fois publiés |
 | **Metric** (« Mesure ») | Chaque indicateur sur lequel vous êtes noté. Un indicateur chiffré affiche sa **Target** (« Objectif ») avec son unité, par exemple *Target 1 hour* (« Objectif 1 heure ») ou *Target 80 %* (« Objectif 80 % »). Un indicateur en texte affiche ce qui est attendu, par exemple *Keeps clients informed of every delay* (« Informe les clients de chaque retard »), et votre responsable le note à la main |
 | **Weight** (« Poids ») | Le poids de l'indicateur dans la note globale |
@@ -1440,7 +1455,9 @@ Votre responsable voit vos notes dès que la notation commence. À partir de là
    pas d'accord.
 4. Appuyez sur **I Acknowledge This** pour accepter l'évaluation, ou sur **I Disagree** pour la contester.
    **I Disagree** ne fonctionne qu'une fois que vous avez tapé la raison.
-5. L'évaluation affiche **Acknowledged** ou **Disputed**, et ce que vous avez dit. Les RH le lisent.
+5. L'évaluation affiche **Acknowledged** ou **Disputed**, et ce que vous avez dit. Si vous n'êtes pas
+   d'accord, les RH et la personne qui a rédigé l'évaluation en sont informés. Leur réponse s'affiche sur l'évaluation, avec les
+   notes éventuellement corrigées.
 
 > **Important:** Vous ne répondez qu'une fois à une évaluation. Votre réponse ne peut pas être modifiée
 > ensuite.
@@ -1453,10 +1470,24 @@ Votre responsable voit vos notes dès que la notation commence. À partir de là
 |---|---|---|
 | Performance reviews are not turned on for your company. | Votre entreprise n'utilise pas les évaluations. | Rien. |
 | Self-assessment is closed for this round | La notation a commencé, vos notes sont donc verrouillées. | Rien. |
-| Rating must be between 0 and 5 | Le nombre est en dehors de l'échelle. | Tapez un nombre compris dans l'échelle. |
 | Say why you disagree | Vous avez contesté l'évaluation sans donner de raison. | Tapez la raison, puis appuyez sur **I Disagree**. |
 | You have already acknowledged this review | Vous y avez déjà répondu. | Rien. |
 | This review has not been released yet | Les notes de votre responsable ne sont pas encore publiées. | Attendez qu'elles le soient. |
+
+## Formations {#ws-my-hr-trainings screen=/workspace/my-hr?tab=trainings}
+
+Trainings liste les séances auxquelles les RH vous ont inscrit. Vous êtes prévenu quand on vous inscrit, et la
+séance est dans votre [Calendrier](#ws-calendar).
+
+| Élément | Ce qu'il affiche |
+|---|---|
+| **Coming Up** (« À venir ») | Chaque séance à venir : son titre, quand elle commence et se termine, où elle a lieu et qui l'anime. **Open the session link** (« Ouvrir le lien de la séance ») permet de rejoindre une séance en ligne |
+| **Past Sessions** (« Séances passées ») | Les séances passées |
+| Le statut | **Booked** (« Inscrit »), **Attended** (« Présent ») une fois que le formateur a coché que vous étiez là, ou **Cancelled** (« Annulée ») |
+| Votre habilitation | Pour une formation exigée par votre poste, jusqu'à quand elle compte, par exemple *Forklift Safety, valid until 14/01/2028*, avec **Current** (« À jour »), **Expiring** (« Expire bientôt ») ou **Expired** (« Expirée ») |
+
+**No trainings yet** (« Aucune formation ») s'affiche quand on ne vous a jamais inscrit. Si une séance
+n'affiche pas **Attended** alors que vous étiez là, demandez aux RH de vous cocher.
 
 ## Contrats {#ws-my-hr-contracts screen=/workspace/my-hr?tab=contracts}
 
@@ -1578,10 +1609,10 @@ côté de **Queries** compte celles qui attendent votre réponse.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| L'objet | Le sujet de la demande d'explication, et la question des RH en dessous |
+| L'objet | Le sujet de la demande d'explication, et la question des RH en dessous. Une demande **Weekly lateness** (« Retards de la semaine ») liste chaque jour de retard : **Due At** (« Heure prévue »), **Clocked In** (« Arrivée ») et **Late By** (« Retard ») |
 | La gravité | **Information** (« Informations »), **Warning** (« Avertissement ») ou **Serious** (« Grave ») |
 | Le statut | **Awaiting You** (« En attente de vous »), **Answered** (« Répondu ») ou **Closed** (« Clôturé ») |
-| **Your Response** (« Votre réponse ») | Ce que vous avez répondu |
+| **Your Response** (« Votre réponse ») | Ce que vous avez répondu. **Your Response, Written Down by HR** (« Votre réponse, notée par les RH ») quand vous avez répondu sur papier |
 | Les dates | Quand les RH ont posé la question et, tant qu'elle attend, la date limite pour répondre |
 | **Answer** (« Répondre ») | Ouvre le formulaire de réponse |
 
@@ -1615,9 +1646,10 @@ côté de **Queries** compte celles qui attendent votre réponse.
 ## Sanctions {#ws-my-hr-sanctions screen=/workspace/my-hr?tab=sanctions}
 
 **Sanctions** est votre dossier disciplinaire : chaque sanction, par exemple un *Warning* ou une *Suspension*,
-avec **In Force** (« En vigueur ») tant qu'elle s'applique ou **Lifted** (« Levée ») une fois qu'elle ne
-s'applique plus, le montant quand il y en a un, la raison, et ses dates de début et de fin. **Nothing on your
-disciplinary record.** (« Rien dans votre dossier disciplinaire. ») s'affiche quand il n'y en a aucune.
+avec **Upcoming** (« À venir ») jusqu'à son premier jour, **In Effect** (« En vigueur ») tant qu'elle s'applique, **Ended** (« Terminé ») une fois son dernier jour
+passé ou **Lifted** (« Levée ») quand les RH l'ont retirée, la raison, et ses dates de début et de fin.
+**Nothing on your disciplinary record.** (« Rien dans votre dossier disciplinaire. ») s'affiche quand il n'y
+en a aucune.
 
 #### Voir aussi
 
@@ -1993,7 +2025,7 @@ l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que vou
 | **All** et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
 | **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
@@ -2069,15 +2101,21 @@ d'autre.
    | Colonne | Ce que fait une case cochée |
    |---|---|
    | **In-app** | La notification arrive dans la cloche et sur cette page |
-   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Tasks et Client activity seulement |
+   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals, Client activity et Tasks seulement, car quelqu'un vous attend |
    | **Interrupt** | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** interrompt quoi que dise cette case |
 
 5. Appuyez sur **Save Preferences**. **Preferences saved.** s'affiche à côté. Appuyez plutôt sur **Discard**
    pour remettre les cases comme elles étaient.
 
-La ligne Security est **Always on** : ses cases ne peuvent pas être décochées, pour que vous soyez toujours
+La ligne Security est **Always On** : ses cases ne peuvent pas être décochées, pour que vous soyez toujours
 prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau défile sur le côté
 pour afficher chaque colonne.
+
+Un e-mail dit ce qui s'est passé, avec l'essentiel et un bouton qui ouvre la fiche dans Praxis. Il est écrit
+dans la langue où vous utilisez Praxis : appuyez sur **FR** ou **EN** en haut pour en changer. Un e-mail qui
+concerne la paie, une avance sur salaire, une sanction, une demande d'explication ou une évaluation n'affiche
+jamais le montant ni la raison. Vous les lisez dans Praxis, une fois connecté. La dernière ligne d'un e-mail
+ouvre ces réglages, pour que vous puissiez choisir ce que vous recevez.
 
 Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off**. Si cet appareil a cessé de les
 recevoir de lui-même, appuyez sur **Reconnect**.

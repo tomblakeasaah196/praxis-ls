@@ -3,11 +3,13 @@
 const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendListOrPage } = require("../../../shared/http/paged");
+const { sendPdf } = require("../../../shared/http/send-pdf");
 const service = require("./hr_contract.service");
 const repo = require("./hr_contract.repo");
 const drafter = require("./hr_contract.draft");
 const engine = require("./hr_contract.engine");
 const signing = require("./hr_contract.sign");
+const pay = require("./hr_contract.pay");
 const { KIND_KEYS } = require("./library");
 const signatureRepo = require("../../vault/document_signature/document_signature.repo");
 const signingProof = require("../../vault/document_signature/signing-proof.service");
@@ -45,13 +47,69 @@ async function renderPreview(c, req, { id, loaded }) {
   return out.html;
 }
 
+/**
+ * The screens show the PDF's own pages since 22/12/2026 and ask for the rest
+ * without the page's HTML (`?html=0`): half a megabyte, on every pause in
+ * typing. A tab opened before that still draws its preview from it.
+ */
+const wantsHtml = (req) => req.query.html !== "0";
+
+/** The name a contract's file goes by, like every document's. */
+const fileName = (loaded) => templateSvc.pdfFileName(DOC_TYPE, loaded.data, loaded.data.language);
+
+/** The person's own contract, as issued: its row and its sheet. Null when it is not theirs, or still a draft. */
+async function ownSheet(c, req, { html = true } = {}) {
+  const row = await repo.ownedBy(c, req.params.id, req.user.employee_id);
+  if (!row || row.status === "DRAFT") return null;
+  const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "final" });
+  return { row, loaded, html: html ? await renderPreview(c, req, { id: row.hr_contract_id, loaded }) : undefined };
+}
+
+/**
+ * The contract with the editor's unsaved state laid over it. A frozen one is
+ * shown as issued: the editor cannot change it. Null when there is none.
+ */
+async function draftSheet(c, req, { html = true } = {}) {
+  const row = await repo.findById(c, req.params.id);
+  if (!row) return null;
+  const draft = row.status === "DRAFT";
+  const loaded = await engine.documentData(c, row.hr_contract_id, { mode: draft ? "draft" : "final", override: draft ? req.body : null });
+  return { row, loaded, html: html ? await renderPreview(c, req, { id: row.hr_contract_id, loaded }) : undefined };
+}
+
+/** A template's unsaved wording on the sample contract. */
+async function templateSheet(c, req, { html = true } = {}) {
+  const { kind, language } = kindAndLanguage(req);
+  const loaded = await engine.templatePreviewData(c, { kind, language, clauses: req.body.clauses, acceptance: req.body.acceptance ?? null });
+  return { loaded, html: html ? await renderPreview(c, req, { id: null, loaded }) : undefined };
+}
+
+/** An answer as this reader may see it: without the pay when their role does not see salaries (PEO-07). */
+const shown = async (req, data) => ((await pay.payHidden(req)) ? pay.hidePay(data) : data);
+
 module.exports = {
   ...base,
+  get: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.get(c, req.params.id));
+    if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data: await shown(req, row) });
+  }),
+  create: asyncHandler(async (req, res) =>
+    res.status(201).json({ data: await shown(req, await req.tenantDb((c) => service.create(c, { data: req.body, actor: actorOf(req) }))) })),
+  update: asyncHandler(async (req, res) => {
+    const patch = (await pay.payHidden(req)) ? pay.keepHiddenPay(req.body) : req.body;
+    const row = await req.tenantDb((c) => service.update(c, { id: req.params.id, patch, actor: actorOf(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data: await shown(req, row) });
+  }),
   // `limit` asks for a page of engagements and their count (X-Total-Count);
   // without it the answer is every contract row, as it always was.
   list: asyncHandler((req, res) => sendListOrPage(req, res, {
-    whole: () => req.tenantDb((c) => service.list(c, req.query)),
-    page: () => req.tenantDb((c) => service.listPage(c, req.query)),
+    whole: async () => shown(req, await req.tenantDb((c) => service.list(c, req.query))),
+    page: async () => {
+      const p = await req.tenantDb((c) => service.listPage(c, req.query));
+      return { ...p, rows: await shown(req, p.rows) };
+    },
   })),
   mine: asyncHandler(async (req, res) => {
     const eid = req.user.employee_id;
@@ -60,8 +118,8 @@ module.exports = {
     // A draft is the employer's working copy, not something the person has
     // been given: My HR lists what was issued to them.
     const list = Array.isArray(rows) ? rows : (rows && rows.data) || [];
-    const shown = list.filter((r) => r.status !== "DRAFT");
-    return res.json({ data: Array.isArray(rows) ? shown : { ...rows, data: shown } });
+    const given = list.filter((r) => r.status !== "DRAFT");
+    return res.json({ data: Array.isArray(rows) ? given : { ...rows, data: given } });
   }),
 
   /**
@@ -70,23 +128,29 @@ module.exports = {
    */
   mineOne: asyncHandler(async (req, res) => {
     const data = await req.tenantDb(async (c) => {
-      const row = await repo.ownedBy(c, req.params.id, req.user.employee_id);
-      if (!row || row.status === "DRAFT") return null;
-      const loaded = await engine.documentData(c, row.hr_contract_id, { mode: "final" });
-      const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
+      const own = await ownSheet(c, req, { html: wantsHtml(req) });
+      if (!own) return null;
+      const { row, loaded, html } = own;
       const s = await signing.state(c, row.hr_contract_id);
       return {
         contract: {
           hr_contract_id: row.hr_contract_id, kind: row.kind, status: row.status, doc_number: row.doc_number,
           title: row.title, language: row.language, effective_on: row.effective_on, end_on: row.end_on,
         },
-        acceptance: loaded.data.acceptance || null,
+        acceptance: engine.plainText(loaded.data.acceptance) || null,
         html,
         signed: { company: Boolean(s.company), person: Boolean(s.person), person_at: s.person ? s.person.signed_at : null },
       };
     });
     if (!data) throw new AppError("NOT_FOUND", "No such contract for you", 404);
     res.json({ data });
+  }),
+
+  /** The same contract as its real pages (shared/http/send-pdf.js). */
+  minePdf: asyncHandler(async (req, res) => {
+    const own = await req.tenantDb((c) => ownSheet(c, req));
+    if (!own) throw new AppError("NOT_FOUND", "No such contract for you", 404);
+    await sendPdf(req, res, { html: own.html, filename: fileName(own.loaded) });
   }),
 
   /** The person signs their own contract (READ_APPROVED). */
@@ -103,7 +167,13 @@ module.exports = {
     res.status(201).json({ data });
   }),
 
-  /** The Company signs (AGREED), with the signatory's own marks and the seal. */
+  /** What the "Send for Signature" question shows before anything is sent (PEO-13, 27, 39). */
+  sendOptions: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => require("./hr_contract.send").sendOptions(c, req.params.id));
+    if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    res.json({ data });
+  }),
+
   /**
    * Email the person a link to sign (EMP-04). In one transaction, like the
    * signature request's own dispatch: if the email cannot be sent, nothing is
@@ -116,8 +186,9 @@ module.exports = {
       await c.query("BEGIN");
       try {
         const out = await sending.sendToSign(c, {
-          id: req.params.id, actor: actorOf(req), message: req.body.message || null,
+          id: req.params.id, actor: actorOf(req), email: req.body.email || null, message: req.body.message || null,
           sendEmail: dispatcher(req, c), language: (req.body && req.body.lang) || "fr",
+          origin: origin(req), env: req.env || "live",
         });
         await c.query("COMMIT");
         return out;
@@ -130,6 +201,7 @@ module.exports = {
     res.status(201).json({ data });
   }),
 
+  /** The Company signs (AGREED), with the signatory's own marks and the seal. */
   signForCompany: asyncHandler(async (req, res) => {
     const proof = await signingProof.fromRequest(req);
     const marks = await req.identityDb((c) => mySignature.forSigning(c, req.user.user_id));
@@ -138,7 +210,7 @@ module.exports = {
       ip: req.ip || null, userAgent: req.get("user-agent") || null,
     }));
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.status(201).json({ data });
+    res.status(201).json({ data: { ...data, contract: await shown(req, data.contract) } });
   }),
 
   /**
@@ -147,9 +219,10 @@ module.exports = {
    * the standard, and the review.
    */
   workspace: asyncHandler(async (req, res) => {
+    const hidden = await pay.payHidden(req);
     const data = await req.tenantDb((c) => engine.workspace(c, req.params.id));
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.json({ data });
+    res.json({ data: hidden ? pay.hideWorkspace(data) : { ...data, pay_hidden: false } });
   }),
 
   /**
@@ -161,14 +234,11 @@ module.exports = {
    * and the editor shows both at once.
    */
   preview: asyncHandler(async (req, res) => {
+    await pay.assertSeesPay(req);
     const data = await req.tenantDb(async (c) => {
-      const row = await repo.findById(c, req.params.id);
-      if (!row) return null;
-      // A frozen contract previews as issued: the editor cannot change it.
-      const override = row.status === "DRAFT" ? req.body : null;
-      const mode = row.status === "DRAFT" ? "draft" : "final";
-      const loaded = await engine.documentData(c, row.hr_contract_id, { mode, override });
-      const html = await renderPreview(c, req, { id: row.hr_contract_id, loaded });
+      const shownNow = await draftSheet(c, req, { html: wantsHtml(req) });
+      if (!shownNow) return null;
+      const { loaded, html } = shownNow;
       // The fields and whether each clause applies, as this unsaved state
       // resolves them, so the Details panel's values and sources and the
       // clause list's "does not apply" follow the typing without a second read.
@@ -184,6 +254,14 @@ module.exports = {
     });
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
     res.json({ data });
+  }),
+
+  /** The same preview as its real pages. The values it can be clicked on are links in it. */
+  previewPdf: asyncHandler(async (req, res) => {
+    await pay.assertSeesPay(req);
+    const shownNow = await req.tenantDb((c) => draftSheet(c, req));
+    if (!shownNow) throw new AppError("NOT_FOUND", "Contract not found", 404);
+    await sendPdf(req, res, { html: shownNow.html, filename: fileName(shownNow.loaded), fieldLinks: true });
   }),
 
   /** Deprecated (14830): the review alone, for a bundle from before the preview carried it. */
@@ -284,13 +362,17 @@ module.exports = {
 
   /** A template's unsaved wording on the sample contract, for the Configure page's preview. */
   templatePreview: asyncHandler(async (req, res) => {
-    const { kind, language } = kindAndLanguage(req);
     const data = await req.tenantDb(async (c) => {
-      const loaded = await engine.templatePreviewData(c, { kind, language, clauses: req.body.clauses, acceptance: req.body.acceptance ?? null });
-      const html = await renderPreview(c, req, { id: null, loaded });
+      const { loaded, html } = await templateSheet(c, req, { html: wantsHtml(req) });
       return { html, review: loaded.review };
     });
     res.json({ data });
+  }),
+
+  /** The same sample as its real pages. */
+  templatePreviewPdf: asyncHandler(async (req, res) => {
+    const { loaded, html } = await req.tenantDb((c) => templateSheet(c, req));
+    await sendPdf(req, res, { html, filename: fileName(loaded) });
   }),
 
   config: asyncHandler(async (req, res) =>
@@ -350,10 +432,11 @@ module.exports = {
            but the editor must still open. */
         logger.warn({ err, id }, "[hr_contract] signature list failed — panel left empty");
       }
-      return { chain: await repo.chain(c, id), signatures };
+      return { chain: await repo.chain(c, id), signatures, salary_behind: await repo.salaryBehind(c, id) };
     });
     if (!data) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.json({ data });
+    const hidden = await pay.payHidden(req);
+    res.json({ data: hidden ? { ...data, chain: pay.hidePay(data.chain), salary_behind: null } : data });
   }),
 
   /**
@@ -369,7 +452,8 @@ module.exports = {
         actor: actorOf(req),
       }));
     if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.status(201).json({ data: row });
+    // The renewal that was already open is not a new record (PEO-10).
+    res.status(row.already_renewed ? 200 : 201).json({ data: await shown(req, row) });
   }),
 
   /** What lapses soon — the query nothing could answer before 0700. */
@@ -378,6 +462,8 @@ module.exports = {
     const data = await req.tenantDb(async (c) => ({
       expiring: await repo.lapsingWithin(c, { days, kind: "expiry" }),
       probation: await repo.lapsingWithin(c, { days, kind: "probation" }),
+      // Gone by, and still signed: on the list until HR renews or ends them (PEO-15).
+      past_end: await repo.pastEnd(c),
     }));
     res.json({ data });
   }),
@@ -385,6 +471,6 @@ module.exports = {
   setStatus: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, status: req.body.status, actor: actorOf(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Contract not found", 404);
-    res.json({ data: row });
+    res.json({ data: await shown(req, row) });
   }),
 };

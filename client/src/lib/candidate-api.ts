@@ -7,6 +7,7 @@
  */
 import { tenant, tenantWithProgress } from "./api-client";
 import { tokenStore } from "./token-store";
+import { tr } from "./i18n";
 import type { AiBreakdown } from "./hr-api";
 
 export const STAGES = [
@@ -227,10 +228,31 @@ export const candidateStageCounts = (vacancyId?: string) =>
   tenant<Partial<Record<Stage, number>>>(`/candidates/stage-counts${q({ vacancy_id: vacancyId })}`);
 export const getCandidate = (id: string) => tenant<Candidate>(c(id));
 export const listPeople = () => tenant<Person[]>("/candidates/people");
-export const setCandidateStatus = (id: string, status: Stage, startsOn?: string | null) =>
-  tenant<CandidateRow>(`${c(id)}/status`, { method: "POST", body: { status, starts_on: startsOn || null } });
+/** What a move into Hired needs, asked by the Hire dialog. */
+export type HireFields = {
+  starts_on: string;
+  entity_id?: string | null;
+  job_title?: string | null;
+  employment_type?: string | null;
+};
+/** What a hire says back: which record, whether it is one they already had, and
+ *  the checklist (null when no onboarding template is active). */
+export type HireResult = {
+  provisioned_employee_id: string;
+  employee_staff_no: string | null;
+  employee_status: string | null;
+  employee_reused: boolean;
+  onboarding_checklist_id: string | null;
+};
+export const setCandidateStatus = (id: string, status: Stage, hire?: HireFields) =>
+  tenant<CandidateRow & Partial<HireResult>>(`${c(id)}/status`, { method: "POST", body: { status, ...hire } });
+/** Correct how to reach them: a name, an email, a phone, an address. */
+export const updateCandidateDetails = (
+  id: string,
+  body: { full_name?: string; email?: string | null; phone?: string | null; address?: string | null },
+) => tenant<CandidateRow>(c(id), { method: "PATCH", body });
 export const bulkStatus = (ids: string[], status: Stage) =>
-  tenant<{ moved: number; failed: string[] }>("/candidates/bulk-status", {
+  tenant<{ moved: number; hired: number; failed: string[] }>("/candidates/bulk-status", {
     method: "POST",
     body: { applicant_ids: ids, status },
   });
@@ -252,10 +274,10 @@ export async function fetchFile(path: string): Promise<Blob> {
   if (!res.ok) {
     throw new Error(
       res.status === 404
-        ? "The file is no longer there."
+        ? tr("The file is no longer there.")
         : res.status === 409
-          ? "The file is still being stored. Try again in a moment."
-          : "Couldn't open the file.",
+          ? tr("The file is still being stored. Try again in a moment.")
+          : tr("Couldn't open the file."),
     );
   }
   return res.blob();
@@ -295,7 +317,16 @@ export const scheduleInterview = (
 export const updateInterview = (
   id: string,
   interviewId: string,
-  body: { status?: Interview["status"]; invite_sent?: boolean },
+  body: {
+    status?: Interview["status"];
+    invite_sent?: boolean;
+    /** Any of these reschedules it: calendar, reminder and panel follow. */
+    starts_at?: string;
+    duration_minutes?: number;
+    format?: InterviewFormat;
+    location?: string | null;
+    meeting_url?: string | null;
+  },
 ) => tenant<Interview>(`${c(id)}/interviews/${encodeURIComponent(interviewId)}`, { method: "PATCH", body });
 export const saveFeedback = (
   id: string,

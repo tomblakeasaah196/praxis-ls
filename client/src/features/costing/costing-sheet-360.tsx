@@ -66,13 +66,13 @@ import { money, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { currencies as ccyLib } from "@shared";
 import { listSalesTaxCodes } from "@/lib/masterdata-api";
+import { defaultVat } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
 import { LineGrid, VatPanel, TotalsFooter } from "./costing-lines";
 import {
   BLANK_LINE,
   COSTING_BASE,
   computeTotals,
-  defaultVatCode,
   lineKey,
   fromSaved,
   fromSuggestion,
@@ -736,8 +736,10 @@ export function CostingSheet360({
         />
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-        <div className="space-y-4">
+      {/* The lines are the sheet: they have the whole width until there is room
+          for a column beside them (at 1400px it cut a quantity to one digit). */}
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-4">
           <Panel
             title={tr("Charges")}
             action={
@@ -746,12 +748,12 @@ export function CostingSheet360({
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    // A hand-added line is born with the TVA_STD default (12768).
+                    // A hand-added line is born with the company's VAT (12768).
                     setLines([
                       ...(lines || []),
                       withVatDefault(
                         { ...BLANK_LINE },
-                        defaultVatCode(vatCodes),
+                        defaultVat(vatCodes, c.sales_vat),
                       ),
                     ]);
                     setDirty(true);
@@ -847,6 +849,7 @@ export function CostingSheet360({
                 currency={ccy}
                 exchangeRate={sheetRate}
                 vatCodes={vatCodes}
+                companyVat={c.sales_vat}
                 readOnly={!editable}
                 onChange={(next) => {
                   setLines(next);
@@ -879,7 +882,7 @@ export function CostingSheet360({
           <VatPanel lines={lines || []} currency={ccy} />
         </div>
 
-        <div className="space-y-4">
+        <div className="grid content-start gap-4 lg:grid-cols-2 2xl:grid-cols-1">
           <Panel title={tr("Sheet")}>
             <div className="space-y-3">
               <Field
@@ -1025,15 +1028,17 @@ export function CostingSheet360({
           exchangeRate={sheetRate}
           existingKeys={existingKeys}
           vatCodes={vatCodes}
+          companyVat={c.sales_vat}
           onClose={() => setSuggesting(false)}
           onImport={(picked) => {
             // Tops up (Q2): only charges not already on the sheet arrive, and a
             // line you have typed into is never touched. Each imported line is
-            // born with the TVA_STD default (12768) — rate mode for a débours.
+            // born with its default VAT (12768): rate mode for a débours, the
+            // VAT the server gave it for a service of ours.
             setLines([
               ...(lines || []),
               ...picked.map((s) =>
-                withVatDefault(fromSuggestion(s), defaultVatCode(vatCodes)),
+                withVatDefault(fromSuggestion(s), defaultVat(vatCodes, c.sales_vat)),
               ),
             ]);
             setDirty(true);

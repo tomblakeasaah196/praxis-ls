@@ -26,6 +26,12 @@ module.exports = {
       permission: { module: "MOD-14", action: "view" },
       describe: "Say whether this company charges for lateness and absence (the company-wide switch, off by default) and how many lateness or absence house rules are switched on behind it.",
     },
+    {
+      key: "get_clock_in_rules",
+      service: (c) => service.clockRules(c),
+      permission: { module: "MOD-14", action: "view" },
+      describe: "Say what happens to a clock-in away from every worksite (`away`) and to one from a device nobody has approved (`device`): off = it counts, warn = it counts and is flagged, block = it is held until a manager approves it.",
+    },
   ],
 
   writes: [
@@ -38,6 +44,14 @@ module.exports = {
       describe: "Switch lateness and absence charges on or off for the whole company. Off, days still read Late or Absent but cost nothing; days already charged stay as they are and the house rules are kept.",
     },
     {
+      key: "set_clock_in_rules",
+      service: (c, p, actor) => service.setClockRules(c, { away: p.away, device: p.device, actor }),
+      schema: validator.schemas.clockRules,
+      permission: { module: "MOD-14", action: "approve" },
+      confirm: true,
+      describe: "Choose what happens to a clock-in away from every worksite (`away`) or from a device nobody has approved (`device`), for the whole company: off = it counts, warn = it counts and is flagged, block = it is held until a manager approves it. Clock-ins already made stay as they are.",
+    },
+    {
       key: "create_attendance",
       service: (c, p, actor) => service.create(c, { data: p, actor }),
       schema: validator.schemas.create,
@@ -48,10 +62,10 @@ module.exports = {
     {
       key: "update_attendance",
       service: (c, p, actor) => (({ attendance_id, ...patch }) => service.update(c, { id: attendance_id, patch, actor }))(p),
-      schema: validator.schemas.clockOut,
+      schema: validator.schemas.aiUpdate,
       permission: { module: "MOD-14", action: "edit" },
       confirm: true,
-      describe: "Update an attendance log.",
+      describe: "Correct one clock-in by id: its clock-in time, clock-out time or employee. Not one's own.",
     },
     {
       key: "review_held_punch",
@@ -71,11 +85,11 @@ module.exports = {
     },
     {
       key: "reopen_attendance",
-      service: (c, p, actor) => service.reopen(c, { id: p.attendance_id, actor }),
-      schema: z.object({ attendance_id: z.string().guid() }),
+      service: (c, p, actor) => service.reopen(c, { id: p.attendance_id, clock_out_at: p.clock_out_at || null, actor }),
+      schema: validator.schemas.reopen.extend({ attendance_id: z.string().guid() }),
       permission: { module: "MOD-14", action: "edit" },
       confirm: true,
-      describe: "Reopen a closed shift: remove its clock-out so it runs again. For a mistaken clock-out once the employee's own two-minute undo has passed.",
+      describe: "Correct how a shift ended. Give clock_out_at (with its time zone) to record the time it really ended; leave it out to remove the clock-out so a shift of today runs again. A shift of an earlier day needs the time.",
     },
     {
       key: "clock_out_attendance",

@@ -43,6 +43,12 @@ const { logger } = require("../../../config/logger");
 // 0704: the shared query writer. The punch raises it; this adopts it.
 const hrQuery = require("./attendance.query");
 const calendar = require("./attendance.calendar");
+const shift = require("./attendance.shift");
+const standing = require("./attendance.standing");
+const exemption = require("../hr_discipline/hr_discipline.exemption");
+const { dayFirst } = require("./attendance.text");
+const { AppError } = require("../../../utils/errors");
+const { makerCheck } = require("../../../services/workflow/maker-checker");
 
 const { isValidTimeZone } = require("../../dashboard/workspace/workspace.time");
 
@@ -133,7 +139,7 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
   const only = Array.isArray(employeeIds) ? employeeIds.filter(Boolean) : [];
   const { rows: roster } = await client.query(
     `SELECT employee_id, full_name, base_salary, expected_start_time, grace_minutes, work_days,
-            work_schedule, hired_on, terminated_on, entity_id
+            work_schedule, hired_on, terminated_on, entity_id, expected_end_time
        FROM employee WHERE ${only.length ? "employee_id = ANY($1::uuid[])" : "is_active"}
       ORDER BY employee_id`,
     only.length ? [only] : [],
@@ -166,15 +172,9 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
       ORDER BY employee_id, clock_in_at`,
     [day],
   );
-  const { rows: leaves } = await client.query(
-    `SELECT lr.employee_id, lr.leave_request_id, coalesce(lt.is_paid, true) AS is_paid
-       FROM leave_request lr
-       LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
-      WHERE lr.status IN ('APPROVED','TAKEN')
-        AND lr.starts_on <= $1::date AND lr.ends_on >= $1::date`,
-    [day],
-  );
-  const leaveBy = Object.fromEntries(leaves.map((l) => [l.employee_id, l]));
+  // Who was not expected although their calendar says so: on leave, away on a
+  // mission, or suspended (attendance.standing).
+  const awayBy = await standing.awayOn(client, day, { employeeIds: only });
   // HR's corrections for this date (14960). A decision, so a re-run keeps it.
   const { rows: corrections } = await client.query(
     "SELECT employee_id, corrected_status FROM attendance_day WHERE work_date = $1 AND corrected_status IS NOT NULL",
@@ -190,6 +190,8 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
   let charged = 0;
   let written = 0;
   let untracked = 0;
+  let open = 0;
+  const now = new Date();
 
   for (const emp of roster) {
     // Nothing is written, rather than OFF: no row is what "not tracked yet"
@@ -199,10 +201,13 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
       continue;
     }
     const expected = calendar.forEmployee(ctx, emp, day);
+    // Matched to the SHIFT, not to the calendar date: a 22:00 shift reached at
+    // 00:10 belongs to the evening it began (TIM-21).
     const punch = (punchesByEmp[emp.employee_id] || []).find(
-      (p) => rules.localDate(p.clock_in_at, expected.timezone) === day,
+      (p) => shift.shiftDayOf(ctx, emp, p.clock_in_at) === day,
     ) || null;
-    const leave = leaveBy[emp.employee_id] || null;
+    const away = awayBy.get(emp.employee_id) || null;
+    const leave = away && away.status === standing.LEAVE ? away : null;
 
     const monthDays = workingDaysInMonth(parsed.y, parsed.m, (iso) => calendar.forEmployee(ctx, emp, iso));
     const dailyRate = rules.dailyRate(emp.base_salary, monthDays);
@@ -212,16 +217,32 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
       clock_out_at: punch ? punch.clock_out_at : null,
       on_leave: !!leave,
       leave_is_paid: leave ? leave.is_paid : true,
+      on_mission: !!away && away.status === standing.MISSION,
+      is_suspended: !!away && away.status === standing.SUSPENDED,
       is_holiday: expected.isHoliday,
       is_working_day: expected.isWorkingDay,
       expected_start_time: expected.expectedStart,
       grace_minutes: expected.graceMinutes,
       timeZone: expected.timezone,
+      work_date: day,
       daily_rate: dailyRate,
       latenessRule,
       absenceRule,
       corrected_status: correctedBy[emp.employee_id] || null,
     });
+
+    /*
+     * A DAY STILL RUNNING HAS NO ABSENCES (TIM-04). Reopening one person's
+     * shift at 10:00 used to settle today for the whole company, and everybody
+     * still on their way was written Absent, charged and asked to explain. No
+     * caller can do that now, whatever it passes: until the shift is over, a
+     * person with no punch has no row, and one left by the old behaviour goes.
+     */
+    if (decided.status === "ABSENT" && !correctedBy[emp.employee_id] && shift.isRunning(ctx, emp, day, now)) {
+      open += 1;
+      await dropUnsettled(client, emp.employee_id, day);
+      continue;
+    }
 
     const row = await upsertDay(client, {
       employee_id: emp.employee_id,
@@ -236,7 +257,7 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
       deduction_pct: decided.deduction_pct,
       deduction_amount: decided.deduction_amount,
       hr_rule_id: decided.hr_rule_id,
-      leave_request_id: leave ? leave.leave_request_id : null,
+      leave_request_id: away ? away.leave_request_id : null,
       attendance_id: punch ? punch.attendance_id : null,
     });
     written += 1;
@@ -259,10 +280,17 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
      * keyed on the same partial unique index, so even a path that skips this
      * lookup cannot produce the duplicate.
      */
-    const rule = decided.hr_rule_id === (latenessRule && latenessRule.hr_rule_id) ? latenessRule : absenceRule;
-    if (rule && rule.auto_query && !row.justified && decided.hr_rule_id) {
-      await settleQuery(client, { day: row, employee: emp, rule, actorId });
+    const isLate = decided.hr_rule_id === (latenessRule && latenessRule.hr_rule_id);
+    const rule = isLate ? latenessRule : absenceRule;
+    // An absence is always asked about; one late morning only when it costs
+    // something, and never of somebody exempt (22 Dec 2026).
+    const asks = isLate
+      ? rules.asksAboutTheDay(rule, row.minutes_late) && !(await exemption.exemptAmong(client, [emp.employee_id])).has(emp.employee_id)
+      : !!rule && rule.auto_query;
+    if (asks && !row.justified && decided.hr_rule_id) {
+      await settleQuery(client, { day: row, employee: emp, rule, actorId, timeZone: expected.timezone });
     }
+    await closeMootQueries(client, { day: row, decided, actorId });
   }
 
   // A punch refreshes its own person's day (quiet): the punch is already in
@@ -272,34 +300,128 @@ async function reconcileDate(client, { date = null, actor = {}, employeeIds = nu
     action: "attendance.reconciled",
     moduleKey: MODULE,
     entityRef: `attendance_day:${day}`,
-    after: { work_date: day, employees: roster.length, chargeable: charged, untracked },
+    after: { work_date: day, employees: roster.length, chargeable: charged, untracked, still_open: open },
   });
-  return { work_date: day, employees: roster.length, written, chargeable: charged, untracked };
+  return { work_date: day, employees: roster.length, written, chargeable: charged, untracked, still_open: open };
+}
+
+/** Take back a row that calls somebody absent on a day that is not over yet.
+ *  Never one that records a punch, a decision or a waiver. */
+async function dropUnsettled(client, employeeId, day) {
+  const { rows } = await client.query(
+    `DELETE FROM attendance_day
+      WHERE employee_id = $1 AND work_date = $2
+        AND status = 'ABSENT' AND corrected_status IS NULL AND NOT justified
+      RETURNING hr_query_id`,
+    [employeeId, day],
+  );
+  if (rows[0] && rows[0].hr_query_id) {
+    await hrQuery.closeForDay(client, {
+      employeeId, workDate: day, exceptRuleId: null,
+      note: `Closed by Praxis: ${dayFirst(day)} was not over yet, so nobody was absent on it.`,
+    });
+  }
 }
 
 /**
- * The recent days the nightly run never wrote (owner decision, 4 Dec 2026).
+ * Close the questions a settled day no longer asks (TIM-19).
+ *
+ * Somebody asked why they were late, whose leave for that morning is approved
+ * on Wednesday, or whose absence turns out to be a night shift reached after
+ * midnight, was left with a query about something that did not happen. The
+ * query the day still cites is kept; so is every one on a day that is still
+ * late or absent under no rule at all, because charging was switched off after
+ * the question was asked and HR may still want the answer.
+ */
+async function closeMootQueries(client, { day, decided, actorId }) {
+  if (!decided.hr_rule_id && (decided.status === "LATE" || decided.status === "ABSENT")) return;
+  const word = STATUS_WORD[decided.status] || decided.status;
+  await hrQuery.closeForDay(client, {
+    employeeId: day.employee_id,
+    workDate: day.work_date,
+    exceptRuleId: decided.hr_rule_id || null,
+    actorId,
+    note: `Closed by Praxis: ${dayFirst(day.work_date)} is recorded as ${word}, so there is nothing left to explain.`,
+  });
+}
+
+/** The day statuses in the words the screens use. */
+const STATUS_WORD = {
+  PRESENT: "Present", LATE: "Late", ABSENT: "Absent", ON_LEAVE: "On Leave", ON_MISSION: "On Mission",
+  SUSPENDED: "Suspended", OFF: "Day Off", WEEKEND: "Day Off", HOLIDAY: "Holiday",
+};
+
+/**
+ * "Run a Day Again", from the screen. Only a day that is over: today settles
+ * itself tonight, and a date to come has nothing to settle (TIM-04).
+ */
+async function rerunDate(client, { date = null, actor = {} } = {}) {
+  const today = rules.localDate(new Date(), await timezoneOf(client));
+  if (date && date >= today) {
+    const message = date === today
+      ? "Today is not over yet. Praxis settles it tonight."
+      : "Choose a day that is over.";
+    throw new AppError("DAY_NOT_OVER", message, 422, { date: [message] });
+  }
+  return reconcileDate(client, { date, actor });
+}
+
+/**
+ * The recent days the nightly run never wrote, and for WHOM (owner decision,
+ * 4 Dec 2026).
  *
  * The nightly job reconciles YESTERDAY. A night the worker was down (a deploy,
- * a standby switch) used to leave that date unreconciled for good: History
- * showed it as "Not reconciled" and nobody's absence on it ever counted. So the
- * job also fills any of the last `days` dates that have no row at all, before
- * yesterday. A date that HAS rows is left alone: re-running it is the button's
- * job, and the nightly run should not quietly re-price days people have seen.
+ * a standby switch) used to leave that date unreconciled for good, so the job
+ * also fills the last `days` dates. It used to look for a DATE with no row at
+ * all, which stopped finding anything the day a punch began to write its own
+ * person's day: one clock-in made the date look settled, and everybody who had
+ * been absent on it was never recorded (TIM-25). It now looks for people.
  *
- * Dates before tracking began come back too (nothing is ever written for
- * them); re-running one writes nothing and costs one roster pass.
+ * Asked for: everybody active and tracked on a date they have no row for. Not
+ * a date up to the one they were put on Praxis, or importing the staff of a
+ * company that already clocks in would write a fortnight of absences for
+ * people who had no way to clock in.
+ *
+ * @returns {Promise<Array<{ day: string, employee_ids: string[] }>>} oldest first
  */
-async function missingDates(client, { timeZone, days = 14 } = {}) {
+async function missingDays(client, { timeZone, days = 14 } = {}) {
   const yesterday = defaultDate(timeZone);
   const { rows } = await client.query(
-    `SELECT g::date::text AS day
+    `SELECT g::date::text AS day, e.employee_id, e.entity_id, e.hired_on, e.terminated_on
        FROM generate_series($1::date - ($2::int - 1), $1::date, interval '1 day') g
-      WHERE NOT EXISTS (SELECT 1 FROM attendance_day d WHERE d.work_date = g::date)
-      ORDER BY g`,
-    [yesterday, days],
+       JOIN employee e ON e.is_active AND (e.created_at AT TIME ZONE $3)::date < g::date
+      WHERE NOT EXISTS (SELECT 1 FROM attendance_day d
+                         WHERE d.work_date = g::date AND d.employee_id = e.employee_id)
+      ORDER BY g, e.employee_id`,
+    [yesterday, days, timeZone],
   );
-  return rows.map((r) => r.day);
+  if (!rows.length) return [];
+  const starts = await calendar.trackingStarts(client, { timeZone });
+  const byDay = new Map();
+  for (const r of rows) {
+    if (!calendar.isTracked(calendar.trackedSpan(r, starts), r.day)) continue;
+    if (!byDay.has(r.day)) byDay.set(r.day, []);
+    byDay.get(r.day).push(r.employee_id);
+  }
+  return [...byDay].map(([day, employee_ids]) => ({ day, employee_ids }));
+}
+
+/**
+ * Nobody decides their own day (TIM-15): the same rule leave has, with the same
+ * exception, the CEO, whose override is written to the audit log.
+ */
+async function assertNotOwnDay(client, { employeeId, actor = {}, entityRef, what = "attendance day", message = "This is your own attendance, so someone else must decide it." }) {
+  if (!actor || !actor.user_id) return;
+  const mine = actor.employee_id || await employeeOf(client, actor.user_id);
+  if (!mine || String(mine) !== String(employeeId)) return;
+  await makerCheck(client, {
+    actor, makerId: actor.user_id, entityRef, moduleKey: MODULE, code: "SELF_APPROVAL", message, what,
+  });
+}
+
+async function employeeOf(client, userId) {
+  const { rows } = await client.query("SELECT employee_id FROM app_user WHERE user_id = $1", [userId]);
+  return rows[0] ? rows[0].employee_id : null;
 }
 
 /**
@@ -316,6 +438,7 @@ async function correctDay(client, { id, status = null, reason = null, actor = {}
   const { rows: found } = await client.query("SELECT * FROM attendance_day WHERE attendance_day_id = $1", [id]);
   const before = found[0];
   if (!before) return null;
+  await assertNotOwnDay(client, { employeeId: before.employee_id, actor, entityRef: `attendance_day:${id}` });
   const actorId = await resolveActorId(client, actor.user_id);
   const next = status && rules.CORRECTABLE_STATUSES.includes(status) ? status : null;
   await client.query(
@@ -332,8 +455,13 @@ async function correctDay(client, { id, status = null, reason = null, actor = {}
   await reconcileDate(client, { date: workDate, actor, employeeIds: [before.employee_id] });
   const { rows } = await client.query("SELECT * FROM attendance_day WHERE attendance_day_id = $1", [id]);
   const row = rows[0] || null;
-  if (next && row && row.hr_query_id && !row.hr_rule_id) {
-    await client.query("UPDATE hr_query SET status = 'CLOSED', updated_at = now() WHERE hr_query_id = $1 AND status <> 'CLOSED'", [row.hr_query_id]);
+  // Asked again here for a day the reconciler leaves alone (before the person's
+  // attendance was tracked): HR's answer settles the question all the same.
+  if (next && next !== "ABSENT") {
+    await hrQuery.closeForDay(client, {
+      employeeId: before.employee_id, workDate, actorId,
+      note: `Closed: ${dayFirst(workDate)} was changed to ${STATUS_WORD[next]}${reason ? `. ${reason}` : "."}`,
+    });
   }
   await audit(client, {
     actorUserId: actorId,
@@ -359,6 +487,9 @@ function defaultDate(timeZone) {
  * re-priced (the COALESCE on the money columns).
  */
 async function upsertDay(client, d) {
+  // The list the database no longer holds (15681): a word nobody can read back
+  // must stop here, not in a report at the end of the month.
+  if (!rules.DAY_STATUSES.includes(d.status)) throw new Error(`upsertDay: unknown day status ${d.status}`);
   const { rows } = await client.query(
     `INSERT INTO attendance_day
        (employee_id, work_date, status, expected_start_time, grace_minutes,
@@ -403,7 +534,7 @@ async function upsertDay(client, d) {
  * first raise; it goes through the same writer so the two kinds of query cannot
  * drift in wording or severity.
  */
-async function settleQuery(client, { day, employee, rule, actorId }) {
+async function settleQuery(client, { day, employee, rule, actorId, timeZone }) {
   const absent = day.status === "ABSENT";
   const existing = await hrQuery.findAutoQuery(client, {
     employeeId: employee.employee_id, workDate: day.work_date, ruleId: rule.hr_rule_id,
@@ -421,6 +552,7 @@ async function settleQuery(client, { day, employee, rule, actorId }) {
     absent,
     settled: true,
     attendanceId: day.attendance_id || null,
+    timeZone,
     actorId,
   });
   if (day.hr_query_id !== q.hr_query_id) {
@@ -445,13 +577,16 @@ async function settleQuery(client, { day, employee, rule, actorId }) {
  * comment) so upholding restores exactly what was forgiven rather than
  * recomputing a figure under today's rules.
  */
-async function setJustified(client, { id, justified, justification = null, actor = {} }) {
+async function setJustified(client, { id, justified, justification = null, actor = {}, keepQuery = null }) {
+  const { rows: found } = await client.query("SELECT employee_id FROM attendance_day WHERE attendance_day_id = $1", [id]);
+  if (!found[0]) return null;
+  await assertNotOwnDay(client, { employeeId: found[0].employee_id, actor, entityRef: `attendance_day:${id}` });
   const actorId = await resolveActorId(client, actor.user_id);
   const { rows } = await client.query(
     `UPDATE attendance_day
         SET justified = $2,
             justification = CASE WHEN $2 THEN $3 ELSE NULL END,
-            justified_by = CASE WHEN $2 THEN $4 ELSE NULL END,
+            justified_by = CASE WHEN $2 THEN $4::uuid ELSE NULL END,
             justified_at = CASE WHEN $2 THEN now() ELSE NULL END,
             updated_at = now()
       WHERE attendance_day_id = $1
@@ -462,8 +597,15 @@ async function setJustified(client, { id, justified, justification = null, actor
   if (!row) return null;
   // Closing the query is the visible half of the decision: an employee whose
   // explanation was accepted should not still be looking at an open question.
-  if (row.hr_query_id && justified) {
-    await client.query("UPDATE hr_query SET status = 'CLOSED', updated_at = now() WHERE hr_query_id = $1 AND status <> 'CLOSED'", [row.hr_query_id]);
+  // `keepQuery`: closing that query IS the decision under way, and it writes its
+  // own note.
+  if (row.hr_query_id && justified && row.hr_query_id !== keepQuery) {
+    await client.query(
+      `UPDATE hr_query
+          SET status = 'CLOSED', closed_at = now(), closed_by = $2, close_note = $3, updated_at = now()
+        WHERE hr_query_id = $1 AND status <> 'CLOSED'`,
+      [row.hr_query_id, actorId, `The day was waived${justification ? `: ${justification}` : "."}`],
+    );
   }
   await audit(client, {
     actorUserId: actorId,
@@ -525,7 +667,8 @@ async function daysFor(client, { employeeId = null, employeeIds = null, departme
             ce.legal_name AS entity_name,
             r.name AS rule_name, r.code AS rule_code,
             r.sop_document_id, s.title AS sop_title,
-            lt.name AS leave_type_name,
+            -- A day HR changed to something else is no longer that leave's day.
+            CASE WHEN d.corrected_status IS NULL OR d.corrected_status = 'ON_LEAVE' THEN lt.name END AS leave_type_name,
             al.latitude, al.longitude, al.within_geofence, al.location_source,
             al.geo_label, al.distance_m, al.device_trusted,
             dev.label AS device_label
@@ -546,6 +689,16 @@ async function daysFor(client, { employeeId = null, employeeIds = null, departme
   return rows;
 }
 
+/**
+ * The same days for a reader who may not know why people are on leave: the
+ * status stays On Leave, the type goes (TIM-35). Their own days keep it.
+ * `reader` null is the server talking to itself, or somebody's own report.
+ */
+function forReader(rows, reader = null) {
+  if (!reader || reader.leaveTypes) return rows;
+  return rows.map((d) => (d.leave_type_name && d.employee_id !== reader.own ? { ...d, leave_type_name: null } : d));
+}
+
 /** What a period owes per employee — payroll's input (0698). */
 async function chargesFor(client, { from, to }) {
   const { rows } = await client.query(
@@ -562,4 +715,4 @@ async function chargesFor(client, { from, to }) {
   return rows;
 }
 
-module.exports = { chargesEnabled, reconcileDate, missingDates, correctDay, setJustified, daysFor, chargesFor, workingDaysInMonth, timezoneOf, DAYS_LIMIT, MAX_EMPLOYEE_IDS };
+module.exports = { chargesEnabled, reconcileDate, rerunDate, missingDays, assertNotOwnDay, correctDay, setJustified, daysFor, forReader, chargesFor, workingDaysInMonth, timezoneOf, DAYS_LIMIT, MAX_EMPLOYEE_IDS };

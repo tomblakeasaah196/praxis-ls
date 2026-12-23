@@ -1467,11 +1467,22 @@ jobs:
         # and would have kept doing so until GitHub's 6-hour job limit. Each
         # attempt now gets 5 minutes and one retry; the step-level limit is
         # the backstop, so a stuck mirror fails red in minutes instead.
+        #
+        # THE RETRY MUST START CLEAN. On 22/12/2026 the first attempt hung on a
+        # package mirror; `timeout` ended npm, but the apt-get it had started as
+        # root lived on and kept the dpkg lock, so the retry failed at once with
+        # "Could not get lock". So: apt drops a silent mirror after 30 seconds
+        # and asks again, and a leftover installer is ended before the retry.
         if: matrix.app == 'client'
         timeout-minutes: 12
         run: |
+          printf '%s\n' 'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' \
+            'Acquire::https::Timeout "30";' 'DPkg::Lock::Timeout "60";' \
+            | sudo tee /etc/apt/apt.conf.d/99-praxis-ci > /dev/null
           timeout --kill-after=30s 300 npm run e2e:install --prefix client \
-            || { echo "::warning::Chromium install did not finish in 5 minutes; retrying once"; \
+            || { echo "::warning::Chromium install did not finish; clearing the installer and retrying once"; \
+                 sudo pkill -9 -x apt-get || true; sudo pkill -9 -x dpkg || true; sleep 2; \
+                 sudo dpkg --configure -a || true; \
                  timeout --kill-after=30s 300 npm run e2e:install --prefix client; }
 
       - name: Desktop layout gate
@@ -2078,11 +2089,31 @@ jobs:
       - name: Push the images (main only)
         # Only after every check above passed on THESE images. Tagged with the
         # full commit, which is the name scripts/deploy.sh asks for.
+        #
+        # Each push is tried four times: GHCR can accept a layer and answer
+        # "unknown blob" for it straight after, which docker never retries
+        # itself (images-arm64.yaml has the whole story). Here it would fail CI
+        # on main and hold up the deploy.
         if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # retry <command...>: 0 as soon as one try works, 1 after four fail.
+          # The same function as in images-arm64.yaml, which cannot share a
+          # script: it also builds commits older than any script added now.
+          retry() {
+            local try=1 wait
+            for wait in 10 20 30 -; do
+              "$@" && return 0
+              [ "$wait" = - ] && break
+              echo "::warning::try $try of 4 failed, trying again in ${wait}s: $*"
+              sleep "$wait"
+              try=$((try + 1))
+            done
+            echo "::error::failed 4 times: $*"
+            return 1
+          }
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           # <sha> is what the main server pulls. <sha>-amd64 is the same image
           # under a second name, which images-arm64.yaml joins with its arm64
@@ -2092,11 +2123,11 @@ jobs:
           docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA"
           docker tag praxis-ls:ci "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
           docker tag praxis-ls-worker:ci "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
-          docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA" & runtime=$!
-          docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA" & worker=$!
+          retry docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA" & runtime=$!
+          retry docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA" & worker=$!
           wait "$runtime"
           wait "$worker"
-          docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
-          docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
+          retry docker push -q "$IMAGE_REPO-runtime:$GITHUB_SHA-amd64"
+          retry docker push -q "$IMAGE_REPO-worker:$GITHUB_SHA-amd64"
           docker logout ghcr.io
           echo "pushed $IMAGE_REPO-runtime and -worker as $GITHUB_SHA and $GITHUB_SHA-amd64"

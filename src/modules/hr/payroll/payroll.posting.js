@@ -3,14 +3,14 @@
  *
  * ── THE ENTRY ──────────────────────────────────────────────────────────────
  *
- *   Dr 661  Rémunérations directes      the cash gross
+ *   Dr 661  Rémunérations directes      the cash gross, less any overpayment
+ *                                       recovered (it brings the wage down)
  *   Dr 664  Charges sociales            every employer charge
  *       Cr 4313 CNPS caisse de retraite   pension (both halves) and family
  *       Cr 4312 CNPS accidents du travail work injury
  *       Cr 4471 Impôt sur salaires        IRPP, CAC, CFC (both), FNE, RAV, TDL
  *       Cr 4211 Personnel, avances        advances, acomptes and loans recovered
  *       Cr 758  Produits divers           damage and other recoveries
- *       Cr 661  (reduces the wage)        an overpayment recovered
  *       Cr 422  Rémunérations dues        the rest: net pay, plus what is paid
  *                                         on the employee's behalf (a court
  *                                         attachment, a standing deduction)
@@ -26,6 +26,11 @@
  * Benefits in kind are not in the entry: nothing is paid for them, and their
  * cost is already wherever the house or the car is booked; only the tax they
  * attract moves, and that is in the withholdings above.
+ *
+ * An overpayment recovered used to CREDIT 661 beside the 661 debit. The ledger
+ * refuses an account on both sides of one entry (no compensation, 0464), so
+ * one overpayment stopped the whole company's payroll from being validated
+ * (PAY-03, 22/12/2026). It comes off the debit now.
  */
 "use strict";
 
@@ -35,8 +40,9 @@ const RECOVERY_ACCOUNT = {
   LOAN: "4211",
   DAMAGE: "758",
   OTHER: "758",
-  OVERPAYMENT: "661",
 };
+/** Recovered by bringing the wage down, not by crediting an account. */
+const OFF_WAGES = new Set(["OVERPAYMENT"]);
 
 const ACCOUNTS = ["661", "664", "4313", "4312", "4471", "4211", "758", "422"];
 
@@ -51,10 +57,13 @@ const JOURNAL = "PAIE";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** "2026-11" as "November 2026": a month, so no day to put first. */
-function monthLabel(periodCode) {
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** "2026-11" as "November 2026" (or "novembre 2026"): a month, so no day to put first. */
+function monthLabel(periodCode, lang = "en") {
   const [y, m] = String(periodCode || "").split("-").map(Number);
-  return MONTHS[m - 1] ? `${MONTHS[m - 1]} ${y}` : String(periodCode || "");
+  const name = (lang === "fr" ? MOIS : MONTHS)[m - 1];
+  return name ? `${name} ${y}` : String(periodCode || "");
 }
 
 /** ISO "2027-01-01" as "01/01/2027", the way a person reads a date here. */
@@ -95,7 +104,7 @@ function refusal(code, { month = "this month", booksStart = null, err = null } =
 
 /** Balanced lines for a run's items. Returns [] when there is nothing to post. */
 function entryLines(items = []) {
-  const t = { gross: 0, employer: 0, cnps: 0, injury: 0, state: 0, net: 0, recovered: {} };
+  const t = { gross: 0, employer: 0, cnps: 0, injury: 0, state: 0, net: 0, off_wages: 0, recovered: {} };
   for (const it of items) {
     const b = it.breakdown || {};
     const ee = b.employee || {};
@@ -107,6 +116,7 @@ function entryLines(items = []) {
     t.state += n(ee.irpp) + n(ee.cac) + n(ee.cfc) + n(ee.rav) + n(ee.tdl) + n(er.cfc) + n(er.fne);
     t.net += n(it.net_pay ?? b.net_pay);
     for (const d of b.post_tax_deductions || []) {
+      if (OFF_WAGES.has(d.kind)) { t.off_wages += n(d.amount); continue; }
       const account = RECOVERY_ACCOUNT[d.kind];
       if (account && n(d.amount) > 0) t.recovered[account] = (t.recovered[account] || 0) + n(d.amount);
     }
@@ -114,7 +124,7 @@ function entryLines(items = []) {
   if (!t.gross && !t.employer) return [];
 
   const lines = [
-    { account_code: "661", debit: t.gross, credit: 0 },
+    { account_code: "661", debit: t.gross - t.off_wages, credit: 0 },
     { account_code: "664", debit: t.employer, credit: 0 },
     { account_code: "4313", debit: 0, credit: t.cnps },
     { account_code: "4312", debit: 0, credit: t.injury },
@@ -129,7 +139,7 @@ function entryLines(items = []) {
   // net pay plus what was withheld for a third party; computing it as the
   // balancing figure rather than summing `net_pay` keeps the entry balanced to
   // the franc even when a payslip was clamped at zero.
-  const debits = t.gross + t.employer;
+  const debits = t.gross - t.off_wages + t.employer;
   const credits = t.cnps + t.injury + t.state + recovered;
   // Negative only when withholdings on benefits in kind exceeded a month's cash
   // (payroll.rules `withholding_shortfall`): the employee then owes the
@@ -141,4 +151,31 @@ function entryLines(items = []) {
   return lines.filter((l) => l.debit > 0 || l.credit > 0);
 }
 
-module.exports = { entryLines, refusal, monthLabel, JOURNAL, RECOVERY_ACCOUNT, ACCOUNTS };
+/**
+ * Who 422 is owed to (PAY-10): the staff's net pay, and what was withheld for
+ * somebody else, a court attachment or union dues. Finance paid one figure
+ * labelled "Net pay" that was 20,000 more than the net pay.
+ *
+ * The lines add up to the 422 credit exactly: net pay is the balance.
+ */
+function payables(items = []) {
+  const credit = entryLines(items).filter((l) => l.account_code === "422").reduce((s, l) => s + l.credit, 0);
+  if (!(credit > 0)) return [];
+  const others = new Map();
+  for (const it of items) {
+    for (const d of (it.breakdown && it.breakdown.post_tax_deductions) || []) {
+      if (RECOVERY_ACCOUNT[d.kind] || OFF_WAGES.has(d.kind) || !(n(d.amount) > 0)) continue;
+      // One line per court order, one per kind of standing deduction.
+      const key = d.kind === "GARNISHMENT" ? String(d.ref) : `label:${d.label}`;
+      const label = d.kind === "GARNISHMENT" ? `Court attachment, ${it.employee_name || "employee"}` : d.label;
+      const row = others.get(key) || { key, label, amount: 0 };
+      row.amount += n(d.amount);
+      others.set(key, row);
+    }
+  }
+  const rest = [...others.values()];
+  const net = credit - rest.reduce((s, l) => s + l.amount, 0);
+  return [...(net > 0 ? [{ key: "net", label: "Net pay", amount: net }] : []), ...rest];
+}
+
+module.exports = { entryLines, payables, refusal, monthLabel, JOURNAL, RECOVERY_ACCOUNT, ACCOUNTS };

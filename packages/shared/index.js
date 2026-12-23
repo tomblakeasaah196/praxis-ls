@@ -34,6 +34,7 @@ const notificationEmailDefault = require("./rules/notification-email-default");
 const workSchedule = require("./rules/work-schedule");
 const quickPin = require("./rules/quick-pin");
 const dictionarySibling = require("./rules/dictionary-sibling");
+const previewLinks = require("./rules/preview-links");
 const coverage = require("./rules/coverage");
 const siteLanguages = require("./rules/site-languages");
 const pwaDesign = require("./pwa-design");
@@ -45,6 +46,7 @@ const taxRegimes = require("./data/tax-regimes");
 const incoterms = require("./data/incoterms");
 const serviceScope = require("./rules/service-scope");
 const quoteEngine = require("./rules/quote-engine");
+const placeSearch = require("./rules/place-search");
 const emailDomain = require("./rules/email-domain");
 const systemEmail = require("./rules/system-email");
 const quoteRequest = require("./schemas/quote-request");
@@ -57,7 +59,9 @@ const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
 const hrDiscipline = require("./schemas/hr-discipline");
+const employeeLeaving = require("./schemas/employee-leaving");
 const help = require("./schemas/help");
+const featureSurvey = require("./schemas/feature-survey");
 const branding = require("./schemas/branding");
 const routeAccess = require("./guide/access");
 
@@ -147,6 +151,7 @@ exports.quickPin = quickPin;
 // stamps the mode and presets Suggest, and every picker draws the question and
 // the guard from the same table (meeting 6, F2).
 exports.dictionarySibling = dictionarySibling;
+exports.previewLinks = previewLinks;
 // "Where it operates" (meeting 6, 3.5): what a complete coverage row is, and
 // which stored rows name a place in another country (Libreville under GB).
 // Shared because the Story tab blocks the save with the same answer the API
@@ -224,6 +229,7 @@ exports.incoterms = incoterms;
 // service-type form suggests a card from it and the API stores and serves it.
 exports.serviceScope = serviceScope;
 exports.quoteEngine = quoteEngine;
+exports.placeSearch = placeSearch;
 // Which part of an email says who the sender works for — and the public
 // webmail domains where it says nothing. The API matches a requester to a
 // client with it; the quote-request form explains why it did not suggest one.
@@ -269,6 +275,10 @@ exports.transitionActions = transitionActions;
 // the CEO, the default answer deadline and the case stage. Shared because the
 // Discipline tab says "needs approval" on exactly the sanctions the API holds.
 exports.hrDiscipline = hrDiscipline;
+// End Employment (22/12/2026): the reasons the dialog offers and what it sends.
+// Shared because Discipline opens the dialog on a reason by link, and the page
+// prints the stored code back in words.
+exports.employeeLeaving = employeeLeaving;
 // Access levels (4 Dec 2026, tracker I-01): No Access, View, Work, Approve,
 // Full, as named sets of the nine permission ticks. Shared because the API
 // writes a level and the role screen reads a grant back as one: two copies of
@@ -283,6 +293,10 @@ exports.moduleNames = moduleNames;
 // and the tree it receives, already cut to the reader. Shared because the
 // panel's search box must refuse exactly what POST /help/search refuses.
 exports.help = help;
+// Feature Feedback (platform 0149): a short questionnaire about one feature,
+// written in the console and answered on Support & Feedback. Shared because the
+// answer form must refuse exactly what POST /support/surveys/:id/responses refuses.
+exports.featureSurvey = featureSurvey;
 // "May this reader open that URL?": the two lists of the shell's route rules
 // that are data (own-account pages, record-granted pages) and the server's twin
 // of canOpenRoute, which cuts the guide to its reader. The client's

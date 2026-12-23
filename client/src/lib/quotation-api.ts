@@ -8,6 +8,7 @@
  * (`@praxis/shared` quotation.fromCosting).
  */
 import { download, tenant, tenantPaged } from "./api-client";
+import type { CompanyVat } from "./vat";
 import type {
   QuotationFromCosting,
   QuotationApprovalState,
@@ -217,6 +218,9 @@ export type Quotation = QuotationListRow & {
   views: QuotationView[];
   open_revision_id: string | null;
   languages: ("EN" | "FR")[];
+  /** What this company charges when a charge names no VAT; null once it is no
+   *  longer a draft. */
+  sales_vat?: CompanyVat | null;
   updated_at: string | null;
 };
 
@@ -249,10 +253,6 @@ export type QuotationPatch = {
   lines?: Omit<QuotationLine, "quotation_line_id" | "client_heading_code" | "client_heading_fr" | "client_heading_en">[];
 };
 export const updateQuotation = (id: string, patch: QuotationPatch) => post<Quotation>(at(id), patch, "PATCH");
-
-/** The one render (§3.4): the same HTML the link shows and the PDF prints. One document since 17/12/2026. */
-export const previewQuotation = (id: string, language: "EN" | "FR") =>
-  tenant<{ html: string; language: string }>(`${at(id)}/preview?language=${language}`);
 
 export const downloadQuotationPdf = (id: string, language: "EN" | "FR", name: string) =>
   download(`/tenant${at(id)}/pdf?language=${language}`, `${name}-${language.toLowerCase()}.pdf`);

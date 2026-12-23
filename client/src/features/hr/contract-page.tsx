@@ -2,11 +2,10 @@
  * The contract editor — `/hr/contracts/:contractId` (14830).
  *
  * Edit on the left, the contract as it will print on the right, updating as
- * you type. The right-hand page is the server's own rendering of the unsaved
- * state (POST /contracts/:id/preview): the same template, letterhead, seals
- * and verify block the PDF comes from, so what is checked here is what is
- * sent. Blanks show as the field they wait for, and clicking any value on the
- * page opens the field that sets it.
+ * you type. The right-hand page is the PDF of the unsaved state (POST
+ * /contracts/:id/preview/pdf): the same template, letterhead, seals and verify
+ * block, so what is checked here is what is sent. Blanks show as the field they
+ * wait for, and clicking any value on the page opens the field that sets it.
  *
  * ── THREE TABS ON THE LEFT ────────────────────────────────────────────────
  *
@@ -43,11 +42,11 @@ import { pageShell } from "@/lib/layout";
 import { money, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { useCan, useCanMove } from "@/lib/route-access";
-import { testNoEmailDone, testSendsNoEmail } from "@/lib/test-mail";
 import { transitionActions } from "@praxis/shared";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { DocButton } from "@/components/doc-button";
+import { SETTLE_MS } from "@/components/document-preview";
 import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/modal";
 import { MoreIcon } from "@/components/ui/icons";
@@ -60,12 +59,15 @@ import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
+import { SendContractDialog } from "@/components/send-contract-dialog";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { SignatureChainOnRecord } from "@/features/vault/sign-document";
 import { ContractPreview } from "./contract-preview";
 import { ClauseList } from "./contract-clauses";
 import { FieldsPanel } from "./contract-fields";
 import { storedClauses, toPayload, typedFrom } from "./contract-model";
+import { canRenew, stepQuestion } from "./contract-state";
+import { ContractStatus } from "./contract-status";
 import { DRAFT_FIELD, KIND_LABEL, STATUS_LABEL, STATUS_TONE } from "./contract-vocab";
 import { UploadSigned } from "./contract-upload";
 
@@ -78,8 +80,8 @@ type Tab = "details" | "clauses" | "signing";
 
 /* ── the Signing tab ───────────────────────────────────────────────────────*/
 
-function SignaturePanel({ signatures }: { signatures: api.ContractSignature[] }) {
-  if (!signatures.length) return <p className="micro">{tr("Not signed yet.")}</p>;
+function SignaturePanel({ signatures, onPaper }: { signatures: api.ContractSignature[]; onPaper: boolean }) {
+  if (!signatures.length) return <p className="micro">{onPaper ? tr("Signed on paper.") : tr("Not signed yet.")}</p>;
   return (
     <ul className="space-y-2">
       {signatures.map((s) => (
@@ -246,6 +248,18 @@ export function ContractPage() {
     [c?.status, c?.employee_id],
   );
 
+  /* Whether the company has signing by emailed link on. Read once there is
+     something to send, so the button is not offered where the link would not
+     open (PEO-13); the addresses are the dialog's own read. */
+  const mayEdit = can("edit");
+  const sendable = useResource(
+    () => (c?.status === "ISSUED" && mayEdit ? api.contractSendOptions(contractId) : Promise.resolve(null)),
+    [c?.status, mayEdit, contractId],
+  );
+  /* The document states the pay, so a role that does not see pay gets the
+     details without the figures, and neither the page nor the PDF (PEO-07). */
+  const payHidden = Boolean(w?.pay_hidden);
+
   /* The editor's own state, seeded from the workspace and then owned here. */
   const [typed, setTyped] = React.useState<Record<string, unknown>>({});
   const [currency, setCurrency] = React.useState("XAF");
@@ -257,9 +271,8 @@ export function ContractPage() {
   const savedRev = React.useRef(0);
 
   /* What the server last said about the unsaved state. */
-  const [html, setHtml] = React.useState<string | null>(null);
-  const [updating, setUpdating] = React.useState(false);
-  const [previewError, setPreviewError] = React.useState<string | null>(null);
+  const [resolved, setResolved] = React.useState(false);
+  const [resolveError, setResolveError] = React.useState<string | null>(null);
   const [review, setReview] = React.useState<api.ContractWarning[]>([]);
   const [states, setStates] = React.useState<api.ContractFieldState[]>([]);
   const [applies, setApplies] = React.useState<Record<string, boolean | undefined>>({});
@@ -273,6 +286,7 @@ export function ContractPage() {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [requestsKey, setRequestsKey] = React.useState(0);
+  const [sending, setSending] = React.useState(false);
 
   /* Seeded once per contract, and again only after a step that changed the
      record server-side (issue, sign, a language switch), each of which flushes
@@ -330,36 +344,34 @@ export function ContractPage() {
 
   const change = React.useCallback(() => setRev((r) => r + 1), []);
 
-  /* The preview: soon after typing stops, the previous request abandoned. */
+  /* What the unsaved state resolves to: soon after typing stops, the previous
+     request abandoned. The pages beside it follow the same `rev`. */
   React.useEffect(() => {
-    if (!w || !rev) return;
+    if (!w || !rev || payHidden) return;
     const ctl = new AbortController();
     const t = window.setTimeout(
       async () => {
-        setUpdating(true);
         try {
           const r = await api.previewContract(contractId, draftState(), ctl.signal);
           if (ctl.signal.aborted) return;
-          setHtml(r.html);
+          setResolved(true);
           setReview(r.review || []);
           if (r.fields) setStates(r.fields);
           if (r.applies) setApplies(r.applies);
-          setPreviewError(null);
+          setResolveError(null);
         } catch (e) {
-          if (!ctl.signal.aborted) setPreviewError(errMsg(e));
-        } finally {
-          if (!ctl.signal.aborted) setUpdating(false);
+          if (!ctl.signal.aborted) setResolveError(errMsg(e));
         }
       },
-      html ? 450 : 0,
+      resolved ? SETTLE_MS : 0,
     );
     return () => {
       window.clearTimeout(t);
       ctl.abort();
     };
-    // `html` is read for the first-load delay only; the request follows `rev`.
+    // `resolved` is read for the first-load delay only; the request follows `rev`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rev, w, contractId, draftState]);
+  }, [rev, w, contractId, draftState, payHidden]);
 
   /* The save: the whole draft, a little after the preview. Chained, so two
      saves never race each other to the server. It never rejects: a failure is
@@ -481,7 +493,6 @@ export function ContractPage() {
       const { clauses: _c, acceptance: _a, ...details } = draftState();
       await api.updateContract(contractId, { ...details, language: next });
       savedRev.current = revRef.current;
-      setHtml(null);
       setOpenClause(null);
       reseed.current = true;
       await ws.reload();
@@ -510,15 +521,10 @@ export function ContractPage() {
   const blocking = review.filter((x) => x.level === "error");
 
   async function issue() {
-    const ok = await confirm({
-      title: tr("Issue this contract?"),
-      body: tr(
-        "Its wording and every value in it are fixed, and it gets its number. After this it can only be signed, ended, or changed by an amendment.",
-      ),
-      confirmLabel: tr("Issue Contract"),
-      cancelLabel: tr("Cancel"),
-    });
-    if (!ok) return;
+    if (!c) return;
+    // The date as typed, saved or not: it is the one about to be fixed.
+    const start = typeof typed.effective_on === "string" ? typed.effective_on : c.effective_on;
+    if (!(await confirm(stepQuestion("ISSUED", { ...c, effective_on: start })))) return;
     await run("issue", async () => {
       if (!(await saveNow())) return;
       await api.setContractStatus(contractId, "ISSUED");
@@ -530,29 +536,8 @@ export function ContractPage() {
 
   /* EMP-04: the person signs from a link in their email, no account needed.
    * The company has signed first, so the contract is complete the moment they
-   * sign. Sending again voids the earlier link. */
-  async function sendToSign() {
-    const ok = await confirm({
-      title: tr("Send the contract to sign?"),
-      body: testSendsNoEmail()
-        ? tr(
-            "This is Test mode, so no email is sent: the signing request is made and shows on the Signing tab, and nobody receives the link. In Live they get it by email.",
-          )
-        : tr(
-            "They get a link by email to read and sign it, with a code sent to the same address. No account is needed. The link lasts 7 days, and sending again replaces it.",
-          ),
-      confirmLabel: tr("Send"),
-      cancelLabel: tr("Cancel"),
-    });
-    if (!ok) return;
-    await run("send", async () => {
-      const r = await api.sendContractToSign(contractId);
-      setRequestsKey((k) => k + 1);
-      setTab("signing");
-      if (testSendsNoEmail()) toast.info(testNoEmailDone());
-      else toast.success(tr("Sent to {email}.").replace("{email}", r.sent_to));
-    });
-  }
+   * sign. Sending again voids the earlier link. The question, the address and
+   * the sending are SendContractDialog's. */
 
   async function signForCompany() {
     const proof = await confirmSign({ entityRef: api.contractSignRef(contractId), docType: DOC_TYPE });
@@ -565,15 +550,7 @@ export function ContractPage() {
   }
 
   async function markSigned() {
-    const ok = await confirm({
-      title: tr("Mark this contract as signed?"),
-      body: tr(
-        "Use this when both parties signed the printed copy. Upload the signed scan so the signed paper is on file.",
-      ),
-      confirmLabel: tr("Mark Signed"),
-      cancelLabel: tr("Cancel"),
-    });
-    if (!ok) return;
+    if (!c || !(await confirm(stepQuestion("SIGNED", c)))) return;
     await run("signed", async () => {
       await api.setContractStatus(contractId, "SIGNED");
       await reloadAll();
@@ -581,14 +558,7 @@ export function ContractPage() {
   }
 
   async function end() {
-    const ok = await confirm({
-      title: tr("End this contract?"),
-      body: tr("It stops being the person's current contract. This cannot be undone."),
-      confirmLabel: tr("End Contract"),
-      cancelLabel: tr("Cancel"),
-      destructive: true,
-    });
-    if (!ok) return;
+    if (!c || !(await confirm(stepQuestion("ENDED", c)))) return;
     await run("end", async () => {
       await api.setContractStatus(contractId, "ENDED");
       await reloadAll();
@@ -596,16 +566,49 @@ export function ContractPage() {
   }
 
   async function renew() {
+    if (!c || !(await confirm(stepQuestion("RENEW", c)))) return;
+    await run("renew", async () => {
+      const next = await api.renewContract(contractId, {});
+      if (next.already_renewed) toast.info(tr("This contract already has a renewal. It is open now."));
+      navigate(`/hr/contracts/${next.hr_contract_id}`);
+    });
+  }
+
+  async function removeDraft() {
+    if (!c || !(await confirm(stepQuestion("DELETE", c)))) return;
+    await run("delete", async () => {
+      await api.deleteContract(contractId);
+      // Nothing is left to save on the way out.
+      savedRev.current = revRef.current;
+      toast.success(tr("Draft deleted."));
+      navigate("/hr/employees?view=contracts", { replace: true });
+    });
+  }
+
+  /* PEO-16: payroll pays from the staff record, and signing changes only the
+     contract. Offered, never done silently: the date the raise applies from is
+     HR's to weigh against the next payroll run. */
+  const behind = dossier.data?.salary_behind || null;
+  const amount = (n: number) => money(n, behind?.currency || currency);
+  async function updateStaffSalary() {
+    if (!behind) return;
     const ok = await confirm({
-      title: tr("Renew this contract?"),
-      body: tr("A new draft is created with the same terms. This contract stays as it is and is marked as replaced."),
-      confirmLabel: tr("Create the Renewal"),
+      title: tr("Update the salary on the staff record?"),
+      body: tv("It changes from {{before}} to {{after}}. Payroll uses it from the next run you calculate.", {
+        before: behind.on_file == null ? tr("nothing") : amount(behind.on_file),
+        after: amount(behind.on_contract),
+      }),
+      confirmLabel: tr("Update the Salary"),
       cancelLabel: tr("Cancel"),
     });
     if (!ok) return;
-    await run("renew", async () => {
-      const next = await api.renewContract(contractId, {});
-      navigate(`/hr/contracts/${next.hr_contract_id}`);
+    await run("salary", async () => {
+      await api.updateEmployee(behind.employee_id, {
+        base_salary: behind.on_contract,
+        ...(behind.currency ? { salary_currency: behind.currency } : {}),
+      });
+      await dossier.reload();
+      toast.success(tr("The staff record now has the salary signed."));
     });
   }
 
@@ -642,7 +645,9 @@ export function ContractPage() {
 
   const more: { label: string; onSelect: () => void; destructive?: boolean }[] = [];
   if (status === "ISSUED" && mayMove("SIGNED")) more.push({ label: tr("Mark Signed"), onSelect: () => void markSigned() });
-  if (status === "SIGNED" && can("create")) more.push({ label: tr("Renew"), onSelect: () => void renew() });
+  if (c && canRenew(c) && can("create")) more.push({ label: tr("Renew"), onSelect: () => void renew() });
+  if (status === "DRAFT" && c && can("delete"))
+    more.push({ label: tr("Delete Draft"), onSelect: () => void removeDraft(), destructive: true });
   if ((status === "ISSUED" || status === "SIGNED") && mayMove("ENDED"))
     more.push({ label: tr("End Contract"), onSelect: () => void end(), destructive: true });
 
@@ -659,7 +664,7 @@ export function ContractPage() {
         <div className="min-w-0">
           <h1 className="truncate text-xl font-semibold">{w ? w.title || kindLabel : tr("Contract")}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {c && <Pill tone={STATUS_TONE[status] || "mute"}>{tr(STATUS_LABEL[status] || status)}</Pill>}
+            {c && <ContractStatus contract={c} />}
             <span>{[c?.employee_name, c?.doc_number].filter(Boolean).join(" · ")}</span>
             {editable && (
               <span role="status" className="text-xs">
@@ -687,7 +692,7 @@ export function ContractPage() {
               ]}
             />
           )}
-          {c && (
+          {c && !payHidden && (
             <DocButton
               docType={DOC_TYPE}
               id={contractId}
@@ -709,15 +714,14 @@ export function ContractPage() {
               {tr("Issue Contract")}
             </Button>
           )}
-          {status === "ISSUED" && can("edit") && !personSigned && (
+          {status === "ISSUED" && sendable.data?.external_signing && !personSigned && can("edit") && (
             <Button
               size="sm"
               variant="outline"
               icon={null}
-              loading={busy === "send"}
               disabled={!companySigned || !!busy}
               title={companySigned ? undefined : tr("Sign for the company first.")}
-              onClick={() => void sendToSign()}
+              onClick={() => setSending(true)}
             >
               {tr("Send for Signature")}
             </Button>
@@ -751,9 +755,27 @@ export function ContractPage() {
       </div>
 
       {error && <ErrorState message={error} />}
+      {resolveError && <ErrorState message={resolveError} />}
       {saveState === "error" && saveError && (
         <Callout tone="warn" title={tr("The last change was not saved")}>
           {saveError}
+        </Callout>
+      )}
+      {behind && can("edit", "MOD-02") && (
+        <Callout tone="warn" title={tr("Update the salary on the staff record too")}>
+          <p>
+            {tv("This contract, signed on {{signed}}: {{after}}, from {{from}}.", {
+              signed: dateFmt(behind.signed_on),
+              after: amount(behind.on_contract),
+              from: dateFmt(behind.effective_on || behind.signed_on),
+            })}{" "}
+            {behind.on_file == null
+              ? tr("The staff record has no salary, and payroll reads the staff record.")
+              : tv("The staff record says {{before}}, and payroll reads the staff record.", { before: amount(behind.on_file) })}
+          </p>
+          <Button size="sm" variant="outline" icon={null} className="mt-2" loading={busy === "salary"} disabled={!!busy} onClick={() => void updateStaffSalary()}>
+            {tr("Update the Salary")}
+          </Button>
         </Callout>
       )}
       {w?.legacy && (
@@ -862,7 +884,7 @@ export function ContractPage() {
                         {dossier.loading && !dossier.data ? (
                           <Skeleton className="h-16 w-full" />
                         ) : (
-                          <SignaturePanel signatures={signatures} />
+                          <SignaturePanel onPaper={status === "SIGNED" || (status === "ENDED" && !!c?.pdf_vault_id)} signatures={signatures} />
                         )}
                         {status === "ISSUED" && (
                           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -896,15 +918,24 @@ export function ContractPage() {
                       {(status === "ISSUED" || status === "SIGNED") && can("edit") && c && (
                         <Panel title={tr("Signed on Paper")}>
                           <div className="flex flex-wrap items-center gap-2">
-                            <DocButton
-                              docType={DOC_TYPE}
-                              id={contractId}
-                              title={c.employee_name || kindLabel}
-                              label={tr("Print")}
-                              variant="outline"
-                              size="sm"
-                            />
-                            <UploadSigned contract={c} onDone={() => void reloadAll()} />
+                            {!payHidden && (
+                              <DocButton
+                                docType={DOC_TYPE}
+                                id={contractId}
+                                title={c.employee_name || kindLabel}
+                                label={tr("Print")}
+                                variant="outline"
+                                size="sm"
+                              />
+                            )}
+                            {/* Filed in the Library first, so it needs both rights. */}
+                            {can("create", "MOD-64") && <UploadSigned contract={c} onDone={() => void reloadAll()} />}
+                            {/* The next step once the paper is in: in the menu it was not found. */}
+                            {status === "ISSUED" && mayMove("SIGNED") && (
+                              <Button size="sm" variant={c.pdf_vault_id ? "default" : "outline"} onClick={() => void markSigned()}>
+                                {tr("Mark Signed")}
+                              </Button>
+                            )}
                             {c.pdf_vault_id && <Pill tone="ok">{tr("Signed Copy on File")}</Pill>}
                           </div>
                         </Panel>
@@ -931,17 +962,34 @@ export function ContractPage() {
             pane !== "preview" && "hidden xl:flex",
           )}
         >
+          {payHidden ? (
+            <Callout tone="info" title={tr("The page is not shown")}>
+              {tr("This contract states the person's pay, which your role does not see. Ask HR to open it for you.")}
+            </Callout>
+          ) : (
           <ContractPreview
-            html={html}
-            updating={updating}
-            error={previewError}
+            load={w && rev ? (signal) => api.contractPreviewPages(contractId, draftState(), signal) : null}
+            stamp={rev}
+            settleMs={SETTLE_MS}
             focusField={focusField}
             onFieldClick={editable || recordTerms ? revealField : undefined}
             className="h-full"
           />
+          )}
         </div>
       </div>
 
+      {sending && (
+        <SendContractDialog
+          contractId={contractId}
+          onClose={() => setSending(false)}
+          onSent={() => {
+            setSending(false);
+            setRequestsKey((k) => k + 1);
+            setTab("signing");
+          }}
+        />
+      )}
       {confirmUi}
       {signUi}
     </section>

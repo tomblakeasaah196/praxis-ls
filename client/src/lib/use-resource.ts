@@ -27,6 +27,7 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { tenant, tenantPaged, ApiError } from "./api-client";
 import { TENANT_KEY, tenantKey } from "./query-client";
+import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
 import {
   SERVICE_PAUSED_MESSAGE,
@@ -176,6 +177,12 @@ function fieldSentence(key: string, message: string): string {
  * expected number." Same shape as the calendar event dialog's `asSentence`.
  */
 export function errMsg(e: unknown): string {
+  // Already a sentence: `useResource(...).error` is this function's own answer,
+  // and about ten screens hand it back in. The error behind it was judged the
+  // first time; judged again as a bare string it lost its status, so a refusal
+  // (403) was filed as a fault and the person read "Something went wrong."
+  // instead of the reason (Treasury, fault 894f8047, 21/12/2026).
+  if (typeof e === "string" && e.trim()) return e;
   // The central hook for the ~730 screens that catch, print errMsg and tell
   // nobody (audit 08/12/2026). Only failures on OUR side are sent, and an
   // error already reported (by the api client or the query cache) is not sent
@@ -196,22 +203,27 @@ export function errText(e: unknown): string {
   if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
   if (e instanceof ApiError) {
     if (e.status === 403)
-      return e.message || "You don't have permission to do this.";
+      return tr(e.message || "You don't have permission to do this.");
     if (e.status === 422 && e.fields && typeof e.fields === "object") {
       const parts: string[] = [];
       for (const [k, v] of Object.entries(
         e.fields as Record<string, string[] | string>,
       )) {
         for (const m of Array.isArray(v) ? v : [v]) {
+          // Details a screen reads (the people a payroll cannot pay) are not
+          // sentences: printed, they were "[object Object]".
+          if (m !== null && typeof m === "object") continue;
           const text = fieldSentence(k, String(m ?? ""));
           if (text && !parts.includes(text)) parts.push(text);
         }
       }
-      if (parts.length) return parts.join(" ");
+      if (parts.length) return parts.map((p) => tr(p)).join(" ");
     }
-    return e.message || "Something went wrong.";
+    // The server writes English. A sentence the dictionary knows is said in the
+    // reader's language, and any other is shown as it came.
+    return tr(e.message || "Something went wrong.");
   }
-  return "Something went wrong.";
+  return tr("Something went wrong.");
 }
 
 /**

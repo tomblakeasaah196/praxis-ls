@@ -65,10 +65,12 @@ const TIMEOUT: Record<ToastTone, number> = {
   error: 8000,
 };
 
+/** The tint is laid OVER the card, as an image. As a background colour it replaced the card's own
+ *  (`cn` keeps the last of two), so the page's words showed through the message. */
 const TONE_CLASS: Record<ToastTone, string> = {
-  success: "border-[rgb(var(--ok))]/40 bg-[rgb(var(--ok-fill)/0.12)]",
-  error: "border-[rgb(var(--bad))]/40 bg-[rgb(var(--bad-fill)/0.12)]",
-  info: "border-[rgb(var(--brand-blue))]/40 bg-[rgb(var(--brand-blue)/0.10)]",
+  success: "border-[rgb(var(--ok))]/40 [background-image:linear-gradient(rgb(var(--ok-fill)/0.12),rgb(var(--ok-fill)/0.12))]",
+  error: "border-[rgb(var(--bad))]/40 [background-image:linear-gradient(rgb(var(--bad-fill)/0.12),rgb(var(--bad-fill)/0.12))]",
+  info: "border-[rgb(var(--brand-blue))]/40 [background-image:linear-gradient(rgb(var(--brand-blue)/0.10),rgb(var(--brand-blue)/0.10))]",
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
@@ -126,7 +128,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         // `data-transient`: comes and goes by itself, so a Help Center picture
         // never catches it (scripts/guide/shoot.js hides every one).
         data-transient=""
-        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-full max-w-sm flex-col gap-2"
+        // Both sides are held on a phone: `w-full` with a right margin alone ran off the left edge.
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm"
       >
         {toasts.map((t) => (
           <div

@@ -16,24 +16,15 @@
 import type { RibbonFamily } from "@/app/layout/ribbon-model";
 import { fuzzyMatches } from "@/lib/fuzzy-match";
 import { START, START_LABEL } from "@praxis/shared/guide/folders";
+import { folderHref, type Folder } from "./folder-place";
 import type { Lang, LibraryVideo } from "./video-api";
 
 export type VideoModuleFolder = { key: string; label: string; videos: LibraryVideo[] };
-export type VideoFamilyFolder = {
-  key: string;
-  label: string;
-  /** Getting Started holds its videos directly: one module of the same key. */
-  flat: boolean;
-  modules: VideoModuleFolder[];
-};
+/** Getting Started is flat: it holds its videos directly, in one module of the same key. */
+export type VideoFamilyFolder = Folder<VideoModuleFolder>;
 
-/** Where a folder opens: the library page, at a family, or at one of its modules. */
-export function folderLink(family?: string, module?: string): string {
-  if (!family) return "/help/videos";
-  const q = new URLSearchParams({ family });
-  if (module && module !== family) q.set("module", module);
-  return `/help/videos?${q.toString()}`;
-}
+/** Where a folder opens: the Videos tab, at a family, or at one of its modules. */
+export const folderLink = (family?: string, module?: string): string => folderHref("/help/videos", family, module);
 
 /**
  * The reader's folders. `label` turns an English name (a family's, an area's)

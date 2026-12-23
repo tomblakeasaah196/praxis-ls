@@ -61,7 +61,10 @@ async function listInvoices(client, q = {}) {
     wh.push(`(i.doc_number ILIKE ${p} OR c.name ILIKE ${p} OR d.ref ILIKE ${p})`);
   }
   const { rows } = await client.query(
-    `SELECT i.*, ${TOTAL_COL} FROM invoice i ` +
+    // An invoice gets its totals when it is posted: until then the list shows what its lines add up to, before VAT.
+    "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN " +
+      "(SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
+      `${TOTAL_COL} FROM invoice i ` +
       "LEFT JOIN client_master c ON c.client_id = i.client_id " +
       "LEFT JOIN dossier d ON d.dossier_id = i.dossier_id " +
       "WHERE " + wh.join(" AND ") +

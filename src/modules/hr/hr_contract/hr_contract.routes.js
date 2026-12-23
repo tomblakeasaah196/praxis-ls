@@ -30,6 +30,7 @@ router.use(authMiddleware);
 // is checked against the caller's employee record on every one.
 router.get("/mine", controller.mine);
 router.get("/mine/:id", controller.mineOne);
+router.get("/mine/:id/pdf", controller.minePdf);
 /* The person signs their own contract (14830). Confirmed by their passkey,
  * password or an emailed code (signing-proof), which the validator keeps. */
 router.post("/mine/:id/sign", validator.sign, controller.mineSign);
@@ -43,6 +44,7 @@ router.post("/mine/:id/sign", validator.sign, controller.mineSign);
 router.get("/templates", requirePermission(M, "view"), controller.templates);
 router.get("/templates/:kind/:language", requirePermission(M, "view"), controller.template);
 router.post("/templates/:kind/:language/preview", requirePermission(M, "view"), validator.templatePreview, controller.templatePreview);
+router.post("/templates/:kind/:language/preview/pdf", requirePermission(M, "view"), validator.templatePreview, controller.templatePreviewPdf);
 router.put("/templates/:kind/:language", requirePermission(M, "approve"), validator.template, controller.saveTemplate);
 router.delete("/templates/:kind/:language", requirePermission(M, "approve"), controller.restoreTemplate);
 router.get("/config", requirePermission(M, "view"), controller.config);
@@ -57,8 +59,9 @@ router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(M, "view"), controller.get);
 // API F-17: `update: create.partial()` makes the lifecycle field patchable, so
-// PATCH was a second, cheaper route to the same state change. It now meets the
-// SAME gate as the endpoint above when — and only when — the body carries it.
+// PATCH was a second, cheaper route to the same state change. The service
+// refuses it now (PEO-19): the gate alone still skipped the freeze and the
+// number. The gate stays, so a caller without the grant learns nothing more.
 router.patch("/:id", requirePermission(M, "edit"), validator.update,
   requireLifecyclePermissionOnPatch(M, TRANSITION_ACTION, { field: "status" }), controller.update);
 // Validator FIRST, so the target state is checked against the enum before it
@@ -75,6 +78,7 @@ router.post("/:id/status", validator.status, requireTransitionPermission(M, TRAN
  * that same service, so the page shown and the PDF printed cannot differ. */
 router.get("/:id/workspace", requirePermission(M, "view"), controller.workspace);
 router.post("/:id/preview", requirePermission(M, "view"), validator.preview, controller.preview);
+router.post("/:id/preview/pdf", requirePermission(M, "view"), validator.preview, controller.previewPdf);
 /* Retired with 14830: the review of terms as they stand. The preview returns
  * the same review with the page, so the editor no longer asks for it on its
  * own. Kept, deprecated, so a tab still running an older bundle keeps its
@@ -96,6 +100,7 @@ router.post("/:id/sign", requirePermission(M, "approve"), validator.sign, contro
 /* The person signs from a link in their email, with no account needed
  * (EMP-04). `edit`: HR sends it from the contract without Signature Requests
  * rights; the company has signed by then (the service refuses otherwise). */
+router.get("/:id/send-to-sign", requirePermission(M, "edit"), controller.sendOptions);
 router.post("/:id/send-to-sign", requirePermission(M, "edit"), validator.sendToSign, controller.sendToSign);
 /* The renewal chain, the employee's other contracts and the signatures, in one
  * read. `view` — it is the page's own furniture. */
@@ -105,6 +110,7 @@ router.get("/:id/dossier", requirePermission(M, "view"), controller.dossier);
  * one. The renewed contract's own lifecycle gates then apply as usual. */
 router.post("/:id/renew", requirePermission(M, "create"), validator.renew, controller.renewFor);
 
+// A draft, and only a draft (the service refuses the rest).
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/contracts", feature: null, router };

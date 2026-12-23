@@ -9,13 +9,23 @@
  * operations file: it comes from an accepted quotation, or Mark Won with a
  * confirm that says so. The API holds the same rules (`/stage`, `/mark-won`),
  * and a settled request (Won or Lost) reads only.
+ *
+ * WHOSE REQUEST (E2E-45). Everything here names and sends the company the
+ * REQUEST belongs to, read from the request, never the company that happens to
+ * be open beside it.
+ *
+ * WON, AND NO FILE (E2E-42). A win opens the operations file whatever the client
+ * typed. Two things can still stop it (the client is blocked, or nobody can say
+ * which of several companies the file belongs to), so a won request without one
+ * says so and offers Open File, which asks for the company only when it must.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { money, dateFmt, cell } from "@/lib/format";
 import { useCan } from "@/lib/route-access";
+import { Callout } from "@/components/ui/callout";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -25,6 +35,8 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
 import { AccessLink } from "@/components/ui/access-link";
+import { EntityPicker } from "@/components/entity-picker";
+import { ApiError } from "@/lib/api-client";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { typeLabel } from "@/lib/container-types";
@@ -36,13 +48,15 @@ import {
   lostReasonLabel,
   markWon,
   moveStage,
+  openRequestFile,
   stageLabel,
-  type LeadRecord,
   type QuotationRow,
+  type RequestRow,
 } from "@/lib/lead-api";
 import { AttachmentsPanel, QuoteRequestForm } from "./quote-request-forms";
 import { useStartQuotation } from "./new-quotation";
 import { QuoteRoutingFacts } from "./quote-routing-facts";
+import { companyOf, type RequestCompany } from "./request-company";
 
 /* ═══════════════════════════════ the bar ════════════════════════════════ */
 
@@ -72,7 +86,7 @@ export function StageBar({
         const current = s === stage;
         const passed = settled || (reached >= 0 && i < reached);
         return (
-          <li key={s} className="min-w-0 flex-1">
+          <li key={s} className="min-w-0 flex-auto sm:flex-1">
             <button
               type="button"
               aria-current={current ? "step" : undefined}
@@ -93,7 +107,7 @@ export function StageBar({
           </li>
         );
       })}
-      <li className="min-w-0 flex-1">
+      <li className="min-w-0 flex-auto sm:flex-1">
         {stage === "WON" ? (
           <span aria-current="step" className="flex h-9 items-center justify-center rounded-md bg-[rgb(var(--ok))] px-2 text-sm font-medium text-background">
             {stageLabel("WON")}
@@ -221,42 +235,115 @@ export function LostDialog({
 
 /* ═══════════════════════════════ the sheet ══════════════════════════════ */
 
-type RequestRow = Record<string, unknown> & {
-  quote_request_id: string;
-  stage?: string;
-  public_ref?: string | null;
-};
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+/** One fact, in full: an address cut off by "…" is an address nobody can deliver to. Nothing to say, no label. */
+function Fact({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  if (children === null || children === undefined || children === "") return null;
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", wide && "sm:col-span-2")}>
       <dt className="micro">{label}</dt>
-      <dd className="truncate text-sm text-foreground">{children}</dd>
+      <dd className="whitespace-pre-line break-words text-sm text-foreground">{children}</dd>
     </div>
+  );
+}
+
+/** Who asked, with the phone and the email one tap away: most answers start with a call. */
+function Contact({ request }: { request: RequestRow }) {
+  const name = String(request.requester_name || "").trim();
+  const phone = String(request.requester_phone || "").trim();
+  const email = String(request.requester_email || "").trim();
+  if (!name && !phone && !email) return null;
+  return (
+    <Fact label={tr("Contact")} wide>
+      <span className="flex flex-wrap gap-x-4 gap-y-1">
+        {name ? <span>{name}</span> : null}
+        {phone ? (
+          <a className="text-primary-ink hover:underline" href={`tel:${phone.replace(/[^+\d]/g, "")}`}>
+            {phone}
+          </a>
+        ) : null}
+        {email ? (
+          <a className="break-all text-primary-ink hover:underline" href={`mailto:${email}`}>
+            {email}
+          </a>
+        ) : null}
+      </span>
+    </Fact>
   );
 }
 
 const ARRIVED_BY: Record<string, string> = { WEBSITE: "Website", PORTAL: "Portal" };
 
+/** Which of the company's own entities the file belongs to, asked only when the server cannot tell. */
+function FileEntityDialog({
+  open,
+  busy,
+  error,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onPick: (entityId: string) => void;
+}) {
+  const [entityId, setEntityId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (open) setEntityId(null);
+  }, [open]);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={tr("Open File")}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            {tr("Cancel")}
+          </Button>
+          <Button loading={busy} disabled={!entityId} onClick={() => entityId && onPick(entityId)}>
+            {tr("Open File")}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <Field
+          label={tr("Corporate Entity")}
+          required
+          about={tr("The file is numbered under this company, and its documents carry its name.")}
+        >
+          <EntityPicker value={entityId} onChange={setEntityId} label={tr("Corporate Entity")} allowEmpty={false} />
+        </Field>
+        {error ? <ErrorState message={error} /> : null}
+      </div>
+    </Dialog>
+  );
+}
+
 export function RequestSheet({
   requestId,
-  lead,
+  leadId,
   quotations,
   onClose,
   onChanged,
+  onOtherCompany,
 }: {
   requestId: string | null;
-  lead: LeadRecord;
+  /** The company open beside the sheet. The request's own company is what the sheet uses. */
+  leadId?: string;
   quotations: QuotationRow[];
   onClose: () => void;
   onChanged: () => void;
+  /** The request belongs to a company other than `leadId`: open that one instead. */
+  onOtherCompany?: (company: RequestCompany) => void;
 }) {
   const can = useCan("MOD-20");
   const canQuote = useCan("MOD-27");
   const quote = useStartQuotation();
   const toast = useToast();
   const res = useResource<RequestRow | null>(
-    () => (requestId ? (fetchRequest(requestId) as Promise<RequestRow>) : Promise.resolve(null)),
+    () => (requestId ? fetchRequest(requestId) : Promise.resolve(null)),
     [requestId],
     { fresh: true },
   );
@@ -264,11 +351,24 @@ export function RequestSheet({
   const [editing, setEditing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [askEntity, setAskEntity] = React.useState(false);
   const [confirm, confirmDialog] = useConfirm();
 
-  React.useEffect(() => setError(null), [requestId]);
+  React.useEffect(() => {
+    setError(null);
+    setAskEntity(false);
+  }, [requestId]);
 
   const r = res.data;
+  const company = companyOf(r);
+  const companyId = company?.lead_id || null;
+  const clientId = r?.client_id || r?.lead_client_id || null;
+  const otherCompany = !!leadId && !!companyId && companyId !== leadId;
+  React.useEffect(() => {
+    if (otherCompany && company) onOtherCompany?.(company);
+    // The company is a new object on every render; its id is what decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otherCompany, companyId]);
   const stage = String(r?.stage || "NEW");
   const ref = String(r?.public_ref || r?.title || tr("Request"));
   const settled = stage === "WON" || stage === "LOST";
@@ -298,18 +398,43 @@ export function RequestSheet({
     if (!r) return;
     const ok = await confirm({
       title: `${tr("Mark")} ${ref} ${tr("Won")}?`,
-      body: `${tr("Opens operations file for")} ${lead.company_name}${lead.client_id ? "" : `, ${tr("and makes it a client")}`}.`,
+      body: [
+        tv("Opens an operations file for {{company}}.", { company: company?.company_name || ref }),
+        clientId || !company?.company_name ? "" : tv("Makes {{company}} a client.", { company: company.company_name }),
+      ]
+        .filter(Boolean)
+        .join(" "),
       confirmLabel: tr("Mark Won"),
     });
     if (!ok) return;
     setBusy(true);
     setError(null);
     try {
-      await markWon(r.quote_request_id, {});
-      toast.success(tr("Marked Won"));
+      const out = await markWon(r.quote_request_id, {});
+      toast.success(out?.dossier_ref ? tv("Marked won. Operations file {{ref}} is open.", { ref: out.dossier_ref }) : tr("Marked Won"));
+      // Won all the same, and said plainly: the sheet then offers Open File.
+      if (out?.file_pending) setError(out.file_pending.message);
+      else if (out?.client_pending) setError(out.client_pending.message);
       changed();
     } catch (e) {
       setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openFile(entityId?: string) {
+    if (!r) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await openRequestFile(r.quote_request_id, entityId ? { entity_id: entityId } : {});
+      setAskEntity(false);
+      toast.success(out?.dossier_ref ? tv("Operations file {{ref}} is open.", { ref: out.dossier_ref }) : tr("The operations file is open."));
+      changed();
+    } catch (e) {
+      if (!entityId && e instanceof ApiError && e.code === "ENTITY_REQUIRED") setAskEntity(true);
+      else setError(errMsg(e));
     } finally {
       setBusy(false);
     }
@@ -357,7 +482,7 @@ export function RequestSheet({
           <div className="flex flex-wrap gap-2">
             {/* Prefilled from this request, for a client or a prospect (PR 6). */}
             {r && !settled && canQuote("create") ? (
-              <Button size="sm" loading={quote.busy} onClick={() => void quote.start({ leadId: lead.lead_id, clientId: lead.client_id || null, requestId: r.quote_request_id })}>
+              <Button size="sm" loading={quote.busy} onClick={() => void quote.start({ leadId: companyId, clientId, requestId: r.quote_request_id })}>
                 {tr("New Quotation")}
               </Button>
             ) : null}
@@ -375,6 +500,10 @@ export function RequestSheet({
               <AccessLink to={`/operations/files/${String(r.dossier_id)}`} className="btn-surface inline-flex h-9 items-center rounded-lg px-3 text-[13px] no-underline">
                 {tr("Open File")}
               </AccessLink>
+            ) : stage === "WON" && can("edit") ? (
+              <Button size="sm" onClick={() => void openFile()} loading={busy}>
+                {tr("Open File")}
+              </Button>
             ) : null}
             {!settled && can("edit") ? (
               <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
@@ -383,22 +512,32 @@ export function RequestSheet({
             ) : null}
           </div>
 
+          {stage === "WON" && !r.dossier_id ? (
+            <Callout tone="warn">{tr("This request is won, and its operations file is not open yet.")}</Callout>
+          ) : null}
           {error ? <ErrorState message={error} /> : null}
 
           <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+            <Fact label={tr("Company")}>{company?.company_name}</Fact>
+            <Contact request={r} />
             {r.title ? <Fact label={tr("Title")}>{cell(r.title)}</Fact> : null}
             <Fact label={tr("Service")}>{service}</Fact>
             <Fact label={tr("Incoterm")}>{incotermText(r.incoterm ? String(r.incoterm) : null)}</Fact>
             <Fact label={tr("Route")}>{route}</Fact>
             <Fact label={tr("Cargo")}>{r.cargo_description ? String(r.cargo_description) : ""}</Fact>
             <Fact label={tr("Weight")}>{withUnit(r.estimated_weight, "kg")}</Fact>
-            {r.package_count != null ? <Fact label={tr("Packages")}>{withUnit(r.package_count, "").trim()}</Fact> : null}
-            {r.volume_cbm != null ? <Fact label={tr("Volume")}>{withUnit(r.volume_cbm, "m³")}</Fact> : null}
-            {boxText ? <Fact label={tr("Containers")}>{boxText}</Fact> : null}
+            <Fact label={tr("Packages")}>{withUnit(r.package_count, "").trim()}</Fact>
+            <Fact label={tr("Volume")}>{withUnit(r.volume_cbm, "m³")}</Fact>
+            <Fact label={tr("Containers")}>{boxText}</Fact>
+            <Fact label={tr("Place of Collection")}>{r.collection_location ? String(r.collection_location) : ""}</Fact>
+            <Fact label={tr("Place of Delivery")}>{r.delivery_location ? String(r.delivery_location) : ""}</Fact>
             <Fact label={tr("Estimated Value")}>{value}</Fact>
             <Fact label={tr("Channel")}>{channelLabel(String(r.intake_channel || ""))}</Fact>
             <Fact label={tr("Reference")}>{cell(r.public_ref)}</Fact>
             <Fact label={tr("Received")}>{dateFmt(r.created_at)}</Fact>
+            <Fact label={tr("Notes")} wide>
+              {r.additional_notes ? String(r.additional_notes).trim() : ""}
+            </Fact>
           </dl>
 
           <QuoteRoutingFacts request={r as Record<string, unknown>} />
@@ -417,6 +556,7 @@ export function RequestSheet({
           changed();
         }}
       />
+      <FileEntityDialog open={askEntity} busy={busy} error={error} onClose={() => setAskEntity(false)} onPick={(id) => void openFile(id)} />
       <QuoteRequestForm
         open={editing}
         editing={r}

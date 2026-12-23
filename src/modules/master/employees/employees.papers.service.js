@@ -34,6 +34,10 @@ const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { kit } = require("../../../shared/notifications/mail/format");
+const { firstNameOf } = require("../../../shared/text/greeting");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 
 const MODULE = events.MODULE;
 const ref = (id) => `employee:${id}`;
@@ -388,6 +392,7 @@ async function reviewDocument(client, { employeeId, documentId, decision, note =
           userId: person.account_user_id,
           title: "Document sent back",
           body: `HR sent back your ${doc.document_type_name || "document"}: ${reason.slice(0, 300)}`,
+          about: { variant: "sent_back", document: doc.document_type_name || "document", note: reason },
           url: MY_DOCUMENTS_URL,
           dedupeKey: `employee-papers:sent-back:${documentId}`,
         });
@@ -502,6 +507,7 @@ async function publicUpload(client, { token, requestId, dataUrl, filename = null
       userId: r.created_by,
       title: "Document received",
       body: `${found.view.full_name} sent ${r.document_type_name}. It is waiting for your check.`,
+      about: { person: found.view.full_name, facts: [[["Document", "Document"], r.document_type_name]] },
       url: `/hr/employees?focus=${encodeURIComponent(r.employee_id)}&tab=Documents`,
       dedupeKey: `employee-papers:received:${requestId}:${doc.document_id}`,
     });
@@ -512,56 +518,47 @@ async function publicUpload(client, { token, requestId, dataUrl, filename = null
 
 /* ── email ───────────────────────────────────────────────────────────────── */
 
-const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-function dayFirst(v) {
-  const s = String(v || "").slice(0, 10);
-  const [y, m, d] = s.split("-");
-  return y && m && d ? `${d}/${m}/${y}` : s;
-}
-
 /**
  * The email. Exported for the test that pins it: the person's first name, the
  * papers by name, the due date day-first, one button, and no dash.
  */
-function compose({ lang, name, employer, names, note, dueOn, link, kind }) {
+function compose({ lang, name, employer, names, note, dueOn, link, kind, brand = null }) {
   const fr = lang !== "en";
-  const first = String(name || "").trim().split(/\s+/)[0] || "";
-  const subject = kind === "rejected"
-    ? (fr ? "Un document est à renvoyer" : "Please send a document again")
+  const colon = fr ? "\u00a0:" : ":";
+  const rejected = kind === "rejected";
+  const first = firstNameOf(name);
+  const one = names.length === 1 ? names[0] : null;
+  const subject = rejected
+    ? (one ? `${fr ? "À renvoyer" : "Please send again"}${colon} ${one}` : fr ? "Des documents sont à renvoyer" : "Please send documents again")
     : kind === "reminder"
-      ? (fr ? "Rappel : des documents vous sont demandés" : "Reminder: documents are waiting for you")
+      ? (fr ? `Rappel${colon} des documents vous sont demandés` : "Reminder: documents are waiting for you")
       : (fr ? "Des documents vous sont demandés" : "Documents requested");
-  const hello = fr ? `Bonjour ${esc(first)},` : `Hello ${esc(first)},`;
-  const intro = kind === "rejected"
-    ? (fr ? "Le document suivant n'a pas pu être accepté. Merci de le renvoyer :" : "The document below could not be accepted. Please send it again:")
-    : (fr ? "Les ressources humaines ont besoin des documents suivants :" : "HR needs the following documents from you:");
-  const list = names.map((n) => `<li style="margin:0 0 4px">${esc(n)}</li>`).join("");
-  const reason = note
-    ? `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${kind === "rejected" ? (fr ? "Motif : " : "Reason: ") : ""}${esc(note)}</p>`
-    : "";
-  const due = dueOn
-    ? `<p style="margin:0 0 12px;font-size:15px">${fr ? "À envoyer avant le" : "Please send them by"} ${esc(dayFirst(dueOn))}.</p>`
-    : "";
-  const how = fr
-    ? "Prenez une photo nette ou un scan de chaque document et envoyez-le avec le bouton ci-dessous. Aucun compte n'est nécessaire."
-    : "Take a clear photo or scan of each document and send it with the button below. No account is needed.";
-  const button = fr ? "Envoyer mes documents" : "Send My Documents";
-  const sign = employer ? `<p style="margin:20px 0 0;font-size:13px;color:#6b7a90">${esc(employer)}</p>` : "";
-  const action = link
-    ? `<p style="margin:0"><a href="${esc(link)}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#101e34;color:#ffffff;text-decoration:none;font-weight:600">${button}</a></p>`
-    : "";
-  const html = `<!doctype html><html><body style="margin:0;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:520px;margin:0 auto;padding:24px">
-    <p style="margin:0 0 12px;font-size:15px">${hello}</p>
-    <p style="margin:0 0 8px;font-size:15px;line-height:1.5">${intro}</p>
-    <ul style="margin:0 0 12px;padding-left:20px;font-size:15px;line-height:1.5">${list}</ul>
-    ${reason}${due}
-    <p style="margin:0 0 20px;font-size:15px;line-height:1.5">${how}</p>
-    ${action}
-    ${sign}
-  </div></body></html>`;
-  return { subject, html };
+  const due = kit(fr ? "fr" : "en").day(dueOn, { year: "always" });
+  const mail = {
+    lang: fr ? "fr" : "en",
+    heading: subject,
+    preheader: names.join(", "),
+    lead: [
+      [fr ? "Bonjour" : "Hello", first].filter(Boolean).join(" ") + ",",
+      rejected
+        ? (fr ? "Le document ci-dessous n'a pas pu être accepté. Merci de le renvoyer." : "The document below could not be accepted. Please send it again.")
+        : (fr ? "Les ressources humaines ont besoin des documents ci-dessous." : "HR needs the documents below from you."),
+      ...(note && !rejected ? [String(note)] : []),
+    ],
+    entries: { items: names.map((title) => ({ title, note: rejected && note ? `${fr ? "Motif" : "Reason"}${colon} ${note}` : "" })) },
+    facts: due ? [{ label: fr ? "À envoyer avant le" : "Send them before", value: due }] : [],
+    action: link ? { href: link, label: fr ? "Envoyer mes documents" : "Send My Documents" } : null,
+    linkIntro: fr ? `Si le bouton ne fonctionne pas, ouvrez ce lien${colon}` : "If the button does not work, open this link:",
+    notes: [fr
+      ? "Prenez une photo nette ou un scan de chaque document. Aucun compte n'est nécessaire."
+      : "Take a clear photo or scan of each document. No account is needed."],
+  };
+  const look = brand || {};
+  return {
+    subject,
+    html: systemMailHtml({ ...mail, brand: { ...look, name: employer || look.name } }),
+    text: systemMailText(mail),
+  };
 }
 
 /** Email the person. Returns true when it went. Never throws: HR still has the link to copy. */
@@ -569,10 +566,11 @@ async function sendAsk(client, { person, names, note, dueOn, link, kind, actorUs
   if (!person || !person.email || !link) return false;
   const email = deps.email || require("../../../services/email.service");
   const lang = person.default_language === "en" ? "en" : "fr";
-  const { subject, html } = compose({ lang, name: person.full_name, employer: person.employer_name, names, note, dueOn, link, kind });
+  const brand = await mailBrand(client);
+  const { subject, html, text } = compose({ lang, name: person.full_name, employer: person.employer_name, names, note, dueOn, link, kind, brand });
   try {
     const sent = await email.send(client, {
-      to: person.email, subject, html, purpose: "NOTIFICATIONS", moduleKey: MODULE,
+      to: person.email, subject, html, text, purpose: "NOTIFICATIONS", moduleKey: MODULE,
       sendPoint: "employee.documents_requested", entityId: person.entity_id || null,
       entityRef: ref(person.employee_id), actorUserId, language: lang,
     });
@@ -615,6 +613,10 @@ async function morning(client, { origin = null, notify = null } = {}, deps = {})
         userId: r.created_by,
         title: "Document waiting for your check",
         body: `${(person && person.full_name) || "An employee"} sent ${r.document_type_name}. Accept or reject it.`,
+        about: {
+          person: person && person.full_name,
+          facts: [[["Document", "Document"], r.document_type_name], [["Sent on", "Envoyé le"], r.submitted_at ? { day: new Date(r.submitted_at).toISOString() } : null]],
+        },
         url: `/hr/employees?focus=${encodeURIComponent(r.employee_id)}&tab=Documents`,
         dedupeKey: `employee-papers:check:${r.request_id}:${r.reminder_count}`,
       });

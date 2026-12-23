@@ -23,7 +23,7 @@ const { getById } = require("../../../shared/db/query-helpers");
 const DRAFT_COLS = `email_draft_id, user_id, email_connection_id, email_thread_id,
   reply_to_message_id, kind, to_address::text[] AS to_address, cc_address::text[] AS cc_address,
   bcc_address::text[] AS bcc_address, subject, body_json, body_html, body_text,
-  send_point_key, created_at, updated_at`;
+  send_point_key, entity_ref, created_at, updated_at`;
 
 const getDraft = (client, userId, id) =>
   client.query(
@@ -59,6 +59,7 @@ const DRAFT_FIELDS = {
   email_connection_id: "", email_thread_id: "", reply_to_message_id: "", kind: "",
   to_address: "::citext[]", cc_address: "::citext[]", bcc_address: "::citext[]",
   subject: "", body_json: "", body_html: "", body_text: "", send_point_key: "",
+  entity_ref: "",
 };
 
 /**
@@ -109,12 +110,13 @@ async function upsertDraft(client, userId, d = {}) {
     d.reply_to_message_id || null, d.kind || "NEW",
     d.to_address || [], d.cc_address || [], d.bcc_address || [],
     d.subject ?? null, d.body_json ?? null, d.body_html ?? null, d.body_text ?? null,
-    d.send_point_key || null,
+    d.send_point_key || null, d.entity_ref || null,
   ];
   const INSERT = `INSERT INTO email_draft
        (user_id, email_connection_id, email_thread_id, reply_to_message_id, kind,
-        to_address, cc_address, bcc_address, subject, body_json, body_html, body_text, send_point_key)
-     VALUES ($1,$2,$3,$4,$5,$6::citext[],$7::citext[],$8::citext[],$9,$10,$11,$12,$13)`;
+        to_address, cc_address, bcc_address, subject, body_json, body_html, body_text, send_point_key,
+        entity_ref)
+     VALUES ($1,$2,$3,$4,$5,$6::citext[],$7::citext[],$8::citext[],$9,$10,$11,$12,$13,$14)`;
 
   if (d.reply_to_message_id) {
     // Only the provided fields are overwritten on conflict, for the same reason

@@ -6,6 +6,8 @@ const { sendPaged } = require("../../../shared/http/paged");
 const { withDepartment } = require("../../../shared/rbac/department-scope");
 const service = require("./vacancy.service");
 const geo = require("../../../services/geoapify.service");
+const { enqueue } = require("../../../jobs/queue-producer");
+const { logger } = require("../../../config/logger");
 // Only for `fileMeta` — the content type and filename a stored document should
 // be served with, which has one correct answer and belongs in one place.
 const vaultController = require("../../vault/document_vault/document_vault.controller");
@@ -15,6 +17,37 @@ const careersLink = require("../careers/careers.link");
 
 const actor = (req) => req.user || { user_id: null };
 const base = makeController(service, "Vacancy");
+
+/** What the Hire dialog sends beside the stage. */
+const hireDetails = (body) => ({
+  startsOn: body.starts_on || null,
+  entityId: body.entity_id || null,
+  jobTitle: body.job_title || null,
+  employmentType: body.employment_type || null,
+});
+
+/**
+ * Hand a recorded run to the worker. When the queue cannot take it (Redis
+ * down), run it in this process after the response: slower for this server,
+ * and better than a run that says it is going and never moves.
+ */
+async function queueScoreRun(req, run) {
+  const data = {
+    tenantMeta: req.tenant,
+    env: req.env === "sandbox" ? "sandbox" : "live",
+    runId: run.vacancy_score_run_id,
+    actorUserId: actor(req).user_id || null,
+  };
+  try {
+    await enqueue("vacancy-score-all", "score", data, { jobId: `vacancy-score-all:${run.vacancy_score_run_id}`, attempts: 3 });
+  } catch (err) {
+    logger.warn({ err }, "[vacancy] could not queue the re-scoring; running it in-process");
+    const handler = require("../../../jobs/handlers/vacancy-score-all");
+    setImmediate(() => {
+      handler({ data }).catch((e) => logger.error({ err: e }, "[vacancy] in-process re-scoring failed"));
+    });
+  }
+}
 
 module.exports = {
   ...base,
@@ -56,7 +89,9 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.listApplicants(c, req.params.id)) });
   }),
   addApplicant: asyncHandler(async (req, res) => {
-    const row = await req.tenantDb((c) => service.addApplicant(c, { vacancyId: req.params.id, data: req.body, actor: actor(req) }));
+    const row = await req.tenantDb((c) => service.addApplicant(c, {
+      vacancyId: req.params.id, data: req.body, slug: (req.tenant && req.tenant.slug) || null, actor: actor(req),
+    }));
     if (!row) throw new AppError("NOT_FOUND", "Vacancy not found", 404);
     res.status(201).json({ data: row });
   }),
@@ -64,7 +99,7 @@ module.exports = {
     const row = await req.tenantDb((c) =>
       service.setApplicantStatus(c, {
         vacancyId: req.params.id, applicantId: req.params.applicantId,
-        status: req.body.status, startsOn: req.body.starts_on || null, actor: actor(req),
+        status: req.body.status, ...hireDetails(req.body), actor: actor(req),
       }),
     );
     if (!row) throw new AppError("NOT_FOUND", "Applicant not found", 404);
@@ -85,14 +120,25 @@ module.exports = {
     res.status(201).json({ data: row });
   }),
 
-  /** Re-score everyone on the vacancy. Sequential model calls — see the
-   *  service for why this does not fan out. */
-  scoreAllApplicants: asyncHandler(async (req, res) => {
+  /** Re-score everyone still in the running. The run is recorded and answered
+   *  at once; the worker does it, and `scoreRun` below says how far it is.
+   *  A caller that does not say `background` waits for the end and reads the
+   *  counts, which is what this address has always answered. */
+  startScoreAll: asyncHandler(async (req, res) => {
     const out = await req.tenantDb((c) =>
-      service.scoreAllApplicants(c, { vacancyId: req.params.id, actor: actor(req) }));
+      service.startScoreAll(c, { vacancyId: req.params.id, actor: actor(req) }));
     if (!out) throw new AppError("NOT_FOUND", "Vacancy not found", 404);
-    res.json({ data: out });
+    if (req.body && req.body.background) {
+      if (out.started) await queueScoreRun(req, out.run);
+      return res.status(202).json({ data: out.run });
+    }
+    const run = (out.started && (await service.runScoreAll((fn) => req.tenantDb(fn), {
+      runId: out.run.vacancy_score_run_id, actor: actor(req),
+    }))) || out.run;
+    return res.json({ data: { ...run, skipped: Math.max(0, run.total - run.scored - run.failed) } });
   }),
+  scoreRun: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.scoreRun(c, req.params.id)) })),
 
   /**
    * City search for the advert's address (0684).

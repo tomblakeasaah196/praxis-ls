@@ -8,11 +8,12 @@
  * the revamp is a token too (14542 carried them onto the migrated quotation),
  * so it reads here unchanged.
  *
- * The server sends the ONE render (`html`), the same HTML the PDF prints, so
- * this app formats nothing in the document: the page and the download cannot
- * disagree. What it adds is the furniture around it and the two answers.
+ * The server draws the PDF's own pages (`/pages`), so this app formats nothing
+ * in the document: the page and the download cannot disagree. What it adds is
+ * the furniture around it and the two answers.
  */
 import { publicApi, publicGet } from "./api";
+import type { DocumentPictures } from "@/components/document-pages";
 
 export type QuotationLang = "EN" | "FR";
 export type QuotationStatus = "SENT" | "ACCEPTED" | "CONVERTED" | "REJECTED" | "EXPIRED";
@@ -40,10 +41,11 @@ export type PublicQuotation = {
     decline_reason: string | null;
     totals: { ht: number; vat: number; ttc: number } | null;
     party: { name: string } | null;
+    /** Who the client talks to: the same person the document names. */
+    contact: { name: string | null; email: string | null; phone: string | null } | null;
   };
   language: QuotationLang;
   languages: QuotationLang[];
-  html: string;
   signature: QuotationSignature | null;
   /** SENT and in date: the only state that takes an answer. */
   open: boolean;
@@ -61,8 +63,13 @@ export type SigningStart = {
 const base = (token: string) => `/public/quotations/${encodeURIComponent(token)}`;
 const q = (lang: QuotationLang) => ({ query: { lang } });
 
+/** What the page says around the document (`html=0`: the document's HTML is for a page opened before 22/12/2026). */
 export const getQuotation = (token: string, lang: QuotationLang | null) =>
-  publicGet<PublicQuotation>(base(token), lang ? q(lang) : undefined);
+  publicGet<PublicQuotation>(base(token), { query: { ...(lang ? { lang } : {}), html: 0 } });
+
+/** The document's own pages, as the PDF prints them. */
+export const getQuotationPages = (token: string, lang: QuotationLang) =>
+  publicGet<DocumentPictures>(`${base(token)}/pages`, q(lang));
 
 /** A link, not a fetch: the server streams the PDF with a Content-Disposition,
  *  so an `<a>` is what lets the reader keep the file. */

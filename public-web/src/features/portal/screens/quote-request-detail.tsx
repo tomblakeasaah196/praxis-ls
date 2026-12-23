@@ -28,8 +28,8 @@ import { getLang } from "@/lib/i18n";
 import { serviceName } from "@/lib/quote-scope";
 import { useQuoteDocuments } from "@/lib/use-quote-documents";
 import { QuoteDocumentsStep } from "@/components/quote/quote-documents";
-import { Sheet, Pill, SkeletonCards, ErrorCard, useLoad, useToast, errorText } from "../ui/kit";
-import { ArrowRightIcon, ChevronRightIcon, DocIcon, DownloadIcon, QuoteIcon } from "../ui/icons";
+import { Sheet, Pill, SkeletonCards, ErrorCard, useLoad, useToast, errorText, RouteLine } from "../ui/kit";
+import { ChevronRightIcon, DocIcon, DownloadIcon, QuoteIcon } from "../ui/icons";
 import { dayLabel } from "../lib/when";
 import { ModeIcon } from "./shipment-parts";
 import type { Tone } from "../ui/kit";
@@ -166,27 +166,17 @@ function Detail({
           <span className="text-primary-ink">
             <ModeIcon mode={svc ? svc.card : "OTHER"} size={20} />
           </span>
-          {svc ? serviceName(svc, lang) : d.service_category || "—"}
+          {svc ? serviceName(svc, lang) : d.service_category || t("portal.quote.request")}
           {d.hinterland_direction ? <Pill plain>{t(`site.quoteSteps.hinterland${d.hinterland_direction}`)}</Pill> : null}
         </p>
         {route ? (
-          <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-foreground">
-            {d.collection_location ? (
-              <>
-                <span className="truncate text-muted-foreground">{d.collection_location}</span>
-                <ArrowRightIcon size={14} className="text-muted-foreground" />
-              </>
-            ) : null}
-            <span className="truncate">{d.origin_location || "—"}</span>
-            <ArrowRightIcon size={14} className="text-muted-foreground" />
-            <span className="truncate">{d.destination_location || "—"}</span>
-            {d.delivery_location ? (
-              <>
-                <ArrowRightIcon size={14} className="text-muted-foreground" />
-                <span className="truncate text-muted-foreground">{d.delivery_location}</span>
-              </>
-            ) : null}
-          </p>
+          <RouteLine
+            before={d.collection_location}
+            from={d.origin_location}
+            to={d.destination_location}
+            after={d.delivery_location}
+            className="flex-wrap text-sm text-foreground"
+          />
         ) : d.warehouse_location ? (
           <p className="text-sm text-foreground">{d.warehouse_location}</p>
         ) : null}

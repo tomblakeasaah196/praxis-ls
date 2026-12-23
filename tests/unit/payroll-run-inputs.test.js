@@ -12,7 +12,7 @@
  */
 const { buildInputs, employment, allowanceLine, periodBounds } = require("../../src/modules/hr/payroll/payroll.inputs");
 const { computePayslip } = require("../../src/modules/hr/payroll/payroll.rules");
-const { entryLines, ACCOUNTS } = require("../../src/modules/hr/payroll/payroll.posting");
+const { entryLines, payables, ACCOUNTS } = require("../../src/modules/hr/payroll/payroll.posting");
 const fs = require("fs");
 const path = require("path");
 
@@ -56,6 +56,29 @@ describe("proration by calendar days", () => {
     const l = allowanceLine(line({ effective_on: "2026-09-16" }), "2026-09", employed);
     expect(l.amount).toBe(15000); // 15 of 30 days
     expect(l.prorated_days).toBe(15);
+  });
+});
+
+describe("the days somebody was suspended (15640)", () => {
+  const off = (from, to = null) => ({ ...EMP, hired_on: "2020-01-01", suspensions: [{ from, to }] });
+
+  it("pays the days worked before a suspension, not nothing", () => {
+    const b = buildInputs({ emp: off("2026-09-22"), periodCode: "2026-09" });
+    expect(b.employed).toMatchObject({ days: 21, suspended_days: 9 });
+    expect(b.opts.base).toBe(210000);
+  });
+
+  it("pays both sides of a suspension that ended in the month", () => {
+    expect(employment(off("2026-09-10", "2026-09-14"), "2026-09").days).toBe(25);
+    // One that ended last month takes nothing off this one.
+    expect(employment(off("2026-08-01", "2026-08-31"), "2026-09").days).toBe(30);
+  });
+
+  it("takes the same days off a monthly allowance, whole months only counting once", () => {
+    const e = employment(off("2026-09-22"), "2026-09");
+    expect(allowanceLine(line({}), "2026-09", e).amount).toBe(21000);
+    // An allowance that started mid-month loses only the suspended days it covers.
+    expect(allowanceLine(line({ effective_on: "2026-09-16" }), "2026-09", e).amount).toBe(6000);
   });
 });
 
@@ -149,6 +172,26 @@ describe("the ledger entry", () => {
     expect(by("758")[0].credit).toBe(10000);
     // 422 is the net plus what is paid on the employee's behalf (the attachment).
     expect(by("422")[0].credit).toBe(slip.net_pay + 5000);
+  });
+
+  it("recovers an overpayment off the wage, never as a credit on 661 (PAY-03)", () => {
+    // The ledger refuses an account on both sides of one entry: one
+    // overpayment stopped the whole company's payroll from being validated.
+    const s = computePayslip(EMP, { post_tax_deductions: [{ label: "Overpayment recovered", kind: "OVERPAYMENT", amount: 15000 }] });
+    const ls = entryLines([{ gross: s.gross, net_pay: s.net_pay, breakdown: s }]);
+    const wage = ls.filter((l) => l.account_code === "661");
+    expect(wage).toHaveLength(1);
+    expect(wage[0]).toMatchObject({ debit: s.gross - 15000, credit: 0 });
+    expect(ls.reduce((n, l) => n + l.debit - l.credit, 0)).toBe(0);
+  });
+
+  it("tells Finance who 422 is owed to, adding up to it exactly (PAY-10)", () => {
+    const owed = payables([{ gross: slip.gross, net_pay: slip.net_pay, employee_name: "Awa", breakdown: { ...slip, post_tax_deductions: slip.post_tax_deductions.map((d) => ({ ...d, ref: `salary_advance:${d.kind}` })) } }]);
+    expect(owed).toEqual([
+      { key: "net", label: "Net pay", amount: slip.net_pay },
+      { key: "salary_advance:GARNISHMENT", label: "Court attachment, Awa", amount: 5000 },
+    ]);
+    expect(owed.reduce((n, l) => n + l.amount, 0)).toBe(by("422")[0].credit);
   });
 
   it("posts RAV and TDL with the other State withholdings", () => {

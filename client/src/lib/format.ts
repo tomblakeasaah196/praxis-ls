@@ -130,11 +130,13 @@ export function num(value: number | string | null | undefined): string {
  * because that is what `when` took: these are `Row` values off the API, not
  * pre-narrowed strings.
  */
-export function dateFmt(d: unknown): string {
+export function dateFmt(d: unknown, lang?: "en" | "fr"): string {
   if (!d) return "—";
   const dt = d instanceof Date ? d : parseLoose(String(d));
   if (!dt || Number.isNaN(dt.getTime())) return "—";
-  return dt.toLocaleDateString(frDateLocale(), {
+  // `lang`: a surface that reads in a language picked for its reader (a
+  // questionnaire, trIn in i18n.ts) gives its dates that language's month too.
+  return dt.toLocaleDateString(lang ? (lang === "fr" ? "fr-FR" : "en-GB") : frDateLocale(), {
     day: "2-digit",
     month: "short",
     year: "numeric",

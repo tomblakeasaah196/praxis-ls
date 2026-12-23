@@ -540,6 +540,11 @@ async function main() {
     if (work.some((w) => w.item.slug === "praxis-ai")) await require("../video/ai-ground").ensureAiConversations(console.warn);
     // Control's Portal Access (an auditor) and an open access review (Control audit G-01).
     await ground.ensureControlData(console.warn);
+    // People & HR: departments with their heads, and four invented people of TEST only (scripts/video/people-ground.js).
+    await require("../video/people-ground").ensurePeopleData(console.warn);
+    await require("../video/hiring-ground").ensureHiringData(console.warn);
+    await require("../video/time-ground").ensureTimeData(console.warn);
+    await require("../video/pay-ground").ensurePayData(console.warn);
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 

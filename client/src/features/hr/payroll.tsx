@@ -29,6 +29,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
+import { MonthSelect } from "@/components/ui/month-select";
 import { Pill } from "@/components/ui/pill";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +37,8 @@ import { ErrorState } from "@/components/ui/states";
 import { SectionTabs } from "@/components/ui/section-tabs";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
-import { useResource, useList, useListPaged, errMsg } from "@/lib/use-resource";
+import { useResource, useList, useListPaged } from "@/lib/use-resource";
+import { addMonths } from "@/lib/months";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
@@ -49,10 +51,14 @@ import { RunView } from "./payroll-run";
 import { PayrollRatesModal } from "./payroll-rates";
 import {
   RUN_STATUS_LABEL,
+  runStatus,
   RUN_STATUS_TONE,
+  countryText,
   entityName,
   entityPlans,
+  foreignPayroll,
   francs,
+  payrollErrMsg,
   periodLabel,
   thisMonth,
   type Entity,
@@ -83,6 +89,7 @@ function EntityCard({
   const can = useCan("MOD-17");
   const navigate = useNavigate();
   const { entity, open, last, next } = plan;
+  const abroad = foreignPayroll(entity);
   return (
     <Card className="flex flex-col gap-3 p-5">
       <div className="min-w-0">
@@ -90,7 +97,7 @@ function EntityCard({
         {last ? (
           <p className="text-sm text-muted-foreground">
             {tv("Last run: {{month}}", { month: periodLabel(last.period_code) })}{" "}
-            <Pill tone={RUN_STATUS_TONE[last.status] || "mute"}>{tr(RUN_STATUS_LABEL[last.status] || last.status)}</Pill>
+            <Pill tone={RUN_STATUS_TONE[last.status] || "mute"}>{runStatus(last.status)}</Pill>
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">{tr("No payroll run yet")}</p>
@@ -113,6 +120,10 @@ function EntityCard({
           <Button onClick={() => navigate(`/hr/payroll/runs/${open.payroll_run_id}`)}>
             {tv("Open {{month}} Run", { month: periodLabel(open.period_code) })}
           </Button>
+        ) : abroad ? (
+          <p className="text-sm text-muted-foreground">
+            {tv("In {{country}}. Praxis prepares payroll only for companies in Cameroon.", { country: countryText(abroad) })}
+          </p>
         ) : (
           can("create") && (
             <Button loading={starting} onClick={() => onStart(entity.entity_id, next)}>
@@ -146,7 +157,7 @@ function CurrentRun({ onCreate }: { onCreate: () => void }) {
       await api.createPayrollRun({ entity_id: entityId, period_code: period });
       runs.reload();
     } catch (e) {
-      setError(errMsg(e));
+      setError(payrollErrMsg(e));
     } finally {
       setStarting(null);
     }
@@ -241,7 +252,7 @@ function RunHistory() {
     {
       key: "status",
       label: tr("Status"),
-      render: (r) => <Pill tone={RUN_STATUS_TONE[r.status] || "mute"}>{tr(RUN_STATUS_LABEL[r.status] || r.status)}</Pill>,
+      render: (r) => <Pill tone={RUN_STATUS_TONE[r.status] || "mute"}>{runStatus(r.status)}</Pill>,
     },
     { key: "headcount", label: tr("Employees"), className: "num text-right", render: (r) => num(r.headcount || 0) },
     { key: "gross", label: tr("Gross"), className: "num text-right", render: (r) => num(Math.round(Number(r.gross_total || 0))) },
@@ -274,7 +285,7 @@ function RunHistory() {
           <option value="">{tr("All Statuses")}</option>
           {Object.keys(RUN_STATUS_LABEL).map((s) => (
             <option key={s} value={s}>
-              {tr(RUN_STATUS_LABEL[s])}
+              {runStatus(s)}
             </option>
           ))}
         </Select>
@@ -296,7 +307,9 @@ function RunHistory() {
 /* ── New run ──────────────────────────────────────────────────────────────── */
 
 function NewRunForm({ onClose, onSaved }: { onClose: () => void; onSaved: (id: string) => void }) {
-  const { rows: entities } = useList<Entity>("/entities");
+  const { rows: all } = useList<Entity>("/entities");
+  // Only a company whose payroll Praxis knows is offered (PAY-41).
+  const entities = React.useMemo(() => all?.filter((en) => !foreignPayroll(en)), [all]);
   const [entityId, setEntityId] = React.useState("");
   const [period, setPeriod] = React.useState(thisMonth);
   const [busy, setBusy] = React.useState(false);
@@ -316,7 +329,7 @@ function NewRunForm({ onClose, onSaved }: { onClose: () => void; onSaved: (id: s
       onSaved(run.payroll_run_id);
       onClose();
     } catch (err) {
-      setError(errMsg(err));
+      setError(payrollErrMsg(err));
     } finally {
       setBusy(false);
     }
@@ -340,7 +353,7 @@ function NewRunForm({ onClose, onSaved }: { onClose: () => void; onSaved: (id: s
           </Select>
         </Field>
         <Field label={tr("Month")} required>
-          <Input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+          <MonthSelect value={period} onChange={setPeriod} from={addMonths(thisMonth(), -24)} to={addMonths(thisMonth(), 2)} />
         </Field>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">

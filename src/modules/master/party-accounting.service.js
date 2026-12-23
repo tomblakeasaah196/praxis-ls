@@ -46,6 +46,15 @@ const PARTY = {
   },
 };
 
+/**
+ * The accounts a party's own account sits under (4111 clients, 4011 suppliers).
+ * One is a heading as soon as it has a first client, so nothing posts to it
+ * directly, yet a tax code still NAMES it: "the client's side of the entry".
+ * The entry itself carries that client's own account (determination.compute's
+ * `counterpartAccount`), never this one.
+ */
+const CONTROL_ACCOUNTS = Object.values(PARTY).map((c) => c.parent);
+
 const MIRROR_LABEL = {
   ADVANCE: { fr: "Avances", en: "Advances" },
   WHT: { fr: "Retenue à la source", en: "Withholding" },
@@ -214,6 +223,7 @@ async function deactivateAux(client, { kind, partyId }) {
 
 module.exports = {
   PARTY,
+  CONTROL_ACCOUNTS,
   nextAuxCode,
   mirrorCodeFor,
   chooseMirrorCode,

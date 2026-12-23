@@ -112,6 +112,48 @@ describe("reconcileAgainstQuotation — the price is the quotation's (§2.7)", (
     ).toBe(false);
   });
 
+  it("tells two lots of one charge apart by their words", () => {
+    const lots = [
+      { dictionary_item_id: UUID(1), label: "Air freight, first lot", qty: 420, unit_price: 3200, is_disbursement: false },
+      { dictionary_item_id: UUID(1), label: "Air freight, second lot", qty: 80, unit_price: 4100, is_disbursement: false },
+    ];
+    const billed = lots.map((l) => ({ ...l }));
+    expect(reconcileAgainstQuotation(billed, lots).ok).toBe(true);
+    expect(reconcileAgainstQuotation([...billed].reverse(), lots).ok).toBe(true);
+    // Its words changed on the invoice: its price still says which lot it is.
+    expect(reconcileAgainstQuotation([{ ...lots[1], label: "Freight" }], lots).ok).toBe(true);
+    const { violations } = reconcileAgainstQuotation([{ ...lots[1], unit_price: 5000 }], lots);
+    expect(violations).toMatchObject([{ code: "PRICE_MISMATCH", quoted: 4100, billed: 5000 }]);
+  });
+
+  describe("lines Sales typed without a charge", () => {
+    const typed = [
+      { dictionary_item_id: null, label: "Weekend release", qty: 1, unit_price: 35000, is_disbursement: false },
+      { dictionary_item_id: null, label: "Forklift at the depot", qty: 2, unit_price: 60000, is_disbursement: false },
+    ];
+
+    it("are each matched to their own words, not to the first typed line", () => {
+      expect(reconcileAgainstQuotation(typed.map((l) => ({ ...l })), typed).violations).toEqual([]);
+      expect(reconcileAgainstQuotation([{ ...typed[1], unit_price: 75000 }], typed).violations).toMatchObject([{ code: "PRICE_MISMATCH", quoted: 60000, billed: 75000 }]);
+    });
+
+    it("are still known once Finance gives them the charge they post under", () => {
+      const posted = [{ ...typed[1], dictionary_item_id: UUID(7), label: "Handling" }];
+      expect(reconcileAgainstQuotation(posted, typed).ok).toBe(true);
+      expect(reconcileAgainstQuotation([{ ...posted[0], unit_price: 61000 }], typed).violations).toMatchObject([{ code: "NOT_QUOTED" }]);
+    });
+
+    it("never stand in for a charge the quotation names", () => {
+      const quoted = [...QUOTED, { dictionary_item_id: null, label: "THC", qty: 1, unit_price: 1, is_disbursement: false }];
+      expect(reconcileAgainstQuotation([{ dictionary_item_id: UUID(3), label: "THC", qty: 40, unit_price: 210000, is_disbursement: false }], quoted).ok).toBe(true);
+    });
+  });
+
+  it("says a difference in words and in money, not in raw figures", () => {
+    const { violations } = reconcileAgainstQuotation([{ dictionary_item_id: UUID(3), label: "THC", qty: 1, unit_price: 215000, is_disbursement: false }], QUOTED);
+    expect(violations[0].message.replace(/\u00a0/g, " ")).toBe('"THC" was quoted at 210,000 XAF and is being billed at 215,000 XAF');
+  });
+
   it("an empty invoice has nothing to reconcile", () => {
     expect(reconcileAgainstQuotation([], QUOTED).ok).toBe(true);
   });

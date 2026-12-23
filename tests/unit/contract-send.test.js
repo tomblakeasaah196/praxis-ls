@@ -3,7 +3,9 @@
  * A new hire signs from a link, before any account exists (EMP-04).
  *
  *   · HR sends an issued contract the company has signed; the link goes to the
- *     address on the employee file and lives 7 days.
+ *     address printed on the contract, else one on the employee file, and lives
+ *     7 days. The contract's PDF is filed and goes with it (PEO-01).
+ *   · With external signing off nothing is sent (PEO-13).
  *   · Sending again voids the open request, so only the newest link works.
  *   · Once both have signed, the signed copy is filed on the employee as their
  *     signed employment contract and emailed to them.
@@ -13,32 +15,32 @@
 const repo = require("../../src/modules/hr/hr_contract/hr_contract.repo");
 const signing = require("../../src/modules/hr/hr_contract/hr_contract.sign");
 const sending = require("../../src/modules/hr/hr_contract/hr_contract.send");
-const candidates = require("../../src/modules/vault/signature_request/signature_request.candidates");
+const requestRepo = require("../../src/modules/vault/signature_request/signature_request.repo");
+const documents = require("../../src/modules/documents/template/template.service");
 const requests = require("../../src/modules/vault/signature_request/signature_request.service");
 const mail = require("../../src/modules/vault/signature_request/signature_request.mail");
 
 const ISSUED = { hr_contract_id: "c1", employee_id: "e1", status: "ISSUED", kind: "EMPLOYMENT", language: "fr" };
 const COMPANY = { signature_id: "s1", sign_reason: "AGREED", party: "INTERNAL" };
 const PERSON = { signature_id: "s2", sign_reason: "SIGNED", party: "EXTERNAL" };
-const HIRE = {
-  party_id: "e1",
-  party_name: "Ama Example",
-  signatories: [{ source: "ON_FILE", source_ref: "employee:e1", full_name: "Ama Example", email: "ama@example.test", language: "fr" }],
-};
+const HIRE = { employee_id: "e1", full_name: "Ama Example", on_contract: "ama@example.test", work: "ama@example.test", personal: null };
 
 afterEach(() => jest.restoreAllMocks());
 
-function stage({ row = ISSUED, state = { company: COMPANY, person: null }, who = HIRE, open = [] } = {}) {
+function stage({ row = ISSUED, state = { company: COMPANY, person: null }, who = HIRE, open = [], external = true } = {}) {
   jest.spyOn(repo, "findById").mockResolvedValue(row);
   jest.spyOn(signing, "state").mockResolvedValue(state);
-  jest.spyOn(candidates, "counterpartyFor").mockResolvedValue(who);
+  jest.spyOn(repo, "addressesFor").mockResolvedValue(who);
+  jest.spyOn(repo, "externalSigningOn").mockResolvedValue(external);
+  const made = jest.spyOn(documents, "generate").mockResolvedValue({ doc_id: "v1", filename: "c.pdf", content_hash: "h" });
+  const attached = jest.spyOn(requestRepo, "updateRequest").mockResolvedValue({});
   jest.spyOn(requests, "list").mockResolvedValue(open);
   const voided = jest.spyOn(requests, "voidRequest").mockResolvedValue({});
   const created = jest.spyOn(requests, "create").mockResolvedValue({ request_id: "r2", expires_at: "2026-12-23T00:00:00Z" });
   const dispatched = jest.spyOn(requests, "dispatch").mockResolvedValue({
     party: { email: "ama@example.test", full_name: "Ama Example" }, token: "t",
   });
-  return { voided, created, dispatched };
+  return { voided, created, dispatched, made, attached };
 }
 
 describe("sending the contract to sign", () => {
@@ -56,6 +58,50 @@ describe("sending the contract to sign", () => {
     }));
     expect(dispatched).toHaveBeenCalledWith({}, expect.objectContaining({ id: "r2", sendEmail }));
     expect(out).toMatchObject({ request_id: "r2", sent_to: "ama@example.test" });
+  });
+
+  it("files the contract's PDF and puts it on the request before the link goes out", async () => {
+    const { made, attached, dispatched } = stage();
+    await sending.sendToSign({}, { id: "c1", actor: { user_id: "u1" }, origin: "https://x.example", env: "live" });
+    expect(made).toHaveBeenCalledWith({}, expect.objectContaining({ docType: "EMPLOYMENT_CONTRACT", recordId: "c1", origin: "https://x.example" }));
+    expect(attached).toHaveBeenCalledWith({}, "r2", { document_vault_id: "v1" });
+    expect(attached.mock.invocationCallOrder[0]).toBeLessThan(dispatched.mock.invocationCallOrder[0]);
+  });
+
+  it("sends nothing when external signing is off for the company", async () => {
+    const { created, made } = stage({ external: false });
+    await expect(sending.sendToSign({}, { id: "c1", actor: {} })).rejects.toMatchObject({ code: "EXTERNAL_SIGNING_OFF", status: 409 });
+    expect(created).not.toHaveBeenCalled();
+    expect(made).not.toHaveBeenCalled();
+  });
+
+  describe("which address", () => {
+    const TWO = { employee_id: "e1", full_name: "Ama Example", on_contract: "ama.typed@example.test", work: "ama@work.test", personal: "ama@home.test" };
+    const sentTo = (created) => created.mock.calls[0][1].parties[0];
+
+    it("offers the one on the contract first, then the file's, each once", async () => {
+      stage({ who: { ...TWO, personal: "AMA@work.test" } });
+      await expect(sending.sendOptions({}, "c1")).resolves.toEqual({
+        external_signing: true,
+        addresses: [{ email: "ama.typed@example.test", where: ["CONTRACT"] }, { email: "ama@work.test", where: ["WORK", "PERSONAL"] }],
+      });
+    });
+
+    it("is the one printed on the contract unless HR picks another", async () => {
+      const first = stage({ who: TWO });
+      await sending.sendToSign({}, { id: "c1", actor: { user_id: "u1" } });
+      expect(sentTo(first.created)).toMatchObject({ email: "ama.typed@example.test", source_ref: "employment_contract:c1" });
+      jest.restoreAllMocks();
+      const second = stage({ who: TWO });
+      await sending.sendToSign({}, { id: "c1", actor: { user_id: "u1" }, email: "Ama@Home.test" });
+      expect(sentTo(second.created)).toMatchObject({ email: "ama@home.test", source_ref: "employee:e1" });
+    });
+
+    it("is never one that is on neither", async () => {
+      const { created } = stage({ who: TWO });
+      await expect(sending.sendToSign({}, { id: "c1", actor: {}, email: "someone@else.test" })).rejects.toMatchObject({ code: "EMAIL_NOT_ON_FILE" });
+      expect(created).not.toHaveBeenCalled();
+    });
   });
 
   it("voids the open request first, so the earlier link stops working", async () => {
@@ -80,7 +126,7 @@ describe("sending the contract to sign", () => {
   });
 
   it("asks for an email on the employee file rather than taking one typed in", async () => {
-    stage({ who: { ...HIRE, signatories: [] } });
+    stage({ who: { ...HIRE, on_contract: null, work: " ", personal: "not an address" } });
     await expect(sending.sendToSign({}, { id: "c1", actor: {} })).rejects.toMatchObject({ code: "NO_EMAIL_ON_FILE" });
   });
 });
@@ -146,6 +192,10 @@ describe("the signed copy, once both have signed", () => {
     const en = signing.signedCopyEmail({ name: "Ama", company: "Example SARL", language: "en" });
     expect(en.subject).toBe("Your signed employment contract");
     expect(`${en.subject}${en.text}`).not.toMatch(/—|--/);
+    const fr = signing.signedCopyEmail({ name: "Ama Nkeng", company: "Example SARL", language: "fr", number: "CTR-2026-0042", signedOn: "2026-12-23" });
+    expect(fr.text).toContain("Bonjour Ama,");
+    expect(fr.text).toContain("Signé le\u00a0: 23 décembre 2026");
+    expect(fr.html).toContain("CTR-2026-0042");
   });
 });
 

@@ -6,15 +6,19 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
-const crypto = require("crypto");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
+const { saleVatJoin } = require("../../../shared/finance/sales-vat");
+const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
 const settings = require("../../security/setting/setting.service");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
 const kit = require("../../../services/documents/templates/kit");
 const pdf = require("../../../services/pdf.service");
+const { renderCached } = require("../../../services/pdf-cache");
 const brandLogo = require("../../../services/brand-logo.service");
 const emailSvc = require("../../../services/email.service");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 const verifyLink = require("../../../services/signatures/verify-link");
 const sealView = require("../../../services/signatures/seal-view");
 // The one outbound-language helper (mail/signature/language.js). A second copy
@@ -24,6 +28,7 @@ const { asLang } = require("../../mail/signature/language");
 // same function, so the designer and the printer cannot disagree.
 const letterhead = require("../../master/entity-letterhead.service");
 const letterheadBlocks = require("../../../services/documents/templates/letterhead-blocks");
+const plainMd = require("../../hr/hr_contract/library/markdown");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -290,11 +295,21 @@ function resolveDocLanguage(picked, saved, entityDefault, docType = null, record
 }
 
 /**
+ * A sheet printed in a language the kit does not speak (German, for the
+ * Account Opening Form, 15620): its letterhead and registered office are then
+ * composed in that language, while the kit's own words stay in the language
+ * `recordLanguageFor` gives. Null for every other document.
+ */
+function sheetLanguageFor(docType, data) {
+  return docType === "ACCOUNT_OPENING" && data && data.language === "de" ? "de" : null;
+}
+
+/**
  * The language a RECORD fixes for itself, ahead of everything including the
  * operator's pick at print time (14402).
  *
- * Exactly one doc type does this today and the reason is specific to it. An
- * invoice is a statement OF something: re-rendering it in French for a
+ * Three doc types do this, and the reason is specific to them. An invoice is a
+ * statement OF something: re-rendering it in French for a
  * francophone consignee changes the labels and not one fact, which is why the
  * operator's pick wins everywhere else. A contract is not a statement of
  * anything. Its body IS the agreement, drafted and stored in one language
@@ -306,23 +321,18 @@ function resolveDocLanguage(picked, saved, entityDefault, docType = null, record
  *
  * Null for a contract issued before 14402, which has no recorded language and
  * falls through to the ordinary chain, exactly as it does today.
+ *
+ * A quotation is written in its one language too: its notes and terms are typed
+ * in it (`quotation.language`). Printed without a language named, a French one
+ * reached its signer on an English sheet and replaced the stored French copy
+ * (22/12/2026).
  */
-/**
- * A sheet printed in a language the kit does not speak (German, for the
- * Account Opening Form, 15620): its letterhead and registered office are then
- * composed in that language, while the kit's own words stay in the language
- * `recordLanguageFor` gives. Null for every other document.
- */
-function sheetLanguageFor(docType, data) {
-  return docType === "ACCOUNT_OPENING" && data && data.language === "de" ? "de" : null;
-}
-
 function recordLanguageFor(docType, data) {
   // An account opening application prints in the language it was signed in
   // (15620); its sheet carries its own German words, the kit only English and
   // French, so German reaches the kit as English and the sheet speaks German.
   if (docType === "ACCOUNT_OPENING") return data && data.language === "fr" ? "fr" : (data && data.language ? "en" : null);
-  if (docType !== "EMPLOYMENT_CONTRACT") return null;
+  if (docType !== "EMPLOYMENT_CONTRACT" && docType !== "QUOTATION") return null;
   return (data && data.language) || null;
 }
 
@@ -957,20 +967,31 @@ const headingFields = (l) => ({
   client_heading_sort: l.client_heading_sort ?? null,
 });
 
-/** The CLIENT_HEADING registry, for resolving a line's text override to a
- *  proper bilingual heading at print time (templates/client-headings.js). */
 /**
- * The VAT rate a quotation or invoice line PRINTS (meeting 5 follow-up): none
- * on a disbursement (pass-through, never taxed — KB §23.5), the line's own tax
- * code where it has one, else the standard 19.25 these documents always
- * printed. Display only — see registry.displayLines for why the signed `tax`
- * is left as it was.
+ * The VAT rate a quotation or invoice line is really taxed at, which its VAT
+ * in money is worked out from (templates/vat-amounts.js): none on a
+ * disbursement (pass-through, never taxed, KB §23.5) and none where no tax
+ * code applies, because the document's own total charges nothing there. Not
+ * signed: see registry.displayLines for why the signed `tax` is left as it was.
  */
 function lineTaxRate(l) {
-  if (l.is_disbursement) return null;
-  if (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined) return Number(l.tax_rate_percent);
-  return 19.25;
+  if (l.is_disbursement || l.tax_rate_percent === null || l.tax_rate_percent === undefined) return null;
+  return Number(l.tax_rate_percent);
 }
+
+/**
+ * An invoice's totals. They are stored when it is posted; until then they are
+ * worked out from its lines, so a draft shows what it will charge, not zeros.
+ */
+function totalsOfInvoice(i, lines) {
+  if (i.entry_id || !lines.length) {
+    return { service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total), vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc) };
+  }
+  return invoiceTotals(lines.map((l) => ({ amount: Number(l.line_ht), isDisbursement: l.is_disbursement === true, taxRate: lineTaxRate(l) })));
+}
+
+/** The CLIENT_HEADING registry, for resolving a line's text override to a
+ *  proper bilingual heading at print time (templates/client-headings.js). */
 
 async function clientHeadingRegistry(client) {
   const { rows } = await client.query(
@@ -987,8 +1008,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
   }
   if (INVOICE_TYPE[docType]) {
     const { rows } = await client.query(
-      "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm " +
-        "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
+      "SELECT i.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm, " +
+        "COALESCE(je.entry_date, CURRENT_DATE)::text AS taxed_on " +
+        "FROM invoice i LEFT JOIN client_master cm ON cm.client_id = i.client_id " +
+        "LEFT JOIN journal_entry je ON je.entry_id = i.entry_id WHERE i.invoice_id = $1",
       [recordId],
     );
     const i = rows[0];
@@ -996,14 +1019,17 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // The catalogue's client heading rides beside each line (14130) so the
     // printed invoice can group by family. Grouping happens at render time
     // (templates/client-headings.js) — these lines stay the signed detail.
+    // A line that names no tax code is taxed by its charge's own sale rule, in
+    // force on the day it was posted: that is what the ledger charges.
     const lr = await client.query(
-      `SELECT il.*, tc.rate_percent AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+      `SELECT il.*, COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
          FROM invoice_line il
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
          LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id
+         ${saleVatJoin("di", { day: "$2" })}
          ${clientHeadingJoin("di")}
         WHERE il.invoice_id = $1 ORDER BY il.line_no`,
-      [recordId],
+      [recordId, i.taxed_on],
     );
     return {
       entity_id: i.entity_id,
@@ -1011,27 +1037,25 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         number: i.doc_number || String(i.invoice_id).slice(0, 8), date: i.issued_on, due: i.payment_due_on, status: i.status,
         original_ref: docType === "CREDIT_NOTE" ? null : undefined,
         party: { name: i.client_name || "—", lines: clientLines(i) },
-        // `tax` stays as signed (canonical v1); `tax_rate` is what prints.
+        // `tax` stays as signed (canonical v1); `tax_rate` is the true rate the
+        // printed VAT is worked out from.
         lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: the family order the client accepted on the quotation. Render
         // only — canonical.js hashes `lines`, so the order never moves a hash.
         family_order: Array.isArray(i.family_order) ? i.family_order : null,
-        totals: { service_ht: Number(i.service_ht), disbursement_total: Number(i.disbursement_total), vat_total: Number(i.vat_total), total_ttc: Number(i.total_ttc) },
+        totals: totalsOfInvoice(i, lr.rows),
         currency: i.currency,
       },
     };
   }
 
   if (docType === "QUOTATION") {
-    const { rows } = await client.query(
-      "SELECT q.*, cm.name AS client_name, cm.niu AS client_niu, cm.rccm AS client_rccm FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1",
-      [recordId],
-    );
+    const { rows } = await client.query("SELECT * FROM quotation WHERE quotation_id = $1", [recordId]);
     const q = rows[0];
     if (!q) return null;
     const lr = await client.query(
-      `SELECT ql.*, tc.rate_percent AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+      `SELECT ql.*, tc.rate_percent AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr, ${CLIENT_HEADING_COLUMNS}
          FROM quotation_line ql
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = ql.dictionary_item_id
          LEFT JOIN tax_code tc ON tc.tax_code_id = ql.tax_code_id
@@ -1039,19 +1063,20 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         WHERE ql.quotation_id = $1 ORDER BY ql.line_no`,
       [recordId],
     );
-    // A prospect's quotation (lean revamp, PR 4) is addressed to its company
-    // row. A client's prints exactly as it always has, so no signed party moves.
+    // One rule for who it is addressed to: a quotation that went out keeps the
+    // name it went out with, so no signed party moves (15730).
     const quotationDoc = require("../../commercial/quotation/quotation.document");
-    const party = q.client_id || !q.lead_id
-      ? { name: q.client_name || "", lines: clientLines(q) }
-      : (await quotationDoc.prospectParty(client, q.lead_id)) || { name: "", lines: [] };
+    const party = await quotationDoc.partyOf(client, q);
     return {
       entity_id: q.entity_id,
       data: {
         // A draft has no number yet: it prints "Draft", never a slice of its id (E2E-24).
         number: q.doc_number || null, date: q.created_at, valid_until: q.valid_until,
+        language: q.language,
         party,
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), ...headingFields(l) })),
+        // The dictionary's names travel beside the stored label, which is what a
+        // signature hashes: the sheet prints the client-facing one (E2E-49).
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: this quotation's own family order. Render only, like the grouping.
         family_order: Array.isArray(q.family_order) ? q.family_order : null,
@@ -1131,15 +1156,23 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     );
     const si = rows[0];
     if (!si) return null;
-    const lr = await client.query("SELECT * FROM supplier_invoice_line WHERE supplier_invoice_id = $1 ORDER BY supplier_invoice_line_id", [recordId]);
+    const lr = await client.query(
+      `SELECT sil.*, tc.rate_percent AS tax_rate_percent
+         FROM supplier_invoice_line sil LEFT JOIN tax_code tc ON tc.tax_code_id = sil.tax_code_id
+        WHERE sil.supplier_invoice_id = $1 ORDER BY sil.supplier_invoice_line_id`,
+      [recordId],
+    );
     const ttc = Number(si.amount_ttc || 0);
+    // The supplier's VAT is typed once, for the whole invoice. A line's own is
+    // known only when the lines name their codes; otherwise no VAT column.
+    const coded = lr.rows.some((l) => l.tax_rate_percent !== null && l.tax_rate_percent !== undefined);
     return {
       entity_id: si.entity_id,
       data: {
         number: si.doc_number || String(si.supplier_invoice_id).slice(0, 8), date: si.created_at, status: si.status, supplier_ref: si.supplier_ref,
         due: si.due_on, po_ref: si.po_doc_number,
         party: { name: si.supplier_name || "—", lines: [si.supplier_address, si.supplier_city, si.supplier_niu && `NIU ${si.supplier_niu}`].filter(Boolean) },
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), amount: Number(l.qty) * Number(l.unit_price), ...(coded ? { tax_rate: lineTaxRate(l) } : {}) })),
         totals: { service_ht: Number(si.amount_ht), vat_total: Number(si.vat_total), wht_total: Number(si.wht_total), total_ttc: ttc },
         amount_in_words: ttc,
         currency: si.currency || "XAF",
@@ -1840,7 +1873,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         version: d.version_no,
         effective_on: d.effective_on,
         review_on: d.review_on,
-        sections: contractArticles(d.body_md),
+        sections: contractArticles(d.body_md).map((a) => ({ ...a, html: plainMd.toHtml(plainMd.spaced(a.body)) })),
         currency: null,
       },
     };
@@ -1960,7 +1993,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
 const RECIPIENT_SQL = {
   FINAL_INVOICE: "SELECT cm.email FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
   CREDIT_NOTE: "SELECT cm.email FROM invoice i JOIN client_master cm ON cm.client_id = i.client_id WHERE i.invoice_id = $1",
-  QUOTATION: "SELECT cm.email FROM quotation q JOIN client_master cm ON cm.client_id = q.client_id WHERE q.quotation_id = $1",
+  // A prospect's quotation names a company row and no client: it goes to that company's address.
+  QUOTATION: "SELECT CASE WHEN q.client_id IS NULL THEN l.email ELSE cm.email END AS email FROM quotation q LEFT JOIN client_master cm ON cm.client_id = q.client_id LEFT JOIN lead l ON l.lead_id = q.lead_id WHERE q.quotation_id = $1",
   PAYMENT_RECEIPT: "SELECT cm.email FROM payment_receipt r JOIN client_master cm ON cm.client_id = r.client_id WHERE r.receipt_id = $1",
   PROFORMA_ADVANCE: "SELECT cm.email FROM advance a JOIN client_master cm ON cm.client_id = a.client_id WHERE a.advance_id = $1",
   PURCHASE_ORDER: "SELECT sm.email FROM purchase_order po JOIN supplier_master sm ON sm.supplier_id = po.supplier_id WHERE po.po_id = $1",
@@ -2169,7 +2203,10 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
     }
   }
   const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
-  if (sampleMark && !real) cfg.watermark = SAMPLE_MARK;
+  // G2, as `documentSheet` below: a TEST record is marked TEST SANDBOX when it prints,
+  // so its preview is too.
+  if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
+  else if (sampleMark) cfg.watermark = SAMPLE_MARK;
   cfg.wet_print = await wetPrintBlockFor(client, { entityRef: signedRef });
   const verify = await verifyBlockFor(client, { entityRef: signedRef, origin, env });
   // The preview must show the seal the PDF will carry, or the operator checks
@@ -2209,6 +2246,41 @@ async function documentLanguage(client, docType, rec, language = null) {
   return cfg.language;
 }
 
+const SAMPLE_MARK = "SAMPLE";
+
+/**
+ * A record's document as it prints, before it is printed: its HTML, its file
+ * name and its language. Nothing is stored.
+ *
+ * On its own so that a screen showing the pages can build this on its database
+ * connection and print it after giving the connection back (shared/http/
+ * send-pdf.js): printing takes a second and an organisation has ten.
+ */
+async function documentSheet(client, { docType, entityId, recordId, origin = null, language = null, env = "live", variant = null }) {
+  const tpl = registry.get(docType);
+  if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
+  const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
+  // A record that does not load is an error, never a sample stored under its
+  // ref (DT-09).
+  if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
+  const data = rec ? rec.data : tpl.sampleData;
+  // The record's own entity first (DT-01): the stored copy, and the signatures'
+  // artifact hash written from it, must be of the document as issued.
+  const ent = (rec && rec.entity_id) || entityId;
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
+  const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
+  // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
+  cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
+  const signatures = rec ? await activeSignatures(client, entityRef) : [];
+  cfg.wet_print = await wetPrintBlockFor(client, { entityRef });
+  const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
+  const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
+  const html = buildIn(cfg, () => tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify));
+  // The name to save it under (DOC-11: Settings › Document Templates downloads
+  // what it generated), the same one the composer attaches it as.
+  return { html, filename: pdfFileName(docType, data, cfg.language), language: cfg.language, sample: !rec, entityRef, signatures };
+}
+
 /**
  * Render a real, immutable, vaulted PDF for a record.
  *
@@ -2224,32 +2296,10 @@ async function documentLanguage(client, docType, rec, language = null) {
  * `origin` is the host the QR should resolve on. The HTTP path passes the
  * request's own host; the worker passes the tenant's. See verify-link.js.
  */
-const SAMPLE_MARK = "SAMPLE";
-
 async function generate(client, { docType, entityId, recordId, actor, origin = null, language = null, env = "live", variant = null, store = true }) {
-  const tpl = registry.get(docType);
-  if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
-  const rec = recordId ? await loadRecord(client, docType, recordId, { variant }) : null;
-  // A record that does not load is an error, never a sample stored under its
-  // ref (DT-09).
-  if (recordId && !rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
-  // Sample data is never vaulted: it is a picture of the template, not a
-  // document, and it is marked so on the page.
-  if (!rec) store = false;
-  const data = rec ? rec.data : tpl.sampleData;
-  // The record's own entity first (DT-01): the stored copy, and the signatures'
-  // artifact hash written from it, must be of the document as issued.
-  const ent = (rec && rec.entity_id) || entityId;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
-  const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
-  const key = `documents/${docType}/${recordId || "adhoc"}-${Date.now()}.pdf`;
-  // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
-  cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
-  const signatures = rec ? await activeSignatures(client, entityRef) : [];
-  cfg.wet_print = await wetPrintBlockFor(client, { entityRef });
-  const verify = await verifyBlockFor(client, { entityRef, origin, signatures, env });
-  const seals = await sealsFor(client, { entityRef, entity, data, cfg, origin, signatures, env });
-  const html = buildIn(cfg, () => tpl.build(seals.length ? { ...data, seals } : data, cfg, entity, verify));
+  const { html, filename, language: printed, sample, entityRef, signatures } = await documentSheet(client, {
+    docType, entityId, recordId, origin, language, env, variant,
+  });
   /*
    * `store: false` renders a COPY and keeps nothing (B-09). The vault holds one
    * row per entity_ref and a render replaces its bytes, and the signatures'
@@ -2257,17 +2307,18 @@ async function generate(client, { docType, entityId, recordId, actor, origin = n
    * agreement must not go through here with the
    * default: it would replace the signed master as the deduction's evidence
    * and as the artifact the signature attests to.
+   *
+   * Sample data is never vaulted: it is a picture of the template, not a
+   * document, and it is marked so on the page.
    */
-  const filename = pdfFileName(docType, data, cfg.language);
-  if (!store) {
+  if (!store || sample) {
     const buffer = await renderCached(html);
-    return { buffer, size: buffer.length, language: cfg.language, filename, sample: !rec };
+    return { buffer, size: buffer.length, language: printed, filename, sample };
   }
+  const key = `documents/${docType}/${recordId}-${Date.now()}.pdf`;
   const out = await pdf.renderAndStore(client, { html, key, entityRef, docType, actor });
   await recordArtifact(client, signatures, out);
-  // The name to save it under (DOC-11: Settings › Document Templates downloads
-  // what it generated), the same one the composer attaches it as.
-  return { ...out, language: cfg.language, filename };
+  return { ...out, language: printed, filename };
 }
 
 /**
@@ -2283,38 +2334,19 @@ const pdfFileName = (docType, data, language = "en") => {
 };
 
 /**
- * The View page shows the PDF itself, and a reader flips FR/EN, goes Back and
- * comes again. Each of those would launch Chromium for bytes it printed a
- * minute ago. Keyed on the HTML, so a changed record, seal or language is a new
- * key and can never be served stale: identical HTML prints identical bytes.
- * Small and short-lived on purpose; it saves repeat renders, it is not storage.
- */
-const RENDER_CACHE_MAX = 16;
-const RENDER_CACHE_MS = 10 * 60 * 1000;
-const renderCache = new Map();
-async function renderCached(html) {
-  const key = crypto.createHash("sha256").update(html).digest("hex");
-  const hit = renderCache.get(key);
-  if (hit && Date.now() - hit.at < RENDER_CACHE_MS) return hit.buffer;
-  const buffer = await pdf.renderHtml(html);
-  renderCache.set(key, { buffer, at: Date.now() });
-  while (renderCache.size > RENDER_CACHE_MAX) renderCache.delete(renderCache.keys().next().value);
-  return buffer;
-}
-
-/**
- * The Studio's Generate PDF: the preview, as a file, kept nowhere.
+ * The Studio's own sheet: the preview, to be printed and kept nowhere.
  *
- * It went through `generate`, which vaults. So a PDF made to check a layout
- * replaced the record's stored copy, on whichever letterhead had been picked,
- * and rewrote the hash its signatures attest to (DT-01); and on sample data it
- * filed an unmarked FCT-2026-0001 addressed to a real company (DT-09). Here it
- * renders exactly what the preview renders, unsaved edits included, a sample
- * comes out marked SAMPLE, and nothing is stored or written back.
+ * Generate PDF went through `generate`, which vaults. So a PDF made to check a
+ * layout replaced the record's stored copy, on whichever letterhead had been
+ * picked, and rewrote the hash its signatures attest to (DT-01); and on sample
+ * data it filed an unmarked FCT-2026-0001 addressed to a real company (DT-09).
+ * Here it is exactly what the preview shows, unsaved edits included, a sample
+ * comes out marked SAMPLE (not on screen, where the tenant's own watermark is
+ * being looked at), and nothing is stored or written back.
  */
-async function studioPdf(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live" }) {
-  const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark: true });
-  return { buffer: await pdf.renderHtml(shown.html), filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }, shown.language), sample: shown.sample };
+async function studioSheet(client, { docType, entityId = null, recordId = null, config = null, origin = null, language = null, env = "live", sampleMark = true }) {
+  const shown = await preview(client, { docType, entityId, recordId, config, origin, language, env, sampleMark });
+  return { html: shown.html, filename: pdfFileName(docType, recordId ? shown.data : { number: `${docType}-SAMPLE` }, shown.language), sample: shown.sample };
 }
 
 /**
@@ -2376,6 +2408,30 @@ async function reportFile(client, { layout, format, fonts = {} }) {
   return pdf.renderHtml(aiReport.toHtml(layout, sheet, entity));
 }
 
+/**
+ * The email a document travels in: the wording the composer opens with
+ * (registry.emailCopy), in the letterhead every email wears, with the document's
+ * own number on it. A type with no wording of its own says only what is attached.
+ */
+async function coverLetter(client, { docType, title, lang, data, entity }) {
+  const fr = lang === "fr";
+  const copy = registry.emailCopy(docType, data, { language: lang, entity })
+    || { subject: [title, data.number].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
+  const look = await mailBrand(client);
+  const mail = {
+    lang,
+    heading: title,
+    reference: data.number || "",
+    preheader: copy.subject,
+    lead: String(copy.body).split(/\n{2,}/).filter((p) => p.trim()),
+  };
+  return {
+    subject: copy.subject,
+    html: systemMailHtml({ ...mail, brand: { ...look, name: entity.legal_name || look.name } }),
+    text: systemMailText(mail),
+  };
+}
+
 /** Send a document to a recipient: render it, attach the PDF (falling back to
  *  inline HTML if the render fails), then vault a PDF copy (best-effort) and
  *  audit. `to` is resolved from the record where possible (e.g. a proposal's
@@ -2383,10 +2439,20 @@ async function reportFile(client, { layout, format, fonts = {} }) {
 async function send(client, { docType, entityId, recordId, to, subject, actor = {}, origin = null, language = null }) {
   const tpl = registry.get(docType);
   if (!tpl) throw new AppError("UNKNOWN_DOC", `No template '${docType}'`, 404);
+  // A payslip whose run is not validated can still change, and was emailed to
+  // anybody all the same (PAY-42).
+  if (docType === "PAYSLIP" && recordId) {
+    const rec = await loadRecord(client, docType, recordId);
+    if (rec && rec.data && rec.data.draft) {
+      throw new AppError("PAYSLIP_NOT_ISSUED", "This payslip is a draft until its payroll is validated. It cannot be sent yet.", 422);
+    }
+  }
   const recipient = to || (await resolveRecipient(client, docType, recordId));
   if (!recipient) throw new AppError("NO_RECIPIENT", "recipient email 'to' is required", 422);
-  const { html } = await preview(client, { docType, entityId, recordId, origin, language });
-  const title = (tpl.title && (tpl.title.en || tpl.title.fr)) || docType;
+  const shown = await preview(client, { docType, entityId, recordId, origin, language });
+  const { html } = shown;
+  const lang = shown.language === "en" ? "en" : "fr";
+  const title = (tpl.title && (tpl.title[lang] || tpl.title.en || tpl.title.fr)) || docType;
 
   // Attach the rendered PDF so the recipient gets a real document, not just an
   // inline HTML body. Best-effort: if Puppeteer fails, still send inline.
@@ -2403,8 +2469,13 @@ async function send(client, { docType, entityId, recordId, to, subject, actor = 
     capture(err, { route: `documents/send/pdf-render`, extra: { doc_type: docType } });
   }
 
+  // With the PDF attached, the email is a letter about it. Only when there is no
+  // PDF is the sheet itself the body: then it is the only copy they get.
+  const letter = await coverLetter(client, { docType, title, lang, data: shown.data || {}, entity: shown.entity || {} });
   await emailSvc.send(client, {
-    to: recipient, subject: subject || title, html, attachments, purpose: "NOTIFICATIONS", moduleKey: "MOD-70",
+    to: recipient, subject: subject || letter.subject, attachments, language: lang,
+    ...(attachments ? { html: letter.html, text: letter.text } : { html }),
+    purpose: "NOTIFICATIONS", moduleKey: "MOD-70",
     // §3.5 — every generated document emailed from its record. This is the send
     // point a group most wants bound PER CORPORATE ENTITY, so each company's
     // paperwork leaves from that company's address; `entityId` is what lets
@@ -2556,7 +2627,7 @@ function contractArticles(bodyMd) {
 
 module.exports = {
   // Exported for the test that pins it — see tests/unit/contract-draft.
-  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, generate, studioPdf, renderPdfFromData, reportFile, send, composePrefill,
+  contractArticles, onePerStep, overrideOnly, resolveDocLanguage, list, getConfig, setConfig, records, preview, documentSheet, generate, studioSheet, renderPdfFromData, reportFile, send, composePrefill,
   // resolveCfg + watermark: the documents everything-on-the-letterhead seam.
   // renderPdfFromData stamps a timestamped entity_ref, built for one-shot
   // contract PDFs; the reconciliation statement (MOD-76) vaults under a

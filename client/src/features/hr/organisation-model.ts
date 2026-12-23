@@ -44,6 +44,28 @@ function firstVisit(seen: Set<string>, id: string): boolean {
 const byName = (a: { full_name: string }, b: { full_name: string }) =>
   a.full_name.localeCompare(b.full_name);
 
+/**
+ * The mark beside somebody who is on the chart and not at work (PEO-25):
+ * suspended, or hired with a first day still to come (`not_started`: somebody
+ * already Active can have one too). "" for everybody else.
+ * The words are dictionary keys, so the caller passes them through `tr`.
+ */
+export function standing(p: Pick<OrgPerson, "status" | "not_started">): "" | "Suspended" | "Not Started" {
+  if (p.status === "SUSPENDED") return "Suspended";
+  return p.status === "PENDING" || p.not_started ? "Not Started" : "";
+}
+
+/**
+ * The head of the department a person is moving to, when they can become that
+ * person's manager: not the person, not somebody who reports up to them (that
+ * would loop) and not the manager they already have.
+ */
+export function headToFollow(chart: OrgChart, person: OrgPerson, scopeId: string | null): OrgPerson | undefined {
+  const id = scopeId ? chart.departments.find((d) => d.scope_id === scopeId)?.head_employee_id : null;
+  if (!id || id === person.employee_id || id === person.reports_to) return undefined;
+  return reportingSubtree(chart, person.employee_id).has(id) ? undefined : chart.people.find((p) => p.employee_id === id);
+}
+
 export function buildOrgModel(chart: OrgChart | null | undefined): OrgModel {
   const departments = chart?.departments ?? [];
   const people = chart?.people ?? [];

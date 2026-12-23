@@ -127,8 +127,10 @@ const sign = z.object({
   mark_image_b64: z.string().max(600000).optional(),
 });
 
-/** Sending the contract to the person to sign by email (EMP-04): an optional note for the email. */
+/** Sending the contract to the person to sign by email (EMP-04): which of their addresses, and an optional note. */
 const sendToSign = z.object({
+  // One of the addresses the contract or the staff file holds; the service refuses any other.
+  email: z.string().trim().max(320).optional().nullable(),
   message: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -161,8 +163,11 @@ const clearableTerms = {
 const update = create.partial().extend(clearableTerms);
 // AI-facing: the record id travels IN the payload — the copilot has no route param.
 const aiUpdate = update.extend({ hr_contract_id: z.string().guid() });
-const aiStatus = status.extend({ hr_contract_id: z.string().guid() });
-const schemas = { create, update, status, draft, renew, preview, template, templatePreview, config, sign, sendToSign, aiUpdate, aiStatus };
+/* Two actions, because they ask for two grants (PEO-19): advancing is `edit`,
+ * signing off or ending is `approve`, exactly as on the screen. */
+const aiIssue = z.object({ hr_contract_id: z.string().guid() });
+const aiDecide = z.object({ hr_contract_id: z.string().guid(), status: z.enum(["SIGNED", "ENDED"]) });
+const schemas = { create, update, status, draft, renew, preview, template, templatePreview, config, sign, sendToSign, aiUpdate, aiIssue, aiDecide };
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);

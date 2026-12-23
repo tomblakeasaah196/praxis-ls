@@ -12,6 +12,10 @@
  *     dropped on another is re-parented, after a confirm that says what that
  *     changes.
  *   - The same moves work without a mouse, from the sheet a box opens.
+ *   - People & HR review of 22/12/2026: a drop asks first and offers the head
+ *     (PEO-24), an empty department can be removed (PEO-23), somebody suspended
+ *     or not started is marked (PEO-25), and TEST does not promise access that
+ *     only LIVE gives (PEO-26).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
@@ -28,6 +32,7 @@ const setDepartment = vi.fn();
 const moveDepartment = vi.fn();
 const fetchOrgPresence = vi.fn();
 const fetchOrgPersonCard = vi.fn();
+const removeDepartment = vi.fn();
 vi.mock("@/lib/org-chart-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/org-chart-api")>("@/lib/org-chart-api");
   return {
@@ -38,12 +43,14 @@ vi.mock("@/lib/org-chart-api", async () => {
     moveDepartment: (...a: unknown[]) => moveDepartment(...a),
     fetchOrgPresence: (...a: unknown[]) => fetchOrgPresence(...a),
     fetchOrgPersonCard: (...a: unknown[]) => fetchOrgPersonCard(...a),
+    removeDepartment: (...a: unknown[]) => removeDepartment(...a),
   };
 });
 
 import { OrganisationPage } from "./organisation";
 import { buildOrgModel, deptSubtree, reportingSubtree, suggestCode } from "./organisation-model";
 import type { OrgChart } from "@/lib/org-chart-api";
+import { tokenStore } from "@/lib/token-store";
 
 const CHART: OrgChart = {
   departments: [
@@ -120,6 +127,7 @@ describe("OrganisationPage", () => {
     setManager.mockReset().mockResolvedValue({});
     setDepartment.mockReset().mockResolvedValue({});
     moveDepartment.mockReset().mockResolvedValue({});
+    removeDepartment.mockReset().mockResolvedValue({ deleted: true });
     fetchOrgPresence.mockReset().mockResolvedValue({ online: {} });
     // The card's own read stays in flight: what the chart holds is drawn at once.
     fetchOrgPersonCard.mockReset().mockReturnValue(new Promise(() => {}));
@@ -199,23 +207,99 @@ describe("OrganisationPage", () => {
     expect(within(card).queryByRole("button", { name: /Message/ })).not.toBeInTheDocument();
   });
 
-  it("dropping a person on another sets their manager through the employee edit", async () => {
+  it("dropping a person on another asks, then sets their manager through the employee edit", async () => {
+    const user = userEvent.setup();
     renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
     await screen.findByRole("button", { name: /Joseph Nkou/ });
     fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
     fireEvent.dragOver(boxOf("Brice Tchana"), drag);
     fireEvent.drop(boxOf("Brice Tchana"), drag);
+    const ask = await screen.findByRole("dialog", { name: "Change Manager" });
+    expect(within(ask).getByText("Make Brice Tchana Joseph Nkou's manager?")).toBeInTheDocument();
+    expect(setManager).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole("button", { name: "Change Manager" }));
     await waitFor(() => expect(setManager).toHaveBeenCalledWith("p-guard", "p-driver"));
     expect(fetchOrgChart.mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 
+  it("a drop answered with Cancel changes nothing", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await screen.findByRole("button", { name: /Joseph Nkou/ });
+    fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
+    fireEvent.drop(boxOf("Head Office"), drag);
+    const ask = await screen.findByRole("dialog", { name: "Change Department" });
+    expect(within(ask).getByText("Move Joseph Nkou to Head Office?")).toBeInTheDocument();
+    // The head of the department is offered here as in the sheet, ticked.
+    expect(within(ask).getByRole("checkbox", { name: /Also Report to Amina Ndongo/ })).toBeChecked();
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(setDepartment).not.toHaveBeenCalled();
+  });
+
+  it("a drop on a department with a head moves the line too, unless it is unticked", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await screen.findByRole("button", { name: /Joseph Nkou/ });
+    fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
+    fireEvent.drop(boxOf("Head Office"), drag);
+    const ask = await screen.findByRole("dialog", { name: "Change Department" });
+    expect(within(ask).getByText("Move Joseph Nkou to Head Office?")).toBeInTheDocument();
+    await user.click(within(ask).getByRole("button", { name: "Change Department" }));
+    await waitFor(() => expect(setDepartment).toHaveBeenCalledWith("p-guard", "d-hq", "p-boss"));
+  });
+
+  it("marks somebody suspended and somebody who has not started", async () => {
+    fetchOrgChart.mockResolvedValue({
+      ...CHART,
+      people: [CHART.people[0], { ...CHART.people[1], status: "SUSPENDED" }, { ...CHART.people[2], status: "PENDING" }],
+    });
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    expect(await screen.findByRole("button", { name: "Brice Tchana, Driver, Suspended" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Joseph Nkou, Guard, Not Started" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Amina Ndongo, Managing Director" })).toBeInTheDocument();
+  });
+
+  it("removes an empty department after a question, and offers it for no other", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await user.click(await screen.findByRole("button", { name: /^Operations/ }));
+    const full = await screen.findByRole("dialog", { name: "Operations" });
+    expect(within(full).getByRole("button", { name: "Remove Department" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: /^Finance/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Finance" });
+    await user.click(within(sheet).getByRole("button", { name: "Remove Department" }));
+    const ask = await screen.findByRole("dialog", { name: "Remove Finance?" });
+    expect(removeDepartment).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole("button", { name: "Remove Department" }));
+    await waitFor(() => expect(removeDepartment).toHaveBeenCalledWith("d-fin"));
+  });
+
+  it("in TEST, moving a department does not promise access", async () => {
+    const env = vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+    renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
+    await screen.findByRole("button", { name: /Brice Tchana/ });
+    fireEvent.dragStart(boxOf("Finance"), drag);
+    fireEvent.drop(boxOf("Operations"), drag);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/You are in TEST: only this chart changes/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/will reach/)).not.toBeInTheDocument();
+    env.mockRestore();
+  });
+
   it("dropping a person on a department box moves them there", async () => {
+    const user = userEvent.setup();
     renderScreen(<OrganisationPage />, { path: "/hr/organisation" });
     await screen.findByRole("button", { name: /Joseph Nkou/ });
     fireEvent.dragStart(boxOf("Joseph Nkou"), drag);
     const finance = boxOf("Finance");
     fireEvent.dragOver(finance, drag);
     fireEvent.drop(finance, drag);
+    const ask = await screen.findByRole("dialog", { name: "Change Department" });
+    expect(within(ask).getByText("Move Joseph Nkou to Finance?")).toBeInTheDocument();
+    // Finance has no head, so there is no line to offer.
+    expect(within(ask).queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(within(ask).getByRole("button", { name: "Change Department" }));
     await waitFor(() => expect(setDepartment).toHaveBeenCalledWith("p-guard", "d-fin"));
   });
 

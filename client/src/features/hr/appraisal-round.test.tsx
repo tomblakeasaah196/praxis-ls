@@ -22,6 +22,7 @@ vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const startAppraisalRound = vi.fn();
+const roundReach = vi.fn();
 const createKpiTemplate = vi.fn();
 const deleteKpiTemplate = vi.fn();
 const draftKpiTemplate = vi.fn();
@@ -31,6 +32,7 @@ vi.mock("@/lib/hr-api", async () => {
   return {
     ...actual,
     startAppraisalRound: (...a: unknown[]) => startAppraisalRound(...a),
+    roundReach: (...a: unknown[]) => roundReach(...a),
     createKpiTemplate: (...a: unknown[]) => createKpiTemplate(...a),
     deleteKpiTemplate: (...a: unknown[]) => deleteKpiTemplate(...a),
     draftKpiTemplate: (...a: unknown[]) => draftKpiTemplate(...a),
@@ -71,6 +73,7 @@ const ROUTES = {
 
 beforeEach(() => {
   startAppraisalRound.mockReset();
+  roundReach.mockReset().mockResolvedValue({ people: 12, told: 11 });
   createKpiTemplate.mockReset().mockResolvedValue({});
   deleteKpiTemplate.mockReset().mockResolvedValue({});
   draftKpiTemplate.mockReset();
@@ -85,13 +88,30 @@ async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("NewRoundDialog", () => {
-  it("stays disabled until there is a name and a period", async () => {
+  it("stays disabled until there is a name, a period and a choice of people: nobody is chosen for you", async () => {
     renderScreen(<NewRoundDialog onClose={() => {}} onStarted={() => {}} />, { routes: ROUTES });
     const user = userEvent.setup();
     const start = screen.getByRole("button", { name: "Start Round" });
     expect(start).toBeDisabled();
     await fillBasics(user);
+    expect(start).toBeDisabled();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    await user.click(screen.getByRole("radio", { name: "Everyone" }));
     expect(start).toBeEnabled();
+  });
+
+  it("says how many people will be told before it tells them, and starts nothing on Cancel", async () => {
+    renderScreen(<NewRoundDialog onClose={() => {}} onStarted={() => {}} />, { routes: ROUTES });
+    const user = userEvent.setup();
+    await fillBasics(user);
+    await user.click(screen.getByRole("radio", { name: "Everyone" }));
+    await user.click(screen.getByRole("button", { name: "Start Round" }));
+    const title = await screen.findByText("11 people will be told. Start?");
+    expect(roundReach).toHaveBeenCalledWith({ mode: "all" });
+    const ask = title.closest("[role=dialog],[role=alertdialog]") as HTMLElement;
+    expect(within(ask).getByText(/1 person in it has no Praxis account/)).toBeInTheDocument();
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(startAppraisalRound).not.toHaveBeenCalled();
   });
 
   it("needs a department ticked once the round is limited to departments", async () => {
@@ -122,6 +142,8 @@ describe("NewRoundDialog", () => {
     await user.click(screen.getByRole("radio", { name: "Some Departments" }));
     await user.click(await screen.findByRole("checkbox", { name: "Operations (11)" }));
     await user.click(screen.getByRole("button", { name: "Start Round" }));
+    const ask = (await screen.findByText("11 people will be told. Start?")).closest("[role=dialog],[role=alertdialog]") as HTMLElement;
+    await user.click(within(ask).getByRole("button", { name: "Start Round" }));
 
     await vi.waitFor(() => expect(startAppraisalRound).toHaveBeenCalled());
     expect(startAppraisalRound).toHaveBeenCalledWith({
@@ -145,7 +167,7 @@ describe("TemplatesDialog", () => {
     expect(await screen.findByText("Drivers")).toBeInTheDocument();
     expect(screen.getByText("Driver")).toBeInTheDocument();
     expect(screen.getByText("Deliveries (1 hour)")).toBeInTheDocument();
-    expect(screen.getByText("Seeded")).toBeInTheDocument();
+    expect(screen.getByText("Built In")).toBeInTheDocument();
   });
 
   it("will not save a template for nobody or with weights short of 100, and saves one with a job title", async () => {

@@ -29,7 +29,11 @@ export type OrgPerson = {
   full_name: string;
   job_title: string | null;
   staff_no: string | null;
+  /** ACTIVE, SUSPENDED or PENDING (a start date still to come). The chart
+   *  marks the last two: see `standing` in organisation-model.ts. */
   status: string;
+  /** Active already, with a first day still to come. */
+  not_started?: boolean;
   /** Whether this person can sign in. Nobody is left off for lacking one. */
   has_account: boolean;
   scope_id: string | null;
@@ -104,6 +108,9 @@ export const createDepartment = (body: {
   name: string;
   parent_scope_id: string | null;
 }) => tenant<{ scope_id: string }>("/scopes", { method: "POST", body });
+
+/** Refused by the server, in words, while anything still hangs from it. */
+export const removeDepartment = (scopeId: string) => tenant(`/scopes/${scopeId}`, { method: "DELETE" });
 
 export const renameDepartment = (scopeId: string, name: string) =>
   tenant(`/scopes/${scopeId}`, { method: "PATCH", body: { name } });

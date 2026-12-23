@@ -44,6 +44,11 @@ router.patch("/requirements/:requirementId", requirePermission(M, "edit"), valid
 router.get("/requirements/:requirementId/compliance", requirePermission(M, "view"), controller.compliance);
 router.get("/certificates/expiring", requirePermission(M, "view"), controller.expiringCertificates);
 
+/* ── Mine ───────────────────────────────────────────────────────────────── */
+// The caller's own bookings, in My HR. No grant: the service is given the
+// caller's own employee id and nothing else.
+router.get("/mine", controller.mine);
+
 /* ── Sessions ───────────────────────────────────────────────────────────── */
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);

@@ -12,7 +12,11 @@
  *   · a tenant rule the row cannot meet (making the client, opening the file)
  *     rolls back that step under a savepoint and is reported, never failing
  *     the win the client already made;
- *   · Mark Won is refused on a lost request; an acceptance is not.
+ *   · the notices are written in the same transaction and none of them, a bug
+ *     included, can undo the win; what the owner reads about Finance is what
+ *     really happened (E2E-44);
+ *   · Mark Won is refused on a lost request; an acceptance is not;
+ *   · Open File on a won request with no file tries that step again (E2E-42).
  *
  * The repos, the lead service and the operations-file service are mocked; the
  * database's own behaviour under concurrency is tests/integration/
@@ -20,12 +24,13 @@
  */
 jest.mock("../../src/modules/sales/quote_request/quote_request.repo");
 jest.mock("../../src/modules/operations/operations_file/operations_file.service", () => ({
-  insertForCreate: jest.fn(),
+  openForWin: jest.fn(),
   initializeCreated: jest.fn(async () => undefined),
 }));
 jest.mock("../../src/modules/sales/lead/lead.service", () => ({ makeClient: jest.fn() }));
 jest.mock("../../src/modules/notification/notification.service", () => ({ notify: jest.fn(async () => null) }));
-jest.mock("../../src/modules/master/party-lifecycle.service", () => ({ remindToCompleteDraft: jest.fn(async () => 1) }));
+jest.mock("../../src/modules/sales/lead/lead.repo", () => ({ firstCeo: jest.fn(async () => "CEO-1") }));
+jest.mock("../../src/modules/master/party-lifecycle.service", () => ({ remindToCompleteDraft: jest.fn() }));
 jest.mock("../../src/modules/sales/quote_request/quote_request.shipment-start", () => ({ applyToFile: jest.fn(async () => ({})) }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(async () => undefined),
@@ -38,7 +43,9 @@ const dossierSvc = require("../../src/modules/operations/operations_file/operati
 const leads = require("../../src/modules/sales/lead/lead.service");
 const { notify } = require("../../src/modules/notification/notification.service");
 const { AppError } = require("../../src/utils/errors");
-const { win, routeOf } = require("../../src/modules/sales/quote_request/quote_request.win");
+const lifecycle = require("../../src/modules/master/party-lifecycle.service");
+const { emitEvent } = require("../../src/shared/events/emit");
+const { win, openFile, routeOf, draftSentence } = require("../../src/modules/sales/quote_request/quote_request.win");
 const handler = require("../../src/orchestration/handlers/quotation-accepted-win-request");
 
 const QR = "11111111-1111-4111-8111-111111111111";
@@ -75,6 +82,16 @@ const openRequest = (extra = {}) => ({
   estimated_weight: "12000", cargo_description: "Frozen fish", owner_user_id: "U1", ...extra,
 });
 
+const verbs = (c) => c.calls.map((x) => x.split(/\s+/)[0].toUpperCase());
+/** The notice the owner reads. */
+const ownerNotice = () => notify.mock.calls[0][1];
+/** What `openForWin` answers: the file, and what is left for Operations. */
+const openedFile = (left = {}) => ({
+  dossier: { dossier_id: FILE, ref: "IMP-2026-0007" },
+  left: { to_pin: [], to_fill: [], dropped: [], ...left },
+  containers: [],
+});
+
 /** The row as the repo holds it: updates land, and a re-read sees them. */
 let stored;
 beforeEach(() => {
@@ -83,25 +100,62 @@ beforeEach(() => {
   repo.update.mockImplementation(async (_c, id, f) => { stored = { ...stored, quote_request_id: id, ...f }; return stored; });
   // Make Client ties the row's requests to the new client.
   repo.get.mockImplementation(async () => ({ ...stored, client_id: stored.client_id || CLIENT }));
+  repo.defaultEntityId.mockResolvedValue(null);
   leads.makeClient.mockResolvedValue({ client_id: CLIENT, created: true });
-  dossierSvc.insertForCreate.mockResolvedValue({ dossier_id: FILE, ref: "IMP-2026-0007" });
+  dossierSvc.openForWin.mockResolvedValue(openedFile());
+  lifecycle.remindToCompleteDraft.mockResolvedValue({ told: ["F1"], names: ["Clarisse Ndongo"], finance: true });
 });
 
 describe("the win", () => {
-  test("E2E-15: a website client missing NIU, RCCM and phone is made as a draft, the file opens, Finance is told after the commit", async () => {
-    const lifecycle = require("../../src/modules/master/party-lifecycle.service");
+  test("E2E-15: a website client missing NIU, RCCM and phone is made as a draft, the file opens, and Finance is asked, by name", async () => {
     leads.makeClient.mockResolvedValue({ client_id: CLIENT, created: true, still_required: ["NIU", "RCCM", "Phone"] });
     const c = makeClient({ request: openRequest() });
-    lifecycle.remindToCompleteDraft.mockImplementationOnce(async () => {
-      expect(c.calls.map((x) => x.split(/\s+/)[0].toUpperCase())).toContain("COMMIT");
-      return 1;
-    });
     const out = await win(c, { id: QR, via: "QUOTATION", quotationId: "Q1", actor: {} });
     expect(out).toMatchObject({ dossier_id: FILE, client_id: CLIENT, client_still_required: ["NIU", "RCCM", "Phone"], client_pending: null });
     expect(lifecycle.remindToCompleteDraft).toHaveBeenCalledWith(c, expect.objectContaining({
-      clientId: CLIENT, stillRequired: ["NIU", "RCCM", "Phone"], fileRef: "IMP-2026-0007",
+      clientId: CLIENT, clientName: "Sahel Traders", stillRequired: ["NIU", "RCCM", "Phone"], fileRef: "IMP-2026-0007",
+      fallbackUserIds: ["U1"],
     }));
-    expect(notify.mock.calls[0][1].body).toMatch(/Finance is asked to complete NIU, RCCM, Phone/);
+    expect(ownerNotice().body).toBe(
+      "Operations file IMP-2026-0007 is open. The client was created as a draft. Clarisse Ndongo was asked to complete NIU, RCCM and Phone before the first invoice.",
+    );
+  });
+
+  test("E2E-44: the owner never reads that Finance was asked when nobody was", async () => {
+    leads.makeClient.mockResolvedValue({ client_id: CLIENT, created: true, still_required: ["NIU"] });
+    // The reminder went to the deal's owner, for want of anyone in Finance.
+    lifecycle.remindToCompleteDraft.mockResolvedValueOnce({ told: ["U1"], names: ["Paul Ekambi"], finance: false });
+    await win(makeClient({ request: openRequest() }), { id: QR, actor: {} });
+    expect(ownerNotice().body).toMatch(/Nobody in Finance could be asked, so please have NIU completed before the first invoice\.$/);
+    // Or it could not be sent at all.
+    notify.mockClear();
+    lifecycle.remindToCompleteDraft.mockRejectedValueOnce(new Error("notice table is gone"));
+    const c = makeClient({ request: openRequest() });
+    const out = await win(c, { id: QR, actor: {} });
+    expect(out.dossier_id).toBe(FILE);
+    expect(c.calls).toContain("ROLLBACK TO SAVEPOINT win_ask_finance");
+    expect(ownerNotice().body).toMatch(/Nobody in Finance could be asked/);
+  });
+
+  test("the sentence names three people at most, and says nothing when nothing is missing", () => {
+    const asked = (names) => ({ names, finance: true });
+    expect(draftSentence([], asked(["A"]))).toBeNull();
+    expect(draftSentence(["NIU", "Phone"], asked(["A", "B"]))).toBe("The client was created as a draft. A and B were asked to complete NIU and Phone before the first invoice.");
+    expect(draftSentence(["NIU"], asked(["A", "B", "C", "D", "E"]))).toMatch(/A, B and 3 others were asked/);
+  });
+
+  test("a deal with no owner anywhere tells the company's owner, then the CEO, and a notice that fails never undoes the win", async () => {
+    await win(makeClient({ request: openRequest({ owner_user_id: null }) }), { id: QR, actor: {} });
+    expect(ownerNotice().userId).toBe("U1"); // the company's own owner
+    notify.mockClear();
+    stored = openRequest({ owner_user_id: null });
+    await win(makeClient({ request: openRequest({ owner_user_id: null }), lead: { lead_id: LEAD, company_name: "Sahel Traders", client_id: null, entity_id: ENTITY, owner_user_id: null } }), { id: QR, actor: {} });
+    expect(ownerNotice().userId).toBe("CEO-1");
+    notify.mockRejectedValueOnce(new Error("bug in a notice"));
+    const c = makeClient({ request: openRequest() });
+    await expect(win(c, { id: QR, actor: {} })).resolves.toMatchObject({ dossier_id: FILE });
+    expect(c.calls).toContain("ROLLBACK TO SAVEPOINT win_tell_owner");
+    expect(verbs(c)).toContain("COMMIT");
   });
 
   test("E2E-37: shipment answers the client gave before the file opened are put on it", async () => {
@@ -121,14 +175,37 @@ describe("the win", () => {
     // No intake status kept in step any more (PR 7 dropped the column).
     expect(repo.update.mock.calls[0][2]).not.toHaveProperty("status");
     expect(leads.makeClient).toHaveBeenCalledWith(c, expect.objectContaining({ id: LEAD, strict: false }));
-    const data = dossierSvc.insertForCreate.mock.calls[0][1].data;
+    const data = dossierSvc.openForWin.mock.calls[0][1].data;
     expect(data).toMatchObject({
       entity_id: ENTITY, client_id: CLIENT, title: "Reefers to Douala", owner_sales_id: "U1",
       incoterm: "CIF", pol: "Antwerp", pod: "Douala", gross_weight: 12000, weight_unit: "KG", commodity_desc: "Frozen fish",
     });
     expect(repo.update).toHaveBeenCalledWith(c, QR, { dossier_id: FILE });
     expect(out).toMatchObject({ dossier_id: FILE, client_id: CLIENT, file_pending: null, client_pending: null, already: false });
-    expect(notify).toHaveBeenCalledWith(c, expect.objectContaining({ userId: "U1", priority: "NORMAL" }));
+    expect(ownerNotice()).toMatchObject({
+      userId: "U1", priority: "NORMAL", title: "Sahel Traders: request won",
+      url: `/sales/leads/${LEAD}?request=${QR}`,
+      // Written with the win, sent only once the win has committed.
+      confirmCommitted: true,
+    });
+    expect(verbs(c).lastIndexOf("COMMIT")).toBeGreaterThan(verbs(c).lastIndexOf("RELEASE"));
+  });
+
+  test("E2E-46: the boxes, packages and volume the client gave go on the file with everything else", async () => {
+    const containers = [{ size: "40HC", count: 3 }];
+    stored = openRequest({ containers, package_count: 1240, volume_cbm: "68.5", delivery_location: "Rue Pau, Akwa, Douala" });
+    const c = makeClient({ request: stored });
+    await win(c, { id: QR, actor: {} });
+    const [, asked] = dossierSvc.openForWin.mock.calls[0];
+    expect(asked.containers).toEqual(containers);
+    expect(asked.data).toMatchObject({ package_count: 1240, volume_cbm: 68.5, place_delivery: "Rue Pau, Akwa, Douala" });
+  });
+
+  test("E2E-42: what Operations still have to do travels with the win", async () => {
+    const toPin = [{ key: "place_delivery", label_en: "Place of delivery", label_fr: "Lieu de livraison", value: "Rue Pau, Akwa, Douala" }];
+    dossierSvc.openForWin.mockResolvedValueOnce(openedFile({ to_pin: toPin }));
+    const out = await win(makeClient({ request: openRequest() }), { id: QR, actor: {} });
+    expect(out).toMatchObject({ dossier_id: FILE, dossier_ref: "IMP-2026-0007", file_pending: null, file_left: { to_pin: toPin } });
   });
 
   test("the file's milestones are set up only AFTER the win commits", async () => {
@@ -144,8 +221,9 @@ describe("the win", () => {
     const c = makeClient({ request: openRequest({ stage: "WON", dossier_id: FILE, settled_at: "2026-11-17" }) });
     const out = await win(c, { id: QR, via: "QUOTATION", actor: {} });
     expect(out.already).toBe(true);
-    expect(dossierSvc.insertForCreate).not.toHaveBeenCalled();
+    expect(dossierSvc.openForWin).not.toHaveBeenCalled();
     expect(repo.update).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
     expect(c.calls[0]).toMatch(/SAVEPOINT praxis_tx_probe|BEGIN/);
     expect(c.calls.some((s) => /FOR UPDATE/.test(s))).toBe(true);
   });
@@ -153,19 +231,42 @@ describe("the win", () => {
   test("a won request whose file could not open gets its file on the next delivery, and is not won twice", async () => {
     const c = makeClient({ request: openRequest({ stage: "WON", dossier_id: null, settled_at: "2026-11-17", client_id: CLIENT }), lead: { lead_id: LEAD, client_id: CLIENT, entity_id: ENTITY } });
     await win(c, { id: QR, via: "QUOTATION", actor: {} });
-    expect(dossierSvc.insertForCreate).toHaveBeenCalledTimes(1);
+    expect(dossierSvc.openForWin).toHaveBeenCalledTimes(1);
     expect(repo.update.mock.calls.map((x) => x[2])).toEqual([{ dossier_id: FILE }]);
   });
 
-  test("a file the tenant's rules refuse rolls back that step alone, and the owner is told what to finish", async () => {
-    dossierSvc.insertForCreate.mockRejectedValueOnce(new AppError("REQUIRED_FIELDS_MISSING", "Missing required field(s): bl_mawb", 422));
+  test("a win tried again that still opens no file repeats no notice and no 'won' in the trail", async () => {
+    dossierSvc.openForWin.mockRejectedValueOnce(new AppError("COMPLIANCE_BLOCKED", "This client is on hard block", 409));
+    const c = makeClient({ request: openRequest({ stage: "WON", dossier_id: null, settled_at: "2026-11-17", client_id: CLIENT }), lead: { lead_id: LEAD, client_id: CLIENT, entity_id: ENTITY } });
+    const out = await win(c, { id: QR, via: "QUOTATION", actor: {} });
+    expect(out.file_pending).toMatchObject({ code: "COMPLIANCE_BLOCKED" });
+    expect(notify).not.toHaveBeenCalled();
+    expect(emitEvent).not.toHaveBeenCalled();
+  });
+
+  test("a file the tenant's rules refuse rolls back that step alone, and the owner is told what stops it and what to press", async () => {
+    dossierSvc.openForWin.mockRejectedValueOnce(new AppError("COMPLIANCE_BLOCKED", "This client is on hard block", 409));
     const c = makeClient({ request: openRequest() });
     const out = await win(c, { id: QR, actor: {} });
     expect(c.calls).toEqual(expect.arrayContaining(["SAVEPOINT win_open_file", "ROLLBACK TO SAVEPOINT win_open_file"]));
-    expect(out.file_pending).toMatchObject({ code: "REQUIRED_FIELDS_MISSING" });
+    expect(out.file_pending).toMatchObject({ code: "COMPLIANCE_BLOCKED" });
     expect(out.request.stage).toBe("WON");
     expect(dossierSvc.initializeCreated).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledWith(c, expect.objectContaining({ priority: "HIGH", body: expect.stringMatching(/Open the operations file by hand/) }));
+    expect(ownerNotice()).toMatchObject({
+      priority: "HIGH",
+      body: "The operations file is not open yet: This client is on hard block. Press Open File on the request when this is settled.",
+    });
+  });
+
+  test("the file belongs to the company named, else the request's, the lead's, then the main one; with none, it waits", async () => {
+    const noEntity = { lead_id: LEAD, company_name: "Sahel Traders", client_id: CLIENT, entity_id: null, owner_user_id: "U1" };
+    repo.defaultEntityId.mockResolvedValue("MAIN");
+    await win(makeClient({ request: openRequest(), lead: noEntity }), { id: QR, actor: {} });
+    expect(dossierSvc.openForWin.mock.calls[0][1].data.entity_id).toBe("MAIN");
+    repo.defaultEntityId.mockResolvedValue(null);
+    const out = await win(makeClient({ request: openRequest(), lead: noEntity }), { id: QR, actor: {} });
+    expect(out.file_pending).toMatchObject({ code: "ENTITY_REQUIRED" });
+    expect(dossierSvc.openForWin).toHaveBeenCalledTimes(1);
   });
 
   test("a client the tenant's rules refuse is reported, and the file still opens", async () => {
@@ -178,7 +279,7 @@ describe("the win", () => {
   });
 
   test("a fault that is not a refusal rolls the whole win back, for the outbox to retry", async () => {
-    dossierSvc.insertForCreate.mockRejectedValueOnce(new Error("connection reset"));
+    dossierSvc.openForWin.mockRejectedValueOnce(new Error("connection reset"));
     const c = makeClient({ request: openRequest() });
     await expect(win(c, { id: QR, actor: {} })).rejects.toThrow("connection reset");
     expect(c.calls).toContain("ROLLBACK");
@@ -198,6 +299,28 @@ describe("the win", () => {
   });
 });
 
+describe("Open File, on a won request that has none (E2E-42)", () => {
+  const won = (extra = {}) => openRequest({ stage: "WON", dossier_id: null, settled_at: "2026-11-17", client_id: CLIENT, ...extra });
+  const asClient = { lead_id: LEAD, company_name: "Sahel Traders", client_id: CLIENT, entity_id: null, owner_user_id: "U1" };
+
+  test("opens it under the company chosen, and links it to the request", async () => {
+    stored = won();
+    const out = await openFile(makeClient({ request: won(), lead: asClient }), { id: QR, entityId: ENTITY, actor: { user_id: "U1" } });
+    expect(dossierSvc.openForWin.mock.calls[0][1].data.entity_id).toBe(ENTITY);
+    expect(out).toMatchObject({ dossier_id: FILE, dossier_ref: "IMP-2026-0007" });
+    expect(repo.update).toHaveBeenCalledWith(expect.anything(), QR, { dossier_id: FILE });
+  });
+
+  test("is refused on a request that is not won, and throws what still stops it", async () => {
+    stored = openRequest();
+    await expect(openFile(makeClient({ request: openRequest() }), { id: QR, actor: {} })).rejects.toMatchObject({ code: "REQUEST_NOT_WON", status: 409 });
+    stored = won();
+    await expect(openFile(makeClient({ request: won(), lead: asClient }), { id: QR, actor: {} })).rejects.toMatchObject({ code: "ENTITY_REQUIRED", status: 422 });
+    dossierSvc.openForWin.mockRejectedValueOnce(new AppError("COMPLIANCE_BLOCKED", "This client is on hard block", 409));
+    await expect(openFile(makeClient({ request: won(), lead: asClient }), { id: QR, entityId: ENTITY, actor: {} })).rejects.toMatchObject({ code: "COMPLIANCE_BLOCKED", status: 409 });
+  });
+});
+
 describe("quotation.accepted:win-request", () => {
   test("is the handler on quotation.accepted, and wins the request the quotation answers", async () => {
     expect(handler.eventKey).toBe("quotation.accepted");
@@ -213,7 +336,7 @@ describe("quotation.accepted:win-request", () => {
     const second = makeClient({ request: openRequest({ stage: "WON", dossier_id: FILE, settled_at: "2026-11-17" }) });
     const out = await handler.run(second, { entity_ref: "quotation:Q1" });
     expect(out.won).toBe(false);
-    expect(dossierSvc.insertForCreate).toHaveBeenCalledTimes(1);
+    expect(dossierSvc.openForWin).toHaveBeenCalledTimes(1);
   });
 
   test("a quotation that answers no request has nothing to win", async () => {

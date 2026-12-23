@@ -2,9 +2,18 @@
  * The Help Center's reads, one hook each: the contents, a chapter, the panel's
  * For This Screen, and the words search (debounced, the last word a prefix
  * while it is typed, the previous answer cancelled when the words move on).
+ *
+ * THE GUIDE IS KEPT FOR THE VISIT. It changes with a release, and a release
+ * reloads the app, so what was read is shown again at once and checked behind
+ * the page. It used to be asked for afresh every time Help opened, and the
+ * page was a spinner until the answer came. WHAT IS TYPED IS NOT KEPT (§8.5):
+ * the search and Ask hold their words in the component and nowhere else, never
+ * in the cache, whose keys are named in fault reports.
  */
 import * as React from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { errMsg } from "@/lib/use-resource";
+import { tenantKey } from "@/lib/query-client";
 import { useDebounced } from "@/lib/use-debounced";
 import i18n from "@/lib/i18n";
 import {
@@ -23,6 +32,36 @@ import {
 
 type Load<T> = { data: T | null; loading: boolean; error: string | null; reload: () => void };
 
+/** Fresh for five minutes, then checked behind what is on the page; kept for an hour after it was last shown. */
+const GUIDE = { staleTime: 5 * 60_000, gcTime: 60 * 60_000 } as const;
+
+/**
+ * One answer of the guide, by its address. Null asks for nothing. `hold` keeps
+ * the answer on the page while the next one comes (the panel, as the reader
+ * moves between screens); a chapter is never held, or one article's words would
+ * sit under another's title.
+ */
+function useGuide<T>(address: string | null, read: (signal: AbortSignal) => Promise<T>, hold = false): Load<T> {
+  const q = useQuery<T>({
+    queryKey: tenantKey(address ?? "/help"),
+    queryFn: ({ signal }) => read(signal),
+    enabled: address !== null,
+    placeholderData: hold ? keepPreviousData : undefined,
+    ...GUIDE,
+  });
+  const { refetch } = q;
+  const reload = React.useCallback(() => void refetch(), [refetch]);
+  return {
+    data: q.data ?? null,
+    loading: q.isFetching,
+    // A check that failed behind an article being read is not the reader's
+    // problem: only a read with nothing to show is an error on the page.
+    error: q.data === undefined && q.error ? errMsg(q.error) : null,
+    reload,
+  };
+}
+
+/** A read that is not kept: it goes with the component that asked. */
 function useLoad<T>(key: string | null, fetcher: (signal: AbortSignal) => Promise<T>): Load<T> {
   const [state, setState] = React.useState<{ data: T | null; loading: boolean; error: string | null }>({
     data: null,
@@ -62,17 +101,17 @@ const readerLang = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : 
 
 export function useHelpContents(): Load<HelpContents> {
   const lang = readerLang();
-  return useLoad(`contents:${lang}`, (signal) => getContents(lang, signal));
+  return useGuide(`/help?lang=${lang}`, (signal) => getContents(lang, signal), true);
 }
 
 export function useHelpChapter(slug: string | null): Load<HelpChapter> {
   const lang = readerLang();
-  return useLoad(slug ? `chapter:${lang}:${slug}` : null, (signal) => getChapter(slug as string, lang, signal));
+  return useGuide(slug ? `/help/chapters/${slug}?lang=${lang}` : null, (signal) => getChapter(slug as string, lang, signal));
 }
 
 export function useForScreen(route: string | null): Load<HelpForScreen> {
   const lang = readerLang();
-  return useLoad(route ? `screen:${lang}:${route}` : null, (signal) => getForScreen(route as string, lang, signal));
+  return useGuide(route ? `/help/for-screen?lang=${lang}&route=${route}` : null, (signal) => getForScreen(route as string, lang, signal), true);
 }
 
 /** The words search, as the box is typed into. */

@@ -36,7 +36,7 @@ module.exports = {
   /** What the clock needs to know about an employee to find their day. */
   async employeeForClock(client, employeeId) {
     const { rows } = await client.query(
-      `SELECT employee_id, entity_id, work_schedule, work_days, expected_start_time, grace_minutes
+      `SELECT employee_id, entity_id, work_schedule, work_days, expected_start_time, expected_end_time, grace_minutes
          FROM employee WHERE employee_id = $1`,
       [employeeId],
     );
@@ -49,7 +49,7 @@ module.exports = {
     const ids = Array.isArray(employeeIds) ? employeeIds.filter(Boolean) : [];
     if (!ids.length) return [];
     const { rows } = await client.query(
-      `SELECT employee_id, entity_id, work_schedule, work_days, expected_start_time, grace_minutes
+      `SELECT employee_id, entity_id, work_schedule, work_days, expected_start_time, expected_end_time, grace_minutes
          FROM employee WHERE employee_id = ANY($1::uuid[])`,
       [ids],
     );
@@ -78,13 +78,25 @@ module.exports = {
     );
     return rows;
   },
-  /** Has this employee's day already been settled? Then a decision re-runs it. */
-  async dayReconciled(client, employeeId, workDate) {
+  /** Everybody a day could be expecting, with what decides whether it does. */
+  async expectedRoster(client) {
     const { rows } = await client.query(
-      "SELECT 1 FROM attendance_day WHERE employee_id = $1 AND work_date = $2 LIMIT 1",
-      [employeeId, workDate],
+      `SELECT employee_id, full_name, department, entity_id, work_schedule, work_days,
+              expected_start_time, expected_end_time, grace_minutes, hired_on, terminated_on
+         FROM employee WHERE is_active ORDER BY full_name`,
     );
-    return !!rows[0];
+    return rows;
+  },
+  /** Clock-ins from the day before to the day after: a shift reached after
+   *  midnight carries the next day's date (attendance.shift). */
+  async clockInsAround(client, day) {
+    const { rows } = await client.query(
+      `SELECT employee_id, clock_in_at FROM attendance_log
+        WHERE clock_in_at >= ($1::date)::timestamptz - interval '1 day'
+          AND clock_in_at <  ($1::date)::timestamptz + interval '2 days'`,
+      [day],
+    );
+    return rows;
   },
   async openForEmployee(client, employeeId) {
     const { rows } = await client.query(
@@ -360,7 +372,7 @@ module.exports = {
     params.push(Math.min(Math.max(Number(limit) || 2000, 1), 2000));
     const { rows } = await client.query(
       `SELECT e.employee_id, e.full_name, e.department, e.entity_id,
-              e.work_days, e.work_schedule, e.expected_start_time, e.grace_minutes,
+              e.work_days, e.work_schedule, e.expected_start_time, e.expected_end_time, e.grace_minutes,
               e.hired_on, e.terminated_on
          FROM employee e
         ${wh.length ? "WHERE " + wh.join(" AND ") : ""}

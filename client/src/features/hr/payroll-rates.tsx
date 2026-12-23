@@ -27,6 +27,7 @@ import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { dateDmy } from "@/lib/format";
 import * as api from "@/lib/hr-api";
+import { ratePercent } from "./employee-form-model";
 import { CodeFormModal, type CodeTarget } from "@/features/settings/tax-jurisdictions";
 import { currentVersion, groupByCode, rateLabel, type Code } from "@/features/settings/tax-codes";
 
@@ -64,6 +65,9 @@ export function PayrollRatesModal({ open, onClose }: { open: boolean; onClose: (
   const [history, setHistory] = React.useState<string | null>(null);
 
   const jurisdictionId = rates.data?.jurisdiction?.jurisdiction_id ?? null;
+  // People whose own work injury rate is used instead of the one below
+  // (PAY-28): changing that one changes nothing for them.
+  const own = rates.data?.own_injury_rates ?? [];
   const groups = React.useMemo(
     () => [...groupByCode((rates.data?.codes ?? []) as Code[]).entries()],
     [rates.data],
@@ -113,6 +117,20 @@ export function PayrollRatesModal({ open, onClose }: { open: boolean; onClose: (
                     <TR>
                       <TD>
                         <div className="font-medium">{tr(RATE_LABEL[code] ?? code)}</div>
+                        {code === "CNPS_INJURY_ER" && own.length > 0 && (
+                          <p className="micro">
+                            {tv("Set on the staff file instead: {{list}}.", {
+                              list: own
+                                .map((o) =>
+                                  tv(o.people === 1 ? "{{rate}}% for 1 person" : "{{rate}}% for {{n}} people", {
+                                    rate: ratePercent(o.rate),
+                                    n: o.people,
+                                  }),
+                                )
+                                .join(", "),
+                            })}
+                          </p>
+                        )}
                       </TD>
                       <TD className="num">{rate(current)}</TD>
                       <TD>{current ? windowOf(current) : ""}</TD>

@@ -47,7 +47,7 @@ const { baseCapabilities } = require("./provider.interface");
 const { logger } = require("../../../../config/logger");
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
-const SELECT = "id,internetMessageId,conversationId,parentFolderId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview";
+const SELECT = "id,internetMessageId,conversationId,parentFolderId,subject,from,sender,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview";
 const ATTACH_MAX_BYTES = 25 * 1024 * 1024;
 
 /** Asked on every request; see IMMUTABLE IDS above. */
@@ -386,6 +386,16 @@ class MicrosoftGraphProvider {
     }
   }
 
+  /**
+   * `{ from, fromName }` for a stored message, without its body or attachments:
+   * what the sender pass (mail.service `repairUnknownSenders`) asks.
+   */
+  async getSender(externalMessageId) {
+    const r = await this._req("GET", `/me/messages/${externalMessageId}?$select=id,from,sender`);
+    const n = this._normalize(r.data || {});
+    return { from: n.from, fromName: n.fromName };
+  }
+
   async getMessage(externalMessageId) {
     const r = await this._req("GET", `/me/messages/${externalMessageId}?$select=${SELECT}`);
     const n = this._normalize(r.data);
@@ -481,7 +491,7 @@ class MicrosoftGraphProvider {
   /** Graph message resource → NormalizedEmail. externalMessageId is the Graph id
    *  (needed for reply/read); threadKey is the server conversationId. */
   _normalize(m) {
-    const addr = (r) => (r && r.emailAddress ? r.emailAddress.address : null);
+    const addr = (r) => (r && r.emailAddress && String(r.emailAddress.address || "").trim()) || null;
     const isHtml = m.body && m.body.contentType && String(m.body.contentType).toUpperCase() === "HTML";
     return {
       externalMessageId: m.id,
@@ -491,8 +501,10 @@ class MicrosoftGraphProvider {
       providerThreadId: m.conversationId || null,
       // The engine decides direction from the folder (Sent and Drafts are ours).
       direction: "IN",
-      from: m.from ? addr(m.from) : null,
-      fromName: nameOf(m.from),
+      // `from` is who wrote it; `sender` is the mailbox that sent it, and is
+      // what is left when Exchange hands back no usable `from` (sender.js).
+      from: addr(m.from) || addr(m.sender),
+      fromName: nameOf(m.from) || (addr(m.from) ? null : nameOf(m.sender)),
       to: (m.toRecipients || []).map(addr).filter(Boolean),
       cc: (m.ccRecipients || []).map(addr).filter(Boolean),
       subject: m.subject || null,

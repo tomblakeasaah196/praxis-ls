@@ -17,6 +17,7 @@
 "use strict";
 
 const llm = require("../../../services/ai/llm.service");
+const health = require("../../../services/platform/service-health.service");
 const { logger } = require("../../../config/logger");
 
 /** Enough to structure an hour; more than this and interviewers skip, which
@@ -90,9 +91,13 @@ function parseQuestions(text) {
  */
 async function generate(client, { vacancy, criteria = [] }) {
   try {
-    const { text } = await llm.chat({ client, messages: buildPrompt(vacancy, criteria), temperature: 0.4 });
+    const { text, paused } = await llm.chat({ client, messages: buildPrompt(vacancy, criteria), temperature: 0.4 });
+    // Paused is its own answer, in the product's own words: "no usable
+    // questions" would send somebody to press the button again and again.
+    if (paused) throw health.pausedError(paused);
     return parseQuestions(text);
   } catch (err) {
+    if (err && err.code === "SERVICE_PAUSED") throw err;
     logger.warn({ err, vacancyId: vacancy.vacancy_id }, "[recruitment] interview question generation failed");
     return [];
   }

@@ -21,6 +21,9 @@ const preview = z.object({
   record_id: z.string().guid().nullish(),
   config: z.record(z.string(), z.any()).optional(),
   language: docLanguage,
+  // The Studio's pages on screen: the tenant's own watermark shows there, where
+  // a file made from a sample is marked SAMPLE.
+  on_screen: z.boolean().optional(),
 });
 const sendDoc = z.object({
   to: z.string().email(),

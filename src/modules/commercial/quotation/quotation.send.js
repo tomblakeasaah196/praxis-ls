@@ -102,22 +102,22 @@ async function followUp(client, q, actor) {
   }
 }
 
-const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-
-/** The covering mail: the sender's message, then the link. One language, the attachment's. */
-function mailBody({ message, url, language, number }) {
-  const fr = language === "FR";
-  const open = fr ? "Consulter et répondre en ligne" : "View and answer online";
-  const note = fr
-    ? `Le document ${esc(number || "")} est joint. Le lien ci-dessous permet de le consulter, de le télécharger, de l'accepter ou de le décliner.`
-    : `The document ${esc(number || "")} is attached. The link below lets you read it, download it, and accept or decline it.`;
-  const html = [
-    message ? `<p>${esc(message).replace(/\n/g, "<br>")}</p>` : "",
-    `<p>${note}</p>`,
-    `<p><a href="${esc(url)}">${open}</a></p>`,
-  ].join("");
-  const text = [message || "", note.replace(/<[^>]+>/g, ""), `${open}: ${url}`].filter(Boolean).join("\n\n");
-  return { html, text };
+/**
+ * The covering mail (E2E-47): a formal greeting, what the quotation is for,
+ * its total, until when it holds, and the button that opens it. One language,
+ * the document's.
+ */
+async function coveringMail(client, q, { message, url, language, attached }) {
+  const words = require("./quotation.mail");
+  const [company, asked] = await Promise.all([
+    words.companyName(client, q.entity_id),
+    words.requested(client, q.quote_request_id, language),
+  ]);
+  return words.dressed(client, words.covering({
+    ...asked, message, url, language, attached,
+    number: q.doc_number, title: q.title, currency: q.currency, validUntil: q.valid_until,
+    total: q.total_ttc, vat: Number(q.total_ttc || 0) - Number(q.total_ht || 0),
+  }), { company });
 }
 
 /** The subject names the quotation: its number joins it when not already there (E2E-25). */
@@ -158,7 +158,11 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
       sent_to: input.to,
       sent_cc: input.cc && input.cc.length ? input.cc : null,
       sent_subject: subject,
-      ...(firstSend ? {} : { sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id) }),
+      // Sent again, it goes out as the records read today (`issue` did it the first time).
+      ...(firstSend ? {} : {
+        sent_at: new Date(), sent_by: await resolveActorId(client, actor.user_id),
+        ...(await require("./quotation.document").asSent(client, q)),
+      }),
     });
     const minted = await mint(client, q);
     if (firstSend) {
@@ -182,7 +186,7 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
   let attachment = null;
   try {
     const rendered = await document.render(client, { id, output, language, origin, env });
-    const buffer = await require("../../../services/pdf.service").renderHtml(rendered.html);
+    const buffer = await require("../../../services/pdf-cache").renderCached(rendered.html);
     if (buffer && buffer.length) {
       attachment = { filename: `${row.doc_number || "quotation"}-${language.toLowerCase()}.pdf`, content: buffer, contentType: "application/pdf" };
     }
@@ -192,9 +196,9 @@ async function send(client, { id, input, actor = {}, origin = null, env = "live"
     // opens the same document; losing the attachment beats not sending.
     logger.warn({ err: err && err.message, quotationId: id }, "[quotation] PDF not attached to the send");
   }
-  const body = mailBody({ message: input.message, url, language, number: row.doc_number });
   let info;
   try {
+    const body = await coveringMail(client, row, { message: input.message, url, language, attached: Boolean(attachment) });
     info = await emailSvc.send(client, {
       to: input.to,
       cc: input.cc && input.cc.length ? input.cc : null,
@@ -330,4 +334,4 @@ async function expireOverdue(client, { limit = 500 } = {}) {
   return { expired };
 }
 
-module.exports = { subjectWithNumber, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, mailBody, followUp, REVISABLE };
+module.exports = { subjectWithNumber, send, share, revokeShare, revise, expireOverdue, tokenHash, mintToken, linkUrl, linkBase, followUp, REVISABLE };

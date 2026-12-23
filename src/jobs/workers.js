@@ -99,6 +99,9 @@ const PROCESSORS = [
   { name: "fx-sync", concurrency: 1, handler: require("./handlers/fx-sync") },
   { name: "fx-sync-scheduler", concurrency: 1, handler: require("./handlers/fx-sync-scheduler") },
   { name: "ai-transcribe", concurrency: 2, handler: require("./handlers/ai-transcribe") },
+  // Re-score All on a vacancy (15660): one AI read per candidate, one after
+  // another. Concurrency 2, so one company's long run does not hold up another's.
+  { name: "vacancy-score-all", concurrency: 2, handler: require("./handlers/vacancy-score-all") },
   // `ai-vision` was registered here and enqueued by nothing. It fed a
   // document-scan turn to the assistant — but the assistant has no image entry
   // point: no route, no validator, no upload control, nothing. It was a worker
@@ -186,6 +189,10 @@ const PROCESSORS = [
   { name: "ledger-year", concurrency: 1, handler: require("./handlers/ledger-year") },
   { name: "ledger-year-scheduler", concurrency: 1, handler: require("./handlers/ledger-year-scheduler") },
   { name: "leave-accrual-scheduler", concurrency: 1, handler: require("./handlers/leave-accrual-scheduler") },
+  // Suspensions end after their last day, and nobody exempt from lateness
+  // queries is left with one to answer (15682).
+  { name: "discipline-morning", concurrency: 1, handler: require("./handlers/discipline-morning") },
+  { name: "discipline-morning-scheduler", concurrency: 1, handler: require("./handlers/discipline-morning-scheduler") },
   // Nightly attendance reconciliation (MOD-14, 0697). concurrency 1: two passes
   // over one tenant's day would upsert the same (employee, date) rows against
   // each other, and the loser's auto-query would be raised twice.
@@ -209,6 +216,8 @@ const PROCESSORS = [
   { name: "document-expiry-scheduler", concurrency: 1, handler: require("./handlers/document-expiry-scheduler") },
   { name: "compliance-checks", concurrency: 1, handler: require("./handlers/compliance-checks") },
   { name: "compliance-checks-scheduler", concurrency: 1, handler: require("./handlers/compliance-checks-scheduler") },
+  { name: "employee-lifecycle", concurrency: 1, handler: require("./handlers/employee-lifecycle") },
+  { name: "employee-lifecycle-scheduler", concurrency: 1, handler: require("./handlers/employee-lifecycle-scheduler") },
   { name: "employee-papers", concurrency: 1, handler: require("./handlers/employee-papers") },
   { name: "employee-papers-scheduler", concurrency: 1, handler: require("./handlers/employee-papers-scheduler") },
   { name: "library-trash-purge", concurrency: 1, handler: require("./handlers/library-trash-purge") },
@@ -236,6 +245,8 @@ const PROCESSORS = [
   // concurrency 2: each job is one message, and its own stamps keep a retry
   // from sending twice.
   { name: "site-enquiry-mail", concurrency: 2, handler: require("./handlers/site-enquiry-mail") },
+  // "We received your application" (HIR-43), stamped on the applicant's row.
+  { name: "application-receipt", concurrency: 2, handler: require("./handlers/application-receipt") },
   // The Account Opening Form's emails (15620): the signed copy, the team's
   // copy, the decision and the portal invitation. Stamped per email, like the
   // website messages, so a retry never sends one twice.
@@ -821,6 +832,20 @@ async function scheduleRecurring() {
     logger.info({ pattern: attCron, tz: config.FX_SYNC_TZ || "UTC" }, "attendance reconcile scheduler registered");
   }
 
+  // Discipline (15682): suspensions whose last day has passed are over. 00:30
+  // local, before the nightly attendance run settles the day.
+  const disciplineCron = config.DISCIPLINE_MORNING_CRON;
+  if (!disciplineCron) {
+    logger.info("discipline morning scheduler disabled (DISCIPLINE_MORNING_CRON empty)");
+  } else {
+    await enqueue("discipline-morning-scheduler", "tick", {}, {
+      repeat: { pattern: disciplineCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: disciplineCron, tz: config.FX_SYNC_TZ || "UTC" }, "discipline morning scheduler registered");
+  }
+
   // Clock reminders (MOD-14, 15120). Every 60s rather than a cron: "at your
   // start time" is promised to a minute. The tick fans out per tenant (LIVE
   // only, where the clock lives) and each sweep is silent almost always.
@@ -879,6 +904,20 @@ async function scheduleRecurring() {
       removeOnFail: 50,
     });
     logger.info({ pattern: docExpiryCron, tz: config.FX_SYNC_TZ || "UTC" }, "document expiry scheduler registered");
+  }
+
+  // First days and last days (15640): whoever starts today becomes Active, and a
+  // departure whose last working day was yesterday is finished. 00:20 local.
+  const lifecycleCron = config.EMPLOYEE_LIFECYCLE_CRON;
+  if (!lifecycleCron) {
+    logger.info("employee lifecycle scheduler disabled (EMPLOYEE_LIFECYCLE_CRON empty)");
+  } else {
+    await enqueue("employee-lifecycle-scheduler", "tick", {}, {
+      repeat: { pattern: lifecycleCron, tz: config.FX_SYNC_TZ || "UTC" },
+      removeOnComplete: true,
+      removeOnFail: 50,
+    });
+    logger.info({ pattern: lifecycleCron, tz: config.FX_SYNC_TZ || "UTC" }, "employee lifecycle scheduler registered");
   }
 
   // Employee papers (15280): each person's papers status and the reminders for

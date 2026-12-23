@@ -2,7 +2,9 @@
 "use strict";
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expense_rate/standard-rate.sql");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
+const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 const insert = (client, data) => insertOne(client, "costing", data);
 const get = (client, id) => getById(client, "costing", "costing_id", id);
@@ -428,24 +430,18 @@ async function pendingApproval(client, costingId) {
  * person. Roles are a JOIN table (`user_role`), not a column on `app_user`, and
  * a suspended or locked account is not somebody to chase.
  */
-async function usersInRole(client, roleId) {
-  if (!roleId) return [];
-  const { rows } = await client.query(
-    "SELECT u.user_id FROM app_user u "
-      + "JOIN user_role ur ON ur.user_id = u.user_id "
-      + "WHERE ur.role_id = $1 AND u.status = 'ACTIVE'",
-    [roleId],
-  );
-  return rows.map((r) => r.user_id);
+function usersInRole(client, roleId) {
+  return require("../../notification/notification.repo").roleRecipients(client, roleId);
 }
 
 /** Active users whose role explicitly grants line-manager authority. */
 async function validatorCandidates(client) {
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT DISTINCT u.user_id, u.full_name, u.email
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE u.status = 'ACTIVE' AND r.is_line_manager = true
       ORDER BY u.full_name NULLS LAST, u.email`,
   );
@@ -454,10 +450,11 @@ async function validatorCandidates(client) {
 
 async function isValidatorCandidate(client, userId) {
   if (!userId) return false;
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT 1 FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+    `SELECT 1 FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE u.user_id = $1 AND u.status = 'ACTIVE' AND r.is_line_manager = true
       LIMIT 1`,
     [userId],
@@ -472,9 +469,10 @@ async function isValidatorCandidate(client, userId) {
  */
 async function isSuperAdmin(client, userId) {
   if (!userId) return false;
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT 1 FROM user_role ur
-       JOIN role r ON r.role_id = ur.role_id
+    `SELECT 1 FROM ${id}user_role ur
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE ur.user_id = $1 AND r.code = 'SUPER_ADMIN'
       LIMIT 1`,
     [userId],
@@ -627,23 +625,23 @@ async function dossierForCosting(client, dossierId) {
  * `listItems({ service_type_id, tier })` — that one returns the items and drops
  * which band each came from.
  */
-async function tieredItems(client, { serviceTypeId, tier = "FULL" }) {
+async function tieredItems(client, { serviceTypeId, tier = "FULL", onDate = null }) {
   const rank = { BASIC: 1, ADVANCED: 2, FULL: 3 }[String(tier).toUpperCase()] || 3;
   const { rows } = await client.query(
     `SELECT di.dictionary_item_id, di.code, di.label_en, di.label_fr, di.description,
             di.direction, di.category, di.subcategory, di.unit_of_measure,
             di.is_disbursement, di.is_billable, di.varies_by_equipment,
             di.disbursement_vat_transparent, di.currency, di.sibling_group,
-            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS},
+            ${STANDARD_RATE_COLUMNS}, ${CLIENT_HEADING_COLUMNS}, ${SALE_VAT_COLUMNS},
             sti.tier, sti.sort_order
        FROM service_type_dictionary_item sti
        JOIN dictionary_item di ON di.dictionary_item_id = sti.dictionary_item_id
-       ${standardRateJoin("di")} ${clientHeadingJoin("di")}
+       ${standardRateJoin("di")} ${clientHeadingJoin("di")} ${saleVatJoin("di", { day: "$3" })}
       WHERE sti.service_type_id = $1
         AND di.is_active = true
         AND (CASE sti.tier WHEN 'BASIC' THEN 1 WHEN 'ADVANCED' THEN 2 ELSE 3 END) <= $2
       ORDER BY sti.sort_order, di.code`,
-    [serviceTypeId, rank],
+    [serviceTypeId, rank, onDate || new Date().toISOString().slice(0, 10)],
   );
   return rows;
 }
@@ -736,42 +734,6 @@ async function ratesForItems(client, itemIds) {
   return byItem;
 }
 
-/**
- * The sales VAT code this entity should default to, at this date.
- *
- * Three layers, and only reading all three gives the right answer (Q24):
- * `entity_tax_registration` says whether this corporate entity is registered
- * for VAT at all and under which regime — a FRANCHISE entity charges none — and
- * `tax_code` holds the versioned rate, so a Finance Law change is a new row
- * rather than a rewrite of history.
- *
- * Returns null when the entity is not VAT-registered, is on FRANCHISE, or no
- * code is effective. Null means "offer no VAT", which is a correct answer and
- * not a failure.
- */
-async function defaultSalesTaxCode(client, { entityId, onDate }) {
-  if (!entityId) return null;
-  const { rows } = await client.query(
-    `SELECT tc.tax_code_id, tc.code, tc.rate_percent, etr.regime
-       FROM entity_tax_registration etr
-       JOIN tax_code tc
-         ON tc.jurisdiction_id = etr.jurisdiction_id
-        AND tc.kind = 'VAT'
-        AND (tc.applies_to IS NULL OR tc.applies_to = 'sales')
-        AND tc.effective_from <= $2::date
-        AND (tc.effective_to IS NULL OR tc.effective_to >= $2::date)
-      WHERE etr.entity_id = $1
-        AND etr.tax_kind = 'VAT'
-        AND etr.is_active = true
-        AND COALESCE(etr.regime, '') <> 'FRANCHISE'
-        AND (etr.deregistered_on IS NULL OR etr.deregistered_on >= $2::date)
-      ORDER BY etr.is_primary DESC, tc.effective_from DESC
-      LIMIT 1`,
-    [entityId, onDate],
-  );
-  return rows[0] || null;
-}
-
 module.exports = {
   insert, get, update, deleteLinesExcept, insertLine, updateLine, listLines, list, kpis,
   claimsOnLines, budgetForCosting, lineIdentities, COMMITTING_STATUSES, PENDING_STATUSES,
@@ -781,5 +743,5 @@ module.exports = {
   liveForDossier, gateForDossier, pendingApproval, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
-  dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems, defaultSalesTaxCode,
+  dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,
 };

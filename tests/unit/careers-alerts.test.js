@@ -124,7 +124,7 @@ describe("careers alert digest", () => {
     const mail = sentMail();
     // No display name: the un-named subject, never "New role at : ...".
     expect(mail.subject).toBe("A new job opening: Operations Manager");
-    expect(mail.html).toContain("Here is what has been posted since we last wrote:");
+    expect(mail.html).toContain("Here is what has been posted since we last wrote.");
     // The subscriber-typed name is escaped where it becomes HTML.
     expect(mail.html).toContain("Hello &lt;b&gt;Eve&lt;/b&gt;,");
     expect(mail.html).not.toContain("<b>Eve</b>");

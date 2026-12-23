@@ -22,24 +22,21 @@
 
 const emailService = require("../../../services/email.service");
 const { OTP } = require("../../../services/signatures/otp");
+const { mailBrand, PRODUCT } = require("../../../services/mail-brand");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { dateFmt } = require("../../../services/documents/templates/kit");
+const { formalGreeting } = require("../../../shared/text/greeting");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
-const esc = (s) => String(s === null || s === undefined ? "" : s)
-  .replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
 /**
- * A plain, legible frame. No images, no tracking pixel, no vendor mark.
- *
- * The stacks are the ones the rest of the product's mail uses (portal_auth,
- * notification.service), and they are from the SHIPPED font library rather than
- * a system stack — `scripts/check-fonts.mjs` is the gate. A font name that
- * resolves to nothing does not error; it substitutes, silently, and the OTP
- * code is the one string in this file where substitution changes whether six
- * digits are legible.
+ * The mail as it leaves: the frame every system mail wears (mail-layout), in
+ * the company's own look, and the same words as plain text. `brand` is
+ * `senderOf`'s; without it the frame carries the company's name alone.
  */
-const shell = (bodyHtml) => `<!doctype html><html><body style="margin:0;background:#f4f7fb;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:560px;margin:0 auto;padding:28px 24px">${bodyHtml}</div>
-</body></html>`;
+function dressed(mail, { brand, company }) {
+  const look = brand ? { ...brand, name: company || brand.name } : company || "";
+  return { subject: mail.subject, html: systemMailHtml({ ...mail, brand: look }), text: systemMailText(mail) };
+}
 
 /**
  * The document as a person says it: the template's own bilingual title, never
@@ -58,8 +55,22 @@ function labelOf(request, lang) {
   return String(request.doc_type || "").toLowerCase().replace(/_/g, " ").replace(/^./, (m) => m.toUpperCase());
 }
 
-const button = (href, label) =>
-  `<p style="margin:24px 0"><a href="${esc(href)}" style="display:inline-block;padding:12px 22px;background:#101e34;color:#fff;text-decoration:none;border-radius:8px;font-weight:600">${esc(label)}</a></p>`;
+/**
+ * How the signer is greeted. A client or a supplier signing one of our papers
+ * reads the formal greeting (EML-01); a colleague, a witness, and whoever signs
+ * an HR paper (a new hire, an employee) are people we know, and keep their name.
+ */
+function greetingFor(party, request, lang) {
+  let module = "";
+  try {
+    module = (require("../../../services/documents/templates/registry").get(request.doc_type) || {}).module || "";
+  } catch {
+    /* @silent:parse an unregistered doc type names no module: it is not an HR paper. */
+  }
+  return party.party_kind === "COUNTERPARTY" && !module.startsWith("hr/")
+    ? formalGreeting(lang)
+    : `${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`;
+}
 
 /**
  * "Please sign this document."
@@ -68,64 +79,104 @@ const button = (href, label) =>
  * treating it as an ordinary URL — a signer who forwards it has forwarded the
  * ability to sign as them.
  */
-function signingLinkEmail({ party, request, url, tenantName, language }) {
+function signingLinkEmail({ party, request, url, tenantName, language, brand = null, docNumber = null }) {
   const lang = language === "en" ? "en" : "fr";
-  const subject = t({
-    fr: `Signature demandée : ${labelOf(request, lang)}`,
-    en: `Signature requested: ${labelOf(request, lang)}`,
-  }, lang);
-
-  const lines = t({
-    fr: [
-      `Bonjour ${party.full_name},`,
-      `${tenantName} vous demande de signer un document (${labelOf(request, lang)}).`,
-      request.message ? `Message de l'expéditeur : « ${request.message} »` : "",
-      "Ce lien vous est personnel : toute personne qui l'ouvre peut signer en votre nom. Ne le transférez pas.",
-      request.expires_at ? `Il expire le ${new Date(request.expires_at).toLocaleDateString("fr-FR")}.` : "",
-    ],
-    en: [
-      `Hello ${party.full_name},`,
-      `${tenantName} has asked you to sign a document (${labelOf(request, lang)}).`,
-      request.message ? `Message from the sender: “${request.message}”` : "",
-      "This link is personal to you: anyone who opens it can sign in your name. Please do not forward it.",
-      request.expires_at ? `It expires on ${new Date(request.expires_at).toLocaleDateString("en-GB")}.` : "",
-    ],
-  }, lang).filter(Boolean);
-
-  const html = shell(
-    lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(l)}</p>`).join("")
-    + button(url, t({ fr: "Ouvrir le document", en: "Open the document" }, lang)),
-  );
-  return { subject, html, text: `${lines.join("\n\n")}\n\n${url}` };
+  const doc = labelOf(request, lang);
+  const who = tenantName || "";
+  const message = String(request.message || "").trim();
+  return dressed({
+    lang,
+    subject: t({ fr: `Signature demandée : ${doc}`, en: `Signature requested: ${doc}` }, lang),
+    heading: t({ fr: "Un document à signer", en: "A document to sign" }, lang),
+    preheader: [doc, who].filter(Boolean).join(", "),
+    lead: [
+      greetingFor(party, request, lang),
+      t({ fr: "Nous vous invitons à signer le document ci-dessous.", en: "We invite you to sign the document below." }, lang),
+      message ? t({ fr: `Notre message : « ${message} »`, en: `Our message: “${message}”` }, lang) : "",
+    ].filter(Boolean),
+    facts: aboutFacts({ doc, docNumber, who, expires: request.expires_at }, lang),
+    action: { href: url, label: t({ fr: "Ouvrir le document", en: "Open the Document" }, lang) },
+    linkIntro: linkIntro(lang),
+    notes: [personal(lang)],
+  }, { brand, company: who });
 }
 
+/** What the mail is about, at a glance; what is not known is left out. */
+const aboutFacts = ({ doc, docNumber = null, who = "", expires = null }, lang) => [
+  [t({ fr: "Document", en: "Document" }, lang), [doc, docNumber].filter(Boolean).join(" ")],
+  [t({ fr: "Demandé par", en: "Requested by" }, lang), who],
+  [t({ fr: "À signer avant le", en: "Sign before" }, lang), expires ? dateFmt(expires) : ""],
+].filter(([, value]) => value).map(([label, value]) => ({ label, value }));
+
+const linkIntro = (lang) => t({
+  fr: "Si le bouton ne s'ouvre pas, copiez ce lien dans votre navigateur\u00a0:",
+  en: "If the button does not open, copy this link into your browser:",
+}, lang);
+
+/** The link IS the credential (§3.7): whoever opens it signs as this person. */
+const personal = (lang) => t({
+  fr: "Ce lien vous est personnel : toute personne qui l'ouvre peut signer en votre nom. Ne le transférez pas.",
+  en: "This link is personal to you: anyone who opens it can sign in your name. Please do not forward it.",
+}, lang);
+
 /**
- * The document's own number and the company that issued it, for the code
- * email (E2E-25: it read 'This code signs "Quotation" for .', naming neither).
+ * The document's own number, the company that issued it and the language it is
+ * written in (E2E-25: the code email read 'This code signs "Quotation" for .',
+ * naming neither; the link email of an employment contract named no company and
+ * opened a French page on an English contract).
  *
  * The company is the ENTITY ON THE DOCUMENT, the one whose letterhead the
  * signer is looking at, never the workspace's name and never another entity of
  * the group. Only the record kinds a counterparty signs by link are known
  * here; anything else answers nothing and the caller keeps what it had.
  */
-const ABOUT = {
-  quotation: `SELECT q.doc_number AS number, q.entity_id, COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
-                FROM quotation q LEFT JOIN corporate_entity ce ON ce.entity_id = q.entity_id
-               WHERE q.quotation_id = $1`,
-};
+const about = (table, key, { number = "x.doc_number", language = "NULL" } = {}) =>
+  `SELECT ${number} AS number, x.entity_id, ${language} AS language,
+          COALESCE(NULLIF(ce.trading_name, ''), ce.legal_name) AS company
+     FROM ${table} x LEFT JOIN corporate_entity ce ON ce.entity_id = x.entity_id
+    WHERE x.${key} = $1`;
+const ABOUT = new Map(Object.entries({
+  quotation: about("quotation", "quotation_id", { language: "x.language" }),
+  employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)" }),
+  delivery_note: about("delivery_note", "delivery_note_id"),
+  transit_order: about("transit_order", "transit_order_id", { number: "NULL" }),
+  invoice: about("invoice", "invoice_id"),
+  purchase_order: about("purchase_order", "purchase_order_id"),
+}));
+const NOTHING = Object.freeze({ number: null, company: null, entityId: null, language: null });
 async function aboutDocument(client, entityRef) {
   const [kind, id] = String(entityRef || "").split(":");
-  const sql = Object.prototype.hasOwnProperty.call(ABOUT, kind) ? ABOUT[kind] : null;
-  if (!sql || !id) return { number: null, company: null, entityId: null };
+  const sql = ABOUT.get(kind);
+  if (!sql || !id) return { ...NOTHING };
   try {
     const { rows } = await client.query(sql, [id]);
     const r = rows[0] || {};
-    return { number: r.number || null, company: r.company || null, entityId: r.entity_id || null };
+    const language = String(r.language || "").toLowerCase().slice(0, 2);
+    return {
+      number: r.number || null, company: r.company || null, entityId: r.entity_id || null,
+      language: language === "en" || language === "fr" ? language : null,
+    };
   } catch {
     /* @silent:fallback the email still names the document by its type; a
        lookup that fails must not stop the code being sent. */
-    return { number: null, company: null, entityId: null };
+    return { ...NOTHING };
   }
+}
+
+/**
+ * Who is asking, for every signing email: the company on the document, else the
+ * workspace's own name (Settings, Appearance). The request's tenant meta often
+ * carries no display name at all, which is how a signer once read
+ * " has asked you to sign a document". Its colours paint the button.
+ */
+async function senderOf(client, entityRef, tenantName = "") {
+  const doc = await aboutDocument(client, entityRef);
+  const brand = await mailBrand(client);
+  return {
+    ...doc,
+    company: doc.company || tenantName || (brand.name === PRODUCT.name ? "" : brand.name),
+    brand,
+  };
 }
 
 /**
@@ -135,37 +186,55 @@ async function aboutDocument(client, entityRef) {
  * AND its number, and the company it signs for (E2E-25). A reader who was not
  * expecting it is told what to do (reply) rather than left to guess.
  */
-function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null }) {
+function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false }) {
   const lang = language === "en" ? "en" : "fr";
   const type = labelOf(request, lang);
   const doc = docNumber ? `${type} ${docNumber}` : type;
   const who = company || tenantName || "";
-  const subject = t({
-    fr: `Votre code de signature : ${doc}`,
-    en: `Your signing code: ${doc}`,
-  }, lang);
-
-  const lead = who
-    ? t({
-      fr: `Ce code signe « ${doc} » pour ${who}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
-      en: `This code signs “${doc}” for ${who}. It expires in ${OTP.TTL_MINUTES} minutes.`,
-    }, lang)
-    : t({
-      fr: `Ce code signe « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`,
-      en: `This code signs “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.`,
-    }, lang);
-  const warn = t({
-    fr: "Si vous n'attendiez pas ce message, ne saisissez pas ce code et répondez à cet e-mail.",
-    en: "If you were not expecting this, do not enter the code and reply to this message.",
-  }, lang);
-
-  const html = shell(
-    `<p style="margin:0 0 8px;font-size:14px;line-height:1.55">${esc(`${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`)}</p>`
-    + `<p style="margin:0 0 20px;font-size:14px;line-height:1.55">${esc(lead)}</p>`
-    + `<p style="margin:0 0 20px;font-family:'JetBrains Mono',monospace;font-size:34px;letter-spacing:.28em;font-weight:700">${esc(code)}</p>`
-    + `<p style="margin:0;font-size:12.5px;line-height:1.5;color:#6b7a90">${esc(warn)}</p>`,
-  );
-  return { subject, html, text: `${lead}\n\n${code}\n\n${warn}` };
+  // My Signature asks for the same code before a signature is changed: it signs
+  // no document, so it says what it does instead.
+  if (markChange) {
+    return dressed({
+      lang, code,
+      subject: t({ fr: "Votre code pour modifier votre signature", en: "Your code to change your signature" }, lang),
+      heading: t({ fr: "Votre code pour modifier votre signature", en: "Your code to change your signature" }, lang),
+      preheader: t({ fr: `Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `It expires in ${OTP.TTL_MINUTES} minutes.` }, lang),
+      lead: [
+        greetingFor(party, request, lang),
+        t({
+          fr: `Ce code confirme que c'est bien vous qui modifiez votre signature ou votre tampon. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+          en: `This code confirms that it is you changing your signature or name stamp. It expires in ${OTP.TTL_MINUTES} minutes.`,
+        }, lang),
+      ],
+      notes: [t({
+        fr: "Si vous n'avez rien demandé, ne saisissez pas ce code, changez votre mot de passe et prévenez votre administrateur.",
+        en: "If you did not ask for this, do not enter the code. Change your password and tell your administrator.",
+      }, lang)],
+    }, { brand, company: who });
+  }
+  return dressed({
+    lang,
+    subject: t({ fr: `Votre code de signature : ${doc}`, en: `Your signing code: ${doc}` }, lang),
+    heading: t({ fr: "Votre code de signature", en: "Your signing code" }, lang),
+    preheader: doc,
+    lead: [
+      greetingFor(party, request, lang),
+      who
+        ? t({
+          fr: `Ce code signe « ${doc} » pour ${who}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+          en: `This code signs “${doc}” for ${who}. It expires in ${OTP.TTL_MINUTES} minutes.`,
+        }, lang)
+        : t({
+          fr: `Ce code signe « ${doc} ». Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+          en: `This code signs “${doc}”. It expires in ${OTP.TTL_MINUTES} minutes.`,
+        }, lang),
+    ],
+    code,
+    notes: [t({
+      fr: "Si vous n'attendiez pas ce message, ne saisissez pas ce code et répondez à cet e-mail.",
+      en: "If you were not expecting this, do not enter the code and reply to this message.",
+    }, lang)],
+  }, { brand, company: who });
 }
 
 /** Send, through the tenant's documents identity, into the send log. */
@@ -193,36 +262,31 @@ function send(client, { to, subject, html, text, entityRef, documentVaultId = nu
  * the first message and finds it dead deserves to have been told, and a reader
  * who was not expecting any of this needs the sender named.
  */
-function reminderEmail({ party, request, url, tenantName, language, nudge }) {
+function reminderEmail({ party, request, url, tenantName, language, nudge, brand = null, docNumber = null }) {
   const lang = language === "en" ? "en" : "fr";
   const doc = labelOf(request, lang);
-  const subject = t({
-    fr: `Rappel : signature en attente (${doc})`,
-    en: `Reminder: a signature is still outstanding (${doc})`,
-  }, lang);
-
-  const lines = t({
-    fr: [
-      `Bonjour ${party.full_name},`,
-      `${tenantName} attend toujours votre signature sur « ${doc} ».`,
-      "Ce message contient un NOUVEAU lien : celui que vous avez reçu précédemment ne fonctionne plus.",
-      nudge >= 2 ? "C'est notre dernier rappel." : "",
-      request.expires_at ? `La demande expire le ${new Date(request.expires_at).toLocaleDateString("fr-FR")}.` : "",
+  const who = tenantName || "";
+  return dressed({
+    lang,
+    subject: t({ fr: `Rappel : signature en attente (${doc})`, en: `Reminder: a signature is still outstanding (${doc})` }, lang),
+    heading: t({ fr: "Votre signature est attendue", en: "Your signature is still awaited" }, lang),
+    preheader: [doc, who].filter(Boolean).join(", "),
+    lead: [
+      greetingFor(party, request, lang),
+      t({ fr: `Nous attendons toujours votre signature sur « ${doc} ».`, en: `We are still waiting for your signature on “${doc}”.` }, lang),
+      nudge >= 2 ? t({ fr: "C'est notre dernier rappel.", en: "This is our last reminder." }, lang) : "",
+    ].filter(Boolean),
+    facts: aboutFacts({ doc, docNumber, who, expires: request.expires_at }, lang),
+    action: { href: url, label: t({ fr: "Ouvrir le document", en: "Open the Document" }, lang) },
+    linkIntro: linkIntro(lang),
+    notes: [
+      t({
+        fr: "Ce message contient un nouveau lien : celui que vous avez reçu précédemment ne fonctionne plus.",
+        en: "This message contains a new link: the one you were sent earlier no longer works.",
+      }, lang),
+      personal(lang),
     ],
-    en: [
-      `Hello ${party.full_name},`,
-      `${tenantName} is still waiting for your signature on “${doc}”.`,
-      "This message contains a NEW link: the one you were sent earlier no longer works.",
-      nudge >= 2 ? "This is our last reminder." : "",
-      request.expires_at ? `The request expires on ${new Date(request.expires_at).toLocaleDateString("en-GB")}.` : "",
-    ],
-  }, lang).filter(Boolean);
-
-  const html = shell(
-    lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(l)}</p>`).join("")
-    + button(url, t({ fr: "Ouvrir le document", en: "Open the document" }, lang)),
-  );
-  return { subject, html, text: `${lines.join("\n\n")}\n\n${url}` };
+  }, { brand, company: who });
 }
 
-module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument };
+module.exports = { signingLinkEmail, otpEmail, reminderEmail, send, aboutDocument, senderOf };

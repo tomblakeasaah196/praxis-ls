@@ -22,7 +22,7 @@ const { originForSlug } = require("../../../services/signatures/verify-link");
 const live = (req, fn) => req.tenantDbIn("live", fn);
 
 const token = (req) => req.validatedParams.token;
-const lang = (req) => (req.body && req.body.lang) || req.validatedQuery.lang || "fr";
+const lang = (req) => (req.body && req.body.lang) || req.validatedQuery.lang || null;
 
 /**
  * §3.13 — captured from the connection, never from a header a caller controls.
@@ -53,14 +53,15 @@ const origin = (req) =>
  */
 const chainMailer = (req, client) => async ({ party, request, token, language }) => {
   const url = `${origin(req)}/sign/${encodeURIComponent(token)}`;
+  const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
   const { subject, html, text } = mail.signingLinkEmail({
-    party, request, url,
-    tenantName: (req.tenant && req.tenant.name) || "",
-    language,
+    // The next signer's own language, else the document's. `language` falls back
+    // to what the person who just signed was reading.
+    party, request, url, tenantName: from.company, language: party.language || from.language || language, brand: from.brand, docNumber: from.number,
   });
   await mail.send(client, {
     to: party.email, subject, html, text,
-    entityRef: request.entity_ref, sendPoint: "signature.request",
+    entityRef: request.entity_ref, sendPoint: "signature.request", entityId: from.entityId,
   });
 };
 
@@ -120,16 +121,18 @@ module.exports = {
    * The VAULTED bytes, never a re-render: a re-render produces different bytes
    * (Puppeteer stamps /CreationDate) and therefore a different artifact hash,
    * so the signer would be looking at a file that will never match the one the
-   * portal verifies (§1.3(e)).
+   * portal verifies (§1.3(e)). A request sent before its document was filed has
+   * it made here, once (`documentFor`).
    */
   document: asyncHandler(async (req, res) => {
     const out = await live(req, async (c) => {
       const { request } = await service.resolveToken(c, token(req));
-      if (!request.document_vault_id) {
-        throw new AppError("NOT_READY", "This document has not been rendered yet.", 409);
+      const vaultId = await service.documentFor(c, { request, origin: origin(req) });
+      if (!vaultId) {
+        throw new AppError("NOT_READY", "The document could not be opened. Reply to the email this came with and the team will send it to you.", 409);
       }
       const vault = require("../document_vault/document_vault.service");
-      const { buffer } = await vault.fetchBytes(c, request.document_vault_id);
+      const { buffer } = await vault.fetchBytes(c, vaultId);
       return { buffer, docType: request.doc_type };
     });
     res

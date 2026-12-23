@@ -759,8 +759,25 @@ Cameroon payroll turns one gross figure into ~8 separate levies split across emp
 | CFC (Crédit Foncier / housing) | **1%**                    | taxable salary, no cap                    | 447      |
 | **IRPP** (income tax, PAYE)    | **progressive** (see 9.2) | net taxable salary                        | 447      |
 | CAC (surtax on IRPP)           | **10% of IRPP**           | —                                         | 447      |
-| Council tax (TDL)              | fixed brackets            | only salaries **> 500,000/mo**            | 447      |
-| CRTV / RAV (audiovisual)       | fixed brackets            | higher salaries (~>1,000,000/mo)          | 447      |
+| Council tax (TDL)              | fixed amount by band      | base salary from **62,000/mo** (see below) | 4471     |
+| CRTV / RAV (audiovisual)       | fixed amount by band      | gross above **50,000/mo** (see below)     | 4471     |
+
+TDL is an annual amount, withheld at one twelfth a month, read against the base salary; RAV is a monthly amount, read against gross (seed `909994`, CGI art. C 86 to C 88 and Ordonnance 89/004 art. 3):
+
+| TDL: base salary up to | A year | RAV: gross up to | A month |
+| ---------------------- | ------ | ---------------- | ------- |
+| below 62,000           | 0      | 50,000           | 0       |
+| 75,000                 | 3,000  | 100,000          | 750     |
+| 100,000                | 6,000  | 200,000          | 1,950   |
+| 125,000                | 9,000  | 300,000          | 3,250   |
+| 150,000                | 12,000 | 400,000          | 4,550   |
+| 200,000                | 15,000 | 500,000          | 5,850   |
+| 250,000                | 18,000 | 600,000          | 7,150   |
+| 300,000                | 24,000 | 700,000          | 8,450   |
+| 500,000                | 27,000 | 800,000          | 9,750   |
+| above 500,000          | 30,000 | 900,000          | 11,050  |
+|                        |        | 1,000,000        | 12,350  |
+|                        |        | above 1,000,000  | 13,000  |
 
 **Employer side (on top of gross):**
 
@@ -989,8 +1006,8 @@ Full detail and computation in **§9**. Consolidated rate card:
 | FNE (employment)       | —                      | 1%       | taxable salary | DGI/FNE  | 447/438 |
 | IRPP (PAYE)            | progressive            | —        | net taxable    | DGI      | 447     |
 | CAC on IRPP            | 10% of IRPP            | —        | —              | DGI      | 447     |
-| Council tax (TDL)      | fixed brackets (>500k) | —        | —              | Commune  | 447     |
-| CRTV/RAV               | fixed brackets         | —        | —              | CRTV     | 447     |
+| Council tax (TDL)      | fixed by band, 62k up  | —        | base salary    | Commune  | 4471    |
+| CRTV/RAV               | fixed by band, >50k    | —        | gross          | CRTV     | 4471    |
 
 - Employer total ≈ **15.45%** (office) to **~16–19%** (operational). Remittance (DIPE) + payment **by the 15th** monthly.
 

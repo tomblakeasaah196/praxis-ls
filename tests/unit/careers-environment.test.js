@@ -17,6 +17,10 @@
  * where the role lives rather than somewhere its recruiter will never look.
  */
 
+// The automatic receipt is another suite's business (HIR-43): here it is only
+// handed over, never sent.
+jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async () => null) }));
+
 const service = require("../../src/modules/hr/careers/careers.service");
 const vacancyRepo = require("../../src/modules/hr/vacancy/vacancy.repo");
 
@@ -201,7 +205,7 @@ describe("vacancy.scoring — reading the CV", () => {
 
   beforeEach(() => {
     jest.spyOn(vault, "fetchBytes").mockResolvedValue({
-      doc: { doc_id: "d1", mime_type: "application/pdf" },
+      doc: { doc_id: "d1", storage_path: "tenant_t/vault/doc_1.pdf" },
       buffer: Buffer.from("%PDF-1.4"),
     });
   });

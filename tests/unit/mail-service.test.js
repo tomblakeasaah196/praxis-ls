@@ -82,8 +82,10 @@ jest.mock("../../src/shared/config/settings", () => ({
   getSetting: jest.fn(async () => ({})),
 }));
 const mockSuggest = jest.fn(async () => []);
+const mockLinkWritten = jest.fn(async () => null);
 jest.mock("../../src/modules/mail/binding/binding.service", () => ({
   suggestOnIngest: (...a) => mockSuggest(...a),
+  linkWritten: (...a) => mockLinkWritten(...a),
 }));
 jest.mock("../../src/modules/mail/mail/mail.repo", () => ({
   getConnection: jest.fn(),
@@ -998,6 +1000,26 @@ describe("a reply is recorded in the conversation it was written in", () => {
       externalMessageId: "g-1", messageIdHeader: "<CAgmail-1@mail.gmail.test>", to: ["a@client.test"], subject: "Hello",
     });
     expect(threads.insertMessage).toHaveBeenCalledWith(DB, expect.objectContaining({ message_id_header: "<CAgmail-1@mail.gmail.test>" }));
+  });
+
+  test("a message written from a lead links its conversation to the lead (LED-01)", async () => {
+    threads.upsertThread.mockResolvedValueOnce({ email_thread_id: "thr-lead", message_count: 0 });
+    threads.insertMessage.mockResolvedValueOnce(null);
+    await service.recordOutbound(DB, CONN, {
+      externalMessageId: "out-3", to: ["a@b.cm"], subject: "Hi", originUserId: "user-1", entityRef: "lead:l-1",
+    });
+    expect(mockLinkWritten).toHaveBeenCalledWith(DB, {
+      threadId: "thr-lead", entityRef: "lead:l-1", actor: { user_id: "user-1" },
+    });
+  });
+
+  test("a link that fails never fails a message that has already left", async () => {
+    mockLinkWritten.mockRejectedValueOnce(new Error("no link"));
+    threads.insertMessage.mockResolvedValueOnce(null);
+    await expect(service.recordOutbound(DB, CONN, {
+      externalMessageId: "out-4", to: ["a@b.cm"], subject: "Hi", entityRef: "lead:l-1",
+    })).resolves.not.toThrow();
+    expect(threads.insertMessage).toHaveBeenCalled();
   });
 
   test("without one, a provider conversation is the key", async () => {

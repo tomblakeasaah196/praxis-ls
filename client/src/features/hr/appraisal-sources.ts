@@ -8,6 +8,8 @@
 import type { KpiKind, KpiLineInput, KpiSource, KpiUnit } from "@/lib/hr-api";
 import { tr, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
+import { ApiError } from "@/lib/api-client";
+import { errMsg } from "@/lib/use-resource";
 
 /** A review's state in words, for every screen that shows one (never the
  *  stored code "DISPUTED"). */
@@ -20,6 +22,20 @@ export const REVIEW_STATUS_LABEL: Record<string, string> = {
 };
 export const reviewStatusLabel = (s: string) =>
   tr(REVIEW_STATUS_LABEL[s] || s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " "));
+
+/** Why a round cannot move on, in the reader's language: the server names the
+ *  people whose weights do not add up, and counts the drafts still to submit. */
+export function roundErrMsg(e: unknown): string {
+  if (e instanceof ApiError) {
+    const people = (e.fields as { people?: { name: string }[] } | null | undefined)?.people;
+    if (e.code === "WEIGHTS_NOT_100" && Array.isArray(people) && people.length) {
+      return tv("The weights must add up to 100% before scoring starts. Correct them for {{names}}.", { names: people.map((p) => p.name).join(", ") });
+    }
+    const drafts = e.code === "REVIEWS_INCOMPLETE" && /^(\d+) reviews/.exec(e.message);
+    if (drafts) return tv("{{n}} reviews are still drafts. Submit them, then release the round.", { n: drafts[1] });
+  }
+  return tr(errMsg(e));
+}
 
 /** What a numeric KPI line is scored from. `null` is "the reviewer rates it". */
 export const SOURCE_LABEL: Record<string, string> = {

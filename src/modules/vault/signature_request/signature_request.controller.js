@@ -29,12 +29,14 @@ const origin = (req) =>
  */
 const dispatcher = (req, client) => async ({ party, request, token, language }) => {
   const url = `${origin(req)}/sign/${encodeURIComponent(token)}`;
-  const tenantName = (req.tenant && req.tenant.name) || "";
-  const { subject, html, text } = mail.signingLinkEmail({ party, request, url, tenantName, language });
+  const from = await mail.senderOf(client, request.entity_ref, (req.tenant && req.tenant.name) || "");
+  const { subject, html, text } = mail.signingLinkEmail({
+    party, request, url, tenantName: from.company, language, brand: from.brand, docNumber: from.number,
+  });
   await mail.send(client, {
     to: party.email, subject, html, text,
     entityRef: request.entity_ref, sendPoint: "signature.request",
-    env: req.env || "live",
+    env: req.env || "live", entityId: from.entityId,
   });
 };
 

@@ -188,7 +188,7 @@ export function SignSheet({
           ) : null}
           <button type="button" className="pt-btn pt-btn-primary flex-1" disabled={!ready || busy || starting} onClick={() => (step === 0 ? setStep(1) : void sign())}>
             <Busy busy={busy}>{step === 1 ? <CheckIcon size={20} /> : null}</Busy>
-            {step === 0 ? t("portal.common.next") : t("portal.answer.sign.submit")}
+            <span>{step === 0 ? t("portal.common.next") : t("portal.answer.sign.submit")}</span>
           </button>
         </div>
       }
@@ -240,7 +240,7 @@ export function SignSheet({
             </div>
           ) : (
             <div className="pt-sign-stamp" aria-hidden="true">
-              <span className="block text-[1.05rem] font-bold text-foreground">{name.trim() || "—"}</span>
+              <span className="block text-[1.05rem] font-bold text-foreground">{name.trim() || "\u00a0"}</span>
               {role.trim() ? <span className="block text-sm text-muted-foreground">{role.trim()}</span> : null}
               <span className="pt-num mt-1 block text-xs text-muted-foreground">{dateFmt(new Date())}</span>
             </div>

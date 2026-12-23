@@ -172,21 +172,28 @@ Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 2. Press **Log Activity**: what happened (a call, a visit, a note) and the next step with its date.
 3. Save. The next step goes to your **Today** in My Workspace.
 
+### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
+
+A client who accepts a quotation online wins the request. So does **Mark Won** on the request, for those
+who may approve. Either way, at once:
+
+- The company becomes a client. If its record still lacks fields your company requires, such as the
+  NIU, RCCM or phone, it is saved as a **Draft**, and Finance gets a notification naming what is missing
+  before the first invoice. The request's owner reads who was asked.
+- Its operations file opens with what the request says: route, cargo, weight, packages, containers. An
+  address the client typed is kept as they wrote it. Operations are told what is left to fill in, and
+  which address to pin on the map.
+- The costing goes onto that file, so nobody prices it twice. So does anything the client said when
+  accepting: when the cargo is ready, who to call at pickup and at delivery.
+
+If a won request has no operations file yet, the request says so. Press **Open File** on it.
+
 ### Make a Client {#sales-lead-client needs="MOD-20 edit, MOD-03 create"}
 
 When a prospect's request is won, the main button says **Make Client**.
 
 1. Press **Make Client**.
 2. Fill in the client fields Master Data needs, then save. The company becomes a **Client**.
-
-When a request is won, the costing Operations priced for it goes onto the new operations file, so
-nobody prices it twice.
-
-When a client accepts a quotation online, the company becomes a client and its operations file opens at
-once, even if its record still lacks fields your company requires, such as the NIU, RCCM or phone. The
-client is then saved as a **Draft**, and Finance gets a notification naming what is still required before
-the first invoice. Anything the client said when accepting (when the cargo is ready, who to call at pickup
-and at delivery) is already on the operations file.
 
 ### Archive or Reopen {#sales-lead-archive needs="MOD-20 approve"}
 
@@ -208,9 +215,9 @@ type, it is approved, and then it goes to the client with a link they answer on.
 
 | Tab | What it shows |
 |---|---|
-| **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
+| **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, its **VAT** as a rate and an amount, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. |
-| **Preview** | The document the client receives, in the quotation's language. |
+| **Preview** | The pages the client receives, as they print, in the quotation's language. |
 
 ### Price the Worksheet {#sales-quotations-price needs="MOD-27 edit"}
 
@@ -227,6 +234,10 @@ type, it is approved, and then it goes to the client with a link they answer on.
 
    **Set All Families** sets one choice for every family. The arrows beside a family move it up or down.
 4. Press **Save Worksheet**.
+
+Each line starts with its own VAT, as the Financial Dictionary sets it for that charge. On the quotation the
+VAT is an amount on every line, and the rate stands once, beside the total. A disbursement shows 0: it is
+billed at cost, and a sentence under the total says so.
 
 Under the worksheet, **Notes** and **Terms** print on the quotation as you type them. Start a line with a
 dash for a bullet, or with 1. for a numbered list; indent it by two spaces to nest it. **Terms** starts
@@ -247,8 +258,9 @@ A change made after approval takes the approval away: send it for approval again
 ### Send the Quotation {#sales-quotations-send needs="MOD-27 edit"}
 
 1. Press **Send**. The subject names the quotation and the company; the quotation gets its number now.
-2. Check the recipients and the message, then send. The client gets the PDF and a link to accept or
-   decline it.
+2. Check the recipients and the message, then send. The client gets an email with your message, what the
+   quotation is for, its total and how long it holds, the PDF, and a button to read and answer it. It
+   leaves with your mail signature.
 
 In TEST, nothing is emailed and no client link is made.
 

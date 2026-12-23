@@ -39,7 +39,7 @@ import { fmtRelative } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
-import type { BulkOp, MailFolder, Thread } from "@/lib/mail-api";
+import { isUnknownSender, type BulkOp, type MailFolder, type Thread } from "@/lib/mail-api";
 
 /** How long a press has to be held before it selects rather than opens. */
 export const LONG_PRESS_MS = 450;
@@ -104,15 +104,18 @@ function counterparties(t: Thread): string[] {
  * row does. The row used to list the people in the conversation and a time,
  * so "2 days ago" never said whether the client was waiting on us or we on
  * them. "You" when the reader sent the newest message; a colleague by their
- * name; the other side by the name their mail carried, else their address.
+ * name; the other side by the name their mail carried, else the name our
+ * records have for the address (the server resolves both), else the WHOLE
+ * address. Never its left half: "log1" names nobody and reads as a fault
+ * (owner, 21 Dec 2026), where "log1@cvci-export.com" at least says who.
  */
 function lastWriter(t: Thread): string {
   if (t.last_sender_is_me) return tr("You");
   const name = String(t.last_sender_name || "").trim();
   if (name) return name;
   if (t.last_direction === undefined && t.last_from_name) return t.last_from_name;
-  const address = String(t.last_from || "");
-  if (address) return address.split("@")[0];
+  const address = String(t.last_from || "").trim();
+  if (address) return isUnknownSender(address) ? tr("Unknown sender") : address;
   return counterparties(t)[0] || "";
 }
 
@@ -558,8 +561,11 @@ export function ThreadList({
         )}
         {selected.size > 0 ? (
           <>
+            {/* One string, here and in the count below: the two share this
+                span, and a page the browser has translated crashes when React
+                takes away one of several texts in it (FRONTEND_GUIDE §3.5). */}
             <span className="num text-xs text-muted-foreground">
-              {selected.size} {tr("selected")}
+              {`${selected.size} ${tr("selected")}`}
             </span>
             {can("edit") && BULK
               // "Move to Trash" while reading Trash is a no-op dressed as an
@@ -591,9 +597,7 @@ export function ThreadList({
         ) : (
           <>
             <span className="num text-xs text-muted-foreground">
-              {threads.length}
-              {hasMore ? "+" : ""}{" "}
-              {threads.length === 1 ? tr("conversation") : tr("conversations")}
+              {`${threads.length}${hasMore ? "+" : ""} ${threads.length === 1 ? tr("conversation") : tr("conversations")}`}
             </span>
             {/* The "Empty Trash" the product did not have — `thread.service`'s
                 own words for the endpoint it shipped without a screen. */}
@@ -623,10 +627,12 @@ export function ThreadList({
           role="status"
           className="border-b border-border bg-warning/10 px-3 py-2 text-xs text-foreground"
         >
-          {bulkFailures.length === 1
-            ? tr("1 conversation could not be updated:")
-            : tv("{{n}} conversations could not be updated:", { n: bulkFailures.length })}{" "}
-          {[...new Set(bulkFailures.map((f) => f.error))].join(" ")}
+          {[
+            bulkFailures.length === 1
+              ? tr("1 conversation could not be updated:")
+              : tv("{{n}} conversations could not be updated:", { n: bulkFailures.length }),
+            ...new Set(bulkFailures.map((f) => f.error)),
+          ].join(" ")}
         </div>
       )}
 

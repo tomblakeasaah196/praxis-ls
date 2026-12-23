@@ -32,6 +32,11 @@ export type GuideContext = {
   focus?: { id: string; step: number | null } | null;
   /** Called after a link is followed (the phone's sheet closes). */
   onFollow?: () => void;
+  /**
+   * The level of the heading the blocks sit under: 2, a section's, unless the
+   * page itself is the section and its title is the h1 (a part read on its own).
+   */
+  under?: 1 | 2;
 };
 
 const Ctx = React.createContext<GuideContext>({ chapter: "", from: "page" });
@@ -74,8 +79,10 @@ function Block({ block: b }: { block: HelpBlock }) {
           <Inlines nodes={b.inlines} />
         </p>
       );
-    case "heading":
-      return <h4 className="pt-2 text-sm font-semibold">{b.title}</h4>;
+    case "heading": {
+      const Heading = ctx.under === 1 ? "h3" : "h4";
+      return <Heading className="pt-2 text-sm font-semibold">{b.title}</Heading>;
+    }
     case "note":
       return (
         <div
@@ -141,17 +148,19 @@ function Block({ block: b }: { block: HelpBlock }) {
       );
     case "steps":
       return <Steps items={b.items} />;
-    case "task":
+    case "task": {
+      const Heading = ctx.under === 1 ? "h2" : "h3";
       return (
         <section id={b.id} aria-labelledby={`${b.id}-title`} className="scroll-mt-24 space-y-3 pt-2">
-          <h3 id={`${b.id}-title`} className="text-base font-semibold">
+          <Heading id={`${b.id}-title`} className="text-base font-semibold">
             {b.title}
-          </h3>
+          </Heading>
           <Ctx.Provider value={{ ...ctx, holder: b.id }}>
             <Blocks blocks={b.blocks} />
           </Ctx.Provider>
         </section>
       );
+    }
     default:
       return null;
   }

@@ -1,19 +1,25 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 143,
-  "route_count": 2223,
+  "modules_mounted": 145,
+  "route_count": 2324,
   "tiers": {
-    "public": 96,
-    "self-scoped": 195,
+    "public": 113,
+    "self-scoped": 209,
     "pick-list": 15,
-    "gated": 1917
+    "gated": 1987
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/platform/feedback/surveys/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
       "tier": "gated"
     },
     "DELETE /api/platform/help-videos/:slug": {
@@ -89,6 +95,18 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/appraisals/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/appraisals/:id/reward": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/appraisals/reviews/:reviewId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -299,6 +317,12 @@
       "tier": "gated"
     },
     "DELETE /api/tenant/employees/:id/documents/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/employees/:id/end-employment": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -544,6 +568,12 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "DELETE /api/tenant/onboarding/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/tenant/onboarding/templates/items/:itemId": {
       "auth": true,
       "rbac": true,
@@ -568,6 +598,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "DELETE /api/tenant/payroll/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "DELETE /api/tenant/payroll/payslips/:runItemId/arrears": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "DELETE /api/tenant/permissions/:id": {
       "auth": true,
       "rbac": true,
@@ -579,6 +621,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "DELETE /api/tenant/public/account-opening/a/:token/documents/:documentId": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
     },
     "DELETE /api/tenant/quote-requests/:id/attachments/:attachmentId": {
       "auth": true,
@@ -1070,6 +1118,30 @@
       "auth": true,
       "rbac": true,
       "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/feedback/features": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/feedback/organisations/:slug/people": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "GET /api/platform/feedback/surveys": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/platform/feedback/surveys/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
       "tier": "gated"
     },
     "GET /api/platform/health/summary": {
@@ -1636,6 +1708,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/attendance/clock-rules": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/attendance/days": {
       "auth": true,
       "rbac": true,
@@ -1991,6 +2069,54 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/client-applications/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/:id/documents/:documentId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/:id/pdf": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/count": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/forms": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/forms/:entityId/blank.pdf": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/client-applications/forms/:entityId/share": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/client-types/": {
       "auth": true,
       "rbac": true,
@@ -2147,6 +2273,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/contracts/:id/send-to-sign": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/contracts/:id/workspace": {
       "auth": true,
       "rbac": true,
@@ -2172,6 +2304,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/contracts/mine/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/contracts/mine/:id/pdf": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -2640,6 +2778,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/employees/:id/end-employment": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/employees/:id/managers": {
       "auth": true,
       "rbac": true,
@@ -3102,6 +3246,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/geo-places/starter": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/goods-received/": {
       "auth": true,
       "rbac": true,
@@ -3180,6 +3330,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/hr/discipline/exemptions/:employeeId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/hr/discipline/summary": {
       "auth": true,
       "rbac": true,
@@ -3193,6 +3349,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/hr/queries/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/hr/queries/deadline": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3366,6 +3528,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/leave/:id/document": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leave/approval/:taskId": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/leave/approval/:taskId/document": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/leave/balances/:employeeId": {
       "auth": true,
       "rbac": true,
@@ -3396,7 +3576,19 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/leave/mine/quote": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/leave/overrides": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leave/quote": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -3924,6 +4116,12 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/me/preferences/language": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/me/preferences/shell": {
       "auth": true,
       "rbac": false,
@@ -4269,6 +4467,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/payroll/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/payroll/:id/pay-list": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -4868,6 +5072,48 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/public/account-opening/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/account-opening/:token/blank.pdf": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/account-opening/:token/countries/:country": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/account-opening/a/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/account-opening/a/:token/countries/:country": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/account-opening/a/:token/pdf": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/account-opening/companies": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "GET /api/tenant/public/corridors/": {
       "auth": false,
       "rbac": false,
@@ -4910,6 +5156,12 @@
       "validated": false,
       "tier": "public"
     },
+    "GET /api/tenant/public/places/starter": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "GET /api/tenant/public/portfolio/": {
       "auth": false,
       "rbac": false,
@@ -4929,6 +5181,12 @@
       "tier": "public"
     },
     "GET /api/tenant/public/quotations/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/quotations/:token/pages": {
       "auth": false,
       "rbac": false,
       "validated": false,
@@ -6208,6 +6466,24 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "GET /api/tenant/support/surveys": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/support/surveys/:id": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/support/surveys/:id/colleagues": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
+      "tier": "self-scoped"
+    },
     "GET /api/tenant/support/tickets": {
       "auth": true,
       "rbac": false,
@@ -6341,6 +6617,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "GET /api/tenant/trainings/mine": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
     },
     "GET /api/tenant/trainings/requirements": {
       "auth": true,
@@ -6565,6 +6847,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/vacancies/:id/score-all": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/vacancies/board-counts": {
       "auth": true,
       "rbac": true,
@@ -6757,6 +7045,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "PATCH /api/platform/feedback/surveys/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "PATCH /api/platform/feedback/surveys/:id/recipients": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
     "PATCH /api/platform/help-videos/:slug": {
       "auth": true,
       "rbac": true,
@@ -6884,6 +7184,12 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/audit/reviews/:id/entries/:entryId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PATCH /api/tenant/candidates/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -7777,6 +8083,42 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/platform/feedback/drafts": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/feedback/surveys": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/platform/feedback/surveys/:id/copy": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "POST /api/platform/feedback/surveys/:id/remind": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "POST /api/platform/feedback/surveys/:id/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
+    "POST /api/platform/feedback/surveys/:id/summary": {
+      "auth": true,
+      "rbac": true,
+      "validated": true,
+      "tier": "gated"
+    },
     "POST /api/platform/help-videos/:slug/revisions": {
       "auth": true,
       "rbac": true,
@@ -8197,11 +8539,29 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/appraisals/cycles/reach": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/appraisals/mine/:appraisalId/self": {
       "auth": true,
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/tenant/appraisals/reviews/:reviewId/answer": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/appraisals/reviews/:reviewId/lines/:appraisalId/actual": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/tenant/appraisals/reviews/:reviewId/lines/:appraisalId/rate": {
       "auth": true,
@@ -8220,6 +8580,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/tenant/appraisals/reviews/:reviewId/send-back": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/tenant/appraisals/reviews/:reviewId/submit": {
       "auth": true,
@@ -8635,6 +9001,18 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/cash-requests/:id/justification/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/cash-requests/:id/justification/return": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/cash-requests/:id/justify": {
       "auth": true,
       "rbac": true,
@@ -8660,6 +9038,36 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/chart-of-accounts/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/client-applications/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/client-applications/:id/reject": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/client-applications/:id/return": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/client-applications/forms/:entityId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/client-applications/forms/:entityId/rotate": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -8869,6 +9277,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/contracts/:id/preview/pdf": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/contracts/:id/renew": {
       "auth": true,
       "rbac": true,
@@ -8906,6 +9320,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/contracts/templates/:kind/:language/preview": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/contracts/templates/:kind/:language/preview/pdf": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -9211,6 +9631,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/employees/:id/end-employment": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/employees/:id/papers/link": {
       "auth": true,
       "rbac": true,
@@ -9252,6 +9678,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/tenant/employees/same-person": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/tenant/entities/": {
       "auth": true,
@@ -9583,6 +10015,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/hr/queries/:id/answer": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/hr/queries/:id/close": {
       "auth": true,
       "rbac": true,
@@ -9602,6 +10040,18 @@
       "tier": "gated"
     },
     "POST /api/tenant/hr/sanctions/:id/approve": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/hr/sanctions/:id/drop": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/hr/sanctions/:id/issue": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10459,6 +10909,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/onboarding/:id/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/onboarding/:id/complete": {
       "auth": true,
       "rbac": true,
@@ -10579,6 +11035,12 @@
       "validated": false,
       "tier": "self-scoped"
     },
+    "POST /api/tenant/payment-requests/mine/:id/receipts": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/payment-requests/mine/:id/transition": {
       "auth": true,
       "rbac": false,
@@ -10586,6 +11048,12 @@
       "tier": "self-scoped"
     },
     "POST /api/tenant/payroll/": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/payroll/:id/cancel": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10651,6 +11119,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/payroll/advances/:advanceId/cancel": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/payroll/advances/:advanceId/evidence": {
       "auth": true,
       "rbac": true,
@@ -10668,6 +11142,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/tenant/payroll/payslips/:runItemId/corrections": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/tenant/permissions/": {
       "auth": true,
@@ -11101,6 +11581,36 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/public/account-opening/:token/applications": {
+      "auth": false,
+      "rbac": false,
+      "validated": true,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/account-opening/a/:token/documents": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/account-opening/a/:token/sign/complete": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/account-opening/a/:token/sign/resend": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/account-opening/a/:token/sign/start": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
     "POST /api/tenant/public/intake/contact-enquiries": {
       "auth": false,
       "rbac": false,
@@ -11144,6 +11654,12 @@
       "tier": "public"
     },
     "POST /api/tenant/public/quotations/:token/decline": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "POST /api/tenant/public/quotations/:token/shipment": {
       "auth": false,
       "rbac": false,
       "validated": false,
@@ -11293,7 +11809,19 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/quotations/:id/submit-for-approval": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/quotations/:id/transition": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/quotations/:id/withdraw-approval": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11336,6 +11864,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/quote-requests/:id/mark-won": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/quote-requests/:id/open-file": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -11509,6 +12043,24 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/regie/claims/:claimId/confirm": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/regie/claims/:claimId/return": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/regie/mine/:id/claims": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
     "POST /api/tenant/regie/mine/:id/proof": {
       "auth": true,
       "rbac": false,
@@ -11518,13 +12070,13 @@
     "POST /api/tenant/regie/mine/:id/retire": {
       "auth": true,
       "rbac": false,
-      "validated": false,
+      "validated": true,
       "tier": "self-scoped"
     },
     "POST /api/tenant/regie/mine/:id/return-cash": {
       "auth": true,
       "rbac": false,
-      "validated": false,
+      "validated": true,
       "tier": "self-scoped"
     },
     "POST /api/tenant/reports/run/:key/pdf": {
@@ -12079,6 +12631,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/sops/:id/versions": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/sops/rules": {
       "auth": true,
       "rbac": true,
@@ -12293,6 +12851,18 @@
       "auth": true,
       "rbac": false,
       "validated": false,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/support/surveys/:id/forward": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
+      "tier": "self-scoped"
+    },
+    "POST /api/tenant/support/surveys/:id/responses": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
       "tier": "self-scoped"
     },
     "POST /api/tenant/support/tickets": {
@@ -12907,6 +13477,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "PUT /api/tenant/appraisals/reviews/:reviewId/comment": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "PUT /api/tenant/appraisals/templates/:templateId": {
       "auth": true,
       "rbac": true,
@@ -12914,6 +13490,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/attendance/charges": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/attendance/clock-rules": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -12962,6 +13544,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/capabilities/users/:userId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/client-applications/forms/:entityId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13028,6 +13616,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/extra-charge-simulations/rates": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/hr/discipline/exemptions/:employeeId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13117,6 +13711,12 @@
       "validated": true,
       "tier": "self-scoped"
     },
+    "PUT /api/tenant/me/preferences/language": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
+      "tier": "self-scoped"
+    },
     "PUT /api/tenant/me/preferences/shell": {
       "auth": true,
       "rbac": false,
@@ -13188,6 +13788,12 @@
       "rbac": true,
       "validated": false,
       "tier": "gated"
+    },
+    "PUT /api/tenant/public/account-opening/a/:token": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
     },
     "PUT /api/tenant/quotations/settings": {
       "auth": true,

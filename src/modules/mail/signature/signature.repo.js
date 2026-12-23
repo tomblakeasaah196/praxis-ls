@@ -384,8 +384,15 @@ async function putCached(client, row) {
   return rows[0];
 }
 
+/** One person's signature over one company, for the documents they send (E2E-26). */
+const documentKey = (entityId, userId) => `document:${entityId}:${userId || "anon"}`;
+
+/** Every render of one person: their own signature, and the ones on the documents they send. */
 const deleteCachedForUser = (client, userId) =>
-  client.query(`DELETE FROM signature_render WHERE user_id = $1`, [userId]);
+  client.query(
+    `DELETE FROM signature_render WHERE user_id = $1 OR identity_key LIKE 'document:%:' || $1::text`,
+    [userId],
+  );
 
 const deleteCachedForIdentity = (client, identityKey) =>
   client.query(`DELETE FROM signature_render WHERE identity_key = $1`, [identityKey]);
@@ -395,7 +402,8 @@ const deleteCachedForIdentity = (client, identityKey) =>
  *
  * `identity_key IS NOT NULL` is what makes this the system half — a personal
  * render carries a `user_id` and no identity key. Used when the company itself
- * changes, since every corporate block derives from the same entity row.
+ * changes, since every corporate block derives from the same entity row. The
+ * team and document renders go with them: they print that row too.
  */
 const deleteAllIdentityCached = (client) =>
   client.query(`DELETE FROM signature_render WHERE identity_key IS NOT NULL`)
@@ -417,7 +425,7 @@ module.exports = {
   setCompanyDefault,
   getProfile, upsertProfile, loadPerson, loadEntity, loadBranding, listSignatureStaff,
   listAddresses, saveAddressMarks,
-  getCached, putCached, deleteCachedForUser, deleteCachedForIdentity,
+  getCached, putCached, documentKey, deleteCachedForUser, deleteCachedForIdentity,
   deleteAllIdentityCached, deleteAllCached,
   usersForEntity,
 };

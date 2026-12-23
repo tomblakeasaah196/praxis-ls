@@ -379,9 +379,19 @@ describe("suggest — the price cascade", () => {
 });
 
 describe("suggest — nature and VAT come from the catalogue", () => {
-  const VAT = { tax_code_id: "tc-std", code: "TVA_STD", rate_percent: 19.25, regime: "REEL" };
+  // As the company's VAT is read (src/shared/finance/sales-vat.js).
+  const VAT = { registrations: 1, registered: 1, tax_code_id: "tc-std", code: "TVA_STD", rate_percent: 19.25, regime: "REEL" };
 
-  test("a service line gets the entity's VAT code by default", async () => {
+  test("a service line starts with the VAT its own sale rule names (E2E-10)", async () => {
+    const c = stubClient({
+      items: [item({ sale_tax_code_id: "tc-exp", sale_tax_code: "TVA_EXPORT", sale_tax_rate_percent: "0.0000" })],
+      vat: VAT,
+    });
+    const [line] = flat(await suggest.build(c, { dossierId: DOSSIER }));
+    expect(line).toMatchObject({ tax_code_id: "tc-exp", tax_code: "TVA_EXPORT", tax_rate_percent: 0 });
+  });
+
+  test("a service line whose rule names none gets the entity's VAT code", async () => {
     const c = stubClient({ items: [item()], vat: VAT });
     const [line] = flat(await suggest.build(c, { dossierId: DOSSIER }));
     expect(line.tax_code_id).toBe("tc-std");
@@ -403,12 +413,15 @@ describe("suggest — nature and VAT come from the catalogue", () => {
   });
 
   test("a FRANCHISE-regime entity is offered no VAT at all", async () => {
-    // The repo filters the regime out, so no code comes back and the default is
-    // null — a correct answer, not a failure, and the reason is surfaced.
-    const c = stubClient({ items: [item()], vat: null });
+    // Not even the code its charges name: a correct answer, not a failure, and
+    // the reason is surfaced.
+    const c = stubClient({
+      items: [item({ sale_tax_code_id: "tc-std", sale_tax_code: "TVA_STD", sale_tax_rate_percent: "19.2500" })],
+      vat: { ...VAT, regime: "FRANCHISE" },
+    });
     const out = await suggest.build(c, { dossierId: DOSSIER });
     expect(flat(out)[0].tax_code_id).toBeNull();
-    expect(out.defaults.tax_code_id).toBeNull();
+    expect(out.defaults).toMatchObject({ tax_code_id: null, charges_vat: false, vat_regime: "FRANCHISE" });
   });
 });
 

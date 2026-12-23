@@ -122,7 +122,7 @@ describe("estimate", () => {
     });
     expect(out.ai_provisional).toBe(true);
     expect(out.ai_model).toBeNull();
-    expect(out.ai_summary).toMatch(/pending/i);
+    expect(out.ai_summary).toMatch(/has not been read/i);
   });
 
   it("scores from the fields the candidate typed", () => {

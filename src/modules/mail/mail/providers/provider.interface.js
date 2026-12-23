@@ -18,6 +18,11 @@
  *   thread on). `loadAttachments()`, when present, fetches the attachments the
  *   engine left out: it calls it only for a message it is about to store.
  *
+ * `from` is read by sender.js, never by hand: the first From entry with an
+ * address, else Sender, Reply-To, Return-Path. `getSender(id, opts)`, when
+ * present, returns `{ from, fromName }` from the headers alone; the sender
+ * pass uses it in place of `getMessage`.
+ *
  * `isRead` is honoured: a message the server says was read is stored read.
  * The engine decides IN or OUT from the folder as well (Sent and Drafts are
  * ours), so an adapter that cannot tell may leave `direction` as 'IN'.

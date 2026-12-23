@@ -18,6 +18,12 @@
  * predicate the moment it is stamped; and moving a due date RE-ARMS the
  * reminders of the task it moved.
  *
+ * "15 minutes before" is a row like any other: `tasks.repo.armReminders` works
+ * out its `remind_at` from the task or event whenever either is written
+ * (reminder-time.js). After an outage, one whose task fell due or whose event
+ * ended more than an hour ago is put away without ringing. One whose record was
+ * deleted, done or cancelled is put away first, so it is never read again.
+ *
  * ── WHY A FAILED DELIVERY STILL STAMPS THE ROW ─────────────────────────────
  *
  * `markReminderSent` runs even when `notify` threw. The alternative — leave
@@ -62,6 +68,7 @@ const registry = require("../../services/tenant/registry.service");
 const repo = require("../../modules/dashboard/workspace/tasks.repo");
 const events = require("../../modules/dashboard/workspace/workspace.events");
 const service = require("../../modules/dashboard/workspace/tasks.service");
+const { isOver } = require("../../modules/dashboard/workspace/reminder-time");
 const { entityRoute } = require("@praxis/shared");
 const { logger } = require("../../config/logger");
 const { capture } = require("../../shared/observability/capture");
@@ -80,13 +87,13 @@ const BATCH = 200;
  * undefined in a bare container. The date gate in CI checks the frontend for
  * exactly this; a worker is the same reader with worse diagnostics.
  */
-function fmtWhen(value, timeZone) {
+function fmtWhen(value, timeZone, { allDay = false } = {}) {
   if (!value) return null;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "short", day: "numeric", month: "short",
-    hour: "2-digit", minute: "2-digit", hour12: false, timeZone,
+    ...(allDay ? {} : { hour: "2-digit", minute: "2-digit", hour12: false }), timeZone,
   }).format(d);
 }
 
@@ -111,7 +118,12 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
   let eventsFired = 0;
   let failures = 0;
 
+  await repo.settleClosedReminders(client, nowIso);
   for (const row of await repo.dueTaskReminders(client, nowIso, limit)) {
+    if (isOver({ minutes: row.reminder_minutes, end: row.due_at, now })) {
+      await repo.markReminderSent(client, row.workspace_reminder_id, nowIso);
+      continue;
+    }
     // Assigned to somebody: tell them. Written down for yourself: tell you.
     // Nobody to tell is a real state (an unassigned, unowned task) and the
     // row is still stamped below, so it does not come back every minute.
@@ -151,6 +163,10 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
   }
 
   for (const row of await repo.dueEventReminders(client, nowIso, limit)) {
+    if (isOver({ minutes: row.reminder_minutes, end: row.end_at, now })) {
+      await repo.markReminderSent(client, row.workspace_reminder_id, nowIso);
+      continue;
+    }
     // The organiser plus everybody invited who has not declined (the repo
     // leaves DECLINED guests out: "Coming up" to someone who said no is noise).
     // A Set, because the organiser is
@@ -158,7 +174,7 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
     // dedupe per recipient is the load-bearing guard, since the same user
     // could arrive by ownership OR by invitation on two rows of one sweep.
     const recipients = new Set([row.created_by, ...(row.participant_user_ids || [])].filter(Boolean));
-    const when = fmtWhen(row.start_at, timeZone);
+    const when = fmtWhen(row.start_at, timeZone, { allDay: row.all_day === true });
     const where = row.location ? ` · ${row.location}` : "";
     for (const userId of recipients) {
       try {
@@ -166,7 +182,7 @@ async function sweep(client, { notify, timeZone, now = new Date(), limit = BATCH
           userId,
           eventTypeKey: events.EVENT_REMINDER_DUE,
           title: "Coming up",
-          body: when ? `“${row.title}” starts ${when}${where}.` : `Reminder: “${row.title}”.`,
+          body: when ? `“${row.title}” ${row.all_day ? "is on" : "starts"} ${when}${where}.` : `Reminder: “${row.title}”.`,
           entityRef: `calendar_event:${row.calendar_event_id}`,
           priority: "NORMAL",
           // The event itself, always: the reminder is about the meeting, and

@@ -69,8 +69,7 @@ export function useComposerEditor({
   onChange,
   editable = true,
 }: {
-  /** A saved draft's document, or HTML to open on (a body the caller wrote). */
-  initial?: JSONContent | string | null;
+  initial?: JSONContent | null;
   placeholder?: string;
   onChange?: (doc: JSONContent) => void;
   editable?: boolean;

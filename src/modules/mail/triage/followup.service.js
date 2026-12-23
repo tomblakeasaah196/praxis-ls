@@ -73,6 +73,7 @@ async function sweep(client, { now = new Date(), limit = 200 } = {}) {
         eventTypeKey: "mail.followup.due",
         title: copy.title,
         body: row.note ? `${String(copy.body(subject)).replace(/[.\s]*$/, "")}. ${row.note}` : copy.body(subject),
+        about: { title: subject, variant: row.kind, note: row.note || null },
         entityRef: `email_thread:${row.email_thread_id}`,
         // The row id, not the thread id: a user may legitimately set three
         // reminders on one thread and is entitled to all three.

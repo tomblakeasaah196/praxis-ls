@@ -45,6 +45,27 @@ const SELECT =
   "SELECT st.*, t.slug AS tenant_slug, t.display_name AS tenant_name " +
   "FROM platform.support_ticket st JOIN platform.tenant t ON t.tenant_id = st.tenant_id ";
 
+/**
+ * The board and the list read the same rows; the list also shows how the
+ * conversation stands (owner, 21/12/2026: "make the list quite rich"): how many
+ * public replies and internal notes, when the last public word was said and by
+ * which side, and how many screenshots came with it.
+ */
+const LIST_SELECT =
+  "SELECT st.*, t.slug AS tenant_slug, t.display_name AS tenant_name, " +
+  "r.reply_count, r.note_count, r.last_reply_at, r.last_reply_side, a.attachment_count " +
+  "FROM platform.support_ticket st JOIN platform.tenant t ON t.tenant_id = st.tenant_id " +
+  "LEFT JOIN LATERAL (" +
+  "  SELECT count(*) FILTER (WHERE NOT is_internal)::int AS reply_count," +
+  "         count(*) FILTER (WHERE is_internal)::int AS note_count," +
+  "         max(created_at) FILTER (WHERE NOT is_internal) AS last_reply_at," +
+  "         (array_agg(author_side ORDER BY created_at DESC) FILTER (WHERE NOT is_internal))[1] AS last_reply_side" +
+  "    FROM platform.support_ticket_reply WHERE ticket_id = st.ticket_id" +
+  ") r ON true " +
+  "LEFT JOIN LATERAL (" +
+  "  SELECT count(*)::int AS attachment_count FROM platform.support_attachment WHERE ticket_id = st.ticket_id" +
+  ") a ON true ";
+
 async function list({ status, kind, tenant, limit } = {}) {
   const params = [];
   const where = [];
@@ -52,7 +73,7 @@ async function list({ status, kind, tenant, limit } = {}) {
   if (kind) { params.push(kind); where.push(`st.kind = $${params.length}`); }
   if (tenant) { params.push(tenant); where.push(`t.slug = $${params.length}`); }
   const lim = Math.min(Math.max(parseInt(limit, 10) || 300, 1), 1000);
-  const sql = SELECT + (where.length ? "WHERE " + where.join(" AND ") + " " : "") +
+  const sql = LIST_SELECT + (where.length ? "WHERE " + where.join(" AND ") + " " : "") +
     "ORDER BY st.created_at DESC LIMIT " + lim;
   const { rows } = await platformDb.query(sql, params);
   return rows;
@@ -113,7 +134,7 @@ async function setStatus(id, status, actorId) {
   await audit(actorId, rows[0].tenant_id, "support.status_changed", id, { status });
   const notice = STATUS_NOTICE[status];
   if (notice && before[0] && before[0].status !== status) {
-    await notifyRaiser(rows[0], `${rows[0].title}. ${notice.body}`, notice.title);
+    await notifyRaiser(rows[0], `${rows[0].title}. ${notice.body}`, { title: notice.title, about: { variant: status } });
   }
   return rows[0];
 }
@@ -147,7 +168,7 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
   }
   await audit(actorId, ticket.tenant_id, "support.reply", id, { internal: !!isInternal });
 
-  if (!isInternal) await notifyRaiser(ticket, body);
+  if (!isInternal) await notifyRaiser(ticket, body, { about: { text: String(body || "").trim().slice(0, 900), textBy: "Praxis" } });
   return row;
 }
 
@@ -167,7 +188,7 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
  * to help. The reply row and the audit are the record; the notification is the
  * courtesy.
  */
-async function notifyRaiser(ticket, body, title = "Praxis replied to your ticket") {
+async function notifyRaiser(ticket, body, { title = "Praxis replied to your ticket", about = {} } = {}) {
   if (!ticket.raised_by_email) return;
   try {
     const { rows } = await platformDb.query(
@@ -192,8 +213,10 @@ async function notifyRaiser(ticket, body, title = "Praxis replied to your ticket
       if (!user) return;
       await notifications.notify(client, {
         userId: user.user_id,
+        eventTypeKey: "support.replied",
         title,
         body: excerpt,
+        about: { ...about, title: ticket.title },
         entityRef: `support_ticket:${ticket.ticket_id}`,
         category: "comms",
         url: `/support?ticket=${encodeURIComponent(ticket.ticket_id)}`,

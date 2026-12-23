@@ -220,7 +220,7 @@ const CASES = {
       "acceptTitle", "declineSend",
     ],
     PROSE: [
-      "sub", "noneHint", "awaiting", "daysAfterInvoice", "accepted", "declined",
+      "sub", "noneHint", "awaiting", "daysAfterInvoice", "atCostWhy", "accepted", "declined",
       "declinedTitle", "signAgree",
     ],
   },
@@ -710,9 +710,9 @@ const CASES = {
   },
   "site.quotation": {
     LABEL: [
-      "title", "document", "download", "langSwitch", "version", "validUntil",
+      "title", "download", "total", "contact", "langSwitch", "version", "validUntil",
       "status.SENT", "status.ACCEPTED", "status.CONVERTED", "status.REJECTED",
-      "status.EXPIRED", "answer", "accept", "decline", "cancel", "back", "next",
+      "status.EXPIRED", "answer", "accept", "decline", "cancel", "next",
       "name", "role", "sendCode", "codeLabel", "digit", "resend", "how",
       "card.STAMP", "card.DRAWN", "draw", "clear", "sign", "confirm",
       "declineTitle", "declineNote", "declineSend", "signedBy", "verify",
@@ -720,6 +720,7 @@ const CASES = {
       "ship.phone", "ship.calendar", "ship.send", "ship.skip",
     ],
     PROSE: [
+      "pages.page", "pages.loading", "pages.failed", "pages.more", "ship.sent",
       "codeSent", "resent", "agree", "confirmBody", "accepted",
       "declined", "failed", "answeredAlready", "expired", "otp.OTP_INVALID",
       "otp.OTP_EXPIRED", "otp.OTP_EXHAUSTED", "otp.OTP_NOT_ISSUED", "otp.OTP_COOLDOWN",

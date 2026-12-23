@@ -17,6 +17,7 @@ const service = require("../../src/modules/preference/preference.service");
 const {
   validateAppearance,
   validateShell,
+  validateLanguage,
 } = require("../../src/modules/preference/preference.validator");
 
 /** Minimal in-memory stand-in for the `user_preference` table. */
@@ -508,5 +509,38 @@ describe("call preferences: do not disturb, quiet hours, hide last seen (calls a
     expect(run({ quietHours: { from: "25:00", to: "07:00" } })).not.toBeNull();
     expect(run({ quietHours: { from: "22:00" } })).not.toBeNull();
     expect(run({ doNotDisturb: "yes" })).not.toBeNull();
+  });
+});
+
+/**
+ * The language of the app and of every email Praxis sends this person (owner,
+ * 23/12/2026). Null is an answer of its own: "never chosen" follows the company.
+ */
+describe("the language a person picked", () => {
+  const refused = (body) => {
+    let status = null;
+    const res = { status: (s) => { status = s; return res; }, json: () => res };
+    validateLanguage({ body }, res, (err) => { if (err) status = err.status || 500; });
+    return status;
+  };
+
+  it("is null until they pick, then what they picked, then null again", async () => {
+    const c = fakeClient();
+    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null });
+    await expect(service.setLanguage(c, { userId: USER, language: "fr" })).resolves.toEqual({ language: "fr" });
+    await expect(service.setLanguage(c, { userId: USER, language: undefined })).resolves.toEqual({ language: "fr" });
+    await expect(service.setLanguage(c, { userId: USER, language: null })).resolves.toEqual({ language: null });
+    expect(c.rows.size).toBe(0);
+  });
+
+  it("reads a value it does not know as never chosen", async () => {
+    const c = fakeClient();
+    c.rows.set(`${USER}|language|code`, "de");
+    await expect(service.getLanguage(c, USER)).resolves.toEqual({ language: null });
+  });
+
+  it("accepts English, French and null, and refuses the rest", () => {
+    for (const language of ["en", "fr", null]) expect(refused({ language })).toBeNull();
+    for (const language of ["de", "", 1]) expect(refused({ language })).toBe(422);
   });
 });

@@ -40,6 +40,7 @@
  */
 import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
+import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
 import { XIcon, AlertTriangleIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -157,8 +158,10 @@ export function Dialog({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm animate-fade-in" />
         <RadixDialog.Content
-          onPointerDownOutside={(e) => !dismissible && e.preventDefault()}
-          onInteractOutside={(e) => !dismissible && e.preventDefault()}
+          // A notice floating above the window (a toast, "New version available")
+          // is not the page behind it: dismissing one keeps what was typed here.
+          onPointerDownOutside={(e) => (!dismissible || fromNotice(e)) && e.preventDefault()}
+          onInteractOutside={(e) => (!dismissible || fromNotice(e)) && e.preventDefault()}
           onEscapeKeyDown={(e) => !dismissible && e.preventDefault()}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -170,7 +173,10 @@ export function Dialog({
           // attribute, so it is stated explicitly.
           aria-modal="true"
           className={cn(
-            "fixed z-50 flex w-full flex-col overflow-hidden border bg-background shadow-[var(--shadow-l)]",
+            // `overflow-clip`, not hidden: only the body below scrolls. A hidden
+            // box can still be scrolled by script or by focus, which pushed the
+            // title out of the window and left its lower half empty.
+            "fixed z-50 flex w-full flex-col overflow-clip border bg-background shadow-[var(--shadow-l)]",
             placement === "right"
               ? // Under the title bar, never at the top of the window: an installed
                 // window's own buttons sit over that corner (index.css, --titlebar-h).

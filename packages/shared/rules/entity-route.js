@@ -109,6 +109,9 @@ const DETAIL = {
   // reads `?ticket=` as its initial selection. The ticket row has no path of
   // its own — the thread is a modal on the list, like the mail inbox.
   support_ticket: { path: "/support", query: "ticket" },
+  // Feature Feedback (platform 0149): a questionnaire Praxis sent opens over
+  // the same list, from `?survey=`, and is then stripped like `?ticket=`.
+  feature_survey: { path: "/support", query: "survey" },
   // My Workspace. The section is the canonical path; the record remains query
   // state because the task/event opens in a panel ON that section. The client
   // still accepts the legacy `?tab=` form through its compatibility adapter so
@@ -118,9 +121,24 @@ const DETAIL = {
   // answer or an approval opens the case itself, not the list.
   hr_query: { path: "/hr/discipline", query: "query" },
   hr_sanction: { path: "/hr/discipline", query: "sanction" },
+  hr_contract: { prefix: "/hr/contracts/" },
+  // A leave request opens on the Leave list, that request in view (`?request=`).
+  leave_allowance: { path: "/hr/leave", query: "request" },
   task: { path: "/workspace/tasks", query: "task" },
   calendar_event: { path: "/workspace/calendar", query: "event" },
 };
+
+/**
+ * One record written under two names. The URL is built from the second, and
+ * `parseUrl` answers with the second, so a path still names one type.
+ *
+ *   - the vault and the signature chain file a contract as `employment_contract:`
+ *   - a leave request is a `leave_request` row written as `leave_allowance:`
+ */
+const SAME_RECORD = new Map([
+  ["employment_contract", "hr_contract"],
+  ["leave_request", "leave_allowance"],
+]);
 
 /** The one place a detail URL is assembled. */
 function build(spec, id) {
@@ -151,14 +169,18 @@ const SECTION = {
   credit_note: "/billing/credit-notes",
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
+  period: "/accounting/journals",
   tax_declaration: "/accounting/tax",
   asset: "/accounting/assets",
+  regie_advance: "/payments/advances",
   // Sales & CRM
   contact_enquiry: "/sales/enquiries",
+  margin_simulation: "/commercial/margin-simulation",
   // Procurement
   purchase_request: "/procurement/purchase-requests",
   purchase_order: "/procurement/purchase-orders",
   goods_received: "/procurement/goods-received",
+  goods_received_note: "/procurement/goods-received",
   supplier_invoice: "/payments/payables",
   // People & HR
   employee: "/hr/employees",
@@ -166,9 +188,6 @@ const SECTION = {
   payroll_run: "/hr/payroll",
   advance: "/hr/advances",
   vacancy: "/hr/recruitment",
-  hr_contract: "/hr/contracts",
-  leave_allowance: "/hr/leave",
-  leave_request: "/hr/leave",
   // Fleet
   vehicle: "/fleet/vehicles",
   driver: "/fleet/drivers",
@@ -223,6 +242,20 @@ const SECTION = {
  * place. The literals above stay as the readable source and the exported shape;
  * these are what the lookups actually use.
  */
+/**
+ * Sections whose list opens or highlights the row named by `?focus=`
+ * (client/src/lib/use-focus-row.ts, useRecordParam). An alert about an invoice
+ * used to open the list of invoices, with the reader left to find it; ⌘K already
+ * opened the row (each module's `.search.js`), and the notification did not
+ * (owner, 23/12/2026). Only for a list that reads the parameter, so the promise
+ * of `precision: "record"` holds.
+ */
+const FOCUS = new Set([
+  "invoice", "final_invoice", "proforma", "purchase_order", "supplier_invoice",
+  "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
+  "contact_enquiry",
+]);
+
 const DETAIL_BY_TYPE = new Map(Object.entries(DETAIL));
 const SECTION_BY_TYPE = new Map(Object.entries(SECTION));
 
@@ -275,7 +308,8 @@ function parseRef(entityRef) {
 function linkFor(entityRef) {
   const parsed = parseRef(entityRef);
   if (!parsed) return null;
-  const { type, id } = parsed;
+  const { id } = parsed;
+  const type = SAME_RECORD.get(parsed.type) || parsed.type;
   // The `spec &&` guard is not ceremony: `type` is the first half of a string
   // from the database, and `DETAIL_BY_TYPE.get("constructor")` is undefined
   // precisely BECAUSE these are Maps. The check keeps the shape assumption
@@ -288,6 +322,7 @@ function linkFor(entityRef) {
   }
   const section = SECTION_BY_TYPE.get(type);
   if (typeof section === "string" && section) {
+    if (id && FOCUS.has(type)) return { url: `${section}?focus=${encodeURIComponent(id)}`, precision: "record" };
     return { url: section, precision: "section" };
   }
   return null;

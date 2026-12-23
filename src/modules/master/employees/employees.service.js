@@ -11,7 +11,7 @@ const repo = require("./employees.repo");
 const events = require("./employees.events");
 const {
   suggestRiskClass, normaliseBankBlock, blankToNull, contractReadiness, omit,
-  withAllowanceDefaults, withDerivedWorkingHours,
+  withAllowanceDefaults, withDerivedWorkingHours, foldIdNumber,
   CONTRACT_REQUIREMENTS, REQUIRED_DOCUMENT_CODES, driverLicenceGap,
 } = require("./employees.rules");
 const vault = require("../../vault/document_vault/document_vault.service");
@@ -19,6 +19,9 @@ const vault = require("../../vault/document_vault/document_vault.service");
 // a document filed or removed, the driver flag, nationality or employer, the
 // lifecycle. Quietly: the morning run heals one that missed.
 const papers = require("./employees.papers.service");
+// The first day and the last one: Pending until the start date, End Employment.
+const lifecycle = require("./employees.lifecycle");
+const { atomically } = require("../../../shared/db/tx");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -94,8 +97,9 @@ function assertDriverLicence(employee, documents) {
  */
 async function create(client, { data, slug, actor = {} }) {
   const { documents = [], allowances = [], ...fields } = data;
-  await client.query("BEGIN");
-  try {
+  // Joins the caller's transaction when there is one: a COMMIT of its own would
+  // have committed theirs half way.
+  const row = await atomically(client, async () => {
     const bank_block = normaliseBankBlock(fields.bank_block);
     const risk_class_rate =
       fields.risk_class_rate !== undefined && fields.risk_class_rate !== null
@@ -116,25 +120,36 @@ async function create(client, { data, slug, actor = {} }) {
     // another step. The licence rides in on `documents[]`, which the wizard
     // already sends in this one call.
     assertDriverLicence(fields, documents);
-    const row = await repo.insert(client, {
+    // Active once the start date has come, Pending before it: the same rule for
+    // the wizard, the import, a hired applicant and the AI (PEO-45).
+    const status = lifecycle.statusOnCreate(blankToNull(fields), await lifecycle.localToday(client));
+    const saved = await repo.insert(client, {
       // `withDerivedWorkingHours` re-renders the printed hours line from the
       // grid, so the contract's sentence cannot disagree with the days HR
       // ticked. AFTER blankToNull: an empty string for `work_schedule` is "not
       // filled in", and normalising it before it has become null would read it
       // as a schedule that could not be parsed.
-      ...withDerivedWorkingHours(blankToNull(fields)), bank_block, risk_class_rate, staff_no,
+      ...withDerivedWorkingHours(blankToNull(fields)), bank_block, risk_class_rate, staff_no, status,
     });
-    for (const d of documents) await addDocumentRow(client, { employeeId: row.employee_id, body: d, slug, actor });
-    for (const a of allowances) await addAllowanceRow(client, { employeeId: row.employee_id, body: a, actor });
-    await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(row.employee_id), after: row });
-    await client.query("COMMIT");
-    await papers.syncQuietly(client, row.employee_id);
-    return row;
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    for (const d of documents) await addDocumentRow(client, { employeeId: saved.employee_id, body: d, slug, actor });
+    for (const a of allowances) await addAllowanceRow(client, { employeeId: saved.employee_id, body: a, actor });
+    await emitEvent(client, { eventTypeKey: events.CREATED, moduleKey: events.MODULE, entityRef: ref(saved.employee_id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(saved.employee_id), after: saved });
+    return saved;
+  });
+  await papers.syncQuietly(client, row.employee_id);
+  return row;
 }
 
-async function update(client, { id, patch, actor = {} }) {
+/** Who on file already carries this ID card or CNPS number (PEO-17). */
+async function samePerson(client, { id_document_number = null, cnps_number = null, except = null }) {
+  const idNumber = foldIdNumber(id_document_number);
+  const cnpsNumber = foldIdNumber(cnps_number);
+  if (!idNumber && !cnpsNumber) return [];
+  return repo.samePerson(client, { idNumber, cnpsNumber, except });
+}
+
+async function update(client, { id, patch, mergeBank = false, actor = {} }) {
   const before = await repo.getBare(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Employee not found", 404);
   // `documents` / `allowances` are creation-time conveniences; editing them is
@@ -142,7 +157,9 @@ async function update(client, { id, patch, actor = {} }) {
   // resubmitting the rest. Dropping them here rather than letting the update
   // builder reject an unknown column keeps the error the caller sees honest.
   const fields = withDerivedWorkingHours(blankToNull(omit(patch, ["documents", "allowances"])));
-  if (fields.bank_block !== undefined) fields.bank_block = normaliseBankBlock(fields.bank_block);
+  if (fields.bank_block !== undefined) {
+    fields.bank_block = normaliseBankBlock(mergeBank ? { ...(before.bank_block || {}), ...fields.bank_block } : fields.bank_block);
+  }
   // Asked only when this patch SAYS `is_driver: true`. A patch that does not
   // mention the flag leaves a legacy driver editable — their phone number must
   // not fail with a message about a licence — while the edit form, which
@@ -157,7 +174,17 @@ async function update(client, { id, patch, actor = {} }) {
   if (fields.reports_to !== undefined && fields.reports_to !== before.reports_to) {
     await assertNoReportingCycle(client, id, fields.reports_to);
   }
-  const row = await repo.update(client, id, fields);
+  // The status is not a field of the form: it moves through `setStatus`, which
+  // dates a suspension and clears a departure. A caller that still sends the
+  // whole record gets the same treatment, and moving the start date moves the
+  // status with it.
+  const { status, is_active, terminated_on, termination_reason, ...rest } = fields;
+  const asked = status !== undefined ? status
+    : is_active !== undefined && is_active !== before.is_active ? (is_active ? "ACTIVE" : "SUSPENDED") : before.status;
+  let row = Object.keys(rest).length ? await repo.update(client, id, rest) : before;
+  const moved = asked !== before.status ? asked
+    : rest.hired_on ? lifecycle.statusOnStartDate(before, rest.hired_on, await lifecycle.localToday(client)) : null;
+  if (moved) row = await setStatus(client, { id, status: moved, terminated_on, termination_reason, actor });
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
   if (["is_driver", "nationality", "entity_id", "status"].some((k) => fields[k] !== undefined)) {
@@ -171,11 +198,9 @@ async function setActive(client, { id, is_active, actor = {} }) {
   const before = await repo.getBare(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Employee not found", 404);
   if (before.is_active === is_active) return before; // idempotent
-  const row = await repo.update(client, id, { is_active });
-  const evt = is_active ? events.REACTIVATED : events.DEACTIVATED;
-  await emitEvent(client, { eventTypeKey: evt, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: evt, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-  return row;
+  // The status, not the boolean: a suspension needs its first day, and bringing
+  // back somebody who left clears the departure (15640).
+  return setStatus(client, { id, status: is_active ? "ACTIVE" : "SUSPENDED", actor });
 }
 
 /**
@@ -290,12 +315,23 @@ async function addDocument(client, { id, body, slug, actor = {} }) {
 const listDocuments = (client, id) => repo.listDocuments(client, id);
 const documentTypes = (client) => repo.documentTypes(client);
 
-async function updateDocument(client, { id, documentId, patch, actor = {} }) {
+async function updateDocument(client, { id, documentId, patch, slug = null, actor = {} }) {
   const before = await repo.getDocument(client, documentId);
   if (!before || before.employee_id !== id) throw new AppError("NOT_FOUND", "Document not found", 404);
-  // Re-vaulting a scan is `POST /documents` with a new row, not an edit: a staff
-  // file records what was held and when, and silently swapping the bytes behind
-  // an existing row would erase that. The upload keys are dropped here.
+  // A new scan is a new row, not an edit: a staff file records what was held
+  // and when, and swapping the bytes behind an existing row would erase that.
+  // So an edit that carries one files it beside the old one, with what the form
+  // says about it. It used to be dropped without a word, and HR read "saved"
+  // over the old scan (PEO-05).
+  if (patch.file_data_url) {
+    return addDocument(client, {
+      id, slug, actor,
+      body: {
+        title: before.title, document_number: before.document_number, issued_on: before.issued_on, expires_on: before.expires_on,
+        ...omit(patch, ["document_type_code"]), document_type_id: before.document_type_id,
+      },
+    });
+  }
   const fields = omit(patch, ["file_data_url", "file_name", "document_type_code"]);
   const row = await repo.updateDocument(client, documentId, blankToNull(fields));
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
@@ -442,34 +478,57 @@ async function account(client, id) {
  * Move an employee through the lifecycle (12763).
  *
  * Separate from `update` because it is an event, not a field edit: it emits a
- * distinct audit action and, for a termination, records why and when. `setActive`
- * stays as it was — the boolean and the enum are reconciled by the DB trigger,
- * so an older caller flipping `is_active` still lands in a coherent state.
+ * distinct audit action and, for a termination, records why and when. The
+ * boolean and the enum are reconciled by the DB trigger. Every change of status
+ * comes through here, or through End Employment (employees.lifecycle), so the
+ * days somebody was suspended are always dated.
  */
 async function setStatus(client, { id, status, terminated_on = null, termination_reason = null, actor = {} }) {
-  const before = await repo.getBare(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Employee not found", 404);
-  if (before.status === status) return before;
-  const fields = { status };
-  if (status === "TERMINATED") {
-    fields.terminated_on = terminated_on || new Date().toISOString().slice(0, 10);
-    fields.termination_reason = termination_reason || null;
-  } else {
-    // Re-hiring somebody clears the leaving date rather than leaving a
-    // termination on the record of a person who is back at their desk.
-    fields.terminated_on = null;
-    fields.termination_reason = null;
+  const out = await atomically(client, async () => {
+    const before = await repo.getBare(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Employee not found", 404);
+    if (before.status === status) return { row: before, moved: false };
+    const today = await lifecycle.localToday(client);
+    const fields = { status };
+    if (status === "TERMINATED") {
+      fields.terminated_on = terminated_on || before.terminated_on || today;
+      fields.termination_reason = termination_reason || before.termination_reason || null;
+    } else if (before.status === "TERMINATED") {
+      // Bringing somebody back clears the departure rather than leaving it on
+      // the record of a person who is at their desk. Only from TERMINATED: a
+      // person suspended during their notice is still leaving on that day.
+      Object.assign(fields, lifecycle.NO_DEPARTURE);
+    }
+    const row = await repo.update(client, id, fields);
+    await lifecycle.trackSuspension(client, { before, after: row, today });
+    const evt = lifecycle.eventFor(before, status);
+    await emitEvent(client, { eventTypeKey: evt, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: evt, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+    return { row, moved: true };
+  });
+  if (out.moved) await papers.syncQuietly(client, id);
+  return out.row;
+}
+
+/**
+ * May this person be given a contract? Somebody who has not started yet may:
+ * HR prepares, sends and gets it signed before the first day (owner decision 2,
+ * 22/12/2026). Somebody who left or is suspended gets a termination letter or a
+ * certificate of employment and nothing else, and HR is told which it is.
+ */
+async function assertCanHaveContract(client, id, { kind = "EMPLOYMENT" } = {}) {
+  const e = await repo.getBare(client, id);
+  if (!e) throw new AppError("EMPLOYEE_NOT_FOUND", "Employee not found", 404);
+  if (e.is_active || e.status === "PENDING" || kind === "TERMINATION" || kind === "CONFIRMATION") return e;
+  if (e.status === "TERMINATED") {
+    const on = lifecycle.dayFirst(e.terminated_on);
+    throw new AppError("EMPLOYEE_LEFT", `${e.full_name} left${on ? ` on ${on}` : ""}. Bring them back on their staff file before preparing a contract`, 422);
   }
-  const row = await repo.update(client, id, fields);
-  const evt = status === "ACTIVE" ? events.REACTIVATED : status === "TERMINATED" ? events.ARCHIVED : events.DEACTIVATED;
-  await emitEvent(client, { eventTypeKey: evt, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: evt, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
-  await papers.syncQuietly(client, id);
-  return row;
+  throw new AppError("EMPLOYEE_SUSPENDED", `${e.full_name} is suspended. Reactivate them on their staff file before preparing a contract`, 422);
 }
 
 module.exports = {
-  create, update, setActive, setStatus, remove, get, list, listPage, departments, roster, drivers, references, assertActive,
+  samePerson, create, update, setActive, setStatus, remove, get, list, listPage, departments, roster, drivers, references, assertActive, assertCanHaveContract,
   directReports, team, managerChain, assertNoReportingCycle,
   addDocument, listDocuments, documentTypes, updateDocument, removeDocument,
   addAllowance, listAllowances, updateAllowance, removeAllowance, pay,

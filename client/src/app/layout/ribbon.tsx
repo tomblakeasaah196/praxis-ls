@@ -167,7 +167,10 @@ function NavCluster({
           key: a.area.key,
           label: navT(t, a.area.label),
           to: areaRoute(a.area),
-          end: true,
+          // The Control Tower is "/", which every address begins with. Any
+          // other area stays lit on the pages inside it: Smart Comms on its
+          // Mail, the Help Center on its Videos.
+          end: areaRoute(a.area) === "/",
         }))
       : area.sections.map((s: AreaSection) => ({
           key: s.key,

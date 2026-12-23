@@ -31,8 +31,9 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Callout } from "@/components/ui/callout";
 import { useList, errMsg } from "@/lib/use-resource";
-import { money, todayISO } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { dateDmy, money, todayISO } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
+import { useToast } from "@/components/ui/toast";
 import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/costing-api";
 import { useCan, useCanMove } from "@/lib/route-access";
@@ -125,6 +126,7 @@ export function DisburseForm({
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const toast = useToast();
 
   // One entity: nothing to choose. The server falls back to it as well.
   React.useEffect(() => {
@@ -149,12 +151,21 @@ export function DisburseForm({
     setBusy(true);
     setError(null);
     try {
-      await api.disburseCashRequest(request.cash_request_id, {
+      const out = await api.disburseCashRequest(request.cash_request_id, {
         entity_id: f.entity_id || undefined,
         entry_date: f.entry_date,
         treasury_account_id: f.treasury_account_id,
         amount: f.amount.trim() === "" ? undefined : Number(f.amount),
       });
+      // Pay dated before the books start has no month to be posted in. Said
+      // here, or the accountant looks for an entry that was never made.
+      if (out?.not_posted) {
+        toast.info(
+          tv("The payment is recorded without a ledger entry: your books start on {{date}}.", {
+            date: dateDmy(out.not_posted.books_start),
+          }),
+        );
+      }
       onSaved();
       onClose();
     } catch (err) {

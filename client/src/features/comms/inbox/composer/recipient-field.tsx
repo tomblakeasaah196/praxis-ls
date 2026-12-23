@@ -356,8 +356,7 @@ export function RecipientField({
           which of four it means. */}
       {bad.length > 0 && (
         <p id={`${id}-invalid`} className="mt-1 text-[0.6875rem] text-[rgb(var(--bad))]">
-          {bad.map((a) => `"${a}"`).join(", ")}
-          {bad.length > 1 ? ` ${tr("are not email addresses")}` : ` ${tr("is not an email address")}`}
+          {`${bad.map((a) => `"${a}"`).join(", ")} ${bad.length > 1 ? tr("are not email addresses") : tr("is not an email address")}`}
         </p>
       )}
 

@@ -11,9 +11,12 @@ import { axe } from "jest-axe";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
+vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(2));
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 const updateContract = vi.fn();
+const deleteContract = vi.fn(async (..._a: unknown[]) => ({}));
+const updateEmployee = vi.fn(async (..._a: unknown[]) => ({}));
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
   return {
@@ -22,10 +25,13 @@ vi.mock("@/lib/hr-api", async () => {
       updateContract(...a);
       return Promise.resolve({});
     },
+    deleteContract: (...a: unknown[]) => deleteContract(...a),
+    updateEmployee: (...a: unknown[]) => updateEmployee(...a),
   };
 });
 
 import { ContractPage } from "./contract-page";
+import { findSheet } from "@/test/pdf-pages";
 
 const L = (en: string, fr = en) => ({ en, fr });
 const catalog = [
@@ -96,7 +102,6 @@ const workspace = {
 const routes = {
   "/contracts/c1/workspace": workspace,
   "/contracts/c1/preview": {
-    html: "<!doctype html><html><body><p>Contract</p></body></html>",
     review: workspace.review,
     title: "Employment Contract",
     fields,
@@ -105,8 +110,16 @@ const routes = {
   "/contracts/c1/dossier": { chain: [], signatures: [] },
 };
 
-const open = () =>
-  renderScreen(<ContractPage />, { routes, path: "/hr/contracts/c1", pattern: "/hr/contracts/:contractId" });
+const open = (over: Record<string, unknown> = {}) =>
+  renderScreen(<ContractPage />, { routes: { ...routes, ...over }, path: "/hr/contracts/c1", pattern: "/hr/contracts/:contractId" });
+/** The same contract at another step. */
+const at = (contract: Record<string, unknown>, rest: Record<string, unknown> = {}) => ({
+  ...workspace,
+  ...rest,
+  editable: false,
+  frozen: true,
+  contract: { ...workspace.contract, ...contract },
+});
 
 describe("ContractPage", () => {
   beforeEach(() => updateContract.mockReset());
@@ -119,10 +132,9 @@ describe("ContractPage", () => {
     expect(screen.getByText("Missing")).toBeInTheDocument();
     expect(screen.getByText("The job title is missing.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Issue Contract/ })).toBeDisabled();
-    expect(await screen.findByTitle("Contract Preview")).toBeInTheDocument();
-    // The page inside the frame is the server's document, checked with the
-    // PDF; this scan is the editor around it.
-    expect(await axe(container, { iframes: false })).toHaveNoViolations();
+    // The contract's own pages, beside the editor.
+    expect(await findSheet({ name: "Contract Preview, Page 2 of 2" })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
     // Opening is not a change: nothing is written back until something is typed.
     await new Promise((r) => setTimeout(r, 1100));
     expect(updateContract).not.toHaveBeenCalled();
@@ -151,5 +163,69 @@ describe("ContractPage", () => {
     expect(screen.getByRole("textbox", { name: "Engagement wording" })).toBeInTheDocument();
     // A statutory clause cannot be left out.
     expect(screen.getByRole("checkbox", { name: /Include in the Document/ })).toBeDisabled();
+  });
+
+  /* Empower QA, 22/12/2026 */
+  it("hides the figures and the page from a role that does not see pay (PEO-07)", async () => {
+    open({
+      "/contracts/c1/workspace": at({ status: "SIGNED", gross_salary: null }, {
+        pay_hidden: true,
+        fields: fields.map((f) => (f.key === "gross_salary" ? { ...f, raw: null, text: null, hidden: true } : f)),
+      }),
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Employment Contract" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Open PDF/ })).toBeNull();
+    expect(screen.queryByTitle("Contract Preview")).toBeNull();
+    expect(screen.queryByText(/250,000/)).toBeNull();
+  });
+
+  it("puts Mark Signed beside the signed paper, and says how it was signed", async () => {
+    const user = userEvent.setup();
+    const { unmount } = open({ "/contracts/c1/workspace": at({ status: "ISSUED", pdf_vault_id: "v1" }) });
+    await user.click(await screen.findByRole("tab", { name: "Signing" }));
+    expect(await screen.findByRole("button", { name: "Mark Signed" })).toBeInTheDocument();
+    expect(screen.getByText("Not signed yet.")).toBeInTheDocument();
+    unmount();
+    open({ "/contracts/c1/workspace": at({ status: "SIGNED", pdf_vault_id: "v1" }) });
+    await user.click(await screen.findByRole("tab", { name: "Signing" }));
+    expect(await screen.findByText("Signed on paper.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark Signed" })).not.toBeInTheDocument();
+  });
+
+  it("offers to bring the staff record's salary up to the one signed (PEO-16)", async () => {
+    const user = userEvent.setup();
+    open({
+      "/contracts/c1/workspace": at({ status: "SIGNED" }),
+      "/contracts/c1/dossier": {
+        chain: [],
+        signatures: [],
+        salary_behind: { employee_id: "e1", on_contract: 300000, on_file: 250000, currency: "XAF", signed_on: "2026-12-20", effective_on: "2027-01-01" },
+      },
+    });
+    await user.click(await screen.findByRole("button", { name: "Update the Salary" }));
+    const ask = await screen.findByRole("dialog", { name: "Update the salary on the staff record?" });
+    expect(ask.textContent).toMatch(/250,000 XAF to 300,000 XAF/);
+    expect(updateEmployee).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole("button", { name: "Update the Salary" }));
+    await waitFor(() => expect(updateEmployee).toHaveBeenCalledWith("e1", { base_salary: 300000, salary_currency: "XAF" }));
+  });
+
+  it("deletes a draft after asking, and writes nothing back to it (PEO-10)", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "More Actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete Draft" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete Draft" }));
+    await waitFor(() => expect(deleteContract).toHaveBeenCalledWith("c1"));
+    expect(updateContract).not.toHaveBeenCalled();
+  });
+
+  it("does not offer the emailed link where the company has it switched off (PEO-13)", async () => {
+    open({
+      "/contracts/c1/workspace": at({ status: "ISSUED" }),
+      "/contracts/c1/send-to-sign": { external_signing: false, addresses: [{ email: "a@example.test", where: ["WORK"] }] },
+    });
+    expect(await screen.findByRole("button", { name: "Sign for the Company" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send for Signature" })).toBeNull();
   });
 });

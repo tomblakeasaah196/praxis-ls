@@ -4,6 +4,7 @@
  * "19.25% (TVA_STD)" and not "TVA_STD (19.2500%)". One place, so the 360, the
  * form, its review step and the import preview say the same thing.
  */
+import { readerName } from "@/lib/dict-label";
 import { tr } from "@/lib/i18n";
 import { enumLabel } from "@/lib/format";
 import { dictionaryPosting } from "@shared";
@@ -74,5 +75,5 @@ export function refLabel(
 ): string {
   if (!code) return "—";
   const hit = (list || []).find((r) => r.code === code);
-  return (hit && (hit.name_en || hit.name_fr)) || enumLabel(code);
+  return (hit && readerName(hit.name_en, hit.name_fr)) || enumLabel(code);
 }

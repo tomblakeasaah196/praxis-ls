@@ -130,6 +130,11 @@ describe("smartcomm.config.testSend", () => {
       to: "admin@x.cm",
       message_id: "abc-123",
     });
+    // It looks like every other email they will send, or it proves less than it says.
+    const mail = email.send.mock.calls[0][1];
+    expect(mail.html).toContain("<h1");
+    expect(mail.text).toContain("Vos e-mails partent bien");
+    expect(`${mail.subject}${mail.text}`).not.toMatch(/\u2014|\u2013|--/);
   });
 
   it("keeps the raw reason for non-SMTP failures", async () => {

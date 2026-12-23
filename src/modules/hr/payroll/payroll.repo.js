@@ -137,26 +137,74 @@ async function runWithTotals(client, id) {
  * Who is paid for a month (14790).
  *
  * Not the active roster. Somebody who left on the 12th is inactive by the time
- * the run is computed and is owed twelve days; somebody hired for next month is
- * active and is owed nothing yet. So: employed for at least one day of the
- * period, judged from `hired_on` and `terminated_on`, with `is_active` deciding
- * only when there is no termination date to go on.
+ * the run is computed and is owed twelve days, whether the run is computed that
+ * month or in the next one (a November run on 5 December still pays whoever
+ * left on the 3rd); somebody hired for next month is owed nothing yet. So:
+ * employed for at least one day of the period, judged from `hired_on` and
+ * `terminated_on`, with `is_active` deciding only when there is no departure to
+ * go on.
+ *
+ * Suspended people are paid for the days before the suspension (15640,
+ * PAY-02): on the run while the suspension under way began after the first day
+ * of the period. `suspensions` carries every suspension that touches the
+ * period, and `payroll.inputs` pays none of those days.
+ *
+ * The rule itself is ON_RUN, so the people left off a run (`leftOff`) are
+ * exactly the ones this does not return.
  */
+const ON_RUN = `(e.hired_on IS NULL OR e.hired_on <= $2::date)
+        AND (e.terminated_on IS NULL OR e.terminated_on >= $1::date)
+        AND (e.is_active
+             OR (e.status = 'TERMINATED' AND e.terminated_on IS NOT NULL)
+             OR (e.status = 'SUSPENDED' AND EXISTS (
+                   SELECT 1 FROM employee_suspension s
+                    WHERE s.employee_id = e.employee_id AND s.ends_on IS NULL AND s.starts_on > $1::date)))`;
+
 async function payrollRoster(client, { entityId, from, to }) {
   const params = [from, to];
   let entity = "";
   if (entityId) { params.push(entityId); entity = `AND e.entity_id = $${params.length}`; }
   const { rows } = await client.query(
     `SELECT e.employee_id, e.entity_id, e.full_name, e.department, e.job_title,
-            e.employment_type, e.cnps_number, e.base_salary, e.risk_class_rate,
-            e.bank_block, e.hired_on, e.terminated_on, e.is_active
+            e.employment_type, e.cnps_number, e.base_salary, e.salary_currency, e.risk_class_rate,
+            e.bank_block, e.hired_on, e.terminated_on, e.is_active, e.status,
+            COALESCE((SELECT json_agg(json_build_object('from', s.starts_on, 'to', s.ends_on) ORDER BY s.starts_on)
+                        FROM employee_suspension s
+                       WHERE s.employee_id = e.employee_id AND s.starts_on <= $2::date
+                         AND (s.ends_on IS NULL OR s.ends_on >= $1::date)), '[]'::json) AS suspensions
        FROM employee e
-      WHERE (e.hired_on IS NULL OR e.hired_on <= $2::date)
-        AND (e.terminated_on IS NULL OR e.terminated_on >= $1::date)
-        AND (e.is_active OR e.terminated_on BETWEEN $1::date AND $2::date)
+      WHERE ${ON_RUN}
         ${entity}
       ORDER BY e.full_name ASC`,
     params,
+  );
+  return rows;
+}
+
+/**
+ * Who this run does NOT pay (PAY-02): nobody should find out from the payslip
+ * that never came. The people the roster leaves out whom a reader could expect
+ * on it: whoever the last run paid (`paidBefore`), and in this company whoever
+ * is suspended the whole month, still pending with a start date in or before it
+ * (or none), or left since the last run; and whoever works with no company on
+ * their record, whom no payroll of any company pays. People who left long ago, or start
+ * after the month, are not news. `payroll.summary.leftOff` says why each.
+ */
+async function leftOff(client, { entityId, from, to, paidBefore = [] }) {
+  const { rows } = await client.query(
+    `SELECT e.employee_id, e.entity_id, e.full_name, e.staff_no, e.status, e.hired_on, e.terminated_on,
+            (SELECT min(s.starts_on) FROM employee_suspension s
+              WHERE s.employee_id = e.employee_id AND s.ends_on IS NULL) AS suspended_on
+       FROM employee e
+      WHERE NOT (${ON_RUN} AND e.entity_id IS NOT DISTINCT FROM $3::uuid)
+        AND (e.employee_id = ANY($4::uuid[])
+             OR (e.entity_id IS NULL AND e.status = 'ACTIVE' AND ${ON_RUN})
+             OR (e.entity_id = $3 AND (
+                   e.status = 'SUSPENDED'
+                   OR (e.status = 'PENDING' AND (e.hired_on IS NULL OR e.hired_on <= $2::date))
+                   OR (e.status = 'TERMINATED' AND e.terminated_on >= ($1::date - interval '1 month')))))
+      ORDER BY e.full_name ASC`,
+    [from, to, entityId, paidBefore],
   );
   return rows;
 }
@@ -214,9 +262,10 @@ async function yearToDate(client, { employeeIds, entityId, periodCode }) {
 /** The same employee's item in the run for the period before, for "change vs last month". */
 async function previousItems(client, { entityId, periodCode }) {
   const { rows } = await client.query(
-    `SELECT i.employee_id, i.gross, i.net_pay, r.period_code
+    `SELECT i.employee_id, i.gross, i.net_pay, r.period_code, e.full_name AS employee_name
        FROM payroll_run_item i
        JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
+       LEFT JOIN employee e ON e.employee_id = i.employee_id
       WHERE r.entity_id = $1
         AND r.period_code = (SELECT max(period_code) FROM payroll_run
                               WHERE entity_id = $1 AND period_code < $2 AND status <> 'REJECTED')`,
@@ -229,6 +278,75 @@ async function previousItems(client, { entityId, periodCode }) {
 
 const deleteItems = (client, runId) =>
   client.query("DELETE FROM payroll_run_item WHERE payroll_run_id = $1", [runId]);
+
+/** Who a run pays, how, and into what. Bank details: read by the Pay List only. */
+async function payListRows(client, runId) {
+  const { rows } = await client.query(
+    `SELECT i.employee_id, i.net_pay, e.full_name AS employee_name, e.staff_no, e.payment_method, e.bank_block
+       FROM payroll_run_item i JOIN employee e ON e.employee_id = i.employee_id
+      WHERE i.payroll_run_id = $1
+      ORDER BY e.full_name`,
+    [runId],
+  );
+  return rows;
+}
+
+const deleteRun = (client, runId) => client.query("DELETE FROM payroll_run WHERE payroll_run_id = $1", [runId]);
+
+/** One payslip with its run and person, for a correction on the next one. */
+async function paidItem(client, itemId) {
+  const { rows } = await client.query(
+    `SELECT i.payroll_run_item_id, i.payroll_run_id, i.employee_id, e.full_name AS employee_name,
+            r.entity_id, r.period_code, r.status
+       FROM payroll_run_item i
+       JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
+       LEFT JOIN employee e ON e.employee_id = i.employee_id
+      WHERE i.payroll_run_item_id = $1`,
+    [itemId],
+  );
+  return rows[0] || null;
+}
+
+/** Did this person leave before `date`? No payroll after that pays them. */
+async function leftBefore(client, employeeId, date) {
+  const { rows } = await client.query(
+    "SELECT 1 FROM employee WHERE employee_id = $1 AND terminated_on IS NOT NULL AND terminated_on < $2::date",
+    [employeeId, date],
+  );
+  return !!rows[0];
+}
+
+/**
+ * Arrears recorded against this run's payslips, and the month that pays them.
+ * An overpayment is a deduction like any other and shows with those.
+ */
+async function correctionsFor(client, runId) {
+  const { rows } = await client.query(
+    `SELECT i.payroll_run_item_id, i.employee_id, x.amount, x.period_code AS pay_month, x.status
+       FROM payroll_run_item i
+       JOIN employee_earning x ON x.source_ref = 'payslip_arrears:' || i.payroll_run_item_id::text
+      WHERE i.payroll_run_id = $1 AND x.status <> 'CANCELLED'`,
+    [runId],
+  );
+  return rows;
+}
+
+/** The companies with a deduction still running, for "what the next payroll takes". */
+async function entitiesWithDeductions(client) {
+  const { rows } = await client.query(
+    `SELECT DISTINCT coalesce(a.entity_id, e.entity_id) AS entity_id
+       FROM salary_advance a JOIN employee e ON e.employee_id = a.employee_id
+      WHERE a.status = 'ACTIVE' AND coalesce(a.entity_id, e.entity_id) IS NOT NULL`,
+  );
+  return rows.map((r) => r.entity_id);
+}
+
+/** A user's name. Read from LIVE, where identity lives, whichever schema this is. */
+async function userName(client, userId) {
+  const { identityPrefix } = require("../../../shared/db/identity-schema");
+  const { rows } = await client.query(`SELECT full_name FROM ${await identityPrefix(client)}app_user WHERE user_id = $1`, [userId]);
+  return rows[0] ? rows[0].full_name : null;
+}
 
 const insertItem = (client, item) => insertOne(client, "payroll_run_item", item);
 
@@ -251,8 +369,6 @@ async function listItems(client, runId) {
   return rows;
 }
 
-/** An employee's own payslips across runs (My HR). Only DISBURSED/APPROVED runs
- *  are the employee's real pay history; drafts are excluded. */
 /** One run item, but only when it belongs to this employee (self-service
  *  payslip download — ownership enforced here, not in the handler). */
 async function itemBelongsToEmployee(client, runItemId, employeeId) {
@@ -262,7 +378,7 @@ async function itemBelongsToEmployee(client, runItemId, employeeId) {
        FROM payroll_run_item pri
        JOIN payroll_run pr ON pr.payroll_run_id = pri.payroll_run_id
       WHERE pri.payroll_run_item_id = $1 AND pri.employee_id = $2
-        AND pr.status IN ('APPROVED','VALIDATED','DISBURSED')`,
+        AND pr.status IN ('VALIDATED','DISBURSED')`,
     [runItemId, employeeId],
   );
   return rows[0] || null;
@@ -271,16 +387,16 @@ async function itemBelongsToEmployee(client, runItemId, employeeId) {
 /**
  * One employee's payslips across runs.
  *
- * Self-service (`mine`) shows only money that has actually been approved —
- * an employee seeing a COMPUTED figure would read a number that may yet
- * change. The manager's view on the profile 360 passes `includeAll` and sees
+ * Self-service (`mine`) shows a payslip once its run is VALIDATED (PAY-38): an
+ * approved run can still be rejected and computed again, and the employee
+ * would have read a figure that then changed. The manager's view on the profile 360 passes `includeAll` and sees
  * every stage, because "has this month's run been computed for this person"
  * is exactly the question a manager opens the 360 to answer.
  */
 async function payslipsForEmployee(client, employeeId, { includeAll = false } = {}) {
   const statuses = includeAll
     ? "('COMPUTED','SUBMITTED','APPROVED','VALIDATED','DISBURSED')"
-    : "('APPROVED','VALIDATED','DISBURSED')";
+    : "('VALIDATED','DISBURSED')";
   const { rows } = await client.query(
     `SELECT pri.payroll_run_item_id, pri.gross, pri.net_pay,
             pr.period_code, pr.status, pr.entity_id,
@@ -302,12 +418,12 @@ async function payslipsForEmployee(client, employeeId, { includeAll = false } = 
  * `payslipsForEmployee` returns every payslip, which is right for a profile
  * 360 and wrong for a person with ten years of them. `q` matches the period the
  * way people say it ("2026-08", "August", "august 2026"); `year` is the
- * period's year. Same visibility rule as `mine`: only money that was approved.
+ * period's year. Same visibility rule as `mine`: validated runs only.
  */
 async function payslipsPage(client, employeeId, q = {}) {
   const { limit, offset } = page(q);
   const params = [employeeId, limit, offset];
-  const wh = ["pri.employee_id = $1", "pr.status IN ('APPROVED','VALIDATED','DISBURSED')"];
+  const wh = ["pri.employee_id = $1", "pr.status IN ('VALIDATED','DISBURSED')"];
   if (/^\d{4}$/.test(String(q.year || ""))) {
     params.push(`${q.year}-%`);
     wh.push(`pr.period_code LIKE $${params.length}`);
@@ -333,18 +449,16 @@ async function payslipsPage(client, employeeId, q = {}) {
 }
 
 /**
- * What the month actually did to each employee's pay (0697/0698).
+ * What attendance charged each employee for the month (0697/0698).
  *
- * ── WHY THIS IS ONE QUERY AND NOT THREE ───────────────────────────────────
- *
- * All three figures come off the same reconciled rows, and computing them apart
- * would let them disagree: the unpaid-leave amount is the sum of the DAILY RATE
- * on those days, which is the rate frozen at reconciliation — the same rate the
- * lateness on the day before was charged at. Recomputing it here from today's
- * salary would price a January absence at a June salary.
+ * The amounts are the ones frozen when each day was settled: recomputing them
+ * here from today's salary would price a January absence at a June salary.
  *
  * `justified` days are excluded from the deduction and from nothing else: a
  * waived lateness still happened, and the count is what a manager reviews.
+ *
+ * Unpaid leave is NOT here: payroll reads the approved requests (leave.pay),
+ * because the settled days know nothing of leave still to come.
  *
  * The period is a month code ('2026-08'); the window is the calendar month,
  * which is what `payroll_run.period_code` has always meant.
@@ -358,16 +472,11 @@ async function attendanceInputs(client, periodCode) {
      SELECT d.employee_id,
             -- Off GROSS: time not worked and not earned.
             coalesce(sum(d.deduction_amount) FILTER (WHERE NOT d.justified), 0)::numeric(18,2) AS attendance_deduction,
-            -- Also off gross, and priced at the rate frozen on the day.
-            coalesce(sum(d.daily_rate) FILTER (WHERE d.status = 'ON_LEAVE' AND lt.is_paid = false), 0)::numeric(18,2) AS unpaid_leave_deduction,
             count(*) FILTER (WHERE d.status = 'LATE' AND NOT d.justified)::int AS late_days,
             count(*) FILTER (WHERE d.status = 'ABSENT' AND NOT d.justified)::int AS absent_days,
-            count(*) FILTER (WHERE d.status = 'ON_LEAVE' AND lt.is_paid = false)::int AS unpaid_leave_days,
             count(*) FILTER (WHERE d.justified)::int AS waived_days
        FROM attendance_day d
        CROSS JOIN period_window w
-       LEFT JOIN leave_request lr ON lr.leave_request_id = d.leave_request_id
-       LEFT JOIN leave_type lt ON lt.leave_type_id = lr.leave_type_id
       WHERE d.work_date BETWEEN w.from_date AND w.to_date
       GROUP BY d.employee_id`,
     [periodCode],
@@ -377,18 +486,44 @@ async function attendanceInputs(client, periodCode) {
   return byEmployee;
 }
 
-/** Has this period been reconciled at all? A payslip computed over a month with
- *  no reconciled days is not "nobody was late" — it is "nobody looked", and the
- *  run says so rather than implying the first. */
-async function periodReconciled(client, periodCode) {
+/** The dates of [from, to] attendance has settled for anybody in this company. */
+async function settledDates(client, { entityId, from, to }) {
   const { rows } = await client.query(
-    `SELECT 1 FROM attendance_day
-      WHERE work_date BETWEEN (to_date($1, 'YYYY-MM'))::date
-                          AND (to_date($1, 'YYYY-MM') + interval '1 month - 1 day')::date
-      LIMIT 1`,
-    [periodCode],
+    `SELECT DISTINCT to_char(d.work_date, 'YYYY-MM-DD') AS date
+       FROM attendance_day d JOIN employee e ON e.employee_id = d.employee_id
+      WHERE d.work_date BETWEEN $1::date AND $2::date AND e.entity_id = $3`,
+    [from, to, entityId],
   );
-  return !!rows[0];
+  return rows.map((r) => r.date);
+}
+
+/** These people's payslips in the runs already paid or validated for `periods`. */
+async function paidMonths(client, { entityId, employeeIds, periods }) {
+  if (!employeeIds.length || !periods.length) return [];
+  const { rows } = await client.query(
+    `SELECT i.employee_id, r.period_code, i.breakdown
+       FROM payroll_run_item i JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
+      WHERE r.entity_id = $1 AND r.period_code = ANY($2::text[])
+        AND r.status IN ('VALIDATED','DISBURSED')
+        AND i.employee_id = ANY($3::uuid[])`,
+    [entityId, periods, employeeIds],
+  );
+  return rows;
+}
+
+/** Where a company is, for the one country payroll knows. */
+async function entityForPayroll(client, entityId) {
+  const { rows } = await client.query(
+    "SELECT entity_id, legal_name, country_code, payroll_country FROM corporate_entity WHERE entity_id = $1",
+    [entityId],
+  );
+  return rows[0] || null;
+}
+
+/** What the working calendar reads about these people. `columns` is leave.calendar's own list. */
+async function calendarFacts(client, employeeIds, columns) {
+  const { rows } = await client.query(`SELECT ${columns} FROM employee WHERE employee_id = ANY($1::uuid[])`, [employeeIds]);
+  return rows;
 }
 
 // ── G18: effective-dated payroll config ─────────────────────────────────────
@@ -459,6 +594,20 @@ async function payrollCodes(client, jurisdictionId) {
   return rows;
 }
 
+/**
+ * The CNPS work injury rates held on staff files, and how many people hold
+ * each. A person's own rate wins over the code's (payroll.rules), so changing
+ * the code changes nothing for them, and the Rates window has to say so.
+ */
+async function ownInjuryRates(client) {
+  const { rows } = await client.query(
+    `SELECT risk_class_rate::float AS rate, count(*)::int AS people
+       FROM employee WHERE status <> 'TERMINATED' AND risk_class_rate > 0
+      GROUP BY risk_class_rate ORDER BY risk_class_rate`,
+  );
+  return rows;
+}
+
 async function listConfig(client, entityId) {
   const { rows } = await client.query(
     "SELECT * FROM payroll_config WHERE entity_id = $1 ORDER BY effective_date DESC",
@@ -468,8 +617,9 @@ async function listConfig(client, entityId) {
 }
 
 module.exports = {
-  createRun, findRun, findRunForUpdate, computedRunsFrom, payrollJurisdiction, payrollCodes, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, insertItem, listItems,
-  payrollRoster, allowancesForPeriod, yearToDate, previousItems,
-  payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, periodReconciled,
+  createRun, findRun, findRunForUpdate, computedRunsFrom, payrollJurisdiction, payrollCodes, ownInjuryRates, entryForRun, runByPeriod, updateRun, listRuns, listRunsPage, runWithTotals, deleteItems, deleteRun, insertItem, listItems,
+  payListRows, paidItem, leftBefore, correctionsFor, entitiesWithDeductions, userName,
+  payrollRoster, leftOff, allowancesForPeriod, yearToDate, previousItems,
+  payslipsForEmployee, payslipsPage, itemBelongsToEmployee, attendanceInputs, settledDates, paidMonths, entityForPayroll, calendarFacts,
   configForPeriod, upsertConfig, listConfig,
 };

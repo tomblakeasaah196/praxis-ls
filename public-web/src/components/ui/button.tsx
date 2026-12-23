@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/cn";
 import { p } from "@/lib/base-path";
+import { textRuns } from "@/lib/text-runs";
 
 /**
  * Buttons, and the one link that has to LOOK like one.
@@ -83,7 +84,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           aria-hidden
         />
       )}
-      {children}
+      {/* The spinner goes in FRONT of the words, so they sit in an element of
+          their own: a translated page crashed here (lib/text-runs.tsx). */}
+      {textRuns(children)}
     </button>
   ),
 );

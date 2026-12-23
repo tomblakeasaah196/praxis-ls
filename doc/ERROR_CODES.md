@@ -20,12 +20,12 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 |---|---|---|
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 18× |
 | `BAD_STATE` | `BAD_STATUS` | 43× |
-| `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 3× |
+| `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 4× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (959)
+## All codes (1026)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -37,13 +37,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ACCOUNT_MISMATCH` | 422 | 1× | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | 1× | — |
 | `ACCOUNT_NOT_POSTABLE` | 422 | 2× | — |
+| `ACCOUNT_OF_ONE_PARTY` | — | 1× | — |
 | `ACCOUNT_REQUIRED` | 422 | 1× | — |
 | `ACTIVATION_REQUIREMENTS_MISSING` | 422 | 2× | — |
 | `ADVANCE_NOT_CLEARED` | 422 | 3× | — |
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
 | `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
-| `AI_UNAVAILABLE` | 403, 503 | 7× | — |
+| `AI_UNAVAILABLE` | 403, 503 | 8× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
@@ -62,8 +63,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_INSTANTIATED` | 409 | 1× | — |
 | `ALREADY_IN_TEAM` | 409 | 1× | — |
 | `ALREADY_IN_TRASH` | 409 | 1× | — |
+| `ALREADY_LEFT` | 422 | 2× | — |
 | `ALREADY_MATCHED` | 409 | 2× | — |
 | `ALREADY_MERGED` | 409 | 2× | — |
+| `ALREADY_ON_VACANCY` | 409 | 2× | — |
+| `ALREADY_PAID` | 409 | 2× | — |
 | `ALREADY_POSTED` | 409 | 3× | — |
 | `ALREADY_PROPOSED` | 409 | 1× | — |
 | `ALREADY_QUOTED` | 409 | 1× | — |
@@ -79,6 +83,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SIGNED` | 409 | 5× | — |
 | `ALREADY_SUBMITTED` | 409, 422 | 2× | — |
 | `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
+| `ANSWERS_INCOMPLETE` | 422 | 1× | — |
+| `ANSWER_STILL_POSSIBLE` | — | 1× | — |
 | `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
 | `APPLICATION_LOCKED` | 409 | 7× | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | 3× | — |
@@ -93,7 +99,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |
 | `AUDITOR_CHAT_LIMITED` | — | 1× | — |
 | `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 23× | — |
+| `AUTH_REQUIRED` | 401 | 24× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 18× | `INVALID_AMOUNT` |
@@ -178,6 +184,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
 | `BASE_CURRENCY_LOCKED` | 409 | 1× | — |
 | `BEFORE_BOOKS` | — | 1× | — |
+| `BEFORE_START_DATE` | 422 | 1× | — |
 | `BRANDING_READ_SLOW` | 500 | 1× | — |
 | `BREACHED_PASSWORD` | 422 | 1× | — |
 | `BUDGET_EXHAUSTED` | 422 | 1× | — |
@@ -200,6 +207,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
+| `CHECKLIST_CANCELLED` | — | 1× | — |
+| `CHECKLIST_CLOSED` | — | 1× | — |
+| `CHECKLIST_HAS_WORK` | — | 1× | — |
 | `CLAIM_DECIDED` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
@@ -209,6 +219,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLIENT_NOT_DRAFT` | 409 | 2× | — |
 | `CLIENT_NOT_FOUND` | 422 | 2× | — |
 | `CLIENT_REQUIRED` | 422 | 17× | — |
+| `CLOCK_OUT_TIME_NEEDED` | 422 | 1× | — |
 | `CLOSE_BLOCKED` | 422 | 1× | — |
 | `COA_IS_MANAGED` | 422 | 1× | — |
 | `CODE_BUSY` | 409 | 2× | — |
@@ -217,15 +228,20 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CODE_TAKEN` | 409 | 2× | — |
 | `COLUMN_TAKEN` | 422 | 1× | — |
 | `COMMS_LIVE_ONLY` | — | 2× | — |
+| `COMPANY_REQUIRED` | 422 | 2× | — |
 | `COMPANY_SIGNS_FIRST` | — | 1× | — |
-| `COMPLIANCE_BLOCKED` | 409 | 4× | — |
+| `COMPLIANCE_BLOCKED` | 409 | 3× | — |
 | `CONFIRM_RETURN_FIRST` | 422 | 1× | — |
 | `CONFLICT` | 409 | 3× | — |
 | `CONTAINERS_DISABLED` | 422 | 1× | — |
 | `CONTAINER_TYPE_UNKNOWN` | 422 | 1× | — |
 | `CONTRACT_INCOMPLETE` | 422 | 1× | — |
+| `CONTRACT_NOT_DRAFT` | 422 | 1× | — |
 | `CONTRACT_NOT_ISSUED` | 422 | 1× | — |
 | `CONTRACT_NOT_OPEN` | 422 | 2× | — |
+| `CONTRACT_PAY_HIDDEN` | — | 1× | — |
+| `CONTRACT_START_TOO_FAR` | 422 | 1× | — |
+| `CONTRACT_STATUS_BY_STEP` | — | 2× | — |
 | `CONTRACT_TEXT_FROZEN` | 422 | 3× | — |
 | `COSTING_EMPTY` | 422 | 1× | — |
 | `COSTING_EXISTS` | — | 1× | — |
@@ -247,10 +263,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CYCLIC_PARENT` | 422 | 2× | — |
 | `DATE_BEFORE_OPENING` | 422 | 1× | — |
 | `DATE_REQUIRED` | 422 | 1× | — |
+| `DAY_NOT_OVER` | 422 | 1× | — |
 | `DEBOURS_ALWAYS_HT` | — | 1× | — |
 | `DECIDE_ON_RECORD` | 422 | 1× | — |
+| `DEDUCTION_ON_HOLD` | — | 1× | — |
 | `DEFAULT_OUT_OF_SCOPE` | — | 1× | — |
 | `DEFAULT_TEMPLATE` | 422 | 2× | — |
+| `DEPARTMENT_NOT_EMPTY` | — | 1× | — |
 | `DEVICE_REVOKED` | 422 | 1× | — |
 | `DIAGNOSTICS_BAD_SIGNAL` | 409 | 1× | — |
 | `DIAGNOSTICS_DAILY_CAP` | 429 | 1× | — |
@@ -265,6 +284,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOC_TYPE_NOT_SIGNABLE` | 422 | 1× | — |
 | `DOSSIERS_REQUIRED` | 422 | 1× | — |
 | `DOSSIER_REQUIRED` | 422 | 1× | — |
+| `DRAFT_UNAVAILABLE` | — | 1× | — |
 | `DRIVER_LICENCE_REQUIRED` | 422 | 1× | — |
 | `DUPLICATE` | 409 | 5× | — |
 | `DUPLICATE_CODE` | 409 | 2× | — |
@@ -276,12 +296,15 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DUP_TILE` | 422 | 1× | — |
 | `EFFECTIVE_FROM_TOO_EARLY` | 422 | 1× | — |
 | `EMAIL_FAILED` | 502 | 1× | — |
+| `EMAIL_NOT_ON_FILE` | — | 1× | — |
 | `EMAIL_REQUIRED` | 422 | 3× | — |
 | `EMAIL_SEND_FAILED` | 502 | 3× | — |
 | `EMAIL_TAKEN` | 409 | 2× | — |
 | `EMPLOYEE_INACTIVE` | 422 | 1× | — |
-| `EMPLOYEE_NOT_FOUND` | 404, 422 | 3× | `NOT_FOUND` |
-| `EMPLOYEE_REQUIRED` | 422 | 1× | — |
+| `EMPLOYEE_LEFT` | 422 | 1× | — |
+| `EMPLOYEE_NOT_FOUND` | 404, 422 | 4× | `NOT_FOUND` |
+| `EMPLOYEE_REQUIRED` | 422 | 2× | — |
+| `EMPLOYEE_SUSPENDED` | 422 | 1× | — |
 | `EMPLOYEE_TERMINATED` | 409 | 2× | — |
 | `EMPTY_ARTICLE` | 422 | 1× | — |
 | `EMPTY_AUDIO` | 422 | 4× | — |
@@ -297,8 +320,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EMPTY_SIGNATURE_MENU` | 422 | 2× | — |
 | `EMPTY_STATEMENT` | 422 | 2× | — |
 | `EMPTY_TRANSCRIPT` | 422 | 1× | — |
+| `END_BEFORE_START` | 422 | 1× | — |
 | `END_DATE_PAST` | 422 | 1× | — |
 | `END_DATE_REQUIRED` | 422 | 2× | — |
+| `END_IN_FUTURE` | 422 | 1× | — |
 | `ENTITLEMENT_CHECK_UNAVAILABLE` | — | 1× | — |
 | `ENTITLEMENT_EXCEEDED` | — | 1× | — |
 | `ENTITY_MISMATCH` | 422 | 1× | — |
@@ -309,6 +334,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `EVENT_FORBIDDEN` | 403 | 2× | — |
 | `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
 | `EXISTS` | 409 | 3× | — |
+| `EXTERNAL_SIGNING_OFF` | — | 1× | — |
 | `FEATURE_DISABLED` | 403 | 4× | — |
 | `FIELD_NOT_WRITABLE` | — | 2× | — |
 | `FILES_TOO_LARGE` | 413 | 3× | — |
@@ -374,6 +400,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INELIGIBLE_DOSSIER` | — | 1× | — |
 | `INSUFFICIENT_FUNDS` | — | 2× | — |
 | `INSUFFICIENT_LEAVE` | — | 1× | — |
+| `INTERVIEW_CLOSED` | 409 | 1× | — |
 | `INVALID_2FA_CODE` | 401 | 2× | — |
 | `INVALID_AMOUNT` | 422 | 7× | — |
 | `INVALID_CHALLENGE` | 400 | 12× | — |
@@ -396,7 +423,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_STATE` | 422 | 1× | — |
 | `INVALID_SUBSCRIPTION` | 422 | 2× | — |
 | `INVALID_TOKEN` | 401 | 10× | — |
-| `INVALID_TRANSITION` | 409, 422 | 33× | — |
+| `INVALID_TRANSITION` | 409, 422 | 43× | — |
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVITE_NOT_SENT` | 502 | 1× | — |
@@ -407,7 +434,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ITINERARY_INVALID` | 422 | 2× | — |
 | `ITINERARY_LEG_LOCKED` | 422 | 1× | — |
 | `ITINERARY_LEG_NOT_FOUND` | 404 | 1× | — |
-| `JOIN_LINK_REQUIRED` | — | 1× | — |
+| `JOIN_LINK_REQUIRED` | 422 | 1× | — |
 | `JOURNAL_NOT_VALIDATED` | 422 | 1× | — |
 | `KEY_IMMUTABLE` | 422 | 1× | — |
 | `KEY_RESERVED` | 422 | 2× | — |
@@ -416,7 +443,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `KPI_NOT_PARTITIONED` | 500 | 2× | — |
 | `KPI_NOT_READABLE` | — | 1× | — |
 | `LAST_ADMIN` | 409 | 1× | — |
-| `LAST_CEO` | 409 | 3× | — |
+| `LAST_CEO` | 409 | 4× | — |
 | `LAST_HOST` | — | 1× | — |
 | `LAST_ROOT_ADMIN` | 409 | 2× | — |
 | `LATER_RATE_SET` | — | 1× | — |
@@ -424,17 +451,19 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LEAD_EXISTS` | 409 | 1× | — |
 | `LEAD_MERGED` | 409 | 1× | — |
 | `LEAD_NOT_FOUND` | 422 | 2× | — |
+| `LEAVE_ALREADY_TAKEN` | — | 1× | — |
 | `LEAVE_FIRST_YEAR` | — | 1× | — |
-| `LEAVE_OVERLAP` | 409 | 2× | — |
+| `LEAVE_OVERLAP` | 409 | 1× | — |
 | `LEDGER_LINE_ALREADY_MATCHED` | 409 | 2× | — |
 | `LIMIT_REACHED` | 422 | 1× | — |
 | `LINE_ACCOUNT_REQUIRED` | 422 | 3× | — |
 | `LINE_COUNT_MISMATCH` | 422 | 1× | — |
 | `LINE_HAS_CLAIMS` | — | 1× | — |
 | `LINE_NOT_ON_COSTING` | 422 | 2× | — |
+| `LINE_ON_SERVICES` | 422 | 1× | — |
 | `LINE_REQUIRED` | 422 | 1× | — |
 | `LINK_UNAVAILABLE` | — | 1× | — |
-| `LOCATION_REQUIRED` | — | 1× | — |
+| `LOCATION_REQUIRED` | 422 | 1× | — |
 | `LOCKED` | 422 | 39× | — |
 | `LOCKED_NOT_DEFAULT` | — | 1× | — |
 | `LOGIN_THROTTLED` | 429 | 1× | — |
@@ -480,9 +509,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_DECIDE` | 409 | 1× | — |
 | `NOTHING_TO_DISPATCH` | 409 | 1× | — |
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
-| `NOTHING_TO_PAY` | 422 | 1× | — |
+| `NOTHING_TO_PAY` | 422 | 2× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 2× | — |
+| `NOTHING_TO_SCORE` | 422 | 1× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
 | `NOTHING_TO_UNDO` | 409 | 1× | — |
 | `NOT_ACTIVE` | 422 | 3× | — |
@@ -515,7 +545,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 957× | — |
+| `NOT_FOUND` | 404, 422 | 1000× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -554,6 +584,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ACCOUNT` | 500 | 2× | — |
 | `NO_ACTOR` | 401 | 6× | — |
 | `NO_AGING_ENTRY` | 422 | 1× | — |
+| `NO_ANSWERS` | 409 | 1× | — |
 | `NO_APPROVED_COSTING` | — | 1× | — |
 | `NO_ASSET_ACCOUNT` | 422 | 1× | — |
 | `NO_BASE_CURRENCY` | — | 1× | — |
@@ -562,6 +593,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_CATEGORY` | 422 | 2× | — |
 | `NO_CHANGES` | 400 | 1× | — |
 | `NO_COA` | 422 | 1× | — |
+| `NO_COMPANY` | — | 1× | — |
 | `NO_CONTENT_HASH` | 422 | 1× | — |
 | `NO_CONTROL_ACCOUNT` | 500 | 2× | — |
 | `NO_COSTING` | 422 | 2× | — |
@@ -574,7 +606,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EFFECTIVE_CODE` | 422 | 1× | — |
 | `NO_EFFECTIVE_TAX` | 422 | 1× | — |
 | `NO_EMAIL_ON_FILE` | — | 1× | — |
-| `NO_EMPLOYEE` | 400, 422 | 12× | — |
+| `NO_EMPLOYEE` | 400, 422 | 13× | — |
 | `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 7× | — |
@@ -599,6 +631,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_PARENT` | 422 | 1× | — |
 | `NO_PARTIES` | 422 | 1× | — |
 | `NO_PAYING_ACCOUNT` | 422 | 2× | — |
+| `NO_PAYROLL_LEFT` | — | 2× | — |
 | `NO_PERIOD` | 404, 422 | 3× | — |
 | `NO_POSTING_RULE` | — | 1× | — |
 | `NO_RATE` | 404, 422 | 2× | — |
@@ -661,6 +694,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OVER_RETIRED` | 422 | 2× | — |
 | `OVER_SPENT` | — | 1× | — |
 | `OWNER_NOT_ACTIVE` | — | 1× | — |
+| `OWN_EMPLOYMENT` | 422 | 1× | — |
+| `OWN_RECORD` | 403 | 1× | — |
 | `OWN_ROLE` | — | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
@@ -675,13 +710,16 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PASSWORD_REQUIRED` | — | 1× | — |
 | `PAYING_ACCOUNT_REQUIRED` | 422 | 1× | — |
 | `PAYLOAD_TOO_LARGE` | 413 | 1× | — |
+| `PAYMENT_REQUESTED` | 409 | 1× | — |
 | `PAYMENT_REQUEST_REQUIRED` | 422 | 1× | — |
+| `PAYROLL_COUNTRY` | — | 1× | — |
 | `PAYROLL_NOT_POSTED` | — | 2× | — |
-| `PAYSLIP_NOT_ISSUED` | 422 | 1× | — |
+| `PAYSLIP_NOT_ISSUED` | 422 | 2× | — |
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
+| `PDF_TIMEOUT` | 503 | 2× | — |
 | `PERIOD_CLOSED` | 422 | 1× | — |
 | `PERIOD_NOT_OPEN` | 422 | 1× | — |
-| `PERMISSION_DENIED` | 403 | 19× | — |
+| `PERMISSION_DENIED` | 403 | 21× | — |
 | `PERSONAL_MAILBOX` | — | 1× | — |
 | `PERSONAL_ROLE` | 409 | 5× | — |
 | `PHOTO_NOT_A_PICTURE` | — | 1× | — |
@@ -713,7 +751,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRIMARY_HOST` | — | 1× | — |
 | `PRINT_CODE_EXHAUSTED` | 500 | 1× | — |
 | `PRIVILEGED_ROLE` | 403 | 1× | — |
-| `PRIVILEGED_TARGET` | 403 | 3× | — |
+| `PRIVILEGED_TARGET` | 403 | 4× | — |
+| `PROCEDURE_HAS_TEXT` | — | 1× | — |
+| `PROCEDURE_HAS_VERSION_IN_FORCE` | — | 1× | — |
+| `PROCEDURE_NOT_IN_FORCE` | — | 1× | — |
 | `PROFILE_ENTITY_MISMATCH` | 422 | 1× | — |
 | `PROFILE_SOURCE_KIND_MISMATCH` | 422 | 1× | — |
 | `PROOF_REQUIRED` | 422 | 1× | — |
@@ -749,15 +790,19 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUERY_ALREADY_CLOSED` | — | 1× | — |
 | `QUERY_ALREADY_SANCTIONED` | 409 | 1× | — |
 | `QUERY_EMPLOYEE_MISMATCH` | 422 | 1× | — |
+| `QUERY_NOT_OPEN` | 409 | 1× | — |
 | `QUEUE_UNAVAILABLE` | 503 | 1× | — |
 | `QUOTATION_ALREADY_APPROVED` | 409 | 1× | — |
+| `QUOTATION_ALREADY_INVOICED` | 409 | 1× | — |
 | `QUOTATION_ANSWERED` | 409 | 3× | — |
 | `QUOTATION_AWAITING_APPROVAL` | 409, 422 | 2× | — |
+| `QUOTATION_CURRENCY` | — | 1× | — |
 | `QUOTATION_EXPIRED` | 409 | 3× | — |
 | `QUOTATION_MAIL_FAILED` | — | 1× | — |
 | `QUOTATION_NOT_ACCEPTED` | 409 | 1× | — |
 | `QUOTATION_NOT_APPROVED` | 422 | 1× | — |
 | `QUOTATION_NOT_AWAITING` | 409 | 1× | — |
+| `QUOTATION_NO_CLIENT` | — | 1× | — |
 | `QUOTATION_NO_LINES` | 422 | 1× | — |
 | `QUOTATION_PARTY_MISMATCH` | 422 | 1× | — |
 | `QUOTATION_PARTY_REQUIRED` | 422 | 1× | — |
@@ -766,11 +811,14 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `QUOTE_ANSWERS_INVALID` | 422 | 1× | — |
 | `QUOTE_REQUEST_NOT_FOUND` | 422 | 1× | — |
 | `QUOTE_REQUEST_OTHER_CLIENT` | 422 | 1× | — |
+| `QUOTE_REQUEST_OTHER_COMPANY` | — | 1× | — |
 | `RATE_IN_FORCE` | 422 | 1× | — |
 | `RATE_LIMITED` | 429 | 1× | — |
 | `RATE_NOT_EDITABLE` | 422 | 1× | — |
+| `RATE_ON_REVIEW` | 422 | 1× | — |
 | `RATE_REQUIRED` | — | 1× | — |
 | `RATE_STARTED` | — | 1× | — |
+| `RATINGS_MISSING` | 422 | 1× | — |
 | `REASON_REQUIRED` | 422 | 14× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | 1× | — |
@@ -802,6 +850,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RELATED_IS_SELF` | 422 | 1× | — |
 | `REPORTING_CYCLE` | 422 | 2× | — |
 | `REQUEST_CLOSED` | 409 | 5× | — |
+| `REQUEST_NOT_WON` | 409 | 1× | — |
 | `REQUEST_SETTLED` | 409 | 3× | — |
 | `REQUIRED_FIELDS_MISSING` | — | 1× | — |
 | `RERUN_LIMIT` | 409 | 1× | — |
@@ -811,25 +860,34 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RETIRED_FIELD` | 422 | 1× | — |
 | `REVIEWS_INCOMPLETE` | 422 | 1× | — |
 | `REVISION_OPEN` | 409 | 1× | — |
-| `REWARD_LOCKED` | 409 | 1× | — |
+| `REWARD_LOCKED` | 409 | 3× | — |
 | `ROLE_CODE_LOCKED` | 422 | 1× | — |
 | `ROLE_IN_USE` | 409 | 1× | — |
 | `ROLE_NOT_FOUND` | 404, 422 | 3× | — |
 | `ROOT_LOCKED` | 409 | 1× | — |
 | `ROTATION_REJECTED` | 404 | 1× | — |
+| `ROUND_OPEN` | — | 1× | — |
 | `ROUTING_INVALID` | 422 | 2× | — |
+| `RULE_IN_USE` | — | 1× | — |
+| `RULE_KIND_TAKEN` | — | 1× | — |
+| `RULE_KIND_UNAVAILABLE` | — | 1× | — |
 | `RUN_EXISTS` | 409 | 1× | — |
 | `RUN_LOCKED` | 422 | 1× | — |
-| `RUN_NOT_PAID` | 422 | 1× | — |
-| `RUN_NOT_VALIDATED` | 422 | 1× | — |
+| `RUN_NOT_PAID` | 422 | 2× | — |
+| `RUN_NOT_VALIDATED` | 422 | 2× | — |
+| `RUN_ON_RECORD` | — | 1× | — |
+| `RUN_OUT_OF_DATE` | — | 1× | — |
+| `RUN_PAID` | 409 | 1× | — |
+| `SALARY_CURRENCY` | — | 1× | — |
 | `SAME_ACCOUNT` | 422 | 1× | — |
 | `SAME_CURRENCY` | — | 1× | — |
 | `SAME_DATE` | 422 | 1× | — |
 | `SAME_LANGUAGE` | 422 | 1× | — |
 | `SAME_PASSWORD` | 422 | 1× | — |
-| `SAME_PERSON` | 422 | 1× | — |
+| `SAME_PERSON` | 422 | 2× | — |
 | `SAME_ROLE` | 422 | 1× | — |
 | `SANCTION_NOT_PENDING` | 409 | 1× | — |
+| `SANCTION_NOT_PREPARED` | 409 | 1× | — |
 | `SANDBOX_NO_EMAIL` | 409 | 2× | — |
 | `SCANNED_PDF` | 422 | 2× | — |
 | `SCAN_ENCODING_UNSUPPORTED` | — | 1× | — |
@@ -840,7 +898,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SCORING_UNAVAILABLE` | 502 | 1× | — |
 | `SECTION_AUTOMATIC` | 422 | 2× | — |
 | `SELF_ACCESS_CHANGE` | 403 | 1× | — |
-| `SELF_APPROVAL` | — | 2× | — |
+| `SELF_APPROVAL` | — | 3× | — |
 | `SELF_DELETE` | 409 | 1× | — |
 | `SELF_GRANT_FORBIDDEN` | 403 | 1× | — |
 | `SELF_REMOVE` | 403, 409 | 2× | — |
@@ -882,9 +940,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SPAM_REJECTED` | 422 | 3× | — |
 | `SPENT_ON_REQUIRED` | 422 | 1× | — |
 | `SPLIT_MISMATCH` | — | 1× | — |
+| `START_DATE_REQUIRED` | 422 | 1× | — |
 | `STATEMENT_DOES_NOT_FOOT` | 409 | 1× | — |
 | `STEPUP_REQUIRED` | 403 | 1× | — |
 | `STEP_EXISTS` | 409 | 1× | — |
+| `STORAGE_FOLDER_UNKNOWN` | 500 | 1× | — |
 | `STORAGE_LIMIT` | 413 | 2× | — |
 | `STORY_NOT_PUBLISHED` | 422 | 1× | — |
 | `SUBMISSION_BLOCKED` | 422 | 1× | — |
@@ -897,6 +957,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SUPPLIER_NOT_DRAFT` | 409 | 2× | — |
 | `SUPPLIER_NOT_VERIFIED` | — | 1× | — |
 | `SUPPLIER_REQUIRED` | 422 | 1× | — |
+| `SURVEY_CLOSED` | 409 | 4× | — |
+| `SURVEY_INVALID` | 422 | 1× | — |
+| `SURVEY_NOT_SENT` | 409 | 1× | — |
+| `SURVEY_SENT` | 409 | 2× | — |
 | `SYSTEM_ACCOUNT` | 422 | 1× | — |
 | `SYSTEM_CATEGORY` | 422 | 1× | — |
 | `SYSTEM_RECORD` | 422 | 1× | — |
@@ -921,9 +985,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TOO_MANY_STAGES` | 422 | 2× | — |
 | `TOO_MANY_TILES` | 422 | 1× | — |
 | `TOO_MANY_UNITS` | 422 | 1× | — |
+| `TOP_NEVER_ASKED` | 409 | 1× | — |
 | `TRAINING_CLOSED` | — | 1× | — |
 | `TRAINING_FULL` | 422 | 2× | — |
 | `TRAINING_NOT_JOINABLE` | 422 | 1× | — |
+| `TRAINING_NOT_STARTED` | — | 2× | — |
 | `TRANSCRIPTION_UNAVAILABLE` | 502 | 3× | — |
 | `TREASURY_READ_DENIED` | — | 2× | — |
 | `TWO_COMPANIES` | — | 1× | — |
@@ -943,6 +1009,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_DOC_TYPE` | 422 | 2× | — |
 | `UNKNOWN_EMPLOYEE` | — | 1× | — |
 | `UNKNOWN_EVENT_TYPE` | 400 | 1× | — |
+| `UNKNOWN_FEATURE` | 422 | 1× | — |
 | `UNKNOWN_FIELD` | 422 | 2× | — |
 | `UNKNOWN_FILTER` | — | 1× | — |
 | `UNKNOWN_JOURNAL` | 422 | 1× | — |
@@ -965,9 +1032,9 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USER_INACTIVE` | 401 | 5× | — |
 | `USER_NOT_ACTIVE` | 422 | 1× | — |
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
-| `VACANCY_CLOSED` | — | 1× | — |
+| `VACANCY_CLOSED` | — | 2× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 383× | — |
+| `VALIDATION_ERROR` | 400, 422 | 403× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
@@ -982,7 +1049,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `WEAK_PIN` | 422 | 2× | — |
 | `WEBAUTHN_UNAVAILABLE` | 500 | 1× | — |
 | `WEBAUTHN_VERIFICATION_FAILED` | 400 | 8× | — |
-| `WEIGHTS_NOT_100` | — | 1× | — |
+| `WEIGHTS_NOT_100` | 422 | 2× | — |
 | `WRONG_ACTION_FOR_STEP` | 422 | 1× | — |
 | `WRONG_AUDIENCE` | 401 | 1× | — |
 | `WRONG_HOST` | — | 1× | — |

@@ -32,13 +32,18 @@
  * takes a drawing OR an uploaded picture of a signature (the same mark by two
  * routes, through the upload engine and `mark-picture.ts`), and print and sign.
  *
- * Language: FR by default, EN on `?lang=en` (§3.14), resolved by the API.
+ * Language (§3.14), resolved by the API: the reader's own choice (`?lang=`),
+ * else the language held for this signer, else the document's own. An English
+ * contract opened a French page until 22/12/2026, because this page always
+ * asked for French. The switch at the top is that choice.
  */
 
 import * as React from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { tenant } from "@/lib/api-client";
+import i18n from "i18next";
+import { tenant, tenantBlob } from "@/lib/api-client";
 import { useBranding } from "@/app/branding/branding-context";
+import { DocumentPreview } from "@/components/document-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Callout } from "@/components/ui/callout";
@@ -46,15 +51,20 @@ import { OtpInput } from "@/components/ui/otp-input";
 import { Spinner } from "@/components/ui/states";
 import { FilePicker } from "@/components/ui/image-upload";
 import { SignatureCardGrid, type SignatureMenu } from "@/features/vault/signature-cards";
+import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
+import { dateDmy, timeFmt } from "@/lib/format";
 import { useUpload } from "@/lib/use-upload";
 import { SignaturePad } from "./signature-pad";
+import { PublicPage } from "./public-page";
 import { markFromPicture } from "./mark-picture";
 
 type Lang = "fr" | "en";
 
 type Payload = {
   language: Lang;
+  /** The company on the document, which is who is asking. */
+  company?: string | null;
   status: string;
   request: {
     doc_type: string;
@@ -141,6 +151,11 @@ const COPY = {
     pictureFailed: "Cette image ne peut pas être utilisée. Essayez une autre image, ou dessinez votre signature.",
     attemptsLeft: "essai(s) restant(s)",
     working: "Un instant…",
+    readDocument: "Lire le document complet (PDF)",
+    chooseReason: "Choisissez un motif",
+    resendFrom: "Vous pourrez demander un nouveau code à partir de",
+    expires: "À signer avant le",
+    langSwitch: "English",
   },
   en: {
     title: "Document signature",
@@ -190,6 +205,11 @@ const COPY = {
     pictureFailed: "This picture cannot be used. Try another picture, or draw your signature.",
     attemptsLeft: "attempt(s) left",
     working: "One moment…",
+    readDocument: "Read the full document (PDF)",
+    chooseReason: "Choose a reason",
+    resendFrom: "You can ask for a new code from",
+    expires: "Please sign before",
+    langSwitch: "Français",
   },
 } as const;
 
@@ -205,7 +225,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 export function SignPage() {
   const { token = "" } = useParams();
-  const [query] = useSearchParams();
+  const [query, setQuery] = useSearchParams();
   const [data, setData] = React.useState<Payload | null>(null);
   const [gone, setGone] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -239,14 +259,30 @@ export function SignPage() {
   const [declineNote, setDeclineNote] = React.useState("");
 
   const brand = useBranding();
-  const langParam = query.get("lang") === "en" ? "en" : "fr";
-  const lang: Lang = data ? data.language : (langParam as Lang);
+  // Only what the reader chose. With no choice the API answers in the signer's
+  // or the document's language; until it does, the browser's own is the best guess.
+  const chosenLang: Lang | null = query.get("lang") === "en" ? "en" : query.get("lang") === "fr" ? "fr" : null;
+  const guess: Lang = String(navigator.language || "").toLowerCase().startsWith("en") ? "en" : "fr";
+  const lang: Lang = data ? data.language : (chosenLang ?? guess);
   const c = COPY[lang];
+  const documentPath = `/public/sign/${encodeURIComponent(token)}/document`;
+  // The parts shared with the app (the page viewer, the uploader) take their
+  // words from the app's language, which is this page's while it is open.
+  React.useEffect(() => {
+    const before = i18n.language;
+    void i18n.changeLanguage(lang);
+    return () => void i18n.changeLanguage(before);
+  }, [lang]);
+  const toggleLang = () => {
+    const next = new URLSearchParams(query);
+    next.set("lang", lang === "fr" ? "en" : "fr");
+    setQuery(next, { replace: true });
+  };
 
   const load = React.useCallback(async () => {
     try {
       const r = await tenant<Payload>(
-        `/public/sign/${encodeURIComponent(token)}?lang=${langParam}`,
+        `/public/sign/${encodeURIComponent(token)}${chosenLang ? `?lang=${chosenLang}` : ""}`,
         { auth: false },
       );
       setData(r);
@@ -260,7 +296,7 @@ export function SignPage() {
       const code = e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code || "") : "";
       setGone(code === "SIGNING_UNAVAILABLE" ? "SIGNING_UNAVAILABLE" : errMsg(e));
     }
-  }, [token, langParam]);
+  }, [token, chosenLang]);
 
   React.useEffect(() => {
     void load();
@@ -343,9 +379,11 @@ export function SignPage() {
     setMark(null);
   };
 
+  const asker = { name: data?.company || brand.branding.name, logoUrl: brand.branding.logoUrl };
+
   if (gone) {
     return (
-      <Frame brandName={brand.branding.name} title={c.title}>
+      <Frame brand={asker} lang={lang} onLang={toggleLang} langLabel={c.langSwitch} title={c.title}>
         {gone === "SIGNING_UNAVAILABLE" ? (
           <Callout tone="warn" title={c.signingDown}>{c.signingDownNote}</Callout>
         ) : (
@@ -356,7 +394,7 @@ export function SignPage() {
   }
   if (!data) {
     return (
-      <Frame brandName={brand.branding.name} title={c.title}>
+      <Frame brand={asker} lang={lang} onLang={toggleLang} langLabel={c.langSwitch} title={c.title}>
         <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
           <Spinner /> {c.working}
         </div>
@@ -367,7 +405,7 @@ export function SignPage() {
     const title = outcome === "SIGNED" ? c.done : c.declined;
     const note = outcome === "SIGNED" ? c.doneNote : c.declinedNote;
     return (
-      <Frame brandName={brand.branding.name} title={c.title}>
+      <Frame brand={asker} lang={lang} onLang={toggleLang} langLabel={c.langSwitch} title={c.title}>
         <Callout tone={outcome === "DECLINED" ? "warn" : "ok"} title={title}>
           {note}
         </Callout>
@@ -376,9 +414,11 @@ export function SignPage() {
   }
 
   return (
-    <Frame brandName={brand.branding.name} title={c.title}>
+    <Frame brand={asker} lang={lang} onLang={toggleLang} langLabel={c.langSwitch} title={c.title} wide>
       <p className="text-sm text-muted-foreground">
-        {data.request.doc_type_label} · {data.request.sequence_no} {c.of} {data.request.party_count}
+        {data.request.doc_type_label}
+        {data.request.party_count > 1 ? ` · ${data.request.sequence_no} ${c.of} ${data.request.party_count}` : ""}
+        {data.request.expires_at ? ` · ${c.expires} ${dateDmy(data.request.expires_at)}` : ""}
       </p>
       {data.request.message ? (
         <p className="mt-3 rounded-lg border border-border p-3 text-sm">{data.request.message}</p>
@@ -395,13 +435,19 @@ export function SignPage() {
               </div>
             ))}
           </dl>
+          <DocumentPreview
+            load={(signal) => tenantBlob(documentPath, signal)}
+            stamp={documentPath}
+            title={data.request.doc_type_label}
+            className="mt-4 h-[65dvh]"
+          />
           <a
             className="mt-2 inline-block text-sm underline underline-offset-2"
-            href={`/api/tenant/public/sign/${encodeURIComponent(token)}/document`}
+            href={`/api/tenant${documentPath}`}
             target="_blank"
             rel="noreferrer"
           >
-            PDF
+            {c.readDocument}
           </a>
         </section>
       ) : null}
@@ -426,7 +472,7 @@ export function SignPage() {
       <section className="mt-6 space-y-3">
         <h2 className="text-title font-semibold">{c.method}</h2>
         {/* Rule 3 — the vault's own grid, blocked cards included. */}
-        <SignatureCardGrid menu={data.menu} value={preset} onChange={setPreset} />
+        <SignatureCardGrid menu={plainMenu(data.menu)} value={preset} onChange={setPreset} />
         {needsMark ? (
           <div className="space-y-2">
             {pictureItem ? (
@@ -492,8 +538,10 @@ export function SignPage() {
               <Button variant={data.otp ? "outline" : "default"} onClick={sendCode} loading={busy}>
                 {data.otp ? c.resend : c.sendCode}
               </Button>
-              {data.otp && data.otp.resends_remaining === 0 ? (
-                <span className="text-xs text-muted-foreground">{data.otp.cooldown_until ?? ""}</span>
+              {data.otp && data.otp.resends_remaining === 0 && data.otp.cooldown_until ? (
+                <span className="text-xs text-muted-foreground">
+                  {c.resendFrom} {timeFmt(data.otp.cooldown_until)}
+                </span>
               ) : null}
             </div>
             {data.otp ? (
@@ -531,7 +579,7 @@ export function SignPage() {
               value={declineReason}
               onChange={(e) => setDeclineReason(e.target.value)}
             >
-              <option value="">—</option>
+              <option value="">{c.chooseReason}</option>
               {data.decline_reasons.map((r) => (
                 <option key={r.reason_code} value={r.reason_code}>{r.label}</option>
               ))}
@@ -552,14 +600,39 @@ export function SignPage() {
   );
 }
 
-function Frame({ brandName, title, children }: { brandName?: string | null; title: string; children: React.ReactNode }) {
+/** The cards without their "Tier 1 / Tier 2" mark, which only means something to the sender. */
+const plainMenu = (menu: SignatureMenu): SignatureMenu => ({
+  ...menu,
+  cards: menu.cards.map((k) => ({ ...k, tier: null })),
+});
+
+function Frame({
+  brand, title, lang, onLang, langLabel, wide = false, children,
+}: {
+  brand: { name?: string | null; logoUrl?: string | null };
+  title: string;
+  lang: Lang;
+  onLang: () => void;
+  langLabel: string;
+  /** The page with the document on it: room to read a sheet. */
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <main className="mx-auto min-h-screen max-w-xl bg-background px-4 py-8 text-foreground">
-      <header className="border-b border-border pb-4">
-        <p className="text-sm font-semibold">{brandName || ""}</p>
-        <h1 className="mt-1 text-heading font-bold">{title}</h1>
-      </header>
-      <div className="pt-6">{children}</div>
-    </main>
+    <PublicPage>
+      <main lang={lang} className={cn("mx-auto px-4 py-8 text-foreground", wide ? "max-w-3xl" : "max-w-xl")}>
+        <header className="flex items-start justify-between gap-4 border-b border-border pb-4">
+          <div className="min-w-0">
+            {brand.logoUrl ? (
+              <img src={brand.logoUrl} alt="" className="mb-3 h-10 max-w-[12rem] object-contain object-left" />
+            ) : null}
+            <p className="text-sm font-semibold">{brand.name || ""}</p>
+            <h1 className="mt-1 text-heading font-bold">{title}</h1>
+          </div>
+          <Button size="sm" variant="ghost" onClick={onLang}>{langLabel}</Button>
+        </header>
+        <div className="pt-6">{children}</div>
+      </main>
+    </PublicPage>
   );
 }

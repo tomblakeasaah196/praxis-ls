@@ -41,18 +41,12 @@
  *     `default-src 'none'; object-src 'none'; frame-ancestors 'self'`, and — for
  *     images — `sandbox`.
  *
- * ── THE ONE PLACE THE SANDBOX IS DELIBERATELY ABSENT ────────────────────────
+ * A PDF is drawn as its real pages, like everywhere else in the app
+ * (`DocumentPreview`): pdf.js paints them here, so no frame and no browser
+ * plug-in is involved. It was an unsandboxed frame until 22/12/2026, which a
+ * phone shows as a grey box with an Open button.
  *
- * A PDF is rendered by `<iframe>` WITHOUT a `sandbox` attribute, and that is
- * not an oversight. Chromium refuses to instantiate its built-in PDF viewer
- * inside a sandboxed frame: `sandbox=""` yields a blank pane (Brave shows a
- * block page), and because the response sets `object-src 'none'` the usual
- * `<embed>` fallback is closed too. A preview that renders nothing is worse
- * than no preview, because the recipient cannot tell it apart from a corrupt
- * file. An image has no such constraint and keeps the full sandbox — hence two
- * branches rather than one.
- *
- * Note the asymmetry with the internal `VaultPreviewDialog`, which also frames
+ * Note the asymmetry with the internal `VaultPreviewDialog`, which also shows
  * `text/plain` and `text/csv`: its reader is an authenticated colleague, this
  * one is anyone holding a forwarded URL. Same component shape, deliberately
  * narrower allow-list.
@@ -64,12 +58,14 @@
 
 import * as React from "react";
 import { useParams } from "react-router-dom";
-import { tenant, ApiError } from "@/lib/api-client";
+import { tenant, tenantBlob, ApiError } from "@/lib/api-client";
+import { PublicPage } from "./public-page";
 import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { DocumentPreview } from "@/components/document-preview";
 import { Spinner } from "@/components/ui/states";
 
 type Payload = {
@@ -154,12 +150,13 @@ export function SecureLinkPage() {
   // Wider once there is a document on screen: a PDF page in a 28rem column is
   // a thumbnail, and a preview nobody can read is decoration.
   const previewing = !!(data && data.preview_kind);
-  const previewSrc = data ? `/api/tenant${data.download_path}?disposition=inline` : "";
+  const previewPath = data ? `${data.download_path}?disposition=inline` : "";
 
   return (
+    <PublicPage>
     <main
       className={cn(
-        "mx-auto flex min-h-dvh w-full flex-col justify-center px-4 py-10",
+        "mx-auto flex min-h-full w-full flex-col justify-center px-4 py-10",
         previewing ? "max-w-3xl" : "max-w-md",
       )}
     >
@@ -194,23 +191,20 @@ export function SecureLinkPage() {
                   .join(" · ")}
               </p>
             </div>
-            {/* THE DOCUMENT ITSELF, when the server said it may be shown.
-                An image is an <img>, so no framing question arises at all and
-                the response keeps its full `sandbox`. A PDF needs the
-                browser's viewer, which will not start inside a sandboxed frame
-                — see the header. `title` is what a screen reader announces. */}
+            {/* THE DOCUMENT ITSELF, when the server said it may be shown. */}
             {data.preview_kind === "image" && (
               <img
-                src={previewSrc}
+                src={`/api/tenant${previewPath}`}
                 alt={data.label || data.filename || tr("Shared document")}
                 className="mx-auto max-h-[60vh] w-auto rounded-lg border border-border bg-muted/30 object-contain"
               />
             )}
             {data.preview_kind === "pdf" && (
-              <iframe
-                src={previewSrc}
+              <DocumentPreview
+                load={(signal) => tenantBlob(previewPath, signal)}
+                stamp={previewPath}
                 title={data.label || data.filename || tr("Shared document")}
-                className="h-[60vh] w-full rounded-lg border border-border bg-white"
+                className="h-[65dvh]"
               />
             )}
             {/* A plain anchor, not an API-client download: the endpoint answers
@@ -233,5 +227,6 @@ export function SecureLinkPage() {
         )}
       </div>
     </main>
+    </PublicPage>
   );
 }

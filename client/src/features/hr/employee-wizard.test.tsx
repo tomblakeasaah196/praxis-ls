@@ -68,7 +68,7 @@ const REQUIREMENTS = {
     // the bottom of this file for what they buy.
     {
       code: "EMP_DRIVING_LICENCE",
-      label: "Driving licence (number and validity)",
+      label: "Driving licence (number, issue and expiry dates)",
       severity: "required",
       when: "is_driver",
       needs: ["document_number", "issued_on", "expires_on"],
@@ -264,8 +264,8 @@ describe("the payload", () => {
     await u.click(screen.getByRole("button", { name: /Add a line/i }));
     await u.type(screen.getByLabelText(/^Label/i), "Prime");
     await u.type(screen.getByLabelText(/^Amount/i), "50000");
-    // 600,000 + 50,000 = 650,000 — the figure in Article 3.
-    expect(screen.getByText(/650[\s\u00a0\u202f]?000/)).toBeInTheDocument();
+    // 600,000 + 50,000 = 650,000, the figure in Article 3.
+    expect(screen.getByText(/650[,\s\u00a0\u202f]?000/)).toBeInTheDocument();
   });
 
   it("drops an allowance row that was added and never filled in", async () => {
@@ -419,7 +419,7 @@ describe("the working week", () => {
     render();
     await toEmployment(u);
     await u.selectOptions(
-      screen.getByLabelText(/Friday — worked from/i),
+      screen.getByLabelText(/Friday, worked from/i),
       "REMOTE",
     );
     expect(

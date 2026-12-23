@@ -32,7 +32,9 @@
 
 const express = require("express");
 const { config } = require("../config/env");
+const { logger } = require("../config/logger");
 const { report } = require("../shared/observability/error-reporter");
+const { wasTheirConnection } = require("../services/platform/unreachable-spell.service");
 const { makeLimiter } = require("../shared/http/rate-limit");
 
 const router = express.Router();
@@ -222,7 +224,8 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
   err.name = str(b.name, 100) || "ClientError";
   err.stack = str(b.stack, 4000) || undefined;
 
-  report(err, {
+  const detail = clampDetail(b.detail);
+  const send = () => report(err, {
     origin: "browser",
     severity: severityFor(b),
     route: str(b.route, 300),
@@ -241,8 +244,21 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
       user_agent: str(req.headers["user-agent"], 300),
       url: str(b.url, 500),
       app_release: str(b.release, 100),
-      detail: clampDetail(b.detail),
+      detail,
     },
+  });
+
+  // "No answer" from a browser is a guess about our server, and our own record
+  // can settle it (unreachable-spell.service.js). Everything else is filed as
+  // it arrives, with no query in the way (see tenantSlugFor above).
+  if (b.kind !== "unreachable") return void send();
+  void wasTheirConnection({ detail, ip: req.ip }).then((theirs) => {
+    if (!theirs) return send();
+    logger.info(
+      { tenant: tenantSlugFor(req), route: str(b.route, 300), detail },
+      "a browser lost the server while others were being answered: that person's own connection, not a fault",
+    );
+    return undefined;
   });
 });
 

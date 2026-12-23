@@ -124,12 +124,12 @@ async function handOver(client, { row, request, userId, actorId }) {
 
 /* ── telling people ────────────────────────────────────────────────────────── */
 
-async function tell(client, userIds, { title, body, id, eventTypeKey, key, priority = "NORMAL" }) {
+async function tell(client, userIds, { title, body, id, eventTypeKey, key, priority = "NORMAL", actorId = null }) {
   const { notify } = require("../../notification/notification.service");
   for (const userId of [...new Set(userIds.filter(Boolean))]) {
     try {
       await notify(client, {
-        userId, eventTypeKey, title, body, entityRef: ref(id), priority,
+        userId, eventTypeKey, title, body, entityRef: ref(id), priority, about: { actorUserId: actorId },
         url: `/costing/requests?focus=${id}`, dedupeKey: `${key}:${id}:${userId}`,
       });
     } catch (err) {
@@ -141,12 +141,13 @@ async function tell(client, userIds, { title, body, id, eventTypeKey, key, prior
 /** Where Sales reads the answer: the request, on its lead. */
 const salesUrl = (request) => `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`;
 
-async function tellSales(client, userIds, { request, title, body, id, eventTypeKey, key }) {
+async function tellSales(client, userIds, { request, title, body, id, eventTypeKey, key, actorId = null }) {
   const { notify } = require("../../notification/notification.service");
   for (const userId of [...new Set(userIds.filter(Boolean))]) {
     try {
       await notify(client, {
         userId, eventTypeKey, title, body, entityRef: "quote_request:" + request.quote_request_id,
+        about: { actorUserId: actorId },
         url: salesUrl(request), dedupeKey: `${key}:${id}:${userId}`,
       });
     } catch (err) {
@@ -401,7 +402,7 @@ async function create(client, { data, actor = {} }) {
 
   const who = row.assigned_to ? [row.assigned_to] : await officerIds(client);
   await tell(client, who.filter((u) => u !== actorId), {
-    id: row.costing_request_id, eventTypeKey: events.REQUESTED, key: "costing-request-new",
+    id: row.costing_request_id, actorId, eventTypeKey: events.REQUESTED, key: "costing-request-new",
     title: `Costing requested: ${request.public_ref || ""}${request.company_name ? ` · ${request.company_name}` : ""}`.trim(),
     body: data.note || null,
   });
@@ -424,7 +425,7 @@ async function cancel(client, { id, actor = {} }) {
   });
   if (out.before.assigned_to && out.before.assigned_to !== actorId) {
     await tell(client, [out.before.assigned_to], {
-      id, eventTypeKey: events.CANCELLED, key: "costing-request-cancelled", title: "A costing request was withdrawn",
+      id, actorId, eventTypeKey: events.CANCELLED, key: "costing-request-cancelled", title: "A costing request was withdrawn",
     });
   }
   return repo.get(client, id);
@@ -476,7 +477,7 @@ async function assign(client, { id, assignedTo, actor = {} }) {
   });
   if (out.changed && assignedTo && assignedTo !== actorId) {
     await tell(client, [assignedTo], {
-      id, eventTypeKey: events.ASSIGNED, key: "costing-request-assigned",
+      id, actorId, eventTypeKey: events.ASSIGNED, key: "costing-request-assigned",
       title: `Costing to price: ${out.request.public_ref || ""}${out.request.company_name ? ` · ${out.request.company_name}` : ""}`.trim(),
     });
   }
@@ -562,7 +563,7 @@ async function markPriced(client, { id, actor = {} }) {
   if (!out.already) {
     const request = await repo.requestFor(client, out.row.quote_request_id);
     await tellSales(client, [out.row.requested_by, request.owner_user_id || request.lead_owner_user_id, ...(out.row.watcher_ids || [])].filter((u) => u !== actorId), {
-      request, id, eventTypeKey: events.PRICED, key: "costing-request-priced",
+      request, id, actorId, eventTypeKey: events.PRICED, key: "costing-request-priced",
       title: `Costing ready: ${request.public_ref || ""}${request.company_name ? ` · ${request.company_name}` : ""}`.trim(),
       body: "Operations priced it. Create the quotation from the request.",
     });

@@ -74,9 +74,9 @@ describe("E2E-10: a disbursement's VAT box is keyed by code", () => {
 
   it("says the VAT in words, never (PT)", () => {
     const l = withVatDefault(debours(), STD);
-    expect(vatWords(l, CODES)).toBe("Supplier VAT TVA_STD 19.25%");
+    expect(vatWords(l, CODES)).toBe("Supplier VAT 19.25%");
     expect(vatWords(debours({ upstream_vat_rate_percent: 0 }), CODES)).toBe("No VAT");
-    expect(vatWords({ label: "x", qty: 1, unit_cost: 1, is_disbursement: false, tax_code_id: "tc-std", tax_rate_percent: 19.25 }, CODES)).toBe("TVA_STD 19.25%");
+    expect(vatWords({ label: "x", qty: 1, unit_cost: 1, is_disbursement: false, tax_code_id: "tc-std", tax_rate_percent: 19.25 }, CODES)).toBe("VAT 19.25%");
   });
 });
 

@@ -666,6 +666,8 @@
         "create_employee",
         "update_employee",
         "set_employee_active",
+        "end_employment",
+        "cancel_end_of_employment",
         "request_employee_documents",
         "review_employee_document",
         "use_passport_photo_as_avatar",
@@ -773,6 +775,7 @@
         "list_contracts",
         "create_contract",
         "update_contract",
+        "issue_contract",
         "set_contract_status"
       ],
       "title_fr": "Contrats"
@@ -820,7 +823,9 @@
         "reopen_attendance",
         "correct_attendance_day",
         "get_attendance_charges",
-        "set_attendance_charges"
+        "set_attendance_charges",
+        "get_clock_in_rules",
+        "set_clock_in_rules"
       ],
       "title_fr": "Présences"
     },
@@ -887,7 +892,8 @@
         "list_sops",
         "get_sop",
         "create_sop",
-        "update_sop"
+        "update_sop",
+        "new_sop_version"
       ],
       "title_fr": "Procédures",
       "synonyms": ["sops", "sop", "standard operating procedures", "modes opératoires"]
@@ -909,7 +915,8 @@
         "update_onboarding_item",
         "toggle_onboarding_item",
         "reschedule_onboarding_checklist",
-        "complete_onboarding_checklist"
+        "complete_onboarding_checklist",
+        "cancel_onboarding_checklist"
       ],
       "title_fr": "Intégration"
     },
@@ -992,6 +999,7 @@
         "list_payroll_deductions",
         "record_payroll_deduction",
         "update_payroll_deduction",
+        "cancel_payroll_deduction",
         "list_salary_advance_requests",
         "approve_salary_advance_request",
         "decline_salary_advance_request"
@@ -1009,6 +1017,8 @@
         "get_payroll_run",
         "compute_payroll",
         "set_payroll_status",
+        "cancel_payroll_run",
+        "correct_paid_payslip",
         "post_payroll_to_ledger"
       ],
       "title_fr": "Paie du mois"
@@ -1450,6 +1460,9 @@
         "list_hr_sanctions",
         "get_hr_sanction",
         "create_hr_sanction",
+        "issue_prepared_warning",
+        "drop_prepared_warning",
+        "set_lateness_exemption",
         "update_hr_sanction",
         "lift_hr_sanction",
         "approve_hr_sanction",
@@ -1658,6 +1671,7 @@
         "move_quote_request_stage",
         "mark_quote_request_lost",
         "mark_quote_request_won",
+        "open_quote_request_file",
         "list_quote_request_services",
         "suggest_quote_request_client",
         "link_quote_request_client",
@@ -2139,7 +2153,7 @@
       "route": "/help",
       "area": "support",
       "module_key": null,
-      "purpose": "The product's own guide: chapters with pictures of the real screens and training videos whose every line is a moment, searched by words and meaning, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
+      "purpose": "The product's own guide, in folders: Getting Started, the families and modules of the top bar, and Topics for the articles that cover several modules. Articles with pictures of the real screens, a long one read a part at a time, searched by words and meaning with the training videos, each cut on the server to the screens and grants of the person reading (doc/HELP_CENTER.md). Ungated: every signed-in user reaches it.",
       "actions": [
         "search_help"
       ],
@@ -2149,6 +2163,7 @@
         "manual",
         "how to",
         "user guide",
+        "articles",
         "manuel",
         "mode d'emploi"
       ]
@@ -2160,7 +2175,7 @@
       "route": "/help/videos",
       "area": "support",
       "module_key": null,
-      "purpose": "The training videos the reader may watch: each is published and gated by the screens it films.",
+      "purpose": "The Help Center's Videos tab: the training videos the reader may watch, in the same folders as the articles, each published and gated by the screens it films.",
       "actions": []
     },
     {
@@ -3138,6 +3153,23 @@
     }
   ],
   "tabs": [
+    {
+      "id": "notifications_inbox",
+      "source": "client/src/features/governance/notifications.tsx",
+      "value": "inbox",
+      "title": "Notifications: Inbox",
+      "title_fr": "Notifications : boîte de réception",
+      "record_types": []
+    },
+    {
+      "id": "notifications_preferences",
+      "source": "client/src/features/governance/notifications.tsx",
+      "value": "preferences",
+      "title": "Notifications: Preferences",
+      "title_fr": "Notifications : préférences",
+      "record_types": [],
+      "synonyms": ["email preferences", "notification settings", "préférences d'e-mail", "alertes par e-mail"]
+    },
     {
       "id": "billing_view_all_invoices",
       "source": "client/src/features/finance/invoice-views.ts",
@@ -4393,6 +4425,14 @@
       "value": "reviews",
       "title": "My HR: Reviews",
       "title_fr": "Mon RH : évaluations",
+      "record_types": []
+    },
+    {
+      "id": "my_hr_trainings",
+      "source": "client/src/features/hr/my-hr.tsx",
+      "value": "trainings",
+      "title": "My HR: Trainings",
+      "title_fr": "Mon RH : formations",
       "record_types": []
     },
     {

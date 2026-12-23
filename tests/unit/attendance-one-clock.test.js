@@ -108,9 +108,12 @@ describe("absence: today is never settled", () => {
         if (/FROM setting/.test(s)) return { rows: [{ value: "Africa/Douala" }] };
         if (/FROM attendance_day d/.test(s)) return { rows: [] };
         if (/FROM attendance_day WHERE work_date/.test(s)) return { rows: dayRows ? [{ "?column?": 1 }] : [] };
-        if (/FROM employee e/.test(s)) {
-          return { rows: [{ employee_id: "e1", full_name: "Not Yet In", department: "Ops" }] };
+        if (/FROM employee WHERE is_active/.test(s)) {
+          return { rows: [{ employee_id: "e1", full_name: "Not Yet In", department: "Ops", entity_id: null, hired_on: "2025-01-01" }] };
         }
+        if (/first_day/.test(s)) return { rows: [{ entity_id: null, first_day: "2026-11-02" }] };
+        if (/public_holiday|working_calendar|corporate_entity/.test(s)) return { rows: [] };
+        if (/FROM attendance_log|FROM leave_request|FROM hr_sanction/.test(s)) return { rows: [] };
         throw new Error("unhandled: " + s.slice(0, 80));
       },
     };

@@ -18,7 +18,8 @@
  *            SHAPE of the answer expected. Act does not skip the confirm step;
  *            nothing does.
  *   Mic      Dictation, because half of this product's users are not sitting
- *            down. Browser API, no vendor. Hidden entirely where unsupported.
+ *            down. Pressing it asks English or Français, and picking one
+ *            starts it. Browser API, no vendor. Hidden where unsupported.
  *   Context  A removable chip naming the screen the drawer was opened from, so
  *            "summarise this" resolves without anyone pasting a reference.
  *
@@ -37,6 +38,7 @@ import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
+  DropdownItem,
   DropdownLabel,
   DropdownRadioGroup,
   DropdownRadioItem,
@@ -51,8 +53,9 @@ import {
   type ScreenContext,
 } from "./context";
 import { MicIcon, PraxisMark, ScopeIcon } from "./icons";
-import { useDictation } from "./speech";
+import { useDictation, type SpeechLang } from "./speech";
 import { useToast } from "@/components/ui/toast";
+import { tr } from "@/lib/i18n";
 import type { AskScreen } from "@/lib/ai-api";
 
 /** Send — an upward arrow in a filled disc, matching the reference ERP. */
@@ -114,7 +117,18 @@ export function AiComposer({
   const scope = scopeByKey(scopes, value.scope);
   const ref = React.useRef<HTMLTextAreaElement>(null);
   const toast = useToast();
-  const dictation = useDictation(setText, (why) => toast.error(why));
+  // Dictation adds to what is in the box. It used to replace it, which lost a
+  // half-typed question, and would lose the French half when somebody stops and
+  // carries on in English.
+  const before = React.useRef("");
+  const dictation = useDictation(
+    (said) => setText(before.current ? `${before.current} ${said}` : said),
+    (why) => toast.error(why),
+  );
+  const dictate = (lang: SpeechLang) => {
+    before.current = text.trimEnd();
+    dictation.start(lang);
+  };
 
   // A new screen means a new subject: re-arm the chip the user may have
   // dismissed for the last one. Dismissing "Viewing: Receivables" is a statement
@@ -150,7 +164,7 @@ export function AiComposer({
   function submit() {
     const q = text.trim();
     if (!q || busy) return;
-    if (dictation.listening) dictation.stop();
+    dictation.discard();
     setText("");
     onSend(q, screen && contextOn ? { ...value, screen: askScreen(screen) } : value);
   }
@@ -245,35 +259,11 @@ export function AiComposer({
           <span className="flex-1" />
 
           {dictation.supported && (
-            <Tooltip
-              content={dictation.listening ? "Stop dictating" : "Dictate"}
-            >
-              <button
-                type="button"
-                onClick={dictation.toggle}
-                aria-label={
-                  dictation.listening ? "Stop dictating" : "Dictate a question"
-                }
-                aria-pressed={dictation.listening}
-                className={cn(
-                  "tap-24 relative grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors",
-                  dictation.listening
-                    ? "bg-bad-fill/12 text-bad"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                )}
-              >
-                <MicIcon width={16} height={16} />
-                {/* The pulse is the only decorative motion here, and it is
-                    carrying meaning: the microphone is live. Suppressed under
-                    prefers-reduced-motion globally (index.css). */}
-                {dictation.listening && (
-                  <span
-                    aria-hidden
-                    className="absolute h-8 w-8 animate-ping rounded-md bg-bad-fill/20"
-                  />
-                )}
-              </button>
-            </Tooltip>
+            <DictateButton
+              listening={dictation.listening}
+              onStart={dictate}
+              onStop={dictation.stop}
+            />
           )}
 
           <button
@@ -295,6 +285,75 @@ export function AiComposer({
         </div>
       </form>
     </div>
+  );
+}
+
+/** Each language named in itself, so a reader of either finds theirs. */
+const DICTATION_LANGS: { value: SpeechLang; label: string }[] = [
+  { value: "en-GB", label: "English" },
+  { value: "fr-FR", label: "Français" },
+];
+
+/**
+ * The microphone. Off, it opens a two-line menu and picking a language starts
+ * it; on, it stops.
+ *
+ * One button throughout, rather than a menu that turns into a plain button: the
+ * menu hands focus back to its trigger as it closes, so a keyboard user who has
+ * just picked a language is already on the control that stops the microphone.
+ */
+function DictateButton({
+  listening,
+  onStart,
+  onStop,
+}: {
+  listening: boolean;
+  onStart: (lang: SpeechLang) => void;
+  onStop: () => void;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (next && listening) onStop();
+        else setOpen(next);
+      }}
+      className="min-w-[9rem]"
+      trigger={
+        <button
+          type="button"
+          title={listening ? "Stop dictating" : "Dictate"}
+          aria-label={listening ? "Stop dictating" : "Dictate a question"}
+          // While it listens the button opens nothing, so it must not say it does.
+          {...(listening && { "aria-haspopup": undefined, "aria-expanded": undefined })}
+          className={cn(
+            "tap-24 relative grid h-8 w-8 shrink-0 place-items-center rounded-md transition-colors",
+            listening
+              ? "bg-bad-fill/12 text-bad"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground",
+          )}
+        >
+          <MicIcon width={16} height={16} />
+          {/* The pulse is the only decorative motion here, and it is carrying
+              meaning: the microphone is live. Suppressed under
+              prefers-reduced-motion globally (index.css). */}
+          {listening && (
+            <span
+              aria-hidden
+              className="absolute h-8 w-8 animate-ping rounded-md bg-bad-fill/20"
+            />
+          )}
+        </button>
+      }
+    >
+      <DropdownLabel>{tr("Spoken Language")}</DropdownLabel>
+      {DICTATION_LANGS.map((l) => (
+        <DropdownItem key={l.value} onSelect={() => onStart(l.value)}>
+          {l.label}
+        </DropdownItem>
+      ))}
+    </DropdownMenu>
   );
 }
 

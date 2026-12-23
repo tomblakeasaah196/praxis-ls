@@ -21,6 +21,8 @@ jest.mock("../../src/modules/hr/payroll/salary_advance.service");
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(), audit: jest.fn(), resolveActorId: jest.fn(async (_c, id) => id || null),
 }));
+jest.mock("../../src/modules/costing/cash_request/cash_request.service", () => ({ requestPayment: jest.fn() }));
+jest.mock("../../src/shared/rbac/own-record", () => ({ assertNotOwn: jest.fn(async () => false) }));
 jest.mock("../../src/shared/db/tx", () => ({ atomically: jest.fn(async (_c, fn) => fn()) }));
 jest.mock("../../src/services/documents/numbering.service", () => ({
   allocate: jest.fn(async () => ({ number: "AVS-2026-0007", seq: 7, year: 2026 })),
@@ -52,11 +54,15 @@ const numbering = require("../../src/services/documents/numbering.service");
 const signingProof = require("../../src/modules/vault/document_signature/signing-proof.service");
 const signatures = require("../../src/modules/vault/document_signature/document_signature.service");
 const vault = require("../../src/modules/vault/document_vault/document_vault.service");
-const notifications = require("../../src/modules/notification/notification.service");
 const service = require("../../src/modules/hr/payroll/advance_request.service");
 const document = require("../../src/modules/hr/payroll/advance_request.document");
 const canonical = require("../../src/services/signatures/canonical");
 const registry = require("../../src/services/documents/templates/registry");
+
+const notifications = require("../../src/modules/notification/notification.service");
+const cashRequest = require("../../src/modules/costing/cash_request/cash_request.service");
+const { assertNotOwn } = require("../../src/shared/rbac/own-record");
+const { AppError } = require("../../src/utils/errors");
 
 const client = { query: jest.fn(async () => ({ rows: [{ user_id: "emp-user" }] })) };
 const employee = { user_id: "u-emp", employee_id: "emp-1" };
@@ -252,6 +258,37 @@ describe("HR validates (approve)", () => {
       patch: expect.objectContaining({ status: "APPROVED", salary_advance_id: "plan-1", decided_by: "u-hr" }),
     });
     expect(emitEvent).toHaveBeenCalledWith(client, expect.objectContaining({ eventTypeKey: "payroll.advance_request_approved" }));
+  });
+
+  it("asks Finance for the money in the same step (PAY-06)", async () => {
+    // Approval used to create the deduction only: payroll took back money
+    // nobody had handed over.
+    cashRequest.requestPayment.mockResolvedValue({ cash_request_id: "cr-1", doc_number: "REG-7", status: "SUBMITTED" });
+    const out = await service.approve(client, { id: "req-1", actor: hr });
+    expect(cashRequest.requestPayment).toHaveBeenCalledWith(client, { sourceKind: "SALARY_ADVANCE", sourceId: "plan-1", actor: hr, inTransaction: true });
+    expect(out.payment).toEqual({ cash_request_id: "cr-1", doc_number: "REG-7", status: "SUBMITTED", error: null });
+  });
+
+  it("keeps the approval and says why when the payment request cannot be raised", async () => {
+    cashRequest.requestPayment.mockRejectedValue(new AppError("NO_NUMBERING", "No numbering rule for payment requests", 422));
+    const out = await service.approve(client, { id: "req-1", actor: hr });
+    expect(out.payment).toMatchObject({ cash_request_id: null, error: "No numbering rule for payment requests" });
+    expect(repo.transition).toHaveBeenCalled();
+  });
+
+  it("is refused for your own advance, whatever your role (PAY-23)", async () => {
+    assertNotOwn.mockRejectedValueOnce(new AppError("OWN_RECORD", "own", 403));
+    expect(await codeOf(service.approve(client, { id: "req-1", actor: hr }))).toBe("OWN_RECORD");
+    expect(advances.create).not.toHaveBeenCalled();
+  });
+
+  it("tells the employee in their language, with the month in words (PAY-32)", async () => {
+    client.query.mockImplementation(async (sql) => ({ rows: /language/i.test(sql) ? [{ language: "fr", preferred_language: "fr", contract_language: "fr" }] : [{ user_id: "emp-user" }] }));
+    const spy = jest.spyOn(require("../../src/modules/hr/payroll/advance_request.document"), "readerLanguage").mockResolvedValue("fr");
+    await service.approve(client, { id: "req-1", actor: hr });
+    const said = notifications.notifyMany.mock.calls.map((c) => c[2]).find((n) => /avance/.test(n.title || ""));
+    expect(said).toMatchObject({ title: "Votre avance sur salaire est approuvée", body: expect.stringContaining("janvier 2099") });
+    spy.mockRestore();
   });
 
   it("refuses a request the employee has not signed", async () => {

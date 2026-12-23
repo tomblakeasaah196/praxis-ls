@@ -10,6 +10,9 @@ module.exports = {
   // The direction changed, so the code moved to the new letter's next free
   // number. Audit-only: the before/after pair is the record of the old code.
   RECODED: "dictionary_item.recoded",
+  // The services a line is offered on changed: the list before and after, since
+  // Suggest Charges reads it. Audit-only.
+  SERVICES_CHANGED: "dictionary_item.services_changed",
   // A person linked a line to its service's other modes, or confirmed it stands
   // alone (14342 "Lines to pair", meeting 6 F2). Audit-only.
   SIBLING_LINKED: "dictionary_item.sibling_linked",

@@ -21,15 +21,14 @@
  *
  * ── EDIT THE TEXT, NOT A FORM OF IT ────────────────────────────────────────
  *
- * The description is markdown in one large box with a preview, rather than a
+ * The description is one formatted text, edited the way an email is, rather than a
  * pile of "responsibilities" / "requirements" fields stitched back together on
  * save. The model writes an advert; the recruiter edits an advert.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { Select } from "@/components/ui/select";
@@ -38,6 +37,7 @@ import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ErrorState } from "@/components/ui/states";
 import { Markdown } from "@/components/markdown";
+import { FormattedText } from "./formatted-text";
 import { DateField } from "@/components/ui/date-field";
 import {
   DepartmentSelect,
@@ -48,7 +48,7 @@ import { useConfirm } from "@/components/ui/use-confirm";
 import { NativeSelect } from "@/components/ui/select";
 import { fetchObjectUrl } from "@/lib/api-client";
 import { fileToDataUrl } from "@/lib/image-compress";
-import { errMsg } from "@/lib/use-resource";
+import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/hr-api";
 import { useCan } from "@/lib/route-access";
 import { VACANCY_CLEARABLE } from "./clear-on-edit";
@@ -210,7 +210,7 @@ function CoverPhoto({
             maxBytes={api.VACANCY_COVER_LIMITS.maxBytes}
             disabled={busy}
             label={coverId ? tr("Replace Photo") : tr("Upload Photo")}
-            hint={`JPEG, PNG or WebP · 16:9 · ${api.VACANCY_COVER_LIMITS.minWidth} px wide or more · ${mb} MB`}
+            hint={tv("JPEG, PNG or WebP, 16:9, {{w}} px wide or more, up to {{mb}} MB", { w: String(api.VACANCY_COVER_LIMITS.minWidth), mb: String(mb) })}
             send={async (file, ctx) =>
               api.uploadVacancyCover(
                 vacancyId,
@@ -431,17 +431,18 @@ export function VacancyEditor({
   });
   // The photograph saves itself on pick (see CoverPhoto), so it is tracked
   // apart from the form and the list is told at once.
+  // The company hiring (HIR-15): the short form could leave it empty and nothing
+  // could put it right afterwards.
+  const companies = useResource(() => api.hiringEntities(), []);
+  const choices = companies.data || [];
+  const [entityId, setEntityId] = React.useState(vacancy.entity_id || "");
   const [coverId, setCoverId] = React.useState<string | null>(
     vacancy.cover_vault_id || null,
   );
-  const [preview, setPreview] = React.useState(readOnly);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const drafted = vacancy.ai_provider;
-  // The advert box is a labelled control without a `Field` around it (the label
-  // row carries the Preview toggle), so it needs its own association.
-  const advertLabelId = React.useId();
   const bandInverted =
     f.salary_min !== "" &&
     f.salary_max !== "" &&
@@ -456,6 +457,7 @@ export function VacancyEditor({
         // an emptied one into null so it is cleared rather than kept.
         await api.updateVacancy(vacancy.vacancy_id, withClears({
           title: f.title,
+          ...(entityId && entityId !== vacancy.entity_id ? { entity_id: entityId } : {}),
           scope_id: dept.scope_id,
           department: dept.department || undefined,
           description: f.description || undefined,
@@ -508,8 +510,8 @@ export function VacancyEditor({
         drafted ? (
           <Pill tone={drafted === "template" ? "warn" : "ok"}>
             {drafted === "template"
-              ? "Written without AI"
-              : `Drafted by ${drafted}`}
+              ? tr("Written without AI")
+              : tr("Drafted by Praxis AI")}
           </Pill>
         ) : undefined
       }
@@ -555,6 +557,17 @@ export function VacancyEditor({
           />
         </Field>
 
+        {(choices.length > 1 || (choices.length === 1 && !vacancy.entity_id)) && (
+          <Field label={tr("Company")} about={tr("Which company is hiring. Its name is in every email to the candidates, and it sets the currency of the salary.")}>
+            <Select
+              value={entityId}
+              onValueChange={setEntityId}
+              placeholder={tr("Choose the hiring company…")}
+              options={choices.map((c) => ({ value: c.entity_id, label: c.name }))}
+            />
+          </Field>
+        )}
+
         <CoverPhoto
           vacancyId={vacancy.vacancy_id}
           coverId={coverId}
@@ -595,7 +608,7 @@ export function VacancyEditor({
               value={f.work_mode}
               onValueChange={(v) => set("work_mode", v)}
               placeholder={tr("Not set")}
-              options={WORK_MODES.map((m) => ({ value: m, label: m }))}
+              options={WORK_MODES.map((m) => ({ value: m, label: tr(m) }))}
             />
           </Field>
           <Field label={tr("Working Hours")}>
@@ -630,7 +643,7 @@ export function VacancyEditor({
               ["days_off", "Days Off"],
             ] as const
           ).map(([key, label]) => (
-            <Field key={key} label={label}>
+            <Field key={key} label={tr(label)}>
               <Input
                 type="number"
                 min={0}
@@ -707,7 +720,7 @@ export function VacancyEditor({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
-            label={`Salary From${vacancy.salary_currency ? ` (${vacancy.salary_currency}/month)` : ""}`}
+            label={vacancy.salary_currency ? tv("Salary From ({{currency}} per month)", { currency: vacancy.salary_currency }) : tr("Salary From")}
           >
             <Input
               type="number"
@@ -718,10 +731,10 @@ export function VacancyEditor({
             />
           </Field>
           <Field
-            label={`Salary To${vacancy.salary_currency ? ` (${vacancy.salary_currency}/month)` : ""}`}
+            label={vacancy.salary_currency ? tv("Salary To ({{currency}} per month)", { currency: vacancy.salary_currency }) : tr("Salary To")}
             error={
               bandInverted
-                ? "The top of the band must not be below the bottom."
+                ? tr("The highest salary cannot be below the lowest.")
                 : undefined
             }
           >
@@ -799,29 +812,15 @@ export function VacancyEditor({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span
-                className="block text-sm font-medium text-foreground"
-                id={advertLabelId}
-              >
+              <span className="block text-sm font-medium text-foreground">
                 {tr("Advert")}
               </span>
               <InfoHint label={tr("About the advert")}>
-                Markdown: headings, <code>**bold**</code> and{" "}
-                <code>- bullets</code> render on the careers page.
+                {tr("What candidates read on the careers page. It looks there as it looks here.")}
               </InfoHint>
             </div>
-            {/* @access:open switches the advert box between preview and typing; it writes nothing (Save does, and Save is drawn only for MOD-11 edit) */}
-            {!readOnly && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setPreview((p) => !p)}
-              >
-                {preview ? tr("Edit") : tr("Preview")}
-              </Button>
-            )}
           </div>
-          {preview ? (
+          {readOnly ? (
             <div className="rounded-[10px] border bg-muted/20 p-4">
               {f.description.trim() ? (
                 <Markdown text={f.description} />
@@ -830,12 +829,12 @@ export function VacancyEditor({
               )}
             </div>
           ) : (
-            <Textarea
-              aria-labelledby={advertLabelId}
-              rows={16}
-              className="font-mono text-[12px]"
-              value={f.description}
-              onChange={(e) => set("description", e.target.value)}
+            <FormattedText
+              initialMd={vacancy.description}
+              onChange={(md) => set("description", md)}
+              ariaLabel={tr("Advert text")}
+              placeholder={tr("Write the advert here.")}
+              className="max-h-[60vh]"
             />
           )}
         </div>

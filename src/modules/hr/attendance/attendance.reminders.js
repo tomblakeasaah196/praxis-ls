@@ -10,9 +10,10 @@
  *                holiday, or on a day they do not work.
  *   End time     the same for Clock Out, plus "Still Working" for 30 minutes or
  *                an hour. Nothing once they have clocked out.
- *   End + 2 h    an open shift is closed at the person's LAST ACTIVITY, never
- *                at the moment the job happened to run, and tagged so a manager
- *                can see it was automatic.
+ *   End + 2 h    an open shift is closed at the end of their day, or at their
+ *                last activity in Praxis if that was later; never at the moment
+ *                the job happened to run. Tagged, so a manager can see it was
+ *                automatic and enter the right time.
  *
  * Automatic clock-IN on sign-in was turned down: it would count a night-time
  * sign-in as work. Nothing here punches anybody in.
@@ -28,13 +29,16 @@
  *
  * ── THE TIME OF DAY IS THE EMPLOYEE'S, IN THEIR OWN ZONE ───────────────────
  *
+ * Which day a moment belongs to is `attendance.shift`: a night worker's evening
+ * does not end at midnight.
+ *
  * Start comes from the same resolver lateness already uses (their own
- * `expected_start_time`, else the entity's working calendar, else the tenant
- * policy, else 08:00), so "reminded at 08:00" and "late after 08:00" are the
- * same 08:00. End comes from their `expected_end_time`, else the day's end in
- * their weekly schedule, else the calendar's closing time, else 17:00. Both are
- * read in the entity's time zone: a Douala yard and an N'Djamena office are
- * different minutes.
+ * `expected_start_time`, else the day's start in their weekly schedule, else the
+ * entity's working calendar, else the tenant policy, else 08:00), so "reminded
+ * at 08:00" and "late after 08:00" are the same 08:00. End comes from their
+ * `expected_end_time`, else the day's end in their weekly schedule, else the
+ * calendar's closing time, else 17:00. Both are read in the entity's time zone:
+ * a Douala yard and an N'Djamena office are different minutes.
  *
  * `decide` is PURE. All the I/O is in `loadFacts` and `sweep`.
  */
@@ -43,8 +47,9 @@
 const rules = require("./attendance.rules");
 const { bestEffort } = require("./attendance.best-effort");
 const calendar = require("./attendance.calendar");
+const shift = require("./attendance.shift");
+const standing = require("./attendance.standing");
 const events = require("./attendance.events");
-const { workSchedule } = require("@praxis/shared");
 const { zonedWallClockToUtc } = require("../../dashboard/workspace/workspace.time");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
@@ -59,18 +64,11 @@ const AUTO_CLOSE_AFTER_MIN = 120;
  * the app still shows, which is the right answer for somebody who opens it.
  */
 const PUSH_CATCH_UP_MIN = 30;
-const DEFAULT_END = "17:00";
+/** After "Still Working" runs out and we ask again, this long to answer before
+ *  the shift is closed (TIM-10). */
+const ANSWER_MIN = 30;
 const MINUTE = 60_000;
-
-const pad = (n) => String(n).padStart(2, "0");
-
-/** YYYY-MM-DD + n days, with no time-zone arithmetic: it is a calendar date. */
-function addDays(iso, n) {
-  const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
-  if (!p) return null;
-  const d = new Date(Date.UTC(Number(p[1]), Number(p[2]) - 1, Number(p[3]) + n));
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-}
+const { addDays, endTimeFor, DEFAULT_END } = shift;
 
 /** The instant a local "HH:MM" on a local date falls, in `timeZone`. */
 function instantOf(isoDate, hhmm, timeZone) {
@@ -85,45 +83,23 @@ function instantOf(isoDate, hhmm, timeZone) {
 }
 
 /**
- * The end of somebody's working day, "HH:MM".
- *
- * Their own override first, then what their weekly schedule says for THIS
- * weekday (only when it is a worked day), then when the entity's calendar
- * closes, then 17:00. The default is the answer for a person nobody ever filled
- * a time in for, which is most of them.
- */
-function endTimeFor({ emp = {}, isoDate, calendarDay = null }) {
-  const own = calendar.hhmm(emp.expected_end_time);
-  if (own) return own;
-  const hasDays = Array.isArray(emp.work_days) && emp.work_days.length > 0;
-  const week = hasDays ? null : workSchedule.normalise(emp.work_schedule);
-  const weekday = calendar.weekdayOf(isoDate);
-  if (week && weekday !== null) {
-    const code = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][weekday];
-    const day = week.days.find((d) => d.day === code);
-    if (day && day.worked && calendar.hhmm(day.end)) return calendar.hhmm(day.end);
-  }
-  if (calendarDay && calendar.hhmm(calendarDay.closes_at)) return calendar.hhmm(calendarDay.closes_at);
-  return DEFAULT_END;
-}
-
-/**
  * The moment an open shift is closed automatically.
  *
- * The person's LAST ACTIVITY when there is one after they clocked in, never
+ * The end of their day, or their LAST ACTIVITY when that is later. Never
  * "now": a job that runs at 19:02 must not pay somebody until 19:02 because it
- * was the job that noticed. With no activity on record after the clock-in, the
- * end time stands (that is what they were expected to work), and it is never
- * earlier than the clock-in or later than the moment of closing.
+ * was the job that noticed. And never EARLIER than the end of their day: the
+ * activity we can see is activity in Praxis, so somebody who clocked in at
+ * 08:00, put the phone away and worked all day used to be closed at 08:01
+ * (TIM-11). With no planned end (they came in after it) the activity stands.
+ * It is never before the clock-in or after the moment of closing.
  */
 function closeMoment({ clockInAt, lastActivity = null, endAt = null, now }) {
   const start = new Date(clockInAt).getTime();
   const nowMs = new Date(now).getTime();
-  const act = lastActivity ? new Date(lastActivity).getTime() : null;
-  let at;
-  if (act !== null && Number.isFinite(act) && act >= start) at = act;
-  else at = Math.max(start, endAt ? new Date(endAt).getTime() : start);
-  return new Date(Math.min(Math.max(at, start), nowMs));
+  const act = lastActivity ? new Date(lastActivity).getTime() : NaN;
+  const end = endAt ? new Date(endAt).getTime() : NaN;
+  const at = Math.max(start, Number.isFinite(end) ? end : start, Number.isFinite(act) ? act : start);
+  return new Date(Math.min(at, nowMs));
 }
 
 /**
@@ -133,11 +109,11 @@ function closeMoment({ clockInAt, lastActivity = null, endAt = null, now }) {
  * @param {Date}   f.now
  * @param {string} f.timeZone
  * @param {string} f.today           local date now, YYYY-MM-DD
- * @param {boolean} f.expectedToday  working day, not a holiday, not on leave
+ * @param {boolean} f.expectedToday  working day, not a holiday, not away
  * @param {string} f.start           "HH:MM" today
  * @param {string} f.end             "HH:MM" today
  * @param {boolean} f.punchedToday   they already clocked in today (open or done)
- * @param {object|null} f.open       the open shift: { clock_in_at, day, start, end }
+ * @param {object|null} f.open       the open shift: { clock_in_at, reopened_at, day, start, end }
  * @param {object|null} f.reminderIn  today's CLOCK_IN row
  * @param {object|null} f.reminderOut the open shift's CLOCK_OUT row
  */
@@ -162,9 +138,16 @@ function decide(f) {
     const afterEnd = !planned || planned <= clockIn;
     const endAt = afterEnd ? null : planned;
     const anchor = endAt || clockIn;
-    const autoCloseAt = new Date(anchor.getTime() + AUTO_CLOSE_AFTER_MIN * MINUTE);
     const snoozedUntil = f.reminderOut && f.reminderOut.snoozed_until ? new Date(f.reminderOut.snoozed_until) : null;
     const snoozing = !!snoozedUntil && snoozedUntil > now;
+    // Two hours after the end of the day; two hours after a manager set the
+    // shift running again (TIM-05: it was closed again within the minute); and
+    // time to answer once "Still Working" has run out and we have asked again.
+    const autoCloseAt = new Date(Math.max(
+      anchor.getTime() + AUTO_CLOSE_AFTER_MIN * MINUTE,
+      f.open.reopened_at ? new Date(f.open.reopened_at).getTime() + AUTO_CLOSE_AFTER_MIN * MINUTE : 0,
+      snoozedUntil ? snoozedUntil.getTime() + ANSWER_MIN * MINUTE : 0,
+    ));
     out.clockOut.endAt = endAt;
     out.clockOut.dueAt = endAt;
     out.clockOut.autoCloseAt = autoCloseAt;
@@ -218,6 +201,14 @@ async function loadRoster(client, { employeeId = null } = {}) {
   return rows;
 }
 
+/** The latest of these moments, compared as times. Sorted as text, a Tuesday
+ *  came after a Wednesday, and somebody with two sign-ins was closed at the
+ *  older of the two (TIM-38). */
+function latest(moments) {
+  const times = moments.map((m) => (m ? new Date(m).getTime() : NaN)).filter(Number.isFinite);
+  return times.length ? new Date(Math.max(...times)) : null;
+}
+
 /** Last time each of these users did anything: their sessions and Smart Comms presence. */
 async function lastActivity(client, userIds) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
@@ -242,27 +233,24 @@ async function lastActivity(client, userIds) {
  */
 async function loadFacts(client, roster, { now }) {
   const ids = roster.map((e) => e.employee_id);
-  if (!ids.length) return { ctx: null, punches: new Map(), leave: new Map(), reminders: new Map() };
+  if (!ids.length) return { ctx: null, punches: new Map(), away: new Map(), reminders: new Map() };
   const ctx = await calendar.loadContext(client, { entityIds: roster.map((e) => e.entity_id) });
   const nowMs = new Date(now).getTime();
-  const [punchRes, leaveRes, remRes] = await Promise.all([
+  // "Today" is each person's own, so the day before and after are read too.
+  const utcDay = new Date(nowMs).toISOString().slice(0, 10);
+  const away = new Map();
+  for (const day of [addDays(utcDay, -1), utcDay, addDays(utcDay, 1)]) {
+    away.set(day, await standing.awayOn(client, day, { employeeIds: ids }));
+  }
+  const [punchRes, remRes] = await Promise.all([
     client.query(
-      `SELECT attendance_id, employee_id, clock_in_at, clock_out_at, review_status
+      `SELECT attendance_id, employee_id, clock_in_at, clock_out_at, reopened_at, review_status
          FROM attendance_log
         WHERE employee_id = ANY($1::uuid[])
           AND (clock_out_at IS NULL OR clock_in_at >= $2::timestamptz)
           AND clock_in_at >= $3::timestamptz
         ORDER BY clock_in_at`,
       [ids, new Date(nowMs - 2 * 86_400_000).toISOString(), new Date(nowMs - 10 * 86_400_000).toISOString()],
-    ),
-    client.query(
-      `SELECT lr.employee_id, lr.starts_on::text AS starts_on, lr.ends_on::text AS ends_on
-         FROM leave_request lr
-        WHERE lr.employee_id = ANY($1::uuid[])
-          AND lr.status IN ('APPROVED','TAKEN')
-          AND lr.starts_on <= ($2::timestamptz)::date + 1
-          AND lr.ends_on >= ($2::timestamptz)::date - 1`,
-      [ids, new Date(nowMs).toISOString()],
     ),
     client.query(
       `SELECT * FROM attendance_reminder
@@ -278,7 +266,7 @@ async function loadFacts(client, roster, { now }) {
     }
     return m;
   };
-  return { ctx, punches: group(punchRes.rows), leave: group(leaveRes.rows), reminders: group(remRes.rows) };
+  return { ctx, punches: group(punchRes.rows), away, reminders: group(remRes.rows) };
 }
 
 const dateOnly = (v) => calendar.isoDay(v);
@@ -286,43 +274,38 @@ const dateOnly = (v) => calendar.isoDay(v);
 /** `decide` for one roster row, with its facts. */
 function decideFor(emp, facts, now) {
   const { ctx } = facts;
-  const cal = ctx.calendarFor(emp.entity_id);
-  const timeZone = (cal && cal.timezone) || ctx.fallbackTimezone;
-  const today = rules.localDate(now, timeZone);
+  const timeZone = shift.zoneFor(ctx, emp);
+  // The day whose shift this moment is in: at 02:00, a night worker's is
+  // yesterday's, and that is the shift they may not have clocked in for.
+  const today = shift.shiftDayOf(ctx, emp, now);
   const punches = facts.punches.get(emp.employee_id) || [];
   const reminders = facts.reminders.get(emp.employee_id) || [];
 
   const openRow = [...punches].reverse().find((p) => !p.clock_out_at) || null;
-  const calDay = (iso) => {
-    const wd = calendar.weekdayOf(iso);
-    return ((cal && cal.days) || []).find((d) => Number(d.weekday) === wd) || null;
-  };
-  const dayFacts = (iso) => {
-    const exp = calendar.forEmployee(ctx, emp, iso);
-    return { exp, end: endTimeFor({ emp, isoDate: iso, calendarDay: calDay(iso) }) };
-  };
 
   let open = null;
   if (openRow) {
-    const day = rules.localDate(openRow.clock_in_at, timeZone);
-    const f = dayFacts(day);
-    open = { attendance_id: openRow.attendance_id, clock_in_at: openRow.clock_in_at, day, start: f.exp.expectedStart, end: f.end };
+    const day = shift.shiftDayOf(ctx, emp, openRow.clock_in_at);
+    const s = shift.shiftOn(ctx, emp, day);
+    open = {
+      attendance_id: openRow.attendance_id, clock_in_at: openRow.clock_in_at,
+      reopened_at: openRow.reopened_at || null, day, start: s.start, end: s.end,
+    };
   }
 
-  const t = dayFacts(today);
-  const onLeave = (facts.leave.get(emp.employee_id) || []).some(
-    (l) => dateOnly(l.starts_on) <= today && dateOnly(l.ends_on) >= today,
-  );
+  const t = shift.shiftOn(ctx, emp, today);
+  // On leave, on a mission or suspended: nobody is asking them to clock in.
+  const away = !!facts.away.get(today) && facts.away.get(today).has(emp.employee_id);
   // The span of a person's employment: not before they were hired, not after
   // they left. Same bounds the reconciler uses for "was this day owed".
   const hired = dateOnly(emp.hired_on);
   const left = dateOnly(emp.terminated_on);
   const employed = (!hired || hired <= today) && (!left || left > today);
-  const expectedToday = employed && t.exp.isWorkingDay && !t.exp.isHoliday && !onLeave;
+  const expectedToday = employed && t.owed && !away;
   // A held or rejected punch is still a punch for this purpose: asking somebody
   // to clock in again because a manager has not decided yet would be a second
   // punch and a second argument.
-  const punchedToday = punches.some((p) => rules.localDate(p.clock_in_at, timeZone) === today);
+  const punchedToday = punches.some((p) => shift.shiftDayOf(ctx, emp, p.clock_in_at) === today);
 
   const reminderIn = reminders.find((r) => r.kind === "CLOCK_IN" && dateOnly(r.work_date) === today) || null;
   const reminderOut = open
@@ -331,7 +314,7 @@ function decideFor(emp, facts, now) {
 
   const plan = decide({
     now, timeZone, today, expectedToday,
-    start: t.exp.expectedStart, end: t.end,
+    start: t.start, end: t.end,
     punchedToday, open, reminderIn, reminderOut,
   });
   return { plan, timeZone, today, open, openRow, reminderIn, reminderOut };
@@ -482,10 +465,10 @@ async function sweep(client, { now = new Date(), push = pushTo } = {}) {
     }
 
     if (d.plan.clockOut.autoCloseDue && d.openRow) {
-      const seen = users.map((u) => activity.get(u)).filter(Boolean).sort().pop() || null;
+      const seen = latest(users.map((u) => activity.get(u)));
       try {
         const closed = await bestEffort(client, "attendance_auto_close", () => autoClose(client, {
-          row: d.openRow, employee: emp, lastActivity: seen, endAt: d.plan.clockOut.endAt, now, timeZone: d.timeZone,
+          row: d.openRow, employee: emp, lastActivity: seen, endAt: d.plan.clockOut.endAt, now, timeZone: d.timeZone, workDate: d.open.day,
         }));
         if (closed) out.auto_closed += 1;
       } catch (err) {
@@ -504,7 +487,7 @@ async function sweep(client, { now = new Date(), push = pushTo } = {}) {
  * Tells the person and their manager, best-effort: the closing is the fact, the
  * bell is not.
  */
-async function autoClose(client, { row, employee, lastActivity: seen = null, endAt = null, now = new Date(), timeZone = "UTC" }) {
+async function autoClose(client, { row, employee, lastActivity: seen = null, endAt = null, now = new Date(), timeZone = "UTC", workDate = null }) {
   const at = closeMoment({ clockInAt: row.clock_in_at, lastActivity: seen, endAt, now });
   const { rows } = await client.query(
     `UPDATE attendance_log SET clock_out_at = $2, auto_closed_at = now(), out_punched_offline = false
@@ -522,13 +505,20 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
   try {
     await bestEffort(client, "attendance_auto_close_day", () =>
       require("./attendance.reconcile").reconcileDate(client, {
-        date: rules.localDate(closed.clock_in_at, timeZone), employeeIds: [row.employee_id], quiet: true,
+        date: workDate || rules.localDate(closed.clock_in_at, timeZone), employeeIds: [row.employee_id], quiet: true,
       }));
   } catch (err) {
     logger.warn({ err: err && err.message }, "[attendance] could not refresh the day after the automatic clock-out");
   }
 
   const time = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+  // Which of the two it is, in words: the end of the day unless they were
+  // still busy in Praxis after it.
+  const atEnd = !!endAt && at.getTime() === new Date(endAt).getTime();
+  const about = {
+    time: at.toISOString(), person: employee.full_name,
+    facts: [[["Closed at", "Clôture"], { say: atEnd ? ["The end of the working day", "La fin de la journée de travail"] : ["The last activity in Praxis", "La dernière activité dans Praxis"] }]],
+  };
   try {
     const { notify } = require("../../notification/notification.service");
     for (const userId of employee.user_ids || []) {
@@ -536,8 +526,9 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
         userId,
         eventTypeKey: events.AUTO_CLOSED,
         title: "Your shift was closed automatically",
-        body: `You were still clocked in, so it was closed at ${time}, your last activity. Tell your manager if that is wrong.`,
+        body: `You were still clocked in, so it was closed at ${time}, ${atEnd ? "the end of your working day" : "your last activity in Praxis"}. Tell your manager if that is wrong.`,
         entityRef,
+        about,
         url: "/my-hr",
         dedupeKey: `attendance-auto-close:${closed.attendance_id}:${userId}`,
       });
@@ -552,8 +543,9 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
           userId: m.user_id,
           eventTypeKey: events.AUTO_CLOSED,
           title: `${employee.full_name}'s shift was closed automatically`,
-          body: `They were still clocked in. It was closed at ${time}, their last activity. You can reopen it in Attendance.`,
+          body: `They were still clocked in. It was closed at ${time}, ${atEnd ? "the end of their working day" : "their last activity in Praxis"}. You can enter the right time in Attendance.`,
           entityRef,
+          about: { ...about, variant: "manager" },
           url: "/hr/attendance",
           dedupeKey: `attendance-auto-close:${closed.attendance_id}:${m.user_id}`,
         });
@@ -569,6 +561,8 @@ module.exports = {
   SNOOZE_MINUTES,
   AUTO_CLOSE_AFTER_MIN,
   PUSH_CATCH_UP_MIN,
+  ANSWER_MIN,
+  latest,
   addDays,
   instantOf,
   endTimeFor,

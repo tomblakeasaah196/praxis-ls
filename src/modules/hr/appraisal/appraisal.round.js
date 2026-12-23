@@ -86,6 +86,17 @@ async function peopleIn(client, scope = { mode: "all" }) {
   return rows;
 }
 
+/**
+ * Who a round would reach, before it starts: the people in it and how many of
+ * them have an account to be told on. Start Round used to alert the whole
+ * company in one press without ever giving the number (PAY-46).
+ */
+async function reach(client, scope) {
+  const people = await peopleIn(client, scope);
+  const told = await notify.usersOf(client, people.map((p) => p.employee_id));
+  return { people: people.length, told: told.length };
+}
+
 /** The departments a round can be limited to, with how many active people each has. */
 const departments = (client) => employeesRepo.departments(client);
 
@@ -395,6 +406,8 @@ function shapeMine(review, lines, trainingSuggestion = null) {
     base.overall_score = review.overall_score;
     base.band = review.band;
     base.manager_comment = review.manager_comment;
+    base.dispute_answer = review.dispute_answer || null;
+    base.dispute_answered_at = review.dispute_answered_at || null;
     base.training = trainingSuggestion;
     if (review.status === "SUBMITTED") base.action = "respond";
   } else if (review.cycle_status === "OPEN" && lines.some((l) => l.self_rating === null || l.self_rating === undefined)) {
@@ -430,6 +443,7 @@ async function minePage(client, employeeId, q = {}) {
   const { rows: found } = await client.query(
     `SELECT r.appraisal_review_id, r.appraisal_cycle_id, r.employee_id, r.status, r.overall_score,
             r.band, r.manager_comment, r.employee_comment, r.responded_at,
+            r.dispute_answer, r.dispute_answered_at,
             c.code AS cycle_code, c.name AS cycle_name, c.status AS cycle_status, c.starts_on, c.ends_on,
             ${TOTAL_COL}
        FROM appraisal_review r
@@ -462,7 +476,7 @@ async function minePage(client, employeeId, q = {}) {
 }
 
 module.exports = {
-  codeFor, peopleIn, departments, createRound,
+  codeFor, peopleIn, reach, departments, createRound,
   listTargets, addTarget, updateTarget, removeTarget,
   selfRate,
   shapeMine, minePage,

@@ -48,9 +48,11 @@ const commands = require("./commands.service");
 const folders = require("./folders");
 const stream = require("./stream");
 const threadRepo = require("./thread.repo");
+const { UNKNOWN_SENDER } = require("./sender");
 const triageHooks = require("../triage/ingest-hooks");
 const followupService = require("../triage/followup.service");
 const intake = require("../binding/intake.service");
+const binding = require("../binding/binding.service");
 const senderParty = require("../binding/sender-party");
 const decorativeRule = require("./decorative");
 const complianceIntake = require("../../vault/compliance_flag/compliance_request.intake");
@@ -929,7 +931,7 @@ async function ingestMessage(client, conn, m, {
     direction,
     folder,
     provider_folder: providerPath,
-    from_address: m.from || "unknown@unknown",
+    from_address: m.from || UNKNOWN_SENDER,
     from_name: m.fromName || null,
     to_address: m.to || [],
     cc_address: m.cc || [],
@@ -1214,6 +1216,79 @@ async function groupConversations(client, conn, adapter, synced = []) {
   return { joined, done };
 }
 
+/** How many messages stored without a sender one sync asks the provider about. */
+const SENDER_PASS_BATCH = 20;
+
+const isGone = (err) => {
+  const status = err && ((err.response && err.response.status) || err.status || err.statusCode);
+  return status === 404 || status === 410;
+};
+
+/**
+ * The sender the provider has for a stored message, or null. A provider with
+ * `getSender` reads the headers alone; otherwise the whole message is read, as
+ * `getBody` does to repair a body.
+ */
+async function senderFromProvider(adapter, row) {
+  const opts = { folderPath: row.provider_folder || null };
+  const m = typeof adapter.getSender === "function"
+    ? await adapter.getSender(row.external_message_id, opts)
+    : await adapter.getMessage(row.external_message_id, opts);
+  return m && m.from ? { from: m.from, fromName: m.fromName || null } : null;
+}
+
+/**
+ * Fill in the sender of the mail stored as `unknown@unknown` before sender.js,
+ * once per mailbox (Smart LS, 21 Dec 2026; the owner's yes the same day).
+ *
+ * The sync could not read who sent those messages (an unquoted comma in the
+ * name, or no usable From), so they were stored with the placeholder, listed
+ * as "unknown" and answered to nobody. Each one is asked about again through
+ * the fixed reader and, where the provider names a sender, the row gets it and
+ * the conversation gains them as a participant. Nothing else on the row
+ * changes, which is why this runs on LIVE by itself, unlike the re-sort above.
+ *
+ * Resumable and bounded (`sender_pass`, see 15630): a cursor walks the rows by
+ * id, SENDER_PASS_BATCH per sync, so a message the provider no longer has, or
+ * whose original names nobody either, is asked about once and then left. A
+ * provider error that is not "gone" stops the batch where it is and the next
+ * sync carries on from there. Never what fails a sync.
+ */
+async function repairUnknownSenders(client, conn, adapter) {
+  const state = conn.sender_pass || {};
+  if (state.done) return null;
+  const id = conn.email_connection_id;
+  const rows = await threadRepo.unknownSenderBatch(client, id, state.after || null, SENDER_PASS_BATCH);
+  let repaired = Number(state.repaired) || 0;
+  let left = Number(state.left) || 0;
+  let after = state.after || null;
+  let interrupted = false;
+  for (const row of rows) {
+    let found = null;
+    if (row.external_message_id) {
+      try {
+        found = await senderFromProvider(adapter, row);
+      } catch (err) {
+        if (!isGone(err)) {
+          logger.warn({ err, connection: id, message_id: row.email_message_id }, "[mail] sender pass paused");
+          interrupted = true;
+          break;
+        }
+      }
+    }
+    if (found && await threadRepo.setRecoveredSender(client, row.email_message_id, found)) repaired += 1;
+    else left += 1;
+    after = row.email_message_id;
+  }
+  const done = !interrupted && rows.length < SENDER_PASS_BATCH;
+  const record = done
+    ? { done: true, at: new Date().toISOString(), repaired, left }
+    : { after, repaired, left };
+  await repo.updateConnection(client, id, { sender_pass: record });
+  if (done) logger.info({ connection: id, ...record }, "[mail] senders stored as unknown, asked again");
+  return record;
+}
+
 /**
  * A sync failure as the row should remember it.
  *
@@ -1314,7 +1389,14 @@ async function syncConnection(client, id, ctx = {}) {
       logger.warn({ err, connection: conn.email_connection_id }, "[mail] conversation re-sort paused");
     }
   }
-    const movesFollow = typeof adapter.locateMessage === "function";
+  // Mail stored as `unknown@unknown` before sender.js, asked about once more.
+  // LIVE too: it only fills in a placeholder. Never what fails a sync.
+  try {
+    await repairUnknownSenders(client, conn, adapter);
+  } catch (err) {
+    logger.warn({ err, connection: conn.email_connection_id }, "[mail] sender pass paused");
+  }
+  const movesFollow = typeof adapter.locateMessage === "function";
   // Only a provider whose ids used to be the mutable kind can hold a copy
   // stored under one (see `adoptLegacyCopy`).
   const legacyIds = typeof adapter.translateIds === "function";
@@ -2005,6 +2087,16 @@ async function recordOutbound(client, conn, m) {
     first_message_at: new Date(), last_message_at: new Date(),
     message_count: 0,
   });
+  if (m.entityRef) {
+    // The message has already left, so a link that fails is reported and never
+    // fails the send: the queue would deliver it a second time.
+    await binding.linkWritten(client, {
+      threadId: thread.email_thread_id, entityRef: m.entityRef, actor: { user_id: m.originUserId || null },
+    }).catch((err) => {
+      captureIfOurs(err, { route: "mail/outbox/link", extra: { thread_id: thread.email_thread_id } });
+      logger.warn({ err, threadId: thread.email_thread_id }, "[mail] sent message not linked to its record");
+    });
+  }
 
   const fields = {
     email_thread_id: thread.email_thread_id,
@@ -2462,7 +2554,6 @@ async function handleGraphNotification(client, body, ctx = {}) {
  *  the dossier / client timeline. Never throws into the sync loop. */
 async function autoLink(client, args) {
   try {
-    const binding = require("../binding/binding.service");
     await binding.suggestOnIngest(client, args);
   } catch { /* @silent:teardown — a failed suggestion never aborts the sync loop */ }
 }
@@ -2543,6 +2634,7 @@ module.exports = {
   resolveAdapter, recordOutbound, explainSendError,
   // The one-time re-sort (MBX-03), for its test and the read-only plan script.
   resortConversations,
+  repairUnknownSenders,
   // Exported for its test: the third refused sign-in reaches Faults as the
   // organisation's own setting (tests/unit/tell-tenant.test.js).
   syncFailed,

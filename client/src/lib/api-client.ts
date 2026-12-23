@@ -11,7 +11,7 @@
 import { tokenStore } from "./token-store";
 import { sessionClock } from "./session-clock";
 import { activity } from "./activity";
-import { reportReachable, reportUnreachable } from "./connection";
+import { GATEWAY_DOWN, reportReachable, reportUnreachable } from "./connection";
 import {
   BAD_RESPONSE,
   SERVICE_PAUSED,
@@ -297,15 +297,6 @@ export type Paged<T> = {
  * resource.", "Load failed") and is therefore not something to match on.
  */
 export const NETWORK_DOWN = "NETWORK_DOWN";
-
-/**
- * Gateway statuses that mean the request died in front of the app, not in it.
- *
- * 52x and 530 are Cloudflare's own: 520 unknown, 521 origin down, 522/523/524
- * timeouts, 525/526 TLS, 530 origin DNS. They were missing until 08/12/2026, so
- * a 521 during a restart read as a server bug instead of the connection screen.
- */
-const GATEWAY_DOWN = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
 
 /**
  * Read a response body as JSON, without letting a gateway's HTML page turn
@@ -878,18 +869,22 @@ export async function fetchObjectUrl(path: string, signal?: AbortSignal): Promis
  * a 200 whose body is the wrong KIND of thing, and only the bytes can say so.
  * See `features/comms/chat/clip-source.ts`, which sniffs the container.
  */
-export async function fetchBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+export async function fetchBlob(path: string, signal?: AbortSignal, body?: unknown): Promise<Blob> {
   const h = new Headers();
+  const method = body === undefined ? "GET" : "POST";
+  if (body !== undefined) h.set("Content-Type", "application/json");
   h.set("X-Praxis-Env", tokenStore.getEnv());
   const t = tokenStore.getAccess();
   if (t) h.set("Authorization", `Bearer ${t}`);
-  const res = await send(`/api${path}`, { headers: h, signal });
+  const res = await send(`/api${path}`, { method, headers: h, signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!res.ok) {
-    throw fileFailure("FETCH_FAILED", res.statusText || "Could not load that file", res, "GET", path);
+    throw fileFailure("FETCH_FAILED", res.statusText || "Could not load that file", res, method, path);
   }
   return res.blob();
 }
 export const tenantBlob = (p: string, signal?: AbortSignal) => fetchBlob(`/tenant${p}`, signal);
+/** As `tenantBlob`, for a file made from what is on screen and not saved yet: the body is posted. */
+export const tenantBlobPost = (p: string, body: unknown, signal?: AbortSignal) => fetchBlob(`/tenant${p}`, signal, body);
 export const tenantObjectUrl = (p: string, signal?: AbortSignal) =>
   fetchObjectUrl(`/tenant${p}`, signal);
 

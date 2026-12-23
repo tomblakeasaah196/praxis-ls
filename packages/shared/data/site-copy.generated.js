@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1172 keys in 37 sections.
+ * 1177 keys in 37 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -773,7 +773,6 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.agree","quotation","Agree","Signing accepts this quotation and its terms.","Signer vaut acceptation de ce devis et de ses conditions."],
   ["site.quotation.answer","quotation","Answer","Your Answer","Votre réponse"],
   ["site.quotation.answeredAlready","quotation","Answered Already","This quotation has already been answered.","Ce devis a déjà reçu une réponse."],
-  ["site.quotation.back","quotation","Back","Back","Retour"],
   ["site.quotation.cancel","quotation","Cancel","Cancel","Annuler"],
   ["site.quotation.card.DRAWN","quotation","Card · DRAWN","Draw my signature","Dessiner ma signature"],
   ["site.quotation.card.STAMP","quotation","Card · STAMP","Stamp with my name","Cachet à mon nom"],
@@ -782,13 +781,13 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.codeSent","quotation","Code Sent","We sent a 6-digit code to {{email}}.","Nous avons envoyé un code à 6 chiffres à {{email}}."],
   ["site.quotation.confirm","quotation","Confirm","Accept the Quotation","Accepter le devis"],
   ["site.quotation.confirmBody","quotation","Confirm Body","Your acceptance is recorded with your name and the time, and the team is told at once.","Votre acceptation est enregistrée avec votre nom et l’heure, et l’équipe est prévenue aussitôt."],
+  ["site.quotation.contact","quotation","Contact","Your Contact","Votre contact"],
   ["site.quotation.decline","quotation","Decline","Decline","Refuser"],
   ["site.quotation.declineNote","quotation","Decline Note","Anything to add? (optional)","Autre chose à ajouter ? (facultatif)"],
   ["site.quotation.declineSend","quotation","Decline Send","Decline the Quotation","Refuser le devis"],
   ["site.quotation.declineTitle","quotation","Decline Title","Why are you declining?","Pourquoi refusez-vous ?"],
   ["site.quotation.declined","quotation","Declined","Declined. The team will be in touch.","Refusé. L’équipe va vous recontacter."],
   ["site.quotation.digit","quotation","Digit","Digit {{n}}","Chiffre {{n}}"],
-  ["site.quotation.document","quotation","Document","Quotation document","Document du devis"],
   ["site.quotation.download","quotation","Download","Download PDF","Télécharger le PDF"],
   ["site.quotation.draw","quotation","Draw","Sign here","Signez ici"],
   ["site.quotation.expired","quotation","Expired","This quotation is no longer valid. Ask your contact for an updated one.","Ce devis n’est plus valable. Demandez-en un nouveau à votre contact."],
@@ -803,6 +802,10 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.otp.OTP_INVALID","quotation","Otp · OTP INVALID","That code isn’t right. Check the email and try again.","Ce code est incorrect. Vérifiez l’e-mail et réessayez."],
   ["site.quotation.otp.OTP_NOT_ISSUED","quotation","Otp · OTP NOT ISSUED","Ask for a code first.","Demandez d’abord un code."],
   ["site.quotation.otp.OTP_REQUIRED","quotation","Otp · OTP REQUIRED","Enter the code we emailed you first.","Saisissez d’abord le code reçu par e-mail."],
+  ["site.quotation.pages.failed","quotation","Pages · Failed","The quotation cannot be shown here right now. Try again, or download the PDF.","Le devis ne peut pas s’afficher ici pour le moment. Réessayez, ou téléchargez le PDF."],
+  ["site.quotation.pages.loading","quotation","Pages · Loading","Preparing the quotation.","Préparation du devis."],
+  ["site.quotation.pages.more","quotation","Pages · More","The rest of this quotation is in the PDF.","La suite de ce devis est dans le PDF."],
+  ["site.quotation.pages.page","quotation","Pages · Page","Quotation, page {{n}} of {{total}}","Devis, page {{n}} sur {{total}}"],
   ["site.quotation.resend","quotation","Resend","Send a New Code","Renvoyer un code"],
   ["site.quotation.resent","quotation","Resent","A new code is on its way.","Un nouveau code est en route."],
   ["site.quotation.role","quotation","Role","Your role (optional)","Votre fonction (facultatif)"],
@@ -816,6 +819,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.ship.pickup","quotation","Ship · Pickup","Pickup Contact","Contact à l’enlèvement"],
   ["site.quotation.ship.ready","quotation","Ship · Ready","Cargo Ready Date","Date à laquelle la marchandise est prête"],
   ["site.quotation.ship.send","quotation","Ship · Send","Send Answers","Envoyer les réponses"],
+  ["site.quotation.ship.sent","quotation","Ship · Sent","Thank you. Your file starts with these answers.","Merci. Votre dossier démarre avec ces réponses."],
   ["site.quotation.ship.skip","quotation","Ship · Skip","Skip","Passer"],
   ["site.quotation.ship.title","quotation","Ship · Title","Start Your Shipment","Lancer votre expédition"],
   ["site.quotation.sign","quotation","Sign","Sign and Accept","Signer et accepter"],
@@ -827,6 +831,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quotation.status.REJECTED","quotation","Status · REJECTED","Declined","Refusé"],
   ["site.quotation.status.SENT","quotation","Status · SENT","Waiting for your answer","En attente de votre réponse"],
   ["site.quotation.title","quotation","Title","Quotation","Devis"],
+  ["site.quotation.total","quotation","Total","Total, VAT included","Total TTC"],
   ["site.quotation.unavailable","quotation","Unavailable","This link is no longer valid.","Ce lien n’est plus valide."],
   ["site.quotation.unavailableHint","quotation","Unavailable Hint","Ask your contact for an updated one.","Demandez-en un nouveau à votre contact."],
   ["site.quotation.validUntil","quotation","Valid Until","Valid until {{date}}","Valable jusqu’au {{date}}"],

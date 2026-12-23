@@ -16,7 +16,7 @@
  */
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
-import { tStatic } from "./i18n";
+import { getLang, tStatic } from "./i18n";
 import { reportLater } from "./report";
 import { portalSession, refreshPortalSession, PORTAL_SIGNED_OUT } from "./portal-session";
 
@@ -202,11 +202,11 @@ export type Tokens = {
 export const portalLogin = (email: string, password: string, trust: boolean) =>
   portalApi<Tokens>("/auth/login", { method: "POST", auth: false, body: { email, password, trust_device: trust } });
 export const portalRequestCode = (email: string) =>
-  portalApi<{ ok: true }>("/auth/code", { method: "POST", auth: false, body: { email } });
+  portalApi<{ ok: true }>(`/auth/code?lang=${getLang()}`, { method: "POST", auth: false, body: { email } });
 export const portalVerifyCode = (email: string, code: string, trust: boolean) =>
   portalApi<Tokens>("/auth/code/verify", { method: "POST", auth: false, body: { email, code, trust_device: trust } });
 export const portalForgot = (email: string) =>
-  portalApi<{ ok: true }>("/auth/forgot", { method: "POST", auth: false, body: { email } });
+  portalApi<{ ok: true }>(`/auth/forgot?lang=${getLang()}`, { method: "POST", auth: false, body: { email } });
 export const portalAccept = (token: string, password: string, trust: boolean) =>
   portalApi<Tokens>("/auth/accept", { method: "POST", auth: false, body: { token, password, trust_device: trust } });
 export const portalLogout = () => {
@@ -952,6 +952,8 @@ export type QuotationStatus = "SENT" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CO
 export type QuotationCard = {
   quotation_id: string;
   doc_number: string | null;
+  /** What it is for, as its document prints it. */
+  title: string | null;
   status: QuotationStatus;
   /** SENT and still valid — the client's move. */
   waiting: boolean;
@@ -967,12 +969,23 @@ export type QuotationCard = {
   request: { quote_request_id: string; public_ref: string | null } | null;
   dossier_ref: string | null;
 };
+/** A family as one amount ("group"), or its name ("family") and then its lines ("line"). */
+export type QuotationLine = {
+  kind: "family" | "line" | "group";
+  label: string;
+  qty: number | null;
+  unit_price: number | null;
+  /** Null on a family's name: its lines carry the amounts. */
+  amount: number | null;
+  vat_rate: number | null;
+  is_disbursement: boolean;
+};
 export type QuotationDetail = {
   quotation: QuotationCard & {
     payment_terms_days: number | null;
     totals: { ht: number; vat: number; ttc: number };
-    /** The families exactly as the PDF prints them. */
-    lines: { label: string; amount: number; vat_rate: number | null; is_disbursement: boolean }[];
+    /** The price table's rows exactly as the PDF prints them. */
+    lines: QuotationLine[];
     decline_reason: string | null;
     answered_at: string | null;
   };

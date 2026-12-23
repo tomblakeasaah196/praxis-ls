@@ -48,5 +48,7 @@ router.post("/:id/items", requirePermission(M, "edit"), validator.addItem, contr
 // start date elsewhere — see the service header.
 router.post("/:id/reschedule", requirePermission(M, "edit"), validator.reschedule, controller.reschedule);
 router.post("/:id/complete", requirePermission(M, "edit"), controller.complete);
+router.post("/:id/cancel", requirePermission(M, "edit"), validator.cancel, controller.cancel);
+router.delete("/:id", requirePermission(M, "delete"), controller.remove);
 
 module.exports = { basePath: "/onboarding", feature: null, router };

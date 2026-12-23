@@ -1,0 +1,39 @@
+/**
+ * An amount somebody types (Empower QA PEO-44). A salary of 300 000 francs came
+ * back into the edit form as "300000.00": two decimals the franc does not have
+ * and no spaces to count the zeros by.
+ */
+import { currentLocale } from "@/lib/i18n";
+
+/**
+ * What was typed as the plain number the API takes, or as it stands when it is
+ * not one yet. Spaces, commas and points may all group thousands, so a lone
+ * separator is a decimal mark only when three digits do not follow it:
+ * "300 000", "300,000" and "300.000" are three hundred thousand, "1250,50" is
+ * twelve hundred and fifty and a half.
+ */
+export function plainAmount(typed: string): string {
+  const s = typed.replace(/[^\d.,]/g, "");
+  const marks = s.match(/[.,]/g) || [];
+  if (!marks.length) return s;
+  const at = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
+  const whole = s.slice(0, at).replace(/[.,]/g, "");
+  const after = s.slice(at + 1);
+  const groups = after.length === 3 && whole.length >= 1 && (marks.length > 1 || whole.length <= 3);
+  if (groups) return whole + after;
+  return after ? `${whole || "0"}.${after}` : whole;
+}
+
+/** A stored amount without the decimals it does not use: "300000.00" is "300000". */
+export function trimAmount(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "";
+  const n = Number(value);
+  return Number.isFinite(n) ? String(n) : String(value);
+}
+
+/** The same amount as it is read: grouped, decimals only when there are some. */
+export function groupedAmount(value: string): string {
+  if (value.trim() === "") return "";
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString(currentLocale(), { maximumFractionDigits: 2 }) : value;
+}

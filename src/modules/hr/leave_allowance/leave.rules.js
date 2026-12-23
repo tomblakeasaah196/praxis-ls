@@ -91,21 +91,26 @@ function isNonWorkingDay(date, { weekendDays = DEFAULT_WEEKEND, holidays = [] } 
 }
 
 /**
- * How many days a request consumes.
+ * Every day a request consumes, and how much of it: `[{ date, days }]`, where
+ * `days` is 1, or 0.5 for a half day at either end.
  *
  * @param starts_on / ends_on  inclusive ISO dates
  * @param counts_working_days  false = calendar days run straight through
  *                             (maternity is counted in weeks and does not
  *                             pause for a Sunday)
+ * @param isWorking            `(iso) => boolean`, the person's own calendar
+ *                             (leave.calendar). It decides alone when given:
+ *                             Attendance asks the same question of the same
+ *                             calendar, so the two cannot disagree about a
+ *                             Saturday or a holiday (TIM-08).
  * @param half_day_start / half_day_end  deduct half a day at that end, but only
- *                             if that end is itself a counted day — taking the
+ *                             if that end is itself a counted day: taking the
  *                             "afternoon" of a Sunday you were never working
  *                             must not credit you half a day back
- * @returns days (0 when the span is entirely non-working), or null if the dates
- *          are missing/unparseable/reversed — the caller refuses the request
- *          rather than storing a guess.
+ * @returns null if the dates are missing, unparseable or reversed: the caller
+ *          refuses the request rather than storing a guess.
  */
-function countDays({
+function dayPortions({
   starts_on,
   ends_on,
   counts_working_days = true,
@@ -113,6 +118,7 @@ function countDays({
   half_day_end = false,
   weekendDays = DEFAULT_WEEKEND,
   holidays = [],
+  isWorking = null,
 } = {}) {
   const from = parseDate(starts_on);
   const to = parseDate(ends_on);
@@ -121,21 +127,44 @@ function countDays({
   const end = toUtc(to);
   if (end < start) return null;
 
-  const counted = [];
+  const out = [];
   for (let cur = start; cur <= end; cur = new Date(cur.getTime() + 86400000)) {
-    if (counts_working_days && isNonWorkingDay(cur, { weekendDays, holidays })) continue;
-    counted.push(iso(cur));
+    const date = iso(cur);
+    if (counts_working_days) {
+      const worked = isWorking ? isWorking(date) : !isNonWorkingDay(cur, { weekendDays, holidays });
+      if (!worked) continue;
+    }
+    out.push({ date, days: 1 });
   }
-  if (!counted.length) return 0;
-
-  let days = counted.length;
-  // Only when the day being halved is actually in the count — and only once
-  // when the request is a single day, or "half day start + half day end" on one
+  if (!out.length) return out;
+  // Only when the day being halved is actually in the count, and only once when
+  // the request is a single day, or "half day start + half day end" on one
   // afternoon would subtract a whole day and cost the employee nothing.
-  if (half_day_start && counted[0] === iso(start)) days -= 0.5;
-  if (half_day_end && counted[counted.length - 1] === iso(end) && iso(end) !== iso(start)) days -= 0.5;
+  if (half_day_start && out[0].date === iso(start)) out[0].days = 0.5;
+  if (half_day_end && out[out.length - 1].date === iso(end) && iso(end) !== iso(start)) out[out.length - 1].days = 0.5;
+  return out;
+}
 
-  return Math.round(days * 100) / 100;
+/** The sum of `dayPortions`: 0 when nothing in the span is a counted day. */
+const sumDays = (portions) => Math.round(portions.reduce((t, p) => t + p.days, 0) * 100) / 100;
+
+/** How many days a request consumes, or null for dates that make no span. */
+function countDays(request) {
+  const portions = dayPortions(request);
+  return portions === null ? null : sumDays(portions);
+}
+
+/** The ISO date `by` days after (or before) another. */
+function shiftIso(value, by) {
+  const p = parseDate(value);
+  if (!p) return null;
+  return iso(new Date(toUtc(p).getTime() + by * 86400000));
+}
+
+/** A `date` column, a Date or an ISO string as YYYY-MM-DD, or null. */
+function isoOf(value) {
+  const p = parseDate(value);
+  return p ? iso(toUtc(p)) : null;
 }
 
 /**
@@ -163,7 +192,7 @@ function overlaps(a, b) {
  * while `balance` is the honest signed sum.
  */
 function balanceFrom(entries = []) {
-  const out = { accrued: 0, carried: 0, taken: 0, returned: 0, adjustments: 0, forfeited: 0, balance: 0 };
+  const out = { accrued: 0, carried: 0, taken: 0, returned: 0, adjustments: 0, opening: 0, forfeited: 0, balance: 0 };
   for (const e of entries) {
     const days = Number(e.days) || 0;
     out.balance += days;
@@ -178,6 +207,9 @@ function balanceFrom(entries = []) {
       // A hand adjustment never names a month.
       case "ADJUSTMENT":
         if (e.period_month !== null && e.period_month !== undefined) out.accrued += days;
+        // The import's stated balance is named on its own (TIM-42): "18 earned,
+        // 0 taken" beside a balance of 10 reads as a sum that does not add up.
+        else if (isOpeningBalance(e)) out.opening += days;
         else out.adjustments += days;
         break;
       case "FORFEIT": out.forfeited += -days; break;
@@ -340,6 +372,51 @@ function openingBalanceThrough(entries = [], year) {
   return through;
 }
 
+/**
+ * What a person will hold in a year that has not begun, on the day the leave
+ * starts (TIM-17). January's leave is asked for in December, when next year's
+ * ledger is still empty: it is measured against what will have been earned by
+ * then, rather than against nothing.
+ *
+ *   monthly type  each month of service up to and including the leave's own
+ *                 month (the job credits a month on its first day), at the
+ *                 personal rate where one covers it, up to the yearly cap;
+ *   yearly type   the whole allowance, which arrives on 1 January;
+ *   carried over  what this year will leave, up to the type's limit, and only
+ *                 into the very next year.
+ *
+ * Days already booked in that year are in `entries` and count against it.
+ * Returns the same shape as `balanceFrom`.
+ */
+function projectBalance({ type, override = null, hired_on, entries = [], year, by, thisYear = null } = {}) {
+  const out = balanceFrom(entries);
+  const kind = grantKind(type);
+  if (kind === "none") return out;
+  const cap = type.max_days_per_year === null || type.max_days_per_year === undefined ? null : Number(type.max_days_per_year);
+  let earned = 0;
+  if (kind === "monthly") {
+    const rate = Number(type.accrual_days_per_month);
+    for (const m of accrualMonths({ hired_on, upto: by, year })) {
+      earned += overrideCovers(override, { kind, year: m.year, month: m.month }) ? Number(override.days) : rate;
+    }
+    if (cap !== null) earned = Math.min(earned, cap);
+  } else {
+    const hired = isoOf(hired_on);
+    if (!hired || hired <= isoOf(by)) earned = overrideCovers(override, { kind, year }) ? Number(override.days) : cap || 0;
+  }
+  const missing = Math.max(0, earned - out.accrued);
+  let carry = 0;
+  if (kind === "monthly" && thisYear && thisYear.year === year - 1) {
+    const limit = Number(type.max_carryover_days) || 0;
+    carry = Math.max(0, Math.min(limit, thisYear.balance) - out.carried);
+  }
+  const round = (n) => Math.round(n * 100) / 100;
+  out.accrued = round(out.accrued + missing);
+  out.carried = round(out.carried + carry);
+  out.balance = round(out.balance + missing + carry);
+  return out;
+}
+
 /** What one month holds: its ACCRUAL line plus the top-ups that name it. */
 function monthHolds(entries = [], month) {
   let accrual = 0;
@@ -398,7 +475,12 @@ module.exports = {
   dayFirst,
   dayCount,
   isNonWorkingDay,
+  dayPortions,
+  sumDays,
   countDays,
+  shiftIso,
+  isoOf,
+  projectBalance,
   overlaps,
   balanceFrom,
   accrualMonths,

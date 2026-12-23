@@ -16,6 +16,9 @@ const { workSchedule } = require("@praxis/shared");
 const RISK_OFFICE = 0.0175;
 const RISK_OPERATIONAL = 0.025;
 
+/** An identity number as it is compared: "112 233-445 a" and "112233445A" are one card. */
+const foldIdNumber = (v) => String(v === null || v === undefined ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, "");
+
 function suggestRiskClass({ is_driver, department, employment_type } = {}) {
   if (is_driver) return RISK_OPERATIONAL;
   const hay = `${department || ""} ${employment_type || ""}`.toLowerCase();
@@ -250,7 +253,7 @@ const REQUIRED_DOCUMENT_CODES = [
   { code: "EMP_ID_CARD", label: "ID card / passport", severity: "required" },
   {
     code: DRIVER_LICENCE_CODE,
-    label: "Driving licence (number and validity)",
+    label: "Driving licence (number, issue and expiry dates)",
     severity: "required",
     when: "is_driver",
     needs: DRIVER_LICENCE_FIELDS,
@@ -382,7 +385,7 @@ function contractReadiness(employee = {}, documents = []) {
 module.exports = {
   suggestRiskClass, normaliseBankBlock, redactSensitive, SENSITIVE_FIELDS,
   RISK_OFFICE, RISK_OPERATIONAL, blankToNull, isPresent, omit, withAllowanceDefaults,
-  UNSAFE_KEYS, withDerivedWorkingHours,
+  UNSAFE_KEYS, withDerivedWorkingHours, foldIdNumber,
   CONTRACT_REQUIREMENTS, REQUIRED_DOCUMENT_CODES, contractReadiness,
   DRIVER_LICENCE_CODE, DRIVER_LICENCE_FIELDS, documentSatisfies,
   findDriverLicence, driverLicenceGap,

@@ -26,14 +26,15 @@ export type QLine = {
 
 export const qLineTotal = (l: { qty?: unknown; unit_price?: unknown }) => (Number(l.qty) || 0) * (Number(l.unit_price) || 0);
 
-export const blankLine = (): QLine => ({
+/** A line added by hand; it starts with the company's own VAT (lib/vat `defaultVat`). */
+export const blankLine = (taxCodeId: string | null = null): QLine => ({
   dictionary_item_id: null,
   label: "",
   qty: "1",
   unit_price: "0",
   unit_cost: "",
   is_disbursement: false,
-  tax_code_id: null,
+  tax_code_id: taxCodeId,
 });
 
 /**

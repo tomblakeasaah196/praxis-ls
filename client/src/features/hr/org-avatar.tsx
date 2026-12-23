@@ -20,6 +20,10 @@
  * distinction is not carried by colour alone, and the tooltip and the card both
  * say "Head".
  *
+ * THE MARK (PEO-25). Somebody suspended, or whose first day is still to come,
+ * is drawn faded with a small "!" on the avatar, and the
+ * tooltip, the card and the button's own name say which of the two it is.
+ *
  * THE CARD. Since 10 Dec 2026 it is the person card every screen opens
  * (features/comms/person-card.tsx): the photo large, the post, presence, the
  * department and manager, the WORK email and phones, local time, start date,
@@ -47,6 +51,7 @@ import { PersonCardDialog, type PersonTarget } from "@/features/comms/person-car
 import { cn } from "@/lib/cn";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { OrgPerson } from "@/lib/org-chart-api";
+import { standing } from "./organisation-model";
 
 /** How long after the card closes the tooltip stays shut (focus returns to the avatar). */
 const TIP_QUIET_MS = 400;
@@ -79,7 +84,8 @@ export function OrgAvatar({
   onManage,
   className,
 }: OrgAvatarProps) {
-  const label = person.job_title ? `${person.full_name}, ${person.job_title}` : person.full_name;
+  const mark = standing(person) ? tr(standing(person)) : "";
+  const label = [person.full_name, person.job_title, mark].filter(Boolean).join(", ");
 
   // No hover (a phone or tablet): the tooltip never opens, the card is the way in.
   const noHover = useMediaQuery("(hover: none)", false);
@@ -131,6 +137,7 @@ export function OrgAvatar({
             <span className="block font-medium">{person.full_name}</span>
             {person.job_title && <span className="block text-muted-foreground">{person.job_title}</span>}
             {isHead && <span className="block text-primary-ink">{tr("Head")}</span>}
+            {mark && <span className="block font-medium">{mark}</span>}
           </span>
         }
       >
@@ -150,8 +157,17 @@ export function OrgAvatar({
               className={cn(
                 "ring-2 ring-offset-2 ring-offset-card",
                 isHead ? "h-10 w-10 ring-primary" : "h-9 w-9 ring-brand-blue",
+                mark && "opacity-50 grayscale",
               )}
             />
+            {mark && (
+              <span
+                aria-hidden
+                className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-card bg-[rgb(var(--warn-fill))] text-[10px] font-bold leading-none text-foreground"
+              >
+                !
+              </span>
+            )}
             {person.has_account && (
               <span
                 aria-hidden
@@ -171,6 +187,7 @@ export function OrgAvatar({
         // this screen may not hold.
         online={() => online}
         extraRows={[
+          ...(mark ? [{ label: tr("Status"), value: mark }] : []),
           { label: tr("Direct Reports"), value: directReports },
           // No staff number yet: leave the row out rather than say so (owner, 17/12).
           ...(person.staff_no ? [{ label: tr("Matricule"), value: person.staff_no }] : []),

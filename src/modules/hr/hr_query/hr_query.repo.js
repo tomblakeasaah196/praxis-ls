@@ -54,19 +54,21 @@ async function get(client, id) {
   const { rows } = await client.query(
     `SELECT hq.*, e.full_name AS employee_name,
             ui.full_name AS issued_by_name, uc.full_name AS closed_by_name,
+            ur.full_name AS answer_recorded_by_name,
             COALESCE((
               SELECT json_agg(json_build_object(
                        'hr_sanction_id', s.hr_sanction_id, 'type', s.type, 'status', s.status,
                        'reason', s.reason, 'effective_date', s.effective_date, 'end_date', s.end_date,
                        'query_unanswered', s.query_unanswered, 'decision_note', s.decision_note,
                        'approved_at', s.approved_at, 'created_at', s.created_at)
-                     ORDER BY (s.status = 'REJECTED'), s.created_at DESC)
+                     ORDER BY (s.status IN ('REJECTED','DROPPED')), s.created_at DESC)
                 FROM hr_sanction s WHERE s.hr_query_id = hq.hr_query_id
             ), '[]'::json) AS sanctions
        FROM hr_query hq
        LEFT JOIN employee e ON e.employee_id = hq.employee_id
        LEFT JOIN app_user ui ON ui.user_id = hq.issued_by
        LEFT JOIN app_user uc ON uc.user_id = hq.closed_by
+       LEFT JOIN app_user ur ON ur.user_id = hq.answer_recorded_by
       WHERE hq.hr_query_id = $1`,
     [id],
   );
@@ -92,6 +94,38 @@ async function respond(client, id, employeeId, response) {
     [id, employeeId, response],
   );
   return rows[0] || null;
+}
+
+/** HR writes down an answer given on paper. A day before today is stored at
+ *  noon there, so no reader's time zone can move it to another date. */
+async function recordAnswer(client, id, { response, recordedBy = null, answeredOn = null, timeZone = "UTC" }) {
+  const { rows } = await client.query(
+    `UPDATE hr_query
+        SET response = $2, status = 'RESPONDED', answer_recorded_by = $3,
+            responded_at = CASE WHEN $4::date IS NULL THEN now() ELSE ($4::date + time '12:00') AT TIME ZONE $5 END
+      WHERE hr_query_id = $1 AND status = 'OPEN'
+      RETURNING *`,
+    [id, response, recordedBy, answeredOn, timeZone],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The days an automatic query is about that still cost something: the one it
+ * was raised for, or each late day of the week it lists.
+ */
+async function chargedDays(client, row) {
+  if (!row || !row.source || row.source === "MANUAL") return [];
+  const listed = row.details && Array.isArray(row.details.days) ? row.details.days.map((d) => d.work_date) : [];
+  const { rows } = await client.query(
+    `SELECT attendance_day_id, work_date, deduction_amount
+       FROM attendance_day
+      WHERE employee_id = $1 AND NOT justified AND deduction_amount > 0
+        AND (hr_query_id = $2 OR work_date = ANY($3::date[]))
+      ORDER BY work_date`,
+    [row.employee_id, row.hr_query_id, listed],
+  );
+  return rows;
 }
 
 /** Close a query that is not closed yet. Returns null when it already was. */
@@ -120,4 +154,26 @@ async function reopen(client, id) {
   return rows[0] || null;
 }
 
-module.exports = { ...crud, list, get, lockForDecision, respond, close, reopen };
+/** Close every query a warning answers for that is still open, with one note. */
+async function closeMany(client, ids, { closedBy = null, note }) {
+  const { rows } = await client.query(
+    `UPDATE hr_query SET status = 'CLOSED', closed_at = now(), closed_by = $2, close_note = $3
+      WHERE hr_query_id = ANY($1::uuid[]) AND status <> 'CLOSED'
+      RETURNING hr_query_id`,
+    [ids, closedBy, note],
+  );
+  return rows.map((r) => r.hr_query_id);
+}
+
+/** Undo closeMany: only the ones it closed, which its note names. */
+async function reopenMany(client, ids, { note }) {
+  await client.query(
+    `UPDATE hr_query
+        SET status = CASE WHEN response IS NOT NULL THEN 'RESPONDED' ELSE 'OPEN' END,
+            closed_at = NULL, closed_by = NULL, close_note = NULL
+      WHERE hr_query_id = ANY($1::uuid[]) AND status = 'CLOSED' AND close_note = $2`,
+    [ids, note],
+  );
+}
+
+module.exports = { ...crud, list, get, lockForDecision, respond, recordAnswer, chargedDays, close, closeMany, reopen, reopenMany };

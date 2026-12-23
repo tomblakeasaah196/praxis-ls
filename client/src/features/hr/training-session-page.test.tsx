@@ -13,11 +13,12 @@ import { jobTitlesOf } from "@/lib/job-titles";
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
-const { add, remove } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+const { add, remove, status } = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), status: vi.fn() }));
 vi.mock("@/lib/hr-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/hr-api")>()),
   addTrainingAttendee: add,
   removeTrainingAttendee: remove,
+  setTrainingStatus: status,
 }));
 
 const SESSION = {
@@ -32,6 +33,7 @@ const SESSION = {
   facilitator_name: "Jean Kamga",
   capacity: 4,
   capacity_state: { capacity: 4, booked: 2, is_full: false, is_over: false },
+  training_requirement_id: "r1",
   requirement_title: "Forklift ticket",
   requirement_valid_months: 12,
   notes: [],
@@ -47,7 +49,7 @@ const SESSION = {
       attendance_observed: true,
       joined_at: "2026-12-10T08:02:00Z",
       left_at: "2026-12-10T09:58:00Z",
-      certificate_expires_on: "2027-12-10",
+      valid_until: "2027-12-10",
     },
     {
       training_attendance_id: "a2",
@@ -90,6 +92,7 @@ function renderSession(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   add.mockReset().mockResolvedValue({});
   remove.mockReset().mockResolvedValue({});
+  status.mockReset().mockResolvedValue({});
 });
 
 describe("jobTitlesOf", () => {
@@ -110,9 +113,9 @@ describe("TrainingSessionPage", () => {
     expect(within(table).getByText("Ada Mbarga")).toBeInTheDocument();
     expect(within(table).getByText("Ben Fotso")).toBeInTheDocument();
     expect(within(table).getByText("Forklift Operator")).toBeInTheDocument();
-    // Observed, not ticked; and the time actually spent in the room.
-    expect(within(table).getByText("Observed")).toBeInTheDocument();
-    expect(within(table).getByText("1 h 56 min")).toBeInTheDocument();
+    // Who came, and until when it is good, counted from the session's day.
+    expect(within(table).getByText("Attended")).toBeInTheDocument();
+    expect(within(table).getByText("10 Dec 2027")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Training & SOPs/ })).toHaveAttribute("href", "/hr/training");
   });
 
@@ -161,5 +164,36 @@ describe("TrainingSessionPage", () => {
     await screen.findByRole("heading", { name: "Forklift Safety" });
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByText("Book a Department or Role")).toBeNull();
+  });
+
+  // HIR-06: there is no Join button, so nothing can record who joins.
+  it("asks the trainer to tick who came, and says nothing of joining", async () => {
+    renderSession({ status: "LIVE", opened_at: "2026-12-10T08:00:00Z" });
+    expect(await screen.findByText("Tick everybody who came")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Mark Attended" }).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/who joins/)).not.toBeInTheDocument();
+    expect(screen.queryByText("No evidence")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "End Session" }));
+    await waitFor(() => expect(status).toHaveBeenCalledWith("t1", "DONE"));
+  });
+
+  it("offers no tick before the session has begun", async () => {
+    renderSession({ starts_at: "2099-01-10T08:00:00Z", ends_at: "2099-01-10T10:00:00Z", attendees: [{ ...SESSION.attendees[1] }] });
+    await screen.findByRole("heading", { name: "Forklift Safety" });
+    expect(screen.queryByRole("button", { name: "Mark Attended" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Remove" }).length).toBeGreaterThan(0);
+  });
+
+  // HIR-48: ended without having been started, it wrote down this very minute.
+  it("asks when it really ran if it was never started here", async () => {
+    renderSession({ starts_at: "2024-12-16T08:00:00Z", ends_at: "2024-12-16T10:00:00Z", opened_at: null });
+    await userEvent.click(await screen.findByRole("button", { name: "End Session" }));
+    expect(await screen.findByText("When did it take place?")).toBeInTheDocument();
+    expect(status).not.toHaveBeenCalled();
+    const buttons = screen.getAllByRole("button", { name: "End Session" });
+    await userEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() =>
+      expect(status).toHaveBeenCalledWith("t1", "DONE", { opened_at: "2024-12-16T08:00:00.000Z", closed_at: "2024-12-16T10:00:00.000Z" }),
+    );
   });
 });

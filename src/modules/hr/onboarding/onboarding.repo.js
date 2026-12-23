@@ -25,7 +25,7 @@ async function listChecklists(client, { status = null } = {}) {
   const { rows } = await listComplete(
     client,
     `SELECT c.onboarding_checklist_id, c.employee_id, c.status, c.created_at,
-            c.starts_on, c.completed_at, c.onboarding_template_id, c.applicant_id,
+            c.starts_on, c.completed_at, c.cancelled_at, c.cancel_reason, c.onboarding_template_id, c.applicant_id,
             e.full_name AS employee_name, e.department, e.job_title,
             t.name AS template_name,
             count(i.onboarding_item_id)::int                                     AS total_items,
@@ -65,11 +65,21 @@ async function getChecklist(client, id) {
 const insertChecklist = (client, data) => insertOne(client, "onboarding_checklist", data);
 const updateChecklist = (client, id, patch) => updateOne(client, "onboarding_checklist", "onboarding_checklist_id", id, patch);
 
+/** Take a checklist away, steps and all (their key cascades). */
+async function deleteChecklist(client, id) {
+  const { rows } = await client.query(
+    "DELETE FROM onboarding_checklist WHERE onboarding_checklist_id = $1 RETURNING *",
+    [id],
+  );
+  return rows[0] || null;
+}
+
 /** Does this employee already have a checklist? The guard that stops the HIRED
- *  hook raising a second one when somebody re-saves the status. */
+ *  hook raising a second one when somebody re-saves the status. One that was
+ *  called off does not count: a person who comes after all needs a new one. */
 async function checklistForEmployee(client, employeeId) {
   const { rows } = await client.query(
-    "SELECT * FROM onboarding_checklist WHERE employee_id = $1 ORDER BY created_at DESC LIMIT 1",
+    "SELECT * FROM onboarding_checklist WHERE employee_id = $1 AND status <> 'CANCELLED' ORDER BY created_at DESC LIMIT 1",
     [employeeId],
   );
   return rows[0] || null;
@@ -167,7 +177,7 @@ async function deleteTemplateItem(client, id) {
 }
 
 module.exports = {
-  listChecklists, getChecklist, insertChecklist, updateChecklist, checklistForEmployee,
+  listChecklists, getChecklist, insertChecklist, updateChecklist, deleteChecklist, checklistForEmployee,
   insertItem, getItem, updateItem, listItems, outstandingItems,
   listTemplates, getTemplate, insertTemplate, updateTemplate,
   listTemplateItems, getTemplateItem, insertTemplateItem, updateTemplateItem, deleteTemplateItem,

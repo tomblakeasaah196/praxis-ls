@@ -38,6 +38,9 @@ const { delivery: approvalDelivery } = require("../../../services/workflow/notif
 const repo = require("./advance_request.repo");
 const advances = require("./salary_advance.service");
 const doc = require("./advance_request.document");
+const { isolated } = require("./payslip.seal");
+const { monthLabel } = require("./payroll.posting");
+const { assertNotOwn } = require("../../../shared/rbac/own-record");
 const { atomically } = require("../../../shared/db/tx");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -99,6 +102,7 @@ async function tellHr(client, r) {
       category: "approvals",
       title: `${r.employee_name} asked for a salary advance`,
       body: `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"} over ${r.instalments} month${Number(r.instalments) === 1 ? "" : "s"}, signed. It needs your approval.`,
+      about: { person: r.employee_name },
       entityRef: ref(r.salary_advance_request_id),
       url: "/hr/payroll?tab=deductions",
       // The approval push contract: high urgency, one banner per request,
@@ -345,10 +349,15 @@ async function approve(client, { id, actor = {} }) {
       { first_period_code: r.first_period_code },
     );
   }
+  const own = await assertNotOwn(client, {
+    actor, employeeId: r.employee_id, moduleKey: MODULE, action: "approve",
+    message: "You cannot approve your own advance. Ask somebody else who approves payroll.",
+  });
   const { formatCode } = require("../../../services/signatures/tokens");
   const vault = require("../../vault/document_vault/document_vault.service");
   const number = r.doc_number || String(r.salary_advance_request_id).slice(0, 8).toUpperCase();
 
+  let payment = null;
   await atomically(client, async () => {
     const agreement = await vault.getByRef(client, doc.agreementRef(id));
     const plan = await advances.create(client, {
@@ -366,6 +375,7 @@ async function approve(client, { id, actor = {} }) {
         evidence_document_id: agreement ? agreement.doc_id : null,
       },
       actor,
+      signedRequest: true,
     });
     const decidedBy = await resolveActorId(client, actor.user_id);
     const moved = await repo.transition(client, id, {
@@ -385,15 +395,45 @@ async function approve(client, { id, actor = {} }) {
     await decisions.settle(client, ref(id), { approved: true, actor, notifyRequester: false });
     await audit(client, {
       actorUserId: decidedBy, action: EVENTS.APPROVED, moduleKey: MODULE, entityRef: ref(id),
-      before: { status: "REQUESTED" }, after: { status: "APPROVED", salary_advance_id: plan.salary_advance_id },
+      before: { status: "REQUESTED" }, after: { status: "APPROVED", salary_advance_id: plan.salary_advance_id, ...(own ? { own_record: true } : {}) },
     });
+    payment = await askFinance(client, plan.salary_advance_id, actor);
   });
+  const lang = (await doc.readerLanguage(client, r.employee_id)) || "en";
   await tellEmployee(client, r, {
     eventTypeKey: EVENTS.APPROVED,
-    title: "Your salary advance was approved",
-    body: `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"}. It will be recovered from your pay as you agreed, starting ${r.first_period_code}.`,
+    ...approvedNotice(r, lang),
   });
-  return present(await repo.get(client, id));
+  return { ...present(await repo.get(client, id)), payment };
+}
+
+/**
+ * Approving an advance asks Finance for the money in the same step (PAY-06): it
+ * used to create the deduction only, and payroll took back money nobody had
+ * paid. A request that cannot be raised (a numbering rule missing, say) does
+ * not undo the approval: the answer says why, the deduction reads Not Paid Yet,
+ * and Request Payment is beside it.
+ */
+async function askFinance(client, advanceId, actor) {
+  const cashRequest = require("../../costing/cash_request/cash_request.service");
+  try {
+    const cr = await isolated(client, () => cashRequest.requestPayment(client, {
+      sourceKind: "SALARY_ADVANCE", sourceId: advanceId, actor, inTransaction: true,
+    }));
+    return { cash_request_id: cr.cash_request_id, doc_number: cr.doc_number, status: cr.status, error: null };
+  } catch (err) {
+    logger.error({ err, salary_advance_id: advanceId }, "advance request: approved, but its payment request could not be raised");
+    return { cash_request_id: null, doc_number: null, status: null, error: err instanceof AppError ? err.message : "The payment request could not be raised." };
+  }
+}
+
+/** The approval as its employee reads it: their language, the month in words (PAY-32). */
+function approvedNotice(r, lang) {
+  const amount = `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"}`;
+  const month = monthLabel(r.first_period_code, lang);
+  return lang === "fr"
+    ? { title: "Votre avance sur salaire est approuvée", body: `${amount}. Elle sera reprise sur votre paie comme convenu, à partir de ${month}, une fois qu'elle vous aura été versée.` }
+    : { title: "Your salary advance was approved", body: `${amount}. It will be taken back from your pay as you agreed, from ${month}, once it has been paid to you.` };
 }
 
 async function decline(client, { id, reason, actor = {} }) {
@@ -424,7 +464,10 @@ async function decline(client, { id, reason, actor = {} }) {
       before: { status: r.status }, after: { status: "DECLINED", decline_reason: why },
     });
   });
-  await tellEmployee(client, r, { eventTypeKey: EVENTS.DECLINED, title: "Your salary advance was declined", body: why });
+  const lang = (await doc.readerLanguage(client, r.employee_id)) || "en";
+  await tellEmployee(client, r, {
+    eventTypeKey: EVENTS.DECLINED, title: lang === "fr" ? "Votre avance sur salaire est refusée" : "Your salary advance was declined", body: why,
+  });
   return present(await repo.get(client, id));
 }
 

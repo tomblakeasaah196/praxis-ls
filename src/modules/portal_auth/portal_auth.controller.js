@@ -12,6 +12,9 @@ const { asyncHandler } = require("../../utils/errors");
 
 const PORTALS = portal.PORTALS;
 
+/** The language of the page they are on, for the email they are about to get. */
+const pageLanguage = (req) => (req.query && req.query.lang) || null;
+
 /**
  * The tenant's own name, for invite emails.
  *
@@ -77,7 +80,8 @@ module.exports = {
   }),
   requestCode: asyncHandler(async (req, res) => {
     const name = await tenantName(req);
-    res.json({ data: await req.identityDb((c) => service.requestCode(c, { email: req.body.email, ip: req.ip, tenantName: name })) });
+    const origin = await portalLinkOrigin(req);
+    res.json({ data: await req.identityDb((c) => service.requestCode(c, { email: req.body.email, ip: req.ip, origin, language: pageLanguage(req), tenantName: name })) });
   }),
   verifyCode: asyncHandler(async (req, res) => {
     res.json({
@@ -222,7 +226,7 @@ module.exports = {
     const name = await tenantName(req);
     const origin = await portalLinkOrigin(req);
     const data = await req.identityDb((c) =>
-      service.requestReset(c, { email: req.body.email, ip: req.ip, origin, tenantName: name }),
+      service.requestReset(c, { email: req.body.email, ip: req.ip, origin, language: pageLanguage(req), tenantName: name }),
     );
     res.json({ data });
   }),

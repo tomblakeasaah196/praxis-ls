@@ -37,7 +37,7 @@ async function buildAndInsert(client, input) {
   if (!journal) throw new AppError("UNKNOWN_JOURNAL", "No journal for " + (journalCode || journalId), 422);
 
   const period = await repo.getPeriodForDate(client, { entityId, date: entryDate });
-  if (!period) throw new AppError("NO_PERIOD", "No accounting period covers " + entryDate, 422);
+  if (!period) throw new AppError("NO_PERIOD", await noPeriodMessage(client, entityId, entryDate), 422);
   if (period.status !== "OPEN") throw new AppError("PERIOD_NOT_OPEN", "Period " + period.code + " is " + period.status, 422);
 
   if (validate && !sourceDocRef) throw new AppError("SOURCE_DOC_REQUIRED", "A validated entry requires source_doc_ref", 422);
@@ -178,51 +178,90 @@ async function reverse(client, { entryId, reason = null, entryDate = null, actor
   );
 }
 
-async function reverseCore(client, { entryId, reason, entryDate, actor, ip }) {
+/**
+ * "The books have no month for 28/12/2026. The first open month starts on
+ * 01/01/2027." It said "No accounting period covers 2026-12-28", which names
+ * neither what is missing nor what to pick instead (PAY-08).
+ */
+async function noPeriodMessage(client, entityId, entryDate) {
+  const dmy = (d) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10).split("-").reverse().join("/");
+  const said = `The books have no month for ${dmy(entryDate)}.`;
+  const start = await repo.booksStart(client, entityId);
+  if (!start) return `${said} This company's accounting months are not set up yet.`;
+  const open = await repo.earliestOpenPeriod(client, { entityId, onOrAfter: start });
+  return open ? `${said} The first open month starts on ${dmy(open.starts_on)}.` : said;
+}
+
+/**
+ * Reverse one validated entry inside the CALLER's transaction, as `postWithin`
+ * posts one: the document that caused it and its reversal move together or not
+ * at all. A payroll cancelled before it is paid uses it (PAY-12).
+ */
+async function reverseWithin(client, { entryId, reason = null, entryDate = null, actor = {}, ip = null }) {
+  return withMoneyLog(
+    "entry.reversed",
+    (out) => ({
+      reverses_entry_id: entryId, reason,
+      entry_id: out && out.entry ? out.entry.entry_id : null,
+      entry_no: out && out.entry ? out.entry.entry_no : null,
+    }),
+    async () => {
+      const out = await writeReversal(client, { entryId, reason, entryDate, actor, ip });
+      await client.query("SET CONSTRAINTS trg_entry_balanced, trg_entry_no_compensation IMMEDIATE");
+      return out;
+    },
+  );
+}
+
+async function reverseCore(client, input) {
   await client.query("BEGIN");
   try {
-    const original = await repo.getEntry(client, entryId);
-    if (!original) throw new AppError("NOT_FOUND", "Entry not found", 404);
-    if (original.status !== "validated") throw new AppError("NOT_REVERSIBLE", "Only a validated entry can be reversed", 422);
-    // #23.16 one reversal per entry — never over-reverse. (The DB unique index
-    // ux_one_reversal_per_entry is the final authority; this is the friendly 409.)
-    const existing = await client.query(
-      "SELECT 1 FROM journal_entry WHERE corrects_entry_id = $1 AND status = 'validated' LIMIT 1",
-      [entryId],
-    );
-    if (existing.rows.length) throw new AppError("ALREADY_REVERSED", "Entry has already been reversed", 409);
-    const origLines = await repo.listLines(client, entryId);
-    const contra = origLines.map((l) => ({
-      account_code: l.account_code,
-      debit: Number(l.credit),
-      credit: Number(l.debit),
-      dossier_id: l.dossier_id,
-      dictionary_item_id: l.dictionary_item_id,
-      is_disbursement: l.is_disbursement,
-      tax_code_id: l.tax_code_id,
-      currency: l.currency,
-      fx_rate: l.fx_rate,
-    }));
-    const result = await buildAndInsert(client, {
-      journalId: original.journal_id,
-      entityId: original.entity_id,
-      entryDate: entryDate || new Date().toISOString().slice(0, 10),
-      description: "Reversal of entry " + original.entry_no + (reason ? ": " + reason : ""),
-      sourceDocRef: original.source_doc_ref,
-      source: "HUMAN_CORRECTION",
-      correctsEntryId: original.entry_id,
-      reversalReason: reason,
-      lines: contra,
-      validate: true,
-      actor,
-      ip,
-    });
+    const result = await writeReversal(client, input);
     await client.query("COMMIT");
     return result;
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
   }
+}
+
+async function writeReversal(client, { entryId, reason, entryDate, actor, ip }) {
+  const original = await repo.getEntry(client, entryId);
+  if (!original) throw new AppError("NOT_FOUND", "Entry not found", 404);
+  if (original.status !== "validated") throw new AppError("NOT_REVERSIBLE", "Only a validated entry can be reversed", 422);
+  // #23.16 one reversal per entry — never over-reverse. (The DB unique index
+  // ux_one_reversal_per_entry is the final authority; this is the friendly 409.)
+  const existing = await client.query(
+    "SELECT 1 FROM journal_entry WHERE corrects_entry_id = $1 AND status = 'validated' LIMIT 1",
+    [entryId],
+  );
+  if (existing.rows.length) throw new AppError("ALREADY_REVERSED", "Entry has already been reversed", 409);
+  const origLines = await repo.listLines(client, entryId);
+  const contra = origLines.map((l) => ({
+    account_code: l.account_code,
+    debit: Number(l.credit),
+    credit: Number(l.debit),
+    dossier_id: l.dossier_id,
+    dictionary_item_id: l.dictionary_item_id,
+    is_disbursement: l.is_disbursement,
+    tax_code_id: l.tax_code_id,
+    currency: l.currency,
+    fx_rate: l.fx_rate,
+  }));
+  return buildAndInsert(client, {
+    journalId: original.journal_id,
+    entityId: original.entity_id,
+    entryDate: entryDate || new Date().toISOString().slice(0, 10),
+    description: "Reversal of entry " + original.entry_no + (reason ? ": " + reason : ""),
+    sourceDocRef: original.source_doc_ref,
+    source: "HUMAN_CORRECTION",
+    correctsEntryId: original.entry_id,
+    reversalReason: reason,
+    lines: contra,
+    validate: true,
+    actor,
+    ip,
+  });
 }
 
 async function get(client, entryId) {
@@ -256,4 +295,4 @@ async function getPeriodForDate(client, { entityId, date }) {
  *  has none. A document dated before it belongs to the opening balances. */
 const booksStart = (client, entityId) => repo.booksStart(client, entityId);
 
-module.exports = { post, postWithin, booksStart, reverse, get, list, listPaged, buildAndInsert, earliestOpenPeriod, getPeriodForDate };
+module.exports = { post, postWithin, booksStart, reverse, reverseWithin, get, list, listPaged, buildAndInsert, earliestOpenPeriod, getPeriodForDate };

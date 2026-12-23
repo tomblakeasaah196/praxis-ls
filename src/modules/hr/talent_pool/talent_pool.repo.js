@@ -18,9 +18,14 @@ async function update(client, id, fields) {
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
-  const wh = [];
-  if (q.q) { params.push("%" + q.q + "%"); wh.push("(full_name ILIKE $" + params.length + " OR skills ILIKE $" + params.length + ")"); }
-  const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
+  // Somebody removed from the bench is off this list; the recycle bin has them.
+  const wh = ["is_active"];
+  if (q.q) {
+    params.push("%" + q.q + "%");
+    const n = "$" + params.length;
+    wh.push(`(full_name ILIKE ${n} OR skills ILIKE ${n} OR job_title ILIKE ${n} OR email::text ILIKE ${n} OR phone ILIKE ${n})`);
+  }
+  const where = "WHERE " + wh.join(" AND ");
   const { rows } = await client.query(
     `SELECT *, ${TOTAL_COL} FROM talent_pool ${where} ORDER BY created_at DESC, talent_pool_id DESC LIMIT $1 OFFSET $2`,
     params,

@@ -38,7 +38,13 @@ they are stuck **right now**, so the answer comes first and the background after
 
 ## 3 · A chapter's shape
 
-One file per shell area, named by its `areas.ts` key: `finance.md`, `operations.md`. Inside it:
+One file per shell area, named by its `areas.ts` key: `library.md`, `control.md`; a big area has one per group of
+its tabs (`hr-people.md`, `hr-time.md`). A subject that crosses several areas is a topic, one file of its own
+(`finance-law-rates.md`, §4.1).
+
+**A long chapter is read one `##` section at a time**, each on a page of its own (`doc/HELP_CENTER.md` §5.5), and
+most readers arrive on one straight from a search. So a section stands alone: never "as above" or "further down"
+about another section, always a link to it. Inside a chapter:
 
 1. **Front matter** (§4.1).
 2. **An opening paragraph**: what this area is for, in two or three sentences, and who uses it.
@@ -73,8 +79,18 @@ covers: client/src/features/accounting, src/modules/finance/journal_entry
 ```
 
 - `title` (required): the area's name as the rail shows it.
-- `area`: an `areas.ts` key; orders the chapter as the rail does. A chapter with no area (Getting
-  Started) has `order: 0` instead.
+- `area`: an `areas.ts` key; the module whose folder the chapter sits in, in the order of the module's tabs.
+- `areas`: for a **topic**, the two or more modules it covers, instead of `area`:
+
+  ```md
+  title: Updating Rates for a New Finance Law
+  areas: hr, master
+  ```
+
+  It is listed in the **Topics** folder and in the folder of each module. Use it for one job that takes a
+  person through several modules (a new finance law, closing a month), not for a chapter that merely links to
+  others.
+- `order: 0`: Getting Started, which is about no module, has this and neither of the two above.
 - `summary` (required): one line, shown in the contents.
 - `covers`: extra code paths whose change must touch this chapter (the feature folders of the chapter's
   routes are always covered).
@@ -237,6 +253,7 @@ explained here.
 - [ ] Every button, field, column, filter, status and message is in the text.
 - [ ] Every task has numbered steps, one action each, and the grant it needs.
 - [ ] Every screen named is a link; every section ends with Related where it helps.
+- [ ] Every section reads on its own: nothing "above", "below" or "in the next section" of another one.
 - [ ] Every picture was looked at, desktop and phone, and none is stale.
 - [ ] Words people search with that the area does not use are in `packages/shared/schemas/search.js`.
 - [ ] No em dash, no double dash, no tenant name, no date month-first.

@@ -128,7 +128,9 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {/* Never wider than the page: on a phone a long row of actions wraps
+          instead of running off the edge. */}
+      {action && <div className="max-w-full shrink-0">{action}</div>}
     </header>
   );
 }
@@ -317,7 +319,7 @@ export function DataList<T extends Record<string, unknown>>({
                     // the same trade `headerLabel` makes for the actions column.
                     label={
                       <span className="sr-only">
-                        Select all rows on this page
+                        {tr("Select all rows on this page")}
                       </span>
                     }
                   />

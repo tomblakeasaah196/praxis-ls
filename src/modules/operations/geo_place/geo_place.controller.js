@@ -31,6 +31,16 @@ module.exports = {
   }),
 
   /**
+   * GET /geo-places/starter?kind=SEAPORT: the busiest ports or airports, for a
+   * field to answer from while the search is still on its way. No browser cache:
+   * the same address answers for LIVE and for TEST, whose ids differ.
+   */
+  starter: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.starter(c, { kinds: req.query.kind || null }));
+    res.json({ data });
+  }),
+
+  /**
    * POST /geo-places/confirm — cache a provider suggestion the operator picked.
    *
    * Separate from POST /geo-places because the two say different things about

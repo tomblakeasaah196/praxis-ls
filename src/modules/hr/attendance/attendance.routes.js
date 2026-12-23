@@ -51,6 +51,11 @@ router.post("/reminder/snooze", validator.snoozeReminder, controller.snoozeRemin
 // authority as waiving a day.
 router.get("/charges", view, controller.charges);
 router.put("/charges", requirePermission(M, "approve"), validator.chargesSwitch, controller.setCharges);
+// Whether a clock-in away from a worksite, or from a device nobody approved, is
+// counted, flagged or held. A held one is not paid until somebody decides, so
+// choosing is `approve`, the same authority as deciding.
+router.get("/clock-rules", view, controller.clockRules);
+router.put("/clock-rules", requirePermission(M, "approve"), validator.clockRules, controller.setClockRules);
 router.post("/clock-in", validator.clockIn, controller.clockIn);
 router.post("/clock-out", validator.clockOut, controller.clockOut);
 // A location reading that arrived after its punch (14403): the service only
@@ -67,8 +72,8 @@ router.post("/undo-clock-out", validator.noBody, controller.undoClockOut);
  */
 router.get("/review", view, controller.reviewQueue);
 router.post("/:id/review", requirePermission(M, "approve"), validator.reviewDecision, controller.reviewPunch);
-// A manager reopens a closed shift: `edit`, the grant that corrects a punch.
-router.post("/:id/reopen", edit, validator.noBody, controller.reopen);
+// A manager corrects how a shift ended: `edit`, the grant that corrects a punch.
+router.post("/:id/reopen", edit, validator.reopen, controller.reopen);
 
 // Manager view — absences for a day
 router.get("/absence", view, controller.absence);

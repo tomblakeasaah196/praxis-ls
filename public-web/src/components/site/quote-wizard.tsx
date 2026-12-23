@@ -1,4 +1,5 @@
 import * as React from "react";
+import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Honeypot, Input, Select, Textarea } from "@/components/ui/field";
@@ -13,8 +14,10 @@ import type { HumanState } from "@/components/site/human-check";
 
 /** The bot check (website v2, PR 2), loaded apart so the quote page's first
  *  paint stays inside its budget (check-bundle F-18). */
-const HumanCheck = React.lazy(() =>
-  import("@/components/site/human-check").then((m) => ({ default: m.HumanCheck })),
+const HumanCheck = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/human-check").then((m) => ({ default: m.HumanCheck })),
+  ),
 );
 import type { PlacePick } from "@/lib/places-api";
 import { useIntake } from "@/lib/use-intake";
@@ -40,11 +43,15 @@ import { EMPTY_PICK, pickedService, pickProblems, type ServicePick } from "@/lib
  * payload with no website services (an older API, a cached tab), so they load
  * on demand (website v2, PR 3) and the quote page stays inside its budget.
  */
-const QuoteServiceStep = React.lazy(() =>
-  import("@/components/quote/quote-service-step").then((m) => ({ default: m.QuoteServiceStep })),
+const QuoteServiceStep = React.lazy(
+  withChunkReload(() =>
+    import("@/components/quote/quote-service-step").then((m) => ({ default: m.QuoteServiceStep })),
+  ),
 );
-const IncotermChoice = React.lazy(() =>
-  import("@/components/quote/incoterm-choice").then((m) => ({ default: m.IncotermChoice })),
+const IncotermChoice = React.lazy(
+  withChunkReload(() =>
+    import("@/components/quote/incoterm-choice").then((m) => ({ default: m.IncotermChoice })),
+  ),
 );
 // The shared quote steps' copy lives outside the entry dictionary; see
 // quote-steps-i18n.ts. Imported for the side effect.
@@ -64,8 +71,8 @@ const loadDocumentsStep = () => import("@/components/quote/quote-documents");
  * its own like the documents step, fetched as soon as the wizard is on screen.
  */
 const loadTermsStep = () => import("@/components/quote/quote-terms-step");
-const QuoteTermsStep = React.lazy(() => loadTermsStep().then((m) => ({ default: m.QuoteTermsStep })));
-const QuoteDocumentsStep = React.lazy(() => loadDocumentsStep().then((m) => ({ default: m.QuoteDocumentsStep })));
+const QuoteTermsStep = React.lazy(withChunkReload(loadTermsStep));
+const QuoteDocumentsStep = React.lazy(withChunkReload(loadDocumentsStep));
 
 /**
  * The website's quote desk, as five short questions instead of one wall of

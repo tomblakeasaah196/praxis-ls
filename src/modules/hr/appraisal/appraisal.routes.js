@@ -58,6 +58,8 @@ router.delete("/templates/:templateId", requirePermission(M, "edit"), controller
  * round. Declared before `/:id` so `/cycles` is not read as an appraisal id. */
 router.get("/cycles", requirePermission(M, "view"), controller.listCycles);
 router.post("/cycles", requirePermission(M, "approve"), validator.cycle, controller.createCycle);
+// Counts only, writes nothing: "12 people will be told. Start?"
+router.post("/cycles/reach", requirePermission(M, "approve"), validator.reach, controller.reach);
 router.post("/cycles/:cycleId/status", requirePermission(M, "approve"), validator.cycleStatus, controller.setCycleStatus);
 router.post("/cycles/:cycleId/score", requirePermission(M, "edit"), validator.scoreRun, controller.scoreCycle);
 router.post("/cycles/:cycleId/reviews", requirePermission(M, "edit"), validator.reviewOpen, controller.openReview);
@@ -70,6 +72,14 @@ router.delete("/targets/:targetId", requirePermission(M, "edit"), controller.rem
 router.get("/reviews", requirePermission(M, "view"), controller.listReviews);
 router.get("/reviews/:reviewId", requirePermission(M, "view"), controller.getReview);
 router.post("/reviews/:reviewId/submit", requirePermission(M, "edit"), validator.reviewSubmit, controller.submitReview);
+// The manager's comment, saved as it is written; the figure behind a KPI scored
+// from its target; and the answer to a disputed review.
+router.put("/reviews/:reviewId/comment", requirePermission(M, "edit"), validator.reviewComment, controller.saveComment);
+router.post("/reviews/:reviewId/lines/:appraisalId/actual", requirePermission(M, "edit"), validator.lineActual, controller.setActual);
+router.post("/reviews/:reviewId/answer", requirePermission(M, "edit"), validator.disputeAnswer, controller.answerDispute);
+// Undoing a submission, and taking somebody out of the round, are HR's.
+router.post("/reviews/:reviewId/send-back", requirePermission(M, "approve"), controller.sendBack);
+router.delete("/reviews/:reviewId", requirePermission(M, "approve"), controller.removeFromRound);
 router.post("/reviews/:reviewId/narrate", requirePermission(M, "edit"), controller.narrateReview);
 // The manager's own rating for one KPI line (10708). `edit`, like the
 // evidence scorer it answers to: it writes a judgement, not a record-level
@@ -81,6 +91,7 @@ router.post("/", requirePermission(M, "create"), validator.create, controller.cr
 router.get("/:id", requirePermission(M, "view"), controller.get);
 router.patch("/:id", requirePermission(M, "edit"), validator.update, controller.update);
 router.post("/:id/reward", requirePermission(M, "approve"), validator.reward, controller.reward);
+router.delete("/:id/reward", requirePermission(M, "approve"), controller.withdrawReward);
 router.delete("/:id", requirePermission(M, "delete"), controller.archive);
 
 module.exports = { basePath: "/appraisals", feature: "hr.appraisals", router };

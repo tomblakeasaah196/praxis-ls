@@ -5,10 +5,10 @@
  *
  *   · the service, the route, the Incoterm, how long the price holds and the
  *     payment terms on their account;
- *   · the lines EXACTLY as the PDF prints them — the server groups them with
- *     the QUOTATION template's own `groupLines`, in the document's own family
- *     order, so the screen and the download cannot disagree — and HT / VAT /
- *     TTC under them;
+ *   · the lines EXACTLY as the PDF prints them — the server sends the rows of
+ *     the QUOTATION template's own `priceRows`, a family set to Show Lines line
+ *     by line and any other as one amount, so the screen and the download
+ *     cannot disagree — and HT / VAT / TTC under them;
  *   · Download PDF, Accept and sign, Decline (with a reason), and "Ask about
  *     this quotation", which opens the chat with the quotation as a chip the
  *     team sees in the Client inbox, linking to it.
@@ -30,14 +30,14 @@ import {
   portalQuotationSignStart,
   portalQuotationSignResend,
   portalQuotationSignComplete,
-  type QuotationDetail,
+  type QuotationLine,
 } from "@/lib/portal-api";
 import { getLang } from "@/lib/i18n";
-import { money, dateFmt } from "@/lib/format";
+import { money, quantity, dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { usePageChrome, useOpenChat, useSummary } from "../shell/portal-shell";
-import { IconDisc, Pill, ErrorCard, Shimmer, SkeletonCards, useLoad, useToast, errorText, Busy, ConfirmSheet } from "../ui/kit";
-import { QuoteIcon, CheckCircleIcon, DownloadIcon, CheckIcon, ChatIcon, ChevronLeftIcon, ArrowRightIcon, CloseIcon } from "../ui/icons";
+import { IconDisc, Pill, ErrorCard, Shimmer, SkeletonCards, useLoad, useToast, errorText, Busy, ConfirmSheet, RouteLine } from "../ui/kit";
+import { QuoteIcon, CheckCircleIcon, DownloadIcon, CheckIcon, ChatIcon, ChevronLeftIcon, CloseIcon } from "../ui/icons";
 import { SignSheet, DeclineSheet, SignedCard, type OfferAnswerApi } from "./offer-answer";
 import { OFFER_TONE } from "./offers";
 
@@ -130,7 +130,7 @@ export function QuotationPage() {
           </IconDisc>
           <div className="min-w-0 flex-1">
             <h1 className="pt-mono truncate text-[1.2rem] font-bold text-foreground sm:text-[1.5rem]">{q.doc_number || t("portal.offer.quotation")}</h1>
-            <p className="truncate text-sm text-muted-foreground">{q.service || t("portal.offer.quotation")}</p>
+            <p className="text-sm text-muted-foreground">{q.title || q.service || t("portal.offer.quotation")}</p>
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
@@ -144,13 +144,7 @@ export function QuotationPage() {
         </div>
         <p className="mt-4 text-sm font-semibold text-muted-foreground">{t("portal.offer.ttc")}</p>
         <p className="pt-display pt-num text-[2.2rem]">{money(q.totals.ttc, q.currency)}</p>
-        {q.route ? (
-          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
-            <span className="truncate">{q.route.from || "—"}</span>
-            <ArrowRightIcon size={16} className="shrink-0 text-muted-foreground" />
-            <span className="truncate">{q.route.to || "—"}</span>
-          </p>
-        ) : null}
+        {q.route ? <RouteLine from={q.route.from} to={q.route.to} className="mt-1 text-sm font-semibold text-foreground" /> : null}
         {d.signature ? <SignedCard sig={d.signature} /> : null}
         {q.status === "REJECTED" ? (
           <div className="mt-5 flex items-start gap-3 rounded-[18px] border border-[var(--pt-line)] p-4">
@@ -178,15 +172,17 @@ export function QuotationPage() {
           </Busy>
           {t("portal.offer.download")}
         </button>
+        {/* One button to React, whose icon and words both change once the client
+            has answered: the words are in a <span> (lib/text-runs.tsx). */}
         {open ? (
           <button type="button" className="pt-btn pt-btn-primary" onClick={() => (d.signing.available ? setSigning(true) : setConfirming(true))}>
             <CheckIcon size={20} />
-            {d.signing.available ? t("portal.answer.acceptSign") : t("portal.answer.accept")}
+            <span>{d.signing.available ? t("portal.answer.acceptSign") : t("portal.answer.accept")}</span>
           </button>
         ) : (
           <button type="button" className="pt-btn pt-btn-soft" onClick={ask}>
             <ChatIcon size={20} />
-            {t("portal.offer.ask")}
+            <span>{t("portal.offer.ask")}</span>
           </button>
         )}
       </div>
@@ -196,7 +192,7 @@ export function QuotationPage() {
         <p className="pt-section-title">{t("portal.offer.details")}</p>
         <dl className="pt-rows mt-2">
           <Fact label={t("portal.offer.service")} value={q.service} />
-          <Fact label={t("portal.offer.route")} value={q.route ? `${q.route.from || "—"} → ${q.route.to || "—"}` : null} />
+          <Fact label={t("portal.offer.route")} value={q.route ? [q.route.from, "→", q.route.to].filter(Boolean).join(" ") : null} />
           <Fact label={t("portal.offer.incoterm")} value={q.incoterm} mono />
           <Fact label={t("portal.offer.validUntil")} value={q.valid_until ? dateFmt(q.valid_until) : null} />
           <Fact
@@ -223,6 +219,8 @@ export function QuotationPage() {
           <Total label={t("portal.offer.vat")} value={money(q.totals.vat, q.currency)} />
           <Total label={t("portal.offer.ttc")} value={money(q.totals.ttc, q.currency)} strong />
         </dl>
+        {/* The sentence the PDF prints: a line with no VAT is not a missing tax. */}
+        {q.lines.some((l) => l.is_disbursement) ? <p className="mt-3 text-sm text-muted-foreground">{t("portal.offer.atCostWhy")}</p> : null}
       </section>
 
       {open ? (
@@ -282,11 +280,13 @@ function Fact({ label, value, mono }: { label: string; value: string | null | un
   );
 }
 
-/** One printed line: a family's total, or a line the family leaves alone. */
-function Line({ line, currency }: { line: QuotationDetail["quotation"]["lines"][number]; currency: string }) {
+/** One printed row: a family's amount, or its name and then its lines. */
+function Line({ line, currency }: { line: QuotationLine; currency: string }) {
   const { t } = useTranslation();
+  if (line.kind === "family") return <li className="pt-4 pb-1.5 text-sm font-bold text-foreground">{line.label}</li>;
+  const each = line.kind === "line" && line.qty !== null && line.qty !== 1 && line.unit_price !== null;
   return (
-    <li className="flex items-start justify-between gap-4 py-2.5">
+    <li className={cn("flex items-start justify-between gap-4 py-2.5", line.kind === "line" && "pl-3")}>
       <span className="min-w-0 text-sm text-foreground">
         {line.label}
         {line.is_disbursement ? (
@@ -294,6 +294,7 @@ function Line({ line, currency }: { line: QuotationDetail["quotation"]["lines"][
             <Pill plain>{t("portal.offer.atCost")}</Pill>
           </span>
         ) : null}
+        {each ? <span className="pt-num block text-muted-foreground">{`${quantity(line.qty as number)} × ${money(line.unit_price, currency)}`}</span> : null}
       </span>
       <span className="pt-num shrink-0 text-sm font-semibold text-foreground">{money(line.amount, currency)}</span>
     </li>

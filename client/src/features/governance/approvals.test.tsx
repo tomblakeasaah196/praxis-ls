@@ -127,3 +127,31 @@ describe("Approvals: a leave request's dates", () => {
     expect((await screen.findAllByText(/^04 Jan 2027 to 08 Jan 2027$/)).length).toBeGreaterThan(0);
   });
 });
+
+/** TIM-18 (22/12/2026): whoever decides a leave sees what they are deciding. */
+describe("Approvals: a leave request", () => {
+  const ROW = {
+    approval_task_id: "t9", entity_ref: "leave_allowance:l9", status: "PENDING", step_kind: "APPROVE",
+    leave_employee: "Brice Ekwalla", leave_kind: "leave", leave_type: "Sick leave", leave_days: 3,
+    leave_starts: "2027-01-04", leave_ends: "2027-01-06",
+  };
+
+  it("names the type and the days, and opens the request itself", async () => {
+    tenant.mockImplementation(async (path: string) =>
+      path.startsWith("/leave/approval/t9")
+        ? {
+            leave_request_id: "l9", employee_id: "e1", employee_name: "Brice Ekwalla", kind: "leave",
+            leave_type_name: "Sick leave", starts_on: "2027-01-04", ends_on: "2027-01-06", days: 3,
+            status: "REQUESTED", reason: "Flu", document_vault_id: "v1",
+            approval: { approval_task_id: "t9", on_chain: true, can_act: true, action: "approve" },
+          }
+        : [ROW],
+    );
+    const { default: userEvent } = await import("@testing-library/user-event");
+    view("/approvals");
+    expect((await screen.findAllByText("04 Jan 2027 to 06 Jan 2027, 3 days")).length).toBeGreaterThan(0);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Sick leave · Brice Ekwalla" }))[0]);
+    expect(await screen.findByText("Flu")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open the Document" })).toBeInTheDocument();
+  });
+});

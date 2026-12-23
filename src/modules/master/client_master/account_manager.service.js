@@ -24,6 +24,7 @@ const notifications = require("../../notification/notification.service");
 const { audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 const { logger } = require("../../../config/logger");
 
 const MODULE = "MOD-03";
@@ -116,6 +117,7 @@ async function set(c, { clientId, userId = null, actor = {} }) {
         category: "comms",
         title: `You look after ${before.client_name || "a client"}`,
         body: "Their portal messages now reach you first.",
+        about: { client: before.client_name, actorUserId: actor.user_id || null },
         entityRef: `client:${clientId}`,
         url: `/comms/clients?client=${clientId}`,
       });
@@ -242,6 +244,7 @@ async function setAlsoNotify(c, { clientId, userIds = [], actor = {} }) {
         category: "clients",
         title: `You are told about ${before.client_name || "a client"}`,
         body: "Their messages, documents, payments and quote requests now reach you too.",
+        about: { client: before.client_name, actorUserId: actor.user_id || null },
         entityRef: `client:${clientId}`,
         url: `/master/clients?focus=${clientId}`,
       });
@@ -252,13 +255,15 @@ async function setAlsoNotify(c, { clientId, userIds = [], actor = {} }) {
   return told(c, { clientId });
 }
 
-/** The CEO-role users — told about every client (D7, kept as today). */
+/** The CEO-role users — told about every client (D7, kept as today). Who holds
+ *  a role is identity data, read in the live schema in TEST too. */
 async function ceoUsers(c) {
+  const id = await identityPrefix(c);
   const { rows } = await c.query(
     `SELECT DISTINCT u.user_id, COALESCE(e.full_name, u.full_name, u.email) AS name, e.job_title
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
        LEFT JOIN employee e ON e.employee_id = u.employee_id
       WHERE r.code = 'CEO' AND u.status = 'ACTIVE'
       ORDER BY 2`,
@@ -300,21 +305,23 @@ async function told(c, { clientId }) {
  * why each person is there. `all` is the de-duplicated union.
  */
 async function audience(c, { clientId }) {
+  // The client is this environment's; the people are the live schema's.
+  const id = await identityPrefix(c);
   const { rows } = await c.query(
     `SELECT 'manager' AS why, u.user_id
        FROM client_master cm
-       JOIN app_user u ON u.user_id = cm.relationship_manager_user_id
+       JOIN ${id}app_user u ON u.user_id = cm.relationship_manager_user_id
       WHERE cm.client_id = $1 AND u.status = 'ACTIVE'
      UNION ALL
      SELECT 'also' AS why, u.user_id
        FROM client_notify_person n
-       JOIN app_user u ON u.user_id = n.user_id
+       JOIN ${id}app_user u ON u.user_id = n.user_id
       WHERE n.client_id = $1 AND u.status = 'ACTIVE'
      UNION ALL
      SELECT 'ceo' AS why, u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE r.code = 'CEO' AND u.status = 'ACTIVE'`,
     [clientId],
   );

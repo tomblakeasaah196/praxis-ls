@@ -29,10 +29,11 @@ vi.mock("@/lib/connection", () => ({
   probeNow: async () => true,
   reportUnreachable: () => {},
 }));
-vi.mock("@/lib/query-client", () => ({ queryClient: { invalidateQueries: vi.fn(async () => {}) } }));
+vi.mock("@/lib/query-client", () => ({ queryClient: { invalidateQueries: vi.fn(async () => {}), clear: vi.fn() } }));
 
 import { AuthProvider, useAuth } from "./auth-context";
 import { SESSION_ENDED_EVENT } from "@/lib/api-client";
+import { queryClient } from "@/lib/query-client";
 import { tokenStore } from "@/lib/token-store";
 import { sessionClock } from "@/lib/session-clock";
 import { activity } from "@/lib/activity";
@@ -76,6 +77,7 @@ beforeEach(() => {
   tenant.mockImplementation(async (path: string) => (path === "/auth/me" ? AMA : {}));
   tryRefresh.mockReset();
   replace.mockClear();
+  vi.mocked(queryClient.clear).mockClear();
   vi.stubGlobal("location", { ...window.location, replace });
   api = null;
 });
@@ -293,6 +295,38 @@ describe("the lock", () => {
  * screen, end sessions — they never erase what the device knows about its
  * person or which passkey lives on it.
  */
+describe("the next person starts from nothing", () => {
+  // A sign-out keeps the page: until 22/12/2026 it kept the query cache too, and
+  // whoever signed in next was shown what the last person's pages had loaded.
+  it("signing out forgets what this person's pages had loaded", async () => {
+    await bootSignedIn();
+    expect(queryClient.clear).not.toHaveBeenCalled();
+    await act(async () => {
+      await api?.logout();
+    });
+    expect(status()).toBe("anon");
+    expect(queryClient.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("so does being signed out from another tab", async () => {
+    await bootSignedIn();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null, newValue: null }));
+    });
+    expect(status()).toBe("anon");
+    expect(queryClient.clear).toHaveBeenCalled();
+  });
+
+  it("a lock keeps it, for the same person to come back to", async () => {
+    await bootSignedIn();
+    act(() => {
+      window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: { reason: "inactivity_timeout" } }));
+    });
+    expect(status()).toBe("locked");
+    expect(queryClient.clear).not.toHaveBeenCalled();
+  });
+});
+
 describe("the device forgets nothing", () => {
   it("signing out removes the session and keeps the device's person and passkey", async () => {
     await bootSignedIn();

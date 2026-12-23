@@ -28,10 +28,13 @@ export type {
   HelpMoment,
   HelpSearchResult,
   HelpSearchResults,
+  HelpSection,
 } from "@praxis/shared";
 
 export const helpHref = help.helpHref;
 export const momentHref = help.momentHref;
+/** Where a chapter opens: whole when it is short, else on the list of its parts. */
+export const chapterHref = (slug: string) => `/help?chapter=${encodeURIComponent(slug)}`;
 
 /** `lang`: the reader's own; chapters with a French file come back in French. */
 export const getContents = (lang: "en" | "fr", signal?: AbortSignal) => tenant<HelpContents>(`/help?lang=${lang}`, { signal });

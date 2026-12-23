@@ -31,6 +31,7 @@ const { AppError } = require("../../../utils/errors");
 const { locationStatus } = require("./attendance.location");
 const { weekdayOf, hhmm } = require("./attendance.calendar");
 const { hoursBetween } = require("./attendance.analytics");
+const { dayFirst } = require("./attendance.text");
 
 /** One file, hard-capped. See the header. Per sheet, not per workbook. */
 const MAX_ROWS = 20000;
@@ -254,8 +255,8 @@ async function toExport({
   const punchRowsOut = punchRows(punches);
   const buffer = await buildWorkbook({
     sheets: [
-      { name: "Days", title: `Attendance ${from} → ${to}`, columns: daysColumns(), rows: dayRows, freeze: true },
-      { name: "Punches", title: `Punches ${from} → ${to}`, columns: punchColumns(), rows: punchRowsOut, freeze: true },
+      { name: "Days", title: `Attendance, ${dayFirst(from)} to ${dayFirst(to)}`, columns: daysColumns(), rows: dayRows, freeze: true },
+      { name: "Punches", title: `Punches, ${dayFirst(from)} to ${dayFirst(to)}`, columns: punchColumns(), rows: punchRowsOut, freeze: true },
     ],
     context,
     // A file that circulates to payroll gets the identity cover: who exported

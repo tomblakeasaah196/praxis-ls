@@ -13,9 +13,13 @@
  *   employer CNPS number,  the `hr_contract` settings section, the same place
  *   collective agreement,  the contract drafter reads them, so the contract and
  *   weekly hours           the payslip cannot name two different agreements
- *   leave                  the leave ledger, folded by leave.rules.balanceFrom
+ *   leave                  the leave ledger to the END OF THE MONTH PAID, folded
+ *                          by leave.rules.balanceFrom (`leaveAsOf`)
  *   payment                the employee's payment method, with the account
- *                          masked to its last four characters
+ *                          masked to its last four characters, and the day
+ *                          Finance paid the run (its payment request)
+ *   draft                  true until the run is validated: the PDF says DRAFT
+ *                          and the document cannot be sent (PAY-42)
  *
  * The optional parts (contract, settings, leave) degrade to "not printed" when
  * they cannot be read. A payslip must render even for an employee with no
@@ -24,6 +28,7 @@
 "use strict";
 const { getSection } = require("../../../shared/config/settings");
 const { logger } = require("../../../config/logger");
+const { monthLabel } = require("./payroll.posting");
 
 const CONTRACT_TYPE = {
   CDI: { fr: "CDI", en: "Permanent (CDI)" },
@@ -77,6 +82,9 @@ function screenFields(data) {
     .concat((s.cash_lines || []).map((l) => ({ label: l.label, amount: Number(l.amount || 0) })));
   if (s.absence_deduction) earnings.push({ label: "Absence and lateness", amount: -Number(s.absence_deduction) });
   if (s.unpaid_leave_deduction) earnings.push({ label: "Unpaid leave", amount: -Number(s.unpaid_leave_deduction) });
+  for (const l of s.late_time_off || []) {
+    earnings.push({ label: `${l.kind === "UNPAID_LEAVE" ? "Unpaid leave" : "Absence and lateness"}, ${monthLabel(l.period)}`, amount: -Number(l.amount) });
+  }
   const deductions = [
     ["CNPS pension", ee.cnps_pension], ["IRPP", ee.irpp], ["CAC", ee.cac],
     ["CFC", ee.cfc], ["RAV", ee.rav], ["TDL", ee.tdl],
@@ -106,15 +114,57 @@ async function optional(what, fn, fallback) {
 }
 
 /**
+ * The leave balance at the end of the month a payslip pays for (PAY-43).
+ *
+ * It read "Earned 18, taken 8, balance 7" on a November payslip: December's
+ * leave was counted, a cancelled request stood as taken, and the opening
+ * balance was in the total but not on the line. So: accruals up to the month,
+ * leave that has started by its last day (only the days up to it), and what a
+ * cancelled request gave back comes off what was taken.
+ */
+function leaveAsOf(entries, requests, to, { counts_working_days = true } = {}) {
+  const { balanceFrom, dayPortions, isoOf } = require("../leave_allowance/leave.rules");
+  const month = Number(String(to).slice(5, 7));
+  const byId = new Map(requests.map((r) => [r.leave_request_id, r]));
+  const share = (r) => {
+    if (isoOf(r.starts_on) > to) return 0;
+    if (isoOf(r.ends_on) <= to) return 1;
+    const all = dayPortions({ ...r, counts_working_days }) || [];
+    const total = all.reduce((n, p) => n + p.days, 0);
+    return total ? all.filter((p) => p.date <= to).reduce((n, p) => n + p.days, 0) / total : 0;
+  };
+  const kept = [];
+  for (const e of entries) {
+    if (e.leave_request_id && byId.has(e.leave_request_id)) {
+      const part = share(byId.get(e.leave_request_id));
+      if (part) kept.push({ ...e, days: Number(e.days) * part });
+      continue;
+    }
+    if (e.period_month !== null && e.period_month !== undefined) {
+      if (Number(e.period_month) <= month) kept.push(e);
+      continue;
+    }
+    // What the year opened with is there from the start, whenever it was typed.
+    const opening = e.kind === "CARRYOVER" || (e.kind === "ADJUSTMENT" && balanceFrom([e]).opening);
+    if (opening || !e.created_at || new Date(e.created_at).toISOString().slice(0, 10) <= to) kept.push(e);
+  }
+  const b = balanceFrom(kept);
+  return { ...b, taken: Math.round((b.taken - b.returned) * 100) / 100 };
+}
+
+/**
  * Everything PAYSLIP's template reads. Returns `{ entity_id, data }` or null.
  */
 async function payslipData(client, itemId) {
   const { rows } = await client.query(
     `SELECT i.payroll_run_item_id, i.employee_id, i.gross, i.net_pay, i.breakdown,
             r.payroll_run_id, r.period_code, r.entity_id, r.status AS run_status, r.updated_at AS run_updated_at,
+            (SELECT to_char(max(p.paid_on), 'YYYY-MM-DD') FROM cash_request_payment p
+               JOIN cash_request c ON c.cash_request_id = p.cash_request_id
+              WHERE c.source_kind = 'PAYROLL' AND c.source_id = r.payroll_run_id) AS paid_on,
             e.full_name, e.staff_no, e.cnps_number, e.niu, e.job_title, e.department,
             e.hired_on, e.terminated_on, e.employment_type, e.marital_status, e.dependent_children,
-            e.payment_method, e.bank_block, e.salary_currency,
+            e.payment_method, e.bank_block,
             ce.legal_name AS employer_name
        FROM payroll_run_item i
        JOIN payroll_run r ON r.payroll_run_id = i.payroll_run_id
@@ -145,12 +195,15 @@ async function payslipData(client, itemId) {
   const year = Number(String(it.period_code).slice(0, 4));
   const leave = await optional("leave", async () => {
     const repo = require("../leave_allowance/leave_allowance.repo");
-    const { balanceFrom } = require("../leave_allowance/leave.rules");
-    const t = await client.query("SELECT leave_type_id FROM leave_type WHERE code = 'ANNUAL' LIMIT 1");
+    const t = await client.query("SELECT leave_type_id, counts_working_days FROM leave_type WHERE code = 'ANNUAL' LIMIT 1");
     if (!t.rows[0]) return null;
     const entries = await repo.ledgerFor(client, { employeeId: it.employee_id, leaveTypeId: t.rows[0].leave_type_id, year });
     if (!entries.length) return null;
-    return balanceFrom(entries);
+    const ids = [...new Set(entries.map((e) => e.leave_request_id).filter(Boolean))];
+    const { rows: requests } = ids.length
+      ? await client.query("SELECT leave_request_id, starts_on, ends_on, half_day_start, half_day_end FROM leave_request WHERE leave_request_id = ANY($1::uuid[])", [ids])
+      : { rows: [] };
+    return leaveAsOf(entries, requests, periodEnd(it.period_code), { counts_working_days: t.rows[0].counts_working_days !== false });
   }, null);
 
   const slip = it.breakdown || {};
@@ -165,7 +218,9 @@ async function payslipData(client, itemId) {
     period_from: `${it.period_code}-01`,
     period_to: periodEnd(it.period_code),
     weekly_hours: Number(terms.weekly_hours) > 0 ? Number(terms.weekly_hours) : null,
-    currency: it.salary_currency || "XAF",
+    // Payroll computes in francs and refuses a salary in another currency (PAY-40).
+    currency: "XAF",
+    draft: !["VALIDATED", "DISBURSED"].includes(it.run_status),
     // The employee reads their own payslip: their contract's language first,
     // then the entity default through template.service.resolveDocLanguage.
     reader_language: lang,
@@ -193,9 +248,11 @@ async function payslipData(client, itemId) {
     leave,
     payment: {
       method: it.payment_method || null,
-      date: it.run_status === "DISBURSED" && it.run_updated_at
-        ? new Date(it.run_updated_at).toISOString().slice(0, 10)
-        : null,
+      // The day the money left (PAY-30). A run paid before payment requests
+      // existed has none, and keeps the day it was marked paid.
+      date: it.run_status !== "DISBURSED"
+        ? null
+        : it.paid_on || (it.run_updated_at ? new Date(it.run_updated_at).toISOString().slice(0, 10) : null),
       account: maskAccount(it.bank_block, it.payment_method),
     },
     slip,
@@ -203,4 +260,4 @@ async function payslipData(client, itemId) {
   return { entity_id: it.entity_id, data: { ...data, ...screenFields(data) } };
 }
 
-module.exports = { payslipData, screenFields, maskAccount, periodEnd, CONTRACT_TYPE };
+module.exports = { payslipData, screenFields, leaveAsOf, maskAccount, periodEnd, CONTRACT_TYPE };

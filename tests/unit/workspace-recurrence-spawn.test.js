@@ -25,10 +25,10 @@ function mockClient({ spawnTasks = [], spawnEvents = [], insertConflict = false,
     query: async (sql, params = []) => {
       statements.push({ sql, params });
       if (/^SELECT value FROM setting/.test(sql)) return { rows: [], rowCount: 0 }; // -> Africa/Douala
-      if (/FROM task\b/.test(sql) && /COALESCE\(recurrence_cursor_at, due_at\)/.test(sql)) {
+      if (/FROM task\b/.test(sql) && /recurrence_cursor_at IS NULL AND due_at <= \$1/.test(sql)) {
         return { rows: spawnTasks };
       }
-      if (/FROM calendar_event\b/.test(sql) && /COALESCE\(recurrence_cursor_at, start_at\)/.test(sql)) {
+      if (/FROM calendar_event\b/.test(sql) && /recurrence_cursor_at IS NULL AND start_at <= \$1/.test(sql)) {
         return { rows: spawnEvents };
       }
       if (/SELECT count\(\*\)::int AS n FROM task/.test(sql)) return { rows: [{ n: seriesCount }] };
@@ -114,7 +114,8 @@ describe("spawnDue — tasks", () => {
     // Nothing was copied for a row that did not materialise…
     expect(writes(c, /INSERT INTO task_subtask/)).toHaveLength(0);
     // …but the cursor still moved, so the row leaves the scan instead of
-    // computing-and-losing the same conflict every minute.
+    // computing-and-losing the same conflict every minute (15721: a row with a
+    // cursor is not read again; tests/integration/workspace-series-scan.test.js).
     const advance = writes(c, /UPDATE task SET recurrence_cursor_at/);
     expect(advance).toHaveLength(1);
     expect(advance[0].params[1]).toBe("2026-10-14T16:00:00.000Z");
@@ -161,5 +162,53 @@ describe("spawnDue — events", () => {
     await spawnDue(c, { now: NOW });
     expect(writes(c, /INSERT INTO calendar_event \(/)).toHaveLength(0);
     expect(writes(c, /UPDATE calendar_event SET recurrence_rule = NULL/)).toHaveLength(1);
+  });
+});
+
+describe("spawnDue — an every-occurrence reminder", () => {
+  /** The spawn, with one template on the row it copies and the new row's date. */
+  function withTemplate(base, { table, at, minutes }) {
+    const { query } = base;
+    base.query = async (sql, params) => {
+      const out = await query(sql, params);
+      if (/scope = 'series' AND reminder_minutes IS NOT NULL/.test(sql)) {
+        return { rows: [{ workspace_reminder_id: "tpl", reminder_minutes: minutes, ordinal: 1, label: null, email: true, created_by: "u-boss" }] };
+      }
+      if (/SELECT workspace_reminder_id, reminder_minutes, remind_at/.test(sql)) {
+        return { rows: [{ workspace_reminder_id: "own", reminder_minutes: minutes, remind_at: null }] };
+      }
+      if (new RegExp(`all_day FROM ${table}`).test(sql)) return { rows: [{ at, all_day: false }] };
+      return out;
+    };
+    return base;
+  }
+  const ringTime = (c) => writes(c, /SET remind_at = \$2/).map((s) => s.params);
+
+  it("gives the new row the template for the next one, and its own that rings", async () => {
+    const c = withTemplate(mockClient({ spawnTasks: [recurring()] }), { table: "task", at: "2026-10-14T16:00:00.000Z", minutes: 1440 });
+    await spawnDue(c, { now: NOW });
+    const rows = writes(c, /INSERT INTO workspace_reminder/).map((s) => s.params);
+    // owner_type, owner_id, reminder_minutes, remind_at, ordinal, label, email, scope, created_by, updated_by
+    expect(rows).toEqual([
+      ["task", "spawned-1", 1440, null, 1, null, true, "series", "u-boss", "u-boss"],
+      ["task", "spawned-1", 1440, null, 1, null, true, "this", "u-boss", "u-boss"],
+    ]);
+    expect(ringTime(c)).toEqual([["own", "2026-10-13T16:00:00.000Z"]]);
+  });
+
+  it("a daily 1 Day Before still rings: its moment is the one the row appears at", async () => {
+    const start = "2026-09-21T11:59:00.000Z";
+    const c = withTemplate(
+      mockClient({ spawnEvents: [recurringEvent({ start_at: "2026-09-20T11:59:00.000Z", end_at: "2026-09-20T12:59:00.000Z", recurrence_rule: "FREQ=DAILY" })] }),
+      { table: "calendar_event", at: start, minutes: 1440 },
+    );
+    await spawnDue(c, { now: NOW });
+    expect(ringTime(c)).toEqual([["own", "2026-09-20T11:59:00.000Z"]]);
+  });
+
+  it("an occurrence already over when the sweep comes back stays silent", async () => {
+    const c = withTemplate(mockClient({ spawnTasks: [recurring({ due_at: "2026-07-14T16:00:00.000Z" })] }), { table: "task", at: "2026-08-14T16:00:00.000Z", minutes: 60 });
+    await spawnDue(c, { now: NOW });
+    expect(ringTime(c)).toEqual([["own", null]]);
   });
 });

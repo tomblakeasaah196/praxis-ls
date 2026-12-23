@@ -13,6 +13,8 @@ const actor = (req) => req.user || { user_id: null };
 const mySignature = require("../../vault/my_signature/my_signature.service");
 const payslipSeal = require("./payslip.seal");
 const payslipMail = require("./payslip.mail");
+const payListOf = require("./payroll.paylist");
+const { canSeeRegistrations } = require("../../master/_shared/confidential");
 /** The host the employee opens the acknowledgement link on: the one the payroll officer is using. */
 const origin = (req) => `${req.protocol}://${req.get("host")}`;
 
@@ -103,6 +105,28 @@ module.exports = {
     }
     res.json({ data });
   }),
+  /* Cancel and redo, before anybody is paid; discard; and a paid payslip put
+     right on the next one (owner, 22/12/2026). */
+  cancel: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.cancelRun(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
+  discard: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.discardRun(c, { id: req.params.id, actor: actor(req) })) })),
+  correct: asyncHandler(async (req, res) =>
+    res.status(201).json({ data: await req.tenantDb((c) => service.correct(c, { runItemId: req.params.runItemId, ...req.body, actor: actor(req) })) })),
+  withdrawArrears: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.withdrawArrears(c, { runItemId: req.params.runItemId, actor: actor(req) })) })),
+  /* The Pay List, on screen or as a file for the bank (PAY-11). */
+  payList: asyncHandler(async (req, res) => {
+    const { format, lang } = req.validatedQuery;
+    if (format === "json") return res.json({ data: await req.tenantDb((c) => payListOf.payList(c, { id: req.params.id })) });
+    const registrationNumbers = await canSeeRegistrations(req);
+    const out = await req.tenantDb((c) => payListOf.exportList(c, {
+      id: req.params.id, format, language: lang || null, env: req.env, actor: actor(req), registrationNumbers,
+    }));
+    res.setHeader("Content-Type", out.contentType);
+    res.setHeader("Content-Disposition", `attachment; filename="${out.filename}"`);
+    return res.send(out.buffer);
+  }),
   /* Post to the Ledger, for a run validated without its entry (PAY-01). */
   postMissed: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.postMissed(c, { id: req.params.id, actor: actor(req) })) })),
@@ -135,7 +159,7 @@ module.exports = {
     })),
   /** What the Deductions tab totals, over every deduction and not the page in view. */
   advancesSummary: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => advances.summary(c)) })),
+    res.json({ data: await req.tenantDb((c) => service.deductionsSummary(c)) })),
   // The caller's own — "what do I still owe?" is theirs to know without a grant
   // over everybody else's advances.
   myAdvances: asyncHandler(async (req, res) => {
@@ -238,6 +262,11 @@ module.exports = {
   }),
   advanceRequestAgreementView: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => advanceRequests.agreementView(c, agreementOpts(req))) })),
+  cancelAdvance: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => advances.cancel(c, { id: req.params.advanceId, reason: req.body.reason, actor: actor(req) }));
+    if (!row) throw new AppError("NOT_FOUND", "Deduction not found", 404);
+    res.json({ data: row });
+  }),
   updateAdvance: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => advances.update(c, { id: req.params.advanceId, patch: req.body, actor: actor(req) }));
     if (!row) throw new AppError("NOT_FOUND", "Advance not found", 404);

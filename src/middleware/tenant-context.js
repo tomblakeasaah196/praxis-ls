@@ -347,6 +347,20 @@ function tenantContext(req, res, next) {
     if (!res.writableFinished) aborted = true;
     req.releaseDb();
   });
+  /**
+   * FAULT 2026-12-22 12:16 UTC: GET /public/services held a connection for good.
+   *
+   * A visitor who leaves BEFORE this line (a phone losing its signal, a page
+   * reloaded at once) has already fired 'close', to nobody. Node then fires
+   * neither event for the answer that follows, so nothing gave the connection
+   * back, and each one cost the organisation one of its ten until a restart.
+   * So ask, once, now that both are listened for. The handler still runs, as
+   * it does for any aborted request, on checkouts that release themselves.
+   */
+  if (res.destroyed) {
+    aborted = true;
+    req.releaseDb();
+  }
 
   req.tenantDb = (fn) => withPinned(env, fn);
   // Identity is env-independent ("same you, sandbox data"): auth, sessions,

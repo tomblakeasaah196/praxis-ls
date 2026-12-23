@@ -24,6 +24,7 @@ const requestEmployeePapers = vi.fn();
 const reviewEmployeeDocument = vi.fn();
 const employeeDocumentTypes = vi.fn();
 const addEmployeeDocument = vi.fn();
+const getEmployee = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({}));
 
 vi.mock("@/lib/hr-api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/hr-api")>("@/lib/hr-api");
@@ -36,6 +37,7 @@ vi.mock("@/lib/hr-api", async () => {
     reviewEmployeeDocument: (...a: unknown[]) => reviewEmployeeDocument(...a),
     employeeDocumentTypes: (...a: unknown[]) => employeeDocumentTypes(...a),
     addEmployeeDocument: (...a: unknown[]) => addEmployeeDocument(...a),
+    getEmployee: (...a: unknown[]) => getEmployee(...a),
   };
 });
 
@@ -212,6 +214,17 @@ describe("the Documents tab: one checklist, one Add Document", () => {
     expect(within(cv).getByText("Missing")).toBeInTheDocument();
     expect(within(cv).getByRole("button", { name: "Add Curriculum vitae" })).toBeInTheDocument();
     expect(within(list).getByRole("button", { name: "Add National ID card (CNI) / Passport" })).toBeInTheDocument();
+  });
+
+  it("starts the ID card with the number and dates the staff file already holds (PEO-40)", async () => {
+    employeePapers.mockResolvedValue(papers());
+    getEmployee.mockResolvedValue({ employee_id: "emp-1", id_document_number: "112233445", id_document_issued_on: "2021-03-02", id_document_expires_on: "2031-03-01" });
+    renderScreen(<EmployeePapersPanel employeeId="emp-1" canEdit docs={[RIB]} onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add National ID card (CNI) / Passport" }));
+    const panel = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(panel).getByLabelText("Number")).toHaveValue("112233445"));
+    expect(within(panel).getByLabelText("Issued On")).toHaveValue("02/03/2021");
+    expect(within(panel).getByLabelText("Expires On")).toHaveValue("01/03/2031");
   });
 
   it("a row's Add opens the side panel with that paper chosen and files it", async () => {

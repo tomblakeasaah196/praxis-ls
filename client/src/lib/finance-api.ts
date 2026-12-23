@@ -97,6 +97,8 @@ export type InvoiceLineInput = {
   container_type_ref_id?: string | null;
   /** 14130: the family this line prints under; null = the catalogue's. */
   client_heading?: string | null;
+  /** Never on a disbursement: the server refuses the pair. */
+  tax_code_id?: string | null;
 };
 
 export const createInvoiceDraft = (body: {
@@ -104,6 +106,8 @@ export const createInvoiceDraft = (body: {
   client_id?: string;
   dossier_id?: string;
   lines?: InvoiceLineInput[];
+  /** Why lines differ from the accepted quotation; only for who approves invoices. */
+  pricing_override?: { reason: string };
 }) =>
   tenant<{ final_invoice_id?: string; id?: string }>("/final-invoices", {
     method: "POST",
@@ -133,6 +137,7 @@ export type InvoiceDetail = {
     is_disbursement?: boolean;
     /** 14130: the family this line prints under, when moved on this invoice. */
     client_heading?: string | null;
+    tax_code_id?: string | null;
     container_type_ref_id?: string | null;
     container_type_code?: string | null;
     container_type_en?: string | null;
@@ -151,7 +156,7 @@ export const getInvoice = (id: string) =>
 
 export const updateInvoiceDraft = (
   id: string,
-  body: { client_id?: string; dossier_id?: string; lines?: InvoiceLineInput[] },
+  body: { client_id?: string; dossier_id?: string; lines?: InvoiceLineInput[]; pricing_override?: { reason: string } },
 ) => tenant(`/final-invoices/${id}`, { method: "PATCH", body });
 
 /* ── journal reversal(approve) ── */

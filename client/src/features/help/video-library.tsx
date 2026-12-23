@@ -1,14 +1,11 @@
 /**
- * The help video library (doc/HELP_CENTER.md §7.4, §7.5): the reader's videos
- * in folders. It opens on the families, Getting Started first; a family opens on
- * its modules; a module on its videos, each a card with its poster, length and
- * chapters, opening the player. A video that explains several modules is in each
- * of them. **Search Videos** looks through every folder, open or not.
- *
- * Two exports. `VideoLibrary` is the browser on its own, for /help to place in
- * its Videos section, where it shows the families and sends a folder to the
- * page. `VideoLibraryPage` is /help/videos, where the folder open is the
- * address's `?family=` and `?module=`, so Back and a shared link both work.
+ * The Videos tab of the Help Center, /help/videos (doc/HELP_CENTER.md §7.4,
+ * §7.5): the reader's videos in folders. It opens on the families, Getting
+ * Started first; a family opens on its modules; a module on its videos, each a
+ * card with its poster, length and chapters, opening the player. A video that
+ * explains several modules is in each of them. **Search Videos** looks through
+ * every folder, open or not. The folder open is the address's `?family=` and
+ * `?module=`, so Back and a shared link both work.
  *
  * The list is the server's: published, of this release's length, gated by the
  * screens each video films, each with the modules the reader can open. The
@@ -16,19 +13,15 @@
  * video sees one sentence, not an empty grid.
  */
 import * as React from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import i18n, { navT, tr, useLang } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import i18n, { navT, tr, tv, useLang } from "@/lib/i18n";
 import { useResource } from "@/lib/use-resource";
 import { useShell } from "@/app/layout/shell-context";
-import { buildRibbon, FAMILY_ICON, iconForArea } from "@/app/layout/ribbon-model";
-import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/data-list";
-import { HubCrumb } from "@/components/tabbed-hub";
+import { buildRibbon } from "@/app/layout/ribbon-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
-import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import {
   fetchLibrary,
   formatMoment,
@@ -44,12 +37,16 @@ import {
   videoCount,
   type VideoFamilyFolder,
 } from "./video-folders";
+import { openFolder } from "./folder-place";
+import { FolderGrid, FolderSkeleton, FolderTile, FolderTrail } from "./folder-browser";
+import { familyIcon, moduleIcon } from "./folder-icon";
+import { HelpFrame } from "./help-frame";
 
 const langOf = (): Lang => (i18n.language?.startsWith("fr") ? "fr" : "en");
 const navLabel = (english: string) => navT(i18n.t.bind(i18n), english);
 
-/** "3 Videos", "1 Video". */
-const countOf = (n: number) => `${n} ${n === 1 ? tr("Video") : tr("Videos")}`;
+/** "3 Videos", "1 Video": one phrase, because French counts in lower case ("3 vidéos"). */
+const countOf = (n: number) => (n === 1 ? tv("{{n}} Video", { n }) : tv("{{n}} Videos", { n }));
 
 function VideoCard({ v, lang }: { v: LibraryVideo; lang: Lang }) {
   const series = seriesLine(v, lang);
@@ -83,82 +80,13 @@ function VideoCard({ v, lang }: { v: LibraryVideo; lang: Lang }) {
             {v.title[lang]}
           </div>
           <div className="micro">
-            {v.chapters.length}{" "}
-            {v.chapters.length === 1 ? tr("Chapter") : tr("Chapters")}
+            {v.chapters.length === 1
+              ? tv("{{n}} Chapter", { n: 1 })
+              : tv("{{n}} Chapters", { n: v.chapters.length })}
           </div>
         </div>
       </Link>
     </li>
-  );
-}
-
-/** A folder: its icon, its name, what it holds. */
-function FolderTile({
-  to,
-  label,
-  count,
-  Icon,
-}: {
-  to: string;
-  label: string;
-  count: string;
-  Icon: (p: { className?: string }) => React.JSX.Element;
-}) {
-  return (
-    <li>
-      <Link
-        to={to}
-        className="group flex items-center gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-primary-ink">
-          <Icon className="h-5 w-5" />
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-medium group-hover:text-primary-ink">
-            {label}
-          </span>
-          <span className="micro block">{count}</span>
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-const gridClass = (columns: 2 | 3 | 4) =>
-  cn(
-    "grid gap-4 sm:grid-cols-2",
-    columns >= 3 && "lg:grid-cols-3",
-    columns === 4 && "xl:grid-cols-4",
-  );
-
-const familyIcon = (f: VideoFamilyFolder) =>
-  f.flat ? iconForArea("Help Center") : (FAMILY_ICON[f.key] ?? iconForArea(f.label));
-
-/** Videos › Monitor › Control Tower: each step but the last opens its folder. */
-function Trail({ family, module }: { family?: VideoFamilyFolder; module?: { key: string; label: string } }) {
-  const steps: { label: string; to?: string }[] = [{ label: tr("Videos"), to: folderLink() }];
-  if (family) steps.push({ label: family.label, to: module && !family.flat ? folderLink(family.key) : undefined });
-  if (family && module && !family.flat) steps.push({ label: module.label });
-  if (!family) steps[0].to = undefined;
-  return (
-    <nav aria-label={tr("Folders")} className="text-sm">
-      <ol className="flex flex-wrap items-center gap-1.5">
-        {steps.map((s, i) => (
-          <li key={`${i}-${s.label}`} className="flex items-center gap-1.5">
-            {i > 0 && <span aria-hidden className="text-muted-foreground">›</span>}
-            {s.to ? (
-              <Link to={s.to} className="text-primary-ink hover:underline">
-                {s.label}
-              </Link>
-            ) : (
-              <span aria-current="page" className="font-medium">
-                {s.label}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
   );
 }
 
@@ -236,103 +164,97 @@ function Results({
   );
 }
 
-/**
- * The reader's videos in folders. `empty="nothing"` is for a page that places
- * it among other things (/help): while loading, on a failure or with no videos it
- * draws nothing, heading included, so the page around it is never held up.
- * `follow` reads the folder open from the address (the page); without it the
- * browser shows the families and a folder opens the page.
- */
-export function VideoLibrary({
-  empty = "sentence",
-  heading,
-  headingId,
-  columns = 3,
-  follow = false,
-}: {
-  empty?: "sentence" | "nothing";
-  /** Drawn above the browser, inside a section it names (by `headingId`), only when there are videos. */
-  heading?: React.ReactNode;
-  headingId?: string;
-  /** On a computer: 3 from lg, or 4 from xl (the Help Center's home, decision 30). Phones: 1, then 2. */
-  columns?: 2 | 3 | 4;
-  /** Open the folder the address names (`?family=`, `?module=`). */
-  follow?: boolean;
-}) {
+/** The folder the address names, or the families. */
+function Browser({ folders, lang }: { folders: VideoFamilyFolder[]; lang: Lang }) {
+  const [params] = useSearchParams();
+  const { family, module } = openFolder(folders, params);
+  const root = { label: tr("Videos"), to: folderLink() };
+  if (family && module) {
+    return (
+      <div className="space-y-5">
+        <FolderTrail
+          steps={[
+            root,
+            // A family with one module opens on it (openFolder), so its name leads nowhere new.
+            ...(family.flat
+              ? []
+              : [{ label: family.label, to: family.modules.length > 1 ? folderLink(family.key) : undefined }]),
+            { label: module.label },
+          ]}
+        />
+        <FolderGrid label={tr("Videos")}>
+          {module.videos.map((v) => (
+            <VideoCard key={v.slug} v={v} lang={lang} />
+          ))}
+        </FolderGrid>
+      </div>
+    );
+  }
+  if (family) {
+    return (
+      <div className="space-y-5">
+        <FolderTrail steps={[root, { label: family.label }]} />
+        <FolderGrid label={tr("Modules")}>
+          {family.modules.map((m) => (
+            <FolderTile
+              key={m.key}
+              to={folderLink(family.key, m.key)}
+              label={m.label}
+              count={countOf(m.videos.length)}
+              inside={m.videos.map((v) => v.title[lang])}
+              Icon={moduleIcon(m.key)}
+            />
+          ))}
+        </FolderGrid>
+      </div>
+    );
+  }
+  return (
+    <FolderGrid label={tr("Folders")}>
+      {folders.map((f) => (
+        <FolderTile
+          key={f.key}
+          to={folderLink(f.key)}
+          label={f.label}
+          count={countOf(videoCount(f))}
+          inside={f.flat ? f.modules[0].videos.map((v) => v.title[lang]) : f.modules.map((m) => m.label)}
+          Icon={familyIcon(f)}
+        />
+      ))}
+    </FolderGrid>
+  );
+}
+
+/** /help/videos, at the folder its address names. */
+export function VideoLibraryPage() {
   useLang();
   const lang = langOf();
   const { access } = useShell();
-  const [params] = useSearchParams();
+  const { key } = useLocation();
   const [query, setQuery] = React.useState("");
   const { data, error, loading } = useResource(() => fetchLibrary(), []);
-  const families = React.useMemo(() => buildRibbon(access), [access]);
   const folders = React.useMemo(
-    () => buildFolders(data || [], families, lang, navLabel),
-    [data, families, lang],
+    () => buildFolders(data || [], buildRibbon(access), lang, navLabel),
+    [data, access, lang],
   );
-  const quiet = empty === "nothing";
-  if (loading)
-    return quiet ? null : <LoadingRow label={tr("Loading videos")} />;
-  if (error) return quiet ? null : <ErrorState message={error} />;
-  if (!data || !data.length || !folders.length)
-    return quiet ? null : <EmptyState title={tr("No videos for you yet")} />;
+  // Pressing Videos again, or a folder, is leaving the results.
+  React.useEffect(() => setQuery(""), [key]);
 
-  // The folder open: the address's, when it names one of this reader's.
-  const family = follow ? folders.find((f) => f.key === params.get("family")) : undefined;
-  const module = family
-    ? family.flat
-      ? family.modules[0]
-      : family.modules.find((m) => m.key === params.get("module"))
-    : undefined;
-
-  const typed = query.trim().length > 0;
   let body: React.ReactNode;
-  if (typed) {
+  if (loading) body = <FolderSkeleton label={tr("Loading videos")} />;
+  else if (error) body = <ErrorState message={error} />;
+  else if (!folders.length) body = <EmptyState title={tr("No videos for you yet")} />;
+  else if (query.trim())
     body = <Results folders={folders} query={query} lang={lang} onClear={() => setQuery("")} />;
-  } else if (module) {
-    body = (
-      <ul className={gridClass(columns)} aria-label={tr("Videos")}>
-        {module.videos.map((v) => (
-          <VideoCard key={v.slug} v={v} lang={lang} />
-        ))}
-      </ul>
-    );
-  } else if (family) {
-    body = (
-      <ul className={gridClass(columns)} aria-label={tr("Modules")}>
-        {family.modules.map((m) => (
-          <FolderTile
-            key={m.key}
-            to={folderLink(family.key, m.key)}
-            label={m.label}
-            count={countOf(m.videos.length)}
-            Icon={iconForArea(
-              families.flatMap((f) => f.areas).find((a) => a.area.key === m.key)?.area.label ?? m.label,
-            )}
-          />
-        ))}
-      </ul>
-    );
-  } else {
-    body = (
-      <ul className={gridClass(columns)} aria-label={tr("Folders")}>
-        {folders.map((f) => (
-          <FolderTile
-            key={f.key}
-            to={folderLink(f.key)}
-            label={f.label}
-            count={countOf(videoCount(f))}
-            Icon={familyIcon(f)}
-          />
-        ))}
-      </ul>
-    );
-  }
+  else body = <Browser folders={folders} lang={lang} />;
 
-  const browser = (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {follow ? <Trail family={family} module={family && !family.flat ? module : undefined} /> : <span />}
+  return (
+    <HelpFrame
+      tab="videos"
+      description={tr(
+        "Short videos of the screens you use, narrated in French with English subtitles. Click a line of the transcript to jump to it.",
+      )}
+      search={
         <Input
           type="search"
           aria-label={tr("Search Videos")}
@@ -345,35 +267,10 @@ export function VideoLibrary({
               setQuery("");
             }
           }}
-          className="w-full sm:w-64"
         />
-      </div>
+      }
+    >
       {body}
-    </div>
-  );
-  if (!heading) return browser;
-  return (
-    <section aria-labelledby={headingId} className="space-y-3">
-      {heading}
-      {browser}
-    </section>
+    </HelpFrame>
   );
 }
-
-/** /help/videos, at the folder its address names. */
-export function VideoLibraryPage() {
-  useLang();
-  return (
-    <PageContainer width="standard" className="pb-16">
-      <PageHeader
-        eyebrow={<HubCrumb area={tr("Help")} to="/help" />}
-        title={tr("Videos")}
-        description={tr(
-          "Short videos of the screens you use, narrated in French with English subtitles. Click a line of the transcript to jump to it.",
-        )}
-      />
-      <VideoLibrary follow />
-    </PageContainer>
-  );
-}
-

@@ -176,3 +176,18 @@ export const fetchCallPrefs = async (): Promise<CallPrefs> =>
  *  tenant default again. */
 export const saveCallPrefs = async (patch: Partial<CallPrefs>): Promise<CallPrefs> =>
   parseCallPrefs(await tenant<unknown>("/me/preferences/calls", { method: "PUT", body: patch }));
+
+/**
+ * The language this person picked in the app, kept on the server because the
+ * emails Praxis writes to them are in it too. `null` means they never picked
+ * one: the app is in English and their mail in the company's default language.
+ */
+export type LanguagePref = { language: "en" | "fr" | null };
+
+export const fetchLanguagePref = async (): Promise<"en" | "fr" | null> => {
+  const p = ((await tenant<unknown>("/me/preferences/language")) ?? {}) as Partial<LanguagePref>;
+  return p.language === "en" || p.language === "fr" ? p.language : null;
+};
+
+export const saveLanguagePref = (language: "en" | "fr") =>
+  tenant<LanguagePref>("/me/preferences/language", { method: "PUT", body: { language } });

@@ -94,8 +94,12 @@ const calls = z.object({
   hideLastSeen: z.boolean().nullable().optional(),
 });
 
+/** The language of the app and of the mail it sends this person. Null = the company's default. */
+const language = z.object({ language: z.enum(["en", "fr"]).nullable().optional() });
+
 const validateAppearance = validate(appearance);
 const validateShell = validate(shell);
 const validateCalls = validate(calls);
+const validateLanguage = validate(language);
 
-module.exports = { validateAppearance, validateShell, validateCalls };
+module.exports = { validateAppearance, validateShell, validateCalls, validateLanguage };

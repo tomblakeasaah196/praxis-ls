@@ -206,15 +206,8 @@ async function senderFor(client, entityId) {
     [entityId],
   );
   if (rows[0]) return rows[0].user_id;
-  const ceo = await client.query(
-    `SELECT u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
-      WHERE r.code = 'CEO' AND u.status = 'ACTIVE'
-      ORDER BY u.created_at ASC LIMIT 1`,
-  );
-  return ceo.rows[0] ? ceo.rows[0].user_id : null;
+  const [ceo] = await require("../../notification/notification.repo").roleCodeRecipients(client, ["CEO"]);
+  return ceo || null;
 }
 
 module.exports = {

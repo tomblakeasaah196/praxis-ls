@@ -34,7 +34,11 @@
  */
 "use strict";
 const { dayFirst } = require("./attendance.text");
+const { answerBy } = require("../hr_discipline/hr_discipline.deadline");
 const { logger } = require("../../../config/logger");
+
+/** Required when used: hr_query.service reaches back into this folder. */
+const hrQueries = () => require("../hr_query/hr_query.service");
 
 /**
  * The words. Pure, so the two paths cannot drift and the phrasing is testable
@@ -77,13 +81,16 @@ function composeQuery({ rule, workDate, minutesLate = null, expectedStart = null
 async function upsertAutoQuery(client, {
   employeeId, workDate, rule, source,
   minutesLate = null, expectedStart = null, deduction = 0,
-  absent = false, settled = false, attendanceId = null, actorId = null,
+  absent = false, settled = false, attendanceId = null, actorId = null, timeZone = undefined,
 }) {
+  // The end of a working day: counting days to the minute from the nightly run
+  // asked people to answer by three in the morning (TIM-46).
+  const dueAt = await answerBy(client, { employeeId, hours: Number(rule.query_due_days) * 24, timeZone });
   const { subject, body } = composeQuery({ rule, workDate, minutesLate, expectedStart, deduction, absent, settled });
   const { rows } = await client.query(
     `INSERT INTO hr_query (employee_id, subject, body, severity, due_at, issued_by,
                            work_date, hr_rule_id, attendance_id, source, minutes_late)
-     VALUES ($1,$2,$3,$4, now() + ($5 || ' days')::interval, $6, $7,$8,$9,$10,$11)
+     VALUES ($1,$2,$3,$4, $5, $6, $7,$8,$9,$10,$11)
      ON CONFLICT (employee_id, work_date, hr_rule_id)
        WHERE source <> 'MANUAL' AND work_date IS NOT NULL AND hr_rule_id IS NOT NULL
      DO UPDATE SET
@@ -97,9 +104,9 @@ async function upsertAutoQuery(client, {
        -- ask again. The source column is likewise kept as the FIRST
        -- raiser: it records where the conversation started.
        updated_at    = now()
-     RETURNING hr_query_id, source, status`,
+     RETURNING hr_query_id, employee_id, subject, source, status, (xmax = 0) AS inserted`,
     [employeeId, subject, body, rule.query_severity,
-      String(rule.query_due_days), actorId, workDate, rule.hr_rule_id,
+      dueAt, actorId, workDate, rule.hr_rule_id,
       attendanceId, source, minutesLate],
   );
   const row = rows[0];
@@ -107,7 +114,30 @@ async function upsertAutoQuery(client, {
     { employee: employeeId, date: workDate, rule: rule.code, source, adopted: row.source !== source },
     "[attendance] auto-query upserted",
   );
+  // The person is told (TIM-12). An automatic query carries a deadline exactly
+  // as one HR writes does, and used to go overdue against somebody who had never
+  // heard of it. Once, when it is raised: the nightly run sharpening the figures
+  // is not a second question.
+  if (row.inserted) await hrQueries().tellEmployee(client, row);
   return row;
+}
+
+/**
+ * Close the automatic questions about one person's day, except the one the day
+ * still cites. `source` keeps it to what Praxis asked: a query HR wrote by hand
+ * is HR's to close, and the weekly one is about a week.
+ */
+async function closeForDay(client, { employeeId, workDate, exceptRuleId = null, note, actorId = null }) {
+  const { rows } = await client.query(
+    `UPDATE hr_query
+        SET status = 'CLOSED', closed_at = now(), closed_by = $4, close_note = $5, updated_at = now()
+      WHERE employee_id = $1 AND work_date = $2
+        AND source IN ('CLOCK_IN','RECONCILE') AND status <> 'CLOSED'
+        AND ($3::uuid IS NULL OR hr_rule_id IS DISTINCT FROM $3::uuid)
+      RETURNING hr_query_id`,
+    [employeeId, workDate, exceptRuleId, actorId, note],
+  );
+  return rows.length;
 }
 
 /** The auto-query already standing for this person, day and rule — what the
@@ -123,4 +153,4 @@ async function findAutoQuery(client, { employeeId, workDate, ruleId }) {
   return rows[0] || null;
 }
 
-module.exports = { composeQuery, upsertAutoQuery, findAutoQuery };
+module.exports = { composeQuery, upsertAutoQuery, findAutoQuery, closeForDay };

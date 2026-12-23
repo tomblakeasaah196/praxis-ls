@@ -68,7 +68,7 @@ beforeEach(() => {
   // comes from, not a per-user SELECT.
   repo.activeEmailsFor.mockResolvedValue(
     new Map([
-      ["u-1", { user_id: "u-1", email: "u@x.com", full_name: "U" }],
+      ["u-1", { user_id: "u-1", email: "u@x.com", full_name: "U", language: "en" }],
       ["u-2", { user_id: "u-2", email: "v@x.com", full_name: "V" }],
     ]),
   );
@@ -132,7 +132,7 @@ describe("the push payload", () => {
 describe("the email fallback", () => {
   const mailOpts = {
     userId: "u-1", eventTypeKey: "email.thread.created", title: "Mail from Ama",
-    body: "Re: BL 4471", emailFallback: true,
+    body: "Re: BL 4471", emailFallback: true, about: { person: "Ama" },
   };
 
   test("no registered device → the email goes out over the preference", async () => {
@@ -143,7 +143,7 @@ describe("the email fallback", () => {
 
     await svc.notify(client, mailOpts);
     expect(mockEmailSend).toHaveBeenCalledTimes(1);
-    expect(mockEmailSend.mock.calls[0][1]).toMatchObject({ to: "u@x.com", subject: "Mail from Ama" });
+    expect(mockEmailSend.mock.calls[0][1]).toMatchObject({ to: "u@x.com", subject: "New email from Ama" });
   });
 
   test("the email wears the company's name in its subject and frame (D7, audit X-01)", async () => {
@@ -157,9 +157,9 @@ describe("the email fallback", () => {
     };
     await svc.notify(branded, mailOpts);
     const mail = mockEmailSend.mock.calls[0][1];
-    expect(mail.subject).toBe("Acme Freight: Mail from Ama");
+    expect(mail.subject).toBe("New email from Ama · Acme Freight");
     expect(mail.html).toContain("Acme Freight");
-    expect(mail.html).toContain("border-top:4px solid #0B1F3A");
+    expect(mail.html).toMatch(/<td height="6" bgcolor="#0B1F3A"/);
     expect(mail.html).not.toContain("Praxis LS");
   });
 

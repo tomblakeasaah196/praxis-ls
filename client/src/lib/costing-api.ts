@@ -5,6 +5,7 @@
 import type { SigningProof } from "@/lib/signing-proof";
 import { tenant, tenantDownload, uploadFile } from "./api-client";
 import type { ShipmentDetails } from "./operations-api";
+import type { CompanyVat } from "./vat";
 
 /* ── Costing sheets(/costings) ── */
 /** `container_type_ref_id` (0663) records which box the charge was priced for.
@@ -69,6 +70,9 @@ export type CostingRequestSource = {
 
 export type Costing = {
   costing_id: string;
+  /** What this company charges when a charge names no VAT; null once the sheet
+   *  is no longer a draft (no line can be added then). */
+  sales_vat?: CompanyVat | null;
   ref?: string | null;
   doc_number?: string | null;
   dossier_id?: string | null;
@@ -330,6 +334,10 @@ export type SuggestedLine = {
     direction: string;
     mode: "billed" | "own" | "deposit" | "service" | null;
     is_disbursement: boolean;
+    /** The VAT this mode is sold at, or null for none. */
+    tax_code_id?: string | null;
+    tax_code?: string | null;
+    tax_rate_percent?: number | null;
   }[];
   group_label_en?: string | null;
   group_label_fr?: string | null;
@@ -369,6 +377,8 @@ export type CostingSuggestion = {
     tax_code_id: string | null;
     tax_code: string | null;
     tax_rate_percent: number | null;
+    /** False on the franchise regime, or once the VAT registration has ended. */
+    charges_vat?: boolean;
     /** Surfaced so the wizard can say WHY no VAT is offered rather than looking
      *  broken on a franchise-regime entity. */
     vat_regime: string | null;
@@ -1282,6 +1292,8 @@ export const disburseCashRequest = (
     regie_advance_id: string | null;
     entry_id?: string | null;
     outstanding?: number;
+    /** Set when the payment is dated before the books start: recorded, with no ledger entry (PAY-08). */
+    not_posted?: { books_start: string } | null;
     warning?: { code: string; message: string } | null;
   }>(`/cash-requests/${id}/disburse`, { method: "POST", body });
 

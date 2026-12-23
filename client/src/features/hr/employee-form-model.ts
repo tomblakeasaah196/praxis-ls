@@ -12,7 +12,10 @@
  * `<input>` holds a string. The number/date/null conversions happen once, in
  * `draftToPayload`, rather than at fifty call sites.
  */
-import { workSchedule, type WorkSchedule } from "@shared";
+import { employeeLeaving, workSchedule, type WorkSchedule } from "@shared";
+import { tr, tv } from "@/lib/i18n";
+import { enumLabel } from "@/lib/format";
+import { trimAmount } from "@/lib/amount";
 import { compressImage } from "@/lib/image-compress";
 import { held } from "@/lib/clear-on-edit";
 import type {
@@ -33,11 +36,11 @@ export type StepKey = (typeof STEPS)[number]["key"];
 /* ── Option lists. Mirror the CHECK constraints in 12763/12765 — a value not
  * in these lists is a 422 from the API, so they are a contract, not a taste. */
 export const CIVILITIES = [
-  { value: "MR", label: "M." },
-  { value: "MRS", label: "Mme" },
-  { value: "MS", label: "Mlle" },
+  { value: "MR", label: "Mr" },
+  { value: "MRS", label: "Mrs" },
+  { value: "MS", label: "Ms" },
   { value: "DR", label: "Dr" },
-  { value: "PROF", label: "Pr" },
+  { value: "PROF", label: "Prof" },
 ];
 export const GENDERS = [
   { value: "MALE", label: "Male" },
@@ -66,14 +69,22 @@ export const ID_DOCUMENT_TYPES = [
   { value: "RESIDENCE_PERMIT", label: "Residence permit" },
   { value: "OTHER", label: "Other" },
 ];
+/** The codes payroll and the contract read, with the words people use for them
+ *  (PEO-32): "STAGE" on an English screen told nobody it was an internship. */
 export const EMPLOYMENT_TYPES = [
-  "CDI",
-  "CDD",
-  "STAGE",
-  "INTERIM",
-  "CONSULTANT",
-  "TEMPORARY",
+  { value: "CDI", label: "Permanent (CDI)" },
+  { value: "CDD", label: "Fixed Term (CDD)" },
+  { value: "STAGE", label: "Internship" },
+  { value: "INTERIM", label: "Agency Worker" },
+  { value: "CONSULTANT", label: "Consultant" },
+  { value: "TEMPORARY", label: "Temporary" },
 ];
+/** The type in words. An older code we do not know is shown as it was typed. */
+export function employmentTypeName(value?: string | null): string {
+  if (!value) return "";
+  const known = EMPLOYMENT_TYPES.find((t) => t.value === value.toUpperCase());
+  return known ? tr(known.label) : tr(enumLabel(value));
+}
 export const ALLOWANCE_KINDS = [
   { value: "ALLOWANCE", label: "Allowance / prime" },
   { value: "INDEMNITY", label: "Indemnity" },
@@ -81,12 +92,34 @@ export const ALLOWANCE_KINDS = [
   { value: "BENEFIT_IN_KIND", label: "Benefit in kind" },
   { value: "DEDUCTION", label: "Standing deduction" },
 ];
-export const EMPLOYEE_STATUSES = [
-  { value: "PENDING", label: "Pending — not in service yet" },
-  { value: "ACTIVE", label: "Active" },
-  { value: "SUSPENDED", label: "Suspended" },
-  { value: "TERMINATED", label: "Terminated" },
-];
+
+/** The options, plus the record's own value when it is none of them: an older
+ *  record's choice is shown as it stands rather than as a blank. */
+export function withCurrent<T extends { value: string; label: string }>(options: readonly T[], value: string) {
+  if (!value || options.some((o) => o.value === value)) return options;
+  return [...options, { value, label: enumLabel(value) }];
+}
+
+/** Where somebody stands with us, in words. "Terminated" was right for a
+ *  contract and read, of a person, as a verdict. */
+export const personStatus = (status?: string | null): string =>
+  status === "TERMINATED" ? tr("Has Left") : tr(enumLabel(status || "ACTIVE"));
+
+/** A stored reason in words: ours translated, an older record's as it was typed. */
+export function leavingReason(value?: string | null): string | null {
+  const label = employeeLeaving.leavingReasonLabel(value);
+  return label && employeeLeaving.isLeavingReason(value) ? tr(label) : label;
+}
+
+/**
+ * What saving this start date makes of a new record: the server's rule
+ * (employees.lifecycle statusOnCreate), said before Save. The status is not
+ * asked: it follows the date, and Pending turns into Active on the day.
+ */
+export function startNote(hiredOn: string, today: string): "none" | "now" | "later" {
+  if (!hiredOn) return "none";
+  return hiredOn <= today ? "now" : "later";
+}
 
 /** The staff document a driver must hold — `employees.rules.DRIVER_LICENCE_CODE`
  *  on the server, and 12764's registry seed before that. */
@@ -200,9 +233,10 @@ export type EmployeeDraft = {
   cnps_number: string;
   niu: string;
   is_driver: boolean;
-  status: string;
   /* pay */
   base_salary: string;
+  /** Their own CNPS work injury rate, as a percentage. Blank: the company's. */
+  risk_class_rate: string;
   salary_currency: string;
   payment_method: string;
   bank_name: string;
@@ -265,11 +299,8 @@ export const emptyDraft = (): EmployeeDraft => ({
   cnps_number: "",
   niu: "",
   is_driver: false,
-  // A record typed before someone starts is PENDING, and the 360 offers "Mark
-  // active" on their first day. Defaulting to ACTIVE would put an unstarted
-  // hire on the payroll roster.
-  status: "PENDING",
   base_salary: "",
+  risk_class_rate: "",
   salary_currency: "",
   payment_method: "BANK_TRANSFER",
   bank_name: "",
@@ -375,7 +406,9 @@ export function draftFrom(e: Employee): EmployeeDraft {
     nationality: s(e.nationality),
     marital_status: s(e.marital_status),
     dependent_children: s(e.dependent_children),
-    id_document_type: s(e.id_document_type) || d.id_document_type,
+    // Blank stays blank (PEO-29). The wizard's defaults are for a new record;
+    // here they were saved over a gap nobody had filled in.
+    id_document_type: s(e.id_document_type),
     id_document_number: s(e.id_document_number),
     id_document_issued_on: s(e.id_document_issued_on).slice(0, 10),
     id_document_issued_at: s(e.id_document_issued_at),
@@ -392,7 +425,7 @@ export function draftFrom(e: Employee): EmployeeDraft {
     entity_id: s(e.entity_id),
     job_title: s(e.job_title),
     signatory_name: s(e.signatory_name),
-    employment_type: s(e.employment_type) || d.employment_type,
+    employment_type: s(e.employment_type),
     email: s(e.email),
     hired_on: s(e.hired_on).slice(0, 10),
     probation_months: s(e.probation_months),
@@ -405,10 +438,10 @@ export function draftFrom(e: Employee): EmployeeDraft {
     cnps_number: s(e.cnps_number),
     niu: s(e.niu),
     is_driver: e.is_driver === true,
-    status: s(e.status) || "ACTIVE",
-    base_salary: s(e.base_salary),
+    base_salary: trimAmount(e.base_salary),
     salary_currency: s(e.salary_currency),
-    payment_method: s(e.payment_method) || d.payment_method,
+    payment_method: s(e.payment_method),
+    risk_class_rate: ratePercent(e.risk_class_rate),
     bank_name: s(bank.bank_name),
     bank_branch: s(bank.branch),
     bank_account_number: s(bank.account_number),
@@ -436,6 +469,17 @@ const n = (v: string) => {
   if (s === "") return undefined;
   const num = Number(s);
   return Number.isFinite(num) ? num : undefined;
+};
+
+/* The person's own CNPS work injury rate (PAY-28). Stored as a fraction of the
+ * pay, read and typed as the percentage on the CNPS notice. */
+export function ratePercent(fraction: unknown): string {
+  const rate = Number(fraction);
+  return rate > 0 ? String(Number((rate * 100).toFixed(2))) : "";
+}
+const rateFraction = (percent: string): number | undefined => {
+  const p = n(percent.replace(",", "."));
+  return p === undefined ? undefined : Number((p / 100).toFixed(4));
 };
 
 export function draftToPayload(
@@ -467,7 +511,6 @@ export function draftToPayload(
     cnps_number: t(f.cnps_number),
     niu: t(f.niu),
     is_driver: f.is_driver,
-    status: (t(f.status) as EmployeeInput["status"]) || undefined,
 
     civility: t(f.civility),
     gender: t(f.gender),
@@ -504,12 +547,18 @@ export function draftToPayload(
     // `summarise`, because the readiness meter scores this payload before it is
     // saved and would otherwise report a working pattern as missing while the
     // grid it is derived from sits filled in on screen.
-    work_schedule: f.work_schedule,
+    //
+    // No grid is "nothing said about it", not "no working hours" (PEO-06): the
+    // import stores hours as a sentence, and an empty grid sent with a changed
+    // phone number made the API erase it. `draftToPatch` still says null when
+    // the record had a grid and HR removed it.
+    work_schedule: f.work_schedule || undefined,
     working_hours: f.work_schedule
       ? workSchedule.summarise(f.work_schedule) || undefined
       : t(f.working_hours),
     payment_method: t(f.payment_method),
     base_salary: n(f.base_salary),
+    risk_class_rate: rateFraction(f.risk_class_rate),
     salary_currency: t(f.salary_currency),
     bank_block: Object.keys(bank_block).length ? bank_block : undefined,
   };
@@ -517,13 +566,12 @@ export function draftToPayload(
 
 /**
  * Never cleared by the edit form, whatever the draft says: the entity is a
- * picker with no blank option, the status and the driver flag always carry a
- * value, and the name is required.
+ * picker with no blank option, the driver flag always carries a value, and the
+ * name is required.
  */
 const NOT_CLEARABLE = new Set([
   "full_name",
   "entity_id",
-  "status",
   "is_driver",
 ]);
 
@@ -575,7 +623,9 @@ export const MAX_DOC_BYTES = 6 * 1024 * 1024;
 /** Why this file cannot be uploaded, or null. */
 export function fileTooLarge(file: File | null): string | null {
   if (!file || file.size <= MAX_DOC_BYTES) return null;
-  return `That file is ${(file.size / (1024 * 1024)).toFixed(1)} MB — the limit is 6 MB. Photograph it at a lower resolution, or attach a PDF.`;
+  return tv("That file is {{size}} MB and the limit is 6 MB. Photograph it at a lower resolution, or attach a PDF.", {
+    size: (file.size / (1024 * 1024)).toFixed(1),
+  });
 }
 
 /** Read a picked File as the base64 data URL the API vaults. */
@@ -668,8 +718,8 @@ export const FIELD_STEP: Record<string, number> = {
   entity_id: 1, scope_id: 1, department: 1, reports_to: 1, job_title: 1,
   employment_type: 1, email: 1, hired_on: 1, probation_months: 1,
   place_of_work: 1, working_hours: 1, work_schedule: 1, cnps_number: 1,
-  niu: 1, is_driver: 1, status: 1,
-  base_salary: 1, salary_currency: 1, payment_method: 1, bank_block: 1,
+  niu: 1, is_driver: 1,
+  base_salary: 1, salary_currency: 1, payment_method: 1, bank_block: 1, risk_class_rate: 1,
   allowances: 1,
 
   documents: 2,

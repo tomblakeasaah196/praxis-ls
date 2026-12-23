@@ -6,9 +6,9 @@
  *   2. fallback "en" before login and for every account with no saved choice.
  * The user id is part of the key so a French-speaking colleague signing out on
  * a shared workstation cannot silently switch the next fresh login to French.
- * The tenant's entity default_language (EN/FR, settings §12.2) could seed this
- * on first visit; it is read server-side for documents today. `import "./i18n"`
- * happens in main.tsx BEFORE the app renders so the first paint is correct.
+ * The choice is also kept on the server (lib/language-sync.ts), because the
+ * emails Praxis writes to this person are in it too. `import "./i18n"` happens
+ * in main.tsx BEFORE the app renders so the first paint is correct.
  */
 import * as React from "react";
 import i18n from "i18next";
@@ -19,6 +19,17 @@ export const LANG_KEY = "praxis.lang";
 let languageOwner: string | null = null;
 const keyFor = (userId: string) => `${LANG_KEY}.${userId}`;
 
+/** What this account explicitly chose on this browser, or null when it never did. */
+export function chosenLang(userId: string): "en" | "fr" | null {
+  try {
+    const saved = window.localStorage.getItem(keyFor(userId));
+    return saved === "en" || saved === "fr" ? saved : null;
+  } catch {
+    /* @silent:storage unavailable — no choice to speak of */
+    return null;
+  }
+}
+
 /** Before identity is known, never inherit the previous person's language. */
 export function detectLang(): string {
   return "en";
@@ -27,16 +38,7 @@ export function detectLang(): string {
 /** Bind browser persistence to the authenticated account, not the device. */
 export function bindLanguageOwner(userId: string | null | undefined) {
   languageOwner = userId || null;
-  let lang: "en" | "fr" = "en";
-  if (languageOwner) {
-    try {
-      const saved = window.localStorage.getItem(keyFor(languageOwner));
-      if (saved === "en" || saved === "fr") lang = saved;
-    } catch {
-      /* @silent:storage unavailable — English for this session */
-    }
-  }
-  void i18n.changeLanguage(lang);
+  void i18n.changeLanguage((languageOwner && chosenLang(languageOwner)) || "en");
 }
 
 i18n.use(initReactI18next).init({
@@ -61,6 +63,17 @@ i18n.use(initReactI18next).init({
    */
   nsSeparator: false,
 });
+
+/*
+ * The page says which language it is in. index.html is written in English and
+ * nothing ever corrected it, so a French session was read out by an English
+ * screen-reader voice.
+ */
+function markPage(lang: string) {
+  if (typeof document !== "undefined") document.documentElement.lang = lang === "fr" ? "fr" : "en";
+}
+markPage(i18n.language);
+i18n.on("languageChanged", markPage);
 
 export function setLang(lang: "en" | "fr") {
   try {
@@ -102,6 +115,18 @@ export function tr(label: string): string {
  */
 export function tv(label: string, vars: Record<string, string | number>): string {
   const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars });
+  return typeof out === "string" ? out : label;
+}
+
+/**
+ * tr() and tv() in a GIVEN language, whatever the app is set to. For the rare
+ * surface whose language is the reader's, picked for them by someone else: a
+ * questionnaire Praxis asked a person in French reads in French, buttons
+ * included, on an app set to English (Feature Feedback, owner 22/12/2026).
+ * Everything else follows the app's language through tr() and tv().
+ */
+export function trIn(lang: "en" | "fr", label: string, vars: Record<string, string | number> = {}): string {
+  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars, lng: lang });
   return typeof out === "string" ? out : label;
 }
 

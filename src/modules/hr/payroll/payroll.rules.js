@@ -215,6 +215,8 @@ const floorTo = (value, step) => (step > 1 ? Math.floor(value / step) * step : v
  *                        cash=true, ref? }]. `cash: false` is a benefit in kind:
  *                        taxed per its flags, never paid.
  *   absence_deduction?, unpaid_leave_deduction?   off gross
+ *   late_time_off?     [{ period, kind, days, amount }] a paid month's late
+ *                      changes: off gross when positive, back when negative
  *   post_tax_deductions? [{ label, amount, kind?, capped=true, ref? }] in the
  *                        order they should be taken; `capped: false` for an
  *                        acompte on pay already earned
@@ -244,7 +246,20 @@ function computePayslip(employee = {}, opts = {}) {
 
   const absence = round(Math.max(0, num(opts.absence_deduction)));
   const unpaidLeave = round(Math.max(0, num(opts.unpaid_leave_deduction)));
-  const timeOff = absence + unpaidLeave;
+  // A paid month's late changes (payroll.timeoff), on their own lines. What is
+  // given back comes first, and what is taken never passes the pay there is:
+  // the line carries what was really taken, so the rest is found again next month.
+  const late = (opts.late_time_off || []).map((l) => ({ ...l, amount: round(l.amount) })).filter((l) => l.amount);
+  let room = Math.max(0, base + sum(cashLines) - absence - unpaidLeave
+    - late.filter((l) => l.amount < 0).reduce((s, l) => s + l.amount, 0));
+  const late_time_off = [];
+  for (const l of late) {
+    const amount = l.amount < 0 ? l.amount : Math.min(l.amount, room);
+    if (!amount) continue;
+    if (amount > 0) room -= amount;
+    late_time_off.push(amount === l.amount ? l : { ...l, days: Math.round(((l.days * amount) / l.amount) * 100) / 100, amount });
+  }
+  const timeOff = absence + unpaidLeave + late_time_off.reduce((s, l) => s + l.amount, 0);
 
   // ── The three bases ─────────────────────────────────────────────────────
   // Cash gross: what is actually paid before withholdings. Time not worked
@@ -287,7 +302,9 @@ function computePayslip(employee = {}, opts = {}) {
   const cfcEmployeeBase = floorTo(taxableGross, num(c.cfc_base_rounding));
   const cfc_ee = round(cfcEmployeeBase * c.cfc_employee_rate);
   const rav = ravFor(taxableGross, c);
-  const tdl = tdlFor(baseSalary, c);
+  // Nothing earned, nothing to tax: a month taken wholly as unpaid leave was
+  // still charged the full TDL and ended on a shortfall (PAY-29).
+  const tdl = taxableGross > 0 ? tdlFor(baseSalary, c) : 0;
 
   const total_employee_deductions = cnps_pension + irpp + cac + cfc_ee + rav + tdl;
   // A month of mostly benefits in kind can owe more withholding than it pays
@@ -309,8 +326,8 @@ function computePayslip(employee = {}, opts = {}) {
     const requested = round(Math.max(0, num(d.amount)));
     if (requested <= 0) continue;
     const capped = d.capped !== false;
-    const room = capped ? Math.min(capRoom, netRoom) : netRoom;
-    const amount = Math.min(requested, room);
+    const roomLeft = capped ? Math.min(capRoom, netRoom) : netRoom;
+    const amount = Math.min(requested, roomLeft);
     const limited_by = amount < requested ? (capped && capRoom <= netRoom ? "LEGAL_CAP" : "NET") : null;
     if (amount > 0) {
       post_tax_deductions.push({ label: d.label, kind: d.kind || null, ref: d.ref || null, reason: d.reason || null, amount, requested, limited_by, capped, legal_warning: d.legal_warning || null });
@@ -344,6 +361,7 @@ function computePayslip(employee = {}, opts = {}) {
     benefits_in_kind: kindLines,
     absence_deduction: absence,
     unpaid_leave_deduction: unpaidLeave,
+    late_time_off,
     taxable_gross: taxableGross,
     cnps_base: cnpsBase,
     cnps_base_capped: cnpsCapped,

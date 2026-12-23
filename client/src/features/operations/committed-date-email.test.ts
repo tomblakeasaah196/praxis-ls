@@ -42,25 +42,20 @@ describe("emailLang", () => {
 
 describe("fixedEmail", () => {
   it("is polite and names the file and both dates, in English", () => {
-    const { subject, body } = fixedEmail("en", MOVE, "Joseph Mbarga");
+    const { subject, body } = fixedEmail("en", MOVE);
     expect(subject).toBe("New delivery date for file SLAS-2026-0007");
-    expect(body).toMatch(/^Dear Joseph Mbarga,/);
+    expect(body).toMatch(/^Dear Sir or Madam,/);
     expect(body).toContain("has changed from 27/02/2026 to 13/03/2026");
     expect(body).toMatch(/apologise/i);
     expect(body).toMatch(/Kind regards,$/);
   });
 
   it("is polite and names the file and both dates, in French", () => {
-    const { subject, body } = fixedEmail("fr", MOVE, "Joseph Mbarga");
+    const { subject, body } = fixedEmail("fr", MOVE);
     expect(subject).toBe("Nouvelle date de livraison, dossier SLAS-2026-0007");
-    expect(body).toMatch(/^Bonjour Joseph Mbarga,/);
+    expect(body).toMatch(/^Madame, Monsieur,/);
     expect(body).toContain("est passée du 27/02/2026 au 13/03/2026");
     expect(body).toMatch(/Cordialement,$/);
-  });
-
-  it("greets formally when it does not know the person", () => {
-    expect(fixedEmail("en", MOVE).body).toMatch(/^Dear Sir or Madam,/);
-    expect(fixedEmail("fr", MOVE).body).toMatch(/^Madame, Monsieur,/);
   });
 
   it("states the date when there is no earlier one to compare with", () => {
@@ -71,7 +66,7 @@ describe("fixedEmail", () => {
 
   it("never prints a dash a tenant would read", () => {
     for (const lang of ["en", "fr"] as const) {
-      const { subject, body } = fixedEmail(lang, MOVE, "Joseph Mbarga");
+      const { subject, body } = fixedEmail(lang, MOVE);
       expect(`${subject}\n${body}`).not.toMatch(/[–—]|--/);
     }
   });
@@ -85,6 +80,11 @@ describe("assistBrief: what the assistant is allowed to see", () => {
     expect(brief).toContain("13/03/2026");
     expect(brief).toMatch(/in French/);
     expect(assistBrief("en", MOVE)).toMatch(/in English/);
+  });
+
+  it("asks for the formal greeting, and for a company that says we", () => {
+    expect(assistBrief("en", MOVE)).toMatch(/Open with “Dear Sir or Madam,”.*never address the client by name.*“we”/);
+    expect(assistBrief("fr", MOVE)).toMatch(/Open with “Madame, Monsieur,”.*“nous”/);
   });
 
   it("carries the sender's one line, trimmed and capped", () => {

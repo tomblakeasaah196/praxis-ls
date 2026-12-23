@@ -1,15 +1,15 @@
 /**
- * HR — the talent pool (a view of Recruitment) and succession plans (a
- * section of Appraisals). One page until 4 Dec 2026.
+ * HR: the talent pool, a view of Recruitment. Succession plans, which shared
+ * the page until 4 Dec 2026, are in succession.tsx.
  *
  * Split out of `features/hr/pages.tsx` in Phase 4 (audit F7).
  */
 
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { DataList, type Column } from "@/components/data-list";
@@ -19,16 +19,18 @@ import { Pagination } from "@/components/ui/pagination";
 import { tenant } from "@/lib/api-client";
 import { dateFmt } from "@/lib/format";
 import * as api from "@/lib/hr-api";
-import { READINESS, readinessMeta } from "./sops";
-import { EmployeePicker } from "@/components/employee-picker";
 import { ConsiderDialog, type ConsiderSource } from "./consider-dialog";
-import { useCan, useCanUseModule } from "@/lib/route-access";
-import { PagedView } from "./my-hr-paged";
-import { PAGE_SIZE, useRefreshPaths } from "./my-hr-paged-state";
+import { useCan } from "@/lib/route-access";
+import { useConfirm } from "@/components/ui/use-confirm";
+import { useToast } from "@/components/ui/toast";
+import { PAGE_SIZE } from "./my-hr-paged-state";
 
 type Talent = {
   talent_pool_id: string;
   full_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  job_title?: string | null;
   skills?: string | null;
   notes?: string | null;
   created_at?: string | null;
@@ -37,13 +39,23 @@ type Talent = {
 };
 
 function TalentForm({
+  entry,
   onClose,
   onSaved,
 }: {
+  /** The person being corrected; absent when one is added. */
+  entry?: Talent;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [f, setF] = React.useState({ full_name: "", skills: "", notes: "" });
+  const [f, setF] = React.useState({
+    full_name: entry?.full_name || "",
+    email: entry?.email || "",
+    phone: entry?.phone || "",
+    job_title: entry?.job_title || "",
+    skills: entry?.skills || "",
+    notes: entry?.notes || "",
+  });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -52,12 +64,15 @@ function TalentForm({
     setBusy(true);
     setError(null);
     try {
-      await tenant("/talent-pool", {
-        method: "POST",
+      await tenant(entry ? `/talent-pool/${encodeURIComponent(entry.talent_pool_id)}` : "/talent-pool", {
+        method: entry ? "PATCH" : "POST",
         body: {
-          full_name: f.full_name,
-          skills: f.skills || undefined,
-          notes: f.notes || undefined,
+          full_name: f.full_name.trim(),
+          email: f.email.trim() || null,
+          phone: f.phone.trim() || null,
+          job_title: f.job_title.trim() || null,
+          skills: f.skills.trim() || null,
+          notes: f.notes.trim() || null,
         },
       });
       onSaved();
@@ -72,8 +87,8 @@ function TalentForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("Add to Talent Pool")}
-      description={tr("Keep a candidate on file for future roles.")}
+      title={entry ? tr("Edit Entry") : tr("Add to Talent Pool")}
+      description={entry ? undefined : tr("Keep a candidate on file for future roles.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Full Name")} required>
@@ -81,6 +96,17 @@ function TalentForm({
             value={f.full_name}
             onChange={(e) => set("full_name", e.target.value)}
           />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={tr("Email")} htmlFor="tp-email" about={tr("It goes with them when you put them forward for a role, so you can write to them from their page.")}>
+            <Input id="tp-email" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} />
+          </Field>
+          <Field label={tr("Phone")} htmlFor="tp-phone">
+            <Input id="tp-phone" type="tel" value={f.phone} maxLength={40} onChange={(e) => set("phone", e.target.value)} />
+          </Field>
+        </div>
+        <Field label={tr("Current Job Title")} htmlFor="tp-title">
+          <Input id="tp-title" value={f.job_title} maxLength={200} onChange={(e) => set("job_title", e.target.value)} />
         </Field>
         <Field label={tr("Skills")}>
           <Input
@@ -105,144 +131,8 @@ function TalentForm({
           >
             {tr("Cancel")}
           </Button>
-          <Button type="submit" loading={busy} disabled={!f.full_name || busy}>
-            {tr("Add")}
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/* ── Succession plans — role → incumbent/successor with a readiness horizon ── */
-type Succession = {
-  succession_plan_id: string;
-  role_title?: string | null;
-  incumbent_id?: string | null;
-  successor_id?: string | null;
-  incumbent_name?: string | null;
-  successor_name?: string | null;
-  readiness?: string | null;
-  notes?: string | null;
-};
-
-function SuccessionForm({
-  onClose,
-  onSaved,
-}: {
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [f, setF] = React.useState({
-    role_title: "",
-    incumbent_id: "",
-    successor_id: "",
-    readiness: "1_2_years",
-    notes: "",
-  });
-  // The names behind the two ids, so the form can show who is chosen without
-  // holding a roster of the whole company to look them up.
-  const [names, setNames] = React.useState({ incumbent: "", successor: "" });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await tenant("/succession", {
-        method: "POST",
-        body: {
-          role_title: f.role_title,
-          incumbent_id: f.incumbent_id || undefined,
-          successor_id: f.successor_id || undefined,
-          readiness: f.readiness || undefined,
-          notes: f.notes || undefined,
-        },
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tr("New Succession Plan")}
-      description={tr("Name a role's successor and how ready they are.")}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label={tr("Role")} required>
-          <Input
-            value={f.role_title}
-            onChange={(e) => set("role_title", e.target.value)}
-            placeholder={tr("Head of Operations")}
-          />
-        </Field>
-        {/* Was a pair of <Select>s built from an unpaginated `/employees` call,
-            which the API caps at 50 rows: on any tenant with more than fifty
-            staff the fifty-first person onwards could not be named as a
-            successor AT ALL, and nothing on screen said so. Same defect, same
-            fix as the training roster. */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <EmployeePicker
-              id="succession-incumbent"
-              label={names.incumbent ? `Incumbent: ${names.incumbent}` : tr("Incumbent")}
-              placeholder={tr("Search for the current holder…")}
-              onPick={(e) => {
-                set("incumbent_id", e.employee_id);
-                setNames((n) => ({ ...n, incumbent: e.full_name || e.employee_id }));
-              }}
-            />
-          </div>
-          <div>
-            <EmployeePicker
-              id="succession-successor"
-              label={names.successor ? `Successor: ${names.successor}` : tr("Successor")}
-              placeholder={tr("Search for the successor…")}
-              onPick={(e) => {
-                set("successor_id", e.employee_id);
-                setNames((n) => ({ ...n, successor: e.full_name || e.employee_id }));
-              }}
-            />
-          </div>
-        </div>
-        <Field label={tr("Readiness")}>
-          <Select
-            value={f.readiness}
-            onChange={(e) => set("readiness", e.target.value)}
-          >
-            {READINESS.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={tr("Notes")}>
-          <Input
-            value={f.notes}
-            onChange={(e) => set("notes", e.target.value)}
-          />
-        </Field>
-        {error && <ErrorState message={error} />}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onClose}
-            disabled={busy}
-          >
-            {tr("Cancel")}
-          </Button>
-          <Button type="submit" loading={busy} disabled={!f.role_title || busy}>
-            {tr("Add Plan")}
+          <Button type="submit" loading={busy} disabled={!f.full_name.trim() || busy}>
+            {entry ? tr("Save") : tr("Add")}
           </Button>
         </div>
       </form>
@@ -264,6 +154,9 @@ function SuccessionForm({
  * the information that makes going back to somebody worthwhile.
  */
 function PastApplicants() {
+  // Putting somebody forward adds a candidate to a role: `edit` on Recruitment,
+  // not on the pool (HIR-21).
+  const canConsider = useCan("MOD-11")("edit");
   const [term, setTerm] = React.useState("");
   const [page, setPage] = React.useState(0);
   const [considering, setConsidering] = React.useState<ConsiderSource | null>(null);
@@ -349,7 +242,7 @@ function PastApplicants() {
       // never the hard part; going back to them was.
       key: "_a",
       label: "",
-      render: (r) => (
+      render: (r) => canConsider && (
         <div className="flex justify-end">
           <Button
             size="sm"
@@ -364,7 +257,7 @@ function PastApplicants() {
                 // from a vacancy nobody can name any more".
                 from:
                   r.source === "careers_open"
-                    ? "Open application"
+                    ? tr("Open application")
                     : r.vacancy_title,
               })
             }
@@ -397,8 +290,8 @@ function PastApplicants() {
         loading={pool.loading}
         rowKey={(r) => r.applicant_id}
         empty={{
-          title: q ? "Nobody matched" : "No past applicants yet",
-          hint: q ? "Try a different skill or spelling." : undefined,
+          title: q ? tr("Nobody matched") : tr("No past applicants yet"),
+          hint: q ? tr("Try a different skill or spelling.") : undefined,
         }}
       />
       <Pagination page={pool.page} pageSize={pool.pageSize} total={pool.total} onPageChange={setPage} />
@@ -425,6 +318,10 @@ function PastApplicants() {
  */
 export function TalentPoolView() {
   const can = useCan("MOD-19");
+  const canConsider = useCan("MOD-11")("edit");
+  const toast = useToast();
+  const [confirm, confirmDialog] = useConfirm();
+  const [editing, setEditing] = React.useState<Talent | null>(null);
   const [term, setTerm] = React.useState("");
   const [page, setPage] = React.useState(0);
   const q = useDebounced(term.trim(), 400);
@@ -443,6 +340,16 @@ export function TalentPoolView() {
       render: (r) => (
         <span className="font-medium text-foreground">
           {r.full_name || ""}
+        </span>
+      ),
+    },
+    {
+      key: "contact",
+      label: tr("Contact"),
+      render: (r) => (
+        <span className="block min-w-0 text-muted-foreground">
+          {r.job_title && <span className="block truncate text-foreground">{r.job_title}</span>}
+          {[r.email, r.phone].filter(Boolean).join(" · ")}
         </span>
       ),
     },
@@ -493,26 +400,57 @@ export function TalentPoolView() {
       key: "_a",
       label: "",
       render: (r) => (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setConsidering({
-                kind: "bench",
-                id: r.talent_pool_id,
-                name: r.full_name || "this candidate",
-              })
-            }
-          >
-            {tr("Consider")}
-          </Button>
+        <div className="flex justify-end gap-1">
+          {canConsider && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setConsidering({
+                  kind: "bench",
+                  id: r.talent_pool_id,
+                  name: r.full_name || tr("this candidate"),
+                })
+              }
+            >
+              {tr("Consider")}
+            </Button>
+          )}
+          {can("edit") && (
+            <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>
+              {tr("Edit")}
+            </Button>
+          )}
+          {can("delete") && (
+            <Button size="sm" variant="ghost" onClick={() => void remove(r)}>
+              {tr("Remove")}
+            </Button>
+          )}
         </div>
       ),
     },
   ];
+  async function remove(r: Talent) {
+    const ok = await confirm({
+      title: tv("Remove {{name}} from the talent pool?", { name: r.full_name || tr("this candidate") }),
+      body: tr("They leave this list. Any role they were already put forward for keeps them."),
+      confirmLabel: tr("Remove from Pool"),
+      cancelLabel: tr("Keep on File"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await tenant(`/talent-pool/${encodeURIComponent(r.talent_pool_id)}`, { method: "DELETE" });
+      toast.success(tr("Removed from the talent pool."));
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  }
   return (
     <>
+      {confirmDialog}
+      {editing && <TalentForm entry={editing} onClose={() => setEditing(null)} onSaved={reload} />}
       <PastApplicants />
       <div className="sec">
         <h2>{tr("Added by Hand")}</h2>
@@ -538,8 +476,8 @@ export function TalentPoolView() {
         loading={loading}
         rowKey={(r) => r.talent_pool_id}
         empty={{
-          title: q ? "Nobody matched" : "Nobody added by hand",
-          hint: q ? "Try a different skill or spelling." : undefined,
+          title: q ? tr("Nobody matched") : tr("Nobody added by hand"),
+          hint: q ? tr("Try a different skill or spelling.") : undefined,
         }}
       />
       <Pagination page={paging.page} pageSize={paging.pageSize} total={paging.total} onPageChange={setPage} />
@@ -551,83 +489,6 @@ export function TalentPoolView() {
           source={considering}
           onClose={() => setConsidering(null)}
           onDone={reload}
-        />
-      )}
-    </>
-  );
-}
-
-/**
- * Appraisals › Succession Plans: who replaces whom, and how ready they are.
- * Moved here from the talent pool page on 4 Dec 2026, because a successor is a
- * member of staff, not an applicant. MOD-19 grants it, so a reader without it
- * sees nothing rather than a refusal.
- */
-export function SuccessionPanel() {
-  const open = useCanUseModule("MOD-19");
-  const can = useCan("MOD-19");
-  const refresh = useRefreshPaths();
-  const [planning, setPlanning] = React.useState(false);
-  const [readiness, setReadiness] = React.useState("");
-  if (!open) return null;
-  return (
-    <>
-      <PagedView<Succession>
-        path="/succession"
-        searchLabel={tr("Search succession plans")}
-        extra={{ readiness: readiness || undefined }}
-        empty={tr("No succession plans yet")}
-        emptyFiltered={tr("No plan matches that.")}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              aria-label={tr("Readiness")}
-              value={readiness}
-              onChange={(e) => setReadiness(e.target.value)}
-              className="w-auto"
-            >
-              <option value="">{tr("All Readiness")}</option>
-              {READINESS.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </Select>
-            {can("create") && <Button onClick={() => setPlanning(true)}>{tr("New Plan")}</Button>}
-          </div>
-        }
-      >
-        {(planList) => (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {planList.map((p) => {
-              const rm = readinessMeta(p.readiness);
-              return (
-                <div key={p.succession_plan_id} className="lux-card p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-medium text-foreground">{p.role_title || ""}</div>
-                    {rm && <Pill tone={rm.tone}>{rm.label}</Pill>}
-                  </div>
-                  <div className="mt-3 space-y-1 text-sm">
-                    <div className="flex justify-between gap-2">
-                      <span className="micro">{tr("Incumbent")}</span>
-                      <span className="text-muted-foreground">{p.incumbent_name || ""}</span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="micro">{tr("Successor")}</span>
-                      <span className="font-medium text-foreground">{p.successor_name || ""}</span>
-                    </div>
-                  </div>
-                  {p.notes && <p className="mt-2 text-xs text-muted-foreground">{p.notes}</p>}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </PagedView>
-      {planning && (
-        <SuccessionForm
-          onClose={() => setPlanning(false)}
-          onSaved={() => refresh("/succession")}
         />
       )}
     </>

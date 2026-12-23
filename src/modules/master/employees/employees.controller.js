@@ -4,6 +4,7 @@
  *  HTTP-only — internal callers (payroll roster) use the service and see real pay. */
 "use strict";
 const service = require("./employees.service");
+const lifecycle = require("./employees.lifecycle");
 const importer = require("./employees.import.service");
 const { COLUMN } = require("./employees.import.rules");
 const { exportFilename } = require("../../../services/spreadsheet");
@@ -24,6 +25,32 @@ const { withDepartment } = require("../../../shared/rbac/department-scope");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const actor = (req) => req.user || { user_id: null };
 
+/* ── What a write answers (PEO-18, PEO-30) ─────────────────────────────────
+ *
+ * Every answer that carries the record is hidden exactly like the read. The
+ * page draws what a save answers, so a salary this person cannot see used to
+ * appear on their screen the moment they saved a phone number. */
+const hidden = async (req, row) => {
+  const out = await maskForUserVia(req.identityDb, req.user, row);
+  // Said, not left to be guessed from an empty salary: the edit form leaves the
+  // whole Remuneration section out rather than offer blanks to fill (PEO-29).
+  const noPay = row && (await maskedKeysFor(req.identityDb, req.user)).includes("employee.salary");
+  if (!noPay) return out;
+  return Array.isArray(out) ? out.map((r) => ({ ...r, pay_hidden: true })) : { ...out, pay_hidden: true };
+};
+
+/** A pay line's `amount` is hidden here and not by name: see maskedKeysFor. */
+async function hiddenAmount(req, row) {
+  const masked = (await maskedKeysFor(req.identityDb, req.user)).includes("employee.salary");
+  return masked && row && typeof row === "object" ? { ...row, amount: null } : row;
+}
+
+/** Papers whose number identifies the person, as the record's ID number does. */
+const IDENTITY_PAPERS = new Set(["EMP_ID_CARD", "EMP_WORK_PERMIT", "EMP_BIRTH_CERT"]);
+const hidesIdentity = async (req) => (await maskedKeysFor(req.identityDb, req.user)).includes("employee.personal");
+/** A row that does not say what paper it is (a write's answer) is hidden too. */
+const withoutNumber = (d) => (!d.document_type_code || IDENTITY_PAPERS.has(d.document_type_code) ? { ...d, document_number: null } : d);
+
 /** The chart: departments and people, both in the mode's own schema since
  *  15460 (ORG-01), so a department added in TEST is drawn in TEST only. */
 async function readOrgChart(req) {
@@ -41,7 +68,7 @@ module.exports = {
   // `limit` asks for a page and its total (X-Total-Count); without it the answer
   // is the whole list, as the pickers and reports have always read it.
   list: asyncHandler(async (req, res) => {
-    const mask = (rows) => maskForUserVia(req.identityDb, req.user, rows);
+    const mask = (rows) => hidden(req, rows);
     return sendListOrPage(req, res, {
       whole: async () => mask(await req.tenantDb((c) => service.list(c, req.query))),
       page: async () => {
@@ -56,7 +83,7 @@ module.exports = {
   get: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!row) throw new AppError("NOT_FOUND", "Employee not found", 404);
-    res.json({ data: await maskForUserVia(req.identityDb, req.user, row) });
+    res.json({ data: await hidden(req, row) });
   }),
   // Self-service. No MOD-02 grant, no id parameter — see employees.self.js.
   // NOT field-masked: the projection is the mask, and it is a fixed list rather
@@ -107,15 +134,16 @@ module.exports = {
     });
     res.json({ data: { online } });
   }),
-  // One person's card. Read on the LIVE connection whichever chip is on, like
-  // Smart Comms: people are real in both modes (see smartcomm.people.js).
+  // One person's card: their record from the mode on screen, like the chart it
+  // opens from, then what the two share in chat, which is LIVE in both modes
+  // (see smartcomm.people.js). One read after the other, never nested.
   orgChartPerson: asyncHandler(async (req, res) => {
     const { commsDb } = require("../../smartcomm/smartcomm.env");
     const people = require("../../smartcomm/smartcomm.people");
-    const data = await commsDb(req, (c) =>
-      people.personCard(c, { employeeId: req.params.employeeId, viewerId: (req.user && req.user.user_id) || null }),
-    );
-    res.json({ data });
+    const card = await req.tenantDb((c) => people.personCard(c, { employeeId: req.params.employeeId }));
+    const viewerId = (req.user && req.user.user_id) || null;
+    const shared = await commsDb(req, (c) => people.sharedPart(c, { viewerId, userId: card.user_id }));
+    res.json({ data: { ...card, shared } });
   }),
   orgChartPdf: asyncHandler(async (req, res) => {
     const chart = await readOrgChart(req);
@@ -132,35 +160,77 @@ module.exports = {
     // resolved out here with the rest of the request context — the service takes
     // a bare client and must not reach for the request.
     const slug = req.tenant && req.tenant.slug;
-    res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data, slug, actor: actor(req) })) });
+    const row = await req.tenantDb((c) => service.create(c, { data, slug, actor: actor(req) }));
+    res.status(201).json({ data: await hidden(req, row) });
   }),
+  // Is this person already on file? The numbers travel in the body, never in
+  // an address a log keeps. Answers with names, never with the numbers.
+  samePerson: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => service.samePerson(c, req.body)),
+  })),
   update: asyncHandler(async (req, res) => {
     const patch = await withDepartment(req, req.body);
-    res.json({ data: await req.tenantDb((c) => service.update(c, { id: req.params.id, patch, actor: actor(req) })) });
+    // Somebody who cannot see the bank details adds to them, never replaces
+    // the ones they were not shown (PEO-29).
+    const mergeBank = !!patch.bank_block && (await maskedKeysFor(req.identityDb, req.user)).includes("employee.salary");
+    const row = await req.tenantDb((c) => service.update(c, { id: req.params.id, patch, mergeBank, actor: actor(req) }));
+    res.json({ data: await hidden(req, row) });
   }),
-  setActive: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.setActive(c, { id: req.params.id, is_active: req.body.is_active, actor: actor(req) })) })),
-  setStatus: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, ...req.body, actor: actor(req) })),
+  setActive: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.setActive(c, { id: req.params.id, is_active: req.body.is_active, actor: actor(req) }));
+    res.json({ data: await hidden(req, row) });
+  }),
+  setStatus: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.setStatus(c, { id: req.params.id, ...req.body, actor: actor(req) }));
+    res.json({ data: await hidden(req, row) });
+  }),
+  /* ── End Employment (15640) ────────────────────────────────────────────── */
+  leavingPreview: asyncHandler(async (req, res) => res.json({
+    data: await req.tenantDb((c) => lifecycle.preview(c, { id: req.params.id, actor: actor(req) })),
   })),
-  remove: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.remove(c, { id: req.params.id, actor: actor(req) })) })),
+  endEmployment: asyncHandler(async (req, res) => {
+    const out = await req.tenantDb((c) => lifecycle.endEmployment(c, { id: req.params.id, data: req.body, actor: actor(req) }));
+    res.json({ data: { ...out, employee: await hidden(req, out.employee) } });
+  }),
+  cancelDeparture: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => lifecycle.cancelDeparture(c, { id: req.params.id, actor: actor(req) }));
+    res.json({ data: await hidden(req, row) });
+  }),
+  remove: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.remove(c, { id: req.params.id, actor: actor(req) }));
+    res.json({ data: await hidden(req, row) });
+  }),
 
   /* ── Staff file (12764) ────────────────────────────────────────────────── */
   // The registry, not a document: no employee id, and it is the same list for
   // everybody, which is why it hangs off /employees/document-types rather than
   // being fetched once per employee.
   documentTypes: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.documentTypes(c)) })),
-  documents: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listDocuments(c, req.params.id)) })),
-  addDocument: asyncHandler(async (req, res) => res.status(201).json({
-    data: await req.tenantDb((c) => service.addDocument(c, {
+  documents: asyncHandler(async (req, res) => {
+    const rows = await req.tenantDb((c) => service.listDocuments(c, req.params.id));
+    res.json({ data: (await hidesIdentity(req)) ? rows.map(withoutNumber) : rows });
+  }),
+  addDocument: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.addDocument(c, {
       id: req.params.id, body: req.body, slug: req.tenant && req.tenant.slug, actor: actor(req),
-    })),
-  })),
-  updateDocument: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => service.updateDocument(c, { id: req.params.id, documentId: req.params.documentId, patch: req.body, actor: actor(req) })),
-  })),
-  removeDocument: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => service.removeDocument(c, { id: req.params.id, documentId: req.params.documentId, actor: actor(req) })),
-  })),
+    }));
+    res.status(201).json({ data: (await hidesIdentity(req)) ? withoutNumber(row) : row });
+  }),
+  updateDocument: asyncHandler(async (req, res) => {
+    const hides = await hidesIdentity(req);
+    // A blank from somebody who was not shown the number is not a request to
+    // erase it. A number they typed is saved.
+    const { document_number: number, ...rest } = req.body;
+    const patch = hides && !number ? rest : req.body;
+    const row = await req.tenantDb((c) => service.updateDocument(c, {
+      id: req.params.id, documentId: req.params.documentId, patch, slug: req.tenant && req.tenant.slug, actor: actor(req),
+    }));
+    res.json({ data: hides ? withoutNumber(row) : row });
+  }),
+  removeDocument: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.removeDocument(c, { id: req.params.id, documentId: req.params.documentId, actor: actor(req) }));
+    res.json({ data: (await hidesIdentity(req)) ? withoutNumber(row) : row });
+  }),
   // Use as Avatar (17/12/2026): the Passport photograph becomes the HR photo.
   useDocumentAsAvatar: asyncHandler(async (req, res) => res.json({
     data: await req.tenantDb((c) => avatar.useAsAvatar(c, {
@@ -180,15 +250,18 @@ module.exports = {
     const masked = (await maskedKeysFor(req.identityDb, req.user)).includes("employee.salary");
     res.json({ data: masked ? rows.map((r) => ({ ...r, amount: null })) : rows });
   }),
-  addAllowance: asyncHandler(async (req, res) => res.status(201).json({
-    data: await req.tenantDb((c) => service.addAllowance(c, { id: req.params.id, body: req.body, actor: actor(req) })),
-  })),
-  updateAllowance: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => service.updateAllowance(c, { id: req.params.id, allowanceId: req.params.allowanceId, patch: req.body, actor: actor(req) })),
-  })),
-  removeAllowance: asyncHandler(async (req, res) => res.json({
-    data: await req.tenantDb((c) => service.removeAllowance(c, { id: req.params.id, allowanceId: req.params.allowanceId, actor: actor(req) })),
-  })),
+  addAllowance: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.addAllowance(c, { id: req.params.id, body: req.body, actor: actor(req) }));
+    res.status(201).json({ data: await hiddenAmount(req, row) });
+  }),
+  updateAllowance: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.updateAllowance(c, { id: req.params.id, allowanceId: req.params.allowanceId, patch: req.body, actor: actor(req) }));
+    res.json({ data: await hiddenAmount(req, row) });
+  }),
+  removeAllowance: asyncHandler(async (req, res) => {
+    const row = await req.tenantDb((c) => service.removeAllowance(c, { id: req.params.id, allowanceId: req.params.allowanceId, actor: actor(req) }));
+    res.json({ data: await hiddenAmount(req, row) });
+  }),
   pay: asyncHandler(async (req, res) => {
     const data = await req.tenantDb((c) => service.pay(c, req.params.id, { on: req.query.on || null }));
     const masked = (await maskedKeysFor(req.identityDb, req.user)).includes("employee.salary");
@@ -320,10 +393,10 @@ module.exports = {
  * Tell one person about a paper (received, sent back). Best effort: a notice
  * that fails never fails the paper it is about.
  */
-async function papersNotify(client, { userId, title, body, url, dedupeKey }) {
+async function papersNotify(client, { userId, title, body, url, dedupeKey, about = null }) {
   try {
     await notifications.notify(client, {
-      userId, title, body, url, dedupeKey, entityRef: null,
+      userId, title, body, url, dedupeKey, about, entityRef: null,
       eventTypeKey: "employee.document_received", category: categoryFor("employee.document_received"),
     });
   } catch (err) {
@@ -332,11 +405,11 @@ async function papersNotify(client, { userId, title, body, url, dedupeKey }) {
 }
 
 /** A paper nobody asked for: everyone who can check papers (MOD-02 edit) is told. */
-async function papersNotifyCheckers(client, { title, body, url, dedupeKey, exceptUserId = null }) {
+async function papersNotifyCheckers(client, { title, body, url, dedupeKey, about = null, exceptUserId = null }) {
   try {
     const notifRepo = require("../../notification/notification.repo");
     const everyone = (await notifRepo.recipientsWithPermission(client, "MOD-02", "edit")).filter((u) => u !== exceptUserId);
-    for (const userId of everyone) await papersNotify(client, { userId, title, body, url, dedupeKey: `${dedupeKey}:${userId}` });
+    for (const userId of everyone) await papersNotify(client, { userId, title, body, url, about, dedupeKey: `${dedupeKey}:${userId}` });
   } catch (err) {
     logger.warn({ err }, "[employees] papers checkers not told");
   }
@@ -375,9 +448,9 @@ function decodeUpload(file) {
 function maskImportRows(rows, maskedKeys) {
   const props = maskedPropsFor(maskedKeys);
   if (!props.size) return rows;
-  const hidden = (key) => props.has(key) || (props.has("bank_block") && COLUMN.get(key) && COLUMN.get(key).target === "bank");
+  const isHidden = (key) => props.has(key) || (props.has("bank_block") && COLUMN.get(key) && COLUMN.get(key).target === "bank");
   return rows.map((r) => ({
     ...r,
-    changes: r.changes.map((c) => (hidden(c.key) ? { ...c, before: null, after: null, masked: true } : c)),
+    changes: r.changes.map((c) => (isHidden(c.key) ? { ...c, before: null, after: null, masked: true } : c)),
   }));
 }

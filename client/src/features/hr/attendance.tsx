@@ -5,7 +5,7 @@
  * worksite geofences. Uses the locked kit.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -19,14 +19,16 @@ import { AttendanceHistory, PeriodChips } from "./attendance-history";
 import { AttendanceMapTab } from "./attendance-map";
 import { periodRange, type Period } from "./attendance-period";
 import { SitePill } from "./attendance-site-pill";
-import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg, useRefresh } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
-import { dateFmt, dateTimeFmt, distanceFmt, timeFmt, todayISO } from "@/lib/format";
+import { dateFmt, dateTimeFmt, distanceFmt, num, timeFmt, todayISO } from "@/lib/format";
 import { ZoneNote } from "./attendance-zone-note";
 import { InfoHint } from "@/components/ui/info-hint";
 import { AttendanceCharges } from "./attendance-charges";
+import { AttendanceClockRules } from "./attendance-clock-rules";
+import { ReopenShiftModal } from "./attendance-day-dialogs";
 import * as api from "@/lib/hr-api";
 import { reportActionError } from "@/lib/action-error";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -95,16 +97,19 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
   const can = useLiveOnly(useCan("MOD-14"));
   const [busy, setBusy] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
+  // The same clock-in is in the day's list below, which read "Held" until its
+  // next timed read if only this queue was asked again (23/12/2026).
+  const refresh = useRefresh();
 
   async function decide(r: api.AttendanceRow, decision: "APPROVED" | "REJECTED") {
     let note: string | undefined;
     if (decision === "REJECTED") {
       const why = await prompt({
-        title: r.employee_name ? `Reject the punch from ${r.employee_name}?` : "Reject this punch?",
+        title: r.employee_name ? tv("Reject the clock-in from {{name}}?", { name: r.employee_name }) : tr("Reject this clock-in?"),
         label: tr("Reason Shown to the Employee"),
         multiline: true,
-        confirmLabel: tr("Reject Punch"),
-        validate: (v) => (v.trim() ? null : "Say why."),
+        confirmLabel: tr("Reject Clock-In"),
+        validate: (v) => (v.trim() ? null : tr("Say why, in a few words.")),
       });
       if (why === null) return;
       note = why;
@@ -112,7 +117,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     setBusy(r.attendance_id);
     try {
       await api.reviewPunch(r.attendance_id, { decision, ...(note ? { note } : {}) });
-      queue.reload();
+      refresh();
     } catch (e) {
       reportActionError(e);
     } finally {
@@ -131,7 +136,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     },
     {
       key: "in",
-      label: tr("Clock In"),
+      label: trc("Clock In", "column"),
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num">{dateTimeFmt(r.clock_in_at, r.timezone)}</span>
@@ -145,7 +150,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
       render: (r) => (
         <span className="flex flex-wrap gap-1">
           {(r.review_reasons || []).map((k) => (
-            <Pill key={k} tone="warn">{REVIEW_REASON_LABEL[k] || k}</Pill>
+            <Pill key={k} tone="warn">{tr(REVIEW_REASON_LABEL[k] || k)}</Pill>
           ))}
         </span>
       ),
@@ -188,7 +193,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     <div className="mb-6">
       {promptDialog}
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-        Held for Approval <Pill tone="warn">{rows.length}</Pill>
+        {tr("Held for Approval")} <Pill tone="warn">{rows.length}</Pill>
         <ZoneNote timeZone={rows[0]?.timezone} />
       </h2>
       <DataList
@@ -215,34 +220,14 @@ function AttendanceLog({ date }: { date: string }) {
   const q = useDebounced(term.trim(), 300);
   React.useEffect(() => setPage(0), [date, q]);
   const log = useListPaged<api.AttendanceRow>("/attendance", { page, pageSize: PAGE_SIZE, date, q }, { poll: pollFor(date) });
-  const [confirm, confirmDialog] = useConfirm();
-  // Reopening a closed shift is `edit` on attendance (MOD-14).
-  const can = useLiveOnly(useCan("MOD-14"));
-  const [reopening, setReopening] = React.useState<string | null>(null);
-
   /*
-   * Reopen a closed shift. The employee's own Undo lasts two minutes after a
-   * clock-out; past that a mistaken clock-out locks their clock for the day,
-   * and this is the way back.
+   * Reopening a closed shift, or saying when it ended, is `edit` on attendance
+   * (MOD-14). The employee's own Undo lasts two minutes after a clock-out; past
+   * that a mistaken clock-out locks their clock for the day, and this is the
+   * way back.
    */
-  async function reopen(r: api.AttendanceRow) {
-    const ok = await confirm({
-      title: r.employee_name ? `Reopen the shift for ${r.employee_name}?` : "Reopen this shift?",
-      body: tr("The clock-out is removed and the shift runs again until they clock out."),
-      confirmLabel: tr("Reopen Shift"),
-      cancelLabel: "Keep It Closed",
-    });
-    if (!ok) return;
-    setReopening(r.attendance_id);
-    try {
-      await api.reopenPunch(r.attendance_id);
-      log.reload();
-    } catch (e) {
-      reportActionError(e);
-    } finally {
-      setReopening(null);
-    }
-  }
+  const can = useLiveOnly(useCan("MOD-14"));
+  const [reopening, setReopening] = React.useState<api.AttendanceRow | null>(null);
 
   const cols: Column<api.AttendanceRow>[] = [
     {
@@ -256,7 +241,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "in",
-      label: tr("Clock In"),
+      label: trc("Clock In", "column"),
       render: (r) => (
         <span className="flex items-center gap-2">
           <span className="num" title={r.expected_start ? `${tr("Expected at")} ${r.expected_start}` : undefined}>
@@ -264,7 +249,7 @@ function AttendanceLog({ date }: { date: string }) {
           </span>
           {r.is_late && (
             <Pill tone="bad">
-              Late{r.minutes_late ? ` ${r.minutes_late}m` : ""}
+              {r.minutes_late ? tv("Late {{n}} min", { n: num(r.minutes_late) }) : tr("Late")}
             </Pill>
           )}
           {r.review_status === "PENDING" && <Pill tone="warn">{tr("Held")}</Pill>}
@@ -275,7 +260,7 @@ function AttendanceLog({ date }: { date: string }) {
     },
     {
       key: "out",
-      label: tr("Clock Out"),
+      label: trc("Clock Out", "column"),
       render: (r) =>
         r.clock_out_at ? (
           <span className="flex flex-wrap items-center gap-1">
@@ -294,7 +279,7 @@ function AttendanceLog({ date }: { date: string }) {
           <SitePill within={r.within_geofence} status={r.location_status} />
           {(r.location_status === "no_gps" || r.location_status === "delayed_gps") &&
             r.location_error && (
-              <span className="micro normal-case">{LOCATION_ERROR_LABEL[r.location_error]}</span>
+              <span className="micro normal-case">{tr(LOCATION_ERROR_LABEL[r.location_error])}</span>
             )}
         </span>
       ),
@@ -338,12 +323,7 @@ function AttendanceLog({ date }: { date: string }) {
             render: (r: api.AttendanceRow) =>
               r.clock_out_at ? (
                 <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    loading={reopening === r.attendance_id}
-                    onClick={() => reopen(r)}
-                  >
+                  <Button size="sm" variant="outline" onClick={() => setReopening(r)}>
                     {tr("Reopen")}
                   </Button>
                 </div>
@@ -354,9 +334,11 @@ function AttendanceLog({ date }: { date: string }) {
   ];
   return (
     <div>
-      {confirmDialog}
+      {reopening && (
+        <ReopenShiftModal punch={reopening} onClose={() => setReopening(null)} onSaved={log.reload} />
+      )}
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-        Clock-ins <ZoneNote timeZone={log.rows?.[0]?.timezone} />
+        {tr("Clock-ins")} <ZoneNote timeZone={log.rows?.[0]?.timezone} />
       </h2>
       {(q || log.loading || log.total > 0) && (
         <div className="mb-3">
@@ -405,7 +387,7 @@ function AbsencePanel({ date }: { date: string }) {
         </h2>
         {provisional && (
           <InfoHint label={tr("About Not In Yet")}>
-            {tr("Days are settled automatically every night. Until then this lists everyone expected who has not clocked in yet. People on approved leave are left out.")}
+            {tr("Days are settled automatically every night. Until then this lists everyone expected who has not clocked in yet. Days off, public holidays, approved leave, missions and suspensions are left out, and so is anyone who has not started yet.")}
           </InfoHint>
         )}
       </div>
@@ -415,7 +397,11 @@ function AbsencePanel({ date }: { date: string }) {
         <ErrorState message={a.error} />
       ) : rows.length === 0 ? (
         <div className="lux-card p-4 text-sm text-muted-foreground">
-          {provisional ? tr("Everyone expected today has clocked in.") : tr("Nobody was absent.")}
+          {!provisional
+            ? tr("Nobody was absent.")
+            : a.data?.expected === 0
+              ? tr("Nobody is expected on this day.")
+              : tr("Everyone expected has clocked in.")}
         </div>
       ) : (
         <ul className="lux-card divide-y divide-border">
@@ -492,7 +478,7 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
   // does not exist.
   const why =
     res && res.status !== "OK"
-      ? api.PLACE_SEARCH_MESSAGE[res.status] || null
+      ? tr(api.PLACE_SEARCH_MESSAGE[res.status] || "") || null
       : null;
 
   return (
@@ -505,9 +491,9 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
       />
       <p role="status" aria-live="polite" className="sr-only">
         {loading
-          ? "Searching…"
+          ? tr("Searching…")
           : hits.length
-            ? `${hits.length} places found.`
+            ? tv("{{n}} places found.", { n: num(hits.length) })
             : why || ""}
       </p>
       {loading && <p className="micro">{tr("Searching…")}</p>}
@@ -545,18 +531,22 @@ function PlaceSearch({ onPick }: { onPick: (hit: api.PlaceHit) => void }) {
   );
 }
 
+/** A new worksite, or an existing one corrected: a wrong radius used to mean
+ *  adding the site a second time (TIM-30). */
 function SiteForm({
+  site = null,
   onClose,
   onSaved,
 }: {
+  site?: api.WorkSite | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [f, setF] = React.useState({
-    name: "",
-    latitude: "",
-    longitude: "",
-    radius_m: "150",
+    name: site?.name || "",
+    latitude: site ? String(site.latitude) : "",
+    longitude: site ? String(site.longitude) : "",
+    radius_m: String(site?.radius_m || 150),
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   const [busy, setBusy] = React.useState(false);
@@ -589,12 +579,13 @@ function SiteForm({
     setBusy(true);
     setError(null);
     try {
-      await api.createSite({
+      const body = {
         name: f.name.trim(),
         latitude: Number(f.latitude),
         longitude: Number(f.longitude),
         radius_m: Number(f.radius_m) || 150,
-      });
+      };
+      await (site ? api.updateSite(site.work_site_id, body) : api.createSite(body));
       onSaved();
       onClose();
     } catch (err) {
@@ -609,7 +600,7 @@ function SiteForm({
     <Modal
       open
       onClose={onClose}
-      title={tr("New Worksite")}
+      title={site ? tr("Edit Worksite") : tr("New Worksite")}
       description={tr("Clock-ins within the radius count as on-site.")}
     >
       <form className="space-y-4" onSubmit={submit}>
@@ -664,7 +655,7 @@ function SiteForm({
             {tr("Cancel")}
           </Button>
           <Button type="submit" loading={busy} disabled={!canSave}>
-            {tr("Add Worksite")}
+            {site ? tr("Save Worksite") : tr("Add Worksite")}
           </Button>
         </div>
       </form>
@@ -676,7 +667,7 @@ function Worksites() {
   const sites = useResource(() => api.listSites(), []);
   // Adding a worksite and switching one on or off are `edit` on attendance (MOD-14).
   const can = useLiveOnly(useCan("MOD-14"));
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState<"new" | api.WorkSite | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
   async function toggle(s: api.WorkSite) {
     setBusy(s.work_site_id);
@@ -726,7 +717,10 @@ function Worksites() {
             key: "_a",
             label: "",
             render: (s: api.WorkSite) => (
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-1">
+                <Button size="sm" variant="outline" onClick={() => setOpen(s)}>
+                  {tr("Edit")}
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -751,7 +745,7 @@ function Worksites() {
           </InfoHint>
         </div>
         {can("edit") && (
-          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          <Button size="sm" variant="outline" onClick={() => setOpen("new")}>
             {tr("New Worksite")}
           </Button>
         )}
@@ -768,7 +762,7 @@ function Worksites() {
         }}
       />
       {open && (
-        <SiteForm onClose={() => setOpen(false)} onSaved={sites.reload} />
+        <SiteForm site={open === "new" ? null : open} onClose={() => setOpen(null)} onSaved={sites.reload} />
       )}
     </div>
   );
@@ -777,8 +771,9 @@ function Worksites() {
 /* ── Registered devices (0524) ──
  *
  * A queue, not a directory: PENDING rows sort first because the only reason to
- * open this panel is to decide about them. Approving is what makes a device's
- * punches count; blocking is TERMINAL, which is why it asks.
+ * open this panel is to decide about them. A clock-in from a blocked device is
+ * always held for approval, whatever the device rule says, and a device blocked
+ * by mistake is approved again here (TIM-23).
  */
 const DEVICE_TONE = { PENDING: "warn", TRUSTED: "ok", REVOKED: "bad" } as const;
 const DEVICE_LABEL = {
@@ -879,10 +874,10 @@ function Devices() {
   async function decide(d: api.HrDevice, status: "TRUSTED" | "REVOKED") {
     if (status === "REVOKED") {
       const ok = await confirm({
-        title: `Block “${d.label}”?`,
-        body: `It won't be able to clock ${d.employee_name || "this employee"} in, and it can't be re-approved: it has to be removed and registered again.`,
+        title: tv("Block {{device}}?", { device: d.label }),
+        body: tr("Every clock-in from it will wait here for approval. You can approve the device again later."),
         confirmLabel: tr("Block This Device"),
-        cancelLabel: "Leave It Trusted",
+        cancelLabel: tr("Leave It"),
         destructive: true,
       });
       if (!ok) return;
@@ -990,7 +985,7 @@ function Devices() {
       label: tr("Status"),
       render: (d) => (
         <Pill tone={DEVICE_TONE[d.status] || "mute"}>
-          {DEVICE_LABEL[d.status] || d.status}
+          {tr(DEVICE_LABEL[d.status] || d.status)}
         </Pill>
       ),
     },
@@ -1001,7 +996,7 @@ function Devices() {
             label: "",
             render: (d: api.HrDevice) => (
               <div className="flex justify-end gap-1">
-                {d.status !== "TRUSTED" && d.status !== "REVOKED" && (
+                {d.status !== "TRUSTED" && (
                   <Button
                     size="sm"
                     loading={busy === d.hr_device_id}
@@ -1035,7 +1030,7 @@ function Devices() {
           {tr("Registered Devices")}
         </h2>
         <InfoHint label={tr("About registered devices")}>
-          {tr("Each phone or computer someone clocks in from. Click a name to rename it. Approve a device you recognise and block one you do not; when only approved devices are allowed, a clock-in from a new device waits here for approval.")}
+          {tr("Each phone or computer someone clocks in from. Click a name to rename it. Approve a device you recognise and block one you do not: a clock-in from a blocked device is always held for approval. When only approved devices are allowed, a clock-in from a new device waits too.")}
         </InfoHint>
       </div>
       <DataList
@@ -1144,6 +1139,9 @@ export function AttendancePage() {
           <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
             <AttendanceLog date={date} />
             <AbsencePanel date={date} />
+          </div>
+          <div className="mt-8">
+            <AttendanceClockRules />
           </div>
           <div className="mt-8">
             <Worksites />

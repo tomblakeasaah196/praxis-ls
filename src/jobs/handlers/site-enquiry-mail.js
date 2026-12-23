@@ -11,15 +11,15 @@
  * LIVE ONLY: public routes are pinned to live, and a rehearsal message mailed
  * to a real inbox would be a message nobody sent.
  *
- * Job data: { tenantMeta, enquiryId, tenantName, siteOrigin }.
+ * Job data: { tenantMeta, enquiryId, tenantName, siteOrigin, language }.
  */
 "use strict";
 const registry = require("../../services/tenant/registry.service");
 const mail = require("../../modules/sales/public_intake/enquiry-mail.service");
 
 module.exports = async function siteEnquiryMail(job) {
-  const { tenantMeta, enquiryId, tenantName = "", siteOrigin = "" } = job.data || {};
+  const { tenantMeta, enquiryId, tenantName = "", siteOrigin = "", language = null } = job.data || {};
   if (!tenantMeta || !enquiryId) throw new Error("site-enquiry-mail needs tenantMeta and enquiryId");
   return registry.withTenantConnection(tenantMeta, "live", (c) =>
-    mail.deliverEnquiry(c, { enquiryId, slug: tenantMeta.slug, tenantName, siteOrigin }));
+    mail.deliverEnquiry(c, { enquiryId, slug: tenantMeta.slug, tenantName, siteOrigin, language }));
 };

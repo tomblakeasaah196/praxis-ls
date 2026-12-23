@@ -109,6 +109,31 @@ async function dnsCheck(client, { domain }) {
   return checkDomain(domain, { smtpHost });
 }
 
+/** What the test message says: it arrived, what that proves, and what spam would mean. */
+function testMail(lang, company) {
+  return lang === "fr"
+    ? {
+      lang,
+      subject: `Message de test (${company})\u00a0: vos e-mails partent bien`,
+      heading: "Vos e-mails partent bien",
+      lead: [
+        `Ceci est un message de test envoyé par ${company}.`,
+        "Vous le lisez, donc l'adresse d'envoi, les enregistrements DNS et la connexion au serveur de messagerie sont bien réglés.",
+      ],
+      notes: ["Vous l'avez trouvé dans les indésirables\u00a0? Indiquez qu'il n'en est pas un. Cela veut aussi dire que votre fournisseur ne fait pas encore confiance aux enregistrements SPF et DKIM de votre domaine."],
+    }
+    : {
+      lang: "en",
+      subject: `Test message from ${company}: your email is working`,
+      heading: "Your email is working",
+      lead: [
+        `This is a test message sent by ${company}.`,
+        "You are reading it, so the sender address, the DNS records and the mail server sign-in are set up correctly.",
+      ],
+      notes: ["Found it in spam? Mark it as not spam. It also means your inbox provider does not trust your domain's SPF and DKIM records yet."],
+    };
+}
+
 /**
  * Mail-setup wizard: send a REAL test message through the tenant's transport
  * (verify() only proves the connection — this proves a message actually leaves,
@@ -119,6 +144,12 @@ async function dnsCheck(client, { domain }) {
 async function testSend(client, { to, purpose = "NOTIFICATIONS" }) {
   const { mapSmtpError, isSmtpError } = require("../mail/mail/smtp-error.map");
   try {
+    const { mailBrand } = require("../../services/mail-brand");
+    const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
+    const { organisationLanguage } = require("../../shared/notifications/mail/language");
+    const brand = await mailBrand(client);
+    const lang = await organisationLanguage(client);
+    const mail = testMail(lang, brand.name);
     const info = await email.send(client, {
       to,
       purpose,
@@ -126,13 +157,10 @@ async function testSend(client, { to, purpose = "NOTIFICATIONS" }) {
       // product never does. Passing the send point means the address this
       // proves is the address a bound tenant will actually send from.
       sendPoint: "system.test",
-      subject: "Praxis test email — your outbound email is working",
-      text:
-        "This is a test message from your Praxis tenant.\n\n"
-        + "If you received this, your sender address, DNS records and SMTP credentials are configured "
-        + "correctly, and outbound email is working.\n\n"
-        + "If you expected this but found it in spam, mark it as 'not spam' — that also tells you your "
-        + "SPF/DKIM setup is not being honoured by the inbox provider yet.",
+      subject: mail.subject,
+      html: systemMailHtml({ ...mail, brand }),
+      text: systemMailText(mail),
+      language: lang,
       moduleKey: "mail-setup-wizard",
     });
     // A withheld send throws nothing, so "no exception" is not proof a message

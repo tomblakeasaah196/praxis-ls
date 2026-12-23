@@ -317,6 +317,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     tokenStore.setLocked(false);
     tokenStore.clear();
     sessionClock.clear();
+    // What this person's pages had loaded goes with them. A sign-out does not
+    // reload the page, so without this the next person to sign in here was
+    // shown it in place of their own until it went stale (22/12/2026, seen on
+    // the Help Center, true of every list). "Not you?" on the lock screen has
+    // always started the next person from nothing, by reloading.
+    queryClient.clear();
     setUser(null);
     setPendingToken(null);
     setLockReason(null);
@@ -696,6 +702,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // no sign-out, however it ends, can make the device forget its person or
     // its passkey. Removing a passkey in My security is the only way off.
     clearSessionKeepDevice();
+    // And what this person's pages had loaded, as in becomeAnon.
+    queryClient.clear();
     setUser(null);
     setLockReason(null);
     statusRef.current = "anon";

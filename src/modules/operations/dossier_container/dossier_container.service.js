@@ -240,6 +240,48 @@ async function replace(client, { dossierId, lines, actor = {} }) {
 }
 
 /**
+ * The boxes a won request asked for, put on the file it opens (E2E-46).
+ *
+ * The desk types "3 x 40' HC" on the request, prices them and wins the deal;
+ * the file then said "No containers recorded yet" and somebody typed them again.
+ *
+ * BOUNDARY-FREE: the win owns the transaction, so this neither begins nor
+ * commits one, and the lines, the marks and the file stand or fall together. It
+ * refuses nothing either: a service that tracks no containers gets none, and a
+ * type archived since the request was priced is left off rather than stopping a
+ * file the client is waiting for. Returns the lines written.
+ */
+async function addAtOpening(client, { dossierId, lines = [], actor = {} }) {
+  const asked = (Array.isArray(lines) ? lines : []).filter((l) => l && l.container_type_ref_id && Number(l.qty) > 0);
+  if (!asked.length) return [];
+  const { rows } = await client.query(
+    `SELECT d.ref, st.captures_containers
+       FROM dossier d LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+      WHERE d.dossier_id = $1`,
+    [dossierId],
+  );
+  if (!rows[0] || rows[0].captures_containers !== true) return [];
+  const live = await repo.refsOfKind(client, [...new Set(asked.map((l) => l.container_type_ref_id))], "CONTAINER_TYPE");
+  const out = [];
+  for (const l of asked.filter((x) => live.has(x.container_type_ref_id))) {
+    out.push(await repo.insertLine(client, dossierId, {
+      container_type_ref_id: l.container_type_ref_id, qty: Math.round(Number(l.qty)), seq: (out.length + 1) * 10,
+    }));
+  }
+  if (!out.length) return [];
+  const marksNow = await regenerateMarks(client, dossierId);
+  await audit(client, {
+    actorUserId: actor.user_id || null,
+    action: REPLACED,
+    moduleKey: MODULE,
+    entityRef: "dossier:" + dossierId,
+    before: { lines: 0 },
+    after: { lines: out.length, ref: rows[0].ref, marks_numbers: marksNow, from: "quote_request" },
+  });
+  return out;
+}
+
+/**
  * Hand marks & numbers back to the generator.
  *
  * The counterpart to typing over the field. Without it an override is a one-way
@@ -274,4 +316,4 @@ async function revertMarks(client, { dossierId, actor = {} }) {
   }
 }
 
-module.exports = { list, replace, regenerateMarks, revertMarks, assertCaptures, MODULE, REPLACED };
+module.exports = { list, replace, addAtOpening, regenerateMarks, revertMarks, assertCaptures, MODULE, REPLACED };

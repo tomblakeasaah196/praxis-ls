@@ -185,6 +185,24 @@ commence un devis vide.
    et la prochaine étape avec sa date.
 3. Enregistrez. La prochaine étape arrive dans votre **Today** (« Aujourd'hui ») de My Workspace.
 
+### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
+
+Un client qui accepte un devis en ligne gagne la demande. **Mark Won** (« Marquer gagnée ») sur la demande
+aussi, pour ceux qui peuvent approuver. Dans les deux cas, aussitôt :
+
+- La société devient client. S'il manque à sa fiche des champs exigés par votre société, comme le NIU,
+  le RCCM ou le téléphone, elle est enregistrée en **Draft** (« Brouillon »), et la finance reçoit une
+  notification qui dit ce qui manque avant la première facture. Le responsable de la demande lit à qui
+  cela a été demandé.
+- Son dossier d'opérations s'ouvre avec ce que dit la demande : itinéraire, marchandise, poids, colis,
+  conteneurs. Une adresse saisie par le client reste telle qu'il l'a écrite. Les opérations sont prévenues
+  de ce qui reste à remplir et de l'adresse à situer sur la carte.
+- Le chiffrage passe sur ce dossier : personne ne chiffre deux fois. Ce que le client a dit en
+  acceptant y est aussi : quand la marchandise est prête, qui appeler à l'enlèvement et à la livraison.
+
+Si une demande gagnée n'a pas encore de dossier d'opérations, elle le dit. Appuyez sur **Open File**
+(« Ouvrir le dossier ») sur la demande.
+
 ### Passer en client {#sales-lead-client needs="MOD-20 edit, MOD-03 create"}
 
 Quand la demande d'un prospect est gagnée, le bouton principal indique **Make Client** (« Passer en client »).
@@ -192,16 +210,6 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
 1. Appuyez sur **Make Client**.
 2. Remplissez les champs client dont Master Data a besoin, puis enregistrez. La société devient un
    **Client**.
-
-Quand une demande est gagnée, le chiffrage fait par les opérations passe sur le nouveau dossier
-d'opérations : personne ne la chiffre deux fois.
-
-Quand un client accepte un devis en ligne, la société devient client et son dossier d'opérations s'ouvre
-aussitôt, même si sa fiche n'a pas encore les champs exigés par votre société, comme le NIU, le RCCM ou le
-téléphone. Le client est alors enregistré en **Draft** (« Brouillon »), et la Finance reçoit une
-notification qui nomme ce qui reste à compléter avant la première facture. Ce que le client a indiqué en
-acceptant (la date où la marchandise est prête, qui appeler à l'enlèvement et à la livraison) figure déjà
-sur le dossier d'opérations.
 
 ### Archiver ou rouvrir {#sales-lead-archive needs="MOD-20 approve"}
 
@@ -224,9 +232,9 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
 
 | Onglet | Ce qu'il montre |
 |---|---|
-| **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
+| **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), sa **VAT** (« TVA ») en taux et en montant, et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** et **Total (TTC)**. |
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. |
-| **Preview** (« Aperçu ») | Le document que reçoit le client, dans la langue du devis. |
+| **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. |
 
 ### Chiffrer la feuille de calcul {#sales-quotations-price needs="MOD-27 edit"}
 
@@ -244,6 +252,10 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
    **Set All Families** (« Régler toutes les familles ») applique un même choix à toutes les familles. Les
    flèches à côté d'une famille la montent ou la descendent.
 4. Appuyez sur **Save Worksheet** (« Enregistrer la feuille de calcul »).
+
+Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
+devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
+affiche 0 : il est facturé à son coût réel, et une phrase sous le total le dit.
 
 Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
@@ -270,8 +282,9 @@ Une modification faite après l'approbation retire l'approbation : renvoyez-le p
 
 1. Appuyez sur **Send** (« Envoyer »). L'objet nomme le devis et la société ; le devis reçoit son numéro à ce
    moment.
-2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit le PDF et un lien pour
-   l'accepter ou le refuser.
+2. Vérifiez les destinataires et le message, puis envoyez. Le client reçoit un e-mail avec votre message,
+   l'objet du devis, son total et sa durée de validité, le PDF et un bouton pour le consulter et y
+   répondre. Il part avec votre signature d'e-mail.
 
 En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 

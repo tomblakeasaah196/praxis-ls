@@ -1,20 +1,16 @@
 /**
- * PDF service (KB §8.4). Renders HTML → PDF (playwright-core/Chromium, lazily required
- * so importing this module never launches a browser), stores it via the storage
- * driver, computes the SHA-256 content DNA, and captures it in document_vault
- * with a QR-verifiable token. Runs from the `pdf` worker job.
+ * PDF service (KB §8.4). Renders HTML → PDF (playwright-core/Chromium, through
+ * the one warm browser in print-browser.js, started only by the first print),
+ * stores it via the storage driver, computes the SHA-256 content DNA, and
+ * captures it in document_vault with a QR-verifiable token.
  */
 "use strict";
 
 const crypto = require("crypto");
-const { config } = require("../config/env");
 const storage = require("./storage.service");
 const documents = require("./documents/document.service");
-
-// Moved to services/chromium.js when the signature card renderer turned out to
-// be launching WITHOUT it — see that file's header for the failure it caused.
-// One definition, two callers.
-const { resolveChromiumPath } = require("./chromium");
+const { withPage } = require("./print-browser");
+const { FIELD_LINK } = require("@praxis/shared").previewLinks;
 
 /** SHA-256 hex of the rendered bytes — the doc DNA a QR resolves and re-checks. */
 function contentHash(buffer) {
@@ -74,7 +70,8 @@ function pageFooterOptions(html) {
 }
 
 /**
- * THE ONE-PAGE BACKSTOP (owner, 4 Dec 2026: "PAYSLIP IS ONE PAGE").
+ * THE PAGE-COUNT BACKSTOP (owner, 4 Dec 2026: "PAYSLIP IS ONE PAGE"; 22 Dec
+ * 2026: every document is, unless its content is truly long).
  *
  * A payslip, a delivery note and a transit order are each ONE sheet: signed,
  * stamped and filed as one, and the second sheet is the one that goes missing.
@@ -83,58 +80,83 @@ function pageFooterOptions(html) {
  * millimetre was enough: the unsigned payslip sample measured 265.4mm on a
  * 265mm page, and Chromium printed a second sheet for the last 0.4mm.
  *
- * So the model is the first line and this is the second. A document whose page
- * is a single `.doc > .sheet` declares itself a one-page instrument; if its PDF
- * comes out longer than one page, `--k` is tightened a step and it is printed
- * again, until it fits or `--k` reaches the kit's floor (where the blocks that
- * never shrink, the seals and their QR, own the page and it honestly spills).
- * Nothing is dropped and nothing is measured on a page that already fits, so
- * the ordinary render costs nothing extra.
+ * So the model is the first line and this is the second. A document made of
+ * `.doc > .sheet` says how many pages it is: one sheet each (templates/sheet.js
+ * lays a long one over several). If its PDF comes out longer than that, `--k`
+ * is tightened a step and it is printed again, until it fits or `--k` reaches
+ * the kit's floor (where the blocks that never shrink, the seals and their QR,
+ * own the page and it honestly spills). Nothing is dropped and nothing is
+ * measured on a document that already fits, so the ordinary render costs
+ * nothing extra.
  *
  * `page` is anything with Playwright's `evaluate` and `pdf`; `pdfOnce` prints.
  */
-const ONE_PAGE_STEP = 0.97;
-const { FIT_FLOOR: ONE_PAGE_FLOOR } = require("./documents/templates/kit"); // below it nothing is legible
-const ONE_PAGE_TRIES = 12;
+const FIT_STEP = 0.97;
+const { FIT_FLOOR } = require("./documents/templates/kit"); // below it nothing is legible
+const FIT_TRIES = 12;
 
 /** Pages in a PDF Chromium printed: one `/Type /Page` object each. */
 function pdfPageCount(buffer) {
   return (Buffer.from(buffer).toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
 }
 
-/* global document, getComputedStyle -- the two evaluate callbacks below run in the page, not in Node */
-async function holdToOnePage(page, pdfOnce) {
+/* global document, getComputedStyle -- the evaluate callbacks below run in the page, not in Node */
+async function holdToSheets(page, pdfOnce) {
   let pdf = await pdfOnce();
   if (pdfPageCount(pdf) <= 1) return pdf;
-  const k0 = await page.evaluate(() => {
-    const sheets = document.querySelectorAll(".doc > .sheet");
-    if (sheets.length !== 1) return null;
+  const laid = await page.evaluate(() => {
+    const sheets = document.querySelectorAll(".doc > .sheet").length;
+    if (!sheets) return null;
     const k = parseFloat(getComputedStyle(document.querySelector(".doc")).getPropertyValue("--k"));
-    return Number.isFinite(k) ? k : 1;
+    return { sheets, k: Number.isFinite(k) ? k : 1 };
   });
-  if (k0 === null) return pdf; // not a one-page instrument: a contract may run to several
-  let k = k0;
-  for (let i = 0; i < ONE_PAGE_TRIES && k > ONE_PAGE_FLOOR; i += 1) {
-    k = Math.max(ONE_PAGE_FLOOR, Math.round(k * ONE_PAGE_STEP * 1000) / 1000);
+  if (!laid) return pdf; // not laid out in sheets: a contract may run to several pages
+  let { k } = laid;
+  for (let i = 0; i < FIT_TRIES && k > FIT_FLOOR && pdfPageCount(pdf) > laid.sheets; i += 1) {
+    k = Math.max(FIT_FLOOR, Math.round(k * FIT_STEP * 1000) / 1000);
     await page.evaluate((next) => document.querySelector(".doc").style.setProperty("--k", String(next)), k);
     pdf = await pdfOnce();
-    if (pdfPageCount(pdf) <= 1) return pdf;
   }
   return pdf;
 }
 
-async function renderHtml(html) {
-  /// eslint-disable-next-line global-require
-  const { chromium } = require("playwright-core");
-  const executablePath = resolveChromiumPath();
-  const browser = await chromium.launch({
-    executablePath,
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
-  });
-  try {
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "networkidle" });
+/**
+ * The paper the document was composed for: the templates write it in their own
+ * `@page` rule and solve their one page from it, so printing a Letter document
+ * on A4 left it narrower and longer than its own arithmetic.
+ */
+const paperOf = (html) => (/@page\s*\{[^}]*\bsize:\s*letter\b/i.test(String(html || "")) ? "Letter" : "A4");
+
+/** In the page: links for the marked values, then every font and picture it uses, in. */
+async function settle({ fieldLink }) {
+  if (fieldLink) {
+    for (const el of document.querySelectorAll("[data-field]")) {
+      const a = document.createElement("a");
+      a.href = fieldLink + encodeURIComponent(el.getAttribute("data-field"));
+      a.style.cssText = "color:inherit;text-decoration:none";
+      a.append(...el.childNodes);
+      el.append(a);
+    }
+  }
+  // Laid out first: a font is only asked for once something is set in it.
+  document.body.getBoundingClientRect();
+  await document.fonts.ready;
+  await Promise.all(Array.from(document.images, (img) => img.decode().catch(() => null)));
+}
+
+/**
+ * `signal`      the reader's request: gone before its turn, it is not printed.
+ * `fieldLinks`  print the values a preview can be clicked on (`data-field`) as
+ *               links (packages/shared/rules/preview-links.js).
+ */
+async function renderHtml(html, { signal = null, fieldLinks = false } = {}) {
+  return withPage(async (page) => {
+    await page.emulateMedia({ media: "print" });
+    // "load" waits for the pictures, `settle` for the fonts. Not "networkidle":
+    // it then waits half a second more to be sure nothing else is coming, and
+    // nothing is.
+    await page.setContent(html, { waitUntil: "load" });
+    await page.evaluate(settle, { fieldLink: fieldLinks ? FIELD_LINK : null });
     // Buffer.from IS the fix (BAD_STORAGE_BUFFER, live 22 Aug 2026).
     //
     // Puppeteer 23 changed `page.pdf()` to resolve a **Uint8Array** where it
@@ -158,11 +180,9 @@ async function renderHtml(html) {
     // ArrayBuffer, and taking `.buffer` would grab the whole backing store
     // (trailing slack and all) rather than the view. `Buffer.from(typedArray)`
     // copies the view's own bytes, which is what we want.
-    const options = { format: "A4", printBackground: true, ...pageFooterOptions(html) };
-    return Buffer.from(await holdToOnePage(page, () => page.pdf(options)));
-  } finally {
-    await browser.close();
-  }
+    const options = { format: paperOf(html), printBackground: true, ...pageFooterOptions(html) };
+    return Buffer.from(await holdToSheets(page, () => page.pdf(options)));
+  }, { signal });
 }
 
 /**
@@ -187,5 +207,5 @@ async function renderAndStore(client, { html, key, entityRef, docType, render = 
 
 // ── Template-driven rendering (GAP_FIXES_PLAN §5.1) ───────────────────────────
 module.exports = {
-  contentHash, renderHtml, renderAndStore, pageFooterOptions, holdToOnePage, pdfPageCount,
+  contentHash, renderHtml, renderAndStore, pageFooterOptions, holdToSheets, pdfPageCount, paperOf,
 };

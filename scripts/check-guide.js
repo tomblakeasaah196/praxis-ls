@@ -319,7 +319,9 @@ function check(o = {}) {
   // 1 · ids unique across the guide; areas real.
   const ids = new Map();
   for (const c of chapters) {
-    if (c.chapter.area && !areas.has(c.chapter.area)) say(c.file, 1, `area "${c.chapter.area}" is not an areas.ts key (${[...areas].join(", ")})`);
+    for (const key of [c.chapter.area, ...c.chapter.areas].filter(Boolean)) {
+      if (!areas.has(key)) say(c.file, 1, `area "${key}" is not an areas.ts key (${[...areas].join(", ")})`);
+    }
     for (const { id, line } of idsOf(c.chapter)) {
       if (!id) continue;
       if (ids.has(id)) say(c.file, line, `#${id} is already used (${ids.get(id).file}:${ids.get(id).line}): an id is unique in the whole guide`);

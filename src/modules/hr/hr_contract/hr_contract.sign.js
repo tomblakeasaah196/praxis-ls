@@ -43,6 +43,10 @@
 "use strict";
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { firstNameOf } = require("../../../shared/text/greeting");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
+const { kit } = require("../../../shared/notifications/mail/format");
 const repo = require("./hr_contract.repo");
 
 const DOC_TYPE = "EMPLOYMENT_CONTRACT";
@@ -84,16 +88,27 @@ async function completeIfBoth(client, id, actor) {
   return signed;
 }
 
-/** The words of the email that carries the signed copy, in the contract's language. */
-function signedCopyEmail({ name, company, language }) {
-  const en = language === "en";
+/** The email that carries the signed copy, in the contract's language. */
+function signedCopyEmail({ name, company, language, number = null, signedOn = null, brand = null }) {
+  const lang = language === "en" ? "en" : "fr";
+  const en = lang === "en";
+  const first = firstNameOf(name);
   const subject = en ? "Your signed employment contract" : "Votre contrat de travail signé";
-  const lines = en
-    ? [`Hello ${name},`, `Here is your employment contract with ${company}, signed by both parties.`, "Keep it with your papers. It is also filed in your HR documents."]
-    : [`Bonjour ${name},`, `Voici votre contrat de travail avec ${company}, signé par les deux parties.`, "Conservez-le avec vos papiers. Il est aussi classé dans vos documents RH."];
-  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const html = lines.map((l) => `<p style="margin:0 0 12px;font-size:14px;line-height:1.55">${esc(l)}</p>`).join("");
-  return { subject, html, text: lines.join("\n\n") };
+  const mail = {
+    lang,
+    heading: subject,
+    reference: number || "",
+    preheader: en ? "It is attached to this message." : "Il est joint à ce message.",
+    lead: en
+      ? [`${["Hello", first].filter(Boolean).join(" ")},`, `Your employment contract${company ? ` with ${company}` : ""} is attached, signed by both parties.`]
+      : [`${["Bonjour", first].filter(Boolean).join(" ")},`, `Votre contrat de travail${company ? ` avec ${company}` : ""} est joint à ce message, signé par les deux parties.`],
+    facts: signedOn ? [{ label: en ? "Signed on" : "Signé le", value: kit(lang).day(signedOn, { year: "always" }) }] : [],
+    notes: [en
+      ? "Keep it with your papers. It is also filed in your HR documents."
+      : "Conservez-le avec vos papiers. Il est aussi classé dans vos documents RH."],
+  };
+  const look = brand || {};
+  return { subject, html: systemMailHtml({ ...mail, brand: { ...look, name: company || look.name } }), text: systemMailText(mail) };
 }
 
 /**
@@ -136,7 +151,10 @@ async function fileSigned(client, id, { actor = {}, origin = null } = {}) {
   if (!person || !person.email) return { doc_id: out.doc_id, filed: true, emailed: false };
   const { buffer } = await vault.fetchBytes(client, out.doc_id);
   const language = String(row.language || "fr").startsWith("en") ? "en" : "fr";
-  const mail = signedCopyEmail({ name: person.full_name, company: person.legal_name || "", language });
+  const mail = signedCopyEmail({
+    name: person.full_name, company: person.legal_name || "", language, number: row.doc_number || null, signedOn: row.signed_on || null,
+    brand: await mailBrand(client),
+  });
   await require("../../../services/email.service").send(client, {
     to: person.email,
     subject: mail.subject,
@@ -208,6 +226,9 @@ async function signAsPerson(client, { id, actor = {}, marks = null, proof = null
   const s = await state(client, id);
   if (s.person) throw new AppError("ALREADY_SIGNED", "This contract already carries your signature.", 409);
   const signature = await sign(client, { id, reason: PERSON, actor, marks, proof, markImageB64, receipt: true, ip, userAgent });
+  // The emailed link has nothing left to ask for: without this the reminders
+  // kept coming and the link still took a second signature (PEO-12).
+  await require("./hr_contract.send").voidOpenRequests(client, id, { reason: "Signed in My HR.", actor });
   const contract = await completeIfBoth(client, id, actor);
   return { signature: present(signature), contract };
 }

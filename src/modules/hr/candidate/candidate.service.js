@@ -37,7 +37,9 @@ const activity = require("./candidate.activity");
 const templates = require("./candidate.templates");
 const preview = require("./candidate.preview");
 const vacancyService = require("../vacancy/vacancy.service");
+const vacancyRepo = require("../vacancy/vacancy.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
+const linked = require("../../dashboard/workspace/linked-events");
 const careersLink = require("../careers/careers.link");
 const { contentTypeForPath } = require("../../vault/document_vault/document_vault.mime");
 
@@ -55,6 +57,7 @@ const EVENTS = {
   DOCUMENTS_REQUESTED: "candidate.documents_requested",
   DOCUMENT_RECEIVED: "candidate.document_received",
   TEMPLATE_CHANGED: "candidate.template_changed",
+  DETAILS_CHANGED: "candidate.details_changed",
 };
 const ref = (id) => `applicant:${id}`;
 
@@ -203,10 +206,10 @@ function guessType(doc) {
 
 /* ── Stage moves ────────────────────────────────────────────────────────── */
 
-async function setStatus(client, { id, status, startsOn = null, actor, scopeIds = null }) {
+async function setStatus(client, { id, status, startsOn = null, entityId = null, jobTitle = null, employmentType = null, actor, scopeIds = null }) {
   const row = await must(client, id, { scopeIds });
   return vacancyService.setApplicantStatus(client, {
-    vacancyId: row.vacancy_id, applicantId: id, status, startsOn, actor,
+    vacancyId: row.vacancy_id, applicantId: id, status, startsOn, entityId, jobTitle, employmentType, actor,
   });
 }
 
@@ -246,18 +249,24 @@ async function reachInterviewed(client, applicant, { actor = {}, reason }) {
  * a single one, so the audit trail and the timeline read the same either way.
  * A failure is counted, not thrown: one candidate somebody else just moved
  * must not abandon the other nineteen.
+ *
+ * Somebody already hired is left where they are and counted apart: they have an
+ * employee record, and leaving Hired is a question the candidate page asks one
+ * person at a time (HIR-03).
  */
 async function bulkStatus(client, { ids, status, actor, scopeIds = null }) {
   if (!BULK_STAGES.includes(status)) {
     throw new AppError("VALIDATION_ERROR", "Hire one candidate at a time, from their page, so the start date is set.", 422);
   }
   let moved = 0;
+  let hired = 0;
   const failed = [];
   for (const id of [...new Set(ids)]) {
     try {
       const row = await repo.get(client, id);
       if (!row || !inScope(row, { scopeIds })) { failed.push(id); continue; }
       if (row.status === status) { moved += 1; continue; }
+      if (row.status === "HIRED") { hired += 1; failed.push(id); continue; }
       await vacancyService.setApplicantStatus(client, { vacancyId: row.vacancy_id, applicantId: id, status, actor });
       moved += 1;
     } catch (err) {
@@ -265,7 +274,7 @@ async function bulkStatus(client, { ids, status, actor, scopeIds = null }) {
       failed.push(id);
     }
   }
-  return { moved, failed };
+  return { moved, hired, failed };
 }
 
 /* ── Notes, mentions and the fourteen-day view ──────────────────────────── */
@@ -313,6 +322,7 @@ async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], ac
         userId: m.user_id,
         title: `${nameOf(actor) || "A colleague"} mentioned you on ${applicant.full_name}`,
         body: excerpt(text, 200),
+        about: { actor: nameOf(actor), person: applicant.full_name, text: excerpt(text, 700) },
         url: `/hr/candidates/${id}`,
         dedupeKey: `MENTION:candidate_note:${note.candidate_note_id}:${m.user_id}`,
       });
@@ -404,6 +414,41 @@ async function revokeGrant(client, { id, grantId, actor = {}, scopeIds = null })
   return row;
 }
 
+/* ── How to reach them ──────────────────────────────────────────────────── */
+
+const DETAILS = ["full_name", "email", "phone", "address"];
+
+/**
+ * Correct a candidate's name or contact details (HIR-20).
+ *
+ * Somebody put forward from the hand-kept bench arrived with a name and
+ * nothing else, and the page asked for their email while offering nowhere to
+ * type it. What they sent themselves (the CV, the covering note, the answers)
+ * is not here: that is what they said, and nobody edits it.
+ */
+async function updateDetails(client, { id, patch, actor = {}, scopeIds = null }) {
+  const before = await must(client, id, { scopeIds });
+  const out = {};
+  for (const k of DETAILS) if (patch[k] !== undefined) out[k] = patch[k] || null;
+  if (out.full_name === null) throw new AppError("VALIDATION_ERROR", "A candidate needs a name", 422, { full_name: ["required"] });
+  if (out.email && before.vacancy_id) {
+    const twin = await vacancyRepo.applicantOnVacancy(client, before.vacancy_id, { email: out.email });
+    if (twin && twin.applicant_id !== id) {
+      throw new AppError("ALREADY_ON_VACANCY", `${twin.full_name} is already on this role with that email address.`, 409, { email: ["Already on this role"] });
+    }
+  }
+  const changed = Object.keys(out).filter((k) => (before[k] || null) !== out[k]);
+  if (!changed.length) return get(client, id, { scopeIds });
+  await vacancyRepo.updateApplicant(client, id, Object.fromEntries(changed.map((k) => [k, out[k]])));
+  await activity.log(client, id, { kind: "details", summary: "Contact details changed", detail: { fields: changed }, actor });
+  await audit(client, {
+    actorUserId: actor.user_id || null, action: EVENTS.DETAILS_CHANGED, moduleKey: MODULE, entityRef: ref(id),
+    before: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+    after: Object.fromEntries(changed.map((k) => [k, out[k]])),
+  });
+  return get(client, id, { scopeIds });
+}
+
 /* ── Interviews ─────────────────────────────────────────────────────────── */
 
 async function listInterviews(client, { id }) {
@@ -491,19 +536,97 @@ async function scheduleInterview(client, { id, input, panel = [], actor = {}, sc
     actorUserId: actor.user_id || null, action: EVENTS.INTERVIEW_SCHEDULED, moduleKey: MODULE, entityRef: ref(id),
     after: { interview_id: row.candidate_interview_id, starts_at: row.starts_at, panel: row.panel_user_ids },
   });
-  await reachInterviewed(client, applicant, { actor, reason: "interview booked" });
+  // The stage does not move here. Somebody with an interview next Tuesday has
+  // not been interviewed, and a cancelled one left them marked as if they had
+  // (HIR-46). The board marks them "Interview Booked" from this row instead,
+  // and `updateInterview` moves the stage once the interview is held.
   return { ...row, feedback: [] };
 }
 
-/** Mark done, cancel, or record that the invite went out. */
+/** The new time and place, checked as strictly as the first booking was. */
+function movedTo(before, patch) {
+  const startsAt = patch.starts_at ? new Date(patch.starts_at) : new Date(before.starts_at);
+  if (Number.isNaN(startsAt.getTime())) throw new AppError("VALIDATION_ERROR", "Choose when the interview starts", 422, { starts_at: ["required"] });
+  const length = patch.duration_minutes
+    ? Number(patch.duration_minutes) * 60 * 1000
+    : new Date(before.ends_at).getTime() - new Date(before.starts_at).getTime();
+  const next = {
+    starts_at: startsAt,
+    ends_at: new Date(startsAt.getTime() + length),
+    format: patch.format || before.format,
+    location: patch.location !== undefined ? patch.location || null : before.location,
+    meeting_url: patch.meeting_url !== undefined ? patch.meeting_url || null : before.meeting_url,
+  };
+  if (next.format === "VIDEO" && !next.meeting_url) {
+    throw new AppError("VALIDATION_ERROR", "Add the meeting link for a video interview", 422, { meeting_url: ["required for a video interview"] });
+  }
+  return next;
+}
+
+const MOVES = ["starts_at", "duration_minutes", "format", "location", "meeting_url"];
+
+/** Tell the panel, except whoever did it. The candidate is told by the email a
+ *  person writes, never by this. */
+async function tellPanel(client, { applicant, interview, title, body, actor, dedupe, variant = null, where = null }) {
+  await linked.tell(client, {
+    userIds: interview.panel_user_ids || [], actorId: actor.user_id || null,
+    eventTypeKey: EVENTS.INTERVIEW_UPDATED, title, body,
+    about: { variant, start: interview.starts_at, place: where, facts: [[["Interview", "Entretien"], interview.title]] },
+    entityRef: ref(applicant.applicant_id), url: `/hr/candidates/${applicant.applicant_id}`, dedupe,
+  });
+}
+
+/**
+ * Mark done, cancel, reschedule, or record that the invite went out.
+ *
+ * The calendar follows (HIR-17): a cancelled interview leaves every diary it
+ * was in and takes its reminder with it, a rescheduled one moves in them, and
+ * the panel is told either way.
+ */
 async function updateInterview(client, { id, interviewId, patch, actor = {}, scopeIds = null }) {
   const applicant = await must(client, id, { scopeIds });
   const before = await repo.getInterview(client, id, interviewId);
   if (!before) throw new AppError("NOT_FOUND", "Interview not found", 404);
+  const moving = MOVES.some((k) => patch[k] !== undefined);
+  const status = patch.status || before.status;
+  if (moving && status !== "SCHEDULED") {
+    throw new AppError("INTERVIEW_CLOSED", status === "DONE"
+      ? "This interview has already been held. Schedule a new one instead."
+      : "This interview was cancelled. Reinstate it before you move it.", 409);
+  }
   const out = {};
   if (patch.status) out.status = patch.status;
   if (patch.invite_sent !== undefined) out.invite_sent = Boolean(patch.invite_sent);
+  if (moving) Object.assign(out, movedTo(before, patch));
+  // The invitation the candidate holds names the old time, so it is unsent
+  // again until somebody writes to them.
+  const changedTime = moving && new Date(out.starts_at).getTime() !== new Date(before.starts_at).getTime();
+  if (changedTime && patch.invite_sent === undefined) out.invite_sent = false;
   const row = await repo.updateInterview(client, interviewId, out);
+  if (moving) {
+    const where = row.format === "VIDEO" ? row.meeting_url : row.location;
+    await linked.change(client, row.calendar_event_id, {
+      start_at: new Date(row.starts_at).toISOString(),
+      end_at: new Date(row.ends_at).toISOString(),
+      location: row.format === "IN_PERSON" ? row.location || null : null,
+      description: [where ? `Where: ${where}` : null, `Candidate: /hr/candidates/${id}`].filter(Boolean).join("\n"),
+    });
+    await activity.log(client, id, {
+      kind: "interview", summary: changedTime ? "Interview rescheduled" : "Interview details changed",
+      detail: { interview_id: interviewId, starts_at: row.starts_at, format: row.format }, actor,
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: EVENTS.INTERVIEW_UPDATED, moduleKey: MODULE, entityRef: ref(id),
+      before: { starts_at: before.starts_at, format: before.format, location: before.location, meeting_url: before.meeting_url },
+      after: { starts_at: row.starts_at, format: row.format, location: row.location, meeting_url: row.meeting_url },
+    });
+    await tellPanel(client, {
+      applicant, interview: row, actor, dedupe: `interview-moved:${interviewId}:${new Date(row.starts_at).getTime()}:${row.format}:${where || ""}`,
+      variant: changedTime ? "moved" : null, where,
+      title: changedTime ? "An interview was rescheduled" : "An interview's details changed",
+      body: `${row.title}: ${[await linked.whenOf(client, row.starts_at), where].filter(Boolean).join(", ")}.`,
+    });
+  }
   if (patch.status && patch.status !== before.status) {
     const word = { DONE: "Interview held", CANCELLED: "Interview cancelled", SCHEDULED: "Interview reinstated" }[patch.status];
     await activity.log(client, id, { kind: "interview", summary: word, detail: { interview_id: interviewId }, actor });
@@ -511,6 +634,26 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
       actorUserId: actor.user_id || null, action: EVENTS.INTERVIEW_UPDATED, moduleKey: MODULE, entityRef: ref(id),
       before: { status: before.status }, after: { status: row.status },
     });
+    if (row.status === "CANCELLED") {
+      await linked.cancel(client, row.calendar_event_id);
+      if (new Date(row.starts_at).getTime() > Date.now()) {
+        await tellPanel(client, {
+          applicant, interview: row, actor, dedupe: `interview-cancelled:${interviewId}:${new Date(row.updated_at || Date.now()).getTime()}`,
+          variant: "cancelled",
+          title: "An interview was cancelled",
+          body: `${row.title}, ${await linked.whenOf(client, row.starts_at)}. It is no longer in your calendar.`,
+        });
+      }
+    }
+    if (row.status === "SCHEDULED" && before.status === "CANCELLED") {
+      await linked.restore(client, row.calendar_event_id);
+      await tellPanel(client, {
+        applicant, interview: row, actor, dedupe: `interview-back:${interviewId}:${new Date(row.updated_at || Date.now()).getTime()}`,
+        variant: "restored",
+        title: "An interview is back on",
+        body: `${row.title}, ${await linked.whenOf(client, row.starts_at)}. It is back in your calendar.`,
+      });
+    }
     if (row.status === "DONE") await reachInterviewed(client, applicant, { actor, reason: "interview held" });
   }
   return row;
@@ -762,6 +905,10 @@ async function receiveUpload(client, { token, itemId, dataUrl, filename, slug, n
         userId: request.created_by,
         title: `${request.full_name} sent every document you asked for`,
         body: after.map((i) => i.label).join(", "),
+        about: {
+          person: request.full_name, ref: ref(request.applicant_id),
+          facts: [[["Documents", "Documents"], after.map((i) => i.label).join(", ")]],
+        },
         url: `/hr/candidates/${request.applicant_id}?tab=documents`,
         dedupeKey: `CANDIDATE_DOCS_COMPLETE:${request.candidate_document_request_id}`,
       });
@@ -851,13 +998,14 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
     ? await repo.getInterview(client, id, interviewId)
     : key === "interview_invite" ? await repo.nextInterview(client, id) : null;
   const company = await repo.companyName(client, applicant.vacancy_id);
+  const body = templates.withoutGaps(t, { applicant, request });
   const values = templates.fieldValues({
     applicant, company, sender: nameOf(actor), interview, request, lang: language === "fr" ? "fr" : "en", timeZone,
   });
   return {
     to: applicant.email || null,
-    subject: templates.fill(t.subject, values, { plain: true }),
-    body_html: templates.fill(t.body_html, values),
+    subject: templates.fill(body.subject, values, { plain: true }),
+    body_html: templates.fill(body.body_html, values),
     language: language === "fr" ? "fr" : "en",
     // Which booked interview an invitation describes, so sending it marks THAT
     // one "Invite Sent". Null for every other template, whatever was passed.
@@ -868,7 +1016,7 @@ async function renderTemplate(client, { id, key, language = "en", interviewId = 
 module.exports = {
   EVENTS, GRANT_DAYS, BULK_STAGES, DOC_TYPES, DOC_MAX_BYTES, movesToInterviewed,
   inScope, list, listPage, stageCounts, get, must, cvBytes, cvPreview, guessType, setStatus, bulkStatus,
-  listNotes, addNote, updateNote, deleteNote, grantView, listGrants, revokeGrant,
+  updateDetails, listNotes, addNote, updateNote, deleteNote, grantView, listGrants, revokeGrant,
   listInterviews, scheduleInterview, updateInterview, saveFeedback,
   listDocuments, addDocument, removeDocument, documentBytes, documentPreview,
   createRequest, listRequests, cancelRequest, publicRequest, receiveUpload, hashToken,

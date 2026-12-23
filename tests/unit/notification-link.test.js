@@ -83,7 +83,9 @@ describe("the row carries where to go", () => {
     await notifications.notifyMany(DB, ["u-1", "u-2"], {
       title: "Invoice posted", entityRef: "invoice:9", category: "finance",
     });
-    expect(mockInsertForUsers.mock.calls.at(-1)[2].linkUrl).toBe("/billing/invoices");
+    // The invoice itself, not the list with the finding left to the reader
+    // (owner, 23/12/2026).
+    expect(mockInsertForUsers.mock.calls.at(-1)[2].linkUrl).toBe("/billing/invoices?focus=9");
   });
 });
 
@@ -124,5 +126,18 @@ describe("the push and the in-app row agree", () => {
     });
     expect(pushedUrl()).toBe("/sales/leads/42");
     expect(insertedLink()).toBe("/sales/leads/42");
+  });
+});
+
+describe("People & HR alerts open the record, not the list (22/12/2026)", () => {
+  const { entityRoute } = require("@praxis/shared");
+  const ID = "11111111-2222-4333-8444-555555555555";
+  test.each([
+    [`hr_contract:${ID}`, `/hr/contracts/${ID}`],
+    [`employment_contract:${ID}`, `/hr/contracts/${ID}`],
+    [`leave_allowance:${ID}`, `/hr/leave?request=${ID}`],
+    [`leave_request:${ID}`, `/hr/leave?request=${ID}`],
+  ])("%s", (ref, url) => {
+    expect(entityRoute.linkFor(ref)).toEqual({ url, precision: "record" });
   });
 });

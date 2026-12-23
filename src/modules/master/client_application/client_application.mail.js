@@ -26,7 +26,8 @@
 
 const repo = require("./client_application.repo");
 const rules = require("./client_application.rules");
-const { systemMailHtml } = require("../../../services/mail-layout");
+const { formalGreeting } = require("../../../shared/text/greeting");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const emailService = require("../../../services/email.service");
 const { logger } = require("../../../config/logger");
@@ -79,9 +80,9 @@ const COPY = {
     "Sie erhalten eine separate E-Mail, um Ihr Passwort für unser Kundenportal festzulegen. Dort verfolgen Sie Ihre Sendungen, Dokumente und Rechnungen.",
   ),
   approvedNoPortal: L(
-    "Your contact at {supplier} will be in touch to start working together.",
-    "Votre interlocuteur chez {supplier} prendra contact avec vous pour démarrer notre collaboration.",
-    "Ihr Ansprechpartner bei {supplier} meldet sich bei Ihnen, um die Zusammenarbeit zu beginnen.",
+    "We will contact you shortly to start working together.",
+    "Nous prendrons contact avec vous prochainement pour démarrer notre collaboration.",
+    "Wir melden uns in Kürze bei Ihnen, um die Zusammenarbeit zu beginnen.",
   ),
   rejectedSubject: L("Your account opening application {ref}", "Votre demande d'ouverture de compte {ref}", "Ihr Antrag auf Kontoeröffnung {ref}"),
   rejectedHeading: L("About your application", "Au sujet de votre demande", "Zu Ihrem Antrag"),
@@ -140,34 +141,48 @@ async function signedCopy(client, app) {
   return { filename: out.filename || `${app.ref}.pdf`, content: buffer, contentType: "application/pdf" };
 }
 
-function applicantMail(brand, { heading, lead, action = null, linkIntro = "", notes = [] }) {
-  return {
-    html: systemMailHtml({ brand, heading, lead, action, linkIntro, notes }),
-    text: [heading, "", ...lead, action ? `${action.label}: ${action.href}` : "", ...notes].filter((x) => x !== null).join("\n"),
+/**
+ * An email to the applicant, in their language: it opens with the formal
+ * greeting (EML-01). `quote` is what the team asked them to correct, set apart
+ * so it cannot be missed.
+ */
+function applicantMail(brand, lang, { heading, lead, action = null, linkIntro = "", notes = [], reference = "", quote = "", facts = [] }) {
+  const mail = {
+    lang, heading, reference, facts, action, linkIntro, notes,
+    lead: [formalGreeting(lang), ...lead],
+    hero: quote ? { kind: "quote", text: String(quote) } : null,
   };
+  return { html: systemMailHtml({ ...mail, brand }), text: systemMailText(mail) };
 }
 
 /** The copy for the team, in the company's language, with the way into Praxis. */
 function teamMail(brand, app, { workspace, lang }) {
   const fr = lang === "fr";
   const a = app.answers || {};
+  const colon = fr ? "\u00a0:" : ":";
   const matches = Array.isArray(app.possible_matches) ? app.possible_matches : [];
-  const heading = fr ? `Nouvelle demande d'ouverture de compte : ${app.company_name}` : `New account opening: ${app.company_name}`;
-  const lead = [
-    fr ? `${app.company_name} (${rules.countryName(app.country_code, "fr")}) a signé sa demande ${app.ref} pour devenir client de ${app.supplier_name}.`
-      : `${app.company_name} (${rules.countryName(app.country_code, "en")}) signed application ${app.ref} to become a client of ${app.supplier_name}.`,
-    fr ? `Signée par ${app.signatory_name}, ${a.signatory ? a.signatory.role : ""} (${app.signatory_email}).`
-      : `Signed by ${app.signatory_name}, ${a.signatory ? a.signatory.role : ""} (${app.signatory_email}).`,
-    matches.length
-      ? (fr ? `Attention : elle ressemble à ${matches.length} client(s) déjà enregistré(s).` : `Note: it resembles ${matches.length} client(s) already on file.`)
-      : null,
-    fr ? "Le circuit d'approbation est lancé." : "The approval chain has started.",
-  ].filter(Boolean);
-  const action = workspace ? { href: `${workspace}/master/clients?application=${app.client_application_id}`, label: fr ? "Ouvrir la Demande" : "Open the Application" } : null;
+  const alike = matches.length;
+  const mail = {
+    lang,
+    heading: `${fr ? "Nouvelle demande d'ouverture de compte" : "New account opening"}${colon} ${app.company_name}`,
+    reference: app.ref,
+    preheader: fr ? "Le circuit d'approbation est lancé." : "The approval chain has started.",
+    lead: [fr
+      ? `${app.company_name} a signé sa demande pour devenir client de ${app.supplier_name}. Le circuit d'approbation est lancé.`
+      : `${app.company_name} signed an application to become a client of ${app.supplier_name}. The approval chain has started.`],
+    facts: [
+      { label: fr ? "Entreprise" : "Company", value: app.company_name },
+      { label: fr ? "Pays" : "Country", value: rules.countryName(app.country_code, fr ? "fr" : "en") },
+      { label: fr ? "Signée par" : "Signed by", value: [app.signatory_name, a.signatory && a.signatory.role].filter(Boolean).join(", ") },
+      { label: "Email", value: app.signatory_email, href: app.signatory_email ? `mailto:${app.signatory_email}` : undefined },
+      { label: fr ? "Ressemble à" : "Resembles", value: alike ? (fr ? `${alike} client${alike > 1 ? "s" : ""} déjà enregistré${alike > 1 ? "s" : ""}` : `${alike} client${alike > 1 ? "s" : ""} already on file`) : "" },
+    ].filter((f) => f.value),
+    action: workspace ? { href: `${workspace}/master/clients?application=${app.client_application_id}`, label: fr ? "Ouvrir la demande" : "Open the Application" } : null,
+  };
   return {
-    subject: fr ? `Ouverture de compte ${app.ref} : ${app.company_name}` : `Account opening ${app.ref}: ${app.company_name}`,
-    html: systemMailHtml({ brand, heading, lead, action }),
-    text: [heading, "", ...lead, action ? `${action.label}: ${action.href}` : ""].join("\n"),
+    subject: fr ? `Ouverture de compte ${app.ref}\u00a0: ${app.company_name}` : `Account opening ${app.ref}: ${app.company_name}`,
+    html: systemMailHtml({ ...mail, brand }),
+    text: systemMailText(mail),
   };
 }
 
@@ -197,8 +212,8 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     if (app.signed_at && !app.signed_copy_sent_at) {
       await attempt("signed copy", async () => {
         const pdf = await signedCopy(client, app);
-        const m = applicantMail(brand, {
-          heading: say("signedHeading", lang), lead: [say("signedLead", lang, vars), say("signedNext", lang)],
+        const m = applicantMail(brand, lang, {
+          reference: app.ref, heading: say("signedHeading", lang), lead: [say("signedLead", lang, vars), say("signedNext", lang)],
           action: link ? { href: link, label: say("follow", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
         });
         await send(client, { app, to: String(app.signatory_email), subject: say("signedSubject", lang, vars), ...m, sendPoint: "client.application.signed", attachments: [pdf], slug });
@@ -223,9 +238,10 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "RETURNED" && !app.decision_mail_sent_at) {
     await attempt("returned", async () => {
-      const m = applicantMail(brand, {
-        heading: say("returnedHeading", lang), lead: [say("returnedLead", lang, vars), app.returned_reason || "", say("returnedNext", lang)],
-        action: link ? { href: link, label: say("correct", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
+      const m = applicantMail(brand, lang, {
+        reference: app.ref, heading: say("returnedHeading", lang),
+        lead: [say("returnedLead", lang, vars)], quote: app.returned_reason || "",
+        action: link ? { href: link, label: say("correct", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("returnedNext", lang), say("keepPrivate", lang)],
       });
       await send(client, { app, to: String(app.signatory_email), subject: say("returnedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
       await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
@@ -245,9 +261,9 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     }
     if (!app.decision_mail_sent_at) {
       await attempt("approved", async () => {
-        const m = applicantMail(brand, {
-          heading: say("approvedHeading", lang),
-          lead: [say("approvedLead", lang, vars), invite ? say("approvedPortal", lang) : say("approvedNoPortal", lang, vars)],
+        const m = applicantMail(brand, lang, {
+          reference: app.ref, heading: say("approvedHeading", lang),
+          lead: [say("approvedLead", lang, vars), invite ? say("approvedPortal", lang) : say("approvedNoPortal", lang)],
         });
         await send(client, { app, to: String(app.signatory_email), subject: say("approvedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
         await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
@@ -257,7 +273,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "REJECTED" && !app.decision_mail_sent_at) {
     await attempt("rejected", async () => {
-      const m = applicantMail(brand, { heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
+      const m = applicantMail(brand, lang, { reference: app.ref, heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
       await send(client, { app, to: String(app.signatory_email), subject: say("rejectedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
       await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
     });
@@ -273,7 +289,6 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
 const SHARE = {
   subject: L("Open your client account with {supplier}", "Ouvrez votre compte client chez {supplier}", "Eröffnen Sie Ihr Kundenkonto bei {supplier}"),
-  greeting: L("Hello,", "Bonjour,", "Guten Tag,"),
   intro: L(
     "Thank you for your interest in working with {supplier}. To open your client account, please complete our account opening form online:",
     "Merci de votre intérêt pour {supplier}. Pour ouvrir votre compte client, merci de remplir notre fiche d'ouverture de compte en ligne :",
@@ -302,7 +317,7 @@ const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 function shareEmail({ supplier, url, language }) {
   const lang = rules.langOf(language);
   const w = (key) => fill(SHARE[key][lang], { supplier });
-  const paras = [w("greeting"), w("intro"), null, w("how"), w("after"), w("reply"), w("thanks")];
+  const paras = [formalGreeting(lang), w("intro"), null, w("how"), w("after"), w("reply"), w("thanks")];
   const html = paras
     .map((p) => (p === null
       ? `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`
@@ -312,4 +327,4 @@ function shareEmail({ supplier, url, language }) {
   return { subject: w("subject"), html, text, language: lang };
 }
 
-module.exports = { deliver, COPY, say, teamMail, shareEmail };
+module.exports = { deliver, COPY, say, applicantMail, teamMail, shareEmail };

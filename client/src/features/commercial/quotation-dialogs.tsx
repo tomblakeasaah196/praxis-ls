@@ -1,6 +1,6 @@
 /**
  * The dialogs an action on a quotation opens (lean revamp §3.4): Send, Decline
- * with a reason, the views, the link, and the preview on a phone.
+ * with a reason, the views and the link; and the quotation's preview.
  *
  * Record Acceptance, Revise and Revoke are confirms, not dialogs: they live on
  * the editor page as `useConfirm()` calls that name what they do.
@@ -18,14 +18,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
 import { Segmented } from "@/components/ui/segmented";
 import { EntityPicker } from "@/components/entity-picker";
+import { DocumentPreview } from "@/components/document-preview";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
+import { fetchDocumentPdf } from "@/lib/document-api";
 import { errMsg, useResource } from "@/lib/use-resource";
 import {
   declineQuotation,
   declineReasons,
-  previewQuotation,
   quotationViews,
   sendQuotation,
   type Quotation,
@@ -315,25 +316,18 @@ export function ViewsDialog({ open, onClose, q }: { open: boolean; onClose: () =
   );
 }
 
-/* ── The preview, as one HTML render ──────────────────────────────────────── */
+/* ── The preview ──────────────────────────────────────────────────────────── */
 
 /**
- * The one render (§3.4): the same HTML the public page shows and the PDF
- * prints, sandboxed with nothing allowed. `stamp` changes whenever the stored
- * quotation does, so a save refreshes it.
+ * The quotation's own pages, exactly as the client's PDF prints them. `stamp`
+ * changes whenever the stored quotation does, so a save refreshes it.
  */
-export function PreviewFrame({ id, language, stamp, className }: { id: string; language: Lang; stamp: string; className?: string }) {
-  const res = useResource(() => previewQuotation(id, language), [id, language, stamp]);
-  if (res.error) return <ErrorState message={res.error} />;
-  if (!res.data) return <LoadingRow label={tr("Rendering the preview…")} />;
-  return <iframe title={tr("Quotation preview")} srcDoc={res.data.html} sandbox="" className={className ?? "h-[80vh] w-full rounded border bg-background"} />;
-}
-
-/** On a phone the preview is a button (§3.9): this is what it opens. */
-export function PreviewDialog({ open, onClose, id, language, stamp }: { open: boolean; onClose: () => void; id: string; language: Lang; stamp: string }) {
+export function QuotationPreview({ id, language, stamp }: { id: string; language: Lang; stamp: string }) {
   return (
-    <Dialog open={open} onClose={onClose} title={tr("Preview")} size="wide">
-      {open ? <PreviewFrame id={id} language={language} stamp={stamp} className="h-[75vh] w-full rounded border bg-background" /> : null}
-    </Dialog>
+    <DocumentPreview
+      title={tr("Quotation Preview")}
+      stamp={`${language}:${stamp}`}
+      load={(signal) => fetchDocumentPdf("QUOTATION", id, language === "FR" ? "fr" : "en", signal)}
+    />
   );
 }

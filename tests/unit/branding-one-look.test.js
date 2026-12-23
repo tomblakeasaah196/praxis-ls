@@ -235,7 +235,10 @@ describe("D7 and X-01: staff emails wear the company's look", () => {
       action: { href: "https://acme.app.test/reset", label: "Reset password" },
     });
     expect(html).toContain('<img src="https://acme.app.test/logo.png" alt="Acme Freight"');
-    expect(html).toContain("border-top:4px solid #0B1F3A");
+    // The strip across the top of the sheet, and the company's logo INSIDE the
+    // sheet with the text (owner, 23/12/2026: "why is the logo just hanging").
+    expect(html).toMatch(/<td height="6" bgcolor="#0B1F3A"/);
+    expect(html.indexOf('bgcolor="#ffffff"')).toBeLessThan(html.indexOf("<img "));
     expect(html).toMatch(/<td bgcolor="#0B1F3A"[\s\S]*?color:#ffffff/);
     expect(html).not.toContain("#F5821F");
   });
@@ -252,7 +255,7 @@ describe("D7 and X-01: staff emails wear the company's look", () => {
     jest.spyOn(userRepo, "invalidateUserResets").mockResolvedValue();
     jest.spyOn(userRepo, "createResetToken").mockResolvedValue();
     const svc = require("../../src/modules/security/app_user/app_user.service");
-    await svc.requestPasswordReset({ query: jest.fn(async () => ({ rows: [] })) }, { email: "marie@acme.test", origin: "https://acme.app.test" });
+    await svc.requestPasswordReset({ query: jest.fn(async (sql) => ({ rows: /default_language/.test(sql) ? [{ default_language: "en" }] : [] })) }, { email: "marie@acme.test", origin: "https://acme.app.test" });
     expect(sent[0].subject).toBe("Reset your Acme Freight password");
     expect(sent[0].html).toContain("reset your Acme Freight password");
     expect(sent[0].html).not.toContain("Praxis LS");

@@ -11,8 +11,12 @@ module.exports = {
   ...base,
   mine: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.mine(c, req.user.employee_id)) })),
+  deadline: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.deadline(c, { employeeId: req.query.employee_id || null })) })),
   respond: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.respond(c, { id: req.params.id, employeeId: req.user.employee_id, response: req.body.response })) })),
   close: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.close(c, { id: req.params.id, note: req.body.note, actor: actor(req) })) })),
+    res.json({ data: await req.tenantDb((c) => service.close(c, { ...req.body, id: req.params.id, actor: actor(req) })) })),
+  recordAnswer: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.recordAnswer(c, { ...req.body, id: req.params.id, actor: actor(req) })) })),
 };

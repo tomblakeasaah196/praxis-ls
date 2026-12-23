@@ -14,6 +14,10 @@ jest.mock("../../src/modules/notification/notification.service", () => ({
   notifyMany: jest.fn(async () => undefined),
   notify: jest.fn(async () => undefined),
 }));
+jest.mock("../../src/modules/notification/notification.repo", () => ({
+  recipientsWithPermission: jest.fn(async () => []),
+  namesOf: jest.fn(async (_c, ids) => ids.map((u) => `Name of ${u}`)),
+}));
 jest.mock("../../src/modules/operations/operations_file/operations_file.repo", () => ({
   update: jest.fn(async (_c, id, patch) => ({ dossier_id: id, ...patch })),
 }));
@@ -30,10 +34,10 @@ const { CHECKS } = require("../../src/services/platform/monitoring-checks.servic
 const { notifyMany } = require("../../src/modules/notification/notification.service");
 const fileRepo = require("../../src/modules/operations/operations_file/operations_file.repo");
 const geoRepo = require("../../src/modules/operations/geo_place/geo_place.repo");
+const notificationRepo = require("../../src/modules/notification/notification.repo");
 const { remindToCompleteDraft } = require("../../src/modules/master/party-lifecycle.service");
 const { alignPlaces, routeOf } = require("../../src/modules/sales/quote_request/quote_request.win");
 const shipment = require("../../src/modules/sales/quote_request/quote_request.shipment-start");
-const clientMail = require("../../src/modules/commercial/quotation_public/client-mail");
 const sigMail = require("../../src/modules/vault/signature_request/signature_request.mail");
 const geoPublic = require("../../src/modules/operations/geo_place_public/geo_place_public.service");
 const { resolvePlace } = require("../../src/modules/sales/public_intake/public_intake.service");
@@ -78,30 +82,48 @@ describe("E2E-04: the signing secret", () => {
   });
 });
 
-describe("E2E-15: a draft client made by a website win", () => {
-  test("Finance is told what is still required, by name, once per client", async () => {
-    const c = fakeClient(() => ({ rows: [{ user_id: "F1" }, { user_id: "F2" }] }));
-    const n = await remindToCompleteDraft(c, { clientId: "C1", clientName: "Sahel Traders", stillRequired: ["NIU", "RCCM", "Phone"], fileRef: "IMP-2026-0007" });
-    expect(n).toBe(2);
+describe("E2E-15, E2E-44: a draft client made by a website win", () => {
+  /** Who holds what: `{ "MOD-51:create": [...], "MOD-03:edit": [...] }`. */
+  const holding = (held) => notificationRepo.recipientsWithPermission.mockImplementation(async (_c, mod, action) => held[`${mod}:${action}`] || []);
+  const c = fakeClient();
+
+  test("Finance is found by what a person may DO, whatever the tenant calls the role, and named back", async () => {
+    // CEO1 may edit clients but not invoice; F3 invoices but may not edit a client.
+    holding({ "MOD-51:create": ["F1", "F2", "F3"], "MOD-03:edit": ["CEO1", "F2", "F1"] });
+    const out = await remindToCompleteDraft(c, { clientId: "C1", clientName: "Sahel Traders", stillRequired: ["NIU", "RCCM", "Phone"], fileRef: "IMP-2026-0007" });
+    expect(out).toEqual({ told: ["F1", "F2"], names: ["Name of F1", "Name of F2"], finance: true });
     const [, people, msg] = notifyMany.mock.calls[0];
     expect(people).toEqual(["F1", "F2"]);
-    expect(msg).toMatchObject({ entityRef: "client:C1", priority: "HIGH", dedupeKey: "client-draft-complete:C1" });
+    expect(msg).toMatchObject({ entityRef: "client:C1", url: "/master/clients?focus=C1", priority: "HIGH", confirmCommitted: true });
     expect(msg.title).toBe("Sahel Traders: complete before the first invoice");
     expect(msg.body).toBe("Still required: NIU, RCCM, Phone. Operations file IMP-2026-0007 is open.");
+    // No list of role codes is read any more: nobody at the tenant held one.
+    expect(c.query).not.toHaveBeenCalled();
   });
 
-  test("with no one in Finance, the deal's owner is told; nothing is sent when nothing is missing", async () => {
-    const c = fakeClient();
-    expect(await remindToCompleteDraft(c, { clientId: "C1", stillRequired: ["NIU"], fallbackUserId: "U9" })).toBe(1);
+  test("when nobody holds both, whoever may invoice is asked: the missing details stop them", async () => {
+    holding({ "MOD-51:create": ["F3"], "MOD-03:edit": ["CEO1"] });
+    expect((await remindToCompleteDraft(c, { clientId: "C1", stillRequired: ["NIU"], fallbackUserIds: ["U9"] })).told).toEqual(["F3"]);
+  });
+
+  test("with no one in Finance the deal's owner is told, and the answer says it was not Finance", async () => {
+    holding({});
+    expect(await remindToCompleteDraft(c, { clientId: "C1", stillRequired: ["NIU"], fallbackUserIds: [null, "U9", "U8"] }))
+      .toEqual({ told: ["U9"], names: ["Name of U9"], finance: false });
     expect(notifyMany.mock.calls[0][1]).toEqual(["U9"]);
-    notifyMany.mockClear();
-    expect(await remindToCompleteDraft(c, { clientId: "C1", stillRequired: [] })).toBe(0);
+  });
+
+  test("nothing is sent when nothing is missing, or when there is nobody to tell", async () => {
+    holding({});
+    const nobody = { told: [], names: [], finance: false };
+    expect(await remindToCompleteDraft(c, { clientId: "C1", stillRequired: [], fallbackUserIds: ["U9"] })).toEqual(nobody);
+    expect(await remindToCompleteDraft(c, { clientId: "C1", stillRequired: ["NIU"] })).toEqual(nobody);
     expect(notifyMany).not.toHaveBeenCalled();
   });
 
-  test("a failure is swallowed: the win and the file stand", async () => {
-    const c = { query: jest.fn(async () => { throw new Error("db down"); }) };
-    await expect(remindToCompleteDraft(c, { clientId: "C1", stillRequired: ["NIU"] })).resolves.toBe(0);
+  test("a failure is swallowed: the win and the file stand, and nobody is said to have been told", async () => {
+    notificationRepo.recipientsWithPermission.mockImplementation(async () => { throw new Error("db down"); });
+    await expect(remindToCompleteDraft(c, { clientId: "C1", stillRequired: ["NIU"], fallbackUserIds: ["U9"] })).resolves.toEqual({ told: [], names: [], finance: false });
   });
 });
 
@@ -140,20 +162,6 @@ describe("E2E-37: the client's shipment answers", () => {
     await shipment.save(c, { quoteRequestId: "Q1", answers: { cargo_ready_date: "2026-12-20", delivery_contact_name: "Paul Ewane" } });
     expect(c.calls[0].sql).toMatch(/shipment_start/);
     expect(fileRepo.update).toHaveBeenCalledWith(c, "D1", expect.objectContaining({ cargo_ready_date: "2026-12-20", delivery_contact_name: "Paul Ewane" }));
-  });
-});
-
-describe("E2E-16: the client's emails", () => {
-  test("one language each, never both, and no dash a client reads", () => {
-    const en = clientMail.composeAck({ name: "Ada", reference: "SQ-2026-0042", company: "Acme Logistics", language: "EN" });
-    const fr = clientMail.composeAck({ name: "Ada", reference: "SQ-2026-0042", company: "Acme Logistics", language: "FR" });
-    expect(en.subject).toBe("We received your request SQ-2026-0042");
-    expect(fr.subject).toBe("Nous avons bien reçu votre demande SQ-2026-0042");
-    expect(en.lines.join(" ")).not.toMatch(/Bonjour|Merci/);
-    expect(fr.lines.join(" ")).not.toMatch(/Hello|Thank you/);
-    const conf = clientMail.composeConfirmation({ name: "Ada", number: "SLAS-QTE-2026-0009", company: "Acme Logistics", language: "EN" });
-    expect(conf.subject).toMatch(/SLAS-QTE-2026-0009/);
-    for (const m of [en, fr, conf]) expect([m.subject, ...m.lines].join(" ")).not.toMatch(DASH);
   });
 });
 

@@ -57,10 +57,10 @@ async function people(req, ids = null) {
 
 /** Send one in-app notification (and push, and email where the person asked
  *  for it) on the request's tenant connection, which is where the bell reads. */
-const notifierFor = (c) => async ({ userId, title, body, url, dedupeKey }) => {
+const notifierFor = (c) => async ({ userId, title, body, url, dedupeKey, about = null }) => {
   try {
     await notifications.notify(c, {
-      userId, title, body, url, dedupeKey,
+      userId, title, body, url, dedupeKey, about,
       entityRef: url && url.startsWith("/hr/candidates/") ? `applicant:${url.split("/")[3].split("?")[0]}` : null,
       eventTypeKey: "candidate.mentioned",
       category: "comms",
@@ -117,7 +117,9 @@ module.exports = {
   }),
   setStatus: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => service.setStatus(c, {
-      id: req.params.id, status: req.body.status, startsOn: req.body.starts_on || null, actor: actor(req), scopeIds: req.scope_ids || null,
+      id: req.params.id, status: req.body.status, startsOn: req.body.starts_on || null, entityId: req.body.entity_id || null,
+      jobTitle: req.body.job_title || null, employmentType: req.body.employment_type || null,
+      actor: actor(req), scopeIds: req.scope_ids || null,
     }));
     if (!row) throw new AppError("NOT_FOUND", "Candidate not found", 404);
     res.json({ data: row });
@@ -160,6 +162,12 @@ module.exports = {
   revokeGrant: asyncHandler(async (req, res) => {
     res.json({ data: await req.tenantDb((c) => service.revokeGrant(c, {
       id: req.params.id, grantId: req.params.grantId, actor: actor(req), scopeIds: req.scope_ids || null,
+    })) });
+  }),
+
+  updateDetails: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.updateDetails(c, {
+      id: req.params.id, patch: req.body, actor: actor(req), scopeIds: req.scope_ids || null,
     })) });
   }),
 

@@ -65,16 +65,30 @@ function overlapDays(from, to, a, b) {
   return Math.round((Date.parse(hi + "T00:00:00Z") - Date.parse(lo + "T00:00:00Z")) / 86400000) + 1;
 }
 
-/** The days of the period this person was employed, from hire and leaving dates. */
+/** Days of [from, to] ∩ [a, b] that fall inside a suspension (employee_suspension, 15640). */
+function suspendedDays(suspensions, from, to, a = null, b = null) {
+  const lo = a && a > from ? a : from;
+  const hi = b && b < to ? b : to;
+  return (suspensions || []).reduce((n, s) => n + overlapDays(lo, hi, iso(s.from), iso(s.to)), 0);
+}
+
+/**
+ * The days of the period this person is paid for: from hire and leaving dates,
+ * less the days they were suspended. A suspension is unpaid, and the days
+ * worked before it are owed.
+ */
 function employment(emp, periodCode) {
   const p = periodBounds(periodCode);
   const hired = iso(emp.hired_on);
   const left = iso(emp.terminated_on);
-  const days = overlapDays(p.from, p.to, hired, left);
+  const suspensions = Array.isArray(emp.suspensions) ? emp.suspensions : [];
+  const suspended = suspendedDays(suspensions, p.from, p.to, hired, left);
+  const days = overlapDays(p.from, p.to, hired, left) - suspended;
   return {
     from: hired && hired > p.from ? hired : p.from,
     to: left && left < p.to ? left : p.to,
     days,
+    ...(suspended ? { suspended_days: suspended, suspensions } : {}),
     period_days: p.days,
     fraction: p.days ? days / p.days : 0,
     joined: !!(hired && hired > p.from && hired <= p.to),
@@ -110,7 +124,8 @@ function allowanceLine(line, periodCode, employed) {
   let amount = num(line.amount);
   let days = null;
   if ((line.periodicity || "MONTHLY") === "MONTHLY") {
-    days = overlapDays(employed.from, employed.to, iso(line.effective_on), iso(line.ends_on));
+    days = overlapDays(employed.from, employed.to, iso(line.effective_on), iso(line.ends_on))
+      - suspendedDays(employed.suspensions, employed.from, employed.to, iso(line.effective_on), iso(line.ends_on));
     amount = (amount * days) / p.days;
   } else if (employed.days <= 0) {
     return null;
@@ -138,10 +153,11 @@ function allowanceLine(line, periodCode, employed) {
  * @param allowances  employee_allowance rows in force during the period
  * @param earnings    [{label, kind, amount}] variable pay for the period
  * @param attendance  attendanceInputs row (deductions priced on the day)
- * @param plans       dueForPeriod rows for this employee, already in the order
+ * @param lateTimeOff what paid months owe or are owed since (payroll.timeoff)
+ * @param plans       plansForPeriod `due` rows for this employee, already in the order
  *                    the cap is to be spent in
  */
-function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendance = {}, plans = [] }) {
+function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendance = {}, lateTimeOff = [], plans = [] }) {
   const employed = employment(emp, periodCode);
   const baseSalary = round(num(emp.base_salary));
   const base = round(baseSalary * employed.fraction);
@@ -168,7 +184,7 @@ function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendan
   }
   for (const e of earnings || []) {
     const amount = round(num(e.amount));
-    if (amount > 0) lines.push({ label: e.label || e.kind || "Bonus", kind: e.kind || "BONUS", code: "VARIABLE", amount, taxable: true, cnps: true, cash: true });
+    if (amount > 0) lines.push({ label: e.label || e.kind || "Bonus", kind: e.kind || "BONUS", code: "VARIABLE", ref: e.earning_id ? `employee_earning:${e.earning_id}` : null, amount, taxable: true, cnps: true, cash: true });
   }
 
   const post = [];
@@ -199,10 +215,11 @@ function buildInputs({ emp, periodCode, allowances = [], earnings = [], attendan
       earnings: lines,
       absence_deduction: round(num(attendance.attendance_deduction)),
       unpaid_leave_deduction: round(num(attendance.unpaid_leave_deduction)),
+      late_time_off: lateTimeOff,
       post_tax_deductions: post,
     },
     warnings,
   };
 }
 
-module.exports = { DEDUCTION_LABEL, periodBounds, overlapDays, employment, dueThisMonth, allowanceLine, buildInputs };
+module.exports = { DEDUCTION_LABEL, periodBounds, overlapDays, suspendedDays, employment, dueThisMonth, allowanceLine, buildInputs };

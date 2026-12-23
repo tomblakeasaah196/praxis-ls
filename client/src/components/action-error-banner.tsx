@@ -27,6 +27,7 @@ export function ActionErrorBanner() {
   return (
     <div
       role="alert"
+      data-above-windows=""
       className="fixed inset-x-0 top-[4.5rem] z-[60] mx-auto flex w-[min(46rem,calc(100%-2rem))] items-start gap-3 rounded-lg border border-[rgb(var(--bad))] bg-[rgb(var(--bad)/0.12)] px-4 py-3 shadow-l backdrop-blur"
     >
       <span className="mt-0.5 shrink-0 text-[rgb(var(--bad))]" aria-hidden>

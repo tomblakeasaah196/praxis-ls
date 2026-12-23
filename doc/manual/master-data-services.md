@@ -277,6 +277,7 @@ On a phone, the list fills the screen: press a line to open its page, and press 
    | **Sub-Category** | A finer group, from your list in Dictionary Settings | No |
    | **Client Heading** | The heading it is printed under on an invoice | No |
    | **Applicability** | **Service-Scoped** (offered with its services), **Any Operation**, or **Overhead / Admin** (never on a file) | Yes |
+   | **Service Types**, or **Suggested On** for an **Any Operation** line | The services on which **Suggest Charges** offers it. Tick **Core** when almost every file of that service needs it | For a **Service-Scoped** line |
 
 4. Set its posting rules under **OHADA Posting** ([Posting Rules](#mds-dict-posting)).
 5. Press **Next** and fill in the details: its unit, whether it is **Billable**, whether
@@ -296,8 +297,9 @@ A line you do not re-bill to a client (bank charges, office supplies, your own s
 3. {needs="MOD-05 delete"} To stop using a line, press **Deactivate**, read what still uses it and press
    **Deactivate Line**.
 
-Changing a line's **Direction** gives it a new code, and asks first: its old number is given back. A
-deactivated line is no longer offered on new documents; documents that already carry it keep it.
+Changing a line's **Direction** gives it a new code, and asks first: its old number is given back. Making a
+line an **Overhead / Admin** one takes it off the services that offer it, and asks first too. A deactivated
+line is no longer offered on new documents; documents that already carry it keep it.
 
 #### Messages You May See
 
@@ -307,6 +309,7 @@ deactivated line is no longer offered on new documents; documents that already c
 | Every posting rule needs a debit and a credit account. | A rule is missing an account | Pick both accounts |
 | Add at least one posting rule. | The line has no rule at all | Press **+ Rule** |
 | Account <code> cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it. | The account is a heading | Pick an account under it |
+| Account <code> belongs to one client or supplier, and this line is used for all of them. | A rule names one party's own account | Pick the general account: 4111 for clients, 4011 for suppliers |
 | That client heading is no longer in use. Pick another heading, or leave it empty. | The heading was retired in Dictionary Settings | Pick another heading |
 | That provider kind is not in your list. Add it in Dictionary Settings first. | The provider kind is not one of yours | Add it in **Dictionary Settings** › **Provider Kinds** |
 | The line could not be given a code just now. Please save again. | Two lines were saved at the same moment | Press **Save Changes** again |
@@ -321,7 +324,8 @@ A line has at most one rule per context.
 
 1. On the line's form, press **+ Rule**. The next free context is chosen for you.
 2. Pick the **Debit** and **Credit** accounts. The list shows the class a context usually posts to; press
-   **browse all** for any other account.
+   **browse all** for any other account. For what clients owe and what you owe suppliers, pick the general
+   account, 4111 or 4011, never the account of one client or one supplier.
 3. Pick its **Tax Code** when the line carries VAT. A **Sale** rule lists the VAT you charge; a **Purchase**
    rule lists the input VAT you recover on a supplier's bill.
 4. Press **Save Changes**.
@@ -537,7 +541,7 @@ do:
   - wait: 1500
   - click: button "Dictionary"
   - wait: 800
-  - scroll: button "Remove #D030 from SEA_FREIGHT_IMPORT"
+  - scroll: button "Remove #D028 from SEA_FREIGHT_IMPORT"
 crop: viewport
 marks:
   1: button "#D028" | Open the line in the dictionary

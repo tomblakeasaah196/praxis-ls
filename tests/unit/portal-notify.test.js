@@ -359,8 +359,12 @@ describe("a reply from the team", () => {
     });
     await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "MESSAGES", thread: "general", stage: "email" });
     expect(mockEmails).toHaveLength(1);
-    expect(mockEmails[0].subject).toBe("Acme Logistics vous a écrit");
-    expect(mockEmails[0].text).toContain("Awa : Le camion est parti");
+    expect(mockEmails[0].subject).toBe("Awa vous a écrit");
+    expect(mockEmails[0].text).toContain("\n\nMadame, Monsieur,\n\n");
+    expect(mockEmails[0].html).toContain("Madame, Monsieur,");
+    // The message itself, in full view, and whose it is under it.
+    expect(mockEmails[0].text).toContain("\n\nLe camion est parti\nAwa\n\n");
+    expect(mockEmails[0].html).toContain('lang="fr"');
     expect(mockEmails[0].text).toContain("https://acme.example/portal?chat=general");
     expect(mockEmails[0].sendPoint).toBe("portal.notify");
   });
@@ -379,14 +383,102 @@ describe("everything else, batched", () => {
     expect(mockEmails.map((m) => m.to).sort()).toEqual(["fin@acme.cm", "marie@acme.cm"]);
     expect(mockPushes.map((p) => p.portal_user_id).sort()).toEqual(["pu-1", "pu-3"]);
     const mail = mockEmails[0];
-    expect(mail.subject).toBe("Acme Logistics: 2 billing updates");
-    expect(mail.text).toContain("New invoice FA-2026-0012, 1,250,000 XAF, due 30/10/2026");
-    expect(mail.text).toContain("Invoice FA-2026-0012: 3 supporting documents to download");
+    // An invoice and the documents behind it are one piece of news.
+    expect(mail.subject).toBe("Your invoice FA-2026-0012");
+    expect(mail.text).toContain("Total: 1,250,000 XAF\nDue 30 October 2026");
+    expect(mail.text).toContain("Supporting documents: 3 to download");
+    // The phone still says how many things there are.
+    expect(mockPushes[0].body).toBe("2 billing updates");
     // One invoice: the link opens it.
     expect(mail.text).toContain(`https://acme.example/portal/billing?invoice=${INV}`);
     expect(mail.html).toContain("#0a7d5a");
     expect(mail.html).not.toMatch(/<script/i);
     expect(marked).toEqual([["push", [11, 12]], ["email", [11, 12]]]);
+  });
+
+  /** The one email a batch about one thing sends, in this person's language. */
+  async function emailFor(topic, event, ref, db, person = MARIE) {
+    deliveryDb({ people: [person], waiting: { email: [{ outbox_id: 40, event_key: event, item_ref: ref }] } });
+    Object.assign(mockDb, db);
+    await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic, thread: null, stage: "email" });
+    expect(mockEmails).toHaveLength(1);
+    const [mail] = mockEmails;
+    expect(mail.html).toContain("Acme Logistics");
+    expect(mail.html).toContain("https://acme.example/media/logo.png");
+    expect(`${mail.subject} ${mail.text} ${mail.html.replace(/<!--[\s\S]*?-->/g, "")}`).not.toMatch(/[\u2013\u2014]/);
+    return mail;
+  }
+  const PDF = "88888888-8888-4888-8888-888888888888";
+
+  test("a document asked for is named, with its shipment and its day", async () => {
+    const mail = await emailFor("REQUESTS", "client_request.created", `client_request:${PDF}`, {
+      requests: async () => [{ kind: "DOCUMENT", status: "OPEN", doc_type_en: "Packing List", doc_type_fr: "Liste de colisage", dossier_ref: "PRX-2026-0418", due_on: "2026-10-30" }],
+    });
+    expect(mail.subject).toBe("Document needed: Packing List · PRX-2026-0418");
+    expect(mail.text).toContain("Document: Packing List\nShipment: PRX-2026-0418\nSend it before: 30 October 2026");
+    expect(mail.text).toContain("Open my documents: https://acme.example/portal/documents");
+  });
+
+  test("a document sent back says why, and a question is read in the email", async () => {
+    const back = await emailFor("REQUESTS", "client_request.rejected", `client_request:${PDF}`, {
+      requests: async () => [{ kind: "DOCUMENT", status: "REJECTED", doc_type_en: "Packing List", doc_type_fr: "Liste de colisage", review_note: "Page 2 is missing", due_on: "2026-10-30" }],
+    }, { ...MARIE, language: "fr" });
+    expect(back.subject).toBe("À renvoyer\u202f: Liste de colisage");
+    expect(back.text).toContain("Motif\u00a0: Page 2 is missing");
+    expect(back.text).not.toContain("30 octobre");
+    mockEmails.length = 0;
+    const asked = await emailFor("REQUESTS", "client_request.created", `client_request:${PDF}`, {
+      requests: async () => [{ kind: "INFO", status: "OPEN", title: "Who will sign for the delivery?" }],
+    });
+    expect(asked.subject).toBe("We have a question for you");
+    expect(asked.text).toContain("Who will sign for the delivery?");
+  });
+
+  test("several things asked for are listed, each with what it needs", async () => {
+    const mail = await emailFor("REQUESTS", "client_request.created", `client_request:${PDF}`, {
+      requests: async () => [
+        { kind: "DOCUMENT", status: "OPEN", doc_type_en: "Packing List", dossier_ref: "PRX-1", due_on: "2026-10-30" },
+        { kind: "DOCUMENT", status: "REJECTED", doc_type_en: "Tax Card", review_note: "Out of date" },
+      ],
+    });
+    expect(mail.subject).toBe("We are waiting for 2 things from you");
+    expect(mail.text).toContain("- Packing List\n  PRX-1 · by 30/10/2026\n- Please send again: Tax Card\n  Out of date");
+  });
+
+  test("a payment: confirmed with thanks, or not, with the reason", async () => {
+    const proof = (status, review_note = null) => ({ proofs: async () => [{ payment_proof_id: PDF, status, amount: "1250000", currency: "XAF", review_note }] });
+    const yes = await emailFor("BILLING", "payment_proof.confirmed", `payment_proof:${PDF}`, proof("CONFIRMED"));
+    expect(yes.subject).toBe("Your payment is confirmed");
+    expect(yes.text).toContain("Payment: 1,250,000 XAF");
+    mockEmails.length = 0;
+    const no = await emailFor("BILLING", "payment_proof.rejected", `payment_proof:${PDF}`, proof("REJECTED", "The slip is for another account"));
+    expect(no.subject).toBe("We could not confirm your payment");
+    expect(no.text).toContain("Reason: The slip is for another account");
+  });
+
+  test("a quotation: its number, its total and how long it holds", async () => {
+    const mail = await emailFor("PROPOSALS", "quotation.sent", `quotation:${QUOTE}`, {
+      quotations: async () => [{ quotation_id: QUOTE, doc_number: "QT-2026-0004", currency: "XAF", total_ttc: "4284973", valid_until: "2027-01-22" }],
+    });
+    expect(mail.subject).toBe("Your quotation QT-2026-0004");
+    expect(mail.text).toContain("Total: 4,284,973 XAF\nValid until 22 January 2027");
+    expect(mail.text).toContain(`Review the quotation: https://acme.example/portal/quotations/${QUOTE}`);
+  });
+
+  test("a quote request and a shipment show the journey", async () => {
+    const asked = await emailFor("QUOTES", "quote_request.quoted", `quote_request:${PDF}`, {
+      quoteRequests: async () => [{ quote_request_id: PDF, public_ref: "SQ-2026-0003", stage: "QUOTED", origin_location: "Lomé", destination_location: "Parakou" }],
+    });
+    expect(asked.subject).toBe("Your quotation is ready · SQ-2026-0003");
+    expect(asked.text).toContain("From: Lomé\nTo: Parakou");
+    mockEmails.length = 0;
+    const moved = await emailFor("SHIPMENTS", "milestone.advanced", `milestone_instance:${STAGE}`, {
+      stages: async () => [{ milestone_instance_id: STAGE, label: "Dédouanement terminé", label_en: "Customs cleared", completed_at: "2026-12-22T09:00:00Z", dossier_id: SHIP, dossier_ref: "PRX-2026-0418", pol: "Douala", pod: "Bangui" }],
+    }, { ...MARIE, email_off: [], push_off: [] });
+    expect(moved.subject).toBe("Shipment PRX-2026-0418: Customs cleared");
+    expect(moved.text).toContain("From: Douala\nTo: Bangui");
+    expect(moved.text).toContain("Stage: Customs cleared\nDone on: 22 December 2026");
+    expect(moved.text).toContain(`Track my shipment: https://acme.example/portal/shipments/${SHIP}`);
   });
 
   test("somebody who switched a topic off by email is not emailed about it", async () => {
@@ -605,7 +697,7 @@ describe("Send by email (B4)", () => {
     expect(mail.replyTo).toBe("tom@smartls.cm");
     expect(mail.attachments).toEqual([expect.objectContaining({ filename: "BL.pdf" })]);
     expect(mail.text).toContain("The truck left Douala.");
-    expect(mail.text).toContain("Shipment PRX-2026-0418 · Douala → Bangui");
+    expect(mail.text).toContain("Shipment: PRX-2026-0418\nRoute: Douala → Bangui\nFiles: 1 file attached");
     expect(mail.text).toContain(`https://acme.example/portal?chat=${SHIP}`);
     expect(mail.html).toContain("#0a7d5a");
     expect(mail.html).not.toMatch(/<script/i);

@@ -94,7 +94,7 @@ export function RequestRow({ r, onOpen, showShipment = true }: { r: ClientReques
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {meta.map((m, i) => (
               <React.Fragment key={i}>
-                {i ? " · " : null}
+                {i ? <span>{" · "}</span> : null}
                 {m}
               </React.Fragment>
             ))}
@@ -185,7 +185,7 @@ export function RequestSheet({ r, onClose, onDone }: { r: ClientRequest | null; 
         actionable && (!replacing || file || !isDoc) ? (
           <button type="button" className="pt-btn pt-btn-primary pt-btn-block" disabled={!ready || send.state !== "idle"} onClick={() => void submit()}>
             <Busy busy={send.state === "sending"}>{isDoc ? <UploadIcon size={20} /> : null}</Busy>
-            {isDoc ? (replacing ? t("portal.req.replace") : t("portal.req.send")) : t("portal.req.sendAnswer")}
+            <span>{isDoc ? (replacing ? t("portal.req.replace") : t("portal.req.send")) : t("portal.req.sendAnswer")}</span>
           </button>
         ) : null
       }

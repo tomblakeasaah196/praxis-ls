@@ -37,11 +37,16 @@ function formatAmount(v) {
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-/** One address row as a single printed line. */
-function addressLine(a) {
+/**
+ * One address row as a single printed line. The country is its ISO code unless
+ * a `countryName(code, language)` is given, as for `addressLines` below: a
+ * document that names the country in words passes one.
+ */
+function addressLine(a, { countryName = null, language = "en" } = {}) {
   if (!a) return null;
+  const country = (a.country_code && typeof countryName === "function" ? countryName(a.country_code, language) : null) || a.country_code;
   return join(
-    [a.line1, a.line2, a.po_box, join([a.postal_code, a.city], " "), a.region, a.country_code],
+    [a.line1, a.line2, a.po_box, join([a.postal_code, a.city], " "), a.region, country],
     ", ",
   ) || null;
 }

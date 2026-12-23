@@ -217,6 +217,85 @@ describe("every scene", () => {
   });
 });
 
+describe("a scene filmed on a day of its own", () => {
+  const vm = require("node:vm");
+  const { clockFrom } = require("../../scripts/video/film");
+  const DAY = "2026-12-01T10:00:00+01:00";
+  /** A page of the shot: its own Date, with the clock the camera opened on it. */
+  const page = (at) => { const context = vm.createContext({}); vm.runInContext(clockFrom(DAY, at), context); return (code) => vm.runInContext(code, context); };
+
+  it("moves the browser's day, and lets the clock run from there", () => {
+    const opened = Date.now() - 5000; // the shot opened five seconds ago
+    const run = page(opened);
+    const at = run("Date.now()") - new Date(DAY).getTime();
+    expect(at).toBeGreaterThanOrEqual(5000);
+    expect(at).toBeLessThan(65000);
+    expect(run("new Date().toISOString().slice(0, 10)")).toBe("2026-12-01");
+  });
+
+  it("leaves a date that is given alone, and stays a Date to everything that asks", () => {
+    const run = page(Date.now());
+    expect(run("new Date(2027, 0, 4).getFullYear()")).toBe(2027);
+    expect(run("new Date('2026-10-05T00:00:00Z').toISOString()")).toBe("2026-10-05T00:00:00.000Z");
+    expect(run("new Date() instanceof Date && new Date().constructor === Date")).toBe(true);
+    expect(run("Date.UTC(2026, 11, 1)")).toBe(Date.UTC(2026, 11, 1));
+  });
+
+  it("is every shot's clock, unless a shot names another", () => {
+    const line = { fr: "Bonjour.", en: "Hello." };
+    const scene = { id: "x", clock: DAY, chapters: [{ name: "Un", en: "One", shots: [{ kind: "desktop", lines: [line] }, { kind: "desktop", clock: "2026-12-23T09:30:00+01:00", lines: [line] }] }] };
+    expect(planOf(scene).shots.map((s) => s.clock)).toEqual([DAY, "2026-12-23T09:30:00+01:00"]);
+    expect(planOf({ ...scene, clock: undefined }).shots[0]).not.toHaveProperty("clock");
+  });
+});
+
+describe("the People & HR videos", () => {
+  const files = fs.readdirSync(SCENES).filter((f) => /^emp\d-.*\.js$/.test(f));
+
+  it("are four parts of one series, on the pictures' own day, each naming the next part and the last none", () => {
+    const scenes = files.sort().map((f) => require(path.join(SCENES, f)));
+    expect(scenes.map((s) => [s.help.series, s.help.part, s.help.parts])).toEqual([1, 2, 3, 4].map((n) => ["Empower", n, 4]));
+    for (const scene of scenes) expect(scene.clock).toBe("2026-12-01T10:00:00+01:00");
+  });
+
+  it("put the records back before every shot that opens the product, so any shot can be filmed alone", () => {
+    for (const f of files) {
+      const { chapters } = require(path.join(SCENES, f));
+      for (const shot of chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card")) expect(typeof shot.ground).toBe("function");
+    }
+  });
+
+  it("keep who has not come yet on the list, as the morning itself does, whatever day the server is on", async () => {
+    const { morningGoesOn } = require("../../scripts/video/empower");
+    const answers = [{ ok: false, body: "busy" }, { ok: true, body: "one not in yet" }, { ok: true, body: "nobody was absent" }];
+    let handler;
+    const shown = [];
+    const page = {
+      route: async (url, fn) => { expect(url.test("http://x/api/tenant/attendance/absence?date=2026-12-01")).toBe(true); handler = fn; },
+      reload: async () => {},
+      getByRole: () => ({ waitFor: async () => {} }),
+    };
+    await morningGoesOn({ page, clearOffers: async () => {} });
+    const route = {
+      request: () => ({ url: () => "http://tenant.example/api/tenant/attendance/absence?date=2026-12-01", headers: () => ({}) }),
+      fetch: async ({ url }) => {
+        expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/);
+        const a = answers.shift();
+        return { ok: () => a.ok, status: () => (a.ok ? 200 : 503), text: async () => a.body };
+      },
+      fulfill: async (r) => { shown.push(r.body); },
+    };
+    for (let i = 0; i < 3; i++) await handler(route);
+    expect(shown).toEqual(["busy", "one not in yet", "one not in yet"]);
+  });
+
+  it("never write in what may only be added to, and touch LIVE for attendance and its settings alone", () => {
+    const { NEVER, LIVE } = require("../../scripts/video/takes");
+    expect(NEVER).toEqual(["immutable_ledger", "event_log"]);
+    expect([...LIVE].sort()).toEqual(["attendance_day", "attendance_log", "hr_device", "setting", "work_site"]);
+  });
+});
+
 describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
   const { routeFor, dominantRoute, buildManifest, vtt, vttStamp } = require("../../scripts/video/manifest");
   const { checkManifest } = require("../../packages/shared/guide/manifest");
@@ -329,6 +408,60 @@ describe("the Help Center pictures' ground", () => {
     const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
     expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/ground\.ensureMyPapers\(/);
     expect(typeof require("../../scripts/video/ground").ensureMyPapers).toBe("function");
+  });
+
+  // The People & HR chapters read departments with their heads and four invented people of TEST only: a hire who
+  // has not started, a driver with papers to check, a fixed term that ends soon and one past its end.
+  it("grounds the People & HR records before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/people-ground"\)\.ensurePeopleData\(/);
+    const people = require("../../scripts/video/people-ground");
+    const seats = new Set(people.DEPARTMENTS.map(([code]) => code));
+    for (const [code, , under, head] of people.DEPARTMENTS) {
+      expect({ code, under: under === null || seats.has(under), head: head === null || Boolean(CAST[head]) }).toEqual({ code, under: true, head: true });
+    }
+    for (const p of people.staff()) expect({ who: p.key, seat: seats.has(p.seat), manager: Boolean(CAST[p.manager]) }).toEqual({ who: p.key, seat: true, manager: true });
+  });
+
+  // The Hiring and Training chapter opens a candidate and a session by their own fixed id, so the ids a picture
+  // names must be the ones the ground writes, or it photographs "not found".
+  it("grounds the hiring and training records before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/hiring-ground"\)\.ensureHiringData\(/);
+    const hiring = require("../../scripts/video/hiring-ground");
+    const known = new Set([...Object.values(hiring.CANDIDATES), ...Object.values(hiring.SESSIONS)]);
+    const chapter = fs.readFileSync(path.join(__dirname, "../../doc/manual/hr-hiring.md"), "utf8");
+    const named = [...chapter.matchAll(/^open: \/hr\/(?:candidates|training\/sessions)\/([0-9a-f-]{36})/gm)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(0);
+    for (const id of named) expect({ id, grounded: known.has(id) }).toEqual({ id, grounded: true });
+  });
+
+  // The attendance pictures are of a clock with people on it, and the discipline ones of a warning Praxis prepared:
+  // three late weeks of at least three late days each. Fewer, and there is no warning to photograph.
+  it("grounds the clock, the leave and the discipline cases before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/time-ground"\)\.ensureTimeData\(/);
+    const time = require("../../scripts/video/time-ground");
+    expect(time.LATE_WEEKS).toHaveLength(3);
+    for (const w of time.LATE_WEEKS) expect(w.minutes.length).toBeGreaterThanOrEqual(3);
+    expect(Object.keys(time.NOVEMBER).filter((k) => !CAST[k])).toEqual([]);
+  });
+
+  // The payroll pictures read three companies at three different steps, and the review ones a round being
+  // scored and a disagreement to answer: none of it is in the sandbox seed.
+  it("grounds the payrolls, the deductions and the review rounds before any picture is taken", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../../scripts/guide/shoot.js"), "utf8");
+    const prepare = src.slice(src.indexOf("if (opts.prepare) {"));
+    expect(prepare.slice(0, prepare.indexOf("\n  }\n"))).toMatch(/pay-ground"\)\.ensurePayData\(/);
+    const pay = require("../../scripts/video/pay-ground");
+    expect(Object.keys(pay.SALARIES).filter((k) => !CAST[k])).toEqual([]);
+    expect(pay.REQUESTS.some((r) => r.signed)).toBe(true);
+    expect(pay.REQUESTS.some((r) => !r.signed)).toBe(true);
+    expect(pay.DEDUCTIONS.length).toBeGreaterThan(3);
+    expect(Object.keys(pay.ROUNDS)).toEqual(["scoring", "released"]);
   });
 
   // The Master Data parties pictures read a complete client and supplier with verified scans, a draft,

@@ -32,10 +32,14 @@ const review = require("./attendance.review");
 const analytics = require("./attendance.analytics");
 const attendanceExport = require("./attendance.export");
 const calendar = require("./attendance.calendar");
+const shift = require("./attendance.shift");
+const standing = require("./attendance.standing");
+const exemption = require("../hr_discipline/hr_discipline.exemption");
 const reminders = require("./attendance.reminders");
 const { bestEffort } = require("./attendance.best-effort");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "attendance", events });
+const { dayFirst } = require("./attendance.text");
 
 /**
  * How many punches the map will plot.
@@ -126,7 +130,7 @@ function deviceLabelFrom(userAgent, fingerprint) {
 /**
  * Resolve the device presented with a punch against the register + the policy.
  *
- * Returns { device, trusted, presented, isNew }. `trusted` is null when no
+ * Returns { device, trusted, blocked, presented, isNew }. `trusted` is null when no
  * device was presented at all (an older client, or the policy is off) — the
  * same three-valued convention `within_geofence` uses, and for the same reason:
  * "we did not check" must not be recorded as "we checked and it failed".
@@ -135,13 +139,18 @@ function deviceLabelFrom(userAgent, fingerprint) {
  * and the punch was turned away with a 422, which left a person at work with
  * no record and a manager with nothing to approve. What `block` means now is
  * decided by `review.reviewFor`: the punch is written and held.
+ *
+ * `blocked` is a manager's decision about THIS phone, so it is answered at
+ * every policy, `off` included. It used to be read only under `warn` and
+ * `block`, neither of which any screen can switch on, so pressing Block on a
+ * lost phone changed nothing and it went on clocking its owner in (TIM-23).
  */
 async function resolveDevice(client, { employeeId, device }) {
   const mode = await devicePolicy(client);
   const fingerprint = device && typeof device.fingerprint === "string" ? device.fingerprint.trim() : "";
 
   if (!fingerprint) {
-    return { mode, device: null, trusted: null, presented: false, isNew: false };
+    return { mode, device: null, trusted: null, blocked: false, presented: false, isNew: false };
   }
 
   /*
@@ -171,8 +180,9 @@ async function resolveDevice(client, { employeeId, device }) {
   // this was but formed no opinion about it, and writing `false` there would
   // paint every historic punch "Unapproved" the moment somebody enables the
   // policy — the retrospective flag the snapshot column exists to prevent.
-  if (mode === "off") return { mode, device: row, trusted: null, presented: true, isNew: row.inserted === true };
-  return { mode, device: row, trusted: row.status === "TRUSTED", presented: true, isNew: row.inserted === true };
+  const blocked = row.status === "REVOKED";
+  const trusted = mode === "off" && !blocked ? null : row.status === "TRUSTED";
+  return { mode, device: row, trusted, blocked, presented: true, isNew: row.inserted === true };
 }
 
 /**
@@ -203,18 +213,21 @@ const UNDO_SLACK_MS = 30_000;
 
 /**
  * The working day a moment belongs to, for ONE employee: their entity's
- * timezone (the working calendar's, else `hr.timezone`), the local date, and
- * what that date expects of them. One resolver for the clock's three
- * questions — has today's shift been done, how long is today, and is this
- * second clock-in on the same day as the first — so they cannot disagree
- * about where midnight falls.
+ * timezone (the working calendar's, else `hr.timezone`), the day the shift
+ * began (attendance.shift: not always the date on the wall), and what that day
+ * expects of them. One resolver for the clock's three questions — has today's
+ * shift been done, how long is today, and is this second clock-in on the same
+ * day as the first — so they cannot disagree about where a day ends.
+ *
+ * `dayOf` answers the same for any other moment, from the same read.
  */
 async function employeeDay(client, empId, at = new Date()) {
   const emp = await repo.employeeForClock(client, empId);
   const ctx = await calendar.loadContext(client, { entityIds: emp && emp.entity_id ? [emp.entity_id] : [] });
   const cal = ctx.calendarFor(emp ? emp.entity_id : null);
   const timezone = (cal && cal.timezone) || ctx.fallbackTimezone;
-  const date = rules.localDate(at, timezone);
+  const dayOf = (moment) => (emp ? shift.shiftDayOf(ctx, emp, moment) : rules.localDate(moment, timezone));
+  const date = dayOf(at);
   const exp = emp ? calendar.forEmployee(ctx, emp, date) : null;
   const expected = calendar.expectedMinutes({
     isoDate: date,
@@ -223,7 +236,7 @@ async function employeeDay(client, empId, at = new Date()) {
     isWorkingDay: exp ? exp.isWorkingDay : true,
     isHoliday: exp ? exp.isHoliday : false,
   });
-  return { timezone, date, expectedMinutes: expected.minutes };
+  return { timezone, date, dayOf, expectedMinutes: expected.minutes };
 }
 
 /** A punch as the clock shows it: the device's name and the location word. */
@@ -243,18 +256,24 @@ async function forClock(client, row) {
  * employee and day, waivers and raised queries kept), and it is narrowed to the
  * person who punched, so it never re-prices the roster. QUIET, so it adds no
  * ledger line of its own. A punch held for review is not presence yet and is
- * left to the review. Never fails the punch: a reconcile that errors is logged
+ * left to the review, which settles it once it is decided. Never fails the punch: a reconcile that errors is logged
  * and the nightly run writes the day as before.
  */
 async function refreshDay(client, { employeeId, at, row = null, actor = {} }) {
   if (row && (row.review_status === "PENDING" || row.review_status === "REJECTED")) return;
   try {
-    const day = await employeeDay(client, employeeId, at);
-    await bestEffort(client, "attendance_day_refresh", () =>
-      reconcile.reconcileDate(client, { date: day.date, actor, employeeIds: [employeeId], quiet: true }));
+    await bestEffort(client, "attendance_day_refresh", () => settleDayOf(client, { employeeId, at, actor }));
   } catch (err) {
     logger.warn({ err: err && err.message, employee: employeeId }, "[attendance] could not refresh the day at the punch, the nightly run will");
   }
+}
+
+/** Settle the day ONE person's punch belongs to, and nobody else's (TIM-04). A
+ *  failure is the caller's: a manager who corrected a punch is told if the day
+ *  did not follow, where a clock-in is never failed by it (refreshDay). */
+async function settleDayOf(client, { employeeId, at, actor = {} }) {
+  const day = await employeeDay(client, employeeId, at);
+  return reconcile.reconcileDate(client, { date: day.date, actor, employeeIds: [employeeId], quiet: true });
 }
 
 /**
@@ -262,7 +281,7 @@ async function refreshDay(client, { employeeId, at, row = null, actor = {} }) {
  * closed. Shared by the employee's own two-minute Undo and a manager's Reopen,
  * so the two cannot clear different fields.
  */
-async function clearClockOut(client, before, { actor = {}, eventKey }) {
+async function clearClockOut(client, before, { actor = {}, eventKey, patch = {} }) {
   const row = await repo.update(client, before.attendance_id, {
     clock_out_at: null,
     out_latitude: null,
@@ -272,11 +291,21 @@ async function clearClockOut(client, before, { actor = {}, eventKey }) {
     out_punched_offline: false,
     // The shift is running again, so it is nobody's automatic closing any more (15120).
     auto_closed_at: null,
+    ...patch,
   });
   const entityRef = `attendance:${before.attendance_id}`;
   await emitEvent(client, { eventTypeKey: eventKey, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null });
   await audit(client, { actorUserId: actor.user_id || null, action: eventKey, moduleKey: events.MODULE, entityRef, before, after: row });
   return row;
+}
+
+/** Why a clock-out time entered by hand cannot be right, or null when it can. */
+function badClockOut({ clockInAt, at, now }) {
+  if (Number.isNaN(at.getTime())) return "Enter the time the shift ended.";
+  if (at <= new Date(clockInAt)) return "The shift must end after it began.";
+  if (at > now) return "The shift cannot end in the future.";
+  if (at.getTime() - new Date(clockInAt).getTime() > 24 * 3_600_000) return "A shift cannot last more than 24 hours.";
+  return null;
 }
 
 async function resolveEmployee(client, employeeId, actor) {
@@ -359,18 +388,19 @@ async function scheduleLateness(client, rows, policy) {
     if (!row || !row.clock_in_at) return none;
     const emp = byId.get(row.employee_id);
     if (!emp || !ctx) return { ...none, ...lateness(row.clock_in_at, policy) };
-    const cal = ctx.calendarFor(emp.entity_id);
-    const zone = (cal && cal.timezone) || ctx.fallbackTimezone || policy.timeZone;
-    const exp = calendar.forEmployee(ctx, emp, rules.localDate(row.clock_in_at, zone));
+    const zone = shift.zoneFor(ctx, emp) || policy.timeZone;
+    const workDate = shift.shiftDayOf(ctx, emp, row.clock_in_at);
+    const exp = calendar.forEmployee(ctx, emp, workDate);
     // A punch on a day off or a holiday is not late for anything.
-    if (!exp.isWorkingDay || exp.isHoliday) return { ...none, expected_start: exp.expectedStart, timezone: zone };
+    if (!exp.isWorkingDay || exp.isHoliday) return { ...none, expected_start: exp.expectedStart, timezone: zone, work_date: workDate };
     const minutes = rules.minutesLate({
       clock_in_at: row.clock_in_at,
       expected_start_time: exp.expectedStart,
       grace_minutes: exp.graceMinutes,
       timeZone: zone,
+      work_date: workDate,
     });
-    return { is_late: minutes > 0, minutes_late: minutes, expected_start: exp.expectedStart, timezone: zone };
+    return { is_late: minutes > 0, minutes_late: minutes, expected_start: exp.expectedStart, timezone: zone, work_date: workDate };
   };
 }
 
@@ -426,7 +456,7 @@ function phantomDay(d, expectedFor) {
  * rows. The route already refuses to pass them; this is the second lock, and
  * the one a future route cannot forget to apply.
  */
-async function reportScope(client, { from, to, employeeId = null, employeeIds = null, department = null } = {}) {
+async function reportScope(client, { from, to, employeeId = null, employeeIds = null, department = null, reader = null } = {}) {
   const selfOnly = !!employeeId;
   const ids = selfOnly ? null : employeeIds;
   const dept = selfOnly ? null : department;
@@ -474,29 +504,29 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
    * approved leave day and every weekend. That is the conflation 10740 exists
    * to end, reintroduced one layer up.
    */
-  const days = dayRows
+  const days = reconcile.forReader(dayRows, reader)
     .filter((d) => !phantomDay(d, expectedFor))
     .map((d) => (d.attendance_id ? { ...d, location_status: locationStatus(d) } : d));
 
   /*
-   * Decorate each punch with the LOCAL date it belongs to and whether it was
-   * late. `rules.localDate` in the employee's own zone — never
-   * `clock_in_at::date`, which is the UTC date and drops a 00:30 Douala punch
-   * onto the day before.
+   * Decorate each punch with the day it belongs to and whether it was late.
+   * The day its SHIFT began, in the employee's own zone (attendance.shift) —
+   * never `clock_in_at::date`, which is the UTC date and drops a 00:30 Douala
+   * punch onto the day before.
    *
    * Lateness is measured against the employee's OWN expected start from the
-   * resolver (their override, else the entity calendar's opens_at, else the
-   * tenant policy), which is the same figure the reconciler charged on. Using
+   * resolver (their override, else their own week, else the entity calendar's
+   * opens_at, else the tenant policy), the order the reconciler charges by. Using
    * the tenant policy here instead would make the punches sheet disagree with
    * the days sheet in the same workbook.
    */
   const decorated = punches.map((p) => {
     const emp = byId.get(p.employee_id);
     const zone = zoneById.get(p.employee_id) || policy.timeZone;
-    const workDate = rules.localDate(p.clock_in_at, zone);
+    const workDate = emp ? shift.shiftDayOf(ctx, emp, p.clock_in_at) : rules.localDate(p.clock_in_at, zone);
     /*
-     * Resolved for THE PUNCH'S OWN DATE, not once per employee. A working
-     * calendar carries `opens_at` per weekday, so a yard that opens at 07:30 on
+     * Resolved for THE PUNCH'S OWN DATE, not once per employee. A person's week
+     * and a working calendar both start per weekday, so a yard that opens at 07:30 on
      * weekdays and 08:00 on Saturday would otherwise judge every Saturday punch
      * against the weekday time and report half the Saturday shift as late.
      * `decideExpected` is pure and does no I/O, so this costs a lookup.
@@ -508,6 +538,7 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
         expected_start_time: exp.expectedStart,
         grace_minutes: exp.graceMinutes,
         timeZone: zone,
+        work_date: workDate,
       })
       : lateness(p.clock_in_at, policy).minutes_late;
     return {
@@ -531,8 +562,8 @@ async function reportScope(client, { from, to, employeeId = null, employeeIds = 
  * also draws the table under them: two round trips for one screen would be two
  * chances for the halves to disagree about the same window.
  */
-async function analyticsFor(client, { from, to, employeeId = null, employeeIds = null, department = null, now = new Date() } = {}) {
-  const scope = await reportScope(client, { from, to, employeeId, employeeIds, department });
+async function analyticsFor(client, { from, to, employeeId = null, employeeIds = null, department = null, reader = null, now = new Date() } = {}) {
+  const scope = await reportScope(client, { from, to, employeeId, employeeIds, department, reader });
   const summary = analytics.summarize({
     from,
     to,
@@ -558,8 +589,8 @@ async function analyticsFor(client, { from, to, employeeId = null, employeeIds =
 /** The same window as a downloadable file. `context` is the tenant
  *  WorkbookContext, resolved by the CONTROLLER inside its tenant connection —
  *  the contract `services/spreadsheet` states, so the builder stays pure. */
-async function exportFor(client, { from, to, employeeId = null, employeeIds = null, department = null, format = "xlsx", sheet = "days", context = null, env = null } = {}) {
-  const scope = await reportScope(client, { from, to, employeeId, employeeIds, department });
+async function exportFor(client, { from, to, employeeId = null, employeeIds = null, department = null, format = "xlsx", sheet = "days", context = null, env = null, reader = null } = {}) {
+  const scope = await reportScope(client, { from, to, employeeId, employeeIds, department, reader });
   return attendanceExport.toExport({
     days: scope.days,
     punches: scope.punches,
@@ -704,27 +735,39 @@ function emptyAnalytics(from, to) {
 }
 
 /**
- * Everyone expected on `day` who has not clocked in yet: active, no punch in
- * the day's local window, not on approved leave. The provisional half of
- * `absence`, used for a day still in progress and for one never reconciled.
+ * Everyone expected on `day` who has not clocked in yet. The provisional half
+ * of `absence`, used for a day still in progress and for one never reconciled.
+ *
+ * "Expected" is the same answer the nightly run will give (TIM-22): a working
+ * day in the person's own calendar, not a holiday, inside the span they are
+ * tracked for (not before their first day, not after their last), and not on
+ * leave, on a mission or suspended. It used to be every active employee, so on
+ * a Saturday the panel listed the whole company, and somebody starting next
+ * month was already missing.
+ *
+ * `expected` is how many people the day expects in all, so the screen can tell
+ * "everybody is in" from "nobody works today".
  */
 async function provisionalAbsence(client, day, tz) {
-  const { rows: provisional } = await client.query(
-    `SELECT e.employee_id, e.full_name, e.department
-       FROM employee e
-      WHERE e.is_active = true
-        AND NOT EXISTS (SELECT 1 FROM attendance_log al
-                         WHERE al.employee_id = e.employee_id
-                           AND al.clock_in_at >= ($1::timestamp AT TIME ZONE $2)
-                           AND al.clock_in_at <  (($1::date + 1)::timestamp AT TIME ZONE $2))
-        AND NOT EXISTS (SELECT 1 FROM leave_request lr
-                         WHERE lr.employee_id = e.employee_id
-                           AND lr.status IN ('APPROVED','TAKEN')
-                           AND lr.starts_on <= $1::date AND lr.ends_on >= $1::date)
-      ORDER BY e.full_name`,
-    [day, tz],
-  );
-  return { date: day, reconciled: false, count: provisional.length, absent: provisional };
+  const roster = await repo.expectedRoster(client);
+  const ctx = await calendar.loadContext(client, { entityIds: roster.map((e) => e.entity_id) });
+  const starts = await calendar.trackingStarts(client, { timeZone: tz });
+  const away = await standing.awayOn(client, day);
+  const punches = await repo.clockInsAround(client, day);
+  const byId = new Map(roster.map((e) => [e.employee_id, e]));
+  const inToday = new Set(punches
+    .filter((p) => byId.has(p.employee_id) && shift.shiftDayOf(ctx, byId.get(p.employee_id), p.clock_in_at) === day)
+    .map((p) => p.employee_id));
+  const expected = roster.filter((e) => {
+    if (!calendar.isTracked(calendar.trackedSpan(e, starts), day)) return false;
+    if (away.has(e.employee_id)) return false;
+    const exp = calendar.forEmployee(ctx, e, day);
+    return exp.isWorkingDay && !exp.isHoliday;
+  });
+  const absent = expected
+    .filter((e) => !inToday.has(e.employee_id))
+    .map((e) => ({ employee_id: e.employee_id, full_name: e.full_name, department: e.department }));
+  return { date: day, reconciled: false, count: absent.length, expected: expected.length, absent };
 }
 
 async function listLogPage(client, q) {
@@ -746,6 +789,24 @@ async function listLogPage(client, q) {
 module.exports = {
   ...base,
   resolveGeo,
+
+  /**
+   * Correct a punch by hand. Nobody corrects their own (TIM-15), and the day it
+   * belongs to follows at once, on both dates if the clock-in moved to another.
+   */
+  async update(client, { id, patch = {}, actor = {} }) {
+    const before = await repo.findById(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Punch not found", 404);
+    await reconcile.assertNotOwnDay(client, {
+      employeeId: before.employee_id, actor, entityRef: `attendance:${id}`, what: "attendance correction",
+      message: "This is your own shift, so someone else must correct it.",
+    });
+    const row = await base.update(client, { id, patch, actor });
+    for (const p of [before, row]) {
+      if (p && p.employee_id && p.clock_in_at) await settleDayOf(client, { employeeId: p.employee_id, at: p.clock_in_at, actor });
+    }
+    return row;
+  },
 
   /** Attendance log decorated with lateness + location_status (manager view). */
   list: async (client, q = {}) => (await listLogPage(client, q)).rows,
@@ -840,7 +901,7 @@ module.exports = {
     let undoUntil = null;
     if (!open) {
       const last = await repo.lastForEmployee(client, empId);
-      if (last && last.clock_out_at && rules.localDate(last.clock_in_at, day.timezone) === day.date) {
+      if (last && last.clock_out_at && day.dayOf(last.clock_in_at) === day.date) {
         done = await forClock(client, last);
         const until = new Date(last.clock_out_at).getTime() + UNDO_MS;
         if (until > Date.now()) undoUntil = new Date(until).toISOString();
@@ -906,23 +967,50 @@ module.exports = {
   },
 
   /**
-   * A manager reopens a closed shift: the clock-out is removed and the shift
-   * runs again. The way back from a mistaken clock-out once the employee's own
-   * two minutes have passed. Re-runs the day if it was already reconciled.
+   * A manager corrects how a shift ended (TIM-05).
+   *
+   * With `clock_out_at`, the shift ends at that time, whatever was there: a
+   * wrong automatic clock-out, a mis-tap, or nothing at all because it is still
+   * running. This is the way to put right a shift the system closed: reopening
+   * one left it running, so the next one-minute check closed it again at the
+   * same wrong moment.
+   *
+   * Without a time the clock-out is taken off and the shift runs again, which
+   * only makes sense for a shift of today. For an earlier one it is refused and
+   * the time is asked for. `reopened_at` tells the automatic clock-out to count
+   * its two hours from now, not from an end time that has already passed.
+   *
+   * That one person's day is brought up to date, never the whole company's.
    */
-  async reopen(client, { id, actor = {} }) {
+  async reopen(client, { id, clock_out_at = null, clockOutAt = clock_out_at, actor = {}, now = new Date() }) {
     const before = await repo.findById(client, id);
     if (!before) throw new AppError("NOT_FOUND", "Punch not found", 404);
-    if (!before.clock_out_at) throw new AppError("NOT_CLOSED", "This shift is still running", 409);
-    if (await repo.openForEmployee(client, before.employee_id)) {
-      throw new AppError("ALREADY_CLOCKED_IN", "This employee already has a shift running", 409);
+    await reconcile.assertNotOwnDay(client, {
+      employeeId: before.employee_id, actor, entityRef: `attendance:${id}`, what: "attendance correction",
+      message: "This is your own shift, so someone else must correct it.",
+    });
+    const day = await employeeDay(client, before.employee_id, new Date(before.clock_in_at));
+    const mark = { reopened_at: now, reopened_by: await resolveActorId(client, actor.user_id) };
+    let row;
+    if (clockOutAt) {
+      const at = new Date(clockOutAt);
+      const message = badClockOut({ clockInAt: before.clock_in_at, at, now });
+      if (message) throw new AppError("VALIDATION_ERROR", message, 422, { clock_out_at: [message] });
+      row = await clearClockOut(client, before, {
+        actor, eventKey: events.CLOCK_OUT_CORRECTED, patch: { ...mark, clock_out_at: at },
+      });
+    } else {
+      if (!before.clock_out_at) throw new AppError("NOT_CLOSED", "This shift is still running", 409);
+      if (day.date < day.dayOf(now)) {
+        const message = `This shift was on ${dayFirst(day.date)}. Give the time it ended.`;
+        throw new AppError("CLOCK_OUT_TIME_NEEDED", message, 422, { clock_out_at: [message] });
+      }
+      if (await repo.openForEmployee(client, before.employee_id)) {
+        throw new AppError("ALREADY_CLOCKED_IN", "This employee already has a shift running", 409);
+      }
+      row = await clearClockOut(client, before, { actor, eventKey: events.REOPENED, patch: mark });
     }
-    const row = await clearClockOut(client, before, { actor, eventKey: events.REOPENED });
-    const policy = await attendancePolicy(client);
-    const workDate = rules.localDate(row.clock_in_at, policy.timeZone);
-    if (await repo.dayReconciled(client, row.employee_id, workDate)) {
-      await reconcile.reconcileDate(client, { date: workDate, actor });
-    }
+    await settleDayOf(client, { employeeId: row.employee_id, at: row.clock_in_at, actor });
     return { ...row, location_status: locationStatus(row) };
   },
 
@@ -983,7 +1071,7 @@ module.exports = {
      */
     if (last && last.clock_out_at) {
       const day = await employeeDay(client, empId, tap.at);
-      if (rules.localDate(last.clock_in_at, day.timezone) === day.date) {
+      if (day.dayOf(last.clock_in_at) === day.date) {
         throw new AppError("SHIFT_DONE_TODAY", "You have already clocked out today", 409);
       }
     }
@@ -1003,6 +1091,7 @@ module.exports = {
       devicePolicy: dev.mode,
       devicePresented: dev.presented,
       deviceTrusted: dev.trusted,
+      deviceBlocked: dev.blocked,
       timeImplausible: tap.implausible,
     });
 
@@ -1094,6 +1183,10 @@ module.exports = {
      *   The row it writes is the SAME row the reconciler will adopt tonight,
      *   keyed on (employee, work_date, rule). Without that the employee gets
      *   asked twice about one late morning.
+     *
+     * And it asks nobody who was not expected (TIM-19): somebody on approved
+     * leave who comes in to sign a paper, or who has the morning off, is not
+     * late for anything.
      */
     {
       try {
@@ -1102,10 +1195,13 @@ module.exports = {
         const policy = await attendancePolicy(client);
         const late = (await scheduleLateness(client, [row], policy))(row);
         const rule = late.is_late ? await latenessRule(client) : null;
-        if (rule && rule.auto_query) {
+        const asks = rules.asksAboutTheDay(rule, late.minutes_late)
+          && !(await exemption.exemptAmong(client, [empId])).has(empId)
+          && !(await standing.awayOn(client, late.work_date, { employeeIds: [empId] })).has(empId);
+        if (asks) {
           await hrQuery.upsertAutoQuery(client, {
             employeeId: empId,
-            workDate: rules.localDate(row.clock_in_at, late.timezone),
+            workDate: late.work_date,
             rule,
             source: "CLOCK_IN",
             minutesLate: late.minutes_late,
@@ -1116,6 +1212,7 @@ module.exports = {
             deduction: 0,
             settled: false,
             attendanceId: row.attendance_id,
+            timeZone: late.timezone,
             actorId: await resolveActorId(client, actor.user_id),
           });
         }
@@ -1349,6 +1446,29 @@ module.exports = {
     return this.charges(client);
   },
 
+  /** What happens to a clock-in away from every worksite, and to one from a device nobody has approved. */
+  async clockRules(client) {
+    return { away: await geofenceMode(client), device: await devicePolicy(client) };
+  },
+
+  /**
+   * Choose either rule for the whole company: count it, count it and flag it,
+   * or hold it for a manager. Both settings have always been read by the clock
+   * and no screen could write them. Only clock-ins made from now on follow the
+   * new choice; a rule left out keeps its own.
+   */
+  async setClockRules(client, { away, device, actor = {} }) {
+    const before = await this.clockRules(client);
+    const after = { away: away || before.away, device: device || before.device };
+    if (after.away !== before.away) await putSetting(client, { section: "hr", key: "geofence", value: { mode: after.away }, actor });
+    if (after.device !== before.device) await putSetting(client, { section: "hr", key: "device_policy", value: { mode: after.device }, actor });
+    if (after.away === before.away && after.device === before.device) return before;
+    const entityRef = "setting:hr.clock_rules";
+    await emitEvent(client, { eventTypeKey: events.CLOCK_RULES_CHANGED, moduleKey: events.MODULE, entityRef, actorUserId: actor.user_id || null, payload: after });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.CLOCK_RULES_CHANGED, moduleKey: events.MODULE, entityRef, before, after });
+    return this.clockRules(client);
+  },
+
   async reviewQueue(client) {
     const rows = await repo.reviewQueue(client);
     const timezone = (await attendancePolicy(client)).timeZone;
@@ -1362,9 +1482,12 @@ module.exports = {
    * the same authority as waiving one. Only a PENDING punch can be decided, so
    * two managers working the queue at once cannot overwrite each other.
    *
-   * If the day has already been reconciled it is reconciled again, at once:
-   * "counts once approved" must mean the payslip moves when the button is
-   * pressed, not after a nightly run nobody is watching.
+   * That person's day is brought up to date at once, whether or not it had
+   * been written: "counts once approved" must mean the day moves when the
+   * button is pressed, not after a nightly run nobody is watching (TIM-34).
+   * Only theirs: it used to settle the date for the whole company (TIM-04).
+   *
+   * Nobody decides their own punch, the CEO excepted (TIM-15).
    */
   async reviewPunch(client, { id, decision, note = null, actor = {} }) {
     // Restated here, not only in the route's validator: the AI write reaches
@@ -1381,6 +1504,10 @@ module.exports = {
     if (before.review_status !== "PENDING") {
       throw new AppError("NOT_PENDING", "This punch is not waiting for a decision", 409);
     }
+    await reconcile.assertNotOwnDay(client, {
+      employeeId: before.employee_id, actor, entityRef: `attendance:${id}`, what: "held punch",
+      message: "This is your own punch, so someone else must decide it.",
+    });
     const reviewer = await resolveActorId(client, actor.user_id);
     const row = await repo.update(client, id, {
       review_status: decision,
@@ -1398,11 +1525,7 @@ module.exports = {
     });
     await audit(client, { actorUserId: actor.user_id || null, action: events.REVIEWED, moduleKey: events.MODULE, entityRef, before, after: row });
 
-    const policy = await attendancePolicy(client);
-    const workDate = rules.localDate(row.clock_in_at, policy.timeZone);
-    if (await repo.dayReconciled(client, row.employee_id, workDate)) {
-      await reconcile.reconcileDate(client, { date: workDate, actor });
-    }
+    await settleDayOf(client, { employeeId: row.employee_id, at: row.clock_in_at, actor });
     return { ...row, location_status: locationStatus(row) };
   },
 
@@ -1454,13 +1577,12 @@ module.exports = {
   /**
    * Approve, revoke or rename a device.
    *
-   * REVOKED IS TERMINAL, and the check is here rather than in the validator
-   * because it is a rule about the record's history, not about the shape of the
-   * request. Un-revoking silently would let a device that a manager blocked
-   * come back as merely "pending" and then be waved through by whoever handles
-   * the queue next, with nothing on screen saying it had been blocked before.
-   * Re-admitting a blocked device should mean deleting it and registering it
-   * again, deliberately.
+   * A BLOCKED DEVICE CAN BE APPROVED AGAIN, and never quietly: from blocked it
+   * can only go straight to approved, one person's deliberate decision, written
+   * to the audit log with what it was before. It used to be refused with
+   * "remove it and register it again", and no screen has a Remove, so a phone
+   * blocked by mistake was blocked for good (TIM-23). Back to "pending" stays
+   * refused: whoever handles the queue next would not see it had been blocked.
    */
   async setDeviceStatus(client, { id, patch = {}, actor = {} }) {
     const before = await repo.getDevice(client, id);
@@ -1468,8 +1590,8 @@ module.exports = {
     const fields = {};
     if (patch.label !== undefined) fields.label = String(patch.label).trim();
     if (patch.status !== undefined) {
-      if (before.status === "REVOKED" && patch.status !== "REVOKED") {
-        throw new AppError("DEVICE_REVOKED", "This device was blocked. Remove it and register it again rather than re-approving it.", 422);
+      if (before.status === "REVOKED" && patch.status === "PENDING") {
+        throw new AppError("DEVICE_REVOKED", "This device is blocked. Approve it to let it clock in again.", 422);
       }
       fields.status = patch.status;
     }

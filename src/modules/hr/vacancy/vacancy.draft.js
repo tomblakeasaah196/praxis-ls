@@ -87,13 +87,13 @@ const BASE_QUESTIONS = [
   { key: "headcount", type: "number", question: "How many people are you hiring?", min: 1, max: 500 },
   {
     key: "work_pattern", type: "textarea",
-    question: "How will they work — on-site, hybrid or remote?",
+    question: "How will they work: on-site, hybrid or remote?",
     hint: "Say which days are on-site and what the working hours are.",
   },
   {
     key: "location", type: "textarea",
     question: "Where is the role based?",
-    hint: "City, state, country — it matters for on-site and hybrid roles.",
+    hint: "City, region and country. It matters for on-site and hybrid roles.",
   },
   {
     key: "salary", type: "salary",
@@ -131,7 +131,7 @@ function entityQuestion(entities) {
     key: "entity_id",
     type: "entity",
     question: "Which company is hiring?",
-    hint: "It sets the currency of the salary band and grounds what the AI writes about the employer.",
+    hint: "It sets the currency of the salary band, and tells the AI which company it writes about.",
     options: entities.map((e) => ({
       value: e.entity_id,
       label: e.trading_name || e.legal_name,

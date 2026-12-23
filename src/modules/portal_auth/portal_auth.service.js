@@ -13,10 +13,15 @@ const jwt = require("jsonwebtoken");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const emailService = require("../../services/email.service");
-const { systemMailHtml } = require("../../services/mail-layout");
+const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
+const { mailBrand, PRODUCT } = require("../../services/mail-brand");
+const { organisationLanguage, known } = require("../../shared/notifications/mail/language");
+const { guarded } = require("../../shared/notifications/record-label");
+const { deviceName } = require("../../shared/text/device");
 const repo = require("./portal_auth.repo");
 const { AppError } = require("../../utils/errors");
 const passwordPolicy = require("../../shared/security/password-policy");
+const { formalGreeting } = require("../../shared/text/greeting");
 
 const TOKEN_TTL = "2h";
 const TOKEN_TTL_S = 2 * 3600;
@@ -65,25 +70,6 @@ function issueToken(user, { sid = null } = {}) {
 
 const safeUser = (u) => ({ portal_user_id: u.portal_user_id, email: u.email, full_name: u.full_name || null });
 
-/** A readable device name for the "signed-in devices" list: "iPhone", "Chrome on Windows". */
-function deviceLabel(userAgent) {
-  const s = String(userAgent || "");
-  const os = /iPhone/.test(s) ? "iPhone"
-    : /iPad/.test(s) ? "iPad"
-    : /Android/.test(s) ? "Android"
-    : /Mac OS X|Macintosh/.test(s) ? "Mac"
-    : /Windows/.test(s) ? "Windows"
-    : /Linux/.test(s) ? "Linux"
-    : null;
-  const browser = /Edg\//.test(s) ? "Edge"
-    : /Firefox\//.test(s) ? "Firefox"
-    : /Chrome\//.test(s) ? "Chrome"
-    : /Safari\//.test(s) ? "Safari"
-    : null;
-  if (os && browser && !["iPhone", "iPad", "Android"].includes(os)) return `${browser} on ${os}`;
-  return os || browser || null;
-}
-
 /**
  * The one place a portal sign-in turns into tokens, whichever way the person
  * proved who they are (password, emailed code, passkey, invite link).
@@ -100,7 +86,7 @@ async function issueTokens(client, user, { trust = false, method = "password", u
     portalUserId: user.portal_user_id,
     refreshHash: sha256(refreshToken),
     method,
-    deviceLabel: deviceLabel(userAgent),
+    deviceLabel: deviceName(userAgent),
     userAgent: userAgent ? String(userAgent).slice(0, 400) : null,
     ip,
     expiresAt: new Date(Date.now() + TRUSTED_SESSION_DAYS * 86400 * 1000),
@@ -243,15 +229,38 @@ async function revokeSession(client, { portalUserId, sessionId }) {
 /** Peppered with the user id, so the same six digits hash differently per person. */
 const codeHash = (portalUserId, code) => sha256(`${portalUserId}:${code}`);
 
-function codeEmailHtml({ name, code, tenantName }) {
-  return systemMailHtml({
-    brand: tenantName,
-    heading: "Your sign-in code",
-    preheader: `Your code is ${code}. It works once and expires in ${CODE_TTL_MIN} minutes.`,
-    lead: [`Hi ${name}, enter this code to sign in. It works once and expires in ${CODE_TTL_MIN} minutes.`],
-    code,
-    notes: ["If you did not ask for this code, you can ignore this email. Nobody can sign in without it."],
-  });
+/**
+ * How a portal sign-in email looks and reads: the tenant's name, logo and
+ * colour (an external contact has no idea what the product is called), and the
+ * language of the page they asked from, else the one they were last written to.
+ */
+async function writtenFor(client, { email, language = null, origin = null, tenantName = "" }) {
+  const look = await mailBrand(client, { origin });
+  const brand = { ...look, name: look.name !== PRODUCT.name ? look.name : tenantName || look.name };
+  const lang = known(language) || known(await guarded(client, () => repo.languageOf(client, email))) || (await organisationLanguage(client));
+  return { brand, lang };
+}
+
+const dressed = (mail, brand) => ({ html: systemMailHtml({ ...mail, brand }), text: systemMailText(mail) });
+
+function codeMail({ lang, code }) {
+  const fr = lang === "fr";
+  return {
+    lang, code,
+    heading: fr ? "Votre code de connexion" : "Your sign-in code",
+    preheader: fr
+      ? `Votre code est ${code}. Il ne sert qu'une fois et expire dans ${CODE_TTL_MIN} minutes.`
+      : `Your code is ${code}. It works once and expires in ${CODE_TTL_MIN} minutes.`,
+    lead: [
+      formalGreeting(lang),
+      fr
+        ? `Saisissez ce code pour vous connecter. Il ne sert qu'une fois et expire dans ${CODE_TTL_MIN} minutes.`
+        : `Enter this code to sign in. It works once and expires in ${CODE_TTL_MIN} minutes.`,
+    ],
+    notes: [fr
+      ? "Si vous n'avez pas demandé ce code, ignorez cet e-mail. Personne ne peut se connecter sans lui."
+      : "If you did not ask for this code, you can ignore this email. Nobody can sign in without it."],
+  };
 }
 
 /**
@@ -260,7 +269,7 @@ function codeEmailHtml({ name, code, tenantName }) {
  * only minted for an ACTIVE user, and at most CODE_MAX_PER_HOUR an hour — past
  * that the request is silently a no-op rather than an inbox flood.
  */
-async function requestCode(client, { email, ip, tenantName = "your logistics provider" }) {
+async function requestCode(client, { email, ip, origin = null, language = null, tenantName = "your logistics provider" }) {
   const normalized = String(email || "").trim().toLowerCase();
   const user = await repo.findByEmail(client, normalized);
   if (!user || user.status !== "ACTIVE") return { ok: true };
@@ -276,13 +285,13 @@ async function requestCode(client, { email, ip, tenantName = "your logistics pro
     expiresAt: new Date(Date.now() + CODE_TTL_MIN * 60 * 1000),
     ip,
   });
-  const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
   try {
+    const { brand, lang } = await writtenFor(client, { email: normalized, language, origin, tenantName });
     await emailService.send(client, {
       to: user.email,
-      subject: `${code} is your sign-in code`,
-      html: codeEmailHtml({ name: firstName, code, tenantName }),
-      text: `Hi ${firstName},\n\nYour sign-in code is ${code}. It works once and expires in ${CODE_TTL_MIN} minutes.\n\nIf you did not ask for it, ignore this email.`,
+      subject: lang === "fr" ? `${code} est votre code de connexion` : `${code} is your sign-in code`,
+      ...dressed(codeMail({ lang, code }), brand),
+      language: lang,
       purpose: "NOTIFICATIONS",
       moduleKey: MODULE,
       sendPoint: "portal.invite",
@@ -396,24 +405,36 @@ async function namesFor(client, { ids = [], emails = [] }) {
 
 // ── Invitations + recovery (0482) ───────────────────────────────────────────
 
-function inviteEmailHtml({ name, link, tenantName, isReset }) {
-  const heading = isReset ? "Reset your password" : `You've been given access to ${tenantName}`;
-  const lead = isReset
-    ? "Use the button below to choose a new password."
-    : `${tenantName} has given you access to their client portal, where you can follow your shipments, documents and invoices.`;
-  const expiry = isReset ? `${RESET_TTL_MIN} minutes` : `${INVITE_TTL_HOURS / 24} days`;
-  return systemMailHtml({
-    brand: tenantName,
-    heading,
-    preheader: `This link works once and expires in ${expiry}.`,
-    lead: [`Hi ${name}, ${lead}`, `This link can only be used once and expires in ${expiry}.`],
-    action: { href: link, label: isReset ? "Choose a new password" : "Set your password" },
-    linkIntro: "If the button does not work, paste this link into your browser:",
-    notes: ["If you were not expecting this email, you can ignore it."],
-  });
+function accessMail({ lang, link, email, isReset }) {
+  const fr = lang === "fr";
+  const days = INVITE_TTL_HOURS / 24;
+  const expiry = isReset ? `${RESET_TTL_MIN} minutes` : `${days} ${fr ? "jours" : "days"}`;
+  const once = fr ? `Ce lien ne peut être utilisé qu'une fois et expire dans ${expiry}.` : `This link can only be used once and expires in ${expiry}.`;
+  const what = isReset
+    ? (fr ? "Utilisez le bouton ci-dessous pour choisir un nouveau mot de passe." : "Use the button below to choose a new password.")
+    : (fr
+      ? "Nous vous avons ouvert l'accès à notre portail client, où vous pouvez suivre vos expéditions, vos documents et vos factures."
+      : "We have given you access to our client portal, where you can follow your shipments, documents and invoices.");
+  return {
+    lang,
+    heading: isReset
+      ? (fr ? "Réinitialisez votre mot de passe" : "Reset your password")
+      : (fr ? "Votre accès à notre portail client" : "Your access to our client portal"),
+    preheader: once,
+    lead: [formalGreeting(lang), what, once],
+    facts: isReset ? [] : [{ label: fr ? "Votre identifiant" : "You sign in with", value: email }],
+    action: {
+      href: link,
+      label: isReset
+        ? (fr ? "Choisir un nouveau mot de passe" : "Choose a new password")
+        : (fr ? "Choisir mon mot de passe" : "Set your password"),
+    },
+    linkIntro: fr ? "Si le bouton ne fonctionne pas, collez ce lien dans votre navigateur\u00a0:" : "If the button does not work, paste this link into your browser:",
+    notes: [fr ? "Si vous ne vous attendiez pas à cet e-mail, vous pouvez l'ignorer." : "If you were not expecting this email, you can ignore it."],
+  };
 }
 
-async function sendInviteEmail(client, { to, name, token, origin, purpose, tenantName }) {
+async function sendInviteEmail(client, { to, token, origin, purpose, tenantName, language = null }) {
   const isReset = purpose === "RESET";
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   // Consumed by the portal SPA route, NOT the staff one — a portal user has no
@@ -421,15 +442,15 @@ async function sendInviteEmail(client, { to, name, token, origin, purpose, tenan
   // `/portal`, the external portal's own prefix (the staff grant screen lives
   // at `/control/portal-access`, so there is no overlap).
   const link = `${base}/portal/set-password?token=${encodeURIComponent(token)}`;
-  const firstName = name ? String(name).trim().split(/\s+/)[0] : "there";
-  const text = isReset
-    ? `Hi ${firstName},\n\nUse the link below within ${RESET_TTL_MIN} minutes to choose a new password (single use):\n\n${link}`
-    : `Hi ${firstName},\n\n${tenantName} has given you access to their client portal. Set your password using the link below (single use, valid for ${INVITE_TTL_HOURS / 24} days):\n\n${link}`;
+  const { brand, lang } = await writtenFor(client, { email: to, language, origin: base, tenantName });
+  const fr = lang === "fr";
   await emailService.send(client, {
     to,
-    subject: isReset ? "Reset your portal password" : `Your access to ${tenantName}`,
-    html: inviteEmailHtml({ name: firstName, link, tenantName, isReset }),
-    text,
+    subject: isReset
+      ? (fr ? "Réinitialisez le mot de passe de votre portail" : "Reset your portal password")
+      : (fr ? `Votre accès à ${brand.name}` : `Your access to ${brand.name}`),
+    ...dressed(accessMail({ lang, link, email: to, isReset }), brand),
+    language: lang,
     purpose: "NOTIFICATIONS",
     moduleKey: MODULE,
     // One send point for both halves: the registry has `portal.invite`, and a
@@ -509,7 +530,7 @@ async function inviteUser(client, { email, fullName, ip, origin, tenantName = "y
 
   let emailed = true;
   try {
-    await sendInviteEmail(client, { to: normalized, name: user.full_name || fullName, token, origin, purpose: "INVITE", tenantName });
+    await sendInviteEmail(client, { to: normalized, token, origin, purpose: "INVITE", tenantName });
   } catch (err) {
     emailed = false;
     logger.error({ err, email: normalized }, "[portal] invite email failed to send");
@@ -522,13 +543,13 @@ async function inviteUser(client, { email, fullName, ip, origin, tenantName = "y
  * email is registered, exactly as the staff flow does. A token is only minted for
  * an ACTIVE user.
  */
-async function requestReset(client, { email, ip, origin, tenantName }) {
+async function requestReset(client, { email, ip, origin, tenantName, language = null }) {
   const normalized = String(email || "").trim().toLowerCase();
   const user = await repo.findByEmail(client, normalized);
   if (user && user.status === "ACTIVE") {
     const { token } = await issueLink(client, { user, purpose: "RESET", ip });
     try {
-      await sendInviteEmail(client, { to: user.email, name: user.full_name, token, origin, purpose: "RESET", tenantName });
+      await sendInviteEmail(client, { to: user.email, token, origin, purpose: "RESET", tenantName, language });
     } catch (err) {
       logger.error({ err, portal_user_id: user.portal_user_id }, "[portal] reset email failed to send");
     }

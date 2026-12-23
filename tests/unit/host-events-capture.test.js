@@ -26,7 +26,24 @@ describe("nginx's answers, counted from its log", () => {
 
   test("counts by class, ignoring what is not a request line", () => {
     const c = countStatuses(line(200) + line(502) + line(502) + line(503) + line(504) + line(500) + line(429) + "garbage\n");
-    expect(c).toEqual({ total: 7, s5xx: 5, s500: 1, s502: 2, s503: 1, s504: 1, s429: 1 });
+    expect(c).toEqual({ total: 7, s5xx: 5, s500: 1, s502: 2, s503: 1, s504: 1, s429: 1, gateway: ["4 × POST /api/x"] });
+    // A minute with none keeps no list.
+    expect(countStatuses(line(200) + line(500))).not.toHaveProperty("gateway");
+  });
+
+  test("names what was asked for, without a token, an id or a typed word (fault f90abf42)", () => {
+    // 88 of 138 requests in one minute, and nothing said which.
+    const secret = "aB3dE5fG7hI9jK1lM3nO5";
+    const c = countStatuses(
+      line(502, `/api/map-tiles/15/17256/15990.png?t=${secret}`).repeat(3) +
+        line(502, "/api/map-tiles/15/17257/15991.png?t=x") +
+        line(503, `/public/q/${secret}?name=Ngono`) +
+        `1.2.3.4 - - [08/Dec/2026:10:54:34 +0000] "\\x16\\x03\\x01" 502 157 "-" "-"\n`,
+    );
+    expect(c.gateway).toEqual(["4 × POST /api/map-tiles/:id/:id/:id", "1 × POST /public/q/:id", "1 × (not a readable request)"]);
+    expect(JSON.stringify(c)).not.toMatch(new RegExp(`${secret}|Ngono`));
+    const many = countStatuses(Array.from({ length: 40 }, (_, i) => line(502, `/page-${i}`)).join(""));
+    expect(many.gateway).toHaveLength(5);
   });
 
   test("reads only what is new, starts at the end, follows a rotation, waits for a whole line", async () => {
@@ -114,6 +131,9 @@ describe("what becomes a fault", () => {
     const doc = reading({ edge: { total: 40, s502: 2, s503: 1, s504: 0 } });
     expect(await judge(doc, { report, planned: unplanned })).toEqual(["edge"]);
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ name: "EdgeGatewayErrors" }), expect.objectContaining({ route: "edge/gateway", severity: "error" }));
+    report.mockClear();
+    await judge(reading({ edge: { total: 138, s502: 88, gateway: ["88 × GET /x"] } }), { report, planned: unplanned });
+    expect(report.mock.calls[0][1].extra).toMatchObject({ s502: 88, asked_for: ["88 × GET /x"] });
     report.mockClear();
     expect(await judge(doc, { report, planned })).toEqual([]);
     expect(await judge(reading({ edge: { total: 40, s502: 2 } }), { report, planned: unplanned })).toEqual([]);

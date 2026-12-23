@@ -226,6 +226,12 @@ function counts(first, resolution) {
   if (resolution) parts.push(`${plural(resolution, "is", "are")} past the time to resolve`);
   return parts.join(", ");
 }
+function countsFr(first, resolution) {
+  const parts = [];
+  if (first) parts.push(`${first} ${first === 1 ? "conversation attend" : "conversations attendent"} une première réponse`);
+  if (resolution) parts.push(`${resolution} ${resolution === 1 ? "dépasse" : "dépassent"} le délai de résolution`);
+  return parts.join(", ");
+}
 
 /**
  * Once a day, at 08:00 in the office's timezone, on a day the office is open:
@@ -279,10 +285,12 @@ async function digest(client, { now = new Date(), ctx = null } = {}) {
     }
   }
 
+  // One line per mailbox, and the same as a row of the email: `[label, count]`.
   const lines = new Map();
-  const add = (userId, line) => {
-    if (!lines.has(userId)) lines.set(userId, []);
-    lines.get(userId).push(line);
+  const add = (userId, line, row) => {
+    if (!lines.has(userId)) lines.set(userId, { text: [], rows: [] });
+    lines.get(userId).text.push(line);
+    lines.get(userId).rows.push(row);
   };
   if (byMailbox.size) {
     const { rows: managers } = await client.query(
@@ -292,18 +300,23 @@ async function digest(client, { now = new Date(), ctx = null } = {}) {
     );
     for (const m of managers) {
       const box = byMailbox.get(m.email_connection_id);
-      add(m.user_id, `${box.address}: ${counts(box.first, box.resolution)}.`);
+      add(m.user_id, `${box.address}: ${counts(box.first, box.resolution)}.`, [[box.address, box.address], { say: [counts(box.first, box.resolution), countsFr(box.first, box.resolution)] }]);
     }
   }
-  for (const [userId, mine] of byAssignee) add(userId, `Assigned to you: ${counts(mine.first, mine.resolution)}.`);
+  for (const [userId, mine] of byAssignee) {
+    add(userId, `Assigned to you: ${counts(mine.first, mine.resolution)}.`,
+      [["Yours to answer", "À vous de répondre"], { say: [counts(mine.first, mine.resolution), countsFr(mine.first, mine.resolution)] }]);
+  }
 
   let notified = 0;
-  for (const [userId, body] of lines) {
+  for (const [userId, told] of lines) {
     await notify.notify(client, {
       userId,
       eventTypeKey: "mail.sla.breached",
       title: "Conversations waiting for a reply",
-      body: body.join(" "),
+      body: told.text.join(" "),
+      about: { facts: told.rows },
+      url: "/comms/mail",
       entityRef: null,
       priority: "NORMAL",
       dedupeKey: `SLA_DIGEST:${local.date}:${userId}`,

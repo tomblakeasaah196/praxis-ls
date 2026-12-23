@@ -5,7 +5,7 @@ const { asyncHandler, AppError } = require("../../../utils/errors");
 const ruleService = require("./hr_rule.service");
 
 const service = require("./sop_onboarding.service");
-const base = makeController(service, "SOP");
+const base = makeController(service, "Procedure");
 const actor = (req) => req.user || { user_id: null };
 
 module.exports = {
@@ -38,6 +38,10 @@ module.exports = {
   /** Draft the procedure's text from the company's own input (0704). */
   draft: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.draft(c, { id: req.params.id, input: req.body, actor: actor(req) })) })),
+
+  /** Archive the version in force and start the next one from it (15722). */
+  newVersion: asyncHandler(async (req, res) =>
+    res.status(201).json({ data: await req.tenantDb((c) => service.newVersion(c, { id: req.params.id, data: req.body, actor: actor(req) })) })),
 
   /** Render it to a real PDF and file it. Refuses on an empty body — see the
    *  service; a blank procedure that looks correct is worse than none. */

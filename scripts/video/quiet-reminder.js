@@ -49,7 +49,9 @@ async function dropClockReminder(context, { port } = {}) {
   await context.route(CLOCK_STATE_ROUTE, async (route) => {
     const req = route.request();
     const target = localTarget(req.url(), apiPort);
-    const res = await route.fetch({ url: target.url, headers: { ...req.headers(), host: target.host } });
+    // A kept-alive connection the API has just closed answers ECONNRESET: ask again, or one dropped
+    // read ends the whole run.
+    const res = await route.fetch({ url: target.url, headers: { ...req.headers(), host: target.host }, maxRetries: 3 });
     let body;
     try {
       body = await res.json();

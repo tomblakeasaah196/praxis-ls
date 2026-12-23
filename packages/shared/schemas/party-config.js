@@ -141,6 +141,42 @@ const FIELD_LABELS = {
   avl_status: "Approved Vendor Status",
 };
 
+/** The same names in French, as the client dictionary has them: an email is
+ *  written on the server, in the language of the person it goes to. */
+const FIELD_LABELS_FR = {
+  Name: "Nom",
+  "Legal Name": "Raison sociale",
+  "Trading Name": "Nom commercial",
+  Category: "Catégorie",
+  "Supplier Type": "Type de fournisseur",
+  Industry: "Secteur d'activité",
+  Website: "Site web",
+  Phone: "Téléphone",
+  "Tax Residency": "Résidence fiscale",
+  "Risk Tier": "Niveau de risque",
+  "Tax and Legal Registrations": "Immatriculations fiscales et juridiques",
+  "Beneficial Owners": "Bénéficiaires effectifs",
+  "Billing Contact": "Contact de facturation",
+  "Operations Contact": "Contact opérationnel",
+  "Registered Address": "Adresse du siège",
+  "Bank Accounts": "Comptes bancaires",
+  "Credit Limit": "Plafond de crédit",
+  "Payment Terms": "Délai de paiement",
+  "Withholding Agent": "Agent de retenue",
+  Currency: "Devise",
+  "Account Manager": "Chargé de compte",
+  "Non-Resident": "Non-résident",
+  "Payment Method": "Mode de paiement",
+  "Withholding Rate": "Taux de retenue",
+  "Approved Vendor Status": "Statut de fournisseur agréé",
+};
+
+/** `[English, French]` for a label as `labelFor` gives it. A tenant's own word is
+ *  the same in both. */
+function labelPair(label) {
+  return [label, FIELD_LABELS_FR[label] || label];
+}
+
 /** A key's label: the tenant's override, the known label, or the key made readable. */
 function labelFor(key, override) {
   if (override && String(override).trim()) return String(override).trim();
@@ -289,3 +325,4 @@ exports.FORM_FIELDS = FORM_FIELDS;
 exports.FIELD_LABELS = FIELD_LABELS;
 exports.isFormField = isFormField;
 exports.labelFor = labelFor;
+exports.labelPair = labelPair;

@@ -590,6 +590,27 @@ describe("flushing", () => {
     }));
   });
 
+  test("the record it was written from goes with the message, frozen at enqueue (LED-01)", async () => {
+    const lead = "lead:5b0f4a52-0c1d-4a55-9a53-1f2c1c5b7f10";
+    await outbox.send({ query: jest.fn(async () => ({ rows: [] })) }, ME, { ...BASE, entity_ref: lead });
+    expect(repo.enqueue).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      payload: expect.objectContaining({ entityRef: lead }),
+    }));
+    const d = deps();
+    await outbox.flushOne({}, queued({ payload: { ...queued().payload, entityRef: lead } }), d);
+    expect(d.recordOutbound).toHaveBeenCalledWith({}, expect.anything(), expect.objectContaining({ entityRef: lead }));
+  });
+
+  test("the wire accepts the record on a send and on a draft, whatever its kind", () => {
+    const { schemas } = require("../../src/modules/mail/mail/mail.validator");
+    const send = { connectionId: "5b0f4a52-0c1d-4a55-9a53-1f2c1c5b7f10", to: ["a@b.cm"] };
+    // A form code with digits is not a kind that gets linked, and still sends.
+    for (const ref of ["lead:5b0f4a52-0c1d-4a55-9a53-1f2c1c5b7f10", "fiscal_form_2:x", null]) {
+      expect(schemas.send.safeParse({ ...send, entity_ref: ref }).success).toBe(true);
+      expect(schemas.draft.safeParse({ entity_ref: ref }).success).toBe(true);
+    }
+  });
+
   test("sandbox rows use the sink without resolving or touching a live transport", async () => {
     const d = deps();
     const res = await outbox.flushOne({}, queued({ payload: { ...queued().payload, testMode: true } }), d);

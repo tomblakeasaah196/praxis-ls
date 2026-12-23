@@ -891,7 +891,11 @@ export type Thread = {
   last_from?: string | null;
   /** The display name on the latest incoming message, when it carried one. */
   last_from_name?: string | null;
-  /** Who wrote the newest message (MBX-02): which side, their name, and whether it was the reader. */
+  /**
+   * Who wrote the newest message (MBX-02): which side, their name, and whether
+   * it was the reader. The name is the one their mail carried, else the
+   * colleague who sent it, else the name our records have for the address.
+   */
   last_direction?: "IN" | "OUT" | null;
   last_sender_name?: string | null;
   last_sender_is_me?: boolean | null;
@@ -915,6 +919,16 @@ export type Thread = {
   converted_entity_ref?: string | null;
 };
 
+/**
+ * What the server stores as the sender of a message whose sender could not be
+ * read (src/modules/mail/mail/sender.js). Never an address to show or answer:
+ * the screens say "Unknown sender" and Reply leaves To for the reader to fill.
+ */
+const UNKNOWN_SENDER = "unknown@unknown";
+
+export const isUnknownSender = (address?: string | null): boolean =>
+  String(address || "").trim().toLowerCase() === UNKNOWN_SENDER;
+
 export type Message = {
   email_message_id: string;
   email_thread_id: string;
@@ -926,6 +940,8 @@ export type Message = {
   provider_folder?: string | null;
   from_address: string;
   from_name?: string | null;
+  /** The name our records have for `from_address`, sent only when the mail carried no name. */
+  from_party_name?: string | null;
   to_address: string[];
   cc_address: string[];
   subject?: string | null;

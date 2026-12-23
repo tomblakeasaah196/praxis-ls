@@ -8,6 +8,8 @@
  */
 "use strict";
 
+const { identityPrefix } = require("../../shared/db/identity-schema");
+
 /** The thread key the cursors and the API speak: 'general' or the dossier id. */
 const threadKey = (dossierId) => (dossierId ? String(dossierId) : "general");
 
@@ -267,20 +269,22 @@ async function attachment(client, { attachmentId, clientId = null }) {
  */
 async function staffAudience(client, { clientId, dossier }) {
   const owners = dossier ? [dossier.owner_ops_id, dossier.owner_sales_id].filter(Boolean) : [];
+  // Who holds a login or a role is identity data, in the live schema in TEST too.
+  const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT 'manager' AS why, u.user_id
        FROM client_master cm
-       JOIN app_user u ON u.user_id = cm.relationship_manager_user_id
+       JOIN ${id}app_user u ON u.user_id = cm.relationship_manager_user_id
       WHERE cm.client_id = $1 AND u.status = 'ACTIVE'
      UNION ALL
      SELECT 'owner' AS why, u.user_id
-       FROM app_user u
+       FROM ${id}app_user u
       WHERE u.user_id = ANY($2::uuid[]) AND u.status = 'ACTIVE'
      UNION ALL
      SELECT 'md' AS why, u.user_id
-       FROM app_user u
-       JOIN user_role ur ON ur.user_id = u.user_id
-       JOIN role r ON r.role_id = ur.role_id
+       FROM ${id}app_user u
+       JOIN ${id}user_role ur ON ur.user_id = u.user_id
+       JOIN ${id}role r ON r.role_id = ur.role_id
       WHERE r.code = 'CEO' AND u.status = 'ACTIVE'`,
     [clientId, owners],
   );

@@ -8,7 +8,7 @@
   },
   "ctl-approvals": {
     "spec": "e1599a5d7b544790",
-    "source": "90aa13a770ceb3ba",
+    "source": "6fce4001ad682ba4",
     "devices": [
       "desktop"
     ]
@@ -50,7 +50,7 @@
   },
   "ctl-flags": {
     "spec": "1037dbf73eff1f09",
-    "source": "9da6494ebdf3457d",
+    "source": "96ca6d8a19d29038",
     "devices": [
       "desktop",
       "phone"

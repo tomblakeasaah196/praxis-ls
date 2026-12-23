@@ -107,6 +107,10 @@ describe("codeOf", () => {
     ).toBe("NBO");
   });
 
+  it("shows an airport by its IATA code, not by the city's UN/LOCODE", () => {
+    expect(codeOf(place({ kind: "AIRPORT", iata: "CDG", unlocode: "FRPAR" }))).toBe("CDG");
+  });
+
   it("does not invent a code from an ordinary address", () => {
     expect(
       codeOf(
@@ -181,6 +185,29 @@ describe("verificationOf — the four states", () => {
 });
 
 describe("row facts", () => {
+  it("a library port says its city and its country in words", () => {
+    const cdg = place({
+      name: "Paris Charles de Gaulle",
+      kind: "AIRPORT",
+      iata: "CDG",
+      city: "Paris",
+      country: "FR",
+      region: "Île-de-France",
+      formatted: "CDG · Paris Charles de Gaulle airport, Paris",
+    });
+    expect(metaOfPlace(cdg)).toMatchObject({ code: "CDG", region: "Paris", country: "France", address: null });
+  });
+
+  it("does not repeat a city that is the port's own name", () => {
+    expect(metaOfPlace(place({ city: "Douala" }))).toMatchObject({ region: null, country: "Cameroon" });
+  });
+
+  it("any other place keeps its region and its address", () => {
+    expect(
+      metaOfPlace(place({ kind: "OTHER", region: "Littoral", formatted: "Zone Industrielle Bassa, Douala" })),
+    ).toMatchObject({ region: "Littoral", address: "Zone Industrielle Bassa, Douala" });
+  });
+
   it("a catalogue place reports its own verification state", () => {
     expect(metaOfPlace(place({ verified_at: null }))).toMatchObject({
       unverified: true,

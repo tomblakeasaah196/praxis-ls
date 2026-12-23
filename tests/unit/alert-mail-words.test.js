@@ -1,0 +1,118 @@
+"use strict";
+
+/**
+ * Every alert has words of its own, in both languages (owner, 23/12/2026: "an
+ * example of a useless mail... I guess there might be a couple of gaps like this").
+ *
+ * The gap was structural. A producer handed notify() a title and a body, the
+ * email printed them, and nobody noticed that most bodies were a reference number.
+ * So this test reads the source for every event key that can reach a person
+ * (tests/helpers/alert-keys.js) and fails when one has no entry in
+ * shared/notifications/mail/words.js: a new alert arrives with its email written.
+ */
+
+const { alertKeys } = require("../helpers/alert-keys");
+const { WORDS, OPEN, CATEGORY_WORDS, REASONS } = require("../../src/shared/notifications/mail/words");
+const { NOTIFIABLE } = require("../../src/shared/notifications/notify-events");
+const { CATEGORIES } = require("../../src/shared/notifications/categories");
+const { emailDefaultFor } = require("../../packages/shared/rules/notification-email-default");
+
+/** Keys chosen at run time. A new entry here says what the choice is between. */
+const CHOSEN = {
+  "src/modules/hr/hr_sanction/hr_sanction.service.js: event": ["hr_sanction.created", "hr_sanction.lifted", "hr_sanction.ended"],
+  "src/modules/hr/hr_sanction/hr_sanction.service.js: key": ["hr_sanction.approved", "hr_sanction.rejected"],
+  "src/modules/mail/mail/mail-notify.service.js: row.is_new_thread": ["email.thread.created", "email.thread.replied"],
+  "src/services/workflow/notify-approvals.js: reminder": ["approval.reminder", "approval.pending"],
+  "src/services/workflow/notify-approvals.js: approved": ["approval.approved", "approval.rejected"],
+  "src/services/workflow/notify-approvals.js: escalation": ["approval.overdue", "approval.reminder"],
+};
+/** Bell only, on purpose (`inAppOnly`): it never becomes an email. */
+const BELL_ONLY = new Set(["approval.step"]);
+
+const { keys, unresolved } = alertKeys();
+const everyKey = [...new Set([
+  ...keys.keys(), ...Object.keys(NOTIFIABLE), ...Object.values(CHOSEN).flat(),
+  "document_vault.expiring", "document_vault.expired",
+])].filter((k) => !BELL_ONLY.has(k)).sort();
+
+/** Every `[English, French]` in an entry, with a name for the failure message. */
+function lines(entry, at = "") {
+  const out = [];
+  for (const part of ["head", "lead", "also"]) (entry[part] || []).forEach((l, i) => out.push([`${at}${part}[${i}]`, l]));
+  if (entry.go) out.push([`${at}go`, entry.go]);
+  if (entry.list) out.push([`${at}list`, entry.list]);
+  for (const [name, v] of Object.entries(entry.variants || {})) out.push(...lines(v, `${at}${name}.`));
+  return out;
+}
+
+describe("every alert that can be emailed has words", () => {
+  it("finds the alerts in the source", () => {
+    expect(everyKey.length).toBeGreaterThan(90);
+    expect(everyKey).toEqual(expect.arrayContaining(["quote_request.created", "task.assigned", "approval.pending", "comms.message_posted"]));
+  });
+
+  it("knows what every key chosen at run time can be", () => {
+    expect([...new Set(unresolved)].filter((u) => !CHOSEN[u])).toEqual([]);
+  });
+
+  it.each(everyKey)("%s", (key) => {
+    expect([key, Boolean(WORDS[key])]).toEqual([key, true]);
+  });
+
+  it("holds no words for an event nothing announces", () => {
+    expect(Object.keys(WORDS).filter((k) => !everyKey.includes(k))).toEqual([]);
+  });
+});
+
+describe("the words themselves", () => {
+  it.each(Object.entries(WORDS))("%s reads well in both languages", (key, entry) => {
+    expect(entry.head.length).toBeGreaterThan(0);
+    for (const [where, line] of lines(entry)) {
+      const [en, fr] = line;
+      expect([key, where, typeof en, typeof fr]).toEqual([key, where, "string", "string"]);
+      // No dash a person would read, and French spacing that cannot wrap.
+      expect([key, where, /[\u2013\u2014]|--/.test(en + fr)]).toEqual([key, where, false]);
+      expect([key, where, / [?!:;»]|« /.test(fr)]).toEqual([key, where, false]);
+      // A record's id, or a code, is never a sentence.
+      expect([key, where, /[A-Z]{2,}_[A-Z]{2,}|undefined|null/.test(en + fr)]).toEqual([key, where, false]);
+    }
+  });
+
+  it.each(Object.entries(WORDS))("%s always has something to say", (key, entry) => {
+    // The last headline needs nothing the record may lack. {a}, {A}, {e} and
+    // {noun} come from the record's type, which is always known.
+    const bare = (l) => !/\{(?!(a|A|e|noun)\})/.test(l[0] + l[1]);
+    expect([key, bare(entry.head[entry.head.length - 1])]).toEqual([key, true]);
+    for (const [name, v] of Object.entries(entry.variants || {})) {
+      if (v.head) expect([key, name, bare(v.head[v.head.length - 1])]).toEqual([key, name, true]);
+    }
+  });
+
+  it("names every category, and why the email was sent", () => {
+    for (const c of CATEGORIES) {
+      expect([c.key, (CATEGORY_WORDS[c.key] || [])[0]]).toEqual([c.key, c.label]);
+      expect(CATEGORY_WORDS[c.key][1]).toBeTruthy();
+    }
+    for (const pair of [OPEN, ...Object.values(REASONS)]) {
+      expect(pair).toHaveLength(2);
+      expect(pair.join(" ")).not.toMatch(/[\u2013\u2014]|--/);
+    }
+  });
+});
+
+describe("private events", () => {
+  // Owner, 23/12/2026: "say what, hide the details" for salaries, advances,
+  // sanctions, HR queries and reviews.
+  const PRIVATE = /^(hr_sanction|hr_query|appraisal|payroll)\./;
+  it.each(everyKey.filter((k) => PRIVATE.test(k)))("%s is private", (key) => {
+    expect([key, WORDS[key].private]).toEqual([key, true]);
+    // Not even the words may ask for a figure or a reason.
+    expect(JSON.stringify(WORDS[key])).not.toMatch(/\{(amount|reason|by|file)\}/);
+  });
+});
+
+describe("email on by default", () => {
+  it("is tasks, client activity and approvals, and nothing else", () => {
+    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "tasks"]);
+  });
+});

@@ -18,13 +18,6 @@ export const MODE_LABEL: Record<string, string> = {
 export const sessionPath = (trainingId: string) =>
   `/hr/training/sessions/${encodeURIComponent(trainingId)}`;
 
-/** Minutes between two instants, or null when either end is missing. */
-export function minutesBetween(from?: string | null, to?: string | null): number | null {
-  if (!from || !to) return null;
-  const ms = new Date(to).getTime() - new Date(from).getTime();
-  return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 60000) : null;
-}
-
 /** "1 h 05 min", "45 min". */
 export function durationLabel(minutes: number | null | undefined): string {
   if (minutes == null) return "";

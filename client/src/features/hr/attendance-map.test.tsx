@@ -164,7 +164,7 @@ describe("AttendanceMapTab", () => {
 
     attendanceMap.mockResolvedValue(mapPayload({ tile_url: null }));
     renderScreen(<AttendanceMapTab from={FROM} to={TO} />);
-    expect(await screen.findByText(/Street map off/)).toBeInTheDocument();
+    expect(await screen.findByText(/The street map is not switched on/)).toBeInTheDocument();
   });
 
   it("counts the punches with no location instead of placing them", async () => {

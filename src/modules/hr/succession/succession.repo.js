@@ -16,6 +16,18 @@ async function update(client, id, fields) {
   return updateOne(client, "succession_plan", "succession_plan_id", id, fields, "*", null);
 }
 
+/** Both people by name, and whether each has left: a successor who is gone is
+ *  not a successor, and the card used to go on naming them (PAY-24). */
+const PEOPLE = `inc.full_name AS incumbent_name, suc.full_name AS successor_name,
+            (coalesce(NOT inc.is_active, false) OR coalesce(inc.terminated_on < CURRENT_DATE, false)) AS incumbent_left,
+            (coalesce(NOT suc.is_active, false) OR coalesce(suc.terminated_on < CURRENT_DATE, false)) AS successor_left`;
+
+/** Gone for good. The archive note and the audit line keep what it said. */
+async function remove(client, id) {
+  const { rows } = await client.query("DELETE FROM succession_plan WHERE succession_plan_id = $1 RETURNING *", [id]);
+  return rows[0] || null;
+}
+
 async function list(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
@@ -23,7 +35,7 @@ async function list(client, q = {}) {
   if (q.q) { params.push("%" + q.q + "%"); wh.push("sp.role_title ILIKE $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT sp.*, inc.full_name AS incumbent_name, suc.full_name AS successor_name
+    `SELECT sp.*, ${PEOPLE}
        FROM succession_plan sp
        LEFT JOIN employee inc ON inc.employee_id = sp.incumbent_id
        LEFT JOIN employee suc ON suc.employee_id = sp.successor_id
@@ -54,7 +66,7 @@ async function listPage(client, q = {}) {
   if (q.readiness) { params.push(String(q.readiness)); wh.push("sp.readiness = $" + params.length); }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   const { rows } = await client.query(
-    `SELECT sp.*, inc.full_name AS incumbent_name, suc.full_name AS successor_name, ${TOTAL_COL}
+    `SELECT sp.*, ${PEOPLE}, ${TOTAL_COL}
        FROM succession_plan sp
        LEFT JOIN employee inc ON inc.employee_id = sp.incumbent_id
        LEFT JOIN employee suc ON suc.employee_id = sp.successor_id
@@ -65,4 +77,4 @@ async function listPage(client, q = {}) {
   return splitTotal(rows);
 }
 
-module.exports = { insert, findById, update, list, listPage };
+module.exports = { insert, findById, update, remove, list, listPage };

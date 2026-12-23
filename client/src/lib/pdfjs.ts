@@ -17,6 +17,11 @@
  *
  * The worker URL is a Vite `?url` asset so it is same-origin and satisfies
  * `script-src 'self'` / the worker-src fallback. A CDN worker would be refused.
+ *
+ * The `legacy` build is the same library with what older browsers lack
+ * (`Promise.withResolvers` and the like), 30 kB more once gzipped. Without it
+ * every preview is an error on an iPhone before iOS 17.4 and on Chrome before
+ * 119, and the people who sign a document from a link choose their own phone.
  */
 import type * as Pdfjs from "pdfjs-dist";
 import { reportFailure } from "./fault-capture";
@@ -26,8 +31,8 @@ type PdfjsModule = typeof Pdfjs;
 let cached: Promise<PdfjsModule> | null = null;
 
 async function importPdfjs(): Promise<PdfjsModule> {
-  const pdfjs = await import("pdfjs-dist");
-  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const worker = await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url");
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   return pdfjs;
 }
