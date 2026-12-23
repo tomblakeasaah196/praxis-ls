@@ -26,6 +26,10 @@
  * No dashes in anything here (FRONTEND_GUIDE §3.18): a tenant reads all of it.
  */
 
+// A person named before 0150 has no language of their own on the questionnaire:
+// they are asked in their organisation's.
+const { organisationLanguage } = require("../../shared/notifications/mail/language");
+
 const pick = (lang) => (lang === "fr" ? "fr" : "en");
 
 const MONTHS = {
@@ -286,26 +290,6 @@ function mailFor(kind, { survey, lang, person = null, link = null, by = null }) 
     footer,
     text,
   };
-}
-
-/**
- * The language a person named before 0150 is asked in: their organisation's
- * default (corporate_entity.default_language), else French, the product's
- * own default for a new organisation.
- */
-async function organisationLanguage(client) {
-  try {
-    const { rows } = await client.query(
-      "SELECT default_language FROM corporate_entity ORDER BY is_active DESC, created_at LIMIT 1",
-    );
-    const lang = rows[0] && String(rows[0].default_language || "").trim().toLowerCase();
-    if (lang === "en" || lang === "fr") return lang;
-  } catch {
-    /* @silent:storage an organisation whose company record cannot be read is
-       asked in the product's default language, which is what it would get
-       from a fresh company record anyway. */
-  }
-  return "fr";
 }
 
 module.exports = { noticeFor, mailFor, organisationLanguage, dayOf, pick, _internal: { TEXT, questionLine, minutesFor } };

@@ -121,6 +121,7 @@ async function tellHr(client, row, count) {
         eventTypeKey: events.PROPOSED,
         title: `A formal warning is ready for ${(rows[0] && rows[0].full_name) || "an employee"}`,
         body: `${count} lateness queries in ${REPEAT_MONTHS} months. Issue it, choose another sanction, or drop it.`,
+        about: { person: rows[0] && rows[0].full_name },
         entityRef: ref(row.hr_sanction_id),
         url: `/hr/discipline?sanction=${row.hr_sanction_id}`,
       });

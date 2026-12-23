@@ -515,6 +515,10 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
   // Which of the two it is, in words: the end of the day unless they were
   // still busy in Praxis after it.
   const atEnd = !!endAt && at.getTime() === new Date(endAt).getTime();
+  const about = {
+    time: at.toISOString(), person: employee.full_name,
+    facts: [[["Closed at", "Clôture"], { say: atEnd ? ["The end of the working day", "La fin de la journée de travail"] : ["The last activity in Praxis", "La dernière activité dans Praxis"] }]],
+  };
   try {
     const { notify } = require("../../notification/notification.service");
     for (const userId of employee.user_ids || []) {
@@ -524,6 +528,7 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
         title: "Your shift was closed automatically",
         body: `You were still clocked in, so it was closed at ${time}, ${atEnd ? "the end of your working day" : "your last activity in Praxis"}. Tell your manager if that is wrong.`,
         entityRef,
+        about,
         url: "/my-hr",
         dedupeKey: `attendance-auto-close:${closed.attendance_id}:${userId}`,
       });
@@ -540,6 +545,7 @@ async function autoClose(client, { row, employee, lastActivity: seen = null, end
           title: `${employee.full_name}'s shift was closed automatically`,
           body: `They were still clocked in. It was closed at ${time}, ${atEnd ? "the end of their working day" : "their last activity in Praxis"}. You can enter the right time in Attendance.`,
           entityRef,
+          about: { ...about, variant: "manager" },
           url: "/hr/attendance",
           dedupeKey: `attendance-auto-close:${closed.attendance_id}:${m.user_id}`,
         });

@@ -142,7 +142,7 @@ async function notifyOwner(client, { userId, item, message, entityRef }) {
     await repo.insertForUser(client, {
       userId,
       eventTypeKey: "compliance_flag.raised",
-      title: `Supporting document needed — ${item.code || "dictionary line"}`,
+      title: `Supporting document needed: ${item.code || "dictionary line"}`,
       body: message,
       entityRef,
       priority: "NORMAL",

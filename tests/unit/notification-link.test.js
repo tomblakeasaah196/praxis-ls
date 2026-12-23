@@ -83,7 +83,9 @@ describe("the row carries where to go", () => {
     await notifications.notifyMany(DB, ["u-1", "u-2"], {
       title: "Invoice posted", entityRef: "invoice:9", category: "finance",
     });
-    expect(mockInsertForUsers.mock.calls.at(-1)[2].linkUrl).toBe("/billing/invoices");
+    // The invoice itself, not the list with the finding left to the reader
+    // (owner, 23/12/2026).
+    expect(mockInsertForUsers.mock.calls.at(-1)[2].linkUrl).toBe("/billing/invoices?focus=9");
   });
 });
 

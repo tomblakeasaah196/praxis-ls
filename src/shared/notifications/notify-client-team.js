@@ -112,11 +112,11 @@ const EVENTS = {
   },
 };
 
-async function notifyList(client, userIds, { title, body, entityRef, url, eventTypeKey, conversation, clientId, priority = "NORMAL" }) {
+async function notifyList(client, userIds, { title, body, entityRef, url, eventTypeKey, conversation, clientId, priority = "NORMAL", about = null }) {
   const service = require("../../modules/notification/notification.service");
   if (!userIds.length) return 0;
   return service.notifyMany(client, userIds, {
-    eventTypeKey, title, body, entityRef, url, priority,
+    eventTypeKey, title, body, entityRef, url, priority, about,
     // Delivered in this connection's environment — a TEST event never emails
     // or pushes anyone (see notify-events.js; meeting 6, PR 4).
     ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
@@ -208,6 +208,9 @@ async function onEvent(client, { eventTypeKey, entityRef = null, actorUserId = n
       eventTypeKey,
       conversation: spec.conversation,
       clientId,
+      // Who at the client did it, by name, with a way to answer them; the rest of
+      // the email is the record's own facts (mail/records.js).
+      about: { client: company, by: p.by || null, note: p.reason || null, variant: p.via || null },
       priority: eventTypeKey === "payment_proof.submitted" ? "HIGH" : "NORMAL",
     });
     return ids;

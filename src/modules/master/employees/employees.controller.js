@@ -393,10 +393,10 @@ module.exports = {
  * Tell one person about a paper (received, sent back). Best effort: a notice
  * that fails never fails the paper it is about.
  */
-async function papersNotify(client, { userId, title, body, url, dedupeKey }) {
+async function papersNotify(client, { userId, title, body, url, dedupeKey, about = null }) {
   try {
     await notifications.notify(client, {
-      userId, title, body, url, dedupeKey, entityRef: null,
+      userId, title, body, url, dedupeKey, about, entityRef: null,
       eventTypeKey: "employee.document_received", category: categoryFor("employee.document_received"),
     });
   } catch (err) {
@@ -405,11 +405,11 @@ async function papersNotify(client, { userId, title, body, url, dedupeKey }) {
 }
 
 /** A paper nobody asked for: everyone who can check papers (MOD-02 edit) is told. */
-async function papersNotifyCheckers(client, { title, body, url, dedupeKey, exceptUserId = null }) {
+async function papersNotifyCheckers(client, { title, body, url, dedupeKey, about = null, exceptUserId = null }) {
   try {
     const notifRepo = require("../../notification/notification.repo");
     const everyone = (await notifRepo.recipientsWithPermission(client, "MOD-02", "edit")).filter((u) => u !== exceptUserId);
-    for (const userId of everyone) await papersNotify(client, { userId, title, body, url, dedupeKey: `${dedupeKey}:${userId}` });
+    for (const userId of everyone) await papersNotify(client, { userId, title, body, url, about, dedupeKey: `${dedupeKey}:${userId}` });
   } catch (err) {
     logger.warn({ err }, "[employees] papers checkers not told");
   }

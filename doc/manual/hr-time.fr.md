@@ -630,8 +630,9 @@ voyez [Faire revenir une personne partie](#people-return).
 ### Les demandes d'explication envoyées par Praxis {#time-lateness}
 
 Chaque lundi, Praxis regarde la semaine qui vient de se terminer. Toute personne en retard 3 jours ou plus,
-ou de plus de 4 heures en tout, reçoit une demande d'explication par notification et par e-mail, avec chaque
-date, l'heure prévue et l'heure d'arrivée. Elle a trois jours pour répondre.
+ou de plus de 4 heures en tout, reçoit une demande d'explication, par notification et par e-mail. Elle contient
+chaque date, l'heure prévue et l'heure d'arrivée. La personne la lit dans Praxis : l'e-mail dit seulement
+qu'une demande attend et jusqu'à quand. Elle a trois jours pour répondre.
 
 - Elle ne prend jamais d'argent. Elle demande seulement.
 - Les jours que vous avez dispensés ou modifiés ne comptent pas.

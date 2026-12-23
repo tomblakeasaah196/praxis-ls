@@ -190,6 +190,13 @@ async function alertAdmins(client, budget) {
       const notifications = require("../../notification/notification.service");
       const again = dmy(monthOf(budget.month_start).next);
       const spent = `${fmtCfa(budget.spent_xaf)} spent of ${fmtCfa(budget.cap_xaf)}.`;
+      const about = {
+        on: monthOf(budget.month_start).next,
+        facts: [
+          [["Spent this month", "Dépensé ce mois-ci"], { money: budget.spent_xaf, currency: "XAF" }],
+          [["Monthly budget", "Budget du mois"], { money: budget.cap_xaf, currency: "XAF" }],
+        ],
+      };
       await notifications.notifyMany(c, admins.map((a) => a.user_id), level === 100
         ? {
             eventTypeKey: events.BUDGET_REACHED,
@@ -198,6 +205,7 @@ async function alertAdmins(client, budget) {
             title: "Praxis AI has stopped: this month's AI budget is used up",
             body: `${spent} Praxis AI starts again on ${again}, or raise the budget in AI Control, Settings.`,
             url: "/control/ai?settings=open",
+            about,
           }
         : {
             eventTypeKey: events.BUDGET_WARNED,
@@ -205,6 +213,7 @@ async function alertAdmins(client, budget) {
             title: "Praxis AI has used 80% of this month's AI budget",
             body: `${spent} At 100% Praxis AI stops until ${again} or until the budget is raised.`,
             url: "/control/ai",
+            about,
           });
       return true;
     });

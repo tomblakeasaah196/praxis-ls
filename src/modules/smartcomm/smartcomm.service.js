@@ -387,6 +387,19 @@ function attachmentSummary(attachments) {
   return list.length > 1 ? `Sent ${list.length} files` : "Sent a file";
 }
 
+/** What was sent, in both languages, for the email of somebody who reads French. */
+function attachmentWords(attachments) {
+  const list = attachments || [];
+  const n = list.length;
+  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Un message vocal"];
+  if (list.some((a) => a && a.attachment_kind === "ERP")) return ["A record", "Une fiche"];
+  if (list.some((a) => a && a.attachment_kind === "CALL")) return ["A call summary", "Un résumé d'appel"];
+  const first = list[0] || {};
+  if (first.kind === "IMAGE") return n > 1 ? [`${n} photos`, `${n} photos`] : ["A photo", "Une photo"];
+  if (first.kind === "VIDEO") return ["A video", "Une vidéo"];
+  return n > 1 ? [`${n} files`, `${n} fichiers`] : ["A file", "Un fichier"];
+}
+
 /**
  * `notifyMembers: false` posts the message without raising its own notification.
  *
@@ -509,7 +522,7 @@ async function recordMentions(client, { messageId, groupId, body, senderId, repl
  * plain "new message" one and the "mentioned you" one differ in headline, key,
  * push tag and priority, and in nothing a recipient's device does with them.
  */
-function messageNotification({ groupId, m, body, attachments, title, eventTypeKey, pushTag, priority = "NORMAL" }) {
+function messageNotification({ groupId, m, body, attachments, title, eventTypeKey, pushTag, priority = "NORMAL", about = null }) {
   return {
     eventTypeKey,
     priority,
@@ -519,6 +532,10 @@ function messageNotification({ groupId, m, body, attachments, title, eventTypeKe
     // format costs nothing and is the difference between acting now and
     // opening the app to find out.
     body: body ? String(body).slice(0, 500) : attachmentSummary(attachments),
+    about: {
+      ...about, text: body ? String(body).slice(0, 900) : null,
+      facts: body || !attachments || !attachments.length ? [] : [[["Sent", "Envoi"], { say: attachmentWords(attachments) }]],
+    },
     entityRef: "comms_message:" + m.message_id,
     category: "comms",
     // Straight to the message, in the channel it was posted in: the chat page
@@ -562,6 +579,9 @@ function messageNotification({ groupId, m, body, attachments, title, eventTypeKe
   };
 }
 
+/** A group's name; a conversation between two people has none worth printing. */
+const groupNameOf = (group) => (group && group.kind !== "DIRECT" && group.name) || null;
+
 /**
  * Tell the people a message names (owner decisions, 16 Dec 2026).
  *
@@ -581,9 +601,9 @@ async function notifyMentioned(client, { groupId, rows, m, body, attachments, ac
   const everyone = rows.filter((r) => r.via_all && !named1.has(r.user_id)).map((r) => r.user_id);
   const group = await repo.getChannel(client, groupId);
   const who = (actor && (actor.display_name || actor.email)) || "Someone";
-  const where = group && group.kind !== "DIRECT" && group.name ? ` in ${group.name}` : "";
+  const where = groupNameOf(group) ? ` in ${group.name}` : "";
   const notifier = require("../notification/notification.service");
-  const base = { groupId, m, body, attachments, eventTypeKey: "comms.mentioned", pushTag: `comms-mention:${groupId}`, priority: "HIGH" };
+  const base = { groupId, m, body, attachments, eventTypeKey: "comms.mentioned", pushTag: `comms-mention:${groupId}`, priority: "HIGH", about: { actor: who === "Someone" ? null : who, group: groupNameOf(group) } };
   if (named.length) await notifier.notifyMany(client, named, messageNotification({ ...base, title: `${who} mentioned you${where}` }));
   if (everyone.length) await notifier.notifyMany(client, everyone, messageNotification({ ...base, title: `${who} mentioned everyone${where}` }));
   return new Set([...named, ...everyone]);
@@ -648,6 +668,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
       // service being briefly unreachable are indistinguishable to it.
       await require("../notification/notification.service").notifyMany(client, plain, messageNotification({
         groupId, m, body, attachments,
+        about: { actor: (actor && (actor.display_name || actor.email)) || null, group: groupNameOf(await repo.getChannel(client, groupId)) },
         eventTypeKey: "comms.message_posted",
         // The SENDER is the headline and the message is the body — the shape
         // every messaging app uses, and the one that reads correctly on a

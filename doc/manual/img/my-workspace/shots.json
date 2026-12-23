@@ -164,21 +164,21 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "e406c6dfcb585ed0",
+    "source": "6fb201f63116c9f5",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "1a92bc812d443c58",
+    "source": "3a00063b7daf638b",
     "devices": [
       "phone"
     ]
   },
   "ws-notifications-preferences": {
-    "spec": "42b3d239e9da7acf",
-    "source": "c13fde52cbd8e65a",
+    "spec": "84ae33cdb64cd1dd",
+    "source": "b60735e8480cfceb",
     "devices": [
       "desktop"
     ]

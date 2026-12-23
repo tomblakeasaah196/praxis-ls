@@ -1,7 +1,7 @@
 /**
  * Per-user preferences — the personal layer over tenant-wide `setting`.
  *
- * TWO SECTIONS, both personal, both scoped to the caller:
+ * FOUR SECTIONS, all personal, all scoped to the caller:
  *
  *   appearance  the three typography tokens
  *   shell       how this user has arranged the application chrome — whether the
@@ -9,6 +9,8 @@
  *   calls       the per-user half of the noise-filter switch (PR-3, guide
  *               §4.4/§7.2): the tenant sets the default for the yard, the person
  *               standing in the yard decides whether their own mic is filtered
+ *   language    the language they picked in the app, so what is written to them
+ *               when they are NOT in it (every alert email) is in it too
  *
  * SCOPE, AND WHY `appearance` IS THIS NARROW. Only the three typography tokens
  * are user-overridable. Colour, logo and favicon are the COMPANY's identity, not
@@ -242,6 +244,33 @@ async function setCalls(client, { userId, ...fields }) {
   return getCalls(client, userId);
 }
 
+/* ── language ──────────────────────────────────────────────────────────────── */
+
+const LANGUAGE_SECTION = "language";
+const LANGUAGE_KEY = "code";
+
+/**
+ * The language this person picked, or null when they never have.
+ *
+ * Read by the alert emails with the address itself (notification.repo.js
+ * `activeEmailsFor`), which is why it is on the server at all: the choice used
+ * to live only in the browser it was made in, and an email is written by a
+ * worker that has no browser. Null means "write to them in the company's
+ * default language" (shared/notifications/mail/language.js).
+ */
+async function getLanguage(client, userId) {
+  const rows = await repo.getSection(client, userId, LANGUAGE_SECTION);
+  const row = rows.find((r) => r.key === LANGUAGE_KEY);
+  return { language: row && (row.value === "en" || row.value === "fr") ? row.value : null };
+}
+
+/** Absent = untouched, null = back to the company's default. The validator holds the list. */
+async function setLanguage(client, { userId, language }) {
+  if (language === null) await repo.remove(client, userId, LANGUAGE_SECTION, LANGUAGE_KEY);
+  else if (language !== undefined) await repo.upsert(client, userId, LANGUAGE_SECTION, LANGUAGE_KEY, language);
+  return getLanguage(client, userId);
+}
+
 module.exports = {
   SECTION,
   KEYS,
@@ -257,4 +286,8 @@ module.exports = {
   CALLS_KEYS,
   getCalls,
   setCalls,
+  LANGUAGE_SECTION,
+  LANGUAGE_KEY,
+  getLanguage,
+  setLanguage,
 };

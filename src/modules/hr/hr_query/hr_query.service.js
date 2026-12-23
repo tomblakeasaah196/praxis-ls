@@ -50,6 +50,9 @@ async function tellEmployee(client, row, { email = false } = {}) {
         eventTypeKey: events.CREATED,
         title: "You have a query to answer",
         body: row.subject,
+        // The question itself stays in Praxis: the email says one is waiting and
+        // until when (mail/words.js `private`).
+        about: { due: row.due_at || null },
         entityRef: ref(row.hr_query_id),
         url: "/workspace/my-hr?tab=discipline",
       };

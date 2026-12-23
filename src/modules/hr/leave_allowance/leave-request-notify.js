@@ -108,6 +108,7 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
       title: row.kind === "mission" ? "New mission request" : "New leave request",
       body,
       entityRef,
+      about: { variant: row.kind === "mission" ? "mission" : null },
       category: categoryFor(EVENT),
       priority: "NORMAL",
       // The approval push contract (high urgency, one banner per request, email
@@ -164,6 +165,11 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
     );
     const employeeUsers = (emp[0] && emp[0].user_ids) || [];
     const name = emp[0] ? emp[0].full_name : null;
+    // What both emails say: who did it, why, and the days that came back.
+    const about = {
+      actorUserId: actor.user_id || null, note, on: endedOn,
+      facts: [[["Days returned", "Jours rendus"], Number(returned) > 0 ? { days: returned } : null]],
+    };
     let told = 0;
 
     // The employee, unless they are the one who cancelled.
@@ -175,6 +181,10 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
         body: describeCancelled({ typeName, startsOn: row.starts_on, endsOn: row.ends_on, returned, balance, note, endedOn }),
         entityRef,
         url: "/workspace/my-hr?tab=leave",
+        about: {
+          ...about, variant: endedOn ? "own_early" : "own",
+          facts: [...about.facts, [["Your balance now", "Votre solde"], balance === null || balance === undefined ? null : { days: balance }]],
+        },
         category: categoryFor(EVENT_CANCELLED),
         priority: "NORMAL",
         ctx,
@@ -195,6 +205,7 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
         title: endedOn ? "Leave ended early" : "Leave cancelled",
         body: `${who}'s ${typeName || "leave"}${when} ${endedOn ? `now ends on ${dmy(endedOn)}` : "was cancelled"}.${span ? ` ${span} returned.` : ""} Note: ${note}`,
         entityRef,
+        about: { ...about, variant: endedOn ? "early" : null, person: name },
         category: categoryFor(EVENT_CANCELLED),
         priority: "NORMAL",
         ctx,

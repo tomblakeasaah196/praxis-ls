@@ -2025,7 +2025,7 @@ l'autre. Le nombre à côté de **Inbox** est le nombre de notifications que vou
 | **All** et **Unread** | Affichent toutes les notifications, ou seulement celles que vous n'avez pas lues |
 | **Search** (« Rechercher ») | Trouve des mots dans le titre d'une notification, dans son message ou dans l'événement qu'elle concerne |
 | **Priority** (« Priorité ») | **All Priorities** (« Toutes les priorités »), **High** (« Haute ») ou **Normal** (« Normale ») |
-| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
+| **Category** (« Catégorie ») | **All Categories** (« Toutes les catégories »), ou un seul type : Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance ou System |
 | **From** (« De ») et **To** (« À ») | Seulement les notifications arrivées entre ces deux jours, `01/12/2026` |
 
 La liste :
@@ -2101,15 +2101,21 @@ d'autre.
    | Colonne | Ce que fait une case cochée |
    |---|---|
    | **In-app** | La notification arrive dans la cloche et sur cette page |
-   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Tasks et Client activity seulement |
+   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals, Client activity et Tasks seulement, car quelqu'un vous attend |
    | **Interrupt** | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** interrompt quoi que dise cette case |
 
 5. Appuyez sur **Save Preferences**. **Preferences saved.** s'affiche à côté. Appuyez plutôt sur **Discard**
    pour remettre les cases comme elles étaient.
 
-La ligne Security est **Always on** : ses cases ne peuvent pas être décochées, pour que vous soyez toujours
+La ligne Security est **Always On** : ses cases ne peuvent pas être décochées, pour que vous soyez toujours
 prévenu d'un changement dans votre façon de vous connecter. Sur un téléphone, le tableau défile sur le côté
 pour afficher chaque colonne.
+
+Un e-mail dit ce qui s'est passé, avec l'essentiel et un bouton qui ouvre la fiche dans Praxis. Il est écrit
+dans la langue où vous utilisez Praxis : appuyez sur **FR** ou **EN** en haut pour en changer. Un e-mail qui
+concerne la paie, une avance sur salaire, une sanction, une demande d'explication ou une évaluation n'affiche
+jamais le montant ni la raison. Vous les lisez dans Praxis, une fois connecté. La dernière ligne d'un e-mail
+ouvre ces réglages, pour que vous puissiez choisir ce que vous recevez.
 
 Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off**. Si cet appareil a cessé de les
 recevoir de lui-même, appuyez sur **Reconnect**.

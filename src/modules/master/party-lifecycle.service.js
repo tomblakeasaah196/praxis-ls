@@ -13,6 +13,7 @@ const { insertOne } = require("../../shared/db/query-helpers");
 const { audit, emitEvent, resolveActorId } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
 const { atomically } = require("../../shared/db/tx");
+const { labelPair } = require("@praxis/shared/schemas/party-config");
 
 const KIND = {
   client: { table: "client_master", pk: "client_id", moduleKey: "MOD-03", link: "linked_supplier_id", verifyField: "verification_status" },
@@ -365,6 +366,10 @@ async function remindToCompleteDraft(c, { clientId, clientName = null, stillRequ
       eventTypeKey: "client.created",
       title: `${who}: complete before the first invoice`,
       body: `Still required: ${stillRequired.join(", ")}.${fileRef ? ` Operations file ${fileRef} is open.` : ""}`,
+      about: {
+        client: clientName, items: stillRequired.map(labelPair),
+        facts: [[["Operations file", "Dossier d'exploitation"], fileRef]],
+      },
       entityRef: `client:${clientId}`,
       url: `/master/clients?focus=${clientId}`,
       priority: "HIGH",

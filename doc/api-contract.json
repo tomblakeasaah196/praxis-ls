@@ -2,10 +2,10 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2322,
+  "route_count": 2324,
   "tiers": {
     "public": 113,
-    "self-scoped": 207,
+    "self-scoped": 209,
     "pick-list": 15,
     "gated": 1987
   },
@@ -4111,6 +4111,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/me/preferences/calls": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/me/preferences/language": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -13700,6 +13706,12 @@
       "tier": "self-scoped"
     },
     "PUT /api/tenant/me/preferences/calls": {
+      "auth": true,
+      "rbac": false,
+      "validated": true,
+      "tier": "self-scoped"
+    },
+    "PUT /api/tenant/me/preferences/language": {
       "auth": true,
       "rbac": false,
       "validated": true,

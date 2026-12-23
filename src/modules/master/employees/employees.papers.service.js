@@ -388,6 +388,7 @@ async function reviewDocument(client, { employeeId, documentId, decision, note =
           userId: person.account_user_id,
           title: "Document sent back",
           body: `HR sent back your ${doc.document_type_name || "document"}: ${reason.slice(0, 300)}`,
+          about: { variant: "sent_back", document: doc.document_type_name || "document", note: reason },
           url: MY_DOCUMENTS_URL,
           dedupeKey: `employee-papers:sent-back:${documentId}`,
         });
@@ -502,6 +503,7 @@ async function publicUpload(client, { token, requestId, dataUrl, filename = null
       userId: r.created_by,
       title: "Document received",
       body: `${found.view.full_name} sent ${r.document_type_name}. It is waiting for your check.`,
+      about: { person: found.view.full_name, facts: [[["Document", "Document"], r.document_type_name]] },
       url: `/hr/employees?focus=${encodeURIComponent(r.employee_id)}&tab=Documents`,
       dedupeKey: `employee-papers:received:${requestId}:${doc.document_id}`,
     });
@@ -615,6 +617,10 @@ async function morning(client, { origin = null, notify = null } = {}, deps = {})
         userId: r.created_by,
         title: "Document waiting for your check",
         body: `${(person && person.full_name) || "An employee"} sent ${r.document_type_name}. Accept or reject it.`,
+        about: {
+          person: person && person.full_name,
+          facts: [[["Document", "Document"], r.document_type_name], [["Sent on", "Envoyé le"], r.submitted_at ? { day: new Date(r.submitted_at).toISOString() } : null]],
+        },
         url: `/hr/employees?focus=${encodeURIComponent(r.employee_id)}&tab=Documents`,
         dedupeKey: `employee-papers:check:${r.request_id}:${r.reminder_count}`,
       });

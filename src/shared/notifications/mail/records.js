@@ -1,0 +1,799 @@
+/**
+ * What an alert email says about the record it announces: whose it is, how much,
+ * from where to where, by when, and who to call.
+ *
+ * `record-label.js` names a record in a few words, for a bell. An email has room
+ * for what the reader needs to decide whether to open it, so this registry reads
+ * the one row the alert points at and lays it out:
+ *
+ *   reference   the record's own number, on the letterhead
+ *   client      the other party
+ *   who         the person it is about, or who asked
+ *   hero        the one thing to see first: a route, an amount, a day
+ *   facts       the rest, one labelled row each
+ *   contact     who to phone or write to, for a person outside the company
+ *
+ * TWO STEPS, because of the queue. `read` runs on the producer's connection,
+ * inside its transaction (the row may not be committed yet, so the worker could
+ * not read it), and returns plain JSON. `card` runs when the mail is composed,
+ * once per reader, and turns that JSON into words in the reader's language.
+ *
+ * READING IS SAFE. One SELECT by primary key, inside the same savepoint
+ * record-label.js uses: a failed lookup costs the mail its facts and never the
+ * transaction. `tests/unit/alert-mail-records.test.js` replays the migrations and
+ * fails on a table or column that does not exist.
+ *
+ * PRIVATE RECORDS (owner, 23/12/2026: "say what, hide the details"). A sanction,
+ * a query, a salary advance, an appraisal or a payroll is announced with who it
+ * concerns and the deadline; its amount, reason and comments are read in the app
+ * after signing in. `private: true` marks the type, and its SELECT does not even
+ * fetch what must not be sent.
+ *
+ * MARGINS AND SUPPLIER COSTS are masked per role in the app (field-mask.js), so
+ * no entry reads them: a mail cannot be masked per reader.
+ *
+ * DOSSIERS ARE READ THROUGH `dossier_visible`, never the base table: a DRAFT is
+ * half-typed wizard state (migration 0671).
+ */
+"use strict";
+
+const { parseRef, guarded, UUID } = require("../record-label");
+const { text, has } = require("./format");
+
+/* ── column expressions ───────────────────────────────────────────────────── */
+
+/** A `timestamptz` as an ISO instant, a `date` as an ISO day: both travel as text. */
+const instant = (col) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const isoDay = (col) => `${col}::text`;
+const short = (col, n = 280) => `CASE WHEN length(${col}) > ${n} THEN left(${col}, ${n}) || '…' ELSE ${col} END`;
+
+const CLIENT = "LEFT JOIN client_master c ON c.client_id = t.client_id";
+const FILE = "LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id";
+/** The alert asks to unlock a finished sheet; the reason on the row is an old one for any other alert. */
+const unlocking = (about) => /unlock/i.test(String((about && about.label) || ""));
+/** The operations file a money record is for. */
+const FILE_COLS = { file: "d.ref", client: "c.name", pol: "COALESCE(d.pol, d.place_receipt)", pod: "COALESCE(d.pod, d.place_delivery)" };
+
+/* ── rows of facts ────────────────────────────────────────────────────────── */
+
+const FILE_FACT = (r) => [["File", "Dossier"], [r.file, r.client].filter(has).join(", ")];
+const lane = (r) => [r.pol, r.pod].filter(has).join(" → ");
+
+/** "Guangzhou, China" drawn as a place over its country. */
+function place(name) {
+  const [first, ...rest] = text(name).split(/\s*,\s*/);
+  return { place: first, sub: rest.join(", ") };
+}
+const route = (from, to, note, k) => (has(from) && has(to)
+  ? { kind: "route", from: { label: k.say(["From", "De"]), ...place(from) }, to: { label: k.say(["To", "Vers"]), ...place(to) }, note }
+  : null);
+const amountHero = (label, value, note = "") => (value ? { kind: "amount", label, value, note } : null);
+
+const INCOTERM = (v) => (has(v) && !["TBD", "N/A"].includes(String(v)) ? text(v) : "");
+const INVOICE_KIND = {
+  FINAL: ["Final invoice", "Facture définitive"],
+  PROFORMA: ["Proforma invoice", "Facture proforma"],
+  CREDIT_NOTE: ["Credit note", "Avoir"],
+};
+const PAY_METHOD = {
+  BANK: ["Bank transfer", "Virement bancaire"], MOBILE_MONEY: ["Mobile money", "Mobile money"],
+  CASH: ["Cash", "Espèces"], CHEQUE: ["Cheque", "Chèque"],
+};
+/** A stored code as words: "MOBILE_MONEY" is never printed as it is stored. */
+const words = (map, code, k) => (map[code] ? k.say(map[code]) : "");
+const PRIORITY = { HIGH: ["High", "Haute"], URGENT: ["Urgent", "Urgente"], LOW: ["Low", "Basse"] };
+const PARTY = { CLIENT: ["client", "client"], SUPPLIER: ["supplier", "fournisseur"], ENTITY: ["company", "société"] };
+
+/**
+ * type -> what to read and how to lay it out.
+ *   a        the noun with its article, English and French, then the French
+ *            definite form a button uses ("a cash request", "une demande de
+ *            fonds", "la demande de fonds")
+ *   f        the French noun is feminine (it agrees: "approuvée")
+ *   from/pk  as in record-label.js
+ *   cols     alias -> column expression
+ *   card     (row, kit, about) -> { reference, client, who, amount, hero, facts, contact }
+ *   private  see the header
+ */
+const REGISTRY = {
+  /* ── sales ──────────────────────────────────────────────────────────────── */
+  quote_request: {
+    a: ["a quote request", "une demande de devis", "la demande de devis"], f: true,
+    from:
+      "quote_request t LEFT JOIN client_master c ON c.client_id = t.client_id " +
+      "LEFT JOIN lead l ON l.lead_id = t.lead_id LEFT JOIN service_type st ON st.service_type_id = t.service_type_id",
+    pk: "t.quote_request_id",
+    cols: {
+      ref: "t.public_ref", client: "COALESCE(c.name, NULLIF(t.requester_company, ''), l.company_name)",
+      person: "NULLIF(t.requester_name, '')", phone: "NULLIF(t.requester_phone, '')", email: "NULLIF(t.requester_email, '')",
+      service_en: "st.name_en", service_fr: "st.name_fr",
+      origin: "NULLIF(t.origin_location, '')", destination: "NULLIF(t.destination_location, '')",
+      collection: "NULLIF(t.collection_location, '')", delivery: "NULLIF(t.delivery_location, '')",
+      warehouse: "NULLIF(t.warehouse_location, '')",
+      goods: short("NULLIF(t.cargo_description, '')", 180), note: short("NULLIF(t.additional_notes, '')"),
+      weight: "t.estimated_weight", packages: "t.package_count", volume: "t.volume_cbm", incoterm: "t.incoterm",
+      channel: "t.intake_channel", at: instant("t.created_at"),
+      containers:
+        "(SELECT string_agg((x.box->>'qty') || ' × ' || COALESCE(dr.name_en, dr.code), ', ') " +
+        "FROM jsonb_array_elements(CASE WHEN jsonb_typeof(t.containers) = 'array' THEN t.containers ELSE '[]'::jsonb END) AS x(box) " +
+        "JOIN dictionary_ref dr ON dr.ref_id::text = x.box->>'container_type_ref_id')",
+    },
+    card: (r, k) => {
+      const service = k.lang === "fr" ? r.service_fr || r.service_en : r.service_en || r.service_fr;
+      const load = [service, r.containers, INCOTERM(r.incoterm)].filter(has).join(", ");
+      const from = r.origin || r.collection;
+      const to = r.destination || r.delivery;
+      const drawn = route(from, to, load, k);
+      return {
+        reference: r.ref, client: r.client, who: r.person, at: r.at, variant: r.channel,
+        hero: drawn,
+        facts: [
+          !drawn && [["Service", "Service"], load],
+          !drawn && [["From", "De"], from],
+          !drawn && [["To", "Vers"], to],
+          [["Goods", "Marchandise"], [r.goods, r.weight ? `${k.number(r.weight)} kg` : ""].filter(has).join(", ")],
+          [["Size", "Volume"], [k.count(r.packages, ["package", "packages"], ["colis", "colis"]), r.volume ? `${k.number(r.volume)} m³` : ""].filter(has).join(", ")],
+          drawn && r.collection !== from && [["Collect from", "Enlèvement"], r.collection],
+          drawn && r.delivery !== to && [["Deliver to", "Livraison"], r.delivery],
+          [["Warehouse", "Entrepôt"], r.warehouse],
+          [["Their note", "Leur message"], r.note],
+        ],
+        contact: { name: r.person, phone: r.phone, email: r.email },
+      };
+    },
+  },
+  lead: {
+    a: ["a lead", "un prospect", "le prospect"],
+    from: "lead t LEFT JOIN app_user u ON u.user_id = t.owner_user_id",
+    pk: "t.lead_id",
+    cols: {
+      ref: "t.public_ref", company: "NULLIF(t.company_name, '')", person: "NULLIF(t.contact_name, '')", phone: "NULLIF(t.phone, '')",
+      email: "NULLIF(t.email, '')", interest: "NULLIF(t.service_interest, '')", owner: "u.full_name", at: instant("t.created_at"),
+    },
+    card: (r) => ({
+      reference: r.ref, client: r.company || r.person, who: r.person, at: r.at,
+      facts: [[["Interested in", "Intéressé par"], r.interest], [["Followed by", "Suivi par"], r.owner]],
+      contact: { name: r.person, phone: r.phone, email: r.email },
+    }),
+  },
+  contact_enquiry: {
+    a: ["an enquiry", "une demande", "la demande"], f: true,
+    from: "contact_enquiry t", pk: "t.contact_enquiry_id",
+    cols: {
+      ref: "t.public_ref", person: "t.name", company: "NULLIF(t.company_name, '')", email: "NULLIF(t.email, '')", phone: "NULLIF(t.phone, '')",
+      subject: "NULLIF(t.subject, '')", message: short("t.message", 700), at: instant("t.created_at"),
+    },
+    card: (r) => ({
+      reference: r.ref, client: r.company || r.person, who: r.person, at: r.at,
+      hero: has(r.message) ? { kind: "quote", text: r.message, by: [r.person, r.company].filter(has).join(", ") } : null,
+      facts: [[["Subject", "Objet"], r.subject]],
+      contact: { name: r.person, phone: r.phone, email: r.email },
+    }),
+  },
+  quotation: {
+    a: ["a quotation", "un devis", "le devis"],
+    from: `quotation t ${CLIENT} LEFT JOIN lead l ON l.lead_id = t.lead_id LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id`,
+    pk: "t.quotation_id",
+    cols: {
+      ref: "t.doc_number", client: "COALESCE(c.name, NULLIF(l.company_name, ''), l.contact_name)", total: "t.total_ttc", currency: "t.currency",
+      subject: "NULLIF(t.title, '')", until: isoDay("t.valid_until"), signer: "NULLIF(t.answered_by_name, '')",
+      origin: "NULLIF(q.origin_location, '')", destination: "NULLIF(q.destination_location, '')",
+      reason: short("NULLIF(t.decline_reason, '')", 500),
+    },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, who: r.signer, amount: k.money(r.total, r.currency), reason: r.reason,
+      hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+      facts: [
+        [["Client", "Client"], r.client],
+        [["Subject", "Objet"], r.subject],
+        [["Route", "Trajet"], [r.origin, r.destination].filter(has).join(" → ")],
+        [["Valid until", "Valable jusqu'au"], k.day(r.until)],
+      ],
+    }),
+  },
+  margin_simulation: {
+    a: ["a margin simulation", "une simulation de marge", "la simulation de marge"], f: true,
+    from: `margin_simulation t ${FILE} LEFT JOIN app_user u ON u.user_id = t.submitted_by`, pk: "t.margin_simulation_id",
+    cols: { ...FILE_COLS, by: "u.full_name", at: instant("t.submitted_at") },
+    // No cost, price or margin: the app masks them per role.
+    card: (r) => ({ reference: r.file, client: r.client, by: r.by, at: r.at, facts: [FILE_FACT(r), [["Route", "Trajet"], lane(r)]] }),
+  },
+
+  /* ── the client portal ──────────────────────────────────────────────────── */
+  client_request: {
+    a: ["a client document", "un document client", "le document client"],
+    from: `client_request t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`,
+    pk: "t.client_request_id",
+    cols: {
+      client: "c.name", title: "NULLIF(t.title, '')", kind: "t.kind", answer: short("NULLIF(t.answer_text, '')", 700),
+      asked: short("NULLIF(t.note, '')"), due: isoDay("t.due_on"), file: "d.ref", email: "NULLIF(t.answered_by_email, '')",
+    },
+    card: (r, k) => ({
+      reference: r.file, client: r.client, title: r.title, variant: r.kind,
+      hero: has(r.answer) ? { kind: "quote", text: r.answer } : null,
+      facts: [
+        [r.kind === "INFO" ? ["You asked", "Vous avez demandé"] : ["Document", "Document"], r.title],
+        [["Your note", "Votre note"], r.asked],
+        [["File", "Dossier"], r.file],
+        [["Due", "Échéance"], k.day(r.due)],
+      ],
+      contact: { email: r.email },
+    }),
+  },
+  payment_proof: {
+    a: ["a proof of payment", "une preuve de paiement", "la preuve de paiement"], f: true,
+    from: `payment_proof t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`,
+    pk: "t.payment_proof_id",
+    cols: {
+      client: "c.name", amount: "t.amount", currency: "t.currency", method: "t.method", provider: "NULLIF(t.provider, '')",
+      paid: isoDay("t.paid_on"), reference: "NULLIF(t.reference, '')", note: short("NULLIF(t.note, '')"), file: "d.ref",
+      email: "NULLIF(t.submitted_by_email, '')",
+      invoices:
+        "(SELECT string_agg(i.doc_number, ', ' ORDER BY i.doc_number) FROM payment_proof_allocation pa " +
+        "JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.payment_proof_id = t.payment_proof_id)",
+    },
+    card: (r, k) => ({
+      client: r.client, amount: k.money(r.amount, r.currency), reference: r.reference,
+      hero: amountHero(k.say(["Amount they say they paid", "Montant déclaré payé"]), k.money(r.amount, r.currency)),
+      facts: [
+        [["For", "Pour"], r.invoices],
+        [["Paid on", "Payé le"], k.day(r.paid)],
+        [["Paid by", "Moyen"], [words(PAY_METHOD, r.method, k), r.provider].filter(has).join(", ")],
+        [["Their reference", "Leur référence"], r.reference],
+        [["File", "Dossier"], r.file],
+        [["Their note", "Leur message"], r.note],
+      ],
+      contact: { email: r.email },
+    }),
+  },
+  client_application: {
+    a: ["an account opening", "une ouverture de compte", "l'ouverture de compte"], f: true,
+    from: "client_application t", pk: "t.client_application_id",
+    cols: {
+      ref: "t.ref", client: "t.company_name", person: "t.signatory_name", email: "NULLIF(t.signatory_email, '')", country: "t.country_code",
+      at: instant("t.submitted_at"),
+    },
+    card: (r) => ({
+      reference: r.ref, client: r.client, at: r.at,
+      facts: [[["Company", "Société"], r.client], [["Country", "Pays"], r.country]],
+      contact: { name: r.person, email: r.email },
+    }),
+  },
+
+  /* ── operations ─────────────────────────────────────────────────────────── */
+  dossier: {
+    a: ["an operations file", "un dossier d'exploitation", "le dossier d'exploitation"],
+    from:
+      "dossier_visible t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN service_type st ON st.service_type_id = t.service_type_id " +
+      "LEFT JOIN app_user u ON u.user_id = t.owner_ops_id",
+    pk: "t.dossier_id",
+    cols: {
+      ref: "t.ref", client: "c.name", title: "NULLIF(t.title, '')", pol: "COALESCE(NULLIF(t.pol, ''), NULLIF(t.place_receipt, ''))",
+      pod: "COALESCE(NULLIF(t.pod, ''), NULLIF(t.place_delivery, ''))", service_en: "st.name_en", service_fr: "st.name_fr",
+      goods: "NULLIF(t.commodity, '')", weight: "t.gross_weight", unit: "t.weight_unit", incoterm: "t.incoterm", eta: isoDay("t.eta"),
+      vessel: "NULLIF(t.vessel_flight, '')", owner: "u.full_name",
+    },
+    card: (r, k) => {
+      const service = k.lang === "fr" ? r.service_fr || r.service_en : r.service_en || r.service_fr;
+      const load = [service, INCOTERM(r.incoterm)].filter(has).join(", ");
+      const drawn = route(r.pol, r.pod, load, k);
+      return {
+        reference: r.ref, client: r.client, title: r.title, hero: drawn,
+        facts: [
+          [["Client", "Client"], r.client],
+          !drawn && [["Service", "Service"], load],
+          !drawn && [["Route", "Trajet"], lane(r)],
+          [["Goods", "Marchandise"], [r.goods, r.weight ? `${k.number(r.weight)} ${String(r.unit || "kg").toLowerCase()}` : ""].filter(has).join(", ")],
+          [["Vessel or flight", "Navire ou vol"], r.vessel],
+          [["Arrives", "Arrivée"], k.day(r.eta)],
+          [["Handled by", "Suivi par"], r.owner],
+        ],
+      };
+    },
+  },
+  delivery_note: {
+    a: ["a delivery note", "un bon de livraison", "le bon de livraison"],
+    from: `delivery_note t ${FILE}`, pk: "t.delivery_note_id",
+    cols: {
+      ref: "t.doc_number", ...FILE_COLS, consignee: "NULLIF(t.consignee, '')", city: "NULLIF(t.city_zone, '')", address: "NULLIF(t.address, '')",
+      person: "NULLIF(t.contact_person, '')", phone: "NULLIF(t.phone, '')", on: isoDay("t.delivery_date"),
+    },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client,
+      facts: [
+        [["Deliver to", "Livrer à"], [r.consignee, r.city].filter(has).join(", ")],
+        [["Address", "Adresse"], r.address],
+        [["Delivery day", "Jour de livraison"], k.day(r.on)],
+        FILE_FACT(r),
+      ],
+      contact: { name: r.person, phone: r.phone },
+    }),
+  },
+  transit_order: {
+    a: ["a transit order", "un ordre de transit", "l'ordre de transit"],
+    from: `transit_order t ${FILE}`, pk: "t.transit_order_id",
+    cols: { ref: "t.ot_number", ...FILE_COLS, regime: "NULLIF(t.customs_regime, '')", leaves: isoDay("t.departure_date") },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client,
+      hero: route(r.pol, r.pod, "", k),
+      facts: [FILE_FACT(r), [["Customs regime", "Régime douanier"], r.regime], [["Departure", "Départ"], k.day(r.leaves)]],
+    }),
+  },
+  costing: {
+    a: ["a costing", "un calcul des coûts", "le calcul des coûts"],
+    from: `costing t ${FILE} LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id`, pk: "t.costing_id",
+    cols: { ref: "t.doc_number", ...FILE_COLS, total: "t.total_ttc", currency: "t.currency", quote: "q.public_ref", company: "NULLIF(q.requester_company, '')", unlock: short("NULLIF(t.unlock_reason, '')") },
+    card: (r, k, about) => ({
+      reference: r.ref, client: r.client || r.company, amount: k.money(r.total, r.currency),
+      hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+      facts: [FILE_FACT(r), [["Quote request", "Demande de devis"], r.quote], [["Route", "Trajet"], lane(r)], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock]],
+    }),
+  },
+  costing_request: {
+    a: ["a costing request", "une demande de coûts", "la demande de coûts"], f: true,
+    from:
+      "costing_request t LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id LEFT JOIN client_master c ON c.client_id = q.client_id " +
+      "LEFT JOIN service_type st ON st.service_type_id = q.service_type_id LEFT JOIN app_user u ON u.user_id = t.requested_by",
+    pk: "t.costing_request_id",
+    cols: {
+      ref: "q.public_ref", client: "COALESCE(c.name, NULLIF(q.requester_company, ''), q.requester_name)", by: "u.full_name",
+      service_en: "st.name_en", service_fr: "st.name_fr", origin: "NULLIF(q.origin_location, '')", destination: "NULLIF(q.destination_location, '')",
+      goods: short("NULLIF(q.cargo_description, '')", 180), weight: "q.estimated_weight", due: instant("t.due_at"), note: short("NULLIF(t.note, '')"),
+    },
+    card: (r, k) => {
+      const service = k.lang === "fr" ? r.service_fr || r.service_en : r.service_en || r.service_fr;
+      return {
+        reference: r.ref, client: r.client, by: r.by, due: r.due,
+        hero: route(r.origin, r.destination, service, k),
+        facts: [
+          [["Needed by", "À rendre avant"], k.moment(r.due)],
+          [["Client", "Client"], r.client],
+          !(has(r.origin) && has(r.destination)) && [["Service", "Service"], service],
+          [["Goods", "Marchandise"], [r.goods, r.weight ? `${k.number(r.weight)} kg` : ""].filter(has).join(", ")],
+          [["Note", "Note"], r.note],
+        ],
+      };
+    },
+  },
+  dossier_reconciliation: {
+    a: ["a file reconciliation", "un rapprochement de dossier", "le rapprochement de dossier"],
+    from: `dossier_reconciliation t ${FILE} LEFT JOIN app_user u ON u.user_id = t.submitted_by`, pk: "t.reconciliation_id",
+    cols: { ...FILE_COLS, by: "u.full_name", reason: short("NULLIF(t.reject_reason, '')", 500), reopened: short("NULLIF(t.reopened_reason, '')", 500) },
+    card: (r) => ({
+      reference: r.file, client: r.client, by: r.by, reason: r.reason, reopened: r.reopened,
+      facts: [FILE_FACT(r), [["Route", "Trajet"], lane(r)], [["Prepared by", "Préparé par"], r.by]],
+    }),
+  },
+
+  /* ── money ──────────────────────────────────────────────────────────────── */
+  invoice: {
+    a: ["an invoice", "une facture", "la facture"], f: true,
+    from: `invoice t ${CLIENT} LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.invoice_id",
+    cols: { ref: "t.doc_number", kind: "t.type", client: "c.name", total: "t.total_ttc", currency: "t.currency", due: isoDay("t.payment_due_on"), file: "d.ref" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.total, r.currency),
+      hero: amountHero(words(INVOICE_KIND, r.kind, k) || k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+      facts: [[["Client", "Client"], r.client], [["Payment due", "Paiement dû le"], k.day(r.due)], [["File", "Dossier"], r.file]],
+    }),
+  },
+  payment_receipt: {
+    a: ["a payment", "un paiement", "le paiement"],
+    from: `payment_receipt t ${CLIENT} LEFT JOIN treasury_account ta ON ta.treasury_account_id = t.treasury_account_id`, pk: "t.receipt_id",
+    cols: {
+      ref: "t.doc_number", client: "c.name", amount: "t.amount", currency: "COALESCE(ta.currency, 'XAF')", method: "t.method",
+      on: isoDay("t.received_on"), account: "ta.label",
+      invoices:
+        "(SELECT string_agg(i.doc_number, ', ' ORDER BY i.doc_number) FROM payment_allocation pa " +
+        "JOIN invoice i ON i.invoice_id = pa.invoice_id WHERE pa.receipt_id = t.receipt_id)",
+    },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, amount: k.money(r.amount, r.currency),
+      hero: amountHero(k.say(["Amount received", "Montant reçu"]), k.money(r.amount, r.currency)),
+      facts: [
+        [["Client", "Client"], r.client],
+        [["For", "Pour"], r.invoices],
+        [["Received on", "Reçu le"], k.day(r.on)],
+        [["Paid by", "Moyen"], words(PAY_METHOD, r.method, k)],
+        [["Into", "Sur"], r.account],
+      ],
+    }),
+  },
+  journal_entry: {
+    a: ["a journal entry", "une écriture comptable", "l'écriture comptable"], f: true,
+    from: "journal_entry t", pk: "t.entry_id",
+    cols: { ref: "t.entry_no", on: isoDay("t.entry_date"), about: "NULLIF(t.description, '')", reason: short("NULLIF(t.reversal_reason, '')", 500) },
+    card: (r, k) => ({
+      reference: r.ref, reason: r.reason,
+      facts: [[["Entry", "Écriture"], r.about], [["Dated", "Datée du"], k.day(r.on)]],
+    }),
+  },
+  period: {
+    a: ["an accounting period", "une période comptable", "la période comptable"], f: true,
+    from: "accounting_period t LEFT JOIN corporate_entity ce ON ce.entity_id = t.entity_id", pk: "t.period_id",
+    cols: { ref: "t.code", company: "ce.legal_name", from_day: isoDay("t.starts_on"), to_day: isoDay("t.ends_on") },
+    card: (r, k) => ({
+      reference: r.ref, title: r.ref,
+      facts: [[["Period", "Période"], k.span(r.from_day, r.to_day)], [["Company", "Société"], r.company]],
+    }),
+  },
+  asset: {
+    a: ["an asset", "une immobilisation", "l'immobilisation"], f: true,
+    from: "asset t", pk: "t.asset_id",
+    cols: { ref: "t.tag", name: "t.label", on: isoDay("t.disposed_on") },
+    card: (r, k) => ({ reference: r.ref, title: r.name, facts: [[["Asset", "Immobilisation"], r.name], [["Disposed on", "Cédée le"], k.day(r.on)]] }),
+  },
+  cash_request: {
+    a: ["a cash request", "une demande de fonds", "la demande de fonds"], f: true,
+    from: `cash_request t ${FILE} LEFT JOIN app_user u ON u.user_id = t.requested_by`, pk: "t.cash_request_id",
+    cols: {
+      ref: "t.doc_number", ...FILE_COLS, amount: "t.amount", paid: "t.disbursed_amount", currency: "t.currency", payee: "NULLIF(t.beneficiary, '')",
+      purpose: short("COALESCE(NULLIF(t.remarks, ''), NULLIF(t.overhead_justification, ''))"), by: "u.full_name", over: short("NULLIF(t.over_budget_reason, '')"),
+      reason: short("NULLIF(t.rejection_reason, '')", 500), settled: short("NULLIF(t.settlement_reason, '')", 500),
+    },
+    card: (r, k) => ({
+      reference: r.ref, client: r.client, by: r.by, amount: k.money(r.amount, r.currency), reason: r.reason,
+      hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
+      facts: [
+        [["For", "Pour"], r.purpose],
+        [["Pay to", "Payer à"], r.payee],
+        FILE_FACT(r),
+        [["Asked by", "Demandé par"], r.by],
+        [["Paid so far", "Déjà payé"], k.money(r.paid, r.currency)],
+        [["Over budget because", "Hors budget parce que"], r.over],
+        [["Settled short because", "Soldée en moins parce que"], r.settled],
+      ],
+    }),
+  },
+  regie_advance: {
+    a: ["a régie d'avance", "une régie d'avance", "la régie d'avance"], f: true,
+    from: "regie_advance t LEFT JOIN app_user u ON u.user_id = t.holder_user_id", pk: "t.regie_advance_id",
+    cols: { ref: "t.doc_number", amount: "t.amount", currency: "t.currency", holder: "u.full_name" },
+    card: (r, k) => ({
+      reference: r.ref, amount: k.money(r.amount, r.currency), who: r.holder,
+      hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
+      facts: [[["Held by", "Détenue par"], r.holder]],
+    }),
+  },
+  treasury_transfer: {
+    a: ["a treasury transfer", "un virement de trésorerie", "le virement de trésorerie"],
+    from:
+      "treasury_transfer t LEFT JOIN treasury_account s ON s.treasury_account_id = t.source_account_id " +
+      "LEFT JOIN treasury_account g ON g.treasury_account_id = t.target_account_id LEFT JOIN app_user u ON u.user_id = t.submitted_by",
+    pk: "t.treasury_transfer_id",
+    cols: { ref: "t.doc_number", amount: "t.amount", currency: "t.currency", source: "s.label", target: "g.label", purpose: short("NULLIF(t.purpose, '')"), on: isoDay("t.planned_on"), by: "u.full_name" },
+    card: (r, k) => ({
+      reference: r.ref, amount: k.money(r.amount, r.currency), by: r.by,
+      hero: amountHero(k.say(["Amount", "Montant"]), k.money(r.amount, r.currency)),
+      facts: [[["From", "De"], r.source], [["To", "Vers"], r.target], [["For", "Pour"], r.purpose], [["Planned for", "Prévu le"], k.day(r.on)], [["Asked by", "Demandé par"], r.by]],
+    }),
+  },
+  cash_count: {
+    a: ["a cash count", "un comptage de caisse", "le comptage de caisse"],
+    from: "cash_count t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.counted_by",
+    pk: "t.cash_count_id",
+    cols: { ref: "t.doc_number", counted: "t.counted_total", ledger: "t.ledger_balance", gap: "t.difference", currency: "t.currency", account: "s.label", on: isoDay("t.counted_on"), by: "u.full_name", reason: short("NULLIF(t.variance_reason, '')") },
+    card: (r, k) => ({
+      reference: r.ref, by: r.by, amount: k.money(r.counted, r.currency),
+      hero: amountHero(k.say(["Counted", "Compté"]), k.money(r.counted, r.currency)),
+      facts: [
+        [["Cash box", "Caisse"], r.account],
+        [["In the books", "Dans les livres"], k.money(r.ledger, r.currency)],
+        [["Difference", "Écart"], Number(r.gap) ? `${Number(r.gap) < 0 ? "-" : "+"}${k.money(Math.abs(Number(r.gap)), r.currency)}` : ""],
+        [["Explained by", "Explication"], r.reason],
+        [["Counted on", "Compté le"], k.day(r.on)],
+        [["Counted by", "Compté par"], r.by],
+      ],
+    }),
+  },
+  reconciliation: {
+    a: ["a bank reconciliation", "un rapprochement bancaire", "le rapprochement bancaire"],
+    from: "reconciliation t LEFT JOIN treasury_account s ON s.treasury_account_id = t.treasury_account_id LEFT JOIN app_user u ON u.user_id = t.prepared_by",
+    pk: "t.reconciliation_id",
+    cols: { ref: "t.doc_number", account: "s.label", from_day: isoDay("t.period_start"), to_day: isoDay("t.period_end"), balance: "t.statement_balance", gap: "t.unexplained_difference", currency: "t.currency", by: "u.full_name" },
+    card: (r, k) => ({
+      reference: r.ref, by: r.by,
+      hero: amountHero(k.say(["Statement balance", "Solde du relevé"]), k.money(r.balance, r.currency)),
+      facts: [
+        [["Account", "Compte"], r.account],
+        [["Period", "Période"], k.span(r.from_day, r.to_day)],
+        [["Unexplained", "Écart inexpliqué"], Number(r.gap) ? k.money(Math.abs(Number(r.gap)), r.currency) : ""],
+        [["Prepared by", "Préparé par"], r.by],
+      ],
+    }),
+  },
+  tax_declaration: {
+    a: ["a tax declaration", "une déclaration fiscale", "la déclaration fiscale"], f: true,
+    from: "tax_declaration t LEFT JOIN corporate_entity ce ON ce.entity_id = t.entity_id", pk: "t.tax_declaration_id",
+    cols: { kind: "t.kind", period: "t.period_code", amount: "t.amount_due", due: isoDay("t.due_on"), company: "ce.legal_name" },
+    card: (r, k) => ({
+      reference: [text(r.kind).replace(/_/g, " "), r.period].filter(has).join(" "), amount: k.money(r.amount, "XAF"),
+      hero: amountHero(k.say(["Amount due", "Montant dû"]), k.money(r.amount, "XAF")),
+      facts: [[["Period", "Période"], r.period], [["Due", "Échéance"], k.day(r.due)], [["Company", "Société"], r.company]],
+    }),
+  },
+
+  /* ── procurement ────────────────────────────────────────────────────────── */
+  purchase_request: {
+    a: ["a purchase request", "une demande d'achat", "la demande d'achat"], f: true,
+    from: "purchase_request t LEFT JOIN app_user u ON u.user_id = t.requested_by", pk: "t.pr_id",
+    cols: { ref: "t.doc_number", by: "u.full_name", department: "NULLIF(t.department, '')", purpose: short("NULLIF(t.justification, '')") },
+    card: (r) => ({ reference: r.ref, by: r.by, facts: [[["For", "Pour"], r.purpose], [["Department", "Service"], r.department], [["Asked by", "Demandé par"], r.by]] }),
+  },
+  purchase_order: {
+    a: ["a purchase order", "un bon de commande", "le bon de commande"],
+    from: `purchase_order t ${FILE} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN app_user u ON u.user_id = t.issuer_id`, pk: "t.po_id",
+    cols: { ref: "t.doc_number", ...FILE_COLS, supplier: "COALESCE(s.name, t.supplier_name)", total: "t.total_ttc", currency: "t.currency", due: isoDay("t.due_on"), by: "u.full_name", unlock: short("NULLIF(t.unlock_reason, '')") },
+    card: (r, k, about) => ({
+      reference: r.ref, client: r.supplier, by: r.by, amount: k.money(r.total, r.currency),
+      hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+      facts: [[["Supplier", "Fournisseur"], r.supplier], FILE_FACT(r), [["To pay by", "À payer avant le"], k.day(r.due)], [["Raised by", "Établi par"], r.by], unlocking(about) && [["Why unlock it", "Motif du déverrouillage"], r.unlock]],
+    }),
+  },
+  supplier_invoice: {
+    a: ["a supplier invoice", "une facture fournisseur", "la facture fournisseur"], f: true,
+    from: `supplier_invoice t ${FILE} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id`, pk: "t.supplier_invoice_id",
+    cols: { ref: "COALESCE(t.doc_number, t.supplier_ref)", ...FILE_COLS, supplier: "s.name", total: "t.amount_ttc", currency: "t.currency", due: isoDay("t.due_on"), theirs: "t.supplier_ref" },
+    card: (r, k) => ({
+      reference: r.ref, client: r.supplier, amount: k.money(r.total, r.currency),
+      hero: amountHero(k.say(["Total", "Total"]), k.money(r.total, r.currency)),
+      facts: [[["Supplier", "Fournisseur"], r.supplier], [["Their number", "Leur numéro"], r.theirs === r.ref ? "" : r.theirs], [["To pay by", "À payer avant le"], k.day(r.due)], FILE_FACT(r)],
+    }),
+  },
+  goods_received_note: {
+    a: ["a goods received note", "un bon de réception", "le bon de réception"],
+    from:
+      "goods_received_note t LEFT JOIN purchase_order p ON p.po_id = t.po_id LEFT JOIN supplier_master s ON s.supplier_id = p.supplier_id " +
+      "LEFT JOIN app_user u ON u.user_id = t.received_by",
+    pk: "t.grn_id",
+    cols: { ref: "t.doc_number", supplier: "COALESCE(s.name, p.supplier_name)", order_no: "p.doc_number", on: isoDay("t.received_on"), by: "u.full_name", note: short("NULLIF(t.note, '')") },
+    card: (r, k) => ({
+      reference: r.ref, client: r.supplier, by: r.by,
+      facts: [[["Supplier", "Fournisseur"], r.supplier], [["Order", "Commande"], r.order_no], [["Received on", "Reçu le"], k.day(r.on)], [["Received by", "Reçu par"], r.by], [["Note", "Note"], r.note]],
+    }),
+  },
+
+  /* ── master data ────────────────────────────────────────────────────────── */
+  party_change: {
+    a: ["a record change", "une modification de fiche", "la modification de fiche"], f: true,
+    from: "party_change_request t LEFT JOIN app_user u ON u.user_id = t.requested_by", pk: "t.change_request_id",
+    cols: { kind: "t.party_kind", change: "t.summary", by: "u.full_name", reason: short("NULLIF(t.reason, '')"), at: instant("t.requested_at") },
+    card: (r, k) => ({
+      by: r.by, at: r.at,
+      facts: [[["Change", "Modification"], r.change], [["Record", "Fiche"], words(PARTY, r.kind, k)], [["Why", "Motif"], r.reason], [["Asked by", "Demandé par"], r.by]],
+    }),
+  },
+  client: {
+    a: ["a client", "un client", "le client"],
+    from: "client_master t LEFT JOIN app_user u ON u.user_id = t.relationship_manager_user_id", pk: "t.client_id",
+    cols: { ref: "t.ref", client: "t.name", city: "NULLIF(t.city, '')", manager: "u.full_name", phone: "NULLIF(t.phone, '')", email: "NULLIF(t.email, '')" },
+    card: (r) => ({
+      reference: r.ref, client: r.client,
+      facts: [[["Client", "Client"], r.client], [["City", "Ville"], r.city], [["Account manager", "Chargé de compte"], r.manager]],
+      contact: { phone: r.phone, email: r.email },
+    }),
+  },
+
+  /* ── people ─────────────────────────────────────────────────────────────── */
+  leave_allowance: {
+    a: ["a leave request", "une demande de congé", "la demande de congé"], f: true,
+    from: "leave_request t LEFT JOIN employee e ON e.employee_id = t.employee_id LEFT JOIN leave_type lt ON lt.leave_type_id = t.leave_type_id",
+    pk: "t.leave_request_id",
+    cols: {
+      kind: "t.kind", status: "t.status", person: "e.full_name", type: "lt.name", from_day: isoDay("t.starts_on"), to_day: isoDay("t.ends_on"),
+      days: "t.days", reason: short("NULLIF(t.reason, '')"), decision: short("NULLIF(t.decision_note, '')", 500),
+    },
+    card: (r, k) => ({
+      noun: r.kind === "mission" ? { a: ["a mission request", "une demande de mission", "la demande de mission"], f: true } : null,
+      who: r.person, variant: r.status, reason: r.decision,
+      hero: when(r.from_day, r.to_day, k.count(r.days, ["working day", "working days"], ["jour ouvré", "jours ouvrés"]), k),
+      facts: [[["For", "Pour"], r.person], [["Type", "Type"], r.type], [["Reason given", "Motif indiqué"], r.reason]],
+    }),
+  },
+  hr_contract: {
+    a: ["an employment contract", "un contrat de travail", "le contrat de travail"],
+    from: "hr_contract t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.hr_contract_id",
+    // Never the salary, which the contract also carries.
+    cols: { ref: "t.doc_number", person: "e.full_name", job: "NULLIF(t.job_title, '')", from_day: isoDay("t.effective_on"), to_day: isoDay("t.end_on"), trial: isoDay("t.probation_ends_on"), status: "t.status" },
+    card: (r, k) => ({
+      reference: r.ref, who: r.person, variant: r.status,
+      facts: [[["Employee", "Employé"], r.person], [["Job", "Poste"], r.job], [["Starts", "Début"], k.day(r.from_day, { year: "always" })], [["Ends", "Fin"], k.day(r.to_day, { year: "always" })], [["Trial period ends", "Fin de la période d'essai"], k.day(r.trial, { year: "always" })]],
+    }),
+  },
+  hr_query: {
+    a: ["a query", "une demande d'explication", "la demande d'explication"], f: true, private: true,
+    from: "hr_query t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.hr_query_id",
+    cols: { person: "e.full_name", due: instant("t.due_at") },
+    card: (r, k) => ({ who: r.person, due: r.due, facts: [[["Employee", "Employé"], r.person], [["Answer by", "Répondre avant"], k.moment(r.due)]] }),
+  },
+  hr_sanction: {
+    a: ["a disciplinary decision", "une décision disciplinaire", "la décision disciplinaire"], f: true, private: true,
+    from: "hr_sanction t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.hr_sanction_id",
+    cols: { person: "e.full_name" },
+    card: (r) => ({ who: r.person, facts: [[["Employee", "Employé"], r.person]] }),
+  },
+  salary_advance_request: {
+    a: ["a salary advance", "une avance sur salaire", "l'avance sur salaire"], f: true, private: true,
+    from: "salary_advance_request t", pk: "t.salary_advance_request_id",
+    cols: { ref: "t.doc_number", person: "t.employee_name", on: isoDay("t.requested_on") },
+    card: (r, k) => ({ reference: r.ref, who: r.person, facts: [[["Employee", "Employé"], r.person], [["Asked on", "Demandée le"], k.day(r.on)]] }),
+  },
+  payroll_run: {
+    a: ["a payroll", "une paie", "la paie"], f: true, private: true,
+    from: "payroll_run t LEFT JOIN corporate_entity ce ON ce.entity_id = t.entity_id", pk: "t.payroll_run_id",
+    cols: { period: "t.period_code", company: "ce.legal_name" },
+    card: (r) => ({ reference: r.period, title: r.period, facts: [[["Month", "Mois"], r.period], [["Company", "Société"], r.company]] }),
+  },
+  employee: {
+    a: ["an employee record", "une fiche employé", "la fiche employé"], f: true,
+    from: "employee t", pk: "t.employee_id",
+    cols: { person: "t.full_name", staff: "t.staff_no", job: "NULLIF(t.job_title, '')" },
+    card: (r) => ({ who: r.person, facts: [[["Employee", "Employé"], r.person], [["Job", "Poste"], r.job], [["Staff number", "Matricule"], r.staff]] }),
+  },
+  applicant: {
+    a: ["a candidate", "un candidat", "le candidat"],
+    from: "job_applicant t LEFT JOIN vacancy v ON v.vacancy_id = t.vacancy_id", pk: "t.applicant_id",
+    cols: { person: "t.full_name", job: "v.title", years: "t.experience_years", phone: "NULLIF(t.phone, '')", email: "NULLIF(t.email, '')" },
+    card: (r, k) => ({
+      who: r.person, title: r.job,
+      facts: [[["Candidate", "Candidat"], r.person], [["Role", "Poste"], r.job], [["Experience", "Expérience"], k.count(r.years, ["year", "years"], ["an", "ans"])]],
+      contact: { name: r.person, phone: r.phone, email: r.email },
+    }),
+  },
+  training: {
+    a: ["a training", "une formation", "la formation"], f: true,
+    from: "training t", pk: "t.training_id",
+    cols: { title: "t.title", start: `COALESCE(${instant("t.starts_at")}, ${isoDay("t.scheduled_on")})`, finish: instant("t.ends_at"), place: "NULLIF(t.location, '')", trainer: "NULLIF(t.facilitator, '')", link: "NULLIF(t.join_url, '')" },
+    card: (r, k) => ({
+      title: r.title, start: r.start,
+      hero: when(r.start, r.finish, r.place, k),
+      facts: [[["Trainer", "Formateur"], r.trainer], joinFact(r.link)],
+    }),
+  },
+
+  attendance: {
+    a: ["a clock-in", "un pointage", "le pointage"],
+    from: "attendance_log t LEFT JOIN employee e ON e.employee_id = t.employee_id", pk: "t.attendance_id",
+    cols: { person: "e.full_name", at: instant("t.clock_in_at"), out: instant("t.clock_out_at"), metres: "t.distance_m" },
+    card: (r, k) => ({
+      who: r.person, at: r.at,
+      facts: [
+        [["Employee", "Employé"], r.person], [["Clocked in", "Arrivée"], k.moment(r.at)], [["Clocked out", "Départ"], k.moment(r.out)],
+        [["Distance from the site", "Distance du site"], Number(r.metres) > 0 ? `${k.number(r.metres, 0)} m` : ""],
+      ],
+    }),
+  },
+
+  /* ── my workspace ───────────────────────────────────────────────────────── */
+  task: {
+    a: ["a task", "une tâche", "la tâche"], f: true,
+    from:
+      "task t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id " +
+      "LEFT JOIN app_user a ON a.user_id = t.assigned_to LEFT JOIN app_user u ON u.user_id = t.created_by",
+    pk: "t.task_id",
+    cols: { title: "t.title", note: short("NULLIF(t.description, '')"), due: instant("t.due_at"), priority: "t.priority", file: "d.ref", client: "c.name", assignee: "a.full_name", author: "u.full_name" },
+    card: (r, k) => ({
+      title: r.title, due: r.due, reference: r.file, client: r.client,
+      facts: [
+        [["Due", "Échéance"], k.moment(r.due)], [["Priority", "Priorité"], words(PRIORITY, r.priority, k)], [["What to do", "À faire"], r.note],
+        FILE_FACT(r), [["Done by", "Confiée à"], r.assignee], [["Created by", "Créée par"], r.author],
+      ],
+    }),
+  },
+  calendar_event: {
+    a: ["an event", "un événement", "l'événement"],
+    from: "calendar_event t LEFT JOIN app_user u ON u.user_id = t.created_by", pk: "t.calendar_event_id",
+    cols: { title: "t.title", start: instant("t.start_at"), finish: instant("t.end_at"), all_day: "t.all_day", place: "NULLIF(t.location, '')", note: short("NULLIF(t.description, '')"), author: "u.full_name" },
+    card: (r, k) => ({
+      title: r.title, start: r.start,
+      hero: when(r.start, r.finish, r.place, k, r.all_day === true || r.all_day === "true"),
+      facts: [[["Note", "Note"], r.note], [["Organised by", "Organisé par"], r.author]],
+    }),
+  },
+
+  /* ── fleet, documents, mail, support ────────────────────────────────────── */
+  vehicle: {
+    a: ["a vehicle", "un véhicule", "le véhicule"],
+    from: "vehicle t", pk: "t.vehicle_id",
+    cols: { plate: "t.registration" },
+    card: (r) => ({ reference: r.plate, title: r.plate, facts: [[["Vehicle", "Véhicule"], r.plate]] }),
+  },
+  incident: {
+    a: ["an incident", "un incident", "l'incident"],
+    from: "fleet_incident t LEFT JOIN vehicle v ON v.vehicle_id = t.vehicle_id LEFT JOIN employee e ON e.employee_id = t.driver_employee_id", pk: "t.fleet_incident_id",
+    cols: { plate: "v.registration", driver: "e.full_name", at: instant("t.occurred_at"), what: short("NULLIF(t.description, '')") },
+    card: (r, k) => ({ reference: r.plate, title: r.plate, facts: [[["Vehicle", "Véhicule"], r.plate], [["Driver", "Chauffeur"], r.driver], [["Happened on", "Survenu le"], k.moment(r.at)], [["What happened", "Ce qui s'est passé"], r.what]] }),
+  },
+  document_vault: {
+    a: ["a document", "un document", "le document"],
+    from: `document_vault t ${CLIENT} LEFT JOIN supplier_master s ON s.supplier_id = t.supplier_id LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id`, pk: "t.doc_id",
+    cols: { title: "COALESCE(NULLIF(t.title, ''), t.original_name, t.doc_type)", party: "COALESCE(c.name, s.name)", ends: isoDay("t.expires_on"), file: "d.ref" },
+    card: (r, k) => ({ title: r.title, client: r.party, facts: [[["Document", "Document"], r.title], [["Belongs to", "Concerne"], r.party], [["Expires", "Expire le"], k.day(r.ends, { year: "always" })], [["File", "Dossier"], r.file]] }),
+  },
+  email_thread: {
+    a: ["an email conversation", "une conversation", "la conversation"], f: true,
+    from: "email_thread t", pk: "t.email_thread_id",
+    cols: { title: "NULLIF(t.subject, '')" },
+    card: (r) => ({ title: r.title, facts: [[["Subject", "Objet"], r.title]] }),
+  },
+};
+
+/** A day tile with its hours, and the place under them. */
+function when(start, finish, note, k, allDay = false) {
+  const tile = k.tile(start, finish, { allDay });
+  return tile ? { kind: "when", ...tile, note: text(note) } : null;
+}
+
+/** A meeting link is a link; anything else typed in that box is shown as typed. */
+function joinFact(link) {
+  const href = /^https:\/\/\S+$/i.test(text(link)) ? text(link) : "";
+  return [["Join online", "Rejoindre en ligne"], text(link), href];
+}
+
+/** The SELECT for one entry. Exported for the schema test. */
+function buildSql(entry) {
+  const cols = Object.entries(entry.cols).map(([alias, expr]) => `${expr} AS "${alias}"`);
+  return `SELECT ${cols.join(", ")} FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`;
+}
+
+/** The registry type a reference reads. The same row under another name. */
+const SAME = { credit_note: "invoice", final_invoice: "invoice", proforma: "invoice", leave_request: "leave_allowance", employment_contract: "hr_contract" };
+const typeOf = (type) => SAME[type] || type;
+
+/**
+ * The record behind an alert as plain JSON, or null when there is nothing to
+ * read (no reference, an unlisted type, a deleted row, a failed lookup).
+ */
+async function read(client, entityRef) {
+  const parsed = parseRef(entityRef);
+  if (!parsed) return null;
+  const type = typeOf(parsed.type);
+  const entry = REGISTRY[type];
+  if (!entry || !UUID.test(parsed.id) || !client || typeof client.query !== "function") return null;
+  return guarded(client, async () => {
+    const out = await client.query(buildSql(entry), [parsed.id]);
+    const row = out && out.rows && out.rows[0];
+    return row ? { type, row } : null;
+  });
+}
+
+const EMPTY = { reference: "", client: "", who: "", facts: [], hero: null, contact: null };
+
+/** The record laid out in one language. A record that cannot be laid out is a mail without facts. */
+function card(record, k, about = {}) {
+  const entry = record && REGISTRY[record.type];
+  if (!entry) return { ...EMPTY };
+  const laid = entry.card(record.row || {}, k, about || {});
+  return {
+    ...EMPTY,
+    ...laid,
+    facts: (laid.facts || []).filter((f) => f && has(f[1])).map(([label, value, href]) => ({ label: k.say(label), value: String(value).trim(), ...(href ? { href } : {}) })),
+  };
+}
+
+/** Records that are only ever named, never laid out. */
+const NAMED = {
+  compliance_received: { a: ["a compliance document", "un document de conformité", "le document de conformité"] },
+  soft_delete: { a: ["a restore request", "une demande de restauration", "la demande de restauration"], f: true },
+};
+
+/** A decision named by its module (decisions.js `label`) where the record's own noun would mislead. */
+const DECISIONS = {
+  "Held punch": { a: ["a held clock-in", "un pointage en attente", "le pointage"] },
+  "Costing unlock request": { a: ["a request to unlock a costing", "une demande de déverrouillage d'un calcul des coûts", "le calcul des coûts"], f: true, go: ["Open the Costing", "Ouvrir le calcul des coûts"] },
+  "Purchase order unlock request": { a: ["a request to unlock a purchase order", "une demande de déverrouillage d'un bon de commande", "le bon de commande"], f: true, go: ["Open the Purchase Order", "Ouvrir le bon de commande"] },
+};
+
+/** What to call the record: "a cash request", "une demande de fonds", and its French gender. */
+function nounOf(entityRef, label = null) {
+  if (label && DECISIONS[label]) return DECISIONS[label];
+  const parsed = parseRef(entityRef);
+  const type = parsed && typeOf(parsed.type);
+  return (type && (REGISTRY[type] || NAMED[type])) || null;
+}
+const isPrivate = (entityRef) => {
+  const parsed = parseRef(entityRef);
+  const entry = parsed && REGISTRY[typeOf(parsed.type)];
+  return Boolean(entry && entry.private);
+};
+
+module.exports = { REGISTRY, SAME, DECISIONS, buildSql, read, card, nounOf, isPrivate };

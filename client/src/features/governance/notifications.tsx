@@ -13,7 +13,9 @@ import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { Pill } from "@/components/ui/pill";
+import { InfoHint } from "@/components/ui/info-hint";
 import { useResource, useRefresh, errMsg } from "@/lib/use-resource";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { useInfiniteQuery, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { tenant, tenantPaged } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
@@ -81,6 +83,9 @@ type Category = { key: string; label: string; security: boolean };
 const FALLBACK_CATEGORIES: Category[] = [
   { key: "security", label: "Security", security: true },
   { key: "approvals", label: "Approvals", security: false },
+  { key: "cash", label: "Costing & Cash", security: false },
+  { key: "comms", label: "Mail & Messages", security: false },
+  { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
   { key: "tasks", label: "Tasks", security: false },
@@ -130,10 +135,10 @@ function PreferencesPanel() {
   );
 
   // Defaults when the user has set no explicit row: IN_APP on (cheap, in-product),
-  // INTERRUPT from the shared rule, EMAIL from the shared per-category rule —
-  // opt-in everywhere except the tasks exception, which is opt-out because the
-  // people a task notifies are the people already on it — and SMS off (no SMS
-  // dispatch exists yet). Mirrors notification.repo.isChannelEnabled's defaults.
+  // INTERRUPT and EMAIL from the shared per-category rules (email starts on where
+  // somebody is waiting on you: tasks, client activity and approvals), and SMS off
+  // (no SMS dispatch exists yet). Mirrors notification.repo.isChannelEnabled's
+  // defaults.
   const key = (c: string, ch: string) => `${ch}::${c}`;
   const current = React.useMemo(() => {
     const m: Record<string, boolean> = {};
@@ -176,10 +181,14 @@ function PreferencesPanel() {
   async function save() {
     setBusy(true);
     setError(null);
+    // Only the boxes that changed. Saving the whole grid turned every default on
+    // the screen into this person's own stored answer, so a default improved later
+    // never reached anybody who had once ticked a single box here.
     const payload: Preference[] = [];
     categories.forEach((c) =>
       COLUMNS.forEach((ch) => {
-        payload.push({ channel: ch, category: c, enabled: value[key(c, ch)] });
+        const k = key(c, ch);
+        if (value[k] !== current[k]) payload.push({ channel: ch, category: c, enabled: value[k] });
       }),
     );
     try {
@@ -198,20 +207,25 @@ function PreferencesPanel() {
   }
 
   if (prefs.error) return <ErrorState message={prefs.error} />;
-  if (prefs.loading) return <span className="micro">Loading preferences…</span>;
+  if (prefs.loading) return <span className="micro">{tr("Loading preferences…")}</span>;
 
   return (
     <div className="space-y-4">
       <PushOptIn />
-      <p className="text-sm text-muted-foreground">
-        These settings are yours alone. They do not affect anyone else.
-      </p>
+      <div className="flex items-center gap-1.5">
+        <p className="text-sm text-muted-foreground">
+          {tr("These settings are yours alone. They do not affect anyone else.")}
+        </p>
+        <InfoHint label={tr("About these settings")}>
+          {tr("Emails are written in the language you use Praxis in. For approvals, client activity and tasks, email is on until you turn it off, because somebody is waiting on you.")}
+        </InfoHint>
+      </div>
       <div className="overflow-x-auto rounded-xl border">
         <table className="w-full text-sm">
           <thead className="bg-muted/60">
             <tr>
               <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
-                Category
+                {tr("Category")}
               </th>
               {COLUMNS.map((ch) => (
                 <th
@@ -219,11 +233,11 @@ function PreferencesPanel() {
                   className="px-3 py-2 text-center text-xs font-medium text-muted-foreground"
                   title={
                     ch === INTERRUPT
-                      ? "Plays a sound, keeps the banner on screen until you deal with it, and vibrates a phone"
+                      ? tr("Plays a sound, keeps the banner on screen until you deal with it, and vibrates a phone")
                       : undefined
                   }
                 >
-                  {COLUMN_LABEL[ch] || ch}
+                  {tr(COLUMN_LABEL[ch] || ch)}
                 </th>
               ))}
             </tr>
@@ -234,10 +248,10 @@ function PreferencesPanel() {
               return (
                 <tr key={c} className="border-t">
                   <td className="px-3 py-2 font-medium text-foreground">
-                    {labelOf(c)}
+                    {tr(labelOf(c))}
                     {locked && (
                       <span className="ml-2 align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                        Always on
+                        {tr("Always On")}
                       </span>
                     )}
                   </td>
@@ -249,13 +263,13 @@ function PreferencesPanel() {
                           the name says which row and which channel. */}
                       <span
                         className="inline-flex justify-center [&>*]:mt-0"
-                        title={locked ? "Security alerts can't be turned off" : undefined}
+                        title={locked ? tr("Security alerts can't be turned off") : undefined}
                       >
                         <Checkbox
                           checked={locked ? true : !!value[key(c, ch)]}
                           disabled={locked}
                           onCheckedChange={() => !locked && toggle(c, ch)}
-                          label={<span className="sr-only">{`${COLUMN_LABEL[ch] || ch}: ${labelOf(c)}`}</span>}
+                          label={<span className="sr-only">{`${tr(COLUMN_LABEL[ch] || ch)}: ${tr(labelOf(c))}`}</span>}
                         />
                       </span>
                     </td>
@@ -268,7 +282,7 @@ function PreferencesPanel() {
       </div>
       {error && <ErrorState message={error} />}
       <div className="flex items-center justify-end gap-3">
-        {saved && <span className="micro">Preferences saved.</span>}
+        {saved && <span className="micro">{tr("Preferences saved.")}</span>}
         {dirty && (
           <Button
             variant="outline"
@@ -278,11 +292,11 @@ function PreferencesPanel() {
             }}
             disabled={busy}
           >
-            Discard
+            {tr("Discard")}
           </Button>
         )}
         <Button onClick={save} loading={busy} disabled={!dirty || busy}>
-          Save Preferences
+          {tr("Save Preferences")}
         </Button>
       </div>
     </div>
@@ -328,7 +342,8 @@ function inboxPath(f: Filters, offset: number): string {
 }
 
 export function NotificationsPage() {
-  const [tab, setTab] = React.useState<"inbox" | "preferences">("inbox");
+  // In the URL, because every alert email ends with a link to Preferences.
+  const [tab, setTab] = useUrlTab(["inbox", "preferences"] as const, "inbox");
   const [filters, setFilters] = React.useState<Filters>(NO_FILTERS);
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) =>
     setFilters((f) => ({ ...f, [k]: v }));
@@ -557,9 +572,9 @@ export function NotificationsPage() {
         options={[
           {
             value: "inbox",
-            label: `Inbox${unreadCount ? ` (${unreadCount})` : ""}`,
+            label: `${tr("Inbox")}${unreadCount ? ` (${unreadCount})` : ""}`,
           },
-          { value: "preferences", label: "Preferences" },
+          { value: "preferences", label: tr("Preferences") },
         ]}
       />
       {actionError && (

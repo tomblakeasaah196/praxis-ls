@@ -3154,6 +3154,23 @@
   ],
   "tabs": [
     {
+      "id": "notifications_inbox",
+      "source": "client/src/features/governance/notifications.tsx",
+      "value": "inbox",
+      "title": "Notifications: Inbox",
+      "title_fr": "Notifications : boîte de réception",
+      "record_types": []
+    },
+    {
+      "id": "notifications_preferences",
+      "source": "client/src/features/governance/notifications.tsx",
+      "value": "preferences",
+      "title": "Notifications: Preferences",
+      "title_fr": "Notifications : préférences",
+      "record_types": [],
+      "synonyms": ["email preferences", "notification settings", "préférences d'e-mail", "alertes par e-mail"]
+    },
+    {
       "id": "billing_view_all_invoices",
       "source": "client/src/features/finance/invoice-views.ts",
       "value": "all",

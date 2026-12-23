@@ -139,6 +139,7 @@ async function tellOwnerOfFirstView(c, row) {
       eventTypeKey: events.VIEWED,
       title: `${who.company || "A client"} opened ${row.doc_number || "a quotation"}`,
       body: null,
+      about: { client: who.company },
       entityRef: entityRef(row.quotation_id),
       url: who.lead_id ? `/sales/leads/${who.lead_id}` : `/sales/quotations?focus=${row.quotation_id}`,
       dedupeKey: `quotation-viewed:${row.quotation_id}`,

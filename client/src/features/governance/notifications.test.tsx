@@ -4,14 +4,21 @@
  * 1. THE DEFAULTS ARE THE SERVER'S, SAID OUT LOUD. A checkbox that shows
  *    "off" while emails go out is a switch nobody believes afterwards, so the
  *    Email column's default is drawn from the same shared rule the server
- *    hands to its preference read (notification-email-default.js). Tasks is
- *    the one opt-out category — the people a task notifies are the people
- *    already on it — and this is the assertion that catches the rule being
- *    wired into the delivery path but not the matrix, or vice versa.
+ *    hands to its preference read (notification-email-default.js). Tasks,
+ *    client activity and approvals start on, because somebody is waiting on the
+ *    reader (owner, 23/12/2026), and this is the assertion that catches the rule
+ *    being wired into the delivery path but not the matrix, or vice versa.
  *
  * 2. AN OPT-OUT IS STILL A CHOICE. Unticking Email for Tasks must WRITE the
  *    preference row, because "the default changed" is not "the user asked" —
  *    the row is what beats the default on the server.
+ *
+ * 3. ONLY WHAT CHANGED IS SAVED. The whole grid used to be written, which
+ *    turned every default into this person's own answer, so a better default
+ *    never reached anybody who had once ticked a box.
+ *
+ * 4. AN EMAIL CAN OPEN IT. Every alert email ends with a link to
+ *    `?tab=preferences`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
@@ -36,7 +43,9 @@ import { NotificationsPage } from "./notifications";
 const CATALOG = [
   { key: "security", label: "Security", security: true },
   { key: "approvals", label: "Approvals", security: false },
+  { key: "cash", label: "Costing & Cash", security: false },
   { key: "comms", label: "Mail & Messages", security: false },
+  { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
   { key: "tasks", label: "Tasks", security: false },
@@ -48,13 +57,13 @@ const CATALOG = [
 type Call = [string, { method?: string; body?: Record<string, unknown> }?];
 const calls = () => (apiClient.tenant as unknown as { mock: { calls: Call[] } }).mock.calls;
 
-const show = () =>
+const show = (path = "/workspace/notifications", categories: unknown = CATALOG) =>
   renderScreen(<NotificationsPage />, {
-    path: "/governance/notifications",
+    path,
     routes: {
       "/notifications": [],
       "/notifications/preferences": [],
-      "/notifications/categories": CATALOG,
+      "/notifications/categories": categories,
     },
   });
 
@@ -67,21 +76,21 @@ beforeEach(() => {
 });
 
 describe("email defaults in the Preferences matrix", () => {
-  it("shows Email ON for Tasks by default — the one opt-out category", async () => {
+  it("shows Email ON by default where somebody is waiting on you", async () => {
     const user = userEvent.setup();
     show();
     await openPreferences(user);
-    expect(
-      await screen.findByRole("checkbox", { name: "Email: Tasks" }),
-    ).toBeChecked();
+    for (const label of ["Email: Tasks", "Email: Client activity", "Email: Approvals"]) {
+      expect(await screen.findByRole("checkbox", { name: label })).toBeChecked();
+    }
   });
 
   it("shows Email OFF for every opt-in category", async () => {
     const user = userEvent.setup();
     show();
     await openPreferences(user);
-    // In-app is on for everything; email stays opt-in everywhere except tasks.
-    for (const label of ["Email: Operations", "Email: Finance", "Email: Sales & CRM"]) {
+    // In-app is on for everything; email stays opt-in for news, money included.
+    for (const label of ["Email: Costing & Cash", "Email: Operations", "Email: Finance", "Email: Sales & CRM"]) {
       expect(screen.getByRole("checkbox", { name: label })).not.toBeChecked();
     }
     expect(screen.getByRole("checkbox", { name: "In-app: Tasks" })).toBeChecked();
@@ -100,7 +109,21 @@ describe("email defaults in the Preferences matrix", () => {
       expect(put).toBeTruthy();
       const prefs = (put?.[1]?.body as { preferences: { channel: string; category: string; enabled: boolean }[] })
         .preferences;
-      expect(prefs).toContainEqual({ channel: "EMAIL", category: "tasks", enabled: false });
+      // Only the box that was unticked: the rest keep following the defaults.
+      expect(prefs).toEqual([{ channel: "EMAIL", category: "tasks", enabled: false }]);
     });
+  });
+
+  it("opens on Preferences from the link at the end of every email", async () => {
+    show("/workspace/notifications?tab=preferences");
+    expect(await screen.findByRole("checkbox", { name: "Email: Approvals" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Preferences" })).toBeChecked();
+  });
+
+  it("still shows every category when the list cannot be read", async () => {
+    show("/workspace/notifications?tab=preferences", []);
+    for (const c of CATALOG) {
+      expect(await screen.findByRole("checkbox", { name: `Email: ${c.label}` })).toBeInTheDocument();
+    }
   });
 });

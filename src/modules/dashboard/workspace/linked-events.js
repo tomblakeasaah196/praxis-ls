@@ -126,7 +126,7 @@ async function whenOf(client, value) {
  * Tell each person by the bell (and the phone, if they allow it). Never the one
  * who did it: they know.
  */
-async function tell(client, { userIds = [], actorId = null, eventTypeKey, title, body, url = null, entityRef = null, dedupe = null }) {
+async function tell(client, { userIds = [], actorId = null, eventTypeKey, title, body, url = null, entityRef = null, dedupe = null, about = null }) {
   const { notify } = require("../../notification/notification.service");
   let told = 0;
   for (const userId of new Set(userIds.filter(Boolean))) {
@@ -134,6 +134,7 @@ async function tell(client, { userIds = [], actorId = null, eventTypeKey, title,
     try {
       const sent = await notify(client, {
         userId, eventTypeKey, title, body, url, entityRef, priority: "NORMAL",
+        about: { actorUserId: actorId, ...about },
         dedupeKey: dedupe ? `${dedupe}:${userId}` : null,
         ctx: { env: client && client[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" },
       });

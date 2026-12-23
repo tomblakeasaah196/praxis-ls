@@ -8,7 +8,7 @@
  *   onOutcome    → tells the original requester their item was approved/rejected.
  *
  * Category is "approvals", so it honours each recipient's per-channel preference
- * (in-app by default; email if they opted in). EVERYTHING here is best-effort:
+ * (in-app and email by default since 23/12/2026: somebody is waiting). EVERYTHING here is best-effort:
  * a notification failure must never break approval creation/decisioning, so the
  * whole body is wrapped and errors are swallowed (logged). Runs on the acting
  * transaction's client — in-app writes are atomic with the approval change.
@@ -140,6 +140,9 @@ async function onTaskOpened(client, {
         url: url || (taskId ? `/approvals?focus=${taskId}` : "/approvals"),
         category: "approvals",
         priority: reminder ? "HIGH" : "NORMAL",
+        // The email: which decision it is, and the amount in the company's own
+        // currency when the record is in another (mail/compose.js).
+        about: { label, facts: [[["Amount", "Montant"], { money: amountXaf, currency: "XAF" }]] },
         ...delivery(client, entityRef),
       });
       sent += 1;
@@ -183,18 +186,24 @@ async function onStep(client, { entityRef, actorUserId = null, nextRoleId = null
 }
 
 /** "the CEO", "Ama Nkeng": who the next step waits on, or null. */
-async function whoHasIt(client, { roleId, userId }) {
+async function whoHasIt(client, ids) {
+  const holder = await holderOf(client, ids);
+  return holder && (holder.isRole ? `the ${holder.name}` : holder.name);
+}
+
+/** The person, or the role when any holder of it may decide. */
+async function holderOf(client, { roleId, userId }) {
   try {
     if (!client || typeof client.query !== "function") return null;
     const { identityPrefix } = require("../../shared/db/identity-schema");
     const id = await identityPrefix(client);
     if (userId) {
       const { rows } = await client.query(`SELECT full_name FROM ${id}app_user WHERE user_id = $1`, [userId]);
-      return rows && rows[0] && rows[0].full_name ? rows[0].full_name : null;
+      return rows && rows[0] && rows[0].full_name ? { name: rows[0].full_name, isRole: false } : null;
     }
     if (roleId) {
       const { rows } = await client.query(`SELECT name FROM ${id}role WHERE role_id = $1`, [roleId]);
-      return rows && rows[0] && rows[0].name ? `the ${rows[0].name}` : null;
+      return rows && rows[0] && rows[0].name ? { name: rows[0].name, isRole: true } : null;
     }
     return null;
   } catch {
@@ -205,7 +214,7 @@ async function whoHasIt(client, { roleId, userId }) {
 
 /** Notify the original requester of the final decision, with the reason when
  *  it was rejected (a rejection always carries one since 15130). */
-async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null }) {
+async function onOutcome(client, { entityRef, approved, actorUserId = null, note = null, url = null }) {
   try {
     const repo = require("../../modules/notification/notification.repo");
     const service = require("../../modules/notification/notification.service");
@@ -226,8 +235,10 @@ async function onOutcome(client, { entityRef, approved, actorUserId = null, note
           ? `Your ${what} was ${approved ? "approved" : "rejected"}.`
           : `Your ${what} was rejected. Reason: ${String(note).trim()}`,
         entityRef,
+        url,
         category: "approvals",
         priority: approved ? "NORMAL" : "HIGH",
+        about: { actorUserId, note: approved ? null : note },
         ...delivery(client, entityRef),
       });
     }
@@ -249,7 +260,8 @@ async function onOverdue(client, { userId, entityRef, label = null, url = null, 
     const resolved = await recordLabel.resolve(client, entityRef);
     const what = resolved ? `${resolved.noun} ${recordLabel.describe(resolved)}` : cap(shortEntity(entityRef));
     const subject = label ? `${label}: ${what}` : what;
-    const who = await whoHasIt(client, { roleId, userId: assignedUserId });
+    const holder = await holderOf(client, { roleId, userId: assignedUserId });
+    const who = holder && (holder.isRole ? `the ${holder.name}` : holder.name);
     await service.notify(client, {
       userId,
       eventTypeKey: "approval.overdue",
@@ -259,6 +271,7 @@ async function onOverdue(client, { userId, entityRef, label = null, url = null, 
       url: url || "/approvals",
       category: "approvals",
       priority: "HIGH",
+      about: { label, holder: holder && holder.name },
       ...delivery(client, entityRef),
     });
     return 1;
@@ -284,6 +297,7 @@ async function onBunch(client, { userId, count, escalation = false }) {
       url: "/approvals",
       category: "approvals",
       priority: "HIGH",
+      about: { variant: "many", count },
       ...delivery(client, `reminders:${escalation ? "overdue" : "waiting"}`),
     });
     return 1;

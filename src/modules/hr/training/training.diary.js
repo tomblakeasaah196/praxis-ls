@@ -79,10 +79,10 @@ async function line(client, training) {
 }
 
 /** One message to these people. `once` keeps the same news from ringing twice. */
-async function tell(client, { training, userIds, title, eventTypeKey, once, actor = {} }) {
+async function tell(client, { training, userIds, title, eventTypeKey, once, actor = {}, variant = null }) {
   if (!userIds.length) return 0;
   return linked.tell(client, {
-    userIds, actorId: actor.user_id || null, eventTypeKey, title, body: await line(client, training),
+    userIds, actorId: actor.user_id || null, eventTypeKey, title, body: await line(client, training), about: { variant },
     entityRef: `training:${training.training_id}`, url: MY_TRAININGS, dedupe: once ? `training:${training.training_id}:${once}` : null,
   });
 }
@@ -113,13 +113,14 @@ async function changed(client, { before, after, actor }) {
   const trainer = after.facilitator_employee_id && after.facilitator_employee_id !== before.facilitator_employee_id
     ? await repo.accountsOf(client, [after.facilitator_employee_id]) : [];
   if (trainer.length) {
-    await tell(client, { training: after, actor, userIds: trainer, eventTypeKey: events.UPDATED, title: "You are leading a training session" });
+    await tell(client, { training: after, actor, userIds: trainer, eventTypeKey: events.UPDATED, title: "You are leading a training session", variant: "trainer" });
   }
   const moved = at(before.starts_at) !== at(after.starts_at) || at(before.ends_at) !== at(after.ends_at)
     || (before.location || null) !== (after.location || null) || (before.join_url || null) !== (after.join_url || null) || before.mode !== after.mode;
   if (!moved) return;
   await tell(client, {
     training: after, actor, userIds: all.filter((u) => !trainer.includes(u)), eventTypeKey: events.UPDATED,
+    variant: at(before.starts_at) !== at(after.starts_at) ? "moved" : null,
     title: at(before.starts_at) !== at(after.starts_at) ? "A training session has moved" : "A training session has changed",
   });
 }

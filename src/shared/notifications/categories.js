@@ -19,7 +19,14 @@
 // Order here is the display order in the Preferences table.
 const CATEGORIES = [
   { key: "security", label: "Security", security: true },
+  // Somebody is waiting on YOUR decision, or you on theirs. Email defaults ON
+  // (notification-email-default.js), so nothing that is only news belongs here.
   { key: "approvals", label: "Approvals", security: false },
+  // The news of the costing and cash workflow: a costing approved, a request
+  // paid, a file reconciled. It goes to everybody with access to the module and
+  // waits on nobody, so it is its own switch, with email off until asked for
+  // (owner, 23/12/2026; migration 15742 copied each person's Approvals answers).
+  { key: "cash", label: "Costing & Cash", security: false },
   // Mail and in-house messaging. Its own bucket rather than a corner of
   // "system": this is the category a user is most likely to want pushed to a
   // phone and least likely to want silenced, and it was previously
@@ -62,20 +69,17 @@ const DOMAIN_TO_CATEGORY = {
   capability: "security", app_user: "security", audit_ledger: "security", session: "security",
   scope: "security", setting: "security", iam: "security", godmode: "security", numbering_setting: "security",
 
-  // approvals & disbursement
-  approval: "approvals", workflow: "approvals", costing: "approvals", cash_request: "approvals",
-  disbursal: "approvals", advance: "approvals",
-  /*
-   * 13801 — Budget Reconciliation is the last leg of the same chain the four
-   * above are: budget (costing) → cash (cash_request) → actual. Nothing here is
-   * literally an approval, but a person tuning "the money workflow" expects one
-   * switch for all of it, and without this row every reconciliation notice would
-   * file itself under System next to cache invalidations.
-   */
-  reconciliation: "approvals",
+  // approvals: the chain itself, and salary advances
+  approval: "approvals", workflow: "approvals", advance: "approvals",
+
+  // costing & cash: budget (costing), cash (cash_request), actual
+  // (reconciliation). A person tuning "the money workflow" expects one switch for
+  // the three. What needs a decision reaches them as `approval.*`, above; a
+  // colleague chasing a costing names the approvals category itself.
+  costing: "cash", cash_request: "cash", disbursal: "cash", reconciliation: "cash",
 
   // finance & accounting
-  invoice: "finance", payment: "finance", journal: "finance", gl: "finance", account: "finance",
+  invoice: "finance", payment: "finance", receipt: "finance", journal: "finance", gl: "finance", account: "finance",
   credit_note: "finance", proforma: "finance", debt: "finance", period: "finance",
   tax_declaration: "finance", asset: "finance", payroll: "finance", fx: "finance", cost: "finance",
 
@@ -89,6 +93,7 @@ const DOMAIN_TO_CATEGORY = {
   goods_received: "operations", purchase_order: "operations", purchase_request: "operations",
   hr_contract: "operations", leave_allowance: "operations", vacancy: "operations", training: "operations",
   hr_query: "operations", hr_sanction: "operations",
+  costing_request: "operations", candidate: "operations",
   incident: "operations", work_order: "operations", fuel_log: "operations",
   // My Workspace tasks (MOD-00A). Before this row every `task.*` event filed
   // itself under "system", next to cache invalidations — so the people a ping
@@ -97,7 +102,7 @@ const DOMAIN_TO_CATEGORY = {
 
   // sales & CRM
   client: "sales", lead: "sales", contact_enquiry: "sales",
-  quote: "sales", sales: "sales", commercial: "sales",
+  quote: "sales", quote_request: "sales", sales: "sales", commercial: "sales",
   // Client portal (14150): paperwork a client sent is operations work; a payment
   // claim is finance work.
   client_request: "operations", payment_proof: "finance",
@@ -105,7 +110,7 @@ const DOMAIN_TO_CATEGORY = {
   success_story: "sales",
 
   // compliance & documents
-  compliance_flag: "compliance", document: "compliance", document_vault: "compliance", vault: "compliance",
+  compliance_flag: "compliance", compliance: "compliance", document: "compliance", document_vault: "compliance", vault: "compliance",
   /*
    * DOCUMENT signatures — somebody attesting to an invoice — not the mail
    * programme's `signature.*`, which is the sign-off block on an outgoing

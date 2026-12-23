@@ -68,4 +68,4 @@ async function mailBrand(client, { origin = null } = {}) {
   };
 }
 
-module.exports = { mailBrand, PRODUCT };
+module.exports = { mailBrand, contextOrigin, PRODUCT };

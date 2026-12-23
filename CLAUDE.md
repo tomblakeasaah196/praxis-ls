@@ -20,6 +20,7 @@ Praxis LS is a white-label, multi-tenant logistics and OHADA-accounting ERP: eve
 - Every module has `<module>.ai.js` (or `// ai:none`); AI writes forward the actor · `check-ai-manifest-coverage`, `ai-write-contract.test.js` · [BUILD_CONVENTIONS §8.3]
 - Every module with records has `<module>.search.js` (or `// search:none <reason>`) · `check:search`
 - `jest.mock` factory variables start with `mock` · `check-jest-mock-hoisting`
+- Every alert has its words (EN and FR) in `shared/notifications/mail/words.js` and passes its facts in `about`; every email is drawn by `mail-layout.js` · `alert-mail-words.test.js` · [EMAIL_NOTIFICATIONS]
 - Silent catches carry a taxonomy marker · `check-silent-catch` · [ERROR_HANDLING]
 - RBAC action is `edit`, never `update`; image writes go through `image-pipeline.service.js` · review
 

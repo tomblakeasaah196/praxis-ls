@@ -9,7 +9,7 @@ const repo = require("./notification.repo");
 const pushService = require("../../shared/push/push.service");
 const emailService = require("../../services/email.service");
 const { systemMailHtml } = require("../../services/mail-layout");
-const { mailBrand, PRODUCT: MAIL_PRODUCT } = require("../../services/mail-brand");
+const alertMail = require("./notification.mail");
 const { logger } = require("../../config/logger");
 const { CATEGORIES, categoryFor, isSecurityCategory } = require("../../shared/notifications/categories");
 const events = require("./notification.events");
@@ -57,25 +57,23 @@ async function mine(client, actor, q = {}, gate = null) {
 const summary = (client, actor, gate = null) => repo.summary(client, actor.user_id, gate);
 
 /**
- * Minimal branded HTML for a notification email.
- *
- * The font stack names library faces only (Roboto, Noto Sans) over a generic
- * keyword — it used to lead with 'Segoe UI', a proprietary face this product
- * does not ship. Email is the ONE surface that cannot be guaranteed: Outlook and
- * most desktop clients ignore @font-face, so an embedded webfont would be
- * stripped and the recipient's client substitutes regardless. Naming library
- * faces first is the most this surface can honestly do; the generic keyword is
- * what most recipients will actually see.
+ * The words of a producer's own email (`notify({ mail })`), in the frame every
+ * system email wears. Only these keys reach the frame: the spec rides the job
+ * queue as JSON, and the frame escapes every one of them.
  */
-function notificationEmailHtml({ name, title, body, brand = "Praxis LS" }) {
-  const greeting = name ? `Hi ${String(name).trim().split(/\s+/)[0]},` : "Hi,";
+function producerMailHtml(mail, brand) {
   return systemMailHtml({
-    // The company's look (D7, audit X-01), from services/mail-brand.js.
     brand,
-    heading: title,
-    preheader: body || title,
-    lead: [greeting, ...(body ? [body] : [])],
-    footer: "You are receiving this because email is enabled for this kind of alert. Manage it in Notifications, then Preferences.",
+    heading: String(mail.heading || mail.subject || ""),
+    preheader: String(mail.preheader || ""),
+    lead: Array.isArray(mail.lead) ? mail.lead.map(String) : [],
+    facts: Array.isArray(mail.facts) ? mail.facts.map((f) => ({ label: String(f.label), value: String(f.value) })) : [],
+    list: mail.list && Array.isArray(mail.list.items) ? { title: String(mail.list.title || ""), items: mail.list.items.map(String) } : null,
+    action: mail.action && mail.action.href ? { href: String(mail.action.href), label: String(mail.action.label || "") } : null,
+    linkIntro: String(mail.linkIntro || ""),
+    notes: Array.isArray(mail.notes) ? mail.notes.map(String) : [],
+    footer: String(mail.footer || ""),
+    lang: mail.lang === "fr" ? "fr" : "en",
   });
 }
 
@@ -97,45 +95,48 @@ function notificationEmailHtml({ name, title, body, brand = "Praxis LS" }) {
  * notify() AFTER their commit so the DB transaction isn't held open across it —
  * or pass `ctx.tenantMeta`, which moves the whole of delivery onto the queue.
  */
-/**
- * The words of a producer's own email (`notify({ mail })`), in the frame every
- * system email wears. Only these keys reach the frame: the spec rides the job
- * queue as JSON, and the frame escapes every one of them.
- */
-function producerMailHtml(mail, brand) {
-  return systemMailHtml({
-    brand,
-    heading: String(mail.heading || mail.subject || ""),
-    preheader: String(mail.preheader || ""),
-    lead: Array.isArray(mail.lead) ? mail.lead.map(String) : [],
-    facts: Array.isArray(mail.facts) ? mail.facts.map((f) => ({ label: String(f.label), value: String(f.value) })) : [],
-    list: mail.list && Array.isArray(mail.list.items) ? { title: String(mail.list.title || ""), items: mail.list.items.map(String) } : null,
-    action: mail.action && mail.action.href ? { href: String(mail.action.href), label: String(mail.action.label || "") } : null,
-    linkIntro: String(mail.linkIntro || ""),
-    notes: Array.isArray(mail.notes) ? mail.notes.map(String) : [],
-    footer: String(mail.footer || ""),
-    lang: mail.lang === "fr" ? "fr" : "en",
-  });
+/** A producer's own words, framed. The company ends the subject, as in every alert. */
+function ownMail(mail, brand) {
+  const company = alertMail.companyOf(brand);
+  return {
+    subject: company ? `${mail.subject} · ${company}` : String(mail.subject),
+    html: producerMailHtml(mail, brand),
+    text: String(mail.text || mail.subject),
+    language: mail.lang === "en" || mail.lang === "fr" ? mail.lang : null,
+  };
 }
 
-async function deliverEmail(client, { userId, person, isSecurity, title, body, mail = null }) {
+/** `alertMail.setting`, read at most once however many people a delivery emails. */
+function onceFor(client) {
+  let reading = null;
+  return () => (reading ||= alertMail.setting(client));
+}
+
+async function deliverEmail(client, { userId, person, notification, why = "preference", on }) {
   try {
     const to = person && person.email;
     if (!to) return false;
-    const brand = await mailBrand(client);
+    const { mail = null, isSecurity = false } = notification;
+    // Whose mail it is, where the app opens, and the clock: read once for the
+    // whole delivery (`shared`), not once per reader.
+    const shared = await on();
     // A producer may write its own email (`notify({ mail })`): a questionnaire
-    // says what it asks, until when, and where to answer, which one title and
-    // one line cannot. The in-app row and the push keep `title` and `body`.
+    // says what it asks, until when, and where to answer. Everything else is
+    // composed from the event's words and the record's facts, in the reader's
+    // language (notification.mail.js). The in-app row and the push keep `title`
+    // and `body` either way.
     const own = mail && typeof mail === "object" && mail.subject ? mail : null;
-    const subjectLine = own ? String(own.subject) : title;
+    const drawn = own ? ownMail(own, shared.brand) : alertMail.draw({ notification, person, why, on: shared });
     await emailService.send(client, {
       to,
-      // The subject names the company too (D7): "Acme: Leave approved". Not
-      // our product name for a tenant that has none of its own.
-      subject: brand.name && brand.name !== MAIL_PRODUCT.name ? `${brand.name}: ${subjectLine}` : subjectLine,
-      html: own ? producerMailHtml(own, brand) : notificationEmailHtml({ name: person.full_name, title, body, brand }),
-      text: own ? String(own.text || subjectLine) : body ? `${title}\n\n${body}` : title,
-      ...(own && (own.lang === "en" || own.lang === "fr") ? { language: own.lang } : {}),
+      subject: drawn.subject,
+      html: drawn.html,
+      text: drawn.text,
+      ...(drawn.language ? { language: drawn.language } : {}),
+      // An alert is the app speaking, not a colleague writing: a sign-off under
+      // "A cash request needs your approval" only pushed the button's own page
+      // further down. A producer's own mail keeps the company's block.
+      ...(own ? {} : { signature: "none" }),
       purpose: "NOTIFICATIONS",
       moduleKey: events.MODULE,
       // Security notices are a different send point from ordinary alerts,
@@ -216,12 +217,15 @@ async function noticeDeviceLapse(client, userId) {
   const person = people.get(userId);
   if (!person || !person.email) return false;
 
-  const title = "Your device stopped receiving notifications";
-  const body =
-    "The browser or phone you had notifications set up on is no longer registered — "
-    + "this usually happens on its own, without anything being changed. "
-    + "Open the app once to turn them back on.";
-  await deliverEmail(client, { userId, person, isSecurity: false, title, body });
+  await deliverEmail(client, {
+    userId, person, why: "device", on: onceFor(client),
+    notification: {
+      eventTypeKey: events.DEVICE_LAPSED,
+      title: "Your phone or browser no longer gets notifications",
+      body: "Open the app once to turn them back on.",
+      linkUrl: alertMail.PREFERENCES_PATH,
+    },
+  });
   logger.warn({ user_id: userId }, "[push] last registered device lapsed; user notified by email");
   return true;
 }
@@ -256,7 +260,8 @@ async function deliverOutbound(client, { recipients, notification }) {
   const {
     title, body = null, isSecurity = false,
     url = "/notifications", tag, renotify = false, requireInteraction = false,
-    urgency = "normal", data = null, actions = null, emailFallback = false, mail = null,
+    urgency = "normal", data = null, actions = null, emailFallback = false,
+    emailWhy = isSecurity ? "security" : "preference",
   } = notification || {};
 
   const list = (recipients || []).filter((r) => r.userId || r.user_id);
@@ -275,6 +280,8 @@ async function deliverOutbound(client, { recipients, notification }) {
   const people = mayEmail.length
     ? (await Promise.resolve(repo.activeEmailsFor(client, mayEmail)).catch(() => null)) || new Map()
     : new Map();
+
+  const on = onceFor(client);
 
   let pushed = 0;
   let emailed = 0;
@@ -333,7 +340,7 @@ async function deliverOutbound(client, { recipients, notification }) {
     const person = people.get(userId);
     if (r.email) {
        
-      if (await deliverEmail(client, { userId, person, isSecurity, title, body, mail })) emailed += 1;
+      if (await deliverEmail(client, { userId, person, notification, why: emailWhy, on })) emailed += 1;
     } else if (
       emailFallback
       && !suppressed
@@ -344,7 +351,7 @@ async function deliverOutbound(client, { recipients, notification }) {
       // Email is the last channel that can still reach this person today, so it
       // goes out over the (opt-in, default-off) email preference.
        
-      if (await deliverEmail(client, { userId, person, isSecurity, title, body, mail })) {
+      if (await deliverEmail(client, { userId, person, notification, why: "fallback", on })) {
         emailed += 1;
         fellBack += 1;
       }
@@ -609,11 +616,25 @@ async function claimEmailWindow(key, seconds) {
   return true;
 }
 
+/**
+ * What the alert's email needs beyond the title and the line: the record's facts
+ * and what the producer knows (`about`; the list is in shared/notifications/mail/
+ * compose.js). Read here, on the producer's connection, once for the whole
+ * fan-out, and only when somebody may be emailed.
+ */
+async function mailParts(client, recipients, { entityRef, about, emailFallback, isSecurity, asked, mail = null }) {
+  if (mail || !recipients.some((r) => r.email || emailFallback)) return {};
+  return {
+    ...(await alertMail.gather(client, { entityRef, about })),
+    emailWhy: isSecurity ? "security" : asked ? "asked" : "preference",
+  };
+}
+
 async function notifyMany(client, userIds, {
   eventTypeKey = null, title, body = null, entityRef = null, priority = "NORMAL", category = null,
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, force = false, ctx = {},
-  silentFor = [], emailOnceEvery = null, confirmCommitted = false,
+  silentFor = [], emailOnceEvery = null, confirmCommitted = false, about = null,
 } = {}) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   if (ids.length === 0 || !title) return 0;
@@ -631,9 +652,8 @@ async function notifyMany(client, userIds, {
   // would read is allowed to change the answer.
   const prefs = (isSecurity || forced) ? new Map() : await repo.preferencesFor(client, ids, ["IN_APP", "EMAIL", "INTERRUPT"], cat);
   // Absence of a row means enabled for IN_APP; for EMAIL it means the
-  // CATEGORY's default — opt-in everywhere except the tasks exception
-  // (notification-email-default.js), which is opt-out because the people a
-  // task notifies are the people already on it.
+  // CATEGORY's default (notification-email-default.js): on where somebody is
+  // waiting on the reader (tasks, client activity, approvals), off elsewhere.
   const wantsInApp = (u) => forced || isSecurity || prefs.get(`${u}:IN_APP`) !== false;
   const emailDefault = notificationEmailDefault.emailDefaultFor(cat);
   const wantsEmail = (u) => forced || isSecurity || (prefs.get(`${u}:EMAIL`) ?? emailDefault);
@@ -684,6 +704,7 @@ async function notifyMany(client, userIds, {
     // `confirmCommitted`, as in `notify`: one of the rows is enough, because
     // they are written by one INSERT and appear together or not at all.
     confirmNotificationId: confirmCommitted && inserted.length ? inserted[0].notification_id : null,
+    ...(await mailParts(client, recipients, { entityRef, about, emailFallback, isSecurity, asked: forced })),
   };
 
   // Live first: the people with the app open should learn about this before the
@@ -760,7 +781,7 @@ async function notify(client, {
   url = null, pushTag = undefined, renotify = false, requireInteraction = false,
   urgency = "normal", pushData = null, actions = null, emailFallback = false, forceEmail = false,
   force = false, ctx = {}, emailOnceEvery = null, confirmCommitted = false, inAppOnly = false,
-  mail = null,
+  mail = null, about = null,
 } = {}) {
   if (!userId || !title) return null;
   const cat = category || categoryFor(eventTypeKey);
@@ -846,6 +867,9 @@ async function notify(client, {
     // committed. Queued from inside that transaction, the push could otherwise
     // ring a phone about an approval that was then rolled back.
     confirmNotificationId: confirmCommitted && inApp ? inApp.notification_id : null,
+    ...(await mailParts(client, inAppOnly && !isSecurity && !force ? [] : recipients, {
+      entityRef, about, emailFallback, isSecurity, mail, asked: force || forceEmail === true,
+    })),
   };
 
   if (inApp) announce(recipients, notification, [{ notification_id: inApp.notification_id, user_id: userId }]);

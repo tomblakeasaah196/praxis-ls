@@ -1,0 +1,788 @@
+/**
+ * The words of every alert email, in English and in French.
+ *
+ * The bell and the phone keep the producer's one line. The email says it in full,
+ * in the reader's own language, with the record's facts under it and a button to
+ * it, so nobody opens the app to learn what the mail was about (owner,
+ * 23/12/2026).
+ *
+ *   head      the headline, and the subject. What happened, and who or what.
+ *   lead      one or two sentences: how it came about, and what is expected.
+ *   also      a further sentence, when there is something to add.
+ *   go        the button. A verb first, naming what it opens.
+ *   variants  the same event told differently (to HR rather than the employee;
+ *             a request from the website rather than from the portal). A variant
+ *             replaces only the keys it names.
+ *   private   "say what, hide the details": see records.js. A record that is
+ *             private makes its alert private too, whatever is written here.
+ *   unit      what `{n}` counts.
+ *   list      the title over `items`, when they are not things left to do.
+ *   contact   the reader's next step may be to call or write: offer both.
+ *
+ * Each of head, lead and also is a LIST of pairs `[English, French]`, richest
+ * first. The first pair whose every {placeholder} has a value is used, so the
+ * last one must need nothing. A third item names a value the pair needs without
+ * printing it: `"reason"` for a sentence that introduces the reason quoted below. `values` in compose.js lists what can be named;
+ * `{de person}` elides ("de Paul", "d'Ama") and `{e}` agrees with the noun.
+ *
+ * `tests/unit/alert-mail-words.test.js` fails when an event that notifies people
+ * has no words here, when either language is missing, when a list has no last
+ * resort, and when a dash gets in.
+ */
+"use strict";
+
+const OPEN = ["Open in Praxis", "Ouvrir dans Praxis"];
+
+const WORDS = {
+  /* ── approvals: somebody is waiting on the reader ───────────────────────── */
+  "approval.pending": {
+    head: [["{A} for {person} needs your approval", "{A} pour {person} attend votre accord"], ["{A} needs your approval", "{A} attend votre accord"], ["Something needs your approval", "Un élément attend votre accord"]],
+    lead: [["{by} asked for it and is waiting for your decision.", "{by} attend votre décision."], ["It is waiting for your decision.", "Votre décision est attendue."]],
+    go: ["Review and Decide", "Examiner et décider"],
+  },
+  "approval.reminder": {
+    head: [["{A} for {person} is still waiting for you", "{A} pour {person} attend toujours votre accord"], ["{A} is still waiting for you", "{A} attend toujours votre accord"], ["An approval is still waiting for you", "Une demande attend toujours votre accord"]],
+    lead: [["{by} has been waiting for your decision for a day or more.", "{by} attend votre décision depuis un jour ou plus."], ["It has been waiting for your decision for a day or more.", "Votre décision est attendue depuis un jour ou plus."]],
+    go: ["Review and Decide", "Examiner et décider"],
+    variants: {
+      many: {
+        head: [["{n} are still waiting for you", "{n} attendent toujours votre accord"], ["Approvals are still waiting for you", "Des demandes attendent toujours votre accord"]],
+        lead: [["Each has been waiting for a day or more.", "Chacune attend depuis un jour ou plus."]],
+        go: ["Open Approvals", "Ouvrir les approbations"],
+        unit: [["approval", "approvals"], ["demande", "demandes"]],
+      },
+    },
+  },
+  "approval.overdue": {
+    head: [["{A} has waited over two days", "{A} attend depuis plus de deux jours"], ["An approval has waited over two days", "Une demande attend depuis plus de deux jours"]],
+    lead: [["The decision is with: {holder}.", "La décision revient à\u00a0: {holder}."], ["Nobody has decided on it yet.", "Personne n'a encore décidé."]],
+    go: ["See Who Has It", "Voir qui doit décider"],
+    variants: {
+      many: {
+        head: [["{n} have waited over two days", "{n} attendent depuis plus de deux jours"], ["Approvals have waited over two days", "Des demandes attendent depuis plus de deux jours"]],
+        lead: [["Open the list to see who each one is waiting for.", "Ouvrez la liste pour voir qui doit décider de chacune."]],
+        go: ["Open Approvals", "Ouvrir les approbations"],
+        unit: [["approval", "approvals"], ["demande", "demandes"]],
+      },
+    },
+  },
+  "approval.approved": {
+    head: [["Your {noun} is approved", "Votre {noun} est approuvé{e}"], ["Your request is approved", "Votre demande est approuvée"]],
+    lead: [["{actor} approved it.", "Décision {de actor}."], ["You can go on with it.", "Vous pouvez poursuivre."]],
+  },
+  "approval.rejected": {
+    head: [["Your {noun} was not approved", "Votre {noun} n'est pas approuvé{e}"], ["Your request was not approved", "Votre demande n'est pas approuvée"]],
+    lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["{actor} decided. Open it to read why.", "Décision {de actor}. Ouvrez la demande pour en lire la raison."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
+  },
+  "costing.nudged": {
+    head: [["A costing is waiting for your approval", "Un calcul des coûts attend votre accord"]],
+    lead: [["{actor} is asking for your decision. No cash request on this file can be paid until it is approved.", "{actor} vous relance. Aucune demande de fonds de ce dossier ne peut être payée avant votre accord."], ["No cash request on this file can be paid until it is approved.", "Aucune demande de fonds de ce dossier ne peut être payée avant votre accord."]],
+    go: ["Review the Costing", "Examiner le calcul des coûts"],
+    variants: {
+      VALIDATION: { head: [["A costing is waiting for your validation", "Un calcul des coûts attend votre validation"]] },
+    },
+  },
+
+  /* ── client activity ────────────────────────────────────────────────────── */
+  "quote_request.created": {
+    contact: true,
+    head: [["{client} asks for a quote", "{client} demande un devis"], ["A new quote request", "Une nouvelle demande de devis"]],
+    lead: [["It came in on {at}.", "Demande reçue le {at}."], ["It is waiting for an answer.", "Elle attend une réponse."]],
+    go: ["Open the Request", "Ouvrir la demande"],
+    variants: {
+      WEBSITE: { lead: [["It came from your website on {at}. The sooner you answer, the better your chance of winning it.", "La demande vient de votre site web, le {at}. Plus vite vous répondez, plus vous avez de chances de l'emporter."], ["It came from your website.", "La demande vient de votre site web."]] },
+      PORTAL: { lead: [["It came from the client portal on {at}.", "La demande vient du portail client, le {at}."], ["It came from the client portal.", "La demande vient du portail client."]] },
+    },
+  },
+  "client_request.submitted": {
+    contact: true,
+    head: [["{client} sent you a document", "{client} vous envoie un document"], ["A client sent you a document", "Un client vous envoie un document"]],
+    lead: [["{by} sent it from the client portal. Check it, then accept it or send it back.", "Envoyé par {by} depuis le portail client. Vérifiez-le, puis acceptez-le ou renvoyez-le."], ["Check it, then accept it or send it back.", "Vérifiez-le, puis acceptez-le ou renvoyez-le."]],
+    go: ["Review the Document", "Vérifier le document"],
+    variants: {
+      INFO: {
+        head: [["{client} answered your question", "{client} répond à votre question"], ["A client answered your question", "Un client répond à votre question"]],
+        lead: [["{by} answered from the client portal.", "Réponse {de by} depuis le portail client."], ["The answer came from the client portal.", "La réponse vient du portail client."]],
+        go: ["Read the Answer", "Lire la réponse"],
+      },
+    },
+  },
+  "client_message.received": {
+    head: [["{by} wrote to you", "{by} vous a écrit"], ["{client} wrote to you", "{client} vous a écrit"], ["A client wrote to you", "Un client vous a écrit"]],
+    lead: [["{client}, in the client portal.", "{client}, dans le portail client."], ["In the client portal.", "Dans le portail client."]],
+    go: ["Answer in the Chat", "Répondre dans la messagerie"],
+  },
+  "payment_proof.submitted": {
+    contact: true,
+    head: [["{client} says they paid {amount}", "{client} déclare avoir payé {amount}"], ["{client} reported a payment", "{client} signale un paiement"], ["A client reported a payment", "Un client signale un paiement"]],
+    lead: [["{by} sent the proof from the client portal. Confirm it once the money is in.", "{by} a envoyé la preuve depuis le portail client. Confirmez-la une fois l'argent reçu."], ["The proof is in the app. Confirm it once the money is in.", "La preuve est dans l'application. Confirmez-la une fois l'argent reçu."]],
+    go: ["Check the Payment", "Vérifier le paiement"],
+  },
+  "quotation.accepted": {
+    head: [["{client} accepted your quotation", "{client} accepte votre devis"], ["A quotation was accepted", "Un devis est accepté"]],
+    lead: [["Recorded by {actor}. It can be turned into an invoice.", "Accord enregistré par {actor}. Le devis peut devenir une facture."], ["It can be turned into an invoice.", "Le devis peut devenir une facture."]],
+    go: ["Open the Quotation", "Ouvrir le devis"],
+    variants: {
+      PORTAL: { lead: [["{by} signed it in the client portal. It can be turned into an invoice.", "Signé par {by} dans le portail client. Le devis peut devenir une facture."], ["It was signed in the client portal. It can be turned into an invoice.", "Signé dans le portail client. Le devis peut devenir une facture."]] },
+    },
+  },
+  "quotation.declined_by_client": {
+    contact: true,
+    head: [["{client} declined your quotation", "{client} refuse votre devis"], ["A client declined your quotation", "Un client refuse votre devis"]],
+    lead: [["{by} gave this reason. A call today may still change it.", "{by} en donne la raison. Un appel aujourd'hui peut encore tout changer.", "reason"], ["This is the reason they gave. A call today may still change it.", "Voici la raison donnée. Un appel aujourd'hui peut encore tout changer.", "reason"], ["They gave no reason. A call today may still change it.", "Aucune raison n'est donnée. Un appel aujourd'hui peut encore tout changer."]],
+    go: ["Open the Quotation", "Ouvrir le devis"],
+  },
+  "quotation.viewed": {
+    contact: true,
+    head: [["{client} opened your quotation", "{client} a ouvert votre devis"], ["Your quotation was opened", "Votre devis a été ouvert"]],
+    lead: [["This is the first time they open it. It is a good moment to call.", "C'est la première ouverture. C'est le bon moment pour appeler."]],
+    go: ["Open the Quotation", "Ouvrir le devis"],
+  },
+  "client.account_manager_assigned": {
+    head: [["You now look after {client}", "Vous suivez désormais {client}"], ["You now look after a client", "Vous suivez désormais un client"]],
+    lead: [["You are their account manager. Their portal messages reach you first.", "Vous êtes responsable de ce compte. Les messages du portail vous parviennent en premier."]],
+    go: ["Open the Conversation", "Ouvrir la conversation"],
+  },
+  "client.also_notify_added": {
+    head: [["You will hear about {client}", "Vous suivez aussi {client}"], ["You will hear about a client", "Vous suivez aussi un client"]],
+    lead: [["Their messages, documents, payments and quote requests now reach you too.", "Leurs messages, documents, paiements et demandes de devis vous parviennent aussi."]],
+    go: ["Open the Client", "Ouvrir la fiche client"],
+  },
+
+  /* ── sales ──────────────────────────────────────────────────────────────── */
+  "lead.created": {
+    contact: true,
+    head: [["New lead: {client}", "Nouveau prospect\u00a0: {client}"], ["A new lead", "Un nouveau prospect"]],
+    lead: [["Added by {actor}. Nobody has contacted them yet.", "Ajouté par {actor}. Personne ne l'a encore contacté."], ["Nobody has contacted them yet.", "Personne ne l'a encore contacté."]],
+    go: ["Open the Lead", "Ouvrir le prospect"],
+  },
+  "lead.converted": {
+    head: [["{client} is now a client", "{client} devient client"], ["A lead became a client", "Un prospect devient client"]],
+    lead: [["Converted by {actor}.", "Conversion par {actor}."], ["The lead is converted.", "Le prospect est converti."]],
+    go: ["Open the Lead", "Ouvrir le prospect"],
+  },
+  "contact_enquiry.created": {
+    contact: true,
+    head: [["{person} wrote from your website", "{person} vous écrit depuis votre site web"], ["Somebody wrote from your website", "Un message arrive de votre site web"]],
+    lead: [["Received on {at}.", "Message reçu le {at}."], ["It is waiting for an answer.", "Il attend une réponse."]],
+    go: ["Open the Enquiry", "Ouvrir la demande"],
+  },
+  "quote_request.won": {
+    head: [["You won {client}", "Demande gagnée\u00a0: {client}"], ["You won a request", "Vous avez gagné une demande"]],
+    lead: [["Operations file {file} is open.", "Le dossier {file} est ouvert."], ["The request is marked as won.", "La demande est marquée comme gagnée."]],
+    go: ["Open the Request", "Ouvrir la demande"],
+    variants: {
+      left: {
+        lead: [["Operations file {file} is open. There is something left for you to do.", "Le dossier {file} est ouvert. Il vous reste quelque chose à faire."], ["The request is marked as won. There is something left for you to do.", "La demande est marquée comme gagnée. Il vous reste quelque chose à faire."]],
+      },
+    },
+  },
+
+  /* ── operations ─────────────────────────────────────────────────────────── */
+  "dossier.created": {
+    head: [["A new file is open for {client}", "Nouveau dossier ouvert pour {client}"], ["A new operations file is open", "Un nouveau dossier est ouvert"]],
+    lead: [["Opened by {actor}.", "Ouvert par {actor}."], ["It is ready to work on.", "Il est prêt à être traité."]],
+    go: ["Open the File", "Ouvrir le dossier"],
+    variants: {
+      complete: {
+        head: [["A file to complete for {client}", "Un dossier à compléter pour {client}"], ["A file to complete", "Un dossier à compléter"]],
+        lead: [["It was opened from a won request. These details are still missing.", "Il vient d'une demande gagnée. Ces informations manquent encore."]],
+        go: ["Complete the File", "Compléter le dossier"],
+      },
+    },
+  },
+  "delivery_note.created": {
+    head: [["A delivery note is ready for {client}", "Un bon de livraison est prêt pour {client}"], ["A delivery note was created", "Un bon de livraison est créé"]],
+    lead: [["Created by {actor}.", "Créé par {actor}."], ["It is ready to issue.", "Il est prêt à être émis."]],
+  },
+  "transit_order.created": {
+    head: [["A transit order is ready for {client}", "Un ordre de transit est prêt pour {client}"], ["A transit order was created", "Un ordre de transit est créé"]],
+    lead: [["Created by {actor}.", "Créé par {actor}."], ["It is ready to issue.", "Il est prêt à être émis."]],
+  },
+  "costing_request.requested": {
+    head: [["Sales needs a costing for {client}", "Les ventes attendent les coûts pour {client}"], ["Sales needs a costing", "Les ventes attendent un calcul des coûts"]],
+    lead: [["{by} needs it by {due}.", "{by} en a besoin avant le {due}."], ["Take it, or give it to the person who will price it.", "Prenez-la, ou confiez-la à la personne qui fera le calcul."]],
+    go: ["Open the Request", "Ouvrir la demande"],
+  },
+  "costing_request.assigned": {
+    head: [["Please price {client}", "À vous de calculer les coûts pour {client}"], ["A costing is yours to price", "Un calcul des coûts vous est confié"]],
+    lead: [["It is needed by {due}.", "Il est attendu avant le {due}."], ["Sales is waiting for it.", "Les ventes l'attendent."]],
+    go: ["Start the Costing", "Commencer le calcul"],
+  },
+  "costing_request.priced": {
+    head: [["The costing for {client} is ready", "Les coûts pour {client} sont prêts"], ["A costing is ready", "Un calcul des coûts est prêt"]],
+    lead: [["{actor} priced it. You can create the quotation from the request.", "Calcul fait par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
+    go: ["Create the Quotation", "Créer le devis"],
+  },
+  "costing_request.cancelled": {
+    head: [["No costing needed any more for {client}", "Plus besoin des coûts pour {client}"], ["A costing request was withdrawn", "Une demande de coûts est retirée"]],
+    lead: [["{actor} withdrew the request. You have nothing to do.", "Demande retirée par {actor}. Vous n'avez rien à faire."], ["The request was withdrawn. You have nothing to do.", "La demande est retirée. Vous n'avez rien à faire."]],
+    go: ["Open the Request", "Ouvrir la demande"],
+  },
+  "goods_received.created": {
+    head: [["Goods received from {client}", "Marchandises reçues {de client}"], ["Goods were received", "Des marchandises sont reçues"]],
+    lead: [["Recorded by {actor}.", "Réception enregistrée par {actor}."], ["The reception is recorded.", "La réception est enregistrée."]],
+  },
+  "incident.status_changed": {
+    head: [["Update on the incident with {reference}", "Du nouveau sur l'incident du véhicule {reference}"], ["Update on a vehicle incident", "Du nouveau sur un incident de véhicule"]],
+    lead: [["{actor} updated it.", "Mise à jour par {actor}."], ["Its status changed.", "Son statut a changé."]],
+  },
+  "vehicle.insurance.expiring": {
+    head: [["The insurance of {reference} expires on {due}", "L'assurance du véhicule {reference} expire le {due}"], ["A vehicle's insurance is about to expire", "L'assurance d'un véhicule va expirer"]],
+    lead: [["Renew it within {days}, or the vehicle must stay parked.", "Renouvelez-la sous {days}, sinon le véhicule doit rester au parc."], ["Renew it, or the vehicle must stay parked.", "Renouvelez-la, sinon le véhicule doit rester au parc."]],
+    go: ["Open the Vehicle", "Ouvrir le véhicule"],
+  },
+  "vehicle.visite_technique.expiring": {
+    head: [["The inspection of {reference} expires on {due}", "La visite technique du véhicule {reference} expire le {due}"], ["A vehicle's inspection is about to expire", "La visite technique d'un véhicule va expirer"]],
+    lead: [["Book the next one within {days}, or the vehicle must stay parked.", "Prenez rendez-vous sous {days}, sinon le véhicule doit rester au parc."], ["Book the next one, or the vehicle must stay parked.", "Prenez rendez-vous, sinon le véhicule doit rester au parc."]],
+    go: ["Open the Vehicle", "Ouvrir le véhicule"],
+  },
+  "driver.license.expiring": {
+    head: [["The driving licence of {person} expires on {due}", "Le permis {de person} expire le {due}"], ["A driving licence is about to expire", "Un permis de conduire va expirer"]],
+    lead: [["It must be renewed within {days} for them to keep driving.", "Il doit être renouvelé sous {days} pour continuer à conduire."], ["It must be renewed for them to keep driving.", "Il doit être renouvelé pour continuer à conduire."]],
+    go: ["Open the Drivers", "Ouvrir les chauffeurs"],
+  },
+
+  /* ── money: news, not decisions ─────────────────────────────────────────── */
+  "costing.approved": {
+    head: [["The costing of file {file} is approved", "Le calcul des coûts du dossier {file} est approuvé"], ["A costing is approved", "Un calcul des coûts est approuvé"]],
+    lead: [["{actor} approved it. Cash can now be asked for on this file.", "Décision {de actor}. Des fonds peuvent maintenant être demandés sur ce dossier."], ["Cash can now be asked for on this file.", "Des fonds peuvent maintenant être demandés sur ce dossier."]],
+  },
+  "cash_request.approved": {
+    head: [["A cash request of {amount} is approved", "Une demande de fonds de {amount} est approuvée"], ["A cash request is approved", "Une demande de fonds est approuvée"]],
+    lead: [["{actor} approved it. It can now be paid.", "Décision {de actor}. Elle peut maintenant être payée."], ["It can now be paid.", "Elle peut maintenant être payée."]],
+  },
+  "cash_request.partially_disbursed": {
+    head: [["A cash request was paid in part", "Une demande de fonds est payée en partie"]],
+    lead: [["{actor} paid a part of it. The rest is still owed.", "Paiement partiel par {actor}. Le reste est encore dû."], ["The rest is still owed.", "Le reste est encore dû."]],
+  },
+  "cash_request.disbursed": {
+    head: [["{amount} was paid out", "{amount} ont été décaissés"], ["A cash request was paid", "Une demande de fonds est payée"]],
+    lead: [["Paid by {actor}. The receipts are now expected.", "Payé par {actor}. Les justificatifs sont maintenant attendus."], ["The receipts are now expected.", "Les justificatifs sont maintenant attendus."]],
+  },
+  "cash_request.closed_short": {
+    head: [["A cash request was settled for less", "Une demande de fonds est soldée pour moins"]],
+    lead: [["{actor} closed it below the amount asked for.", "Soldée par {actor} en dessous du montant demandé."], ["It was closed below the amount asked for.", "Elle est soldée en dessous du montant demandé."]],
+  },
+  "cash_request.justified": {
+    head: [["The receipts of a cash request are in", "Une demande de fonds est justifiée"]],
+    lead: [["{actor} sent them.", "Justificatifs envoyés par {actor}."], ["The money is accounted for.", "Les fonds sont justifiés."]],
+  },
+  "cash_request.rejected": {
+    head: [["A cash request of {amount} was refused", "Une demande de fonds de {amount} est refusée"], ["A cash request was refused", "Une demande de fonds est refusée"]],
+    lead: [["{actor} gave this reason.", "{actor} en donne la raison.", "reason"], ["Refused by {actor}.", "Refusée par {actor}."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
+  },
+  "reconciliation.submitted": {
+    head: [["The reconciliation of file {file} is ready to settle", "Le rapprochement du dossier {file} est à solder"], ["A file reconciliation is ready to settle", "Un rapprochement de dossier est à solder"]],
+    lead: [["{by} prepared it. Finance can now settle it.", "Préparé par {by}. La finance peut maintenant le solder."], ["Finance can now settle it.", "La finance peut maintenant le solder."]],
+    go: ["Open the Reconciliation", "Ouvrir le rapprochement"],
+  },
+  "reconciliation.settled": {
+    head: [["File {file} is reconciled", "Le dossier {file} est rapproché"], ["A file is reconciled", "Un dossier est rapproché"]],
+    lead: [["Settled by {actor}.", "Soldé par {actor}."], ["Its real costs are now final.", "Ses coûts réels sont définitifs."]],
+    go: ["Open the Reconciliation", "Ouvrir le rapprochement"],
+  },
+  "reconciliation.reopened": {
+    head: [["The reconciliation of file {file} is open again", "Le rapprochement du dossier {file} est rouvert"], ["A file reconciliation is open again", "Un rapprochement de dossier est rouvert"]],
+    lead: [["New costs arrived on a file that was settled. It has to be settled again.", "De nouveaux coûts arrivent sur un dossier déjà soldé. Il faut le solder de nouveau."]],
+    go: ["Open the Reconciliation", "Ouvrir le rapprochement"],
+  },
+  "reconciliation.rejected": {
+    head: [["The reconciliation of file {file} was sent back", "Le rapprochement du dossier {file} est renvoyé"], ["A file reconciliation was sent back", "Un rapprochement de dossier est renvoyé"]],
+    lead: [["{actor} gave this reason.", "{actor} en donne la raison.", "reason"], ["Correct it, then send it again.", "Corrigez-le, puis renvoyez-le."]],
+    go: ["Open the Reconciliation", "Ouvrir le rapprochement"],
+  },
+  "reconciliation.proof_owed": {
+    head: [["A receipt is missing on file {file}", "Un justificatif manque sur le dossier {file}"], ["A receipt is missing", "Un justificatif manque"]],
+    lead: [["Money was spent and its receipt is not in yet. Add it so the file can be settled.", "Une dépense n'a pas encore son justificatif. Ajoutez-le pour que le dossier puisse être soldé."]],
+    go: ["Add the Receipt", "Ajouter le justificatif"],
+  },
+  "reconciliation.settlement_due": {
+    head: [["Reconcile file {file} before its invoice goes out", "Rapprochez le dossier {file} avant l'envoi de sa facture"], ["Reconcile a file before its invoice goes out", "Rapprochez un dossier avant l'envoi de sa facture"]],
+    lead: [["The final invoice is drafted, and the real costs of the file are not settled yet.", "La facture définitive est préparée, mais les coûts réels du dossier ne sont pas encore soldés."]],
+    go: ["Open the Reconciliation", "Ouvrir le rapprochement"],
+  },
+  "receipt.posted": {
+    head: [["{client} paid {amount}", "{client} a payé {amount}"], ["A payment came in: {amount}", "Un paiement est arrivé\u00a0: {amount}"], ["A payment came in", "Un paiement est arrivé"]],
+    lead: [["Recorded by {actor}.", "Enregistré par {actor}."], ["It is recorded.", "Il est enregistré."]],
+  },
+  "invoice.issued": {
+    head: [["An invoice was issued to {client}", "Une facture est émise pour {client}"], ["An invoice was issued", "Une facture est émise"]],
+    lead: [["Issued by {actor}.", "Émise par {actor}."], ["It is final and numbered.", "Elle est définitive et numérotée."]],
+  },
+  "invoice.posted": {
+    head: [["An invoice for {client} is in the books", "Une facture pour {client} est comptabilisée"], ["An invoice is in the books", "Une facture est comptabilisée"]],
+    lead: [["Posted by {actor}.", "Comptabilisée par {actor}."], ["It is posted to the ledger.", "Elle est imputée au grand livre."]],
+  },
+  "credit_note.posted": {
+    head: [["A credit note for {client} is in the books", "Un avoir pour {client} est comptabilisé"], ["A credit note is in the books", "Un avoir est comptabilisé"]],
+    lead: [["Posted by {actor}.", "Comptabilisé par {actor}."], ["It is posted to the ledger.", "Il est imputé au grand livre."]],
+    go: ["Open the Credit Note", "Ouvrir l'avoir"],
+  },
+  "supplier_invoice.posted": {
+    head: [["An invoice from {client} is in the books", "Une facture {de client} est comptabilisée"], ["A supplier invoice is in the books", "Une facture fournisseur est comptabilisée"]],
+    lead: [["Posted by {actor}.", "Comptabilisée par {actor}."], ["It is posted to the ledger.", "Elle est imputée au grand livre."]],
+  },
+  "journal.reversed": {
+    head: [["Journal entry {reference} was reversed", "L'écriture {reference} est extournée"], ["A journal entry was reversed", "Une écriture comptable est extournée"]],
+    lead: [["{actor} reversed it, for this reason.", "Extournée par {actor}, pour cette raison.", "reason"], ["Reversed by {actor}.", "Extournée par {actor}."], ["Its amounts are cancelled in the ledger.", "Ses montants sont annulés au grand livre."]],
+  },
+  "period.closed": {
+    head: [["Accounting period {title} is closed", "La période comptable {title} est clôturée"], ["An accounting period is closed", "Une période comptable est clôturée"]],
+    lead: [["Closed by {actor}. Nothing more can be posted to it.", "Clôturée par {actor}. Plus rien ne peut y être imputé."], ["Nothing more can be posted to it.", "Plus rien ne peut y être imputé."]],
+    go: ["Open the Journals", "Ouvrir les journaux"],
+  },
+  "asset.disposed": {
+    head: [["{title} left the asset register", "{title} sort du registre des immobilisations"], ["An asset left the register", "Une immobilisation sort du registre"]],
+    lead: [["Disposed of by {actor}.", "Cession enregistrée par {actor}."], ["Its disposal is recorded.", "Sa cession est enregistrée."]],
+  },
+  "client.created": {
+    head: [["Complete {client} before the first invoice", "Complétez {client} avant la première facture"], ["Complete a new client before the first invoice", "Complétez un nouveau client avant la première facture"]],
+    lead: [["The client was created from a won request. These details are still missing.", "Le client vient d'une demande gagnée. Ces informations manquent encore."]],
+    go: ["Complete the Client", "Compléter la fiche client"],
+  },
+
+  /* ── people ─────────────────────────────────────────────────────────────── */
+  "payroll.posted": {
+    head: [["The {title} payroll is in the books", "La paie {title} est comptabilisée"], ["A payroll is in the books", "Une paie est comptabilisée"]],
+    lead: [["Posted by {actor}.", "Comptabilisée par {actor}."], ["It is posted to the ledger.", "Elle est imputée au grand livre."]],
+    private: true,
+  },
+  "payroll.advance_requested": {
+    head: [["{person} asks for a salary advance", "{person} demande une avance sur salaire"], ["A salary advance needs your approval", "Une avance sur salaire attend votre accord"]],
+    lead: [["The request is signed and waiting for your approval. The amount is in Praxis.", "La demande est signée et attend votre accord. Le montant est dans Praxis."]],
+    go: ["Review and Decide", "Examiner et décider"],
+    private: true,
+  },
+  "payroll.advance_request_approved": {
+    head: [["Your salary advance is approved", "Votre avance sur salaire est approuvée"]],
+    lead: [["The amount and how it is paid back are in Praxis.", "Le montant et le remboursement sont dans Praxis."]],
+    go: ["See Your Advance", "Voir votre avance"],
+    private: true,
+  },
+  "payroll.advance_request_declined": {
+    head: [["Your salary advance was not approved", "Votre avance sur salaire n'est pas approuvée"]],
+    lead: [["The reason is in Praxis.", "La raison est dans Praxis."]],
+    go: ["Read the Reason", "Lire la raison"],
+    private: true,
+  },
+  "leave_allowance.created": {
+    head: [["{person} asks for leave", "{person} demande un congé"], ["A new leave request", "Une nouvelle demande de congé"]],
+    lead: [["It is waiting for a decision.", "Elle attend une décision."]],
+    go: ["Review the Request", "Examiner la demande"],
+    variants: {
+      mission: { head: [["{person} asks to go on a mission", "{person} demande un ordre de mission"], ["A new mission request", "Une nouvelle demande de mission"]] },
+    },
+  },
+  "leave_allowance.decided": {
+    head: [["A decision was made on the leave of {person}", "Une décision est prise pour le congé {de person}"], ["A leave request was decided", "Une demande de congé est décidée"]],
+    lead: [["Decided by {actor}.", "Décision {de actor}."], ["Open it to see the decision.", "Ouvrez la demande pour voir la décision."]],
+    go: ["Open the Request", "Ouvrir la demande"],
+    variants: {
+      APPROVED: { head: [["The leave of {person} is approved", "Le congé {de person} est approuvé"], ["A leave request is approved", "Une demande de congé est approuvée"]] },
+      REJECTED: { head: [["The leave of {person} was not approved", "Le congé {de person} n'est pas approuvé"], ["A leave request was not approved", "Une demande de congé n'est pas approuvée"]] },
+    },
+  },
+  "leave_allowance.cancelled": {
+    head: [["The leave of {person} was cancelled", "Le congé {de person} est annulé"], ["A leave was cancelled", "Un congé est annulé"]],
+    lead: [["Cancelled by {actor}, with this note.", "Annulé par {actor}, avec cette note.", "reason"], ["Cancelled by {actor}.", "Annulé par {actor}."], ["The days are back on the balance.", "Les jours sont rendus au solde."]],
+    go: ["Open the Request", "Ouvrir la demande"],
+    variants: {
+      early: { head: [["The leave of {person} ends early, on {on}", "Le congé {de person} se termine plus tôt, le {on}"], ["A leave ends early", "Un congé se termine plus tôt"]], lead: [["The days not taken are back on the balance.", "Les jours non pris sont rendus au solde."]] },
+      own: { head: [["Your leave was cancelled", "Votre congé est annulé"]], go: ["See Your Leave", "Voir vos congés"] },
+      own_early: { head: [["Your leave now ends on {on}", "Votre congé se termine maintenant le {on}"], ["Your leave ends early", "Votre congé se termine plus tôt"]], lead: [["The days you do not take are back on your balance.", "Les jours que vous ne prenez pas sont rendus à votre solde."]], go: ["See Your Leave", "Voir vos congés"] },
+    },
+  },
+  "hr_contract.status_changed": {
+    head: [["Update on the contract of {person}", "Du nouveau sur le contrat {de person}"], ["Update on an employment contract", "Du nouveau sur un contrat de travail"]],
+    lead: [["Updated by {actor}.", "Mise à jour par {actor}."], ["Its status changed.", "Son statut a changé."]],
+    go: ["Open the Contract", "Ouvrir le contrat"],
+    variants: {
+      ISSUED: { head: [["The contract of {person} is ready to sign", "Le contrat {de person} est prêt à signer"], ["An employment contract is ready to sign", "Un contrat de travail est prêt à signer"]] },
+      SIGNED: { head: [["The contract of {person} is signed", "Le contrat {de person} est signé"], ["An employment contract is signed", "Un contrat de travail est signé"]] },
+      ENDED: { head: [["The contract of {person} has ended", "Le contrat {de person} est terminé"], ["An employment contract has ended", "Un contrat de travail est terminé"]] },
+    },
+  },
+  "hr_query.created": {
+    head: [["You have a query to answer", "Vous avez une demande d'explication"]],
+    lead: [["HR is asking you a question. Read it in Praxis and answer before {due}.", "Les RH vous posent une question. Lisez-la dans Praxis et répondez avant le {due}."], ["HR is asking you a question. Read it and answer it in Praxis.", "Les RH vous posent une question. Lisez-la et répondez-y dans Praxis."]],
+    go: ["Read and Answer", "Lire et répondre"],
+    private: true,
+  },
+  "hr_query.responded": {
+    head: [["{person} answered a query", "{person} a répondu à une demande d'explication"], ["An employee answered a query", "Un employé a répondu à une demande d'explication"]],
+    lead: [["The answer is in Praxis, waiting for your decision.", "La réponse est dans Praxis et attend votre décision."]],
+    go: ["Read the Answer", "Lire la réponse"],
+    private: true,
+  },
+  "hr_sanction.created": {
+    head: [["A decision was added to your file", "Une décision est ajoutée à votre dossier"]],
+    lead: [["It is about you, so it is not written here. Sign in to read it.", "Elle vous concerne personnellement, elle n'est donc pas écrite ici. Connectez-vous pour la lire."]],
+    go: ["Read the Decision", "Lire la décision"],
+    private: true,
+  },
+  "hr_sanction.approval_requested": {
+    head: [["A disciplinary decision for {person} needs your approval", "Une décision disciplinaire pour {person} attend votre accord"], ["A disciplinary decision needs your approval", "Une décision disciplinaire attend votre accord"]],
+    lead: [["The details are in Praxis. It takes effect only if you approve it.", "Les détails sont dans Praxis. Elle ne prend effet que si vous l'approuvez."]],
+    go: ["Review and Decide", "Examiner et décider"],
+    private: true,
+  },
+  "hr_sanction.approved": {
+    head: [["The decision you recorded for {person} is approved", "La décision que vous avez enregistrée pour {person} est approuvée"], ["The decision you recorded is approved", "La décision que vous avez enregistrée est approuvée"]],
+    lead: [["It is in effect, and the employee was told.", "Elle prend effet et l'employé en est informé."]],
+    go: ["Open the Decision", "Ouvrir la décision"],
+    private: true,
+  },
+  "hr_sanction.rejected": {
+    head: [["The decision you recorded for {person} was not approved", "La décision que vous avez enregistrée pour {person} n'est pas approuvée"], ["The decision you recorded was not approved", "La décision que vous avez enregistrée n'est pas approuvée"]],
+    lead: [["The reason is in Praxis.", "La raison est dans Praxis."]],
+    go: ["Read the Reason", "Lire la raison"],
+    private: true,
+  },
+  "hr_sanction.lifted": {
+    head: [["A decision on your file was lifted", "Une décision de votre dossier est levée"]],
+    lead: [["It no longer applies. The details are in Praxis.", "Elle ne s'applique plus. Les détails sont dans Praxis."]],
+    go: ["Read the Details", "Lire les détails"],
+    private: true,
+  },
+  "hr_sanction.ended": {
+    head: [["A decision on your file has ended", "Une décision de votre dossier est arrivée à son terme"]],
+    lead: [["The details, and what happens next, are in Praxis.", "Les détails et la suite sont dans Praxis."]],
+    go: ["Read the Details", "Lire les détails"],
+    private: true,
+  },
+  "hr_sanction.proposed": {
+    head: [["A disciplinary decision is ready for {person}", "Une décision disciplinaire est prête pour {person}"], ["A disciplinary decision is ready", "Une décision disciplinaire est prête"]],
+    lead: [["Nothing was sent yet. Issue it, choose another one, or drop it.", "Rien n'est encore envoyé. Émettez-la, choisissez-en une autre ou abandonnez-la."]],
+    go: ["Review the Decision", "Examiner la décision"],
+    private: true,
+  },
+  "appraisal.cycle_opened": {
+    head: [["Your self-assessment is open", "Votre auto-évaluation est ouverte"]],
+    lead: [["Rate yourself on your KPIs for {title}. Your manager rates you afterwards.", "Évaluez-vous sur vos indicateurs pour {title}. Votre responsable vous évalue ensuite."], ["Rate yourself on your KPIs. Your manager rates you afterwards.", "Évaluez-vous sur vos indicateurs. Votre responsable vous évalue ensuite."]],
+    go: ["Rate Yourself", "S'évaluer"],
+    private: true,
+  },
+  "appraisal.cycle_released": {
+    head: [["Your review is ready", "Votre évaluation est prête"]],
+    lead: [["It is the one for {title}. Read it, then acknowledge it or say why you disagree.", "C'est celle de {title}. Lisez-la, puis prenez-en acte ou dites pourquoi vous n'êtes pas d'accord."], ["Read it, then acknowledge it or say why you disagree.", "Lisez-la, puis prenez-en acte ou dites pourquoi vous n'êtes pas d'accord."]],
+    go: ["Read Your Review", "Lire votre évaluation"],
+    private: true,
+    variants: {
+      hr: {
+        head: [["{n} released for {title}", "{n} pour {title}"], ["The reviews were released", "Les évaluations sont publiées"]],
+        lead: [["Each person can now read theirs and answer it.", "Chaque personne peut maintenant lire la sienne et y répondre."]],
+        go: ["Open Appraisals", "Ouvrir les évaluations"],
+        unit: [["review", "reviews"], ["évaluation publiée", "évaluations publiées"]],
+      },
+    },
+  },
+  "appraisal.review_responded": {
+    head: [["{person} disagrees with their review", "{person} conteste son évaluation"], ["An employee disagrees with their review", "Un employé conteste son évaluation"]],
+    lead: [["What they wrote is in Praxis, waiting for an answer.", "Son commentaire est dans Praxis et attend une réponse."]],
+    go: ["Read and Answer", "Lire et répondre"],
+    private: true,
+    variants: {
+      agreed: {
+        head: [["{person} acknowledged their review", "{person} a pris acte de son évaluation"], ["An employee acknowledged their review", "Un employé a pris acte de son évaluation"]],
+        lead: [["You have nothing to do.", "Vous n'avez rien à faire."]],
+        go: ["Open Appraisals", "Ouvrir les évaluations"],
+      },
+    },
+  },
+  "appraisal.dispute_answered": {
+    head: [["Your disagreement was answered", "Votre contestation a reçu une réponse"]],
+    lead: [["The answer about your review for {title} is in Praxis.", "La réponse sur votre évaluation pour {title} est dans Praxis."], ["The answer is in Praxis.", "La réponse est dans Praxis."]],
+    go: ["Read the Answer", "Lire la réponse"],
+    private: true,
+  },
+  "attendance.auto_closed": {
+    head: [["Your shift was closed at {time}", "Votre journée est clôturée à {time}"], ["Your shift was closed automatically", "Votre journée est clôturée automatiquement"]],
+    lead: [["You were still clocked in, so Praxis closed it for you. Tell your manager if the time is wrong.", "Vous n'aviez pas pointé votre départ, Praxis l'a donc fait pour vous. Prévenez votre responsable si l'heure est fausse."]],
+    go: ["See Your Hours", "Voir vos heures"],
+    variants: {
+      manager: {
+        head: [["The shift of {person} was closed at {time}", "La journée {de person} est clôturée à {time}"], ["A shift was closed automatically", "Une journée est clôturée automatiquement"]],
+        lead: [["They were still clocked in, so Praxis closed it. You can enter the right time in Attendance.", "Le départ n'était pas pointé, Praxis a donc clôturé la journée. Vous pouvez corriger l'heure dans Présences."]],
+        go: ["Open Attendance", "Ouvrir les présences"],
+      },
+    },
+  },
+  "employee.document_received": {
+    head: [["{person} sent a document", "{person} a envoyé un document"], ["An employee sent a document", "Un employé a envoyé un document"]],
+    lead: [["Check it, then accept it or send it back.", "Vérifiez-le, puis acceptez-le ou renvoyez-le."]],
+    go: ["Check the Document", "Vérifier le document"],
+    variants: {
+      sent_back: {
+        head: [["Your document was sent back: {document}", "Votre document vous est renvoyé\u00a0: {document}"], ["A document was sent back to you", "Un document vous est renvoyé"]],
+        lead: [["HR gave this reason. Please send it again.", "Les RH en donnent la raison. Merci de le renvoyer.", "reason"], ["Please send it again.", "Merci de le renvoyer."]],
+        go: ["Send It Again", "Renvoyer le document"],
+      },
+    },
+  },
+  "employee.document_check_due": {
+    head: [["A document from {person} is still waiting for your check", "Un document {de person} attend toujours votre vérification"], ["A document is waiting for your check", "Un document attend votre vérification"]],
+    lead: [["Accept it or send it back.", "Acceptez-le ou renvoyez-le."]],
+    go: ["Check the Document", "Vérifier le document"],
+  },
+  "vacancy.applicant_added": {
+    head: [["{person} applied for {job}", "{person} postule comme {job}"], ["{person} sent an open application", "{person} envoie une candidature spontanée"], ["A new application", "Une nouvelle candidature"]],
+    lead: [["It came from your careers page.", "La candidature vient de votre page carrières."]],
+    go: ["Open the Candidate", "Ouvrir la candidature"],
+    variants: {
+      added: {
+        head: [["{person} is a new candidate for {job}", "Nouvelle candidature {de person} comme {job}"], ["A new candidate: {person}", "Nouvelle candidature\u00a0: {person}"], ["A new candidate", "Une nouvelle candidature"]],
+        lead: [["Added by {actor}.", "Ajoutée par {actor}."], ["A colleague added them.", "Ajoutée par un collègue."]],
+      },
+    },
+  },
+  "candidate.mentioned": {
+    head: [["{actor} mentioned you about {person}", "{actor} vous mentionne au sujet {de person}"], ["{actor} mentioned you about a candidate", "{actor} vous mentionne au sujet d'une candidature"], ["You were mentioned about a candidate", "On vous mentionne au sujet d'une candidature"]],
+    lead: [["On the candidate's page.", "Sur la fiche de candidature."]],
+    go: ["Open the Candidate", "Ouvrir la candidature"],
+  },
+  "candidate.documents_received": {
+    head: [["{person} sent the documents you asked for", "{person} a envoyé les documents demandés"], ["A candidate sent the documents you asked for", "Les documents demandés sont arrivés"]],
+    lead: [["Check them, then go on with the hire.", "Vérifiez-les, puis poursuivez le recrutement."]],
+    go: ["Check the Documents", "Vérifier les documents"],
+  },
+  "candidate.interview_updated": {
+    head: [["The interview with {person} has changed", "L'entretien avec {person} a changé"], ["An interview has changed", "Un entretien a changé"]],
+    lead: [["Your calendar is up to date.", "Votre agenda est à jour."]],
+    go: ["Open the Candidate", "Ouvrir la candidature"],
+    variants: {
+      moved: { head: [["The interview with {person} has moved", "L'entretien avec {person} est déplacé"], ["An interview has moved", "Un entretien est déplacé"]] },
+      cancelled: { head: [["The interview with {person} is cancelled", "L'entretien avec {person} est annulé"], ["An interview is cancelled", "Un entretien est annulé"]], lead: [["It is no longer in your calendar.", "Il n'est plus dans votre agenda."]] },
+      restored: { head: [["The interview with {person} is back on", "L'entretien avec {person} est maintenu"], ["An interview is back on", "Un entretien est maintenu"]], lead: [["It is back in your calendar.", "Il est de nouveau dans votre agenda."]] },
+    },
+  },
+  "training.attendee_added": {
+    head: [["You are booked: {title}", "Votre inscription\u00a0: {title}"], ["You are booked on a training", "Une formation vous attend"]],
+    lead: [["{actor} booked you. It is in your calendar.", "Inscription faite par {actor}. La formation est dans votre agenda."], ["It is in your calendar.", "Elle est dans votre agenda."]],
+    go: ["See the Training", "Voir la formation"],
+  },
+  "training.attendee_removed": {
+    head: [["You are no longer booked: {title}", "Inscription annulée\u00a0: {title}"], ["You are no longer booked on a training", "Votre inscription à une formation est annulée"]],
+    lead: [["It is no longer in your calendar.", "Elle n'est plus dans votre agenda."]],
+    go: ["See Your Trainings", "Voir vos formations"],
+  },
+  "training.updated": {
+    head: [["This training has changed: {title}", "Cette formation a changé\u00a0: {title}"], ["A training has changed", "Une formation a changé"]],
+    lead: [["Your calendar is up to date.", "Votre agenda est à jour."]],
+    go: ["See the Training", "Voir la formation"],
+    variants: {
+      trainer: { head: [["You are leading a training: {title}", "Vous animez une formation\u00a0: {title}"], ["You are leading a training", "Vous animez une formation"]], lead: [["It is in your calendar.", "Elle est dans votre agenda."]] },
+      moved: { head: [["This training has moved: {title}", "Cette formation est déplacée\u00a0: {title}"], ["A training has moved", "Une formation est déplacée"]] },
+    },
+  },
+  "training.status_changed": {
+    head: [["This training is cancelled: {title}", "Cette formation est annulée\u00a0: {title}"], ["A training is cancelled", "Une formation est annulée"]],
+    lead: [["It is no longer in your calendar.", "Elle n'est plus dans votre agenda."]],
+    go: ["See Your Trainings", "Voir vos formations"],
+  },
+
+  /* ── tasks and calendar ─────────────────────────────────────────────────── */
+  "task.assigned": {
+    head: [["A task for you: {title}", "Une tâche pour vous\u00a0: {title}"], ["A task was given to you", "Une tâche vous est confiée"]],
+    lead: [["{actor} gave it to you.", "Confiée par {actor}."], ["It is on your list.", "Elle est dans votre liste."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "task.pinged": {
+    head: [["{actor} is asking about: {title}", "{actor} vous relance\u00a0: {title}"], ["{actor} is asking about a task", "{actor} vous relance sur une tâche"], ["Somebody is asking about a task", "On vous relance sur une tâche"]],
+    lead: [["Please tell them where it stands.", "Merci d'indiquer où elle en est."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "task.blockage_raised": {
+    head: [["Blocked: {title}", "Bloquée\u00a0: {title}"], ["A task is blocked", "Une tâche est bloquée"]],
+    lead: [["{actor} is blocked. It should clear by {on}.", "{actor} signale un blocage. Il devrait être levé d'ici le {on}."], ["{actor} is blocked and needs help.", "{actor} signale un blocage et a besoin d'aide."], ["Somebody needs help on it.", "Quelqu'un a besoin d'aide."]],
+    go: ["Help Unblock It", "Aider à la débloquer"],
+  },
+  "task.blockage_resolved": {
+    head: [["No longer blocked: {title}", "Débloquée\u00a0: {title}"], ["A task is no longer blocked", "Une tâche est débloquée"]],
+    lead: [["{actor} cleared it. The task is now due on {on}.", "Blocage levé par {actor}. La tâche est maintenant attendue le {on}."], ["{actor} cleared it. Work can go on.", "Blocage levé par {actor}. Le travail peut reprendre."], ["Work can go on.", "Le travail peut reprendre."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "task.status_changed": {
+    head: [["{title}: {state}", "{title}\u00a0: {state}"], ["A task you follow moved", "Une tâche que vous suivez avance"]],
+    lead: [["{actor} moved it from {was} to {state}.", "{actor} l'a fait passer de «\u00a0{was}\u00a0» à «\u00a0{state}\u00a0»."], ["You get this because you follow the task.", "Vous suivez cette tâche."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "task.reminder_due": {
+    head: [["Reminder: {title}", "Rappel\u00a0: {title}"], ["A reminder about your task", "Un rappel pour votre tâche"]],
+    lead: [["It is due on {due}.", "Elle est attendue le {due}."], ["You asked to be reminded of it.", "Vous avez demandé ce rappel."]],
+    go: ["Open the Task", "Ouvrir la tâche"],
+  },
+  "calendar_event.participant_invited": {
+    head: [["You are invited: {title}", "Invitation\u00a0: {title}"], ["You are invited to an event", "Vous avez une invitation"]],
+    lead: [["{actor} invites you. Say whether you are coming.", "Invitation {de actor}. Dites si vous venez."], ["Say whether you are coming.", "Dites si vous venez."]],
+    go: ["Answer the Invitation", "Répondre à l'invitation"],
+  },
+  "calendar_event.participant_responded": {
+    head: [["{person} answered your invitation: {title}", "{person} a répondu à votre invitation\u00a0: {title}"], ["Somebody answered your invitation", "Une réponse à votre invitation"]],
+    lead: [["Open the event to see who is coming.", "Ouvrez l'événement pour voir qui vient."]],
+    go: ["Open the Event", "Ouvrir l'événement"],
+    variants: {
+      ACCEPTED: { head: [["{person} is coming: {title}", "{person} sera là\u00a0: {title}"], ["Somebody accepted your invitation", "Une invitation est acceptée"]] },
+      DECLINED: { head: [["{person} cannot come: {title}", "{person} ne pourra pas venir\u00a0: {title}"], ["Somebody declined your invitation", "Une invitation est refusée"]] },
+      TENTATIVE: { head: [["{person} may come: {title}", "{person} viendra peut-être\u00a0: {title}"], ["Somebody may come to your event", "Une réponse incertaine à votre invitation"]] },
+    },
+  },
+  "calendar_event.reminder_due": {
+    head: [["Coming up: {title}", "Bientôt\u00a0: {title}"], ["An event is coming up", "Un événement approche"]],
+    lead: [["You asked to be reminded of it.", "Vous avez demandé ce rappel."]],
+    go: ["Open the Event", "Ouvrir l'événement"],
+  },
+
+  /* ── mail and messages ──────────────────────────────────────────────────── */
+  "email.thread.created": {
+    head: [["New email from {person}", "Nouvel e-mail {de person}"], ["You have a new email", "Vous avez un nouvel e-mail"]],
+    lead: [["It arrived in {mailbox}.", "Il est arrivé dans {mailbox}."], ["It is in your inbox.", "Il est dans votre boîte de réception."]],
+    go: ["Read and Answer", "Lire et répondre"],
+    variants: {
+      many: {
+        head: [["{n} in {mailbox}", "{n} dans {mailbox}"], ["{n} in your mailbox", "{n} dans votre boîte"], ["You have new emails", "Vous avez de nouveaux e-mails"]],
+        lead: [["Open the mailbox to read them.", "Ouvrez la boîte pour les lire."]],
+        go: ["Open the Mailbox", "Ouvrir la boîte"],
+        unit: [["new email", "new emails"], ["nouvel e-mail", "nouveaux e-mails"]],
+      },
+    },
+  },
+  "email.thread.replied": {
+    head: [["{person} replied to you", "{person} vous a répondu"], ["You have a reply", "Vous avez une réponse"]],
+    lead: [["It arrived in {mailbox}.", "La réponse est arrivée dans {mailbox}."], ["It is in your inbox.", "La réponse est dans votre boîte de réception."]],
+    go: ["Read and Answer", "Lire et répondre"],
+  },
+  "email.thread.assigned": {
+    head: [["{actor} gave you an email to answer", "{actor} vous confie un e-mail"], ["An email is yours to answer", "Un e-mail vous est confié"]],
+    lead: [["You are now the person who answers this conversation.", "C'est maintenant à vous de répondre à cette conversation."]],
+    go: ["Read and Answer", "Lire et répondre"],
+  },
+  "mention.created": {
+    head: [["{actor} mentioned you on an email", "{actor} vous mentionne sur un e-mail"], ["You were mentioned on an email", "On vous mentionne sur un e-mail"]],
+    lead: [["In the notes of the conversation.", "Dans les notes de la conversation."]],
+    go: ["Open the Conversation", "Ouvrir la conversation"],
+  },
+  "mail.sla.breached": {
+    head: [["Some conversations have waited too long", "Des conversations attendent depuis trop longtemps"]],
+    lead: [["They have passed the time you promise for an answer.", "Elles dépassent le délai de réponse prévu."]],
+    go: ["Open the Inbox", "Ouvrir la boîte de réception"],
+  },
+  "mail.followup.due": {
+    head: [["Time to follow up: {title}", "À relancer\u00a0: {title}"], ["Time to follow up on an email", "Un e-mail est à relancer"]],
+    lead: [["You planned this follow-up.", "Vous aviez prévu cette relance."]],
+    go: ["Open the Conversation", "Ouvrir la conversation"],
+    variants: {
+      SNOOZE: { head: [["Back in your inbox: {title}", "De retour dans votre boîte\u00a0: {title}"], ["A conversation is back in your inbox", "Une conversation est de retour dans votre boîte"]], lead: [["You had put it aside until now.", "Vous l'aviez mise de côté jusqu'à maintenant."]] },
+      NO_REPLY: { head: [["Still no reply: {title}", "Toujours sans réponse\u00a0: {title}"], ["Still no reply on an email", "Un e-mail reste sans réponse"]], lead: [["You asked to know if nobody answered.", "Vous vouliez savoir si personne ne répondait."]] },
+    },
+  },
+  "comms.message_posted": {
+    head: [["{actor} wrote to you", "{actor} vous a écrit"], ["You have a new message", "Vous avez un nouveau message"]],
+    lead: [["In Smart Comms, in {group}.", "Dans Smart Comms, dans {group}."], ["In Smart Comms.", "Dans Smart Comms."]],
+    go: ["Read and Answer", "Lire et répondre"],
+  },
+  "comms.mentioned": {
+    head: [["{actor} mentioned you in {group}", "{actor} vous mentionne dans {group}"], ["{actor} mentioned you", "{actor} vous mentionne"], ["You were mentioned", "On vous mentionne"]],
+    lead: [["In Smart Comms.", "Dans Smart Comms."]],
+    go: ["Read and Answer", "Lire et répondre"],
+  },
+  "comms.call_summary_ready": {
+    head: [["The summary of your call with {person} is ready", "Le résumé de votre appel avec {person} est prêt"], ["The summary of your call is ready", "Le résumé de votre appel est prêt"]],
+    lead: [["You called on {at}. Check the summary, then send it.", "Appel du {at}. Vérifiez le résumé, puis envoyez-le."], ["Check it, then send it.", "Vérifiez-le, puis envoyez-le."]],
+    go: ["Review the Summary", "Vérifier le résumé"],
+  },
+  "support.replied": {
+    head: [["Praxis replied to your ticket", "Praxis a répondu à votre ticket"]],
+    lead: [["Your ticket: {title}.", "Votre ticket\u00a0: {title}."], ["The answer is on the ticket.", "La réponse est sur le ticket."]],
+    go: ["Open the Ticket", "Ouvrir le ticket"],
+    variants: {
+      IN_PROGRESS: { head: [["Praxis is working on your ticket", "Praxis traite votre ticket"]] },
+      SHIPPED: { head: [["Your ticket is resolved", "Votre ticket est résolu"]], also: [["Open it to see the fix, and rate it.", "Ouvrez-le pour voir la solution et donner votre avis."]] },
+      DECLINED: { head: [["Your ticket was declined", "Votre ticket n'est pas retenu"]], also: [["Open it to read why.", "Ouvrez-le pour en lire la raison."]] },
+    },
+  },
+
+  /* ── documents and compliance ───────────────────────────────────────────── */
+  "document_vault.expiring": {
+    head: [["{title} expires in {days}", "{title} expire dans {days}"], ["A document is about to expire", "Un document va expirer"]],
+    lead: [["Its last day is {due}. Ask for the new one now.", "Son dernier jour est le {due}. Demandez le nouveau dès maintenant."], ["Ask for the new one now.", "Demandez le nouveau dès maintenant."]],
+    go: ["Open the Document", "Ouvrir le document"],
+    variants: { today: { head: [["{title} expires today", "{title} expire aujourd'hui"], ["A document expires today", "Un document expire aujourd'hui"]], lead: [["Ask for the new one now.", "Demandez le nouveau dès maintenant."]] } },
+  },
+  "document_vault.expired": {
+    head: [["{title} has expired", "{title} a expiré"], ["A document has expired", "Un document a expiré"]],
+    lead: [["It ran out on {due}. Replace it.", "Il n'est plus valable depuis le {due}. Remplacez-le."], ["Replace it.", "Remplacez-le."]],
+    go: ["Replace the Document", "Remplacer le document"],
+  },
+  "compliance.documents_received": {
+    head: [["{person} sent {n}", "{person} a envoyé {n}"], ["Compliance documents came in", "Des documents de conformité sont arrivés"]],
+    lead: [["You asked for them. Check them, then approve them.", "Vous les aviez demandés. Vérifiez-les, puis approuvez-les."]],
+    go: ["Check the Documents", "Vérifier les documents"],
+    unit: [["document", "documents"], ["document", "documents"]],
+  },
+  "compliance_flag.raised": {
+    head: [["New compliance flags need your attention", "De nouvelles alertes de conformité à traiter"]],
+    lead: [["The compliance check found something that breaks a rule. Open the flags to see what, and fix it.", "Le contrôle de conformité a relevé un écart. Ouvrez les alertes pour voir lequel et le corriger."]],
+    go: ["Open Compliance Flags", "Ouvrir les alertes de conformité"],
+    list: ["What was found", "Points relevés"],
+  },
+  "document_signature.scanned_new_ip": {
+    head: [["{A} was verified from a new place", "{A} a été vérifié{e} depuis un nouvel endroit"], ["A document was verified from a new place", "Un document a été vérifié depuis un nouvel endroit"]],
+    lead: [["Somebody scanned its verification code for the first time from this address.", "Son code de vérification est scanné pour la première fois depuis cette adresse."]],
+    go: ["Open the Signatures", "Ouvrir les signatures"],
+  },
+  "document_signature.scan_anomaly": {
+    head: [["{A} is being verified unusually often", "{A} est vérifié{e} anormalement souvent"], ["A document is being verified unusually often", "Un document est vérifié anormalement souvent"]],
+    lead: [["Its code was scanned {count} times within an hour. It may be under audit, or being shown around.", "Son code a été scanné {count} fois en une heure. Il est peut-être en cours d'audit, ou montré à plusieurs personnes."], ["It may be under audit, or being shown around.", "Il est peut-être en cours d'audit, ou montré à plusieurs personnes."]],
+    go: ["Open the Signatures", "Ouvrir les signatures"],
+  },
+
+  /* ── security and system ────────────────────────────────────────────────── */
+  "document_signature.disowned": {
+    head: [["{person} reports a signature they did not make", "{person} signale une signature qui n'est pas la sienne"], ["Somebody reports a signature they did not make", "Une signature est contestée"]],
+    lead: [["The signature is cancelled. They are signed out everywhere and must choose a new password. Please check with them.", "La signature est annulée. La personne est déconnectée partout et doit choisir un nouveau mot de passe. Merci de vérifier avec elle."]],
+    go: ["Open the Users", "Ouvrir les utilisateurs"],
+  },
+  "notification.device_lapsed": {
+    head: [["Your phone or browser no longer gets notifications", "Votre téléphone ou navigateur ne reçoit plus les notifications"]],
+    lead: [["This usually happens on its own, without anybody changing anything. Open the app once to turn them back on.", "Cela arrive en général tout seul, sans que personne n'ait rien changé. Ouvrez l'application une fois pour les réactiver."]],
+    go: ["Turn Them Back On", "Les réactiver"],
+  },
+  "ai.budget.warned": {
+    head: [["Praxis AI has used 80% of this month's budget", "L'IA de Praxis a utilisé 80\u00a0% du budget du mois"]],
+    lead: [["At 100% it stops until {on}, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au {on}, ou jusqu'à ce que le budget soit augmenté."], ["At 100% it stops until next month, or until the budget is raised.", "À 100\u00a0%, elle s'arrête jusqu'au mois prochain, ou jusqu'à ce que le budget soit augmenté."]],
+    go: ["Open AI Control", "Ouvrir le contrôle de l'IA"],
+  },
+  "ai.budget.reached": {
+    head: [["Praxis AI has stopped: this month's budget is used up", "L'IA de Praxis est arrêtée\u00a0: le budget du mois est épuisé"]],
+    lead: [["It starts again on {on}. Raise the budget to start it now.", "Elle redémarre le {on}. Augmentez le budget pour la relancer maintenant."], ["Raise the budget to start it now.", "Augmentez le budget pour la relancer maintenant."]],
+    go: ["Raise the Budget", "Augmenter le budget"],
+  },
+};
+
+/** What the category is called in the line under the sheet, and in Preferences. */
+const CATEGORY_WORDS = {
+  security: ["Security", "Sécurité"],
+  approvals: ["Approvals", "Approbations"],
+  cash: ["Costing & Cash", "Coûts et décaissements"],
+  comms: ["Mail & Messages", "E-mails et messages"],
+  clients: ["Client activity", "Activité des clients"],
+  finance: ["Finance", "Finance"],
+  operations: ["Operations", "Opérations"],
+  tasks: ["Tasks", "Tâches"],
+  sales: ["Sales & CRM", "Ventes & CRM"],
+  compliance: ["Compliance", "Conformité"],
+  system: ["System", "Système"],
+};
+
+/** Why the reader got it. */
+const REASONS = {
+  preference: ["You get this because email is on for {category}.", "Vous recevez cet e-mail car l'envoi est activé pour «\u00a0{category}\u00a0»."],
+  fallback: ["You get this by email because none of your phones or browsers could be reached.", "Vous recevez ceci par e-mail car aucun de vos appareils n'a pu être joint."],
+  security: ["This is a security message. Everybody it concerns gets it.", "Ceci est un message de sécurité. Toutes les personnes concernées le reçoivent."],
+  asked: ["You get this because an email was asked for on this one.", "Vous recevez cet e-mail car il a été demandé pour cette alerte."],
+  device: ["We only write when your last phone or browser stops.", "Nous n'écrivons que si votre dernier appareil ne répond plus."],
+  change: ["Change what you get by email", "Choisir ce que vous recevez par e-mail"],
+};
+
+module.exports = { WORDS, OPEN, CATEGORY_WORDS, REASONS };

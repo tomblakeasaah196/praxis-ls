@@ -169,14 +169,18 @@ const SECTION = {
   credit_note: "/billing/credit-notes",
   journal_entry: "/accounting/journals",
   accounting_period: "/accounting/journals",
+  period: "/accounting/journals",
   tax_declaration: "/accounting/tax",
   asset: "/accounting/assets",
+  regie_advance: "/payments/advances",
   // Sales & CRM
   contact_enquiry: "/sales/enquiries",
+  margin_simulation: "/commercial/margin-simulation",
   // Procurement
   purchase_request: "/procurement/purchase-requests",
   purchase_order: "/procurement/purchase-orders",
   goods_received: "/procurement/goods-received",
+  goods_received_note: "/procurement/goods-received",
   supplier_invoice: "/payments/payables",
   // People & HR
   employee: "/hr/employees",
@@ -238,6 +242,19 @@ const SECTION = {
  * place. The literals above stay as the readable source and the exported shape;
  * these are what the lookups actually use.
  */
+/**
+ * Sections whose list opens or highlights the row named by `?focus=`
+ * (client/src/lib/use-focus-row.ts, useRecordParam). An alert about an invoice
+ * used to open the list of invoices, with the reader left to find it; ⌘K already
+ * opened the row (each module's `.search.js`), and the notification did not
+ * (owner, 23/12/2026). Only for a list that reads the parameter, so the promise
+ * of `precision: "record"` holds.
+ */
+const FOCUS = new Set([
+  "invoice", "final_invoice", "proforma", "purchase_order", "supplier_invoice",
+  "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
+]);
+
 const DETAIL_BY_TYPE = new Map(Object.entries(DETAIL));
 const SECTION_BY_TYPE = new Map(Object.entries(SECTION));
 
@@ -304,6 +321,7 @@ function linkFor(entityRef) {
   }
   const section = SECTION_BY_TYPE.get(type);
   if (typeof section === "string" && section) {
+    if (id && FOCUS.has(type)) return { url: `${section}?focus=${encodeURIComponent(id)}`, precision: "record" };
     return { url: section, precision: "section" };
   }
   return null;
