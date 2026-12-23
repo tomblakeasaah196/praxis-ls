@@ -19,10 +19,10 @@ import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
-const grants = { approve: true };
+const grants = { approve: true, edit: true };
 vi.mock("@/lib/route-access", async () => {
   const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
-  return { ...actual, useCan: () => (a: string) => a !== "approve" || grants.approve, useCanUseModule: () => true };
+  return { ...actual, useCan: () => (a: string) => (a === "approve" ? grants.approve : a === "edit" ? grants.edit : true), useCanUseModule: () => true };
 });
 const paged = vi.fn();
 vi.mock("@/lib/api-client", async () => ({ ...(await apiClientMock()), tenantPaged: (p: string) => paged(p) }));
@@ -83,6 +83,7 @@ const onSaved = vi.fn();
 
 beforeEach(() => {
   grants.approve = true;
+  grants.edit = true;
   Object.values(calls).forEach((f) => f.mockReset().mockResolvedValue({}));
   onClose.mockReset();
   onSaved.mockReset();
@@ -292,8 +293,33 @@ describe("a reward", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText(/^Reward Amount/), { target: { value: "50000" } });
     await user.click(within(dialog).getByRole("button", { name: "Recommend Reward" }));
-    await waitFor(() => expect(calls.recommendReward).toHaveBeenCalledWith("a1", { amount: 50000, label: undefined }));
+    await waitFor(() => expect(calls.recommendReward).toHaveBeenCalledWith("a1", { amount: 50000, label: "Performance bonus H1-2026" }));
     expect(await screen.findByText(/will be paid to Ada Mbarga with the January 2027 payroll/)).toBeInTheDocument();
+  });
+
+  it("names the round, never its code, and the empty label prints what the box shows", async () => {
+    calls.recommendReward.mockResolvedValue({ amount: 50000, period_code: "2027-01", pay_month: "2027-01" });
+    const user = page({ ...RATING, period_code: "SECOND-HALF-REVIEW-2026", cycle_name: "Second Half Review 2026" });
+    expect(await screen.findByText("Second Half Review 2026")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Recommend Reward" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByPlaceholderText("Performance bonus Second Half Review 2026")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/^Reward Amount/), { target: { value: "50000" } });
+    await user.click(within(dialog).getByRole("button", { name: "Recommend Reward" }));
+    await waitFor(() =>
+      expect(calls.recommendReward).toHaveBeenLastCalledWith("a1", { amount: 50000, label: "Performance bonus Second Half Review 2026" }),
+    );
+    expect(screen.queryByText(/SECOND-HALF/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the label it was given when only the amount changes", async () => {
+    calls.recommendReward.mockResolvedValue({ amount: 60000, period_code: "2027-01", pay_month: "2027-01" });
+    const user = page({ ...RATING, reward_status: "PENDING", reward_amount: 50000, reward_month: "2027-01", reward_label: "Safety prize" });
+    await user.click(await screen.findByRole("button", { name: "Adjust Reward" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/^Reward Amount/), { target: { value: "60000" } });
+    await user.click(within(dialog).getByRole("button", { name: "Recommend Reward" }));
+    await waitFor(() => expect(calls.recommendReward).toHaveBeenLastCalledWith("a1", { amount: 60000, label: "Safety prize" }));
   });
 
   it("can be withdrawn while it waits for its payroll", async () => {
@@ -303,5 +329,35 @@ describe("a reward", () => {
     await user.click(await screen.findByRole("button", { name: "Withdraw Reward" }));
     await user.click(within(await ask("Withdraw this reward?")).getByRole("button", { name: "Withdraw Reward" }));
     await waitFor(() => expect(calls.withdrawReward).toHaveBeenCalledWith("a1"));
+  });
+});
+
+describe("a line manager with no right on Appraisals (PAY-61)", () => {
+  beforeEach(() => {
+    grants.approve = false;
+    grants.edit = false;
+  });
+
+  it("rates and submits their own person's review", async () => {
+    await show({ may_rate: true });
+    expect(await screen.findByRole("button", { name: "Submit Review" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Draft with AI/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send Back to Draft" })).toBeNull();
+  });
+
+  it("answers their disagreement", async () => {
+    await show({ may_rate: true, status: "DISPUTED", cycle_status: "RELEASED", employee_comment: "The dates are wrong" } as Partial<AppraisalReview>);
+    expect(await screen.findByRole("button", { name: "Answer and Finalise" })).toBeInTheDocument();
+  });
+
+  it("leaves the targets to HR while the round is open", async () => {
+    await show({ may_rate: true, cycle_status: "OPEN" });
+    expect(screen.queryByRole("button", { name: "Add KPI" })).toBeNull();
+  });
+
+  it("only reads any other review", async () => {
+    await show({ may_rate: false });
+    expect(screen.queryByRole("button", { name: "Submit Review" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Draft with AI/ })).toBeNull();
   });
 });

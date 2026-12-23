@@ -135,6 +135,9 @@ A new company starts with these chains:
 | *Leave request*, *Cash request* | The requester's line manager, then the CEO. With no manager on file, the CEO alone |
 | *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Payroll run*, *Costing*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | The CEO |
 
+A line manager who also holds the role of the next step answers once, and that answer counts for both
+steps. So a person who reports to the CEO needs one answer from the CEO, not two.
+
 The other events need no approval until your company sets one up.
 
 [Watch: reading a chain](video:ctl2-decisions-and-the-record@01:39)

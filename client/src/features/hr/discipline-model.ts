@@ -36,6 +36,13 @@ export const sanctionStatusLabel = (status?: string | null, from?: string | null
 export const sanctionStatusTone = (status?: string | null, from?: string | null): Tone =>
   upcoming(status, from) ? "warn" : (SANCTION_STATUS[status || ""]?.tone ?? "mute");
 
+/** What approving does, said before it is done: now, or on the day it begins. */
+export function sanctionApprovalEffect(from?: string | null): string {
+  return upcoming("ACTIVE", from)
+    ? tv("It takes effect on {{date}}. The employee is told in My HR now.", { date: dateFmt(from) })
+    : tr("It takes effect now and the employee is told in My HR.");
+}
+
 /** What a weekly lateness query is about, as data (15682). Null on a query
  *  somebody wrote, and on the weekly ones sent before 22 Dec 2026. */
 export type LateWeek = {

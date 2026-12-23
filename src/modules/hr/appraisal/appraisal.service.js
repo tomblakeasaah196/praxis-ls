@@ -24,7 +24,7 @@ module.exports = {
     const rewards = await earningRepo.bySourceRefs(client, rows.map((r) => ref(r.appraisal_id)));
     return rows.map((r) => {
       const rw = rewards[ref(r.appraisal_id)];
-      return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null };
+      return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null, reward_label: rw ? rw.label : null };
     });
   },
   get: (client, id) => repo.findById(client, id),
@@ -37,7 +37,7 @@ module.exports = {
       total: out.total,
       rows: out.rows.map((r) => {
         const rw = rewards[ref(r.appraisal_id)];
-        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null };
+        return { ...r, weighted_score: weightedScore(r.rating, r.weight), reward_amount: rw ? Number(rw.amount) : null, reward_status: rw ? rw.status : null, reward_month: rw ? rw.period_code : null, reward_label: rw ? rw.label : null };
       }),
     };
   },
@@ -91,9 +91,11 @@ module.exports = {
     if (leftMonth && leftMonth < payMonth) {
       throw new AppError("NO_PAYROLL_LEFT", `This person left on ${leftOn} and their last payroll is done, so no payroll would pay the reward`, 422);
     }
+    // Printed on the payslip, so it names the round and never shows its code.
+    const round = label ? null : (await repo.cycleName(client, a.appraisal_cycle_id)) || a.period_code;
     const earning = await earningRepo.upsertFromSource(client, {
       employee_id: a.employee_id, entity_id: entityId, period_code: payMonth,
-      kind: "BONUS", label: label || `Appraisal reward · ${a.period_code}`, amount: Number(amount),
+      kind: "BONUS", label: label || `Appraisal reward · ${round}`, amount: Number(amount),
       source_ref: ref(id), created_by: await resolveActorId(client, actor.user_id),
     });
     if (!earning) throw new AppError("REWARD_LOCKED", "This reward was already paid in a validated payroll run and can't be changed", 409);

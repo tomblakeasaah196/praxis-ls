@@ -3,6 +3,7 @@
 const { asyncHandler, AppError } = require("../../utils/errors");
 const identityCache = require("../../shared/cache/identity-cache");
 const service = require("./workflow.service");
+const { holdsApprove } = require("./approval-permission");
 
 const actor = (req) => req.user || { user_id: null };
 
@@ -191,7 +192,7 @@ module.exports = {
   }),
 
   actApproval: asyncHandler(async (req, res) => {
-    const decider = await approvalActor(req);
+    const decider = { ...(await approvalActor(req)), may_approve: await holdsApprove(req, req.params.id) };
     const result = await req.tenantDb((c) => service.actApproval(c, {
       approvalTaskId: req.params.id, action: req.body.action, note: req.body.note,
       ceoOverride: req.body.ceo_override === true,

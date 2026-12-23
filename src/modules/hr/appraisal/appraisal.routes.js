@@ -5,6 +5,7 @@ const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
 const controller = require("./appraisal.controller");
 const validator = require("./appraisal.validator");
+const { requireReviewer } = require("./appraisal.reviewer");
 
 const M = "MOD-13";
 const router = express.Router();
@@ -25,6 +26,10 @@ router.post("/mine/:appraisalId/self", validator.selfRate, controller.selfRate);
  * disclosure. */
 router.get("/reviews/mine", controller.myReviews);
 router.post("/reviews/:reviewId/respond", validator.reviewRespond, controller.respondToReview);
+
+// The reviews of the people who report to the caller (PAY-61). No MOD grant:
+// the reporting line on the employee page is the right. Before `/:reviewId`.
+router.get("/reviews/team", controller.teamReviews);
 
 router.get("/departments", requirePermission(M, "view"), controller.departments);
 
@@ -70,21 +75,23 @@ router.patch("/targets/:targetId", requirePermission(M, "edit"), validator.targe
 router.delete("/targets/:targetId", requirePermission(M, "edit"), controller.removeTarget);
 
 router.get("/reviews", requirePermission(M, "view"), controller.listReviews);
-router.get("/reviews/:reviewId", requirePermission(M, "view"), controller.getReview);
-router.post("/reviews/:reviewId/submit", requirePermission(M, "edit"), validator.reviewSubmit, controller.submitReview);
+// Reading and rating one review: HR, or the person's own line manager
+// (appraisal.reviewer.js; owner, 23/12/2026).
+router.get("/reviews/:reviewId", requireReviewer("view"), controller.getReview);
+router.post("/reviews/:reviewId/submit", requireReviewer("edit"), validator.reviewSubmit, controller.submitReview);
 // The manager's comment, saved as it is written; the figure behind a KPI scored
 // from its target; and the answer to a disputed review.
-router.put("/reviews/:reviewId/comment", requirePermission(M, "edit"), validator.reviewComment, controller.saveComment);
-router.post("/reviews/:reviewId/lines/:appraisalId/actual", requirePermission(M, "edit"), validator.lineActual, controller.setActual);
-router.post("/reviews/:reviewId/answer", requirePermission(M, "edit"), validator.disputeAnswer, controller.answerDispute);
+router.put("/reviews/:reviewId/comment", requireReviewer("edit"), validator.reviewComment, controller.saveComment);
+router.post("/reviews/:reviewId/lines/:appraisalId/actual", requireReviewer("edit"), validator.lineActual, controller.setActual);
+router.post("/reviews/:reviewId/answer", requireReviewer("edit"), validator.disputeAnswer, controller.answerDispute);
 // Undoing a submission, and taking somebody out of the round, are HR's.
 router.post("/reviews/:reviewId/send-back", requirePermission(M, "approve"), controller.sendBack);
 router.delete("/reviews/:reviewId", requirePermission(M, "approve"), controller.removeFromRound);
-router.post("/reviews/:reviewId/narrate", requirePermission(M, "edit"), controller.narrateReview);
+router.post("/reviews/:reviewId/narrate", requireReviewer("edit"), controller.narrateReview);
 // The manager's own rating for one KPI line (10708). `edit`, like the
 // evidence scorer it answers to: it writes a judgement, not a record-level
 // decision, and only ever on a DRAFT review.
-router.post("/reviews/:reviewId/lines/:appraisalId/rate", requirePermission(M, "edit"), validator.lineRate, controller.rateLine);
+router.post("/reviews/:reviewId/lines/:appraisalId/rate", requireReviewer("edit"), validator.lineRate, controller.rateLine);
 
 router.get("/", requirePermission(M, "view"), controller.list);
 router.post("/", requirePermission(M, "create"), validator.create, controller.create);

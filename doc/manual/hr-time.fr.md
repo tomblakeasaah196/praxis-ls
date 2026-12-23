@@ -409,7 +409,8 @@ d'approbation](#ctl-chains)).
 1. Ouvrez [People & HR · Leave](/hr/leave) et appuyez sur la demande. ![Une demande prête à être décidée](shot:time-leave-decide)
 2. Lisez les dates, le motif, le solde qui restera, et ouvrez le document s'il y en a un.
 3. Appuyez sur **Approve** (« Approuver »). À une première étape, le bouton peut dire **Validate**
-   (« Valider ») : la personne suivante décide alors.
+   (« Valider ») : la personne suivante décide alors, et un message dit que votre réponse est enregistrée. Si
+   l'étape suivante est aussi la vôtre, vous ne répondez qu'une fois.
 4. Pour refuser, appuyez sur **Reject** (« Rejeter ») et dites pourquoi. L'employé lit votre motif.
 
 Les boutons ne sont là que lorsque c'est votre tour. Sinon vous lisez `Waiting for` et un nom, et **Open in

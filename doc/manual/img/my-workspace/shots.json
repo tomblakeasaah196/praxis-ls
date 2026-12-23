@@ -102,21 +102,21 @@
   },
   "ws-my-hr": {
     "spec": "68ed0301da302115",
-    "source": "d91ef955fcb59a71",
+    "source": "d192cedd650d94f1",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-attendance": {
     "spec": "21706db7ddb333fc",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-documents": {
     "spec": "df7f5e90cfe52cbf",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -124,7 +124,7 @@
   },
   "ws-my-hr-leave": {
     "spec": "4b0e8e867ff2c129",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -132,7 +132,7 @@
   },
   "ws-my-hr-leave-requests": {
     "spec": "9171c4b6cb6f422e",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -140,10 +140,17 @@
   },
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
+    ]
+  },
+  "ws-my-hr-team": {
+    "spec": "0d888a37c2af7b98",
+    "source": "d86fc05e2560fc4f",
+    "devices": [
+      "desktop"
     ]
   },
   "ws-my-security": {
@@ -185,7 +192,7 @@
   },
   "ws-request-advance": {
     "spec": "6647cf5f5b617581",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -193,7 +200,7 @@
   },
   "ws-request-leave": {
     "spec": "b1ae47d3737d0875",
-    "source": "bb990e467539c64c",
+    "source": "c314228e4e0480f1",
     "devices": [
       "desktop",
       "phone"
@@ -233,7 +240,7 @@
   },
   "ws-send-document": {
     "spec": "fa1feb0389ba70c1",
-    "source": "bb990e467539c64c",
+    "source": "c314228e4e0480f1",
     "devices": [
       "desktop",
       "phone"
@@ -335,7 +342,7 @@
   },
   "ws-today": {
     "spec": "b359c523b21cb0ab",
-    "source": "1bca94582450ae30",
+    "source": "d95fd529b6d5b807",
     "devices": [
       "desktop"
     ]

@@ -84,7 +84,7 @@ async function getSteps(client, workflowId) {
  * to MOD-67 in the permission check, because a task nobody can action is worse
  * than one gated slightly too broadly.
  */
-function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = null, assignedRoleId, status = "PENDING", note = null, requestedBy = null }) {
+function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = null, assignedRoleId, status = "PENDING", note = null, requestedBy = null, actedBy = null, override = false }) {
   const row = {
     workflow_id: wf.workflow_id, workflow_step_id: step.workflow_step_id,
     entity_ref: entityRef, amount_xaf: amountXaf ?? null,
@@ -98,6 +98,8 @@ function createTask(client, wf, step, { entityRef, amountXaf, assignedUserId = n
   if (status !== "PENDING") {
     row.acted_at = new Date().toISOString();
     row.note = note;
+    if (actedBy) row.acted_by = actedBy;
+    if (override) row.ceo_override = true;
   }
   return insertOne(client, "approval_task", row);
 }
@@ -398,6 +400,40 @@ function assertEligible(task, actor) {
 }
 
 /**
+ * One person answers a request once (seen while filming Leave, 23/12/2026).
+ *
+ * Leave goes to the line manager, then to the CEO. For whoever reports to the
+ * CEO both are the same person: their Approve closed the manager's step, opened
+ * their own second one, and the screen looked as if nothing had happened.
+ *
+ * Only after a LINE MANAGER step, and only when the person who just answered
+ * could answer the next one in their own right: they HOLD the role it names (the
+ * CEO passing every check is not holding it, so a Finance step still goes to
+ * Finance), and its scope, authority and register right. Two role steps stay two
+ * decisions, even for somebody holding both roles: a company that asks for two
+ * roles in a row is asking for two looks.
+ */
+function alsoTheirs(step, actor) {
+  if (!step || step.approver_kind === "LINE_MANAGER" || !step.role_id) return false;
+  const held = Array.isArray(actor.role_ids) ? actor.role_ids.map(String) : [];
+  if (!held.includes(String(step.role_id))) return false;
+  if (actor.is_ceo === true) return true;
+  // `may_approve` is the act route's own answer for this register; a caller
+  // that did not work it out does not get the short way.
+  if (actor.may_approve !== true) return false;
+  try {
+    assertEligible(
+      { step_role_id: step.role_id, step_scope_id: step.scope_id, step_capability_code: step.capability_code },
+      actor,
+    );
+    return true;
+  } catch {
+    /* @silent:expected the step's scope or authority is not theirs: it opens for whoever holds it. */
+    return false;
+  }
+}
+
+/**
  * Maker-checker: the person who raised a record does not decide it.
  *
  * The "maker" is the earliest attributed actor on the entity in `event_log`,
@@ -561,7 +597,23 @@ async function act(client, { approvalTaskId, action, actor = {}, note = null, ce
 
   const steps = await getSteps(client, task.workflow_id);
   const wf = { workflow_id: task.workflow_id, module_key: task.module_key || null };
-  const opened = await openNext(client, wf, steps, task.step_seq, {
+  let afterSeq = task.step_seq;
+  if (task.approver_kind === "LINE_MANAGER") {
+    for (let mine = nextStep(steps, afterSeq, task.amount_xaf); alsoTheirs(mine, actor); mine = nextStep(steps, afterSeq, task.amount_xaf)) {
+      const decided = mine.step_kind === "VALIDATE" ? "VALIDATED" : "APPROVED";
+      const why = "Answered with the line manager step: the same person decides both.";
+      const also = await createTask(client, wf, mine, {
+        entityRef: task.entity_ref, amountXaf: task.amount_xaf, requestedBy: task.requested_by || null,
+        status: decided, note: why, actedBy: actor.user_id || null, override: override === true,
+      });
+      await logDecision(client, {
+        task: { ...task, approval_task_id: also ? also.approval_task_id : null, step_seq: mine.step_seq, step_kind: mine.step_kind },
+        status: decided, actor, note: why, override: override === true,
+      });
+      afterSeq = mine.step_seq;
+    }
+  }
+  const opened = await openNext(client, wf, steps, afterSeq, {
     entityRef: task.entity_ref, amountXaf: task.amount_xaf, excludeUserId: actor.user_id || null,
     requestedBy: task.requested_by || null,
   });

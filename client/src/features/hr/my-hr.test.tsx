@@ -518,3 +518,46 @@ describe("a weekly lateness query (TIM-08)", () => {
     expect(within(dialog).getByText("1 more late day that week was excused and is not counted.")).toBeInTheDocument();
   });
 });
+
+describe("the people who report to you (PAY-61)", () => {
+  const person = (over: Record<string, unknown>) => ({
+    appraisal_review_id: "t1", appraisal_cycle_id: "c1", employee_id: "e1", employee_name: "Ada Mbarga", job_title: "Clerk",
+    cycle_name: "2026 Annual Review", cycle_status: "SCORING", status: "DRAFT", overall_score: null, to_do: true, ...over,
+  });
+
+  it("are rated from Reviews, the waiting ones counted on the tab", async () => {
+    renderScreen(<MyHrPage />, {
+      path: "/workspace/my-hr?tab=reviews",
+      routes: {
+        ...ROUTES,
+        "/appraisals/reviews/team": [
+          person({}),
+          person({ appraisal_review_id: "t2", employee_name: "Bih Ngwa", status: "DISPUTED", cycle_status: "RELEASED" }),
+          person({ appraisal_review_id: "t3", employee_name: "Cyr Talla", status: "SUBMITTED", to_do: false, overall_score: 3.8 }),
+        ],
+      } as Record<string, RouteFixture>,
+    });
+    const team = await screen.findByRole("region", { name: "Your Team's Reviews" });
+    expect(within(team).getByRole("button", { name: "Rate: Ada Mbarga" })).toBeInTheDocument();
+    expect(within(team).getByRole("button", { name: "Answer: Bih Ngwa" })).toBeInTheDocument();
+    expect(within(team).getByRole("button", { name: "Open: Cyr Talla" })).toBeInTheDocument();
+    // One review of their own to answer, and two of their team.
+    expect(screen.getByRole("button", { name: /^Reviews/ })).toHaveTextContent("3");
+  });
+
+  it("wait on the Overview too, and the button opens Reviews", async () => {
+    renderScreen(<MyHrPage />, {
+      path: "/workspace/my-hr",
+      routes: { ...ROUTES, "/appraisals/reviews/team": [person({}), person({ appraisal_review_id: "t2" })] } as Record<string, RouteFixture>,
+    });
+    expect(await screen.findByText("Your team: 2 to rate or answer")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rate Your Team" }));
+    expect(await screen.findByRole("region", { name: "Your Team's Reviews" })).toBeInTheDocument();
+  });
+
+  it("are not mentioned to somebody who manages nobody", async () => {
+    renderScreen(<MyHrPage />, { path: "/workspace/my-hr?tab=reviews", routes: { ...ROUTES, "/appraisals/reviews/team": [] } as Record<string, RouteFixture> });
+    expect((await screen.findAllByText("2026 Annual Review")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Your Team's Reviews")).toBeNull();
+  });
+});

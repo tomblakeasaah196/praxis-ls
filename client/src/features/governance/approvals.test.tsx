@@ -14,6 +14,7 @@ vi.mock("@/lib/api-client", async () => {
   return { ...actual, tenant: (...a: unknown[]) => tenant(...a) };
 });
 
+import { ToastProvider } from "@/components/ui/toast";
 import { ApprovalsPage } from "./approvals";
 
 const ROWS = [
@@ -30,9 +31,11 @@ beforeEach(() => {
 function view(url: string) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
-      <MemoryRouter initialEntries={[url]}>
-        <ApprovalsPage />
-      </MemoryRouter>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[url]}>
+          <ApprovalsPage />
+        </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -105,6 +108,22 @@ describe("Approvals: deciding", () => {
       ),
     );
     expect(asked).toBe(1);
+  });
+
+  // Seen while filming Leave: the record still reads as waiting after a first
+  // answer, and nothing said that the answer had counted.
+  it("says the answer counted when somebody else decides next, and only then", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    let result: object = { completed: true, approved: true };
+    tenant.mockImplementation(async (path: string) => (path.endsWith("/act") ? result : ROWS));
+    view("/approvals");
+    await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
+    await vi.waitFor(() => expect(tenant).toHaveBeenCalledWith("/approvals/t1/act", expect.anything()));
+    expect(screen.queryByText(/The next person in the chain decides now/)).not.toBeInTheDocument();
+    result = { advanced: true, step_seq: 2 };
+    await user.click((await screen.findAllByRole("button", { name: "Approve" }))[0]);
+    expect(await screen.findByText("Your answer is recorded. The next person in the chain decides now.")).toBeInTheDocument();
   });
 });
 

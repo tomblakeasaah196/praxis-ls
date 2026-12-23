@@ -73,7 +73,10 @@ function RewardForm({
   const [amount, setAmount] = React.useState(
     appraisal.reward_amount != null ? String(appraisal.reward_amount) : "",
   );
-  const [label, setLabel] = React.useState("");
+  const [label, setLabel] = React.useState(appraisal.reward_label || "");
+  const round = appraisal.cycle_name || appraisal.period_code || "";
+  // What the empty box shows is what the payslip prints.
+  const suggested = tv("Performance bonus {{period}}", { period: round });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
@@ -109,7 +112,7 @@ function RewardForm({
     try {
       const out = await api.recommendReward(appraisal.appraisal_id, {
         amount: Number(amount),
-        label: label.trim() || undefined,
+        label: label.trim() || suggested,
       });
       toast.success(
         tv("{{amount}} will be paid to {{name}} with the {{month}} payroll", {
@@ -131,7 +134,7 @@ function RewardForm({
       open
       onClose={onClose}
       title={tr("Recommend Reward")}
-      description={`${appraisal.employee_name || tr("Employee")} · ${appraisal.period_code}`}
+      description={`${appraisal.employee_name || tr("Employee")} · ${round}`}
     >
       {confirmDialog}
       <form className="space-y-4" onSubmit={submit}>
@@ -153,7 +156,7 @@ function RewardForm({
           <Input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={tv("Performance bonus {{period}}", { period: appraisal.period_code || "" })}
+            placeholder={suggested}
           />
         </Field>
         {error && <ErrorState message={error} />}
@@ -410,7 +413,7 @@ function RatingsList({ canReward, onReward }: { canReward: boolean; onReward: (a
                 <span className="text-sm font-semibold text-foreground">
                   {a.employee_name || ""}
                 </span>
-                <span className="num text-xs text-muted-foreground">{a.period_code}</span>
+                <span className="num text-xs text-muted-foreground">{a.cycle_name || a.period_code}</span>
               </div>
               <div className="text-xs text-muted-foreground">{a.metric || ""}</div>
             </div>

@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2324,
+  "route_count": 2328,
   "tiers": {
     "public": 113,
-    "self-scoped": 209,
+    "self-scoped": 210,
     "pick-list": 15,
-    "gated": 1987
+    "gated": 1990
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -1631,6 +1631,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/appraisals/reviews/mine": {
+      "auth": true,
+      "rbac": false,
+      "validated": false,
+      "tier": "self-scoped"
+    },
+    "GET /api/tenant/appraisals/reviews/team": {
       "auth": true,
       "rbac": false,
       "validated": false,
@@ -3499,6 +3505,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/leads/:id/document-request": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails/:threadId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails/attachments/:attachmentId": {
       "auth": true,
       "rbac": true,
       "validated": false,

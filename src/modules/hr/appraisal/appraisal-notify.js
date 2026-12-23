@@ -1,9 +1,11 @@
 /**
  * Telling people about an appraisal round when it moves (owner, 5 Dec 2026).
  *
- * Four moments, each a bell and a phone push through the usual path:
+ * Five moments, each a bell and a phone push through the usual path:
  *
  *   OPENED     every person in the round: "Rate yourself on your KPIs".
+ *   SCORING    each line manager with somebody to rate, once, with how many
+ *              (owner, 23/12/2026: managers rate their own team).
  *   RELEASED   each person: "Your review is ready"; HR: how many were released.
  *   RESPONDED  HR and the manager who submitted it: the employee acknowledged
  *              the review, or disputed it and said why. A dispute is HIGH.
@@ -37,6 +39,14 @@ const envCtx = (client) => ({
 /** The line an employee reads when a round opens. Pure. */
 function describeOpened({ cycleName }) {
   return `Rate yourself on your KPIs for ${cycleName || "this round"}. Your manager rates you afterwards.`;
+}
+
+/** The line a manager reads when their team is ready to be rated. Pure. */
+function describeScoring({ cycleName, count }) {
+  const round = cycleName || "this round";
+  return count === 1
+    ? `1 person in your team is waiting for your ratings for ${round}.`
+    : `${count} people in your team are waiting for your ratings for ${round}.`;
 }
 
 /** The line an employee reads when their review is released. Pure. */
@@ -95,6 +105,43 @@ async function tellOpened(client, { cycle, employeeIds = [] }) {
     });
   } catch (err) {
     logger.warn({ err }, "[appraisal] could not tell people a round opened");
+    return 0;
+  }
+}
+
+/** Scoring started: each line manager who has a review to write, one notice each. */
+async function tellScoring(client, { cycle, actor = {} }) {
+  try {
+    if (!cycle) return 0;
+    const notifService = require("../../notification/notification.service");
+    const { rows } = await client.query(
+      `SELECT e.reports_to AS employee_id, count(*)::int AS n
+         FROM appraisal_review r
+         JOIN employee e ON e.employee_id = r.employee_id
+        WHERE r.appraisal_cycle_id = $1 AND r.status = 'DRAFT'
+          AND e.reports_to IS NOT NULL AND e.reports_to <> e.employee_id
+        GROUP BY e.reports_to`,
+      [cycle.appraisal_cycle_id],
+    );
+    let told = 0;
+    for (const m of rows) {
+      const users = (await usersOf(client, [m.employee_id])).filter((u) => u !== actor.user_id);
+      if (!users.length) continue;
+      told += await notifService.notifyMany(client, users, {
+        eventTypeKey: EVENTS.OPENED,
+        title: "Rate your team",
+        body: describeScoring({ cycleName: cycle.name, count: m.n }),
+        entityRef: `appraisal_cycle:${cycle.appraisal_cycle_id}`,
+        url: MY_REVIEWS_URL,
+        about: { variant: "manager", title: cycle.name, count: m.n },
+        category: categoryFor(EVENTS.OPENED),
+        priority: "NORMAL",
+        ctx: envCtx(client),
+      });
+    }
+    return told;
+  } catch (err) {
+    logger.warn({ err }, "[appraisal] could not tell managers their team is ready to rate");
     return 0;
   }
 }
@@ -212,6 +259,7 @@ module.exports = {
   describeResponded,
   describeAnswered,
   tellOpened,
+  tellScoring,
   tellReleased,
   tellResponded,
   tellAnswered,
