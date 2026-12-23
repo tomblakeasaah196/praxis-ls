@@ -56,7 +56,7 @@ type ServiceNamed = Pick<
   api.Dossier,
   "service_key" | "service_name_en" | "service_name_fr"
 >;
-type Routed = Pick<api.Dossier, "pol" | "pod">;
+type Routed = Pick<api.Dossier, "pol" | "pod" | "place_receipt" | "place_delivery">;
 type MilestoneCounted = Pick<api.Dossier, "milestone_total" | "milestone_done">;
 
 /** The service in the reader's language. Empty when the file names none. */
@@ -67,8 +67,19 @@ export const serviceLabel = (r: ServiceNamed): string =>
 export const filePath = (fileId: string, tab?: string) =>
   `/operations/files/${encodeURIComponent(fileId)}${tab && tab !== "details" ? `?tab=${tab}` : ""}`;
 
-/** "Shanghai → Douala". Empty when neither end is recorded. */
-export const routeLabel = (r: Routed): string => (r.pol || r.pod ? `${r.pol || "?"} → ${r.pod || "?"}` : "");
+/**
+ * "Shanghai → Douala → N'Djamena": where a file goes, in order, with a "?" for an
+ * end nobody has filled in. Empty when it names no place.
+ *
+ * A road file has no port: it goes from its place of collection to its place of
+ * delivery. The Details tab draws the same line from the service's own form
+ * (`routeLabel` in shipment_details.rules.js), so change both.
+ */
+export function routeLabel(r: Routed): string {
+  const from = r.pol || r.place_receipt;
+  const to = [r.pod, r.place_delivery].filter((place, i, all) => place && place !== all[i - 1]);
+  return from || to.length ? [from || "?", ...(to.length ? to : ["?"])].join(" → ") : "";
+}
 
 /** A file's milestone completion, 0-100. */
 export const milestonePct = (r: MilestoneCounted): number =>

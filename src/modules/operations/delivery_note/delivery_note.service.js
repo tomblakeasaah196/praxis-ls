@@ -256,6 +256,8 @@ async function prefill(client, { dossier_id }) {
       vessel_flight: d.vessel_flight || null,
       pol: d.pol || null,
       pod: d.pod || null,
+      place_receipt: d.place_receipt || null,
+      place_delivery: d.place_delivery || null,
       eta: d.eta || null,
       ata: d.ata || null,
       opened_at: d.created_at || null,

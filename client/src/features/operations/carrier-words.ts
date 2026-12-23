@@ -14,6 +14,13 @@ const KIND: Record<RateProviderKind, string> = {
   OTHER: "Other",
 };
 
+/** The kinds a field takes, from its definition (`TRUCKING,RAIL`). None means any. */
+export const carrierKinds = (field: { ref_kind?: string | null } | null | undefined) =>
+  (field?.ref_kind || "")
+    .split(",")
+    .map((k) => k.trim().toUpperCase())
+    .filter(Boolean) as RateProviderKind[];
+
 export const carrierKindLabel = (kind: RateProviderKind) => tr(KIND[kind] ?? kind);
 
 /** Same rule as 0634's backfill, so the two cannot mint two rows for one name. */

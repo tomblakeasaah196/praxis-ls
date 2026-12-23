@@ -34,6 +34,7 @@ import { Fact } from "./components";
 import { ContainerPicker } from "./container-picker";
 import { boxCount, deliveryNotePatch, pickedContainers } from "./delivery-note-model";
 import { DeliveryProgressPanel } from "./delivery-progress";
+import { routeLabel } from "./shared";
 import { SuggestedMark } from "./suggested-mark";
 import { useDeliveryProgress } from "./use-delivery-progress";
 
@@ -73,7 +74,7 @@ function FileFacts({ file }: { file: api.PrefillFile }) {
         <Fact label={tr("Client")} value={file.client_name} />
         <Fact label={tr("Service")} value={localName(file.service_name_en, file.service_name_fr)} />
         <Fact label={file.bl_mawb ? tr("B/L or AWB") : tr("Vessel / Flight")} value={file.bl_mawb || file.vessel_flight} />
-        <Fact label={tr("Route")} value={[file.pol, file.pod].filter(Boolean).join(" → ")} />
+        <Fact label={tr("Route")} value={routeLabel(file)} />
         <Fact label={tr("Arrival")} value={arrival ? dateFmt(arrival) : null} />
       </dl>
     </div>

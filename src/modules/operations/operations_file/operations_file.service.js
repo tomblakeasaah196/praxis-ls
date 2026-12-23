@@ -727,6 +727,8 @@ async function overview(client, id) {
       vessel_flight: dossier.vessel_flight || null,
       pol: dossier.pol || null,
       pod: dossier.pod || null,
+      place_receipt: dossier.place_receipt || null,
+      place_delivery: dossier.place_delivery || null,
       eta: dossier.eta || null,
       ata: dossier.ata || null,
       promised_delivery_date: dossier.promised_delivery_date || null,
