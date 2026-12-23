@@ -247,6 +247,9 @@ const SKIPPED = [
   // property of live and sandbox being migrated in that order, so it has
   // nothing to compare until both schemas exist.
   ["live/sandbox schema parity", "a provisioned tenant", "node scripts/db/check-schema-parity.js --slug=citenant"],
+  // OPS-01, the same comparison for the service types, their file forms and their
+  // milestones. CI also wipes TEST and compares again, which this does not.
+  ["TEST asks an operations file for what LIVE asks", "a provisioned tenant", "node scripts/db/check-service-types.js --slug=citenant"],
   // The manifest-side half of this runs above. The half that needs rows is the
   // diff against `ai_action_catalogue` in BOTH the live and sandbox schemas —
   // audit I4, the reason an action could work in LIVE and be missing in TEST.

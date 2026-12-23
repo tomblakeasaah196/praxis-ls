@@ -673,6 +673,24 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
 
+      - name: Postgres with production's connection count
+        # 300, what docker-compose.yml gives the main server. A TEST reset is one
+        # transaction over every table of a schema (about 18 900 locks in Dec
+        # 2026) and the lock table grows with max_connections, so the stock 100
+        # runs out where production does not. A service container cannot be given
+        # a command: the setting is saved and the container restarted.
+        env:
+          PG: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG" psql -U praxis-admin -d praxis_platform -qc "ALTER SYSTEM SET max_connections = 300"
+          docker restart "$PG"
+          for i in $(seq 1 60); do
+            docker exec "$PG" pg_isready -U praxis-admin -h localhost -q && break
+            sleep 1
+          done
+          docker exec "$PG" psql -U praxis-admin -d praxis_platform -Atc "SHOW max_connections" | grep -x 300
+
       - name: Migrate the platform database
         run: node scripts/db/migrate-platform.js
 
