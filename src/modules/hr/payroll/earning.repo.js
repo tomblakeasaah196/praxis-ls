@@ -105,7 +105,7 @@ module.exports = {
   async bySourceRefs(client, refs) {
     if (!refs || !refs.length) return {};
     const { rows } = await client.query(
-      "SELECT source_ref, amount, status, period_code FROM employee_earning WHERE source_ref = ANY($1)",
+      "SELECT source_ref, amount, status, period_code, label FROM employee_earning WHERE source_ref = ANY($1)",
       [refs],
     );
     const m = {};

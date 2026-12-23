@@ -58,6 +58,7 @@ import { CloseQueryDialog, RecordAnswerDialog } from "./discipline-dialogs";
 import {
   endEmploymentPath,
   querySubject,
+  sanctionApprovalEffect,
   sanctionStatusLabel,
   sanctionStatusTone,
   sanctionTypeLabel,
@@ -652,7 +653,7 @@ function CaseDialog({
       body:
         s.type === "DISMISSAL"
           ? tr("It goes on their file and they are told in My HR. Their employment ends with End Employment, on their page.")
-          : tr("It takes effect now and the employee is told in My HR."),
+          : sanctionApprovalEffect(s.effective_date),
       confirmLabel: tr("Approve"),
       cancelLabel: tr("Go Back"),
       destructive: s.type === "DISMISSAL",

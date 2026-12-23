@@ -4,6 +4,7 @@ const { makeController } = require("../../../shared/crud/resource");
 const { asyncHandler } = require("../../../utils/errors");
 const service = require("./appraisal.service");
 const review = require("./appraisal.review");
+const reviewer = require("./appraisal.reviewer");
 const round = require("./appraisal.round");
 const templates = require("./appraisal.template");
 const { AppError } = require("../../../utils/errors");
@@ -135,8 +136,12 @@ module.exports = {
   getReview: asyncHandler(async (req, res) => {
     const row = await req.tenantDb((c) => review.getReview(c, req.params.reviewId));
     if (!row) throw new AppError("NOT_FOUND", "Review not found", 404);
-    res.json({ data: row });
+    // Whether THIS reader may type in it: HR, or the person's line manager.
+    res.json({ data: { ...row, may_rate: req.mayRate === true } });
   }),
+  /** The caller's own team, what waits for them first (PAY-61). */
+  teamReviews: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => reviewer.teamReviews(c, req.user.employee_id)) })),
   openReview: asyncHandler(async (req, res) =>
     res.status(201).json({
       data: await req.tenantDb((c) => review.upsertReview(c, { cycleId: req.params.cycleId, employeeId: req.body.employee_id, actor: actor(req) })),

@@ -91,6 +91,22 @@ async function assertMayDecide(req, approvalTaskId) {
   }
 }
 
+/**
+ * Does this user hold the approve right of this task's register? The act route
+ * lets a line manager answer their own step without it, so the engine has to ask
+ * before it takes the same answer for a later step (executor `alsoTheirs`).
+ */
+async function holdsApprove(req, approvalTaskId) {
+  if (!req.user) return false;
+  if (req.user.is_ceo) return true;
+  const task = await req.tenantDb((c) => taskGate(c, approvalTaskId));
+  if (!task) return false;
+  const grants = await req.identityDb((c) =>
+    identityCache.getGrants(c, { role_ids: req.user.role_ids, module: task.moduleKey }),
+  );
+  return grants.some((g) => g.can_approve === true);
+}
+
 function requireApprovalPermission() {
   return async function approvalRbacCheck(req, _res, next) {
     if (!req.user) throw new AppError("AUTH_REQUIRED", "Authentication required", 401);
@@ -130,4 +146,4 @@ function requireApprovalPermission() {
   };
 }
 
-module.exports = { requireApprovalPermission, moduleForTask, taskGate, assertMayDecide, roleDecides, ROLE_DECIDES, FALLBACK_MODULE };
+module.exports = { requireApprovalPermission, holdsApprove, moduleForTask, taskGate, assertMayDecide, roleDecides, ROLE_DECIDES, FALLBACK_MODULE };

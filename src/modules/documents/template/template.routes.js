@@ -85,12 +85,15 @@ function requireDocTypePermission(action, { studio = false } = {}) {
  * A contract states the person's pay, so a real one is refused to a reader who
  * may not see salaries on Staff (PEO-07, owner decision 22/12/2026), on every
  * route that shows, prints, sends or attaches it. The Studio's sample is not a
- * person's and stays open. The person reads their own in My HR.
+ * person's and stays open. The person reads their own in My HR. A payslip is
+ * the same confidence, and follows the same setting (PAY-58, 23/12/2026).
  */
 async function requirePayInSight(req, _res, next) {
-  if (req.params.docType !== "EMPLOYMENT_CONTRACT") return next();
+  const { docType } = req.params;
+  if (docType !== "EMPLOYMENT_CONTRACT" && docType !== "PAYSLIP") return next();
   if (!req.params.id && !(req.body && req.body.record_id)) return next();
-  await require("../../hr/hr_contract/hr_contract.pay").assertSeesPay(req);
+  if (docType === "PAYSLIP") await require("../../hr/payroll/payroll.pay").assertSeesPayslips(req);
+  else await require("../../hr/hr_contract/hr_contract.pay").assertSeesPay(req);
   return next();
 }
 

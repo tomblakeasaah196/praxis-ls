@@ -64,6 +64,9 @@ describe("appraisal.repo listPage", () => {
     expect(sql).toMatch(/e\.full_name ILIKE/);
     expect(sql).toMatch(/kt\.metric ILIKE/);
     expect(sql).toMatch(/a\.period_code ILIKE/);
+    // A round is shown and found by its name.
+    expect(sql).toMatch(/c\.name AS cycle_name/);
+    expect(sql).toMatch(/c\.name ILIKE/);
   });
 
   it("filters by person and by period, binding both as parameters", async () => {

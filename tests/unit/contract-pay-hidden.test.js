@@ -78,7 +78,7 @@ describe("the contract itself", () => {
   it("is out of the Library for them, except their own", async () => {
     const reach = await library.reachFor({}, { user_id: "u1", employee_id: "e1", role_ids: ["r"] });
     expect(reach.payHidden).toBe(true);
-    expect(library.readable(reach, [])).toMatch(/AND NOT \(r\.p IN \('hr_contract', 'employment_contract'\)/);
+    expect(library.readable(reach, [])).toMatch(/AND NOT \(r\.p IN \('hr_contract', 'employment_contract', 'payslip'\)/);
     expect(library.readable({ ...reach, payHidden: false }, [])).not.toMatch(/EMP_SIGNED_CONTRACT/);
   });
 });

@@ -52,6 +52,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { money, num, dateFmt, dateTimeFmt } from "@/lib/format";
 import * as hrApi from "@/lib/hr-api";
 import { MyReviewCard } from "./appraisal-review";
+import { TeamReviews } from "./team-reviews";
 import { AttendanceHistory } from "./attendance-history";
 import { DEDUCTION_KIND_LABEL, periodLabel } from "./payroll-shared";
 import { KIND_LABEL } from "./contract-vocab";
@@ -271,6 +272,8 @@ function useMyHr() {
   // The caller's reviews, every one, for the badge and the Overview: a person
   // has a review or two a year. The Reviews tab reads them a page at a time.
   const reviews = useResource(() => hrApi.myReviews(), []);
+  // The people who report to them, to rate. Empty for whoever manages nobody.
+  const team = useResource(() => hrApi.teamReviews(), []);
   const balances = useResource(() => hrApi.myLeaveBalances(), []);
   /*
    * The three lists that grow are read here only for what the Overview and the
@@ -299,7 +302,7 @@ function useMyHr() {
   // Every paper on the record and every request HR made (My HR › Documents),
   // read here so the tab's count and the Overview agree with the tab.
   const papers = useResource(() => hrApi.myPapers(), []);
-  return { queries, sanctions, reviews, balances, payslips, advances, requests, contracts, me, papers };
+  return { queries, sanctions, reviews, team, balances, payslips, advances, requests, contracts, me, papers };
 }
 type MyHrData = ReturnType<typeof useMyHr>;
 
@@ -566,6 +569,8 @@ function Overview({
   // A review needs the person either to rate themselves (round open) or to
   // answer it (released): the server says which.
   const toAnswer = (d.reviews.data || []).filter((r) => r.action);
+  // The people who report to them, to rate or to answer (PAY-61).
+  const toRate = (d.team.data || []).filter((r) => r.to_do).length;
   // An advance asked for and never signed goes nowhere: HR cannot see it yet.
   const toSign = d.requests.rows || [];
   // A paper HR asked for, or sent back: it has to come from the person.
@@ -575,19 +580,22 @@ function Overview({
   const latest = (d.payslips.rows || [])[0];
   const owed = (d.advances.rows || []).reduce((t, a) => t + n(a.outstanding), 0);
   const k = attendance.data?.kpis;
-  const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.requests.loading && !d.papers.loading;
+  const waitingLoaded = !d.queries.loading && !d.reviews.loading && !d.team.loading && !d.requests.loading && !d.papers.loading;
   /*
    * A read that failed is not "nothing is waiting on you", and a failed read
    * of the advances is not "0 owed" in green. Both used to be drawn exactly so,
    * which is the one answer that must never be a guess.
    */
-  const reviewsError = reviewsOff ? null : d.reviews.error;
+  const reviewsError = reviewsOff ? null : d.reviews.error || d.team.error;
   // An account with no employee record has no papers: the page says so above.
   const papersError = d.papers.errorCode === "NO_EMPLOYEE_RECORD" ? null : d.papers.error;
   const waitingError = d.queries.error || reviewsError || d.requests.error || papersError;
   const retryWaiting = () => {
     if (d.queries.error) d.queries.reload();
-    if (reviewsError) d.reviews.reload();
+    if (reviewsError) {
+      d.reviews.reload();
+      d.team.reload();
+    }
     if (d.requests.error) d.requests.reload();
     if (papersError) d.papers.reload();
   };
@@ -604,7 +612,7 @@ function Overview({
       <Panel title={tr("Waiting on You")}>
         {waitingError ? (
           <LoadError message={waitingError} onRetry={retryWaiting} />
-        ) : openQueries.length === 0 && toAnswer.length === 0 && toSign.length === 0 && toSend.length === 0 ? (
+        ) : openQueries.length === 0 && toAnswer.length === 0 && toRate === 0 && toSign.length === 0 && toSend.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {waitingLoaded ? tr("Nothing is waiting on you.") : tr("Loading…")}
           </p>
@@ -641,6 +649,19 @@ function Overview({
                 </Button>
               </li>
             ))}
+            {toRate > 0 && (
+              <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Pill tone="blue">{tr("Review")}</Pill>
+                  <span className="truncate text-sm font-medium text-foreground">
+                    {tv("Your team: {{count}} to rate or answer", { count: toRate })}
+                  </span>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => onTab("reviews")}>
+                  {tr("Rate Your Team")}
+                </Button>
+              </li>
+            )}
             {toSign.map((r) => (
               <li key={r.salary_advance_request_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -1103,6 +1124,8 @@ function ReviewsTab({ d }: { d: MyHrData }) {
   // One list. Each review carries its KPI lines (yours, the manager's, the
   // evidence), so there is no second place to look for the same thing.
   return (
+    <div className="space-y-4">
+    <TeamReviews team={d.team} onSaved={d.team.reload} />
     <PagedView<hrApi.MyReview>
       path="/appraisals/reviews/mine"
       searchLabel={tr("Search reviews")}
@@ -1123,6 +1146,7 @@ function ReviewsTab({ d }: { d: MyHrData }) {
         ))
       }
     </PagedView>
+    </div>
   );
 }
 
@@ -1312,7 +1336,7 @@ export function MyHrPage() {
   // Appraisals switched off for the tenant: the tab goes, and a link to it says why.
   const reviewsOff = isFeatureDisabled(d.reviews.errorCode);
   const openQueries = (d.queries.data || []).filter((q) => q.status === "OPEN").length;
-  const toAnswer = (d.reviews.data || []).filter((r) => r.action).length;
+  const toAnswer = (d.reviews.data || []).filter((r) => r.action).length + (d.team.data || []).filter((r) => r.to_do).length;
   const toSign = (d.requests.rows || []).length;
   const toSend = (d.papers.data?.requests || []).filter(waitingOnMe).length;
   // A count on a tab only where it is something to DO, so a number always
