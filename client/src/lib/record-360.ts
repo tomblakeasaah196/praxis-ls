@@ -15,14 +15,34 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
 
-/** `<base>/<id>` — the one place the route is spelled. */
-export const recordPath = (basePath: string, id: string) =>
-  `${basePath}/${encodeURIComponent(id)}`;
+/** What an address says about the INSIDE of a record (`lib/use-url-tab.ts`):
+ *  its tab, the field to ring, the window to open on arrival. */
+const INSIDE = ["tab", "field", "edit", "row"] as const;
+
+/**
+ * Those parts of an address, for the other shell of the same record. Without
+ * them "look at the milestones of this file", sent from a desktop, opened on a
+ * phone as the file's first tab. The rest of the query is the list's own.
+ */
+export function insideRecord(search: string | URLSearchParams): string {
+  const from = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const key of INSIDE) {
+    const value = from.get(key);
+    if (value) kept.set(key, value);
+  }
+  return kept.toString();
+}
+
+/** `<base>/<id>` — the one place the route is spelled. `inside` is what
+ *  `insideRecord` kept of the address the reader came with. */
+export const recordPath = (basePath: string, id: string, inside = "") =>
+  `${basePath}/${encodeURIComponent(id)}${inside ? `?${inside}` : ""}`;
 
 /** `<base>?focus=<id>` — the sheet's address, and the deep link every screen
  *  that predates the route already writes. */
-export const recordSheetPath = (basePath: string, id: string) =>
-  `${basePath}?focus=${encodeURIComponent(id)}`;
+export const recordSheetPath = (basePath: string, id: string, inside = "") =>
+  `${basePath}?focus=${encodeURIComponent(id)}${inside ? `&${inside}` : ""}`;
 
 /**
  * How a row opens, decided in JavaScript rather than in CSS.
@@ -69,11 +89,12 @@ export function useRecordOpener<T>(
   const [params] = useSearchParams();
   const { id: focusId, record, open, close } = useRecordParam(rows, idOf);
   const focusParam = params.get("focus");
+  const inside = insideRecord(params);
 
   React.useEffect(() => {
     if (isDesktop && focusParam)
-      navigate(recordPath(basePath, focusParam), { replace: true });
-  }, [isDesktop, focusParam, navigate, basePath]);
+      navigate(recordPath(basePath, focusParam, inside), { replace: true });
+  }, [isDesktop, focusParam, inside, navigate, basePath]);
 
   const openRecord = React.useCallback(
     (row: T) => {

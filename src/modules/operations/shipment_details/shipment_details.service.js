@@ -52,13 +52,13 @@ const { logger } = require("../../../config/logger");
  * backtrack super-linearly.
  */
 const FORMATS = {
-  EMAIL: { re: /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/, hint: "an email address" },
-  PHONE: { re: /^\+?[0-9 ()-]{6,25}$/, hint: "a phone number" },
-  ALPHANUMERIC: { re: /^[A-Za-z0-9]{1,64}$/, hint: "letters and digits only" },
-  UPPER_CODE: { re: /^[A-Z0-9_-]{1,40}$/, hint: "an uppercase code (A-Z, 0-9, _ or -)" },
+  EMAIL: { re: /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/, hint: "an email address", said: "Enter an email address." },
+  PHONE: { re: /^\+?[0-9 ()-]{6,25}$/, hint: "a phone number", said: "Enter a phone number." },
+  ALPHANUMERIC: { re: /^[A-Za-z0-9]{1,64}$/, hint: "letters and digits only", said: "Use letters and digits only." },
+  UPPER_CODE: { re: /^[A-Z0-9_-]{1,40}$/, hint: "an uppercase code (A-Z, 0-9, _ or -)", said: "Use capital letters, digits, _ and - only." },
   // ISO 6346, the same shape dossier_container_unit validates a box number by.
-  CONTAINER_NO: { re: /^[A-Z]{4}[0-9]{6,7}$/, hint: "a container number like MSKU1234567" },
-  URL: { re: /^https?:\/\/[^\s]{3,300}$/, hint: "a URL starting http:// or https://" },
+  CONTAINER_NO: { re: /^[A-Z]{4}[0-9]{6,7}$/, hint: "a container number like MSKU1234565", said: "A container number is four letters and seven digits, like MSKU1234565." },
+  URL: { re: /^https?:\/\/[^\s]{3,300}$/, hint: "a URL starting http:// or https://", said: "Enter a link that starts with http:// or https://." },
 };
 
 /** Reference-typed fields carry a uuid, not a name — see the RATE_PROVIDER case. */
@@ -68,12 +68,19 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const isBlank = rules.isBlank;
 
-/** Coerce and check one incoming value against its definition. Returns the
- *  value to store; throws a 422 naming the field when it cannot. */
+/**
+ * Coerce and check one incoming value against its definition. Returns the
+ * value to store; throws a 422 naming the field when it cannot.
+ *
+ * Every refusal is said twice. `msg` finishes "Gross weight: …" for a caller
+ * reading the error itself (the API, the assistant). `said` is what a person
+ * reads beside the control, in their own language: a whole sentence with
+ * nothing filled in, because a sentence built here can only ever be English.
+ */
 function coerce(field, value) {
   const label = field.label_en || field.label_fr || field.key;
-  const fail = (msg) => {
-    throw new AppError("VALIDATION_ERROR", `${label}: ${msg}`, 422, { [field.key]: [msg] });
+  const fail = (msg, said) => {
+    throw new AppError("VALIDATION_ERROR", `${label}: ${msg}`, 422, { [field.key]: [said] });
   };
   if (isBlank(value)) return null;
 
@@ -83,16 +90,16 @@ function coerce(field, value) {
     case "NUMBER":
     case "INTEGER": {
       const n = Number(value);
-      if (!Number.isFinite(n)) fail("must be a number");
-      if (field.data_type === "INTEGER" && !Number.isInteger(n)) fail("must be a whole number");
-      if (v.min !== undefined && n < v.min) fail(`must be at least ${v.min}`);
-      if (v.max !== undefined && n > v.max) fail(`must be at most ${v.max}`);
+      if (!Number.isFinite(n)) fail("must be a number", "Enter a number.");
+      if (field.data_type === "INTEGER" && !Number.isInteger(n)) fail("must be a whole number", "Enter a whole number.");
+      if (v.min !== undefined && n < v.min) fail(`must be at least ${v.min}`, v.min === 0 ? "Enter zero or more." : "This number is too low.");
+      if (v.max !== undefined && n > v.max) fail(`must be at most ${v.max}`, "This number is too high.");
       return n;
     }
     case "BOOLEAN":
       if (typeof value === "boolean") return value;
       if (value === "true" || value === "false") return value === "true";
-      fail("must be true or false");
+      fail("must be true or false", "Answer yes or no.");
       return null;
     case "DATE":
     case "DATETIME": {
@@ -100,20 +107,20 @@ function coerce(field, value) {
       // Accept the HTML date/datetime-local shapes and plain ISO; anything else
       // is a typo we should refuse rather than hand to Postgres to guess at.
       if (!/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?/.test(s)) {
-        fail("must be a date (YYYY-MM-DD)");
+        fail("must be a date (YYYY-MM-DD)", "Enter a date.");
       }
       return field.data_type === "DATE" ? s.slice(0, 10) : s;
     }
     case "SELECT": {
       const opts = (field.options_json || []).map((o) => String(o.value));
-      if (opts.length && !opts.includes(String(value))) fail(`must be one of: ${opts.join(", ")}`);
+      if (opts.length && !opts.includes(String(value))) fail(`must be one of: ${opts.join(", ")}`, "Choose one of the options.");
       return String(value);
     }
     case "MULTISELECT": {
       const arr = Array.isArray(value) ? value : [value];
       const opts = (field.options_json || []).map((o) => String(o.value));
       for (const x of arr) {
-        if (opts.length && !opts.includes(String(x))) fail(`"${x}" is not one of: ${opts.join(", ")}`);
+        if (opts.length && !opts.includes(String(x))) fail(`"${x}" is not one of: ${opts.join(", ")}`, "Choose one of the options.");
       }
       return arr.map(String);
     }
@@ -124,13 +131,13 @@ function coerce(field, value) {
     // rate cascade depends on. Refusing it here says which field and why.
     case "RATE_PROVIDER":
       if (!UUID_RE.test(String(value).trim())) {
-        fail("must be a carrier chosen from the list, not a typed name");
+        fail("must be a carrier chosen from the list, not a typed name", "Choose a carrier from the list.");
       }
       return String(value).trim();
     // ISO 4217, normalised: "usd", "USD " and "USD" are one currency.
     case "CURRENCY": {
       const s = String(value).trim().toUpperCase();
-      if (!/^[A-Z]{3}$/.test(s)) fail("must be a 3-letter currency code (XAF, EUR, USD)");
+      if (!/^[A-Z]{3}$/.test(s)) fail("must be a 3-letter currency code (XAF, EUR, USD)", "Choose a currency from the list.");
       return s;
     }
     // Trimmed, unlike REF below. A place name is matched against the catalogue
@@ -145,17 +152,17 @@ function coerce(field, value) {
     default: {
       const s = String(value);
       if (v.max_length !== undefined && s.length > v.max_length) {
-        fail(`must be at most ${v.max_length} characters`);
+        fail(`must be at most ${v.max_length} characters`, "This text is too long.");
       }
       if (v.min_length !== undefined && s.length < v.min_length) {
-        fail(`must be at least ${v.min_length} characters`);
+        fail(`must be at least ${v.min_length} characters`, "This text is too short.");
       }
       if (v.format) {
         const fmt = FORMATS[v.format];
         // An unknown format is a definition that predates this list (or a typo).
         // Validating as free text is the safe direction to be wrong in: the save
         // succeeds and the definition is the thing to fix.
-        if (fmt && !fmt.re.test(s)) fail(`must be ${fmt.hint}`);
+        if (fmt && !fmt.re.test(s)) fail(`must be ${fmt.hint}`, fmt.said);
       }
       return s;
     }
@@ -211,7 +218,7 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
         // `field.key` comes from a service_type_field ROW, not from the
         // request, so keying the detail map by it is safe and keeps the form
         // able to show the error against the control it belongs to.
-        { [field.key]: ["retired: it can no longer be written"] },
+        { [field.key]: ["This service no longer asks for this."] },
       );
     }
     const clean = coerce(field, incoming[field.key]);
@@ -249,7 +256,7 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
         `This service type requires: ${missing.join(", ")}`,
         422,
         // Definition keys again, so the form can mark each missing control.
-        missing.reduce((a, k) => ({ ...a, [k]: ["required for this service type"] }), {}),
+        missing.reduce((a, k) => ({ ...a, [k]: ["Fill this in to open the file."] }), {}),
       );
     }
   }
@@ -278,6 +285,9 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
 const PLACE_ROLES = new Set([
   "ORIGIN", "DESTINATION", "ROUTE_VIA", "CUSTODY_LOCATION", "COLLECTION", "FINAL_DELIVERY",
 ]);
+
+const NOT_IN_CATALOGUE =
+  "This place is not in the catalogue yet. Pick it from the place search, search worldwide, use a nearby reference point, or add it by hand.";
 
 /**
  * A movement file may not be opened with an origin or destination that is not a
@@ -324,14 +334,12 @@ async function assertPlacesVerified(client, fields, { columns, details }) {
 
   if (unverified.length) {
     const fieldsMap = {};
-    for (const { field, value } of unverified) {
+    for (const { field } of unverified) {
       // `field.key` is a service_type_field ROW, never a request key — the same
       // property-injection rule the partition loop documents.
-      fieldsMap[field.key] = [
-        `"${value}" is not a place in the catalogue yet. Pick it from the place search, search worldwide, use a nearby reference point, or add it manually.`,
-      ];
+      fieldsMap[field.key] = [NOT_IN_CATALOGUE];
     }
-    const labels = unverified.map(({ field }) => field.label_en || field.label_fr || field.key);
+    const labels = unverified.map(({ field, value }) => `${field.label_en || field.label_fr || field.key} ("${value}")`);
     throw new AppError(
       "UNVERIFIED_PLACE",
       `${labels.join(", ")} ${unverified.length === 1 ? "must be" : "must each be"} a verified place before this file can be opened.`,
@@ -477,6 +485,9 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
   };
 }
 
+const noFieldSet = () =>
+  new AppError("NO_FIELD_SET", "This service type has no form of its own yet. Add one on its page, in the Details tab.", 422);
+
 /**
  * Resolve the form a dossier should be written against, and apply a bag of
  * values to it.
@@ -495,13 +506,7 @@ async function applyValues(client, { serviceTypeId, fieldSetId = null, values, e
     : await repo.activeFieldSet(client, serviceTypeId);
 
   if (!fieldSet) {
-    if (values && Object.keys(values).length) {
-      throw new AppError(
-        "NO_FIELD_SET",
-        "This service type has no shipment-detail form yet. Define one under Service types → Details.",
-        422,
-      );
-    }
+    if (values && Object.keys(values).length) throw noFieldSet();
     return { patch: {}, fieldSet: null };
   }
 
@@ -513,6 +518,84 @@ async function applyValues(client, { serviceTypeId, fieldSetId = null, values, e
   patch.details_json = details;
   patch.service_type_field_set_id = fieldSet.service_type_field_set_id;
   return { patch, fieldSet };
+}
+
+/** The answers a file already holds that `asked` asks for too, under the same
+ *  key and as the same kind of value. A port of loading is not an airport of
+ *  departure: another key is another question, even where one column holds both. */
+function answersInCommon(asked, pinned, existing) {
+  const held = existing.details_json || {};
+  const were = new Map(pinned.map((f) => [f.key, f]));
+  const kept = {};
+  for (const field of asked) {
+    const old = were.get(field.key);
+    if (field.is_active === false || rules.isSystemFilled(field) || !old || old.data_type !== field.data_type) continue;
+    const value = rules.rawValue(old, existing, held);
+    if (isBlank(value)) continue;
+    try {
+      kept[field.key] = coerce(field, value instanceof Date ? rules.asDateString(value) : value);
+    } catch (err) {
+      // The new form does not accept that answer (another list, another limit):
+      // it is asked again, like any question the old service never put.
+      if (!(err instanceof AppError)) throw err;
+    }
+  }
+  return kept;
+}
+
+/**
+ * What to write on a file so that its form answers the question holding this
+ * fact (`role`): the declaration lodged with a transit order, say. Null when
+ * the file answers it already, does not ask, or does not accept that answer.
+ */
+async function answerFor(client, { file, role, value }) {
+  const asked = await repo.fieldsOf(client, file.service_type_field_set_id, { activeOnly: true });
+  const field = asked.find((f) => f.facet_role === role);
+  if (!field || !isBlank(rules.rawValue(field, file, file.details_json))) return null;
+  try {
+    const { columns, details } = partition(asked, { [field.key]: value }, { existingDetails: file.details_json || {} });
+    return { ...columns, details_json: details };
+  } catch (err) {
+    if (!(err instanceof AppError)) throw err;
+    return null;
+  }
+}
+
+/**
+ * Move a file to another service type: the new service's own form, with every
+ * answer both services ask for kept.
+ *
+ * `applyValues` pins the form a file was opened with, which is right for an edit
+ * and wrong here. The new service's answers were checked against the old
+ * service's form, so they came back refused as unknown, or were saved and went
+ * on being shown under the old headings.
+ *
+ * What the new service does not ask for is CLEARED, the columns included: a
+ * storage job has no port of loading, and one left on the file kept its line on
+ * the map.
+ */
+async function applyNewService(client, { existing, serviceTypeId, values = {}, enforceRequired = false }) {
+  const next = await repo.activeFieldSet(client, serviceTypeId);
+  const pinned = await repo.fieldSetById(client, existing.service_type_field_set_id);
+  const asked = next ? await repo.fieldsOf(client, next.service_type_field_set_id) : [];
+  const before = pinned ? await repo.fieldsOf(client, pinned.service_type_field_set_id) : [];
+  if (!next && Object.values(values).some((v) => !isBlank(v))) throw noFieldSet();
+
+  const given = next ? { ...answersInCommon(asked, before, existing), ...values } : {};
+  const { columns, details } = partition(asked, given, { enforceRequired });
+  if (enforceRequired) await assertPlacesVerified(client, asked, { columns, details });
+
+  const cleared = {};
+  for (const f of before) if (f.column_name && !rules.isSystemFilled(f)) cleared[f.column_name] = null;
+  return {
+    patch: {
+      ...cleared,
+      ...columns,
+      details_json: details,
+      service_type_field_set_id: next ? next.service_type_field_set_id : null,
+    },
+    fieldSet: next,
+  };
 }
 
 /* ── Read side ─────────────────────────────────────────────────────────────── */
@@ -631,13 +714,23 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
 }
 
 /**
- * The form to render when CREATING a file of a given service type — the
- * definitions with no values yet. Called the moment the user picks a service
- * type, which is the behaviour the whole feature was asked for: choose the
- * service, and the fields you must fill appear.
+ * The form to render for a file of a given service type — the definitions with
+ * no values yet. Called the moment the user picks a service type, which is the
+ * behaviour the whole feature was asked for: choose the service, and the fields
+ * you must fill appear.
+ *
+ * `dossierId` is the file being EDITED. It keeps the version it was opened with
+ * (`applyValues` checks an edit against that one), so that is the version its
+ * form shows. It used to show the published one: once a service's form had been
+ * changed, the edit form of every older file asked questions the save then
+ * refused as unknown. Another service type is asked its own, published form.
  */
-async function formFor(client, serviceTypeId, { lang = "en" } = {}) {
-  const fieldSet = await repo.activeFieldSet(client, serviceTypeId);
+async function formFor(client, serviceTypeId, { lang = "en", dossierId = null } = {}) {
+  const file = dossierId ? await repo.dossierFor(client, dossierId) : null;
+  const pinned = file && file.service_type_id === serviceTypeId
+    ? await repo.fieldSetById(client, file.service_type_field_set_id)
+    : null;
+  const fieldSet = pinned || (await repo.activeFieldSet(client, serviceTypeId));
   if (!fieldSet) return { field_set: null, groups: [], containers: null };
 
   const fields = await repo.fieldsOf(client, fieldSet.service_type_field_set_id, { activeOnly: true });
@@ -747,6 +840,8 @@ async function snapshotOnto(client, { table, id, dossierId }) {
       JSON.stringify({
         ...projection,
         facets_fr: fr ? fr.facets : null,
+        groups_fr: fr ? fr.groups : null,
+        service_type_name_fr: fr ? fr.dossier.service_type_name : null,
         snapshot_at: new Date().toISOString(),
       }),
     ]);
@@ -757,4 +852,4 @@ async function snapshotOnto(client, { table, id, dossierId }) {
   }
 }
 
-module.exports = { applyValues, openWithWhatIsKnown, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };
+module.exports = { applyValues, answerFor, applyNewService, openWithWhatIsKnown, partition, coerce, forDossier, formFor, summariseContainers, snapshotOnto, SNAPSHOT_SQL };

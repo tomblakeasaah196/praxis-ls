@@ -126,6 +126,31 @@ const REF_NUMBER = Object.freeze({
       'Draft costing')`,
   },
   dossier: { table: "dossier", pk: "dossier_id", col: "ref" },
+  // The two papers of a file are numbered when they are issued, which is after
+  // their approval: "Draft transit order for <client>, <file>". The file is in
+  // it because one client can have several waiting at once.
+  transit_order: {
+    table: "transit_order",
+    pk: "transit_order_id",
+    col: "ot_number",
+    from: `transit_order t
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
+      LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
+    label: `COALESCE(t.ot_number,
+      'Draft transit order for ' || NULLIF(CONCAT_WS(', ', NULLIF(cm.name, ''), d.ref), ''),
+      'Draft transit order')`,
+  },
+  delivery_note: {
+    table: "delivery_note",
+    pk: "delivery_note_id",
+    col: "doc_number",
+    from: `delivery_note t
+      LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
+      LEFT JOIN client_master cm ON cm.client_id = d.client_id`,
+    label: `COALESCE(t.doc_number,
+      'Draft delivery note for ' || NULLIF(CONCAT_WS(', ', COALESCE(NULLIF(cm.name, ''), NULLIF(t.consignee, '')), d.ref), ''),
+      'Draft delivery note')`,
+  },
 });
 
 /**

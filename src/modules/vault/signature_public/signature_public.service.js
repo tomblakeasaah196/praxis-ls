@@ -574,8 +574,11 @@ async function declineSigning(client, { token, reasonCode, note = null, lang = "
  * links already out, and every other document sent for signature. Made once,
  * under the request's own lock, and kept on the request, so what the signer
  * reads is the file the signature is recorded against.
+ *
+ * In the language this person is asked in, where the document has none of its
+ * own: a client written to in English opened a French transit order.
  */
-async function documentFor(client, { request, origin = null }) {
+async function documentFor(client, { request, language = null, origin = null }) {
   if (request.document_vault_id) return request.document_vault_id;
   const recordId = String(request.entity_ref || "").split(":").slice(1).join(":");
   if (!recordId || !["SENT", "PARTIALLY_SIGNED"].includes(request.status)) return null;
@@ -588,7 +591,7 @@ async function documentFor(client, { request, origin = null }) {
     const fresh = await repo.getRequest(client, request.request_id);
     if (fresh && fresh.document_vault_id) return fresh.document_vault_id;
     const templateSvc = require("../../documents/template/template.service");
-    const made = await templateSvc.generate(client, { docType: request.doc_type, recordId, actor: {}, origin, env: "live" });
+    const made = await templateSvc.generate(client, { docType: request.doc_type, recordId, actor: {}, origin, language, env: "live" });
     await repo.updateRequest(client, request.request_id, { document_vault_id: made.doc_id });
     return made.doc_id;
   });

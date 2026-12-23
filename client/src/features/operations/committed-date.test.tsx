@@ -396,7 +396,7 @@ describe("the committed date strip", () => {
 
   it("says what the engine now forecasts when it disagrees with the promise", async () => {
     strip({ ...COMMITMENT, forecast_date: "2026-03-02" });
-    expect(await screen.findByText(/forecast 02 Mar 2026 · 3 days later/)).toBeInTheDocument();
+    expect(await screen.findByText("Forecast 02 Mar 2026, 3 days later")).toBeInTheDocument();
   });
 
   it("keeps the first promise on view once the date has moved, with the history behind a button", async () => {

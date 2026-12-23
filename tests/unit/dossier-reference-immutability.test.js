@@ -48,6 +48,10 @@ function fakeClient({ dossier } = {}) {
       if (/FROM app_user/i.test(s)) return { rows: [{ user_id: null }] };
       if (/service_type_field_set|service_type_field/i.test(s)) return { rows: [] };
       if (/FROM service_type/i.test(s)) return { rows: [] };
+      // A file moving to another service drops the old one's steps, which may
+      // only happen while none of them has moved.
+      if (/^SELECT EXISTS \(SELECT 1 FROM milestone_instance/i.test(s)) return { rows: [{ moved: false }] };
+      if (/^UPDATE q_ticket SET milestone_instance_id = NULL|^DELETE FROM milestone_instance/i.test(s)) return { rows: [], rowCount: 0 };
       if (/FROM milestone_instance|milestone_template/i.test(s)) return { rows: [] };
       if (/FROM client_master|compliance/i.test(s)) return { rows: [] };
       throw new Error("Unmatched SQL in fakeClient: " + s.slice(0, 180));

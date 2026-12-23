@@ -12,6 +12,7 @@
  */
 
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import { ASSURANCE_WORDS, BLOCKED_REASON, look } from "./signature-vocab";
 
@@ -108,7 +109,7 @@ export function SignatureCard({
         <span className="text-sm font-semibold">{card.label}</span>
         {card.tier ? (
           <Pill tone="mute" className="shrink-0">
-            <span>Tier {card.tier}</span>
+            <span>{tv("Tier {{n}}", { n: card.tier })}</span>
           </Pill>
         ) : null}
       </span>
@@ -117,7 +118,7 @@ export function SignatureCard({
       ) : null}
       <span className="text-xs text-muted-foreground">
         {disabled
-          ? (disabledReason ?? "Not available")
+          ? (disabledReason ?? tr("Not available"))
           : (assuranceWords
             ?? card.assurance_words
             ?? look(ASSURANCE_WORDS, card.assurance_level, card.assurance_level))}

@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2329,
+  "route_count": 2338,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 1991
+    "gated": 2000
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -2617,6 +2617,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/delivery-notes/:id": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/delivery-notes/:id/send-defaults": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -6678,6 +6684,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/transit-orders/:id/send-defaults": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/transit-orders/currencies": {
       "auth": true,
       "rbac": true,
@@ -9547,7 +9559,25 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/delivery-notes/:id/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/delivery-notes/:id/submit-for-approval": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/delivery-notes/:id/transition": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/delivery-notes/:id/withdraw-approval": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13033,13 +13063,31 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/transit-orders/:id/send": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/transit-orders/:id/sign": {
       "auth": true,
       "rbac": true,
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/transit-orders/:id/submit-for-approval": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/transit-orders/:id/transition": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/transit-orders/:id/withdraw-approval": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13802,6 +13850,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/operations/:id/itinerary": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/operations/drafts/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,

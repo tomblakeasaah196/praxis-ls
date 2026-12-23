@@ -832,6 +832,24 @@ export type MarksContainerType = {
 };
 export type MarksLine = { qty: number | string; container_type_ref_id: string };
 
+export declare namespace containerNumber {
+  /** Capitals, without the spaces and dashes people type. */
+  function clean(value: unknown): string;
+  /** Four letters and six or seven digits. */
+  function isContainerNumber(value: unknown): boolean;
+  /** Does the last digit fit the ten characters before it (ISO 6346)? */
+  function checkDigitFits(value: unknown): boolean;
+}
+
+export declare namespace fileContainers {
+  /** PUT /operations/:id/containers: the file's whole list. */
+  const replace: z.ZodType<{ lines: unknown[] }, unknown>;
+  /** What is wrong with the list as a whole, each with the box it belongs to. */
+  function problems(
+    lines: ReadonlyArray<{ qty?: number | string | null; units?: ReadonlyArray<{ container_no?: string | null }> | null }>,
+  ): { code: "TOO_MANY_UNITS" | "DUPLICATE_CONTAINER"; message: string; line: number; unit?: number; field: "qty" | "container_no" }[];
+}
+
 export declare namespace marks {
   /** Family → legacy's type code (DRY→DC, REEFER→RF, …). */
   const FAMILY_TOKEN: Readonly<Record<string, string>>;
@@ -2057,6 +2075,25 @@ export type QuotationSendInput = {
   entity_id?: string | null;
   follow_up?: boolean;
 };
+
+/** Send to Client on a transit order or a delivery note (schemas/file-paper.js). */
+export type FilePaperSendInput = {
+  to: string;
+  cc?: string[];
+  subject: string;
+  message?: string | null;
+  language?: "EN" | "FR";
+  /** Ask the client to sign from the email. Transit order only. */
+  sign_online?: boolean;
+};
+export declare namespace filePaper {
+  /** Where a draft stands with its chain; null = not asked yet. */
+  const APPROVAL_STATES: ReadonlyArray<"PENDING" | "APPROVED" | "REJECTED">;
+  const send: z.ZodType<FilePaperSendInput, unknown>;
+  const approval: z.ZodTypeAny;
+  /** What may happen next: a draft is only issued once it is approved. */
+  function transitionsOf<S extends string>(paper: { status?: string | null; approval_state?: string | null } | null | undefined, next: S[]): S[];
+}
 
 export type SearchQuery = { q: string; types?: string; limit?: number };
 

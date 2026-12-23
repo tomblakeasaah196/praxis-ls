@@ -36,9 +36,11 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { InfoHint } from "@/components/ui/info-hint";
 import { TaskList } from "@/features/workspace/tasks/task-list";
 import { TaskDialog } from "@/features/workspace/tasks/task-dialog";
 import { useCan } from "@/lib/route-access";
+import { tr } from "@/lib/i18n";
 
 export function FileTasksTab({ fileId }: { fileId: string }) {
   // A task is POST /workspace/tasks, which is the Workspace's MOD-00A `create`.
@@ -80,13 +82,15 @@ export function FileTasksTab({ fileId }: { fileId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="micro">
-          Work people have undertaken on this file. Completing a task never moves a
-          milestone: the chain is what was promised a client.
-        </p>
+        <div className="flex items-center gap-1.5">
+          <h3 className="font-semibold">{tr("Tasks")}</h3>
+          <InfoHint label={tr("About the tasks on this file")}>
+            {tr("Work people have taken on for this file. Finishing a task never moves a milestone: the milestones are what the client was promised.")}
+          </InfoHint>
+        </div>
         {can("create") && (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
-            New task on this file
+            {tr("New Task")}
           </Button>
         )}
       </div>

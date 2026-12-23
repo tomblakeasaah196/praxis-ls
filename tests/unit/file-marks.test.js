@@ -114,7 +114,8 @@ describe("an existing file", () => {
   });
 
   it("does not quote boxes its service no longer shows", async () => {
-    folds({ package_count: 24 });
+    // Another service is another form, so its own path folds the answers.
+    detailsService.applyNewService.mockResolvedValue({ patch: { package_count: 24 }, fieldSet: {} });
     const write = await fold(client({ captures: false, boxes: BOXES }), { service_type_id: "st-air", details: {} }, existing);
     expect(write.marks_numbers).toBe("24*PKG");
   });

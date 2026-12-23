@@ -47,7 +47,8 @@ procedure and becomes a task list, and the weight maths gets meaningless below
   creates chains (5 stages, sea/air/transit). A real tenant therefore gets
   `NO_TEMPLATE` on every dossier — this spec's primary gap.
 - Orchestration already in place: `dossier.created → instantiate`,
-  `transit_order/delivery_note.created → advance` via the
+  `transit_order.lodged` / `delivery_note.delivered → advance` (both were
+  `.created` until 10693 and 15755) via the
   `operations.milestone_map` setting, `all DONE → dossier.milestones_completed`.
 - Control Tower progress is `done/total` (`dashboard.repo.js:74`) — becomes
   weight-based.

@@ -16,6 +16,9 @@ export type DocFact = {
   value: unknown;
   kind: "text" | "date" | "money" | "percent" | "enum" | "km" | "range";
   currency?: string;
+  /** What the record itself calls it, when that depends on the record: a file's
+   *  own field is "Vessel" by sea and "Flight No" by air. */
+  label?: { en?: string | null; fr?: string | null } | null;
 };
 
 export type DocHistoryItem = {

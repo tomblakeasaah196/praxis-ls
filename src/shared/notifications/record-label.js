@@ -58,6 +58,8 @@ const { logger } = require("../../config/logger");
  *   from   the table (alias `t`) and any joins, aliased so the column checker can read them
  *   pk     the id column in `from`
  *   label  the record (a reference, a name, a subject); null means "no label yet"
+ *   draft  optional, what one that has no label yet is called after its noun:
+ *          "for Acme", so the line reads "Transit order for Acme, SLAS-OPS-2026-0012"
  *   party  optional, the other party
  *   who    optional, the person it concerns
  */
@@ -108,16 +110,19 @@ const REGISTRY = {
   },
   delivery_note: {
     noun: "Delivery note",
-    from: "delivery_note t",
+    from: "delivery_note t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id",
     pk: "t.delivery_note_id",
     label: "t.doc_number",
-    party: "t.consignee",
+    // Numbered once approved (15754): the approver is asked about a draft.
+    draft: "'for ' || COALESCE(NULLIF(c.name, ''), NULLIF(t.consignee, ''))",
+    party: "CASE WHEN t.doc_number IS NULL THEN d.ref ELSE t.consignee END",
   },
   transit_order: {
     noun: "Transit order",
-    from: "transit_order t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id",
+    from: "transit_order t LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id LEFT JOIN client_master c ON c.client_id = d.client_id",
     pk: "t.transit_order_id",
     label: "t.ot_number",
+    draft: "'for ' || NULLIF(c.name, '')",
     party: "d.ref",
   },
   lead: {
@@ -299,8 +304,9 @@ function parseRef(entityRef) {
 
 /** The SELECT for one registry entry. Exported for the schema test. */
 function buildSql(entry) {
+  const label = entry.draft ? `COALESCE((${entry.label})::text, ${entry.draft})` : `(${entry.label})`;
   return (
-    `SELECT (${entry.label})::text AS label, ` +
+    `SELECT ${label}::text AS label, ` +
     `${entry.party ? `(${entry.party})::text` : "NULL::text"} AS party, ` +
     `${entry.who ? `(${entry.who})::text` : "NULL::text"} AS who ` +
     `FROM ${entry.from} WHERE ${entry.pk} = $1 LIMIT 1`

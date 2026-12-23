@@ -196,7 +196,7 @@ describe("the chain editor · owners come from the registry (finding 3.4)", () =
     view();
     const select = await screen.findByLabelText("Stage 2 owner");
     await waitFor(() =>
-      expect(within(select).getByRole("option", { name: /Road authority \(retired\)/i })).toBeInTheDocument(),
+      expect(within(select).getByRole("option", { name: /Road authority \(no longer offered\)/i })).toBeInTheDocument(),
     );
     expect(select).toHaveValue("ROAD_AUTHORITY");
   });

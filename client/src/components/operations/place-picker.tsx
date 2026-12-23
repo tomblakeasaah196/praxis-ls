@@ -54,14 +54,19 @@
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import { ClearButton } from "@/components/ui/clear-button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { LocationVerificationBadge } from "./location-verification-badge";
 import { ManualPlaceDialog } from "./manual-place-dialog";
 import {
+  askedForFirst,
+  countryNameOf,
+  kindsAskedFor,
   matchStoredValue,
   metaOfPlace,
   metaOfSuggestion,
@@ -118,6 +123,11 @@ type Props = {
   canCreate?: boolean;
   /** Commit. `place` is the verified record; `name` is what to store. */
   onSelect: (selection: { name: string; place: api.GeoPlace }) => void;
+  /** Take the place off again. Pass it where the answer is optional. */
+  onClear?: () => void;
+  /** What the surrounding `<Field>` says about it: an error, and where to read it. */
+  "aria-invalid"?: React.AriaAttributes["aria-invalid"];
+  "aria-describedby"?: string;
 };
 
 type Stage =
@@ -136,6 +146,9 @@ export function PlacePicker({
   country,
   canCreate = false,
   onSelect,
+  onClear,
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
 }: Props) {
   const reactId = React.useId();
   const baseId = id ?? reactId;
@@ -176,6 +189,7 @@ export function PlacePicker({
   >(undefined);
 
   const boxRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   /** Bumped on every new search so a slow response cannot overwrite a fast one
    *  issued after it — the classic typeahead race. */
@@ -229,7 +243,7 @@ export function PlacePicker({
         // a picker that white-screens is a worse failure than one that says it
         // found nothing.
         setResult({
-          places: Array.isArray(next?.places) ? next.places : [],
+          places: askedForFirst(Array.isArray(next?.places) ? next.places : [], text, kindsAskedFor(label || "")),
           has_exact: next?.has_exact === true,
           provider: {
             requested: next?.provider?.requested === true,
@@ -252,7 +266,7 @@ export function PlacePicker({
         }
       }
     },
-    [kinds, country],
+    [kinds, country, label],
   );
 
   React.useEffect(() => {
@@ -399,6 +413,25 @@ export function PlacePicker({
 
   /* ── keyboard ───────────────────────────────────────────────────────────── */
 
+  /**
+   * The whole list in view, as it opens and as it fills. It hangs under the
+   * field, so on the last field of a page or a window it opened below the fold
+   * with one or two of its rows showing.
+   */
+  React.useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open, rows.length, stage.kind]);
+
+  /**
+   * A row the keyboard moves to is carried into view. Only the keyboard: a list
+   * that scrolls because the mouse passed over a half-hidden row moves the rows
+   * from under it.
+   */
+  function moveTo(i: number) {
+    setActive(i);
+    document.getElementById(`${baseId}-opt-${i}`)?.scrollIntoView({ block: "nearest" });
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (stage.kind === "confirming") {
       if (e.key === "Escape") {
@@ -415,7 +448,7 @@ export function PlacePicker({
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!n) return;
       e.preventDefault();
-      setActive((i) => (((i + (e.key === "ArrowDown" ? 1 : -1)) % n) + n) % n);
+      moveTo((active + (e.key === "ArrowDown" ? 1 : -1) + n) % n);
       return;
     }
     if (e.key === "Enter") {
@@ -446,17 +479,21 @@ export function PlacePicker({
     result?.provider.requested && result.provider.status !== "OK";
   const nothingAnywhere = searched && rows.length === 0;
 
+  const found = [
+    places.length === 1
+      ? tr("1 catalogue place")
+      : tv("{{n}} catalogue places", { n: places.length }),
+    suggestions.length ? tv("{{n}} to confirm", { n: suggestions.length }) : "",
+  ];
   const status = loading
-    ? "Searching the catalogue…"
+    ? tr("Searching the catalogue…")
     : searchingWorld
-      ? "Searching worldwide…"
+      ? tr("Searching worldwide…")
       : !searched
         ? ""
         : rows.length === 0
-          ? "No places matched."
-          : `${places.length} catalogue ${places.length === 1 ? "place" : "places"}${
-              suggestions.length ? `, ${suggestions.length} to confirm` : ""
-            }.`;
+          ? tr("No places matched.")
+          : `${found.filter(Boolean).join(", ")}.`;
 
   // The caller's record wins; otherwise our own lookup. `undefined` on both
   // means the answer has not arrived, and the badge waits rather than guessing.
@@ -469,12 +506,15 @@ export function PlacePicker({
     <div ref={boxRef} className="relative">
       {!open ? (
         <div className="space-y-1">
+          <div className="flex items-center gap-1">
           <button
             ref={triggerRef}
             type="button"
             id={baseId}
             disabled={disabled}
             aria-label={label}
+            data-invalid={invalid}
+            aria-describedby={describedBy}
             onClick={() => {
               setOpen(true);
               setResult(null);
@@ -482,7 +522,7 @@ export function PlacePicker({
               // keystroke from being upgraded rather than retyped.
               setTerm(value || "");
             }}
-            className="flex w-full items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-w-0 flex-1 items-center min-h-10 justify-between gap-2 rounded-[10px] border border-input bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span
               className={cn(
@@ -490,7 +530,7 @@ export function PlacePicker({
                 value ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {value || placeholder || "Search a place…"}
+              {value || placeholder || tr("Search a place…")}
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               {value && knownYet && <LocationVerificationBadge state={state} />}
@@ -499,19 +539,16 @@ export function PlacePicker({
               </span>
             </span>
           </button>
+          {value && onClear && !disabled ? <ClearButton label={label} onClear={onClear} /> : null}
+          </div>
           {showLegacyPrompt && (
             <p className="micro text-muted-foreground">
-              Text only — not linked to a place, so it will not appear on the
-              map.{" "}
-              <span className="font-medium text-primary-ink">
-                Open the search to fix it.
-              </span>
+              {tr("Text only, so it is not on the map. Open the search to fix it.")}
             </p>
           )}
           {state === "unverified" && (
             <p className="micro text-muted-foreground">
-              Resolved automatically and never confirmed. Open the search to
-              check it.
+              {tr("Found automatically and never confirmed. Open the search to check it.")}
             </p>
           )}
         </div>
@@ -528,6 +565,8 @@ export function PlacePicker({
           id={baseId}
           role="combobox"
           aria-label={label}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
           aria-expanded
           aria-controls={listId}
           aria-autocomplete="list"
@@ -537,19 +576,22 @@ export function PlacePicker({
               : undefined
           }
           value={term}
-          placeholder={placeholder || "Type a port, airport, city or address…"}
+          placeholder={placeholder || tr("Type a port, airport, city or address…")}
           onChange={(e) => {
             setTerm(e.target.value);
             setStage({ kind: "browsing" });
             setNotice(null);
           }}
           onKeyDown={onKeyDown}
-          className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+          className="min-h-10 w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
         />
       )}
 
       {open && (
-        <div className="absolute z-50 mt-1 max-h-[22rem] w-full overflow-auto rounded-lg border bg-popover p-1.5 shadow-lg">
+        <div
+          ref={listRef}
+          className="absolute z-50 mt-1 max-h-[22rem] w-full overflow-auto rounded-lg border bg-popover p-1.5 shadow-lg"
+        >
           <p role="status" aria-live="polite" className="sr-only">
             {status}
           </p>
@@ -575,7 +617,7 @@ export function PlacePicker({
               <ul
                 id={listId}
                 role="listbox"
-                aria-label={label ? `${label} results` : "Places"}
+                aria-label={label ? tv("{{label}}: results", { label }) : tr("Places")}
                 className="m-0 list-none p-0"
               >
                 {!loading &&
@@ -597,7 +639,7 @@ export function PlacePicker({
                       >
                         {i === places.length && (
                           <p className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-wide text-muted-foreground">
-                            From worldwide search — confirm to use
+                            {tr("From worldwide search: confirm to use")}
                           </p>
                         )}
                         <PlaceResultRow
@@ -619,7 +661,7 @@ export function PlacePicker({
 
               {notice && (
                 <div className="px-1 py-1.5">
-                  <Callout tone="warn" title="That place was not saved">
+                  <Callout tone="warn" title={tr("That place was not saved")}>
                     {notice}
                   </Callout>
                 </div>
@@ -627,7 +669,7 @@ export function PlacePicker({
 
               {error && !loading && (
                 <div className="px-1 py-1.5">
-                  <Callout tone="bad" title="Search failed">
+                  <Callout tone="bad" title={tr("The search did not work")}>
                     {error}
                   </Callout>
                 </div>
@@ -635,8 +677,8 @@ export function PlacePicker({
 
               {providerFailed && result.provider.message && (
                 <div className="px-1 py-1.5">
-                  <Callout tone="warn" title="Worldwide search unavailable">
-                    {result.provider.message}
+                  <Callout tone="warn" title={tr("No worldwide search right now")}>
+                    {tr(result.provider.message)}
                   </Callout>
                 </div>
               )}
@@ -645,8 +687,9 @@ export function PlacePicker({
                 !result.provider.requested &&
                 trimmed.length < MIN_PROVIDER_CHARS && (
                   <p className="px-2.5 py-2 text-sm text-muted-foreground">
-                    Nothing in the catalogue. Type at least {MIN_PROVIDER_CHARS}{" "}
-                    characters to search worldwide.
+                    {tv("Nothing in the catalogue. Type at least {{n}} characters to search worldwide.", {
+                      n: MIN_PROVIDER_CHARS,
+                    })}
                   </p>
                 )}
 
@@ -670,7 +713,7 @@ export function PlacePicker({
                         void runSearch(term, { provider: true });
                       }}
                     >
-                      Search worldwide for “{trimmed}”
+                      {tv("Search worldwide for “{{name}}”", { name: trimmed })}
                     </Button>
                   )}
                   {canCreate ? (
@@ -684,13 +727,12 @@ export function PlacePicker({
                         setManualOpen(true);
                       }}
                     >
-                      ＋ Add “{trimmed || "a place"}” by hand
+                      {trimmed ? tv("Add “{{name}}” by Hand", { name: trimmed }) : tr("Add a Place by Hand")}
                     </Button>
                   ) : (
                     nothingAnywhere && (
                       <p className="px-2.5 py-1.5 text-micro normal-case text-muted-foreground">
-                        Still nothing? Someone with permission to add operations
-                        reference data can create this place.
+                        {tr("Still nothing? Someone with permission can add this place.")}
                       </p>
                     )
                   )}
@@ -753,7 +795,7 @@ function ConfirmStep({
     <div className="space-y-3 p-1.5">
       <div>
         <p className="text-micro font-semibold uppercase tracking-wide text-muted-foreground">
-          Confirm this place
+          {tr("Confirm This Place")}
         </p>
         <p className="mt-1 text-sm font-medium text-foreground">
           {suggestion.name}
@@ -765,12 +807,11 @@ function ConfirmStep({
         )}
         <p className="mt-1 text-micro normal-case text-muted-foreground">
           {[
-            suggestion.country,
             suggestion.kind
-              ? api.PLACE_KIND_LABEL[suggestion.kind as api.PlaceKind] ||
-                suggestion.kind
+              ? tr(api.PLACE_KIND_LABEL[suggestion.kind as api.PlaceKind] || suggestion.kind)
               : null,
-            confidence !== null ? `${confidence}% provider confidence` : null,
+            countryNameOf(suggestion.country),
+            confidence !== null ? tv("{{n}}% match", { n: confidence }) : null,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -780,16 +821,13 @@ function ConfirmStep({
       <Checkbox
         checked={asReference}
         onCheckedChange={(c: boolean) => onToggleReference(c === true)}
-        label="This is near the real place, not the exact spot"
+        label={tr("This is near the real place, not the exact spot")}
+        about={tr("It is saved as a reference point. Your delivery instructions stay on the file.")}
+        aboutLabel={tr("About reference points")}
       />
-      <p className="micro text-muted-foreground">
-        Tick this and it is saved as a reference point. The file keeps your
-        delivery instructions; the map stops claiming a precision nobody
-        promised.
-      </p>
 
       {error && (
-        <Callout tone="bad" title="Could not save it">
+        <Callout tone="bad" title={tr("It could not be saved")}>
           {error}
         </Callout>
       )}
@@ -805,7 +843,7 @@ function ConfirmStep({
           }}
           disabled={busy}
         >
-          Back
+          {tr("Back")}
         </Button>
         <Button
           type="button"
@@ -816,7 +854,7 @@ function ConfirmStep({
             onConfirm();
           }}
         >
-          Use this place
+          {tr("Use This Place")}
         </Button>
       </div>
     </div>

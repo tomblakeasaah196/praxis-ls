@@ -14,6 +14,7 @@
  * "until 14/09/2027" reads day-first everywhere the product does.
  */
 import { dateFmt } from "@/lib/format";
+import { currentLocale, tr } from "@/lib/i18n";
 
 export type RepeatKind = "none" | "daily" | "weekly" | "monthly" | "yearly";
 
@@ -136,8 +137,30 @@ export function ordinal(n: number): string {
   return `${n}${suffix}`;
 }
 
+const inFrench = () => currentLocale().startsWith("fr");
+type Freq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
+const UNIT_FR: Record<Freq, string> = { DAILY: "jours", WEEKLY: "semaines", MONTHLY: "mois", YEARLY: "ans" };
+
+/** describeRule's sentence in French, whose "every" agrees with its noun. */
+function describeRuleFr(freq: string | undefined, interval: number, weekday: string | undefined, monthDay: number, until: string | null): string {
+  const unit = UNIT_FR[freq as Freq];
+  if (!unit) return "Se répète";
+  const every = `${freq === "WEEKLY" ? "toutes" : "tous"} les ${interval > 1 ? `${interval} ` : ""}${unit}`;
+  const on =
+    freq === "WEEKLY" && weekday
+      ? `, le ${tr(weekday).toLowerCase()}`
+      : freq === "MONTHLY" && monthDay >= 1
+        ? `, le ${monthDay === 1 ? "1er" : monthDay}`
+        : "";
+  return `Se répète ${every}${on}${until ? ` jusqu'au ${until}` : ""}`;
+}
+
 /** The unit the Every box counts in, agreeing with its number. */
 export function intervalUnit(kind: RepeatKind, interval: number): string {
+  if (inFrench()) {
+    const fr = { none: "", daily: "jour", weekly: "semaine", monthly: "mois", yearly: "an" }[kind];
+    return fr && fr !== "mois" && interval !== 1 ? `${fr}s` : fr;
+  }
   const unit = { none: "", daily: "day", weekly: "week", monthly: "month", yearly: "year" }[kind];
   return unit && interval !== 1 ? `${unit}s` : unit;
 }
@@ -149,6 +172,11 @@ export function describeRule(rule: string | null | undefined): string | null {
   const get = (k: string) => parts.find((p) => p.startsWith(`${k}=`))?.split("=")[1];
   const freq = get("FREQ");
   const interval = Number(get("INTERVAL") || "1");
+  if (inFrench()) {
+    const end = /^(\d{4})(\d{2})(\d{2})/.exec(get("UNTIL") || "");
+    const weekday = WEEKDAY_OPTIONS.find((w) => WEEKDAY_RRULE[w.value] === get("BYDAY"))?.label;
+    return describeRuleFr(freq, interval, weekday, Number(get("BYMONTHDAY")), end ? dateFmt(`${end[1]}-${end[2]}-${end[3]}`) : null);
+  }
   // "every day", "every 2 days": the unit agrees with the number.
   const every = (unit: string) =>
     interval > 1 ? `every ${interval} ${unit}s` : `every ${unit}`;

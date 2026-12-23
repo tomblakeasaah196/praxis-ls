@@ -1,0 +1,106 @@
+/**
+ * Signing a record in the app: the ways to sign are worded in the language of
+ * the screen, and a request sent to several people reads as where it has got to.
+ *
+ * The server words these answers and speaks French when nobody asks. Nothing
+ * here asked, so an English window offered "Cachet numérique".
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import type { NavAccess } from "@/lib/nav-access";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import i18n from "@/lib/i18n";
+
+const h = vi.hoisted(() => ({ read: [] as string[], sent: [] as string[] }));
+vi.mock("@/lib/api-client", async () => {
+  const mock = await apiClientMock();
+  const note = (path: string, method?: string) => (method ? h.sent : h.read).push(path);
+  return {
+    ...mock,
+    tenant: (path: string, opts?: { method?: string }) => (note(path, opts?.method), mock.tenant(path)),
+    tenantPaged: (path: string) => (note(path), mock.tenantPaged(path)),
+  };
+});
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { SignatureChainOnRecord, SignDocumentModal, SignaturesOnRecord } from "./sign-document";
+
+const REF = "transit_order:to-1";
+
+function show(ui: React.ReactElement, actions = ["read", "create", "approve", "delete"], chain: Record<string, unknown>[] = []) {
+  const access = { modules: ["MOD-64"], groups: [], byGroup: {}, isCeo: false, version: "v", actions: { "MOD-64": actions } } as unknown as NavAccess;
+  renderScreen(
+    <ShellContext.Provider
+      value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}
+    >
+      {ui}
+    </ShellContext.Provider>,
+    {
+      routes: {
+        "/signatures/menu": {
+          cards: [{ preset_code: "STAMP", label: "Digital stamp", blurb: "Your name and the date.", tier: "1", assurance_level: "AES_OTP", assurance_words: "Confirmed by a code", visual_mark: "NAME" }],
+          default: "STAMP",
+          blocked: [],
+        },
+        "/signature-requests": chain,
+        "/my-signature": { ready: false, has_drawn: false, has_name_stamp: false, seals: [], defaults: { name_stamp: false, company_seal: false, require_seal: false } },
+      },
+    },
+  );
+}
+
+beforeEach(() => {
+  h.read.length = 0;
+  h.sent.length = 0;
+});
+afterEach(() => i18n.changeLanguage("en"));
+
+describe("the language of the signing window", () => {
+  for (const lang of ["en", "fr"]) {
+    it(`asks for the ways to sign in the screen's language (${lang})`, async () => {
+      await i18n.changeLanguage(lang);
+      show(<SignDocumentModal open entityRef={REF} docType="TRANSIT_ORDER" onClose={() => {}} onSaved={() => {}} />);
+      expect(await screen.findByText("Digital stamp")).toBeInTheDocument();
+      expect(h.read).toContain(`/signatures/menu?doc_type=TRANSIT_ORDER&lang=${lang}`);
+      expect(screen.getByText(lang === "fr" ? "Niveau 1" : "Tier 1")).toBeInTheDocument();
+    });
+
+    it(`and for the signatures already on it (${lang})`, async () => {
+      await i18n.changeLanguage(lang);
+      show(<SignaturesOnRecord entityRef={REF} />);
+      await waitFor(() => expect(h.read).toContain(`/signatures?entity_ref=${encodeURIComponent(REF)}&lang=${lang}`));
+    });
+  }
+});
+
+describe("a request sent to several people", () => {
+  const CHAIN = [{ request_id: "r-1", status: "PARTIALLY_SIGNED", signed_count: 1, party_count: 3, expires_at: "2027-01-06" }];
+
+  it("says where it has got to, in words", async () => {
+    show(<SignatureChainOnRecord entityRef={REF} />, undefined, CHAIN);
+    expect(await screen.findByText("Partly Signed")).toBeInTheDocument();
+    expect(screen.getByText("Signed: 1 of 3")).toBeInTheDocument();
+    expect(screen.queryByText("PARTIALLY_SIGNED")).toBeNull();
+  });
+
+  it("is cancelled only after the question", async () => {
+    const user = userEvent.setup();
+    show(<SignatureChainOnRecord entityRef={REF} />, undefined, CHAIN);
+    await user.click(await screen.findByRole("button", { name: "Cancel the Request" }));
+    const asked = await screen.findByRole("dialog", { name: "Cancel this signing request?" });
+    await user.click(within(asked).getByRole("button", { name: "Keep It" }));
+    expect(h.sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Cancel the Request" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel the Request" }));
+    await waitFor(() => expect(h.sent).toEqual(["/signature-requests/r-1/void"]));
+  });
+
+  it("offers a reader nothing to press on one that is under way", async () => {
+    show(<SignatureChainOnRecord entityRef={REF} />, ["read"], CHAIN);
+    await screen.findByText("Partly Signed");
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+});

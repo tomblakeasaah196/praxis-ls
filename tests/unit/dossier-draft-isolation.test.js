@@ -85,6 +85,10 @@ const ALLOW_BASE_TABLE = {
     "dossierPrefill(dossierId) — §3.2: the simulator prefills containers/ATA/" +
     "shipping line from ONE file the pricer just picked from the (view-backed) " +
     "picker. By dossier_id, never an enumeration.",
+  "modules/operations/transit_order/transit_order.document.js":
+    "The file's ref and client of ONE known transit order, by its id, as it prints.",
+  "modules/operations/delivery_note/delivery_note.document.js":
+    "The file's ref and client of ONE known delivery note, by its id, as it prints.",
   "modules/documents/template/template.service.js":
     "Recipient lookup from a delivery note / transit order id. Neither exists on a draft.",
   "orchestration/handlers/fuel-log-created-dossier-cost.js":

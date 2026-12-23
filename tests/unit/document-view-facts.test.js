@@ -68,6 +68,15 @@ describe("the file a document is saved and sent as", () => {
 });
 
 describe("the facts beside the page", () => {
+  test("a transit order's conveyance and its paper keep the names the file gives them", () => {
+    const air = { conveyance: "AF 946", conveyance_label: { en: "Flight No", fr: "N° de vol" }, transport_ref: "057-1", transport_ref_label: { en: "MAWB / HAWB", fr: "MAWB / HAWB" } };
+    const out = facts.facts("TRANSIT_ORDER", { client: "Client SA", ...air });
+    expect(out.find((f) => f.key === "conveyance")).toMatchObject({ value: "AF 946", label: { en: "Flight No", fr: "N° de vol" } });
+    expect(out.find((f) => f.key === "transport_ref")).toMatchObject({ value: "057-1", label: { en: "MAWB / HAWB" } });
+    // An older snapshot has no label: the screen then says it in neutral words.
+    expect(facts.facts("TRANSIT_ORDER", { client: "Client SA", conveyance: "AF 946" }).find((f) => f.key === "conveyance").label).toBeNull();
+  });
+
   // Every type a View button opens. Certificates and the
   // org chart are not records anyone opens there.
   test.each(Object.keys(facts.TYPE_WORDS))("%s: its own sample yields facts", (docType) => {

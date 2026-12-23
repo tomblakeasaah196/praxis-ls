@@ -75,7 +75,7 @@ const FACET_ORDER = [
 /** English/French display names for a facet, used when a consumer renders the
  *  canonical strip rather than the service type's own field labels. */
 const FACET_LABEL = {
-  TRANSPORT_REF: { en: "Transport reference", fr: "Référence de transport" },
+  TRANSPORT_REF: { en: "Transport Reference", fr: "Référence de transport" },
   CARRIER: { en: "Carrier", fr: "Transporteur" },
   CONVEYANCE: { en: "Conveyance", fr: "Moyen de transport" },
   ORIGIN: { en: "Origin", fr: "Origine" },
@@ -87,13 +87,13 @@ const FACET_LABEL = {
   CARGO_WEIGHT: { en: "Weight", fr: "Poids" },
   CARGO_VOLUME: { en: "Volume", fr: "Volume" },
   CARGO_PACKAGES: { en: "Packages", fr: "Colis" },
-  CARGO_MARKS: { en: "Marks & numbers", fr: "Marques & numéros" },
+  CARGO_MARKS: { en: "Marks & Numbers", fr: "Marques & numéros" },
   CUSTODY_LOCATION: { en: "Location", fr: "Emplacement" },
-  CUSTODY_STATUS: { en: "Customs status", fr: "Statut douanier" },
+  CUSTODY_STATUS: { en: "Customs Status", fr: "Statut douanier" },
   CUSTODY_IN: { en: "In", fr: "Entrée" },
   CUSTODY_OUT: { en: "Out", fr: "Sortie" },
   INCOTERM: { en: "Incoterm", fr: "Incoterm" },
-  CUSTOMS_REGIME: { en: "Customs regime", fr: "Régime douanier" },
+  CUSTOMS_REGIME: { en: "Customs Regime", fr: "Régime douanier" },
   CUSTOMS_REF: { en: "Declaration", fr: "Déclaration" },
   SCOPE_SUMMARY: { en: "Scope", fr: "Objet" },
   COUNTERPARTY: { en: "Contact", fr: "Interlocuteur" },
@@ -323,10 +323,31 @@ function completeness(fields, dossier, details) {
   };
 }
 
+/**
+ * A frozen copy in the reader's language. The facts are the same; only their
+ * names and the labels of a choice change. A copy frozen before the French rode
+ * along answers in English.
+ */
+function inLanguage(snapshot, lang) {
+  if (!snapshot || lang !== "fr") return snapshot || null;
+  const facets = snapshot.facets_fr || snapshot.facets || {};
+  return {
+    ...snapshot,
+    facets,
+    groups: snapshot.groups_fr || snapshot.groups || [],
+    route_label: routeLabel(facets),
+    dossier: snapshot.dossier && {
+      ...snapshot.dossier,
+      service_type_name: snapshot.service_type_name_fr || snapshot.dossier.service_type_name,
+    },
+  };
+}
+
 module.exports = {
   COMBINE,
   FACET_ORDER,
   FACET_LABEL,
+  inLanguage,
   rawValue,
   displayValue,
   toGroups,

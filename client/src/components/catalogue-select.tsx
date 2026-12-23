@@ -6,6 +6,7 @@
  */
 import { Select } from "@/components/ui/modal";
 import { useResource } from "@/lib/use-resource";
+import { tr } from "@/lib/i18n";
 import { listInventory } from "@/lib/wms-api";
 import { DictionaryFinder } from "@/components/dictionary-finder";
 import type { Fulfilment } from "@/lib/masterdata-api";
@@ -18,15 +19,20 @@ function OptSelect({
   options,
   loading,
   placeholder,
+  ...field
 }: {
   value?: string | null;
   onPick: (id: string, label: string) => void;
   options: Opt[];
   loading?: boolean;
   placeholder?: string;
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }) {
   return (
     <Select
+      {...field}
       value={value ?? ""}
       onChange={(e) => {
         const id = e.target.value;
@@ -35,7 +41,7 @@ function OptSelect({
       }}
     >
       <option value="">
-        {loading ? "Loading…" : placeholder || "— select —"}
+        {loading ? tr("Loading…") : placeholder || tr("Choose one")}
       </option>
       {options.map((o) => (
         <option key={o.id} value={o.id}>
@@ -75,8 +81,8 @@ export function DictionaryItemSelect({
       valueLabel={valueLabel}
       onPick={(id, label) => onPick(id, label)}
       fulfilment={fulfilment}
-      label="Item"
-      placeholder="— item —"
+      label={tr("Item")}
+      placeholder={tr("Choose an item")}
     />
   );
 }
@@ -85,9 +91,17 @@ export function DictionaryItemSelect({
 export function InventoryItemSelect({
   value,
   onPick,
+  placeholder = tr("Choose an item"),
+  ...field
 }: {
   value?: string | null;
   onPick: (id: string, label: string) => void;
+  /** What an empty choice means here, e.g. "Not from stock". */
+  placeholder?: string;
+  /** Handed over by the `<Field>` around it, so its label names the list. */
+  id?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }) {
   const r = useResource(() => listInventory(), []);
   const options: Opt[] = (r.data || []).map((i) => ({
@@ -100,7 +114,8 @@ export function InventoryItemSelect({
       onPick={onPick}
       options={options}
       loading={r.loading}
-      placeholder="— item —"
+      placeholder={placeholder}
+      {...field}
     />
   );
 }

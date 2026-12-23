@@ -254,6 +254,33 @@ describe("the keyboard", () => {
     expect(onSelect).toHaveBeenCalledWith({ name: "Douala", place: DOUALA });
   });
 
+  it("brings the list, and the row the keyboard moves to, into view; never a row under the mouse", async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      seen.push(this.getAttribute("role") === "option" ? (this.textContent || "").slice(0, 14) : "the list");
+    };
+    try {
+      withCatalogue([DOUALA, DOUALA_AIRPORT]);
+      renderPicker();
+      const input = await open(user);
+      expect(seen).toContain("the list");
+      seen.length = 0;
+      await user.type(input, "dou");
+      const rows = await screen.findAllByRole("option");
+      await waitFor(() => expect(seen).toContain("the list"));
+      seen.length = 0;
+      await user.hover(rows[1]!);
+      expect(seen).toEqual([]);
+      await user.hover(rows[0]!);
+      await user.keyboard("{ArrowDown}");
+      expect(seen).toEqual(["Douala Airport"]);
+    } finally {
+      Element.prototype.scrollIntoView = real;
+    }
+  });
+
   it("Escape closes and returns focus to the trigger, not to the body", async () => {
     const user = userEvent.setup();
     withCatalogue([DOUALA]);
@@ -511,7 +538,7 @@ describe("confirming a suggestion", () => {
     expect(
       screen.getByText("Zone Industrielle Bassa, Douala, Cameroon"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/84% provider confidence/)).toBeInTheDocument();
+    expect(screen.getByText(/84% match/)).toBeInTheDocument();
     // Nothing has been stored — a suggestion is not a place until confirmed.
     expect(onSelect).not.toHaveBeenCalled();
   });

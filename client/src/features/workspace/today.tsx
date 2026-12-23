@@ -69,6 +69,7 @@ import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tr } from "@/lib/i18n";
+import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
 import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
@@ -109,10 +110,12 @@ function approvalLabel(a: WorkspaceApproval): string {
   }
   // A master-data change names the record and the change (audit A-05).
   if (a.subject) return a.subject;
-  const kind = humanizeRef(a.entity_ref).split(" ")[0] || "";
-  if (a.entity_label) return kind ? `${kind} ${a.entity_label}` : a.entity_label;
+  if (a.entity_label) {
+    const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
+    return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
+  }
   if (a.workflow_name) return a.workflow_name;
-  return humanizeRef(a.entity_ref) || "Approval";
+  return humanizeRef(a.entity_ref) || tr("Approval");
 }
 
 /** "05 Dec, 17:00": the day is named only when it is not the day shown. */

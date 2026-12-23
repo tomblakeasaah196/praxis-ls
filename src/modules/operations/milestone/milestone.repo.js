@@ -65,6 +65,21 @@ async function existingInstances(client, dossierId) {
   const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM milestone_instance WHERE dossier_id = $1", [dossierId]);
   return rows[0].n;
 }
+/** Has anything happened on this file's chain yet? */
+async function chainHasMoved(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT EXISTS (SELECT 1 FROM milestone_instance WHERE dossier_id = $1 AND status <> 'PENDING') AS moved",
+    [dossierId],
+  );
+  return rows[0].moved === true;
+}
+/** Remove a file's chain. Its history and its task links go with it by foreign
+ *  key; a client's question is kept on the file and lets go of its step. */
+async function dropChain(client, dossierId) {
+  await client.query("UPDATE q_ticket SET milestone_instance_id = NULL WHERE dossier_id = $1 AND milestone_instance_id IS NOT NULL", [dossierId]);
+  const { rowCount } = await client.query("DELETE FROM milestone_instance WHERE dossier_id = $1", [dossierId]);
+  return rowCount;
+}
 /**
  * The published templates, with what a reader needs to understand them: the
  * service type they seed, how many stages they carry, and the stages
@@ -85,10 +100,12 @@ async function listTemplates(client, q = {}) {
   // name_en FIRST, and the order is not cosmetic: 0310 declares name_fr NOT
   // NULL and name_en nullable, so COALESCE(name_fr, name_en) can never reach
   // its second argument — it is a French-only read wearing a fallback. English
-  // first is the fallback actually doing something.
+  // first is the fallback actually doing something. Both names go with it, for
+  // a screen that shows the reader's.
   const { rows } = await client.query(
     `SELECT t.*, st.key AS service_type_code,
             COALESCE(st.name_en, st.name_fr) AS service_type_name,
+            st.name_en AS service_type_name_en, st.name_fr AS service_type_name_fr,
             (SELECT count(*)::int FROM milestone_template_stage s
               WHERE s.milestone_template_id = t.milestone_template_id) AS stage_count
        FROM milestone_template t
@@ -418,7 +435,7 @@ module.exports = {
   commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
   insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, deactivateOthers, getTemplate,
   stageWithTemplate, updateStage, renameOpenInstances,
-  insertInstance, getInstance, updateInstance, listByDossier, existingInstances, filesWithoutChain, listTemplates,
+  insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
   scheduleContext, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, seqBetween,
   attributionSummary, attributionByStage,
   systemDefaultStages,

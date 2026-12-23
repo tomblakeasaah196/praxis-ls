@@ -26,6 +26,7 @@ const clientPortal = require("./schemas/client-portal");
 const compliance = require("./schemas/compliance");
 const ledger = require("./rules/ledger");
 const marks = require("./rules/marks");
+const containerNumber = require("./rules/container-number");
 const entityRoute = require("./rules/entity-route");
 const linkDetect = require("./rules/link-detect");
 const mentionDetect = require("./rules/mention-detect");
@@ -55,6 +56,7 @@ const costingRequest = require("./schemas/costing-request");
 const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
+const filePaper = require("./schemas/file-paper");
 const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
@@ -212,6 +214,12 @@ exports.ledger = ledger;
 // or from the packages where there is none, and the client previews the same
 // answer while the form is open. See rules/marks.js.
 exports.marks = marks;
+// A container number and its check digit (ISO 6346): the file's containers window,
+// the API and the mailbox read one rule.
+exports.containerNumber = containerNumber;
+// The containers of a file: the window refuses exactly what the API refuses, and
+// says it under the box it is about.
+exports.fileContainers = require("./schemas/file-containers");
 // Not a Zod schema — the shared *resolution* of the installed-app design (see
 // pwa-design.js). It crosses the same boundary for the same reason: the API
 // renders the home-screen PNG from it and the client renders the preview.
@@ -263,6 +271,9 @@ exports.treasuryTransfer = treasuryTransfer;
 // button on exactly the statuses the API prices from, and the settings form
 // must refuse exactly the margin the API refuses.
 exports.quotation = quotation;
+// The papers of an operations file that go to the client (MOD-30, MOD-32):
+// approved, then sent from their own page.
+exports.filePaper = filePaper;
 // Search that finds everything (meeting 6, PR 4 — G5): the /search query the
 // palette sends and the API validates, the ONE synonym list both read (the
 // palette to match pages, the API to read "facture 0042" as a type hint), and

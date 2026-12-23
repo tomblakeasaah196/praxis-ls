@@ -504,7 +504,7 @@ BEGIN
     (v_do5,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE+35,'PENDING',NULL),
     (v_do5,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE+39,'PENDING',NULL);
   INSERT INTO q_ticket (dossier_id,raised_by,subject,body,status)
-    VALUES (v_do1,'Brasseries — M. Eyoum','ETA update?','Please confirm the revised arrival date.','OPEN');
+    VALUES (v_do1,'Brasseries, M. Eyoum','ETA update?','Please confirm the revised arrival date.','OPEN');
 
   INSERT INTO transit_order (dossier_id,ot_number,customs_regime,service_direction,declared_value,submitted_docs)
     VALUES (v_do3,'OT-2026-0031','IM8','IMPORT',45000000,'["BL","Facture","Packing list"]');

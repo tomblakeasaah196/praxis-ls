@@ -18,6 +18,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
 
 export { Dialog as Modal, ConfirmDialog } from "@/components/ui/dialog";
@@ -179,7 +180,7 @@ export function Field({
     [errorId, hintId, aboutId].filter(Boolean).join(" ") || undefined;
   const aboutName =
     aboutLabel ??
-    (typeof label === "string" ? `About ${label}` : "About this field");
+    (typeof label === "string" ? tv("About {{title}}", { title: label }) : tr("About this field"));
 
   const only =
     React.Children.count(children) === 1

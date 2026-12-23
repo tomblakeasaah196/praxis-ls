@@ -12,6 +12,10 @@
  * persisted on the instance precisely so this job can compare against what was
  * last reported and stay quiet when nothing moved.
  *
+ * It also clears the drafts nobody finished: a New File window closed half-way
+ * leaves one behind, in no list, and the sweep written for them had never been
+ * given a clock. Two days old and with no document attached, or it stays.
+ *
  * Job data: { tenantMeta, env }. The per-tenant fan-out is milestone-sla-scheduler.
  */
 "use strict";
@@ -19,6 +23,7 @@
 const registry = require("../../services/tenant/registry.service");
 const milestone = require("../../modules/operations/milestone/milestone.service");
 const events = require("../../modules/operations/milestone/milestone.events");
+const operationsFile = require("../../modules/operations/operations_file/operations_file.service");
 const { emitEvent } = require("../../shared/events/emit");
 const { logger } = require("../../config/logger");
 
@@ -85,7 +90,11 @@ async function scanTenant(client) {
 module.exports = async function milestoneSla(job) {
   const { tenantMeta, env = "live" } = job.data || {};
   if (!tenantMeta) throw new Error("milestone-sla job needs tenantMeta");
-  const result = await registry.withTenantConnection(tenantMeta, env, (c) => scanTenant(c));
+  const result = await registry.withTenantConnection(tenantMeta, env, async (c) => {
+    const scan = await scanTenant(c);
+    const { deleted } = await operationsFile.sweepDrafts(c);
+    return { ...scan, drafts_cleared: deleted };
+  });
   logger.debug({ tenant: tenantMeta.db_name, env, ...result }, "[milestone] SLA scan");
   return result;
 };

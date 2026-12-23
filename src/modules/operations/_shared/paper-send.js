@@ -1,0 +1,249 @@
+/**
+ * Send to Client, for the papers of an operations file: the transit order and
+ * the delivery note (owner decision, 23/12/2026: "then approval chain, then
+ * sending via email as we do with quotations").
+ *
+ * ── THE ORDER IT HAPPENS IN ─────────────────────────────────────────────────
+ *
+ *   1. One transaction. An approved draft is issued: numbered, its shipment
+ *      facts frozen. When the client is asked to sign online, the signing
+ *      request is made for them here too.
+ *   2. The PDF is printed from the issued paper. No PDF, no email: the paper is
+ *      the message.
+ *   3. The email leaves, on the paper's own send point.
+ *   4. One transaction. The paper records where it went, when, and by whom.
+ *
+ * The email goes after the first commit on purpose: one that left for a paper
+ * that then rolled back would hand the client a number that does not exist.
+ * When it fails, the paper stays issued, the failure is audited, a signing link
+ * that reached nobody is withdrawn, and the sender is told in so many words.
+ * Sending again sends the same paper, as it stands.
+ *
+ * TEST numbers, prints and records like LIVE and sends nothing; the answer says
+ * `delivered: false`, never that it was delivered.
+ *
+ * ── SIGNING ONLINE ──────────────────────────────────────────────────────────
+ *
+ * A transit order exists to come back signed, so its email can carry the button
+ * that signs it. That is the signing chain the order's page starts (Vault,
+ * signature requests), with one signatory: the client's contact it is sent to,
+ * who must be on file, because the certificate prints where the address came
+ * from. A chain somebody else is already part of is left alone.
+ *
+ * ── ONE COPY ────────────────────────────────────────────────────────────────
+ *
+ * Both papers go out the same way, so the way is written once and each module
+ * says what is its own.
+ */
+"use strict";
+
+const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
+const { AppError } = require("../../../utils/errors");
+const { logger } = require("../../../config/logger");
+const words = require("./paper-mail");
+
+// Read when used: the document engine and the signing chain both reach back
+// into the operations modules.
+const template = () => require("../../documents/template/template.service");
+const signing = () => require("../../vault/signature_request/signature_request.service");
+const candidates = () => require("../../vault/signature_request/signature_request.candidates");
+
+const upper = (language) => (String(language || "").toLowerCase().startsWith("fr") ? "FR" : "EN");
+const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+
+/** A signing request that can still be answered, or that a change left behind. */
+const OPEN_REQUEST = new Set(["DRAFT", "SENT", "PARTIALLY_SIGNED", "AMENDED"]);
+
+async function externalSigningOn(client) {
+  const { rows } = await client.query("SELECT state FROM feature_state WHERE feature_key = 'signatures.external'");
+  return Boolean(rows[0] && rows[0].state === "on");
+}
+
+/**
+ * @param {object} paper
+ *   docType    "TRANSIT_ORDER"
+ *   prefix     the entity_ref prefix, `transit_order`
+ *   name       how a person says it, "transit order"
+ *   events     the module's events: MODULE, SENT, MAIL_FAILED
+ *   sendPoint  the send point it leaves from
+ *   sendable   the states it may be sent in
+ *   numberOf   (row) => its number, once it has one
+ *   lock       (client, id) => the row, held until the transaction ends
+ *   update     (client, id, fields) => the row
+ *   issue      (client, { id, actor }) numbers an approved draft, or refuses
+ *   read       (client, id) => the paper as its page reads it
+ *   data       (client, id) => `{ data }`, what its document prints
+ */
+function paperSend({ docType, prefix, name, events, sendPoint, sendable, numberOf, lock, update, issue, read, data }) {
+  const ref = (id) => `${prefix}:${id}`;
+  const notFound = () => new AppError("NOT_FOUND", `${name.charAt(0).toUpperCase()}${name.slice(1)} not found`, 404);
+  const record = (client, { id, actor, action, after }) =>
+    audit(client, { actorUserId: actor.user_id || null, action, moduleKey: events.MODULE, entityRef: ref(id), after });
+
+  /** The client on the file and the people we hold there, the main contact first. */
+  const people = (client, id) => candidates().counterpartyFor(client, { docType, entityRef: ref(id) });
+
+  /**
+   * Whether this email may ask for a signature, and what stands in the way when
+   * not. `may` is the sender's own right to ask for one (MOD-64, create).
+   */
+  async function signingOffer(client, { id, status, may }) {
+    if (!words.awaitsSignature(docType, status)) return { available: false, reason: "SETTLED", open: [] };
+    if (!(await externalSigningOn(client))) return { available: false, reason: "OFF", open: [] };
+    if (!may) return { available: false, reason: "NOT_ALLOWED", open: [] };
+    const open = (await signing().list(client, { entityRef: ref(id) })).filter((r) => OPEN_REQUEST.has(r.status));
+    // Somebody has signed, or somebody else is in it: theirs to finish.
+    if (open.some((r) => Number(r.signed_count) > 0 || Number(r.party_count) > 1)) return { available: false, reason: "UNDER_WAY", open };
+    return { available: true, reason: null, open };
+  }
+
+  /** What the Send to Client dialog opens on. */
+  async function defaults(client, { id, may = false }) {
+    const row = await read(client, id);
+    if (!row) throw notFound();
+    const printed = await data(client, id);
+    const who = await people(client, id);
+    const contacts = ((who && who.signatories) || []).map((c) => ({
+      name: c.full_name, email: c.email, role: c.party_role, language: c.language ? upper(c.language) : null,
+    }));
+    const to = row.sent_to || (contacts[0] && contacts[0].email) || "";
+    const theirs = contacts.find((c) => same(c.email, to));
+    const language = (theirs && theirs.language) || upper(await template().documentLanguage(client, docType, printed, null));
+    const subject = (lang) => words.subjectFor({ docType, status: row.status, number: numberOf(row), dossierRef: row.dossier_ref, language: lang });
+    const offer = await signingOffer(client, { id, status: row.status, may });
+    return {
+      to,
+      cc: row.sent_cc || [],
+      contacts,
+      client_name: (who && who.party_name) || row.client_name || null,
+      language,
+      languages: ["EN", "FR"],
+      subject: { EN: subject("en"), FR: subject("fr") },
+      // Null where a signature is never asked for by email (a delivery note is
+      // signed at the gate), so no screen offers it.
+      sign_online: words.awaitsSignature(docType, row.status) ? { available: offer.available, reason: offer.reason } : null,
+    };
+  }
+
+  /** The signing request behind the button in the email, for the contact it goes to. */
+  async function askToSign(client, { id, row, input, language, origin, actor, may }) {
+    const offer = await signingOffer(client, { id, status: row.status, may });
+    if (!offer.available) {
+      throw new AppError("PAPER_SIGNING_UNAVAILABLE", `The client cannot be asked to sign this ${name} online right now. Send it without the signing button.`, 422, { reason: offer.reason });
+    }
+    const who = await people(client, id);
+    const contact = ((who && who.signatories) || []).find((c) => same(c.email, input.to));
+    if (!contact) {
+      throw new AppError("VALIDATION_ERROR", "Only a contact of the client can be asked to sign online.", 422, {
+        to: ["Choose one of the client's contacts, or send it without the signing button."],
+      });
+    }
+    // Sent again: the first link was shown once and cannot be read back, so it
+    // is replaced by the one in this email.
+    for (const r of offer.open) await signing().voidRequest(client, { id: r.request_id, reason: "Replaced: the document was sent again.", actor });
+    const made = await signing().create(client, {
+      entityRef: ref(id), docType, message: input.message || null, actor, language,
+      parties: [{ party_kind: "COUNTERPARTY", source: contact.source, source_ref: contact.source_ref, full_name: contact.full_name, party_role: contact.party_role, email: contact.email, language }],
+    });
+    const { token } = await signing().dispatch(client, { id: made.request_id, actor, language });
+    return { requestId: made.request_id, url: `${String(origin || "").replace(/\/+$/, "")}/sign/${encodeURIComponent(token)}`, until: made.expires_at };
+  }
+
+  /** Nobody received it: the link is withdrawn, so no request waits on a client who never got it. */
+  async function withdrawLink(client, sign, actor) {
+    if (!sign) return;
+    try {
+      await signing().voidRequest(client, { id: sign.requestId, reason: "The email could not be delivered.", actor });
+    } catch (err) {
+      logger.warn({ err: err && err.message, request_id: sign.requestId }, "[paper-send] an unsent signing link could not be withdrawn");
+    }
+  }
+
+  /**
+   * Send. `input` is the shared `filePaper.send`. `origin` is the host a client
+   * reaches this company on; `env` decides the watermark; `may` is whether the
+   * sender may ask for a signature.
+   */
+  async function send(client, { id, input, actor = {}, origin = null, env = "live", may = false }) {
+    let language = input.language ? input.language.toLowerCase() : null;
+    const { row, sign } = await atomically(client, async () => {
+      let held = await lock(client, id);
+      if (!held) throw notFound();
+      if (!sendable.has(held.status)) throw new AppError("BAD_STATE", `A cancelled ${name} cannot be sent to the client.`, 422, { status: held.status });
+      if (held.status === "DRAFT") {
+        await issue(client, { id, actor });
+        held = await lock(client, id);
+      }
+      if (!language) language = await template().documentLanguage(client, docType, await data(client, id), null);
+      return {
+        row: held,
+        sign: input.sign_online ? await askToSign(client, { id, row: held, input, language, origin, actor, may }) : null,
+      };
+    });
+
+    const failed = async (err, code, status, message) => {
+      logger.error({ err, entity_ref: ref(id) }, "[paper-send] the document did not reach the client");
+      await withdrawLink(client, sign, actor);
+      await record(client, { id, actor, action: events.MAIL_FAILED, after: { to: input.to, error: err && err.message ? String(err.message).slice(0, 300) : null } });
+      return new AppError(code, message, status, { status: row.status, number: numberOf(row), reason: err && err.message ? String(err.message).slice(0, 300) : null });
+    };
+
+    let attachment;
+    try {
+      const sheet = await template().documentSheet(client, { docType, recordId: id, origin, language, env });
+      const content = await require("../../../services/pdf-cache").renderCached(sheet.html);
+      if (!content || !content.length) throw new Error("the PDF came out empty");
+      attachment = { filename: sheet.filename, content, contentType: "application/pdf" };
+    } catch (err) {
+      throw await failed(err, "PAPER_PDF_FAILED", 503, `The PDF of this ${name} could not be made, so nothing was emailed. Send it again in a moment.`);
+    }
+
+    const { data: printed } = await data(client, id);
+    const subject = words.numbered(input.subject, numberOf(row), docType);
+    const cc = input.cc && input.cc.length ? input.cc : null;
+    let info;
+    try {
+      const company = await require("../../commercial/quotation/quotation.mail").companyName(client, row.entity_id);
+      const body = await words.dressed(client, words.covering({ docType, data: printed, language, message: input.message, sign }), { company });
+      info = await require("../../../services/email.service").send(client, {
+        to: input.to, cc, subject, html: body.html, text: body.text, attachments: [attachment],
+        purpose: "DOCUMENTS", moduleKey: events.MODULE, entityRef: ref(id),
+        // A tenant who routes its operations papers from their own address is
+        // obeyed, per corporate entity where one is bound.
+        sendPoint, entityId: row.entity_id || null, actorUserId: actor.user_id || null, language,
+      });
+    } catch (err) {
+      throw await failed(err, "PAPER_MAIL_FAILED", 502, `This ${name} is issued, but the email could not be delivered. Send it again.`);
+    }
+
+    await atomically(client, async () => {
+      await update(client, id, {
+        sent_to: input.to, sent_cc: cc, sent_subject: subject, sent_at: new Date(),
+        // Identity is pinned to LIVE while this row may be TEST's (DATA 2.4).
+        sent_by: await resolveActorId(client, actor.user_id),
+      });
+      await emitEvent(client, {
+        eventTypeKey: events.SENT, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null,
+        payload: { language, signature_request_id: sign ? sign.requestId : null },
+      });
+      await record(client, { id, actor, action: events.SENT, after: { to: input.to, cc: cc || [], subject, language, sign_online: Boolean(sign) } });
+    });
+
+    // TEST sends no email and hands out no client link: said in plain words,
+    // rather than quoting the mail engine's reason.
+    const withheld = Boolean(info && info.suppressed);
+    return {
+      record: await read(client, id),
+      mail: {
+        delivered: !withheld, suppressed: withheld,
+        reason: withheld ? "TEST does not send emails or client links." : null,
+        to: input.to, cc: cc || [], signing: Boolean(sign), sign_before: sign ? sign.until : null,
+      },
+    };
+  }
+
+  return { defaults, send };
+}
+
+module.exports = { paperSend };

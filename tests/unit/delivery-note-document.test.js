@@ -1,34 +1,27 @@
 "use strict";
 
 /**
- * The delivery note is a ONE-PAGE, MONOLINGUAL, SIGNED instrument — and it is
- * the one document that has to say WHERE IN THE FILE IT SITS.
+ * The delivery note is a ONE-PAGE, MONOLINGUAL, SIGNED instrument on the
+ * approved design (sheet.js), and the one document that has to say WHERE IN THE
+ * FILE IT SITS.
  *
- * The first three contracts are the transit order's, and this is the second
- * adopter of the same instrument sheet; `transit-order-document.test.js` holds
- * the kit-level primitives (the sheet height, the fit solver, the CSS injection
- * guard) and is not repeated here. What IS pinned here is everything the
- * delivery note does that the transit order does not:
+ * `transit-order-document.test.js` holds the kit's own primitives (the sheet
+ * height, the fit solver, the CSS injection guard) and they are not repeated
+ * here. What IS pinned here is what the delivery note does that no other
+ * document does:
  *
- *   · a container MANIFEST with ruled slots, which must never truncate. The
- *     legacy capped it at 18 and silently dropped the rest, which on a
- *     proof-of-delivery is data loss wearing a layout bug's clothes;
- *   · the PARTIAL-DELIVERY band. A sea file's twelve boxes clear over three
- *     weeks and each run gets its own note, so a note that says only what is in
- *     it leaves the driver and the client's gatekeeper unable to tell whether
- *     more is coming;
+ *   · a list of containers which must never truncate. The legacy stopped at 18
+ *     and silently dropped the rest, which on a proof of delivery is data loss
+ *     wearing a layout bug's clothes;
+ *   · the count of a PARTIAL delivery. A sea file's twelve boxes clear over
+ *     three weeks and each run gets its own note, so a note that says only what
+ *     is in it leaves the driver and the client's gatekeeper unable to tell
+ *     whether more is coming;
  *   · the RE-DELIVERY reason, printed, because the note is the only place
- *     anyone will look for it six months later.
+ *     anyone will look for it six months later;
+ *   · the space for the client's reservations, on every copy.
  *
- * Every assertion reads the OUTPUT of the template or the RETURN of a pure
- * rule. Reading the plumbing is what let a bilingual document, a two-page
- * document and an uncalled seal builder all survive review.
- *
- * ── Why the height model is tested and not the render ──────────────────────
- * Paginating for real needs headless Chrome, which is not present in CI. The
- * arithmetic that decides the fit is what a refactor silently breaks, and it is
- * what is pinned. The measured constants came from rendering; the script that
- * produced them is `scripts/dev/measure-instrument.js`.
+ * Every assertion reads the OUTPUT of the template or the RETURN of a pure rule.
  */
 
 const registry = require("../../src/services/documents/templates/registry");
@@ -92,58 +85,41 @@ const scaleOf = (html) => Number(String(html).match(/--k:([\d.]+)/)[1]);
  * inverted. Everything below is a claim about what PRINTS.
  */
 const body = (html) => String(html).replace(/<style>[\s\S]*?<\/style>/g, "");
+const pages = (html) => body(html).split('<div class="sheet"').length - 1;
 
 /* ── 1. One page ─────────────────────────────────────────────────────────── */
 
 describe("the note is one page, by construction", () => {
-  test("it is built on the instrument sheet, not on a flowing page", () => {
-    expect(body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY))).toContain('class="sheet"');
-  });
-
-  test("a fuller manifest is set tighter, never truncated", () => {
-    const at = (n) => scaleOf(TPL.build(dataWith({ containers: boxes(n), seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(at(3)).toBeLessThanOrEqual(1);
-    expect(at(3)).toBeGreaterThan(at(40));
-    // Every box still prints. This is the assertion that stops a future
-    // "just cap the manifest at 18 slots" from passing the page-count test —
-    // which is exactly what the legacy did.
-    const html = body(TPL.build(dataWith({ containers: boxes(40), seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
-    for (const c of boxes(40)) expect(html).toContain(c.container_no);
-  });
-
-  test("the height model covers every block the template can render", () => {
-    // The estimate and the layout are maintained in two places and WILL drift.
-    // A block added without a height must be a failed build, not a document
-    // that quietly comes out on two pages.
-    const H = TPL.HEIGHT_MM;
-    for (const key of [
-      "head", "name", "ident", "consignee", "cargoHead", "cargoRow", "cargoWrap",
-      "cargoMin", "manifestHead", "manifestRow", "position", "reserves", "strip",
-      "foot", "gap",
-    ]) {
-      expect(typeof H[key]).toBe("number");
-      expect(H[key]).toBeGreaterThan(0);
-    }
-    for (const key of ["seal", "stampRow", "footVfy"]) {
-      expect(typeof TPL.FIXED_MM[key]).toBe("number");
-      expect(TPL.FIXED_MM[key]).toBeGreaterThan(0);
+  test.each(["fr", "en"])("%s: a real delivery prints on one page, unsigned, signed and stamped", (language) => {
+    for (const n of [1, 3, 14, 20, 30]) {
+      for (const seals of [[], [SEAL], [{ ...SEAL, companySealB64: "data:image/png;base64,AAA", nameStampB64: "data:image/png;base64,BBB" }]]) {
+        const html = TPL.build(dataWith({ containers: boxes(n), seals }), cfgFor(language), ENTITY, VERIFY);
+        expect([n, pages(html)]).toEqual([n, 1]);
+        // Never below the size the approved design calls readable.
+        expect(scaleOf(html)).toBeGreaterThanOrEqual(0.7);
+      }
     }
   });
 
-  test("the cargo table's ruled minimum is in the estimate, not just in the CSS", () => {
-    // `.cargo` reserves 26mm whatever it holds — the writable area that makes
-    // the table usable on paper. Estimating a one-line table by its rows alone
-    // told the solver the page was 14mm shorter than it is, which is a second
-    // sheet on a full note.
-    expect(TPL.HEIGHT_MM.cargoMin).toBeGreaterThan(TPL.HEIGHT_MM.cargoHead + TPL.HEIGHT_MM.cargoRow);
+  test("a fuller list is set tighter, never truncated, and takes another page rather than an unreadable one", () => {
+    const print = (n) => TPL.build(dataWith({ containers: boxes(n), seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY);
+    expect(scaleOf(print(3))).toBeLessThanOrEqual(1);
+    expect(scaleOf(print(3))).toBeGreaterThan(scaleOf(print(30)));
+    // Every box still prints, whatever the number. This is the assertion that
+    // stops a future "just cap the list at 18", which is what the legacy did.
+    for (const n of [30, 160]) {
+      const html = body(print(n));
+      for (const c of boxes(n)) expect(html).toContain(c.container_no);
+    }
+    expect(pages(print(160))).toBeGreaterThan(1);
   });
 
   test("an optional block costs height only when it is rendered", () => {
     const at = (data) => scaleOf(TPL.build(data, cfgFor("fr"), ENTITY, VERIFY));
-    // Enough boxes that both renders are already compressing — at 24 the page
-    // has slack and both clamp to 1, which would pass for the wrong reason.
-    const base = dataWith({ containers: boxes(48), seals: [SEAL] });
-    expect(at({ ...base, position: null })).toBeGreaterThan(at(base));
+    // Enough boxes that both renders are already compressing: with fewer the
+    // page has slack and both clamp to 1, which would pass for the wrong reason.
+    const base = dataWith({ containers: boxes(36), seals: [SEAL] });
+    expect(at({ ...base, lines: [] })).toBeGreaterThan(at(base));
   });
 
   test("a company seal or name stamp is paid for in the estimate (14800)", () => {
@@ -151,29 +127,17 @@ describe("the note is one page, by construction", () => {
     // and that row keeps its millimetres. A template that prints it must also
     // count it, or a signer who ticks "Add Company Seal" gets a second page.
     const at = (d) => scaleOf(TPL.build(d, cfgFor("fr"), ENTITY, VERIFY));
-    expect(at(dataWith({ containers: boxes(48), seals: [{ ...SEAL, companySealB64: "data:image/png;base64,AAA" }] }))).toBeLessThan(at(dataWith({ containers: boxes(48), seals: [SEAL] })));
+    expect(at(dataWith({ containers: boxes(30), seals: [{ ...SEAL, companySealB64: "data:image/png;base64,AAA" }] }))).toBeLessThan(at(dataWith({ containers: boxes(30), seals: [SEAL] })));
   });
 
   test("the Document Templates stamp image no longer prints: the company seal replaced it", () => {
-    const html = String(TPL.build(dataWith({ containers: boxes(48), seals: [SEAL] }), cfgFor("fr", { signature: { image_url: "data:image/png;base64,OLDSTAMP" } }), ENTITY, VERIFY));
+    const html = String(TPL.build(dataWith({ containers: boxes(30), seals: [SEAL] }), cfgFor("fr", { signature: { image_url: "data:image/png;base64,OLDSTAMP" } }), ENTITY, VERIFY));
     expect(html).not.toContain("OLDSTAMP");
   });
 
   test("an unsigned copy reserves the signature box", () => {
-    const html = String(TPL.build(dataWith({ containers: boxes(48), seals: [] }), cfgFor("fr"), ENTITY, null));
+    const html = String(TPL.build(dataWith({ containers: boxes(30), seals: [] }), cfgFor("fr"), ENTITY, null));
     expect(html).toContain('class="seal-reserve"');
-  });
-
-  test("the seal does not shrink, and the solver knows it", () => {
-    // A seal keeps its type sizes and its QR keeps its millimetres (§3.7), so
-    // 29mm of seal is 29mm at k = 0.5. Folding it into the scaling total makes
-    // the solver believe it has ~15mm more to give than it has. An unsigned
-    // copy reserves the same box (14800), so it is counted there too.
-    const F = TPL.FIXED_MM;
-    expect(kit.sealsFixedMm([], F)).toBe(F.seal);
-    expect(kit.sealsFixedMm([SEAL], F)).toBe(F.seal);
-    expect(kit.sealsFixedMm([SEAL, SEAL], F)).toBe(2 * F.seal);
-    expect(kit.sealsFixedMm([{ ...SEAL, nameStampB64: "data:x" }], F)).toBe(F.seal + F.stampRow);
   });
 });
 
@@ -181,28 +145,26 @@ describe("the note is one page, by construction", () => {
 
 describe("the note comes out in ONE language", () => {
   const FRENCH_ONLY = [
-    "Bon de livraison", "Destinataire", "Liste des conteneurs",
-    "Observations / réserves du client", "Reçu par", "Date de livraison",
+    "Bon de livraison", "Livrer à", "Conteneur", "Plomb",
+    "Observations et réserves du client", "Reçu par", "Date de livraison",
   ];
   const ENGLISH_ONLY = [
-    "Delivery note", "Consignee", "Container manifest",
-    "Comments / reservations (client)", "Received by",
+    "Delivery Note", "Deliver to", "Container", "Seal",
+    "Client's Comments and Reservations", "Received by", "Delivery Date",
   ];
 
   test("a French render contains no English label, and no slash pair", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
     for (const word of FRENCH_ONLY) expect(html).toContain(word);
-    for (const word of ENGLISH_ONLY) expect(html).not.toContain(word);
-    expect(html).not.toContain("Bon de livraison / Delivery note");
-    expect(html).not.toMatch(/Livré\s*\/\s*Delivered/);
+    for (const word of ENGLISH_ONLY.filter((w) => !["Container", "Seal"].includes(w))) expect(html).not.toContain(word);
+    expect(html).not.toMatch(/>(Container|Seal)</);
+    expect(html).not.toContain("Bon de livraison / Delivery");
   });
 
   test("an English render contains no French label", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("en"), ENTITY, VERIFY));
     for (const word of ENGLISH_ONLY) expect(html).toContain(word);
-    for (const word of ["Liste des conteneurs", "Observations / réserves du client", "Destinataire"]) {
-      expect(html).not.toContain(word);
-    }
+    for (const word of FRENCH_ONLY) expect(html).not.toContain(word);
   });
 
   test("the status is a pair from the lifecycle, not a pre-joined string", () => {
@@ -216,44 +178,53 @@ describe("the note comes out in ONE language", () => {
 
   test("a legacy 'bilingual' setting prints English alone: no document carries both (LNG-01)", () => {
     const html = body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY));
-    expect(html).toContain("Delivery note");
+    expect(html).toContain("Delivery Note");
     expect(html).not.toContain("Bon de livraison");
+  });
+
+  test.each(["fr", "en"])("%s: dates are day-first and nothing the client reads carries a long dash", (language) => {
+    const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor(language), ENTITY, VERIFY));
+    expect(html).toContain("28/07/2026");
+    expect(html).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(html).not.toMatch(/[\u2013\u2014]/);
   });
 });
 
-/* ── 3. The manifest ─────────────────────────────────────────────────────── */
+/* ── 3. The containers ───────────────────────────────────────────────────── */
 
-describe("the container manifest", () => {
-  test("a short delivery still prints a form somebody can write on", () => {
-    // Twelve ruled slots minimum. A driver arriving with a box added at the
-    // last minute needs somewhere to write it, and the printed form is the only
-    // artefact present at the handover.
+describe("the list of containers", () => {
+  test("a short delivery still leaves room to write on", () => {
+    // A driver arriving with a box added at the last minute needs somewhere to
+    // write it, and the printed form is the only thing present at the handover:
+    // the container table takes the page's spare room, under its headings.
     const html = body(TPL.build(dataWith({ containers: boxes(2) }), cfgFor("fr"), ENTITY, VERIFY));
-    expect((html.match(/class="mcell"/g) || []).length).toBe(12);
-    expect(html).toContain("______________");
+    const table = html.lastIndexOf('<div class="grow">', html.indexOf("Conteneur<"));
+    expect(table).toBeGreaterThan(-1);
+    expect(html.indexOf("TCLU1000001")).toBeGreaterThan(table);
   });
 
-  test("nothing is ever truncated to make the slots fit", () => {
+  test("each box is numbered, and a long list is set in two halves", () => {
     const html = body(TPL.build(dataWith({ containers: boxes(31) }), cfgFor("fr"), ENTITY, VERIFY));
-    // 31 boxes round up to 11 rows of three, so 33 cells: every box plus two
-    // ruled remainders on the last row. A cap would show as 12, 18 or 30.
-    expect((html.match(/class="mcell"/g) || []).length).toBe(33);
-    expect(html).toContain("TCLU1000030");
+    expect((html.match(/TCLU\d{7}/g) || []).length).toBe(31);
+    expect(html).toContain('class="s-pair"');
+    expect(html).toMatch(/<td class="code">31<\/td>/);
   });
 
   test("a grouped line prints as the file states it, not as an unnamed box", () => {
-    // 10708 — a file whose B/L has not numbered the boxes yet still says what
+    // 10708: a file whose B/L has not numbered the boxes yet still says what
     // equipment is going. A dash there reads as a container we failed to name.
     const html = body(TPL.build(
-      dataWith({ containers: [{ container_type_code: "40HC", qty: 3 }] }),
+      dataWith({ containers: [{ container_type: "40'HC", qty: 3 }], position: null }),
       cfgFor("fr"), ENTITY, VERIFY,
     ));
-    expect(html).toContain("3 × 40HC");
+    expect(html).toContain("3 x 40'HC");
+    // …and counts as the three it stands for.
+    expect(html).toMatch(/Conteneurs sur ce bon<\/div><div class="v">3</);
   });
 
   test("a box going out again carries the reason it is", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Retour: porte endommagée, réexpédié");
+    expect(html).toContain("Livré à nouveau: door damaged on the first run");
   });
 
   test("a container number is escaped, not interpolated", () => {
@@ -277,14 +248,15 @@ describe("a file that moves no containers gets no manifest", () => {
     ...patch,
   });
 
-  test("an air note prints packages, not twelve ruled container slots", () => {
+  test("an air note prints packages, not an empty list of containers", () => {
     // THE DEFECT THIS PINS: every delivery note reserved twelve manifest slots,
     // so an AIR FREIGHT note came out with a container manifest on it — a third
     // of the page given to boxes that do not exist on that shipment.
     const html = body(TPL.build(packageNote(), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).not.toContain("Liste des conteneurs");
-    expect(html).not.toContain("______________");
+    expect(html).not.toContain("Conteneur");
+    expect(html).not.toContain("Plomb");
     expect(html).toContain("Cartons de bière");
+    expect(html).toMatch(/Colis sur ce bon<\/div><div class="v">120</);
   });
 
   test("the weight is on the sheet the consignee signs", () => {
@@ -293,78 +265,62 @@ describe("a file that moves no containers gets no manifest", () => {
     // what a claim is argued over — has to be in the cargo table or it is
     // nowhere.
     const html = body(TPL.build(packageNote(), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Poids (kg)");
-    expect(html).toContain("2400");
+    expect(html).toContain("Poids brut");
+    expect(html).toMatch(/2[\s\u202f\u00a0]400 KG/);
     expect(html).toContain("BRC/2026/44");
-    expect(body(TPL.build(packageNote(), cfgFor("en"), ENTITY, VERIFY))).toContain("Weight (kg)");
+    expect(body(TPL.build(packageNote(), cfgFor("en"), ENTITY, VERIFY))).toContain("Gross Weight");
   });
 
-  test("a container note keeps its manifest and its three-column table", () => {
-    const html = body(TPL.build(dataWith({ containerised: true }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Liste des conteneurs");
-    // The weight column is a package-note affordance: on a sea note the
-    // manifest carries the identity and the description keeps the width.
-    expect(html).not.toContain("Poids (kg)");
-  });
-
-  test("a note that HOLDS boxes keeps its manifest whatever the flag says", () => {
+  test("a note that HOLDS boxes lists them whatever the flag says", () => {
     // The boxes on the note are the fact. Hiding them because somebody
     // reconfigured the service type afterwards would shorten a signed document.
     const html = body(TPL.build(dataWith({ containerised: false }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Liste des conteneurs");
+    expect(html).toContain("Plomb");
     expect(html).toContain("TCLU1234567");
-  });
-
-  test("dropping the manifest gives the page back to the cargo table", () => {
-    // Not merely hidden — the height model has to know, or the page is solved
-    // for a block that is not there and comes out looser than it should.
-    const lines = (n) => Array.from({ length: n }, (_, i) => ({
-      label: "Cartons de bière palettisés", marks: `BRC/${i}`, qty: 10 + i, gross_weight_kg: 200 + i,
-    }));
-    const at = (data) => scaleOf(TPL.build(data, cfgFor("fr"), ENTITY, VERIFY));
-    const pkg = packageNote({ lines: lines(20) });
-    const box = dataWith({ containerised: true, lines: lines(20), seals: [] });
-    expect(at(pkg)).toBeGreaterThan(at(box));
   });
 });
 
 /* ── 4. Where in the file this delivery sits ─────────────────────────────── */
 
-describe("the partial-delivery band", () => {
+describe("a partial delivery", () => {
   test("it prints the run, the count and what is still moving", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Avancement de la livraison");
-    expect(html).toContain("2 / 3");    // delivery 2 of 3 notes
-    expect(html).toContain("8 / 12");   // containers signed for
+    expect(html).toContain("Livraison 2 sur 3");
+    expect(html).toMatch(/Conteneurs livrés<\/div><div class="v">5 \/ 12</);
+    expect(html).toMatch(/Restant à livrer<\/div><div class="v">4</);
     // In transit is its OWN figure. "0 still to come" while four are on a truck
     // is how a second truck gets dispatched for boxes already on the first.
-    expect(html).toContain("En cours de livraison");
+    expect(html).toMatch(/En cours de livraison<\/div><div class="v">3</);
+    // …and what is handed over now is the figure that matters.
+    expect(html).toMatch(/class="net"><div class="k">Conteneurs sur ce bon<\/div><div class="v">3</);
   });
 
-  test("a single-box file gets no band at all", () => {
+  test("a single-box file says nothing about progress", () => {
     // "Delivery 1 of 1, 0 remaining" is noise, and noise on a signed instrument
     // is worse than silence.
     const html = body(TPL.build(
       dataWith({ position: { sequence: 1, of_notes: 1, total: 1, delivered: 1, in_transit: 0, outstanding: 0 } }),
       cfgFor("fr"), ENTITY, VERIFY,
     ));
-    expect(html).not.toContain("Avancement de la livraison");
+    expect(html).not.toContain("Conteneurs livrés");
+    expect(html).not.toContain("Livraison 2 sur 3");
   });
 
   test("a note printed without its position is still a valid note", () => {
-    // `template.service` computes the position best-effort: a file whose
-    // rollup fails must still print a delivery note, exactly as it did before
-    // this band existed.
+    // delivery_note.document.js works the position out best-effort: a file
+    // whose rollup fails must still print a delivery note.
     const html = body(TPL.build(dataWith({ position: null }), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain('class="sheet"');
-    expect(html).not.toContain("Avancement de la livraison");
+    expect(html).not.toContain("Conteneurs livrés");
+    expect(html).not.toContain("Livraison 2 sur 3");
   });
 
-  test("the band reads in English on an English note", () => {
+  test("the count reads in English on an English note", () => {
     const html = body(TPL.build(dataWith(), cfgFor("en"), ENTITY, VERIFY));
-    expect(html).toContain("Delivery progress");
-    expect(html).toContain("Containers delivered");
-    expect(html).not.toContain("Avancement de la livraison");
+    expect(html).toContain("Delivery 2 of 3");
+    expect(html).toContain("Containers Delivered");
+    expect(html).toContain("Still to Come");
+    expect(html).not.toContain("Conteneurs livrés");
   });
 });
 
@@ -374,7 +330,7 @@ describe("the signatory box, and the engine behind it", () => {
   test("both boxes print, signed or not", () => {
     const html = body(TPL.build(dataWith({ seals: [] }), cfgFor("fr"), ENTITY, VERIFY));
     expect(html).toContain(`Livré par ${ENTITY.legal_name}`);
-    expect(html).toContain("Reçu par (nom, signature, cachet)");
+    expect(html).toContain("Reçu par CIMENCAM SA");
     expect(html).toContain('class="strip"');
   });
 
@@ -404,17 +360,31 @@ describe("the signatory box, and the engine behind it", () => {
     expect(html).not.toContain('<svg id="verify-qr">');
   });
 
-  test("the reserves box is ruled and printable even when empty", () => {
+  test("who received it and when stands under their line", () => {
+    const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("en"), ENTITY, VERIFY));
+    expect(html).toContain("Jean Mballa, 28/07/2026");
+  });
+
+  test("a draft says so, and a cancelled note can never be taken for one", () => {
+    expect(body(TPL.build(dataWith({ number: null }), cfgFor("en"), ENTITY, VERIFY))).toContain('<div class="ref">Draft</div>');
+    const html = body(TPL.build(dataWith({ status: "CANCELLED", cancel_reason: "Truck never left" }), cfgFor("en"), ENTITY, VERIFY));
+    expect(html).toContain("CANCELLED");
+    expect(html).toContain("Truck never left");
+  });
+
+  test("the reservations space prints even when empty, and keeps its height when the type shrinks", () => {
     // The client's own words at the moment of acceptance are the most valuable
     // thing on the page in a dispute — so there is always somewhere to write
     // them, including on the copy that travels out unsigned.
-    const html = body(TPL.build(dataWith({ reservations: null }), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Observations / réserves du client");
-    expect(html).toMatch(/min-height:calc\(11mm \* var\(--k\)\)/);
+    for (const n of [2, 30]) {
+      const html = body(TPL.build(dataWith({ reservations: null, containers: boxes(n) }), cfgFor("fr"), ENTITY, VERIFY));
+      expect(html).toContain("Observations et réserves du client");
+      expect(html).toContain('style="min-height:18mm"');
+    }
   });
 });
 
-/* ── 6. The rollup the band and the screen both read ─────────────────────── */
+/* ── 6. The rollup the sheet and the screen both read ─────────────────────── */
 
 describe("delivery progress, derived from the notes", () => {
   const unit = (id, patch = {}) => ({ id, container_no: id, is_delivered: false, is_issued: false, ...patch });

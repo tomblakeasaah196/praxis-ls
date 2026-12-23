@@ -16,10 +16,12 @@
  *   booking-facing row.
  */
 import { describe, it, expect } from "vitest";
-import type { GeoPlace, PlaceSuggestion } from "@/lib/operations-api";
+import type { GeoPlace, PlaceKind, PlaceSuggestion } from "@/lib/operations-api";
 import {
   addressOf,
+  askedForFirst,
   codeOf,
+  kindsAskedFor,
   matchStoredValue,
   metaOfPlace,
   metaOfSuggestion,
@@ -249,5 +251,28 @@ describe("row facts", () => {
       longitude: 1,
     } as PlaceSuggestion;
     expect(metaOfSuggestion(s).confidence).toBeNull();
+  });
+});
+
+describe("what the question is about", () => {
+  const place = (name: string, kind: PlaceKind) => ({ name, kind });
+  const found = [place("Dourados Airport", "AIRPORT"), place("Douala", "SEAPORT"), place("Douala Airport", "AIRPORT"), place("Marigot Douglas-Charles", "SEAPORT")];
+  const names = (label: string, typed = "Dou") => askedForFirst(found, typed, kindsAskedFor(label)).map((p) => p.name);
+
+  it("puts the kind it names first, in either language", () => {
+    expect(names("Port of loading (POL)")[0]).toBe("Douala");
+    expect(names("Port d'entrée")[0]).toBe("Douala");
+    expect(names("Aéroport de départ")).toEqual(["Dourados Airport", "Douala Airport", "Douala", "Marigot Douglas-Charles"]);
+    expect(kindsAskedFor("Origin rail station")).toEqual(["RAIL_TERMINAL"]);
+    expect(kindsAskedFor("Poste frontalier")).toEqual(["BORDER_POST"]);
+    expect(kindsAskedFor("Place of delivery")).toEqual([]);
+  });
+
+  it("hides nothing, and leaves the search's own order everywhere else", () => {
+    expect(names("Port of loading (POL)")).toEqual(["Douala", "Dourados Airport", "Douala Airport", "Marigot Douglas-Charles"]);
+    expect(names("Place of delivery")).toEqual(found.map((p) => p.name));
+    // A code is not the start of a name.
+    expect(names("Port of loading (POL)", "DLA")).toEqual(found.map((p) => p.name));
+    expect(names("Port of loading (POL)", " ")).toEqual(found.map((p) => p.name));
   });
 });

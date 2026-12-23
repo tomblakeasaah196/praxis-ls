@@ -104,7 +104,7 @@ async function createVersion(client, { serviceTypeId, from = null, name = null, 
       service_type_id: serviceTypeId,
       version,
       is_active: false,
-      name: name || `${st.name_fr} — v${version}`,
+      name: name || `${st.name_fr}, v${version}`,
       source_version: source ? source.version : null,
       // DATA 2.4: identity lives in the LIVE schema and this write may land in
       // SANDBOX, where the user does not exist. Resolve it to null there rather

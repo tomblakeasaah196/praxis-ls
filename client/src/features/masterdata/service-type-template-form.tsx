@@ -560,14 +560,14 @@ export function TemplateForm({
                     </Field>
                     <Field
                       label={tr("Completed Automatically By")}
-                      about={tr("An event key that completes this stage when it fires, like delivery_note.created.")}
+                      about={tr("An event key that completes this stage when it fires, like delivery_note.delivered.")}
                     >
                       <Input
                         value={r.auto_advance_on_event}
                         onChange={(e) =>
                           setRow(i, { auto_advance_on_event: e.target.value })
                         }
-                        placeholder="delivery_note.created"
+                        placeholder="delivery_note.delivered"
                       />
                     </Field>
                     <div className="space-y-2 sm:col-span-2 lg:col-span-3">

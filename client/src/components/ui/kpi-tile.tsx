@@ -61,6 +61,7 @@ import { cn } from "@/lib/cn";
 import { phoneValueSize } from "./kpi-value-size";
 import { useIsCompact } from "@/lib/use-media-query";
 import { ChevronIcon } from "@/components/ui/icons";
+import { tv } from "@/lib/i18n";
 
 const TONE: Record<string, string> = {
   accent:
@@ -279,7 +280,7 @@ export function KpiTile({
       <button
         type="button"
         onClick={onClick}
-        aria-label={ariaLabel || `Open ${label}`}
+        aria-label={ariaLabel || tv("Open {{name}}", { name: label })}
         aria-pressed={active}
         // The tile keeps the same footprint as the static variant; the button
         // just adds hover feedback, keyboard focus and a pointer cursor so the

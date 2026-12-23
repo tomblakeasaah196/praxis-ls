@@ -1,0 +1,65 @@
+/**
+ * The copy a client signed by hand, picked in the dialog that records it and
+ * filed only when the step is taken: a name is typed beside the scan, and a
+ * dialog somebody closes leaves nothing behind in the vault.
+ */
+import * as React from "react";
+import { tr } from "@/lib/i18n";
+// The vault upload lives in masterdata-api because the vault is master data,
+// not an operations concern: the signed scan is stored like every other scan.
+import { uploadVaultFile } from "@/lib/masterdata-api";
+import { useUpload } from "@/lib/use-upload";
+import { scanFileProblem } from "@/lib/vault-file";
+
+export function useSignedCopy({
+  docType,
+  entityRef,
+  dossierId,
+}: {
+  /** What it is filed as: the signed order, the proof of delivery. */
+  docType: string;
+  entityRef: string;
+  dossierId?: string | null;
+}) {
+  const [problem, setProblem] = React.useState<string | null>(null);
+  // `document`: resized and re-encoded, never tonally corrected.
+  const scan = useUpload<{ doc_id: string }>({
+    profile: "document",
+    autoStart: false,
+    send: (file, ctx) =>
+      uploadVaultFile(
+        file,
+        {
+          doc_type: docType,
+          entity_ref: entityRef,
+          ...(dossierId ? { dossier_id: dossierId } : {}),
+          original_name: file.name,
+        },
+        ctx,
+      ),
+  });
+  const item = scan.items[0] ?? null;
+
+  return {
+    items: scan.items,
+    remove: scan.remove,
+    retry: scan.retry,
+    problem,
+    picked: Boolean(item),
+    ready: Boolean(item) && item?.state !== "error",
+    pick(files: FileList | null) {
+      const file = files?.[0] || null;
+      // Refused against the vault's own limits before anything is sent: 25 MB
+      // is a long wait for a rejection.
+      const found = file ? scanFileProblem(file) : null;
+      setProblem(found ? tr(found) : null);
+      if (!found && file) void scan.pick([file]);
+    },
+    /** Files it, and answers its id. Null when it could not be sent: the file's
+     *  own card already says why. */
+    async send(): Promise<string | null> {
+      const { ok, results } = await scan.start();
+      return (ok && results[0]?.doc_id) || null;
+    },
+  };
+}

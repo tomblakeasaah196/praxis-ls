@@ -141,3 +141,34 @@ describe("normaliseContainers — the grouped shape", () => {
     expect(rows[1].qty).toBe(2);
   });
 });
+
+describe("the direction a file gives its transit order", () => {
+  const direction = (over) => {
+    const { body, inferred } = prefill.transitOrderFrom({ ...DOSSIER, ...over }, [], []);
+    return [body.service_direction, inferred.includes("service_direction")];
+  };
+
+  it("is read from the customs regime first, then from the service, and always marked as assumed", () => {
+    expect(direction({ customs_regime: "EX1", service_territory: "INTERNATIONAL_IMPORT" })).toEqual(["EXPORT", true]);
+    expect(direction({ customs_regime: null, service_territory: "INTERNATIONAL_EXPORT" })).toEqual(["EXPORT", true]);
+    expect(direction({ customs_regime: null, service_territory: "INTERNATIONAL_IMPORT" })).toEqual(["IMPORT", true]);
+  });
+
+  it("is left to the person where neither says", () => {
+    expect(direction({ customs_regime: null, service_territory: "DOMESTIC" })).toEqual([undefined, false]);
+  });
+});
+
+describe("how much of a file has been delivered, counted by type", () => {
+  const line = (over) => ({ id: LINE_ID, container_type_code: "40HC", type_extra: {}, qty: 3, itemised: 0, delivered_qty: 0, issued_qty: 0, ...over });
+  const count = (l) => {
+    const p = rules.deliveryProgress({ units: [], lines: [line(l)] });
+    return [p.total, p.delivered, p.in_transit, p.outstanding];
+  };
+
+  it("counts a line that left in two loads box by box", () => {
+    expect(count({ delivered_qty: 1 })).toEqual([3, 1, 0, 2]);
+    expect(count({ delivered_qty: 1, issued_qty: 2 })).toEqual([3, 1, 2, 0]);
+    expect(count({ delivered_qty: 3 })).toEqual([3, 3, 0, 0]);
+  });
+});

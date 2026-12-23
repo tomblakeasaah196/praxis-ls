@@ -9,11 +9,14 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
-import { useResource, errMsg } from "@/lib/use-resource";
-import { openVaultDoc } from "@/lib/vault-file";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
+import { localName, tr, tv } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
 import { stageName } from "@/features/workspace/labels";
-import { humanizeKey, milestonePct } from "./shared";
+import { docTypeLabel } from "@/features/vault/signature-vocab";
+import { milestonePct } from "./shared";
 
 /**
  * Milestone progress cell for the files table.
@@ -23,20 +26,20 @@ import { humanizeKey, milestonePct } from "./shared";
  */
 export function MilestoneCell({ row }: { row: api.Dossier }) {
   if (!row.milestone_total)
-    return <span className="micro">No milestones yet</span>;
+    return <span className="micro">{tr("No milestones yet")}</span>;
   const pct = milestonePct(row);
   return (
     <div className="min-w-[9rem] max-w-[12rem]">
       <div className="micro mb-1 truncate">
         {/* In the reader's language (QA-3): `current_milestone` is the
             chain's French name and an English reader was shown it. */}
-        {stageName(row.current_milestone, row.current_milestone_en) || (pct >= 100 ? "All milestones done" : "—")}
+        {stageName(row.current_milestone, row.current_milestone_en) || (pct >= 100 ? tr("All milestones done") : "")}
       </div>
       <div className="flex items-center gap-2">
         <div
           className="h-1.5 flex-1 rounded-full bg-[rgb(var(--ink-3)/0.15)]"
           role="progressbar"
-          aria-label={`${row.ref} milestone progress`}
+          aria-label={tv("Milestones of {{ref}}", { ref: row.ref })}
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -88,7 +91,8 @@ export function PersonRow({
   role: string;
   p: api.OverviewPerson | undefined;
 }) {
-  const initials = (p?.name || "?")
+  const name = p?.name || tr("Unknown");
+  const initials = name
     .split(/\s+/)
     .map((w) => w[0])
     .slice(0, 2)
@@ -105,12 +109,10 @@ export function PersonRow({
           >
             {initials}
           </span>
-          <span className="text-sm text-foreground">
-            {p.name || p.user_id.slice(0, 8)}
-          </span>
+          <span className="text-sm text-foreground">{name}</span>
         </span>
       ) : (
-        <span className="micro">—</span>
+        <span className="micro">{tr("Nobody yet")}</span>
       )}
     </div>
   );
@@ -119,20 +121,33 @@ export function PersonRow({
 /** A titled group of document rows, with its own empty copy. */
 export function DocGroup<T>({
   title,
+  count,
+  action,
   rows,
   empty,
   render,
   keyOf,
 }: {
   title: string;
+  /** How many there are in all, when the list below may be only the latest. */
+  count?: number;
+  /** What starts a new one. */
+  action?: React.ReactNode;
   rows: T[];
   empty: string;
   render: (r: T) => React.ReactNode;
   keyOf: (r: T) => string;
 }) {
+  const total = Math.max(count ?? 0, rows.length);
   return (
-    <div>
-      <div className="micro mb-2">{title}</div>
+    <section>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">
+          {title}
+          {total > 0 && <span className="num ml-1.5 font-normal text-muted-foreground">{total}</span>}
+        </h2>
+        {action}
+      </div>
       {rows.length ? (
         <ul className="space-y-1.5">
           {rows.map((r) => (
@@ -140,9 +155,12 @@ export function DocGroup<T>({
           ))}
         </ul>
       ) : (
-        <span className="micro">{empty}</span>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       )}
-    </div>
+      {total > rows.length && rows.length > 0 && (
+        <p className="micro mt-1.5">{tv("The {{n}} latest are shown.", { n: rows.length })}</p>
+      )}
+    </section>
   );
 }
 
@@ -155,64 +173,72 @@ export function DocRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-1.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border border-border px-3 py-1.5">
       {label}
-      <div className="flex items-center gap-3">{children}</div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{children}</div>
     </div>
   );
 }
 
 /**
- * The file's own vault documents, shown under the checklist so an operator can
- * preview what is actually attached before ticking the corresponding box —
- * the checklist alone is just a list of nouns, and an order raised on a file
- * whose B/L was never uploaded should be visible at the moment of decision.
+ * The file's own vault documents, so an operator can look at what is actually
+ * attached before ticking the corresponding box: the checklist alone is just a
+ * list of nouns, and an order raised on a file whose B/L was never uploaded
+ * should be visible at the moment of decision.
  */
 export function DossierDocuments({ dossierId }: { dossierId: string }) {
   const { data, error, loading } = useResource(
     () => api.listDossierDocuments(dossierId),
     [dossierId],
   );
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
 
-  if (error) return <ErrorState message={errMsg(error)} />;
+  if (error) return <ErrorState message={error} />;
 
   const rows = data || [];
-  if (!loading && rows.length === 0) {
+  if (!loading && rows.length === 0)
     return (
-      <p className="text-xs text-muted-foreground">
-        No documents in this file's vault yet: attach them from the file's
-        documents tab, then they will preview here.
+      <p className="text-sm text-muted-foreground">
+        {tr("Nothing is attached to this file yet.")}
       </p>
     );
-  }
 
   return (
     <div className="rounded-md border border-line">
-      <div className="micro border-b border-line px-2 py-1.5 text-muted-foreground">
-        On this file
+      <div className="micro border-b border-line px-3 py-1.5 text-muted-foreground">
+        {tr("Attached to This File")}
       </div>
-      {rows.map((d) => (
-        <div
-          key={d.doc_id}
-          className="flex items-center justify-between gap-2 border-b border-line px-2 py-1.5 last:border-b-0"
-        >
-          <div className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-foreground">
-              {d.doc_type ? humanizeKey(d.doc_type) : "Document"}
-              {d.version_no && d.version_no > 1 ? ` · v${d.version_no}` : ""}
-            </span>
-            <span className="micro text-muted-foreground">{d.status || "—"}</span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void openVaultDoc(d.doc_id)}
+      {rows.map((d) => {
+        const title =
+          localName(d.doc_type_name_en, d.doc_type_name_fr) ||
+          (d.doc_type ? tr(docTypeLabel(d.doc_type)) : tr("Document"));
+        return (
+          <div
+            key={d.doc_id}
+            className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 last:border-b-0"
           >
-            Preview
-          </Button>
-        </div>
-      ))}
+            <div className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-foreground">
+                {title}
+                {d.version_no && d.version_no > 1 ? ` · v${d.version_no}` : ""}
+              </span>
+              {d.original_name && (
+                <span className="micro block truncate text-muted-foreground">{d.original_name}</span>
+              )}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={tv("Preview {{name}}", { name: d.original_name || title })}
+              onClick={() => setPreview({ doc_id: d.doc_id, title, filename: d.original_name })}
+            >
+              {tr("Preview")}
+            </Button>
+          </div>
+        );
+      })}
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }
@@ -222,20 +248,24 @@ export function DossierDocuments({ dossierId }: { dossierId: string }) {
  *
  * `<dt>`/`<dd>`, so the grid it sits in is a real description list and a screen
  * reader announces "Direction · Import" as one fact rather than two loose
- * strings. Shared because the transit order and the delivery note both lay
- * their instruction out this way.
+ * strings. A fact nobody has given is absent, not a dash; a long one wraps, so
+ * a delivery address is never cut in half.
  */
 export function Fact({
   label,
   value,
+  wide,
 }: {
   label: string;
   value?: React.ReactNode;
+  /** Two columns: an address, a sentence. */
+  wide?: boolean;
 }) {
+  if (value === null || value === undefined || value === "" || value === false) return null;
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", wide && "col-span-2")}>
       <dt className="micro text-muted-foreground">{label}</dt>
-      <dd className="truncate font-medium text-foreground">{value || "—"}</dd>
+      <dd className="break-words font-medium text-foreground">{value}</dd>
     </div>
   );
 }

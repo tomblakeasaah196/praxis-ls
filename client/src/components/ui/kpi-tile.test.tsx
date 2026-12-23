@@ -77,11 +77,16 @@ describe("KpiRow · the phone layout", () => {
         <KpiTile label="Unreconciled" value="0" />
       </KpiRow>,
     );
-    expect(screen.getByTitle("16,700,000 XAF").className).toContain("text-[14px]");
+    expect(screen.getByTitle("16,700,000 XAF").className).toContain("text-[13px]");
     expect(screen.getByTitle("16,700,000 XAF").className).not.toContain("text-[17px]");
     expect(screen.getByTitle("0").className).toContain("text-[17px]");
     expect(phoneValueSize("518,500 XAF")).toBe("text-[17px]");
-    expect(phoneValueSize("30,000,000.00 XAF")).toBe("text-[12px]");
+    // The tile inside a record's sheet leaves 114px for the figure, and at 14px
+    // "30,993,968 XAF" needs 116: a transit order's amount in XAF lost its end.
+    expect(phoneValueSize("47,250.00 EUR")).toBe("text-[14px]");
+    expect(phoneValueSize("30,993,968 XAF")).toBe("text-[13px]");
+    expect(phoneValueSize("130,993,968 XAF")).toBe("text-[12px]");
+    expect(phoneValueSize("30,000,000.00 XAF")).toBe("text-[11px]");
     expect(phoneValueSize(undefined)).toBe("text-[17px]");
   });
 

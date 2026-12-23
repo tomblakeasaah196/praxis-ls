@@ -1,31 +1,23 @@
 "use strict";
 
 /**
- * The transit order is a ONE-PAGE, MONOLINGUAL, SIGNED instrument.
+ * The transit order is a ONE-PAGE, MONOLINGUAL, SIGNED instrument, printed on
+ * the approved design (sheet.js, the payslip's and the quotation's).
  *
- * Those are three contracts, not three preferences, and each of them has been
- * broken in production:
+ * Those are contracts, not preferences, and each has been broken in production:
  *
  *   · the rendered order ran to two pages, putting the signature boxes alone on
- *     page 2 — so the sheet the client stamped and returned carried no cargo,
- *     no declared value and no customs regime on it;
+ *     page 2, so the sheet the client stamped and returned carried no cargo, no
+ *     declared value and no customs regime on it;
  *   · a tenant configured `fr` still received "Ordre de transit / Transit
- *     order", "Émis / Issued" and eight "Facture / Invoice" labels, because the
- *     projection pre-joined both languages before the template could pick one;
- *   · `kit.sealBlock` had existed, tested and documented since PR-1 and nothing
- *     called it, so no document has ever carried the signature it collected.
+ *     order", because the projection pre-joined both languages before the
+ *     template could pick one;
+ *   · an air order printed its flight under "Vessel" and its air waybill under
+ *     "Bill of lading", whatever carried the goods.
  *
- * Every assertion here reads the OUTPUT. Reading the plumbing is what let all
- * three survive: there was a `language` config, a `verify` parameter and a
- * `show.signature` flag, and none of them changed what came out of the printer.
- *
- * ── Why the height model is tested and not the render ──────────────────────
- * Paginating for real needs headless Chrome, which is not present in CI (see
- * `signature-pdf-raster-deps.test.js` for the same constraint). What IS pinned
- * here is the arithmetic that decides the fit — the height model, the estimate
- * it produces, and the scale that comes out of it — because that is the part a
- * refactor silently breaks. The measured constants came from rendering; the
- * script that produced them is `scripts/dev/measure-instrument.js`.
+ * Every assertion here reads the OUTPUT. What the page measures on real paper is
+ * checked by eye and by printing (scripts/dev/measure-instrument.js); what is
+ * pinned here is the page count and the scale the sheet itself works out.
  */
 
 const registry = require("../../src/services/documents/templates/registry");
@@ -89,7 +81,7 @@ const lines = (n) =>
     packages: String(10 + i),
     label: "Sacs de ciment CIMENCAM 50kg palettisés, film étirable",
     weight: `${2 + i} t`,
-    value: `${1000000 * (i + 1)} XAF`,
+    value_amount: 1000000 * (i + 1),
   }));
 
 /**
@@ -101,6 +93,9 @@ const lines = (n) =>
  * the assertion inverted. Everything below is a claim about what PRINTS.
  */
 const body = (html) => String(html).replace(/<style>[\s\S]*?<\/style>/g, "");
+/** The pages of the print, and the scale each is set at. */
+const pages = (html) => body(html).split('<div class="sheet"').length - 1;
+const scale = (html) => Number(String(html).match(/--k:([\d.]+)/)[1]);
 
 /* ── 1. One page ─────────────────────────────────────────────────────────── */
 
@@ -162,13 +157,6 @@ describe("the sheet is one page, by construction", () => {
     expect(kit.fitScale(200, 264, NaN)).toBe(1);
   });
 
-  test("the fixed-height model names every block that ignores the fit", () => {
-    for (const key of ["seal", "stampRow", "footVfy"]) {
-      expect(typeof TPL.FIXED_MM[key]).toBe("number");
-      expect(TPL.FIXED_MM[key]).toBeGreaterThan(0);
-    }
-  });
-
   test("the emitted scale is a bare number — cfg reaches the stylesheet", () => {
     // `cfg` is merged from a tenant-saved settings row, and `--k` is
     // interpolated into a stylesheet that themes every document. A string that
@@ -185,19 +173,25 @@ describe("the sheet is one page, by construction", () => {
     expect(css).toMatch(/\.strip \{[^}]*page-break-inside: avoid/);
   });
 
-  test("the height model covers every block the template can render", () => {
-    // The estimate and the layout are maintained in two places and WILL drift.
-    // This makes a block added without a height a failed build rather than a
-    // document that quietly comes out on two pages.
-    const H = TPL.HEIGHT_MM;
-    for (const key of [
-      "head", "name", "ident", "facts", "cargoHead", "cargoRow", "cargoWrap",
-      "cargoFoot", "regime", "liability", "docs", "note", "lodged", "strip",
-      "foot", "gap",
-    ]) {
-      expect(typeof H[key]).toBe("number");
-      expect(H[key]).toBeGreaterThan(0);
+  test.each(["fr", "en"])("%s: a full order prints on one page, unsigned, signed and stamped", (language) => {
+    const full = {
+      lines: lines(8), customs_regime_other: "IM5, admission temporaire",
+      instructions: "Livraison directe sous escorte douanière.\nPrévenir le client 24 heures avant.",
+      declaration_ref: "D-4471/2026", lodged_date: "2026-08-01",
+    };
+    for (const seals of [[], [SEAL], [{ ...SEAL, companySealB64: "data:image/png;base64,AAA", nameStampB64: "data:image/png;base64,BBB" }]]) {
+      const html = TPL.build(dataWith({ ...full, seals }), cfgFor(language), ENTITY, VERIFY);
+      expect(pages(html)).toBe(1);
+      // Never below the size the approved design calls readable.
+      expect(scale(html)).toBeGreaterThanOrEqual(0.7);
     }
+  });
+
+  test("an order with more cargo than a page can hold takes another, and loses nothing", () => {
+    const html = TPL.build(dataWith({ lines: lines(60) }), cfgFor("en"), ENTITY, VERIFY);
+    expect(pages(html)).toBeGreaterThan(1);
+    for (const l of lines(60)) expect(html).toContain(l.marks);
+    expect(body(html)).toContain("Page 2 / ");
   });
 
   test("an optional block costs height only when it is rendered", () => {
@@ -229,25 +223,22 @@ describe("the sheet is one page, by construction", () => {
 /* ── 2. One language ─────────────────────────────────────────────────────── */
 
 describe("the document comes out in ONE language", () => {
-  const FRENCH_ONLY = ["Ordre de transit", "Marques", "Désignation de la marchandise", "Pièces jointes", "Facture", "Émis"];
-  const ENGLISH_ONLY = ["Transit order", "Marks", "Cargo description", "Attached documents", "Invoice", "Issued"];
+  const FRENCH_ONLY = ["Ordre de transit", "Marques et numéros", "Désignation de la marchandise", "Pièces jointes", "Facture", "Régime douanier sollicité", "Mise à la consommation", "Valeur déclarée"];
+  const ENGLISH_ONLY = ["Transit Order", "Marks and Numbers", "Cargo Description", "Attached Documents", "Invoice", "Requested Customs Regime", "Home use", "Declared Value"];
 
   test("a French render contains no English label, and no slash pair", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("fr"), ENTITY, VERIFY));
     for (const word of FRENCH_ONLY) expect(html).toContain(word);
     for (const word of ENGLISH_ONLY) expect(html).not.toContain(word);
     // The specific shape the tenant complained about.
-    expect(html).not.toContain("Ordre de transit / Transit order");
+    expect(html).not.toContain("Ordre de transit / Transit");
     expect(html).not.toContain("Facture / Invoice");
-    expect(html).not.toMatch(/Émis\s*\/\s*Issued/);
   });
 
   test("an English render contains no French label", () => {
     const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor("en"), ENTITY, VERIFY));
     for (const word of ENGLISH_ONLY) expect(html).toContain(word);
-    for (const word of ["Désignation de la marchandise", "Pièces jointes", "Régime douanier"]) {
-      expect(html).not.toContain(word);
-    }
+    for (const word of FRENCH_ONLY) expect(html).not.toContain(word);
   });
 
   test("the status is a pair from the lifecycle, not a pre-joined string", () => {
@@ -285,11 +276,73 @@ describe("the document comes out in ONE language", () => {
 
   test("a legacy 'bilingual' setting prints English alone: no document carries both (LNG-01)", () => {
     const html = body(TPL.build(dataWith(), cfgFor("bilingual"), ENTITY, VERIFY));
-    expect(html).toContain("Transit order");
+    expect(html).toContain("Transit Order");
     expect(html).not.toContain("Ordre de transit");
-    // A clause never stacks its French under the English either.
-    expect(html).not.toContain('class="alt"');
-    expect(html).not.toContain("Assurance NON couverte");
+    // An election never stacks its French under the English either.
+    expect(html).toContain("NOT covered by");
+    expect(html).not.toContain("NON couverte");
+  });
+
+  test.each(["fr", "en"])("%s: dates are day-first and nothing the client reads carries a long dash", (language) => {
+    const html = body(TPL.build(dataWith({ seals: [SEAL] }), cfgFor(language), ENTITY, VERIFY));
+    expect(html).toContain("27/07/2026");
+    expect(html).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(html).not.toMatch(/[\u2013\u2014]/);
+  });
+});
+
+/* ── 2b. What the client authorises ──────────────────────────────────────── */
+
+describe("the order says what is authorised, in the file's own words", () => {
+  const print = (patch, language = "en") => body(TPL.build(dataWith(patch), cfgFor(language), ENTITY, VERIFY));
+
+  test("the conveyance and its paper carry the names the file gives them", () => {
+    const sea = print({});
+    expect(sea).toContain("Vessel / Voyage");
+    expect(sea).toContain("Bill of Lading");
+    const air = {
+      conveyance: "AF 946", conveyance_label: { fr: "N° de vol", en: "Flight No" },
+      transport_ref: "057-1234 5675 / HAWB 88", transport_ref_label: { fr: "MAWB / HAWB", en: "MAWB / HAWB" },
+    };
+    expect(print(air)).toContain("Flight No");
+    expect(print(air, "fr")).toContain("N° de vol");
+    for (const word of ["Vessel", "Bill of Lading"]) expect(print(air)).not.toContain(word);
+  });
+
+  test("a fact the file does not hold is left out, never printed as a dash", () => {
+    const html = print({ conveyance: null, transport_ref: null, departure_date: null, place_of_delivery: null });
+    for (const word of ["Vessel", "Bill of Lading", "Departure Date", "Place of Delivery"]) expect(html).not.toContain(word);
+  });
+
+  test("every regime prints, the one asked for ticked; one of their own is written in", () => {
+    const html = print({ customs_regime_other: "IM5, temporary admission" });
+    // The sample shows the same list the real order prints.
+    expect(TPL.sampleData.regimes.map((r) => [r.code, r.label])).toEqual(rules.CUSTOMS_REGIMES.map((c) => [c, rules.REGIME_WORDS[c]]));
+    for (const c of rules.CUSTOMS_REGIMES) expect(html).toContain(`${c} ${rules.REGIME_WORDS[c].en}`);
+    expect(html).toMatch(/class="tk on"><span class="tick">&#10005;<\/span><span>IM4 Home use/);
+    expect(html).toContain("IM5, temporary admission");
+  });
+
+  test("the declared value stands in figures, in words and in francs", () => {
+    const html = print({});
+    expect(html).toContain("Declared Value (EUR)");
+    expect(html).toContain("FORTY-SEVEN THOUSAND TWO HUNDRED FIFTY");
+    expect(html).toContain("Equivalent");
+    // In francs already: no second figure that says the same thing.
+    expect(print({ currency: "XAF", declared_value: 45000000, declared_value_xaf: null })).not.toContain("Equivalent");
+  });
+
+  test("the HS code of a line is on the sheet", () => {
+    expect(print({})).toContain("HS Code 2523.29");
+  });
+
+  test("a draft says so, and a cancelled order can never be taken for one", () => {
+    const draft = print({ number: null, status: "DRAFT" });
+    expect(draft).toContain('<div class="ref">Draft</div>');
+    const cancelled = print({ status: "CANCELLED", cancel_reason: "Raised on the wrong file" });
+    expect(cancelled).toContain("CANCELLED");
+    expect(cancelled).toContain("Raised on the wrong file");
+    expect(print({ status: "CANCELLED" }, "fr")).toContain("ANNULÉ");
   });
 });
 
@@ -298,9 +351,23 @@ describe("the document comes out in ONE language", () => {
 describe("the signatory box, and the engine behind it", () => {
   test("both boxes print, signed or not", () => {
     const html = body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain("Visa / cachet du client");
     expect(html).toContain(`Pour ${ENTITY.legal_name}`);
+    expect(html).toContain("Pour CIMENCAM SA");
     expect(html).toContain('class="strip"');
+  });
+
+  test("each party's seal stands in its own box", () => {
+    const theirs = { ...SEAL, party: "EXTERNAL", signerName: "Awa Ndiaye", forParty: "CIMENCAM SA" };
+    const html = body(TPL.build(dataWith({ seals: [{ ...SEAL, party: "INTERNAL" }, theirs] }), cfgFor("en"), ENTITY, VERIFY));
+    const strip = html.slice(html.indexOf('class="strip"'));
+    const client = strip.indexOf("For CIMENCAM SA");
+    expect(strip.indexOf("Jean MBARGA")).toBeLessThan(client);
+    expect(strip.indexOf("Awa NDIAYE")).toBeGreaterThan(client);
+  });
+
+  test("signed on paper: who signed and when, under the client's line", () => {
+    const html = body(TPL.build(dataWith({ signed_date: "2026-07-29", signed_by_name: "Awa Ndiaye" }), cfgFor("en"), ENTITY, VERIFY));
+    expect(html).toContain("Awa Ndiaye, 29/07/2026");
   });
 
   test("a signed order carries the seal, with the evidence on it", () => {
@@ -477,10 +544,10 @@ describe("the letterhead and the foot", () => {
 
   test("the reference sits under the title, and only there", () => {
     const html = body(TPL.build(dataWith(), cfgFor("fr"), ENTITY, VERIFY));
-    expect(html).toContain('<div class="ref">SLAS-TRO-2026-0019</div>');
+    expect(html).toContain('<div class="ref">TRO-2026-0019</div>');
     // Once on the page. It used to be under the title AND in the identity row,
     // which is the duplication the head/foot split had just removed elsewhere.
-    expect(html.match(/SLAS-TRO-2026-0019/g)).toHaveLength(2); // title + seal evidence
+    expect(html.slice(html.indexOf("<body")).match(/TRO-2026-0019/g)).toHaveLength(1);
     expect(html).not.toContain("N° d'ordre");
     // …and the strapline is no longer competing with it for the same slot.
     const title = html.slice(html.indexOf('class="dname"'), html.indexOf('class="blk"'));

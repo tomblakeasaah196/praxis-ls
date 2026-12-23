@@ -71,7 +71,7 @@ import { Button } from "@/components/ui/button";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { useList } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
-import { tr } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 import type { Dossier } from "@/lib/operations-api";
@@ -99,7 +99,8 @@ export function OperationsFilePicker({
   value,
   onSelect,
   onClear,
-  label = "Operations file",
+  label = tr("Operations File"),
+  labelClassName = "block text-sm font-medium text-foreground",
   placeholder,
   disabled,
   id,
@@ -118,6 +119,8 @@ export function OperationsFilePicker({
    *  whose form has no meaning without one. */
   onClear?: () => void;
   label?: string;
+  /** The label's look, where the field sits in a row of filters whose labels are small. */
+  labelClassName?: string;
   placeholder?: string;
   disabled?: boolean;
   id?: string;
@@ -146,6 +149,7 @@ export function OperationsFilePicker({
   // The panel is portaled out of any Dialog, whose scroll lock would otherwise
   // cancel the wheel over it (owner report, 08/12/2026).
   const listRef = useScrollWhenLocked();
+  const anchorRef = React.useRef<HTMLDivElement>(null);
 
   // Debounced so a five-letter reference is one request, not five. 250ms is
   // below the threshold at which typing feels like it is waiting.
@@ -237,13 +241,13 @@ export function OperationsFilePicker({
   if (value) {
     return (
       <div className="flex flex-col gap-1.5">
-        <label className="micro" htmlFor={baseId}>
+        <label className={labelClassName} htmlFor={baseId}>
           {label}
-          {required && <span aria-hidden="true"> *</span>}
+          {required && <span aria-hidden="true" className="text-destructive"> *</span>}
         </label>
         <div
           id={baseId}
-          className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+          className="flex min-h-10 items-center justify-between gap-2 rounded-md border px-3 py-0.5 text-sm"
         >
           <span className="min-w-0 truncate">
             {valueLoading && !chosen ? (
@@ -263,7 +267,7 @@ export function OperationsFilePicker({
             )}
           </span>
           {onClear && (
-            <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onClear}>
+            <Button type="button" variant="ghost" size="sm" className="-mr-2 h-8" disabled={disabled} onClick={onClear}>
               {tr("Change")}
             </Button>
           )}
@@ -285,14 +289,14 @@ export function OperationsFilePicker({
   /* ── Empty: the search ──────────────────────────────────────────────────── */
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="micro" htmlFor={baseId}>
+      <label className={labelClassName} htmlFor={baseId}>
         {label}
-        {required && <span aria-hidden="true"> *</span>}
+        {required && <span aria-hidden="true" className="text-destructive"> *</span>}
       </label>
 
       <RadixPopover.Root open={open} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
-          <div className="relative">
+          <div ref={anchorRef} className="relative">
             <Input
               id={baseId}
               value={term}
@@ -313,6 +317,11 @@ export function OperationsFilePicker({
               onFocus={() => {
                 if (!disabled) setOpen(true);
               }}
+              // A field that already has focus gets no focus event, so the
+              // press itself opens the list (after Escape or a pick).
+              onPointerDown={() => {
+                if (!disabled) setOpen(true);
+              }}
               onChange={(e) => {
                 setTerm(e.target.value);
                 if (!disabled) setOpen(true);
@@ -324,7 +333,9 @@ export function OperationsFilePicker({
 
         <RadixPopover.Portal>
           <RadixPopover.Content
-            aria-label={label}
+            // The list names itself below. Radix would call this wrapper a
+            // dialog, and inside a window that is a dialog in a dialog.
+            role="presentation"
             align="start"
             side="bottom"
             sideOffset={4}
@@ -338,6 +349,13 @@ export function OperationsFilePicker({
              */
             onOpenAutoFocus={(e) => e.preventDefault()}
             onCloseAutoFocus={(e) => e.preventDefault()}
+            // The search field is part of this control. Without this a press
+            // on it reads as "outside" and closes the list it was meant to
+            // show: a click opened nothing until somebody typed.
+            onInteractOutside={(e) => {
+              const target = e.target as Node | null;
+              if (target && anchorRef.current?.contains(target)) e.preventDefault();
+            }}
             className={cn(
               "z-50 w-[var(--radix-popover-trigger-width)] animate-fade-in overflow-hidden",
               "rounded-lg border bg-popover p-0 text-popover-foreground shadow-[var(--shadow-l)]",
@@ -361,8 +379,7 @@ export function OperationsFilePicker({
               ) : (
                 <ul className="m-0 list-none p-0">
                   {hits.map((row, i) => {
-                    const service =
-                      row.service_name_en || row.service_name_fr || row.service_key;
+                    const service = localName(row.service_name_en, row.service_name_fr);
                     // A file carries a B/L or a vessel/flight, never both, so
                     // there is nothing to disambiguate.
                     const transport = row.bl_mawb || row.vessel_flight;
@@ -391,9 +408,9 @@ export function OperationsFilePicker({
                               </span>
                             )}
                           </span>
-                          <span className="block truncate text-foreground">
-                            {str(row.client_name) || "—"}
-                          </span>
+                          {row.client_name && (
+                            <span className="block truncate text-foreground">{str(row.client_name)}</span>
+                          )}
                           {row.title && (
                             <span className="block truncate text-xs text-muted-foreground">
                               {str(row.title)}
@@ -415,24 +432,34 @@ export function OperationsFilePicker({
         </RadixPopover.Portal>
       </RadixPopover.Root>
 
+      {hint && (
+        <p id={`${baseId}-hint`} className="micro">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} className="micro text-[rgb(var(--bad))]">
+          {error}
+        </p>
+      )}
+
       {/* A live region, so a screen-reader user hears "6 files" instead of
           silence — and hears when the page is capped rather than believing it
-          has seen everything. */}
-      <p id={statusId} role="status" aria-live="polite" className="micro">
-        {error ? (
-          <span id={errorId} className="text-[rgb(var(--bad))]">
-            {error}
-          </span>
-        ) : !open ? (
-          hint || ""
+          has seen everything. Only heard: the open list covers this spot, and a
+          line that came and went here pushed the field up in a row of filters. */}
+      <p id={statusId} role="status" aria-live="polite" className="sr-only">
+        {!open ? (
+          ""
         ) : loading ? (
           tr("Searching…")
         ) : hits.length === 0 ? (
           tr("No matches")
         ) : maybeMore ? (
-          `${hits.length} ${tr("files: keep typing to narrow")}`
+          tv("{{n}} files: keep typing to narrow", { n: hits.length })
+        ) : hits.length === 1 ? (
+          tr("1 operations file")
         ) : (
-          `${hits.length} ${hits.length === 1 ? tr("file") : tr("files")}`
+          tv("{{n}} operations files", { n: hits.length })
         )}
       </p>
     </div>

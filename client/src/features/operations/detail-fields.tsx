@@ -7,14 +7,14 @@
  * definitions come from the server (`GET /service-types/:id/detail-form`) and a
  * tenant edits them from the Service Type screen without a deploy.
  *
- * WHAT IT DOES NOT DO. It does not decide what is valid. `is_required` and the
- * numeric bounds below only gate the SUBMIT BUTTON, as a courtesy — the real
- * check is `shipment_details.service` on the server, which knows the
- * definitions and refuses a value the browser let through. Two places would
- * disagree eventually; the server is the one that decides.
+ * WHAT IT DOES NOT DO. It does not decide what is valid. `detail-answers.ts`
+ * says early what is plainly missing or not a number; the real check is
+ * `shipment_details.service` on the server, which knows the definitions and
+ * refuses a value the browser let through.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
+import { AmountInput } from "@/components/amount-input";
 import { Field, Select } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { PlacePicker } from "@/components/operations/place-picker";
+import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { useCanUseModule } from "@/lib/route-access";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -49,6 +50,9 @@ const COL: Record<DetailFieldDef["width"], string> = {
 
 const asString = (v: unknown) =>
   v === null || v === undefined ? "" : String(v);
+
+/** The first line of a list: what to do, or how to take an optional answer back. */
+const blankChoice = (f: DetailFieldDef) => (f.is_required ? tr("Choose…") : tr("Not Set"));
 
 /**
  * The carrier picker for a `RATE_PROVIDER` field.
@@ -77,17 +81,19 @@ function RateProviderControl({
   onChange,
   onCreate,
   id,
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
 }: {
   field: DetailFieldDef;
   value: unknown;
   display?: string;
   onChange: (v: unknown) => void;
   onCreate?: (term: string, kinds: string[]) => void;
-} & { id?: string }) {
-  const [picked, setPicked] = React.useState<string | null>(null);
-  // A newly-picked label wins; otherwise the projection's resolved name; and if
-  // the field is empty, nothing (so the placeholder shows).
-  const shown = picked ?? (value ? display || asString(value) : null);
+} & React.AriaAttributes & { id?: string }) {
+  const [picked, setPicked] = React.useState<{ id: string; name: string } | null>(null);
+  // The name picked here, while it is still the one chosen: a carrier added on
+  // the spot replaces it from outside. Otherwise the projection's resolved name.
+  const shown = !value ? null : picked?.id === value ? picked.name : display || asString(value);
 
   const kinds = React.useMemo(
     () =>
@@ -110,17 +116,20 @@ function RateProviderControl({
       path="/rate-providers?active=true"
       label={field.label}
       value={shown}
-      placeholder={field.placeholder || "Search a carrier…"}
+      placeholder={field.placeholder || tr("Search a carrier…")}
       getKey={(r) => String(r.rate_provider_id)}
       getLabel={(r) => [r.name, r.carrier_code].filter(Boolean).join(" · ")}
       onSelect={(r) => {
-        setPicked(String(r.name));
+        setPicked({ id: String(r.rate_provider_id), name: String(r.name) });
         onChange(String(r.rate_provider_id));
       }}
+      onClear={field.is_required ? undefined : () => onChange(null)}
       filter={filter}
       onCreate={onCreate ? (term) => onCreate(term, kinds) : undefined}
-      createLabel={(term) => `Add carrier “${term}”`}
+      createLabel={(term) => tv("Add carrier “{{name}}”", { name: term })}
       id={id}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
     />
   );
 }
@@ -156,7 +165,7 @@ function CurrencyControl({
       aria-invalid={failed || aria["aria-invalid"] || undefined}
       title={failed ? String(currencies.error) : undefined}
     >
-      <option value="">{failed ? tr("Couldn't load currencies") : "—"}</option>
+      <option value="">{failed ? tr("Couldn't load currencies") : blankChoice(field)}</option>
       {failed && asString(value) && <option value={asString(value)}>{asString(value)}</option>}
       {(currencies.data || [])
         .filter((c) => c.is_active !== false)
@@ -295,16 +304,14 @@ function Control({
         />
       );
     case "BOOLEAN":
+      // The Checkbox owns its own label (it is the clickable target): the group
+      // renderer below draws no Field around it, or the question is asked twice.
       return (
-        // The Checkbox owns its own label (it is the clickable target), so the
-        // surrounding Field renders the heading and this one names the control
-        // itself — a checkbox whose only label sits above it is a checkbox
-        // screen-reader users cannot identify.
         <Checkbox
           checked={value === true}
           onCheckedChange={(c: boolean) => onChange(c === true)}
           label={field.label}
-          {...aria}
+          about={field.help || undefined}
         />
       );
     case "SELECT":
@@ -315,10 +322,10 @@ function Control({
           aria-label={field.label}
           {...aria}
         >
-          <option value="">—</option>
+          <option value="">{blankChoice(field)}</option>
           {(field.options || []).map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label_en || o.label_fr}
+              {localName(o.label_en, o.label_fr)}
             </option>
           ))}
         </Select>
@@ -351,17 +358,15 @@ function Control({
     case "NUMBER":
     case "INTEGER":
       return (
-        <Input
-          inputMode="decimal"
+        // Grouped once the box is left, with a decimal comma or point as typed,
+        // so 12500 kg reads 12 500 and nobody counts zeros.
+        <AmountInput
+          measure
+          className="num"
           value={asString(value)}
           placeholder={field.placeholder || undefined}
-          onChange={(e) => {
-            const t = e.target.value;
-            // Empty clears the value; anything else is sent as typed and
-            // coerced server-side, so a half-typed "12." is not destroyed
-            // mid-keystroke by an eager Number().
-            onChange(t === "" ? null : t);
-          }}
+          // Empty clears the value.
+          onChange={(plain) => onChange(plain === "" ? null : plain)}
           {...aria}
         />
       );
@@ -379,6 +384,7 @@ function Control({
           // resolve it to a coordinate with an equality check rather than a
           // fuzzy match, and the badge can say whether anybody vetted it.
           onSelect={({ name }) => onChange(name)}
+          onClear={field.is_required ? undefined : () => onChange(null)}
           {...aria}
         />
       );
@@ -486,26 +492,11 @@ export function DetailFieldGroups({
     <div className="space-y-5">
       {shown.map((g) => (
         <fieldset key={g.code} disabled={disabled} className="space-y-3">
-          <legend className="text-sm font-medium text-foreground">
-            {g.label}
-          </legend>
-          <div className="grid gap-4 sm:grid-cols-6">
-            {g.fields.map((f) => (
-              <Field
-                key={f.key}
-                label={f.label}
-                required={f.is_required && !f.is_readonly}
-                hint={f.help || undefined}
-                about={
-                  f.is_readonly && isMarks(f)
-                    ? tr(
-                        "Filled by the system: the containers on the file, or its packages when it has none. Nobody types it.",
-                      )
-                    : undefined
-                }
-                error={errors?.[f.key]?.[0]}
-                className={COL[f.width] || COL.HALF}
-              >
+          {g.label ? <legend className="text-sm font-medium text-foreground">{g.label}</legend> : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+            {g.fields.map((f) => {
+              const error = errors?.[f.key]?.[0] ? tr(errors[f.key][0]) : undefined;
+              const control = (
                 <Control
                   field={f}
                   value={values[f.key]}
@@ -520,8 +511,35 @@ export function DetailFieldGroups({
                       : tr("Filled from the package count")
                   }
                 />
-              </Field>
-            ))}
+              );
+              // A tick box carries its own label. On a wide screen it sits level
+              // with the boxes beside it rather than up by their labels.
+              if (f.data_type === "BOOLEAN" && !f.is_readonly)
+                return (
+                  <div key={f.key} className={cn("sm:pt-8", COL[f.width] || COL.HALF)}>
+                    {control}
+                    {error ? <p className="mt-1.5 text-xs text-destructive">{error}</p> : null}
+                  </div>
+                );
+              return (
+                <Field
+                  key={f.key}
+                  label={f.label}
+                  required={f.is_required && !f.is_readonly}
+                  about={
+                    f.is_readonly && isMarks(f)
+                      ? tr(
+                          "Filled by the system: the containers on the file, or its packages when it has none. Nobody types it.",
+                        )
+                      : f.help || undefined
+                  }
+                  error={error}
+                  className={COL[f.width] || COL.HALF}
+                >
+                  {control}
+                </Field>
+              );
+            })}
           </div>
         </fieldset>
       ))}
@@ -530,13 +548,9 @@ export function DetailFieldGroups({
 }
 
 /**
- * Which required fields are still empty.
- *
- * Used to disable the submit button and to say WHY — "Port of loading and
- * Commodity are still needed" beats a button that is greyed out for no stated
- * reason. Only the fields the service-type owner marked required appear here;
- * everything else is captured progressively and reported as completeness on the
- * file itself.
+ * Which required fields are still empty. Only the fields the service-type owner
+ * marked required appear here; everything else is captured progressively and
+ * reported as completeness on the file itself.
  */
 export function missingRequired(
   form: DetailForm | null,

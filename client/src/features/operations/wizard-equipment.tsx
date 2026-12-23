@@ -1,13 +1,13 @@
 /**
- * Step 3 of New Operations File: the equipment block.
+ * Step 3 of New Operations File: the containers.
  *
  * It used to be a button and nothing else, so after Save in the containers
- * dialog the step looked exactly as it had before, and the operator could not
+ * window the step looked exactly as it had before, and the operator could not
  * tell whether the boxes were on the file (live QA 08/12/2026, OUT-5). It now
  * reads the file's containers back from the server and says what was saved:
  * the count by size first, then each container number and seal.
  *
- * Read back rather than echoed from the dialog, so what it shows is what the
+ * Read back rather than echoed from the window, so what it shows is what the
  * file holds, not what was typed.
  */
 import * as React from "react";
@@ -38,6 +38,7 @@ export function WizardEquipment({
   const saved = useResource(
     () => api.getDossierContainers(dossierId),
     [dossierId],
+    { fresh: true },
   );
   const block = saved.data;
   const headline = block ? containerHeadline(block) : "";
@@ -50,24 +51,25 @@ export function WizardEquipment({
 
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-medium text-foreground">{tr("Equipment")}</h3>
+      <h3 className="text-sm font-medium text-foreground">{tr("Containers")}</h3>
       {saved.error ? <ErrorState message={saved.error} /> : null}
       {headline ? (
         <div className="space-y-1.5" aria-live="polite">
           <p className="num text-sm font-medium text-foreground">{headline}</p>
-          {/* What five documents will print for them, filled in by itself. */}
+          {/* What the documents will print for them, filled in by itself. */}
           <p className="text-sm text-muted-foreground">
-            {tr("Marks & Numbers")}{" "}
+            {tr("Marks & Numbers")}
+            {": "}
             <span className="num text-foreground">
               {fileMarks({ enabled: true, lines: block?.lines }, null)}
             </span>
           </p>
           {units.length ? (
-            <div className="space-y-1">
+            <ul className="space-y-1">
               {units.map((u, i) => (
-                <ContainerUnitRow key={i} index={i} unit={u} />
+                <ContainerUnitRow key={u.dossier_container_unit_id || i} index={i} unit={u} />
               ))}
-            </div>
+            </ul>
           ) : null}
         </div>
       ) : null}
@@ -78,7 +80,7 @@ export function WizardEquipment({
           variant="outline"
           onClick={() => setOpen(true)}
         >
-          {headline ? "Edit Containers" : "Add Containers"}
+          {headline ? tr("Edit Containers") : tr("Add Containers")}
         </Button>
       )}
       {open && (

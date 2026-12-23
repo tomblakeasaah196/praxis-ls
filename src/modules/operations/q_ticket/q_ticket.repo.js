@@ -5,6 +5,18 @@ const { insertOne, getById, page } = require("../../../shared/db/query-helpers")
 const insert = (client, data) => insertOne(client, "q_ticket", data);
 const get = (client, id) => getById(client, "q_ticket", "q_ticket_id", id);
 
+/** A ticket with its file and its stage in both languages (OUT-3): the screen
+ *  picks the reader's. */
+const NAMED =
+  "SELECT t.*, d.ref AS dossier_ref, mi.label AS milestone_label, mi.label_en AS milestone_label_en, " +
+  "       COALESCE(mi.code, t.milestone_code) AS milestone_code " +
+  "  FROM q_ticket t " +
+  "  LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
+  "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id ";
+
+/** `?include_resolved=false` is a string, and a string is true. */
+const wantsResolved = (q) => q.include_resolved === true || q.include_resolved === "true";
+
 /**
  * Tickets with the milestone they were raised against, so a queue row reads as
  * "SLAS-2026-0041 · Customs clearance · Why is this still pending?" rather than
@@ -17,25 +29,32 @@ async function list(client, q = {}) {
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("t.dossier_id = $" + params.length); }
   if (q.status) { params.push(q.status); wh.push("t.status = $" + params.length); }
   // The queue's default is "what still needs us" — a resolved ticket is history.
-  if (!q.status && !q.include_resolved) wh.push("t.status <> 'RESOLVED'");
+  if (!q.status && !wantsResolved(q)) wh.push("t.status <> 'RESOLVED'");
 
   const { rows } = await client.query(
-    // label_en beside the French label (OUT-3): the screen picks the reader's language.
-    "SELECT t.*, d.ref AS dossier_ref, mi.label AS milestone_label, mi.label_en AS milestone_label_en, mi.code AS milestone_code " +
-      "  FROM q_ticket t " +
-      "  LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id " +
-      "  LEFT JOIN milestone_instance mi ON mi.milestone_instance_id = t.milestone_instance_id " +
+    NAMED +
       (wh.length ? " WHERE " + wh.join(" AND ") : "") +
-      " ORDER BY t.created_at DESC LIMIT $1 OFFSET $2",
+      // What still waits for an answer first, whatever its age.
+      " ORDER BY (t.status = 'RESOLVED'), t.created_at DESC LIMIT $1 OFFSET $2",
     params,
   );
   return rows;
 }
 
-/** A ticket's thread, oldest first — the conversation, not just the question. */
+/** One ticket as a person reads it: with its file and the stage it is about. */
+async function getNamed(client, id) {
+  const { rows } = await client.query(NAMED + " WHERE t.q_ticket_id = $1", [id]);
+  return rows[0] || null;
+}
+
+/** A ticket's thread, oldest first — the conversation, not just the question.
+ *  `author_name` is the colleague who wrote it, for our side of the desk only:
+ *  the portal's read drops it (service.detail). */
 async function replies(client, ticketId) {
   const { rows } = await client.query(
-    "SELECT * FROM q_ticket_reply WHERE q_ticket_id = $1 ORDER BY created_at ASC",
+    "SELECT r.*, u.full_name AS author_name FROM q_ticket_reply r " +
+      "  LEFT JOIN app_user u ON u.user_id = r.author_user_id " +
+      " WHERE r.q_ticket_id = $1 ORDER BY r.created_at ASC",
     [ticketId],
   );
   return rows;
@@ -72,4 +91,4 @@ async function dossierBelongsTo(client, { dossierId, clientId }) {
   return rows.length > 0;
 }
 
-module.exports = { insert, get, list, replies, insertReply, setStatus, listForClient, dossierBelongsTo };
+module.exports = { insert, get, getNamed, list, replies, insertReply, setStatus, listForClient, dossierBelongsTo };

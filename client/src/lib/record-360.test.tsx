@@ -117,6 +117,16 @@ describe("record 360 · on a phone", () => {
     expect(log).toEqual(["/things/r-1", "/things?focus=r-1"]);
   });
 
+  it("opens the sheet on the tab the shared link names, and on nothing of the page's own", async () => {
+    // "Look at the milestones of this file", sent from a desktop: the hand-off
+    // dropped `?tab=`, so a phone opened the file's first tab instead.
+    const log: string[] = [];
+    renderApp("/things/r-1?tab=milestones&print=1", log);
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent("r-1");
+    expect(log).toEqual(["/things/r-1?tab=milestones&print=1", "/things?focus=r-1&tab=milestones"]);
+  });
+
   it("comes Back from a page the sheet opened onto the sheet, and stays", async () => {
     // The reported path: tap a row, Print / preview (a route of its own),
     // Back. Back remounts the list with `?focus=` already in the address —
@@ -165,5 +175,12 @@ describe("record 360 · on a desktop", () => {
       expect(screen.getByTestId("loc")).toHaveTextContent("/things/r-1"),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the tab of a link copied on a phone, and leaves the list's own filters behind", async () => {
+    renderApp("/things?q=brasseries&focus=r-1&tab=money", []);
+
+    await screen.findByRole("heading", { name: "SBX-CST-0002" });
+    expect(screen.getByTestId("loc")).toHaveTextContent(/^\/things\/r-1\?tab=money$/);
   });
 });

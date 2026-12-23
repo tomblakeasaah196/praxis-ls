@@ -31,7 +31,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
-import { navT } from "@/lib/i18n";
+import { navT, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
 import {
@@ -274,25 +274,26 @@ function AreaSwitcher({
   family: RibbonFamily;
   current: Area;
 }) {
+  const { t } = useTranslation();
   return (
     <DropdownMenu
       align="start"
       trigger={
         <button type="button" className="ribbon-area">
-          <span className="truncate">{current.label}</span>
+          <span className="truncate">{navT(t, current.label)}</span>
           <ChevronIcon />
         </button>
       }
     >
       <DropdownLabel>
-        <span className="micro">{family.label}</span>
+        <span className="micro">{navT(t, family.label)}</span>
       </DropdownLabel>
       {family.areas.map(({ area }) => {
         const Icon = iconForArea(area.label);
         return (
           <DropdownItem key={area.key} to={areaRoute(area)}>
             <Icon />
-            <span className="truncate">{area.label}</span>
+            <span className="truncate">{navT(t, area.label)}</span>
           </DropdownItem>
         );
       })}
@@ -305,11 +306,15 @@ function AreaSwitcher({
  * where the area has an overview of its own; "All Documents" where it opens on
  * one of its sections instead, as Library does (audit X-05, decision D5): an
  * "Overview" link that opened a list nobody calls an overview read as broken.
+ * `say` puts a name of the menu in the reader's language.
  */
-export function landingLabel(area: Pick<Area, "label" | "basePath" | "to" | "sections">): string {
+export function landingLabel(
+  area: Pick<Area, "label" | "basePath" | "to" | "sections">,
+  say: (label: string) => string = (label) => label,
+): string {
   const landing = area.to ?? area.basePath;
   const section = area.sections.find((s) => sectionRoute(area as Area, s) === landing);
-  return section ? `All ${section.label}` : `${area.label} Overview`;
+  return section ? tv("All {{section}}", { section: say(section.label) }) : tv("{{area}} Overview", { area: say(area.label) });
 }
 
 /** Row B's right cluster. Right-aligned, and never empty while you are inside
@@ -322,6 +327,7 @@ function CommandCluster({
   area?: RibbonArea;
   pathname: string;
 }) {
+  const { t } = useTranslation();
   const commands = useRibbonCommandList();
   const landing = area ? areaRoute(area.area) : "";
   const showLanding =
@@ -347,7 +353,7 @@ function CommandCluster({
     <div className="flex flex-none items-center gap-1.5">
       {showLanding && (
         <Link to={landing} className="ribbon-item">
-          {landingLabel(area.area)}
+          {landingLabel(area.area, (label) => navT(t, label))}
         </Link>
       )}
       {commands.map((c) => (

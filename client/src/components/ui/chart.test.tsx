@@ -64,7 +64,7 @@ describe("the consumption track (§6.2)", () => {
 
   it("an overrun is a state — text and budget-edge marker, not a bigger bar", () => {
     renderTrack({ budget: 100, disbursed: 100, actual: 112, ...RENDER_LABELS });
-    expect(screen.getByText(/112% — over budget/)).toBeInTheDocument();
+    expect(screen.getByText(/112%, over budget/)).toBeInTheDocument();
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain("over budget");
   });
 

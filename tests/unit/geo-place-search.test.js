@@ -516,7 +516,7 @@ describe("when the provider is consulted", () => {
     expect(out.provider.results).toEqual([]);
     // And the sentence the operator reads travels with it, from the server, so
     // the browser never owns a second copy of this mapping.
-    expect(out.provider.message).toMatch(/quota/i);
+    expect(out.provider.message).toMatch(/limit for today/i);
     expect(out.provider.message).toBe(service.PROVIDER_MESSAGES.RATE_LIMITED);
   });
 

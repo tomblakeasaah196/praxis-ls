@@ -28,6 +28,7 @@ import * as React from "react";
 import * as RadixCheckbox from "@radix-ui/react-checkbox";
 import * as RadixRadio from "@radix-ui/react-radio-group";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
 import { CheckIcon } from "@/components/ui/icons";
 
@@ -124,7 +125,7 @@ export function Checkbox({
               <InfoHint
                 label={
                   aboutLabel ??
-                  (typeof label === "string" ? `About ${label}` : "About this option")
+                  (typeof label === "string" ? tv("About {{title}}", { title: label }) : tr("About this option"))
                 }
                 textId={aboutId}
               >

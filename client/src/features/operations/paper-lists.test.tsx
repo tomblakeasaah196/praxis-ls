@@ -1,0 +1,79 @@
+/**
+ * The two lists of papers. The tiles, the search and the pages are all asked of
+ * the server: a list that filtered the page it had loaded read "3 lodged" on a
+ * company with four hundred orders.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
+
+const h = vi.hoisted(() => ({ asked: [] as string[] }));
+vi.mock("@/lib/api-client", async () => {
+  const mock = await apiClientMock();
+  return {
+    ...mock,
+    tenantPaged: async (path: string) => {
+      h.asked.push(path);
+      return { ...(await mock.tenantPaged(path)), total: 60 };
+    },
+  };
+});
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { DeliveryNotesPage } from "./delivery-notes";
+import { TransitOrdersPage } from "./transit-orders";
+
+const LISTS = [
+  {
+    name: "transit orders",
+    page: <TransitOrdersPage />,
+    path: "/transit-orders",
+    summary: { total: 60, draft: 3, issued: 40, signed: 9, lodged: 8 },
+    rows: [{ transit_order_id: "to-1", ref: null, status: "DRAFT", approval_state: "PENDING", dossier_ref: "F-1", client_name: "Acme" }],
+    tile: /Awaiting Signature/,
+    search: /number, file, client or declaration/,
+  },
+  {
+    name: "delivery notes",
+    page: <DeliveryNotesPage />,
+    path: "/delivery-notes",
+    summary: { total: 60, draft: 3, issued: 40, delivered: 17, cancelled: 0 },
+    rows: [{ delivery_note_id: "dn-1", ref: null, status: "DRAFT", approval_state: "PENDING", dossier_ref: "F-1", consignee: "Acme" }],
+    tile: /Out for Delivery/,
+    search: /number, file, client or receiver/,
+  },
+];
+
+beforeEach(() => {
+  h.asked.length = 0;
+});
+
+describe.each(LISTS)("$name", ({ page, path, summary, rows, tile, search }) => {
+  const show = () => renderScreen(page, { routes: { [path]: rows, [`${path}/summary`]: summary } });
+  const last = () => new URL(h.asked[h.asked.length - 1], "http://x").searchParams;
+
+  it("names a draft that has no number yet, and says it is waiting for approval", async () => {
+    show();
+    expect((await screen.findAllByText("No number yet")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Awaiting Approval").length).toBeGreaterThan(0);
+  });
+
+  it("narrows by a tile on the server, and widens again on a second press", async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findAllByText("No number yet");
+    await user.click(screen.getByRole("button", { name: tile }));
+    await waitFor(() => expect(last().get("status")).toBe("ISSUED"));
+    await user.click(screen.getByRole("button", { name: tile }));
+    await waitFor(() => expect(last().get("status") || "").toBe(""));
+  });
+
+  it("searches on the server", async () => {
+    const user = userEvent.setup();
+    show();
+    await screen.findAllByText("No number yet");
+    await user.type(screen.getByPlaceholderText(search), "acme");
+    await waitFor(() => expect(last().get("q")).toBe("acme"));
+  });
+});

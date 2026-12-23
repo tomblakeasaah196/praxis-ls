@@ -74,6 +74,14 @@ const POST_ISSUE_EDITABLE_FIELDS = new Set([
 ]);
 
 const CUSTOMS_REGIMES = ["IM4", "IM7", "IM8", "EX1", "EX2"];
+/** What each regime means, said beside its code: the client who signs is not a customs clerk. */
+const REGIME_WORDS = {
+  IM4: { fr: "Mise à la consommation", en: "Home use" },
+  IM7: { fr: "Entrepôt douanier", en: "Customs warehouse" },
+  IM8: { fr: "Transit", en: "Transit" },
+  EX1: { fr: "Exportation définitive", en: "Permanent export" },
+  EX2: { fr: "Exportation temporaire", en: "Temporary export" },
+};
 const INSURANCE_TYPES = ["CLIENT", "COMPANY"];
 const SURVEYOR_PARTIES = ["CLIENT", "COMPANY"];
 const DIRECTIONS = ["IMPORT", "EXPORT"];
@@ -164,12 +172,13 @@ function assertCanIssue(to) {
 
 /**
  * Lodging a declaration is the act the client's signature authorises, so the
- * signature has to exist. `signature_vault_id` — the scan — rather than merely
- * `status = SIGNED`, because a status is something we set and a scan is
- * evidence someone else produced.
+ * signature has to exist. The evidence of it, rather than merely
+ * `status = SIGNED`: a status is something we set. The scan of a paper they
+ * signed (`signature_vault_id`), or the chain they signed online through
+ * (`signature_request_id`, 15754): both are what somebody else produced.
  */
 function assertCanLodge(to) {
-  if (!to.signature_vault_id) {
+  if (!to.signature_vault_id && !to.signature_request_id) {
     throw new AppError(
       "NO_SIGNED_COPY",
       "Attach the client-signed copy before recording the declaration: the signature is the authorisation to declare.",
@@ -219,6 +228,11 @@ function normaliseDocs(docs) {
 
 const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
+/** The two CFA francs are worth the same. For any other currency a rate of 1 is the "no rate on file" of the row's default. */
+const AT_PAR = new Set(["XAF", "XOF"]);
+const hasRate = (head) => AT_PAR.has(String(head.declared_currency || "XAF").trim().toUpperCase())
+  || (Number(head.declared_fx_to_xaf) > 0 && Number(head.declared_fx_to_xaf) !== 1);
+
 /**
  * Line values roll up to the declared value, and the XAF equivalent is derived
  * once here rather than in three renderers.
@@ -228,6 +242,9 @@ const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
  * them — but `lines_total` is returned alongside so the UI and the API can say
  * "your lines sum to 4.2M and you declared 4.0M" instead of silently
  * disagreeing. That reconciliation is the whole reason lines got a value column.
+ *
+ * `declared_value_xaf` is null when nobody has a rate for the currency. The row
+ * then holds 1, and 47,250 dollars printed as 47,250 XAF on a customs document.
  */
 function computeValues(head = {}, lines = []) {
   const linesTotal = round2(
@@ -240,11 +257,34 @@ function computeValues(head = {}, lines = []) {
   return {
     lines_total: linesTotal,
     declared_value: declared,
-    declared_value_xaf: declared === null ? null : round2(declared * fx),
+    declared_value_xaf: declared === null || !hasRate(head) ? null : round2(declared * fx),
     // Tolerance of one minor unit absorbs rounding on a per-line FX split; a
     // real mismatch is a data-entry error worth surfacing.
     reconciles: declared === null || linesTotal === 0 || Math.abs(linesTotal - declared) <= 0.01,
   };
+}
+
+/**
+ * The weight of the whole order, from weights a person typed ("48 000 KG",
+ * "2,4 t"). Null unless every line gives one, in one same unit, that can only
+ * be read one way: "1.250 kg" is a ton and a quarter to one reader and a kilo
+ * and a quarter to the next, and a guess has no place on a signed order.
+ */
+function totalWeight(lines = []) {
+  let total = 0;
+  let unit = null;
+  for (const l of lines || []) {
+    const m = /^([\d\s\u00a0\u202f.,]*\d)\s*([a-z]+)$/i.exec(String((l && l.weight) || "").trim());
+    if (!m || (unit && unit.toUpperCase() !== m[2].toUpperCase())) return null;
+    unit = unit || m[2];
+    const figure = m[1].replace(/[\s\u00a0\u202f]/g, "");
+    const marks = figure.match(/[.,]/g) || [];
+    if (marks.length > 1 || (marks.length === 1 && /[.,]\d{3}$/.test(figure))) return null;
+    total += Number(figure.replace(",", "."));
+  }
+  if (!unit || !(total > 0)) return null;
+  const shown = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(Math.round(total * 1000) / 1000);
+  return `${shown} ${unit}`;
 }
 
 module.exports = {
@@ -254,6 +294,7 @@ module.exports = {
   EDITABLE,
   POST_ISSUE_EDITABLE_FIELDS,
   CUSTOMS_REGIMES,
+  REGIME_WORDS,
   INSURANCE_TYPES,
   SURVEYOR_PARTIES,
   DIRECTIONS,
@@ -267,4 +308,5 @@ module.exports = {
   assertEditable,
   normaliseDocs,
   computeValues,
+  totalWeight,
 };

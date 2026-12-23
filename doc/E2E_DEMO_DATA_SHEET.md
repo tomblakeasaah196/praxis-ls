@@ -190,14 +190,14 @@ which is worse than an empty field."
 | Unit | kg | |
 | Volume (CBM) | 58.5 | |
 | Package count | 480 | 480 × 50 kg = 24 000 kg, and the same 480 appears on the delivery note |
-| Marks & numbers | MONT FEBE / DLA / 1-480 | |
+| Marks & numbers | **not typed** | Fills itself from the container below: `01*40'HC` |
 
 ### Customs & trade
 
 | Field | Value | Note |
 |---|---|---|
-| **Incoterm** | CFR — Cost and Freight | **required** |
-| Customs regime | IM4 — Home use | |
+| **Incoterm** | CFR (Cost and Freight) | **required** |
+| Customs regime | IM4 (Home Use) | |
 | Declaration No | **leave blank** | Fill `2026 IM4 034127` when the declaration is lodged, around 2026-08-14 |
 
 ### Containers — their own section, not the description

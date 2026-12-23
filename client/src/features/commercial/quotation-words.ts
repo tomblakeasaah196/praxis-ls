@@ -4,7 +4,7 @@
  * languages (never both, LNG-01). §5 of the frontend guide forbids a raw code
  * on screen: a declined quotation reads "Declined", never REJECTED.
  */
-import type { QuotationApprovalState, QuotationLanguage } from "@shared";
+import type { QuotationLanguage } from "@shared";
 import { tr } from "@/lib/i18n";
 import type { Tone } from "@/components/ui/pill";
 
@@ -44,11 +44,4 @@ export const LANGUAGE_OPTIONS: { value: QuotationLanguage; label: string }[] = [
 ];
 
 /** Where a draft stands with the Quotation approval chain (owner, 17/12/2026). */
-const APPROVAL_LABEL: Record<QuotationApprovalState, string> = {
-  PENDING: "Awaiting Approval",
-  APPROVED: "Approved",
-  REJECTED: "Not Approved",
-};
-const APPROVAL_TONE: Record<QuotationApprovalState, Tone> = { PENDING: "warn", APPROVED: "ok", REJECTED: "bad" };
-export const approvalLabel = (s: QuotationApprovalState) => tr(APPROVAL_LABEL[s] || s);
-export const approvalTone = (s: QuotationApprovalState): Tone => APPROVAL_TONE[s] || "mute";
+export { approvalLabel, approvalTone } from "@/lib/approval-state";

@@ -66,6 +66,13 @@ const WRITABLE = new Set([
 const insert = (client, data) => insertOne(client, "dossier", data, "*", WRITABLE);
 const get = (client, id) => getById(client, "dossier", "dossier_id", id);
 
+/** The same row, held until the transaction ends: two people saving, starting or
+ *  cancelling one file take turns, and the second sees what the first did. */
+async function getForUpdate(client, id) {
+  const { rows } = await client.query("SELECT * FROM dossier WHERE dossier_id = $1 FOR UPDATE", [id]);
+  return rows[0] || null;
+}
+
 async function update(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
   // identifier validation and allow-list in query-helpers.
@@ -287,17 +294,16 @@ async function overview(client, dossierId) {
 
   // Document rows for the 360° Documents tab (counts above stay for back-compat).
   const transitRows = await q(
-    "SELECT transit_order_id, ot_number AS ref, customs_regime, service_direction, declared_value, created_at " +
+    "SELECT transit_order_id, ot_number AS ref, status, approval_state, customs_regime, customs_regime_other, " +
+      "service_direction, declared_value, declared_currency, created_at " +
       "FROM transit_order WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
   );
   const deliveryRows = await q(
-    "SELECT delivery_note_id, doc_number AS ref, consignee, city_zone, created_at " +
+    "SELECT delivery_note_id, doc_number AS ref, status, approval_state, consignee, city_zone, " +
+      "delivery_date, received_by_name, received_at, created_at " +
       "FROM delivery_note WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
   );
-  const vaultRows = await q(
-    "SELECT doc_id, doc_type, status, entity_ref, version_no, created_at " +
-      "FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED' ORDER BY created_at DESC LIMIT 20",
-  );
+  const vaultRows = await vaultDocuments(client, dossierId, 20);
   const invoiceRows = await q(
     "SELECT invoice_id, doc_number AS ref, status, total_ttc, type, created_at " +
       "FROM invoice WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
@@ -391,11 +397,13 @@ async function headerJoins(client, dossierId) {
  * ticks a box). Named columns rather than `*`, so the response contract stays
  * explicit. Non-archived only: an archived scan is no longer evidence.
  */
-async function vaultDocuments(client, dossierId) {
+async function vaultDocuments(client, dossierId, limit = 50) {
   const { rows } = await client.query(
-    "SELECT doc_id, doc_type, status, entity_ref, version_no, original_name, created_at " +
-      "FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED' ORDER BY created_at DESC LIMIT 50",
-    [dossierId],
+    "SELECT v.doc_id, v.doc_type, v.status, v.entity_ref, v.version_no, v.original_name, v.created_at, " +
+      "t.name_en AS doc_type_name_en, t.name_fr AS doc_type_name_fr " +
+      "FROM document_vault v LEFT JOIN dictionary_ref t ON t.ref_id = v.doc_type_ref_id " +
+      "WHERE v.dossier_id = $1 AND v.status <> 'ARCHIVED' ORDER BY v.created_at DESC LIMIT $2",
+    [dossierId, limit],
   );
   return rows;
 }
@@ -404,4 +412,4 @@ async function vaultDocuments(client, dossierId) {
 // it against the columns the migrations actually declare. That test is the link
 // between this file and the schema — the link whose absence let `title` be
 // written for months against a column that did not exist.
-module.exports = { insert, get, update, list, listPaged, overview, headerJoins, vaultDocuments, WRITABLE, parseIds, MAX_IDS };
+module.exports = { insert, get, getForUpdate, update, list, listPaged, overview, headerJoins, vaultDocuments, WRITABLE, parseIds, MAX_IDS };

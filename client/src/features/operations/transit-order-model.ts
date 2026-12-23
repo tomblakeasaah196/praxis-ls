@@ -16,6 +16,19 @@
  */
 import type * as api from "@/lib/operations-api";
 
+/** The form's answer when the regime is not one of the five the order prints. */
+export const OTHER_REGIME = "OTHER";
+
+/** What the Customs Regime field shows: a regime, "another one", or not answered yet. */
+export const regimeChoice = (o: { customs_regime?: string | null; customs_regime_other?: string | null } | null) =>
+  o?.customs_regime || (o?.customs_regime_other ? OTHER_REGIME : "");
+
+/** And what that answer is saved as: one of the two, never both. */
+export const regimeBody = (choice: string, other: string) => ({
+  customs_regime: choice && choice !== OTHER_REGIME ? choice : null,
+  customs_regime_other: choice === OTHER_REGIME ? other.trim() || null : null,
+});
+
 /** Mirrors POST_ISSUE_EDITABLE_FIELDS in transit_order.rules. */
 export const POST_ISSUE_FIELDS = [
   "departure_date",

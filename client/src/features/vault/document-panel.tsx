@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import i18n, { tr } from "@/lib/i18n";
+import i18n, { screenLang, tr } from "@/lib/i18n";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { useAuth } from "@/app/auth/auth-context";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -107,7 +107,7 @@ export function DocumentSignatures({ row }: { row: LibraryRow }) {
   const [failed, setFailed] = React.useState<string | null>(null);
   const ref = row.entity_ref && row.entity_ref.includes(":") ? row.entity_ref : null;
   const { rows, error, reload } = useList<SignatureLine>(
-    ref ? `/signatures?entity_ref=${encodeURIComponent(ref)}` : null,
+    ref ? `/signatures?entity_ref=${encodeURIComponent(ref)}&lang=${screenLang()}` : null,
   );
   if (!ref || error || !rows) return null;
   // A signature tied to another version of the file is not this file's.

@@ -49,6 +49,7 @@ import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { tr } from "@/lib/i18n";
 
 export type PromptOptions = {
   /** The question, as a heading: "Why is this being submitted below cost?" */
@@ -133,7 +134,7 @@ export function usePrompt(): [
             onClick={() => settle(null)}
             className="btn btn-outline h-9 rounded-md px-3 text-sm"
           >
-            {state.cancelLabel ?? "Cancel"}
+            {state.cancelLabel ?? tr("Cancel")}
           </button>
           <button
             type="button"
@@ -141,7 +142,7 @@ export function usePrompt(): [
             disabled={!!error}
             className="h-9 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-50"
           >
-            {state.confirmLabel ?? "Save"}
+            {state.confirmLabel ?? tr("Save")}
           </button>
         </>
       }
@@ -183,7 +184,7 @@ export function usePrompt(): [
         {/* Enter-to-submit needs a submit control inside the form; the visible
             one lives in the dialog footer, so this is its hidden twin. */}
         <button type="submit" className="sr-only" tabIndex={-1} aria-hidden>
-          {state.confirmLabel ?? "Save"}
+          {state.confirmLabel ?? tr("Save")}
         </button>
       </form>
     </Dialog>
