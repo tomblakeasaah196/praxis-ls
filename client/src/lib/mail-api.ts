@@ -899,6 +899,8 @@ export type Thread = {
   last_direction?: "IN" | "OUT" | null;
   last_sender_name?: string | null;
   last_sender_is_me?: boolean | null;
+  /** Who the newest message was written to; only on a list arranged by To. */
+  last_to_name?: string | null;
 
   /* ── PR-5 · How the thread is being WORKED ────────────────────────────────
    *
@@ -944,6 +946,10 @@ export type Message = {
   from_party_name?: string | null;
   to_address: string[];
   cc_address: string[];
+  /** Only on what this mailbox sent: nobody else ever receives a Bcc. */
+  bcc_address?: string[] | null;
+  /** The colleague who sent it from here, when it is ours. */
+  origin_user_name?: string | null;
   subject?: string | null;
   body_preview?: string | null;
   body_html?: string | null;
@@ -989,7 +995,11 @@ export type ImageTrust = {
   reason: "sender" | "party" | "contact" | "written_to" | "own_domain" | "sent" | "held" | null;
 };
 
-export type ThreadDetail = Thread & { messages: Message[] };
+export type ThreadDetail = Thread & {
+  messages: Message[];
+  /** The name behind an address of this conversation (lower case), where one is known. */
+  names?: Record<string, string>;
+};
 
 export type BulkOp =
   | "read"
@@ -1028,6 +1038,13 @@ export type ThreadQuery = {
   starred?: boolean;
   vip?: boolean;
   has_attachment?: boolean;
+  /** Emails that write "@name" to the reader. */
+  mentioned?: boolean;
+  /** The order, over the whole folder. Absent: newest first. */
+  sort?: "date" | "from" | "to" | "subject" | "attachment";
+  dir?: "asc" | "desc";
+  /** Start a list arranged by a name or a subject at this letter. */
+  starts_at?: string;
   /** Cursor: the `last_message_at` of the oldest row you already have. */
   before?: string;
   limit?: number;

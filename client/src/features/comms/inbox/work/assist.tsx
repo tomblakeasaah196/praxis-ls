@@ -39,7 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { LoadingRow } from "@/components/ui/states";
 import { VoiceInput } from "@/components/voice-input";
 import { reportActionError } from "@/lib/action-error";
-import { tr } from "@/lib/i18n";
+import i18n, { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
 
 const TONES: { value: api.AssistTone; label: string }[] = [
@@ -60,6 +60,9 @@ const ACTIONS: { value: api.AssistAction; label: string }[] = [
   { value: "shorten", label: "Shorten" },
   { value: "expand", label: "Expand" },
 ];
+
+/** A summary is for the person reading, so it is in the language of their screen. */
+const readerLanguage = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : "en");
 
 /** Sources, withheld, fence — the three things that make a draft checkable. */
 export function DraftProvenance({ draft }: { draft: api.AssistDraft }) {
@@ -129,6 +132,7 @@ export function AssistToolbar({
   getRecipients,
   voiceOpen = false,
   subjectFill,
+  draftAs = null,
 }: {
   threadId?: string | null;
   getText: () => string;
@@ -165,10 +169,12 @@ export function AssistToolbar({
    * field, so it is never fillable either.
    */
   subjectFill?: { canFill: () => boolean; fill: (subject: string) => void };
+  /** Draft a reply in this tone as soon as the panel opens (the 48-hour reminder). */
+  draftAs?: api.AssistTone | null;
 }) {
   const [busy, setBusy] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<api.AssistDraft | null>(null);
-  const [tone, setTone] = React.useState<api.AssistTone>("formal");
+  const [tone, setTone] = React.useState<api.AssistTone>(draftAs || "formal");
   const [dictation, setDictation] = React.useState("");
   const showVoice = voiceOpen;
   /* §8.3's "Other…" — a sentence of brief in the operator's own words, beside
@@ -202,6 +208,28 @@ export function AssistToolbar({
 
   const hasText = () => Boolean(getText().trim());
 
+  /* WHAT THE OPERATOR HAS ALREADY SAID IS THE BRIEF (MAI-08): typed in the
+   * message, dictated in the panel, or written under Brief. The Draft button
+   * used to read none of it: somebody dictated two sentences, pressed it, and
+   * got a reply to the email that said neither. */
+  const said = ({ withMessage }: { withMessage: boolean }) =>
+    [brief, dictation, withMessage ? getText() : ""].map((s) => s.trim()).filter(Boolean).join("\n") || undefined;
+
+  const draftReply = (as: api.AssistTone = tone) => {
+    if (!threadId) return undefined;
+    return run("draft", () => api.assistDraft({
+      thread_id: threadId, tone: as, language, instruction: said({ withMessage: true })?.slice(0, 2000),
+    })).then(() => setDictation(""));
+  };
+  // Once, when the panel opened for it: a remount is a new composer.
+  const drafted = React.useRef(false);
+  React.useEffect(() => {
+    if (!draftAs || drafted.current) return;
+    drafted.current = true;
+    void draftReply(draftAs);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftAs]);
+
   /* The subject, the addressees and the brief all ride along. Before they did,
    * this on a blank new message asked the model to write about nothing and got
    * exactly that back. */
@@ -217,8 +245,8 @@ export function AssistToolbar({
       subject: fillSubject ? undefined : getSubject?.().trim() || undefined,
       want_subject: fillSubject || undefined,
       to: getRecipients?.().length ? getRecipients() : undefined,
-      instruction: brief.trim() || undefined,
-    }), { fillSubject });
+      instruction: said({ withMessage: false })?.slice(0, 2000),
+    }), { fillSubject }).then(() => setDictation(""));
   };
 
   return (
@@ -245,7 +273,8 @@ export function AssistToolbar({
             size="sm"
             icon={<SparklesIcon width={16} height={16} />}
             disabled={busy !== null}
-            onClick={() => run("draft", () => api.assistDraft({ thread_id: threadId, tone, language }))}
+            onClick={() => { void draftReply(); }}
+            title={tr("Uses what you have typed or dictated, and the conversation")}
             className="flex-1 sm:flex-none"
           >
             {busy === "draft" ? tr("Drafting…") : tr("Draft a Reply")}
@@ -407,16 +436,24 @@ export function AssistToolbar({
 /**
  * The summary block at the top of the reading pane.
  *
- * Never generated on open: the reading pane mounts this when "Summarise" is
- * pressed, and the mount is the request. A thread under five messages says so
- * instead of spending a model call on something the operator can read faster
- * than we can summarise it.
+ * What the conversation says, and the one thing left to do. A long conversation
+ * opens with it (`auto`); on any other, "Summarise" mounts it, and the mount is
+ * the request. The server keeps what it wrote, so opening the conversation again
+ * costs nothing.
  */
 export function ThreadSummary({
   threadId,
+  auto = false,
   onClose,
 }: {
   threadId: string;
+  /**
+   * It opened by itself with a long conversation, nobody pressed Summarise. Then
+   * it never gets in the way: while it is being written, when the conversation
+   * turns out not to need one, or when the assistant cannot be reached, the
+   * reader sees the emails and nothing else. The button still says why.
+   */
+  auto?: boolean;
   /** Put the summary away again. */
   onClose: () => void;
 }) {
@@ -425,13 +462,16 @@ export function ThreadSummary({
   // Read through a ref so a new `onClose` each render does not re-run the load.
   const closeRef = React.useRef(onClose);
   closeRef.current = onClose;
+  const autoRef = React.useRef(auto);
 
   const load = React.useCallback(async (force: boolean) => {
     setBusy(true);
     try {
-      setData(await api.assistSummary({ thread_id: threadId, force }));
+      setData(await api.assistSummary({ thread_id: threadId, force, language: readerLanguage() }));
     } catch (err) {
-      reportActionError(err);
+      // Quiet only when it opened by itself: the Summarise button is still there
+      // and pressing it says what went wrong.
+      if (!autoRef.current || force) reportActionError(err);
       // A first read that failed leaves nothing to show: put the summary away,
       // so **Summarise** can be pressed again (audit M4). A failed REWRITE
       // keeps the summary already on screen.
@@ -446,8 +486,8 @@ export function ThreadSummary({
     void load(false);
   }, [load]);
 
-  if (busy && !data) return <LoadingRow label={tr("Reading the thread…")} />;
-  if (!data) return null;
+  if (busy && !data) return auto ? null : <LoadingRow label={tr("Reading the thread…")} />;
+  if (!data || (auto && data.not_needed)) return null;
 
   return (
     <div className="space-y-1.5 rounded-lg border border-border bg-card/40 px-3 py-2">
@@ -476,6 +516,12 @@ export function ThreadSummary({
         <p className="text-xs text-muted-foreground">{data.note}</p>
       ) : (
         <p className="whitespace-pre-wrap text-sm">{data.summary}</p>
+      )}
+      {!data.not_needed && data.next_action && (
+        <p className="border-l-2 border-primary pl-2 text-sm">
+          <span className="font-semibold">{`${tr("Next Step")}: `}</span>
+          <span>{data.next_action}</span>
+        </p>
       )}
       {!data.not_needed && data.needs_review && (
         <p className="text-xs text-muted-foreground">

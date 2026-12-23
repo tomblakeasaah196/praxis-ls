@@ -146,22 +146,23 @@ describe("mail composer: Sign As", () => {
     expect(sentBody().sign_as).toBeUndefined();
   });
 
-  it("a shared mailbox starts on Team, and sends TEAM when left alone", async () => {
+  it("a shared mailbox starts on Team + Me, and sends it when left alone", async () => {
     render(<Composer connectionId="conn-1" mailboxKind="SHARED" initialTo={["client@acme.cm"]} />);
     const group = screen.getByRole("radiogroup", { name: "Sign As" });
     expect(group).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Team" })).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
-    expect(sentBody().sign_as).toBe("TEAM");
-  });
-
-  it("picking Team + Me signs this message with the sender's name", async () => {
-    render(<Composer connectionId="conn-1" mailboxKind="SHARED" initialTo={["client@acme.cm"]} />);
-    await userEvent.click(screen.getByRole("radio", { name: "Team + Me" }));
+    // The tenant's CEO, 22/12/2026: a client must know who answered them.
+    expect(screen.getByRole("radio", { name: "Team + Me" })).toHaveAttribute("aria-checked", "true");
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
     expect(sentBody().sign_as).toBe("TEAM_AND_ME");
+  });
+
+  it("picking Team keeps the sender's name off this message", async () => {
+    render(<Composer connectionId="conn-1" mailboxKind="SHARED" initialTo={["client@acme.cm"]} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Team" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sentBody().sign_as).toBe("TEAM");
   });
 
   it("the mailbox list, when passed, decides: a shared From shows the choice", () => {
@@ -216,5 +217,19 @@ describe("mail composer: the record it was written from (LED-01)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
     expect(sentBody()).not.toHaveProperty("entity_ref");
+  });
+
+  describe("written from a request (LED-05)", () => {
+    const open = () => render(<Composer connectionId="conn-1" subjectPrefix="ACME-SQ-2026-0012: " initialTo={["client@acme.cm"]} />);
+
+    it("opens on the request's number, and what is typed follows it", async () => {
+      open();
+      const subject = screen.getByLabelText("Subject");
+      expect(subject).toHaveValue("ACME-SQ-2026-0012: ");
+      await userEvent.type(subject, "Your quotation");
+      await userEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+      expect(sentBody().subject).toBe("ACME-SQ-2026-0012: Your quotation");
+    });
   });
 });

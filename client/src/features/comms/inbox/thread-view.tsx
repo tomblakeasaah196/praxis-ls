@@ -48,7 +48,7 @@ import { useCan } from "@/lib/route-access";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import type { Attachment, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
+import type { AssistTone, Attachment, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
 import {
   attachmentObjectUrl,
   downloadAttachment,
@@ -619,6 +619,47 @@ function emlName(subject?: string | null): string {
   return `${base || "message"}.eml`;
 }
 
+/** The server's own thresholds (assist.service): it has the last word on both. */
+const SUMMARY_FROM = 5;
+const LONG_EMAIL = 1800;
+
+const NO_NAMES: Record<string, string> = {};
+
+/** How many people a line names before the rest go behind "+7 more". */
+const PEOPLE_SHOWN = 5;
+
+/**
+ * To, Cc and Bcc, under the sender (MAI-01, 22/12/2026): "the CEO must see who
+ * else received it". By name where one is known, with the address on hover, and
+ * by address where none is. One line each, so forty people copied do not push
+ * the email off the screen.
+ */
+function PeopleLine({ label, people, names }: { label: string; people: string[]; names: Record<string, string> }) {
+  const [all, setAll] = React.useState(false);
+  if (!people.length) return null;
+  const shown = all ? people : people.slice(0, PEOPLE_SHOWN);
+  const rest = people.length - shown.length;
+  return (
+    <p className="break-words text-xs text-muted-foreground">
+      <span className="font-medium">{`${label}: `}</span>
+      {shown.map((address, i) => (
+        <span key={address} title={address} className="text-foreground">
+          {`${names[address.toLowerCase()] || address}${i < shown.length - 1 ? ", " : ""}`}
+        </span>
+      ))}
+      {rest > 0 && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="ml-1 rounded font-medium text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {tv("+{{n}} more", { n: rest })}
+        </button>
+      )}
+    </p>
+  );
+}
+
 /** At most this many unread emails open together when a conversation opens. */
 const OPEN_UNREAD_MAX = 3;
 
@@ -626,6 +667,7 @@ function MessageBlock({
   message,
   defaultOpen,
   repairedHtml,
+  names,
   palette,
   trustedSenders,
   onTrust,
@@ -633,6 +675,8 @@ function MessageBlock({
   onRepaired,
 }: {
   message: Message;
+  /** The name behind each address of the conversation. */
+  names: Record<string, string>;
   defaultOpen: boolean;
   /** The body as repaired on open, once it has landed; decides which inline parts the body draws. */
   repairedHtml?: string;
@@ -649,10 +693,14 @@ function MessageBlock({
   // than trust it, because the cost of being wrong here is the whole screen.
   const to = Array.isArray(message.to_address) ? message.to_address : [];
   const cc = Array.isArray(message.cc_address) ? message.cc_address : [];
-  const who =
-    message.direction === "OUT"
-      ? `${tr("To")} ${to.join(", ") || "—"}`
-      : `${tr("From")} ${senderLabel(message)}`;
+  const bcc = Array.isArray(message.bcc_address) ? message.bcc_address : [];
+  // Who sent it, on both sides: which colleague wrote from the shared mailbox is
+  // the question the tenant asked of the sent ones. Who received it is under it.
+  const who = `${tr("From")} ${
+    message.direction === "OUT" && message.origin_user_name
+      ? `${message.origin_user_name} <${message.from_address}>`
+      : senderLabel(message)
+  }`;
 
   // Wanted for the strip AND for inline images, which can exist on a message
   // whose only "attachments" are the pictures in its signature. Read off the
@@ -707,11 +755,9 @@ function MessageBlock({
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1 space-y-1 pt-2">
               {origin && <Pill tone="warn">{origin}</Pill>}
-              {cc.length > 0 && (
-                <p className="break-words text-xs text-muted-foreground">
-                  {tr("Cc")}: <span className="num">{cc.join(", ")}</span>
-                </p>
-              )}
+              <PeopleLine label={tr("To")} people={to} names={names} />
+              <PeopleLine label={tr("Cc")} people={cc} names={names} />
+              <PeopleLine label={tr("Bcc")} people={bcc} names={names} />
             </div>
             {/* Outlook's "View message source" and Gmail's "Show original":
                 the message as the server holds it, read live, never stored. */}
@@ -805,6 +851,8 @@ export function ThreadView({
   onDelete,
   onReplied,
   onLinked,
+  followUp = false,
+  onFollowUpStarted,
   busy,
 }: {
   thread: ThreadDetail | null;
@@ -843,6 +891,9 @@ export function ThreadView({
    * in both.
    */
   onLinked?: () => void;
+  /** Opened from the 48-hour reminder: start a reply with the follow-up drafted. */
+  followUp?: boolean;
+  onFollowUpStarted?: () => void;
   busy: boolean;
 }) {
   // Declared before the early returns below, because hooks cannot be conditional.
@@ -852,7 +903,16 @@ export function ThreadView({
   // Summarise is drawn only while the tenant's Mail AI is on (audit M4).
   const mailAi = useMailAi();
   const [replying, setReplying] = React.useState<null | "REPLY" | "REPLY_ALL" | "FORWARD">(null);
-  React.useEffect(() => { setReplying(null); }, [thread?.email_thread_id]);
+  // The tone the assistant drafts in as soon as the composer opens; none, usually.
+  const [draftAs, setDraftAs] = React.useState<AssistTone | null>(null);
+  React.useEffect(() => { setReplying(null); setDraftAs(null); }, [thread?.email_thread_id]);
+  const mayWrite = can("create");
+  React.useEffect(() => {
+    if (!followUp || !thread?.email_thread_id || !mayWrite) return;
+    setDraftAs("followup");
+    setReplying("REPLY");
+    onFollowUpStarted?.();
+  }, [followUp, thread?.email_thread_id, mayWrite, onFollowUpStarted]);
 
   /* Opening Reply brings the composer into view. It lives at the top of the
    * scrolling correspondence (see the note where it renders), and a reader
@@ -880,11 +940,14 @@ export function ThreadView({
    * three are per-conversation, so they reset when the conversation changes. */
   const [linking, setLinking] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
-  const [summarising, setSummarising] = React.useState(false);
+  /* The summary of a long conversation is there when it opens (MAI-11, the
+   * owner's choice of 23/12/2026); on a short one it is a button. `null` is
+   * "nobody has said": pressing Summarise or Hide decides for this one. */
+  const [summaryChoice, setSummaryChoice] = React.useState<boolean | null>(null);
   React.useEffect(() => {
     setLinking(false);
     setConverting(false);
-    setSummarising(false);
+    setSummaryChoice(null);
   }, [thread?.email_thread_id]);
 
   // The colours every message frame is drawn against, read once per theme.
@@ -927,6 +990,10 @@ export function ThreadView({
 
   const messages = thread.messages || [];
   const lastIndex = messages.length - 1;
+  // A notice is never worth a model call: a robot wrote it and nobody answers.
+  const long = thread.stream !== "SYSTEM"
+    && (messages.length >= SUMMARY_FROM || messages.some((m) => String(m.body_text || "").length > LONG_EMAIL));
+  const summarising = summaryChoice ?? long;
   /* NEWEST ON TOP (MBX-02, owner decision 16 Dec 2026), Outlook's default. A
    * long conversation used to open at its oldest email, and the one that
    * mattered was forty scrolls down. The newest is open; so is the run of
@@ -1105,7 +1172,7 @@ export function ThreadView({
             <StripIcon
               label={tr("Summarise")}
               disabled={summarising}
-              onClick={() => setSummarising(true)}
+              onClick={() => setSummaryChoice(true)}
             >
               <SparklesIcon width={18} height={18} />
             </StripIcon>
@@ -1171,12 +1238,15 @@ export function ThreadView({
       </header>
 
       <div className="min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto p-3">
-        {/* Asked for, never generated on open: a model call per conversation
-            opened would be a bill nobody chose. */}
+        {/* Written once and kept: opening the conversation again reads the saved
+            one, so a long exchange costs one model call and not one per
+            reader. `key`, so the next conversation never shows this one's. */}
         {summarising && mailAi && (
           <ThreadSummary
+            key={thread.email_thread_id}
             threadId={thread.email_thread_id}
-            onClose={() => setSummarising(false)}
+            auto={summaryChoice === null}
+            onClose={() => setSummaryChoice(false)}
           />
         )}
         {/* THE COMPOSER SITS ABOVE THE NEWEST EMAIL (16 Dec 2026), where the
@@ -1217,7 +1287,8 @@ export function ThreadView({
                 }
                 quotedText={messages[lastIndex]?.body_text || null}
                 entityRef={thread.entity_ref || null}
-                onClose={() => setReplying(null)}
+                draftAs={draftAs}
+                onClose={() => { setReplying(null); setDraftAs(null); }}
                 onSent={onReplied}
                 onDiscarded={onReplied}
               />
@@ -1230,6 +1301,7 @@ export function ThreadView({
             message={m}
             defaultOpen={i < opened}
             repairedHtml={repaired[m.email_message_id]}
+            names={thread.names || NO_NAMES}
             palette={palette}
             trustedSenders={trustedSenders}
             onTrust={onTrust}

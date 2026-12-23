@@ -198,6 +198,24 @@ function cleanConversationBody(value) {
     .trim();
 }
 
+/** An email whose own words, the quoted history aside, take more than a minute to read. */
+const LONG_EMAIL = 1800;
+
+/**
+ * The summary as the model writes it, and the one thing left to do (MAI-11).
+ * The last line starts with NEXT: in both languages; stored as one text, so a
+ * summary from before this rule reads as it always did, with no next step.
+ */
+function splitNext(text) {
+  const m = /(?:^|\n)\s*\**NEXT\**\s*:\s*\**\s*(.*?)\s*$/is.exec(String(text || ""));
+  if (!m) return { summary: String(text || "").trim(), next_action: null };
+  const next = m[1].trim();
+  return {
+    summary: String(text).slice(0, m.index).trim(),
+    next_action: /^(none|nothing|aucune?|rien|n\/a)\b[.\s]*$/i.test(next) || !next ? null : next,
+  };
+}
+
 const transcriptOf = (msgs) => msgs
   .map((m) => `[${m.direction === "OUT" ? "us" : "them"}] ${m.from_address || ""}: ` +
     `${cleanConversationBody(m.body_text).slice(0, 2000)}`)
@@ -588,8 +606,10 @@ async function draft(client, { threadId, tone, language, instruction } = {}, use
       facts: evidence,
       styleInstruction: prompts.resolvePrompt(tone || "formal", lang),
       extra: [
-        "Use the conversation transcript as the primary context. Reply to the latest inbound request, while respecting commitments already made earlier in the thread.",
-        instruction ? `The operator asks specifically: ${instruction}` : "",
+        tone === "followup"
+          ? "Our last email in this conversation has had no answer. Write a short follow-up to it: recall what we sent or asked, and ask for the one thing we need."
+          : "Use the conversation transcript as the primary context. Reply to the latest inbound request, while respecting commitments already made earlier in the thread.",
+        instruction ? `This is what the operator wants to say, typed or dictated. Say all of it, properly written, and nothing that contradicts it: ${instruction}` : "",
       ].filter(Boolean).join("\n"),
     }),
     prompt: `Draft the next reply in this thread. Subject: ${ctx.subject || "(none)"}\n\n${transcriptOf(msgs)}`,
@@ -727,14 +747,15 @@ async function translate(client, { threadId, text, to, language } = {}, user = n
 /**
  * An executive summary of a long thread, cached in `email_thread_summary`.
  *
- * The cache is not an optimisation, it is the feature: §8.5's trigger is that a
- * thread past five messages gets a summary, and that it is REGENERATED when
- * five more arrive. Summarising on every open would cost a model call per read
- * of every long thread in the mailbox — the version of this feature a finance
- * lead switches off in week two.
+ * The cache is not an optimisation, it is the feature: a long conversation opens
+ * with its summary, and summarising on every open would cost a model call per
+ * read, the version of this a finance lead switches off in week two. It is kept
+ * in each language it was read in, and written again when an email has come or
+ * gone since (it was every five, until it also named the next step, 23/12/2026:
+ * a step taken in the last reply is not the next one).
  *
- * `message_count_at_generation` is what makes the trigger checkable: the row
- * knows how stale it is, so nothing has to remember to invalidate it.
+ * The row knows how many messages it was written from, so nothing has to
+ * remember to invalidate it.
  */
 async function summary(client, { threadId, language, force = false } = {}, user = null) {
   await assertAiOn(client, user);
@@ -751,18 +772,26 @@ async function summary(client, { threadId, language, force = false } = {}, user 
     "SELECT * FROM email_thread_summary WHERE email_thread_id = $1",
     [threadId],
   );
+  // The one in the reader's language (15732), or a row from before languages
+  // were kept apart. Fresh means nothing has been said since: it names the next
+  // step, and a step taken in the last reply is no longer the next one.
   const have = cached[0];
-  const fresh = have
-    && have.language === lang
-    && (n - have.message_count_at_generation) < SUMMARY_TRIGGER;
-  if (have && fresh && !force) {
-    return { ...have, cached: true, message_count: n, stale_by: n - have.message_count_at_generation };
+  const kept = have && ((have.by_language || {})[lang]
+    || (have.language === lang ? { summary: have.summary, messages: have.message_count_at_generation } : null));
+  if (kept && kept.messages === n && !force) {
+    return {
+      email_thread_id: threadId, language: lang, ...splitNext(kept.summary),
+      generated_at: kept.at || have.generated_at, cached: true, message_count: n, stale_by: 0,
+    };
   }
+
+  const msgs = await threadMessages(client, threadId, 40);
 
   // Below the trigger and never summarised: say so, rather than spending a
   // model call on a two-message thread the operator can read faster than we can
-  // summarise it.
-  if (!have && n < SUMMARY_TRIGGER && !force) {
+  // summarise it. One long email is worth it by itself.
+  const longest = Math.max(0, ...msgs.map((m) => cleanConversationBody(m.body_text).length));
+  if (!have && n < SUMMARY_TRIGGER && longest < LONG_EMAIL && !force) {
     return {
       email_thread_id: threadId, summary: null, language: lang, cached: false,
       message_count: n, not_needed: true,
@@ -770,7 +799,6 @@ async function summary(client, { threadId, language, force = false } = {}, user 
     };
   }
 
-  const msgs = await threadMessages(client, threadId, 40);
   const ground = await grounding.collect(client, ctx, user);
   const factStrings = grounding.factText(ground.facts);
   const convo = transcriptOf(msgs);
@@ -783,7 +811,9 @@ async function summary(client, { threadId, language, force = false } = {}, user 
       facts: factStrings,
       styleInstruction: "Summarise this email thread for an executive who has not read it. " +
         "Lead with what is being asked of us and by when. Then what was agreed. Then what is outstanding. " +
-        "Six sentences at most.",
+        "Six sentences at most. Then, on a last line of its own, write NEXT: followed by the ONE thing we should do next, " +
+        "with who it is for and by when if the emails say so, in the language of the summary. " +
+        "If nothing is waiting on us, write NEXT: none.",
     }),
     prompt: `Subject: ${ctx.subject || "(none)"}\n\n${convo}`,
   });
@@ -796,10 +826,12 @@ async function summary(client, { threadId, language, force = false } = {}, user 
 
   const { rows } = await client.query(
     `INSERT INTO email_thread_summary
-       (email_thread_id, language, summary, message_count_at_generation, model)
-     VALUES ($1, $2, $3, $4, $5)
+       (email_thread_id, language, summary, message_count_at_generation, model, by_language)
+     VALUES ($1, $2, $3, $4, $5,
+             jsonb_build_object($2::text, jsonb_build_object('summary', $3::text, 'messages', $4::int, 'model', $5::text, 'at', now())))
      ON CONFLICT (email_thread_id) DO UPDATE
-        SET language = EXCLUDED.language,
+        SET by_language = email_thread_summary.by_language || EXCLUDED.by_language,
+            language = EXCLUDED.language,
             summary = EXCLUDED.summary,
             message_count_at_generation = EXCLUDED.message_count_at_generation,
             model = EXCLUDED.model,
@@ -815,7 +847,7 @@ async function summary(client, { threadId, language, force = false } = {}, user 
     actorUserId: (user && user.user_id) || null,
   }).catch(() => ({}));
 
-  return { ...rows[0], cached: false, message_count: n, stale_by: 0, needs_review: done.needs_review };
+  return { ...rows[0], ...splitNext(rows[0].summary), cached: false, message_count: n, stale_by: 0, needs_review: done.needs_review };
 }
 
 /* ── Voice (§8.11(8)) ──────────────────────────────────────────────────────── */
@@ -971,7 +1003,7 @@ const runGuardrails = (message, ctx) => guardrails.check(message, ctx);
 module.exports = {
   compose, draft, rewrite, translate, summary, voice, transcribe,
   runFence, runGlossary, runGuardrails,
-  splitSubject, wantsSubject,
+  splitSubject, wantsSubject, splitNext,
   assertAiOn, threadContext, threadMessages,
   FEATURE, SUMMARY_TRIGGER, MAIL_VENDOR,
 };

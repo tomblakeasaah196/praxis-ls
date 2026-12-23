@@ -109,6 +109,7 @@ export function NewMessageDialog({
   to = [],
   cc = [],
   subject = null,
+  subjectPrefix = "",
   bodyText = null,
   bodyHtml = null,
   vaultAttachments = [],
@@ -127,6 +128,8 @@ export function NewMessageDialog({
   to?: string[];
   cc?: string[];
   subject?: string | null;
+  /** The record's number, "ACME-SQ-2026-0012: ", that whatever is typed follows. */
+  subjectPrefix?: string;
   bodyText?: string | null;
   /** A formatted starting body (a filled recruitment template). */
   bodyHtml?: string | null;
@@ -250,6 +253,7 @@ export function NewMessageDialog({
                 initialTo={to}
                 initialCc={cc}
                 initialSubject={subject}
+                subjectPrefix={subjectPrefix}
                 initialBodyText={bodyText}
                 initialBodyHtml={bodyHtml}
                 initialVaultAttachments={vaultAttachments}

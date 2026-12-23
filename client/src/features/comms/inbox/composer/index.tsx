@@ -111,6 +111,15 @@ export type ComposerProps = {
   initialCc?: string[];
   initialBcc?: string[];
   initialSubject?: string | null;
+  /**
+   * The number of the record this is written from, "ACME-SQ-2026-0012: "
+   * (LED-05, 22/12/2026). The subject opens on it and whatever is typed, or
+   * written by the assistant, follows it, so the answer can be found, and filed,
+   * by its number. Alone it is not a subject yet.
+   */
+  subjectPrefix?: string;
+  /** Open the AI panel and draft a reply in this tone (the 48-hour reminder). */
+  draftAs?: api.AssistTone | null;
   /** Plain text to open the body on — a covering note the operator then edits. */
   initialBodyText?: string | null;
   /**
@@ -177,6 +186,8 @@ export function Composer({
   initialCc = [],
   initialBcc = [],
   initialSubject = null,
+  subjectPrefix = "",
+  draftAs = null,
   initialBodyText = null,
   initialBodyHtml = null,
   initialVaultAttachments = [],
@@ -207,7 +218,10 @@ export function Composer({
    * be added by putting them in Cc, where the counterparty sees them. */
   const [bcc, setBcc] = React.useState<string>((draft?.bcc_address || initialBcc).join(", "));
   const [showBcc, setShowBcc] = React.useState((draft?.bcc_address || initialBcc).length > 0);
-  const [subject, setSubject] = React.useState(draft?.subject || initialSubject || "");
+  const [subject, setSubject] = React.useState(draft?.subject || initialSubject || subjectPrefix);
+  // The number alone is not yet a subject: the assistant may still write one
+  // after it, and the check for a missing subject still speaks up.
+  const prefixOnly = subjectPrefix !== "" && subject.trim() === subjectPrefix.trim();
   // The lead (or client, or file) this message is about. A draft reopened from
   // the Drafts folder has lost the screen it was started on, so it carries it.
   const writtenFrom = entityRef || draft?.entity_ref || null;
@@ -238,11 +252,11 @@ export function Composer({
   const [schedule, setSchedule] = React.useState<ScheduleChoice>({ kind: "NOW" });
   const [scheduling, setScheduling] = React.useState(false);
 
-  /* How a message from a SHARED mailbox is signed. Per MESSAGE, on purpose:
-   * every new composer starts on the team signature, which names nobody, and
-   * the sender opts this one message into "Sent by <me>". It is not remembered,
-   * so nobody's name goes out on info@ because of a choice made last week. */
-  const [signAs, setSignAs] = React.useState<api.SignAs>("TEAM");
+  /* How a message from a SHARED mailbox is signed. The team and the person who
+   * wrote it, unless they choose the team alone for this one message (the
+   * tenant's CEO, 22/12/2026: a client must know who answered them). Not
+   * remembered: each new message starts here again. */
+  const [signAs, setSignAs] = React.useState<api.SignAs>("TEAM_AND_ME");
   const fromBox = mailboxes.find((m) => m.email_connection_id === from);
   const fromShared = (fromBox ? fromBox.kind : mailboxKind) === "SHARED";
 
@@ -255,7 +269,7 @@ export function Composer({
   // The AI tools are shut until asked for; see the one button on the toolbar.
   // With Mail AI off for the tenant they are not drawn at all (audit M4).
   const mailAi = useMailAi();
-  const [aiOpen, setAiOpen] = React.useState(false);
+  const [aiOpen, setAiOpen] = React.useState(Boolean(draftAs));
   const [voiceOpen, setVoiceOpen] = React.useState(false);
   /* The last subject the assistant wrote into the field. While the field still
    * holds exactly this, it is the assistant's to replace on the next draft;
@@ -310,7 +324,7 @@ export function Composer({
   const guardrails = useGuardrails({
     enabled: true,
     html: editor?.getHTML() || "",
-    subject,
+    subject: prefixOnly ? "" : subject,
     to: splitAddresses(to),
     attachments: (tray?.attachments || []).map((a) => ({ filename: a.filename || undefined })),
   });
@@ -961,7 +975,7 @@ export function Composer({
               }}
               className={cn(
                 "inline-flex h-7 w-7 items-center justify-center rounded transition-colors",
-                aiOpen && voiceOpen ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                aiOpen && voiceOpen ? "index-row-open text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               <MicIcon width={16} height={16} />
@@ -975,7 +989,7 @@ export function Composer({
               onClick={() => setAiOpen((v) => !v)}
               className={cn(
                 "inline-flex h-7 items-center gap-1.5 rounded px-1.5 text-xs font-medium transition-colors",
-                aiOpen ? "bg-primary/15 text-primary-ink" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                aiOpen ? "index-row-open text-primary-ink" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               <SparklesIcon width={16} height={16} />
@@ -1067,12 +1081,14 @@ export function Composer({
             threadId={threadId}
             getText={getBodyText}
             setText={setBodyText}
-            getSubject={() => subject}
+            draftAs={draftAs}
+            getSubject={() => (prefixOnly ? "" : subject)}
             getRecipients={() => splitAddresses(to)}
             voiceOpen={voiceOpen}
             subjectFill={{
-              canFill: () => !subject.trim() || (aiSubject !== null && subject === aiSubject),
-              fill: (s) => {
+              canFill: () => !subject.trim() || prefixOnly || (aiSubject !== null && subject === aiSubject),
+              fill: (written) => {
+                const s = subjectPrefix && !written.startsWith(subjectPrefix.trim()) ? `${subjectPrefix}${written}` : written;
                 setAiSubject(s);
                 setField("subject", s, setSubject as never);
               },

@@ -46,9 +46,11 @@ import { useResource } from "@/lib/use-resource";
 import { getCommsSocket } from "@/lib/comms-socket";
 import { reportActionError } from "@/lib/action-error";
 import * as api from "@/lib/mail-api";
+import { fetchMailPrefs, saveMailArrange, type MailArrange } from "@/lib/preferences";
 import { FolderRail, type RailSelection } from "./folder-rail";
 import { ThreadList } from "./thread-list";
 import { ThreadFilter } from "./thread-filter";
+import { NEWEST_FIRST, ThreadArrange, hasLetters } from "./thread-arrange";
 import { ThreadView } from "./thread-view";
 import { DraftList, OutboxList } from "./pending";
 import { deletionNote } from "./deletion-note";
@@ -65,7 +67,8 @@ export const SEARCH_PAUSE_MS = 700;
 /** What an empty list means depends on why it is empty. Say the right thing. */
 function emptyHintFor(sel: RailSelection, query: string): string {
   if (query.trim()) return `${tr("Nothing matches")} “${query.trim()}”. ${tr("Try fewer words, or drop an operator like from: or has:.")}`;
-  if (sel.view === "STARRED") return tr("Nothing in this folder is starred.");
+  if (sel.view === "STARRED") return tr("Nothing in this folder is flagged.");
+  if (sel.view === "MENTIONED") return tr("No email in this folder writes @ and your name.");
   if (sel.view === "UNREAD") return tr("Everything in this folder is read.");
   if (sel.view === "ATTACHMENT") return tr("No conversation in this folder carries a file.");
   if (sel.stream === "SYSTEM") return tr("No automated mail. Carrier notices and system reports will collect here.");
@@ -114,11 +117,20 @@ export function InboxPage() {
       return null;
     }
   });
+  /* `&followup=1`, from the 48-hour reminder (MAI-09): the conversation opens
+   * with a reply started and the follow-up drafted, for the reader to send,
+   * change or drop. Held by conversation, so opening another one clears it. */
+  const [followUp, setFollowUp] = React.useState<string | null>(() => {
+    if (typeof window === "undefined" || inDrawer) return null;
+    const at = new URLSearchParams(window.location.search);
+    return at.get("followup") === "1" ? at.get("thread") : null;
+  });
   React.useEffect(() => {
     if (typeof window === "undefined" || inDrawer) return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has("thread")) return;
     url.searchParams.delete("thread");
+    url.searchParams.delete("followup");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }, [inDrawer]);
   const [composeOpen, setComposeOpen] = React.useState(false);
@@ -180,8 +192,39 @@ export function InboxPage() {
 
   /* The Filter control narrows the folder that is OPEN: its flag is sent WITH
    * the folder, not instead of it. It used to be a rail row that cut across
-   * every folder, which made "Starred" a place and left nobody able to say
+   * every folder, which made "Flagged" a place and left nobody able to say
    * which folder they were looking at. See `thread-filter.tsx`. */
+  /* The order, per folder and per person (MAI-03). What was chosen just now wins
+   * over what was saved, so the list moves at once and not after the save. */
+  const prefs = useResource(() => fetchMailPrefs(), []);
+  const [arranged, setArranged] = React.useState<Partial<Record<string, MailArrange>>>({});
+  const arrange = arranged[sel.folder] ?? prefs.data?.arrange?.[sel.folder] ?? NEWEST_FIRST;
+  const [letter, setLetter] = React.useState<string | null>(null);
+  const chooseArrange = (next: MailArrange) => {
+    setArranged((cur) => ({ ...cur, [sel.folder]: next }));
+    setLetter(null);
+    saveMailArrange(sel.folder, next).catch(reportActionError);
+  };
+  // Another folder is another list: it starts at its beginning.
+  React.useEffect(() => { setLetter(null); }, [connectionId, sel.folder, sel.stream]);
+
+  /* PRESS B AND IT GOES TO B. Listened for on the page, not the list: somebody
+   * who has just chosen "By From" has no row focused yet. Never while a field,
+   * a menu or a dialog has the keyboard. */
+  const letters = hasLetters(arrange) && !sel.pending;
+  React.useEffect(() => {
+    if (!letters) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || !/^[a-z]$/i.test(e.key)) return;
+      const at = e.target instanceof Element ? e.target : null;
+      if (at?.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=dialog]")) return;
+      e.preventDefault();
+      setLetter(e.key.toUpperCase());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [letters]);
+
   const threads = useResource(
     () =>
       api.listThreads({
@@ -192,9 +235,13 @@ export function InboxPage() {
         starred: sel.view === "STARRED" || undefined,
         unread: sel.view === "UNREAD" || undefined,
         has_attachment: sel.view === "ATTACHMENT" || undefined,
+        mentioned: sel.view === "MENTIONED" || undefined,
+        // Newest first is the server's own order, VIP on top: not asked for.
+        ...(arrange.sort === "date" && arrange.dir === "desc" ? {} : arrange),
+        starts_at: letters && letter ? letter : undefined,
         limit,
       }),
-    [applied, connectionId, sel.folder, sel.stream, sel.view, limit],
+    [applied, connectionId, sel.folder, sel.stream, sel.view, arrange.sort, arrange.dir, letters, letter, limit],
   );
 
   const thread = useResource(
@@ -229,7 +276,7 @@ export function InboxPage() {
     setBulkFailures([]);
     setNote(null);
     setLimit(PAGE);
-  }, [applied, connectionId, sel.folder, sel.stream, sel.view, sel.pending]);
+  }, [applied, connectionId, sel.folder, sel.stream, sel.view, sel.pending, arrange.sort, arrange.dir, letter]);
 
   const rows = React.useMemo(
     () =>
@@ -440,14 +487,18 @@ export function InboxPage() {
       onStar={(t, on) => star(t.email_thread_id, on)}
       onBulk={bulk}
       folder={sel.folder}
+      sort={arrange.sort}
       filter={
-        <ThreadFilter
-          value={{ view: sel.view }}
-          onChange={(next) => {
-            setSel((cur) => ({ ...cur, view: next.view }));
-            setOpenId(null);
-          }}
-        />
+        <>
+          <ThreadArrange value={arrange} onChange={chooseArrange} letter={letter} onLetter={setLetter} />
+          <ThreadFilter
+            value={{ view: sel.view }}
+            onChange={(next) => {
+              setSel((cur) => ({ ...cur, view: next.view }));
+              setOpenId(null);
+            }}
+          />
+        </>
       }
       onEmptyFolder={
         // POST /mail/folders/empty is MOD-72 `delete`.
@@ -489,6 +540,8 @@ export function InboxPage() {
       }
       onReplied={reload}
       onLinked={reload}
+      followUp={followUp !== null && followUp === openId}
+      onFollowUpStarted={() => setFollowUp(null)}
     />
   );
 

@@ -30,6 +30,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { FlagIcon } from "@/components/ui/icons";
 import { INDEX_ROW_OPEN } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,6 +40,7 @@ import { fmtRelative, humanizeRef } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
+import type { MailArrange } from "@/lib/preferences";
 import { isUnknownSender, type BulkOp, type MailFolder, type Thread } from "@/lib/mail-api";
 
 /** How long a press has to be held before it selects rather than opens. */
@@ -46,8 +48,12 @@ export const LONG_PRESS_MS = 450;
 /** A finger that travels further than this is scrolling, not holding. */
 const LONG_PRESS_SLOP_PX = 10;
 
-/** The star, as a button rather than an icon with a click handler on a span. */
-function Star({
+/**
+ * The flag, as a button rather than an icon with a click handler on a span.
+ * It was a star until 22/12/2026: the filter that collects these is Outlook's
+ * "Flagged", and one thing under two names is two things to a reader.
+ */
+function Flag({
   on,
   onToggle,
   subject,
@@ -64,20 +70,18 @@ function Star({
       // is what reaches this from the keyboard.
       tabIndex={-1}
       aria-label={
-        on ? `${tr("Unstar")} ${subject}` : `${tr("Star")} ${subject}`
+        on ? `${tr("Remove Flag")} ${subject}` : `${tr("Flag")} ${subject}`
       }
       onClick={(e) => {
         e.stopPropagation();
         onToggle();
       }}
       className={cn(
-        "shrink-0 rounded p-0.5 text-base leading-none transition-colors",
-        on
-          ? "text-warning"
-          : "text-muted-foreground/40 hover:text-muted-foreground",
+        "shrink-0 rounded p-0.5 transition-colors",
+        on ? "text-warning" : "text-muted-foreground opacity-40 hover:opacity-100",
       )}
     >
-      {on ? "★" : "☆"}
+      <FlagIcon width={16} height={16} fill={on ? "currentColor" : "none"} />
     </button>
   );
 }
@@ -109,14 +113,24 @@ function counterparties(t: Thread): string[] {
  * address. Never its left half: "log1" names nobody and reads as a fault
  * (owner, 21 Dec 2026), where "log1@cvci-export.com" at least says who.
  */
-function lastWriter(t: Thread): string {
-  if (t.last_sender_is_me) return tr("You");
+function lastWriter(t: Thread, byName = false): string {
+  if (t.last_sender_is_me && !byName) return tr("You");
   const name = String(t.last_sender_name || "").trim();
   if (name) return name;
   if (t.last_direction === undefined && t.last_from_name) return t.last_from_name;
   const address = String(t.last_from || "").trim();
   if (address) return isUnknownSender(address) ? tr("Unknown sender") : address;
   return counterparties(t)[0] || "";
+}
+
+/**
+ * The name on the row is the one the list is arranged by, or the order reads as
+ * a fault: under "By To" the person written to, and under "By From" the
+ * reader's own name rather than "You", which has no place in an alphabet.
+ */
+function rowName(t: Thread, sort?: MailArrange["sort"]): string {
+  if (sort === "to" && t.last_to_name) return tv("To: {{name}}", { name: t.last_to_name });
+  return lastWriter(t, sort === "from");
 }
 
 /**
@@ -174,6 +188,7 @@ export function ThreadRow({
   onFocus,
   touchSelect = false,
   selecting = false,
+  sort,
 }: {
   thread: Thread;
   selected: boolean;
@@ -193,6 +208,8 @@ export function ThreadRow({
   touchSelect?: boolean;
   /** Something in the list is selected, so a tap toggles rather than opens. */
   selecting?: boolean;
+  /** What the list is arranged by: it decides the name on the row. */
+  sort?: MailArrange["sort"];
 }) {
   const unread = thread.unread_count > 0;
   const subject = thread.subject || tr("(no subject)");
@@ -304,7 +321,7 @@ export function ThreadRow({
         </span>
         )}
         {onStar && (
-          <Star
+          <Flag
             on={thread.is_starred}
             onToggle={() => onStar(!thread.is_starred)}
             subject={subject}
@@ -323,7 +340,7 @@ export function ThreadRow({
             touchSelect && "select-none [-webkit-touch-callout:none]",
           )}
           aria-current={active ? "true" : undefined}
-          aria-keyshortcuts="Enter x s"
+          aria-keyshortcuts={sort === "from" || sort === "to" || sort === "subject" ? "Enter" : "Enter x s"}
         >
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span
@@ -335,7 +352,7 @@ export function ThreadRow({
               )}
               title={counterparties(thread).join(", ") || undefined}
             >
-              {lastWriter(thread)}
+              {rowName(thread, sort)}
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               <RowMarks thread={thread} />
@@ -426,6 +443,7 @@ export function ThreadList({
   hasMore,
   emptyHint,
   filter,
+  sort,
 }: {
   threads: Thread[];
   loading: boolean;
@@ -451,6 +469,8 @@ export function ThreadList({
    * renders rows, and what narrows them is the page's business.
    */
   filter?: React.ReactNode;
+  /** What the list is arranged by. */
+  sort?: MailArrange["sort"];
 }) {
   const touchSelect = !useIsDesktop();
   /* Every bulk verb goes to POST /mail/threads/bulk, which is MOD-72 `edit`.
@@ -487,7 +507,7 @@ export function ThreadList({
    *
    *   ↓ / j      next conversation          Enter / o   open it
    *   ↑ / k      previous conversation      x           select it
-   *   Home / End first / last               s           star it
+   *   Home / End first / last               s           flag it
    *
    * `x` and `s` are what keeps the checkbox and the star operable after they
    * left the tab order, and `aria-keyshortcuts` on the row announces them, so
@@ -511,6 +531,9 @@ export function ThreadList({
       setCursor(Math.max(0, Math.min(to, threads.length - 1)));
     };
     const row = at >= 0 ? threads[at] : null;
+    // Arranged by a name or a subject, a letter is a place in the list and the
+    // page goes there (inbox/index.tsx), so j, k, o, x and s are letters again.
+    if ((sort === "from" || sort === "to" || sort === "subject") && /^[a-z]$/i.test(e.key)) return;
     switch (e.key) {
       case "ArrowDown":
       case "j":
@@ -658,6 +681,7 @@ export function ThreadList({
             onStar={can("edit") ? (on) => onStar(t, on) : undefined}
             touchSelect={touchSelect}
             selecting={selected.size > 0}
+            sort={sort}
           />
         ))}
         {loading && <LoadingRow label={tr("Loading conversations…")} />}
