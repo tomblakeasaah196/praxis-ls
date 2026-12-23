@@ -208,6 +208,9 @@ export function Composer({
   const [bcc, setBcc] = React.useState<string>((draft?.bcc_address || initialBcc).join(", "));
   const [showBcc, setShowBcc] = React.useState((draft?.bcc_address || initialBcc).length > 0);
   const [subject, setSubject] = React.useState(draft?.subject || initialSubject || "");
+  // The lead (or client, or file) this message is about. A draft reopened from
+  // the Drafts folder has lost the screen it was started on, so it carries it.
+  const writtenFrom = entityRef || draft?.entity_ref || null;
   // Adopted, not minted. See the `draft` prop.
   const [draftId, setDraftId] = React.useState<string | null>(draft?.email_draft_id || null);
   const [tray, setTray] = React.useState<api.AttachmentTray | null>(null);
@@ -339,6 +342,7 @@ export function Composer({
         email_thread_id: threadId,
         reply_to_message_id: replyToMessageId,
         kind,
+        ...(writtenFrom ? { entity_ref: writtenFrom } : {}),
         ...changed,
       });
       setDraftId(saved.email_draft_id);
@@ -350,7 +354,7 @@ export function Composer({
       Object.assign(dirtyRef.current, changed);
       reportActionError(err);
     }
-  }, [from, threadId, replyToMessageId, kind]);
+  }, [from, threadId, replyToMessageId, kind, writtenFrom]);
 
   const touch = React.useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -403,12 +407,15 @@ export function Composer({
       id = draftIdRef.current;
     }
     if (!id) {
-      const saved = await api.saveDraft({ email_connection_id: from, email_thread_id: threadId, kind });
+      const saved = await api.saveDraft({
+        email_connection_id: from, email_thread_id: threadId, kind,
+        ...(writtenFrom ? { entity_ref: writtenFrom } : {}),
+      });
       id = saved.email_draft_id;
       setDraftId(id);
     }
     return id;
-  }, [flush, from, threadId, kind]);
+  }, [flush, from, threadId, kind, writtenFrom]);
 
   /* A reopened draft brings its files back. Without this the tray is empty and
    * the operator, seeing no attachment, adds the PDF a second time — and the
@@ -594,7 +601,7 @@ export function Composer({
     if (!editor) return;
     try {
       const res = await api.runCommand(c.key, {
-        entity_ref: entityRef, email_thread_id: threadId,
+        entity_ref: writtenFrom, email_thread_id: threadId,
       });
       // Replace the "/word" the user typed, then insert the block.
       const { state } = editor;
@@ -700,6 +707,8 @@ export function Composer({
       email_draft_id: draftId,
       email_thread_id: threadId,
       reply_to_message_id: replyToMessageId,
+      // The record this was written from: the conversation is linked to it.
+      ...(writtenFrom ? { entity_ref: writtenFrom } : {}),
       quoted_html: quotedHtml,
       quoted_text: quotedText,
       idempotency_key: key,

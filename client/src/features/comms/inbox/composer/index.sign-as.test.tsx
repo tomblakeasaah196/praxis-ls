@@ -178,3 +178,43 @@ describe("mail composer: Sign As", () => {
     expect(screen.getByRole("radiogroup", { name: "Sign As" })).toBeInTheDocument();
   });
 });
+
+describe("mail composer: the record it was written from (LED-01)", () => {
+  const LEAD = "lead:5b0f4a52-0c1d-4a55-9a53-1f2c1c5b7f10";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    saveDraft.mockResolvedValue({ email_draft_id: "draft-1" });
+    draftAttachments.mockResolvedValue({
+      attachments: [], total_bytes: 0, limit_bytes: 25 * 1024 * 1024, offer_secure_link: false,
+    });
+    sendMessage.mockResolvedValue({
+      email_send_queue_id: "q-1", status: "HELD", release_at: new Date().toISOString(), undo_seconds: 0, warnings: [],
+    });
+  });
+
+  it("a message opened from a lead is sent with the lead", async () => {
+    render(<Composer connectionId="conn-1" entityRef={LEAD} initialTo={["client@acme.cm"]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sentBody().entity_ref).toBe(LEAD);
+  });
+
+  it("a draft reopened from the Drafts folder still knows its lead", async () => {
+    const draft = {
+      email_draft_id: "draft-1", user_id: "u1", kind: "NEW" as const, entity_ref: LEAD,
+      to_address: ["client@acme.cm"], cc_address: [], bcc_address: [],
+    };
+    render(<Composer connectionId="conn-1" draft={draft} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sentBody().entity_ref).toBe(LEAD);
+  });
+
+  it("a message started from the mailbox names no record", async () => {
+    render(<Composer connectionId="conn-1" initialTo={["client@acme.cm"]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sentBody()).not.toHaveProperty("entity_ref");
+  });
+});

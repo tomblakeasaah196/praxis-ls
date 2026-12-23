@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
-import { fmtRelative } from "@/lib/format";
+import { fmtRelative, humanizeRef } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
@@ -354,7 +354,7 @@ export function ThreadRow({
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
             {thread.entity_ref && (
               <span className="shrink-0" title={thread.entity_ref}>
-                <Pill tone="blue">{thread.entity_label || thread.entity_ref}</Pill>
+                <Pill tone="blue">{thread.entity_label || humanizeRef(thread.entity_ref)}</Pill>
               </span>
             )}
             <span

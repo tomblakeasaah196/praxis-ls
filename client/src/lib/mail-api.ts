@@ -1206,6 +1206,8 @@ export type Draft = {
   body_html?: string | null;
   body_text?: string | null;
   send_point_key?: string | null;
+  /** The record it was started from, such as `lead:<id>`. */
+  entity_ref?: string | null;
   updated_at?: string | null;
   /** Oversized message, image with no description — worth showing while there is still time. */
   warnings?: string[];
@@ -1328,6 +1330,8 @@ export const sendMessage = (body: {
   email_draft_id?: string | null;
   email_thread_id?: string | null;
   reply_to_message_id?: string | null;
+  /** The record it was written from. A conversation with no link yet is linked to it. */
+  entity_ref?: string | null;
   in_reply_to?: string | null;
   references?: string[];
   quoted_html?: string | null;
