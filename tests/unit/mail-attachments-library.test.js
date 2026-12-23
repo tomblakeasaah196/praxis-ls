@@ -153,6 +153,13 @@ describe("which party a sender belongs to (DOC-04)", () => {
     expect(senderParty.MATCH_SQL).not.toMatch(/LIMIT 200/);
   });
 
+  it("answers with a party still being opened, and never with a closed one", () => {
+    // 23/12/2026: the first tenant's three real clients were all DRAFT, and none of their mail was found.
+    expect(senderParty.MATCH_SQL).toContain("cm.registration_status IN ('DRAFT', 'PENDING_REVIEW')");
+    expect(senderParty.MATCH_SQL).toContain("sm.avl_status IN ('PROSPECT', 'PENDING_KYC')");
+    for (const closed of ["SUSPENDED", "DEACTIVATED", "ARCHIVED", "BLOCKED"]) expect(senderParty.MATCH_SQL).not.toContain(closed);
+  });
+
   it("prefers an exact address, and gives no answer when two parties share the best match", () => {
     expect(senderParty.pick([
       { kind: "client", id: "c-1", rank: 2 },

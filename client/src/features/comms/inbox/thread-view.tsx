@@ -42,8 +42,9 @@ import {
 } from "@/components/ui/icons";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
-import { dateTimeFmt, humanizeRef } from "@/lib/format";
+import { dateTimeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
+import { recordKind } from "./arrange";
 import { useCan } from "@/lib/route-access";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
@@ -1097,8 +1098,8 @@ export function ThreadView({
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {thread.entity_ref && (
-              <span title={thread.entity_ref}>
-                <Pill tone="blue">{thread.entity_label || humanizeRef(thread.entity_ref)}</Pill>
+              <span title={thread.entity_label || undefined}>
+                <Pill tone="blue">{thread.entity_label || tr(recordKind(thread.entity_ref))}</Pill>
               </span>
             )}
             {/* No Close here. Below `lg` the pane is a sheet with its own ✕

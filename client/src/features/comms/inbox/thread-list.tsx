@@ -36,12 +36,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, LoadingRow } from "@/components/ui/states";
-import { fmtRelative, humanizeRef } from "@/lib/format";
+import { fmtRelative } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
 import type { MailArrange } from "@/lib/preferences";
-import { hasLetters } from "./arrange";
+import { hasLetters, recordKind } from "./arrange";
 import { isUnknownSender, type BulkOp, type MailFolder, type Thread } from "@/lib/mail-api";
 
 /** How long a press has to be held before it selects rather than opens. */
@@ -371,8 +371,8 @@ export function ThreadRow({
               `sm` the preview shares the subject's line, as before. */}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
             {thread.entity_ref && (
-              <span className="shrink-0" title={thread.entity_ref}>
-                <Pill tone="blue">{thread.entity_label || humanizeRef(thread.entity_ref)}</Pill>
+              <span className="shrink-0" title={thread.entity_label || undefined}>
+                <Pill tone="blue">{thread.entity_label || tr(recordKind(thread.entity_ref))}</Pill>
               </span>
             )}
             <span
