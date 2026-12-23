@@ -578,7 +578,8 @@ CEO et Human Resources : ce qu'ils enregistrent prend effet aussitôt. Pour les 
 for Approval** (« Envoyer pour approbation »), et rien n'arrive à l'employé avant la réponse.
 
 1. Dans **Awaiting Approval**, ouvrez le dossier. ![Une suspension qui attend une approbation](shot:time-sanction-approve)
-2. Appuyez sur **Approve** (« Approuver ») et confirmez. Elle prend effet, et l'employé est prévenu.
+2. Appuyez sur **Approve** (« Approuver ») et confirmez. Elle prend effet à partir de son premier jour, et
+   l'employé est prévenu. Jusque-là, la sanction indique **Upcoming** (« À venir »).
 3. Pour refuser, appuyez sur **Decline** (« Refuser ») et dites pourquoi. La personne qui l'a enregistrée est
    prévenue, la demande d'explication se rouvre, et l'employé n'en a jamais rien su.
 

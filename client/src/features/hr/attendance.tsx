@@ -19,7 +19,7 @@ import { AttendanceHistory, PeriodChips } from "./attendance-history";
 import { AttendanceMapTab } from "./attendance-map";
 import { periodRange, type Period } from "./attendance-period";
 import { SitePill } from "./attendance-site-pill";
-import { useResource, useListPaged, errMsg } from "@/lib/use-resource";
+import { useResource, useListPaged, errMsg, useRefresh } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "./my-hr-paged-state";
@@ -97,6 +97,9 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
   const can = useLiveOnly(useCan("MOD-14"));
   const [busy, setBusy] = React.useState<string | null>(null);
   const [prompt, promptDialog] = usePrompt();
+  // The same clock-in is in the day's list below, which read "Held" until its
+  // next timed read if only this queue was asked again (23/12/2026).
+  const refresh = useRefresh();
 
   async function decide(r: api.AttendanceRow, decision: "APPROVED" | "REJECTED") {
     let note: string | undefined;
@@ -114,7 +117,7 @@ export function HeldPunches({ live = false }: { live?: boolean } = {}) {
     setBusy(r.attendance_id);
     try {
       await api.reviewPunch(r.attendance_id, { decision, ...(note ? { note } : {}) });
-      queue.reload();
+      refresh();
     } catch (e) {
       reportActionError(e);
     } finally {

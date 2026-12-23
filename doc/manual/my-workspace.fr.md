@@ -1646,7 +1646,7 @@ côté de **Queries** compte celles qui attendent votre réponse.
 ## Sanctions {#ws-my-hr-sanctions screen=/workspace/my-hr?tab=sanctions}
 
 **Sanctions** est votre dossier disciplinaire : chaque sanction, par exemple un *Warning* ou une *Suspension*,
-avec **In Effect** (« En vigueur ») tant qu'elle s'applique, **Ended** (« Terminé ») une fois son dernier jour
+avec **Upcoming** (« À venir ») jusqu'à son premier jour, **In Effect** (« En vigueur ») tant qu'elle s'applique, **Ended** (« Terminé ») une fois son dernier jour
 passé ou **Lifted** (« Levée ») quand les RH l'ont retirée, la raison, et ses dates de début et de fin.
 **Nothing on your disciplinary record.** (« Rien dans votre dossier disciplinaire. ») s'affiche quand il n'y
 en a aucune.

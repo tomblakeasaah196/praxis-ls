@@ -1233,7 +1233,7 @@ function DisciplineTab({ d, onAnswer }: { d: MyHrData; onAnswer: (q: Query) => v
                     <span className="text-sm font-semibold text-foreground">{sanctionTypeLabel(s.type)}</span>
                     {/* Lifted and in force looked the same (a pill of the type, only its
                         colour differing). The state is said in words. */}
-                    <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
+                    <Pill tone={sanctionStatusTone(s.status, s.effective_date)}>{sanctionStatusLabel(s.status, s.effective_date)}</Pill>
                     {s.amount_xaf ? <span className="num text-sm font-semibold">{money(s.amount_xaf)}</span> : null}
                   </div>
                   <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{s.reason}</p>

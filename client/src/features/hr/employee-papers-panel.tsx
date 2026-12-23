@@ -464,7 +464,7 @@ function SentDialog({ result, onClose }: { result: { link_url: string | null; em
         {result.link_url ? (
           <Field label={tr("Link to Send by Chat")}>
             <div className="flex gap-2">
-              <Input readOnly value={result.link_url} onFocus={(e) => e.currentTarget.select()} />
+              <Input aria-label={tr("Link to Send by Chat")} readOnly value={result.link_url} onFocus={(e) => e.currentTarget.select()} />
               <Button variant="outline" onClick={() => void copy()} icon={null}>
                 {copied ? tr("Copied") : tr("Copy")}
               </Button>
