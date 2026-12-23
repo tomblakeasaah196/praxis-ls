@@ -137,12 +137,19 @@ Baseline appears only in variance and scorecard views.
 1. **Freeze completed work.** Every `DONE` stage keeps its dates permanently.
    Recalculation reads only `PENDING` / `IN_PROGRESS` stages. (Guardrail #3.)
 2. **Anchor** = the actual completion of the latest `DONE` stage, else the
-   dossier open date. While no `is_anchor` stage is reached, the chain is flagged
-   _provisional_.
+   moment the file was opened. A stage finished on the day it was due was on
+   time at any hour of it, so what follows counts from that morning; finished on
+   another day, it counts from the minute. While no `is_anchor` stage is reached,
+   the chain is flagged _provisional_.
 3. **Horizon** = target date − anchor, measured in **working time** from the
    entity's calendar. Target = locked stage's `planned_due` → dossier
-   `promised_delivery_date` → `eta` → `service_type.default_duration_days`.
-4. **Distribute** the horizon across remaining stages by `weight` share.
+   `promised_delivery_date` → `eta` → `service_type.default_duration_days`. That
+   last one is the app's own promise, so it is never shorter than the stages'
+   `min_duration_hours` need.
+4. **Distribute** the horizon across the remaining stages up to and including the
+   locked one, by `weight` share. The stages after it are not part of the promise:
+   they keep the pace of the whole plan, whatever is left of it, and once the
+   locked stage is done nothing after it can miss anything.
 5. **Apply floors.** No stage may be compressed below `min_duration_hours`.
 6. **Floor breach.** If Σ floors > horizon, the locked date is unreachable →
    apply the configured breach policy (§6.2). The schedule is _not_ silently
@@ -150,7 +157,11 @@ Baseline appears only in variance and scorecard views.
 7. **Asymmetry.** LATE pushes `planned_due` **and** `forecast_due` downstream.
    EARLY moves `forecast_due` only — `planned_due` holds unless policy says
    otherwise. (Guardrail #2.)
-8. **Attribution.** Slip is charged to the `owner_tier` of the stage that
+8. **Dates are days.** Dates are stored as days in the entity's time zone and read
+   back as that day's evening (`localDate` and `dueBy`, the only pair between the
+   two). A file kept to the day from end to end is never late and none of its
+   promises move: `milestone-file-life.test.js` lives one on every service.
+9. **Attribution.** Slip is charged to the `owner_tier` of the stage that
    _slipped_, not the stage that revealed it, with a `cause_reason_code`
    override drawn from the same vocabulary as the assumptions register — so a
    carrier is not scored for a port strike we already published as a risk.
@@ -162,12 +173,22 @@ chains are segmented:
 
 - **bounded segment** (inbound / mandate) — weights and duration apply, anchored
   on gate-in or mandate signature;
-- **steady-state segment** — cadence-driven (`cadence`), never reads as overdue,
-  never enters the horizon maths;
-- **re-anchored segment** (outbound / renewal) — starts its own horizon when the
-  release order or renewal window arrives.
+- **steady-state segment** — cadence-driven (`cadence`), has no dates, never reads
+  as overdue, never enters the horizon maths;
+- **re-anchored segment** (outbound) — begins with its own anchor. Until the
+  release order is done its stages have no dates, because nobody can know them;
+  then they count from it, over the service's usual duration;
+- **last segment of an agreement** (renewal) — a service counted in `MONTHS` is an
+  agreement, and its months are how long it runs. The renewal is decided the day
+  it runs out, and its dates are given at the opening and stand until it begins.
+  The parts of an agreement take the days their stages were given
+  (`default_offset_days`: 20 to set a mandate up, 10 to renew it), not a year each.
 
-Weights sum to 100 **within a segment**, not across the chain.
+A date given to the file (`promised_delivery_date`, `eta`) is about the first
+segment only. Weights sum to 100 **within a segment**, not across the chain.
+
+Publishing a chain works `default_offset_days` out again from the weights
+(`stageDays`): a part keeps the days it had, and a new one takes the service's.
 
 ---
 
@@ -510,7 +531,9 @@ milestone-based, performance reviewed on delivery and willingness.
 | CUSTOMS_BROKERAGE       | 7                | working days | `DECLARATION_LODGED`        | `BAE_ISSUED`                      | no         |
 | PROJECT_CARGO           | 45               | working days | `ARRIVAL_DISCHARGE`         | `SITE_DELIVERY`                   | no         |
 
-Every value is a seeded default the tenant can change.
+Every value is a seeded default. A tenant changes the anchor, the locked stage and
+the stages themselves by publishing a new version of the chain (Service Types,
+Milestones). The default duration has no screen yet: only a migration changes it.
 
 ---
 
@@ -529,7 +552,8 @@ New domain events, all subscribable by the comms engine:
 The scanner is a scheduled job in the shape of `src/jobs/handlers/regie-aging.js`,
 running at **06:00 and 18:00** tenant-local (configurable to hourly), computing
 health and emitting only on transitions — so a stuck file does not alert twice a
-day forever.
+day forever. The breach is one of them: said when it becomes true, not at every
+scan for as long as it stays so.
 
 ---
 

@@ -15,8 +15,8 @@ const { AppError } = require("../../../utils/errors");
  */
 const OWNER_CODE = z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/, "an owner code is uppercase letters, digits and underscores");
 const CADENCE = z.enum(["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL"]);
-/** The chain segments (milestone.schedule): a normal chain is MAIN; open-ended services add INBOUND, STEADY and OUTBOUND. */
-const CHAIN_SEGMENTS = ["MAIN", "INBOUND", "STEADY", "OUTBOUND"];
+/** The chain segments (milestone.schedule): a normal chain is MAIN; an open-ended service has what comes before its STEADY work and after it. */
+const { CHAIN_SEGMENTS } = fileClosing;
 
 const stage = z.object({
   stage_seq: z.number().optional(),
@@ -39,9 +39,9 @@ const stage = z.object({
   is_clearance_start: z.boolean().optional(),
   is_clearance_end: z.boolean().optional(),
   is_optional: z.boolean().optional(),
-  // One of the four the scheduler knows (ST-10). Free text let a typo ("MIAN")
-  // open a fifth segment that then had to total 100 on its own.
-  chain_segment: z.enum(CHAIN_SEGMENTS, { message: "The segment must be MAIN, INBOUND, STEADY or OUTBOUND" }).optional(),
+  // One of those a shipped chain uses (ST-10). Free text let a typo ("MIAN")
+  // open a segment of its own that then had to total 100.
+  chain_segment: z.enum(CHAIN_SEGMENTS, { message: `The segment must be one of ${CHAIN_SEGMENTS.join(", ")}` }).optional(),
   cadence: CADENCE.optional(),
   required_evidence_doc_type: z.string().max(64).optional(),
   auto_advance_on_event: z.string().max(120).optional(),

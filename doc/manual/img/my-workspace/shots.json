@@ -155,7 +155,7 @@
   },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "33501eb8f3da5876",
+    "source": "2560384a66dac125",
     "devices": [
       "desktop",
       "phone"
@@ -163,7 +163,7 @@
   },
   "ws-my-signature": {
     "spec": "781422f1785bf4f2",
-    "source": "0464192e59175562",
+    "source": "df4272271e72e00c",
     "devices": [
       "desktop",
       "phone"

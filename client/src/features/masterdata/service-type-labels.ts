@@ -85,13 +85,14 @@ const FACET_ROLE_LABEL: Record<string, string> = {
   PERIOD_END: "Period End",
 };
 
-/** The four segments a chain stage can sit in (milestone.validator CHAIN_SEGMENTS). */
-export const CHAIN_SEGMENTS = ["MAIN", "INBOUND", "STEADY", "OUTBOUND"] as const;
+/** The parts a chain can be made of (`fileClosing.CHAIN_SEGMENTS`). */
 const SEGMENT_LABEL: Record<string, string> = {
   MAIN: "Main",
   INBOUND: "Inbound",
+  MANDATE: "Mandate",
   STEADY: "Steady (Cadence)",
   OUTBOUND: "Outbound",
+  RENEWAL: "Renewal",
 };
 
 /** What can complete a stage by itself (`fileClosing.STAGE_EVENTS`). */

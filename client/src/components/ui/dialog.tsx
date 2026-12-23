@@ -92,10 +92,11 @@ export function Dialog({
    */
   dismissible?: boolean;
   /**
-   * The title wraps onto a second line instead of ending in "…". A form's
-   * title is a name and can be cut; a confirmation's title is the QUESTION,
-   * and "Replace this role's access with a cop…" asks nothing. ConfirmDialog
-   * sets it.
+   * The title wraps onto a second line instead of ending in "…", as every
+   * title does on a phone, where one line holds twenty letters. On a computer a
+   * form's title is a name and can be cut; a confirmation's title is the
+   * QUESTION, and "Replace this role's access with a cop…" asks nothing.
+   * ConfirmDialog sets it.
    */
   wrapTitle?: boolean;
 }) {
@@ -221,7 +222,8 @@ export function Dialog({
                 <RadixDialog.Title
                   className={cn(
                     "text-h2 tracking-tight",
-                    wrapTitle ? "break-words [text-wrap:balance]" : "truncate",
+                    "break-words [text-wrap:balance]",
+                    !wrapTitle && "sm:truncate",
                   )}
                 >
                   {title}
@@ -269,7 +271,7 @@ export function Dialog({
           </header>
 
           <div
-            className={cn("flex-1 overflow-y-auto px-6 py-5", bodyClassName)}
+            className={cn("flex-1 overflow-y-auto px-6 py-5 [--strip-top:-1.25rem]", bodyClassName)}
           >
             {children}
           </div>

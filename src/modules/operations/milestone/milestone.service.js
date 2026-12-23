@@ -26,7 +26,7 @@ const events = require("./milestone.events");
 const fileEvents = require("../operations_file/operations_file.events");
 const { isTerminal, closedFile } = require("../operations_file/operations_file.rules");
 const { fileClosing } = require("@praxis/shared");
-const { computeDue, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
+const { computeDue, stageDays, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
 const cal = require("./milestone.calendar");
 const scheduler = require("./milestone.schedule");
 const { getSetting } = require("../../../shared/config/settings");
@@ -81,46 +81,51 @@ async function resolveCalendar(client, entityId) {
   }
 }
 
+/** The moment a file opened, and the day an instant is stored as. */
+const openedAtOf = (ctx) => new Date((ctx && ctx.created_at) || Date.now());
+const dayOf = (calendar, instant) => (instant ? cal.localDate(calendar, instant) : null);
+
 /**
- * The horizon's end. Returns null when the dossier has no target of any kind —
- * the scheduler treats that as "keep the offset dates", which is honest.
+ * What a file's chain is scheduled against.
+ *
+ *   targetDate  the date the file was given: the delivery promised, else the ETA
+ *   usual       with neither, how long the service usually takes, which the
+ *               scheduler counts from whenever the work begins
+ *
+ * Neither, when the service has no duration: the scheduler then keeps the offset
+ * dates, which is honest.
  */
-function resolveTarget(ctx, calendar, openedAt) {
-  if (!ctx) return null;
-  if (ctx.promised_delivery_date) return new Date(`${isoDate(ctx.promised_delivery_date)}T17:00:00Z`);
-  if (ctx.eta) return new Date(`${isoDate(ctx.eta)}T17:00:00Z`);
-  if (!ctx.default_duration_days) return null;
-  const n = Number(ctx.default_duration_days);
-  if (ctx.duration_basis === "MONTHS") {
-    const d = new Date(openedAt);
-    d.setUTCMonth(d.getUTCMonth() + n);
-    return d;
-  }
-  if (ctx.duration_basis === "CALENDAR_DAYS") {
-    return new Date(new Date(openedAt).getTime() + n * 86400000);
-  }
-  return cal.addWorkingDays(calendar, openedAt, n);
+function resolveTarget(ctx, calendar) {
+  const given = ctx && (ctx.promised_delivery_date || ctx.eta);
+  const count = Number((ctx && ctx.default_duration_days) || 0);
+  return {
+    targetDate: given ? cal.dueBy(calendar, isoDate(given)) : null,
+    usual: count ? { count, basis: ctx.duration_basis } : null,
+  };
 }
 
 /** Map a stored instance row onto the shape the pure scheduler expects. */
-const toStageInput = (row) => ({
-  key: row.milestone_instance_id,
-  seq: Number(row.stage_seq),
-  code: row.code,
-  weight: Number(row.weight || 0),
-  minDurationHours: Number(row.min_duration_hours || 0),
-  ownerTier: row.owner_tier || null,
-  isAnchor: !!row.is_anchor,
-  isTargetLock: !!row.is_target_lock,
-  segment: row.chain_segment || "MAIN",
-  cadence: row.cadence || null,
-  status: row.status,
-  completedAt: row.completed_at || null,
-  baselineDue: row.baseline_due ? new Date(`${isoDate(row.baseline_due)}T12:00:00Z`) : null,
-  plannedDue: row.planned_due ? new Date(`${isoDate(row.planned_due)}T17:00:00Z`) : null,
-  forecastDue: row.forecast_due ? new Date(`${isoDate(row.forecast_due)}T17:00:00Z`) : null,
-  manualDueOverride: row.manual_due_override ? new Date(`${isoDate(row.manual_due_override)}T17:00:00Z`) : null,
-});
+function toStageInput(calendar, row) {
+  const dueBy = (date) => (date ? cal.dueBy(calendar, isoDate(date)) : null);
+  return {
+    key: row.milestone_instance_id,
+    seq: Number(row.stage_seq),
+    code: row.code,
+    weight: Number(row.weight || 0),
+    minDurationHours: Number(row.min_duration_hours || 0),
+    ownerTier: row.owner_tier || null,
+    isAnchor: !!row.is_anchor,
+    isTargetLock: !!row.is_target_lock,
+    segment: row.chain_segment || "MAIN",
+    cadence: row.cadence || null,
+    status: row.status,
+    completedAt: row.completed_at || null,
+    baselineDue: dueBy(row.baseline_due),
+    plannedDue: dueBy(row.planned_due),
+    forecastDue: dueBy(row.forecast_due),
+    manualDueOverride: dueBy(row.manual_due_override),
+  };
+}
 
 /* ── Owner codes ────────────────────────────────────────────────────────── */
 
@@ -170,6 +175,12 @@ async function publishTemplate(client, { serviceTypeId, stages, actor = {} }) {
   await assertOwnersExist(client, stages);
   await client.query("BEGIN");
   try {
+    const current = await repo.activeTemplate(client, serviceTypeId);
+    const days = stageDays(
+      stages,
+      current ? await repo.stages(client, current.milestone_template_id) : [],
+      await repo.usualDuration(client, serviceTypeId),
+    );
     const version = await repo.nextVersion(client, serviceTypeId);
     const tpl = await repo.insertTemplate(client, {
       service_type_id: serviceTypeId, version, is_active: true,
@@ -181,7 +192,7 @@ async function publishTemplate(client, { serviceTypeId, stages, actor = {} }) {
         milestone_template_id: tpl.milestone_template_id,
         stage_seq: typeof s.stage_seq === "number" ? s.stage_seq : i + 1,
         code: s.code, label_fr: s.label_fr, label_en: s.label_en || null,
-        default_offset_days: s.default_offset_days || 0,
+        default_offset_days: s.default_offset_days ?? days[i],
         weight: s.weight || 0,
         min_duration_hours: s.min_duration_hours || 0,
         owner_tier: s.owner_tier || null,
@@ -286,9 +297,9 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
   if (ctx && isTerminal(ctx.status)) throw closedFile(ctx.status);
   const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
   const policy = await resolvePolicy(client, serviceTypeId);
-  const base = baseDate || isoDate((ctx && ctx.created_at) || new Date());
-  const openedAt = new Date(`${base}T08:00:00Z`);
-  const target = resolveTarget(ctx, calendar, openedAt);
+  // From the moment the file was opened, not that morning: a file opened in the
+  // evening had its first milestone due that same day, and was born late.
+  const openedAt = baseDate ? new Date(`${baseDate}T08:00:00Z`) : openedAtOf(ctx);
 
   const planned = scheduler.computeSchedule({
     stages: stageRows.map((s) => ({
@@ -297,6 +308,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
       code: s.code,
       weight: Number(s.weight || 0),
       minDurationHours: Number(s.min_duration_hours || 0),
+      offsetDays: Number(s.default_offset_days || 0),
       ownerTier: s.owner_tier || null,
       isAnchor: !!s.is_anchor,
       isTargetLock: !!s.is_target_lock,
@@ -306,21 +318,23 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
     })),
     now: new Date(),
     openedAt,
-    targetDate: target,
+    ...resolveTarget(ctx, calendar),
     calendar,
     policy,
   });
   const decisions = new Map(planned.stages.map((d) => [d.key, d]));
+  // With no horizon, the template's offsets, which is exactly what they are for.
+  // A chain that has none is left without dates: "all of it today" is not a plan.
+  const base = dayOf(calendar, openedAt);
+  const hasOffsets = stageRows.some((s) => Number(s.default_offset_days) > 0);
 
   await client.query("BEGIN");
   try {
     const out = [];
     for (const s of stageRows) {
       const first = s === stageRows[0];
-      const d = decisions.get(s.stage_id) || {};
-      // No horizon → the offset fallback, which is exactly what it is for.
-      const fallback = computeDue(base, s.default_offset_days);
-      const plannedDue = isoDate(d.plannedDue) || fallback;
+      const d = decisions.get(s.stage_id);
+      const plannedDue = d.noHorizon && hasOffsets ? computeDue(base, s.default_offset_days) : dayOf(calendar, d.plannedDue);
       const inst = await repo.insertInstance(client, {
         dossier_id: dossierId, stage_seq: s.stage_seq, code: s.code,
         label: s.label_fr, label_en: s.label_en || null,
@@ -328,12 +342,12 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
         // Tower, the 360° tab and the portal have always read it, and this
         // engine must not break them to introduce its own columns.
         due_date: plannedDue,
-        baseline_due: isoDate(d.baselineDue) || plannedDue,
+        baseline_due: dayOf(calendar, d.baselineDue) || plannedDue,
         planned_due: plannedDue,
-        forecast_due: isoDate(d.forecastDue) || plannedDue,
+        forecast_due: dayOf(calendar, d.forecastDue) || plannedDue,
         status: first ? "IN_PROGRESS" : "PENDING",
         actual_start: first ? new Date().toISOString() : null,
-        health: d.health || "OK",
+        health: d.health,
         weight: s.weight || 0,
         min_duration_hours: s.min_duration_hours || 0,
         owner_tier: s.owner_tier || null,
@@ -350,6 +364,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
       out.push(inst);
     }
     await emitEvent(client, { eventTypeKey: events.INSTANTIATED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null });
+    if (planned.meta.breached) await reportBreach(client, { dossierId, meta: planned.meta, actor });
     await audit(client, { actorUserId: actor.user_id || null, action: events.INSTANTIATED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, after: { count: out.length, provisional: planned.meta.provisional } });
     await client.query("COMMIT");
     return out;
@@ -367,8 +382,8 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
  *
  * One file per transaction (`instantiate` owns its own): a failure on one file
  * does not undo the others, and is reported by reference rather than swallowed.
- * Each chain is scheduled from the day its file was opened, as it would have
- * been had the chain existed then.
+ * Each chain is scheduled from when its file was opened, as it would have been
+ * had the chain existed then.
  */
 async function applyToOpenFiles(client, { serviceTypeId, actor = {} }) {
   const tpl = await repo.activeTemplate(client, serviceTypeId);
@@ -408,14 +423,12 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
   if (ctx && isTerminal(ctx.status)) return { changed: 0, meta: null };
   const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
   const policy = await resolvePolicy(client, ctx && ctx.service_type_id);
-  const openedAt = new Date((ctx && ctx.created_at) || Date.now());
-  const target = resolveTarget(ctx, calendar, openedAt);
 
   const result = scheduler.computeSchedule({
-    stages: rows.map(toStageInput),
+    stages: rows.map((r) => toStageInput(calendar, r)),
     now: new Date(),
-    openedAt,
-    targetDate: target,
+    openedAt: openedAtOf(ctx),
+    ...resolveTarget(ctx, calendar),
     calendar,
     policy,
   });
@@ -427,11 +440,12 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
     const row = byId.get(d.key);
     if (!row || row.status === "DONE") continue;   // guardrail 1: frozen.
 
-    const nextPlanned = isoDate(d.plannedDue);
-    const nextForecast = isoDate(d.forecastDue);
-    const nextBaseline = isoDate(d.baselineDue);
-    const movedPlanned = nextPlanned && nextPlanned !== isoDate(row.planned_due);
-    const movedForecast = nextForecast && nextForecast !== isoDate(row.forecast_due);
+    // No date is an answer too: a stage nobody can date loses the one it had.
+    const nextPlanned = dayOf(calendar, d.plannedDue);
+    const nextForecast = dayOf(calendar, d.forecastDue);
+    const nextBaseline = dayOf(calendar, d.baselineDue);
+    const movedPlanned = nextPlanned !== isoDate(row.planned_due);
+    const movedForecast = nextForecast !== isoDate(row.forecast_due);
     const healthChanged = d.health && d.health !== row.health;
     if (!movedPlanned && !movedForecast && !healthChanged) continue;
 
@@ -468,13 +482,9 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
       payload: { changed, breached: result.meta.breached, compressed: result.meta.compressed, trigger },
     });
   }
-  if (result.meta.breached) {
-    await emitEvent(client, {
-      eventTypeKey: events.SLA_BREACH_FORECAST, moduleKey: events.MODULE,
-      entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null,
-      payload: { horizon_hours: result.meta.horizonHours, floor_hours: result.meta.floorHours, requires_replan: !!result.meta.requiresReplan },
-    });
-  }
+  // Said when it becomes true, not at every scan for as long as it stays so.
+  const known = rows.some((r) => r.status !== "DONE" && r.health === scheduler.HEALTH.BREACH);
+  if (result.meta.breached && !known) await reportBreach(client, { dossierId, meta: result.meta, actor });
   if (result.meta.lockReleased) {
     await emitEvent(client, {
       eventTypeKey: events.LOCK_RELEASED, moduleKey: events.MODULE,
@@ -482,6 +492,14 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
     });
   }
   return { changed, meta: result.meta };
+}
+
+function reportBreach(client, { dossierId, meta, actor }) {
+  return emitEvent(client, {
+    eventTypeKey: events.SLA_BREACH_FORECAST, moduleKey: events.MODULE,
+    entityRef: "dossier:" + dossierId, actorUserId: actor.user_id || null,
+    payload: { horizon_hours: meta.horizonHours, floor_hours: meta.floorHours, requires_replan: !!meta.requiresReplan },
+  });
 }
 
 /* ── Advancing ──────────────────────────────────────────────────────────── */
@@ -579,17 +597,17 @@ async function advance(client, { instanceId, to, evidenceVaultId = null, missing
       // when the actor can't be validated here.
       fields.completed_by = await resolveActorId(client, actor.user_id);
       fields.health = "DONE";
+      const ctx = await repo.scheduleContext(client, inst.dossier_id);
+      const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
       // A completed stage's forecast IS its actual — leaving the last prediction
       // frozen in place would leave the row disagreeing with itself forever.
       // `planned_due` is untouched: that is the promise, and whether it was kept
       // is precisely what `variance_hours` below records.
-      fields.forecast_due = isoDate(completedAt);
+      fields.forecast_due = dayOf(calendar, completedAt);
 
       // GUARDRAIL 4 — attribute the slip to the tier that owns THIS stage.
-      const ctx = await repo.scheduleContext(client, inst.dossier_id);
-      const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
       const variance = scheduler.attributeVariance({
-        stage: toStageInput(inst), completedAt, calendar, causeReasonCode,
+        stage: toStageInput(calendar, inst), completedAt, calendar, causeReasonCode,
       });
       fields.variance_hours = variance.varianceHours;
       fields.attributed_to = variance.attributedTo;
@@ -702,13 +720,16 @@ async function addStage(client, { dossierId, afterSeq, code, label, labelEn = nu
   await assertOwnersExist(client, [{ owner_tier: ownerTier }]);
   return atomically(client, async () => {
     await assertFileOpen(client, dossierId);
-    const count = await repo.existingInstances(client, dossierId);
-    if (count >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
+    const rows = await repo.listByDossier(client, dossierId);
+    if (rows.length >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
     const seq = await repo.seqBetween(client, dossierId, Number(afterSeq || 0));
+    // Part of the work it was inserted into: receiving goods, or sending them out.
+    const beside = rows.findLast((r) => Number(r.stage_seq) < seq) || rows[0];
     const row = await repo.insertInstance(client, {
       dossier_id: dossierId, stage_seq: seq, code, label, label_en: labelEn,
       status: "PENDING", is_ad_hoc: true, weight, min_duration_hours: minDurationHours,
-      owner_tier: ownerTier, is_client_visible: isClientVisible, chain_segment: "MAIN",
+      owner_tier: ownerTier, is_client_visible: isClientVisible,
+      chain_segment: (beside && beside.chain_segment) || "MAIN",
     });
     await recalculate(client, { dossierId, trigger: "INSERT", actor });
     await audit(client, { actorUserId: actor.user_id || null, action: events.STAGE_INSERTED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, after: row });

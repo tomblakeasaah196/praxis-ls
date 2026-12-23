@@ -18,6 +18,14 @@ async function activeTemplate(client, serviceTypeId) {
   );
   return rows[0] || null;
 }
+/** How long a service usually takes: { count, basis }, or null when nobody said. */
+async function usualDuration(client, serviceTypeId) {
+  const { rows } = await client.query(
+    "SELECT default_duration_days AS count, duration_basis AS basis FROM service_type WHERE service_type_id = $1 AND default_duration_days > 0",
+    [serviceTypeId],
+  );
+  return rows[0] || null;
+}
 async function stages(client, templateId) {
   const { rows } = await client.query("SELECT * FROM milestone_template_stage WHERE milestone_template_id = $1 ORDER BY stage_seq", [templateId]);
   return rows;
@@ -478,7 +486,7 @@ async function setPromisedDate(client, dossierId, date) {
 
 module.exports = {
   commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
-  insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, deactivateOthers, getTemplate,
+  insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, usualDuration, deactivateOthers, getTemplate,
   stageWithTemplate, updateStage, renameOpenInstances,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
   lockFile, startFile, fileDocuments, documentTypes,

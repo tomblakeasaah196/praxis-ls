@@ -33,6 +33,8 @@ import {
   type UploadProfile,
 } from "@/lib/image-compress";
 import { reportFailure } from "./fault-capture";
+import { fileSizeFmt } from "./format";
+import { tr, tv } from "./i18n";
 
 export type UploadState =
   | "idle"
@@ -104,12 +106,6 @@ export type UseUploadOptions<T> = {
 
 let seq = 0;
 const nextId = () => `up_${Date.now().toString(36)}_${(seq += 1)}`;
-
-function humanSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function useUpload<T = unknown>({
   profile = "document",
@@ -231,7 +227,7 @@ export function useUpload<T = unknown>({
           percent: 0,
           error: aborted
             ? null
-            : (err as Error)?.message || "That upload did not go through.",
+            : (err as Error)?.message || tr("That upload did not go through."),
           errorCause: aborted ? null : err,
         });
         return { ok: false as const, result: null };
@@ -266,7 +262,7 @@ export function useUpload<T = unknown>({
           state: tooBig ? "error" : "idle",
           percent: 0,
           error: tooBig
-            ? `That file is ${humanSize(file.size)}. The limit here is ${humanSize(maxBytes as number)}.`
+            ? tv("That file is {{size}}. The limit here is {{max}}.", { size: fileSizeFmt(file.size), max: fileSizeFmt(maxBytes as number) })
             : null,
           errorCause: null,
           result: null,

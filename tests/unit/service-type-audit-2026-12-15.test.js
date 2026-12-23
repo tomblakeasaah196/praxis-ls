@@ -232,19 +232,19 @@ describe("ST-05 · open files without a chain (D6)", () => {
   });
 });
 
-describe("ST-10 · a stage's segment is one of the four", () => {
+describe("ST-10 · a stage's segment is one of those there are", () => {
   const stages = (seg) => [
     { code: "A", label_fr: "A", chain_segment: seg },
     { code: "B", label_fr: "B" },
     { code: "C", label_fr: "C" },
   ];
-  test.each(["MAIN", "INBOUND", "STEADY", "OUTBOUND"])("%s is accepted", (seg) => {
+  test.each(["MAIN", "INBOUND", "MANDATE", "STEADY", "OUTBOUND", "RENEWAL"])("%s is accepted", (seg) => {
     expect(msValidator.schemas.publishTemplate.safeParse({ service_type_id: ST_ID, stages: stages(seg) }).success).toBe(true);
   });
-  test("a typo is refused with a message that names the four", () => {
+  test("a typo is refused with a message that names them", () => {
     const r = msValidator.schemas.publishTemplate.safeParse({ service_type_id: ST_ID, stages: stages("MIAN") });
     expect(r.success).toBe(false);
-    expect(JSON.stringify(r.error.flatten())).toContain("MAIN, INBOUND, STEADY or OUTBOUND");
+    expect(JSON.stringify(r.error.flatten())).toContain("MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL");
   });
 });
 

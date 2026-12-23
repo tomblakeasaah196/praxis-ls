@@ -43,6 +43,7 @@ import {
   segmentLabel,
   territoryLabel,
 } from "./service-type-labels";
+import { stageShare } from "./chain-days";
 import { stageLabel } from "@/lib/stage-name";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -619,7 +620,6 @@ function MilestonesTab({
       ) : (
         templates.map((t) => {
           const totals = segmentTotals(t.stages);
-          const horizon = Number(svc.default_duration_days || 0);
           return (
             <div key={t.milestone_template_id} className="rounded-lg border">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
@@ -770,17 +770,12 @@ function MilestonesTab({
                         </Td>
                         <Td r>
                           {s.weight ?? 0}%
-                          {horizon > 0 &&
-                          (s.weight ?? 0) > 0 &&
-                          s.chain_segment !== "STEADY" ? (
+                          {stageShare(svc, t.stages, s) && (
                             <span className="micro text-muted-foreground">
                               {" "}
-                              ≈
-                              {Math.round(
-                                ((horizon * (s.weight ?? 0)) / 100) * 10,
-                              ) / 10}
+                              ≈{stageShare(svc, t.stages, s)}
                             </span>
-                          ) : null}
+                          )}
                         </Td>
                         <Td>{owners.label(s.owner_tier)}</Td>
                         <Td r>{s.default_offset_days}</Td>

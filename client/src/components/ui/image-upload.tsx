@@ -26,9 +26,10 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { fileSizeFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
-import { UploadProgress, fileSize } from "@/components/ui/upload-progress";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload, type UploadItem } from "@/lib/use-upload";
 import type { UploadProfile } from "@/lib/image-compress";
 import {
@@ -117,11 +118,11 @@ export function ItemCard<T>({
           </div>
 
           <p className="micro text-muted-foreground">
-            {fileSize(item.bytes)}
+            {fileSizeFmt(item.bytes)}
             {saved > 0 && (
               <>
                 {" "}
-                · {tv("{{n}}% smaller than the original, {{size}}", { n: saved, size: fileSize(item.originalBytes) })}
+                · {tv("{{n}}% smaller than the original, {{size}}", { n: saved, size: fileSizeFmt(item.originalBytes) })}
               </>
             )}
           </p>

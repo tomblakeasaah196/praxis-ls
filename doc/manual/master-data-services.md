@@ -150,6 +150,17 @@ A chain has between 3 and 15 stages, and the weights of each segment add up to 1
 keep the stages they were given; the new version is what the next file starts with. **Milestone Owners…**
 keeps the list of owners a stage can have, such as Customs or the shipping line.
 
+A stage's segment is the part of the chain it belongs to. Most services have one, **Main**. Two kinds of
+service have several, because they do not end on a delivery date:
+
+| Service | Its segments | When its stages are due |
+|---|---|---|
+| Warehousing | **Inbound**, **Steady (Cadence)**, **Outbound** | Inbound counts from the opening of the file. Outbound has no dates until the release order is completed, then counts from it |
+| An agreement counted in months, such as business representation | **Mandate**, **Steady (Cadence)**, **Renewal** | Mandate counts from the opening of the file. Renewal is decided the day the agreement ends |
+
+**Steady (Cadence)** stages repeat every day, week, month, quarter or year, so they have no date and are
+never late.
+
 Two of a stage's details decide how a file moves:
 
 | Detail | What it does |
@@ -169,7 +180,7 @@ alone, and a file that already has a chain is not touched.
 |---|---|---|
 | A chain needs at least 3 stages. | The chain is too short | Add a stage |
 | A chain cannot have more than 15 stages. | The chain is too long | Remove a stage |
-| The segment must be MAIN, INBOUND, STEADY or OUTBOUND | A stage's segment is not one of the four | Pick a segment from the list |
+| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL | A stage's segment is not one of these | Pick a segment from the list |
 | Every stage needs a French name. | A stage has no French name | Type its French name |
 | This service type has no published milestone chain yet | You pressed Apply before any chain was published | Publish a chain first |
 | Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where a chain can only be read | Switch to LIVE and publish it there: TEST follows by itself |

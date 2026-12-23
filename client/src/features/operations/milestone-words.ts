@@ -17,6 +17,14 @@ export function dayGap(from?: string | null, to?: string | null): number {
   return Math.round((at(to) - at(from)) / 86400000);
 }
 
+/** When a stage is due: its day, else how often its work comes back, else that
+ *  nobody can date it yet (goods still in the warehouse have no release order). */
+export function dueLine(m: Pick<api.MilestoneInstance, "planned_due" | "due_date" | "completed_at" | "cadence">): string {
+  const day = m.planned_due || m.due_date || m.completed_at;
+  if (day) return dateFmt(day);
+  return m.cadence ? api.cadenceLabel(m.cadence) : tr("No date yet");
+}
+
 /** The date now expected, or the day it was done, and how far that is from the promise. */
 export function forecastLine(date: string | null | undefined, days: number, done = false): string {
   const vars = { date: dateFmt(date), n: num(Math.abs(days)) };
