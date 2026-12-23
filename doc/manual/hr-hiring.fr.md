@@ -24,9 +24,10 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 | Tous les autres rôles | Leurs propres formations seulement, dans **My HR** (« Mes RH ») | Rien ici. On peut montrer un candidat à un collègue pendant 14 jours ([Demander l'avis d'un collègue](#hiring-candidate-note)) |
 
 > **Important:** Pour écrire à un candidat, il faut aussi le droit d'envoyer des e-mails, qui se donne à
-> part. Dans une nouvelle entreprise, le rôle Human Resources ne l'a pas. Tant qu'il n'est pas ajouté sous
-> **Mail** (« Messagerie ») dans [Control · Roles](/control/roles), les boutons **Email** (« E-mail ») et
-> **Email Invite** (« Envoyer l'invitation ») et l'onglet **Mail** ne sont pas affichés.
+> part. Le rôle Human Resources l'a, avec l'écran [Mail](/comms/mail). Les RH ne lisent toujours que les boîtes
+> auxquelles on leur donne accès. Pour un rôle qui ne l'a pas, sous **Mail** (« Messagerie ») dans
+> [Control · Roles](/control/roles), les boutons **Email** (« E-mail ») et **Email Invite** (« Envoyer
+> l'invitation ») et l'onglet **Mail** ne sont pas affichés.
 
 ## Recrutement {#hiring-recruitment screen=/hr/recruitment}
 

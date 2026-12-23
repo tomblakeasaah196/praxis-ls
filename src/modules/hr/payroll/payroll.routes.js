@@ -6,7 +6,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission, readPermissions } = require("../../../middleware/rbac");
 const { requireTransitionPermission } = require("../../../shared/http/transition-permission");
 const { transitionActions } = require("@praxis/shared");
 const controller = require("./payroll.controller");
@@ -100,9 +100,17 @@ router.post("/", requirePermission(M, "create"), validator.createRun, controller
 router.delete("/:id", requirePermission(M, "edit"), controller.discard);
 // Validated by mistake and not paid yet: the grant that validates it cancels it.
 router.post("/:id/cancel", requirePermission(M, "approve"), validator.cancelRun, controller.cancel);
-// Everybody's bank details in full (PAY-11): for whoever approves the payroll,
-// or the payment that settles it. `view` is not enough.
-router.get("/:id/pay-list", requireAnyPermission([[M, "approve"], ["MOD-49", "approve"]]), validator.payListQuery, controller.payList);
+// Everybody's bank details in full (PAY-11), once the run is validated: for
+// whoever approves the payroll or the payment that settles it, and for whoever
+// opens Payroll AND works on payments, which is Finance: they make the
+// transfers (PAY-57, owner 23/12/2026). `view` alone is not enough.
+const mayApprovePay = requireAnyPermission([[M, "approve"], ["MOD-49", "approve"]]);
+async function payListCheck(req, res, next) {
+  const [opensPayroll, worksOnPayments] = await readPermissions(req, [[M, "view"], ["MOD-49", "edit"]]);
+  return opensPayroll && worksOnPayments ? next() : mayApprovePay(req, res, next);
+}
+payListCheck.moduleKeys = mayApprovePay.moduleKeys;
+router.get("/:id/pay-list", payListCheck, validator.payListQuery, controller.payList);
 router.post("/:id/compute", requirePermission(M, "edit"), validator.compute, controller.compute);
 // Computing and submitting a run is payroll's own work; approving, validating
 // and disbursing are decisions. The SoD note above still holds — compute and

@@ -505,6 +505,14 @@ const WORDS = {
     lead: [["Rate yourself on your KPIs for {title}. Your manager rates you afterwards.", "Évaluez-vous sur vos indicateurs pour {title}. Votre responsable vous évalue ensuite."], ["Rate yourself on your KPIs. Your manager rates you afterwards.", "Évaluez-vous sur vos indicateurs. Votre responsable vous évalue ensuite."]],
     go: ["Rate Yourself", "S'évaluer"],
     private: true,
+    variants: {
+      manager: {
+        head: [["{n} to rate for {title}", "{n} à évaluer pour {title}"], ["Your team is ready to be rated", "Votre équipe est prête à être évaluée"]],
+        lead: [["Rate the people who report to you, then submit each review.", "Évaluez les personnes qui vous sont rattachées, puis soumettez chaque évaluation."]],
+        go: ["Rate Your Team", "Évaluer mon équipe"],
+        unit: [["person", "people"], ["personne", "personnes"]],
+      },
+    },
   },
   "appraisal.cycle_released": {
     head: [["Your review is ready", "Votre évaluation est prête"]],

@@ -21,13 +21,18 @@ These are the roles a new company starts with. Your company can change them in
 |---|---|---|
 | CEO | Everything on these pages | Everything |
 | Human Resources | Everything on these pages | Everything: compute, submit, approve and validate a payroll, record deductions, answer advance requests, run the rounds and rate |
-| Super Admin, Management, Finance | Every payroll, every payslip and every review | Nothing here: they see. Management can also download the Pay List. Finance pays from its own page |
+| Super Admin | Every payroll, every payslip and every review | Nothing here: they see |
+| Management, Finance | Every payroll with its totals, but nobody's pay and no payslip. Every review | Nothing here. Both can download the Pay List, and Finance pays from its own page |
 | Every other role | Only their own payslips and reviews, in **My HR** | Their own ratings and answers |
+| Whoever is somebody's line manager | The reviews of the people who report to them, in **My HR** | They rate those people ([Rate Your Team](#ws-rate-team)) |
 
 Nobody decides about their own pay. You cannot record an advance for yourself, correct your own payslip,
 rate yourself or give yourself a reward: a colleague with the same right must do it.
 
-> **Important:** Whoever can open Payroll can read every payslip. Give that right to few people.
+> **Important:** Payslips follow the salary. A role that does not see the salary on an employee page opens
+> Payroll for the totals only, and no payslip but their own. You choose this with **Hidden Fields** in
+> [Control · Roles](/control/roles). The Pay List is apart: it shows the net pay to whoever makes the
+> transfers.
 
 ## Payroll {#pay-payroll screen=/hr/payroll}
 
@@ -191,7 +196,7 @@ The payroll becomes **Paid** by itself when Finance has paid the request in full
 
 [Watch: asking Finance to pay](video:emp4-pay-and-performance@02:04)
 
-### The Pay List {#pay-list needs="MOD-17 approve or MOD-49 approve"}
+### The Pay List {#pay-list needs="MOD-17 approve or MOD-49 approve or MOD-49 edit"}
 
 The Pay List says how to pay each person: the bank and the account, the mobile money number, or cash.
 
@@ -404,8 +409,12 @@ A round moves through four stages, in this order, and never back:
 | **Released** | Everyone in the round sees their result and is told. They acknowledge it or disagree, in My HR |
 | **Closed** | The ratings are final. Somebody who has not answered still can |
 
-A new company lets only Human Resources rate. For managers to rate their own people, give their role the
-right to edit Appraisals in [Control · Roles](/control/roles). Otherwise HR enters what they say.
+Each line manager rates the people who report to them, from their own **My HR**, and nobody else
+([Rate Your Team](#ws-rate-team)). They are told when scoring starts. Human Resources can rate anybody, and
+only HR changes the KPIs, moves the round on and releases the results.
+
+> **Tip:** Before **Start Scoring**, check that everybody has the right **Reports To** on their employee page.
+> Somebody with no line manager is rated by HR.
 
 ### Start a Round {#hr-appraisal-new-round needs="MOD-13 approve"}
 
@@ -508,6 +517,7 @@ with them before you write.
 1. Open [People & HR · Appraisals](/hr/appraisals).
 2. Under **Ratings**, press **Recommend Reward** on the KPI.
 3. Type the **Reward Amount (XAF)**, and a **Label** to print on the payslip if you want one.
+   Left empty, the payslip prints the words shown in grey, with the name of the round.
 4. Press **Recommend Reward**. The rating shows the amount and the month that will pay it.
 
 It is added to the person's gross pay and taxed. If that month is already computed, open the payroll and

@@ -421,7 +421,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function PayslipBody({ item }: { item: api.PayrollItem }) {
+function PayslipBody({ item, sent }: { item: api.PayrollItem; sent: boolean }) {
   const s = item.breakdown || {};
   const ee = s.employee || {};
   const er = s.employer || {};
@@ -434,7 +434,7 @@ function PayslipBody({ item }: { item: api.PayrollItem }) {
   return (
     <div className="space-y-5">
       {warnings.length > 0 && (
-        <Callout tone="warn" title={tr("Look at this before submitting")}>
+        <Callout tone="warn" title={sent ? tr("Noted when this pay was calculated") : tr("Look at this before submitting")}>
           <ul className="list-disc space-y-0.5 pl-4">
             {warnings.map((w, i) => (
               <li key={`${w.code}-${i}`}>
@@ -560,12 +560,15 @@ function PayslipBody({ item }: { item: api.PayrollItem }) {
 function PayslipPanel({
   items,
   employeeId,
+  sent,
   onOpen,
   onClose,
   extra,
 }: {
   items: api.PayrollItem[];
   employeeId: string;
+  /** The run has been submitted, so nothing is left to check before that. */
+  sent: boolean;
   onOpen: (id: string) => void;
   onClose: () => void;
   /** Under the payslip: how a paid one is put right. */
@@ -643,7 +646,7 @@ function PayslipPanel({
       }
     >
       <div className="space-y-5">
-        <PayslipBody item={item} />
+        <PayslipBody item={item} sent={sent} />
         {extra?.(item)}
       </div>
     </Modal>
@@ -686,7 +689,8 @@ export function RunView({
   // by decision (PAY-01); any other validated run must have one.
   const beforeBooks = !!d?.books_start && monthEnd(d?.period_code) < d.books_start;
   const unposted = !!d && (d.status === "VALIDATED" || d.status === "DISBURSED") && !d.entry_id;
-  const openEmployee = params.get("employee");
+  // Not a payslip for a role that does not see pay, whatever the link says.
+  const openEmployee = d?.pay_hidden ? null : params.get("employee");
 
   const open = React.useCallback(
     (employeeId: string) => {
@@ -964,7 +968,7 @@ export function RunView({
       />
     ) : null;
 
-  const cols: Column<api.PayrollItem>[] = [
+  const allCols: Column<api.PayrollItem>[] = [
     {
       key: "emp",
       label: tr("Employee"),
@@ -1032,6 +1036,8 @@ export function RunView({
         ),
     },
   ];
+  // Who is on the payroll and for how many days; nobody's pay (PAY-58).
+  const cols = d.pay_hidden ? allCols.filter((c) => c.key === "emp" || c.key === "days") : allCols;
 
   return (
     <div className="space-y-4">
@@ -1216,6 +1222,7 @@ export function RunView({
         </Callout>
       ) : (
         <div className="space-y-2">
+          {d.pay_hidden && <Callout tone="info" title={tr("Your role does not see what each person is paid. The totals are above.")} />}
           {flagged && (
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">
@@ -1232,14 +1239,14 @@ export function RunView({
             loading={false}
             error={null}
             rowKey={(it) => it.employee_id}
-            onRowClick={(it) => open(it.employee_id)}
+            onRowClick={d.pay_hidden ? undefined : (it) => open(it.employee_id)}
             highlightRowKey={openEmployee}
           />
         </div>
       )}
 
       {openEmployee && (
-        <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} onOpen={open} onClose={close} extra={correctionOf} />
+        <PayslipPanel items={rows.some((r) => r.employee_id === openEmployee) ? rows : items} employeeId={openEmployee} sent={["SUBMITTED", "VALIDATED", "DISBURSED"].includes(d.status)} onOpen={open} onClose={close} extra={correctionOf} />
       )}
     </div>
   );

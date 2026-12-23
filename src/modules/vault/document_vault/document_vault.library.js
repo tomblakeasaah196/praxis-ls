@@ -496,9 +496,10 @@ function readable(reach, params, cols = columns()) {
                   AND ${visibleMessage("ea.email_message_id")}))`;
   // A contract states the pay, so the HR grant does not open one for a reader
   // whose role does not see salaries (PEO-07): the generated PDF, and the
-  // signed copy filed on the person. Their own is still theirs.
+  // signed copy filed on the person. Nor does the payroll grant open a payslip
+  // (PAY-58). Their own is still theirs.
   const payInSight = reach.payHidden
-    ? `NOT (r.p IN ('hr_contract', 'employment_contract') OR dv.doc_type = 'EMPLOYMENT_CONTRACT'
+    ? `NOT (r.p IN ('hr_contract', 'employment_contract', 'payslip') OR dv.doc_type IN ('EMPLOYMENT_CONTRACT', 'PAYSLIP')
             OR EXISTS (SELECT 1 FROM hr_contract hc WHERE hc.pdf_vault_id = dv.doc_id)
             OR EXISTS (SELECT 1 FROM employee_document ed
                          JOIN party_document_type pt ON pt.document_type_id = ed.document_type_id

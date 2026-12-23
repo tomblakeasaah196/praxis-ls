@@ -68,10 +68,12 @@ export function AppraisalReviewModal({
   // wrote the old comment over the new one.
   const [opened] = React.useState(() => Date.now());
   const q = useResource(() => api.getReview(reviewId), [reviewId, opened]);
-  // Every write on a review (targets, ratings, the narrative, Submit) is `edit`
-  // on appraisals (MOD-13). A role that can only read sees the review, frozen.
+  // The targets are `edit` on appraisals (MOD-13), which is HR's. Rating,
+  // commenting, submitting and answering are also the person's line manager's
+  // (PAY-61): the server says so in `may_rate`. Anybody else sees it frozen.
   const can = useCan("MOD-13");
   const canEdit = can("edit");
+  const canRate = canEdit || q.data?.may_rate === true;
   // Sending a review back and taking somebody out of a round are `approve`.
   const canApprove = can("approve");
   const [comment, setComment] = React.useState<string | null>(null);
@@ -95,7 +97,7 @@ export function AppraisalReviewModal({
   const running = isOpen || r?.cycle_status === "SCORING";
   // An employee who disagrees is answered once. Ratings typed meanwhile are
   // held here and go with the answer, never on their own.
-  const answering = r?.status === "DISPUTED" && canEdit;
+  const answering = r?.status === "DISPUTED" && canRate;
   const corrected = answering
     ? (r?.lines || []).flatMap((l) => {
         const raw = (edits[l.appraisal_id] ?? "").trim();
@@ -108,7 +110,7 @@ export function AppraisalReviewModal({
       })
     : [];
 
-  const locked = (!!r && r.status !== "DRAFT") || !canEdit;
+  const locked = (!!r && r.status !== "DRAFT") || !canRate;
   const kept = React.useRef<string | null | undefined>(undefined);
   const [noDraft, setNoDraft] = React.useState(false);
 
@@ -675,7 +677,7 @@ export function AppraisalReviewModal({
                     </InfoHint>
                   )}
                 </div>
-                {canEdit && (
+                {canRate && (
                   <Button size="sm" variant="outline" loading={busy === "narrate"} disabled={locked} onClick={narrate}>
                     {tr("Draft with AI")}
                   </Button>
@@ -716,7 +718,7 @@ export function AppraisalReviewModal({
             <Button variant="outline" onClick={() => void close()} disabled={!!busy}>
               {tr("Close")}
             </Button>
-            {canEdit && !locked && !isOpen && (
+            {canRate && !locked && !isOpen && (
               <Button loading={busy === "submit"} onClick={submit}>
                 {tr("Submit Review")}
               </Button>

@@ -1109,6 +1109,8 @@ export type Appraisal = {
   employee_id?: string | null;
   employee_name?: string | null;
   period_code: string;
+  /** The round's name; null on a rating made outside any round. */
+  cycle_name?: string | null;
   metric?: string | null;
   target_value?: number | string | null;
   actual_value?: number | string | null;
@@ -1120,6 +1122,8 @@ export type Appraisal = {
   reward_status?: string | null; // PENDING | APPLIED
   /** The month whose payroll pays it ("2027-01"). */
   reward_month?: string | null;
+  /** What the payslip prints beside it. */
+  reward_label?: string | null;
   scale_max?: number | string | null;
 };
 /* ── Appraisal cycles + two-sided reviews (0701) ───────────────────────────
@@ -1281,6 +1285,17 @@ export type AppraisalReview = {
   lines?: ReviewLine[];
   weights?: { total: number; target: number; balanced: boolean; unweighted?: number };
   training?: TrainingSuggestion | null;
+  /** The reader may rate it: HR, or the person's line manager (PAY-61). */
+  may_rate?: boolean;
+};
+/** One review of somebody who reports to the caller (My HR, Reviews). */
+export type TeamReview = Pick<
+  AppraisalReview,
+  "appraisal_review_id" | "appraisal_cycle_id" | "employee_id" | "employee_name" | "cycle_name" | "cycle_status" | "status" | "overall_score"
+> & {
+  job_title?: string | null;
+  /** Waiting for the caller: ratings to give, or a disagreement to answer. */
+  to_do: boolean;
 };
 
 /**
@@ -1438,6 +1453,8 @@ export const rateAppraisalLine = (
   });
 export const narrateReview = (id: string) =>
   tenant<AppraisalReview>(`/appraisals/reviews/${id}/narrate`, { method: "POST", body: {} });
+/** The reviews of the people who report to the caller. Empty for everybody else. */
+export const teamReviews = () => tenant<TeamReview[]>("/appraisals/reviews/team");
 /** All of the caller's reviews: what the badge and the Overview read. */
 export const myReviews = () => tenant<MyReview[]>("/appraisals/reviews/mine");
 /** The caller rates one of their OWN KPI lines while the round is open. */
@@ -1572,6 +1589,9 @@ export type PayrollRunDetail = PayrollRun & {
   payment?: RunPayment | null;
   /** Arrears already promised on a later payslip, per payslip of a paid run. */
   corrections?: { payroll_run_item_id: string; employee_id: string; amount: number | string; pay_month: string; status: string }[];
+  /** The reader's role does not see what people are paid: the totals are here,
+   *  each person's figures are not, and no payslip opens (PAY-58). */
+  pay_hidden?: boolean;
 };
 /** What a validated run asked Finance for, and what is still to ask (PAY-09). */
 export type RunPayment = {

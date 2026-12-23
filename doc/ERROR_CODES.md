@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1027)
+## All codes (1029)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -99,7 +99,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `AUDITOR_ACCESS_ENDED` | — | 1× | — |
 | `AUDITOR_CHAT_LIMITED` | — | 1× | — |
 | `AUDITOR_CONVERSATION` | 422 | 1× | — |
-| `AUTH_REQUIRED` | 401 | 24× | — |
+| `AUTH_REQUIRED` | 401 | 25× | — |
 | `BACKUP_KEY_NOT_SET` | 503 | 2× | — |
 | `BAD_ACTION` | 422 | 4× | — |
 | `BAD_AMOUNT` | 422 | 18× | `INVALID_AMOUNT` |
@@ -581,6 +581,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_YOUR_FILE` | 403 | 2× | — |
 | `NOT_YOUR_SIDE` | 403 | 2× | — |
 | `NOT_YOUR_SIGNATURE` | 403 | 1× | — |
+| `NOT_YOUR_TEAM` | 403 | 1× | — |
 | `NO_ACCEPTED_QUOTATION` | — | 1× | — |
 | `NO_ACCOUNT` | 500 | 2× | — |
 | `NO_ACTOR` | 401 | 6× | — |
@@ -715,6 +716,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PAYMENT_REQUEST_REQUIRED` | 422 | 1× | — |
 | `PAYROLL_COUNTRY` | — | 1× | — |
 | `PAYROLL_NOT_POSTED` | — | 2× | — |
+| `PAYSLIP_HIDDEN` | — | 1× | — |
 | `PAYSLIP_NOT_ISSUED` | 422 | 2× | — |
 | `PAY_THROUGH_REQUEST` | — | 1× | — |
 | `PDF_TIMEOUT` | 503 | 2× | — |

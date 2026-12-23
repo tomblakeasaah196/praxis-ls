@@ -1011,7 +1011,7 @@ Cette page n'est visible que par vous et par les RH. Vous pouvez aussi l'ouvrir 
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| **Waiting on You** (« En attente de vous ») | Ce que vous avez à faire : une demande d'explication à laquelle répondre, une évaluation à noter ou à laquelle répondre, une avance à signer, un document demandé par les RH. **Nothing is waiting on you.** (« Rien ne vous attend. ») quand il n'y a rien |
+| **Waiting on You** (« En attente de vous ») | Ce que vous avez à faire : une demande d'explication à laquelle répondre, une évaluation à noter ou à laquelle répondre, votre équipe à noter, une avance à signer, un document demandé par les RH. **Nothing is waiting on you.** (« Rien ne vous attend. ») quand il n'y a rien |
 | **Leave Left** (« Congés restants ») | Les jours qui vous restent de congé annuel, ou **None yet**. Appuyez dessus pour ouvrir [Congés](#ws-my-hr-leave) |
 | **Last Net Pay** (« Dernier net à payer ») | Le salaire net de votre dernier bulletin de paie, et son mois, ou **None yet**. Appuyez dessus pour ouvrir [Rémunération](#ws-my-hr-pay) |
 | **Advance Owed** (« Avance restant due ») | Ce qui est encore repris sur votre salaire pour une avance ou une autre retenue. Appuyez dessus pour ouvrir [Rémunération](#ws-my-hr-pay) |
@@ -1445,6 +1445,31 @@ vous y répondez.
    (« Enregistré ») s'affiche. Il n'y a pas de bouton d'enregistrement.
 
 Votre responsable voit vos notes dès que la notation commence. À partir de là, elles sont verrouillées.
+
+### Noter votre équipe {#ws-rate-team}
+
+Si vous êtes le responsable direct de quelqu'un, vous le notez ici. Il ne vous faut aucun autre droit, et vous
+ne voyez que les personnes qui vous sont rattachées. Vous êtes informé quand la notation commence.
+
+1. Ouvrez [My Workspace · My HR](/workspace/my-hr) et appuyez sur **Reviews** (« Évaluations »).
+2. Sous **Your Team's Reviews** (« Les évaluations de votre équipe »), appuyez sur **Rate** (« Évaluer ») à
+   côté du nom d'une personne.
+   ![Les évaluations de votre équipe](shot:ws-my-hr-team)
+3. Pour chaque indicateur, lisez **Self** (sa propre note) et **Evidence** (ce que disent les données), puis
+   tapez la vôtre dans **Rating** (« Note »). Si vous la laissez vide, celle des données est utilisée.
+4. Si votre note n'est pas celle des données, écrivez une courte raison et appuyez sur **Save Rating**
+   (« Enregistrer la note »).
+5. Sous **Manager's Comments** (« Commentaires du responsable »), écrivez ce qui va bien, ce qui demande de
+   l'attention et la suite.
+6. Appuyez sur **Submit Review** (« Envoyer l'évaluation »). Chaque indicateur doit avoir une note.
+
+Les RH publient les résultats pour tout le monde en même temps. Si une personne de votre équipe n'est ensuite
+pas d'accord, son évaluation indique **Disputed** (« Contestée ») : appuyez sur **Answer** (« Répondre »),
+corrigez une note si la personne a raison, écrivez **Your Answer** (« Votre réponse ») et appuyez sur
+**Answer and Finalise** (« Répondre et finaliser »).
+
+**Your Team's Reviews** n'apparaît pas quand personne ne vous est rattaché, ou quand aucune campagne n'est en
+cours de notation.
 
 ### Répondre à votre évaluation {#ws-answer-review}
 
@@ -2620,6 +2645,11 @@ fonction est désactivée.
 4: Votre dernier salaire net
 5: Demander un congé aux RH
 6: Demander une avance aux RH
+```
+
+```legend ws-my-hr-team
+1: Les personnes qui vous sont rattachées
+2: Ouvre l'évaluation à noter
 ```
 
 ```legend ws-my-hr-documents

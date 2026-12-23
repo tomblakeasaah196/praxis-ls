@@ -210,3 +210,21 @@ describe("the Deductions tab", () => {
     expect(screen.getByText(/This one is in Germany/)).toBeInTheDocument();
   });
 });
+
+describe("a role that does not see what people are paid", () => {
+  const hidden = { pay_hidden: true, items: [{ ...item, gross: null, net_pay: null, breakdown: { employment: { days: 30, period_days: 30 }, warnings: [] } }] };
+
+  it("reads the totals and who is on the payroll, and opens nobody's payslip", async () => {
+    open("VALIDATED", hidden, {}, `/hr/payroll/runs/${RUN}?employee=e-1`);
+    expect(await screen.findByText("Your role does not see what each person is paid. The totals are above.")).toBeInTheDocument();
+    expect(screen.queryAllByRole("columnheader", { name: "Net Pay" })).toHaveLength(0);
+    screen.getAllByText("Ada Mbarga").forEach((n) => fireEvent.click(n));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is not told so when it does see them", async () => {
+    open("VALIDATED");
+    expect((await screen.findAllByRole("columnheader", { name: "Net Pay" })).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/does not see what each person is paid/)).toBeNull();
+  });
+});
