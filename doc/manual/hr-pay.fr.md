@@ -61,6 +61,8 @@ Une paie passe par ces étapes, affichées en haut de sa page :
 | **Paid** (« Payé ») | L'argent est parti | Envoyez les bulletins |
 | **Rejected** (« Rejeté ») | Elle a été refusée. Rien n'a été comptabilisé | Relancez le mois |
 
+[Vidéo : la page de la paie et ses taux](video:emp4-pay-and-performance@00:23)
+
 ### Ce qui entre dans la paie {#pay-what-counts}
 
 Vous ne saisissez aucun montant dans une paie. Elle les lit dans le reste de Praxis :
@@ -122,6 +124,8 @@ bulletin.
 S'il manque quelqu'un, une ligne au-dessus de la liste dit qui n'est pas sur cette paie et pourquoi : pas
 encore en poste, suspendu, parti avant le mois, dans une autre société, ou sans société sur sa fiche.
 
+[Vidéo : un mois de paie et ses contrôles](video:emp4-pay-and-performance@00:53)
+
 ### Vérifier une paie {#pay-check}
 
 Un contrôle vert est bon. Un contrôle orange n'est pas toujours une erreur, mais quelqu'un doit regarder
@@ -152,6 +156,8 @@ Appuyez ensuite sur un nom pour lire le bulletin.
 Les flèches en haut passent d'une personne à la suivante. **Payslip PDF** (« Bulletin PDF ») ouvre le
 document, et **Open Employee** (« Ouvrir l'employé ») sa fiche.
 
+[Vidéo : lire un bulletin avant d'envoyer](video:emp4-pay-and-performance@01:31)
+
 ### Approuver ou rejeter {#pay-approve needs="MOD-17 approve"}
 
 1. Ouvrez la paie. Elle indique **Submitted**.
@@ -178,6 +184,8 @@ Chacun peut maintenant lire son bulletin dans Mes RH.
 Un mois antérieur à l'ouverture des comptes de votre société dans Praxis n'est pas comptabilisé, et la page
 indique **Before the Books** (« Avant l'ouverture des comptes »). C'est normal.
 
+[Vidéo : approuver, puis valider](video:emp4-pay-and-performance@01:51)
+
 ### Demander aux Finances de payer {#pay-pay needs="MOD-17 approve"}
 
 Personne n'est payé depuis cette page. Vous demandez, et les Finances paient.
@@ -192,6 +200,8 @@ Personne n'est payé depuis cette page. Vous demandez, et les Finances paient.
 4. Suivez-la sous **Payment** (« Paiement ») : ce qui est à payer, ce qui a été demandé, ce qui est payé.
 
 La paie devient **Paid** d'elle-même quand les Finances ont payé toute la demande.
+
+[Vidéo : demander le paiement aux finances](video:emp4-pay-and-performance@02:04)
 
 ### La liste de paie {#pay-list needs="MOD-17 approve or MOD-49 approve"}
 
@@ -211,6 +221,8 @@ exemple une saisie-arrêt. Il faut aussi le verser, à ce tiers.
 
 > **Important:** La liste contient des coordonnées bancaires. Chaque téléchargement est inscrit au
 > [Journal d'audit](#ctl-audit), avec le nom de la personne qui l'a fait.
+
+[Vidéo : la liste de paie](video:emp4-pay-and-performance@02:11)
 
 ### Envoyer les bulletins {#pay-emails needs="MOD-17 approve"}
 
@@ -256,6 +268,8 @@ puis calculez-le.
 
 Si les Finances en ont déjà payé une partie, Praxis refuse. Corrigez plutôt le bulletin suivant.
 
+[Vidéo : annuler une paie avant le paiement](video:emp4-pay-and-performance@02:33)
+
 ### Corriger la paie de quelqu'un après le paiement {#pay-correct needs="MOD-17 approve"}
 
 1. Ouvrez la paie payée depuis **Run History** (« Historique ») et appuyez sur le nom de la personne.
@@ -270,6 +284,8 @@ Si les Finances en ont déjà payé une partie, Praxis refuse. Corrigez plutôt 
 
 Le bulletin suivant porte une ligne qui nomme le mois corrigé. Tant que cette paie n'est pas validée, un
 montant dû peut être retiré avec **Take Back** (« Retirer ») sur le même bulletin.
+
+[Vidéo : corriger un bulletin déjà payé](video:emp4-pay-and-performance@02:40)
 
 #### Messages que vous pouvez voir
 
@@ -319,6 +335,8 @@ Trois règles viennent de la loi, et Praxis les respecte :
 > **Tip:** La paie ne reprend rien pour une avance tant que l'argent n'a pas été versé. Si une avance
 > n'apparaît pas sur le bulletin, regardez **Money** (« Finances ») sur sa ligne.
 
+[Vidéo : les avances et les retenues](video:emp4-pay-and-performance@03:01)
+
 ### Répondre à une demande d'avance {#pay-advance-decide needs="MOD-17 approve"}
 
 L'employé choisit le montant et les mois dans Mes RH, et signe l'accord ([Demandes
@@ -332,6 +350,8 @@ d'avance](#ws-my-hr-advance-requests)).
 
 L'approbation fait deux choses : la retenue est créée avec l'accord signé, et les Finances sont invitées à
 verser l'argent. Vous n'avez rien d'autre à faire.
+
+[Vidéo : accorder une avance sur un téléphone](video:emp4-pay-and-performance@03:18)
 
 ### Enregistrer une avance vous-même {#pay-advance-new needs="MOD-17 approve"}
 
@@ -348,6 +368,8 @@ verser l'argent. Vous n'avez rien d'autre à faire.
 6. Appuyez sur **Record Advance** (« Enregistrer l'avance »).
 7. Si elle n'a pas encore l'argent, appuyez sur **Request Payment** (« Demander le paiement ») sur la
    nouvelle ligne. Les Finances sont invitées à payer.
+
+[Vidéo : une avance accordée sur papier](video:emp4-pay-and-performance@03:13)
 
 ### Enregistrer une retenue {#pay-deduction-new needs="MOD-17 approve"}
 
@@ -442,6 +464,8 @@ leurs équipes, donnez à leur rôle le droit de modifier les évaluations dans
 Les KPI de chaque personne sont copiés depuis le modèle de son intitulé de poste au lancement de la
 campagne. Modifier un modèle ensuite ne change pas une campagne déjà lancée.
 
+[Vidéo : une campagne et ses étapes](video:emp4-pay-and-performance@03:36)
+
 ### Modifier les KPI de quelqu'un {#pay-round-kpis needs="MOD-13 edit"}
 
 Seulement tant que la campagne est **Open**.
@@ -478,6 +502,8 @@ Les chiffres vont sous **Evidence** (« Preuves ») dans chaque évaluation. C'e
 donnée par une personne n'est jamais remplacée, et une évaluation soumise n'est pas touchée : vous pouvez
 donc appuyer de nouveau sans risque.
 
+[Vidéo : noter à partir des données](video:emp4-pay-and-performance@03:49)
+
 ### Noter l'évaluation d'une personne {#hr-appraisal-review needs="MOD-13 edit"}
 
 1. Sur une campagne en **Scoring**, appuyez sur **Reviews** (« Évaluations »), puis sur le nom de la
@@ -504,6 +530,8 @@ La personne ne voit rien avant la publication de la campagne. D'ici là, quelqu'
 la corriger, ou sur **Take Out of the Round** (« Retirer de la campagne ») pour une personne qui ne devrait
 pas y être.
 
+[Vidéo : noter le travail de quelqu'un](video:emp4-pay-and-performance@04:09)
+
 ### Répondre à une personne en désaccord {#pay-dispute needs="MOD-13 edit"}
 
 Après la publication, une personne peut prendre acte de son évaluation ou dire pourquoi elle n'est pas
@@ -520,6 +548,8 @@ d'accord. Les RH et la personne qui a soumis l'évaluation sont informés aussit
 L'évaluation devient **Finalised** (« Finalisée »), et la personne lit votre réponse dans Mes RH. Vous
 répondez une seule fois : parlez-en avec elle avant d'écrire.
 
+[Vidéo : répondre à un désaccord](video:emp4-pay-and-performance@04:41)
+
 ### Recommander une prime {#hr-appraisal-reward needs="MOD-13 approve"}
 
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals).
@@ -534,6 +564,8 @@ appuyez sur **Recompute** (« Recalculer »).
 Pour la modifier avant son versement, appuyez sur **Adjust Reward** (« Ajuster la prime »), puis changez le
 montant ou appuyez sur **Withdraw Reward** (« Retirer la prime »). Une fois versée par une paie validée,
 elle affiche **Locked** (« Verrouillé »).
+
+[Vidéo : recommander une prime](video:emp4-pay-and-performance@05:00)
 
 #### Messages que vous pouvez voir
 
@@ -565,6 +597,8 @@ modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des �
 | **From the Role Library** (« De la bibliothèque des postes »), **Drafted by AI** (« Proposé par l'IA »), **Built In** (« Fourni ») | D'où vient le modèle. Sans aucune de ces mentions, quelqu'un de votre entreprise l'a écrit |
 | Les KPI | Chaque KPI, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
 | Le nombre de postes sans modèle | Les intitulés de poste de votre personnel qui n'ont pas encore de modèle, avec **Fill Now** (« Compléter maintenant ») |
+
+[Vidéo : les objectifs de chaque métier](video:emp4-pay-and-performance@03:56)
 
 ### Ce qu'est un KPI {#hr-appraisal-kpi}
 

@@ -80,6 +80,8 @@ The advert opens for you to check. It is saved as a draft, and nothing is publis
 before you publish. **Skip the Questions and Use a Blank Form** asks only for the title, the company, the
 department and a line of description, and leaves the advert for you to write.
 
+[Watch: creating a role](video:emp2-hiring-and-training@00:30)
+
 ### Check and Change the Advert {#hiring-vacancy-edit needs="MOD-11 edit"}
 
 1. Pick the role on the left.
@@ -130,6 +132,8 @@ the Careers page of your website ([Website Pages](#set-website)).
 > **Tip:** In TEST the button is **Publish to Careers (Test)**. The advert carries a TEST mark, is not on
 > your careers page, and an application sent from it stays in TEST with no email.
 
+[Watch: opening and publishing a role](video:emp2-hiring-and-training@00:51)
+
 ### What Happens When Somebody Applies {#hiring-apply}
 
 - The person sees a reference on the page, and gets one email: we received your application. It is in the
@@ -166,6 +170,8 @@ them](#hiring-email).
 Pressing a card's name opens the [candidate's page](#hiring-candidate), where the same stages are in a
 list at the top.
 
+[Watch: sorting the candidates](video:emp2-hiring-and-training@01:10)
+
 ### Let the AI Read the Applications {#hiring-score needs="MOD-11 edit"}
 
 The first score only compares what the candidate typed with what the role asks. Praxis AI can read the CV
@@ -181,6 +187,8 @@ The candidate's page then says how far they match, the reasons, and whether the 
 a way to decide whom to read first. It rejects nobody, and it is not told to the candidate.
 
 > **Tip:** Changed the advert or the criteria? The scores you have do not move by themselves. Score again.
+
+[Watch: what the AI's score is for](video:emp2-hiring-and-training@01:38)
 
 ### Pause, Close or Delete a Role {#hiring-vacancy-close needs="MOD-11 edit"}
 
@@ -259,6 +267,8 @@ wrote and planned on the right. Open it from a card on the board or a line in **
 
 **Set Follow-Up** reminds only you, on the day you choose. Your reminder is under **My Follow-Ups**.
 
+[Watch: a candidate's page](video:emp2-hiring-and-training@01:51)
+
 ### Schedule an Interview {#hiring-interview needs="MOD-11 edit"}
 
 1. On the candidate's page, press **Schedule Interview**. ![Booking an interview](shot:hiring-interview)
@@ -278,6 +288,8 @@ To change it, open the **Interviews** tab:
 | **Cancel Interview** | It leaves the panel's calendars, and they are told. Write to the candidate yourself |
 | **Mark Held** | The interview took place. The candidate moves to **Interviewed** by themselves |
 
+[Watch: booking an interview](video:emp2-hiring-and-training@02:35)
+
 ### Give Your Verdict After an Interview {#hiring-verdict needs="MOD-11 edit"}
 
 1. On the candidate's page, open **Interviews**. ![An interview and the panel's verdict](shot:hiring-verdict)
@@ -291,6 +303,8 @@ The **Interview Scorecard**, in **Overview**, is different: the same questions f
 role, each marked out of five, so that their marks can be compared. **Draft with AI** writes the questions
 from the advert. **Redraft with AI** replaces them, but never a question on which somebody has already been
 marked.
+
+[Watch: your verdict after an interview](video:emp2-hiring-and-training@02:17)
 
 ### Ask for Documents {#hiring-documents needs="MOD-11 edit"}
 
@@ -309,6 +323,8 @@ is in, you are told. The link stops working a week after the due date, or three 
 you set no date.
 
 You can also bring papers in yourself, with **Add a Document** in the same tab.
+
+[Watch: asking a candidate for papers](video:emp2-hiring-and-training@02:24)
 
 ### Write to a Candidate {#hiring-email needs="MOD-72 create"}
 
@@ -354,6 +370,8 @@ The rest of their record, their papers and their contract come next:
 
 > **Important:** Taking somebody back out of **Hired** does not delete their employee record. If they are
 > not joining after all, [end their employment](#people-end) from their record.
+
+[Watch: hiring somebody](video:emp2-hiring-and-training@03:01)
 
 ### Change the Email Templates {#hiring-templates needs="MOD-11 edit"}
 
@@ -402,6 +420,8 @@ those you met another way.
   who sent a CV with no role from your careers page. Somebody hired since is no longer in it.
 - **Added by Hand** holds the people you add yourself.
 
+[Watch: the talent pool](video:emp2-hiring-and-training@03:30)
+
 ### Add Somebody to the Pool {#hiring-pool-add needs="MOD-19 create"}
 
 1. Open [Recruitment · Talent Pool](/hr/recruitment?view=pool).
@@ -422,6 +442,8 @@ keeps them.
 They are on that role's board under **Applied**, with their CV, their skills and their contact details.
 Their old score does not follow, because it was measured against another job. If they are on that role
 already, Praxis says so and adds nothing.
+
+[Watch: putting somebody forward](video:emp2-hiring-and-training@03:37)
 
 ## Trainings {#hiring-trainings screen=/hr/training}
 
@@ -470,6 +492,8 @@ Do this once for each qualification, before you schedule the training that gives
 
 4. Press **Schedule**. The session opens.
 
+[Watch: scheduling a training](video:emp2-hiring-and-training@03:58)
+
 ### Book People on a Session {#hiring-training-book needs="MOD-18 edit"}
 
 1. Open the session.
@@ -497,6 +521,8 @@ What this changes:
 
 Ending or cancelling a session takes the right to approve, which the CEO and Human Resources have.
 
+[Watch: saying who came, on a phone](video:emp2-hiring-and-training@04:14)
+
 ### Keep the Minutes {#hiring-minutes needs="MOD-18 edit"}
 
 1. Open the session.
@@ -517,6 +543,8 @@ If Praxis AI cannot be reached, your notes are filed as they are.
 | **Expiring** | It runs out within the days you set. Book them on the next session |
 | **Expired** | It has run out |
 | **Never Held** | The rule covers them, and they never passed |
+
+[Watch: who is up to date](video:emp2-hiring-and-training@04:30)
 
 #### Messages You May See
 
@@ -539,6 +567,8 @@ A procedure says how your company does something: receiving a container, handing
 keeps every one of them in one list, with its version, its PDF and the date it took effect.
 
 ![A procedure in force, and its earlier version](shot:hiring-procedure)
+
+[Watch: a procedure and its versions](video:emp2-hiring-and-training@04:46)
 
 ### Write a Procedure {#hiring-procedure-new needs="MOD-16 create"}
 
@@ -633,6 +663,8 @@ added by hand. If the person does not join after all, press **Cancel Checklist**
 For somebody who was not hired through Recruitment, press **New Checklist**, choose the **Employee**, the
 **Template** and the **Start Date**, then press **Create**.
 
+[Watch: a new colleague's checklist](video:emp2-hiring-and-training@05:11)
+
 #### Messages You May See
 
 | Message | What it means | What to do |
@@ -653,6 +685,8 @@ A succession plan names who could take over a key role, and how soon. It is on t
 beside the reviews.
 
 ![Who could take over which role](shot:hiring-succession)
+
+[Watch: who could take over](video:emp2-hiring-and-training@05:30)
 
 ### Write a Plan {#hiring-succession-new needs="MOD-19 create"}
 

@@ -28,6 +28,10 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Master Data, part 3: Trésorerie, devises et taxes (Treasury: the list, an account's page, signatories and papers, the New Account form, Verify and Account Actions, a Verify approved in LIVE; Currencies: the sync, a rate set by hand and released; Tax: the families and Add Tax Code; phone) | `mdm1-treasury-currencies-tax.js` | Filmed 16/12/2026, 6:10, 8 chapters; manifest in `doc/manual/videos/`, 14 moments in Master Data's money chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Master Data, part 4: Vos services, coûts et tarifs (Service Types and a service's page, its milestone chain, its lines and money; the Financial Dictionary, its codes and posting rules; Expense Rates, a rate set for later and withdrawn; the dictionary and a line's rates on a phone) | `mds1-services-costs-rates.js` | Filmed 16/12/2026, 6:03, 7 chapters; manifest in `doc/manual/videos/`, 13 moments in Master Data's services chapter; for JBS Praxis to upload in Help Videos (§5). Part 3 is group 2's, to come |
 | Settings & Admin: Paramètres et administration (the eight tabs and who sees them, Appearance and Login Screen, App & PWA, Website Pages on desktop and phone, Document Numbering and a starting number, Document Templates, Calls, Module Catalogue) | `set1-settings-admin.js` | Filmed 16/12/2026, 7:46, 9 chapters; manifest in `doc/manual/videos/`, 13 moments in Settings & Admin's chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Empower, part 1: Vos employés (Employees and its filters, a record tab by tab, New Employee, Documents and Request Documents, End Employment, Contracts, a draft completed, its signatures, the list on a phone, Organisation and Reporting Lines, Import) | `emp1-your-people.js` | Filmed 23/12/2026, 7:01, 12 chapters; manifest in `doc/manual/videos/`, 15 moments in the Your People chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Empower, part 2: Recruter et former (New Vacancy, the Board, a candidate's page, Schedule Interview, Hire, Talent Pool, Training & SOPs with a session marked on a phone, Who Is Current, Procedures, Onboarding and Succession Plans) | `emp2-hiring-and-training.js` | Filmed 23/12/2026, 5:57, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Hiring and Training chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Empower, part 3: Temps et discipline (Attendance this morning, Clock-In Rules, the history and a day corrected, House Rules, a leave request and Leave Settings, the same on the Managing Director's phone, a query, its answer and the decision) | `emp3-time-and-conduct.js` | Filmed 23/12/2026, 6:17, 11 chapters; manifest in `doc/manual/videos/`, 19 moments in the Time and Conduct chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Empower, part 4: Paie et évaluations (Payroll, its Rates, a month prepared, checked and submitted, the Pay List and Request Payment, a paid payslip corrected, Deductions with an approval on a phone, a round of appraisals, a review rated, a disagreement and a reward) | `emp4-pay-and-performance.js` | Filmed 23/12/2026, 5:30, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Pay and Performance chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -191,7 +195,8 @@ module.exports = {
 
 A shot can also carry `authenticator: true` (a built-in reader in the browser, and `s.touch()`, §6.13), `still: true`
 (reduced motion, for a page whose photograph drifts), `env: "sandbox"` (starts in TEST), `setup(s)` (after the sign-in) and
-`ground()` (BEFORE the sign-in: what the database must hold for the sign-in itself to work).
+`ground()` (BEFORE the sign-in: what the database must hold for the sign-in itself to work). `clock`, on a scene or on
+one shot, is the day and hour the browser believes it is, for a sample written for one morning (§6.48).
 
 A line is `{ fr, en, do?, before?, after?, hold?, speech? }`. `fr` is spoken (and is the French transcript),
 `en` is the subtitle, `speech` overrides what the voice reads. A line's `do` starts as its narration
@@ -404,6 +409,19 @@ the words say "your company"). `tests/unit/video-tooling.test.js` refuses a line
     and a picture retaken afterwards showed it on a page whose clock is the 1st. The pictures' ground takes away what
     the video's takes leave (`ensureMasterDataMoney` clears manual rates and the feed after 01/12/2026), and the
     video's reset (`resetMasterDataMoneyTakes`) puts them back for its own day.
+48. **A sample written for one morning.** People & HR's records stand on 1 December 2026 (a shift still open, a request
+    asked the day before), so its scenes set `clock`: the browser's clock opens there and runs (`film.js`, `clockFrom`).
+    A shot may name another day: Discipline's cases are dated 21 to 23 December. Only the browser moves. The server
+    keeps its own day, so a figure it works out ("38 days", a last working day it suggests) is the filming day's.
+    Approving a clock-in makes the server call that morning over ("Nobody was absent"), which the day itself never
+    says: `empower.js`, `morningGoesOn`, keeps the answer the page opened with.
+49. **Undoing a take table by table does not scale.** The People & HR videos press Approve, Hire and Accept in thirty
+    tables. `takes.js` copies the sample once (`keepRecords`, about five seconds) into a schema of the filming database
+    and `putRecordsBack` puts back what a take changed before every shot (about a second), so each shot is filmed alone.
+    Not the audit ledger nor the event log, which may only be added to. When the videos are done, put the records back
+    a last time and call `forgetRecords()`.
+50. **A time field follows Windows, not the browser.** `<input type="time">` reads "09:00 AM" on a PC set to US
+    formats, and neither `--lang` nor the page's locale changes it.
 
 ## 7 · Bugs found while filming
 
@@ -477,6 +495,13 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 16/12/2026 | `scripts/video/ground.js` | Currencies said "Rates may be out of date" on the day of filming: the pictures' feed stops on their clock, the 1st | Fixed the same day: `resetMasterDataMoneyTakes` brings the feed and the night's sync up to the day of filming, and the pictures' ground takes them away again; `video-tooling.test.js` |
 | 16/12/2026 | Website Pages, a homepage figure's **Live Figure** | The list offered the metric's stored key (`dossiers.completed_count`, `dossiers.volume_cbm_total`) instead of a name | Fixed the same day: each live figure reads in words, **Files Completed**, **Volume Handled (m³)** (`website-registry.ts`, `website-card-parts.tsx`); `website-live-figures.test.tsx` |
 | 16/12/2026 | Document Templates, **Margin** | The margin box had no name of its own, so a screen reader and the filming tooling read it as its value, "16" | Fixed the same day: the box is named **Margin (mm)** (`document-templates-page.tsx`); `document-templates-page.test.tsx` |
+| 23/12/2026 | Candidate record, Interviews | **Email Invite** was drawn for somebody who cannot send mail, and opened an email nobody could send | Fixed the same day in #981: the button is there for people who can send mail |
+| 23/12/2026 | Candidate record, **Request Documents** | Without the right to send mail, the request was saved and its private link was lost: nobody could read it again | Fixed the same day in #981: **Create Link** shows the link once, to copy |
+| 23/12/2026 | A colleague's card, in TEST | The card of somebody on the organigram said the person was not found | Fixed the same day in #981 |
+| 23/12/2026 | Attendance, Today | After **Approve** on a held clock-in, its row in the list below still read "Held" until the page was opened again: `HeldPunches` reloaded only its own list | Fixed the same day in #982, and the shot filmed again |
+| 23/12/2026 | Discipline | A suspension approved for a later date read "In Effect" at once | Fixed the same day in #982 (it reads **Upcoming**), and the shot filmed again |
+| 23/12/2026 | Discipline, **Approve** | The question before the approval still says "It takes effect now" for a suspension that begins later | Open, handed to the People & HR chat |
+| 23/12/2026 | Leave, a request on a chain | When somebody's manager is also the last approver, the same person is asked twice, and after the first **Approve** the request looks unchanged | Open, handed to the People & HR chat |
 
 ## 8 · Where the work stands
 
@@ -711,6 +736,20 @@ Templates** (**Entity**, the day-first preview, **Generate PDF**); **Calls**; **
 Two defects in the product were fixed on the branch (§7: a live figure offered by its stored key, an unnamed margin
 box), each with a test.
 
+**23/12/2026 · Empower, People & HR in four parts** (`emp1-your-people.js`, `emp2-hiring-and-training.js`,
+`emp3-time-and-conduct.js`, `emp4-pay-and-performance.js`), on a fresh local copy with its own dependencies, the day
+after the four chapters merged. JBS Praxis chose the split: **Vos employés**, **Recruter et former**, **Temps et
+discipline**, **Paie et évaluations**. The employee's own side stays in `ws2-your-hr` and is only mentioned.
+All in TEST as Clarisse (HR), with Patrick (Managing Director) signing, approving on his phone and deciding a
+suspension; Attendance is read from LIVE on the filming copy, where clock-ins are kept. The scenes open on 1 December
+2026, the morning the chapters' sample was written for (§6.48); the discipline part opens on the 23rd, after its cases
+were raised. Every take is undone by `takes.js` (§6.49).
+Validating a payroll asks for a fingerprint or a password: said, never filmed. No mail is sent, no signing link and no
+real address is shown; the careers link is blurred. 249 lines (3,648 French words) and 45 filmed shots: 7:01, 5:57,
+6:17 and 5:30; each 1920 × 1080 at about -16 LUFS, with its manifest, two VTT files and a poster; 68 moments in the
+four chapters and their French. The faults the screens showed are in §7: five fixed the same day (#981, #982), with the
+shots of **Email Invite**, the held clock-in and the suspension filmed again on the fixed screens; two still open.
+
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
 - [x] 07/12/2026 · Help Center PR 2: the tooling writes the manifest, VTT captions and a poster; both
@@ -736,6 +775,7 @@ box), each with a test.
 - [x] 16/12/2026 · Master Data, group 2, part 3 (`mdm1-treasury-currencies-tax.js`), with its manifest and the money chapter's `video:` moments.
 - [x] 16/12/2026 · Master Data, group 3, part 4 (`mds1-services-costs-rates.js`), with its manifest and the services chapter's `video:` moments.
 - [x] 16/12/2026 · Settings & Admin (`set1-settings-admin.js`), with its manifest and the chapter's `video:` moments.
+- [x] 23/12/2026 · Empower, parts 1 to 4 (`emp1-your-people.js` to `emp4-pay-and-performance.js`), with their manifests and the four chapters' `video:` moments.
 - [ ] 17/12/2026 · Finance split into Billing, Payments, Accounting and Treasury (Transact restructure, PR 1).
       Part 1's ribbon tour (chapter 7) and Praxis AI part 1 were filmed on the retired Finance hub: their manifests
       now name `/billing`, where `/finance` lands, so the Help Center keeps sending people to them, but the picture

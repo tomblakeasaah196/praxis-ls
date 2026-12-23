@@ -66,6 +66,8 @@ A person's status is beside their name:
 | **Suspended** | Away by your decision. From that day: not paid, no leave earned, off attendance. Their login still works |
 | **Has Left** | Their last working day has passed. Their record and history stay |
 
+[Watch: the staff list](video:emp1-your-people@00:31)
+
 ### A Person's Record {#people-record}
 
 ![The record of a person who has not started yet](shot:people-record)
@@ -91,6 +93,8 @@ nothing is missing, **Profile** says **Ready for a contract**.
 > **Tip:** In TEST, a colleague copied from your real company says so on their record: **A real employee,
 > copied from Live**. What you change stays in TEST, and the next change made to that person in LIVE
 > replaces it.
+
+[Watch: a person's record, tab by tab](video:emp1-your-people@01:10)
 
 ### Add an Employee {#people-new needs="MOD-02 create"}
 
@@ -126,6 +130,8 @@ leave and attendance begin. Until then you can prepare their contract, send it a
 ([Prepare a Contract](#people-contract-new)). A person with no start date stays **Pending** until you
 give them one.
 
+[Watch: adding an employee](video:emp1-your-people@01:48)
+
 ### Change a Person's Details {#people-edit needs="MOD-02 edit"}
 
 1. Open [People & HR · Employees](/hr/employees) and pick the person.
@@ -160,6 +166,8 @@ buttons on their record, not here.
 > **Important:** The payroll pays what this tab says, not what a contract says. When a signed amendment
 > changes somebody's pay, their contract offers **Update the Salary**, which copies it here.
 
+[Watch: a person's pay](video:emp1-your-people@01:34)
+
 ### Suspend or Bring Back a Person {#people-suspend needs="MOD-02 edit"}
 
 1. Open the person.
@@ -188,6 +196,8 @@ Discipline opens this same window.
 
 Until the day comes, their record says when they are leaving. Press **Change** to correct the date or the
 reason, or **They Are Staying** to forget it. Nobody can end their own employment: ask a colleague in HR.
+
+[Watch: when somebody leaves](video:emp1-your-people@03:29)
 
 ### Bring Back Someone Who Left {#people-return needs="MOD-02 edit"}
 
@@ -249,6 +259,8 @@ company requires or recommends, and where it stands. Every paper filed is under 
 | **Missing** | It is required and not there |
 | **Not Required** | It does not apply to this person |
 
+[Watch: the papers of a driver](video:emp1-your-people@02:38)
+
 ### Choose the Papers You Require {#people-papers-required needs="MOD-02 edit"}
 
 1. Open [People & HR · Employees](/hr/employees) and press the gear, **Required Documents**.
@@ -266,6 +278,8 @@ company requires or recommends, and where it stands. Every paper filed is under 
 The link stops working 30 days after the date you gave. While something is waiting, **Copy Link** gives it
 again. To stop asking, press **Stop Asking** on the paper.
 
+[Watch: asking for a paper](video:emp1-your-people@03:09)
+
 ### Check a Paper Someone Sent {#people-papers-check needs="MOD-02 edit"}
 
 1. Filter the list by Papers to Check, and open the person. On **Documents**, the paper reads **To Check**.
@@ -274,6 +288,8 @@ again. To stop asking, press **Stop Asking** on the paper.
    becomes **On File**.
 4. If it is not right, press **Reject**, write **What Is Wrong**, then **Send Back**. They are told why and
    asked again.
+
+[Watch: checking a paper somebody sent](video:emp1-your-people@02:51)
 
 ### Add a Paper Yourself {#people-papers-add needs="MOD-02 edit"}
 
@@ -310,6 +326,8 @@ To add many people at once, or to update many records, fill in the Excel templat
 your company starts with Praxis.
 
 ![Importing employees from the template](shot:people-import)
+
+[Watch: importing the whole staff](video:emp1-your-people@06:10)
 
 ### Import a List {#people-import-run needs="MOD-02 create, MOD-02 edit"}
 
@@ -365,6 +383,8 @@ finished, are folded under the name: press the line that counts them.
 | **Past Its End** | Its end date has passed and it was neither renewed nor ended |
 | **Ended** | It is over |
 
+[Watch: the contracts to look at](video:emp1-your-people@04:01)
+
 ### Prepare a Contract {#people-contract-new needs="MOD-12 create"}
 
 A contract can be prepared, sent and signed before the person's first day. They stay **Pending** until
@@ -377,6 +397,8 @@ that day all the same.
 4. For a **Contract Amendment**, pick the **Contract to Amend**. Its terms are copied, so you change only
    what changes.
 5. Press **Create Draft**. The contract opens, already written.
+
+[Watch: preparing a contract](video:emp1-your-people@04:20)
 
 ### Complete and Check a Draft {#people-contract-write needs="MOD-12 edit"}
 
@@ -391,6 +413,8 @@ that day all the same.
 5. The document on the right is what will be printed. **Open PDF** opens it alone.
 
 A clause marked **Statutory** follows the Labour Code. Praxis warns you when you change one.
+
+[Watch: completing a draft](video:emp1-your-people@04:32)
 
 ### Issue, Sign and File It {#people-contract-sign needs="MOD-12 edit"}
 
@@ -410,6 +434,8 @@ A clause marked **Statutory** follows the Labour Code. Praxis warns you when you
 
 If it was signed on paper and you do not have the scan yet, press **Mark Signed** alone, and upload the
 copy later.
+
+[Watch: signing a contract](video:emp1-your-people@04:54)
 
 ### Renew or Amend a Contract {#people-contract-renew needs="MOD-12 create"}
 
@@ -484,15 +510,19 @@ be given to a department.
 Press a person for a card with their status, manager, direct reports and whether they have a login. Press
 a department for its code, its head, what it sits under and its people.
 
+[Watch: the organisation chart](video:emp1-your-people@05:34)
+
 ### Change Someone's Manager or Department {#people-org-move needs="MOD-02 edit"}
 
 1. Open [People & HR · Organisation](/hr/organisation).
-2. Drag the person onto their new manager or department, or press them, then **Change Manager** or
-   **Change Department**.
+2. Drag the person onto their new manager or department. Or press them, press **Manage**, then use
+   **Change Manager** or **Change Department**.
 3. Read what will change and confirm. When you move somebody into a department, a box offers to have them
    report to its head as well. Clear it if their manager stays the same.
 
 Their next leave request goes to the new manager. One already sent stays with the manager it was sent to.
+
+[Watch: changing a manager or a department](video:emp1-your-people@05:45)
 
 ### Add or Change a Department {#people-org-department needs="MOD-67 edit"}
 

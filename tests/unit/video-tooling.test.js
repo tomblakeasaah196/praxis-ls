@@ -217,6 +217,85 @@ describe("every scene", () => {
   });
 });
 
+describe("a scene filmed on a day of its own", () => {
+  const vm = require("node:vm");
+  const { clockFrom } = require("../../scripts/video/film");
+  const DAY = "2026-12-01T10:00:00+01:00";
+  /** A page of the shot: its own Date, with the clock the camera opened on it. */
+  const page = (at) => { const context = vm.createContext({}); vm.runInContext(clockFrom(DAY, at), context); return (code) => vm.runInContext(code, context); };
+
+  it("moves the browser's day, and lets the clock run from there", () => {
+    const opened = Date.now() - 5000; // the shot opened five seconds ago
+    const run = page(opened);
+    const at = run("Date.now()") - new Date(DAY).getTime();
+    expect(at).toBeGreaterThanOrEqual(5000);
+    expect(at).toBeLessThan(65000);
+    expect(run("new Date().toISOString().slice(0, 10)")).toBe("2026-12-01");
+  });
+
+  it("leaves a date that is given alone, and stays a Date to everything that asks", () => {
+    const run = page(Date.now());
+    expect(run("new Date(2027, 0, 4).getFullYear()")).toBe(2027);
+    expect(run("new Date('2026-10-05T00:00:00Z').toISOString()")).toBe("2026-10-05T00:00:00.000Z");
+    expect(run("new Date() instanceof Date && new Date().constructor === Date")).toBe(true);
+    expect(run("Date.UTC(2026, 11, 1)")).toBe(Date.UTC(2026, 11, 1));
+  });
+
+  it("is every shot's clock, unless a shot names another", () => {
+    const line = { fr: "Bonjour.", en: "Hello." };
+    const scene = { id: "x", clock: DAY, chapters: [{ name: "Un", en: "One", shots: [{ kind: "desktop", lines: [line] }, { kind: "desktop", clock: "2026-12-23T09:30:00+01:00", lines: [line] }] }] };
+    expect(planOf(scene).shots.map((s) => s.clock)).toEqual([DAY, "2026-12-23T09:30:00+01:00"]);
+    expect(planOf({ ...scene, clock: undefined }).shots[0]).not.toHaveProperty("clock");
+  });
+});
+
+describe("the People & HR videos", () => {
+  const files = fs.readdirSync(SCENES).filter((f) => /^emp\d-.*\.js$/.test(f));
+
+  it("are four parts of one series, on the pictures' own day, each naming the next part and the last none", () => {
+    const scenes = files.sort().map((f) => require(path.join(SCENES, f)));
+    expect(scenes.map((s) => [s.help.series, s.help.part, s.help.parts])).toEqual([1, 2, 3, 4].map((n) => ["Empower", n, 4]));
+    for (const scene of scenes) expect(scene.clock).toBe("2026-12-01T10:00:00+01:00");
+  });
+
+  it("put the records back before every shot that opens the product, so any shot can be filmed alone", () => {
+    for (const f of files) {
+      const { chapters } = require(path.join(SCENES, f));
+      for (const shot of chapters.flatMap((c) => c.shots).filter((s) => s.kind !== "card")) expect(typeof shot.ground).toBe("function");
+    }
+  });
+
+  it("keep who has not come yet on the list, as the morning itself does, whatever day the server is on", async () => {
+    const { morningGoesOn } = require("../../scripts/video/empower");
+    const answers = [{ ok: false, body: "busy" }, { ok: true, body: "one not in yet" }, { ok: true, body: "nobody was absent" }];
+    let handler;
+    const shown = [];
+    const page = {
+      route: async (url, fn) => { expect(url.test("http://x/api/tenant/attendance/absence?date=2026-12-01")).toBe(true); handler = fn; },
+      reload: async () => {},
+      getByRole: () => ({ waitFor: async () => {} }),
+    };
+    await morningGoesOn({ page, clearOffers: async () => {} });
+    const route = {
+      request: () => ({ url: () => "http://tenant.example/api/tenant/attendance/absence?date=2026-12-01", headers: () => ({}) }),
+      fetch: async ({ url }) => {
+        expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/);
+        const a = answers.shift();
+        return { ok: () => a.ok, status: () => (a.ok ? 200 : 503), text: async () => a.body };
+      },
+      fulfill: async (r) => { shown.push(r.body); },
+    };
+    for (let i = 0; i < 3; i++) await handler(route);
+    expect(shown).toEqual(["busy", "one not in yet", "one not in yet"]);
+  });
+
+  it("never write in what may only be added to, and touch LIVE for attendance and its settings alone", () => {
+    const { NEVER, LIVE } = require("../../scripts/video/takes");
+    expect(NEVER).toEqual(["immutable_ledger", "event_log"]);
+    expect([...LIVE].sort()).toEqual(["attendance_day", "attendance_log", "hr_device", "setting", "work_site"]);
+  });
+});
+
 describe("the Help Center's manifest (doc/HELP_CENTER.md §7.2)", () => {
   const { routeFor, dominantRoute, buildManifest, vtt, vttStamp } = require("../../scripts/video/manifest");
   const { checkManifest } = require("../../packages/shared/guide/manifest");

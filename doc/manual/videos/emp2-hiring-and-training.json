@@ -1,0 +1,608 @@
+{
+  "schema": 1,
+  "slug": "emp2-hiring-and-training",
+  "title": {
+    "fr": "Empower, partie 2 : recruter et former",
+    "en": "Empower, Part 2: Hiring and Training"
+  },
+  "series": "Empower",
+  "part": 2,
+  "parts": 4,
+  "voice": "fr",
+  "duration": 356.51,
+  "file": "Praxis-LS-14-Recruter-Former-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-14-Recruter-Former-FR-EN.en.vtt",
+    "fr": "Praxis-LS-14-Recruter-Former-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-14-Recruter-Former-FR-EN.jpg",
+  "routes": [
+    "/hr/recruitment",
+    "/hr",
+    "/hr/training",
+    "/hr/appraisals"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 22.98
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Ouvrir un poste",
+        "en": "Opening a role"
+      },
+      "start": 22.98,
+      "end": 70.12
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Trier les candidats",
+        "en": "Sorting the candidates"
+      },
+      "start": 70.12,
+      "end": 111.8
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "La page d'un candidat",
+        "en": "A candidate's page"
+      },
+      "start": 111.8,
+      "end": 155.82
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Planifier un entretien",
+        "en": "Booking an interview"
+      },
+      "start": 155.82,
+      "end": 181.24
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Embaucher",
+        "en": "Hiring"
+      },
+      "start": 181.24,
+      "end": 210.49
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Garder un bon profil",
+        "en": "Keeping a good profile"
+      },
+      "start": 210.49,
+      "end": 230.41
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Les formations",
+        "en": "Trainings"
+      },
+      "start": 230.41,
+      "end": 286.78
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Les procédures",
+        "en": "Procedures"
+      },
+      "start": 286.78,
+      "end": 311.08
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Accueillir, et préparer la relève",
+        "en": "Onboarding, and who comes next"
+      },
+      "start": 311.08,
+      "end": 340.58
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 340.58,
+      "end": 356.51
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 4.86,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la deuxième vidéo sur les ressources humaines : recruter, puis former.",
+      "en": "Welcome to the second video about human resources: hiring, then training."
+    },
+    {
+      "start": 5.56,
+      "end": 11.66,
+      "chapter": 1,
+      "route": null,
+      "fr": "Nous suivrons un poste de chauffeur, de l'annonce à l'embauche. Puis les formations, les procédures, et l'accueil.",
+      "en": "We will follow a driver's role, from the advert to the hire. Then trainings, procedures, and onboarding."
+    },
+    {
+      "start": 12.36,
+      "end": 16.43,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 17.13,
+      "end": 22.53,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous retrouverez Clarisse Moukouri, des ressources humaines. Les personnes et les données sont fictives.",
+      "en": "You will meet Clarisse Moukouri again, from Human Resources. The people and data are fictional."
+    },
+    {
+      "start": 23.34,
+      "end": 29.35,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "«Recruitment» s'ouvre sur «Board» : vos postes à gauche, et les candidats du poste choisi à droite.",
+      "en": "Recruitment opens on Board: your roles on the left, and the chosen role's candidates on the right."
+    },
+    {
+      "start": 30.05,
+      "end": 35.76,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "«New Vacancy» crée un poste. Praxis pose ses questions : la société, le poste, le lieu, la paie.",
+      "en": "New Vacancy creates a role. Praxis asks its questions: the company, the role, the place, the pay."
+    },
+    {
+      "start": 36.47,
+      "end": 42.22,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "Vous répondez en tapant, ou à la voix. À la fin, «Draft the Whole Vacancy with AI» écrit l'annonce.",
+      "en": "You answer by typing, or by voice. At the end, Draft the Whole Vacancy with AI writes the advert."
+    },
+    {
+      "start": 46,
+      "end": 50.97,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "L'annonce arrive en brouillon, comme celle-ci. «Review Draft» sert à la relire et à la corriger.",
+      "en": "The advert arrives as a draft, like this one. Review Draft is where you read it and correct it."
+    },
+    {
+      "start": 51.68,
+      "end": 55.34,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "«Open» dit que vous recrutez. Personne ne la voit encore dehors.",
+      "en": "Open says you are hiring. Nobody outside sees it yet."
+    },
+    {
+      "start": 56.05,
+      "end": 61.75,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "C'est «Publish to Careers» qui la met sur votre site. Ici, en «TEST», elle n'y apparaît jamais.",
+      "en": "It is Publish to Careers that puts it on your website. Here, in TEST, it never appears there."
+    },
+    {
+      "start": 62.46,
+      "end": 69.67,
+      "chapter": 2,
+      "route": "/hr/recruitment",
+      "fr": "Sur un poste publié, «Copy Link» donne le lien à partager. «Pause» l'arrête un moment, et «Close», pour de bon.",
+      "en": "On a published role, Copy Link gives the link to share. Pause stops it for a while, and Close, for good."
+    },
+    {
+      "start": 70.48,
+      "end": 73.52,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "Chaque colonne est une étape, et chaque carte, un candidat.",
+      "en": "Each column is a stage, and each card, a candidate."
+    },
+    {
+      "start": 74.23,
+      "end": 80.86,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "Le chiffre dit à quel point il correspond au poste. Un tilde devant : c'est une estimation, son CV n'a pas été lu.",
+      "en": "The figure says how well they match the role. A tilde before it: an estimate, their CV has not been read."
+    },
+    {
+      "start": 81.57,
+      "end": 86.7,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "Clarisse retient Aline Mbida avec «Move to Shortlisted». Sa carte change de colonne.",
+      "en": "Clarisse keeps Aline Mbida with Move to Shortlisted. Her card changes column."
+    },
+    {
+      "start": 87.4,
+      "end": 93.54,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "«Reject» et «Pool» mettent de côté, et «Reopen» fait revenir. Personne ne reçoit d'e-mail.",
+      "en": "Reject and Pool put someone aside, and Reopen brings them back. Nobody gets an email."
+    },
+    {
+      "start": 94.24,
+      "end": 97.94,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "«Add Applicant» ajoute quelqu'un qui a laissé son CV à l'accueil.",
+      "en": "Add Applicant adds someone who left their CV at the front desk."
+    },
+    {
+      "start": 98.67,
+      "end": 103.76,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "«Scoring Criteria» ajoute ce que l'annonce ne dit pas : ici, conduire de nuit au port.",
+      "en": "Scoring Criteria adds what the advert does not say: here, driving at night at the port."
+    },
+    {
+      "start": 104.47,
+      "end": 111.34,
+      "chapter": 3,
+      "route": "/hr/recruitment",
+      "fr": "«Re-score All with AI» lit alors tous les CV. Cette note aide à choisir qui lire d'abord. Elle n'écarte personne.",
+      "en": "Re-score All with AI then reads every CV. The score helps you choose whom to read first. It rejects nobody."
+    },
+    {
+      "start": 112.16,
+      "end": 117.66,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "Clarisse ouvre la carte d'Hortense Kamga. Son CV est à gauche, et l'avis de l'équipe, à droite.",
+      "en": "Clarisse opens Hortense Kamga's card. Her CV is on the left, and what the team thinks, on the right."
+    },
+    {
+      "start": 118.37,
+      "end": 125.88,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "En haut, cinq chiffres : la note de l'IA, celle de l'entretien, le jury, le prochain rendez-vous, et ses papiers.",
+      "en": "At the top, five figures: the AI's score, the interview's, the panel, the next meeting, and her papers."
+    },
+    {
+      "start": 126.59,
+      "end": 131.58,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "«AI Assessment» dit pourquoi, et ce qu'il faut vérifier : ici, la date de son permis.",
+      "en": "AI Assessment says why, and what to check: here, the date of her licence."
+    },
+    {
+      "start": 132.28,
+      "end": 136.48,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "«Interview Scorecard» pose les mêmes questions à tous, pour pouvoir comparer.",
+      "en": "Interview Scorecard asks everyone the same questions, so they can be compared."
+    },
+    {
+      "start": 137.19,
+      "end": 143.94,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "Dans «Interviews», chaque membre du jury donne ses étoiles, et choisit «Hire», «Unsure» ou «No Hire».",
+      "en": "In Interviews, each member of the panel gives their stars, and chooses Hire, Unsure or No Hire."
+    },
+    {
+      "start": 144.65,
+      "end": 149.2,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "«More actions» demande des papiers au candidat, ou vous rappelle de le recontacter.",
+      "en": "More actions asks the candidate for papers, or reminds you to call them back."
+    },
+    {
+      "start": 150.38,
+      "end": 155.36,
+      "chapter": 4,
+      "route": "/hr",
+      "fr": "Pour lui écrire d'ici, il faut le droit d'envoyer des e-mails. Il se donne dans «Control».",
+      "en": "To write to them from here, you need the right to send emails. It is given in Control."
+    },
+    {
+      "start": 156.18,
+      "end": 160.54,
+      "chapter": 5,
+      "route": "/hr",
+      "fr": "Blaise Ndongo, lui, est à rencontrer. Clarisse appuie sur «Schedule Interview».",
+      "en": "Blaise Ndongo is still to be met. Clarisse presses “Schedule Interview”."
+    },
+    {
+      "start": 161.25,
+      "end": 165.89,
+      "chapter": 5,
+      "route": "/hr",
+      "fr": "Elle donne le jour et l'heure, puis le lieu. «Video Call» demanderait le lien de la réunion.",
+      "en": "She gives the day and the time, then the place. Video Call would ask for the meeting link."
+    },
+    {
+      "start": 166.59,
+      "end": 170.31,
+      "chapter": 5,
+      "route": "/hr",
+      "fr": "Elle coche les collègues du jury : Nadège Tchouameni, en plus d'elle-même.",
+      "en": "She ticks the colleagues on the panel: Nadège Tchouameni, besides herself."
+    },
+    {
+      "start": 171.02,
+      "end": 175.82,
+      "chapter": 5,
+      "route": "/hr",
+      "fr": "Avec «Schedule», l'entretien est dans leur calendrier, avec un rappel une heure avant.",
+      "en": "With Schedule, the interview is in their calendar, with a reminder an hour before."
+    },
+    {
+      "start": 176.52,
+      "end": 180.79,
+      "chapter": 5,
+      "route": "/hr",
+      "fr": "Le candidat n'est pas encore prévenu : c'est à vous de lui envoyer l'invitation.",
+      "en": "The candidate has not been told yet: it is for you to send them the invitation."
+    },
+    {
+      "start": 181.59,
+      "end": 186.48,
+      "chapter": 6,
+      "route": "/hr",
+      "fr": "Hortense a convaincu tout le monde. En haut de sa page, Clarisse choisit l'étape «Hired».",
+      "en": "Hortense has convinced everyone. At the top of her page, Clarisse chooses the Hired stage."
+    },
+    {
+      "start": 187.19,
+      "end": 192.88,
+      "chapter": 6,
+      "route": "/hr",
+      "fr": "La date de début est obligatoire : ses congés, sa paie et son accueil se comptent à partir de là.",
+      "en": "The start date is required: her leave, her pay and her onboarding are counted from it."
+    },
+    {
+      "start": 193.58,
+      "end": 197.53,
+      "chapter": 6,
+      "route": "/hr",
+      "fr": "Elle vérifie le poste et le type de contrat, puis appuie sur «Hire».",
+      "en": "She checks the post and the kind of contract, then presses “Hire”."
+    },
+    {
+      "start": 198.25,
+      "end": 203.87,
+      "chapter": 6,
+      "route": "/hr",
+      "fr": "Praxis crée sa fiche dans «Employees», avec son matricule, et prépare sa liste d'accueil.",
+      "en": "Praxis creates her record in Employees, with her staff number, and prepares her onboarding checklist."
+    },
+    {
+      "start": 204.57,
+      "end": 210.03,
+      "chapter": 6,
+      "route": "/hr",
+      "fr": "Il reste à compléter cette fiche et à préparer son contrat : c'est le sujet de la première vidéo.",
+      "en": "What is left is to complete that record and prepare her contract: that is the first video."
+    },
+    {
+      "start": 210.84,
+      "end": 216.97,
+      "chapter": 7,
+      "route": "/hr/recruitment",
+      "fr": "«Talent Pool» garde ceux à qui vous voulez revenir : d'anciens candidats, et des personnes rencontrées ailleurs.",
+      "en": "Talent Pool keeps the people you want to come back to: past applicants, and people met elsewhere."
+    },
+    {
+      "start": 217.67,
+      "end": 223.24,
+      "chapter": 7,
+      "route": "/hr/recruitment",
+      "fr": "«Consider» propose Didier Mvogo pour un autre poste. Son dossier suit, pas son ancienne note.",
+      "en": "Consider puts Didier Mvogo forward for another role. His file follows, not his old score."
+    },
+    {
+      "start": 223.94,
+      "end": 229.96,
+      "chapter": 7,
+      "route": "/hr/recruitment",
+      "fr": "«Candidates» liste tout le monde, tous postes confondus. On en coche plusieurs pour les déplacer ensemble.",
+      "en": "Candidates lists everyone, across every role. You tick several to move them together."
+    },
+    {
+      "start": 230.77,
+      "end": 237.37,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "«Training & SOPs» réunit les formations, les procédures, l'accueil des nouveaux, et le règlement intérieur.",
+      "en": "Training & SOPs brings together trainings, procedures, onboarding, and the house rules."
+    },
+    {
+      "start": 238.07,
+      "end": 244.49,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "«Schedule Training» ajoute une séance : le jour, le lieu, le nombre de places, et la qualification qu'elle donne.",
+      "en": "Schedule Training adds a session: the day, the place, the number of places, and the qualification it gives."
+    },
+    {
+      "start": 248.81,
+      "end": 254.02,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "Dans une séance, on inscrit une personne, ou tout un service d'un coup. Chacun est prévenu.",
+      "en": "In a session, you book one person, or a whole department at once. Each of them is told."
+    },
+    {
+      "start": 254.84,
+      "end": 259.04,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "Le jour venu, la liste tient sur son téléphone, dans la salle de formation.",
+      "en": "On the day, the list fits on her phone, in the training room."
+    },
+    {
+      "start": 259.74,
+      "end": 264.5,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "Francis Ekwalla est là : elle touche «Mark Attended». «Undo» corrige une erreur.",
+      "en": "Francis Ekwalla is here: she taps Mark Attended. Undo corrects a mistake."
+    },
+    {
+      "start": 265.2,
+      "end": 270.15,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "«End Session» termine la séance. La qualification compte à partir de ce jour.",
+      "en": "End Session ends the session. The qualification counts from that day."
+    },
+    {
+      "start": 270.96,
+      "end": 275.66,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "«Who Is Current» dit qui est à jour. Pour le chariot élévateur, Emmanuel l'est.",
+      "en": "Who Is Current says who is up to date. For the forklift, Emmanuel is."
+    },
+    {
+      "start": 276.36,
+      "end": 280.16,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "Francis arrive à échéance dans un mois, et Rodrigue ne l'a jamais eue.",
+      "en": "Francis runs out in a month, and Rodrigue has never held it."
+    },
+    {
+      "start": 280.87,
+      "end": 286.32,
+      "chapter": 8,
+      "route": "/hr/training",
+      "fr": "«New Requirement» dit qui doit avoir une qualification, et combien de mois elle reste valable.",
+      "en": "New Requirement says who must hold a qualification, and for how many months it stays valid."
+    },
+    {
+      "start": 287.13,
+      "end": 293.04,
+      "chapter": 9,
+      "route": "/hr/training",
+      "fr": "«Procedures» garde la façon de faire de votre entreprise. Clarisse ouvre «Container Receiving».",
+      "en": "Procedures keeps the way your company works. Clarisse opens Container Receiving."
+    },
+    {
+      "start": 293.75,
+      "end": 297.2,
+      "chapter": 9,
+      "route": "/hr/training",
+      "fr": "La version deux est en vigueur. La première reste lisible.",
+      "en": "Version two is in force. The first can still be read."
+    },
+    {
+      "start": 297.9,
+      "end": 303.44,
+      "chapter": 9,
+      "route": "/hr/training",
+      "fr": "«Edit Text» corrige les mots. «New Version» change la règle elle-même, et garde l'ancienne.",
+      "en": "Edit Text corrects the words. New Version changes the rule itself, and keeps the old one."
+    },
+    {
+      "start": 304.14,
+      "end": 310.62,
+      "chapter": 9,
+      "route": "/hr/training",
+      "fr": "«Redraft with AI» propose un nouveau texte, à relire. «Make PDF» en fait un document, et le classe.",
+      "en": "Redraft with AI suggests a new text, for you to read. Make PDF turns it into a document, and files it."
+    },
+    {
+      "start": 311.44,
+      "end": 317.01,
+      "chapter": 10,
+      "route": "/hr/training",
+      "fr": "«Onboarding» : ce qu'il faut faire pour chaque nouvelle personne, avant, pendant et après son premier jour.",
+      "en": "Onboarding: what to do for each new person, before, on and after their first day."
+    },
+    {
+      "start": 317.71,
+      "end": 323.66,
+      "chapter": 10,
+      "route": "/hr/training",
+      "fr": "Pour Estelle Manga, deux étapes sur six sont faites. Elle a lu la procédure : Clarisse coche la troisième.",
+      "en": "For Estelle Manga, two steps out of six are done. She has read the procedure: Clarisse ticks the third."
+    },
+    {
+      "start": 324.36,
+      "end": 329.92,
+      "chapter": 10,
+      "route": "/hr/training",
+      "fr": "Les étapes viennent d'un modèle, dans «Templates» : chacune a son jour, et la personne qui s'en charge.",
+      "en": "The steps come from a template, in Templates: each has its day, and the person in charge."
+    },
+    {
+      "start": 330.74,
+      "end": 337.76,
+      "chapter": 10,
+      "route": "/hr/appraisals",
+      "fr": "Enfin, «Succession Plans», à côté des évaluations, dit qui pourrait reprendre un poste clé, et dans combien de temps.",
+      "en": "Last, Succession Plans, beside the appraisals, says who could take over a key post, and how soon."
+    },
+    {
+      "start": 338.46,
+      "end": 340.13,
+      "chapter": 10,
+      "route": "/hr/appraisals",
+      "fr": "Les personnes nommées ne le voient pas.",
+      "en": "The people named do not see it."
+    },
+    {
+      "start": 340.93,
+      "end": 343.14,
+      "chapter": 11,
+      "route": null,
+      "fr": "Voilà pour le recrutement et la formation.",
+      "en": "That wraps up hiring and training."
+    },
+    {
+      "start": 343.84,
+      "end": 348.73,
+      "chapter": 11,
+      "route": null,
+      "fr": "Une annonce relue, des candidats comparés sur les mêmes questions, et un premier jour préparé.",
+      "en": "An advert read over, candidates compared on the same questions, and a first day prepared."
+    },
+    {
+      "start": 349.43,
+      "end": 353.9,
+      "chapter": 11,
+      "route": null,
+      "fr": "La prochaine vidéo présente le temps de travail, les congés et la discipline.",
+      "en": "The next video covers working time, leave and discipline."
+    },
+    {
+      "start": 354.6,
+      "end": 356.06,
+      "chapter": 11,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

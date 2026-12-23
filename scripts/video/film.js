@@ -70,6 +70,25 @@ const TOUCH_GATE = `(() => {
   }
 })();`;
 
+/**
+ * The browser's clock moved to `iso` when the shot opens, and running from there: a scene filmed over a dated
+ * sample (the morning of 1 December, a punch still open) reads the day the sample was written for, however late
+ * it is filmed. Only the browser's Date moves; timers and the camera keep real time, and the server keeps its own
+ * clock. `at` is the moment the shot opened, so every page of it stands on the same clock.
+ */
+const clockFrom = (iso, at = Date.now()) => `(() => {
+  const by = ${new Date(iso).getTime() - at};
+  const Real = Date;
+  const now = () => Real.now() + by;
+  const Moved = new Proxy(Real, {
+    construct: (t, args, as) => Reflect.construct(t, args.length ? args : [now()], as),
+    apply: () => new Real(now()).toString(),
+    get: (t, key) => (key === "now" ? now : Reflect.get(t, key)),
+  });
+  Real.prototype.constructor = Moved;
+  globalThis.Date = Moved;
+})();`;
+
 /** Let a screen finish drawing: the page loaded, and a beat for the data and the entrance animations. */
 async function settle(page, ms = 450) {
   await page.waitForLoadState("domcontentloaded").catch(() => null);
@@ -219,8 +238,8 @@ async function quietApi(page, { still = 1500, max = 8000 } = {}) {
  * Film one shot. `shot` is { kind: "desktop"|"phone", as, start, env, setup, lines }, each line
  * { id, duration, before, do, after, hold }. A shot with no `as` is filmed signed out (a sign-in
  * shown on camera). `env: "sandbox"` starts it in TEST. `still` asks for reduced motion. `authenticator: true`
- * gives the browser a built-in reader and the hand a `touch()`, for a shot about passkeys. `ground` runs before
- * the sign-in, `setup` after it.
+ * gives the browser a built-in reader and the hand a `touch()`, for a shot about passkeys. `clock` moves the
+ * browser's clock to a day and time (`clockFrom`). `ground` runs before the sign-in, `setup` after it.
  */
 async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   const phone = shot.kind === "phone";
@@ -246,6 +265,7 @@ async function filmShot(browser, shot, dir, { origin, password, emailOf }) {
   await dropClockReminder(context);
   if (!phone) await context.addInitScript(CURSOR);
   if (shot.authenticator) await context.addInitScript(TOUCH_GATE);
+  if (shot.clock) await context.addInitScript(clockFrom(shot.clock));
   // No red underline under words the dictionary lacks as a person types.
   await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.setAttribute("spellcheck", "false")));
   if (shot.env === "sandbox") await context.addInitScript(() => { try { window.localStorage.setItem("praxis.env", "sandbox"); } catch { /* storage unavailable */ } });
@@ -364,4 +384,4 @@ async function film(plan, out, opts) {
   }
 }
 
-module.exports = { film, settle, clearOffers, named, quietApi, GAP, LEAD, TAIL };
+module.exports = { film, settle, clearOffers, named, quietApi, clockFrom, GAP, LEAD, TAIL };
