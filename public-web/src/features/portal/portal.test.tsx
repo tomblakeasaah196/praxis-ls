@@ -343,6 +343,41 @@ describe("home", () => {
   });
 });
 
+describe("a shipment whose file is closed", () => {
+  const CARD = {
+    dossier_id: "d1", ref: "ATL-1", title: null, status: "COMPLETED", mode: "SEA", service: "Sea import", origin: null, destination: null, arrival: null, arrived: false,
+    transport_ref: null, conveyance: null, progress: { done: 1, total: 4, percent: 25 }, current_step: null, current_status: null, next_due: null, last_update: null, created_at: "2026-09-01T10:00:00Z", open_requests: 0,
+  };
+  const STEPS = ["DONE", "PENDING", "PENDING", "PENDING"].map((status, i) => ({ code: `S${i}`, label: `Step ${i}`, status, milestone_instance_id: `m${i}` }));
+
+  it("says finished, cancelled or all steps done, whichever is true", async () => {
+    stubApi(true, {
+      "/portal/client/shipments": () => [200, { data: [CARD, { ...CARD, dossier_id: "d2", ref: "ATL-2", status: "CANCELLED" }, { ...CARD, dossier_id: "d3", ref: "ATL-3", progress: { done: 4, total: 4, percent: 100 } }] }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, queryByText } = await mount("/portal/shipments");
+    const card = async (ref: string) => (await findByText(ref)).closest("a") as HTMLElement;
+    expect(await card("ATL-1")).toHaveTextContent(en.ship.closedLine);
+    expect(await card("ATL-1")).not.toHaveTextContent(en.ship.allDone);
+    expect(await card("ATL-2")).toHaveTextContent(en.ship.cancelledLine);
+    expect(await card("ATL-3")).toHaveTextContent(en.ship.allDone);
+    // None of them is waiting to start.
+    expect(queryByText(en.ship.settingUp)).toBeNull();
+  });
+
+  it("shows no step as the current one on its page", async () => {
+    stubApi(true, {
+      "/portal/client/shipments/d1": () => [200, { data: { shipment: { ...CARD, status: "CANCELLED" }, milestones: STEPS, assumptions: [], facts: null, requests: [], documents: [], invoices: [] } }],
+      "/portal/client/tickets": () => [200, { data: [] }],
+    });
+    sessionStorage.setItem("praxis.portal.token", "tok");
+    const { findByText, container } = await mount("/portal/shipments/d1");
+    expect(await findByText(en.ship.cancelledLine)).toBeInTheDocument();
+    expect(container.querySelector('[data-state="current"]')).toBeNull();
+    expect(container.querySelectorAll('[data-state="done"]')).toHaveLength(1);
+  });
+});
+
 describe("a colleague given only Billing", () => {
   it("never reaches a shipment, even by typing the address", async () => {
     stubApi(true, { "/portal/me": () => [200, { data: ME("BILLING") }] });

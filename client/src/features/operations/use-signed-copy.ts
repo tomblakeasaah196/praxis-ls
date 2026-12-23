@@ -1,7 +1,8 @@
 /**
- * The copy a client signed by hand, picked in the dialog that records it and
- * filed only when the step is taken: a name is typed beside the scan, and a
- * dialog somebody closes leaves nothing behind in the vault.
+ * The copy a client signed by hand, or the document a milestone asks for, picked
+ * in the dialog that records it and filed only when the step is taken: a name is
+ * typed beside the scan, and a dialog somebody closes leaves nothing behind in
+ * the vault.
  */
 import * as React from "react";
 import { tr } from "@/lib/i18n";
@@ -13,11 +14,14 @@ import { scanFileProblem } from "@/lib/vault-file";
 
 export function useSignedCopy({
   docType,
+  docTypeRefId,
   entityRef,
   dossierId,
 }: {
   /** What it is filed as: the signed order, the proof of delivery. */
   docType: string;
+  /** The same, when it is one of the company's own document types. */
+  docTypeRefId?: string | null;
   entityRef: string;
   dossierId?: string | null;
 }) {
@@ -31,6 +35,7 @@ export function useSignedCopy({
         file,
         {
           doc_type: docType,
+          ...(docTypeRefId ? { doc_type_ref_id: docTypeRefId } : {}),
           entity_ref: entityRef,
           ...(dossierId ? { dossier_id: dossierId } : {}),
           original_name: file.name,

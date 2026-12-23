@@ -113,10 +113,17 @@ const place = (l: api.ItineraryLeg) =>
     ? l.origin || "-"
     : `${l.origin || "-"} → ${l.destination}`;
 
-export function ItineraryEditor({ dossierId }: { dossierId: string }) {
+export function ItineraryEditor({
+  dossierId,
+  closed = false,
+}: {
+  dossierId: string;
+  /** A completed or cancelled file keeps the route it had. */
+  closed?: boolean;
+}) {
   const data = useResource(() => api.getItinerary(dossierId), [dossierId]);
   const can = useCan("MOD-29");
-  const canEdit = can("edit");
+  const canEdit = can("edit") && !closed;
   const [legs, setLegs] = React.useState<api.ItineraryLeg[]>([]);
   const [adding, setAdding] = React.useState(false);
   const [open, setOpen] = React.useState<string | null>(null);

@@ -30,9 +30,10 @@ import { MilestoneAttribution } from "./milestone-attribution";
 import { MilestoneChain } from "./milestone-chain";
 import { MilestoneTemplates } from "./milestone-templates";
 import { QTickets } from "./q-tickets";
+import { isClosed } from "./use-file-moves";
 
 /** A file as this screen needs it: its client opens the questions on a stage. */
-type Picked = { id: string; clientId: string | null };
+type Picked = { id: string; clientId: string | null; closed: boolean };
 
 export function MilestonesPage() {
   // Adding, renaming, switching off and deleting an owner are three grants on
@@ -85,7 +86,7 @@ export function MilestonesPage() {
               label={tr("Operations File")}
               placeholder={tr("Choose an operations file…")}
               value={file?.id || null}
-              onSelect={(picked, row) => setFile({ id: picked.dossier_id, clientId: row.client_id || null })}
+              onSelect={(picked, row) => setFile({ id: picked.dossier_id, clientId: row.client_id || null, closed: isClosed(row.status) })}
               onClear={() => setFile(null)}
             />
           </div>
@@ -106,7 +107,7 @@ export function MilestonesPage() {
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
             <div className="flex min-w-0 flex-col gap-3">
               {file ? (
-                <MilestoneChain key={file.id} dossierId={file.id} clientId={file.clientId} />
+                <MilestoneChain key={file.id} dossierId={file.id} clientId={file.clientId} closed={file.closed} />
               ) : (
                 <EmptyState
                   title={tr("No operations file chosen")}

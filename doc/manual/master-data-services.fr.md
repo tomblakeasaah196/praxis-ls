@@ -153,7 +153,8 @@ nom, puis appuyez sur `Enter`.
    ![L'éditeur de chaîne de jalons](shot:mds-st-chain)
 3. Modifiez les étapes : leurs noms, leur poids, leur responsable, leur ordre (les flèches), ou retirez-en
    une avec **Remove** (« Supprimer »). Appuyez sur **Show details for** (« Afficher le détail de ») une
-   étape pour voir sa durée minimale, son segment et ce qui la fait avancer.
+   étape pour voir sa durée minimale, son segment, le document qu'elle demande et ce qui la termine toute
+   seule.
 4. Pour repartir de la chaîne livrée avec le produit, appuyez sur **Restore the Default** (« Restaurer la
    chaîne par défaut ») et confirmez.
 5. Appuyez sur **Publish New Version**.
@@ -162,6 +163,16 @@ Une chaîne compte entre 3 et 15 étapes, et les poids de chaque segment totalis
 ouverts gardent les étapes qu'ils ont reçues ; la nouvelle version est celle avec laquelle démarre le
 prochain dossier. **Milestone Owners…** (« Responsables des jalons… ») tient la liste des responsables
 qu'une étape peut avoir, par exemple la douane ou la compagnie maritime.
+
+Deux détails d'une étape décident de la façon dont un dossier avance :
+
+| Détail | Ce qu'il fait |
+|---|---|
+| **Required Document** (« Document exigé ») | L'étape se termine avec ce document, ou avec la raison de son absence. Un document de ce type déjà au dossier est repris tout seul |
+| **Completed Automatically When** (« Terminée automatiquement quand ») | Ce qui termine l'étape toute seule : une déclaration en douane enregistrée, un bon de livraison émis, toutes les marchandises livrées, la facture définitive émise ou le dossier terminé. **Never: somebody completes it** (« Jamais : une personne la termine ») la laisse à une personne |
+
+Une étape qui se termine quand le dossier est terminé ne se termine pas à la main : elle se clôt avec le
+dossier.
 
 Si des dossiers de ce service ont été ouverts avant qu'il ait une chaîne, la page propose de leur donner
 celle-ci : appuyez sur le bouton qui se termine par **Open Files Without a Chain** (« dossiers ouverts sans

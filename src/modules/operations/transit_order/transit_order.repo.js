@@ -37,6 +37,7 @@ const deleteLines = (client, id) =>
 const COLUMNS = `t.*,
          t.ot_number AS ref,
          d.ref       AS dossier_ref,
+         COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name      AS client_name,
          e.legal_name AS entity_name,
          s.full_name AS sent_by_name`;
@@ -133,7 +134,7 @@ async function liveForDossier(client, dossierId) {
  */
 async function dossierBrief(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.customs_regime, d.details_json,
+    `SELECT d.dossier_id, d.ref, d.status, d.entity_id, d.client_id, d.customs_regime, d.details_json,
             c.name AS client_name
        FROM dossier_visible d
        LEFT JOIN client_master c ON c.client_id = d.client_id

@@ -9,6 +9,7 @@ const repo = require("./operations_file.repo");
 const events = require("./operations_file.events");
 const { canTransition, isTerminal, closedFile } = require("./operations_file.rules");
 const numbering = require("../../../services/documents/numbering.service");
+const closing = require("./operations_file.closing");
 const milestones = require("../milestone/milestone.service");
 const geoPlace = require("../geo_place/geo_place.service");
 const details = require("../shipment_details/shipment_details.service");
@@ -594,20 +595,44 @@ async function answerFrom(client, { id, role, value, actor = {} }) {
   return after;
 }
 
-async function transition(client, { id, to, actor = {} }) {
-  return atomically(client, async () => {
+/**
+ * What is still open on a file, for the window that closes it (15758).
+ *
+ * @param mayApprove may this person close a file whose milestones are not done?
+ * @param readable   the money modules this person may read
+ */
+async function closingCheck(client, { id, to, mayApprove = false, readable = [] }) {
+  const file = await repo.get(client, id);
+  if (!file) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+  if (isTerminal(file.status)) throw closedFile(file.status);
+  return closing.check(client, { file, to, mayApprove, readable });
+}
+
+/**
+ * Move a file along: started, completed or cancelled.
+ *
+ * Completing and cancelling look at the whole file first and close its tasks and
+ * events with it: see operations_file.closing. A draft has nothing to look at.
+ *
+ * `mayApprove` is asked of the caller because rights live with the request: a
+ * caller that does not say is refused what needs it.
+ */
+async function transition(client, { id, to, reason = null, mayApprove = false, actor = {} }) {
+  const { row, closed } = await atomically(client, async () => {
     const before = await repo.getForUpdate(client, id);
     if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
     // Said without the two codes: the reader is somebody whose colleague moved
     // the file while they were looking at it, and the page they reload says the rest.
     if (!canTransition(before.status, to)) throw new AppError("BAD_TRANSITION", "This file is not at that step any more. Reload it to see where it stands.", 422);
-    const row = await repo.update(client, id, { status: to });
+    const settled = isTerminal(to) ? await closing.settle(client, { file: before, to, reason, mayApprove, actor }) : null;
+    const after = await repo.update(client, id, { status: to, ...(settled ? settled.fields : {}) });
     await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, actorUserId: actor.user_id || null });
-    await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(to), moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after: row });
-    return row;
+    await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(to), moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after });
+    return { row: after, closed: settled };
   });
+  if (closed) await closing.tell(client, { file: row, to, people: closed.people, reason: closed.reason, actor });
+  return row;
 }
-
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const { reconcile } = require("../../costing/costing/costing.rules");
@@ -680,14 +705,13 @@ async function overview(client, id) {
 
   // Lifecycle readiness (drives the 360° prompt + the dossier.milestones_completed /
   // dossier.fully_collected signals). Derived from live state so the badge is robust
-  // even if a signal was missed.
-  const msTotal = Object.values(milestoneCounts).reduce((a, b) => a + b, 0);
-  const milestonesComplete = msTotal > 0 && (milestoneCounts.DONE || 0) === msTotal;
+  // even if a signal was missed. Nothing left to do is what the closing asks.
+  const milestonesComplete = head.milestone_total > 0 && head.milestone_left === 0;
   const fullyCollected = billed > 0 && Number(agg.outstanding.outstanding || 0) === 0;
   const readiness = {
     milestones_complete: milestonesComplete,
     fully_collected: fullyCollected,
-    ready_to_complete: milestonesComplete && !["COMPLETED", "CANCELLED"].includes(dossier.status),
+    ready_to_complete: milestonesComplete && !isTerminal(dossier.status),
   };
 
   return {
@@ -726,11 +750,16 @@ async function overview(client, id) {
       rate_provider_name: head.rate_provider_name || null,
       milestone_total: head.milestone_total || 0,
       milestone_done: head.milestone_done || 0,
+      milestone_left: head.milestone_left || 0,
       current_milestone: head.current_milestone || null,
       // Its English name beside the French one (QA-3); the 360 picks by language.
       current_milestone_en: head.current_milestone_en || null,
     },
     readiness,
+    // When, by whom and why the file was closed, and what was still open (15758).
+    closing: dossier.closed_at
+      ? { closed_at: dossier.closed_at, closed_by_name: dossier.closed_by_name || null, reason: dossier.closing_reason || null, with: dossier.closed_with || null }
+      : null,
     // 12766: the live sheet's identity and money, so the 360 can render a real
     // Costing card and link to it. `planned_cost` is XAF-normalised at each
     // costing's own rate (see the repo) — it used to add currencies together.
@@ -772,7 +801,7 @@ const listPaged = (client, q) => repo.listPaged(client, q);
 /** The file's vault documents, for screens that must show what is attached. */
 const listDocuments = (client, id) => repo.vaultDocuments(client, id);
 module.exports = {
-  create, update, answerFrom, transition, get, list, listPaged, overview, listDocuments,
+  create, update, answerFrom, transition, closingCheck, get, list, listPaged, overview, listDocuments,
   // The creation wizard's lifecycle: open a draft, fill it in, promote it.
   // `create` stays for every caller that opens a file in one shot — the AI
   // path, the sales→operations handoff, imports.

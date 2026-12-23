@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2338 |
+| Routes | 2341 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2338 mounted routes, grouped by path prefix.
+All 2341 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1725,6 +1725,7 @@ All 2338 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
+| PUT | `/api/tenant/milestones/:id/document` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
 | POST | `/api/tenant/milestones/:id/reopen` | — |
 | POST | `/api/tenant/milestones/apply-to-open-files` | — |
@@ -1734,6 +1735,7 @@ All 2338 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/milestones/dossier/:dossierId` | — |
 | GET | `/api/tenant/milestones/dossier/:dossierId/commitment` | — |
 | PUT | `/api/tenant/milestones/dossier/:dossierId/committed-date` | — |
+| GET | `/api/tenant/milestones/dossier/:dossierId/documents` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/recalculate` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
@@ -1824,6 +1826,7 @@ All 2338 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/operations/:id` | — |
 | PATCH | `/api/tenant/operations/:id` | — |
 | GET | `/api/tenant/operations/:id/360` | — |
+| GET | `/api/tenant/operations/:id/closing` | — |
 | GET | `/api/tenant/operations/:id/containers` | — |
 | PUT | `/api/tenant/operations/:id/containers` | — |
 | GET | `/api/tenant/operations/:id/documents` | — |

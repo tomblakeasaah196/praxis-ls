@@ -68,6 +68,7 @@ import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { MoneyRow, PersonRow } from "./components";
+import { ClosedFile } from "./closed-file";
 import { ContainerEditor } from "./container-editor";
 import { DossierForm } from "./dossier-form";
 import { FileDocumentsTab } from "./file-documents-tab";
@@ -126,11 +127,6 @@ const TAB_LABEL: Record<File360Tab, string> = {
   people: "People",
   documents: "Documents",
 };
-
-/** `/operations/files/<id>` — the 360's own address. One definition, because
- *  the list, the KPI drill-ins and the client 360 all have to spell it the same. */
-export const filePath = (fileId: string, tab?: File360Tab) =>
-  `/operations/files/${encodeURIComponent(fileId)}${tab && tab !== "details" ? `?tab=${tab}` : ""}`;
 
 /** What is moving, as the reader's language has it, and the equipment on it. */
 function useShipment(fileId: string) {
@@ -270,7 +266,7 @@ function RelatedRail({
       )}
       <Record360Card
         label={tr("Milestones")}
-        value={total ? tv("{{done}} of {{total}} done", { done: num(done), total: num(total) }) : tr("None yet")}
+        value={total ? tv("{{done}} of {{total}} stages complete", { done: num(done), total: num(total) }) : tr("None yet")}
         hint={stageName(header.current_milestone, header.current_milestone_en) || undefined}
         onClick={() => onJump("milestones")}
       />
@@ -504,7 +500,7 @@ function FileActions({
 }) {
   const can = useCan("MOD-29");
   const { mayMove, move, busyId, error, dialog } = useFileMoves(onChanged);
-  const next = nextMove(header.status);
+  const next = nextMove(header);
   const busy = busyId !== null;
   const [editing, setEditing] = React.useState<api.Dossier | null>(null);
   const [opening, setOpening] = React.useState(false);
@@ -528,7 +524,7 @@ function FileActions({
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        {next && mayMove("CANCELLED") && (
+        {!isClosed(header.status) && mayMove("CANCELLED") && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void move(header, "CANCELLED")}>
             {tr("Cancel the File")}
           </Button>
@@ -594,11 +590,14 @@ export function OperationFile360({
   fileId,
   variant = "page",
   onChanged,
+  onNamed,
 }: {
   fileId: string;
   variant?: "page" | "modal";
   /** The list behind this view reloads when the file's status changes. */
   onChanged?: () => void;
+  /** The sheet around this view learns its title from the file itself. */
+  onNamed?: (ref: string) => void;
 }) {
   // Fresh on every visit: it adds up what a dozen other screens write.
   const ov = useResource(() => api.getOverview(fileId), [fileId], { fresh: true });
@@ -623,6 +622,11 @@ export function OperationFile360({
   // Names this step for the back arrow and the hold-menu: the route can only
   // ever say "Files", and this screen knows which one.
   useTrailTitle(variant === "page" && d ? tv("Operations File {{ref}}", { ref: d.dossier.ref }) : null);
+
+  const ref = d?.dossier.ref;
+  React.useEffect(() => {
+    if (ref) onNamed?.(ref);
+  }, [ref, onNamed]);
 
   if (ov.loading) return <SkeletonTable rows={5} cols={4} />;
   if (ov.error) return <ErrorState message={ov.error} />;
@@ -659,8 +663,8 @@ export function OperationFile360({
     count: count[value],
   }));
 
-  const live = nextMove(header.status) !== null;
-  const ready = live && d.readiness?.ready_to_complete === true;
+  const closed = isClosed(header.status);
+  const ready = !closed && d.readiness?.ready_to_complete === true;
   const paid = d.readiness?.fully_collected === true;
   const actions = <FileActions header={header} ready={ready} onChanged={reload} />;
   const service = serviceLabel(header);
@@ -681,6 +685,8 @@ export function OperationFile360({
           {actions}
         </div>
       )}
+
+      {closed && d.closing && <ClosedFile fileId={fileId} status={header.status} closing={d.closing} />}
 
       {/* Every tile is a drill-in: the figure names a tab that explains it, so
           "why is 95.7M outstanding" is one click rather than a hunt. A reader
@@ -749,11 +755,13 @@ export function OperationFile360({
 
       {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} />}
       {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
-      {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} />}
+      {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
       {/* The chain, its dates and its actions are one component shared with the
           Milestones screen, the client's questions on each stage included. */}
-      {activeTab === "milestones" && <MilestoneChain dossierId={fileId} clientId={header.client_id} />}
-      {activeTab === "tasks" && <FileTasksTab fileId={fileId} />}
+      {activeTab === "milestones" && (
+        <MilestoneChain dossierId={fileId} clientId={header.client_id} closed={closed} onChanged={reload} />
+      )}
+      {activeTab === "tasks" && <FileTasksTab fileId={fileId} closed={closed} />}
       {activeTab === "queries" && <QTickets dossierId={fileId} />}
       {activeTab === "money" && <MoneyTab m={d.money} />}
       {activeTab === "people" && <PeopleTab people={d.people} />}
@@ -767,23 +775,27 @@ export function OperationFile360({
  * other sheet, which is what a detail view has to be on a viewport where a
  * full-page drill-in is a navigation dead end.
  *
- * `file` is the list row, so the sheet can name itself on the first frame;
- * everything inside comes from the response.
+ * It opens on the id alone: a link in an email or an alert leads to any file,
+ * and the list behind it holds only its first page.
  */
 export function OperationFile360Modal({
-  file,
+  fileId,
+  refLabel,
   onClose,
   onChanged,
 }: {
-  file: api.Dossier;
+  fileId: string;
+  /** From the list row when the list holds it, so the sheet has its name at once. */
+  refLabel?: string;
   onClose: () => void;
   onChanged?: () => void;
 }) {
+  const [named, setNamed] = React.useState<string>();
   return (
     // The reference alone, as on the two papers: with a word in front of it, the
     // end of the reference is what a phone cut off.
-    <Dialog open onClose={onClose} size="xl" title={file.ref}>
-      <OperationFile360 fileId={file.dossier_id} variant="modal" onChanged={onChanged} />
+    <Dialog open onClose={onClose} size="xl" title={named || refLabel || tr("Operations File")}>
+      <OperationFile360 fileId={fileId} variant="modal" onChanged={onChanged} onNamed={setNamed} />
     </Dialog>
   );
 }

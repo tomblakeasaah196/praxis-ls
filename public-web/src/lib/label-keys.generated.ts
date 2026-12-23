@@ -38,7 +38,7 @@ export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {
   "site.servicesPage": ["back","coverage","cta","faq","gallery","highlights","onThisPage","readLess","readMore","related","title","titleAccent","titleMain","updated","video"],
   "site.share": ["aboutTitle","careersTitle","contactTitle","homeTitle","insightsTitle","partnersTitle","portfolioTitle","quoteTitle","servicesTitle","trackTitle","trustTitle","verifyTitle"],
   "site.track": ["kicker","label","reference","submit","title"],
-  "site.trackPage": ["askDesk","current","destination","failedTitle","lastUpdate","noMatch","noStages","openPortal","origin","progress","scheduled","service","theAnswer","timeline","title","titleAccent","titleMain","tooMany","verdictDone","verdictMoving","verdictOpened"],
+  "site.trackPage": ["askDesk","current","destination","failedTitle","lastUpdate","noMatch","noStages","openPortal","origin","progress","scheduled","service","theAnswer","timeline","title","titleAccent","titleMain","tooMany","verdictCancelled","verdictDone","verdictFinished","verdictMoving","verdictOpened"],
   "site.trust": ["allDocuments","approvedBy","effective","eyebrow","language","legalTitle","membershipsTitle","policiesTitle","published","title","version"],
   "site.upload": ["complete","remove"],
   "site.verify": ["asSigned","changed","close","code","codeLabel","contentHash","device","enterTitle","howTitle","identityH","integrityH","issuer","langSwitch","method","network","onBehalf","reason","revokedReasonLabel","signatureH","signedAt","signedBy","signingWindow","submit","title","traceH"],

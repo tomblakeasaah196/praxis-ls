@@ -17,6 +17,14 @@
  * (retired, or none above this amount) the paper is approved as it stands, as
  * everywhere else in the product.
  *
+ * ── A CLOSED FILE SENDS NOTHING MORE ────────────────────────────────────────
+ *
+ * Once its file is completed or cancelled (15758) a draft can be read and
+ * cancelled, and no longer changed, approved, issued or sent; one that was
+ * waiting for approval leaves the approver's list with the file. What had gone
+ * out before may still be signed, declared or delivered: that news arrives
+ * when it arrives.
+ *
  * ── ONE COPY ────────────────────────────────────────────────────────────────
  *
  * Both papers are drafted, approved, issued and sent the same way, so the way
@@ -29,6 +37,7 @@ const { audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const onApproved = require("../../../services/workflow/on-approved");
+const { assertOpenFile } = require("../operations_file/operations_file.rules");
 
 /** The approval engine, read when used: it reaches back into the modules. */
 const executor = () => require("../../../services/workflow/executor");
@@ -58,6 +67,14 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
     }
   }
 
+  /** The file a paper is on, or is moving to, is still open, and stays so until
+   *  this change is saved: closing it waits, or is waited for. */
+  async function assertFileOpen(client, dossierId) {
+    if (!dossierId) return;
+    const { rows } = await client.query("SELECT status FROM dossier_visible WHERE dossier_id = $1 FOR KEY SHARE", [dossierId]);
+    if (rows[0]) assertOpenFile(rows[0].status);
+  }
+
   /** Only an approved draft is numbered and leaves. A paper already issued was approved on its way out. */
   function assertApproved(row) {
     if (!row || row.status !== "DRAFT" || row.approval_state === "APPROVED") return;
@@ -84,6 +101,7 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
       if (row.status !== "DRAFT") throw new AppError("BAD_STATE", `Only a draft ${name} is sent for approval.`, 422, { status: row.status });
       if (row.approval_state === "PENDING") throw new AppError("PAPER_AWAITING_APPROVAL", `This ${name} is already waiting for approval.`, 409);
       if (row.approval_state === "APPROVED") throw new AppError("PAPER_ALREADY_APPROVED", `This ${name} is already approved. Send it to the client.`, 409);
+      await assertFileOpen(client, row.dossier_id);
       await ready(client, row);
       await update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null });
       const started = await executor().start(client, {
@@ -140,12 +158,26 @@ function paperApproval({ prefix, name, moduleKey, chain, lock, update, read, rea
       ? executor().closeForEntity(client, ref(row[`${prefix}_id`]), { note: `Closed because the ${name} was cancelled.` })
       : null);
 
+  /** The same, for every paper of a file that is closing. Answers how many were waiting. */
+  async function withdrawOnFile(client, { dossierId, actor = {} }) {
+    const { rows } = await client.query(
+      `SELECT ${prefix}_id AS id FROM ${prefix} WHERE dossier_id = $1 AND status = 'DRAFT' AND approval_state = 'PENDING' ORDER BY 1 FOR UPDATE`,
+      [dossierId],
+    );
+    for (const { id } of rows) {
+      await executor().closeForEntity(client, ref(id), { note: "Closed because its operations file was closed." });
+      await update(client, id, { approval_state: null, approval_requested_at: null });
+      await record(client, { id, actor, action: "approval_withdrawn", after: { approval_state: null, file_closed: dossierId } });
+    }
+    return rows.length;
+  }
+
   // Transaction-safe (`atomically`, never a raw BEGIN), so the decision and
   // what it does to the paper commit together.
   onApproved.register(prefix, (client, { id, actor }) => approvedByChain(client, { id, actor: actor || {} }), { atomic: true });
   onApproved.registerReject(prefix, (client, { id, actor }) => rejectedByChain(client, { id, actor: actor || {} }));
 
-  return { submit, withdraw, approvedByChain, rejectedByChain, assertUnlocked, assertApproved, cleared, close };
+  return { submit, withdraw, withdrawOnFile, approvedByChain, rejectedByChain, assertFileOpen, assertUnlocked, assertApproved, cleared, close };
 }
 
 module.exports = { paperApproval };

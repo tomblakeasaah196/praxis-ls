@@ -52,6 +52,19 @@ describe("maskData (pure)", () => {
     expect(r.map((x) => x.base_salary)).toEqual([null, null]);
   });
 
+  it("keeps every date of an answer it masks", () => {
+    // A timestamp comes from the database as a Date. Walked into like an object
+    // it was sent as `{}`, so whoever may not see margins read no date at all:
+    // when the file was closed, when its papers were issued, who approved when.
+    const at = new Date("2026-12-23T17:23:41.345Z");
+    const view = { closing: { closed_at: at }, document_rows: [{ created_at: at }], economics: { gross_margin: 300000 } };
+    expect(JSON.parse(JSON.stringify(maskData(view, ["dossier.margin"])))).toEqual({
+      closing: { closed_at: "2026-12-23T17:23:41.345Z" },
+      document_rows: [{ created_at: "2026-12-23T17:23:41.345Z" }],
+      economics: { gross_margin: null },
+    });
+  });
+
   it("no masked keys → data returned unchanged", () => {
     const emp = { base_salary: 500000 };
     expect(maskData(emp, [])).toEqual(emp);

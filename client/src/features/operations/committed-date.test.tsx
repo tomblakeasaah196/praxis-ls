@@ -399,6 +399,12 @@ describe("the committed date strip", () => {
     expect(await screen.findByText("Forecast 02 Mar 2026, 3 days later")).toBeInTheDocument();
   });
 
+  it("forecasts nothing on a file that closed before its goods arrived", async () => {
+    strip({ ...COMMITMENT, forecast_date: "2026-03-02", can_change: false, blocked_by: "FILE_CLOSED", blocked_message: "This file is closed, so its delivery date can no longer be changed." });
+    expect(await screen.findByText("27 Feb 2026")).toBeInTheDocument();
+    expect(screen.queryByText(/Forecast/)).not.toBeInTheDocument();
+  });
+
   it("keeps the first promise on view once the date has moved, with the history behind a button", async () => {
     const user = userEvent.setup();
     strip({

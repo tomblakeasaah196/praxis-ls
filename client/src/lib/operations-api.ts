@@ -53,6 +53,9 @@ export type Dossier = {
   current_milestone?: string | null;
   /** The same stage's English name (QA-3); `stageName()` picks between them. */
   current_milestone_en?: string | null;
+  /** How many milestones have still to be done before the file can be completed
+   *  as it is. Null on a file with no chain. */
+  milestone_left?: number | null;
 };
 export type DossierInput = {
   entity_id: string;
@@ -117,13 +120,15 @@ export const promoteDossier = (
 ) => tenant<Dossier>(`/operations/${id}/promote`, { method: "POST", body });
 export const updateDossier = (id: string, body: Partial<DossierInput>) =>
   tenant<Dossier>(`/operations/${id}`, { method: "PATCH", body });
+/** `reason` is why it is closed with something still open, or cancelled. */
 export const transitionDossier = (
   id: string,
   to: "IN_PROGRESS" | "COMPLETED" | "CANCELLED",
+  reason?: string,
 ) =>
   tenant<Dossier>(`/operations/${id}/transition`, {
     method: "POST",
-    body: { to },
+    body: reason ? { to, reason } : { to },
   });
 
 /* ── The papers of a file: approval, then the client (15754) ── */
@@ -135,6 +140,8 @@ export type PaperTrail = {
   approval_state?: ApprovalState | null;
   /** The approver's reason, when it was refused. */
   approval_note?: string | null;
+  /** Its file is completed or cancelled: a draft goes nowhere any more. */
+  file_closed?: boolean;
   sent_at?: string | null;
   sent_to?: string | null;
   sent_cc?: string[] | null;
@@ -1482,6 +1489,18 @@ export const milestoneSystemDefault = (serviceTypeId: string) =>
  * we actually believe. They diverge on purpose — a delay moves the commitment,
  * an early finish moves only the forecast.
  */
+/** A document of the file that a stage can be completed with. */
+export type StageDocument = {
+  doc_id: string;
+  type_code: string | null;
+  type_name_en: string | null;
+  type_name_fr: string | null;
+  name: string | null;
+  created_at: string;
+  /** Given to the stage by somebody, not only found on the file. */
+  linked?: boolean;
+};
+
 export type MilestoneInstance = {
   milestone_instance_id: string;
   dossier_id: string;
@@ -1507,6 +1526,14 @@ export type MilestoneInstance = {
   attributed_to?: OwnerTier | null;
   cause_reason_code?: string | null;
   required_evidence_doc_type?: string | null;
+  /** The document this stage is completed with, as the company names it. */
+  required_document?: { code: string; ref_id: string | null; name_en: string | null; name_fr: string | null } | null;
+  /** The one it has: given to it, or already on the file under that type. */
+  document?: StageDocument | null;
+  /** Why it was completed without its document. */
+  evidence_missing_reason?: string | null;
+  /** The event that completes it by itself. */
+  auto_advance_on_event?: string | null;
   reopen_reason?: string | null;
   /** Dedicated client-safe copy rendered by anonymous shipment tracking. */
   public_location?: string | null;
@@ -1617,6 +1644,14 @@ export const listMilestoneTemplates = () =>
 export const milestonesByDossier = (dossierId: string) =>
   tenant<MilestoneInstance[]>(`/milestones/dossier/${dossierId}`);
 
+/** Every document of the file a stage may be given, newest first. */
+export const milestoneDocuments = (dossierId: string) =>
+  tenant<StageDocument[]>(`/milestones/dossier/${dossierId}/documents`);
+
+/** The document a stage was completed without, added afterwards. */
+export const setMilestoneDocument = (id: string, docId: string) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/document`, { method: "PUT", body: { evidence_vault_id: docId } });
+
 /**
  * The committed delivery date of a file, with everything the Change Date box
  * needs: whether it can be changed, who the client is and who in the client can
@@ -1641,7 +1676,7 @@ export type MilestoneCommitment = {
     status: string;
   } | null;
   can_change: boolean;
-  blocked_by: "NO_CHAIN" | "NO_SLA_STAGE" | "SEVERAL_SLA_STAGES" | "DELIVERED" | null;
+  blocked_by: "FILE_CLOSED" | "NO_CHAIN" | "NO_SLA_STAGE" | "SEVERAL_SLA_STAGES" | "DELIVERED" | null;
   blocked_message: string | null;
   opened_on: string | null;
   client: {
@@ -1712,7 +1747,7 @@ export const nextMilestoneStatus = (
  */
 export const advanceMilestone = (
   id: string,
-  body: { to: MilestoneStatus; evidence_vault_id?: string },
+  body: { to: MilestoneStatus; evidence_vault_id?: string; evidence_missing_reason?: string },
 ) =>
   tenant<MilestoneInstance>(`/milestones/${id}/advance`, {
     method: "POST",
@@ -1721,6 +1756,7 @@ export const advanceMilestone = (
       ...(body.evidence_vault_id
         ? { evidence_vault_id: body.evidence_vault_id }
         : {}),
+      ...(body.evidence_missing_reason ? { evidence_missing_reason: body.evidence_missing_reason } : {}),
     },
   });
 
@@ -1771,6 +1807,78 @@ export const applyMilestonesToOpenFiles = (serviceTypeId: string) =>
   });
 
 export type OverviewPerson = { user_id: string; name?: string | null } | null;
+type StageName = { code?: string | null; label_fr: string | null; label_en: string | null };
+export type OpenDocument = { code: string; name_en: string | null; name_fr: string | null; stage: StageName; reason: string | null };
+export type OpenPaper = {
+  kind:
+    | "TRANSIT_ORDER_NOT_ISSUED"
+    | "TRANSIT_ORDER_NOT_SIGNED"
+    | "NO_DECLARATION"
+    | "DELIVERY_NOTE_NOT_ISSUED"
+    | "DELIVERY_NOTE_NOT_SIGNED"
+    | "GOODS_LEFT";
+  id?: string;
+  ref?: string | null;
+  delivered?: number;
+  total?: number;
+};
+export type OpenMoney = {
+  kind:
+    | "NO_FINAL_INVOICE"
+    | "INVOICE_NOT_ISSUED"
+    | "INVOICE_UNPAID"
+    | "ADVANCE_LEFT"
+    | "CASH_WAITING"
+    | "CASH_NOT_JUSTIFIED"
+    | "SUPPLIER_UNPAID"
+    | "PURCHASE_ORDER_OPEN"
+    | "COSTS_NOT_RECONCILED";
+  records: { id: string; ref: string | null; amount: number; currency: string | null }[];
+};
+
+/** Everything still open on a file, and what closing it takes. */
+export type ClosingCheck = {
+  to: "COMPLETED" | "CANCELLED";
+  needs_reason: boolean;
+  needs_approval: boolean;
+  /** May the person asking close it as it is? */
+  may_close: boolean;
+  milestones: { total: number; open: (StageName & { milestone_instance_id: string; status: string })[] };
+  documents: OpenDocument[];
+  papers: OpenPaper[];
+  /** Only what the reader's own modules let them see. */
+  money: OpenMoney[];
+  /** Some money is open that this reader may not see. */
+  money_hidden: boolean;
+  tasks: number;
+  events: number;
+  /** Orders and notes waiting for somebody's approval. */
+  approvals: number;
+  queries: number;
+};
+export const closingCheck = (id: string, to: "COMPLETED" | "CANCELLED") =>
+  tenant<ClosingCheck>(`/operations/${id}/closing?to=${to}`);
+
+/** What was written on the file when it was closed. `with` is null when it was
+ *  closed before files kept that. */
+export type FileClosing = {
+  closed_at: string;
+  closed_by_name: string | null;
+  reason: string | null;
+  with: {
+    milestones: StageName[];
+    milestones_total: number;
+    documents: OpenDocument[];
+    papers: OpenPaper[];
+    /** How many kinds of money were open: which ones is not for every reader. */
+    money: number;
+    tasks: number;
+    events: number;
+    approvals?: number;
+    queries: number;
+  } | null;
+};
+
 export type DossierOverview = {
   /**
    * The header the 360 renders itself from — ids AND the display fields they
@@ -1813,7 +1921,10 @@ export type DossierOverview = {
     milestone_done?: number | null;
     current_milestone?: string | null;
     current_milestone_en?: string | null;
+    milestone_left?: number | null;
   };
+  /** How the file was closed, and what was still open that day. */
+  closing?: FileClosing | null;
   /** Lifecycle readiness — powers the "ready to complete / fully collected" prompt. */
   readiness?: {
     milestones_complete: boolean;

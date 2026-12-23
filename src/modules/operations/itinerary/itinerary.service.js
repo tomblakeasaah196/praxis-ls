@@ -41,6 +41,7 @@
 const repo = require("./itinerary.repo");
 const geoPlace = require("../geo_place/geo_place.service");
 const geoRepo = require("../geo_place/geo_place.repo");
+const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const { AppError } = require("../../../utils/errors");
 const { serviceScope } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
@@ -622,6 +623,7 @@ async function loadOne(client, dossierId) {
  * older cached editor does exactly that) adds a leg instead of erasing the route.
  */
 async function replace(client, dossierId, legs) {
+  await assertOpen(client, dossierId);
   const incoming = (legs || []).map((l) => ({ ...l, source: l.source === "TEMPLATE" ? "TEMPLATE" : "MANUAL" }));
   const bases = await basesFor(client, [dossierId]);
   const merged = reconcile(incoming, bases.get(dossierId) || []);
@@ -629,6 +631,9 @@ async function replace(client, dossierId, legs) {
   // Every leg the client sent is validated, in its merged position.
   return write(client, dossierId, merged, { storedIds });
 }
+
+/** A completed or cancelled file keeps the route it closed with, like its boxes. */
+const assertOpen = async (client, dossierId) => assertOpenFile(await repo.fileStatus(client, dossierId));
 
 /** Leg type an added leg is stored as, by which side of the base it sits on. */
 const ADDED_TYPE = { before: "PICKUP", after: "FINAL_DELIVERY" };
@@ -649,6 +654,7 @@ const invalid = (fields) =>
  * longer cost the route it is being added to.
  */
 async function addLeg(client, dossierId, input = {}) {
+  await assertOpen(client, dossierId);
   const position = input.position === "before" ? "before" : "after";
   const leg = {
     leg_type: ADDED_TYPE[position],
@@ -727,6 +733,7 @@ async function findAdded(client, dossierId, legId) {
 }
 
 async function updateLeg(client, dossierId, legId, patch = {}) {
+  await assertOpen(client, dossierId);
   const { legs, index, storedIds } = await findAdded(client, dossierId, legId);
   const changes = pick(patch, EDITABLE);
   const next = legs.map((l, i) => (i === index ? { ...l, ...changes } : l));
@@ -734,6 +741,7 @@ async function updateLeg(client, dossierId, legId, patch = {}) {
 }
 
 async function removeLeg(client, dossierId, legId) {
+  await assertOpen(client, dossierId);
   const { legs, index, storedIds } = await findAdded(client, dossierId, legId);
   return write(client, dossierId, legs.filter((_, i) => i !== index), { only: new Set(), storedIds });
 }

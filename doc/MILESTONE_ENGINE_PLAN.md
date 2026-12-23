@@ -24,6 +24,7 @@ register, delay attribution, and an SLA scanner.
 | 8   | Per-dossier deviation                  | Full insert-between / reorder / add / remove at instance level with downstream recalculation.                                                                                                                   |
 | 9   | Health + alerting                      | Derived on read; **SLA scan at 06:00 and 18:00** tenant-local, tenant-configurable to hourly, emitting events into the notification engine.                                                                     |
 | 10  | Stage intelligence                     | Rich stage: owner tier, responsible role, required evidence, client visibility, declarative auto-advance trigger, blocking/optional. Built so the predictive layer can be injected later without schema change. |
+| 11  | A file follows its milestones          | **23/12/2026, 15758** (§4.4): opening starts stage 1; a stage that asks for a document is completed with it or with a reason; closing a file answers for every stage.                                           |
 
 **Deliberate divergence from the kickoff record.** Transcript D17 (§11.7) says
 milestones are "not limited to a fixed number (e.g. not capped at 14)". We cap
@@ -167,6 +168,24 @@ chains are segmented:
   release order or renewal window arrives.
 
 Weights sum to 100 **within a segment**, not across the chain.
+
+---
+
+### 4.4 Opening, completing a stage, closing (15758)
+
+- **Opening** a file starts its first stage. The first stage completed moves the
+  file from OPEN to IN_PROGRESS; nobody presses Start on a file with a chain.
+- **`required_evidence_doc_type`** is a document type of the tenant's dictionary,
+  chosen from a list. A document of that type already on the file is taken by
+  itself. Otherwise completing the stage asks for one, or for the reason there is
+  none (`milestone_instance.evidence_missing_reason`), and closing the file says
+  it again. A late document can be added at any time, even on a closed file.
+- **`auto_advance_on_event`** is one of `fileClosing.STAGE_EVENTS`
+  (`packages/shared`). The stage waiting for `dossier.completed` is completed by
+  closing the file and by nothing else.
+- **Closing** a file with an optional stage not done is not closing it early. Any
+  other stage not done takes the `approve` right and a reason. A closed file's
+  chain is read only.
 
 ---
 

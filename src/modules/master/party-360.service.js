@@ -212,7 +212,7 @@ async function clientKpis(c, partyId, party) {
         AND date_part('year', created_at) = date_part('year', CURRENT_DATE)`,
     [partyId, INVOICE_LOCKED],
   );
-  const wip = await one(c, "SELECT COUNT(*) AS n FROM dossier_visible WHERE client_id = $1 AND status NOT IN ('CLOSED', 'CANCELLED', 'ARCHIVED')", [partyId]);
+  const wip = await one(c, "SELECT COUNT(*) AS n FROM dossier_visible WHERE client_id = $1 AND status NOT IN ('COMPLETED', 'CANCELLED')", [partyId]);
   const limit = party.credit_limit === null || party.credit_limit === undefined ? null : Number(party.credit_limit);
   return {
     outstanding, overdue,

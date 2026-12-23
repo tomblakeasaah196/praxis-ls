@@ -328,8 +328,16 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * words of the form's steps, in three languages, now travel with the form, so
  * `/open-account` adds 10.9 kB to the first paint where it added 16.2. Nothing
  * else moved. Measured 259.4; two tenths over it.
+ *
+ * ── 259.6 → 259.7, FOR A SHIPMENT THAT ENDS BEFORE ITS LAST STAGE (23/12/2026) ──
+ *
+ * A file can be completed with stages not done, or cancelled (15758). The
+ * tracking page and the portal both say so, and the tracking page names each
+ * stage in the visitor's own language. No library came with it: a few
+ * sentences in two languages and the rule that picks one, a tenth of a kilobyte
+ * on each of the two. Measured 259.5; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 259.6;
+const DEFERRED_BUDGET_KB = 259.7;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

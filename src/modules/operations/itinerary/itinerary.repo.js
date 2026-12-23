@@ -169,7 +169,13 @@ async function baseContexts(client, dossierIds) {
   return rows;
 }
 
+async function fileStatus(client, dossierId) {
+  const { rows } = await client.query("SELECT status FROM dossier WHERE dossier_id = $1", [dossierId]);
+  return rows[0] ? rows[0].status : null;
+}
+
 module.exports = {
+  fileStatus,
   list,
   listForDossiers,
   baseContexts,

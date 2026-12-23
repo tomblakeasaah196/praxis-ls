@@ -41,6 +41,7 @@ export const en = {
     lastUpdate: "Last update",
     lastUpdateNone: "No stage completed yet",
     closed: "All visible stages are complete",
+    finished: "Nothing more is planned on this shipment.",
     noStages: "This file has no client-visible stages yet",
     noStagesHint:
       "The desk publishes each stage as it is confirmed. Come back once the first one is marked, or open the portal for the documents already on file.",
@@ -53,6 +54,8 @@ export const en = {
     verdictOpened: "Opened, not yet moving",
     verdictMoving: "On the move",
     verdictDone: "Delivered",
+    verdictFinished: "Finished",
+    verdictCancelled: "Cancelled",
     /* Deliberately NOT "estimated arrival". There is no ETA in this API and no
        feed behind this page — this is the date the desk scheduled for the last
        outstanding stage, and it is labelled as exactly that. */
@@ -88,6 +91,7 @@ export const fr = {
     lastUpdate: "Dernière mise à jour",
     lastUpdateNone: "Aucune étape encore terminée",
     closed: "Toutes les étapes visibles sont terminées",
+    finished: "Plus rien n’est prévu sur cet envoi.",
     noStages: "Ce dossier n’a pas encore d’étape visible par le client",
     noStagesHint:
       "Le bureau publie chaque étape à mesure qu’elle est confirmée. Revenez une fois la première validée, ou ouvrez le portail pour les documents déjà au dossier.",
@@ -96,6 +100,8 @@ export const fr = {
     verdictOpened: "Ouvert, pas encore en mouvement",
     verdictMoving: "En mouvement",
     verdictDone: "Livré",
+    verdictFinished: "Terminé",
+    verdictCancelled: "Annulé",
     scheduled: "Prévu",
     noSchedule: "Aucune étape n’est encore planifiée sur ce dossier.",
     whereRef:

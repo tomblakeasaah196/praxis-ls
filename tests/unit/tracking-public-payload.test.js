@@ -148,6 +148,27 @@ describe("serviceType", () => {
   });
 });
 
+describe("a closed file (15758)", () => {
+  const LEFT = [stage(), stage({ code: "DELIVERY", internal_status: "PENDING", completed_at: null, due_date: "2026-04-01" })];
+  const answer = (status) => get(clientFor([dossier({ status })], LEFT), "SL7Z3K9QW2M4XBSM");
+
+  it("says it is completed, and promises no date for a step that was left open", async () => {
+    const out = await answer("COMPLETED");
+    expect(out.computed_status).toBe("COMPLETED");
+    expect(out.current_stage).toBeNull();
+    expect(out.milestones[1]).toMatchObject({ public_state: "UPCOMING", is_current: false, due_date: null });
+  });
+
+  it("says a cancelled one is cancelled, not on the move", async () => {
+    expect(await answer("CANCELLED")).toMatchObject({ computed_status: "CANCELLED", current_stage: null });
+  });
+
+  it("changes nothing while the file is worked on", async () => {
+    const out = await answer("IN_PROGRESS");
+    expect(out).toMatchObject({ computed_status: "IN_PROGRESS", current_stage: { code: "DELIVERY", due_date: "2026-04-01" } });
+  });
+});
+
 describe("lastUpdate", () => {
   it("is the latest completion, not the last row", () => {
     // stage_seq order is not completion order — documents verified after
@@ -196,6 +217,19 @@ describe("the response", () => {
     expect(out.last_update).toBe("2026-03-03T10:00:00.000Z");
     expect(out.progress).toEqual({ completed: 2, total: 3, percent: 67 });
     expect(out.computed_status).toBe("IN_PROGRESS");
+  });
+
+  it("names each stage in both languages, for the visitor's own to be shown", async () => {
+    const client = clientFor([dossier()], [
+      stage({ code: "BOOKED", label: "Réservation confirmée", label_en: "Booking confirmed" }),
+      stage({ code: "ADDED", label: "Étape ajoutée", label_en: null, internal_status: "PENDING", completed_at: null }),
+    ]);
+    const out = await get(client, "SL7Z3K9QW2M4XBSM");
+    expect(out.milestones).toMatchObject([
+      { label: "Booking confirmed", label_fr: "Réservation confirmée" },
+      { label: "Étape ajoutée", label_fr: "Étape ajoutée" },
+    ]);
+    expect(out.current_stage).toMatchObject({ label: "Étape ajoutée", label_fr: "Étape ajoutée" });
   });
 
   it("still answers on a file with no service type and no completions", async () => {

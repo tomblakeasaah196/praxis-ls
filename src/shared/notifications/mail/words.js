@@ -234,6 +234,25 @@ const WORDS = {
       },
     },
   },
+  "dossier.closed": {
+    head: [["File {file} is completed", "Le dossier {file} est terminé"], ["An operations file is completed", "Un dossier est terminé"]],
+    lead: [
+      ["{actor} completed it and gave this reason. Nothing more can be changed on it.", "{actor} a terminé ce dossier et en donne la raison. Il ne peut plus être modifié.", "reason"],
+      ["{actor} completed it. Nothing more can be changed on it.", "{actor} a terminé ce dossier. Il ne peut plus être modifié."],
+      ["Nothing more can be changed on it.", "Il ne peut plus être modifié."],
+    ],
+    go: ["Open the File", "Ouvrir le dossier"],
+    variants: {
+      cancelled: {
+        head: [["File {file} is cancelled", "Le dossier {file} est annulé"], ["An operations file is cancelled", "Un dossier est annulé"]],
+        lead: [
+          ["{actor} cancelled it and gave this reason. Nothing more can be changed on it.", "{actor} a annulé ce dossier et en donne la raison. Il ne peut plus être modifié.", "reason"],
+          ["{actor} cancelled it. Nothing more can be changed on it.", "{actor} a annulé ce dossier. Il ne peut plus être modifié."],
+          ["Nothing more can be changed on it.", "Il ne peut plus être modifié."],
+        ],
+      },
+    },
+  },
   "delivery_note.created": {
     head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],

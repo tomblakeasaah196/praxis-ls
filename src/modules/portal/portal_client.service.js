@@ -333,6 +333,7 @@ async function shipment(c, { clientId, dossierId, scope = "ALL", lang = "en" }) 
   const idOf = new Map(ids.map((s) => [`${s.code}|${Number(s.stage_seq)}`, s.milestone_instance_id]));
   const milestones = chain.milestones.map((m) => ({
     ...m,
+    label: pick(lang, m.label_en, m.label),
     milestone_instance_id: idOf.get(`${m.code}|${Number(m.stage_seq)}`) || null,
   }));
 

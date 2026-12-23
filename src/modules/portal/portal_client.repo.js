@@ -26,6 +26,9 @@ async function clientIdentity(client, clientId) {
 
 /* ── shipments ──────────────────────────────────────────────────────────── */
 
+/** A step still to come. A closed file has none, whatever it left open. */
+const WAITING = "m.status <> 'DONE' AND d.status NOT IN ('COMPLETED','CANCELLED')";
+
 /**
  * One card per file: where it is (the first client-visible stage not DONE),
  * how far along (done of total), and when the next step is due. The stages are
@@ -43,10 +46,10 @@ const SHIPMENT_CARD = `
     LEFT JOIN LATERAL (
       SELECT count(*)::int AS total,
              count(*) FILTER (WHERE m.status = 'DONE')::int AS done,
-             (array_agg(m.label ORDER BY m.stage_seq) FILTER (WHERE m.status <> 'DONE'))[1] AS current_label,
-             (array_agg(m.label_en ORDER BY m.stage_seq) FILTER (WHERE m.status <> 'DONE'))[1] AS current_label_en,
-             (array_agg(m.status ORDER BY m.stage_seq) FILTER (WHERE m.status <> 'DONE'))[1] AS current_status,
-             min(m.planned_due) FILTER (WHERE m.status <> 'DONE') AS next_due,
+             (array_agg(m.label ORDER BY m.stage_seq) FILTER (WHERE ${WAITING}))[1] AS current_label,
+             (array_agg(m.label_en ORDER BY m.stage_seq) FILTER (WHERE ${WAITING}))[1] AS current_label_en,
+             (array_agg(m.status ORDER BY m.stage_seq) FILTER (WHERE ${WAITING}))[1] AS current_status,
+             min(m.planned_due) FILTER (WHERE ${WAITING}) AS next_due,
              max(m.completed_at) AS last_done_at
         FROM milestone_instance m
        WHERE m.dossier_id = d.dossier_id AND m.is_client_visible

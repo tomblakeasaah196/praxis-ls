@@ -17,9 +17,13 @@ export function dayGap(from?: string | null, to?: string | null): number {
   return Math.round((at(to) - at(from)) / 86400000);
 }
 
-/** The date now expected, and how far it is from the promise. */
-export function forecastLine(date: string | null | undefined, days: number): string {
+/** The date now expected, or the day it was done, and how far that is from the promise. */
+export function forecastLine(date: string | null | undefined, days: number, done = false): string {
   const vars = { date: dateFmt(date), n: num(Math.abs(days)) };
+  if (done && days > 0)
+    return days === 1 ? tv("Done {{date}}, 1 day late", vars) : tv("Done {{date}}, {{n}} days late", vars);
+  if (done)
+    return days === -1 ? tv("Done {{date}}, 1 day early", vars) : tv("Done {{date}}, {{n}} days early", vars);
   if (days > 0)
     return days === 1 ? tv("Forecast {{date}}, 1 day later", vars) : tv("Forecast {{date}}, {{n}} days later", vars);
   return days === -1 ? tv("Forecast {{date}}, 1 day earlier", vars) : tv("Forecast {{date}}, {{n}} days earlier", vars);

@@ -25,6 +25,7 @@ const { paperApproval } = require("../_shared/paper-approval");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
+const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
@@ -318,6 +319,9 @@ async function create(client, {
   if (dossierId) {
     const brief = await repo.dossierBrief(client, dossierId);
     if (!brief) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+    // Nothing new starts on a file that is over; what was already on it may
+    // still be signed, delivered or cancelled.
+    assertOpenFile(brief.status);
     entity = entity || brief.entity_id;
     // The consignee defaults to the file's client — it is right nearly always,
     // and typing a client name that the file already knows invites a mismatch
@@ -360,6 +364,8 @@ async function update(client, { id, patch = {}, lines = null, containers = null,
     if ((lines || containers) && !rules.EDITABLE.has(before.status)) {
       throw new AppError("LOCKED", `Cargo cannot change on a ${before.status} delivery note.`, 422);
     }
+    // The file it ends up on, when the change moves it.
+    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
 
     const fields = {};
     const copy = [
@@ -396,6 +402,7 @@ async function issue(client, { id, actor = {} }) {
   await atomically(client, async () => {
     const before = await held(client, id);
     rules.assertTransition(before.status, "ISSUED");
+    await approval.assertFileOpen(client, before.dossier_id);
     rules.assertCanIssue(before, await cargoOf(client, id));
     approval.assertApproved(before);
 
@@ -513,6 +520,6 @@ async function transition(client, { id, to, reason = null, receivedByName = null
 
 module.exports = {
   create, update, issue, confirmDelivery, cancel, transition,
-  submitForApproval: approval.submit, withdrawApproval: approval.withdraw,
+  submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, availableContainers, progress, allDelivered, prefill,
 };

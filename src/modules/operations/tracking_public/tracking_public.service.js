@@ -13,6 +13,7 @@ const { AppError } = require("../../../utils/errors");
  * disagree about what kind of shipment this is.
  */
 const { serviceMode } = require("../_shared/service-mode");
+const { isTerminal } = require("../operations_file/operations_file.rules");
 
 const missing = () => new AppError("NOT_FOUND", "Shipment not found", 404);
 const internalStatus = (row) => row.internal_status || row.status;
@@ -146,7 +147,7 @@ function lookupKey(raw) {
 async function findDossier(client, reference) {
   const key = lookupKey(reference);
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, d.pol, d.pod, d.place_receipt,
+    `SELECT d.dossier_id, d.ref, d.status, d.pol, d.pod, d.place_receipt,
             d.place_delivery, d.details_json,
             st.key AS service_key,
             st.name_fr AS service_name_fr,
@@ -182,17 +183,21 @@ async function get(client, reference) {
 
   const done = milestones.filter((row) => internalStatus(row) === "DONE").length;
   const currentIndex = milestones.findIndex((row) => internalStatus(row) !== "DONE");
-  const effectiveCurrentIndex = currentIndex >= 0 ? currentIndex : milestones.length - 1;
+  // A closed file goes nowhere from here: a stage it left open is not the
+  // current one, and the date planned for it is not coming.
+  const closed = isTerminal(dossier.status);
+  const effectiveCurrentIndex = currentIndex < 0 ? milestones.length - 1 : closed ? -1 : currentIndex;
   const labels = routeLabels(dossier);
   const publicMilestones = milestones.map((row, index) => ({
     code: row.code,
     label: row.label_en || row.label,
+    label_fr: row.label || null,
     public_state: internalStatus(row) === "DONE"
       ? "COMPLETED"
       : index === effectiveCurrentIndex ? "CURRENT" : "UPCOMING",
     is_complete: internalStatus(row) === "DONE",
     is_current: index === effectiveCurrentIndex,
-    due_date: row.due_date || null,
+    due_date: (closed && internalStatus(row) !== "DONE" ? null : row.due_date) || null,
     completed_at: row.completed_at || null,
     location: row.public_location || null,
     stage_reference: row.public_stage_reference || null,
@@ -204,12 +209,13 @@ async function get(client, reference) {
     reference: dossier.ref,
     service_type: serviceType(dossier),
     last_update: lastUpdate(milestones),
-    computed_status: milestones.length && done === milestones.length
-      ? "COMPLETED"
-      : done ? "IN_PROGRESS" : "PENDING",
+    computed_status: dossier.status === "CANCELLED" ? "CANCELLED"
+      : closed || (milestones.length && done === milestones.length) ? "COMPLETED"
+        : done ? "IN_PROGRESS" : "PENDING",
     current_stage: current ? {
       code: current.code,
       label: current.label,
+      label_fr: current.label_fr,
       public_state: current.public_state,
       is_complete: current.is_complete,
       is_current: current.is_current,

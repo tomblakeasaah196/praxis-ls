@@ -379,6 +379,9 @@ The task moves to its column on the board at once. A cancelled task leaves the b
 view. When a task is marked **Done**, its reminders stop. A blocked task cannot be marked **Done**, but it
 can be cancelled.
 
+When an operations file is completed or cancelled, the tasks still open on it are cancelled with it and
+its coming events come off the calendar. Everyone on them gets one notification.
+
 ### Work Through the Steps {#ws-task-steps needs="MOD-00A edit"}
 
 Steps are the task's checklist. A step can have its own deadline, to the minute; it then shows on

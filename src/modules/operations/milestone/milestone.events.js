@@ -18,6 +18,9 @@ module.exports = {
   INSTANTIATED: "milestone.instantiated",
   ADVANCED: "milestone.advanced",
   REOPENED: "milestone.reopened",
+  /* 15758: the document a milestone asked for, added after it was completed
+   * without one. Audit only: nothing subscribes to it. */
+  DOCUMENT_ADDED: "milestone.document_added",
   STAGE_INSERTED: "milestone.stage_inserted",
   /* 14400 / meeting 7 — a stage's WORDING corrected on a published version,
    * without a new version. Audit-only (no event_type row): nothing subscribes

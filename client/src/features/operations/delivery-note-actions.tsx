@@ -70,8 +70,11 @@ export function NoteActions({
   const { status } = note;
   const may = (s: api.DeliveryStatus) => (note.allowed_transitions || []).includes(s) && mayMove(s);
   const draft = status === "DRAFT";
+  // Its file is closed: nothing on it changes, and a draft goes nowhere. What
+  // went out before can still be signed, or sent again.
+  const over = Boolean(note.file_closed);
   const pending = draft && note.approval_state === "PENDING";
-  const approved = draft && note.approval_state === "APPROVED";
+  const approved = draft && !over && note.approval_state === "APPROVED";
   const numbered = !draft && status !== "CANCELLED";
   const sent = Boolean(note.sent_at);
   const entityRef = `delivery_note:${id}`;
@@ -92,7 +95,7 @@ export function NoteActions({
   } else if (approved) {
     next = sendButton;
   } else if (draft) {
-    next = can("create") ? (
+    next = can("create") && !over ? (
       <Button size="sm" loading={approval.busy} disabled={Boolean(note.issue_blockers?.length)} onClick={() => void approval.onSubmit()}>
         {tr("Send for Approval")}
       </Button>
@@ -137,7 +140,7 @@ export function NoteActions({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <DocButton docType="DELIVERY_NOTE" id={id} title={note.ref || tr("Delivery Note")} label={tr("View")} />
-      {!pending && (draft || status === "ISSUED") && can("edit") ? (
+      {!pending && !over && (draft || status === "ISSUED") && can("edit") ? (
         <Button size="sm" variant="outline" onClick={onEdit}>
           {tr("Edit")}
         </Button>

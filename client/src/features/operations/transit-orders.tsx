@@ -180,9 +180,9 @@ export function TransitOrdersPage() {
       {/* Phone only: a desktop `?focus=` was exchanged for the route. */}
       {sheetId && (
         <TransitOrder360Modal
+          key={sheetId}
           id={sheetId}
-          refLabel={sheetRecord?.ref}
-          fileLabel={sheetRecord?.dossier_ref}
+          row={sheetRecord}
           onClose={closeSheet}
           onChanged={refresh}
         />

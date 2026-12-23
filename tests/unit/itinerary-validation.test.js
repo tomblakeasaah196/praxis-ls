@@ -49,6 +49,7 @@ function fakeClient({
   known = CATALOGUE,
   dossier = null,
   rows = [],
+  status = "OPEN",
 } = {}) {
   const state = { sql: [], inserted: [], deleted: 0, tx: [], rows: [...rows] };
   return {
@@ -88,6 +89,7 @@ function fakeClient({
             })),
         };
       }
+      if (/^SELECT status FROM dossier/i.test(s)) return { rows: [{ status }] };
       if (/itinerary_template FROM dossier/i.test(s)) {
         // Without a `dossier` the row carries no id, so no base is derived and
         // the write path is exercised on exactly the legs the test sends.
@@ -471,6 +473,18 @@ describe("adding, editing and removing one leg", () => {
     const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored(), mine] });
     await itinerary.removeLeg(c, "d-1", mine.itinerary_leg_id);
     expect(c.state.inserted.map((l) => l.leg_type)).toEqual(["MAIN_CARRIAGE"]);
+  });
+
+  test("the route of a closed file no longer changes", async () => {
+    for (const status of ["COMPLETED", "CANCELLED"]) {
+      const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()], status });
+      const said = await Promise.all([
+        itinerary.replace(c, "d-1", []), itinerary.addLeg(c, "d-1", { origin: "Douala", destination: "Yaoundé" }),
+        itinerary.updateLeg(c, "d-1", "l-1", {}), itinerary.removeLeg(c, "d-1", "l-1"),
+      ].map((p) => p.catch((e) => e.code)));
+      expect(said).toEqual(["LOCKED", "LOCKED", "LOCKED", "LOCKED"]);
+      expect(c.state.deleted).toBe(0);
+    }
   });
 
   test("an unknown leg id is a 404", async () => {

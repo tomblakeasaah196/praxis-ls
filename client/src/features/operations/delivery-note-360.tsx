@@ -45,7 +45,7 @@ import { NoteActions } from "./delivery-note-actions";
 import { DeliveryForm } from "./delivery-note-form";
 import { DeliveryProgressPanel } from "./delivery-progress";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
-import { paperHint, paperWord } from "./paper-words";
+import { paperHint, paperTitle, paperWord, type NamedPaper } from "./paper-words";
 import { useDeliveryProgress } from "./use-delivery-progress";
 
 export type DeliveryNote360Tab = "details" | "cargo" | "progress" | "signatures";
@@ -250,11 +250,14 @@ export function DeliveryNote360({
   id,
   variant = "page",
   onChanged,
+  onRead,
 }: {
   id: string;
   variant?: "page" | "modal";
   /** The list behind this view reloads when the note's status changes. */
   onChanged?: () => void;
+  /** The sheet around this view takes its title from the note itself. */
+  onRead?: (paper: NamedPaper) => void;
 }) {
   const can = useCan("MOD-32");
   const note = useResource(() => api.getDeliveryNote(id), [id]);
@@ -283,6 +286,10 @@ export function DeliveryNote360({
   // Names this step for the back-arrow tooltip and the hold-menu. The route can
   // only ever say "Delivery Notes"; this screen knows which one.
   useTrailTitle(variant === "page" && data ? data.ref || paperWord("DELIVERY_NOTE", "draftTitle") : null);
+
+  React.useEffect(() => {
+    if (data) onRead?.(data);
+  }, [data, onRead]);
 
   // The count comes first as well: it decides a strip and a tab, and they are not
   // to appear or go under the hand of somebody who has started reading.
@@ -397,27 +404,28 @@ export function DeliveryNote360({
  */
 export function DeliveryNote360Modal({
   id,
-  refLabel,
-  fileLabel,
+  row,
   onClose,
   onChanged,
 }: {
   id: string;
-  /** From the list row, so the dialog can name itself on the first frame. */
-  refLabel?: string | null;
-  fileLabel?: string | null;
+  /** The list row when the list holds it, so the sheet has its name at once. A
+   *  link may open one it does not hold, and the sheet then names itself. */
+  row?: NamedPaper | null;
   onClose: () => void;
   onChanged?: () => void;
 }) {
+  const [read, setRead] = React.useState<NamedPaper>();
+  const paper = read ?? row;
   return (
     <Dialog
       open
       onClose={onClose}
       size="xl"
-      title={refLabel || paperWord("DELIVERY_NOTE", "draftTitle")}
-      description={fileLabel ? tv("File {{ref}}", { ref: fileLabel }) : undefined}
+      title={paperTitle("DELIVERY_NOTE", paper)}
+      description={paper?.dossier_ref ? tv("File {{ref}}", { ref: paper.dossier_ref }) : undefined}
     >
-      <DeliveryNote360 id={id} variant="modal" onChanged={onChanged} />
+      <DeliveryNote360 id={id} variant="modal" onChanged={onChanged} onRead={setRead} />
     </Dialog>
   );
 }

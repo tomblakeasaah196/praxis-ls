@@ -139,6 +139,7 @@ describe("the three states are visually distinct", () => {
 describe("isClosed", () => {
   it("is true only when the whole file is complete", () => {
     expect(isClosed("COMPLETED")).toBe(true);
+    expect(isClosed("CANCELLED")).toBe(true);
     expect(isClosed("IN_PROGRESS")).toBe(false);
     expect(isClosed("PENDING")).toBe(false);
     expect(isClosed(null)).toBe(false);

@@ -65,13 +65,58 @@ async function existingInstances(client, dossierId) {
   const { rows } = await client.query("SELECT COUNT(*)::int AS n FROM milestone_instance WHERE dossier_id = $1", [dossierId]);
   return rows[0].n;
 }
-/** Has anything happened on this file's chain yet? */
+/** Has anybody done anything on this file's chain yet? Its first milestone under
+ *  way is not that: opening the file starts it (15758). */
 async function chainHasMoved(client, dossierId) {
   const { rows } = await client.query(
-    "SELECT EXISTS (SELECT 1 FROM milestone_instance WHERE dossier_id = $1 AND status <> 'PENDING') AS moved",
+    "SELECT EXISTS (SELECT 1 FROM milestone_instance mi WHERE mi.dossier_id = $1 AND (" +
+      "  mi.status IN ('DONE', 'BLOCKED') OR mi.reopened_at IS NOT NULL OR (mi.status = 'IN_PROGRESS' AND mi.stage_seq > " +
+      "  (SELECT MIN(f.stage_seq) FROM milestone_instance f WHERE f.dossier_id = mi.dossier_id)))) AS moved",
     [dossierId],
   );
   return rows[0].moved === true;
+}
+/**
+ * The file a chain belongs to, held for this change. Whoever moves a milestone
+ * takes the file before the milestone, as closing the file does, so the two
+ * cannot wait for each other and a milestone cannot move on a file being closed.
+ */
+async function lockFile(client, dossierId) {
+  const { rows } = await client.query("SELECT dossier_id, status FROM dossier_visible WHERE dossier_id = $1 FOR UPDATE", [dossierId]);
+  return rows[0] || null;
+}
+/** Work has begun on an open file. Null when the file was not open. */
+async function startFile(client, dossierId) {
+  const { rows } = await client.query(
+    "UPDATE dossier SET status = 'IN_PROGRESS', updated_at = now() WHERE dossier_id = $1 AND status = 'OPEN' RETURNING dossier_id, ref, status",
+    [dossierId],
+  );
+  return rows[0] || null;
+}
+/**
+ * The documents of a file that can prove a milestone, oldest first: checked by
+ * us, or sent by the client and not refused. One in the Trash, archived or
+ * refused proves nothing. `type_code` is the company's own document type.
+ */
+async function fileDocuments(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT v.doc_id, COALESCE(t.code, v.doc_type) AS type_code, t.name_en AS type_name_en, t.name_fr AS type_name_fr, " +
+      "       COALESCE(NULLIF(v.title, ''), NULLIF(v.original_name, '')) AS name, v.status, v.created_at " +
+      "  FROM document_vault v LEFT JOIN dictionary_ref t ON t.ref_id = v.doc_type_ref_id " +
+      " WHERE v.dossier_id = $1 AND v.trashed_at IS NULL AND v.status IN ('VERIFIED', 'PENDING') " +
+      " ORDER BY v.created_at, v.doc_id",
+    [dossierId],
+  );
+  return rows;
+}
+/** What the company calls each document type a chain asks for, by code. */
+async function documentTypes(client, codes) {
+  if (!codes.length) return [];
+  const { rows } = await client.query(
+    "SELECT ref_id, code, name_en, name_fr FROM dictionary_ref WHERE kind = 'DOCUMENT_TYPE' AND code = ANY($1::text[])",
+    [codes],
+  );
+  return rows;
 }
 /** Remove a file's chain. Its history and its task links go with it by foreign
  *  key; a client's question is kept on the file and lets go of its step. */
@@ -130,7 +175,7 @@ async function listTemplates(client, q = {}) {
  */
 async function scheduleContext(client, dossierId) {
   const { rows } = await client.query(
-    "SELECT d.dossier_id, d.entity_id, d.created_at, d.promised_delivery_date, d.eta, " +
+    "SELECT d.dossier_id, d.entity_id, d.created_at, d.promised_delivery_date, d.eta, d.status, " +
       "       st.service_type_id, st.default_duration_days, st.duration_basis, st.is_open_ended " +
       "  FROM dossier_visible d LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
       " WHERE d.dossier_id = $1",
@@ -436,6 +481,7 @@ module.exports = {
   insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, deactivateOthers, getTemplate,
   stageWithTemplate, updateStage, renameOpenInstances,
   insertInstance, getInstance, updateInstance, listByDossier, existingInstances, chainHasMoved, dropChain, filesWithoutChain, listTemplates,
+  lockFile, startFile, fileDocuments, documentTypes,
   scheduleContext, workingCalendar, assumptions, replaceAssumptions, logRebaseline, openInstances, seqBetween,
   attributionSummary, attributionByStage,
   systemDefaultStages,

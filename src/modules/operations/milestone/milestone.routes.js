@@ -26,6 +26,8 @@ router.post("/instantiate", requirePermission(MODULE, "create"), validator.insta
 // opened before the service had a chain. `create`, the grant that publishes one.
 router.post("/apply-to-open-files", requirePermission(MODULE, "create"), validator.applyToOpenFiles, controller.applyToOpenFiles);
 router.get("/dossier/:dossierId", requirePermission(MODULE, "view"), controller.byDossier);
+// The file's documents, to give one to a milestone (15758).
+router.get("/dossier/:dossierId/documents", requirePermission(MODULE, "view"), controller.documents);
 // Insert a stage into a LIVE chain (between two existing ones) and re-forecast
 // what follows — the "a problem arises before the next milestone" case.
 router.post("/dossier/:dossierId/stages", requirePermission(MODULE, "edit"), validator.addStage, controller.addStage);
@@ -46,6 +48,9 @@ router.get("/assumptions/:serviceTypeId", requirePermission(MODULE, "view"), con
 // needs the same permission as changing the chain itself.
 router.put("/assumptions/:serviceTypeId", requirePermission(MODULE, "edit"), validator.saveAssumptions, controller.saveAssumptions);
 router.post("/:id/advance", requirePermission(MODULE, "edit"), validator.advance, controller.advance);
+// The document a milestone was completed without, once it arrives. Its own route
+// because the milestone does not move, and it stays open on a closed file.
+router.put("/:id/document", requirePermission(MODULE, "edit"), validator.stageDocument, controller.addDocument);
 router.patch("/:id/public-details", requirePermission(MODULE, "edit"), validator.publicDetails, controller.updatePublicDetails);
 // Un-completing is not an ordinary transition (frozen DONE is what makes
 // variance measurable), so it has its own route, permission and reason.

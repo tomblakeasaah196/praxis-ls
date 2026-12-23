@@ -29,7 +29,8 @@
  * which: an export declaration never completes the import one.
  *
  * SAFE + idempotent: no mapping → no-op; already-DONE → skip; a disallowed
- * transition (milestone.rules) is caught and skipped. Registered for the op-doc
+ * transition (milestone.rules) is caught and skipped, and so is a file closed
+ * meanwhile: its milestones no longer move (15758). Registered for the op-doc
  * events in handlers/index.js.
  */
 "use strict";
@@ -96,13 +97,19 @@ async function run(client, event) {
   const actor = { user_id: null };
   const start = async (inst) => {
     if (!inst || inst.status !== "PENDING") return null;
-    await milestone.advance(client, { instanceId: inst.milestone_instance_id, to: "IN_PROGRESS", actor });
+    await milestone.advance(client, { instanceId: inst.milestone_instance_id, to: "IN_PROGRESS", fromEvent: true, actor });
     return inst.code;
   };
   // What this event starts, beside what it completes.
-  const started = STARTS[event.event_type_key]
-    ? await start(await declaredStage(client, dossierId, STARTS[event.event_type_key]))
-    : null;
+  let started = null;
+  if (STARTS[event.event_type_key]) {
+    try {
+      started = await start(await declaredStage(client, dossierId, STARTS[event.event_type_key]));
+    } catch (err) {
+      if (err && err.code === "LOCKED") return { skipped: "file closed" };
+      throw err;
+    }
+  }
   const nothingMore = (skipped) => (started ? { started } : { skipped });
 
   // (1) the stage that declares this event as its own trigger.
@@ -131,10 +138,11 @@ async function run(client, event) {
     // skipping on a transition the document has already contradicted.
     const begun = await start(inst);
     if (finished && !(await finished(client, dossierId))) return begun ? { started: begun } : nothingMore("part of the file is still to be delivered");
-    await milestone.advance(client, { instanceId: inst.milestone_instance_id, to: "DONE", actor });
+    await milestone.advance(client, { instanceId: inst.milestone_instance_id, to: "DONE", fromEvent: true, actor });
     return { advanced: inst.code };
   } catch (err) {
     if (err && err.code === "BAD_TRANSITION") return { skipped: "transition not allowed from " + inst.status };
+    if (err && err.code === "LOCKED") return { skipped: "file closed" };
     throw err;
   }
 }

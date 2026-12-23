@@ -2091,8 +2091,35 @@ export declare namespace filePaper {
   const APPROVAL_STATES: ReadonlyArray<"PENDING" | "APPROVED" | "REJECTED">;
   const send: z.ZodType<FilePaperSendInput, unknown>;
   const approval: z.ZodTypeAny;
-  /** What may happen next: a draft is only issued once it is approved. */
-  function transitionsOf<S extends string>(paper: { status?: string | null; approval_state?: string | null } | null | undefined, next: S[]): S[];
+  /** What may happen next: a draft is only issued once it is approved, and never once its file is closed. */
+  function transitionsOf<S extends string>(
+    paper: { status?: string | null; approval_state?: string | null; file_closed?: boolean } | null | undefined,
+    next: S[],
+  ): S[];
+}
+
+/** Closing an operations file and completing its milestones (schemas/file-closing.js). */
+export type FileTransitionInput = { to: "IN_PROGRESS" | "COMPLETED" | "CANCELLED"; reason?: string | null };
+export type StageAdvanceInput = {
+  to: "IN_PROGRESS" | "DONE" | "BLOCKED" | "PENDING";
+  evidence_vault_id?: string | null;
+  evidence_missing_reason?: string | null;
+  cause_reason_code?: string;
+  cause_note?: string;
+};
+export declare namespace fileClosing {
+  /** The shortest reason that says anything. */
+  const REASON_MIN: number;
+  const REASON_MAX: number;
+  function isReason(text: unknown): boolean;
+  const transition: z.ZodType<FileTransitionInput, unknown>;
+  const closing: z.ZodType<{ to: "COMPLETED" | "CANCELLED" }, unknown>;
+  const advance: z.ZodType<StageAdvanceInput, unknown>;
+  const stageDocument: z.ZodType<{ evidence_vault_id: string }, unknown>;
+  /** What can complete a milestone by itself. */
+  const STAGE_EVENTS: ReadonlyArray<
+    "transit_order.lodged" | "delivery_note.issued" | "delivery_note.delivered" | "invoice.issued" | "dossier.completed"
+  >;
 }
 
 export type SearchQuery = { q: string; types?: string; limit?: number };

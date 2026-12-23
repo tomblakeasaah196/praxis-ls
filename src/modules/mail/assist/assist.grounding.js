@@ -109,8 +109,8 @@ const SOURCES = [
     read: async (client, ctx) => {
       const rows = await milestone.listByDossier(client, ctx.dossier_id);
       if (!rows.length) return ["No milestone chain has been instantiated on this file."];
-      const done = rows.filter((m) => m.status === "COMPLETED");
-      const open = rows.filter((m) => m.status !== "COMPLETED");
+      const done = rows.filter((m) => m.status === "DONE");
+      const open = rows.filter((m) => m.status !== "DONE");
       const out = [];
       const last = done[done.length - 1];
       if (last) {

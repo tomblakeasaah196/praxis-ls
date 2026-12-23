@@ -65,6 +65,7 @@ const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
 const shipmentRules = require("../shipment_details/shipment_details.rules");
 const files = require("../operations_file/operations_file.service");
+const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const currency = require("../../master/currency/currency.service");
 const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -320,6 +321,9 @@ async function create(client, {
   if (dossierId) {
     brief = await repo.dossierBrief(client, dossierId);
     if (!brief) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+    // Nothing new starts on a file that is over; what was already on it may
+    // still be signed, lodged or cancelled.
+    assertOpenFile(brief.status);
     if (!entity) entity = brief.entity_id;
     if (!allowDuplicate) {
       const live = await repo.liveForDossier(client, dossierId);
@@ -386,6 +390,8 @@ async function update(client, { id, patch = {}, lines = null, actor = {} }) {
       throw new AppError("LOCKED", `Cargo lines cannot change on a ${before.status} transit order.`, 422);
     }
 
+    // The file it ends up on, when the change moves it.
+    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
     // `entity_id: null` is "From the file" on an edit: the same default create
     // applies to a blank, looked up again. Before this a blank was dropped, so
     // switching back to "From the file" kept whatever entity was picked earlier.
@@ -447,6 +453,7 @@ async function issue(client, { id, date = null, actor = {} }) {
   await atomically(client, async () => {
     const before = await held(client, id);
     rules.assertTransition(before.status, "ISSUED");
+    await approval.assertFileOpen(client, before.dossier_id);
     rules.assertCanIssue(before);
     approval.assertApproved(before);
     const { number } = await numbering.allocate(client, {
@@ -615,7 +622,7 @@ async function transition(client, { id, to, actor = {}, ...rest }) {
 
 module.exports = {
   create, update, updateDocs, issue, sign, signedOnline, lodge, cancel, transition,
-  submitForApproval: approval.submit, withdrawApproval: approval.withdraw,
+  submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
   get, list, listPaged, summary, docTypes, currencies: currenciesForOrder, prefill,
   /* Exported for the unit tests: the rate an order is stamped with. */
   fxToXaf,

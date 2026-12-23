@@ -29,21 +29,22 @@ import { usePageChrome, useOpenChat, useSummary } from "../shell/portal-shell";
 import { IconDisc, Pill, InfoButton, ErrorCard, Shimmer, SkeletonCards, EmptyState, useLoad, useToast, errorText, Busy } from "../ui/kit";
 import { ChatIcon, UploadIcon, DocIcon, DownloadIcon, CheckIcon, AlertIcon, QuoteIcon, ContainerIcon, ShipIcon } from "../ui/icons";
 import { relDay } from "../lib/when";
-import { ModeIcon, RouteLine, ArrivalPill, Progress } from "./shipment-parts";
+import { ModeIcon, RouteLine, ArrivalPill, Progress, StepLine, isOver } from "./shipment-parts";
 import { RequestRow, RequestSheet, ShareSheet, docTypeName } from "./request-parts";
 import { InvoiceRow, InvoiceSheet } from "./billing";
 import { AskSheet, TicketRow, TicketSheet } from "./ticket-parts";
 
 type StepState = "done" | "current" | "upcoming" | "blocked" | "skipped";
 
-function stepStates(ms: Milestone[]): StepState[] {
+/** `over`: the file is closed, so a step not done by now is not coming. */
+function stepStates(ms: Milestone[], over: boolean): StepState[] {
   const up = (s: string) => String(s || "").toUpperCase();
   let currentSet = false;
   const firstOpen = ms.findIndex((m) => !["DONE", "CANCELLED", "SKIPPED"].includes(up(m.status)));
   return ms.map((m, i) => {
     const s = up(m.status);
     if (s === "DONE") return "done";
-    if (s === "CANCELLED" || s === "SKIPPED") return "skipped";
+    if (over || s === "CANCELLED" || s === "SKIPPED") return "skipped";
     if (s === "BLOCKED") return "blocked";
     if ((s === "IN_PROGRESS" || i === firstOpen) && !currentSet) {
       currentSet = true;
@@ -88,7 +89,8 @@ export function ShipmentPage() {
   const s = d.shipment;
   const asks = d.requests.filter((r) => r.status === "OPEN" || r.status === "REJECTED");
   const others = d.requests.filter((r) => !(r.status === "OPEN" || r.status === "REJECTED") && r.status !== "CANCELLED");
-  const states = stepStates(d.milestones);
+  const over = isOver(s);
+  const states = stepStates(d.milestones, over);
   const mine = (tickets.data || []).filter((tk) => tk.dossier_ref === s.ref);
 
   return (
@@ -115,14 +117,16 @@ export function ShipmentPage() {
         {s.progress.total > 0 ? (
           <div className="mt-6">
             <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate font-semibold text-foreground">{s.current_step || t("portal.ship.allDone")}</span>
+              <span className="min-w-0 truncate font-semibold text-foreground">
+                <StepLine s={s} />
+              </span>
               <span className="pt-num shrink-0 font-semibold text-muted-foreground">{s.progress.percent}%</span>
             </div>
             <Progress percent={s.progress.percent} />
           </div>
         ) : null}
         <div className="mt-5 flex flex-wrap gap-2">
-          <ArrivalPill s={s} />
+          {over ? null : <ArrivalPill s={s} />}
           {s.conveyance ? (
             <Pill plain>
               <ShipIcon size={13} />

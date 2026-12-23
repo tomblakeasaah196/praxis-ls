@@ -97,16 +97,28 @@ export function Progress({ percent, className }: { percent: number; className?: 
   );
 }
 
-const isClosed = (s: ShipmentCard) => ["DONE", "CLOSED", "COMPLETED", "ARCHIVED", "DELIVERED"].includes(String(s.status).toUpperCase());
+const isCancelled = (s: ShipmentCard) => s.status === "CANCELLED";
+/** The file is completed or cancelled: nothing more will happen on it, whatever was left undone. */
+export const isOver = (s: ShipmentCard) => s.status === "COMPLETED" || isCancelled(s);
+
+/** Where the shipment is, in one line. A file can be closed with a step not
+ *  done: that is not "all steps done", and it is not being set up either. */
+export function StepLine({ s }: { s: ShipmentCard }) {
+  const { t } = useTranslation();
+  if (isCancelled(s)) return t("portal.ship.cancelledLine");
+  if (s.progress.percent >= 100) return t("portal.ship.allDone");
+  if (isOver(s)) return t("portal.ship.closedLine");
+  return s.current_step || t("portal.ship.settingUp");
+}
 
 /** A shipment as a card — the whole thing is the link to its page. */
 export function ShipmentCardView({ s }: { s: ShipmentCard }) {
   const { t } = useTranslation();
-  const closed = isClosed(s) || s.progress.percent >= 100;
+  const allDone = !isCancelled(s) && s.progress.percent >= 100;
   return (
     <Link to={`/portal/shipments/${encodeURIComponent(s.dossier_id)}`} className="pt-card pt-card-press block p-4 sm:p-5">
       <div className="flex items-center gap-3">
-        <IconDisc tone={closed ? "ok" : "brand"}>
+        <IconDisc tone={allDone ? "ok" : "brand"}>
           <ModeIcon mode={s.mode} />
         </IconDisc>
         <div className="min-w-0 flex-1">
@@ -127,9 +139,11 @@ export function ShipmentCardView({ s }: { s: ShipmentCard }) {
       ) : null}
       <div className="mt-3 flex items-center justify-between gap-3">
         <p className="min-w-0 truncate text-sm font-medium text-foreground">
-          {closed ? t("portal.ship.allDone") : s.current_step || t("portal.ship.settingUp")}
+          <StepLine s={s} />
         </p>
-        <span className="shrink-0">{closed ? <Pill tone="ok">{t("portal.ship.done")}</Pill> : <ArrivalPill s={s} />}</span>
+        <span className="shrink-0">
+          {allDone ? <Pill tone="ok">{t("portal.ship.done")}</Pill> : isOver(s) ? null : <ArrivalPill s={s} />}
+        </span>
       </div>
       {s.open_requests > 0 ? (
         <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-[rgb(var(--warn)/0.1)] px-3 py-2 text-sm font-semibold text-[rgb(var(--warn))]">

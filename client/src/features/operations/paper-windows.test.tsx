@@ -119,6 +119,30 @@ describe("what a transit order offers", () => {
   });
 });
 
+/** Completed or cancelled, the file is over: what had left it may still be signed or sent again. */
+describe("on a file that is closed", () => {
+  it("leaves nothing to do with a draft but to read and cancel it", async () => {
+    order({ status: "DRAFT", approval_state: "APPROVED", file_closed: true, allowed_transitions: ["CANCELLED"] }, MANAGER);
+    expect(offered()).toEqual(["View", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Cancel Order"]);
+  });
+
+  it("does not ask for the approval of a note it will never send", () => {
+    note({ status: "DRAFT", file_closed: true, allowed_transitions: ["CANCELLED"] });
+    expect(offered()).toEqual(["View"]);
+  });
+
+  it("still takes the signature of what had gone out, and changes nothing else on it", () => {
+    order({ file_closed: true });
+    expect(offered()).toEqual(["View", "Record Client Signature", "Send to Client"]);
+  });
+
+  it("says so in one line", () => {
+    expect(paperHint("DELIVERY_NOTE", { status: "DRAFT", file_closed: true })).toBe("Its file is closed, so this draft can no longer be changed or sent.");
+    expect(paperHint("TRANSIT_ORDER", { status: "SIGNED", file_closed: true })).toBe("Signed by the client: the declaration can be lodged.");
+  });
+});
+
 describe("what a cancelled paper says", () => {
   it("speaks of its number only when it had one", () => {
     const cancelled = { status: "CANCELLED", sent_at: null };

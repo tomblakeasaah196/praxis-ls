@@ -487,7 +487,9 @@ export function CommittedDate({
   if (!c || !c.stage) return null;
 
   const history = c.history ?? [];
-  const late = dayGap(c.committed_date, c.forecast_date);
+  // Nothing is forecast on a file that closed before its goods were delivered.
+  const over = c.blocked_by === "FILE_CLOSED" && c.stage.status !== "DONE";
+  const late = over ? 0 : dayGap(c.committed_date, c.forecast_date);
   const moved = !!c.original_date && c.original_date !== c.committed_date;
   const name = stageLabel(c.stage.label_fr, c.stage.label_en) || c.stage.code;
 
@@ -504,7 +506,7 @@ export function CommittedDate({
           </div>
           <div className="num text-base font-medium text-foreground">{dateFmt(c.committed_date)}</div>
           {late !== 0 && (
-            <div className={cn("micro", late > 0 && "text-[rgb(var(--bad))]")}>{forecastLine(c.forecast_date, late)}</div>
+            <div className={cn("micro", late > 0 && "text-[rgb(var(--bad))]")}>{forecastLine(c.forecast_date, late, c.stage.status === "DONE")}</div>
           )}
           {moved && <div className="micro">{tv("First promised {{date}}", { date: dateFmt(c.original_date) })}</div>}
         </div>

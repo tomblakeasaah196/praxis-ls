@@ -142,13 +142,23 @@ In LIVE, a stage's names can be corrected in place: press the name, type, and pr
 2. Press **Publish New Version**. The editor opens on the live chain.
    ![The milestone chain editor](shot:mds-st-chain)
 3. Change the stages: their names, their weight, their owner, their order (the arrows), or **Remove** one.
-   Press **Show details for** a stage for its minimum duration, its segment and what moves it on.
+   Press **Show details for** a stage for its minimum duration, its segment, the document it asks for and
+   what completes it by itself.
 4. To start again from the chain that shipped with the product, press **Restore the Default** and confirm.
 5. Press **Publish New Version**.
 
 A chain has between 3 and 15 stages, and the weights of each segment add up to 100. Files already open
 keep the stages they were given; the new version is what the next file starts with. **Milestone Owners…**
 keeps the list of owners a stage can have, such as Customs or the shipping line.
+
+Two of a stage's details decide how a file moves:
+
+| Detail | What it does |
+|---|---|
+| **Required Document** | The stage is completed with this document, or with a reason why there is none. A document of this type already on the file is used by itself |
+| **Completed Automatically When** | What completes the stage by itself: a customs declaration recorded, a delivery note issued, all the goods delivered, the final invoice issued, or the file completed. **Never: somebody completes it** leaves it to a person |
+
+A stage completed when the file is completed cannot be completed by hand: it closes with the file.
 
 If files of this service were opened before it had any chain, the page offers to give them this one:
 press the button that ends **Open Files Without a Chain**, which counts them, and confirm. Completed and cancelled files are left

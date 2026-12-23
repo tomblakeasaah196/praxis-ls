@@ -38,7 +38,9 @@ const registry = {
     return { entity_ref: `dossier:${dossier_id}` };
   },
   transition_dossier: async ({ client, user, payload }) => {
-    await opsFile.transition(client, { id: payload.dossier_id, to: payload.to, actor: user });
+    // The same right the screen asks for to close a file that is not finished.
+    const mayApprove = await require("./action-authz").allows(client, user, { action_key: "transition_dossier", required_permission: "MOD-29:approve" });
+    await opsFile.transition(client, { id: payload.dossier_id, to: payload.to, reason: payload.reason, mayApprove, actor: user });
     return { entity_ref: `dossier:${payload.dossier_id}` };
   },
 
