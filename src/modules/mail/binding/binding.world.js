@@ -124,4 +124,43 @@ async function lookup(client, { subject, bodyText, filenames, addresses }) {
   return { dossiers, invoices, quotes, pos: [], contacts, domains, people };
 }
 
-module.exports = { lookup, outsiders };
+/**
+ * The records the search box names (MAI-10): "Kribi Foods", "SQ-2026-0012", a
+ * container. A client or a lead by its name brings its people's addresses too,
+ * so mail from before it was linked is found; a number brings what is filed
+ * under the record it belongs to.
+ *
+ * $1 is the name as a LIKE pattern, $2 the number without punctuation; each is
+ * null when the words cannot be one.
+ */
+const NAMED = `
+  WITH company AS (
+         SELECT cm.client_id, NULL::uuid AS lead_id, 'client:' || cm.client_id::text AS ref FROM client_master cm WHERE cm.name ILIKE $1
+         UNION SELECT l.client_id, l.lead_id, 'lead:' || l.lead_id::text FROM lead l WHERE l.company_name ILIKE $1 OR l.contact_name ILIKE $1
+         LIMIT 50),
+       numbered AS (
+         SELECT 'dossier:' || d.dossier_id::text AS ref FROM dossier_visible d
+          WHERE ${PLAIN("d.ref")} LIKE $2 OR ${PLAIN("d.bl_mawb")} LIKE $2
+             OR EXISTS (SELECT 1 FROM dossier_container_unit u WHERE u.dossier_id = d.dossier_id AND ${PLAIN("u.container_no")} LIKE $2)
+         UNION SELECT unnest(ARRAY['client:' || i.client_id::text, 'dossier:' || i.dossier_id::text]) FROM invoice i WHERE ${PLAIN("i.doc_number")} LIKE $2
+         UNION SELECT unnest(ARRAY['client:' || q.client_id::text, 'lead:' || q.lead_id::text]) FROM quotation q WHERE ${PLAIN("q.doc_number")} LIKE $2
+         UNION SELECT unnest(ARRAY['lead:' || r.lead_id::text, 'dossier:' || r.dossier_id::text]) FROM quote_request r WHERE ${PLAIN("r.public_ref")} LIKE $2
+         LIMIT 50)
+  SELECT ARRAY(SELECT ref FROM company UNION SELECT ref FROM numbered WHERE ref IS NOT NULL) AS refs,
+         ARRAY(SELECT lower(a.email) FROM (
+                 SELECT cm.email::text FROM client_master cm JOIN company USING (client_id)
+                 UNION SELECT cc.email::text FROM client_contact cc JOIN company USING (client_id)
+                 UNION SELECT l.email::text FROM lead l JOIN company ON company.lead_id = l.lead_id
+               ) a(email) WHERE NULLIF(btrim(a.email), '') IS NOT NULL LIMIT 200) AS addresses`;
+
+async function named(client, words) {
+  const text = String(words || "").trim().slice(0, 120);
+  const number = extract.plain(text);
+  const name = text.length >= 3 ? `%${text.replace(/[\\%_]/g, "\\$&")}%` : null;
+  const like = number.length >= 4 && /\d/.test(number) ? `%${number}%` : null;
+  if (!name && !like) return { refs: [], addresses: [] };
+  const { rows } = await client.query(NAMED, [name, like]);
+  return { refs: (rows[0] && rows[0].refs) || [], addresses: (rows[0] && rows[0].addresses) || [] };
+}
+
+module.exports = { lookup, outsiders, named };

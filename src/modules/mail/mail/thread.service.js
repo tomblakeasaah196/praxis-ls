@@ -20,6 +20,7 @@
 
 const repo = require("./thread.repo");
 const context = require("../binding/mail-context.service");
+const records = require("../binding/binding.world");
 const mailRepo = require("./mail.repo");
 const access = require("./access");
 const search = require("./search");
@@ -50,6 +51,9 @@ function queryFrom(q = {}) {
     vip: bool(q.vip) ?? f.vip ?? undefined,
     unread: bool(q.unread) ?? f.unread ?? undefined,
     starred: bool(q.starred) ?? f.starred ?? undefined,
+    mentioned: bool(q.mentioned) ?? f.mentioned ?? undefined,
+    sort: q.sort ? String(q.sort).toLowerCase() : undefined,
+    dir: q.dir ? String(q.dir).toLowerCase() : undefined,
     hasAttachment: bool(q.has_attachment) ?? f.hasAttachment ?? undefined,
     from: f.from && f.from.length ? f.from : undefined,
     to: f.to && f.to.length ? f.to : undefined,
@@ -58,6 +62,7 @@ function queryFrom(q = {}) {
     before: q.before || f.before || undefined,
     after: f.after || undefined,
     tsquery: parsed.tsquery || undefined,
+    words: (parsed.terms || []).join(" ").trim() || undefined,
     limit: q.limit,
   };
 }
@@ -79,8 +84,11 @@ async function attachLabels(client, actor, rows) {
   return rows.map((r) => ({ ...r, entity_label: (r.entity_ref && labels[r.entity_ref]) || null }));
 }
 
-const list = async (client, actor, q = {}) =>
-  attachLabels(client, actor, await repo.listThreads(client, actor.user_id, queryFrom(q)));
+const list = async (client, actor, q = {}) => {
+  const query = queryFrom(q);
+  if (query.tsquery && query.words) query.about = await records.named(client, query.words);
+  return attachLabels(client, actor, await repo.listThreads(client, actor.user_id, query));
+};
 
 async function get(client, actor, threadId) {
   const t = await repo.getThread(client, actor.user_id, threadId);
