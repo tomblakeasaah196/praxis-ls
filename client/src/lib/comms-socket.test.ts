@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 type Handler = (...a: unknown[]) => void;
 const sockets: Array<{
   opts: { auth: (cb: (a: Record<string, unknown>) => void) => void };
+  io: { opts: { transports?: string[] } };
   handlers: Record<string, Handler[]>;
   active: boolean;
   connected: boolean;
@@ -22,6 +23,7 @@ vi.mock("socket.io-client", () => ({
   io: (_url: string, opts: never) => {
     const s = {
       opts,
+      io: { opts: {} },
       handlers: {} as Record<string, Handler[]>,
       active: false,
       connected: false,
@@ -46,6 +48,7 @@ const reportMock = vi.fn();
 vi.mock("./error-reporting", () => ({ reportClientError: (r: unknown) => reportMock(r) }));
 
 import { getCommsSocket, disconnectCommsSocket } from "./comms-socket";
+import { reportReachable } from "./connection";
 import { tokenStore } from "./token-store";
 
 beforeEach(() => {
@@ -119,14 +122,17 @@ describe("a live connection that keeps failing to connect", () => {
 
   it("is reported once, with socket.io's own reason, and not for an auth refusal", () => {
     // Failures are timed: only a run as long as a real outage (30 s) is a
-    // fault, so the clock moves past it before the report is expected.
+    // fault, so the clock moves past it before the report is expected. And it
+    // is ours only while the server answers the page's ordinary requests.
     getCommsSocket();
     const s = sockets[0];
+    s.active = true;
     s.fire("connect_error", new Error("INVALID_TOKEN"));
     s.fire("connect_error", Object.assign(new Error("websocket error"), { type: "TransportError" }));
     s.fire("connect_error", new Error("websocket error"));
     expect(reportMock).not.toHaveBeenCalled();
     vi.setSystemTime(Date.now() + 31_000);
+    reportReachable();
     s.fire("connect_error", new Error("websocket error"));
     for (let i = 0; i < 5; i++) s.fire("connect_error", new Error("websocket error"));
     expect(reportMock).toHaveBeenCalledTimes(1);

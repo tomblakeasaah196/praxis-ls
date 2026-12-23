@@ -5,7 +5,7 @@
  * vacancy board: a screen imports the functions it calls and the types it
  * renders, and the server's route file is the other half of this list.
  */
-import { tenant, tenantWithProgress } from "./api-client";
+import { readBody, send, tenant, tenantWithProgress } from "./api-client";
 import { tokenStore } from "./token-store";
 import { tr } from "./i18n";
 import type { AiBreakdown } from "./hr-api";
@@ -265,7 +265,7 @@ export const bulkStatus = (ids: string[], status: Stage) =>
  */
 export async function fetchFile(path: string): Promise<Blob> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`/api/tenant${path}`, {
+  const res = await send(`/api/tenant${path}`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -280,7 +280,7 @@ export async function fetchFile(path: string): Promise<Blob> {
           : tr("Couldn't open the file."),
     );
   }
-  return res.blob();
+  return readBody(() => res.blob());
 }
 export const cvPath = (id: string) => `${c(id)}/cv`;
 export const cvPreview = (id: string) => tenant<Preview>(`${c(id)}/cv/preview`);

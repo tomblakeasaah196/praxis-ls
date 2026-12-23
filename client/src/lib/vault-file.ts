@@ -16,7 +16,7 @@
  * fetched and handed to the tab as a blob URL.
  */
 import { tokenStore } from "./token-store";
-import { ApiError } from "./api-client";
+import { ApiError, readBody, send } from "./api-client";
 import { currentLocale, tr, tv } from "./i18n";
 
 /**
@@ -140,7 +140,7 @@ export type VaultPreview =
 
 export async function fetchVaultPreview(id: string, base?: string): Promise<VaultPreview> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`${base || vaultBase(id)}/preview`, {
+  const res = await send(`${base || vaultBase(id)}/preview`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -167,13 +167,13 @@ export async function fetchVaultPreview(id: string, base?: string): Promise<Vaul
   }
   const kind = res.headers.get("X-Praxis-Preview");
   if (kind === "html" || kind === "download") {
-    const body = (await res.json()) as { data?: { html?: string; truncated?: boolean; reason?: string } };
+    const body = JSON.parse(await readBody(() => res.text())) as { data?: { html?: string; truncated?: boolean; reason?: string } };
     const data = body.data ?? {};
     return kind === "html"
       ? { kind: "html", html: String(data.html ?? ""), truncated: Boolean(data.truncated) }
       : { kind: "download", reason: String(data.reason ?? "type") };
   }
-  return { kind: "file", blob: await res.blob(), converted: kind === "pdf" };
+  return { kind: "file", blob: await readBody(() => res.blob()), converted: kind === "pdf" };
 }
 
 /**
@@ -187,7 +187,7 @@ export async function fetchVaultDoc(
   base?: string,
 ): Promise<Blob> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`${base || vaultBase(id)}/download?as=${as}`, {
+  const res = await send(`${base || vaultBase(id)}/download?as=${as}`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -205,5 +205,5 @@ export async function fetchVaultDoc(
           : "Download failed.";
     throw new ApiError("DOWNLOAD_FAILED", message, res.status);
   }
-  return res.blob();
+  return readBody(() => res.blob());
 }

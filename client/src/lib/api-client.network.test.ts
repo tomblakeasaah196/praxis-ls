@@ -8,7 +8,10 @@
  * made the product harder to support rather than easier.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { ApiError, NETWORK_DOWN, isNetworkError, tenant } from "./api-client";
+import { ApiError, NETWORK_DOWN, isNetworkError, tenant, tenantBlob } from "./api-client";
+import { fetchVaultDoc, fetchVaultPreview } from "./vault-file";
+import { fetchFile } from "./candidate-api";
+import { faultSeverity } from "./fault-capture";
 import { getConnection, __resetConnectionForTests } from "./connection";
 
 const fetchMock = vi.fn();
@@ -69,6 +72,51 @@ describe("a rejected fetch", () => {
     fetchMock.mockRejectedValue(new TypeError("Load failed"));
     const err = await failure(tenant("/entities"));
     expect(err.code).toBe(NETWORK_DOWN);
+  });
+});
+
+/**
+ * Fault e48e2849 (22/12/2026, a costing sheet): "Failed to fetch", filed as a
+ * bug of ours. The answer's headers arrived and its body was cut off on the
+ * way. `fetch` had already resolved, so the browser's own TypeError came out of
+ * reading the body, past the only place that knew what it meant.
+ */
+describe("an answer cut off halfway", () => {
+  const cut = () => Promise.reject(new TypeError("Failed to fetch"));
+  const cutResponse = () =>
+    ({ status: 200, ok: true, statusText: "OK", headers: new Headers(), text: cut, blob: cut, json: cut }) as unknown as Response;
+
+  it.each([
+    ["a record", () => tenant("/costings/c-1")],
+    ["a printed document", () => tenantBlob("/document-templates/COSTING/c-1/pdf")],
+    ["a vaulted file", () => fetchVaultDoc("v-1")],
+    ["a vaulted file's preview", () => fetchVaultPreview("v-1")],
+    ["a candidate's file", () => fetchFile("/candidates/a-1/cv")],
+  ])("is the connection, not a bug, when it was %s", async (_what, ask) => {
+    fetchMock.mockResolvedValue(cutResponse());
+    const err = await failure(ask());
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.code).toBe(NETWORK_DOWN);
+    expect(isNetworkError(err)).toBe(true);
+    expect(getConnection().status).toBe("unreachable");
+    expect(faultSeverity(err)).toBeNull();
+  });
+
+  it("and so is a file request that never got an answer", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    for (const ask of [() => fetchVaultDoc("v-1"), () => fetchVaultPreview("v-1"), () => fetchFile("/candidates/a-1/cv")]) {
+      const err = await failure(ask());
+      expect(err.code).toBe(NETWORK_DOWN);
+      expect(faultSeverity(err)).toBeNull();
+    }
+  });
+
+  it("leaves a cancelled read alone", async () => {
+    const aborted = () => Promise.reject(new DOMException("The operation was aborted.", "AbortError"));
+    fetchMock.mockResolvedValue({ ...cutResponse(), text: aborted } as unknown as Response);
+    const err: unknown = await tenant("/costings").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(DOMException);
+    expect(getConnection().status).toBe("online");
   });
 });
 

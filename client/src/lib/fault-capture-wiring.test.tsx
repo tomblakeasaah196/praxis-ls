@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 const reportMock = vi.fn();
@@ -15,13 +15,15 @@ vi.mock("./error-reporting", async (orig) => ({
   reportClientError: (r: unknown) => reportMock(r),
 }));
 
-import { submitQueued } from "./outbox";
-import { useList } from "./use-resource";
+import { getOutbox, submitQueued } from "./outbox";
+import { tenant } from "./api-client";
+import { useList, useResource } from "./use-resource";
 import { makeQueryClient } from "./query-client";
 import { reportCallFailure } from "./smartcomm-api";
 import { SERVICE_PAUSED_MESSAGE, __resetFaultCapture } from "./fault-capture";
 import { ErrorState } from "@/components/ui/states";
-import { __resetConnectionForTests } from "./connection";
+import { ScreenError } from "@/components/connection/screen-error";
+import { __resetConnectionForTests, probeNow } from "./connection";
 
 const fetchMock = vi.fn();
 
@@ -61,6 +63,50 @@ describe("the outbox", () => {
     fetchMock.mockResolvedValue(response(502, "<html><title>502 Bad Gateway</title></html>", "text/html"));
     const r = await submitQueued({ path: "/clock/punch", method: "POST", body: { at: "now" }, label: "Clock in" });
     expect(r.status).toBe("queued");
+  });
+});
+
+/** Fault e48e2849: the body of the answer was cut off on the way. */
+describe("an answer cut off halfway", () => {
+  const cutOff = () =>
+    ({
+      status: 200,
+      ok: true,
+      statusText: "OK",
+      headers: new Headers(),
+      text: () => Promise.reject(new TypeError("Failed to fetch")),
+    }) as unknown as Response;
+
+  it("shows the connection screen, files nothing, and loads by itself once the server answers", async () => {
+    fetchMock.mockResolvedValue(cutOff());
+    const qc = makeQueryClient();
+    qc.setDefaultOptions({ queries: { ...qc.getDefaultOptions().queries, retry: false } });
+    function Sheet() {
+      const res = useResource(() => tenant<{ doc_number: string }>("/costings/c-1"), []);
+      if (res.error) return <ScreenError message={res.error} what="Costing sheet" onRetry={res.reload} />;
+      return <p>{res.data?.doc_number ?? "loading"}</p>;
+    }
+    render(
+      <QueryClientProvider client={qc}>
+        <Sheet />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(screen.getByText("Can't reach the server")).toBeInTheDocument());
+    expect(screen.queryByText("Something went wrong.")).toBeNull();
+    expect(reportMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValue(response(200, JSON.stringify({ data: { doc_number: "CST-0042" } })));
+    await act(async () => void (await probeNow()));
+    await waitFor(() => expect(screen.getByText("CST-0042")).toBeInTheDocument());
+  });
+
+  it("queues a write whose answer was lost, under the key it was sent with", async () => {
+    fetchMock.mockResolvedValue(cutOff());
+    const r = await submitQueued({ path: "/clock/punch", method: "POST", body: { at: "now" }, label: "Clock in" });
+    expect(r.status).toBe("queued");
+    const sent = new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers).get("Idempotency-Key");
+    expect(sent).toBeTruthy();
+    expect(getOutbox().map((e) => e.id)).toContain(sent);
   });
 });
 

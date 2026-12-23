@@ -21,16 +21,25 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const needRefreshState = { current: true };
+const registerOptions: { current: { onRegisterError?: (e: unknown) => void } } = { current: {} };
+const reportMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/error-reporting", async (orig) => ({
+  ...(await orig<typeof import("@/lib/error-reporting")>()),
+  reportClientError: (r: unknown) => reportMock(r),
+}));
 
 // Stand in for the plugin's virtual module. It reports "an update is ready" but
 // deliberately exposes no working reload of its own — the component must not
 // depend on one.
 vi.mock("virtual:pwa-register/react", () => ({
-  useRegisterSW: () => ({
-    offlineReady: [false, vi.fn()],
-    needRefresh: [needRefreshState.current, vi.fn()],
-    updateServiceWorker: vi.fn(),
-  }),
+  useRegisterSW: (options: { onRegisterError?: (e: unknown) => void }) => {
+    registerOptions.current = options;
+    return {
+      offlineReady: [false, vi.fn()],
+      needRefresh: [needRefreshState.current, vi.fn()],
+      updateServiceWorker: vi.fn(),
+    };
+  },
 }));
 
 vi.mock("@/app/branding/branding-context", () => ({
@@ -221,5 +230,54 @@ describe("PwaUpdater — the toast does not wait for the plugin", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Update" })).toBeNull();
+  });
+});
+
+/** Fault 2c359231: the first download of the worker was dropped. */
+describe("PwaUpdater, when the worker does not register", () => {
+  const dropped = () => new TypeError("An unknown error occurred when fetching the script.");
+
+  beforeEach(() => {
+    reportMock.mockClear();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => ({ status: 200 })));
+    needRefreshState.current = false;
+    vi.useFakeTimers();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("tries again and reports nothing when the next try works", async () => {
+    const { sw } = installSwMock(undefined);
+    const register = vi.fn().mockResolvedValue({ waiting: null, installing: null });
+    Object.assign(sw, { register });
+    render(<PwaUpdater />);
+    registerOptions.current.onRegisterError?.(dropped());
+    expect(reportMock).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(reportMock).not.toHaveBeenCalled();
+  });
+
+  it("reports a worker that will not register while the server answers", async () => {
+    const { sw } = installSwMock(undefined);
+    Object.assign(sw, { register: vi.fn().mockRejectedValue(dropped()) });
+    render(<PwaUpdater />);
+    registerOptions.current.onRegisterError?.(dropped());
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(reportMock).toHaveBeenCalledTimes(1);
+    expect(reportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "worker", severity: "warning", detail: expect.objectContaining({ where: "service worker registration" }) }),
+    );
+  });
+
+  it("leaves a browser that forbids workers alone", async () => {
+    const { sw } = installSwMock(undefined);
+    const register = vi.fn();
+    Object.assign(sw, { register });
+    render(<PwaUpdater />);
+    registerOptions.current.onRegisterError?.(new DOMException("no", "SecurityError"));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(register).not.toHaveBeenCalled();
+    expect(reportMock).not.toHaveBeenCalled();
   });
 });
