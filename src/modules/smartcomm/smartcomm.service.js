@@ -29,6 +29,7 @@ const realtime = require("../../realtime");
 const requestContext = require("../../config/request-context");
 const { COMMS_ENV, assertNotSandbox } = require("./smartcomm.env");
 const { mentionDetect } = require("@praxis/shared");
+const { guarded } = require("../../shared/notifications/record-label");
 
 const gref = (id) => "comms_group:" + id;
 
@@ -582,6 +583,9 @@ function messageNotification({ groupId, m, body, attachments, title, eventTypeKe
 /** A group's name; a conversation between two people has none worth printing. */
 const groupNameOf = (group) => (group && group.kind !== "DIRECT" && group.name) || null;
 
+/** The group's name for an email's facts, or null: a name that cannot be read must not cost the message its notification. */
+const groupNameFor = (client, groupId) => guarded(client, async () => groupNameOf(await repo.getChannel(client, groupId)));
+
 /**
  * Tell the people a message names (owner decisions, 16 Dec 2026).
  *
@@ -668,7 +672,7 @@ async function announceMessage(client, { groupId, body = null, attachments = [],
       // service being briefly unreachable are indistinguishable to it.
       await require("../notification/notification.service").notifyMany(client, plain, messageNotification({
         groupId, m, body, attachments,
-        about: { actor: (actor && (actor.display_name || actor.email)) || null, group: groupNameOf(await repo.getChannel(client, groupId)) },
+        about: { actor: (actor && (actor.display_name || actor.email)) || null, group: await groupNameFor(client, groupId) },
         eventTypeKey: "comms.message_posted",
         // The SENDER is the headline and the message is the body — the shape
         // every messaging app uses, and the one that reads correctly on a
