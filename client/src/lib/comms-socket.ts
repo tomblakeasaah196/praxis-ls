@@ -24,11 +24,32 @@ import { io, type Socket } from "socket.io-client";
 import { tokenStore } from "./token-store";
 import { tryRefresh } from "./api-client";
 import { reportClientError } from "./error-reporting";
-import { REAL_OUTAGE_MS } from "./connection";
+import { REAL_OUTAGE_MS, lastAnsweredAt } from "./connection";
 
 let socket: Socket | null = null;
 let authRetries = 0;
 let authRetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * THE SECOND WAY IN (faults b871b40a and 40de9b7f, owner's decision 23/12/2026).
+ *
+ * The connection was websocket-only. A network that never answers a websocket
+ * (some offices, hotels, antivirus and mobile operators) while ordinary
+ * requests get through left that person without live chat, calls and alerts for
+ * as long as they stayed on it, retrying the one way that could not work.
+ * After two failures in a row, in view or not (a hidden tab must still ring),
+ * socket.io connects over ordinary requests and moves up to a websocket by
+ * itself where one works.
+ *
+ * Kept for the life of the page, and for the socket made after a sign-in: the
+ * network that needed it is still the network. Every socket is on one server
+ * at a time (the second is nginx's `backup`), which this way in needs.
+ */
+const FAILURES_BEFORE_SECOND_WAY = 2;
+const FIRST_WAY = ["websocket"];
+const BOTH_WAYS = ["polling", "websocket"];
+let transportFailures = 0;
+let secondWay = false;
 
 /** Handshake refusals that a fresh access token cures (src/realtime/index.js). */
 const AUTH_ERRORS = new Set(["INVALID_TOKEN", "AUTH_REQUIRED"]);
@@ -36,7 +57,7 @@ const AUTH_ERRORS = new Set(["INVALID_TOKEN", "AUTH_REQUIRED"]);
 /**
  * Connect failures that were not about the token, in a row.
  *
- * THE BLIND SPOT (audit 08/12/2026). The socket is websocket-only, and a
+ * THE BLIND SPOT (audit 08/12/2026). The socket was websocket-only, and a
  * non-auth connect error was ignored: socket.io retries by itself, chat falls
  * back to polling, and a proxy that refuses the upgrade (or a server that
  * rejects the handshake) left live notifications, rings and typing dead for
@@ -51,6 +72,8 @@ let socketReported = false;
 let failingSince: number | null = null;
 /** When the last failure of the current run happened. */
 let lastFailureAt: number | null = null;
+/** The current run includes a failure of the second way in as well. */
+let bothWaysFailed = false;
 
 /**
  * The longest a page that is RUNNING can go between two failed attempts:
@@ -71,22 +94,46 @@ function restartRun(): void {
   socketFailures = 0;
   failingSince = null;
   lastFailureAt = null;
+  bothWaysFailed = false;
+}
+
+/** socket.io will retry by itself: have it use both ways once one has failed twice. */
+function noteTransportFailure(s: Socket): void {
+  if (secondWay || !s.active) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  transportFailures += 1;
+  if (transportFailures < FAILURES_BEFORE_SECOND_WAY) return;
+  secondWay = true;
+  // Read again by socket.io at every attempt.
+  s.io.opts.transports = BOTH_WAYS;
 }
 
 function noteConnectError(err: Error & { description?: unknown; type?: string; data?: unknown }): void {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  // What fails while nobody is looking is not what the person saw, and a hidden
+  // page's timers and network are the browser's to slow or stop.
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
   const now = Date.now();
   if (lastFailureAt !== null && now - lastFailureAt > AWAKE_GAP_MS) restartRun();
   lastFailureAt = now;
   socketFailures += 1;
   if (failingSince === null) failingSince = now;
+  if (secondWay) bothWaysFailed = true;
   if (socketReported || socketFailures < SOCKET_FAILURES_BEFORE_REPORT) return;
   // Three quick failures are what an update going live looks like: the server
   // restarts and socket.io's retries land on it while it is down (fault
   // b871b40a, 10/12/2026). Only a run that lasts as long as a real outage is
   // reported (owner's decision, see REAL_OUTAGE_MS); a shorter one is noted
   // in the console and ends when the socket connects.
-  if (Date.now() - failingSince < REAL_OUTAGE_MS) {
+  //
+  // And only when it is ours (owner's decision, 23/12/2026). The clock alone
+  // did not hold: an attempt nobody answers takes 20 s to give up, so three of
+  // them always passed 30 s, whoever's network it was. Now the server must have
+  // answered this same page's ordinary requests once the live connection had
+  // been failing for that long, and the second way in must have failed too.
+  // When nothing at all gets through, connection.ts tells that story, once.
+  const answered = lastAnsweredAt();
+  if (!bothWaysFailed || answered === null || answered - failingSince < REAL_OUTAGE_MS) {
     console.info(`[comms-socket] live connection retrying (${socketFailures} attempts so far)`);
     return;
   }
@@ -103,6 +150,8 @@ function noteConnectError(err: Error & { description?: unknown; type?: string; d
     fatal: false,
     detail: {
       attempts: socketFailures,
+      failing_ms: now - failingSince,
+      ways: BOTH_WAYS.join(", "),
       type: err?.type ?? null,
       description: description.slice(0, 200) || null,
     },
@@ -149,15 +198,20 @@ export function getCommsSocket(opts?: { url?: string; host?: string }): Socket {
     const host = opts?.host || window.location.hostname;
     const s = io(opts?.url || "/", {
       autoConnect: true,
-      transports: ["websocket"],
+      transports: secondWay ? BOTH_WAYS : FIRST_WAY,
       auth: (cb) => cb({ token: tokenStore.getAccess(), env: tokenStore.getEnv(), host }),
     });
     s.on("connect", () => {
       authRetries = 0;
+      transportFailures = 0;
       restartRun();
     });
     s.on("connect_error", (err: Error) => {
-      if (!AUTH_ERRORS.has(err?.message)) noteConnectError(err);
+      if (!AUTH_ERRORS.has(err?.message)) {
+        // In this order: this failure was still the old way's.
+        noteConnectError(err);
+        noteTransportFailure(s);
+      }
       // Network trouble: socket.io keeps retrying on its own (`s.active`).
       if (s.active || !AUTH_ERRORS.has(err?.message)) return;
       if (tokenStore.isLocked() || !tokenStore.getRefresh()) return;

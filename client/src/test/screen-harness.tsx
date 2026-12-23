@@ -174,6 +174,11 @@ export async function apiClientMock() {
     ...actual,
     tenantBlob: file,
     tenantBlobPost: file,
+    // A file read by its address (a CV, a vaulted scan). There is no server
+    // behind a screen test unless it stubs `fetch`, and the real `send` would
+    // record that as a lost connection, which every later screen in the same
+    // file would then show in place of its own state.
+    send: (url: string, init: RequestInit) => fetch(url, init),
     api: (p: string) => fake(p),
     tenant: (p: string) => fake(p),
     tenantWithProgress: async (

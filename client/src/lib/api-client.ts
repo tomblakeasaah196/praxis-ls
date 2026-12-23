@@ -369,7 +369,7 @@ export function isNetworkError(e: unknown): boolean {
  * rather than simply re-sending: this layer honestly cannot promise the write
  * did not happen, so the server is given what it needs to make the replay safe.
  */
-async function send(url: string, init: RequestInit): Promise<Response> {
+export async function send(url: string, init: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(url, init);
@@ -397,6 +397,30 @@ async function send(url: string, init: RequestInit): Promise<Response> {
     reportReachable();
   }
   return res;
+}
+
+/**
+ * Read an answer's body, with the connection monitor wired to the outcome.
+ *
+ * THE FAILURE (fault e48e2849, 22/12/2026). `send` covers a request that never
+ * got an answer. An answer whose headers arrive and whose body is then cut off
+ * passes `send`, and `res.text()` rejects with the browser's own bare
+ * `TypeError: Failed to fetch`: the person read "Something went wrong." with
+ * nothing to bring the screen back, the outbox did not queue the write, and it
+ * was filed as a bug in our code. It is the same event as a request that never
+ * landed, so it is the same error: the connection screen, and a reload by
+ * itself once the server answers again (owner's decision, 23/12/2026).
+ *
+ * @example const text = await readBody(() => res.text());
+ */
+export async function readBody<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (cause) {
+    // The caller changed its mind, as in `send`.
+    if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
+    throw offlineError();
+  }
 }
 
 /**
@@ -441,7 +465,7 @@ export async function apiPaged<T = unknown>(
 
   const method = String(rest.method || "GET").toUpperCase();
   const requestId = res.headers.get("X-Request-Id") || undefined;
-  const text = await res.text();
+  const text = await readBody(() => res.text());
   const json = parseBody(text, res.status, method, path, requestId);
 
   if (!res.ok) {
@@ -817,7 +841,7 @@ export async function download(path: string, filename: string): Promise<void> {
     }
     throw fileFailure("DOWNLOAD_FAILED", message, res, "GET", path);
   }
-  const blob = await res.blob();
+  const blob = await readBody(() => res.blob());
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -880,7 +904,7 @@ export async function fetchBlob(path: string, signal?: AbortSignal, body?: unkno
   if (!res.ok) {
     throw fileFailure("FETCH_FAILED", res.statusText || "Could not load that file", res, method, path);
   }
-  return res.blob();
+  return readBody(() => res.blob());
 }
 export const tenantBlob = (p: string, signal?: AbortSignal) => fetchBlob(`/tenant${p}`, signal);
 /** As `tenantBlob`, for a file made from what is on screen and not saved yet: the body is posted. */
@@ -926,7 +950,7 @@ export async function downloadPost(
     }
     throw fileFailure("DOWNLOAD_FAILED", message, res, "POST", path);
   }
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(await readBody(() => res.blob()));
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

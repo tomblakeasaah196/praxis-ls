@@ -230,10 +230,15 @@ exports.changeDecision = z.object({
 // The candidate a create form / 360 asks about. All optional — the more it
 // carries, the better the match. `bank_last4` is compared server-side only and
 // never returned. `exclude_id` drops the record itself when checking on edit.
+//
+// `email` is text here, not an address to judge: the forms ask while the person
+// is still typing, and a half-written one ("ap@tot") refused the whole question,
+// the match by name included (fault 17f5c385). It is only ever compared, so an
+// unfinished address matches nobody. Saving a party still validates it.
 exports.dedupeCheck = z.object({
   name: optionalText,
   legal_name: optionalText,
-  email,
+  email: optionalText,
   phone,
   registrations: z
     .array(z.object({ kind: optionalText, number: optionalText }))

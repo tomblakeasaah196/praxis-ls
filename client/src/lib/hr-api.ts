@@ -3,7 +3,7 @@
  * Routes mirror src/modules/hr/attendance.
  */
 import { type employeeLeaving, type WorkSchedule } from "@shared";
-import { tenant, tenantBlob, tenantBlobPost, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
+import { readBody, send, tenant, tenantBlob, tenantBlobPost, tenantDownload, tenantPaged, tenantWithProgress, uploadFile } from "./api-client";
 import type { HireFields, HireResult } from "./candidate-api";
 import { tr } from "./i18n";
 import { tokenStore } from "./token-store";
@@ -3505,7 +3505,7 @@ export async function openApplicantCv(
   applicantId: string,
 ): Promise<void> {
   const token = tokenStore.getAccess();
-  const res = await fetch(
+  const res = await send(
     `/api/tenant/vacancies/${vacancyId}/applicants/${applicantId}/cv`,
     {
       headers: {
@@ -3523,7 +3523,7 @@ export async function openApplicantCv(
           : tr("Couldn't open the CV."),
     );
   }
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(await readBody(() => res.blob()));
   window.open(url, "_blank", "noopener");
   // Revoked late: the new tab has to finish loading from it first.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

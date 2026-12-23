@@ -15,6 +15,7 @@ const handlers = new Map<string, Handler[]>();
 const fakeSocket = {
   connected: false,
   active: true,
+  io: { opts: {} as { transports?: string[] } },
   on(event: string, fn: Handler) {
     handlers.set(event, [...(handlers.get(event) || []), fn]);
     return fakeSocket;
@@ -24,10 +25,13 @@ const fakeSocket = {
   disconnect: vi.fn(),
   off: vi.fn(),
 };
-vi.mock("socket.io-client", () => ({ io: () => fakeSocket }));
+const ioMock = vi.fn((..._a: unknown[]) => fakeSocket);
+vi.mock("socket.io-client", () => ({ io: (...a: unknown[]) => ioMock(...a) }));
 
 const fire = (event: string, arg?: unknown) => (handlers.get(event) || []).forEach((fn) => fn(arg));
 const timeout = () => Object.assign(new Error("timeout"), { type: "TransportError" });
+/** The server answers one of the page's ordinary requests. */
+const ordinaryAnswer = async () => (await import("./connection")).reportReachable();
 
 describe("the live connection failing to connect", () => {
   beforeEach(() => {
@@ -35,6 +39,9 @@ describe("the live connection failing to connect", () => {
     // A fresh module and socket per test: the module remembers it reported.
     vi.resetModules();
     handlers.clear();
+    fakeSocket.io.opts = {};
+    ioMock.mockClear();
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
     vi.spyOn(console, "info").mockImplementation(() => {});
     reportMock.mockClear();
   });
@@ -60,6 +67,7 @@ describe("the live connection failing to connect", () => {
     fire("connect_error", timeout());
     expect(reportMock).not.toHaveBeenCalled();
     vi.setSystemTime(Date.now() + 31_000);
+    await ordinaryAnswer();
     fire("connect_error", timeout());
     expect(reportMock).toHaveBeenCalledTimes(1);
     expect(reportMock).toHaveBeenCalledWith(expect.objectContaining({ kind: "socket", name: "SocketConnectError" }));
@@ -90,6 +98,7 @@ describe("the live connection failing to connect", () => {
     // apart for longer than half a minute.
     for (let i = 0; i < 8; i++) {
       vi.setSystemTime(Date.now() + 5_000);
+      await ordinaryAnswer();
       fire("connect_error", wsError());
     }
     expect(reportMock).toHaveBeenCalledTimes(1);
@@ -123,5 +132,109 @@ describe("the live connection failing to connect", () => {
     fire("connect_error", timeout());
     fire("connect_error", timeout());
     expect(reportMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Both faults came back again: b871b40a ("timeout") on 23/12/2026 with three
+ * reports in three minutes and no update going live, 40de9b7f ("websocket
+ * error") on 22/12/2026. An attempt nobody answers takes 20 s to give up, so
+ * three of them always passed the 30 s rule, and nothing asked whose side it
+ * was. And the app had only the one way to connect, so a person whose network
+ * never answers it stayed without live chat, calls and alerts.
+ */
+describe("a network that never answers a websocket", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.resetModules();
+    handlers.clear();
+    fakeSocket.io.opts = {};
+    ioMock.mockClear();
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    reportMock.mockClear();
+  });
+  afterEach(() => {
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** One attempt: 20 s without an answer, then the wait before the next. */
+  const attempt = () => {
+    vi.setSystemTime(Date.now() + 21_500);
+    fire("connect_error", timeout());
+  };
+  const start = async () => {
+    const m = await import("./comms-socket");
+    m.getCommsSocket();
+    return m;
+  };
+
+  it("gets a second way in after two failures, and keeps it after a new sign-in", async () => {
+    const { getCommsSocket, disconnectCommsSocket } = await start();
+    expect(ioMock.mock.calls[0][1]).toMatchObject({ transports: ["websocket"] });
+    attempt();
+    expect(fakeSocket.io.opts.transports).toBeUndefined();
+    attempt();
+    expect(fakeSocket.io.opts.transports).toEqual(["polling", "websocket"]);
+
+    disconnectCommsSocket();
+    getCommsSocket();
+    expect(ioMock.mock.calls[1][1]).toMatchObject({ transports: ["polling", "websocket"] });
+  });
+
+  it("gives a hidden tab the second way in too: it must still ring", async () => {
+    await start();
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    attempt();
+    attempt();
+    expect(fakeSocket.io.opts.transports).toEqual(["polling", "websocket"]);
+  });
+
+  it("does not take a refusal of the token for a network that blocks websockets", async () => {
+    await start();
+    fakeSocket.active = false;
+    for (let i = 0; i < 4; i++) fire("connect_error", new Error("INVALID_TOKEN"));
+    fakeSocket.active = true;
+    expect(fakeSocket.io.opts.transports).toBeUndefined();
+  });
+
+  it("opens no fault when the page's ordinary requests are not getting through either", async () => {
+    // As it came back: 20 s attempts, one after the other, page in view.
+    await ordinaryAnswer(); // the page loaded, then the network went
+    await start();
+    for (let i = 0; i < 6; i++) attempt();
+    expect(reportMock).not.toHaveBeenCalled();
+  });
+
+  it("opens no fault for a page nobody is looking at", async () => {
+    await start();
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    for (let i = 0; i < 6; i++) {
+      attempt();
+      await ordinaryAnswer();
+    }
+    expect(reportMock).not.toHaveBeenCalled();
+  });
+
+  it("still opens one when the rest of the app works and both ways keep failing: that is ours", async () => {
+    await start();
+    attempt();
+    attempt();
+    await ordinaryAnswer();
+    expect(reportMock).not.toHaveBeenCalled(); // the second way has not been tried yet
+    attempt();
+    await ordinaryAnswer(); // 43 s in, and ordinary requests are answered
+    attempt();
+    attempt();
+    expect(reportMock).toHaveBeenCalledTimes(1);
+    expect(reportMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "socket",
+        name: "SocketConnectError",
+        detail: expect.objectContaining({ attempts: 4, failing_ms: 64_500, ways: "polling, websocket" }),
+      }),
+    );
   });
 });

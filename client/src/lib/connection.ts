@@ -102,6 +102,16 @@ const listeners = new Set<() => void>();
 const reconnectListeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let installed = false;
+let answeredAt: number | null = null;
+
+/**
+ * Epoch ms of the last answer the server gave to an ordinary request, or null
+ * before the first. The live connection asks (comms-socket.ts): a failure of
+ * its own is worth reporting only while the rest of the app gets through.
+ */
+export function lastAnsweredAt(): number | null {
+  return answeredAt;
+}
 
 /**
  * What the current unreachable spell looked like, for its one report.
@@ -262,9 +272,10 @@ export function onReconnect(fn: () => void): () => void {
  * The server answered. Any answer at all, including a 500.
  *
  * Cheap on purpose — this runs on every single successful response in the app,
- * so the common case is one comparison and a return.
+ * so the common case is one timestamp, one comparison and a return.
  */
 export function reportReachable(): void {
+  answeredAt = Date.now();
   if (state.status === "online") return;
   reportSpell();
   clearTimer();
@@ -492,6 +503,7 @@ export function __resetConnectionForTests(): void {
   clearTimer();
   inFlight = null;
   installed = false;
+  answeredAt = null;
   listeners.clear();
   reconnectListeners.clear();
   spell = freshSpell();
