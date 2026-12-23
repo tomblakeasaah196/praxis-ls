@@ -129,11 +129,6 @@ export function ChangeDateDialog({
 
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && date !== current;
   const sendable = (mailboxes ?? []).filter(canWriteFrom);
-  const contactFor = React.useCallback(
-    (address: string) =>
-      contacts.find((c) => c.email.toLowerCase() === address.toLowerCase()) ?? null,
-    [contacts],
-  );
   const recipients = parseAddresses(to);
 
   /* Mailboxes are only fetched once the box is ticked: most changes tell nobody. */
@@ -168,8 +163,7 @@ export function ChangeDateDialog({
       if (!validDate) return;
       const mine = ++request.current;
       const move = { ref, oldDate: current, newDate: date };
-      const first = recipients[0] ? contactFor(recipients[0]) : null;
-      const fallback = fixedEmail(language, move, first?.name);
+      const fallback = fixedEmail(language, move);
       setDrafting(true);
       let next = { subject: fallback.subject, body: fallback.body };
       let source: DraftSource = "standard";
@@ -194,9 +188,7 @@ export function ChangeDateDialog({
       setDrafting(false);
       dirty.current = false;
     },
-    // `recipients` and `contactFor` only choose the greeting of the fixed wording.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [validDate, ref, current, date, note, to],
+    [validDate, ref, current, date, note],
   );
 
   // Ticking the box, or choosing a date while it is ticked, writes the first draft

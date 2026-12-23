@@ -39,6 +39,7 @@ const emailRepo = require("../../../services/email.repo");
 const origin = require("../../mail/mail/origin");
 const { mapSmtpError, isSmtpError } = require("../../mail/mail/smtp-error.map");
 const { smtpTimeouts } = require("../../../shared/mail/smtp-timeouts");
+const { formalGreeting } = require("../../../shared/text/greeting");
 const { config } = require("../../../config/env");
 const { websiteMessages } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
@@ -137,13 +138,12 @@ function composeInbox({ row, attachments, mode, linkFor, siteOrigin, tenantName 
 /** The visitor's acknowledgement. Pure, for the same reason. */
 function composeAck({ row, tenantName }) {
   const ref = row.public_ref || row.contact_enquiry_id;
-  const name = oneLine(row.name);
   const company = oneLine(tenantName) || "us";
   const subject = `We have your message, reference ${ref}`;
   const lines = [
-    name ? `Hello ${name},` : "Hello,",
+    formalGreeting("en"),
     "",
-    `Thank you for writing to ${company}. Your message has reached our team, and we will reply to this address.`,
+    `Thank you for writing to ${company}. We have received your message and will reply to this address.`,
     "",
     `Your reference is ${ref}. Please quote it if you contact us about this message.`,
     "",

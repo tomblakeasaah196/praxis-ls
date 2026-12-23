@@ -507,6 +507,19 @@ describe("portal auth (TC-C10)", () => {
       expect(err.code).toBe("BAD_CREDENTIALS");
     });
 
+    it("writes to the client formally, and says we", async () => {
+      await invite();
+      await svc.requestReset(client, { email: "client@acme.example" });
+      expect(mockCalls.mail).toHaveLength(2);
+      for (const { html, text } of mockCalls.mail) {
+        for (const words of [html, text]) {
+          expect(words).toContain("Dear Sir or Madam,");
+          expect(words).not.toMatch(/\bHi\b|their client portal/);
+        }
+      }
+      expect(mockCalls.mail[0].text).toContain("We have given you access to our client portal.");
+    });
+
     it("reuses an existing login rather than failing on a second grant", async () => {
       const { out } = await invite("client@acme.example");
       expect(out.created).toBe(false);

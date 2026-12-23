@@ -19,7 +19,7 @@ const { moneyText } = require("../../src/shared/text/figures");
 
 const NBSP = "\u00a0";
 const QUOTE = {
-  name: "Marie Nguema", company: "Acme Logistics SARL", url: "https://acme.test/public/q/tok", number: "QUO-2026-0184",
+  url: "https://acme.test/public/q/tok", number: "QUO-2026-0184",
   title: "Air freight import, Paris to Douala", total: 4284973, vat: 91273, currency: "XAF", validUntil: "2027-01-21",
 };
 const say = (mail) => systemMailText(mail);
@@ -41,10 +41,10 @@ describe("an amount in a sentence", () => {
 });
 
 describe("the quotation's own email", () => {
-  test("greets by name and says what it is for, the total, the validity and where to answer", () => {
+  test("greets formally and says what it is for, the total, the validity and where to answer", () => {
     const mail = plain(say(words.covering({ ...QUOTE, language: "EN" })));
     for (const said of [
-      "Quotation QUO-2026-0184", "Hello Marie Nguema,", "Here is the quotation Acme Logistics SARL prepared for you.",
+      "Quotation QUO-2026-0184", "Dear Sir or Madam,", "Please find below the quotation we have prepared for you.",
       "Subject: Air freight import, Paris to Douala", "Total: 4,284,973 XAF, VAT included", "Valid until: 21/01/2027",
       "View and Answer: https://acme.test/public/q/tok", "attached to this email as a PDF", "simply reply to this email",
     ]) expect(mail).toContain(said);
@@ -52,13 +52,13 @@ describe("the quotation's own email", () => {
 
   test("the same in French, and only French", () => {
     const mail = plain(say(words.covering({ ...QUOTE, language: "FR" })));
-    for (const said of ["Devis QUO-2026-0184", "Bonjour Marie Nguema,", "Total : 4 284 973 XAF TTC", "Valable jusqu'au : 21/01/2027", "Consulter et répondre"]) expect(mail).toContain(said);
-    expect(mail).not.toMatch(/Hello|Quotation|Valid until|reply/);
+    for (const said of ["Devis QUO-2026-0184", "Madame, Monsieur,", "Veuillez trouver ci-dessous le devis que nous avons établi pour vous.", "Total : 4 284 973 XAF TTC", "Valable jusqu'au : 21/01/2027", "Consulter et répondre"]) expect(mail).toContain(said);
+    expect(mail).not.toMatch(/Dear|Quotation|Valid until|reply/);
   });
 
   test("the sender's own words replace ours, and a greeting is never said twice", () => {
     const typed = words.covering({ ...QUOTE, language: "EN", message: "Please find our offer.\nThe rate holds until Friday." });
-    expect(typed.lead).toEqual(["Hello Marie Nguema,", "Please find our offer.\nThe rate holds until Friday."]);
+    expect(typed.lead).toEqual(["Dear Sir or Madam,", "Please find our offer.\nThe rate holds until Friday."]);
     expect(words.covering({ ...QUOTE, language: "FR", message: "Bonjour Marie,\n\nVoici notre offre." }).lead).toEqual(["Bonjour Marie,", "Voici notre offre."]);
     expect(words.covering({ ...QUOTE, language: "EN", message: "Dear Ms Nguema, our offer is attached." }).lead).toHaveLength(1);
     // "Highlights" is not "Hi".
@@ -71,10 +71,8 @@ describe("the quotation's own email", () => {
     expect(html).toContain('href="https://acme.test/public/q/tok"');
   });
 
-  test("what is not known is left out: no name, no subject, no VAT, no PDF", () => {
-    const mail = say(words.covering({ ...QUOTE, language: "EN", name: null, title: "", company: null, vat: 0, validUntil: null, attached: false }));
-    expect(mail).toContain("Hello,\n");
-    expect(mail).toContain("Here is the quotation we prepared for you.");
+  test("what is not known is left out: no subject, no VAT, no PDF", () => {
+    const mail = say(words.covering({ ...QUOTE, language: "EN", title: "", vat: 0, validUntil: null, attached: false }));
     expect(plain(mail)).toContain("Total: 4,284,973 XAF\n");
     expect(mail).not.toMatch(/Subject|Valid until|PDF|null|undefined|VAT/);
   });
@@ -85,7 +83,7 @@ describe("the quotation's own email", () => {
 });
 
 describe("the acknowledgement and the confirmation", () => {
-  const ASKED = { name: "Ada", reference: "SQ-2026-0042", company: "Acme Logistics", service: "Sea Freight Import", from: "Shanghai", to: "Douala", goods: "Spare parts", incoterm: "FOB", delivery: null };
+  const ASKED = { reference: "SQ-2026-0042", company: "Acme Logistics", service: "Sea Freight Import", from: "Shanghai", to: "Douala", goods: "Spare parts", incoterm: "FOB", delivery: null };
 
   test("a website request is answered with what was asked, under its reference", () => {
     const en = words.acknowledged({ ...ASKED, language: "EN" });
@@ -94,14 +92,16 @@ describe("the acknowledgement and the confirmation", () => {
     expect(fr.subject).toBe("Nous avons bien reçu votre demande SQ-2026-0042");
     expect(say(en)).toMatch(/Reference: SQ-2026-0042[\s\S]*Route: Shanghai → Douala[\s\S]*Goods: Spare parts/);
     expect(say(en)).not.toMatch(/Delivery|Bonjour|Merci/);
-    expect(say(fr)).not.toMatch(/Hello|Thank you/);
+    expect(say(fr)).not.toMatch(/Dear|Thank you/);
+    expect(say(en)).toContain("We are reviewing it and will send you a quotation by email. If anything needs clarifying, we will contact you.");
+    expect(say(fr)).toContain("Nous l'étudions et vous enverrons une cotation par e-mail. Si nous avons besoin d'une précision, nous vous contacterons.");
   });
 
   test("an acceptance is confirmed with who signed, when, for how much, and what comes next", () => {
-    const signed = { ...QUOTE, name: "Marie Nguema", signedBy: "Marie Nguema", signedOn: "2026-12-22T15:00:00Z" };
+    const signed = { ...QUOTE, signedBy: "Marie Nguema", signedOn: "2026-12-22T15:00:00Z" };
     const en = words.accepted({ ...signed, language: "EN" });
     expect(en.subject).toBe("Quotation QUO-2026-0184 accepted: thank you");
-    expect(plain(say(en))).toMatch(/The signed quotation is attached\.[\s\S]*Total: 4,284,973 XAF, VAT included\nSigned by: Marie Nguema, 22\/12\/2026[\s\S]*What happens next\n1\. /);
+    expect(plain(say(en))).toMatch(/We have received your signed acceptance of quotation QUO-2026-0184\. The signed quotation is attached\.[\s\S]*Total: 4,284,973 XAF, VAT included\nSigned by: Marie Nguema, 22\/12\/2026[\s\S]*What happens next\n1\. /);
     // The PDF could not be made: the email still goes, and does not promise it.
     expect(say(words.accepted({ ...signed, language: "FR", attached: false }))).not.toMatch(/pièce jointe/);
   });
@@ -121,17 +121,7 @@ describe("whose mail it is", () => {
     expect(out.html).toContain('alt="Acme Cameroon SARL"');
     expect(out.html).toContain('bgcolor="#0a7d55"');
     expect(out.html).not.toContain("Workspace");
-    expect(out.text).toContain("Hello Marie Nguema,");
-  });
-
-  test("a name is only ever the name behind the address it is sent to", async () => {
-    const query = jest.fn(async () => ({ rows: [{ name: " Marie Nguema " }] }));
-    expect(await words.nameAt({ query }, { quote_request_id: "r", lead_id: "l", client_id: null }, "Marie@Client.test")).toBe("Marie Nguema");
-    const [sql, params] = query.mock.calls[0];
-    expect(params).toEqual(["r", "l", null, "Marie@Client.test"]);
-    expect(sql.match(/lower\([a-z_]+::text\) = lower\(\$4\)/g)).toHaveLength(3);
-    expect(await words.nameAt({ query: async () => ({ rows: [] }) }, {}, "someone@else.test")).toBeNull();
-    expect(await words.nameAt({ query }, {}, "")).toBeNull();
+    expect(out.text).toContain("Dear Sir or Madam,");
   });
 });
 

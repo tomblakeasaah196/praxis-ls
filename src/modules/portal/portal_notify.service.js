@@ -44,6 +44,7 @@ const requestContext = require("../../config/request-context");
 const { logger } = require("../../config/logger");
 const storage = require("../../services/storage.service");
 const { audit, resolveActorId } = require("../../shared/events/emit");
+const { formalGreeting, opensWithGreeting } = require("../../shared/text/greeting");
 const { AppError } = require("../../utils/errors");
 
 const MODULE = "MOD-67";
@@ -217,13 +218,13 @@ const COPY = {
     kind: { IMAGE: "Photo", FILE: "File", VOICE: "Voice note", LOCATION: "Location", TEXT: "Message" },
     and: (n) => `and ${n} more`,
     messages: {
-      subject: (n, t) => (n === 1 ? `${t} sent you a message` : `${t} sent you ${n} messages`),
+      subject: (n) => (n === 1 ? "We sent you a message" : `We sent you ${n} messages`),
       pushMany: (n) => `${n} new messages`,
       about: (ref) => `About shipment ${ref}`,
       cta: "Reply",
     },
     requests: {
-      subject: (n, t) => (n === 1 ? `${t} is waiting for something from you` : `${t} is waiting for ${n} things from you`),
+      subject: (n) => (n === 1 ? "We are waiting for something from you" : `We are waiting for ${n} things from you`),
       push: (n) => (n === 1 ? "Please send" : `Please send ${n} things`),
       again: "Please send again",
       question: "Question",
@@ -258,7 +259,7 @@ const COPY = {
       cta: "Open your portal",
     },
     quotations: {
-      subject: (n, t) => (n === 1 ? `${t} sent you a quotation` : `${t} sent you ${n} quotations`),
+      subject: (n) => (n === 1 ? "We sent you a quotation" : `We sent you ${n} quotations`),
       line: (doc) => `Quotation ${doc || ""}`.trim(),
       pushMany: (n) => `${n} new quotations`,
       cta: "Review",
@@ -278,13 +279,13 @@ const COPY = {
     kind: { IMAGE: "Photo", FILE: "Fichier", VOICE: "Message vocal", LOCATION: "Position", TEXT: "Message" },
     and: (n) => `et ${n} de plus`,
     messages: {
-      subject: (n, t) => (n === 1 ? `${t} vous a écrit` : `${t} vous a envoyé ${n} messages`),
+      subject: (n) => (n === 1 ? "Nous vous avons écrit" : `Nous vous avons envoyé ${n} messages`),
       pushMany: (n) => `${n} nouveaux messages`,
       about: (ref) => `Expédition ${ref}`,
       cta: "Répondre",
     },
     requests: {
-      subject: (n, t) => (n === 1 ? `${t} attend un élément de votre part` : `${t} attend ${n} éléments de votre part`),
+      subject: (n) => (n === 1 ? "Nous attendons un élément de votre part" : `Nous attendons ${n} éléments de votre part`),
       push: (n) => (n === 1 ? "À envoyer" : `${n} éléments à envoyer`),
       again: "À renvoyer",
       question: "Question",
@@ -319,7 +320,7 @@ const COPY = {
       cta: "Ouvrir votre portail",
     },
     quotations: {
-      subject: (n, t) => (n === 1 ? `${t} vous a envoyé un devis` : `${t} vous a envoyé ${n} devis`),
+      subject: (n) => (n === 1 ? "Nous vous avons envoyé un devis" : `Nous vous avons envoyé ${n} devis`),
       line: (doc) => `Devis ${doc || ""}`.trim(),
       pushMany: (n) => `${n} nouveaux devis`,
       cta: "Voir",
@@ -548,8 +549,10 @@ function emailHtml({ ctx, lang, heading, about, lines = [], more, cta, link, bod
   const items = lines
     .map((l) => `<li style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#1f2d3a">${escapeHtml(l)}</li>`)
     .join("");
-  const paragraphs = body
-    ? String(body)
+  // Formal, unless the colleague's own message already greets (EML-01).
+  const greeting = opensWithGreeting(body) ? "" : formalGreeting(lang);
+  const paragraphs = greeting || body
+    ? [greeting, body].filter(Boolean).join("\n\n")
       .split(/\n{2,}/)
       .map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#1f2d3a">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
       .join("")
@@ -582,6 +585,7 @@ function emailText({ ctx, lang, heading, about, lines = [], more, cta, link, bod
     heading,
     about || null,
     "",
+    ...(opensWithGreeting(body) ? [] : [formalGreeting(lang), ""]),
     ...(body ? [String(body), ""] : []),
     ...lines.map((l) => `• ${l}`),
     more || null,

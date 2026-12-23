@@ -10,10 +10,12 @@
  */
 "use strict";
 
+const { formalGreeting } = require("../../../shared/text/greeting");
+
 const WORDS = {
   en: {
     subject: (name) => `Documents needed: ${name}`,
-    greeting: "Hello,",
+    greeting: formalGreeting("en"),
     intro: "To keep your file with us complete, we need the following documents:",
     reply: "You can simply reply to this email with the documents attached.",
     portal: "You can also upload them in your client portal.",
@@ -24,7 +26,7 @@ const WORDS = {
   },
   fr: {
     subject: (name) => `Documents requis : ${name}`,
-    greeting: "Bonjour,",
+    greeting: formalGreeting("fr"),
     intro: "Afin de compléter votre dossier, nous avons besoin des documents suivants :",
     reply: "Il vous suffit de répondre à cet e-mail en joignant les documents.",
     portal: "Vous pouvez aussi les déposer dans votre portail client.",
