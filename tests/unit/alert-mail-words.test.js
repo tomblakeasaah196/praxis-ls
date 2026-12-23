@@ -19,6 +19,7 @@ const { emailDefaultFor } = require("../../packages/shared/rules/notification-em
 
 /** Keys chosen at run time. A new entry here says what the choice is between. */
 const CHOSEN = {
+  "src/modules/master/client_application/client_application.alerts.js: d.eventTypeKey": ["client.application_approved", "client.application_rejected", "client.application_returned"],
   "src/modules/hr/hr_sanction/hr_sanction.service.js: event": ["hr_sanction.created", "hr_sanction.lifted", "hr_sanction.ended"],
   "src/modules/hr/hr_sanction/hr_sanction.service.js: key": ["hr_sanction.approved", "hr_sanction.rejected"],
   "src/modules/mail/mail/mail-notify.service.js: row.is_new_thread": ["email.thread.created", "email.thread.replied"],

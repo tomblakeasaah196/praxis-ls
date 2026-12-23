@@ -149,6 +149,49 @@ const WORDS = {
     go: ["Open the Client", "Ouvrir la fiche client"],
   },
 
+  // The Account Opening Form (15620, 15750): told to the colleagues a company names on its form.
+  "client.application_submitted": {
+    contact: true,
+    head: [["{client} wants to open an account", "{client} souhaite ouvrir un compte"], ["A new account opening", "Une nouvelle ouverture de compte"]],
+    lead: [["{person} signed the application on {at}. It is now with the approver.", "Demande signée par {person} le {at}. La décision revient à l'approbateur."], ["The application is signed and with the approver.", "La demande est signée. La décision revient à l'approbateur."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+    variants: {
+      again: {
+        head: [["{client} corrected their application", "{client} a corrigé sa demande"], ["An application was corrected", "Une demande est corrigée"]],
+        lead: [["{person} signed it again. It is back with the approver.", "Demande signée à nouveau par {person}. La décision revient à l'approbateur."], ["It is signed again and back with the approver.", "Elle est signée à nouveau. La décision revient à l'approbateur."]],
+      },
+    },
+  },
+  "client.application_approved": {
+    contact: true,
+    head: [["{client} is now a client", "{client} devient client"], ["An account opening is approved", "Une ouverture de compte est approuvée"]],
+    lead: [["{actor} approved the application, and the client is told.", "Demande approuvée par {actor}. Le client est prévenu."], ["The application is approved, and the client is told.", "La demande est approuvée. Le client est prévenu."]],
+    list: ["Still to collect from the client", "Documents encore à recevoir du client"],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_returned": {
+    contact: true,
+    head: [["{client} has a correction to make", "{client} doit corriger sa demande"], ["An account opening was sent back", "Une ouverture de compte est renvoyée"]],
+    lead: [["{actor} sent the application back, and asked for this.", "Demande renvoyée par {actor}, avec ce message.", "reason"], ["The application is back with them to correct.", "La demande est renvoyée pour correction."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_rejected": {
+    head: [["{client}: account opening declined", "{client}\u00a0: ouverture de compte refusée"], ["An account opening is declined", "Une ouverture de compte est refusée"]],
+    lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["The applicant is told, without the reason.", "Le demandeur est prévenu, sans la raison."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_unsigned": {
+    contact: true,
+    head: [["{client} started an account opening and has not signed", "{client} a commencé une ouverture de compte sans la signer"], ["An account opening is not signed yet", "Une ouverture de compte n'est pas encore signée"]],
+    lead: [["We sent {person} a reminder with their link. A call may help them finish.", "{person} a reçu un rappel avec son lien. Un appel peut l'aider à terminer."], ["We sent them a reminder with their link. A call may help them finish.", "Un rappel est parti avec le lien. Un appel peut aider à terminer."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_undecided": {
+    head: [["{client} has waited two days for a decision", "{client} attend une décision depuis deux jours"], ["An account opening has waited two days", "Une ouverture de compte attend depuis deux jours"]],
+    lead: [["The application is signed and nobody has decided yet.", "La demande est signée et personne n'a encore décidé."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+
   /* ── sales ──────────────────────────────────────────────────────────────── */
   "lead.created": {
     contact: true,

@@ -5,6 +5,9 @@
  *              (PDF) and the private link to follow the application.
  *   notify     to the addresses the company's form names (SmartLS: info@,
  *              sales@, management@), beside the approval chain's own alerts.
+ *   unsigned   to the signatory, once, a day after they started without signing:
+ *              the link to finish (15750; the sweep in client_application.alerts
+ *              claims it, so it can only ever leave once).
  *   returned   to the signatory, what to correct, with the link to correct it.
  *   approved   to the signatory, the account is open; the client portal's own
  *              invitation (set your password) follows from the portal.
@@ -24,6 +27,7 @@
  */
 "use strict";
 
+const { clientApplication: shared } = require("@praxis/shared");
 const repo = require("./client_application.repo");
 const rules = require("./client_application.rules");
 const { formalGreeting } = require("../../../shared/text/greeting");
@@ -54,6 +58,24 @@ const COPY = {
     "Ce lien est propre à votre demande. Merci de ne pas le partager.",
     "Dieser Link gehört zu Ihrem Antrag. Bitte geben Sie ihn nicht weiter.",
   ),
+  unsignedSubject: L("Finish opening your account with {supplier}", "Terminez l'ouverture de votre compte chez {supplier}", "Schließen Sie Ihre Kontoeröffnung bei {supplier} ab"),
+  unsignedHeading: L("You are nearly there", "Vous y êtes presque", "Sie haben es fast geschafft"),
+  unsignedLead: L(
+    "You started an application to open a client account for {company} with {supplier}, and it is not signed yet.",
+    "Vous avez commencé une demande d'ouverture de compte pour {company} auprès de {supplier}, et elle n'est pas encore signée.",
+    "Sie haben für {company} einen Antrag auf ein Kundenkonto bei {supplier} begonnen, der noch nicht unterschrieben ist.",
+  ),
+  unsignedNext: L(
+    "Your answers are kept. Open your application, check it, and sign with the code we email you. It takes a few minutes.",
+    "Vos réponses sont conservées. Ouvrez votre demande, vérifiez-la, puis signez avec le code envoyé par e-mail. Cela prend quelques minutes.",
+    "Ihre Angaben sind gespeichert. Öffnen Sie Ihren Antrag, prüfen Sie ihn und unterschreiben Sie mit dem Code, den wir Ihnen per E-Mail senden. Das dauert nur wenige Minuten.",
+  ),
+  unsignedHelp: L(
+    "Something in your way? Reply to this email and we will help. If you have changed your mind, there is nothing to do.",
+    "Un point vous bloque ? Répondez à cet e-mail et nous vous aiderons. Si vous avez changé d'avis, vous n'avez rien à faire.",
+    "Kommen Sie nicht weiter? Antworten Sie auf diese E-Mail, wir helfen gern. Falls Sie es sich anders überlegt haben, müssen Sie nichts tun.",
+  ),
+  finish: L("Finish My Application", "Terminer Ma Demande", "Meinen Antrag Abschließen"),
   returnedSubject: L("Your application {ref} needs a correction", "Votre demande {ref} est à compléter", "Ihr Antrag {ref} muss ergänzt werden"),
   returnedHeading: L("One more step for your application", "Une dernière étape pour votre demande", "Noch ein Schritt für Ihren Antrag"),
   returnedLead: L(
@@ -208,6 +230,19 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     }
   };
 
+  // Claimed by the sweep a day after they stopped. Without a link there is
+  // nothing they could do with it, so it is not sent.
+  if ((app.status === "AWAITING_SIGNATURE" || app.status === "RETURNED") && app.unsigned_reminded_at && !app.unsigned_mail_sent_at && link) {
+    await attempt("not signed yet", async () => {
+      const m = applicantMail(brand, lang, {
+        reference: app.ref, heading: say("unsignedHeading", lang), lead: [say("unsignedLead", lang, vars), say("unsignedNext", lang)],
+        action: { href: link, label: say("finish", lang) }, linkIntro: say("linkIntro", lang), notes: [say("unsignedHelp", lang), say("keepPrivate", lang)],
+      });
+      await send(client, { app, to: String(app.signatory_email), subject: say("unsignedSubject", lang, vars), ...m, sendPoint: "client.application.unsigned", slug });
+      await repo.update(client, app.client_application_id, { unsigned_mail_sent_at: new Date() });
+    });
+  }
+
   if (app.status === "SUBMITTED" || app.status === "APPROVED" || app.status === "REJECTED") {
     if (app.signed_at && !app.signed_copy_sent_at) {
       await attempt("signed copy", async () => {
@@ -223,7 +258,10 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     if (app.signed_at && !app.team_notified_at) {
       await attempt("team copy", async () => {
         const form = await repo.form(client, app.entity_id);
-        const to = (form && form.notify_emails) || [];
+        // A colleague named on the form is told by their own alert: the same
+        // news twice in one mailbox is one email too many.
+        const named = new Set((await repo.people(client, form && form.notify_user_ids)).filter((p) => p.reachable).map((p) => String(p.email || "").toLowerCase()));
+        const to = ((form && form.notify_emails) || []).filter((x) => !named.has(String(x).toLowerCase()));
         if (to.length) {
           const registry = require("../../../services/tenant/registry.service");
           const workspace = await registry.workspaceOrigin(registry.tenantIdOf(client)).catch(() => null);
@@ -299,6 +337,13 @@ const SHARE = {
     "Comptez environ dix minutes. Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée. Munissez-vous de l'extrait du registre du commerce et de la pièce d'identité du signataire.",
     "Das dauert etwa zehn Minuten. Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie. Bitte halten Sie Ihren Handelsregisterauszug und den Ausweis des Unterzeichners bereit.",
   ),
+  // The company changed which documents it asks for: they are listed by name.
+  howOwn: L(
+    "It takes about ten minutes. You sign it online with a code we email you, and you receive your signed copy straight away.",
+    "Comptez environ dix minutes. Vous la signez en ligne avec un code envoyé par e-mail et recevez aussitôt votre copie signée.",
+    "Das dauert etwa zehn Minuten. Sie unterschreiben online mit einem Code, den wir Ihnen per E-Mail senden, und erhalten sofort Ihre unterschriebene Kopie.",
+  ),
+  have: L("Please have these documents to hand:", "Merci de préparer ces documents\u00a0:", "Bitte halten Sie diese Unterlagen bereit:"),
   after: L(
     "Once your account is approved, we will invite you to our client portal, where you can follow your shipments.",
     "Une fois votre compte approuvé, nous vous inviterons sur notre portail client, où vous pourrez suivre vos expéditions.",
@@ -311,19 +356,39 @@ const SHARE = {
 const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /**
+ * The documents the email tells them to prepare, by name, each limited one with
+ * the countries it is for. Null when the company asks for the standard ones:
+ * the email then says it in a sentence.
+ */
+function documentsToBring(form, lang) {
+  if (!form) return null;
+  const must = form.documents.filter((d) => d.required && !d.when);
+  const standard = shared.form.DOCUMENTS.filter((d) => d.required && !d.when);
+  if (must.length === standard.length && standard.every((s, i) => must[i].key === s.key && !must[i].label && !must[i].countries)) return null;
+  return must.map((d) => {
+    const name = shared.form.say(d.label || (shared.form.DOCUMENT_BY_KEY.get(d.key) || {}).label, lang);
+    return d.countries ? `${name} (${rules.countriesLabel(d.countries, lang)})` : name;
+  });
+}
+
+/**
  * The email that carries a company's form link, for the composer to open
  * ready to send: the sender picks a mailbox, adds the addresses and sends.
  */
-function shareEmail({ supplier, url, language }) {
+function shareEmail({ supplier, url, language, form = null }) {
   const lang = rules.langOf(language);
   const w = (key) => fill(SHARE[key][lang], { supplier });
-  const paras = [formalGreeting(lang), w("intro"), null, w("how"), w("after"), w("reply"), w("thanks")];
+  const own = documentsToBring(form, lang);
+  const LINK = {};
+  const how = own === null ? [w("how")] : own.length ? [w("howOwn"), w("have"), own] : [w("howOwn")];
+  const paras = [formalGreeting(lang), w("intro"), LINK, ...how, w("after"), w("reply"), w("thanks")];
   const html = paras
-    .map((p) => (p === null
+    .map((p) => (p === LINK
       ? `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`
-      : `<p>${escapeHtml(p)}</p>`))
+      : Array.isArray(p) ? `<ul>${p.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`
+        : `<p>${escapeHtml(p)}</p>`))
     .join("\n");
-  const text = paras.map((p) => (p === null ? url : p)).join("\n\n");
+  const text = paras.map((p) => (p === LINK ? url : Array.isArray(p) ? p.map((x) => `• ${x}`).join("\n") : p)).join("\n\n");
   return { subject: w("subject"), html, text, language: lang };
 }
 

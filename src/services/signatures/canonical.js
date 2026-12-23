@@ -592,6 +592,13 @@ const BUILDER_SOURCE = Object.assign(Object.create(null), {
         kind: str(x && x.kind),
         content_hash: str(x && x.content_hash),
       })),
+      // The company's own questions (15750), each answer as its digest: what a
+      // company asks may be as private as the IBAN above, and this payload is
+      // what the public verification page reads. Absent when it asked none, so
+      // every application signed before the form could be edited still verifies.
+      ...(Array.isArray(d.extras) && d.extras.length
+        ? { extras: d.extras.map((x) => ({ label: str(x && x.label), value_sha256: str(x && x.value_sha256) })) }
+        : {}),
     };
   },
 });

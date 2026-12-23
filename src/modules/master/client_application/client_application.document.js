@@ -14,7 +14,35 @@
  */
 "use strict";
 
+const { clientApplication: shared } = require("@praxis/shared");
 const rules = require("./client_application.rules");
+
+/**
+ * How the company's own form changes the sheet, from the form frozen on the
+ * application: what was not asked is left out, what was renamed is called what
+ * the applicant read, and its own questions and documents are printed. Null for
+ * an application from before 15750, which prints as it always did.
+ *
+ * Of these, only the questions' answers are hashed (canonical.js, `extras`), and
+ * only when there are some, so nothing signed earlier changes.
+ */
+function formOnSheet(form, lang) {
+  if (!form) return null;
+  const say = (v) => shared.form.say(v, lang) || null;
+  const keys = Object.keys(form.fields || {});
+  return {
+    off: keys.filter((k) => !form.fields[k].on),
+    labels: Object.fromEntries(keys.filter((k) => form.fields[k].label).map((k) => [k, say(form.fields[k].label)])),
+    only: Object.fromEntries(keys.filter((k) => form.fields[k].countries).map((k) => [k, rules.countriesLabel(form.fields[k].countries, lang)])),
+    documents: (form.documents || []).map((d) => ({
+      kind: d.key, label: say(d.label), only: d.countries ? rules.countriesLabel(d.countries, lang) : null,
+    })),
+    questions: (form.questions || []).map((q) => ({
+      step: q.step, type: q.type, label: say(q.label), options: (q.options || []).map((o) => say(o.label)),
+      only: q.countries ? rules.countriesLabel(q.countries, lang) : null,
+    })),
+  };
+}
 
 /** The document data for one application row and its active papers. Pure. */
 function dataOf(app, documents = []) {
@@ -76,6 +104,9 @@ function dataOf(app, documents = []) {
     place: a.place || "",
     declaration: app.declaration_text || "",
     documents: documents.map((d) => ({ kind: d.kind, name: d.original_name || "", content_hash: d.content_hash || "" })),
+    // The company's own questions, as asked and answered. Absent when it asks none.
+    extras: rules.extrasOf(app).map((x) => ({ step: x.step, label: shared.form.say(x.label, lang), value: shared.form.say(x.shown, lang), value_sha256: rules.digest(shared.form.say(x.shown, lang)) })),
+    form: formOnSheet(app.form_snapshot && app.form_snapshot.form, lang),
   };
 }
 
@@ -117,4 +148,4 @@ async function record(client, id) {
   return { entity_id: app.entity_id, data };
 }
 
-module.exports = { dataOf, papers, record };
+module.exports = { dataOf, formOnSheet, papers, record };

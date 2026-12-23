@@ -20,7 +20,7 @@ function submit(req, _res, next) {
   if (p.data.form_started_at && Date.now() - p.data.form_started_at < 1500) {
     return next(new AppError("SPAM_REJECTED", "Submission rejected", 422));
   }
-  req.body = { answers: p.data.answers };
+  req.body = { answers: p.data.answers, form_version: p.data.form_version || null };
   return next();
 }
 
