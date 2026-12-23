@@ -40,7 +40,7 @@
 --
 --   Seeds run AFTER every tenant migration, on a new workspace and each time
 --   TEST is wiped. A migration that corrects these fields (0667, 0670, 0676,
---   0678, 0679, 12748, 15750) therefore finds nothing to correct there: it runs
+--   0678, 0679, 12748, 15752) therefore finds nothing to correct there: it runs
 --   first, and the rows appear afterwards. So TEST came back from every wipe
 --   with the first draft of these forms while LIVE had the corrected ones, 22
 --   fields against 34. A migration that changes a field from now on changes
@@ -719,7 +719,7 @@ SELECT
   e.group_code, g.label_fr, g.label_en, g.seq,
   e.seq, e.key, e.label_fr, e.label_en, e.help_fr, e.help_en,
   e.data_type, e.options, e.ref_kind, e.validation,
-  -- Marks & Numbers is filled by the system on every service (15750, OPS-02):
+  -- Marks & Numbers is filled by the system on every service (15752, OPS-02):
   -- the containers, or the packages where there is none. Never typed.
   e.is_required, e.client_vis, e.facet_role IS NOT DISTINCT FROM 'CARGO_MARKS',
   true, e.facet_role, e.column_name, e.width

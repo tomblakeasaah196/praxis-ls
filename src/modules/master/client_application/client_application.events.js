@@ -17,6 +17,10 @@ module.exports = {
   APPROVED: "client.application_approved",
   REJECTED: "client.application_rejected",
   FORM_CREATED: "client.application_form_created",
+  FORM_PUBLISHED: "client.application_form_published",
   FORM_UPDATED: "client.application_form_updated",
   LINK_ROTATED: "client.application_link_rotated",
+  // Told to colleagues only: nothing happened to the application itself.
+  UNSIGNED: "client.application_unsigned",
+  UNDECIDED: "client.application_undecided",
 };

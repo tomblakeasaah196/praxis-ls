@@ -58,7 +58,7 @@ sandbox tables and does nothing there.
   a clash the rules above cannot settle is skipped. The live write always
   commits regardless; the database logs a `WARNING` naming the row.
 
-**Service types are LIVE's (2026-12-23, migration 15751).** The services you sell,
+**Service types are LIVE's (2026-12-23, migration 15753).** The services you sell,
 the form a file asks for and the milestone chain it starts with are copied from LIVE
 whenever they change there, and cannot be changed in TEST: the screens say so and the
 API answers `SERVICE_TYPES_LIVE_ONLY`. A file opened to test asks for exactly what a

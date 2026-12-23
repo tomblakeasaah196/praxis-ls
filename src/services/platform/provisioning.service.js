@@ -545,7 +545,7 @@ async function migrateTenant(slug) {
  * trigger had to skip. Gap-fill only, so a TEST edit to a real person survives a
  * deploy.
  *
- * The service types come last (15751): TEST has LIVE's forms and milestone chains,
+ * The service types come last (15753): TEST has LIVE's forms and milestone chains,
  * so here LIVE wins, and what still differs afterwards is logged by name.
  *
  * Best-effort by design: a deploy must not fail over sandbox convenience data. A
@@ -569,7 +569,7 @@ async function mirrorUsersOnMigrate(slug) {
     );
   }
   // On its own: a person who would not copy must not leave TEST asking an
-  // operations file for other fields than LIVE does (15751, OPS-01).
+  // operations file for other fields than LIVE does (15753, OPS-01).
   try {
     sayServiceTypes(slug, await copyLiveServiceTypes(cli));
   } catch (err) {

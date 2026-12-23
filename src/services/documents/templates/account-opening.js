@@ -30,6 +30,18 @@
 "use strict";
 const k = require("./kit");
 
+/*
+ * ── THE COMPANY'S OWN FORM (15750) ────────────────────────────────────────
+ *
+ * `d.form` (client_application.document.js formOnSheet) is what the company
+ * changed: `off` fields are left out, `labels` replace this file's words,
+ * `only` says which countries a line is for (the blank form alone, printed
+ * before anybody has said where they are), `documents` is the list it asks for
+ * and `questions` its own. Null prints the standard sheet, as every application
+ * from before 15750 does. The sections number themselves, so one left out
+ * leaves no gap.
+ */
+
 const L = (en, fr, de) => ({ en, fr, de });
 
 const TITLE = L("Account Opening Form (B2B)", "Fiche d'ouverture de compte client (B2B)", "Kundenstammdatenblatt (B2B)");
@@ -73,6 +85,10 @@ const WORDS = {
   days: L("days", "jours", "Tage"),
   iban: L("IBAN (for a direct debit or a refund)", "IBAN (si prélèvement SEPA ou remboursement)", "IBAN (für Lastschrift oder Erstattung)"),
   bic: L("BIC and bank", "BIC / Banque", "BIC / Bankname"),
+  bicAlone: L("BIC", "BIC", "BIC"),
+  bankAlone: L("Bank name", "Nom de la banque", "Name der Bank"),
+  yes: L("Yes", "Oui", "Ja"),
+  no: L("No", "Non", "Nein"),
   extras: L("Services and notes", "Prestations et remarques", "Leistungen und Hinweise"),
   services: L("Services you need", "Prestations souhaitées", "Gewünschte Leistungen"),
   notes: L("Anything we should know", "Informations utiles", "Weitere Hinweise"),
@@ -147,23 +163,58 @@ function methodHtml(d, lang, blank) {
   }).join("");
 }
 
+const STANDARD_PAPERS = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "SEPA_MANDATE"];
+
+/** The papers listed: the company's own list, else the standard one. A SEPA mandate only where a direct debit is offered. */
+function papersOf(d, lang) {
+  if (!d.form) return STANDARD_PAPERS.map((kind) => ({ kind, label: WORDS[kind][lang] }));
+  const own = d.form.documents.filter((x) => x.kind !== "OTHER")
+    .map((x) => ({ kind: x.kind, label: `${x.label || (WORDS[x.kind] || WORDS.OTHER)[lang]}${x.only ? ` (${x.only})` : ""}` }));
+  const debit = (d.payment && d.payment.method === "SEPA_DEBIT") || (d.blank === true && (d.methods || []).includes("SEPA_DEBIT"));
+  return debit ? [...own, { kind: "SEPA_MANDATE", label: WORDS.SEPA_MANDATE[lang] }] : own;
+}
+
 function documentsHtml(d, lang, blank) {
-  const kinds = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "SEPA_MANDATE"];
   const sent = new Map((Array.isArray(d.documents) ? d.documents : []).map((x) => [x.kind, x]));
-  const lines = kinds.map((kind) => {
+  const lines = papersOf(d, lang).map(({ kind, label }) => {
     const on = !blank && sent.has(kind);
     const name = on && sent.get(kind).name ? ` <span class="muted">(${k.esc(sent.get(kind).name)})</span>` : "";
-    return `<div class="clause">${k.tick(on)}<span class="tx">${k.esc(WORDS[kind][lang])}${name}</span></div>`;
+    return `<div class="clause">${k.tick(on)}<span class="tx">${k.esc(label)}${name}</span></div>`;
   });
   const others = !blank ? (Array.isArray(d.documents) ? d.documents : []).filter((x) => x.kind === "OTHER") : [];
   for (const o of others) lines.push(`<div class="clause">${k.tick(true)}<span class="tx">${k.esc(o.name || WORDS.OTHER[lang])}</span></div>`);
   return lines.join("");
 }
 
+/** The company's own questions on one step, as rows: the answer, or somewhere to write it. */
+function questionRows(d, lang, blank, step) {
+  if (!blank) return (Array.isArray(d.extras) ? d.extras : []).filter((x) => x.step === step).map((x) => [as(x.label), x.value]);
+  return ((d.form && d.form.questions) || []).filter((q) => q.step === step).map((q) => {
+    const label = `${q.label}${q.only ? ` (${q.only})` : ""}`;
+    const choices = q.type === "YES_NO" ? [WORDS.yes[lang], WORDS.no[lang]] : q.type === "CHOICE" ? q.options : [];
+    const box = choices.length
+      ? choices.map((c) => `<span style="margin-right:5mm">${k.tick(false)} ${k.esc(c)}</span>`).join("")
+      : q.type === "LONG_TEXT" ? '<div style="height:14mm"></div>' : writeLine;
+    return [as(label), box, { html: true }];
+  });
+}
+
 function build(d, cfg, entity, verify) {
   const lang = langOf(d, cfg);
   const w = (key) => WORDS[key][lang];
   const blank = d.blank === true;
+  const own = d.form || null;
+  const off = new Set((own && own.off) || []);
+  const on = (key) => !off.has(key);
+  /** A field's name: the company's, else `word`; on the blank form, with the countries it is for. */
+  const name = (key, word) => {
+    const label = (own && own.labels && own.labels[key]) || word;
+    const only = blank && own && own.only && own.only[key];
+    return only ? `${label} (${only})` : label;
+  };
+  let section = 0;
+  /** A section's heading under its own number. */
+  const heading = (key) => { section += 1; return as(w(key).replace(/^\d+\./, `${section}.`)); };
   const c = d.company || {};
   const pay = d.payment || {};
   const sig = d.signatory || {};
@@ -177,51 +228,68 @@ function build(d, cfg, entity, verify) {
     ? `<p class="muted">${k.esc(w("intro"))}${d.link ? ` ${k.esc(w("online"))} <b>${k.esc(d.link)}</b>` : ""}</p>`
     : "";
 
-  const s1 = k.section(as(w("s1")), k.factsGrid([
-    row(w("legalName"), blank, c.legal_name),
-    row(w("tradeName"), blank, c.trade_name),
-    row(w("legalForm"), blank, c.legal_form),
-    row(w("country"), blank, c.country_name || c.country),
-    row(w("office"), blank, c.address),
-    row(labels.register || w("register"), blank, c.register),
-    row(labels.register_authority || w("registerAuthority"), blank, c.register_authority),
-    row(labels.tax || w("tax"), blank, c.tax),
-    row(w("website"), blank, c.website),
-    row(w("phone"), blank, c.phone),
-    row(w("email"), blank, c.email),
-    row(w("representative"), blank, c.representative),
+  /** One field's row, or nothing when the company does not ask for it. */
+  const field = (key, word, value) => (on(key) ? row(name(key, word), blank, value) : null);
+
+  const s1 = k.section(heading("s1"), k.factsGrid([
+    field("company.legal_name", w("legalName"), c.legal_name),
+    field("company.trade_name", w("tradeName"), c.trade_name),
+    field("company.legal_form", w("legalForm"), c.legal_form),
+    field("company.country_code", w("country"), c.country_name || c.country),
+    field("company.registered_address", w("office"), c.address),
+    field("company.register.number", labels.register || w("register"), c.register),
+    field("company.register.authority", labels.register_authority || w("registerAuthority"), c.register_authority),
+    field("company.tax.number", labels.tax || w("tax"), c.tax),
+    field("company.website", w("website"), c.website),
+    field("company.phone", w("phone"), c.phone),
+    field("company.email", w("email"), c.email),
+    field("company.legal_representative", w("representative"), c.representative),
+    ...questionRows(d, lang, blank, "company"),
   ], { language: "en" }), cfg);
 
   const sameOr = (v) => (v === "SAME" ? w("sameOffice") : v);
-  const s2 = k.section(as(w("s2")), k.factsGrid([
-    row(w("billing"), blank, sameOr(d.billing_address)),
-    row(w("delivery"), blank, sameOr(d.delivery_address)),
-    row(w("invoiceEmail"), blank, d.invoice_email),
-    row(w("accounting"), blank, d.accounting),
-    row(w("operations"), blank, d.operations),
-  ], { language: "en" }), cfg);
+  const s2Rows = [
+    field("billing", w("billing"), sameOr(d.billing_address)),
+    field("delivery", w("delivery"), sameOr(d.delivery_address)),
+    field("invoice_email", w("invoiceEmail"), d.invoice_email),
+    field("contacts.accounting", w("accounting"), d.accounting),
+    field("contacts.operations", w("operations"), d.operations),
+    ...questionRows(d, lang, blank, "contacts"),
+  ].filter(Boolean);
+  const s2 = s2Rows.length ? k.section(heading("s2"), k.factsGrid(s2Rows, { language: "en" }), cfg) : "";
 
   const termsValue = blank ? null : (pay.terms_days !== null && pay.terms_days !== undefined && pay.terms_days !== "" ? `${pay.terms_days} ${w("days")}` : "");
-  const note = d.payment_note ? `<p class="muted" style="margin-top:2mm">${k.esc(d.payment_note)}</p>` : "";
-  const s3 = k.section(as(w("s3")), [
-    `<div class="box">${methodHtml(d, lang, blank)}</div>`,
-    k.factsGrid([
-      // Blank, the line is for a number of days, as on the paper sheet ("____ Tage").
-      blank ? [as(w("terms")), `<div class="muted" style="height:7mm;display:flex;align-items:flex-end;justify-content:flex-end">${k.esc(w("days"))}</div>`, { html: true }] : [as(w("terms")), termsValue],
-      row(w("iban"), blank, pay.iban_display),
-      row(w("bic"), blank, [pay.bic, pay.bank_name].filter(Boolean).join(", ")),
-    ], { language: "en" }),
+  const bank = { bic: on("payment.bic"), name: on("payment.bank_name") };
+  const bankRow = bank.bic && bank.name && !(own && own.labels && (own.labels["payment.bic"] || own.labels["payment.bank_name"]))
+    ? [row(w("bic"), blank, [pay.bic, pay.bank_name].filter(Boolean).join(", "))]
+    : [field("payment.bic", w("bicAlone"), pay.bic), field("payment.bank_name", w("bankAlone"), pay.bank_name)];
+  const note = d.payment_note && on("payment.terms_days") ? `<p class="muted" style="margin-top:2mm">${k.esc(d.payment_note)}</p>` : "";
+  const s3Rows = [
+    // Blank, the line is for a number of days, as on the paper sheet ("____ Tage").
+    !on("payment.terms_days") ? null
+      : blank ? [as(name("payment.terms_days", w("terms"))), `<div class="muted" style="height:7mm;display:flex;align-items:flex-end;justify-content:flex-end">${k.esc(w("days"))}</div>`, { html: true }] : [as(name("payment.terms_days", w("terms"))), termsValue],
+    field("payment.iban", w("iban"), pay.iban_display),
+    ...bankRow,
+    ...questionRows(d, lang, blank, "payment"),
+  ].filter(Boolean);
+  const s3 = on("payment.method") || s3Rows.length ? k.section(heading("s3"), [
+    on("payment.method") ? `<div class="box">${methodHtml(d, lang, blank)}</div>` : "",
+    s3Rows.length ? k.factsGrid(s3Rows, { language: "en" }) : "",
     note,
-  ].join(""), cfg);
+  ].join(""), cfg) : "";
 
   const extras = !blank && ((Array.isArray(d.services) && d.services.length) || d.notes)
     ? k.section(as(w("extras")), k.factsGrid([
-      [as(w("services")), (d.services || []).join(", ")],
-      d.notes ? [as(w("notes")), d.notes] : null,
+      on("services") ? [as(name("services", w("services"))), (d.services || []).join(", ")] : null,
+      d.notes ? [as(name("notes", w("notes"))), d.notes] : null,
     ], { language: "en" }), cfg)
     : "";
 
-  const s4 = k.section(as(w("s4")), `<div class="box">${documentsHtml(d, lang, blank)}</div>`, cfg);
+  const papers = documentsHtml(d, lang, blank);
+  const s4Rows = questionRows(d, lang, blank, "documents");
+  const s4 = papers || s4Rows.length
+    ? k.section(heading("s4"), [papers ? `<div class="box">${papers}</div>` : "", s4Rows.length ? k.factsGrid(s4Rows, { language: "en" }) : ""].join(""), cfg)
+    : "";
 
   const ticks = [
     `<div class="clause">${k.tick(!blank)}<span class="tx">${k.esc(w("accuracy"))}</span></div>`,
@@ -231,7 +299,7 @@ function build(d, cfg, entity, verify) {
   const declaration = d.declaration ? `<p>${k.esc(d.declaration)}</p>` : "";
   const placeDate = blank ? "" : [d.place, k.dateFmt(d.signed_on || d.date)].filter(Boolean).join(", ");
   const nameRole = blank ? "" : [sig.name, sig.role].filter(Boolean).join(", ");
-  const s5 = k.section(as(w("s5")), [
+  const s5 = k.section(heading("s5"), [
     `<div class="box">${declaration}${ticks}</div>`,
     k.factsGrid([
       row(w("placeDate"), blank, placeDate),
@@ -242,10 +310,11 @@ function build(d, cfg, entity, verify) {
   /* The signature and the stamp, side by side, as on the paper form. Signed,
    * the seal fills the first box; until then both are ruled, empty wells, so a
    * printed blank and an unsigned preview show where each goes. */
+  const stampBox = on("stamp") || d.stamp_image;
   const sigBox = seals.length
     ? k.signStrip(seals.map((s) => ({ title: as(w("signature")), html: k.sealBlock({ ...s, reason: null }, cfg, { titled: true }) })), cfg)
     : `<div class="sig"><div class="b"><div class="ln">${k.esc(w("signature").toUpperCase())}</div></div>`
-      + `<div class="b">${d.stamp_image ? `<img src="${k.esc(d.stamp_image)}" alt="" style="max-height:24mm;max-width:60mm">` : ""}<div class="ln">${k.esc(w("stamp").toUpperCase())}</div></div></div>`;
+      + (stampBox ? `<div class="b">${d.stamp_image ? `<img src="${k.esc(d.stamp_image)}" alt="" style="max-height:24mm;max-width:60mm">` : ""}<div class="ln">${k.esc(w("stamp").toUpperCase())}</div></div>` : "") + "</div>";
   const stampAfterSeal = seals.length && d.stamp_image
     ? `<div class="sig"><div class="b"><img src="${k.esc(d.stamp_image)}" alt="" style="max-height:24mm;max-width:60mm"><div class="ln">${k.esc(w("stamp").toUpperCase())}</div></div></div>`
     : "";
@@ -293,7 +362,7 @@ const sampleData = {
 };
 
 /** The blank form, for printing: the same sheet with nothing filled in. */
-function blankData({ language = "en", link = null, paymentNote = null, declaration = null, methods = null } = {}) {
+function blankData({ language = "en", link = null, paymentNote = null, declaration = null, methods = null, form = null } = {}) {
   return {
     blank: true,
     language: LANGS.includes(language) ? language : "en",
@@ -301,6 +370,7 @@ function blankData({ language = "en", link = null, paymentNote = null, declarati
     payment_note: paymentNote,
     declaration,
     methods,
+    form,
     seals: [],
   };
 }

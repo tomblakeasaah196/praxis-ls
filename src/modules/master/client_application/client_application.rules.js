@@ -91,6 +91,33 @@ function countryName(code, lang) {
   }
 }
 
+/* ── The form an application was filled on (15750) ───────────────────────── */
+
+const form = shared.form;
+const resolvedForm = (row, country) => shared.resolveForm(row && row.layout, country, { sepa: Boolean(row && row.sepa_creditor_id) });
+
+/** What is kept on an application: the form as asked, and the answers to the company's own questions as they read. */
+const snapshotOf = (resolved, answers, version) => ({
+  version: version || 1, form: resolved, extras: form.frozenAnswers(resolved, answers.extra),
+});
+
+/** The form an application was filled on. One from before 15750 was filled on the standard form. */
+const formOf = (app) => (app && app.form_snapshot && app.form_snapshot.form)
+  || shared.resolveForm({}, (app && app.country_code) || (app && app.answers && app.answers.company && app.answers.company.country_code), { sepa: true });
+const extrasOf = (app) => (app && app.form_snapshot && Array.isArray(app.form_snapshot.extras) ? app.form_snapshot.extras : []);
+
+/** Which papers the application's form calls for. */
+const requiredPapers = (app) => form.requiredDocuments(formOf(app), app.answers || {});
+
+/** "Cameroon, OHADA countries": who an item of the printed form is for. */
+const GROUP_NAMES = {
+  OHADA: { en: "OHADA countries", fr: "pays OHADA", de: "OHADA-Länder" },
+  CEMAC: { en: "CEMAC countries", fr: "pays CEMAC", de: "CEMAC-Länder" },
+  EU: { en: "European Union", fr: "Union européenne", de: "Europäische Union" },
+};
+const countriesLabel = (list, lang) => (Array.isArray(list) ? list : [])
+  .map((c) => (GROUP_NAMES[c] ? GROUP_NAMES[c][langOf(lang)] : countryName(c, lang))).join(", ");
+
 /* ── How the answers read ────────────────────────────────────────────────── */
 
 /** "12 rue du Port, 13002 Marseille, France". */
@@ -110,6 +137,7 @@ function maskIban(iban) {
   return `${v.slice(0, 4)} •••• •••• ${v.slice(-4)}`;
 }
 
+const digest = (v) => crypto.createHash("sha256").update(String(v || "")).digest("hex");
 /** What the signature holds of the bank details: a digest, never the number. */
 const bankDigest = (iban, bic) => (iban ? crypto.createHash("sha256").update(`${shared.normalizeIban(iban)}|${String(bic || "").toUpperCase()}`).digest("hex") : "");
 
@@ -146,19 +174,21 @@ function registrationsOf(answers) {
   return out;
 }
 
-/** What the desk is told in the client's notes, so nothing on the form is lost. */
-function clientNotes(app, lang = "en") {
+/** What the desk is told in the client's notes, so nothing on the form is lost.
+ *  In English, as every note the platform writes; the company's own questions in
+ *  the words they were asked in, preferring English. */
+function clientNotes(app) {
   const a = app.answers;
   const p = a.payment || {};
   const lines = [
     `Account opening ${app.ref}, signed by ${a.signatory.full_name} (${a.signatory.role}).`,
-    `Legal form: ${a.company.legal_form}.`,
-    `Payment method asked for: ${p.method === "OTHER" ? `Other (${p.method_other || ""})` : p.method}.`,
+    a.company.legal_form ? `Legal form: ${a.company.legal_form}.` : null,
+    p.method ? `Payment method asked for: ${p.method === "OTHER" ? `Other (${p.method_other || ""})` : p.method}.` : null,
     p.terms_days !== undefined && p.terms_days !== null ? `Payment terms asked for: ${p.terms_days} days. A request, not agreed.` : null,
     a.services && a.services.length ? `Services: ${a.services.join(", ")}.` : null,
     a.notes ? `Their notes: ${a.notes}` : null,
+    ...extrasOf(app).map((x) => `${form.say(x.label, "en")}: ${form.say(x.shown, "en")}`),
   ];
-  void lang;
   return lines.filter(Boolean).join("\n");
 }
 
@@ -167,5 +197,6 @@ module.exports = {
   newLinkToken, newFollowToken, hashToken, LINK_RE, FOLLOW_RE,
   EDITABLE, NEXT, canMove,
   LANGS, langOf, pick, declarationFor, paymentNoteFor, methodsFor, countryName,
-  addressLine, contactLine, maskIban, bankDigest, labelsFor, registrationsOf, clientNotes,
+  resolvedForm, snapshotOf, formOf, extrasOf, requiredPapers, countriesLabel,
+  addressLine, contactLine, maskIban, digest, bankDigest, labelsFor, registrationsOf, clientNotes,
 };

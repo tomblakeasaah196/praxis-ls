@@ -3,7 +3,7 @@
  * SERVICE TYPES ARE CHANGED ON LIVE ONLY (OPS-01, owner's decision 23/12/2026).
  *
  * An operations file asked for other fields in TEST than in LIVE. TEST now takes
- * every service type from LIVE as it changes (migration 15751): its names,
+ * every service type from LIVE as it changes (migration 15753): its names,
  * reference letters, container setting, file form and milestone chain. A change
  * made in TEST would be undone by the next change on LIVE, so it is refused out
  * loud instead, in words a person can act on. Same model as attendance

@@ -11,7 +11,7 @@
  * in LIVE and 20 set differently, and nothing had ever compared the two. A wipe
  * rebuilds TEST from the migrations and THEN the seeds, so every migration that
  * had corrected a form ran before the rows it corrects existed, and TEST came
- * back with the first draft of each. Migration 15751 now copies every service
+ * back with the first draft of each. Migration 15753 now copies every service
  * type from LIVE; this says so when it did not work.
  *
  * ── WHAT IT ASSERTS ────────────────────────────────────────────────────────
@@ -185,7 +185,7 @@ async function main() {
       console.error(
         `\n✗ ${apart.length} difference(s) between the service types of TEST and LIVE.` +
           "\n  An operations file asks for other things in TEST than in LIVE. TEST takes" +
-          "\n  them from LIVE (migration 15751): `SELECT live.copy_live_service_types()`" +
+          "\n  them from LIVE (migration 15753): `SELECT live.copy_live_service_types()`" +
           "\n  repairs one, and a WARNING in the database log says why it did not happen.\n",
       );
       list(apart, (r) => `${r.item}: ${r.difference}`);

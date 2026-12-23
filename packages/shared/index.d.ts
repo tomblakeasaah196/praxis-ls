@@ -1786,8 +1786,51 @@ export type ClientApplicationFormSettings = {
   declaration_other?: ClientApplicationLangText;
   payment_note?: ClientApplicationLangText;
   notify_emails?: string[];
+  notify_user_ids?: string[];
   sepa_creditor_id?: string | null;
   terms_doc_key?: string | null;
+};
+
+/* What a company asks on its form (15750). See rules/account-opening-form.js. */
+export type AccountOpeningStep = "company" | "contacts" | "payment" | "documents";
+export type AccountOpeningQuestionType = "TEXT" | "LONG_TEXT" | "NUMBER" | "DATE" | "YES_NO" | "CHOICE";
+/** What a company says about one thing on its form; only what differs from the standard form. */
+export type AccountOpeningItem = {
+  off?: boolean;
+  required?: boolean;
+  label?: ClientApplicationLangText;
+  hint?: ClientApplicationLangText;
+  /** ISO codes, or OHADA, CEMAC, EU. Empty: everybody. */
+  countries?: string[];
+  names?: { countries: string[]; label: ClientApplicationLangText }[];
+};
+export type AccountOpeningDocumentLayout = AccountOpeningItem & { key: string; type_id?: string | null };
+export type AccountOpeningQuestionLayout = AccountOpeningItem & {
+  id: string;
+  step: AccountOpeningStep;
+  type: AccountOpeningQuestionType;
+  label: ClientApplicationLangText;
+  options?: { id: string; label: ClientApplicationLangText }[];
+};
+export type AccountOpeningLayout = {
+  fields?: Record<string, AccountOpeningItem>;
+  documents?: AccountOpeningDocumentLayout[];
+  questions?: AccountOpeningQuestionLayout[];
+  payment_methods?: ClientApplicationPaymentMethod[];
+};
+/** The form one applicant is asked: the company's layout, resolved for their country. */
+export type AccountOpeningForm = {
+  country: string | null;
+  fields: Record<string, { on: boolean; required: boolean; label: ClientApplicationLangText | null; hint: ClientApplicationLangText | null; countries?: string[] }>;
+  documents: {
+    key: string; type: string | null; type_id: string | null; required: boolean; multiple: boolean; when: "OTHER_SIGNATORY" | null;
+    label: ClientApplicationLangText | null; hint: ClientApplicationLangText | null; countries?: string[];
+  }[];
+  questions: {
+    id: string; step: AccountOpeningStep; type: AccountOpeningQuestionType; required: boolean;
+    label: ClientApplicationLangText; hint: ClientApplicationLangText | null; options?: { id: string; label: ClientApplicationLangText }[]; countries?: string[];
+  }[];
+  payment_methods: ClientApplicationPaymentMethod[];
 };
 
 export declare namespace clientApplication {
@@ -1810,10 +1853,37 @@ export declare namespace clientApplication {
   function normalizeIban(value: string): string;
   function ibanValid(value: string): boolean;
   const formSettings: z.ZodType<ClientApplicationFormSettings, unknown>;
+  const formLayout: z.ZodType<AccountOpeningLayout, unknown>;
+  const publishForm: z.ZodType<{ layout: AccountOpeningLayout; version: number }, unknown>;
+  /** The form an applicant from `country` is asked; null for "not known yet". */
+  function resolveForm(layout: AccountOpeningLayout | null | undefined, country: string | null, opts?: { sepa?: boolean }): AccountOpeningForm;
+  namespace form {
+    const LANGS: ReadonlyArray<ClientApplicationLanguage>;
+    const STEPS: ReadonlyArray<AccountOpeningStep>;
+    const QUESTION_TYPES: ReadonlyArray<AccountOpeningQuestionType>;
+    const MAX_QUESTIONS: number;
+    const MAX_DOCUMENTS: number;
+    const MAX_OPTIONS: number;
+    const COUNTRY_GROUPS: Readonly<Record<"OHADA" | "CEMAC" | "EU", ReadonlyArray<string>>>;
+    const FIELDS: ReadonlyArray<{ key: string; step: AccountOpeningStep; locked?: boolean; always?: boolean; required?: boolean | "COUNTRY"; label: Required<ClientApplicationLangText> }>;
+    const DOCUMENTS: ReadonlyArray<{ key: string; type: string; required: boolean; multiple?: boolean; when?: "OTHER_SIGNATORY"; label: Required<ClientApplicationLangText>; hint: Required<ClientApplicationLangText>; names?: { countries: string[]; label: Required<ClientApplicationLangText> }[] }>;
+    const KNOWN_DOCUMENTS: Readonly<Record<string, { label: Required<ClientApplicationLangText>; hint?: Required<ClientApplicationLangText>; countries?: string[] }>>;
+    function inCountries(list: ReadonlyArray<string> | null | undefined, code: string): boolean;
+    function text(v: unknown): ClientApplicationLangText | null;
+    function say(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;
+    /** A company's own name for a standard item; "" where it kept the standard one in that language. */
+    function renamed(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;
+    function isOn(form: AccountOpeningForm | null | undefined, key: string): boolean;
+    function isRequired(form: AccountOpeningForm | null | undefined, key: string): boolean;
+    function stepHas(form: AccountOpeningForm, step: AccountOpeningStep): boolean;
+  }
   const returnForCorrections: z.ZodType<{ reason: string }, unknown>;
   // Read by the API only.
   const answers: z.ZodTypeAny;
+  const answersFor: (layout: AccountOpeningLayout, opts?: { sepa?: boolean }) => z.ZodTypeAny;
   const normalizeAnswers: (v: unknown) => unknown;
+  const pruneAnswers: (form: AccountOpeningForm, v: unknown) => unknown;
+  const checkAnswers: (form: AccountOpeningForm, v: unknown) => { path: (string | number)[]; message: string }[];
   const submit: z.ZodTypeAny;
   const documentUpload: z.ZodTypeAny;
   const signStart: z.ZodTypeAny;

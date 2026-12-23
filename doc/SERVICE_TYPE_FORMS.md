@@ -36,7 +36,7 @@ identical problem.
 
 A service type is changed **in LIVE only**, and TEST takes the change by itself: its
 names, reference letters, container setting, usual route, every version of its form,
-its assumptions and its milestone chain (OPS-01, migration `15751`). In TEST the
+its assumptions and its milestone chain (OPS-01, migration `15753`). In TEST the
 screens show it all without the buttons, and the API answers
 `SERVICE_TYPES_LIVE_ONLY`.
 
@@ -225,5 +225,5 @@ republished detail form leaves open files alone. New files get the fourteen.
 `tests/unit/milestone-seed-parity.test.js` reads `9091` and `0680` and fails if the
 stage rows they share ever stop agreeing.
 
-TEST no longer keeps the demo chain at all: it runs the chains of LIVE (`15751`), and
+TEST no longer keeps the demo chain at all: it runs the chains of LIVE (`15753`), and
 `seed-sandbox.sql` finds them there and adds none of its own.

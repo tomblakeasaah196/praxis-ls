@@ -1,7 +1,7 @@
 /**
  * Copy live PEOPLE into the sandbox — live employees, the companies they belong
  * to, the link from each provisioned account to its employee, and (since 15460)
- * the departments they sit in. And, since 15751, the SERVICE TYPES with their
+ * the departments they sit in. And, since 15753, the SERVICE TYPES with their
  * file forms and milestones: see `copyLiveServiceTypes` at the end.
  *
  * WHY (owner decision, 2026-09-29). "The sandbox shows real employees, but the
@@ -76,7 +76,7 @@ async function copyLivePeopleIntoSandbox(client) {
 
 /**
  * TEST's service types, file forms and milestone chains, made the same as LIVE's
- * (migration 15751, OPS-01).
+ * (migration 15753, OPS-01).
  *
  * NOT gap-fill, unlike the people above. A person edited in TEST stays edited
  * until they next change in LIVE; a form does not, because it may only be changed

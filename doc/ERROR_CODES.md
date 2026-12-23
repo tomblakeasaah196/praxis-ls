@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1029)
+## All codes (1030)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -82,7 +82,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_SETTLED` | 409 | 3× | — |
 | `ALREADY_SIGNED` | 409 | 5× | — |
 | `ALREADY_SUBMITTED` | 409, 422 | 2× | — |
-| `ALSO_NOTIFY_INACTIVE` | 422 | 1× | — |
+| `ALSO_NOTIFY_INACTIVE` | 422 | 2× | — |
 | `ANSWERS_INCOMPLETE` | 422 | 1× | — |
 | `ANSWER_STILL_POSSIBLE` | — | 1× | — |
 | `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
@@ -344,6 +344,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `FIXED_PARITY` | 422 | 3× | — |
 | `FLAG_CLOSED` | 409 | 1× | — |
 | `FORBIDDEN` | 403 | 11× | `PERMISSION_DENIED` |
+| `FORM_CHANGED` | 409 | 2× | — |
 | `FULLY_DISBURSED` | 422 | 1× | — |
 | `FULLY_PAID` | 422 | 1× | — |
 | `FX_NOT_HERE` | — | 1× | — |
@@ -1037,7 +1038,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 2× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 403× | — |
+| `VALIDATION_ERROR` | 400, 422 | 404× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

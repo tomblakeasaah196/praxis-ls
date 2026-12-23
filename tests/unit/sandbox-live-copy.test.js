@@ -1,6 +1,6 @@
 /**
  * What the sandbox takes from LIVE: shared/db/sandbox-live-copy.js. The copying
- * itself is SQL (people: migration 14250; service types: 15751), exercised
+ * itself is SQL (people: migration 14250; service types: 15753), exercised
  * against a real Postgres in tests/integration/sandbox-follows-live.test.js and
  * service-types-follow-live.test.js. This pins the JS wrappers that the sandbox
  * wipe, every deploy and scripts/tenant/mirror-users.js call.
@@ -62,7 +62,7 @@ describe("copyLivePeopleIntoSandbox", () => {
   });
 });
 
-describe("copyLiveServiceTypes (15751, OPS-01)", () => {
+describe("copyLiveServiceTypes (15753, OPS-01)", () => {
   const client = ({ migrated = true, changed = 3, left = [] } = {}) => {
     const queries = [];
     return {
@@ -88,7 +88,7 @@ describe("copyLiveServiceTypes (15751, OPS-01)", () => {
     expect(await copyLiveServiceTypes(client({ changed: 0, left }))).toEqual({ changed: 0, left });
   });
 
-  test("does nothing on a database 15751 has not reached yet", async () => {
+  test("does nothing on a database 15753 has not reached yet", async () => {
     const c = client({ migrated: false });
     expect(await copyLiveServiceTypes(c)).toEqual({ changed: 0, left: [], skipped: "not-migrated" });
     expect(c.queries).toHaveLength(1);

@@ -4,7 +4,8 @@ import { onHumanTokenTaken, setHumanToken, type HumanAction } from "@/lib/human-
 
 /**
  * The Cloudflare Turnstile widget: the bot check in front of the message
- * button, the contact form, the quote request and the careers application.
+ * button, the contact form, the quote request, the careers application and the
+ * account opening form.
  *
  * Renders nothing, loads nothing and reports "off" for a tenant that has not
  * entered keys in Settings › Website › Messages; the server then relies on the
@@ -34,17 +35,28 @@ declare global {
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 let config: Promise<string | null> | null = null;
-/** The tenant's site key, fetched once per page load. Null when the check is off. */
+/**
+ * The tenant's site key, fetched once per page load. Null when the check is off.
+ *
+ * A read that FAILED is not an answer and is not kept: kept, one dropped
+ * request on a slow line switched the check off in the browser for the life of
+ * the page, while the server went on asking for it, and every send was refused.
+ */
 export function turnstileSiteKey(): Promise<string | null> {
   if (!config) {
-    config = publicApi<{ turnstile_site_key: string | null }>("/public/intake/config")
-      .then((c) => c?.turnstile_site_key || null)
-      // The server enforces the check whatever the browser believes, so a failed
-      // read degrades to "no widget" and the form reports any refusal it gets.
-      .catch(() => null);
+    config = publicApi<{ turnstile_site_key: string | null }>("/public/intake/config").then(
+      (c) => c?.turnstile_site_key || null,
+      (err) => {
+        config = null;
+        throw err;
+      },
+    );
   }
   return config;
 }
+
+/** When to ask for the site key again after a failed read, then give up. */
+const CONFIG_RETRY_MS = [1500, 4000, 8000];
 
 let script: Promise<void> | null = null;
 function loadScript(): Promise<void> {
@@ -82,11 +94,27 @@ export function HumanCheck({
 
   React.useEffect(() => {
     let live = true;
-    void turnstileSiteKey().then((k) => {
-      if (live) setSiteKey(k);
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = (attempt: number) => {
+      turnstileSiteKey().then(
+        (k) => {
+          if (live) setSiteKey(k);
+        },
+        () => {
+          if (!live) return;
+          // No widget for now, and the form is usable at once: the server
+          // enforces the check whatever the browser believes, and the form
+          // reports a refusal. Asked again quietly, so the widget is there for
+          // the next send when one request was dropped.
+          setSiteKey(null);
+          if (attempt < CONFIG_RETRY_MS.length) timer = setTimeout(() => read(attempt + 1), CONFIG_RETRY_MS[attempt]);
+        },
+      );
+    };
+    read(0);
     return () => {
       live = false;
+      if (timer) clearTimeout(timer);
     };
   }, []);
 

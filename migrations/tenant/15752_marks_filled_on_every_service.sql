@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 15750 Marks & Numbers is filled by the system on every service.
+-- TENANT DB: 15752 Marks & Numbers is filled by the system on every service.
 --
 -- WHY (OPS-02)
 --
@@ -85,11 +85,11 @@ UPDATE dossier d
 UPDATE dossier SET marks_numbers_is_manual = false WHERE marks_numbers_is_manual;
 
 COMMENT ON COLUMN dossier.marks_numbers IS
-  'What the file''s containers, or its packages where it has no container, print as on every document. Written by the system only (15750, operations/_shared/file-marks.js).';
+  'What the file''s containers, or its packages where it has no container, print as on every document. Written by the system only (15752, operations/_shared/file-marks.js).';
 COMMENT ON COLUMN dossier.marks_numbers_is_manual IS
-  'No longer read or written since 15750: marks and numbers cannot be typed on any service.';
+  'No longer read or written since 15752: marks and numbers cannot be typed on any service.';
 COMMENT ON COLUMN service_type_field.is_readonly IS
-  'The system fills this field in: marks and numbers, on every service (15750). Set by the server from what the field means, never by a request.';
+  'The system fills this field in: marks and numbers, on every service (15752). Set by the server from what the field means, never by a request.';
 
 -- DOWN
 -- The text somebody had typed over is not kept, so it cannot be put back. The

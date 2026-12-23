@@ -23,6 +23,7 @@ import { useResource, errMsg } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import * as api from "@/lib/client-applications-api";
+import { standard, standardDocument } from "./form-layout";
 import { openPdf } from "./open-pdf";
 
 const STATUS: Record<api.ApplicationStatus, { label: string; tone: Tone }> = {
@@ -266,13 +267,28 @@ function ApplicationBody({
     run(`doc:${d.id}`, () => api.downloadPaper(app.client_application_id, d));
 
   const reg = app.labels;
-  const pay = x.payment;
-  const method = {
-    TRANSFER: tr("Bank transfer"),
-    SEPA_DEBIT: tr("SEPA direct debit"),
-    PREPAYMENT: tr("Prepayment"),
-    OTHER: pay.method_other || tr("Other"),
-  }[pay.method];
+  const lang: api.FormLanguage = currentLocale().startsWith("fr") ? "fr" : "en";
+  /** What the company calls a field on its form, else this screen's own word. */
+  const called = (key: string, word: string) =>
+    standard.renamed(app.form?.fields?.[key]?.label, lang) || word;
+  const paperName = (kind: string) => {
+    const own = app.form?.documents?.find((d) => d.key === kind)?.label;
+    const named = standardDocument(kind) ? standard.renamed(own, lang) : standard.say(own, lang);
+    return named || kindLabel(kind);
+  };
+  // Only what this company's form asked is in the answers (15750).
+  const rep = x.company.legal_representative;
+  const pay = x.payment || {};
+  const method = pay.method
+    ? {
+        TRANSFER: tr("Bank transfer"),
+        SEPA_DEBIT: tr("SEPA direct debit"),
+        PREPAYMENT: tr("Prepayment"),
+        OTHER: pay.method_other || tr("Other"),
+      }[pay.method]
+    : null;
+  const extras = app.extras || [];
+  const collect = app.still_to_collect || [];
   const matches = app.possible_matches || [];
 
   const footer = (
@@ -361,63 +377,77 @@ function ApplicationBody({
           </Callout>
         ) : null}
 
+        {collect.length && (deciding || app.status === "APPROVED") ? (
+          <Callout tone="info" title={tr("Still to collect")}>
+            {tv("Your document list also asks for {{names}}. Approving opens the account all the same, and it stays listed on the client.", {
+              names: collect.map((d) => d.name).join(", "),
+            })}
+          </Callout>
+        ) : null}
+
         <Section title={tr("Company")}>
-          <Row label={tr("Legal name")}>{x.company.legal_name}</Row>
-          <Row label={tr("Trade name")}>{x.company.trade_name}</Row>
-          <Row label={tr("Legal form")}>{x.company.legal_form}</Row>
-          <Row label={tr("Registered office")}>
+          <Row label={called("company.legal_name", tr("Legal name"))}>{x.company.legal_name}</Row>
+          <Row label={called("company.trade_name", tr("Trade name"))}>{x.company.trade_name}</Row>
+          <Row label={called("company.legal_form", tr("Legal form"))}>{x.company.legal_form}</Row>
+          <Row label={called("company.registered_address", tr("Registered office"))}>
             {addressLine(x.company.registered_address)}
           </Row>
-          <Row label={reg?.register || tr("Register number")}>
-            {[x.company.register.number, x.company.register.authority]
+          <Row label={called("company.register.number", reg?.register || tr("Register number"))}>
+            {[x.company.register?.number, x.company.register?.authority]
               .filter(Boolean)
               .join(" · ")}
           </Row>
-          <Row label={reg?.tax || tr("Tax number")}>{x.company.tax.number}</Row>
-          <Row label={tr("Legal representative")}>
-            {`${x.company.legal_representative.first_name} ${x.company.legal_representative.last_name}, ${x.company.legal_representative.role}`}
+          <Row label={called("company.tax.number", reg?.tax || tr("Tax number"))}>{x.company.tax?.number}</Row>
+          <Row label={called("company.legal_representative", tr("Legal representative"))}>
+            {rep ? `${rep.first_name} ${rep.last_name}, ${rep.role}` : null}
           </Row>
-          <Row label={tr("Phone")}>{x.company.phone}</Row>
-          <Row label={tr("Email")}>{x.company.email}</Row>
-          <Row label={tr("Website")}>{x.company.website}</Row>
+          <Row label={called("company.phone", tr("Phone"))}>{x.company.phone}</Row>
+          <Row label={called("company.email", tr("Email"))}>{x.company.email}</Row>
+          <Row label={called("company.website", tr("Website"))}>{x.company.website}</Row>
         </Section>
 
-        <Section title={tr("Addresses and Contacts")}>
-          <Row label={tr("Billing address")}>
-            {x.billing.same_as_registered
-              ? tr("Same as the registered office")
-              : addressLine(x.billing.address)}
-          </Row>
-          <Row label={tr("Delivery address")}>
-            {x.delivery.same_as_registered
-              ? tr("Same as the registered office")
-              : addressLine(x.delivery.address)}
-          </Row>
-          <Row label={tr("Invoices to")}>{x.invoice_email}</Row>
-          <Row label={tr("Accounting")}>
-            {contactLine(x.contacts.accounting)}
-          </Row>
-          <Row label={tr("Operations")}>
-            {contactLine(x.contacts.operations)}
-          </Row>
-        </Section>
+        {x.billing || x.delivery || x.invoice_email || x.contacts?.accounting || x.contacts?.operations ? (
+          <Section title={tr("Addresses and Contacts")}>
+            <Row label={called("billing", tr("Billing address"))}>{place(x.billing)}</Row>
+            <Row label={called("delivery", tr("Delivery address"))}>{place(x.delivery)}</Row>
+            <Row label={called("invoice_email", tr("Invoices to"))}>{x.invoice_email}</Row>
+            <Row label={called("contacts.accounting", tr("Accounting"))}>
+              {contactLine(x.contacts?.accounting)}
+            </Row>
+            <Row label={called("contacts.operations", tr("Operations"))}>
+              {contactLine(x.contacts?.operations)}
+            </Row>
+          </Section>
+        ) : null}
 
-        <Section title={tr("Payment")}>
-          <Row label={tr("Method")}>{method}</Row>
-          <Row label={tr("Terms asked for")}>
-            {pay.terms_days != null
-              ? tv("{{n}} days, a request, not agreed", { n: pay.terms_days })
-              : null}
-          </Row>
-          <Row label={tr("IBAN")}>{pay.iban}</Row>
-          <Row label={tr("BIC")}>{pay.bic}</Row>
-          <Row label={tr("Bank")}>{pay.bank_name}</Row>
-        </Section>
+        {method || pay.terms_days != null || pay.iban || pay.bic || pay.bank_name ? (
+          <Section title={tr("Payment")}>
+            <Row label={called("payment.method", tr("Method"))}>{method}</Row>
+            <Row label={called("payment.terms_days", tr("Terms asked for"))}>
+              {pay.terms_days != null
+                ? tv("{{n}} days, a request, not agreed", { n: pay.terms_days })
+                : null}
+            </Row>
+            <Row label={called("payment.iban", tr("IBAN"))}>{pay.iban}</Row>
+            <Row label={called("payment.bic", tr("BIC"))}>{pay.bic}</Row>
+            <Row label={called("payment.bank_name", tr("Bank"))}>{pay.bank_name}</Row>
+          </Section>
+        ) : null}
 
-        {x.services.length || x.notes ? (
+        {x.services?.length || x.notes ? (
           <Section title={tr("Services and Notes")}>
-            <Row label={tr("Services")}>{x.services.join(", ")}</Row>
-            <Row label={tr("Notes")}>{x.notes}</Row>
+            <Row label={called("services", tr("Services"))}>{x.services?.join(", ")}</Row>
+            <Row label={called("notes", tr("Notes"))}>{x.notes}</Row>
+          </Section>
+        ) : null}
+
+        {extras.length ? (
+          <Section title={tr("Your Questions")}>
+            {extras.map((q) => (
+              <Row key={q.id} label={standard.say(q.label, lang)}>
+                {standard.say(q.shown, lang)}
+              </Row>
+            ))}
           </Section>
         ) : null}
 
@@ -448,7 +478,7 @@ function ApplicationBody({
                   className="flex items-center justify-between gap-2"
                 >
                   <span className="min-w-0 truncate text-sm">
-                    <span className="font-medium">{kindLabel(d.kind)}</span>
+                    <span className="font-medium">{paperName(d.kind)}</span>
                     <span className="text-muted-foreground"> · {d.name}</span>
                   </span>
                   <Button
@@ -509,7 +539,7 @@ type Addr =
   | {
       line1: string;
       line2?: string;
-      postal_code: string;
+      postal_code?: string;
       city: string;
       country_code: string;
     }
@@ -519,19 +549,23 @@ function addressLine(a: Addr): string {
   return [
     a.line1,
     a.line2,
-    `${a.postal_code} ${a.city}`.trim(),
+    [a.postal_code, a.city].filter(Boolean).join(" "),
     countryName(a.country_code),
   ]
     .filter(Boolean)
     .join(", ");
 }
 
-function contactLine(c: {
-  name: string;
-  email: string;
-  phone?: string;
-}): string {
-  return [c.name, c.email, c.phone].filter(Boolean).join(" · ");
+/** An address of its own, or "the registered office". */
+function place(a?: { same_as_registered: boolean; address?: Addr }): string {
+  if (!a) return "";
+  return a.same_as_registered
+    ? tr("Same as the registered office")
+    : addressLine(a.address);
+}
+
+function contactLine(c?: { name: string; email: string; phone?: string }): string {
+  return c ? [c.name, c.email, c.phone].filter(Boolean).join(" · ") : "";
 }
 
 function kindLabel(kind: string): string {

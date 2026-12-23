@@ -40,10 +40,12 @@ module.exports = {
     res.json({ data: await live(req, (c) => service.openForms(c)) });
   }),
   followCountry: asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "no-store");
     res.json({ data: await live(req, (c) => service.followCountryRules(c, { token: req.params.token, country: req.params.country })) });
   }),
   country: asyncHandler(async (req, res) => {
-    res.set("Cache-Control", "public, max-age=300");
+    // Never cached: it carries the company's form, and an edit is live at once.
+    res.set("Cache-Control", "no-store");
     res.json({ data: await live(req, (c) => service.countryRules(c, { token: req.params.token, country: req.params.country })) });
   }),
   blank: asyncHandler(async (req, res) => {
@@ -54,14 +56,14 @@ module.exports = {
     sendPdf(res, await live(req, (c) => service.publicBlankPdf(c, { token: req.params.token, language: lang(req), link })));
   }),
   create: asyncHandler(async (req, res) => {
-    res.status(201).json({ data: await live(req, (c) => service.create(c, { token: req.params.token, answers: req.body.answers })) });
+    res.status(201).json({ data: await live(req, (c) => service.create(c, { token: req.params.token, answers: req.body.answers, formVersion: req.body.form_version })) });
   }),
   view: asyncHandler(async (req, res) => {
     res.set("Cache-Control", "no-store");
     res.json({ data: await live(req, (c) => service.followView(c, { token: req.params.token })) });
   }),
   update: asyncHandler(async (req, res) => {
-    res.json({ data: await live(req, (c) => service.updateAnswers(c, { token: req.params.token, answers: req.body.answers })) });
+    res.json({ data: await live(req, (c) => service.updateAnswers(c, { token: req.params.token, answers: req.body.answers, formVersion: req.body.form_version })) });
   }),
   addDocument: asyncHandler(async (req, res) => {
     res.status(201).json({

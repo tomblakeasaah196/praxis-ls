@@ -9,6 +9,7 @@ const { body, query } = require("../../../shared/http/validate");
 
 module.exports = {
   formSettings: body(shared.formSettings),
+  publishForm: body(shared.publishForm),
   returnForCorrections: body(shared.returnForCorrections),
   listQuery: query(shared.listQuery),
 };

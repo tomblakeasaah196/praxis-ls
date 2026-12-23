@@ -108,4 +108,27 @@ describe("Account opening application", () => {
     expect(within(dialog).queryByRole("button", { name: "Approve" })).toBeNull();
     expect(within(dialog).getByRole("link", { name: "Open Client" })).toBeInTheDocument();
   });
+
+  it("shows a shorter form as it was asked: its names, its own questions, its own papers", async () => {
+    const { billing: _b, delivery: _d, contacts: _c, invoice_email: _i, payment: _p, services: _s, place: _pl, ...rest } = APP.answers;
+    const { legal_representative: _r, legal_form: _f, ...company } = rest.company;
+    const short = {
+      ...APP,
+      answers: { ...rest, company: { ...company, trade_name: "Rhein" } },
+      form: { fields: { "company.trade_name": { on: true, required: false, label: { en: "Shop Name" } } }, documents: [{ key: "D_ABCDEF", label: { en: "Tax Compliance Certificate" } }], questions: [], payment_methods: [] },
+      extras: [{ id: "q_abcdef", label: { en: "Number of trucks" }, shown: { en: "12" } }],
+      documents: [{ id: "d1", kind: "D_ABCDEF", doc_id: "v1", name: "acf.pdf", size: 1000, content_type: "application/pdf" }],
+      still_to_collect: [{ document_type_id: "t9", name: "Insurance Certificate" }],
+    };
+    renderScreen(<ClientsPage />, { routes: { ...routes, "/client-applications/a1": short }, path: "/master/clients?application=a1" });
+    const d = within(await screen.findByRole("dialog", { name: "Rhein Spedition GmbH" }));
+    expect(d.getByText("Shop Name")).toBeInTheDocument();
+    expect(d.getByText("Number of trucks")).toBeInTheDocument();
+    expect(d.getByText("12")).toBeInTheDocument();
+    expect(d.getByText("Tax Compliance Certificate")).toBeInTheDocument();
+    expect(d.getByText(/Insurance Certificate/)).toBeInTheDocument();
+    expect(d.queryByText("Payment")).toBeNull();
+    expect(d.queryByText("Addresses and Contacts")).toBeNull();
+    expect(d.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+  });
 });

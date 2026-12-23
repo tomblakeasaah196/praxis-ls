@@ -1,7 +1,8 @@
 /**
  * Clients › ⋮ › Account Opening Form: each company's link, shared by email
- * from the Praxis composer, printed blank for whoever insists on paper, and
- * the company's own settings (who is told, the declaration, the payment line).
+ * from the Praxis composer, printed blank for whoever insists on paper; what
+ * its form asks (`form-editor.tsx`); and its settings (who is told, the
+ * declaration, the payment line).
  *
  * One form per company (corporate entity): the client it creates is that
  * company's client, and its letterhead heads the printed and signed copies.
@@ -28,9 +29,12 @@ import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
 import { listDocuments, type SiteDocument } from "@/lib/site-brand-api";
 import { clientApplication } from "@shared";
 import * as api from "@/lib/client-applications-api";
+import { EmployeePicker } from "@/components/employee-picker";
+import { XIcon } from "@/components/ui/icons";
+import { FormEditor } from "./form-editor";
+import { LANG_LABEL } from "./form-words";
 import { openPdf } from "./open-pdf";
 
-const LANG_LABEL: Record<api.FormLanguage, string> = { en: "English", fr: "Français", de: "Deutsch" };
 const langOptions = api.FORM_LANGUAGES.map((l) => ({ value: l, label: LANG_LABEL[l] }));
 
 const companyName = (c: api.CompanyForm) => c.trading_name || c.legal_name;
@@ -41,10 +45,25 @@ export function AccountOpeningFormsModal({ open, onClose }: { open: boolean; onC
   const rows = forms.data || [];
   const current = rows.find((r) => r.entity_id === entityId) || rows[0] || null;
 
+  // Changes to a form that are not published yet: leaving them asks first.
+  const [confirm, confirmNode] = useConfirm();
+  const [dirty, setDirty] = React.useState(false);
+  const leave = async () =>
+    !dirty ||
+    (await confirm({
+      title: tr("Leave without publishing?"),
+      body: tr("The changes to this form are not published yet. Leaving discards them."),
+      confirmLabel: tr("Discard Changes"),
+      cancelLabel: tr("Keep Editing"),
+      destructive: true,
+    }));
+
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={async () => {
+        if (await leave()) onClose();
+      }}
       title={tr("Account Opening Form")}
       description={tr("Send the link to a company that wants to open an account. What they sign arrives in To Review.")}
       size="xl"
@@ -57,30 +76,57 @@ export function AccountOpeningFormsModal({ open, onClose }: { open: boolean; onC
         <EmptyState title={tr("No company to open accounts for")} hint={tr("Add your company under Corporate Entities first.")} />
       ) : (
         <div className="space-y-5">
+          {confirmNode}
           {rows.length > 1 ? (
             <Field label={tr("Company")}>
               <Select
                 value={current.entity_id}
-                onValueChange={setEntityId}
+                onValueChange={async (id) => {
+                  if (await leave()) setEntityId(id);
+                }}
                 options={rows.map((r) => ({ value: r.entity_id, label: companyName(r) }))}
                 aria-label={tr("Company")}
               />
             </Field>
           ) : null}
-          <CompanyFormPanel key={current.entity_id} form={current} onChanged={forms.reload} />
+          <CompanyFormPanel
+            key={current.entity_id}
+            form={current}
+            others={rows.filter((r) => r.entity_id !== current.entity_id && r.customised)}
+            onChanged={forms.reload}
+            onDirty={setDirty}
+          />
         </div>
       )}
     </Modal>
   );
 }
 
-function CompanyFormPanel({ form, onChanged }: { form: api.CompanyForm; onChanged: () => void }) {
+function CompanyFormPanel({
+  form,
+  others,
+  onChanged,
+  onDirty,
+}: {
+  form: api.CompanyForm;
+  others: api.CompanyForm[];
+  onChanged: () => void;
+  onDirty: (dirty: boolean) => void;
+}) {
   const can = useCan("MOD-03");
   const canShare = can("create") || can("edit");
   const canEdit = can("edit");
   const toast = useToast();
   const [confirm, confirmNode] = useConfirm();
-  const [tab, setTab] = React.useState<"link" | "settings">("link");
+  const [tab, setTab] = React.useState<"link" | "form" | "settings">("link");
+  const [editing, setEditing] = React.useState(false);
+  const dirtied = React.useCallback(
+    (d: boolean) => {
+      setEditing(d);
+      onDirty(d);
+    },
+    [onDirty],
+  );
   const [language, setLanguage] = React.useState<api.FormLanguage>(
     (api.FORM_LANGUAGES as string[]).includes(form.default_language || "") ? (form.default_language as api.FormLanguage) : "en",
   );
@@ -168,11 +214,22 @@ function CompanyFormPanel({ form, onChanged }: { form: api.CompanyForm; onChange
         onChange={setTab}
         tabs={[
           { value: "link", label: tr("Link") },
-          ...(canEdit ? [{ value: "settings" as const, label: tr("Settings") }] : []),
+          ...(canEdit ? [{ value: "form" as const, label: tr("Form") }, { value: "settings" as const, label: tr("Settings") }] : []),
         ]}
       />
       {error ? <Callout tone="bad">{error}</Callout> : null}
-      {tab === "settings" && canEdit ? (
+      {/* Kept while another tab is open: changes not published yet live in it. */}
+      {canEdit && (tab === "form" || editing) ? (
+        <div hidden={tab !== "form"}>
+          <FormEditor
+            form={form}
+            others={others}
+            onPublished={onChanged}
+            onDirty={dirtied}
+          />
+        </div>
+      ) : null}
+      {tab === "form" && canEdit ? null : tab === "settings" && canEdit ? (
         <FormSettingsEditor form={form} onSaved={onChanged} />
       ) : (
         <div className="space-y-4">
@@ -183,6 +240,11 @@ function CompanyFormPanel({ form, onChanged }: { form: api.CompanyForm; onChange
               <Button size="sm" variant="outline" onClick={copy}>
                 {copied ? tr("Copied") : tr("Copy Link")}
               </Button>
+              {form.is_enabled ? (
+                <a href={form.link_url} target="_blank" rel="noreferrer" className="px-1 text-xs font-semibold text-primary-ink hover:underline">
+                  {tr("Open Form")}
+                </a>
+              ) : null}
             </div>
           ) : (
             <Callout tone="warn" title={tr("No website address")}>
@@ -252,6 +314,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
   const toast = useToast();
   const s = form.settings;
   const [lang, setLang] = React.useState<api.FormLanguage>("en");
+  const [people, setPeople] = React.useState(form.notify_people || []);
   const [notify, setNotify] = React.useState((s?.notify_emails || []).join(", "));
   const [sepa, setSepa] = React.useState(s?.sepa_creditor_id || "");
   const [terms, setTerms] = React.useState(s?.terms_doc_key || "");
@@ -281,6 +344,7 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
     try {
       await api.saveForm(form.entity_id, {
         notify_emails: emails,
+        notify_user_ids: people.map((p) => p.user_id),
         sepa_creditor_id: sepa.trim() || null,
         terms_doc_key: terms || null,
         payment_note: paymentNote,
@@ -305,13 +369,56 @@ function FormSettingsEditor({ form, onSaved }: { form: api.CompanyForm; onSaved:
   return (
     <div className="space-y-4">
       {error ? <Callout tone="bad">{error}</Callout> : null}
-      <Field
-        label={tr("Who Is Told")}
-        error={errors.notify}
-        about={tr("Each signed application is emailed to these addresses, beside the people on its approval chain (Control, Approval Chains).")}
-      >
-        <Input value={notify} onChange={(e) => setNotify(e.target.value)} placeholder="info@example.com, sales@example.com" />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            <span>{tr("Colleagues Told")}</span>
+            <InfoHint label={tr("About Colleagues Told")}>
+              {tr("Told in the app, on their phone and by email: a new application, its decision, one started and not signed after a day, and one waiting more than two days. Whoever approves is told either way.")}
+            </InfoHint>
+          </p>
+          {people.length ? (
+            <ul className="flex flex-wrap gap-1.5" aria-label={tr("Colleagues Told")}>
+              {people.map((p) => (
+                <li key={p.user_id} className="flex items-center gap-1 rounded-full border bg-muted py-0.5 pl-2.5 pr-1 text-xs text-foreground">
+                  <span>{p.name || tr("Unnamed")}</span>
+                  {p.reachable ? null : <Pill tone="bad">{tr("No active login")}</Pill>}
+                  <button
+                    type="button"
+                    className="grid h-5 w-5 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+                    aria-label={tv("Stop telling {{name}}", { name: p.name || tr("this person") })}
+                    onClick={() => setPeople(people.filter((x) => x.user_id !== p.user_id))}
+                  >
+                    <XIcon width={12} height={12} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {people.length < 30 ? (
+            <EmployeePicker
+              id={`account-opening-told-${form.entity_id}`}
+              label={tr("Colleagues Told")}
+              hideLabel
+              placeholder={tr("Search by name or job title…")}
+              requireAccount
+              source="/clients/account-manager-candidates"
+              onPick={(hit) => {
+                const id = hit.account_user_id;
+                if (!id || people.some((p) => p.user_id === id)) return;
+                setPeople([...people, { user_id: id, name: hit.full_name || null, job_title: hit.job_title, reachable: true }]);
+              }}
+            />
+          ) : null}
+        </div>
+        <Field
+          label={tr("Other Addresses")}
+          error={errors.notify}
+          about={tr("Each signed application is also emailed to these addresses, for a shared mailbox or somebody outside Praxis.")}
+        >
+          <Input value={notify} onChange={(e) => setNotify(e.target.value)} placeholder="info@example.com, sales@example.com" />
+        </Field>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label={tr("SEPA Creditor ID")}

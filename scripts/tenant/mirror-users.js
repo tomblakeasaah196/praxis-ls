@@ -15,7 +15,7 @@
  * pass every deploy runs, for when you want it now. Gap-fill only, so an edit
  * made to a real person in TEST is left standing.
  *
- * Last, it brings the SERVICE TYPES of TEST in line with LIVE (migration 15751):
+ * Last, it brings the SERVICE TYPES of TEST in line with LIVE (migration 15753):
  * the forms an operations file asks, and its milestone chains. Not gap-fill: they
  * are changed on LIVE only, so LIVE wins, and anything still different is printed.
  *

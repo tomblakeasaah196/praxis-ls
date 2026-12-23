@@ -1,12 +1,12 @@
 -- ============================================================================
--- TENANT: 15751 TEST uses LIVE's service types: same services, same form, same
+-- TENANT: 15753 TEST uses LIVE's service types: same services, same form, same
 -- milestones. LIVE is copied ONE WAY into the sandbox; nothing travels back.
 --
 -- ── DEPENDENCIES ─────────────────────────────────────────────────────────────
 -- 0310/0650      service_type, milestone_template and its stages
 -- 0660           service_type_field_set / service_type_field (the file's form)
 -- 14250, 15460   the same one-way copy for people and for departments
--- 15750          Marks & Numbers, the last change made to the forms
+-- 15752          Marks & Numbers, the last change made to the forms
 --
 -- ── WHY (OPS-01) ─────────────────────────────────────────────────────────────
 -- An operations file asked for different fields in TEST and in LIVE: 22 only in
@@ -129,7 +129,7 @@ AS $fn$
 $fn$;
 
 COMMENT ON FUNCTION sandbox_shared_columns(text, text[]) IS
-  'Columns live and sandbox both have on a table, less p_skip: what a LIVE to TEST copy writes (15751). Read from the catalogue so a new column is copied without anyone listing it.';
+  'Columns live and sandbox both have on a table, less p_skip: what a LIVE to TEST copy writes (15753). Read from the catalogue so a new column is copied without anyone listing it.';
 
 -- ── 3. One table, copied under its parent ────────────────────────────────────
 -- p_pairs is a query giving (live_id, test_id) for the parent rows; p_natural is
@@ -300,7 +300,7 @@ END
 $fn$;
 
 COMMENT ON FUNCTION copy_live_service_types() IS
-  'Makes TEST''s service types, file forms and milestone chains the same as LIVE''s (15751, OPS-01). Returns how many rows it changed: 0 when TEST was already in step.';
+  'Makes TEST''s service types, file forms and milestone chains the same as LIVE''s (15753, OPS-01). Returns how many rows it changed: 0 when TEST was already in step.';
 
 -- ── 5. What still differs ────────────────────────────────────────────────────
 -- Every column of every row, compared as jsonb less the ids and the clocks, so a
@@ -361,7 +361,7 @@ END
 $fn$;
 
 COMMENT ON FUNCTION service_types_out_of_step() IS
-  'Every way TEST''s service types, file forms and milestone chains differ from LIVE''s (15751, OPS-01). No row is the rule: CI and every deploy check it.';
+  'Every way TEST''s service types, file forms and milestone chains differ from LIVE''s (15753, OPS-01). No row is the rule: CI and every deploy check it.';
 
 -- ── 6. The trigger: a change on LIVE, copied when it is complete ─────────────
 CREATE OR REPLACE FUNCTION sandbox_follow_live_service_types() RETURNS trigger
@@ -424,7 +424,7 @@ BEGIN
     RETURN;
   END IF;
   v_n := live.copy_live_service_types();
-  RAISE NOTICE '[15751] sandbox: % row(s) of the service types brought in line with LIVE', v_n;
+  RAISE NOTICE '[15753] sandbox: % row(s) of the service types brought in line with LIVE', v_n;
 END $$;
 
 -- ============================================================================

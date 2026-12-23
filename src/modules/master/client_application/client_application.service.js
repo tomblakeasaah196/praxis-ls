@@ -6,7 +6,10 @@
  *
  *   form        one per corporate entity: its general link and its settings
  *               (the declaration and payment line in three languages, who
- *               else is emailed, the SEPA creditor ID, the terms page).
+ *               else is emailed, the SEPA creditor ID, the terms page), and
+ *               since 15750 what the form asks: fields taken off or renamed,
+ *               the documents, its own questions, by the client's country
+ *               (packages/shared/rules/account-opening-form.js).
  *   create      a stranger saves the answers: AWAITING_SIGNATURE, with a
  *               private follow-up link only they hold.
  *   documents   they attach the papers section 4 asks for.
@@ -39,6 +42,7 @@ const repo = require("./client_application.repo");
 const rules = require("./client_application.rules");
 const document = require("./client_application.document");
 const events = require("./client_application.events");
+const alerts = require("./client_application.alerts");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
@@ -65,7 +69,10 @@ function followToken(applicationId) {
 
 /** Every company the form can speak for, with its form's settings when it has one. */
 async function companies(client) {
-  return (await repo.companies(client)).map((r) => ({
+  const rows = await repo.companies(client);
+  const named = await repo.people(client, rows.flatMap((r) => r.notify_user_ids || []));
+  const who = new Map(named.map((p) => [String(p.user_id), p]));
+  return rows.map((r) => ({
     entity_id: r.entity_id,
     code: r.code,
     legal_name: r.legal_name,
@@ -75,12 +82,15 @@ async function companies(client) {
     has_form: Boolean(r.link_token),
     link_token: r.link_token || null,
     is_enabled: r.link_token ? r.is_enabled !== false : null,
+    customised: r.customised === true,
+    notify_people: (r.notify_user_ids || []).map((id) => who.get(String(id))).filter(Boolean),
     settings: r.link_token
       ? {
         declaration_eu: r.declaration_eu || {},
         declaration_other: r.declaration_other || {},
         payment_note: r.payment_note || {},
         notify_emails: r.notify_emails || [],
+        notify_user_ids: r.notify_user_ids || [],
         sepa_creditor_id: r.sepa_creditor_id || null,
         terms_doc_key: r.terms_doc_key || null,
       }
@@ -111,12 +121,66 @@ async function updateForm(client, { entityId, data, actor = {} }) {
     for (const key of ["is_enabled", "declaration_eu", "declaration_other", "payment_note", "notify_emails", "sepa_creditor_id", "terms_doc_key"]) {
       if (data[key] !== undefined) patch[key] = data[key];
     }
+    if (data.notify_user_ids !== undefined) {
+      patch.notify_user_ids = [...new Set(data.notify_user_ids.map(String))];
+      const added = patch.notify_user_ids.filter((id) => !(before.notify_user_ids || []).map(String).includes(id));
+      // Somebody who left since they were named stays until taken off; nobody
+      // who cannot be told is added.
+      if ((await repo.people(client, added)).filter((p) => p.reachable).length !== added.length) {
+        throw new AppError("ALSO_NOTIFY_INACTIVE", "Choose people with an active login: anyone else could not be told.", 422, { notify_user_ids: ["Choose people with an active login."] });
+      }
+    }
     const row = await repo.updateForm(client, entityId, patch);
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.FORM_UPDATED, moduleKey: events.MODULE, entityRef: `corporate_entity:${entityId}`,
       before: { ...before, link_token: undefined }, after: { ...row, link_token: undefined },
     });
     return row;
+  });
+}
+
+/* ── What the form asks (15750) ───────────────────────────────────────────── */
+
+/** Everything the editor needs for one company: what it changed, and the documents it can ask for. */
+async function formEditor(client, { entityId, actor = {} }) {
+  const row = await ensureForm(client, { entityId, actor });
+  const { rows } = await client.query("SELECT legal_name, trading_name, country_code FROM corporate_entity WHERE entity_id = $1", [entityId]);
+  const [by] = await repo.people(client, [row.layout_updated_by]);
+  return {
+    entity_id: entityId,
+    company: rows[0] || null,
+    layout: row.layout || {},
+    version: row.layout_version || 1,
+    sepa: Boolean(row.sepa_creditor_id),
+    updated_at: row.layout_updated_at || null,
+    updated_by: by ? by.name : null,
+    document_types: await repo.documentTypes(client),
+  };
+}
+
+/**
+ * Publish a company's form: the link asks it from now on. Applications already
+ * started keep the form they were filled on until their answers are saved again.
+ * The version it was edited from must still be the live one, so two people
+ * editing at once never undo each other without being told.
+ */
+async function publishForm(client, { entityId, layout, version, actor = {} }) {
+  return atomically(client, async () => {
+    await ensureForm(client, { entityId, actor });
+    const { rows } = await client.query("SELECT * FROM client_application_form WHERE entity_id = $1 FOR UPDATE", [entityId]);
+    const before = rows[0];
+    if (Number(before.layout_version || 1) !== Number(version)) {
+      throw new AppError("FORM_CHANGED", "Someone else published this form while you were editing it. Reload to see their version, then make your change again.", 409);
+    }
+    const actorId = await resolveActorId(client, actor.user_id);
+    await repo.updateForm(client, entityId, {
+      layout, layout_version: Number(before.layout_version || 1) + 1, layout_updated_at: new Date(), layout_updated_by: actorId, updated_by: actorId,
+    });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.FORM_PUBLISHED, moduleKey: events.MODULE, entityRef: `corporate_entity:${entityId}`,
+      before: { version: before.layout_version || 1, layout: before.layout || {} }, after: { version: Number(before.layout_version || 1) + 1, layout },
+    });
+    return formEditor(client, { entityId, actor });
   });
 }
 
@@ -188,6 +252,9 @@ function configOf(form) {
       default_language: rules.langOf(form.entity_language),
     },
     languages: rules.LANGS,
+    // Before a country is chosen; the country's own comes with its rules.
+    form: rules.resolvedForm(form, null),
+    form_version: form.layout_version || 1,
     payment_methods: rules.methodsFor(form),
     max_terms_days: shared.MAX_TERMS_DAYS,
     payment_note: words((l) => rules.paymentNoteFor(form, l)),
@@ -202,17 +269,21 @@ function configOf(form) {
   };
 }
 
-/** The register and tax fields for one country, and its legal forms. */
+/** The register and tax fields for one country, its legal forms, and what the company asks there. */
 async function countryRules(client, { token, country }) {
-  await openForm(client, token);
-  return rulesFor(country);
+  return askedIn(await openForm(client, token), country);
 }
 
-/** The same, for an application's own page. */
+/** The same, for an application's own page: the company's form as it is now. */
 async function followCountryRules(client, { token, country }) {
-  await byFollow(client, token);
-  return rulesFor(country);
+  const app = await byFollow(client, token);
+  return askedIn(await repo.form(client, app.entity_id), country);
 }
+
+const askedIn = (row, country) => {
+  const r = rulesFor(country);
+  return { ...r, form: rules.resolvedForm(row, r.country), form_version: (row && row.layout_version) || 1 };
+};
 
 /**
  * The legal forms people actually use, per country, listed first and under
@@ -284,7 +355,7 @@ function sepaMandateText(creditor, creditorId, lang) {
 function frozenWords(form, answers) {
   const lang = answers.language;
   let declaration = rules.declarationFor(form, answers.company.country_code, lang);
-  if (answers.payment.method === "SEPA_DEBIT" && form.sepa_creditor_id) {
+  if (answers.payment && answers.payment.method === "SEPA_DEBIT" && form.sepa_creditor_id) {
     declaration = `${declaration}\n\n${sepaMandateText(form.entity_name, form.sepa_creditor_id, lang)}`;
   }
   return {
@@ -294,19 +365,34 @@ function frozenWords(form, answers) {
   };
 }
 
-/** The answers as the shared schema files them, with the payment choice checked against the form. */
-function acceptAnswers(form, answers) {
-  const a = shared.normalizeAnswers(answers);
-  if (!rules.methodsFor(form).includes(a.payment.method)) {
-    throw new AppError("VALIDATION_ERROR", "This payment method is not offered", 422, { "payment.method": ["Choose another payment method"] });
+/**
+ * The answers as they are filed, checked against what this company asks in this
+ * country, with anything it does not ask left out; and the form they were given
+ * on, frozen with them.
+ *
+ * `version` is the form the applicant had on their screen. When it is not the
+ * company's form any more and something is missing, that is the form's doing
+ * and not theirs: the website fetches the new one and shows what is new.
+ */
+function acceptAnswers(form, answers, version = null) {
+  const resolved = rules.resolvedForm(form, answers.company.country_code);
+  const a = shared.pruneAnswers(resolved, shared.normalizeAnswers(answers));
+  const issues = shared.checkAnswers(resolved, a);
+  if (issues.length) {
+    const fields = {};
+    for (const i of issues) (fields[i.path.join(".")] ||= []).push(i.message);
+    if (version && Number(version) !== Number(form.layout_version || 1)) {
+      throw new AppError("FORM_CHANGED", "This form was updated while you were filling it in. Your answers are kept: please check what is new.", 409, fields);
+    }
+    throw new AppError("VALIDATION_ERROR", "Some answers need another look", 422, fields);
   }
-  return a;
+  return { a, snapshot: rules.snapshotOf(resolved, a, form.layout_version) };
 }
 
 /** A stranger saves the answers: a new application, waiting for its signature. */
-async function create(client, { token, answers }) {
+async function create(client, { token, answers, formVersion = null }) {
   const form = await openForm(client, token);
-  const a = acceptAnswers(form, answers);
+  const { a, snapshot } = acceptAnswers(form, answers, formVersion);
   return atomically(client, async () => {
     const id = crypto.randomUUID();
     const link = followToken(id);
@@ -318,6 +404,7 @@ async function create(client, { token, answers }) {
       status: "AWAITING_SIGNATURE",
       language: a.language,
       answers: a,
+      form_snapshot: snapshot,
       company_name: a.company.legal_name,
       country_code: a.company.country_code,
       signatory_name: a.signatory.full_name,
@@ -372,15 +459,18 @@ async function followView(client, { token }) {
 }
 
 /** The applicant corrects their answers (before signing, or after we sent it back). */
-async function updateAnswers(client, { token, answers }) {
+async function updateAnswers(client, { token, answers, formVersion = null }) {
   const app = await byFollow(client, token);
   if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application has been signed and can no longer be changed.", 409);
   // The company's current settings, under the name it had when the application began.
   const formRow = { ...((await repo.form(client, app.entity_id)) || {}), entity_name: app.supplier_name };
-  const a = acceptAnswers(formRow, answers);
+  const { a, snapshot } = acceptAnswers(formRow, answers, formVersion);
   const frozen = frozenWords(formRow, a);
+  // A paper the form no longer asks for is not kept: they would not see it here.
+  await repo.dropDocumentsNotIn(client, app.client_application_id, [...snapshot.form.documents.map((d) => d.key), "SEPA_MANDATE"]);
   await repo.update(client, app.client_application_id, {
     answers: a,
+    form_snapshot: snapshot,
     language: a.language,
     company_name: a.company.legal_name,
     country_code: a.company.country_code,
@@ -395,6 +485,9 @@ async function updateAnswers(client, { token, answers }) {
 async function addDocument(client, { token, kind, filename, dataUrl, slug }) {
   const app = await byFollow(client, token);
   if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application has been signed and can no longer be changed.", 409);
+  if (kind !== "SEPA_MANDATE" && !rules.formOf(app).documents.some((d) => d.key === kind)) {
+    throw new AppError("VALIDATION_ERROR", "This form does not ask for that document.", 422, { kind: ["This form does not ask for that document."] });
+  }
   const vault = require("../../vault/document_vault/document_vault.service");
   return atomically(client, async () => {
     const stored = await vault.createDocument(client, {
@@ -419,12 +512,10 @@ async function removeDocument(client, { token, documentId }) {
   return { removed: true };
 }
 
-/** Which papers the answers call for, and which of them are still missing. */
-function missingPapers(answers, docs) {
+/** Which of the papers the application's form requires are still missing. */
+function missingPapers(app, docs) {
   const have = new Set(docs.map((d) => d.kind));
-  const need = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID"];
-  if (answers.signatory && answers.signatory.is_legal_representative === false) need.push("POWER_OF_ATTORNEY");
-  return need.filter((k) => !have.has(k));
+  return rules.requiredPapers(app).filter((k) => !have.has(k));
 }
 
 /* ── Signing ──────────────────────────────────────────────────────────────── */
@@ -453,7 +544,7 @@ const signerOf = (app) => ({ email: String(app.signatory_email), full_name: Stri
 async function signStart(client, { token, tenantName = "" }) {
   const app = await byFollow(client, token);
   if (!rules.EDITABLE.has(app.status)) throw new AppError("APPLICATION_LOCKED", "This application is already signed.", 409);
-  const missing = missingPapers(app.answers, await repo.documents(client, app.client_application_id));
+  const missing = missingPapers(app, await repo.documents(client, app.client_application_id));
   if (missing.length) {
     throw new AppError("DOCUMENTS_MISSING", "Attach the documents the form asks for before signing.", 422, { documents: missing });
   }
@@ -516,7 +607,8 @@ function clientData(app) {
     trading_name: c.trade_name || null,
     country_code: c.country_code,
     tax_residency_country: c.country_code,
-    email: c.email || a.invoice_email,
+    // Whichever the form asked for; the signatory's is always there.
+    email: c.email || a.invoice_email || a.signatory.email,
     phone: c.phone || null,
     website: c.website || null,
     address: [office.line1, office.line2].filter(Boolean).join(", "),
@@ -533,7 +625,7 @@ function clientData(app) {
       role_tags: ["PORTAL_ADMIN", ...(a.signatory.is_legal_representative ? ["LEGAL"] : [])],
       language: a.language === "fr" ? "fr" : "en",
     },
-    primary_address: { line1: office.line1, line2: office.line2 || null, city: office.city, postal_code: office.postal_code, country_code: office.country_code, type: "REGISTERED" },
+    primary_address: { line1: office.line1, line2: office.line2 || null, city: office.city, postal_code: office.postal_code || null, country_code: office.country_code, type: "REGISTERED" },
   };
 }
 
@@ -546,22 +638,24 @@ async function writeExtras(client, clientId, app) {
      VALUES ($1, $2, $3, $4, $5, $6, $7, false)`,
     [clientId, name, title, email || null, phone || null, tags, lang],
   );
-  const acc = a.contacts.accounting;
-  const ops = a.contacts.operations;
-  await addContact(acc.name, "Accounting", acc.email, acc.phone, ["BILLING", "ACCOUNTS_PAYABLE"]);
-  if (String(ops.email).toLowerCase() !== String(acc.email).toLowerCase() || ops.name !== acc.name) {
+  // A company may not ask for either contact, nor for the representative (15750).
+  const acc = (a.contacts && a.contacts.accounting) || null;
+  const ops = (a.contacts && a.contacts.operations) || null;
+  const lower = (x) => String(x || "").toLowerCase();
+  if (acc) await addContact(acc.name, "Accounting", acc.email, acc.phone, ["BILLING", "ACCOUNTS_PAYABLE"]);
+  if (ops && (!acc || lower(ops.email) !== lower(acc.email) || ops.name !== acc.name)) {
     await addContact(ops.name, "Operations", ops.email, ops.phone, ["OPERATIONS"]);
   }
-  if (a.invoice_email && ![acc.email, ops.email].map((x) => String(x).toLowerCase()).includes(String(a.invoice_email).toLowerCase())) {
+  if (a.invoice_email && ![acc, ops].some((x) => x && lower(x.email) === lower(a.invoice_email))) {
     await addContact("Invoices", "Invoice mailbox", a.invoice_email, null, ["BILLING"]);
   }
-  const rep = a.company.legal_representative;
+  const rep = a.company.legal_representative || {};
   const repName = [rep.first_name, rep.last_name].filter(Boolean).join(" ");
   if (!a.signatory.is_legal_representative && repName) await addContact(repName, rep.role, null, null, ["LEGAL"]);
   const addAddress = (x, type) => client.query(
     `INSERT INTO client_address (client_id, line1, line2, city, postal_code, country_code, type, is_primary)
      VALUES ($1, $2, $3, $4, $5, $6, $7, false)`,
-    [clientId, x.line1, x.line2 || null, x.city, x.postal_code, x.country_code, type],
+    [clientId, x.line1, x.line2 || null, x.city, x.postal_code || null, x.country_code, type],
   );
   if (a.billing && !a.billing.same_as_registered && a.billing.address) await addAddress(a.billing.address, "BILLING");
   if (a.delivery && !a.delivery.same_as_registered && a.delivery.address) await addAddress(a.delivery.address, "DELIVERY");
@@ -572,9 +666,13 @@ async function writeExtras(client, clientId, app) {
 // a Handelsregisterauszug, an RCCM): the type the register's activation rule
 // asks for. TRADE_REGISTER is the same paper for one of OUR companies.
 const PAPER_TYPE = { REGISTER_EXTRACT: "BUSINESS_LICENSE", REPRESENTATIVE_ID: "IDENTIFICATION", POWER_OF_ATTORNEY: "POWER_OF_ATTORNEY", SEPA_MANDATE: "OTHER", OTHER: "OTHER" };
-async function filePapers(client, clientId, docs) {
+async function filePapers(client, clientId, docs, app) {
+  const asked = new Map(rules.formOf(app).documents.map((d) => [d.key, d]));
   for (const d of docs) {
-    const typeId = await repo.documentTypeId(client, PAPER_TYPE[d.kind] || "OTHER");
+    // The entry of the document list the company tied it to, when it still has it.
+    const own = asked.get(d.kind);
+    const typeId = (own && (await repo.activeTypeId(client, own.type_id)))
+      || (await repo.documentTypeId(client, PAPER_TYPE[d.kind] || "OTHER"));
     await client.query(
       `INSERT INTO client_document (client_id, document_type_id, vault_id, scan_status, verification_status, content_hash)
        VALUES ($1, $2, $3, 'SCANNED', 'PENDING', $4)`,
@@ -630,7 +728,7 @@ async function afterSigned(client, { applicationId, verifyCode = null }) {
       const created = await require("../client_master/client_master.service").create(client, { data, actor: {}, enforceRequired: false });
       clientId = created.client_id;
       await writeExtras(client, clientId, app);
-      await filePapers(client, clientId, docs);
+      await filePapers(client, clientId, docs, app);
     }
 
     const updated = await repo.update(client, applicationId, {
@@ -644,6 +742,8 @@ async function afterSigned(client, { applicationId, verifyCode = null }) {
       signed_copy_sent_at: null,
       team_notified_at: null,
       decision_mail_sent_at: null,
+      // And a new wait: two days undecided counts from this signature.
+      undecided_alerted_at: null,
     });
 
     const ref = rules.entityRef(applicationId);
@@ -653,6 +753,7 @@ async function afterSigned(client, { applicationId, verifyCode = null }) {
       after: { ref: app.ref, client_id: clientId, revision: app.revision, verify_code: verifyCode, possible_matches: matches.length },
     });
     await startDecision(client, updated);
+    await alerts.onSigned(client, updated);
     return updated;
   });
 }
@@ -689,9 +790,14 @@ const isLiveConnection = (client) => client && client[Symbol.for("praxis.conn.en
 /**
  * Approved: the client is ACTIVE with its papers verified (approving the
  * application is the check of the papers it carried), its IBAN filed, and its
- * signatory given the client portal. The register's own activation rule still
- * applies: a company that requires more before a client is activated is told
- * what, and the approval waits rather than half-applying.
+ * signatory given the client portal.
+ *
+ * THE FORM DECIDES (owner, 23/12/2026). The register's own activation list used
+ * to refuse here, and could refuse for a paper the form never asked for: every
+ * Cameroonian applicant was stopped by the tax compliance certificate. What the
+ * company wants before it opens an account it puts on its form; anything else on
+ * the list stays on the client as still to collect, and the reviewer is shown it
+ * before they decide (`stillToCollect`).
  */
 async function approve(client, { id, actor = {} }) {
   return atomically(client, async () => {
@@ -710,8 +816,8 @@ async function approve(client, { id, actor = {} }) {
       );
       await client.query("UPDATE document_vault SET status = 'VERIFIED', verified_by = $2, updated_at = now() WHERE doc_id = ANY($1::uuid[]) AND status = 'PENDING'", [docIds, actorId]);
     }
+    const collect = await stillToCollect(client, app);
     const lifecycle = require("../party-lifecycle.service");
-    await lifecycle.assertActivatable(client, { kind: "client", partyId: app.client_id });
     await client.query("UPDATE client_master SET registration_status = 'ACTIVE', is_active = true, updated_at = now() WHERE client_id = $1", [app.client_id]);
     await lifecycle.onActivate(client, { kind: "client", partyId: app.client_id });
 
@@ -742,8 +848,9 @@ async function approve(client, { id, actor = {} }) {
     const row = await repo.update(client, id, { status: "APPROVED", decided_at: new Date(), decided_note: null, decision_mail_sent_at: null });
     const ref = rules.entityRef(id);
     await emitEvent(client, { eventTypeKey: events.APPROVED, moduleKey: events.MODULE, entityRef: ref, actorUserId: actorId, payload: { client_id: app.client_id } });
-    await audit(client, { actorUserId: actorId, action: events.APPROVED, moduleKey: events.MODULE, entityRef: ref, after: { client_id: app.client_id, portal, bank: Boolean(p.iban) } });
+    await audit(client, { actorUserId: actorId, action: events.APPROVED, moduleKey: events.MODULE, entityRef: ref, after: { client_id: app.client_id, portal, bank: Boolean(p.iban), still_to_collect: collect.map((d) => d.name) } });
     queueMail(client, id, { invite: portal === "GRANTED" && isLiveConnection(client) });
+    await alerts.onDecided(client, row, { actorId, collect });
     return row;
   });
 }
@@ -778,6 +885,7 @@ async function reject(client, { id, actor = {}, note = null }) {
     await emitEvent(client, { eventTypeKey: events.REJECTED, moduleKey: events.MODULE, entityRef: ref, actorUserId: actorId });
     await audit(client, { actorUserId: actorId, action: events.REJECTED, moduleKey: events.MODULE, entityRef: ref, after: { reason, client: clientOutcome } });
     queueMail(client, id);
+    await alerts.onDecided(client, row, { actorId, note: reason });
     return row;
   });
 }
@@ -805,6 +913,8 @@ async function returnForCorrections(client, { id, reason, actor = {} }) {
     const row = await repo.update(client, id, {
       status: "RETURNED", returned_reason: reason, returned_at: new Date(), returned_by: actorId,
       revision: Number(app.revision) + 1, decision_mail_sent_at: null,
+      // Back with them: a day unsigned is counted again from here.
+      unsigned_reminded_at: null, unsigned_mail_sent_at: null,
     });
     // The event carries no actor on purpose: the approval chain reads the
     // earliest actor on a record as the person who RAISED it, and the reviewer
@@ -813,6 +923,7 @@ async function returnForCorrections(client, { id, reason, actor = {} }) {
     await emitEvent(client, { eventTypeKey: events.RETURNED, moduleKey: events.MODULE, entityRef: ref, actorUserId: null });
     await audit(client, { actorUserId: actorId, action: events.RETURNED, moduleKey: events.MODULE, entityRef: ref, after: { reason, revision: row.revision } });
     queueMail(client, id);
+    await alerts.onDecided(client, row, { actorId, note: reason });
     return row;
   });
 }
@@ -849,6 +960,23 @@ function queueMail(client, applicationId, { invite = false } = {}) {
   });
 }
 
+/**
+ * What the company's activation list asks of this client and it does not have:
+ * shown to the reviewer before they decide, kept on the client afterwards.
+ * Never a refusal (see `approve`).
+ */
+async function stillToCollect(client, app) {
+  if (!app.client_id) return [];
+  try {
+    const wanted = await require("../compliance/compliance.service").activationDocTypes(client, { kind: "client", partyId: app.client_id });
+    const have = await repo.typesOnFile(client, app.client_id);
+    return wanted.filter((t) => !have.has(String(t.document_type_id))).map((t) => ({ document_type_id: t.document_type_id, code: t.code, name: t.name }));
+  } catch (err) {
+    logger.warn({ err: err && err.message, applicationId: app.client_application_id }, "[account-opening] could not work out what is still to collect");
+    return [];
+  }
+}
+
 /* ── Staff reads ──────────────────────────────────────────────────────────── */
 
 const list = (client, q = {}) => repo.list(client, { status: q.status || null, entityId: q.entity_id || null });
@@ -870,6 +998,10 @@ async function get(client, { id, viewer = null }) {
       assigned_user_id: task.assigned_user_id, created_at: task.created_at,
     } : null,
     labels: rules.labelsFor(app.country_code, "en"),
+    form: rules.formOf(app),
+    extras: rules.extrasOf(app),
+    form_snapshot: undefined,
+    still_to_collect: app.status === "SUBMITTED" || app.status === "APPROVED" ? await stillToCollect(client, app) : [],
     viewer_is_ceo: Boolean(viewer && viewer.is_ceo),
   };
 }
@@ -893,7 +1025,10 @@ async function blankPdf(client, { entityId, language = "en", link = null }) {
     language: lang, link,
     paymentNote: rules.paymentNoteFor(form, lang),
     declaration: rules.pick(form.declaration_eu, shared.DEFAULT_DECLARATION_EU, lang),
-    methods: rules.methodsFor(form),
+    // Nobody has said where they are registered: everything the form could ask,
+    // each limited line saying which countries it is for.
+    form: document.formOnSheet(rules.resolvedForm(form, null), lang),
+    methods: rules.resolvedForm(form, null).payment_methods,
   });
   const templates = require("../../documents/template/template.service");
   const shown = await templates.preview(client, { docType: "ACCOUNT_OPENING", record: { data, entity_id: entityId }, language: lang === "fr" ? "fr" : "en" });
@@ -930,9 +1065,9 @@ onApproved.registerReject(rules.REF, (c, { id, actor }) => reject(c, { id, actor
 
 module.exports = {
   followToken,
-  companies, ensureForm, updateForm, rotateLink,
+  companies, ensureForm, updateForm, formEditor, publishForm, rotateLink,
   publicConfig, configForEntity, openForms, countryRules, followCountryRules, rulesFor, create, followView, updateAnswers, addDocument, removeDocument,
-  signStart, signResend, signComplete, afterSigned, missingPapers, clientData, sepaMandateText,
-  approve, reject, returnForCorrections,
+  signStart, signResend, signComplete, afterSigned, missingPapers, acceptAnswers, clientData, sepaMandateText,
+  approve, reject, returnForCorrections, stillToCollect, queueMail,
   list, get, pdf, blankPdf, followPdf, publicBlankPdf, openCount,
 };

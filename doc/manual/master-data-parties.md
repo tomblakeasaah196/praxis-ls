@@ -479,10 +479,12 @@ German, and signs it with a code sent to its email. It becomes a client of the c
 used, **Pending Review**, and waits in **To Review** for its decision. The signatory receives the signed
 copy by email at once, with a link to follow the application.
 
-Each of your companies has its own link. The form asks for the company's details (the registration
-numbers its country uses), its billing and delivery addresses, its accounting and operations contacts,
-how it would like to pay, and its papers: always the register extract and the signatory's ID, and a
-power of attorney when the signatory is not the legal representative.
+Each of your companies has its own link and its own form. The standard form asks for the company's details
+(the registration numbers its country uses), its billing and delivery addresses, its accounting and
+operations contacts, how it would like to pay, and its papers: the register extract, the legal
+representative's ID, and a power of attorney when somebody else signs. Everything beyond what an account
+cannot be opened without can be taken off, renamed or added to
+([Change What the Form Asks](#mdp-account-opening-edit)).
 
 Payment terms on the form are a request. The client is told they are agreed after your credit review.
 
@@ -497,6 +499,35 @@ Payment terms on the form are a request. The client is told they are agreed afte
 itself. The same form opens from the open an account link on your website and on the client portal's sign-in
 page.
 
+### Change What the Form Asks {#mdp-account-opening-edit needs="MOD-03 edit"}
+
+On **Form** in the same window, for the company picked:
+
+1. Press the switch beside a line to take it off the form, such as **IBAN**. Press it again to bring it back.
+2. Tick **Required** when the form cannot be sent without the answer. **By Country** means the client's
+   country decides, as for registration numbers.
+3. Press a line's name to open the rest: its **Name** and a **Help Line** in English, French and German, the
+   countries it is **Asked In**, and **Name It Differently in Some Countries**.
+4. Press **Add a Question** at the end of a section for an answer of your own: text, a number, a date, yes or
+   no, or one of several choices.
+5. Under **Papers**, press **Add a Paper**. A paper from your document list is ready named, and one that belongs
+   to a country, such as Cameroon's tax compliance certificate (ACF), is asked only of companies from there.
+6. Press **Preview** to read the form as a company from a given country, in each language.
+7. Press **Publish Form**. Companies filling the form from then on see the change.
+
+The lines marked **Always asked** can be renamed but not taken off: the company's name, country and
+address, and who signs with which email. Applications already signed keep the form they were signed on.
+
+The ⋮ on the tab has **Restore the Standard Form**, and **Copy From** to start from another of your companies'
+forms. Both change the form on screen only, until you publish it.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| This form was published by someone else | A colleague published this company's form while you were changing it | Press **Load Their Form**, then make your changes again |
+| Leave without publishing? | Your changes are not on the form yet | **Keep Editing** and publish, or **Discard Changes** |
+
 ### Print the Blank Form {#mdp-account-opening-print}
 
 For a company that wants paper, press **Print Blank Form** in the language picked. The form prints on
@@ -509,7 +540,8 @@ On **Settings** in the same window:
 
 | Setting | What it does |
 |---|---|
-| **Who Is Told** | The addresses emailed each signed application, beside the people on its approval chain |
+| **Colleagues Told** | The people told in the app, on their phone and by email, beside whoever approves ([Who Is Told, and When](#mdp-account-opening-told)) |
+| **Other Addresses** | Addresses emailed each signed application, for a shared mailbox or somebody outside Praxis |
 | **SEPA Creditor ID** | With one, the form offers SEPA direct debit and the mandate is signed with it |
 | **Terms** | The website legal page the declaration's terms open |
 | **Payment Terms Line** | The sentence under the payment terms a company asks for, in each language |
@@ -518,6 +550,18 @@ On **Settings** in the same window:
 Press **Save Settings**. **Accepting applications** pauses the link without changing it. **Replace Link**
 makes a new one: the old link stops working at once, and applications already started carry on.
 
+### Who Is Told, and When {#mdp-account-opening-told}
+
+| When | Who is told |
+|---|---|
+| An application is signed | Whoever approves it, **Colleagues Told** and **Other Addresses** |
+| It is approved or declined | The company by email, and **Colleagues Told** |
+| It was started and not signed after a day | The company by email, with its link to finish, and **Colleagues Told** |
+| It has waited more than two days for its decision | Whoever approves it, again, and **Colleagues Told** |
+
+In the app, on the phone and by email. Each person sets which of these they receive in their notification
+preferences.
+
 ## Account Opening Applications {#mdp-applications screen=/master/clients needs="MOD-03 view"}
 
 Signed forms wait in **To Review** on [Master Data · Clients](/master/clients) (the ⋮ beside the gear).
@@ -525,8 +569,8 @@ Who decides is set by the account opening approval chain in
 [Control · Approval Chains](/control/approval-chains). By default it is the CEO, who also sees each one in
 [Control · Approvals](/control/approvals).
 
-An application shows every answer, a warning when it **May already be a client** (with the records it
-resembles), the papers to download, and **Open Signed Copy**.
+An application shows every answer under the names your form gives them, a warning when it **May already be a
+client** (with the records it resembles), the papers to download, and **Open Signed Copy**.
 
 ### Decide an Application {#mdp-applications-decide}
 
@@ -540,7 +584,9 @@ resembles), the papers to download, and **Open Signed Copy**.
    - **Send Back**: say what needs correcting. The company is emailed it with its link, corrects the form
      and signs it again (needs change rights on Clients).
 
-Approval may ask for what your company requires before a client is active ([Activate a Client or Supplier](#mdp-activate)).
+Your form decides what opens the account: a paper your document list wants and the form did not ask for never
+blocks the approval. It is named under **Still to collect** on the application, and stays listed on the
+client until it is filed.
 
 #### Messages You May See
 

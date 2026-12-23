@@ -318,8 +318,18 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * the contact's card, and their words in two languages. A quarter of a kilobyte
  * of it is not new: the page's Title Case labels left the entry, so the first
  * paint went down by as much. Measured 254.1; two tenths over it.
+ *
+ * ── 254.3 → 259.6, FOR AN ACCOUNT FORM EACH COMPANY MAKES ITS OWN (23/12/2026) ──
+ *
+ * The Account Opening Form asks what the company's own form asks (15750):
+ * fields taken off or renamed, papers by country, and the company's questions
+ * in six kinds, a date among them. All of it is in the form's own chunk, which
+ * loads after the page has painted. The page itself went the other way: the
+ * words of the form's steps, in three languages, now travel with the form, so
+ * `/open-account` adds 10.9 kB to the first paint where it added 16.2. Nothing
+ * else moved. Measured 259.4; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 254.3;
+const DEFERRED_BUDGET_KB = 259.6;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

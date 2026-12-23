@@ -92,6 +92,12 @@ module.exports = {
     const row = await req.tenantDb((c) => service.updateForm(c, { entityId: req.params.entityId, data: req.body, actor: actorOf(req) }));
     res.json({ data: { entity_id: row.entity_id, is_enabled: row.is_enabled, link_url: formUrl(base, row.link_token) } });
   }),
+  formEditor: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.formEditor(c, { entityId: req.params.entityId, actor: actorOf(req) })) });
+  }),
+  publishForm: asyncHandler(async (req, res) => {
+    res.json({ data: await req.tenantDb((c) => service.publishForm(c, { entityId: req.params.entityId, layout: req.body.layout, version: req.body.version, actor: actorOf(req) })) });
+  }),
   rotateLink: asyncHandler(async (req, res) => {
     const base = await siteBase(req);
     const row = await req.tenantDb((c) => service.rotateLink(c, { entityId: req.params.entityId, actor: actorOf(req) }));
@@ -109,7 +115,7 @@ module.exports = {
     if (!url) throw new AppError("LINK_UNAVAILABLE", "This workspace has no public website address yet, so the form has no link to send", 409);
     const language = ["en", "fr", "de"].includes(String(req.query.language)) ? String(req.query.language) : rules.langOf(out.entity.default_language);
     const supplier = out.entity.trading_name || out.entity.legal_name || "";
-    res.json({ data: { ...require("./client_application.mail").shareEmail({ supplier, url, language }), link_url: url, is_enabled: out.row.is_enabled !== false } });
+    res.json({ data: { ...require("./client_application.mail").shareEmail({ supplier, url, language, form: rules.resolvedForm(out.row, null) }), link_url: url, is_enabled: out.row.is_enabled !== false } });
   }),
   blankPdf: asyncHandler(async (req, res) => {
     const base = await siteBase(req);
