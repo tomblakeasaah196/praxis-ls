@@ -105,6 +105,24 @@ const isBlank = (v) =>
   v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 
 /**
+ * Is this the marks & numbers field? By column or by role, so a service whose
+ * form a tenant wrote is covered as well as the ones we ship.
+ */
+const isMarksField = (field) =>
+  !!field && (field.column_name === "marks_numbers" || field.facet_role === "CARGO_MARKS");
+
+/**
+ * A field the system fills in (OPS-02): marks & numbers, on EVERY service. It is
+ * read from the containers, or from the packages where there is no container.
+ *
+ * Decided here from what the field MEANS, not only from its `is_readonly` flag:
+ * the flag is data, and data is how air, rail and warehousing files came to
+ * offer a box to type in while sea did not. Nobody can type into such a field,
+ * so it cannot be required at opening and is not something left to fill in.
+ */
+const isSystemFilled = (field) => !!field && (field.is_readonly === true || isMarksField(field));
+
+/**
  * A date column comes back from pg as a Date; a date inside details_json comes
  * back as the string it was written as. Both must print identically, and
  * neither should acquire a timezone on the way — a `date` has no time of day,
@@ -121,9 +139,12 @@ function asDateString(v) {
  *
  * `column_name` set → the field IS that dossier column (the hybrid: pol, pod,
  * bl_mawb… keep their columns and their foreign keys). Otherwise the value is a
- * property of `details_json` under the field's key.
+ * property of `details_json` under the field's key. Marks & numbers is the
+ * file's own column whichever way a form declares it, because that is where the
+ * system writes it.
  */
 function rawValue(field, dossier, details) {
+  if (isMarksField(field)) return dossier ? dossier.marks_numbers : null;
   if (field.column_name) return dossier ? dossier[field.column_name] : null;
   return details ? details[field.key] : null;
 }
@@ -280,9 +301,13 @@ function routeLabel(facets) {
  * which are therefore enforced on write); `overall` counts every active field,
  * which is what the "78% complete" badge on the file reads from. Fields that
  * are required are reported separately when missing so the UI can name them.
+ *
+ * A field the system fills in is not counted either way: it is not something a
+ * person can complete, and counting it would hold a file with no package count
+ * back twice for one missing number.
  */
 function completeness(fields, dossier, details) {
-  const active = fields.filter((f) => f.is_active !== false);
+  const active = fields.filter((f) => f.is_active !== false && !isSystemFilled(f));
   const filled = (f) => !isBlank(rawValue(f, dossier, details));
   const required = active.filter((f) => f.is_required);
   const missingRequired = required.filter((f) => !filled(f)).map((f) => f.key);
@@ -309,5 +334,7 @@ module.exports = {
   routeLabel,
   completeness,
   isBlank,
+  isMarksField,
+  isSystemFilled,
   asDateString,
 };

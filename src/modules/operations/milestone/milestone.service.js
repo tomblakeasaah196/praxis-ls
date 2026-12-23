@@ -30,6 +30,7 @@ const { getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
+const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
 
 const MIN_STAGES = 3;
 const MAX_STAGES = 15;
@@ -152,6 +153,7 @@ async function assertOwnersExist(client, stages = []) {
 
 /** Publish a NEW active version of a template for a service_type (supersedes older). */
 async function publishTemplate(client, { serviceTypeId, stages, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   if (!Array.isArray(stages) || stages.length < MIN_STAGES) {
     throw new AppError("TOO_FEW_STAGES", `A chain needs at least ${MIN_STAGES} stages.`, 422);
   }
@@ -216,6 +218,7 @@ async function publishTemplate(client, { serviceTypeId, stages, actor = {} }) {
  * with.
  */
 async function activateTemplate(client, { id, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   const before = await repo.getTemplate(client, id);
   if (!before) return null;
   if (before.is_active) return getTemplate(client, id);
@@ -577,6 +580,7 @@ async function addStage(client, { dossierId, afterSeq, code, label, labelEn = nu
  * they were signed off under — that is the record of what was completed.
  */
 async function renameStage(client, { stageId, labelFr, labelEn, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   const before = await repo.stageWithTemplate(client, stageId);
   if (!before) throw new AppError("NOT_FOUND", "Milestone stage not found", 404);
 
@@ -634,6 +638,7 @@ async function attribution(client, q = {}) {
  * promised them.
  */
 async function saveAssumptions(client, { serviceTypeId, assumptions = [], actor = {} }) {
+  await assertServiceTypesOnLive(client);
   await client.query("BEGIN");
   try {
     const rows = await repo.replaceAssumptions(client, serviceTypeId, assumptions);

@@ -178,8 +178,6 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
   const incoming = values || {};
   const columns = {};
   const details = { ...existingDetails };
-  /** Keys of generated fields this payload wrote to — see the loop below. */
-  const touchedReadonly = [];
 
   /*
    * THE LOOP IS DRIVEN BY THE DEFINITIONS, NOT BY THE REQUEST — and that is a
@@ -200,6 +198,11 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
    */
   for (const field of fields) {
     if (!Object.prototype.hasOwnProperty.call(incoming, field.key)) continue;
+    // Marks & numbers is filled by the system on every service (OPS-02). What a
+    // payload says about it is the form echoing what it was shown, not a value
+    // somebody chose, so it is passed over rather than refused: refusing would
+    // fail the save of whoever had the file open while a colleague added a box.
+    if (rules.isSystemFilled(field)) continue;
     if (field.is_active === false) {
       throw new AppError(
         "RETIRED_FIELD",
@@ -215,20 +218,6 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
     if (field.column_name) columns[field.column_name] = clean;
     else if (clean === null) delete details[field.key];
     else details[field.key] = clean;
-
-    /*
-     * A readonly field the system fills in — marks & numbers being the one that
-     * exists — is still WRITABLE, on purpose. Legacy locked it outright and left
-     * no way to describe a break-bulk consignment whose marks are the shipper's
-     * own; a lock with no key just moves the problem into a notes box.
-     *
-     * Writing one is an OVERRIDE, and is recorded as one: `touchedReadonly`
-     * carries the fact up to applyValues, which sets the file's manual flag so
-     * the next container edit stops overwriting what a person deliberately
-     * typed. The greyed control in the browser is the courtesy; this is the
-     * mechanism.
-     */
-    if (field.is_readonly === true) touchedReadonly.push(field.key);
   }
 
   // Anything sent that this service type does not define. Refused rather than
@@ -248,7 +237,7 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
 
   if (enforceRequired) {
     const missing = fields
-      .filter((f) => f.is_required && f.is_active !== false)
+      .filter((f) => f.is_required && f.is_active !== false && !rules.isSystemFilled(f))
       .filter((f) => {
         const v = f.column_name ? columns[f.column_name] : details[f.key];
         return isBlank(v);
@@ -265,7 +254,7 @@ function partition(fields, values, { existingDetails = {}, enforceRequired = fal
     }
   }
 
-  return { columns, details, touchedReadonly };
+  return { columns, details };
 }
 
 /**
@@ -453,7 +442,7 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
     if (!known.has(k) && !isBlank(given[k])) dropped.push({ key: k, label_en: k, label_fr: k });
   }
 
-  const { columns, details, touchedReadonly } = partition(fields, kept);
+  const { columns, details } = partition(fields, kept);
   // What the caller sets itself wins, and only where it says something.
   const write = { ...columns, ...Object.fromEntries(Object.entries(direct).filter(([, v]) => v !== undefined)) };
   const { unverified } = await settlePlaces(client, placesGiven(fields, { columns: write, details }), { columns: write, details });
@@ -475,13 +464,12 @@ async function openWithWhatIsKnown(client, { serviceTypeId, values = {}, direct 
 
   write.details_json = details;
   write.service_type_field_set_id = fieldSet.service_type_field_set_id;
-  if (touchedReadonly.includes("marks_numbers")) write.marks_numbers_is_manual = true;
   return {
     write,
     left: {
       to_pin: toPin.map(({ field, value }) => ({ ...labelOf(field), value })),
       to_fill: fields
-        .filter((f) => f.is_required && f.is_active !== false)
+        .filter((f) => f.is_required && f.is_active !== false && !rules.isSystemFilled(f))
         .filter((f) => isBlank(f.column_name ? write[f.column_name] : details[f.key]))
         .map(labelOf),
       dropped,
@@ -518,16 +506,12 @@ async function applyValues(client, { serviceTypeId, fieldSetId = null, values, e
   }
 
   const fields = await repo.fieldsOf(client, fieldSet.service_type_field_set_id);
-  const { columns, details, touchedReadonly } = partition(fields, values, { existingDetails, enforceRequired });
+  const { columns, details } = partition(fields, values, { existingDetails, enforceRequired });
   if (enforceRequired) await assertPlacesVerified(client, fields, { columns, details });
 
   const patch = { ...columns };
   patch.details_json = details;
   patch.service_type_field_set_id = fieldSet.service_type_field_set_id;
-  // Someone typed over a generated field. Record the override on the file so the
-  // next container write leaves it alone — otherwise the correction survives
-  // until the first quantity fix and then vanishes with no trace of why.
-  if (touchedReadonly.includes("marks_numbers")) patch.marks_numbers_is_manual = true;
   return { patch, fieldSet };
 }
 
@@ -596,9 +580,9 @@ async function forDossier(client, dossierId, { lang = "en", clientVisibleOnly = 
       data_type: f.data_type,
       width: f.width,
       facet_role: f.facet_role,
-      is_required: f.is_required,
+      is_required: f.is_required && !rules.isSystemFilled(f),
       is_client_visible: f.is_client_visible,
-      is_readonly: f.is_readonly === true,
+      is_readonly: rules.isSystemFilled(f),
       value: rules.rawValue(f, dossier, details),
       display: rules.displayValue(f, rules.rawValue(f, dossier, details), { lang, resolved }),
     })),
@@ -681,11 +665,11 @@ async function formFor(client, serviceTypeId, { lang = "en" } = {}) {
         ref_kind: f.ref_kind,
         validation: f.validation_json,
         default_value: f.default_value,
-        is_required: f.is_required,
+        is_required: f.is_required && !rules.isSystemFilled(f),
         is_client_visible: f.is_client_visible,
-        // The system fills this one in (0670) — the renderer greys it and the
-        // write path records an override rather than refusing one.
-        is_readonly: f.is_readonly === true,
+        // The system fills this one in, on every service (OPS-02): the form
+        // shows it and the write path passes over whatever is sent for it.
+        is_readonly: rules.isSystemFilled(f),
         facet_role: f.facet_role,
         column_name: f.column_name,
         width: f.width,

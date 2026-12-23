@@ -26,6 +26,13 @@
  * Zero-padded quantity, `*`, the type token, joined with `, `. Byte-identical to
  * legacy so a file created in 2024 and a file created today print the same way.
  * Anything prettier is a decision to make old and new documents differ.
+ *
+ * NOBODY TYPES IT, ON ANY SERVICE (OPS-02)
+ *
+ * Containers fill it. A file with none (air, warehousing, groupage) used to
+ * leave the box open to type in, so the same consignment printed whatever the
+ * last person wrote. The packages fill it now, in the same style: `24*PKG`. One
+ * text, not translated, exactly like the container tokens beside it.
  */
 
 /**
@@ -104,6 +111,38 @@ function marksFromContainers(lines, typesById) {
     .join(", ");
 }
 
+/** What one package prints as. The unit of a file that carries no container. */
+const PACKAGE_TOKEN = "PKG";
+
+/**
+ * The marks string for a file's packages: `24*PKG`.
+ *
+ * @param {number|string|null|undefined} count the file's package count
+ * @returns {string} empty when there is no count, or it is not above zero
+ */
+function marksFromPackages(count) {
+  if (count === null || count === undefined || count === "") return "";
+  const n = Math.trunc(Number(count));
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return String(n).padStart(2, "0") + "*" + PACKAGE_TOKEN;
+}
+
+/**
+ * What a file's Marks & Numbers says: its containers, and its packages where
+ * there is no container. The one answer the server stores and the browser
+ * previews.
+ *
+ * @param {{ lines?: object[], typesById?: Map<string, object>|Record<string, object>,
+ *           packages?: number|string|null }} file
+ * @returns {string} empty when the file has neither yet
+ */
+function marksForFile({ lines, typesById, packages } = {}) {
+  return marksFromContainers(lines, typesById) || marksFromPackages(packages);
+}
+
 exports.FAMILY_TOKEN = FAMILY_TOKEN;
+exports.PACKAGE_TOKEN = PACKAGE_TOKEN;
 exports.marksTokenFor = marksTokenFor;
 exports.marksFromContainers = marksFromContainers;
+exports.marksFromPackages = marksFromPackages;
+exports.marksForFile = marksForFile;

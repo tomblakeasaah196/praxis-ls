@@ -98,6 +98,34 @@ describe("marks & numbers — the legacy format", () => {
   });
 });
 
+/*
+ * OPS-02: a file with no container used to leave the box open to type in. The
+ * packages fill it now, in the containers' own style and in one language.
+ */
+describe("marks & numbers — a file with no container", () => {
+  it("counts its packages in the same style", () => {
+    expect(marks.marksFromPackages(24)).toBe("24*PKG");
+    expect(marks.marksFromPackages("7")).toBe("07*PKG");
+    expect(marks.marksFromPackages(1250)).toBe("1250*PKG");
+  });
+
+  it("is blank while there is nothing to count", () => {
+    for (const none of [null, undefined, "", 0, -3, "abc", NaN]) {
+      expect(marks.marksFromPackages(none)).toBe("");
+    }
+  });
+
+  it("reads the containers first, the packages only where there is none", () => {
+    const lines = [{ qty: 1, container_type_ref_id: "rf20" }];
+    expect(marks.marksForFile({ lines, typesById: TYPES, packages: 24 })).toBe("01*20'RF");
+    expect(marks.marksForFile({ lines: [], typesById: TYPES, packages: 24 })).toBe("24*PKG");
+    // A line with no box in it yet is not a container.
+    expect(marks.marksForFile({ lines: [{ qty: 0, container_type_ref_id: "rf20" }], typesById: TYPES, packages: 24 })).toBe("24*PKG");
+    expect(marks.marksForFile({})).toBe("");
+    expect(marks.marksForFile()).toBe("");
+  });
+});
+
 describe("marks & numbers — the token for one type", () => {
   it("uses the registry's own token when it has one", () => {
     expect(marks.marksTokenFor(TYPES.hc40)).toBe("40'HC");

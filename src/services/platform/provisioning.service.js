@@ -12,7 +12,7 @@ const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
 const m = require("./migrator");
 const { mirrorUsersIntoSandbox } = require("../../shared/db/sandbox-user-mirror");
-const { copyLivePeopleIntoSandbox } = require("../../shared/db/sandbox-live-copy");
+const { copyLivePeopleIntoSandbox, copyLiveServiceTypes } = require("../../shared/db/sandbox-live-copy");
 const passwordPolicy = require("../../shared/security/password-policy");
 const dbCredentials = require("../tenant/db-credential.service");
 
@@ -545,6 +545,9 @@ async function migrateTenant(slug) {
  * trigger had to skip. Gap-fill only, so a TEST edit to a real person survives a
  * deploy.
  *
+ * The service types come last (15753): TEST has LIVE's forms and milestone chains,
+ * so here LIVE wins, and what still differs afterwards is logged by name.
+ *
  * Best-effort by design: a deploy must not fail over sandbox convenience data. A
  * failure is logged at error level and `scripts/tenant/mirror-users.js` re-runs it
  * on demand.
@@ -564,8 +567,29 @@ async function mirrorUsersOnMigrate(slug) {
       { slug, err },
       "sandbox user/people mirror failed — TEST-mode writes may fail for unmirrored users, and some real people may be missing from TEST; run scripts/tenant/mirror-users.js",
     );
+  }
+  // On its own: a person who would not copy must not leave TEST asking an
+  // operations file for other fields than LIVE does (15753, OPS-01).
+  try {
+    sayServiceTypes(slug, await copyLiveServiceTypes(cli));
+  } catch (err) {
+    logger.error(
+      { slug, err },
+      "could not copy the live service types into TEST; an operations file may ask for other fields there. Run scripts/tenant/mirror-users.js",
+    );
   } finally {
     await cli.end();
+  }
+}
+
+/** What the service type copy did, and out loud if TEST still differs from LIVE. */
+function sayServiceTypes(slug, { changed, left }) {
+  if (changed) logger.info({ slug, changed }, "brought the TEST service types in line with live");
+  if (left.length) {
+    logger.error(
+      { slug, differences: left.length, first: left.slice(0, 10) },
+      "TEST service types still differ from live after the copy: an operations file asks for other fields in TEST",
+    );
   }
 }
 
@@ -822,6 +846,17 @@ async function wipeSandbox(input) {
     } catch (err) {
       await cli.query("ROLLBACK TO SAVEPOINT copy_chains");
       logger.error({ slug, err }, "could not copy live approval chains into the rebuilt sandbox; TEST keeps its seeded chains");
+    }
+    // And the service types with their file forms and milestones (OPS-01): the
+    // rebuild ran every migration BEFORE the seeds, so what it left is the first
+    // draft of each form. Same savepoint rule.
+    await cli.query("SAVEPOINT copy_service_types");
+    try {
+      sayServiceTypes(slug, await copyLiveServiceTypes(cli));
+      await cli.query("RELEASE SAVEPOINT copy_service_types");
+    } catch (err) {
+      await cli.query("ROLLBACK TO SAVEPOINT copy_service_types");
+      logger.error({ slug, err }, "could not copy the live service types into the rebuilt sandbox; TEST keeps its seeded forms");
     }
     await cli.query("COMMIT");
   } catch (err) {

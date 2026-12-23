@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1029)
+## All codes (1030)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -546,7 +546,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 1004× | — |
+| `NOT_FOUND` | 404, 422 | 1003× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -912,6 +912,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SERIES_STARTED` | — | 1× | — |
 | `SERVER_MISCONFIGURED` | 503 | 1× | — |
 | `SERVICE_PAUSED` | 424 | 1× | — |
+| `SERVICE_TYPES_LIVE_ONLY` | — | 1× | — |
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |

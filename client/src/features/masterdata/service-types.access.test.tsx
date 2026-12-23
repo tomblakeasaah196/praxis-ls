@@ -17,8 +17,8 @@
  * nothing is left behind (no empty button row, no empty Actions column).
  */
 import * as React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 
 import {
   apiClientMock,
@@ -28,6 +28,7 @@ import {
 } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { tokenStore } from "@/lib/token-store";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -525,5 +526,72 @@ describe("Service type dossier · Website", () => {
     expect(screen.getByRole("button", { name: /Add highlight/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Manage$/ })).toBeInTheDocument();
     expect(screen.getByText(/Add gallery image/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * OPS-01: TEST takes its service types from LIVE and the server refuses a change
+ * made there, so not even a role holding every grant is offered one. What is
+ * TEST's own (the costing lines, the website page, the policy) keeps its buttons.
+ */
+describe("In TEST · service types are changed on LIVE only", () => {
+  beforeEach(() => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("says so on the list, and offers no New, Edit or Archive to a full editor", async () => {
+    renderScreen(shell(EDITOR, <ServiceTypesPage />), { routes: ROUTES, path: `/?focus=${ST_ID}` });
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(screen.getByText(/are changed in Live\. Switch to Live/i)).toBeInTheDocument();
+    expect(button(/New service type/i)).not.toBeInTheDocument();
+    expect(button(/^Edit$/)).not.toBeInTheDocument();
+    expect(button(/^Archive$/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of the sort in LIVE", async () => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("live");
+    renderScreen(shell(EDITOR, <ServiceTypesPage />), { routes: ROUTES, path: `/?focus=${ST_ID}` });
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(screen.queryByText(/are changed in Live/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the name, the form, the containers, the chain and the register, and none can be changed", async () => {
+    mountDossier(EDITOR, "Overview");
+    await screen.findByRole("heading", { name: "Sea freight" });
+    expect(button(/Service name/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /Quote form card/i })).not.toBeInTheDocument();
+    cleanup();
+
+    mountDossier(EDITOR, "Details");
+    await screen.findByText("BL_NO");
+    expect(button(/New version from live|Create first version/i)).not.toBeInTheDocument();
+    expect(button(/^Publish v/i)).not.toBeInTheDocument();
+    expect(button(/^Delete$|^Retire$/)).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /moves containers/i })).toBeDisabled();
+    cleanup();
+
+    mountDossier(EDITOR, "Milestones");
+    await screen.findByText("Réservation");
+    expect(button(/Publish new version/i)).not.toBeInTheDocument();
+    expect(button(/BOOKING French label/i)).not.toBeInTheDocument();
+    cleanup();
+
+    mountDossier(EDITOR, "Assumptions");
+    expect(await screen.findByDisplayValue("CUSTOMS_HOURS")).toBeDisabled();
+    expect(button(/Publish register/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps what is TEST's own: the costing lines and the scheduling policy", async () => {
+    mountDossier(EDITOR, "Dictionary");
+    await screen.findByText("THC");
+    expect(screen.getByRole("button", { name: /Remove THC/i })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    cleanup();
+
+    mountDossier(EDITOR, "Milestones");
+    expect(await screen.findByRole("button", { name: /Scheduling policy/i })).toBeInTheDocument();
   });
 });

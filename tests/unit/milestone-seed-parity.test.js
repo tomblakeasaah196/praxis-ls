@@ -99,7 +99,9 @@ describe("0680 carries 9091's stages unchanged", () => {
 
   test.each(SHARED)("%s has the same 14 stages in both files", (svc) => {
     const a = seed.filter((r) => r.svc === svc).map((r) => r.line);
-    const b = republish.filter((r) => r.svc === svc).map((r) => r.line);
+    // 0680 has been applied everywhere and never changes. The event that lodges a
+    // T1 was corrected after it, by 10693 on the rows and in the seed (15753).
+    const b = republish.filter((r) => r.svc === svc).map((r) => r.line.replace("'transit_order.created'", "'transit_order.lodged'"));
     expect(a).toHaveLength(14);
     expect(b).toEqual(a);
   });

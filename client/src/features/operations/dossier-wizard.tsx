@@ -107,6 +107,8 @@ export function DossierWizard({
   /** The draft, once step 1 has been confirmed. Null until then. */
   const [draftId, setDraftId] = React.useState<string | null>(null);
   const [attached, setAttached] = React.useState<AttachedDoc[]>([]);
+  /** The containers saved on the draft in step 3, which step 2's marks quote. */
+  const [boxes, setBoxes] = React.useState<api.ContainerLine[]>([]);
 
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -375,9 +377,9 @@ export function DossierWizard({
               // Already answered in step 1 — asking twice is how the two come to
               // disagree.
               omitKeys={carrierField ? [carrierField.key] : undefined}
-              // Marks & numbers is locked to the container list on equipment
-              // files; the container step is where it changes.
-              capturesContainers={capturesContainers}
+              // What Marks & Numbers is read from: the containers added in the
+              // next step, for somebody who comes back, else the package count.
+              equipment={{ enabled: capturesContainers, lines: boxes }}
             />
           )}
           {detailsMissing.length > 0 && (
@@ -395,6 +397,7 @@ export function DossierWizard({
             <WizardEquipment
               dossierId={draftId}
               mode={form.data?.containers?.mode || "GROUPED"}
+              onLines={setBoxes}
             />
           ) : (
             <p className="micro text-muted-foreground">

@@ -44,6 +44,10 @@ les chaînes sans modifier les services eux-mêmes.
 Service Types liste les services que vous vendez, avec la page de celui qui est sélectionné à côté de la
 liste.
 
+Les types de service se modifient en LIVE. TEST montre les mêmes et reprend chaque modification tout seul :
+un dossier d'entraînement demande donc exactement ce que demande un vrai dossier
+([LIVE et TEST](#gs-live-test)).
+
 ![La liste Service Types et la page d'un service](shot:mds-service-types)
 
 | Élément | Ce qu'il montre |
@@ -76,7 +80,7 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
 
 ### Ajouter un type de service {#mds-st-new needs="MOD-79 create"}
 
-1. Appuyez sur **New Service Type** (« Nouveau type de service »).
+1. En LIVE, appuyez sur **New Service Type** (« Nouveau type de service »).
 2. Remplissez le formulaire :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
@@ -98,7 +102,7 @@ du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Di
 
 ### Modifier, archiver ou restaurer un type de service {#mds-st-edit needs="MOD-79 edit"}
 
-1. Sélectionnez le service dans la liste.
+1. En LIVE, sélectionnez le service dans la liste.
 2. Appuyez sur **Edit** (« Modifier »), modifiez ce qu'il faut et appuyez sur **Save** (« Enregistrer »). La
    **Key** (« Clé ») ne peut pas être modifiée.
 3. {needs="MOD-79 delete"} Pour cesser d'utiliser un service, appuyez sur **Archive** (« Archiver »), lisez
@@ -121,6 +125,7 @@ Un service **System** (« Système ») ne peut pas être archivé : il est livr�
 | A system service type cannot be archived | Le service est livré avec le produit | Renommez-le si le nom ne vous convient pas, ou cessez de le proposer dans vos devis |
 | Two characters, letters or digits, like SM | Le code de référence n'est pas composé de deux lettres ou chiffres | Saisissez-en deux, par exemple `SM` |
 | Service type not found | Le service a été supprimé pendant que la page était ouverte | Actualisez la page et sélectionnez-le de nouveau |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où les types de service se lisent seulement | Passez en LIVE et faites-y la modification : TEST suit tout seul |
 
 ## L'onglet Milestones {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
@@ -137,12 +142,12 @@ responsable et le nombre de jours après l'ouverture du dossier au bout duquel e
 | **Scheduling Policy** (« Politique de planification ») | La façon dont les échéances sont calculées : jours calendaires ou ouvrés, et l'horizon |
 | **Open in Milestones** (« Ouvrir dans Jalons ») | Ouvre la même chaîne dans [Operations · Milestones](/operations/milestones) |
 
-Les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau nom, puis
-appuyez sur `Enter`.
+En LIVE, les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau
+nom, puis appuyez sur `Enter`.
 
 ### Publier une chaîne de jalons {#mds-st-chain needs="MOD-31 create"}
 
-1. Ouvrez l'onglet **Milestones** (« Jalons ») du service.
+1. En LIVE, ouvrez l'onglet **Milestones** (« Jalons ») du service.
 2. Appuyez sur **Publish New Version** (« Publier une nouvelle version »). L'éditeur s'ouvre sur la chaîne
    en vigueur.
    ![L'éditeur de chaîne de jalons](shot:mds-st-chain)
@@ -172,13 +177,15 @@ dossier qui a déjà une chaîne n'est pas modifié.
 | The segment must be MAIN, INBOUND, STEADY or OUTBOUND | Le segment d'une étape n'est pas l'un des quatre | Choisissez un segment dans la liste |
 | Every stage needs a French name. | Une étape n'a pas de nom en français | Saisissez son nom en français |
 | This service type has no published milestone chain yet | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où une chaîne se lit seulement | Passez en LIVE et publiez-la là : TEST suit tout seul |
 
 [Vidéo : la chaîne de jalons d'un service](video:mds1-services-costs-rates@01:18)
 [Vidéo : l'éditeur de chaîne de jalons](video:mds1-services-costs-rates@01:31)
 
 ## L'onglet Details {#mds-st-details screen=/master/service-types?tab=Details}
 
-L'onglet Details définit ce qu'enregistre un dossier de ce service.
+L'onglet Details définit ce qu'enregistre un dossier de ce service. Il se modifie en LIVE, et TEST suit
+tout seul.
 
 - **Equipment on the File** (« Équipement du dossier ») : si le service transporte des conteneurs
   (**This service moves containers** (« Ce service transporte des conteneurs »)), et le niveau de détail
@@ -186,6 +193,9 @@ L'onglet Details définit ce qu'enregistre un dossier de ce service.
   (« Nombre par type, et chaque conteneur individuellement »).
 - Les champs : chaque champ que demande un dossier de ce service, son libellé en français et en anglais, son
   type, s'il est obligatoire et si le client le voit. Appuyez sur un libellé pour le corriger sur place.
+- **Filled Automatically** (« Rempli automatiquement ») signale un champ que personne ne saisit : le
+  dossier le remplit. Les marques et numéros viennent des conteneurs, par exemple `02*40'HC`, ou du nombre
+  de colis quand il n'y a pas de conteneur, par exemple `24*PKG`.
 - **New Version from Live** (« Nouvelle version depuis celle en vigueur ») démarre une nouvelle version des
   champs à partir de celle en vigueur, si bien qu'une modification ne touche jamais les dossiers déjà
   ouverts.

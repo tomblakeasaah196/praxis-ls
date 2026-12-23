@@ -41,6 +41,7 @@ const { timezoneOf, zonedWallClockToUtc, toInstant } = require("../../dashboard/
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { quotation } = require("@praxis/shared");
+const { isSystemFilled } = require("../../operations/shipment_details/shipment_details.rules");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -309,21 +310,23 @@ async function fileForm(client, { quoteRequestId, lang = "en" }) {
 async function missingFileFields(client, { serviceTypeId, values }) {
   const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
   if (!set) return [];
-  const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
+  const fields = (await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true })).filter((f) => !isSystemFilled(f));
   const blank = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "") || (Array.isArray(v) && !v.length);
   return fields
     .filter((f) => f.is_required && f.is_active !== false && blank(values[f.key]))
     .map((f) => ({ key: f.key, label: f.label_en || f.label_fr || f.key }));
 }
 
-/** Only the keys the form defines: a stray key is dropped, never stored. */
+/** Only the keys the form defines, and only those a person answers: a stray key
+ *  is dropped, never stored, and so is marks & numbers, which the file fills in
+ *  itself (OPS-02). */
 async function cleanFileDetails(client, { serviceTypeId, values }) {
   const set = await shipmentRepo().activeFieldSet(client, serviceTypeId);
   if (!set) return {};
   const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
   const out = {};
   for (const f of fields) {
-    if (Object.prototype.hasOwnProperty.call(values || {}, f.key)) out[f.key] = values[f.key];
+    if (!isSystemFilled(f) && Object.prototype.hasOwnProperty.call(values || {}, f.key)) out[f.key] = values[f.key];
   }
   return out;
 }

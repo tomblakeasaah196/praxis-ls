@@ -38,11 +38,14 @@ import { TemplateForm } from "./service-type-template-form";
 import { MilestonePolicyForm } from "./milestone-policy-form";
 import { ServiceTypeDossier } from "./service-type-dossier";
 import { useCan } from "@/lib/route-access";
+import { useLiveOnly } from "./service-types-live";
+import { ServiceTypesLiveNote } from "./service-types-live-note";
 
 const shell = pageShell.wide;
 
 export function ServiceTypesPage() {
-  const can = useCan("MOD-79");
+  // A service is added on LIVE and appears in TEST by itself (OPS-01).
+  const can = useLiveOnly(useCan("MOD-79"));
   const [includeInactive, setIncludeInactive] = React.useState(false);
   const list = useResource(
     () => api.listServiceTypes({ includeInactive }),
@@ -145,6 +148,7 @@ export function ServiceTypesPage() {
         }
       />
       <HubTabs />
+      <ServiceTypesLiveNote className="mb-4" />
 
       {clashes.length ? (
         <Callout tone="warn" title={tr("Quote requests cannot tell these apart")} className="mb-4">

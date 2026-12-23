@@ -333,6 +333,42 @@ describe("SSDC — the write path is the only way into details_json", () => {
   });
 });
 
+/*
+ * OPS-02. Marks & numbers is filled from the containers or the packages, so no
+ * form may ask for it, refuse a file for it, or count it as an answer owed.
+ */
+describe("SSDC — marks & numbers is the system's on every service", () => {
+  // As an old version of a form still holds it: open, and even required.
+  const MARKS = f({
+    key: "marks_numbers", label_en: "Marks & Numbers",
+    facet_role: "CARGO_MARKS", column_name: "marks_numbers",
+    is_required: true, is_readonly: false, seq: 90,
+  });
+  const AIR_WITH_MARKS = [...AIR, MARKS];
+
+  it("passes over a value sent for it, and never demands one", () => {
+    const sent = service.partition(AIR_WITH_MARKS, { mawb: "057-1", marks_numbers: "TYPED" });
+    expect(sent.columns).toEqual({ bl_mawb: "057-1" });
+    expect(() =>
+      service.partition([MARKS], {}, { enforceRequired: true }),
+    ).not.toThrow();
+  });
+
+  it("knows the field by its column or by its role, whatever a form calls it", () => {
+    expect(rules.isSystemFilled({ key: "marks_numbers", column_name: "marks_numbers" })).toBe(true);
+    expect(rules.isSystemFilled({ key: "shipping_marks", facet_role: "CARGO_MARKS" })).toBe(true);
+    expect(rules.isSystemFilled({ key: "remarks" })).toBe(false);
+  });
+
+  it("shows what the file holds, and leaves it out of the completeness", () => {
+    const dossier = { bl_mawb: "057-1", marks_numbers: "24*PKG" };
+    expect(rules.rawValue(MARKS, dossier, {})).toBe("24*PKG");
+    const counted = rules.completeness(AIR_WITH_MARKS, dossier, {});
+    expect(counted.total).toBe(rules.completeness(AIR, dossier, {}).total);
+    expect(JSON.stringify(counted.missing_required)).not.toMatch(/marks/i);
+  });
+});
+
 describe("SSDC — values are coerced and checked against their definition", () => {
   const num = f({
     key: "n",

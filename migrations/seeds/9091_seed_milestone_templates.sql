@@ -205,7 +205,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,lock,visible,evidence,segment,cadence,auto_event) VALUES
  ('HINTERLAND_TRANSIT', 1,'TRANSPORT_ORDER','Transport order received','Ordre de transport reçu',4,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('HINTERLAND_TRANSIT', 2,'TRANSIT_DOCS','Transit documents verified','Documents de transit vérifiés',5,8,'CLIENT',false,false,true,'BL','MAIN',NULL,NULL),
- ('HINTERLAND_TRANSIT', 3,'T1_LODGED','Transit declaration lodged','Déclaration de transit déposée',7,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.created'),
+ ('HINTERLAND_TRANSIT', 3,'T1_LODGED','Transit declaration lodged','Déclaration de transit déposée',7,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('HINTERLAND_TRANSIT', 4,'TRANSIT_BOND','Transit bond secured','Caution de transit constituée',5,8,'INTERNAL',false,false,true,'BOND','MAIN',NULL,NULL),
  ('HINTERLAND_TRANSIT', 5,'CARRIER_RELEASE','Carrier release obtained','Bon de livraison obtenu',5,8,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('HINTERLAND_TRANSIT', 6,'TRUCK_LOADED','Loaded on truck','Chargement sur camion',6,8,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
@@ -380,7 +380,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,lock,visible,evidence,segment,cadence,auto_event) VALUES
  ('RAIL_HINTERLAND_TRANSIT', 1,'TRANSPORT_ORDER','Transport order received','Ordre de transport reçu',4,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('RAIL_HINTERLAND_TRANSIT', 2,'TRANSIT_DOCS','Transit documents verified','Documents de transit vérifiés',5,8,'CLIENT',false,false,true,'BL','MAIN',NULL,NULL),
- ('RAIL_HINTERLAND_TRANSIT', 3,'T1_LODGED','Transit declaration lodged','Déclaration de transit déposée',6,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.created'),
+ ('RAIL_HINTERLAND_TRANSIT', 3,'T1_LODGED','Transit declaration lodged','Déclaration de transit déposée',6,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('RAIL_HINTERLAND_TRANSIT', 4,'TRANSIT_BOND','Transit bond secured','Caution de transit constituée',5,8,'INTERNAL',false,false,true,'BOND','MAIN',NULL,NULL),
  ('RAIL_HINTERLAND_TRANSIT', 5,'WAGON_LOADED','Loaded on rail wagons','Chargement sur wagons',6,8,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('RAIL_HINTERLAND_TRANSIT', 6,'SEALED_ESCORT','Customs sealing / escort','Plombage et escorte ferroviaire',5,8,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),

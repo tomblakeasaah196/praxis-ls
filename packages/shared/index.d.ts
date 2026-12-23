@@ -822,8 +822,9 @@ export declare namespace taxRegimes {
  *
  * Byte-identical to the legacy generator (`01*20'RF, 02*40'HC`) because the
  * final invoice, transit order, delivery note and both costing packages read
- * the string. The API recomputes it on every container write; the client
- * previews it live under the container editor. See rules/marks.js.
+ * the string. Nobody types it (OPS-02): the API fills it from the containers, or
+ * from the packages (`24*PKG`) where there is no container, and the client
+ * previews the same answer while the form is open. See rules/marks.js.
  */
 export type MarksContainerType = {
   code?: string;
@@ -842,6 +843,17 @@ export declare namespace marks {
     typesById:
       Map<string, MarksContainerType> | Record<string, MarksContainerType>,
   ): string;
+  /** What one package prints as (`PKG`). */
+  const PACKAGE_TOKEN: string;
+  /** `24*PKG`; empty when there is no count above zero. */
+  function marksFromPackages(count: number | string | null | undefined): string;
+  /** The containers, or the packages where there is no container. */
+  function marksForFile(file: {
+    lines?: MarksLine[] | null;
+    typesById?:
+      Map<string, MarksContainerType> | Record<string, MarksContainerType>;
+    packages?: number | string | null;
+  }): string;
 }
 
 /**

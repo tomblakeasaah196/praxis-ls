@@ -9,15 +9,19 @@
  *
  *   Client queries. "Log a query" is `POST /q-tickets`, MOD-31 `create`.
  *
+ * And the chains themselves (Milestones · Templates): MOD-31, on LIVE only.
+ *
  * The rest of the operations sweep (containers, itinerary, signatures, the new
  * file wizard, documents, templates) uses the same `useCan` predicate.
  */
 import type { ReactElement } from "react";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { tokenStore } from "@/lib/token-store";
 import type { NavAccess } from "@/lib/nav-access";
 
 // Hoisted above every import below, which is why the screens are imported after.
@@ -26,6 +30,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { MilestoneChain } from "./milestone-chain";
 import { QTickets } from "./q-tickets";
+import { MilestonesPage } from "./milestones";
 
 const CHAIN = [
   {
@@ -74,6 +79,11 @@ const TICKETS = [
   },
 ];
 
+const TEMPLATES = [
+  { milestone_template_id: "t-2", service_type_id: "s-1", service_type_name: "Sea freight", version: 2, is_active: true, stage_count: 3 },
+  { milestone_template_id: "t-1", service_type_id: "s-1", service_type_name: "Sea freight", version: 1, is_active: false, stage_count: 3 },
+];
+
 function shell(access: Partial<NavAccess>, ui: ReactElement) {
   return renderScreen(
     <ShellContext.Provider
@@ -102,6 +112,7 @@ function shell(access: Partial<NavAccess>, ui: ReactElement) {
         "/milestones/dossier/d-1": CHAIN,
         "/milestones/dossier/d-1/commitment": COMMITMENT,
         "/q-tickets": TICKETS,
+        "/milestones/templates": TEMPLATES,
       },
     },
   );
@@ -197,5 +208,36 @@ describe("Client queries: Log a query follows the create grant", () => {
     shell({ actions: { "MOD-31": ["create"] } }, <QTickets dossierId="d-1" />);
     await list();
     expect(btn("Log a query")).toBeInTheDocument();
+  });
+});
+
+/** OPS-01: TEST takes its chains from LIVE, and the server refuses a change made there. */
+describe("Milestone templates: changed on LIVE only", () => {
+  const FULL = { actions: { "MOD-31": ["view", "create", "edit", "approve"] } } as Partial<NavAccess>;
+  const templates = async () => {
+    shell(FULL, <MilestonesPage />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Templates/i }));
+    await screen.findAllByText("Sea freight");
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("draws New template and Activate in LIVE, for a role that may", async () => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("live");
+    await templates();
+    expect(btn("New template")).toBeInTheDocument();
+    expect(btn("Activate")).toBeInTheDocument();
+    expect(screen.queryByText(/are changed in Live/i)).not.toBeInTheDocument();
+  });
+
+  it("draws neither in TEST, and says where they are changed", async () => {
+    vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
+    await templates();
+    expect(btn("New template")).not.toBeInTheDocument();
+    expect(btn("Activate")).not.toBeInTheDocument();
+    expect(screen.getByText(/are changed in Live\. Switch to Live/i)).toBeInTheDocument();
+    // Reading a chain stays.
+    expect(btn("Read stages")).toBeInTheDocument();
   });
 });

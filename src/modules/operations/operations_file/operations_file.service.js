@@ -12,6 +12,7 @@ const numbering = require("../../../services/documents/numbering.service");
 const milestones = require("../milestone/milestone.service");
 const geoPlace = require("../geo_place/geo_place.service");
 const details = require("../shipment_details/shipment_details.service");
+const { fillMarks } = require("../_shared/file-marks");
 const itinerary = require("../itinerary/itinerary.service");
 const compliance = require("../../master/compliance/compliance.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -149,9 +150,7 @@ async function foldDetails(client, { data, existing = null, enforceRequired }) {
   const { details: values, ...rest } = data;
   const serviceTypeId = rest.service_type_id || (existing && existing.service_type_id);
   // Nothing to fold and no form to enforce: leave the write exactly as it was,
-  // so every caller that predates the SSDC keeps working untouched — but the
-  // marks lock below still applies, because a direct `marks_numbers` write must
-  // not sneak past it on this path either.
+  // so every caller that predates the SSDC keeps working untouched.
   let write;
   if (values === undefined && !enforceRequired) {
     write = rest;
@@ -171,45 +170,11 @@ async function foldDetails(client, { data, existing = null, enforceRequired }) {
     // an absent detail value.
     write = { ...patch, ...rest };
   }
-  return withoutServerOwnedMarks(client, write, serviceTypeId);
-}
-
-/**
- * MARKS & NUMBERS IS SERVER-OWNED ON A CONTAINERISED FILE. It mirrors the
- * boxes (regenerated on every container write), so no form or API caller may
- * set it — or its manual flag — by hand. Dropping both keys here, at the one
- * choke point every create/update/promote passes through, is what makes that
- * a guarantee rather than a hidden UI state: the derived value stands, and a
- * file cannot silently drift from the equipment it is carrying. Non-equipment
- * service types (break-bulk, whose marks are the shipper's own) keep the
- * manual override untouched. Files already overridden are left as they are —
- * this drops incoming writes, it does not clear a flag already set.
- *
- * Only consults the service type when there is actually a marks value to drop.
- * Most writes carry none, and querying on every one would both waste a round
- * trip and reach for a `client.query` that some callers (the re-plan path,
- * whose stub client has no query method) never provide.
- */
-async function withoutServerOwnedMarks(client, write, serviceTypeId) {
-  const marksInWrite =
-    Object.prototype.hasOwnProperty.call(write, "marks_numbers") ||
-    Object.prototype.hasOwnProperty.call(write, "marks_numbers_is_manual");
-  if (marksInWrite && (await capturesContainers(client, serviceTypeId))) {
-    delete write.marks_numbers;
-    delete write.marks_numbers_is_manual;
-  }
-  return write;
-}
-
-/** Does this service type carry containers? The marks lock hangs off this, so a
- *  tenant that turns equipment capture on gets the lock with no code change. */
-async function capturesContainers(client, serviceTypeId) {
-  if (!serviceTypeId) return false;
-  const { rows } = await client.query(
-    "SELECT captures_containers FROM service_type WHERE service_type_id = $1",
-    [serviceTypeId],
-  );
-  return rows[0] && rows[0].captures_containers === true;
+  // MARKS & NUMBERS IS THE SYSTEM'S, ON EVERY SERVICE (OPS-02). This is the one
+  // choke point every create, promote and edit passes through, so whatever a
+  // form or an API caller sent for it is replaced here by what the containers,
+  // or the packages, say.
+  return fillMarks(client, { write, existing });
 }
 
 /**
@@ -357,12 +322,9 @@ async function openForWin(client, { data, containers = [], actor = {} }) {
   if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
   const { details: values, ...direct } = data;
   const known = await details.openWithWhatIsKnown(client, { serviceTypeId: direct.service_type_id || null, values, direct });
-  const write = await withoutServerOwnedMarks(client, known.write, direct.service_type_id || null);
+  // From the packages here, and from the boxes once `addAtOpening` has put them on.
+  const write = await fillMarks(client, { write: known.write });
   const { left } = known;
-  // On a containerised file the marks are written from the boxes, never by hand.
-  if (left.to_fill.some((f) => f.key === "marks_numbers") && (await capturesContainers(client, direct.service_type_id || null))) {
-    left.to_fill = left.to_fill.filter((f) => f.key !== "marks_numbers");
-  }
   const dossier = await insertOpened(client, {
     write, actor,
     payload: { from_request: true, to_pin: left.to_pin, to_fill: left.to_fill },
@@ -731,5 +693,5 @@ module.exports = {
   insertForCreate, openForWin, initializeCreated,
   // Exported for the marks-lock test — the one guarantee that marks & numbers
   // cannot be set by hand on a containerised file.
-  foldDetails, capturesContainers,
+  foldDetails,
 };

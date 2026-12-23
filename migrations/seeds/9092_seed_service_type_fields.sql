@@ -35,6 +35,18 @@
 --   This is the single most important thing in the file — the legacy system
 --   showed a Port of Loading on a warehousing job, and that is precisely the
 --   confusion the whole SSDC exists to end.
+--
+-- THIS FILE MUST ALREADY SAY WHAT THE MIGRATIONS SAY (OPS-01).
+--
+--   Seeds run AFTER every tenant migration, on a new workspace and each time
+--   TEST is wiped. A migration that corrects these fields (0667, 0670, 0676,
+--   0678, 0679, 12748, 15752) therefore finds nothing to correct there: it runs
+--   first, and the rows appear afterwards. So TEST came back from every wipe
+--   with the first draft of these forms while LIVE had the corrected ones, 22
+--   fields against 34. A migration that changes a field from now on changes
+--   this file in the same commit: scripts/db/check-service-types.js runs those
+--   migrations again over a new workspace in CI, and fails if one of them still
+--   finds something to change.
 -- ============================================================================
 
 -- ── Container types: give the specials a size ───────────────────────────────
@@ -72,6 +84,20 @@ UPDATE dictionary_ref
 UPDATE dictionary_ref
    SET extra = extra || '{"family":"BULK"}'::jsonb
  WHERE kind = 'CONTAINER_TYPE' AND code = 'BULK' AND NOT (extra ? 'family');
+
+-- What each type prints on a B/L line (0668 has the vocabulary, and why a high
+-- cube reefer reads 40'RF). Here as well, because 0668 runs before this file on
+-- a new workspace and on a wiped TEST: without it a Flat Rack printed `DC`.
+UPDATE dictionary_ref dr
+   SET extra = dr.extra || jsonb_build_object('marks_token', t.token)
+  FROM (VALUES
+    ('FT20','20''DC'), ('FT20HC','20''HC'), ('FT40','40''DC'), ('FT40HC','40''HC'), ('FT45HC','45''HC'),
+    ('RF20','20''RF'), ('RF40','40''RF'), ('RF40HC','40''RF'),
+    ('FR20','20''FR'), ('FR40','40''FR'), ('OT20','20''OT'), ('OT40','40''OT'),
+    ('TK20','20''TK'), ('TK40','40''TK'), ('VT20','20''VT'), ('VT40','40''VT'),
+    ('FLATRACK','FR'), ('OPENTOP','OT'), ('REEFER','RF'), ('ISOTANK','TK'), ('VENTILATED','VT'), ('BULK','BU')
+  ) AS t(code, token)
+ WHERE dr.kind = 'CONTAINER_TYPE' AND dr.code = t.code AND NOT (dr.extra ? 'marks_token');
 
 -- Retire the size-less specials now that sized rows exist — but ONLY where
 -- nothing points at them. A tenant that already priced a rate against the old
@@ -195,7 +221,8 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('SEA','TRANSPORT',60,'pod','Port de déchargement (POD)','Port of discharge (POD)','GEO_PLACE',true,'DESTINATION','pod','HALF'),
   ('SEA','TRANSPORT',70,'eta','ETA','ETA','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('SEA','TRANSPORT',80,'ata','ATA (arrivée réelle)','ATA (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
-  ('SEA','TRANSPORT',90,'place_delivery','Lieu de livraison','Place of delivery','TEXT',false,NULL,'place_delivery','HALF'),
+  ('SEA','TRANSPORT',85,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
+  ('SEA','TRANSPORT',90,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('SEA','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
   ('SEA','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
   ('SEA','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
@@ -218,8 +245,10 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('AIR','TRANSPORT',40,'flight_no','№ de vol','Flight No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
   ('AIR','TRANSPORT',50,'origin_airport','Aéroport de départ','Origin airport','GEO_PLACE',true,'ORIGIN','pol','HALF'),
   ('AIR','TRANSPORT',60,'dest_airport','Aéroport d''arrivée','Destination airport','GEO_PLACE',true,'DESTINATION','pod','HALF'),
+  ('AIR','TRANSPORT',65,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('AIR','TRANSPORT',70,'eta','ETA','ETA','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('AIR','TRANSPORT',80,'ata','ATA (arrivée réelle)','ATA (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('AIR','TRANSPORT',85,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
   ('AIR','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
   ('AIR','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
   ('AIR','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
@@ -252,11 +281,11 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('HINTERLAND','TRANSPORT',60,'eta','ETA au port d''entrée','ETA at port of entry','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('HINTERLAND','TRANSPORT',70,'ata','ATA au port d''entrée','ATA at port of entry','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('HINTERLAND','ROAD',10,'final_destination','Destination finale','Final destination','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
-  ('HINTERLAND','ROAD',20,'border_post','Poste frontalier','Border post','TEXT',false,'ROUTE_VIA',NULL,'HALF'),
+  ('HINTERLAND','ROAD',20,'border_post','Poste frontalier','Border post','GEO_PLACE',false,'ROUTE_VIA',NULL,'HALF'),
   ('HINTERLAND','ROAD',30,'truck_plate','Immatriculation camion','Truck plate','TEXT',false,NULL,NULL,'HALF'),
-  ('HINTERLAND','ROAD',40,'transporter','Transporteur','Haulier','TEXT',false,NULL,NULL,'HALF'),
+  ('HINTERLAND','ROAD',40,'transporter','Transporteur','Haulier','RATE_PROVIDER',false,'CARRIER',NULL,'HALF'),
   ('HINTERLAND','ROAD',50,'escort_required','Escorte requise','Escort required','BOOLEAN',false,NULL,NULL,'HALF'),
-  ('HINTERLAND','ROAD',60,'corridor_delivery_eta','Livraison prévue à destination','Planned delivery at destination','DATE',false,NULL,'promised_delivery_date','HALF'),
+  ('HINTERLAND','ROAD',60,'corridor_delivery_eta','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
   ('HINTERLAND','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
   ('HINTERLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
   ('HINTERLAND','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
@@ -274,11 +303,11 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('INLAND','ROAD',10,'waybill_no','№ de lettre de voiture','Waybill No','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
   ('INLAND','ROAD',20,'truck_plate','Immatriculation camion','Truck plate','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
   ('INLAND','ROAD',30,'trailer_plate','Immatriculation remorque','Trailer plate','TEXT',false,NULL,NULL,'HALF'),
-  ('INLAND','ROAD',40,'transporter','Transporteur','Haulier','TEXT',false,NULL,NULL,'HALF'),
+  ('INLAND','ROAD',40,'transporter','Transporteur','Haulier','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
   ('INLAND','ROAD',50,'driver_name','Chauffeur','Driver','TEXT',false,NULL,NULL,'HALF'),
   ('INLAND','ROAD',60,'driver_phone','Téléphone chauffeur','Driver phone','TEXT',false,NULL,NULL,'HALF'),
-  ('INLAND','ROUTE',10,'place_receipt','Lieu d''enlèvement','Place of collection','TEXT',true,'ORIGIN','place_receipt','HALF'),
-  ('INLAND','ROUTE',20,'place_delivery','Lieu de livraison','Place of delivery','TEXT',true,'DESTINATION','place_delivery','HALF'),
+  ('INLAND','ROUTE',10,'place_receipt','Lieu d''enlèvement','Place of collection','GEO_PLACE',true,'ORIGIN','place_receipt','HALF'),
+  ('INLAND','ROUTE',20,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
   ('INLAND','ROUTE',30,'collection_date','Date d''enlèvement','Collection date','DATE',false,'DEPARTURE_DATE',NULL,'HALF'),
   ('INLAND','ROUTE',40,'eta','Livraison prévue','Planned delivery','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('INLAND','ROUTE',50,'ata','Livraison effective','Actual delivery','DATE',false,'ARRIVAL_DATE','ata','HALF'),
@@ -294,7 +323,7 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
 -- no ETA. A storage file answers WHERE the goods are, UNDER WHAT customs
 -- status, FROM WHEN, and ON WHAT BASIS they are charged.
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
-  ('WAREHOUSE','STORAGE',10,'warehouse_location','Entrepôt','Warehouse','TEXT',true,'CUSTODY_LOCATION',NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',10,'warehouse_location','Entrepôt','Warehouse','GEO_PLACE',true,'CUSTODY_LOCATION',NULL,'HALF'),
   ('WAREHOUSE','STORAGE',20,'storage_area','Zone / emplacement','Area / bay','TEXT',false,NULL,NULL,'HALF'),
   ('WAREHOUSE','STORAGE',30,'bonded_status','Statut douanier','Bonded status','SELECT',true,'CUSTODY_STATUS',NULL,'HALF'),
   ('WAREHOUSE','STORAGE',40,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
@@ -354,8 +383,10 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('PROJECT','TRANSPORT',30,'vessel_name','Navire / moyen de transport','Vessel / conveyance','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
   ('PROJECT','TRANSPORT',40,'pol','Origine','Origin','GEO_PLACE',true,'ORIGIN','pol','HALF'),
   ('PROJECT','TRANSPORT',50,'pod','Destination','Destination','GEO_PLACE',true,'DESTINATION','pod','HALF'),
+  ('PROJECT','TRANSPORT',55,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('PROJECT','TRANSPORT',60,'eta','ETA','ETA','DATE',false,'ARRIVAL_DATE','eta','HALF'),
   ('PROJECT','TRANSPORT',70,'ata','ATA (arrivée réelle)','ATA (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('PROJECT','TRANSPORT',75,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
   ('PROJECT','CARGO',10,'commodity','Nature du colis','Nature of cargo','TEXT',true,'CARGO_DESC','commodity','HALF'),
   ('PROJECT','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
   ('PROJECT','CARGO',30,'piece_count','Nombre de colis','Number of pieces','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
@@ -505,6 +536,12 @@ UPDATE _stf_field SET options = '[
   {"value":"MIXED","label_fr":"Mixte","label_en":"Mixed"}
 ]'::jsonb WHERE key = 'retainer_basis';
 
+-- Which carriers a carrier box offers (0667): a sea file's, the shipping lines;
+-- an air file's, the airlines; a haul's, the trucking companies and railways.
+UPDATE _stf_field SET ref_kind = 'SHIPPING_LINE' WHERE key = 'shipping_line' AND data_type = 'RATE_PROVIDER';
+UPDATE _stf_field SET ref_kind = 'AIRLINE'       WHERE key = 'airline'       AND data_type = 'RATE_PROVIDER';
+UPDATE _stf_field SET ref_kind = 'TRUCKING,RAIL' WHERE key = 'transporter'   AND data_type = 'RATE_PROVIDER';
+
 -- Numeric floors. A negative weight or a negative package count is not a typo
 -- worth storing, and the browser is not the place that decision gets made.
 UPDATE _stf_field SET validation = '{"min":0}'::jsonb
@@ -546,6 +583,25 @@ UPDATE _stf_field SET
   help_fr = 'Le port d''entrée n''est pas la destination : la marchandise poursuit vers le pays enclavé.',
   help_en = 'The port of entry is not the destination: the cargo continues to the landlocked country.'
  WHERE key = 'entry_port';
+-- Where the cargo is trucked after the main carriage (0678).
+UPDATE _stf_field SET
+  help_fr = 'Où la marchandise est livrée après le port. Laissez vide si le client enlève lui-même.',
+  help_en = 'Where the cargo is delivered after the port. Leave blank if the consignee collects.'
+ WHERE key = 'place_delivery' AND facet_role = 'FINAL_DELIVERY';
+UPDATE _stf_field SET
+  help_fr = 'Où la marchandise est livrée après l''aéroport. Laissez vide si le client enlève lui-même.',
+  help_en = 'Where the cargo is delivered after the airport. Leave blank if the consignee collects.'
+ WHERE key = 'place_delivery' AND profile = 'AIR';
+UPDATE _stf_field SET
+  help_fr = 'Le point de livraison final, quand il diffère de la destination du transport principal.',
+  help_en = 'The final delivery point, when it differs from the main carriage''s destination.'
+ WHERE key = 'place_delivery' AND profile = 'PROJECT';
+-- The date the milestone chain is scheduled against (0679), on the services that
+-- got it there. The rail forms were written with it and need no reminder.
+UPDATE _stf_field SET
+  help_fr = 'La date promise au client. La chaîne de jalons est planifiée sur cette date : un retard en amont comprime les étapes restantes au lieu de la décaler.',
+  help_en = 'The date promised to the client. The milestone chain is scheduled against it: a delay upstream compresses the remaining stages and does not move this date.'
+ WHERE key = 'estimated_delivery_date' AND profile IN ('SEA','AIR','PROJECT');
 
 -- ── Expand profiles onto the real service types, then override ──────────────
 CREATE TEMP TABLE _stf_expanded ON COMMIT DROP AS
@@ -560,17 +616,24 @@ SELECT p.svc, f.*
 UPDATE _stf_expanded SET facet_role = 'ROUTE_VIA'
  WHERE svc IN ('END_TO_END_SEA_FREIGHT','END_TO_END_AIR_FREIGHT')
    AND key IN ('pod','dest_airport');
-UPDATE _stf_expanded SET facet_role = 'DESTINATION', is_required = true
- WHERE svc = 'END_TO_END_SEA_FREIGHT' AND key = 'place_delivery';
+-- Its help said "leave blank if the consignee collects": here it is required.
+UPDATE _stf_expanded SET facet_role = 'DESTINATION', is_required = true, help_fr = NULL, help_en = NULL
+ WHERE svc IN ('END_TO_END_SEA_FREIGHT','END_TO_END_AIR_FREIGHT') AND key = 'place_delivery';
+UPDATE _stf_expanded SET seq = 85
+ WHERE svc = 'END_TO_END_AIR_FREIGHT' AND key = 'place_delivery';
 
--- The air profile has no place-of-delivery field at all, so end-to-end air
--- needs one adding rather than re-tagging.
+-- And they start at the shipper's door (0678). The address is known the day the
+-- booking lands and opens the itinerary, so it is required, and sits just before
+-- the port or airport the truck drives to.
 INSERT INTO _stf_expanded (svc, profile, group_code, seq, key, label_fr, label_en,
                            data_type, is_required, facet_role, column_name, width,
                            ref_kind, options, validation, help_fr, help_en, client_vis)
-VALUES ('END_TO_END_AIR_FREIGHT','AIR','TRANSPORT',85,'place_delivery',
-        'Lieu de livraison','Place of delivery','TEXT',true,'DESTINATION','place_delivery','HALF',
-        NULL,'[]'::jsonb,'{}'::jsonb,NULL,NULL,true);
+SELECT v.svc, v.profile, 'TRANSPORT', 45, 'place_receipt',
+       'Lieu d''enlèvement', 'Place of collection', 'GEO_PLACE', true, 'COLLECTION', 'place_receipt', 'HALF',
+       NULL, '[]'::jsonb, '{}'::jsonb,
+       'Où le camion charge chez l''expéditeur. Cette adresse ouvre l''itinéraire.',
+       'Where the truck loads at the shipper. This address opens the itinerary.', true
+  FROM (VALUES ('END_TO_END_SEA_FREIGHT','SEA'), ('END_TO_END_AIR_FREIGHT','AIR')) AS v(svc, profile);
 
 -- Export files load here and leave; "port of discharge" is the foreign end, and
 -- an ATA at that end is somebody else's record, not ours.
@@ -650,13 +713,16 @@ INSERT INTO service_type_field (
   service_type_field_set_id, group_code, group_label_fr, group_label_en, group_seq,
   seq, key, label_fr, label_en, help_text_fr, help_text_en,
   data_type, options_json, ref_kind, validation_json,
-  is_required, is_client_visible, is_system, facet_role, column_name, width)
+  is_required, is_client_visible, is_readonly, is_system, facet_role, column_name, width)
 SELECT
   fs.service_type_field_set_id,
   e.group_code, g.label_fr, g.label_en, g.seq,
   e.seq, e.key, e.label_fr, e.label_en, e.help_fr, e.help_en,
   e.data_type, e.options, e.ref_kind, e.validation,
-  e.is_required, e.client_vis, true, e.facet_role, e.column_name, e.width
+  -- Marks & Numbers is filled by the system on every service (15752, OPS-02):
+  -- the containers, or the packages where there is none. Never typed.
+  e.is_required, e.client_vis, e.facet_role IS NOT DISTINCT FROM 'CARGO_MARKS',
+  true, e.facet_role, e.column_name, e.width
 FROM _stf_expanded e
 JOIN service_type st ON st.key = e.svc
 JOIN service_type_field_set fs

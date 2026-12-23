@@ -106,3 +106,40 @@ describe("shipment_details.repo.insertField", () => {
     expect(src).toMatch(/INSERT_WRITABLE\s*=\s*new Set\(\[\s*\.\.\.FIELD_WRITABLE/);
   });
 });
+
+describe("shipment_details.repo.copyFields", () => {
+  // A new version of a form is a CLONE of the live one. It named its own
+  // columns, `is_readonly` was never added to them, and so Marks & numbers came
+  // back as a box to type in the first time a form was edited.
+  const columnsOf = (text) => ({
+    into: text.match(/INSERT INTO service_type_field \(([^)]*)\)/)[1].split(",").map((c) => c.trim()),
+    from: text.match(/SELECT ([\s\S]*?)\s+FROM service_type_field/)[1].split(",").map((c) => c.trim()),
+  });
+
+  test("a clone keeps the read-only mark, and that we shipped the field", async () => {
+    const client = recordingClient();
+    await repo.copyFields(client, "from-set", SET);
+    const { into } = columnsOf(client.calls[0].text);
+    expect(into).toEqual(expect.arrayContaining(["is_readonly", "is_system"]));
+  });
+
+  test("every property a field can hold is copied, each onto itself", async () => {
+    const client = recordingClient();
+    await repo.copyFields(client, "from-set", SET);
+    const { text, params } = client.calls[0];
+    const { into, from } = columnsOf(text);
+
+    // The parent key is the new set; everything after it lines up one to one.
+    expect(into[0]).toBe("service_type_field_set_id");
+    expect(from[0]).toBe("$2");
+    expect(from.slice(1)).toEqual(into.slice(1));
+    expect(params).toEqual(["from-set", SET]);
+
+    // Derived from FIELD_WRITABLE, never re-listed: that is how it drifted.
+    const src = require("fs").readFileSync(
+      require.resolve("../../src/modules/operations/shipment_details/shipment_details.repo"),
+      "utf8",
+    );
+    expect(src).toMatch(/COPIED_COLS\s*=\s*\[\s*\.\.\.FIELD_WRITABLE/);
+  });
+});

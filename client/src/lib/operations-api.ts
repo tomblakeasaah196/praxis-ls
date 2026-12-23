@@ -2018,9 +2018,8 @@ export type DetailFieldDef = {
   default_value?: unknown;
   is_required: boolean;
   is_client_visible: boolean;
-  /** The system fills this one in (0670) — marks & numbers is the one that does
-   *  today. Rendered locked with an unlock action; writing it is recorded as a
-   *  deliberate override rather than refused. */
+  /** The system fills this one in: marks & numbers, on every service. Shown and
+   *  never typed; the server passes over anything sent for it (OPS-02). */
   is_readonly?: boolean;
   facet_role: FacetRole | null;
   column_name: string | null;
@@ -2106,6 +2105,8 @@ export type ContainerLine = {
     size?: string;
     family?: string;
     special?: boolean;
+    /** How this type prints in Marks & Numbers, e.g. `40'HC`. */
+    marks_token?: string;
   };
   load_mode_code?: string | null;
   load_mode_en?: string | null;
@@ -2314,6 +2315,8 @@ export type ServiceTypeField = {
   validation_json: Record<string, unknown>;
   is_required: boolean;
   is_client_visible: boolean;
+  /** The system fills it in: marks & numbers. Never typed, so never required. */
+  is_readonly?: boolean;
   is_active: boolean;
   is_system: boolean;
   facet_role: FacetRole | null;

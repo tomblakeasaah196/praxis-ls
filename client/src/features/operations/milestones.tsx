@@ -42,6 +42,8 @@ import { MilestoneChain } from "./milestone-chain";
 import { MilestoneAttribution } from "./milestone-attribution";
 import { QTickets } from "./q-tickets";
 import { TemplateForm } from "@/features/masterdata/service-type-template-form";
+import { useLiveOnly } from "@/features/masterdata/service-types-live";
+import { ServiceTypesLiveNote } from "@/features/masterdata/service-types-live-note";
 import { useCan } from "@/lib/route-access";
 
 /** The two views of this screen. Content is rendered by <TabsContent> below
@@ -164,8 +166,9 @@ function TemplateStagesBody({
   activating: string | null;
 }) {
   // Editing publishes a new version, POST /milestones/templates (MOD-31
-  // `create`); activating one is /templates/:id/activate (`approve`).
-  const can = useCan("MOD-31");
+  // `create`); activating one is /templates/:id/activate (`approve`). Both on
+  // LIVE only: TEST takes its chains from there (OPS-01).
+  const can = useLiveOnly(useCan("MOD-31"));
   const stages = tpl.stages || [];
   // The header counts: what a reader wants before scanning 20 rows. Derived
   // rather than stored — `stage_count` is the register's number and these are
@@ -315,8 +318,9 @@ function NewTemplatePicker({
 
 function TemplatesPanel() {
   // A template is published with POST /milestones/templates (MOD-31 `create`)
-  // and a superseded version re-activated with /:id/activate (`approve`).
-  const can = useCan("MOD-31");
+  // and a superseded version re-activated with /:id/activate (`approve`), on
+  // LIVE only (OPS-01).
+  const can = useLiveOnly(useCan("MOD-31"));
   const templates = useList<api.MilestoneTemplate>("/milestones/templates");
   // Which template is being READ. On desktop this opens a wide modal; below
   // 1024px the panel hands the whole surface over to the reader instead (see
@@ -512,6 +516,7 @@ function TemplatesPanel() {
       {/* WHAT THIS IS — the template's purpose, said plainly. The old screen
           showed an id, a version and offsets with no explanation of what a
           template does, which made the register unreadable — and unworkable. */}
+      <ServiceTypesLiveNote />
       <Callout tone="info" title="What a template is">
         A template is what a service type promises about how a shipment runs.
         When a file is opened with that service type, the ACTIVE template is

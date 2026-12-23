@@ -15,6 +15,10 @@
  * pass every deploy runs, for when you want it now. Gap-fill only, so an edit
  * made to a real person in TEST is left standing.
  *
+ * Last, it brings the SERVICE TYPES of TEST in line with LIVE (migration 15753):
+ * the forms an operations file asks, and its milestone chains. Not gap-fill: they
+ * are changed on LIVE only, so LIVE wins, and anything still different is printed.
+ *
  * Read-only with respect to LIVE. Idempotent — re-running inserts nothing new.
  *
  *   node scripts/tenant/mirror-users.js --slug=smartls
@@ -28,7 +32,7 @@ const m = require("../../src/services/platform/migrator");
 const {
   mirrorUsersIntoSandbox,
 } = require("../../src/shared/db/sandbox-user-mirror");
-const { copyLivePeopleIntoSandbox } = require("../../src/shared/db/sandbox-live-copy");
+const { copyLivePeopleIntoSandbox, copyLiveServiceTypes } = require("../../src/shared/db/sandbox-live-copy");
 
 const a = Object.fromEntries(
   process.argv.slice(2).map((s) => {
@@ -86,6 +90,13 @@ async function run(slug) {
     console.warn(
       `[praxis] ${slug}: copied ${people.employees} employee(s) and ${people.entities} company(ies) into sandbox, linked ${people.accounts} account(s)`,
     );
+    const types = await copyLiveServiceTypes(cli);
+    console.warn(
+      types.skipped
+        ? `[praxis] ${slug}: service types not copied (${types.skipped})`
+        : `[praxis] ${slug}: brought ${types.changed} service type row(s) in line with live`,
+    );
+    for (const d of types.left) console.warn(`[praxis] ${slug}: ⚠️ still differs: ${d.item}: ${d.difference}`);
   } finally {
     await cli.end();
   }
