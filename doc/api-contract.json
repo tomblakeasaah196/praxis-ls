@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2320,
+  "route_count": 2322,
   "tiers": {
-    "public": 112,
+    "public": 113,
     "self-scoped": 207,
     "pick-list": 15,
-    "gated": 1986
+    "gated": 1987
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -3246,6 +3246,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/geo-places/starter": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/goods-received/": {
       "auth": true,
       "rbac": true,
@@ -5139,6 +5145,12 @@
       "tier": "public"
     },
     "GET /api/tenant/public/places/": {
+      "auth": false,
+      "rbac": false,
+      "validated": false,
+      "tier": "public"
+    },
+    "GET /api/tenant/public/places/starter": {
       "auth": false,
       "rbac": false,
       "validated": false,

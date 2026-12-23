@@ -160,64 +160,28 @@ function fakeClient(rows = []) {
   return client;
 }
 
-/** The ladder from geo_place.repo.search, applied to rows in memory. */
+/**
+ * The database's half of the search, applied to rows in memory: the filters,
+ * and with nothing typed the browse order. Which rows ANSWER a typed text, and
+ * in what order, is packages/shared/rules/place-search.js, and that is the real
+ * one here: the fake hands it every row the filters leave.
+ */
 function rankedSearch(sql, params, rows) {
   const limit = params[params.length - 1];
-  const ranked = sql.includes("match_rank");
-  // Params are appended in source order: [country?], [kinds?], code, term,
-  // prefix, contains, limit — read from the end, which is stable either way.
-  const [code, term, prefix, contains] = ranked
-    ? params.slice(-5, -1)
-    : [null, null, null, null];
-  const country = /country = \$/.test(sql) ? params[0] : null;
-  const kindsIdx = sql.indexOf("kind = ANY");
-  const kinds = kindsIdx === -1 ? null : params[country ? 1 : 0];
+  const country = /country = \$1\b/.test(sql) ? params[0] : null;
+  const kinds = /kind = ANY\(\$\d/.test(sql) ? params[country ? 1 : 0] : null;
 
   let out = rows.filter((r) => r.is_active);
   if (country) out = out.filter((r) => r.country === country);
   if (kinds) out = out.filter((r) => kinds.includes(r.kind));
-
-  const like = (value, pattern) => {
-    if (value === null || value === undefined) return false;
-    const re = new RegExp(
-      "^" +
-        String(pattern)
-          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-          .replace(/%/g, ".*") +
-        "$",
-      "i",
-    );
-    return re.test(String(value));
-  };
-
-  if (ranked) {
-    const rankOf = (r) => {
-      if (r.unlocode && r.unlocode === code) return 0;
-      if (r.query_key === term) return 1;
-      if (like(r.query_key, prefix)) return 2;
-      if (like(r.query_key, contains)) return 3;
-      return 4;
-    };
-    out = out.filter((r) => rankOf(r) < 4 || like(r.formatted, contains));
-    out = out.map((r) => ({ ...r, match_rank: rankOf(r) }));
-    out.sort(
-      (a, b) =>
-        a.match_rank - b.match_rank ||
-        Number(!!b.verified_at) - Number(!!a.verified_at) ||
-        Number(a.is_reference_point) - Number(b.is_reference_point) ||
-        KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
-        a.name.localeCompare(b.name) ||
-        a.geo_place_id.localeCompare(b.geo_place_id),
-    );
-  } else {
-    out.sort(
-      (a, b) =>
-        Number(!!b.verified_at) - Number(!!a.verified_at) ||
-        KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
-        a.name.localeCompare(b.name) ||
-        a.geo_place_id.localeCompare(b.geo_place_id),
-    );
-  }
+  out.sort(
+    (a, b) =>
+      Number(!!b.verified_at) - Number(!!a.verified_at) ||
+      (b.traffic_rank || 0) - (a.traffic_rank || 0) ||
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+      a.name.localeCompare(b.name) ||
+      a.geo_place_id.localeCompare(b.geo_place_id),
+  );
   return out.slice(0, limit);
 }
 
@@ -294,9 +258,17 @@ describe("search ranking", () => {
   });
 
   test("an exact name beats a prefix match", async () => {
-    const c = fakeClient(CATALOGUE());
+    const c = fakeClient([
+      ...CATALOGUE(),
+      place({ name: "Douala Bassa", kind: "TERMINAL" }),
+    ]);
     const { places } = await service.search(c, { q: "Douala" });
-    expect(places.map((p) => p.name)).toEqual(["Douala", "Douala Airport"]);
+    // "airport" says what it is, not which one, so Douala Airport is an exact answer too.
+    expect(places.map((p) => p.name)).toEqual([
+      "Douala",
+      "Douala Airport",
+      "Douala Bassa",
+    ]);
   });
 
   test("a prefix ranks above a substring", async () => {
@@ -394,14 +366,46 @@ describe("search ranking", () => {
     expect(places[0].kind).toBe("SEAPORT");
   });
 
+  test("close spelling is a second question, asked only when the first found nothing", async () => {
+    const c = fakeClient(CATALOGUE());
+    await service.search(c, { q: "Kribi" });
+    expect(
+      c.state.sql.filter((s) => s.includes("word_similarity")),
+    ).toHaveLength(0);
+
+    const slip = fakeClient(CATALOGUE());
+    slip.query = ((ask) => async (sql, params) =>
+      / LIKE /.test(sql) && !/word_similarity/.test(sql)
+        ? { rows: [] }
+        : ask(sql, params))(slip.query);
+    const { places } = await service.search(slip, { q: "kirbi" });
+    expect(places.map((p) => p.name)).toEqual(["Kribi"]);
+  });
+
+  test("typed text reaches the database as values, folded, never inside the SQL", async () => {
+    const c = fakeClient(CATALOGUE());
+    const seen = [];
+    const ask = c.query;
+    c.query = (sql, params) => {
+      seen.push([sql, params]);
+      return ask(sql, params);
+    };
+    await service.search(c, { q: "Port-Gentil_%'; DROP" });
+    const [sql, params] = seen[0];
+    expect(sql).not.toMatch(/gentil|DROP/i);
+    expect(
+      params.flat().filter((v) => typeof v === "string" && /[_';]/.test(v)),
+    ).toEqual([]);
+  });
+
   test("a wildcard typed by the user is not a wildcard", async () => {
     const c = fakeClient([place({ name: "Douala" }), place({ name: "Kribi" })]);
-    // normalise() strips % and _, so "%" becomes an empty term and this is a
+    // Folding strips % and _, so "%" becomes an empty term and this is a
     // browse, not a match-everything LIKE injected into the pattern.
     const { places } = await service.search(c, { q: "%" });
     expect(places.length).toBe(2);
     const searchSql = c.state.sql.find((s) => s.includes("FROM geo_place"));
-    expect(searchSql).not.toContain("match_rank");
+    expect(searchSql).not.toContain("LIKE");
   });
 });
 

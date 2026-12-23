@@ -5,9 +5,10 @@
  *
  * ── PINNED TO LIVE ONLY WHEN IT READS THE CATALOGUE ───────────────────────
  *
- * An airport or seaport field (`kind`, E2E-19) reads the tenant's place
- * catalogue, through `req.tenantDbIn("live", …)` like every public read, and
- * only its public ports: confirmed AIRPORT or SEAPORT rows. Anything else is
+ * An airport or seaport field (`kind`, E2E-19) reads the port and airport
+ * library, through `req.tenantDbIn("live", …)` like every public read, and
+ * only its public ports: confirmed AIRPORT or SEAPORT rows. It never falls back
+ * to the provider (PRT-03). A field without a kind is an address, and that is
  * the provider, as below.
  *
  * ── OTHERWISE IT READS NO TENANT DATA ─────────────────────────────────────
@@ -29,6 +30,10 @@
  * the wizard falls back to plain text, so an exhausted quota costs a nicety and
  * never a submission.
  *
+ * The library costs us nothing to search, so a port field has its own, larger
+ * allowance: a slow typist correcting two ports must never meet a limit that
+ * was set to protect somebody else's quota.
+ *
  * `feature: null`: the quote form works for a tenant whose `website` package is
  * off, because `public_intake` does, and a picker that 403s beside a form that
  * posts would be the odd one out.
@@ -41,26 +46,51 @@ const service = require("./geo_place_public.service");
 const validator = require("./geo_place_public.validator");
 
 const router = express.Router();
-const limit = makeLimiter({
+/** A port or airport field names its kind; an address search names none. */
+const readsLibrary = (req) => Boolean(req.query.kind);
+
+const starterLimit = makeLimiter({
+  name: "places-starter-public",
+  max: 120,
+  windowMs: 15 * 60 * 1000,
+});
+// Both sit on the search route and each counts only its own kind of request.
+const addressLimit = makeLimiter({
   name: "places-public",
   max: 60,
   windowMs: 15 * 60 * 1000,
+  skip: readsLibrary,
+});
+const libraryLimit = makeLimiter({
+  name: "places-library-public",
+  max: 600,
+  windowMs: 15 * 60 * 1000,
+  skip: (req) => !readsLibrary(req),
 });
 
 router.get(
+  "/starter",
+  starterLimit,
+  validator.starter,
+  asyncHandler(async (req, res) => {
+    const data = await req.tenantDbIn("live", (c) => service.starter(c, { kind: req.validatedQuery.kind }));
+    // Ports do not move: the browser may keep the list for the visit.
+    res.set("Cache-Control", "public, max-age=3600");
+    res.json({ data });
+  }),
+);
+
+router.get(
   "/",
-  limit,
+  addressLimit,
+  libraryLimit,
   validator.search,
   asyncHandler(async (req, res) => {
     const { q, country, limit: max, kind } = req.validatedQuery;
     if (kind) {
-      // An airport or seaport field (E2E-19) reads the place catalogue: the
-      // ports and airports with their codes (PVG, DLA), public geography the
-      // desk confirmed, never a customer's door. Live, as every public read.
-      const found = await req.tenantDbIn("live", (c) => service.searchCatalogue(c, q, { kind, country: country || null, limit: max }));
-      // A seaport the catalogue does not hold may still be a real port; an
-      // airport field never offers a town.
-      if (found.results.length || kind === "AIRPORT") return res.json({ data: found });
+      // Ports and airports with their codes (PVG, DLA): public geography, never
+      // a customer's door. Live, as every public read.
+      return res.json({ data: await req.tenantDbIn("live", (c) => service.searchCatalogue(c, q, { kind, country: country || null, limit: max })) });
     }
     res.json({ data: await service.search(q, { country: country || null, limit: max }) });
   }),
