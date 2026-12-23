@@ -243,8 +243,8 @@ BEGIN
   v_total := v_total + live.sandbox_upsert_children(
     'service_type_field_set', 'service_type_id', 'version', 'service_type_field_set_id', c_services);
 
-  -- DESTRUCTIVE: a field LIVE's form does not have, in a TEST form; an answer already given under it stays on its file
   EXECUTE format(
+    -- DESTRUCTIVE: a field LIVE's form does not have, in a TEST form; an answer already given under it stays on its file
     'DELETE FROM sandbox.service_type_field t USING (%s) p WHERE t.service_type_field_set_id = p.test_id '
     || 'AND NOT EXISTS (SELECT 1 FROM live.service_type_field l WHERE l.service_type_field_set_id = p.live_id AND l.key = t.key)', c_forms);
   GET DIAGNOSTICS v_rows = ROW_COUNT;
@@ -269,8 +269,8 @@ BEGIN
   v_total := v_total + live.sandbox_upsert_children(
     'milestone_template', 'service_type_id', 'version', 'milestone_template_id', c_services);
 
-  -- DESTRUCTIVE: a stage LIVE's chain does not have, in a TEST chain
   EXECUTE format(
+    -- DESTRUCTIVE: a stage LIVE's chain does not have, in a TEST chain
     'DELETE FROM sandbox.milestone_template_stage t USING (%s) p WHERE t.milestone_template_id = p.test_id '
     || 'AND NOT EXISTS (SELECT 1 FROM live.milestone_template_stage l WHERE l.milestone_template_id = p.live_id AND l.code = t.code)', c_chains);
   GET DIAGNOSTICS v_rows = ROW_COUNT;
@@ -286,8 +286,8 @@ BEGIN
     'milestone_template_stage', 'milestone_template_id', 'code', 'stage_id', c_chains);
 
   -- ── The assumptions published with the chain ──────────────────────────────
-  -- DESTRUCTIVE: an assumption LIVE does not publish for the service, in TEST
   EXECUTE format(
+    -- DESTRUCTIVE: an assumption LIVE does not publish for the service, in TEST
     'DELETE FROM sandbox.service_type_assumption t USING (%s) p WHERE t.service_type_id = p.test_id '
     || 'AND NOT EXISTS (SELECT 1 FROM live.service_type_assumption l WHERE l.service_type_id = p.live_id AND l.code = t.code)', c_services);
   GET DIAGNOSTICS v_rows = ROW_COUNT;

@@ -193,7 +193,7 @@ async function main() {
       const { rows: n } = await cli.query(
         "SELECT (SELECT count(*) FROM live.service_type) AS s, (SELECT count(*) FROM live.service_type_field) AS f, (SELECT count(*) FROM live.milestone_template_stage) AS g",
       );
-      console.log(`Service types OK: TEST and LIVE agree on ${n[0].s} services, ${n[0].f} form fields and ${n[0].g} milestone stages.`);
+      console.warn(`Service types OK: TEST and LIVE agree on ${n[0].s} services, ${n[0].f} form fields and ${n[0].g} milestone stages.`);
     }
 
     if (FRESH) {
@@ -208,7 +208,7 @@ async function main() {
         );
         list(behind, (r) => `${r.item} (${r.file}): ${r.difference}`);
       } else {
-        console.log(`Seeds OK: ${files} migrations run again over a new workspace change none of its ${rows} rows.`);
+        console.warn(`Seeds OK: ${files} migrations run again over a new workspace change none of its ${rows} rows.`);
       }
     }
   } finally {

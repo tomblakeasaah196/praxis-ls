@@ -38,7 +38,8 @@ import { TemplateForm } from "./service-type-template-form";
 import { MilestonePolicyForm } from "./milestone-policy-form";
 import { ServiceTypeDossier } from "./service-type-dossier";
 import { useCan } from "@/lib/route-access";
-import { ServiceTypesLiveNote, useLiveOnly } from "./service-types-live";
+import { useLiveOnly } from "./service-types-live";
+import { ServiceTypesLiveNote } from "./service-types-live-note";
 
 const shell = pageShell.wide;
 

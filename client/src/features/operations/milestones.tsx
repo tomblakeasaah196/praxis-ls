@@ -42,7 +42,8 @@ import { MilestoneChain } from "./milestone-chain";
 import { MilestoneAttribution } from "./milestone-attribution";
 import { QTickets } from "./q-tickets";
 import { TemplateForm } from "@/features/masterdata/service-type-template-form";
-import { ServiceTypesLiveNote, useLiveOnly } from "@/features/masterdata/service-types-live";
+import { useLiveOnly } from "@/features/masterdata/service-types-live";
+import { ServiceTypesLiveNote } from "@/features/masterdata/service-types-live-note";
 import { useCan } from "@/lib/route-access";
 
 /** The two views of this screen. Content is rendered by <TabsContent> below

@@ -15,8 +15,6 @@
  * enough; nothing here needs to subscribe.
  */
 import * as React from "react";
-import { Callout } from "@/components/ui/callout";
-import { tr } from "@/lib/i18n";
 import type { GrantAction } from "@/lib/nav-access";
 import { tokenStore } from "@/lib/token-store";
 
@@ -32,15 +30,5 @@ export function useLiveOnly(can: Can): Can {
   return React.useCallback(
     (action: GrantAction, otherModule?: string) => !readOnly && can(action, otherModule),
     [can, readOnly],
-  );
-}
-
-/** Says why the buttons are missing, at the top of each screen that lost them. */
-export function ServiceTypesLiveNote({ className }: { className?: string }) {
-  if (!serviceTypesReadOnly()) return null;
-  return (
-    <Callout tone="info" className={className}>
-      {tr("Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes.")}
-    </Callout>
   );
 }
