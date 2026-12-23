@@ -26,6 +26,8 @@ jest.mock("../../src/services/geoapify.service", () => ({
   MIN_QUERY_CHARS: 3,
 }));
 
+const fs = require("fs");
+const path = require("path");
 const geoapify = require("../../src/services/geoapify.service");
 const itinerary = require("../../src/modules/operations/itinerary/itinerary.service");
 const repo = require("../../src/modules/operations/geo_place/geo_place.repo");
@@ -903,11 +905,34 @@ describe("templateFor: the base never shows less than the file names", () => {
   });
 
   test("…even when the tenant's own hinterland template has no main carriage", () => {
-    const own = [{ leg_type: "INLAND_TRANSIT", mode: "RAIL" }];
-    expect(route({ service_type_key: "RAIL_HINTERLAND_TRANSIT", itinerary_template: own, pol: "Shanghai", pod: "Douala", place_delivery: "Ngaoundéré" })).toEqual([
+    const own = [{ leg_type: "INLAND_TRANSIT", mode: "LAND" }];
+    expect(route({ service_type_key: "HINTERLAND_TRANSIT", itinerary_template: own, pol: "Shanghai", pod: "Douala", place_delivery: "Ngaoundéré" })).toEqual([
       "MAIN_CARRIAGE SEA: Shanghai → Douala",
-      "INLAND_TRANSIT RAIL: Douala → Ngaoundéré",
+      "INLAND_TRANSIT LAND: Douala → Ngaoundéré",
     ]);
+  });
+
+  test("a rail transit goes by rail between its two stations, then by road", () => {
+    // Its form asks for an origin station, a railhead at the border and a final
+    // destination. The way between the stations was drawn as a voyage by sea, and
+    // the train from the railhead on, where there is no line (15761).
+    const file = { service_type_key: "RAIL_HINTERLAND_TRANSIT", pol: "Douala", pod: "Ngaoundéré", place_delivery: "N'Djamena" };
+    expect(route({ ...file, itinerary_template: [] })).toEqual([
+      "MAIN_CARRIAGE RAIL: Douala → Ngaoundéré",
+      "CUSTOMS OTHER: Ngaoundéré → -",
+      "FINAL_DELIVERY LAND: Ngaoundéré → N'Djamena",
+    ]);
+    // Never by sea, whatever legs the tenant's own template declares.
+    expect(route({ ...file, itinerary_template: [{ leg_type: "FINAL_DELIVERY", mode: "LAND" }] })[0]).toBe("MAIN_CARRIAGE RAIL: Douala → Ngaoundéré");
+  });
+
+  test("a new workspace is seeded with the shapes the code falls back on", () => {
+    const seed = fs.readFileSync(path.join(__dirname, "..", "..", "migrations", "seeds", "9080_seed_dictionary.sql"), "utf8");
+    const shapes = [...seed.matchAll(/\('([A-Z_]+)','(\[\{"leg_type"[^']*\])'\)/g)];
+    expect(shapes).toHaveLength(12);
+    shapes.forEach(([, key, json]) => {
+      expect({ key, legs: itinerary.templateFor({ service_type_key: key }) }).toEqual({ key, legs: JSON.parse(json) });
+    });
   });
 
   test("an air file's undeclared main carriage flies", () => {

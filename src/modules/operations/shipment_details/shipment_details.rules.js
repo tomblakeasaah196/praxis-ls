@@ -245,13 +245,16 @@ function toFacets(fields, dossier, details, opts = {}) {
       key: f.key,
       label: lang === "fr" ? f.label_fr : f.label_en || f.label_fr,
       value: shown,
+      group_seq: Number(f.group_seq) || 0,
       seq: Number(f.seq),
     });
   }
 
   const facets = {};
   for (const [role, parts] of byRole) {
-    parts.sort((a, b) => a.seq - b.seq);
+    // In the order of the form. `seq` alone counts inside a group, and put the
+    // border post of a hinterland file before its port of entry.
+    parts.sort((a, b) => a.group_seq - b.group_seq || a.seq - b.seq);
     const rule = COMBINE[role] || DEFAULT_COMBINE;
     let value;
     if (rule.how === "JOIN") value = parts.map((p) => p.value).join(rule.sep);
@@ -279,7 +282,12 @@ function toFacets(fields, dossier, details, opts = {}) {
 }
 
 /**
- * "SHANGHAI → DOUALA", or with waypoints "SHANGHAI → DOUALA → N'DJAMENA".
+ * "SHANGHAI → DOUALA", or with every stop the file names on the way and after
+ * it, "SHANGHAI → DOUALA → N'DJAMENA". A delivery to the port itself is not a
+ * stop of its own.
+ *
+ * The list of files and a file's header draw the same line from the file's own
+ * columns: `routeLabel` in client/src/features/operations/shared.ts. Change both.
  *
  * Returns null rather than a placeholder when the service type has no route at
  * all: a warehousing or representation file has no origin and no destination,
@@ -287,10 +295,11 @@ function toFacets(fields, dossier, details, opts = {}) {
  * panel produced.
  */
 function routeLabel(facets) {
-  const parts = ["ORIGIN", "ROUTE_VIA", "DESTINATION"]
-    .map((r) => facets[r] && facets[r].value)
-    .filter(Boolean);
-  return parts.length >= 2 ? parts.join(" → ") : null;
+  const at = (role) => facets[role] && facets[role].value;
+  const via = facets.ROUTE_VIA ? facets.ROUTE_VIA.parts.map((p) => p.value) : [];
+  const onward = [...via, at("DESTINATION"), at("FINAL_DELIVERY")].filter(Boolean).filter((v, i, all) => v !== all[i - 1]);
+  const stops = [at("ORIGIN"), ...onward].filter(Boolean);
+  return stops.length >= 2 ? stops.join(" → ") : null;
 }
 
 /**

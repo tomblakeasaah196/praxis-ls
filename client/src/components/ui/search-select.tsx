@@ -83,6 +83,7 @@ export function SearchSelect({
   onFreeText,
   onCreate,
   createLabel,
+  noMatch,
   filter,
   queryParam = "q",
   limit = 20,
@@ -105,6 +106,9 @@ export function SearchSelect({
   onFreeText?: (text: string) => void;
   onCreate?: (term: string) => void;
   createLabel?: (term: string) => string;
+  /** What to say when nothing matches, where there is more to say than that: who
+   *  adds one, and where. */
+  noMatch?: string;
   filter?: (row: Row) => boolean;
   queryParam?: string;
   limit?: number;
@@ -240,6 +244,10 @@ export function SearchSelect({
     }
   }
 
+  // An empty list whose way out is typing a name has to say so: the button that
+  // adds one appears only once there is a name to add.
+  const nothing = onCreate && !term.trim() ? tr("Nothing here yet. Type a name to add it.") : noMatch || tr("No matches.");
+
   /** Announced to screen readers as results arrive. */
   const status = loading
     ? tr("Searching…")
@@ -248,7 +256,7 @@ export function SearchSelect({
       : rows === null
       ? ""
       : rows.length === 0
-        ? tr("No matches.")
+        ? nothing
         : rows.length === 1
           ? tr("1 result.")
           : tv("{{n}} results.", { n: rows.length });
@@ -417,7 +425,7 @@ export function SearchSelect({
             !showCreate &&
             !allowFreeText && (
               <p className="px-3 py-2 text-sm text-muted-foreground">
-                {tr("No matches.")}
+                {nothing}
               </p>
             )}
           {allowFreeText && term.trim() && (

@@ -13,7 +13,7 @@
  * refuses a value the browser let through.
  */
 import * as React from "react";
-import { localName, tr, tv } from "@/lib/i18n";
+import { localName, tr } from "@/lib/i18n";
 import { AmountInput } from "@/components/amount-input";
 import { Field, Select } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { PlacePicker } from "@/components/operations/place-picker";
 import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
@@ -33,6 +32,8 @@ import type {
   DetailGroupDef,
   DetailForm,
 } from "@/lib/operations-api";
+import { CarrierSelect } from "./carrier-select";
+import { carrierKinds } from "./carrier-words";
 import { fileMarks, type FileEquipment } from "./file-marks";
 
 /** Values keyed by field key, exactly as the API takes them under `details`. */
@@ -95,38 +96,20 @@ function RateProviderControl({
   // the spot replaces it from outside. Otherwise the projection's resolved name.
   const shown = !value ? null : picked?.id === value ? picked.name : display || asString(value);
 
-  const kinds = React.useMemo(
-    () =>
-      (field.ref_kind || "")
-        .split(",")
-        .map((k) => k.trim().toUpperCase())
-        .filter(Boolean),
-    [field.ref_kind],
-  );
-  const filter = React.useMemo(
-    () =>
-      kinds.length
-        ? (r: Row) => kinds.includes(String(r.kind).toUpperCase())
-        : undefined,
-    [kinds],
-  );
+  const kinds = carrierKinds(field);
 
   return (
-    <SearchSelect
-      path="/rate-providers?active=true"
+    <CarrierSelect
+      kinds={kinds}
       label={field.label}
       value={shown}
-      placeholder={field.placeholder || tr("Search a carrier…")}
-      getKey={(r) => String(r.rate_provider_id)}
-      getLabel={(r) => [r.name, r.carrier_code].filter(Boolean).join(" · ")}
+      placeholder={field.placeholder || undefined}
       onSelect={(r) => {
         setPicked({ id: String(r.rate_provider_id), name: String(r.name) });
         onChange(String(r.rate_provider_id));
       }}
       onClear={field.is_required ? undefined : () => onChange(null)}
-      filter={filter}
       onCreate={onCreate ? (term) => onCreate(term, kinds) : undefined}
-      createLabel={(term) => tv("Add carrier “{{name}}”", { name: term })}
       id={id}
       aria-invalid={invalid}
       aria-describedby={describedBy}

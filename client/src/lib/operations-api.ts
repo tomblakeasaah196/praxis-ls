@@ -353,6 +353,8 @@ export type PrefillFile = {
   vessel_flight: string | null;
   pol: string | null;
   pod: string | null;
+  place_receipt: string | null;
+  place_delivery: string | null;
   eta: string | null;
   ata: string | null;
   opened_at: string | null;

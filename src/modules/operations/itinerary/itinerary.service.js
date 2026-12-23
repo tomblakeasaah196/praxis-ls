@@ -391,7 +391,8 @@ function reconcile(current, computed) {
 }
 
 /**
- * 0673's template shapes, in code, because 0673 never reached most tenants.
+ * 0673's template shapes (15761's for a rail transit), in code, because 0673
+ * never reached most tenants.
  *
  * Service types are created by the 9080 SEED, and provisioning (and every
  * sandbox wipe) runs every migration first and the seeds after. So 0673's UPDATE
@@ -412,20 +413,19 @@ const DEFAULT_TEMPLATES = {
   END_TO_END_SEA_FREIGHT: [{ leg_type: "PICKUP", mode: "LAND" }, { leg_type: "MAIN_CARRIAGE", mode: "SEA" }, { leg_type: "CUSTOMS", mode: "OTHER" }, { leg_type: "FINAL_DELIVERY", mode: "LAND" }],
   PROJECT_CARGO: [{ leg_type: "MAIN_CARRIAGE", mode: "LAND", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
   RAIL_TRANSPORTATION: [{ leg_type: "PICKUP", mode: "LAND", is_optional: true }, { leg_type: "MAIN_CARRIAGE", mode: "RAIL" }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
-  RAIL_HINTERLAND_TRANSIT: [{ leg_type: "INLAND_TRANSIT", mode: "RAIL" }, { leg_type: "CUSTOMS", mode: "OTHER", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
+  RAIL_HINTERLAND_TRANSIT: [{ leg_type: "MAIN_CARRIAGE", mode: "RAIL" }, { leg_type: "CUSTOMS", mode: "OTHER", is_optional: true }, { leg_type: "FINAL_DELIVERY", mode: "LAND", is_optional: true }],
   END_TO_END_RAIL_FREIGHT: [{ leg_type: "PICKUP", mode: "LAND" }, { leg_type: "MAIN_CARRIAGE", mode: "RAIL" }, { leg_type: "CUSTOMS", mode: "OTHER" }, { leg_type: "FINAL_DELIVERY", mode: "LAND" }],
 };
 
 /**
  * The mode of a POL→POD leg a template does not declare. POL and POD are ports
- * of loading and discharge, so it is a vessel unless the key says air or rail;
- * a hinterland file's POL→POD is the inbound sailing, not its own road leg.
+ * of loading and discharge, so it is a vessel unless the key says air or rail:
+ * then they are airports or stations. A road transit's POL→POD is the inbound
+ * sailing, not its own road leg.
  */
 function mainCarriageMode(key) {
   const mode = serviceScope.modeFromKey(key);
-  if (mode === "AIR") return "AIR";
-  if (mode === "RAIL" && !/HINTERLAND|TRANSIT/i.test(String(key || ""))) return "RAIL";
-  return "SEA";
+  return mode === "AIR" || mode === "RAIL" ? mode : "SEA";
 }
 
 /**

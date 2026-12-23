@@ -51,6 +51,13 @@ vi.mock("@/lib/operations-api", async () => {
   };
 });
 
+/** May this person add a carrier? MOD-10 `create`, which Operations is not given. */
+const rights = vi.hoisted(() => ({ addCarrier: true }));
+vi.mock("@/lib/route-access", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access")),
+  useCan: (module: string) => (action: string) => (module === "MOD-10" && action === "create" ? rights.addCarrier : true),
+}));
+
 import { DossierWizard } from "./dossier-wizard";
 
 const f = (o: Record<string, unknown>) => ({
@@ -224,6 +231,7 @@ beforeEach(() => {
   getDetailForm.mockReset();
   getItinerary.mockReset();
   replaceItinerary.mockReset();
+  rights.addCarrier = true;
   fixtures.current = { routes: ROUTES };
   getDetailForm.mockResolvedValue(SEA_FORM);
   createDossierDraft.mockResolvedValue({
@@ -317,6 +325,53 @@ describe("the creation wizard", () => {
     // Nothing picked, so no carrier is sent: an empty value is not a choice.
     const sent = createDossierDraft.mock.calls[0][0] as { details: Record<string, unknown> };
     expect(sent.details.shipping_line ?? null).toBeNull();
+  });
+
+  describe("where the list has no carrier of the kind asked for", () => {
+    // A company starts with shipping lines and airlines, and no haulier: whoever
+    // may not add one could not open a road or a rail file at all (23/12/2026).
+    const start = async (user: ReturnType<typeof userEvent.setup>) => {
+      renderScreen(<DossierWizard onClose={vi.fn()} onCreated={vi.fn()} />, { routes: { ...ROUTES, "/rate-providers": [] } });
+      await pick(user, /Entity/, "e1");
+      await pickClient(user);
+      await pick(user, /Service Type/, "st1");
+      return screen.findByRole("button", { name: "Shipping line" });
+    };
+
+    it("opens the file without one, and says so, for somebody who may not add one", async () => {
+      rights.addCarrier = false;
+      const user = userEvent.setup();
+      const carrier = await start(user);
+      await waitFor(() => expect(carrier).toHaveTextContent("None in the list yet"));
+      await user.click(screen.getByRole("button", { name: "About Shipping line" }));
+      expect((await screen.findAllByText(/^The file can be opened without it\./)).length).toBeGreaterThan(0);
+      await goOn(user);
+      await waitFor(() => expect(createDossierDraft).toHaveBeenCalled());
+      expect((createDossierDraft.mock.calls[0][0] as { details: object }).details).toEqual({});
+    });
+
+    it("still asks somebody who can add one, and says how", async () => {
+      const user = userEvent.setup();
+      const carrier = await start(user);
+      await goOn(user);
+      expect(await screen.findByText("Choose a carrier from the list.")).toBeTruthy();
+      expect(createDossierDraft).not.toHaveBeenCalled();
+      await user.click(carrier);
+      expect((await screen.findAllByText("Nothing here yet. Type a name to add it.", {}, { timeout: 3000 })).length).toBeGreaterThan(0);
+    });
+  });
+
+  it("asks for the carrier where there is one to choose, whoever is asking", async () => {
+    rights.addCarrier = false;
+    const user = userEvent.setup();
+    view();
+    await pick(user, /Entity/, "e1");
+    await pickClient(user);
+    await pick(user, /Service Type/, "st1");
+    expect(await screen.findByRole("button", { name: "Shipping line" })).toHaveTextContent("Search a carrier…");
+    await goOn(user);
+    expect(await screen.findByText("Choose a carrier from the list.")).toBeTruthy();
+    expect(createDossierDraft).not.toHaveBeenCalled();
   });
 
   it("opens a DRAFT on continue — never a file", async () => {

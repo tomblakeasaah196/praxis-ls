@@ -198,6 +198,32 @@ describe("SSDC — one panel, every service type", () => {
     expect(rules.routeLabel(partial)).toBeNull();
   });
 
+  it("reads every stop in the order the form asks for them", () => {
+    // A hinterland file: the port of entry is in the first group, the border post
+    // in the second, whose own numbering starts again.
+    const HINTERLAND = [
+      f({ key: "pol", facet_role: "ORIGIN", column_name: "pol", seq: 40 }),
+      f({ key: "entry_port", facet_role: "ROUTE_VIA", column_name: "pod", seq: 50 }),
+      f({ key: "final_destination", facet_role: "DESTINATION", column_name: "place_delivery", group_seq: 20, seq: 10 }),
+      f({ key: "border_post", facet_role: "ROUTE_VIA", group_seq: 20, seq: 20 }),
+    ];
+    const at = (dossier, details = {}) => rules.routeLabel(rules.toFacets(HINTERLAND, dossier, details));
+    const file = { pol: "Shanghai", pod: "Douala", place_delivery: "N'Djamena" };
+    expect(at(file, { border_post: "Kousséri" })).toBe("Shanghai → Douala → Kousséri → N'Djamena");
+    expect(at({ ...file, pol: null })).toBe("Douala → N'Djamena");
+  });
+
+  it("goes on to where the cargo is delivered, once", () => {
+    const TO_THE_DOOR = [...SEA, f({ key: "place_delivery", facet_role: "FINAL_DELIVERY", column_name: "place_delivery", seq: 90 })];
+    const at = (place_delivery) => rules.routeLabel(rules.toFacets(TO_THE_DOOR, { pol: "Shanghai", pod: "Douala", place_delivery }, {}));
+    expect(at("Yaoundé")).toBe("Shanghai → Douala → Yaoundé");
+    expect(at("Douala")).toBe("Shanghai → Douala");
+    expect(at(null)).toBe("Shanghai → Douala");
+    // A form that asks for no destination between the two.
+    const via = [f({ key: "pol", facet_role: "ORIGIN", column_name: "pol" }), f({ key: "pod", facet_role: "ROUTE_VIA", column_name: "pod" }), TO_THE_DOOR[TO_THE_DOOR.length - 1]];
+    expect(rules.routeLabel(rules.toFacets(via, { pol: "Shanghai", pod: "Douala", place_delivery: "Douala" }, {}))).toBe("Shanghai → Douala");
+  });
+
   it("appends the unit to a weight, because 12500 alone is not a weight", () => {
     const sea = rules.toFacets(
       SEA,
