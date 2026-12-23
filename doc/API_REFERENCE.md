@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2324 |
+| Routes | 2328 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2324 mounted routes, grouped by path prefix.
+All 2328 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -413,6 +413,7 @@ All 2324 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/appraisals/reviews/:reviewId/send-back` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/submit` | — |
 | GET | `/api/tenant/appraisals/reviews/mine` | — |
+| GET | `/api/tenant/appraisals/reviews/team` | — |
 | DELETE | `/api/tenant/appraisals/targets/:targetId` | — |
 | PATCH | `/api/tenant/appraisals/targets/:targetId` | — |
 | GET | `/api/tenant/appraisals/templates` | — |
@@ -1410,6 +1411,9 @@ All 2324 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/leads/:id/activities` | — |
 | POST | `/api/tenant/leads/:id/archive` | — |
 | GET | `/api/tenant/leads/:id/document-request` | — |
+| GET | `/api/tenant/leads/:id/mails` | — |
+| GET | `/api/tenant/leads/:id/mails/:threadId` | — |
+| GET | `/api/tenant/leads/:id/mails/attachments/:attachmentId` | — |
 | POST | `/api/tenant/leads/:id/make-client` | — |
 | PUT | `/api/tenant/leads/:id/next-step` | — |
 | POST | `/api/tenant/leads/:id/next-step/done` | — |

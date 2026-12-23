@@ -1747,7 +1747,8 @@ export function EmployeeDetail({
     // Nothing but blanks for a role that is not shown pay (PEO-29).
     Pay: !employee.pay_hidden,
     Contracts: useCanUseModule("MOD-12"),
-    Payroll: useCanUseModule("MOD-17"),
+    // Payslips follow the same setting as the salary (PAY-58).
+    Payroll: useCanUseModule("MOD-17") && !employee.pay_hidden,
     Advances: useCanUseModule("MOD-17"),
     Leave: useCanUseModule("MOD-15"),
     Attendance: useCanUseModule("MOD-14"),
@@ -2267,7 +2268,7 @@ export function EmployeeDetail({
         >
           {apRows.map((a) => (
             <tr key={a.appraisal_id}>
-              <Td>{a.period_code}</Td>
+              <Td>{a.cycle_name || a.period_code}</Td>
               <Td>{a.metric || ""}</Td>
               <Td r>{a.rating ?? ""}</Td>
               <Td r>{cash(a.reward_amount)}</Td>

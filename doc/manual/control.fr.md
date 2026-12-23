@@ -131,6 +131,10 @@ Une nouvelle entreprise démarre avec ces circuits :
 | *Leave request*, *Cash request* | Le responsable hiérarchique du demandeur, puis le CEO. Sans responsable enregistré, le CEO seul |
 | *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Payroll run*, *Costing*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | Le CEO |
 
+Un responsable hiérarchique qui a aussi le rôle de l'étape suivante répond une seule fois, et sa réponse
+compte pour les deux étapes. Une personne qui dépend du CEO n'a donc besoin que d'une réponse du CEO, pas de
+deux.
+
 Les autres événements ne demandent aucune approbation tant que votre entreprise n'en configure pas.
 
 [Vidéo : lire un circuit](video:ctl2-decisions-and-the-record@01:39)

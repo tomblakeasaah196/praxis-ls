@@ -25,9 +25,9 @@ These are the roles a new company starts with. Your company can change them in
 | Every other role | Only their own training, in **My HR** | Nothing here. A colleague can be shown one candidate for 14 days ([Ask a Colleague](#hiring-candidate-note)) |
 
 > **Important:** Writing to a candidate also needs the right to send mail, which is given apart. The
-> Human Resources role does not have it in a new company. Until it is added under **Mail** in
-> [Control · Roles](/control/roles), the **Email** and **Email Invite** buttons and the **Mail** tab are not
-> drawn.
+> Human Resources role has it, with the [Mail](/comms/mail) screen. HR still reads only the mailboxes it is given
+> access to. For a role without it, under **Mail** in [Control · Roles](/control/roles), the **Email** and
+> **Email Invite** buttons and the **Mail** tab are not drawn.
 
 ## Recruitment {#hiring-recruitment screen=/hr/recruitment}
 

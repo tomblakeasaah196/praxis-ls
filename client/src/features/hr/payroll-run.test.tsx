@@ -211,6 +211,19 @@ describe("payroll run page", () => {
     expect(await screen.findByRole("dialog", { name: "Ben Fotso" })).toBeInTheDocument();
   });
 
+  it("asks to look before submitting only while the run is still to submit", async () => {
+    const at = `/hr/payroll/runs/${RUN}?employee=e-2`;
+    const before = renderRun("COMPUTED", at);
+    expect(await screen.findByText("Look at this before submitting")).toBeInTheDocument();
+    before.unmount();
+    for (const status of ["SUBMITTED", "VALIDATED", "DISBURSED"]) {
+      const after = renderRun(status, at);
+      expect(await screen.findByText("Noted when this pay was calculated")).toBeInTheDocument();
+      expect(screen.queryByText("Look at this before submitting")).not.toBeInTheDocument();
+      after.unmount();
+    }
+  });
+
   it("asks before posting, naming the cost, and posts nothing when the officer backs out", async () => {
     renderRun("APPROVED");
     fireEvent.click(await screen.findByRole("button", { name: "Validate and Post" }));

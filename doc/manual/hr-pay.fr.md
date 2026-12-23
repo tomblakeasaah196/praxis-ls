@@ -20,15 +20,19 @@ Voici les rôles d'une entreprise qui démarre. La vôtre peut les changer dans
 |---|---|---|
 | Directeur général | Tout sur ces pages | Tout |
 | Ressources humaines | Tout sur ces pages | Tout : calculer, soumettre, approuver et valider une paie, enregistrer les retenues, répondre aux demandes d'avance, mener les campagnes et noter |
-| Super administrateur, Direction, Finances | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ces rôles consultent. La Direction peut aussi télécharger la liste de paie. Les Finances paient depuis leur propre page |
+| Super administrateur | Chaque paie, chaque bulletin et chaque évaluation | Rien ici : ce rôle consulte |
+| Direction, Finances | Chaque paie avec ses totaux, mais la paie de personne et aucun bulletin. Chaque évaluation | Rien ici. Les deux peuvent télécharger la liste de paie, et les Finances paient depuis leur propre page |
 | Tous les autres rôles | Seulement leurs propres bulletins et évaluations, dans **My HR** (« Mes RH ») | Leurs propres notes et réponses |
+| Le responsable direct d'une personne | Les évaluations des personnes qui lui sont rattachées, dans **My HR** | Il note ces personnes ([Noter votre équipe](#ws-rate-team)) |
 
 Personne ne décide de sa propre paie. Vous ne pouvez pas enregistrer une avance pour vous-même, corriger
 votre propre bulletin, vous noter à la place de votre responsable ni vous donner une prime : un collègue qui
 a le même droit doit le faire.
 
-> **Important:** Toute personne qui peut ouvrir la paie peut lire chaque bulletin. Donnez ce droit à peu
-> de personnes.
+> **Important:** Les bulletins suivent le salaire. Un rôle qui ne voit pas le salaire sur la fiche d'un
+> employé ouvre la paie pour ses totaux seulement, et aucun bulletin sauf le sien. Ce choix se fait avec
+> **Hidden Fields** (« Champs masqués ») dans [Control · Roles](/control/roles). La liste de paie est à
+> part : elle montre le net à payer à la personne qui fait les virements.
 
 ## Paie {#pay-payroll screen=/hr/payroll}
 
@@ -203,7 +207,7 @@ La paie devient **Paid** d'elle-même quand les Finances ont payé toute la dema
 
 [Vidéo : demander le paiement aux finances](video:emp4-pay-and-performance@02:04)
 
-### La liste de paie {#pay-list needs="MOD-17 approve or MOD-49 approve"}
+### La liste de paie {#pay-list needs="MOD-17 approve or MOD-49 approve or MOD-49 edit"}
 
 La liste de paie dit comment payer chacun : la banque et le compte, le numéro de mobile money, ou en
 espèces.
@@ -434,9 +438,13 @@ Une campagne passe par quatre étapes, dans cet ordre, sans jamais revenir :
 | **Released** (« Publié ») | Chaque personne voit son résultat et en est informée. Elle en prend acte ou dit son désaccord, dans Mes RH |
 | **Closed** (« Clôturé ») | Les notes sont définitives. Une personne qui n'a pas répondu le peut encore |
 
-Dans une entreprise qui démarre, seules les Ressources humaines notent. Pour que les responsables notent
-leurs équipes, donnez à leur rôle le droit de modifier les évaluations dans
-[Control · Roles](/control/roles). Sinon, les RH saisissent ce qu'ils disent.
+Chaque responsable direct note les personnes qui lui sont rattachées, depuis son propre **My HR**
+(« Mes RH »), et personne d'autre ([Noter votre équipe](#ws-rate-team)). Il est informé quand la notation
+commence. Les Ressources humaines peuvent noter tout le monde, et elles seules changent les indicateurs,
+font avancer la campagne et publient les résultats.
+
+> **Tip:** Avant **Start Scoring**, vérifiez que chacun a le bon responsable sous **Reports To**
+> (« Rend compte à ») sur sa fiche. Une personne sans responsable direct est notée par les RH.
 
 ### Lancer une campagne {#hr-appraisal-new-round needs="MOD-13 approve"}
 
@@ -555,7 +563,8 @@ répondez une seule fois : parlez-en avec elle avant d'écrire.
 1. Ouvrez [People & HR · Appraisals](/hr/appraisals).
 2. Sous **Ratings** (« Notes »), appuyez sur **Recommend Reward** (« Recommander une prime ») sur le KPI.
 3. Saisissez le **Reward Amount (XAF)** (« Montant de la prime (XAF) »), et un **Label** (« Libellé ») à
-   imprimer sur le bulletin si vous le souhaitez.
+   imprimer sur le bulletin si vous le souhaitez. Laissé vide, le bulletin imprime les mots affichés en gris,
+   avec le nom de la campagne.
 4. Appuyez sur **Recommend Reward**. La note affiche le montant et le mois qui le versera.
 
 Elle est ajoutée au salaire brut de la personne, et imposée. Si ce mois est déjà calculé, ouvrez la paie et
