@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2324,
+  "route_count": 2329,
   "tiers": {
     "public": 113,
     "self-scoped": 209,
     "pick-list": 15,
-    "gated": 1987
+    "gated": 1992
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -2111,6 +2111,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/client-applications/forms/:entityId/editor": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/client-applications/forms/:entityId/share": {
       "auth": true,
       "rbac": true,
@@ -3499,6 +3505,24 @@
       "tier": "gated"
     },
     "GET /api/tenant/leads/:id/document-request": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails/:threadId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/leads/:id/mails/attachments/:attachmentId": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13550,6 +13574,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/client-applications/forms/:entityId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/client-applications/forms/:entityId/layout": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -366,7 +366,8 @@ function documentsToBring(form, lang) {
   const standard = shared.form.DOCUMENTS.filter((d) => d.required && !d.when);
   if (must.length === standard.length && standard.every((s, i) => must[i].key === s.key && !must[i].label && !must[i].countries)) return null;
   return must.map((d) => {
-    const name = shared.form.say(d.label || (shared.form.DOCUMENT_BY_KEY.get(d.key) || {}).label, lang);
+    const standardName = (shared.form.DOCUMENT_BY_KEY.get(d.key) || {}).label;
+    const name = standardName ? shared.form.renamed(d.label, lang) || standardName[lang] : shared.form.say(d.label, lang);
     return d.countries ? `${name} (${rules.countriesLabel(d.countries, lang)})` : name;
   });
 }

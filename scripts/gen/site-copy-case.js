@@ -620,7 +620,7 @@ const CASES = {
   "site.accountOpening": {
     LABEL: [
       "title", "promiseTime", "promiseSign", "promiseSaved", "printBlank", "langSwitch",
-      "chooseTitle", "next", "back", "steps.company", "steps.contacts", "steps.payment",
+      "chooseTitle", "next", "back", "tryAgain", "yes", "no", "more", "steps.company", "steps.contacts", "steps.payment",
       "steps.documents", "steps.review", "company.title", "company.country",
       "company.legalName", "company.tradeName", "company.legalForm", "company.office",
       "company.line1", "company.line2", "company.postalCode", "company.city",
@@ -646,7 +646,8 @@ const CASES = {
     PROSE: [
       "withCompany", "lead", "printHint", "unavailable", "unavailableHint", "chooseLead",
       "noForms", "optional", "required", "fixErrors", "failed", "badFormat", "badEmail",
-      "badPhone", "draftKept", "company.intro", "company.countryPick", "company.legalFormPick",
+      "badPhone", "draftKept", "rulesFailed", "formChanged", "choose", "badNumber", "datePlaceholder",
+      "calendar", "signer.isRepPlain", "company.intro", "company.countryPick", "company.legalFormPick",
       "company.legalFormOther", "contacts.sameAsOffice", "contacts.invoiceEmailHint",
       "contacts.sameAsAccounting", "contacts.servicesHint", "payment.days", "payment.bankHint",
       "payment.ibanBad", "payment.ibanOk", "payment.sepaHint", "signer.isRep",
@@ -665,6 +666,8 @@ const CASES = {
       "de.langSwitch", "de.unavailable", "de.unavailableHint", "de.chooseTitle",
       "de.chooseLead", "de.noForms", "de.next", "de.back", "de.optional", "de.required",
       "de.fixErrors", "de.failed", "de.badFormat", "de.badEmail", "de.badPhone", "de.draftKept",
+      "de.tryAgain", "de.rulesFailed", "de.formChanged", "de.yes", "de.no", "de.choose", "de.badNumber",
+      "de.datePlaceholder", "de.calendar", "de.more", "de.signer.isRepPlain",
       "de.steps.company", "de.steps.contacts", "de.steps.payment", "de.steps.documents",
       "de.steps.review", "de.company.title", "de.company.intro", "de.company.country",
       "de.company.countryPick", "de.company.legalName", "de.company.tradeName",

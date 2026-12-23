@@ -445,8 +445,6 @@ async function followView(client, { token }) {
     signatory_email: app.signatory_email,
     answers: editable ? app.answers : null,
     documents: docs.map((d) => ({ id: d.application_document_id, kind: d.kind, name: d.original_name, size: d.byte_size })),
-    // What each paper is called on their form, for the ones a company added.
-    document_names: Object.fromEntries(rules.formOf(app).documents.filter((d) => d.label).map((d) => [d.key, d.label])),
     returned_reason: app.status === "RETURNED" ? app.returned_reason : null,
     created_at: app.created_at,
     signed_at: app.signed_at,

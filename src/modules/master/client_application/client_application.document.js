@@ -32,10 +32,10 @@ function formOnSheet(form, lang) {
   const keys = Object.keys(form.fields || {});
   return {
     off: keys.filter((k) => !form.fields[k].on),
-    labels: Object.fromEntries(keys.filter((k) => form.fields[k].label).map((k) => [k, say(form.fields[k].label)])),
+    labels: Object.fromEntries(keys.map((k) => [k, shared.form.renamed(form.fields[k].label, lang)]).filter(([, v]) => v)),
     only: Object.fromEntries(keys.filter((k) => form.fields[k].countries).map((k) => [k, rules.countriesLabel(form.fields[k].countries, lang)])),
     documents: (form.documents || []).map((d) => ({
-      kind: d.key, label: say(d.label), only: d.countries ? rules.countriesLabel(d.countries, lang) : null,
+      kind: d.key, label: (shared.form.DOCUMENT_BY_KEY.has(d.key) ? shared.form.renamed(d.label, lang) || null : say(d.label)), only: d.countries ? rules.countriesLabel(d.countries, lang) : null,
     })),
     questions: (form.questions || []).map((q) => ({
       step: q.step, type: q.type, label: say(q.label), options: (q.options || []).map((o) => say(o.label)),

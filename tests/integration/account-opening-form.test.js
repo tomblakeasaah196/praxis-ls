@@ -136,8 +136,6 @@ d("the Account Opening Form a company edited", () => {
     expect(missing.code).toBe("VALIDATION_ERROR");
     app = await apply(1, token);
     expect(app.row.form_snapshot).toMatchObject({ version: 2, extras: [{ id: "q_volume", value: 40 }] });
-    const view = await service.followView(c, { token: app.follow });
-    expect(view.document_names.D_LICENCE.fr).toBe("Agrément en Douane");
     expect(service.missingPapers(app.row, [])).toEqual(["REGISTER_EXTRACT", "D_LICENCE"]);
   });
 

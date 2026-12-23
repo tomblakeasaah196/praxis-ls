@@ -1859,6 +1859,8 @@ export declare namespace clientApplication {
     function inCountries(list: ReadonlyArray<string> | null | undefined, code: string): boolean;
     function text(v: unknown): ClientApplicationLangText | null;
     function say(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;
+    /** A company's own name for a standard item; "" where it kept the standard one in that language. */
+    function renamed(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;
     function isOn(form: AccountOpeningForm | null | undefined, key: string): boolean;
     function isRequired(form: AccountOpeningForm | null | undefined, key: string): boolean;
     function stepHas(form: AccountOpeningForm, step: AccountOpeningStep): boolean;

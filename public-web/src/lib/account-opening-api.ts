@@ -20,8 +20,30 @@ import { tStatic } from "./i18n";
 export type AoLang = "en" | "fr" | "de";
 export type AoText = Record<AoLang, string>;
 export type PaymentMethod = "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
-export type DocumentKind = "REGISTER_EXTRACT" | "REPRESENTATIVE_ID" | "POWER_OF_ATTORNEY" | "SEPA_MANDATE" | "OTHER";
+/** REGISTER_EXTRACT, REPRESENTATIVE_ID, POWER_OF_ATTORNEY, OTHER, or a company's own (`D_…`). */
+export type DocumentKind = string;
 export type ApplicationStatus = "AWAITING_SIGNATURE" | "SUBMITTED" | "RETURNED" | "APPROVED" | "REJECTED";
+
+/*
+ * What THIS company asks an applicant from THIS country (15750). The server
+ * resolves it (each company edits its own form) and sends it ready to draw; a
+ * name or a hint is there only where the company wrote one, otherwise the
+ * site's own words stand.
+ */
+export type AoOwnText = Partial<AoText> | null;
+export type AoField = { on: boolean; required: boolean; label: AoOwnText; hint: AoOwnText };
+export type AoPaper = { key: DocumentKind; required: boolean; multiple: boolean; when: "OTHER_SIGNATORY" | null; label: AoOwnText; hint: AoOwnText };
+export type AoStep = "company" | "contacts" | "payment" | "documents";
+export type AoQuestion = {
+  id: string;
+  step: AoStep;
+  type: "TEXT" | "LONG_TEXT" | "NUMBER" | "DATE" | "YES_NO" | "CHOICE";
+  required: boolean;
+  label: AoOwnText;
+  hint: AoOwnText;
+  options?: { id: string; label: AoOwnText }[];
+};
+export type AoForm = { country: string | null; fields: Record<string, AoField>; documents: AoPaper[]; questions: AoQuestion[]; payment_methods: PaymentMethod[] };
 
 export type AoConfig = {
   company: { name: string; legal_name: string; country_code: string; default_language: AoLang };
@@ -34,6 +56,8 @@ export type AoConfig = {
   terms_doc_key: string | null;
   countries: { code: string; phone: string; eu: boolean }[];
   documents: { max_bytes: number; types: string[]; stamp_max_bytes: number };
+  /** Before a country is chosen; the country's own comes with its rules. */
+  form?: AoForm;
 };
 
 export type AoRule = {
@@ -51,6 +75,9 @@ export type CountryRules = {
   register: AoRule;
   tax: AoRule;
   legal_forms: { key: string; abbreviation: string | null; name: string; common?: boolean }[];
+  form: AoForm;
+  /** Which version of the company's form this is, sent back with the answers. */
+  form_version: number;
 };
 
 export type AoAddress = { line1: string; line2?: string; postal_code: string; city: string; country_code: string };
@@ -80,8 +107,12 @@ export type AoAnswers = {
   payment: { method: PaymentMethod; method_other?: string; terms_days?: number; iban?: string; bic?: string; bank_name?: string };
   signatory: { full_name: string; role: string; email: string; phone?: string; is_legal_representative: boolean };
   place: string;
+  /** The company's own questions, by id. */
+  extra: Record<string, string | number | boolean | undefined>;
   consents: { accuracy: boolean; terms: boolean; privacy: boolean };
 };
+/** The answers as they are sent: only what the form asks, no blanks. */
+export type AoBody = Record<string, unknown>;
 
 export type AoDocument = { id: string; kind: DocumentKind; name: string | null; size: number | null };
 export type AoView = {
@@ -114,23 +145,27 @@ const appBase = (t: string) => `/public/account-opening/a/${enc(t)}`;
 
 export const listOpenForms = () => publicGet<OpenForm[]>("/public/account-opening/companies");
 export const getFormConfig = (token: string) => publicGet<AoConfig>(formBase(token));
-export const getCountryRules = (where: { form?: string; follow?: string }, country: string) =>
-  publicGet<CountryRules>(`${where.follow ? appBase(where.follow) : formBase(where.form || "")}/countries/${enc(country)}`);
+export const getCountryRules = async (where: { form?: string; follow?: string }, country: string) => {
+  const rules = await publicGet<CountryRules>(`${where.follow ? appBase(where.follow) : formBase(where.form || "")}/countries/${enc(country)}`);
+  // Without the form there is nothing to ask: the page offers to try again.
+  if (!rules || !rules.form) throw new PublicApiError("BAD_RESPONSE", tStatic("errors.badResponse"), 200);
+  return rules;
+};
 
 /** A link, not a fetch: the server streams the PDF with a Content-Disposition. */
 export const blankFormUrl = (token: string, lang: AoLang) => `/api/tenant${formBase(token)}/blank.pdf?lang=${lang}`;
 export const signedCopyUrl = (follow: string) => `/api/tenant${appBase(follow)}/pdf`;
 
-export const createApplication = (token: string, answers: AoAnswers, startedAt: number) =>
+export const createApplication = (token: string, answers: AoBody, startedAt: number, formVersion: number) =>
   publicApi<{ reference: string; follow_token: string; status: ApplicationStatus }>(`${formBase(token)}/applications`, {
     method: "POST",
-    body: { answers, website_url: "", form_started_at: startedAt },
+    body: { answers, form_version: formVersion, website_url: "", form_started_at: startedAt },
     human: "account-opening",
   });
 
 export const getApplication = (follow: string) => publicGet<AoView>(appBase(follow));
-export const updateApplication = (follow: string, answers: AoAnswers) =>
-  publicApi<AoView>(appBase(follow), { method: "PUT", body: { answers } });
+export const updateApplication = (follow: string, answers: AoBody, formVersion: number) =>
+  publicApi<AoView>(appBase(follow), { method: "PUT", body: { answers, form_version: formVersion } });
 export const removeDocument = (follow: string, id: string) =>
   publicApi<{ removed: boolean }>(`${appBase(follow)}/documents/${enc(id)}`, { method: "DELETE" });
 export const startSigning = (follow: string) => publicApi<SignStart>(`${appBase(follow)}/sign/start`, { method: "POST", body: {} });

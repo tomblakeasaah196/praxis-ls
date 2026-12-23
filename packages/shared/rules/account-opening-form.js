@@ -215,6 +215,13 @@ function say(v, lang) {
   return v[lang] || v.en || v.fr || v.de || "";
 }
 
+/**
+ * A company's name for something the standard form has. A language it left empty
+ * keeps the standard name in that language ("" here), so renaming a field in
+ * French does not put French on the English form.
+ */
+const renamed = (v, lang) => (v && v[lang]) || "";
+
 /** What a thing is called for a country: the country's own name, else the one for everybody. */
 function nameFor(own, code) {
   const by = code && Array.isArray(own && own.names) ? own.names.find((n) => Array.isArray(n.countries) && n.countries.length && inCountries(n.countries, code)) : null;
@@ -397,6 +404,7 @@ exports.isDocumentKey = isDocumentKey;
 exports.inCountries = inCountries;
 exports.text = text;
 exports.say = say;
+exports.renamed = renamed;
 exports.resolve = resolve;
 exports.isOn = isOn;
 exports.isRequired = isRequired;
