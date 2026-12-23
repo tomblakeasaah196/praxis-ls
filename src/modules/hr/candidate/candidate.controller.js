@@ -57,10 +57,10 @@ async function people(req, ids = null) {
 
 /** Send one in-app notification (and push, and email where the person asked
  *  for it) on the request's tenant connection, which is where the bell reads. */
-const notifierFor = (c) => async ({ userId, title, body, url, dedupeKey }) => {
+const notifierFor = (c) => async ({ userId, title, body, url, dedupeKey, about = null }) => {
   try {
     await notifications.notify(c, {
-      userId, title, body, url, dedupeKey,
+      userId, title, body, url, dedupeKey, about,
       entityRef: url && url.startsWith("/hr/candidates/") ? `applicant:${url.split("/")[3].split("?")[0]}` : null,
       eventTypeKey: "candidate.mentioned",
       category: "comms",

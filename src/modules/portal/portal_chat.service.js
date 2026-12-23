@@ -504,6 +504,14 @@ async function alertTeam(c, { clientId, dossier, row, kind, who = null }) {
         category: "clients",
         title: dossier ? `${company} · ${dossier.ref}` : company,
         body,
+        about: {
+          by: who && !who.includes("@") ? who : null, client: rows[0] && rows[0].name, file: dossier && dossier.ref,
+          text: previewOf(row) || null, textBy: who,
+          facts: [
+            [["File", "Dossier"], dossier && dossier.ref],
+            [["Sent", "Envoi"], previewOf(row) ? null : { say: KIND_WORDS[kind] || KIND_WORDS.TEXT }],
+          ],
+        },
         entityRef: `client_message:${row.message_id}`,
         url: `/comms/clients?client=${clientId}&thread=${thread}`,
         dedupeKey: `chat:${clientId}:${thread}:${userId}`,
@@ -572,6 +580,14 @@ async function staffInbox(c, { filter = "all", actor = {} }) {
 }
 
 /** A notification's line when the message has no words. */
+/** The same in both languages, for the email of somebody who reads French. */
+const KIND_WORDS = {
+  TEXT: ["A message", "Un message"],
+  IMAGE: ["A photo", "Une photo"],
+  FILE: ["A file", "Un fichier"],
+  VOICE: ["A voice note", "Un message vocal"],
+  LOCATION: ["A location", "Une position"],
+};
 const KIND_LINE = {
   TEXT: "New message",
   IMAGE: "Sent a photo",

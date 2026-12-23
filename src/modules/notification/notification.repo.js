@@ -542,7 +542,11 @@ async function unreadCountsFor(client, userIds) {
 async function activeEmailsFor(client, userIds) {
   if (!userIds || userIds.length === 0) return new Map();
   const { rows } = await client.query(
-    "SELECT user_id, email, full_name FROM app_user WHERE user_id = ANY($1::uuid[]) AND status = 'ACTIVE'",
+    `SELECT u.user_id, u.email, u.full_name, p.value #>> '{}' AS language
+       FROM app_user u
+       LEFT JOIN user_preference p
+         ON p.user_id = u.user_id AND p.section = 'language' AND p.key = 'code'
+      WHERE u.user_id = ANY($1::uuid[]) AND u.status = 'ACTIVE'`,
     [userIds],
   );
   return new Map(rows.map((r) => [r.user_id, r]));

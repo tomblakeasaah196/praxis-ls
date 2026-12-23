@@ -329,6 +329,7 @@ const SPECIALS: Record<string, SpecialText> = {
   "hr_sanction.ended": { text: "A suspension ended", kind: "update" },
   "attendance.held_for_review": { text: "An attendance record was held for review", kind: "update" },
   "attendance.untrusted_device": { text: "You clocked in from an untrusted device", kind: "security", sensitive: true },
+  "notification.device_lapsed": { text: "Your last device stopped getting notifications", kind: "update" },
   "audit_room.answered": { text: "You answered an auditor's request", kind: "send" },
   "audit_room.requested": { text: "An auditor requested a document", kind: "create" },
   "auth.2fa_recovery_code_used": { text: "You used a two-factor recovery code", kind: "security", sensitive: true },

@@ -57,4 +57,16 @@ module.exports = {
     const data = await req.identityDb((c) => service.setCalls(c, { userId: req.user.user_id, ...req.body }));
     res.json({ data });
   }),
+
+  // Identity schema for the same reason again: an alert email written from TEST
+  // or from LIVE reaches one person, who reads one language.
+  getLanguage: asyncHandler(async (req, res) => {
+    const data = await req.identityDb((c) => service.getLanguage(c, req.user.user_id));
+    res.json({ data });
+  }),
+
+  putLanguage: asyncHandler(async (req, res) => {
+    const data = await req.identityDb((c) => service.setLanguage(c, { userId: req.user.user_id, ...req.body }));
+    res.json({ data });
+  }),
 };

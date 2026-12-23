@@ -52,6 +52,7 @@ const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const dossierSvc = require("../../operations/operations_file/operations_file.service");
 const { incoterms } = require("@praxis/shared");
+const { labelPair } = require("@praxis/shared/schemas/party-config");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
@@ -187,6 +188,16 @@ function draftSentence(stillRequired, asked) {
     : `The client was created as a draft. Nobody in Finance could be asked, so please have ${missing} completed before the first invoice.`;
 }
 
+/** The same for the email, `[English, French]`. */
+function draftPair(stillRequired, asked) {
+  const said = draftSentence(stillRequired, asked);
+  if (!said) return null;
+  const missing = stillRequired.map((f) => labelPair(f)[1]).join(", ");
+  return [said, asked.finance && asked.names.length
+    ? `La fiche client est un brouillon. La finance doit la compléter avant la première facture\u00a0: ${missing}.`
+    : `La fiche client est un brouillon. Personne à la finance n'a pu être prévenu. À faire compléter avant la première facture\u00a0: ${missing}.`];
+}
+
 /** Tell the owner what the win did and what is left for them. */
 async function tellOwner(client, { userId, request, lead, dossier, onFile, clientError, dossierError, draftNote }) {
   if (!userId) {
@@ -198,12 +209,20 @@ async function tellOwner(client, { userId, request, lead, dossier, onFile, clien
     clientError ? `Create the client by hand: ${clientError.message}` : null,
     dossierError ? `The operations file is not open yet: ${dossierError.message}` : null,
   ].filter(Boolean).map((t) => (/[.!?]$/.test(t) ? t : `${t}.`));
+  // The same, as the email lists it. A refusal's own words are English only, so
+  // the French line says what to do and the bell keeps the reason.
+  const items = [
+    clientError ? [left[0], "Créez la fiche client à la main\u00a0: elle n'a pas pu être créée automatiquement."] : null,
+    dossierError ? [left[left.length - 1], "Le dossier d'exploitation n'est pas encore ouvert."] : null,
+    dossierError ? ["Press Open File on the request when this is settled.", "Ouvrez-le depuis la demande quand le point ci-dessus est réglé."] : null,
+    draftNote,
+  ].filter(Boolean);
   const said = [
     ...left,
     dossierError ? "Press Open File on the request when this is settled." : null,
     dossier ? `Operations file ${dossier.ref || ""} is open.`.replace("  ", " ") : null,
     onFile ? `It is on operations file ${onFile.ref || ""}, which was already open.`.replace(" ,", ",") : null,
-    draftNote,
+    draftNote && draftNote[0],
   ].filter(Boolean);
   const { notify } = require("../../notification/notification.service");
   await notify(client, {
@@ -211,6 +230,10 @@ async function tellOwner(client, { userId, request, lead, dossier, onFile, clien
     eventTypeKey: events.WON,
     title: `${company}: request won`,
     body: said.join(" ") || "Request won.",
+    about: {
+      client: company === "A client" ? null : company, file: (dossier && dossier.ref) || (onFile && onFile.ref) || null,
+      variant: items.length ? "left" : null, items,
+    },
     entityRef: ref(request.quote_request_id),
     priority: left.length ? "HIGH" : "NORMAL",
     url: `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`,
@@ -373,7 +396,7 @@ async function win(client, { id, via = "MANUAL", quotationId = null, entityId = 
       await quietly(client, "win_tell_owner", "the owner was not told", () =>
         tellOwner(client, {
           userId: ownerId, request, lead, dossier: created, onFile, clientError, dossierError,
-          draftNote: draftSentence(draft ? draft.stillRequired : [], asked || NOBODY),
+          draftNote: draftPair(draft ? draft.stillRequired : [], asked || NOBODY),
         }));
     }
     return {

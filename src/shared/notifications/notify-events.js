@@ -21,18 +21,30 @@ const recordLabel = require("./record-label");
  * event_type_key → { action, title, priority? }. `action` is the permission that
  * defines the audience (see notification.repo.recipientsWithPermission);
  * `priority` defaults to NORMAL. Keep this list small and high-signal per area.
+ *
+ * `about(payload)` is what the EMAIL says beyond the record's own facts (the list
+ * of keys is in mail/compose.js; the words are in mail/words.js). The person who
+ * did it, the reason and the amount are read from the payload for every event.
  */
 const NOTIFIABLE = {
   // ── Finance ──
-  "payment.received": { action: "view", title: "Payment received" },
+  // `receipt.posted`, not `payment.received`: that key was listed here from the
+  // start and nothing has ever emitted it, so no payment was ever announced
+  // (found 23/12/2026, making the emails; notify-events.test.js now checks every
+  // key here against the code that emits it).
+  "receipt.posted": {
+    action: "view", title: "Payment received",
+    link: ({ entityRef }) => `/billing/invoices?view=ageing&focus=${idOf(entityRef)}`,
+  },
   /* MOD-76/Q18 (warn-default gate): a final invoice was drafted while the
    * file's reconciliation is still open. Audiences the people who CAN settle
    * it (the `validate` column), priority HIGH, because "nobody was told" is
    * exactly the complaint this event exists to make impossible. */
-  "reconciliation.settlement_due": { action: "validate", title: "Final invoice drafted on an unreconciled file", priority: "HIGH" },
+  "reconciliation.settlement_due": { action: "validate", title: "Final invoice drafted on an unreconciled file", priority: "HIGH", link: sheet },
   "invoice.posted": { action: "view", title: "Invoice posted" },
   "invoice.issued": { action: "view", title: "Invoice issued" },
-  "credit_note.posted": { action: "view", title: "Credit note posted" },
+  // Filed as an `invoice:`, but it is on its own list.
+  "credit_note.posted": { action: "view", title: "Credit note posted", link: () => "/billing/credit-notes" },
   "journal.reversed": { action: "view", title: "Journal entry reversed" },
   "period.closed": { action: "view", title: "Accounting period closed" },
 
@@ -41,6 +53,13 @@ const NOTIFIABLE = {
   // own words for an address stay as typed, and Operations pin them.
   "dossier.created": {
     action: "view", title: "New operations file opened",
+    about: (p) => {
+      const items = [
+        ...list(p.to_pin).map((f) => [`Pin on the map: ${f.label_en} (${f.value})`, `Placer sur la carte\u00a0: ${f.label_fr || f.label_en} (${f.value})`]),
+        ...list(p.to_fill).map((f) => [`Fill in: ${f.label_en}`, `Renseigner\u00a0: ${f.label_fr || f.label_en}`]),
+      ];
+      return p.from_request && items.length ? { variant: "complete", items } : {};
+    },
     compose: ({ resolved, payload }) => {
       const pin = labelled(payload.to_pin, (f) => `${f.label_en} (${f.value})`);
       const fill = labelled(payload.to_fill, (f) => f.label_en);
@@ -67,7 +86,7 @@ const NOTIFIABLE = {
   // a declined offer is usually a call to make. The client's own people are
   // told first (notify-client-team); this is the module's. (Proposals became
   // quotations in 14542 and raise no events of their own any more.)
-  "quotation.accepted": { action: "view", title: "Quotation accepted" },
+  "quotation.accepted": { action: "view", title: "Quotation accepted", about: (p) => ({ variant: p.via }) },
   "quotation.declined_by_client": { action: "view", title: "A client declined a quotation", priority: "HIGH" },
 
   /*
@@ -97,8 +116,9 @@ const NOTIFIABLE = {
    * hold elsewhere — the audience is RBAC-resolved, so it cannot reach anyone
    * without MOD-49 view, and the whole category is one switch in Preferences.
    *
-   * Category comes from `DOMAIN_TO_CATEGORY`, which already maps `cash_request`
-   * and `disbursal` to "approvals"; nothing here has to name it.
+   * Category comes from `DOMAIN_TO_CATEGORY`, which maps `costing`,
+   * `cash_request` and `reconciliation` to "cash": news of the workflow, apart
+   * from the decisions in "approvals"; nothing here has to name it.
    */
   "costing.approved": { action: "view", title: "Costing approved" },
   "cash_request.approved": { action: "view", title: "Cash request approved" },
@@ -123,11 +143,11 @@ const NOTIFIABLE = {
    * `proof_owed`: it is the non-routine reconciliation event, and the people
    * who can settle are exactly the ones who need to see the file move.
    */
-  "reconciliation.submitted": { action: "view", title: "Reconciliation submitted" },
-  "reconciliation.settled": { action: "view", title: "File reconciled" },
-  "reconciliation.reopened": { action: "view", title: "Reconciliation re-opened", priority: "HIGH" },
-  "reconciliation.rejected": { action: "view", title: "Reconciliation sent back", priority: "HIGH" },
-  "reconciliation.proof_owed": { action: "view", title: "Receipt owed", priority: "HIGH" },
+  "reconciliation.submitted": { action: "view", title: "Reconciliation submitted", link: sheet },
+  "reconciliation.settled": { action: "view", title: "File reconciled", link: sheet },
+  "reconciliation.reopened": { action: "view", title: "Reconciliation re-opened", priority: "HIGH", link: sheet },
+  "reconciliation.rejected": { action: "view", title: "Reconciliation sent back", priority: "HIGH", link: sheet },
+  "reconciliation.proof_owed": { action: "view", title: "Receipt owed", priority: "HIGH", link: sheet },
 
   // ── Procurement ──
   "goods_received.created": { action: "view", title: "Goods received" },
@@ -137,14 +157,16 @@ const NOTIFIABLE = {
   "payroll.posted": { action: "view", title: "Payroll posted" },
 
   // ── Fleet compliance expiries (high-signal deadlines) ──
-  "vehicle.insurance.expiring": { action: "view", title: "Vehicle insurance expiring", priority: "HIGH" },
-  "vehicle.visite_technique.expiring": { action: "view", title: "Vehicle inspection expiring", priority: "HIGH" },
-  "driver.license.expiring": { action: "view", title: "Driver licence expiring", priority: "HIGH" },
+  "vehicle.insurance.expiring": { action: "view", title: "Vehicle insurance expiring", priority: "HIGH", about: expiry },
+  "vehicle.visite_technique.expiring": { action: "view", title: "Vehicle inspection expiring", priority: "HIGH", about: expiry },
+  "driver.license.expiring": {
+    action: "view", title: "Driver licence expiring", priority: "HIGH",
+    about: (p) => ({ ...expiry(p), person: p.driver_name, facts: [[["Licence class", "Catégorie"], p.license_class]] }),
+  },
   "incident.status_changed": { action: "view", title: "Incident updated" },
 
   // ── Compliance & documents ──
-  "compliance_flag.raised": { action: "view", title: "Compliance flag raised", priority: "HIGH" },
-  "document.signed": { action: "view", title: "Document signed" },
+  "compliance_flag.raised": { action: "view", title: "Compliance flag raised", priority: "HIGH", link: () => "/control/compliance-flags", about: (p) => ({ items: list(p.flags) }) },
   /*
    * Verification-portal signals (guide §5.5).
    *
@@ -159,7 +181,10 @@ const NOTIFIABLE = {
    * audit or being shopped around, and both are worth knowing either way.
    */
   "document_signature.scanned_new_ip": { action: "view", title: "Document verified from a new address" },
-  "document_signature.scan_anomaly": { action: "view", title: "Unusual verification activity", priority: "HIGH" },
+  "document_signature.scan_anomaly": {
+    action: "view", title: "Unusual verification activity", priority: "HIGH",
+    about: (p) => ({ count: p.scans_in_hour }),
+  },
 
   // ── HR lifecycle ──
   // An application, from the careers page or added by a colleague (HIR-10). It
@@ -180,6 +205,12 @@ const NOTIFIABLE = {
       };
     },
     link: ({ payload }) => (payload && payload.applicant_id ? `/hr/candidates/${payload.applicant_id}` : null),
+    // The event is about the vacancy; the email shows the person.
+    about: (p) => ({
+      person: p.applicant_name, job: p.vacancy_title,
+      variant: String(p.source || "").startsWith("careers") ? null : "added",
+      ...(p.applicant_id ? { ref: `applicant:${p.applicant_id}` } : {}),
+    }),
   },
   // Both name the person in the TITLE (22/12/2026): several "Leave request
   // decided" in a row said nothing about whose, on a phone banner least of all.
@@ -209,8 +240,38 @@ const NOTIFIABLE = {
   },
 
   // ── Assets ──
-  "asset.disposed": { action: "view", title: "Asset disposed" },
+  "asset.disposed": {
+    action: "view", title: "Asset disposed",
+    about: (p) => ({
+      facts: [
+        [["Sold for", "Prix de cession"], xaf(p.proceeds)],
+        [["Book value", "Valeur nette comptable"], xaf(p.nbv)],
+        Number(p.gain_loss) < 0 ? [["Loss", "Moins-value"], xaf(-Number(p.gain_loss))] : [["Gain", "Plus-value"], xaf(p.gain_loss)],
+      ],
+    }),
+  },
 };
+
+/** "invoice:<id>" to "<id>". */
+function idOf(entityRef) { return encodeURIComponent(String(entityRef || "").split(":").slice(1).join(":")); }
+/** A file's reconciliation opens by its file (`?dossier=`), not by its own id. */
+function sheet({ payload }) { return payload && payload.dossier_id ? `/costing/reconciliation?dossier=${encodeURIComponent(payload.dossier_id)}` : null; }
+function list(v) { return Array.isArray(v) ? v.slice(0, 6) : []; }
+function xaf(v) { return { money: v, currency: "XAF" }; }
+/** A paper that runs out: until when, and how long is left. */
+function expiry(p) { return { due: p.expires_on, days: Math.max(0, Number(p.days_left) || 0) }; }
+
+/** What the email adds for one event. Wording, not logic: a failure costs a detail, never the alert. */
+function aboutOf(cfg, { payload, actorUserId }) {
+  const p = payload || {};
+  let own = {};
+  try {
+    own = (typeof cfg.about === "function" && cfg.about(p)) || {};
+  } catch (err) {
+    logger.warn({ err: err && err.message }, "[notify-events] about failed, the email goes with the record's own facts");
+  }
+  return { actorUserId, by: p.by || null, note: p.reason || null, ...own };
+}
 
 /** Up to four things by name, the rest counted; null when there is nothing. */
 function labelled(items, one) {
@@ -331,6 +392,7 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
       // Most events open the record they are about. An entry with its own
       // `link` opens the thing to act on instead.
       url: linkOf(cfg, { entityRef, payload }), category, priority: cfg.priority || "NORMAL",
+      about: aboutOf(cfg, { payload, actorUserId }),
       // The queued delivery runs in THIS connection's environment, not LIVE by
       // default: a TEST event then reaches the sandbox, where email.service
       // suppresses every send and no device is registered (devices live in
@@ -343,4 +405,4 @@ async function onEvent(client, { eventTypeKey, moduleKey, entityRef = null, acto
   }
 }
 
-module.exports = { onEvent, NOTIFIABLE, byLine, composeBody, describeEvent };
+module.exports = { onEvent, NOTIFIABLE, byLine, composeBody, describeEvent, aboutOf };

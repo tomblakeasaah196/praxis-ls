@@ -118,6 +118,7 @@ _dossier_ and should use it **more** than it currently does.
 | Approval workflow                  | Circuit de validation                  |                                                   |
 | Financial year                     | Exercice comptable                     |                                                   |
 | Month-end close                    | Clôture mensuelle                      |                                                   |
+| Costing & Cash (notifications)     | **Coûts et décaissements**             | news only; decisions are _Approbations_           |
 
 ## 3. Product, platform & security
 

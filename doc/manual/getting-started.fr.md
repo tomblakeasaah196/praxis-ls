@@ -128,7 +128,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
 | **Clock In** | Enregistre le début de votre journée de travail, si votre entreprise l'utilise |
 | **LIVE** et **TEST** | Les données sur lesquelles vous travaillez ([LIVE et TEST](#gs-live-test)) |
-| **FR** | Affiche Praxis en français. Appuyez sur **EN** pour revenir à l'anglais |
+| **FR** | Affiche Praxis en français, sur chaque appareil où vous vous connectez, et écrit vos e-mails en français. Appuyez sur **EN** pour revenir à l'anglais |
 | **Notifications** | Ce qui s'est passé et vous concerne ([Notifications](#gs-notifications)) |
 | Votre nom | Votre compte : My security, **Report a Problem**, verrouiller l'écran et vous déconnecter |
 
@@ -224,6 +224,10 @@ Une demande qui attend votre décision arrive aussi sur votre téléphone, même
 autorisez les notifications. Sans appareil configuré, le même message arrive par e-mail. Si la demande attend
 toujours un jour plus tard, vous recevez un seul rappel. Quand une de vos demandes est tranchée, vous êtes
 prévenu de la même façon, avec la raison en cas de refus.
+
+Les approbations, les messages des clients et les tâches vous parviennent aussi par e-mail. L'e-mail contient
+l'essentiel et un bouton qui ouvre la fiche. Pour choisir ce que vous recevez par e-mail, consultez
+[Choisir comment les notifications vous parviennent](#ws-notifications-preferences).
 
 ## Verrouiller et se déconnecter {#gs-lock-sign-out}
 

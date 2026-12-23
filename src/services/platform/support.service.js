@@ -134,7 +134,7 @@ async function setStatus(id, status, actorId) {
   await audit(actorId, rows[0].tenant_id, "support.status_changed", id, { status });
   const notice = STATUS_NOTICE[status];
   if (notice && before[0] && before[0].status !== status) {
-    await notifyRaiser(rows[0], `${rows[0].title}. ${notice.body}`, notice.title);
+    await notifyRaiser(rows[0], `${rows[0].title}. ${notice.body}`, { title: notice.title, about: { variant: status } });
   }
   return rows[0];
 }
@@ -168,7 +168,7 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
   }
   await audit(actorId, ticket.tenant_id, "support.reply", id, { internal: !!isInternal });
 
-  if (!isInternal) await notifyRaiser(ticket, body);
+  if (!isInternal) await notifyRaiser(ticket, body, { about: { text: String(body || "").trim().slice(0, 900), textBy: "Praxis" } });
   return row;
 }
 
@@ -188,7 +188,7 @@ async function reply(id, { body, isInternal = false, attachmentIds = null, autho
  * to help. The reply row and the audit are the record; the notification is the
  * courtesy.
  */
-async function notifyRaiser(ticket, body, title = "Praxis replied to your ticket") {
+async function notifyRaiser(ticket, body, { title = "Praxis replied to your ticket", about = {} } = {}) {
   if (!ticket.raised_by_email) return;
   try {
     const { rows } = await platformDb.query(
@@ -213,8 +213,10 @@ async function notifyRaiser(ticket, body, title = "Praxis replied to your ticket
       if (!user) return;
       await notifications.notify(client, {
         userId: user.user_id,
+        eventTypeKey: "support.replied",
         title,
         body: excerpt,
+        about: { ...about, title: ticket.title },
         entityRef: `support_ticket:${ticket.ticket_id}`,
         category: "comms",
         url: `/support?ticket=${encodeURIComponent(ticket.ticket_id)}`,

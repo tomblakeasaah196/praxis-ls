@@ -1,8 +1,9 @@
 "use strict";
 // The tasks EMAIL exception (packages/shared/rules/notification-email-default).
 //
-// Email is opt-in for every category — an inbox nobody asked to be written to
-// is spam with a product logo on it. Tasks is the one opt-out category, and
+// Email is opt-in for most categories: an inbox nobody asked to be written to
+// is spam with a product logo on it. Tasks, client activity and approvals are the
+// opt-out ones, because somebody is waiting on the reader (owner, 23/12/2026), and
 // these tests pin the three halves of that decision so they cannot drift:
 //
 //   1. the RULE itself (emailDefaultFor),
@@ -14,14 +15,17 @@
 const rule = require("../../packages/shared/rules/notification-email-default");
 const cats = require("../../src/shared/notifications/categories");
 
-describe("emailDefaultFor — the tasks opt-out exception", () => {
-  test("tasks and client activity email by default; every other known category does not", () => {
+describe("emailDefaultFor: email is on where somebody is waiting on you", () => {
+  test("tasks, client activity and approvals email by default; every other known category does not", () => {
     expect(rule.emailDefaultFor("tasks")).toBe(true);
     // Tenant review 29 Sep 2026 (D3/D7): the people named on a client are
     // emailed about its activity unless they opt out.
     expect(rule.emailDefaultFor("clients")).toBe(true);
+    // Owner, 23/12/2026: decisions too. The money news that used to share the
+    // category moved to "cash", so this is decisions and nothing else.
+    expect(rule.emailDefaultFor("approvals")).toBe(true);
     for (const c of cats.CATEGORIES) {
-      if (c.key === "tasks" || c.key === "clients") continue;
+      if (["tasks", "clients", "approvals"].includes(c.key)) continue;
       expect(rule.emailDefaultFor(c.key)).toBe(false);
     }
   });

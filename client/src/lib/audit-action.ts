@@ -166,6 +166,7 @@ const SPECIALS_FR: Record<string, string> = {
   "hr_sanction.ended": "Fin d'une mise à pied",
   "attendance.held_for_review": "Pointage mis en attente de revue",
   "attendance.untrusted_device": "Pointage depuis un appareil non reconnu",
+  "notification.device_lapsed": "Perte du dernier appareil recevant les notifications",
   "auth.2fa_recovery_code_used": "Utilisation d'un code de secours de double authentification",
   "auth.2fa_reset": "Réinitialisation de la double authentification",
   "cash_request.closed_short": "Clôture d'une demande de fonds pour un montant inférieur",

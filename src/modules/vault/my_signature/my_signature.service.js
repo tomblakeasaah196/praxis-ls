@@ -44,6 +44,9 @@ const notificationService = require("../../notification/notification.service");
 const { audit } = require("../../../shared/events/emit");
 const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
+const { coarseUserAgent } = require("../../../services/signatures/mask");
+const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
+const { kit } = require("../../../shared/notifications/mail/format");
 
 const MODULE = "MOD-64";
 const KINDS = Object.freeze({ signature: "SIGNATURE", "name-stamp": "NAME_STAMP" });
@@ -385,10 +388,20 @@ async function afterDisown(client, { user, signature, ip, origin }) {
     const admins = await notificationRepo.recipientsWithPermission(client, "MOD-67", "edit");
     const who = user.full_name || user.email || "A user";
     await notificationService.notifyMany(client, admins.filter((id) => String(id) !== String(userId)), {
+      eventTypeKey: "document_signature.disowned",
       title: `${who} reported a signature they did not make`,
+      about: {
+        person: user.full_name || null,
+        facts: [
+          [["Document", "Document"], (signature.content_payload && signature.content_payload.number) || null],
+          [["Signed on", "Signé le"], signature.signed_at ? { moment: new Date(signature.signed_at).toISOString() } : null],
+          [["From the address", "Depuis l'adresse"], signature.ip],
+          [["Device", "Appareil"], coarseUserAgent(signature.user_agent || "", "en")],
+        ],
+      },
       body: [
         `Document: ${(signature.content_payload && signature.content_payload.number) || signature.entity_ref} (${signature.doc_type}).`,
-        `Signed at ${signature.signed_at ? new Date(signature.signed_at).toISOString() : "unknown"}`,
+        `Signed on ${signature.signed_at ? kit("en", await timezoneOf(client), new Date()).moment(new Date(signature.signed_at).toISOString()) : "an unknown day"}`,
         `from IP ${signature.ip || "unknown"}, device: ${signature.user_agent || "unknown"}.`,
         "The signature is revoked, the person is signed out everywhere and must set a new password.",
       ].join(" "),

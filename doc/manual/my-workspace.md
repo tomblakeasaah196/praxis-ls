@@ -1881,7 +1881,7 @@ number beside **Inbox** is how many you have not read yet.
 | **All** and **Unread** | Show every notification, or only the ones you have not read |
 | **Search** | Finds words in a notification's title, its message or the event it is about |
 | **Priority** | **All Priorities**, **High** or **Normal** |
-| **Category** | **All Categories**, or one kind: Security, Approvals, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance or System |
+| **Category** | **All Categories**, or one kind: Security, Approvals, Costing & Cash, Mail & Messages, Client activity, Finance, Operations, Tasks, Sales & CRM, Compliance or System |
 | **From** and **To** | Only notifications that arrived between these two days, `01/12/2026` |
 
 The list:
@@ -1954,14 +1954,19 @@ quietly. These settings are yours alone: they change nothing for anyone else.
    | Column | What a ticked box does |
    |---|---|
    | **In-app** | The notification arrives in the bell and on this page |
-   | **Email** | It is also sent to your email. Ticked from the start for Tasks and Client activity only |
+   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity and Tasks only, because somebody is waiting on you |
    | **Interrupt** | It plays a sound, keeps its banner on screen until you deal with it, and vibrates a phone. A **High** notification interrupts whatever this box says |
 
 5. Press **Save Preferences**. **Preferences saved.** shows beside it. Press **Discard** instead to put
    the boxes back as they were.
 
-The Security row is **Always on**: its boxes cannot be unticked, so you always hear about a change to how
+The Security row is **Always On**: its boxes cannot be unticked, so you always hear about a change to how
 you sign in. On a phone, the table scrolls sideways to show every column.
+
+An email says what happened, with the facts and a button that opens the record in Praxis. It is written in
+the language you use Praxis in: press **FR** or **EN** at the top to change it. An email about pay, a
+salary advance, a sanction, an HR query or a review never shows the amount or the reason. You read those
+in Praxis, after signing in. The last line of an email opens these settings, so you can change what you get.
 
 To stop push alerts on this device, press **Turn off**. If this device stopped receiving them by itself,
 press **Reconnect**.
@@ -2822,7 +2827,7 @@ crop: viewport
 sources: client/src/components/pwa/push-opt-in.tsx, client/src/components/ui/checkbox.tsx
 marks:
   1: button "Enable" | Push alerts on this device
-  2: text "Always on" | Security alerts cannot be turned off
+  2: text "Always On" | Security alerts cannot be turned off
   3: checkbox "Email: Tasks" | One box per category and way
   4: button "Save Preferences" | Saves your choices
 ```

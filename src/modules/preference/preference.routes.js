@@ -9,6 +9,8 @@
  *   PUT    /me/preferences/shell          partial update; null clears a key
  *   GET    /me/preferences/calls          the noise-filter switch this user owns
  *   PUT    /me/preferences/calls          partial update; null = tenant default
+ *   GET    /me/preferences/language       the language this user picked in the app
+ *   PUT    /me/preferences/language       "en" or "fr"; null = the company's default
  *
  * The shell section has no DELETE. "Reset the rail" is `railPins: null`, which
  * the partial PUT already expresses, and a section-wide reset would also clear
@@ -27,7 +29,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
 const controller = require("./preference.controller");
-const { validateAppearance, validateShell, validateCalls } = require("./preference.validator");
+const { validateAppearance, validateShell, validateCalls, validateLanguage } = require("./preference.validator");
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -41,5 +43,8 @@ router.put("/preferences/shell", validateShell, controller.putShell);
 
 router.get("/preferences/calls", controller.getCalls);
 router.put("/preferences/calls", validateCalls, controller.putCalls);
+
+router.get("/preferences/language", controller.getLanguage);
+router.put("/preferences/language", validateLanguage, controller.putLanguage);
 
 module.exports = { basePath: "/me", feature: null, router };

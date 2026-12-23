@@ -104,6 +104,7 @@ async function fanOut(client, {
     eventTypeKey: "mention.created",
     title: "You were mentioned on a mail thread",
     body: text,
+    about: { actor: author.full_name || null, text: excerpt, textBy: author.full_name || null, facts: [[["Subject", "Objet"], subject]] },
     entityRef: `email_thread:${threadId}`,
     // "comms", not "MENTION". `MENTION` was not one of the keys in
     // shared/notifications/categories.js, so it appeared in no row of the

@@ -25,7 +25,8 @@
  *     instead of showing a button that goes nowhere;
  *   · the notification pipeline sends a producer's own email (`notify({ mail })`)
  *     in the company's frame and look, while the bell and push keep their
- *     short line, and every other notification's email is unchanged.
+ *     short line, and an alert with no email of its own gets the alert mail
+ *     (alert-mail-compose.test.js).
  */
 
 const mockSendToUser = jest.fn(async () => ({ sent: 1, failed: 0, total: 1 }));
@@ -40,6 +41,7 @@ jest.mock("../../src/services/email.service", () => ({ send: (...a) => mockEmail
 jest.mock("../../src/jobs/queue-producer", () => ({ enqueue: jest.fn(async () => ({ id: "job-1" })) }));
 jest.mock("../../src/services/tenant/registry.service", () => ({ resolveBySlug: jest.fn(async () => null) }));
 jest.mock("../../src/services/mail-brand", () => ({
+  contextOrigin: jest.fn(async () => "https://acme-logistics.example.test"),
   PRODUCT: { name: "Praxis LS", primary: null, onPrimary: null, logo: null },
   mailBrand: jest.fn(async () => ({ name: "Acme Logistics", primary: "#0E4C92", onPrimary: "#ffffff", logo: null })),
 }));
@@ -203,7 +205,7 @@ describe("notify({ mail }): a producer's own email", () => {
     expect(mockEmailSend).toHaveBeenCalledTimes(1);
     const [, sent] = mockEmailSend.mock.calls[0];
     expect(sent.to).toBe("kofi@acme.test");
-    expect(sent.subject).toBe(`Acme Logistics: ${mail.subject}`);
+    expect(sent.subject).toBe(`${mail.subject} · Acme Logistics`);
     expect(sent.language).toBe("fr");
     expect(sent.text).toBe(mail.text);
     expect(sent.html).toContain('<html lang="fr">');
@@ -215,12 +217,15 @@ describe("notify({ mail }): a producer's own email", () => {
     expect(sent.html).toContain("background:#0E4C92");
   });
 
-  test("every other notification's email is unchanged", async () => {
+  test("an alert without its own email gets the alert mail, with a button", async () => {
     await notifications.notify(client, { userId: "u-1", title: "Leave approved", body: "From 2 to 4 January.", category: "comms", force: true });
     const [, sent] = mockEmailSend.mock.calls[0];
-    expect(sent.subject).toBe("Acme Logistics: Leave approved");
-    expect(sent.text).toBe("Leave approved\n\nFrom 2 to 4 January.");
-    expect(sent.html).toContain("Manage it in Notifications, then Preferences.");
-    expect(sent.language).toBeUndefined();
+    // The company's language is French until the person picks one; a producer
+    // nobody wrote words for keeps its own sentence.
+    expect(sent.subject).toBe("Leave approved · Acme Logistics");
+    expect(sent.html).toContain("From 2 to 4 January.");
+    expect(sent.html).toContain('href="https://acme-logistics.example.test/notifications"');
+    expect(sent.text).toContain("https://acme-logistics.example.test/notifications");
+    expect(sent.language).toBe("fr");
   });
 });

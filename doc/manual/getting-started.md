@@ -120,7 +120,7 @@ company gave you access to: an area you cannot open is not shown.
 | **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
-| **FR** | Shows Praxis in French. Press **EN** to come back to English |
+| **FR** | Shows Praxis in French, on every device you sign in on, and writes your emails in French. Press **EN** to come back to English |
 | **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
 | Your name | Your account: My security, **Report a Problem**, locking the screen and signing out |
 
@@ -209,6 +209,10 @@ A request waiting on your decision also reaches your phone, even with Praxis clo
 notifications on it. With no device set up, the same message comes by email. If the request is still
 waiting a day later you are reminded once. When a request of yours is decided, you are told the same
 way, with the reason when it was refused.
+
+Approvals, messages from clients and tasks also reach you by email. The email holds the facts and a button
+that opens the record. To choose what you get by email, see
+[Choose How Notifications Reach You](#ws-notifications-preferences).
 
 ## Lock and Sign Out {#gs-lock-sign-out}
 

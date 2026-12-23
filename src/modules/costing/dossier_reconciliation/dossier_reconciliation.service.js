@@ -537,6 +537,7 @@ async function submit(client, { dossierId, note = null, actor = {}, ip = null })
   await emitEvent(client, {
     eventTypeKey: events.SUBMITTED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
+    payload: { dossier_id: dossierId },
   });
   // Waiting on Finance to settle it: on the Approvals list and in Awaiting Me
   // for whoever may settle (MOD-76 validate), and they are told.
@@ -570,6 +571,7 @@ async function reject(client, { dossierId, reason, actor = {}, ip = null }) {
   await emitEvent(client, {
     eventTypeKey: events.REJECTED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
+    payload: { dossier_id: dossierId },
   });
   await decisions.settle(client, ref(header.reconciliation_id), { approved: false, actor, note: text });
   await audit(client, {
@@ -944,7 +946,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
     await emitEvent(client, {
       eventTypeKey: events.SETTLED, moduleKey: MODULE,
       entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
-      payload: { amount_xaf: sheet.totals.actual_ttc, returned_ttc: sheet.totals.returned },
+      payload: { dossier_id: dossierId, amount_xaf: sheet.totals.actual_ttc, returned_ttc: sheet.totals.returned },
     });
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.SETTLED, moduleKey: MODULE,
@@ -1031,17 +1033,20 @@ async function invoiceGateFor(client, { dossierId, actor = {}, once = true }) {
   // act of drafting (invoice === null at the caller) — a per-edit warning on
   // every lines patch would teach people to ignore exactly the person the
   // owner wants to read it (Q18).
+  // A file nobody has started to reconcile has no reconciliation yet: the notice
+  // is about the file.
+  const entityRef = header ? ref(header.reconciliation_id) : `dossier:${dossierId}`;
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.SETTLEMENT_DUE, moduleKey: MODULE,
-    entityRef: ref((header && header.reconciliation_id) || "dossier:" + dossierId),
+    entityRef,
     after: { status, gated: "warn" },
   });
   if (once) {
     await emitEvent(client, {
       eventTypeKey: events.SETTLEMENT_DUE, moduleKey: MODULE,
       actorUserId: actor.user_id || null,
-      entityRef: ref((header && header.reconciliation_id) || "dossier:" + dossierId),
-      payload: { status },
+      entityRef,
+      payload: { dossier_id: dossierId, status },
     });
   }
   return { gated: "warned", status, warned: once };
@@ -1074,6 +1079,7 @@ async function reopen(client, { dossierId, reason, actor = {} }) {
   await emitEvent(client, {
     eventTypeKey: events.REOPENED, moduleKey: MODULE,
     entityRef: ref(header.reconciliation_id), actorUserId: actor.user_id || null,
+    payload: { dossier_id: dossierId },
   });
   await audit(client, {
     actorUserId: actor.user_id || null, action: events.REOPENED, moduleKey: MODULE,

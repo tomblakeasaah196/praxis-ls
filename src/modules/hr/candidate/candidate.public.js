@@ -48,10 +48,10 @@ async function upload(req, { token, itemId, dataUrl, filename }) {
   if (!hit) throw GONE();
   const out = await req.tenantDbIn(hit.env, (c) => service.receiveUpload(c, {
     token, itemId, dataUrl, filename, slug: req.tenant && req.tenant.slug,
-    notify: async ({ userId, title, body, url, dedupeKey }) => {
+    notify: async ({ userId, title, body, url, dedupeKey, about = null }) => {
       try {
         await notifications.notify(c, {
-          userId, title, body, url, dedupeKey,
+          userId, title, body, url, dedupeKey, about,
           entityRef: null, eventTypeKey: "candidate.documents_received", category: "comms",
         });
       } catch (err) {

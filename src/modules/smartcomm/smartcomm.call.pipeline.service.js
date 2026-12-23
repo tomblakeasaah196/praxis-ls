@@ -1362,6 +1362,10 @@ async function notifySummaryReady(client, { call, summary, names, rt = {} }) {
       eventTypeKey: "comms.call_summary_ready",
       title: "Call summary ready",
       body,
+      about: {
+        person: peer, at: call.ended_at ? new Date(call.ended_at).toISOString() : null,
+        facts: [[["Call", "Appel"], minutes ? { say: [`${minutes} min`, `${minutes} min`] } : null]],
+      },
       entityRef: cref(call.call_id),
       category: "comms",
       url: summaryLink(call),

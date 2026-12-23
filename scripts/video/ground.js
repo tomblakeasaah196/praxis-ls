@@ -1336,6 +1336,11 @@ async function ensureMyHrData(log = console.warn, { day = WORKSPACE_DAY } = {}) 
       data: { name: `Annual review ${year}`, starts_on: `${year}-01-01`, ends_on: `${year}-12-31`, scope: { mode: "people", employee_ids: [brice.employee_id] } },
       actor: hr,
     });
+    // A round starts with the KPIs of his role or of the company (KPI templates): his own three replace them,
+    // or his weights add up to 200 and scoring is refused.
+    for (const t of (await client.query("SELECT kpi_target_id FROM kpi_target WHERE appraisal_cycle_id = $1 AND employee_id = $2", [cycle.appraisal_cycle_id, brice.employee_id])).rows) {
+      await round.removeTarget(client, { id: t.kpi_target_id, actor: hr });
+    }
     const kpis = [
       ["Import files cleared within five days of arrival", 90, 40, [4, "Two files waited on the port in March."], [4, "Steady all year."]],
       ["Delivery orders collected before the vessel berths", 95, 30, [4, "Late only when the line was."], [3.5, "Watch the reefers: three came late."]],

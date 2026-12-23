@@ -175,6 +175,7 @@ async function send(client, { employeeId, body = {}, file, slug, actor = {}, not
   const message = {
     title: "Document received",
     body: `${person.full_name} sent ${name}. It is waiting for your check.`,
+    about: { person: person.full_name, facts: [[["Document", "Document"], name]] },
     url: `/hr/employees?focus=${encodeURIComponent(employeeId)}&tab=Documents`,
   };
   if (request && request.created_by && notify) {

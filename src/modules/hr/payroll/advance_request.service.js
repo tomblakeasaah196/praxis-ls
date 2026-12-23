@@ -102,6 +102,7 @@ async function tellHr(client, r) {
       category: "approvals",
       title: `${r.employee_name} asked for a salary advance`,
       body: `${Number(r.amount).toLocaleString("fr-FR")} ${r.currency || "XAF"} over ${r.instalments} month${Number(r.instalments) === 1 ? "" : "s"}, signed. It needs your approval.`,
+      about: { person: r.employee_name },
       entityRef: ref(r.salary_advance_request_id),
       url: "/hr/payroll?tab=deductions",
       // The approval push contract: high urgency, one banner per request,

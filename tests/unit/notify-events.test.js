@@ -27,9 +27,11 @@ beforeEach(() => {
 test("allowlisted finance event notifies module permission-holders (view), excluding the actor", async () => {
   repo.recipientsWithPermission.mockResolvedValue(["fin1", "fin2", "actor"]);
   const sent = await ne.onEvent(client, {
-    eventTypeKey: "payment.received",
+    // The key the receipt service really emits. The list used to say
+    // "payment.received", which nothing emits, so nobody was ever told.
+    eventTypeKey: "receipt.posted",
     moduleKey: "MOD-51",
-    entityRef: "payment:abcd1234eeee",
+    entityRef: "payment_receipt:abcd1234eeee",
     actorUserId: "actor",
     payload: { amount_xaf: 250000 },
   });
@@ -134,4 +136,45 @@ test("the sender line falls back to the address, and is absent when nobody is na
   expect(ne.byLine({ name: "Paul Atiock", email: null })).toBe("From Paul Atiock.");
   expect(ne.byLine(null)).toBeNull();
   expect(ne.byLine({})).toBeNull();
+});
+
+/**
+ * Two entries of the list named events nothing in the product emits
+ * ("payment.received", "document.signed"), so what they promised was never sent
+ * and no test could tell (23/12/2026). Every key in it is held to an event the
+ * source emits, and every link it gives to a real address of its own.
+ */
+describe("the list only promises what is really announced", () => {
+  const fs = require("node:fs");
+  const { walk, SRC } = require("../helpers/alert-keys");
+  // Written into approval_task transitions as `${entity}.${status}`.
+  const COMPUTED = new Set(["cash_request.approved", "cash_request.rejected"]);
+  const source = walk(SRC)
+    .filter((f) => !/shared[\\/]notifications[\\/]/.test(f))
+    .map((f) => fs.readFileSync(f, "utf8")).join("\n");
+
+  test.each(Object.keys(ne.NOTIFIABLE))("%s is emitted somewhere", (key) => {
+    expect([key, COMPUTED.has(key) || source.includes(`"${key}"`)]).toEqual([key, true]);
+  });
+
+  test("a payment opens the receivables on the row, and a reconciliation opens by its file", () => {
+    const { NOTIFIABLE } = ne;
+    expect(NOTIFIABLE["receipt.posted"].link({ entityRef: "payment_receipt:r-1", payload: {} })).toBe("/billing/invoices?view=ageing&focus=r-1");
+    expect(NOTIFIABLE["reconciliation.submitted"].link({ entityRef: "dossier_reconciliation:x", payload: { dossier_id: "d-1" } }))
+      .toBe("/costing/reconciliation?dossier=d-1");
+    // Without the file it falls back to the shared address book, never to a broken link.
+    expect(NOTIFIABLE["reconciliation.submitted"].link({ entityRef: "dossier_reconciliation:x", payload: {} })).toBeNull();
+  });
+});
+
+describe("the email gets who did it and what the event knows", () => {
+  test("the actor and the event's own facts reach the producer", async () => {
+    repo.recipientsWithPermission.mockResolvedValue(["fin1"]);
+    await ne.onEvent(client, {
+      eventTypeKey: "receipt.posted", moduleKey: "MOD-52", entityRef: "payment_receipt:r-1", actorUserId: "actor", payload: {},
+    });
+    const sent = service.notifyMany.mock.calls[0][2];
+    expect(sent.about.actorUserId).toBe("actor");
+    expect(sent.url).toBe("/billing/invoices?view=ageing&focus=r-1");
+  });
 });

@@ -227,7 +227,9 @@ describe("telling a user their last device went quiet", () => {
 
     expect(repo.claimDeviceLapseNotice).toHaveBeenCalledWith(client, "u-1");
     const subjects = email.send.mock.calls.map(([, m]) => m.subject);
-    expect(subjects).toContain("Your device stopped receiving notifications");
+    expect(subjects).toEqual(expect.arrayContaining([
+      expect.stringMatching(/ne reçoit plus les notifications|no longer gets notifications/),
+    ]));
   });
 
   test("another device still works → no notice", async () => {

@@ -587,8 +587,9 @@ Someone Who Left](#people-return).
 ### The Lateness Queries Praxis Sends {#time-lateness}
 
 Every Monday, Praxis looks at the week that has just ended. Anybody late on 3 days or more, or by
-more than 4 hours in all, receives one query by notification and by email, with every date, the time
-they were due and the time they came. They have three days to answer.
+more than 4 hours in all, receives one query, by notification and by email. It holds every date, the
+time they were due and the time they came. They read it in Praxis: the email only says that a query is
+waiting and until when. They have three days to answer.
 
 - It never takes money. It only asks.
 - Days you waived or changed are not counted.

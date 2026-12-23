@@ -322,6 +322,7 @@ async function addNote(client, { id, bodyHtml, pinned = false, mentions = [], ac
         userId: m.user_id,
         title: `${nameOf(actor) || "A colleague"} mentioned you on ${applicant.full_name}`,
         body: excerpt(text, 200),
+        about: { actor: nameOf(actor), person: applicant.full_name, text: excerpt(text, 700) },
         url: `/hr/candidates/${id}`,
         dedupeKey: `MENTION:candidate_note:${note.candidate_note_id}:${m.user_id}`,
       });
@@ -566,10 +567,11 @@ const MOVES = ["starts_at", "duration_minutes", "format", "location", "meeting_u
 
 /** Tell the panel, except whoever did it. The candidate is told by the email a
  *  person writes, never by this. */
-async function tellPanel(client, { applicant, interview, title, body, actor, dedupe }) {
+async function tellPanel(client, { applicant, interview, title, body, actor, dedupe, variant = null, where = null }) {
   await linked.tell(client, {
     userIds: interview.panel_user_ids || [], actorId: actor.user_id || null,
     eventTypeKey: EVENTS.INTERVIEW_UPDATED, title, body,
+    about: { variant, start: interview.starts_at, place: where, facts: [[["Interview", "Entretien"], interview.title]] },
     entityRef: ref(applicant.applicant_id), url: `/hr/candidates/${applicant.applicant_id}`, dedupe,
   });
 }
@@ -620,6 +622,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
     });
     await tellPanel(client, {
       applicant, interview: row, actor, dedupe: `interview-moved:${interviewId}:${new Date(row.starts_at).getTime()}:${row.format}:${where || ""}`,
+      variant: changedTime ? "moved" : null, where,
       title: changedTime ? "An interview was rescheduled" : "An interview's details changed",
       body: `${row.title}: ${[await linked.whenOf(client, row.starts_at), where].filter(Boolean).join(", ")}.`,
     });
@@ -636,6 +639,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
       if (new Date(row.starts_at).getTime() > Date.now()) {
         await tellPanel(client, {
           applicant, interview: row, actor, dedupe: `interview-cancelled:${interviewId}:${new Date(row.updated_at || Date.now()).getTime()}`,
+          variant: "cancelled",
           title: "An interview was cancelled",
           body: `${row.title}, ${await linked.whenOf(client, row.starts_at)}. It is no longer in your calendar.`,
         });
@@ -645,6 +649,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
       await linked.restore(client, row.calendar_event_id);
       await tellPanel(client, {
         applicant, interview: row, actor, dedupe: `interview-back:${interviewId}:${new Date(row.updated_at || Date.now()).getTime()}`,
+        variant: "restored",
         title: "An interview is back on",
         body: `${row.title}, ${await linked.whenOf(client, row.starts_at)}. It is back in your calendar.`,
       });
@@ -900,6 +905,10 @@ async function receiveUpload(client, { token, itemId, dataUrl, filename, slug, n
         userId: request.created_by,
         title: `${request.full_name} sent every document you asked for`,
         body: after.map((i) => i.label).join(", "),
+        about: {
+          person: request.full_name, ref: ref(request.applicant_id),
+          facts: [[["Documents", "Documents"], after.map((i) => i.label).join(", ")]],
+        },
         url: `/hr/candidates/${request.applicant_id}?tab=documents`,
         dedupeKey: `CANDIDATE_DOCS_COMPLETE:${request.candidate_document_request_id}`,
       });

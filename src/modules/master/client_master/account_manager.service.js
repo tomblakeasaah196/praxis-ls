@@ -117,6 +117,7 @@ async function set(c, { clientId, userId = null, actor = {} }) {
         category: "comms",
         title: `You look after ${before.client_name || "a client"}`,
         body: "Their portal messages now reach you first.",
+        about: { client: before.client_name, actorUserId: actor.user_id || null },
         entityRef: `client:${clientId}`,
         url: `/comms/clients?client=${clientId}`,
       });
@@ -243,6 +244,7 @@ async function setAlsoNotify(c, { clientId, userIds = [], actor = {} }) {
         category: "clients",
         title: `You are told about ${before.client_name || "a client"}`,
         body: "Their messages, documents, payments and quote requests now reach you too.",
+        about: { client: before.client_name, actorUserId: actor.user_id || null },
         entityRef: `client:${clientId}`,
         url: `/master/clients?focus=${clientId}`,
       });

@@ -171,6 +171,7 @@ async function announceDecision(client, row, { waits, actor }) {
     priority: "HIGH",
     title: `A ${TYPE_WORD[row.type]} for ${who} needs your approval`,
     body: row.reason,
+    about: { person: rows[0] && rows[0].full_name },
     entityRef: ref(row.hr_sanction_id),
     url: `/hr/discipline?sanction=${row.hr_sanction_id}`,
     ...approvalDelivery(client, ref(row.hr_sanction_id)),

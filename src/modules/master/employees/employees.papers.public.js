@@ -44,10 +44,10 @@ async function upload(req, { token, requestId, dataUrl, filename, expiresOn, doc
   if (!hit) throw GONE();
   const out = await req.tenantDbIn(hit.env, (c) => service.publicUpload(c, {
     token, requestId, dataUrl, filename, expiresOn, documentNumber, slug: req.tenant && req.tenant.slug,
-    notify: async ({ userId, title, body, url, dedupeKey }) => {
+    notify: async ({ userId, title, body, url, dedupeKey, about = null }) => {
       try {
         await notifications.notify(c, {
-          userId, title, body, url, dedupeKey, entityRef: null,
+          userId, title, body, url, dedupeKey, about, entityRef: null,
           eventTypeKey: "employee.document_received", category: categoryFor("employee.document_received"),
         });
       } catch (err) {

@@ -70,6 +70,13 @@ const REGISTRY = {
     label: "t.doc_number",
     party: "c.name",
   },
+  payment_receipt: {
+    noun: "Payment",
+    from: "payment_receipt t LEFT JOIN client_master c ON c.client_id = t.client_id",
+    pk: "t.receipt_id",
+    label: "COALESCE(t.doc_number, to_char(t.received_on, 'DD Mon YYYY'))",
+    party: "c.name",
+  },
   journal_entry: {
     noun: "Journal entry",
     from: "journal_entry t",
@@ -367,4 +374,4 @@ function describe(resolved) {
   return resolved.party ? `${resolved.label}, ${resolved.party}` : resolved.label;
 }
 
-module.exports = { REGISTRY, UUID, parseRef, buildSql, resolve, fallbackRef, describe };
+module.exports = { REGISTRY, UUID, parseRef, guarded, buildSql, resolve, fallbackRef, describe };
