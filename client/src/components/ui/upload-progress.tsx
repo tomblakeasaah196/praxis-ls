@@ -16,6 +16,7 @@
  */
 import { cn } from "@/lib/cn";
 import type { UploadState } from "@/lib/use-upload";
+import { tr } from "@/lib/i18n";
 
 /** Compact human file size — shared with the file chip so both agree. */
 export function fileSize(bytes: number): string {
@@ -64,14 +65,14 @@ export function UploadProgress({
         >
           {/* One string, never two side by side: the tick arriving in front of
               translated words crashed the page (lib/text-runs.tsx). */}
-          {`${done ? "✓ " : ""}${LABEL[state]}`}
+          {`${done ? "✓ " : ""}${tr(LABEL[state])}`}
         </span>
         {!failed && <span className="num text-muted-foreground">{`${pct}%`}</span>}
       </div>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-muted"
         role="progressbar"
-        aria-label="Upload progress"
+        aria-label={tr("Upload progress")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}

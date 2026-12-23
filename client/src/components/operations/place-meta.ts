@@ -8,7 +8,7 @@
  */
 import { placeSearch } from "@shared";
 import { currentLocale } from "@/lib/i18n";
-import type { GeoPlace, PlaceSuggestion } from "@/lib/operations-api";
+import type { GeoPlace, PlaceKind, PlaceSuggestion } from "@/lib/operations-api";
 
 /* ── verification ────────────────────────────────────────────────────────── */
 
@@ -44,19 +44,19 @@ export const VERIFICATION_COPY: Record<
 > = {
   verified: {
     label: "Verified",
-    hint: "This place is in the catalogue with a confirmed coordinate.",
+    hint: "This place is in the catalogue and its position is confirmed.",
   },
   reference: {
     label: "Reference Point",
-    hint: "A verified point near the real address, agreed as a stand-in for the map. Delivery instructions on the file still describe the exact spot.",
+    hint: "A confirmed point near the real address, used for the map. The delivery instructions still give the exact spot.",
   },
   unverified: {
     label: "Unverified",
-    hint: "A coordinate was resolved automatically and nobody has confirmed it. Open the place search to check or replace it.",
+    hint: "Found automatically and never confirmed. Open the place search to check or replace it.",
   },
   unknown: {
     label: "No Place Record",
-    hint: "This is text only — it is not linked to a place, so it cannot be mapped. Pick a place to fix that.",
+    hint: "This is text only, so it is not on the map. Pick a place to fix that.",
   },
 };
 
@@ -183,4 +183,32 @@ export function matchStoredValue(
   const key = placeKey(value);
   if (!key) return null;
   return places.find((p) => placeKey(p.name) === key) || null;
+}
+
+/* ── what the question is about ──────────────────────────────────────────── */
+
+const ASKED: [RegExp, PlaceKind][] = [
+  [/a[ée]roport|airport/i, "AIRPORT"],
+  [/fronti[èe]re|frontalier|border/i, "BORDER_POST"],
+  [/\b(rail|railhead|gare|station)\b/i, "RAIL_TERMINAL"],
+  [/\bports?\b/i, "SEAPORT"],
+  [/warehouse|entrep[ôo]t/i, "WAREHOUSE"],
+];
+
+/** The kinds a question names in its own label, in either language: "Port of
+ *  loading", "Aéroport de départ". Forms are the tenant's, so the words decide. */
+export const kindsAskedFor = (label: string): PlaceKind[] =>
+  ASKED.filter(([word]) => word.test(label)).map(([, kind]) => kind);
+
+/**
+ * The kind the question asks for first, where the name fits what was typed:
+ * "Dou" under Port of loading is Douala before Dourados Airport. Everything else
+ * stays in the search's own order, so nothing is hidden and a typed code still
+ * comes first.
+ */
+export function askedForFirst<P extends Pick<GeoPlace, "name" | "kind">>(places: P[], typed: string, kinds: PlaceKind[]): P[] {
+  const start = placeSearch.fold(typed);
+  if (!start || !kinds.length) return places;
+  const fits = (p: P) => !!p.kind && kinds.includes(p.kind as PlaceKind) && placeSearch.fold(p.name).startsWith(start);
+  return [...places.filter(fits), ...places.filter((p) => !fits(p))];
 }

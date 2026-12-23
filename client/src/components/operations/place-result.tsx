@@ -22,6 +22,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
 import { PLACE_KIND_LABEL, type PlaceKind } from "@/lib/operations-api";
 import type { PlaceMeta } from "./place-meta";
 
@@ -112,11 +113,11 @@ export function PlaceResultRow({
   selected: boolean;
   onPick: () => void;
   onHover: () => void;
-  /** Trailing hint, e.g. "Confirm to use" for a provider suggestion. */
+  /** Trailing hint, already in the reader's language. */
   suffix?: React.ReactNode;
 }) {
   const line2 = [
-    meta.kind ? PLACE_KIND_LABEL[meta.kind as PlaceKind] || meta.kind : null,
+    meta.kind ? tr(PLACE_KIND_LABEL[meta.kind as PlaceKind] || meta.kind) : null,
     meta.region,
     meta.country,
   ]
@@ -149,13 +150,13 @@ export function PlaceResultRow({
           {meta.name}
         </span>
         {meta.code && <Chip>{meta.code}</Chip>}
-        {meta.isReferencePoint && <Chip>Reference</Chip>}
-        {meta.unverified && <Chip>Unverified</Chip>}
+        {meta.isReferencePoint && <Chip>{tr("Reference Point")}</Chip>}
+        {meta.unverified && <Chip>{tr("Unverified")}</Chip>}
         {suffix}
       </span>
       {(line2 || meta.address) && (
         <span className="mt-0.5 block truncate pl-[22px] text-micro normal-case text-muted-foreground">
-          {[line2, meta.address].filter(Boolean).join(" — ")}
+          {[line2, meta.address].filter(Boolean).join(" · ")}
         </span>
       )}
     </button>

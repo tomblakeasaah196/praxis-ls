@@ -127,15 +127,20 @@ async function resolve(client, { ticketId, actor = {} }) {
   return row;
 }
 
-/** One ticket with its thread. `forClient` strips internal notes. */
+/** One ticket with its thread. `forClient` strips internal notes, and which
+ *  colleague wrote an answer: the client reads the company's reply. */
 async function detail(client, { ticketId, clientId = null, forClient = false }) {
-  const ticket = await repo.get(client, ticketId);
+  const ticket = await repo.getNamed(client, ticketId);
   if (!ticket) throw new AppError("NOT_FOUND", "Ticket not found", 404);
   if (clientId && !(await repo.dossierBelongsTo(client, { dossierId: ticket.dossier_id, clientId }))) {
     throw new AppError("NOT_FOUND", "Ticket not found", 404);
   }
   const thread = await repo.replies(client, ticketId);
-  return { ticket, replies: forClient ? thread.filter((r) => !r.is_internal) : thread };
+  if (!forClient) return { ticket, replies: thread };
+  return {
+    ticket,
+    replies: thread.filter((r) => !r.is_internal).map(({ author_name: _colleague, ...r }) => r),
+  };
 }
 
 const list = (client, q) => repo.list(client, q);

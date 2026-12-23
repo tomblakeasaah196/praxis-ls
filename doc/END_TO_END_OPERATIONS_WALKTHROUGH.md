@@ -419,7 +419,7 @@ note which, and which later step fills them.
 | Gross weight / Unit | 24000 / kg |
 | Volume (CBM) | 58.5 |
 | Package count | 480 |
-| Marks & numbers | MONT FEBE / DLA / 1-480 |
+| Marks & numbers | **not typed**: fills itself from the container below, `01*40'HC` |
 
 Commodity is the *what*, not the how-much — the weight has a field of its own,
 and 480 packages × 50 kg is the 24 000 kg beside it. The same 480 appears on the
@@ -429,8 +429,8 @@ delivery note in step 11.
 
 | Field | Value |
 |---|---|
-| Incoterm \* | CFR — Cost and Freight |
-| Customs regime | IM4 — Home use |
+| Incoterm \* | CFR (Cost and Freight) |
+| Customs regime | IM4 (Home Use) |
 | Declaration No | **blank** — fill `2026 IM4 034127` when the declaration is lodged |
 
 **Containers — their own section**

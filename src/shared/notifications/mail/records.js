@@ -312,11 +312,19 @@ const REGISTRY = {
   transit_order: {
     a: ["a transit order", "un ordre de transit", "l'ordre de transit"],
     from: `transit_order t ${FILE}`, pk: "t.transit_order_id",
-    cols: { ref: "t.ot_number", ...FILE_COLS, regime: "NULLIF(t.customs_regime, '')", leaves: isoDay("t.departure_date") },
+    cols: {
+      ref: "t.ot_number", ...FILE_COLS, regime: "COALESCE(NULLIF(t.customs_regime, ''), NULLIF(t.customs_regime_other, ''))", leaves: isoDay("t.departure_date"),
+      declared: "t.declared_value", currency: "t.declared_currency",
+      goods: "(SELECT string_agg(x.label, ', ' ORDER BY x.line_no NULLS LAST) FROM (SELECT l.label, l.line_no FROM transit_order_line l WHERE l.transit_order_id = t.transit_order_id ORDER BY l.line_no NULLS LAST LIMIT 3) x)",
+    },
+    // What is being decided: the goods and the value the client declares to customs.
     card: (r, k) => ({
-      reference: r.ref, client: r.client,
+      reference: r.ref, client: r.client, amount: k.money(r.declared, r.currency),
       hero: route(r.pol, r.pod, "", k),
-      facts: [FILE_FACT(r), [["Customs regime", "Régime douanier"], r.regime], [["Departure", "Départ"], k.day(r.leaves)]],
+      facts: [
+        FILE_FACT(r), [["Goods", "Marchandise"], r.goods], [["Declared value", "Valeur déclarée"], k.money(r.declared, r.currency)],
+        [["Customs regime", "Régime douanier"], r.regime], [["Departure", "Départ"], k.day(r.leaves)],
+      ],
     }),
   },
   costing: {

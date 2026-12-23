@@ -8,6 +8,7 @@
 
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
+import { recordKind, recordLabel } from "@/lib/record-label";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -74,7 +75,7 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
   // A master-data change names the record and the change (audit A-05).
   if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
-  if (r.entity_label) return { title: r.entity_label, sub: raised };
+  if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };
 }
 
@@ -92,8 +93,7 @@ function refTitle(ref?: string | null): string {
   const i = ref.indexOf(":");
   const id = i === -1 ? "" : ref.slice(i + 1);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(id)) return humanizeRef(ref);
-  const type = ref.slice(0, i).replace(/[._]+/g, " ").trim();
-  return tr(type.charAt(0).toUpperCase() + type.slice(1));
+  return recordKind(ref);
 }
 
 export function ApprovalsPage() {

@@ -235,12 +235,12 @@ const WORDS = {
     },
   },
   "delivery_note.created": {
-    head: [["A delivery note is ready for {client}", "Un bon de livraison est prêt pour {client}"], ["A delivery note was created", "Un bon de livraison est créé"]],
-    lead: [["Created by {actor}.", "Créé par {actor}."], ["It is ready to issue.", "Il est prêt à être émis."]],
+    head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
+    lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "transit_order.created": {
-    head: [["A transit order is ready for {client}", "Un ordre de transit est prêt pour {client}"], ["A transit order was created", "Un ordre de transit est créé"]],
-    lead: [["Created by {actor}.", "Créé par {actor}."], ["It is ready to issue.", "Il est prêt à être émis."]],
+    head: [["A transit order was drafted for {client}", "Un ordre de transit est préparé pour {client}"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
+    lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "costing_request.requested": {
     head: [["Sales needs a costing for {client}", "Les ventes attendent les coûts pour {client}"], ["Sales needs a costing", "Les ventes attendent un calcul des coûts"]],

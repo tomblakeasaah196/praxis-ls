@@ -45,6 +45,8 @@
 --                     documents that already emit (transit order, delivery
 --                     note, invoice), so auto-advance works out of the box
 --                     rather than waiting on a hand-written setting.
+--                     Every stage that means "the declaration is lodged" waits
+--                     for the transit order being lodged (15757).
 --
 -- IDEMPOTENT + NON-DESTRUCTIVE: a service type that ALREADY has any template is
 -- skipped entirely — a re-run never overwrites a tenant's own chain.
@@ -134,13 +136,13 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('SEA_FREIGHT_IMPORT', 3,'ARRIVAL_NOTICE','Arrival notice received','Avis d''arrivée reçu',4,4,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT', 4,'VESSEL_ARRIVED','Vessel arrived (ATA)','Navire arrivé (ATA)',15,12,'CARRIER',true,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT', 5,'DISCHARGE','Cargo discharged','Marchandise déchargée',6,12,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('SEA_FREIGHT_IMPORT', 6,'DECLARATION_LODGED','Customs declaration lodged','Déclaration en douane déposée',8,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('SEA_FREIGHT_IMPORT', 6,'DECLARATION_LODGED','Customs declaration lodged','Déclaration en douane déposée',8,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('SEA_FREIGHT_IMPORT', 7,'INSPECTION','Customs inspection / scanning','Inspection douanière / scanner',8,8,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT', 8,'DUTIES_PAID','Duties & taxes paid','Droits et taxes payés',7,4,'CLIENT',false,false,true,'PAYMENT_PROOF','MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT', 9,'CUSTOMS_RELEASED','Customs release (BAE)','Bon à enlever délivré',6,4,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT',10,'CARRIER_RELEASE','Carrier release / D.O. issued','Bon de livraison armateur',5,8,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT',11,'TERMINAL_EXIT','Terminal exit / gate-out','Sortie terminal',6,6,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('SEA_FREIGHT_IMPORT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',15,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('SEA_FREIGHT_IMPORT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',15,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('SEA_FREIGHT_IMPORT',13,'EMPTY_RETURN','Empty container returned','Conteneur vide restitué',6,8,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_IMPORT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',6,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
@@ -152,7 +154,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('SEA_FREIGHT_EXPORT', 3,'BOOKING_CONFIRMED','Booking confirmed','Réservation confirmée',6,8,'CARRIER',false,false,true,'BOOKING_CONFIRMATION','MAIN',NULL,NULL),
  ('SEA_FREIGHT_EXPORT', 4,'EMPTY_PICKUP','Empty container picked up','Conteneur vide enlevé',5,8,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_EXPORT', 5,'STUFFING','Cargo stuffed & sealed','Empotage et plombage',8,8,'INTERNAL',false,false,true,'PACKING_LIST','MAIN',NULL,NULL),
- ('SEA_FREIGHT_EXPORT', 6,'EXPORT_DECLARATION','Export declaration lodged','Déclaration d''export déposée',8,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('SEA_FREIGHT_EXPORT', 6,'EXPORT_DECLARATION','Export declaration lodged','Déclaration d''export déposée',8,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('SEA_FREIGHT_EXPORT', 7,'CUSTOMS_INSPECTION','Customs inspection','Inspection douanière',7,8,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_EXPORT', 8,'TRANSFER_TO_PORT','Haulage to port','Acheminement au port',6,6,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('SEA_FREIGHT_EXPORT', 9,'GATE_IN','Gate-in / terminal acceptance','Entrée terminal',6,6,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
@@ -170,13 +172,13 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('AIR_FREIGHT_IMPORT', 3,'FLIGHT_DEPARTED','Flight departed origin','Vol parti de l''origine',8,2,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT', 4,'FLIGHT_ARRIVED','Flight arrived','Vol arrivé',10,2,'CARRIER',true,false,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT', 5,'MANIFEST_BREAKDOWN','Manifest breakdown at handler','Éclatement manifeste',5,4,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('AIR_FREIGHT_IMPORT', 6,'DECLARATION_LODGED','Import declaration lodged','Déclaration d''import déposée',9,4,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('AIR_FREIGHT_IMPORT', 6,'DECLARATION_LODGED','Import declaration lodged','Déclaration d''import déposée',9,4,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('AIR_FREIGHT_IMPORT', 7,'INSPECTION','Customs inspection','Inspection douanière',9,4,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT', 8,'DUTIES_PAID','Duties & taxes paid','Droits et taxes payés',8,4,'CLIENT',false,false,true,'PAYMENT_PROOF','MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT', 9,'CUSTOMS_RELEASED','Customs release (BAE)','Bon à enlever délivré',7,2,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT',10,'HANDLING_SETTLED','Handling & storage settled','Frais de magasinage réglés',6,2,'INTERNAL',false,false,false,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT',11,'CARGO_RELEASED','Cargo released from bond','Marchandise sortie du magasin',7,4,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('AIR_FREIGHT_IMPORT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',12,4,'INTERNAL',false,true,true,NULL,'MAIN',NULL,'delivery_note.created'),
+ ('AIR_FREIGHT_IMPORT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',12,4,'INTERNAL',false,true,true,NULL,'MAIN',NULL,'delivery_note.delivered'),
  ('AIR_FREIGHT_IMPORT',13,'POD','Proof of delivery signed','Bon de livraison signé',5,2,'CLIENT',false,false,true,'POD','MAIN',NULL,NULL),
  ('AIR_FREIGHT_IMPORT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',4,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
@@ -187,7 +189,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('AIR_FREIGHT_EXPORT', 2,'DOCS_VERIFIED','Export documents verified','Documents d''export vérifiés',6,4,'CLIENT',false,false,true,'INVOICE','MAIN',NULL,NULL),
  ('AIR_FREIGHT_EXPORT', 3,'SPACE_CONFIRMED','Space confirmed','Espace confirmé',7,4,'CARRIER',false,false,true,'BOOKING_CONFIRMATION','MAIN',NULL,NULL),
  ('AIR_FREIGHT_EXPORT', 4,'CARGO_RECEIVED','Cargo received','Marchandise réceptionnée',7,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('AIR_FREIGHT_EXPORT', 5,'EXPORT_DECLARATION','Export declaration lodged','Déclaration d''export déposée',9,4,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('AIR_FREIGHT_EXPORT', 5,'EXPORT_DECLARATION','Export declaration lodged','Déclaration d''export déposée',9,4,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('AIR_FREIGHT_EXPORT', 6,'CUSTOMS_INSPECTION','Customs inspection','Inspection douanière',8,4,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_EXPORT', 7,'SECURITY_SCREENING','Security screening','Contrôle de sûreté',6,2,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_EXPORT', 8,'AWB_ISSUED','Air waybill issued','LTA émise',6,2,'CARRIER',false,false,true,'AWB','MAIN',NULL,NULL),
@@ -195,7 +197,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('AIR_FREIGHT_EXPORT',10,'FLIGHT_DEPARTED','Flight departed','Vol parti',12,2,'CARRIER',true,true,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_EXPORT',11,'FLIGHT_ARRIVED','Flight arrived destination','Vol arrivé à destination',9,2,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('AIR_FREIGHT_EXPORT',12,'DEST_CLEARANCE','Destination clearance','Dédouanement à destination',8,8,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('AIR_FREIGHT_EXPORT',13,'POD','Proof of delivery','Preuve de livraison',6,4,'CLIENT',false,false,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('AIR_FREIGHT_EXPORT',13,'POD','Proof of delivery','Preuve de livraison',6,4,'CLIENT',false,false,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('AIR_FREIGHT_EXPORT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',4,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
 
@@ -214,7 +216,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('HINTERLAND_TRANSIT', 9,'BORDER_CROSSING','Border crossing','Passage frontière',12,24,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('HINTERLAND_TRANSIT',10,'LEG2_ARRIVAL','Arrival at destination','Arrivée à destination',15,24,'INTERNAL',true,false,true,NULL,'MAIN',NULL,NULL),
  ('HINTERLAND_TRANSIT',11,'DEST_CLEARANCE','Destination clearance','Dédouanement à destination',8,16,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
- ('HINTERLAND_TRANSIT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',10,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('HINTERLAND_TRANSIT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',10,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('HINTERLAND_TRANSIT',13,'T1_DISCHARGED','Transit discharged / bond released','Transit apuré / caution levée',6,24,'AUTHORITY',false,false,true,'BOND','MAIN',NULL,NULL),
  ('HINTERLAND_TRANSIT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',4,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
@@ -231,7 +233,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('INLAND_TRANSPORTATION', 8,'CHECKPOINT','Checkpoint formalities','Formalités aux postes de contrôle',6,2,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('INLAND_TRANSPORTATION', 9,'ARRIVAL','Arrival at destination','Arrivée à destination',10,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('INLAND_TRANSPORTATION',10,'OFFLOADING','Offloading','Déchargement',8,4,'CLIENT',false,false,true,NULL,'MAIN',NULL,NULL),
- ('INLAND_TRANSPORTATION',11,'POD','Delivery confirmed (POD)','Livraison confirmée (BL signé)',8,2,'CLIENT',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('INLAND_TRANSPORTATION',11,'POD','Delivery confirmed (POD)','Livraison confirmée (BL signé)',8,2,'CLIENT',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('INLAND_TRANSPORTATION',12,'TRUCK_RELEASED','Truck released','Camion libéré',6,2,'INTERNAL',false,false,false,NULL,'MAIN',NULL,NULL),
  ('INLAND_TRANSPORTATION',13,'FINAL_INVOICE','Final invoice issued','Facture finale émise',6,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued'),
  ('INLAND_TRANSPORTATION',14,'FILE_CLOSED','File closed','Dossier clos',6,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,NULL)
@@ -255,7 +257,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('WAREHOUSING',10,'RELEASE_ORDER','Release order received','Ordre de sortie reçu',15,2,'CLIENT',true,false,true,'RELEASE_ORDER','OUTBOUND',NULL,NULL),
  ('WAREHOUSING',11,'PICK','Pick','Prélèvement',20,2,'INTERNAL',false,false,true,NULL,'OUTBOUND',NULL,NULL),
  ('WAREHOUSING',12,'PACK_STAGE','Pack & stage','Emballage et mise à quai',20,2,'INTERNAL',false,false,true,NULL,'OUTBOUND',NULL,NULL),
- ('WAREHOUSING',13,'GATE_OUT','Dispatch / gate-out','Expédition / sortie',25,2,'INTERNAL',false,true,true,'POD','OUTBOUND',NULL,'delivery_note.created'),
+ ('WAREHOUSING',13,'GATE_OUT','Dispatch / gate-out','Expédition / sortie',25,2,'INTERNAL',false,true,true,'POD','OUTBOUND',NULL,'delivery_note.issued'),
  ('WAREHOUSING',14,'FILE_CLOSED','Handover confirmed & closed','Remise confirmée et dossier clos',20,4,'INTERNAL',false,false,false,NULL,'OUTBOUND',NULL,NULL)
 ON CONFLICT DO NOTHING;
 
@@ -268,12 +270,12 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('END_TO_END_AIR_FREIGHT', 5,'AIRLINE_ACCEPTANCE','Airline acceptance','Acceptation compagnie',6,2,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_AIR_FREIGHT', 6,'FLIGHT_DEPARTED','Flight departed','Vol parti',8,2,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_AIR_FREIGHT', 7,'FLIGHT_ARRIVED','Flight arrived','Vol arrivé',10,2,'CARRIER',true,false,true,NULL,'MAIN',NULL,NULL),
- ('END_TO_END_AIR_FREIGHT', 8,'IMPORT_DECLARATION','Import declaration lodged','Déclaration d''import déposée',8,4,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('END_TO_END_AIR_FREIGHT', 8,'IMPORT_DECLARATION','Import declaration lodged','Déclaration d''import déposée',8,4,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('END_TO_END_AIR_FREIGHT', 9,'INSPECTION','Customs inspection','Inspection douanière',8,4,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_AIR_FREIGHT',10,'DUTIES_PAID','Duties & taxes paid','Droits et taxes payés',7,4,'CLIENT',false,false,true,'PAYMENT_PROOF','MAIN',NULL,NULL),
  ('END_TO_END_AIR_FREIGHT',11,'CUSTOMS_RELEASED','Customs release','Mainlevée douanière',7,2,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
  ('END_TO_END_AIR_FREIGHT',12,'CARGO_RELEASED','Cargo released','Marchandise libérée',6,4,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('END_TO_END_AIR_FREIGHT',13,'DELIVERY_POD','Delivery & POD','Livraison et preuve de livraison',15,4,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('END_TO_END_AIR_FREIGHT',13,'DELIVERY_POD','Delivery & POD','Livraison et preuve de livraison',15,4,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('END_TO_END_AIR_FREIGHT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',4,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
 
@@ -288,10 +290,10 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('END_TO_END_SEA_FREIGHT', 7,'OCEAN_TRANSIT','Ocean transit','Transit maritime',14,48,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_SEA_FREIGHT', 8,'VESSEL_ARRIVED','Vessel arrived (ATA)','Navire arrivé (ATA)',10,12,'CARRIER',true,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_SEA_FREIGHT', 9,'DISCHARGE','Discharge','Déchargement',6,12,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('END_TO_END_SEA_FREIGHT',10,'IMPORT_DECLARATION','Import declaration lodged','Déclaration d''import déposée',8,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('END_TO_END_SEA_FREIGHT',10,'IMPORT_DECLARATION','Import declaration lodged','Déclaration d''import déposée',8,8,'INTERNAL',false,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('END_TO_END_SEA_FREIGHT',11,'CUSTOMS_CLEARED','Customs cleared','Dédouanement obtenu',9,8,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
  ('END_TO_END_SEA_FREIGHT',12,'TERMINAL_EXIT','Terminal exit','Sortie terminal',6,6,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('END_TO_END_SEA_FREIGHT',13,'DELIVERY_POD','Delivery & POD','Livraison et preuve de livraison',13,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('END_TO_END_SEA_FREIGHT',13,'DELIVERY_POD','Delivery & POD','Livraison et preuve de livraison',13,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('END_TO_END_SEA_FREIGHT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',4,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
 
@@ -326,7 +328,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('CUSTOMS_BROKERAGE', 3,'HS_CLASSIFICATION','Tariff classification','Classification tarifaire',8,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('CUSTOMS_BROKERAGE', 4,'VALUATION_CHECK','Valuation check','Contrôle de la valeur',6,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('CUSTOMS_BROKERAGE', 5,'DECLARATION_PREPARED','Declaration prepared','Déclaration préparée',8,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('CUSTOMS_BROKERAGE', 6,'DECLARATION_LODGED','Declaration lodged','Déclaration déposée',8,2,'INTERNAL',true,false,true,'DECLARATION','MAIN',NULL,NULL),
+ ('CUSTOMS_BROKERAGE', 6,'DECLARATION_LODGED','Declaration lodged','Déclaration déposée',8,2,'INTERNAL',true,false,true,'DECLARATION','MAIN',NULL,'transit_order.lodged'),
  ('CUSTOMS_BROKERAGE', 7,'ASSESSMENT_ISSUED','Duty assessment issued','Liquidation émise',8,4,'AUTHORITY',false,false,true,'ASSESSMENT','MAIN',NULL,NULL),
  ('CUSTOMS_BROKERAGE', 8,'DUTIES_PAID','Duties & taxes paid','Droits et taxes payés',10,4,'CLIENT',false,false,true,'PAYMENT_PROOF','MAIN',NULL,NULL),
  ('CUSTOMS_BROKERAGE', 9,'INSPECTION','Inspection / scanning','Inspection / scanner',10,8,'AUTHORITY',false,false,true,NULL,'MAIN',NULL,NULL),
@@ -353,7 +355,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('PROJECT_CARGO', 9,'ARRIVAL_DISCHARGE','Arrival & heavy-lift discharge','Arrivée et déchargement lourd',9,24,'TERMINAL',true,false,true,NULL,'MAIN',NULL,NULL),
  ('PROJECT_CARGO',10,'IMPORT_CLEARANCE','Import clearance','Dédouanement import',8,8,'AUTHORITY',false,false,true,'DECLARATION','MAIN',NULL,NULL),
  ('PROJECT_CARGO',11,'HEAVY_HAUL','Heavy haulage to site','Transport exceptionnel vers le site',12,24,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('PROJECT_CARGO',12,'SITE_DELIVERY','Delivery & offloading at site','Livraison et déchargement sur site',9,12,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('PROJECT_CARGO',12,'SITE_DELIVERY','Delivery & offloading at site','Livraison et déchargement sur site',9,12,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('PROJECT_CARGO',13,'SITE_ACCEPTANCE','Site acceptance','Réception sur site',3,8,'CLIENT',false,false,true,'ACCEPTANCE_CERTIFICATE','MAIN',NULL,NULL),
  ('PROJECT_CARGO',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',2,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
@@ -371,7 +373,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('RAIL_TRANSPORTATION', 9,'DEST_STATION_ARRIVED','Arrived at destination station (ATA)','Arrivée gare de destination (ATA)',10,6,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('RAIL_TRANSPORTATION',10,'WAGON_SPOTTED','Wagon spotted at siding / platform','Mise à quai / voie de déchargement',5,4,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('RAIL_TRANSPORTATION',11,'OFFLOADING','Offloading completed','Déchargement terminé',7,6,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('RAIL_TRANSPORTATION',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',8,6,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('RAIL_TRANSPORTATION',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',8,6,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('RAIL_TRANSPORTATION',13,'EMPTY_RELEASE','Empty wagon / container released','Restitution wagon / conteneur vide',4,4,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('RAIL_TRANSPORTATION',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',4,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;
@@ -389,7 +391,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('RAIL_HINTERLAND_TRANSIT', 9,'DEST_STATION_ARRIVAL','Arrival at destination railhead','Arrivée gare destination',15,24,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('RAIL_HINTERLAND_TRANSIT',10,'DEST_CLEARANCE','Destination clearance','Dédouanement à destination',8,16,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
  ('RAIL_HINTERLAND_TRANSIT',11,'OFFLOADING','Offloading at rail terminal','Déchargement terminal ferroviaire',6,8,'TERMINAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('RAIL_HINTERLAND_TRANSIT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',8,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('RAIL_HINTERLAND_TRANSIT',12,'DELIVERY','Delivery to consignee','Livraison au destinataire',8,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('RAIL_HINTERLAND_TRANSIT',13,'T1_DISCHARGED','Transit discharged / bond released','Transit apuré / caution levée',5,24,'AUTHORITY',false,false,true,'BOND','MAIN',NULL,NULL),
  ('RAIL_HINTERLAND_TRANSIT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',3,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued'),
 
@@ -405,7 +407,7 @@ INSERT INTO _ms_stage (svc,seq,code,label_en,label_fr,weight,min_h,owner,anchor,
  ('END_TO_END_RAIL_FREIGHT', 9,'DEST_STATION_ARRIVED','Arrived destination railhead (ATA)','Arrivée gare destination (ATA)',10,12,'CARRIER',false,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_RAIL_FREIGHT',10,'DEST_CLEARANCE','Destination customs clearance','Dédouanement à destination',8,16,'AUTHORITY',false,false,true,'RELEASE_ORDER','MAIN',NULL,NULL),
  ('END_TO_END_RAIL_FREIGHT',11,'FINAL_HAULAGE','Final delivery haulage dispatched','Mise en livraison finale par camion',7,8,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
- ('END_TO_END_RAIL_FREIGHT',12,'DELIVERY','Delivery to consignee (POD)','Livraison finale au destinataire',6,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.created'),
+ ('END_TO_END_RAIL_FREIGHT',12,'DELIVERY','Delivery to consignee (POD)','Livraison finale au destinataire',6,8,'INTERNAL',false,true,true,'POD','MAIN',NULL,'delivery_note.delivered'),
  ('END_TO_END_RAIL_FREIGHT',13,'EMPTY_RELEASE','Empty wagon / container returned','Restitution matériel / conteneur',3,8,'INTERNAL',false,false,true,NULL,'MAIN',NULL,NULL),
  ('END_TO_END_RAIL_FREIGHT',14,'FILE_CLOSED','Final invoice & file closed','Facture finale et dossier clos',3,8,'INTERNAL',false,false,false,NULL,'MAIN',NULL,'invoice.issued')
 ON CONFLICT DO NOTHING;

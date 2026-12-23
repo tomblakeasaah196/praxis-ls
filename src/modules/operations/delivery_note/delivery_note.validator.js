@@ -1,5 +1,6 @@
 "use strict";
 const { z } = require("zod");
+const { filePaper } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,6 +83,10 @@ const schemas = {
 
   cancel: z.object({ reason: z.string().min(1, "a cancellation needs a reason") }),
 
+  // Send for Approval, Withdraw and Send to Client: the rules both papers share.
+  approval: filePaper.approval,
+  send: filePaper.send,
+
   transition: z.object({
     to: z.enum(["ISSUED", "DELIVERED", "CANCELLED"]),
     reason: z.string().max(2000).optional().nullable(),
@@ -93,6 +98,9 @@ const schemas = {
 // has no URL — it passes one flat object, so the id must be IN the schema.
 schemas.aiIssue = z.object({ delivery_note_id: z.string().guid() });
 schemas.aiDeliver = schemas.deliver.extend({ delivery_note_id: z.string().guid() });
+schemas.aiApproval = z.object({ delivery_note_id: z.string().guid() });
+// A delivery note is signed at the gate, never by email.
+schemas.aiSend = filePaper.send.omit({ sign_online: true }).extend({ delivery_note_id: z.string().guid() });
 
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
@@ -108,5 +116,7 @@ module.exports = {
   deliver: mw("deliver"),
   cancel: mw("cancel"),
   transition: mw("transition"),
+  approval: mw("approval"),
+  send: mw("send"),
   schemas,
 };

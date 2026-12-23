@@ -8,34 +8,16 @@
  */
 "use strict";
 
+const { containerNumber } = require("@praxis/shared");
+
 const QUOTE_MARKERS = /^(>+\s|On .+ wrote:|Le .+ a écrit)/im;
 
 /**
  * ISO 6346 check digit. An unvalidated 11-character token matches all sorts of
- * things; the check digit removes essentially all false positives.
- *
- * Letters map A=10 … skipping multiples of 11. Weight = 2^position.
- * Check digit = sum % 11, with 10 written as 0.
+ * things; the check digit removes essentially all false positives. One rule with
+ * the file's containers window (packages/shared/rules/container-number.js).
  */
-function iso6346Valid(raw) {
-  const s = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (!/^[A-Z]{4}\d{7}$/.test(s)) return false;
-  let sum = 0;
-  for (let i = 0; i < 10; i++) {
-    const ch = s[i];
-    let n;
-    if (ch >= "0" && ch <= "9") n = ch.charCodeAt(0) - 48;
-    else {
-      n = ch.charCodeAt(0) - 65 + 10;
-      if (n >= 11) n += 1;
-      if (n >= 22) n += 1;
-      if (n >= 33) n += 1;
-    }
-    sum += n * (2 ** i);
-  }
-  const check = sum % 11 % 10;
-  return check === Number(s[10]);
-}
+const iso6346Valid = containerNumber.checkDigitFits;
 
 /** A number without its punctuation: how two spellings of one number are compared. */
 const plain = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");

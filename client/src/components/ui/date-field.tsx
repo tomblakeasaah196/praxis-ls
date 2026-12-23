@@ -167,7 +167,7 @@ export const DateField = React.forwardRef<HTMLInputElement, DateFieldProps>(
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Open calendar"
+          aria-label={tr("Open calendar")}
           disabled={disabled}
           onClick={openPicker}
           className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"

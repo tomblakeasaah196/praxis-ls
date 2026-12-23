@@ -8,26 +8,35 @@
  * is about, so the next person to open the file sees the question and the answer
  * beside the stage they concern.
  *
+ * SO AN ANSWERED ONE STAYS ON ITS FILE. The queue across every file lists what
+ * still needs us; a file lists all of its queries, the answered ones last.
+ *
  * INTERNAL NOTES ARE IN THE SAME THREAD, marked. The alternative — somewhere
  * else to write "broker says red channel, don't tell the client yet" — is how
  * half a conversation goes missing. The portal filters them out server-side; the
  * client never receives them.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Modal, Field } from "@/components/ui/modal";
-import { Pill } from "@/components/ui/pill";
 import { Checkbox } from "@/components/ui/checkbox";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Dialog } from "@/components/ui/dialog";
+import { FormButtons } from "@/components/ui/form-buttons";
+import { InfoHint } from "@/components/ui/info-hint";
+import { Input } from "@/components/ui/input";
+import { Field } from "@/components/ui/modal";
+import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import { errMsg, useResource } from "@/lib/use-resource";
-import { dateTimeFmt } from "@/lib/format";
-import { stageLabel } from "@/lib/stage-name";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Textarea } from "@/components/ui/textarea";
 import { tenant } from "@/lib/api-client";
+import { cn } from "@/lib/cn";
+import { focusFirstInvalid } from "@/lib/focus-first-invalid";
+import { dateTimeFmt } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
 import { useCan } from "@/lib/route-access";
+import { stageLabel } from "@/lib/stage-name";
+import { useCloseGuard } from "@/lib/use-close-guard";
+import { errMsg, useResource } from "@/lib/use-resource";
 
 export type QTicket = {
   q_ticket_id: string;
@@ -48,31 +57,38 @@ type QReply = {
   is_from_client: boolean;
   is_internal: boolean;
   author_label?: string | null;
+  /** The colleague who wrote it. */
+  author_name?: string | null;
   created_at: string;
 };
 
 const listTickets = (dossierId?: string) =>
-  tenant<QTicket[]>(`/q-tickets${dossierId ? `?dossier_id=${dossierId}` : ""}`);
-const getTicket = (id: string) =>
-  tenant<{ ticket: QTicket; replies: QReply[] }>(`/q-tickets/${id}`);
+  tenant<QTicket[]>(
+    dossierId ? `/q-tickets?dossier_id=${encodeURIComponent(dossierId)}&include_resolved=true` : "/q-tickets",
+  );
+const getTicket = (id: string) => tenant<{ ticket: QTicket; replies: QReply[] }>(`/q-tickets/${id}`);
 const postReply = (id: string, body: string, internal: boolean) =>
-  tenant(`/q-tickets/${id}/replies`, {
-    method: "POST",
-    body: { body, internal },
-  });
-const resolveTicket = (id: string) =>
-  tenant(`/q-tickets/${id}/resolve`, { method: "POST", body: {} });
+  tenant(`/q-tickets/${id}/replies`, { method: "POST", body: { body, internal } });
+const resolveTicket = (id: string) => tenant(`/q-tickets/${id}/resolve`, { method: "POST", body: {} });
 
 const TONE: Record<string, "ok" | "warn" | "blue" | "mute"> = {
   OPEN: "warn",
   IN_PROGRESS: "blue",
   RESOLVED: "ok",
 };
-const LABEL: Record<string, string> = {
-  OPEN: "Waiting on us",
-  IN_PROGRESS: "In progress",
+const STATUS_LABEL: Record<string, string> = {
+  OPEN: "Waiting on Us",
+  IN_PROGRESS: "In Progress",
   RESOLVED: "Resolved",
 };
+
+const StatusPill = ({ status }: { status: string }) => (
+  <Pill tone={TONE[status] || "mute"}>{tr(STATUS_LABEL[status] || status)}</Pill>
+);
+
+/** The file, the stage and the person a query is about, as one line. */
+const about = (t: QTicket) =>
+  [t.dossier_ref, stageLabel(t.milestone_label, t.milestone_label_en), t.raised_by].filter(Boolean).join(" · ");
 
 function TicketThread({
   ticketId,
@@ -84,127 +100,131 @@ function TicketThread({
   onClose: () => void;
 }) {
   // Replying and resolving are MOD-31 `edit` (/q-tickets/:id/replies, /resolve).
-  const can = useCan("MOD-31");
+  const mayEdit = useCan("MOD-31")("edit");
   const data = useResource(() => getTicket(ticketId), [ticketId]);
   const [body, setBody] = React.useState("");
   const [internal, setInternal] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
+  const [tried, setTried] = React.useState(false);
+  const [busy, setBusy] = React.useState<"reply" | "resolve" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const [close, closeDialog] = useCloseGuard(!!body.trim(), onClose);
 
-  async function send() {
-    setBusy(true);
+  async function run(step: "reply" | "resolve", act: () => Promise<unknown>) {
+    setBusy(step);
     setError(null);
     try {
-      await postReply(ticketId, body.trim(), internal);
-      setBody("");
+      await act();
+      if (step === "reply") {
+        setBody("");
+        setTried(false);
+      }
       data.reload();
       onChanged();
     } catch (e) {
       setError(errMsg(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  async function close() {
-    setBusy(true);
-    setError(null);
-    try {
-      await resolveTicket(ticketId);
-      data.reload();
-      onChanged();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!body.trim()) {
+      setTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
     }
+    void run("reply", () => postReply(ticketId, body.trim(), internal));
   }
 
   const t = data.data?.ticket;
 
   return (
-    <Modal
+    <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       size="lg"
-      title={t?.subject || "Query"}
-      description={
-        t
-          ? `${t.dossier_ref || "File"}${stageLabel(t.milestone_label, t.milestone_label_en) ? ` · ${stageLabel(t.milestone_label, t.milestone_label_en)}` : ""} · raised ${dateTimeFmt(t.created_at)}${t.raised_by ? ` by ${t.raised_by}` : ""}`
-          : undefined
-      }
-      headerRight={
-        t ? (
-          <Pill tone={TONE[t.status] || "mute"}>
-            {LABEL[t.status] || t.status}
-          </Pill>
-        ) : null
-      }
-      footer={
-        can("edit") ? (
-          <>
-            {t && t.status !== "RESOLVED" && (
-              <Button variant="outline" onClick={close} loading={busy}>
-                Mark resolved
-              </Button>
-            )}
-            <Button onClick={send} loading={busy} disabled={busy || !body.trim()}>
-              Reply
-            </Button>
-          </>
-        ) : undefined
-      }
+      title={t?.subject || tr("Client Query")}
+      headerRight={t ? <StatusPill status={t.status} /> : null}
     >
       {data.error ? (
         <ErrorState message={data.error} />
-      ) : !data.data ? (
+      ) : !data.data || !t ? (
         <SkeletonTable rows={3} cols={1} />
       ) : (
-        <div className="space-y-3">
-          {t?.body && (
+        <form ref={formRef} className="space-y-3" onSubmit={send} noValidate>
+          <p className="micro">
+            {about(t)
+              ? tv("{{about}} · raised {{date}}", { about: about(t), date: dateTimeFmt(t.created_at) })
+              : tv("Raised {{date}}", { date: dateTimeFmt(t.created_at) })}
+          </p>
+          {t.body && (
             <div className="rounded-lg border border-border p-3">
               <p className="micro mb-1">{tr("Client")}</p>
-              <p className="text-sm text-foreground">{t.body}</p>
+              <p className="whitespace-pre-line text-sm text-foreground">{t.body}</p>
             </div>
           )}
           {data.data.replies.map((r) => (
-            <div
-              key={r.q_ticket_reply_id}
-              className={`rounded-lg border p-3 ${r.is_internal ? "border-dashed border-border" : "border-border"}`}
-            >
-              <p className="micro mb-1 flex items-center gap-2">
-                {r.is_from_client ? "Client" : r.author_label || "Our team"}
-                {r.is_internal && (
-                  <Pill tone="mute">internal: not shown to the client</Pill>
-                )}
+            <div key={r.q_ticket_reply_id} className={cn("rounded-lg border border-border p-3", r.is_internal && "border-dashed")}>
+              <p className="micro mb-1 flex flex-wrap items-center gap-2">
+                {r.is_from_client ? tr("Client") : r.author_name || r.author_label || tr("Our team")}
+                {r.is_internal && <Pill tone="mute">{tr("Not shown to the client")}</Pill>}
                 <span className="ml-auto">{dateTimeFmt(r.created_at)}</span>
               </p>
-              <p className="text-sm text-foreground">{r.body}</p>
+              <p className="whitespace-pre-line text-sm text-foreground">{r.body}</p>
             </div>
           ))}
 
-          <Field label="Reply">
-            <Textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={3}
-              placeholder="Chasing the inspector now: expect release tomorrow."
-            />
-          </Field>
-          <Checkbox
-            checked={internal}
-            onCheckedChange={setInternal}
-            label="Internal note: keep this off the client's portal"
-          />
-          {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
-        </div>
+          {mayEdit && (
+            <>
+              <Field
+                label={internal ? tr("Internal Note") : tr("Reply")}
+                error={tried && !body.trim() ? tr("Write your answer first.") : undefined}
+              >
+                <Textarea
+                  value={body}
+                  maxLength={4000}
+                  onChange={(e) => setBody(e.target.value)}
+                  rows={3}
+                  placeholder={tr("Chasing the inspector now: expect release tomorrow.")}
+                />
+              </Field>
+              <Checkbox
+                checked={internal}
+                onCheckedChange={setInternal}
+                label={tr("Internal note, not shown to the client")}
+              />
+            </>
+          )}
+          {error && <ErrorState message={error} />}
+          {mayEdit && (
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              {t.status !== "RESOLVED" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  loading={busy === "resolve"}
+                  disabled={!!busy}
+                  onClick={() => void run("resolve", () => resolveTicket(ticketId))}
+                >
+                  {tr("Mark Resolved")}
+                </Button>
+              )}
+              <Button type="submit" loading={busy === "reply"} disabled={!!busy}>
+                {internal ? tr("Add Note") : tr("Send Reply")}
+              </Button>
+            </div>
+          )}
+        </form>
       )}
-    </Modal>
+      {closeDialog}
+    </Dialog>
   );
 }
 
 /** Raise a ticket from our side — a query that arrives by phone still belongs on the file. */
-function RaiseDialog({
+function LogQueryDialog({
   dossierId,
   onClose,
   onDone,
@@ -215,10 +235,20 @@ function RaiseDialog({
 }) {
   const [subject, setSubject] = React.useState("");
   const [body, setBody] = React.useState("");
+  const [from, setFrom] = React.useState("");
+  const [tried, setTried] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const [close, closeDialog] = useCloseGuard(!!subject || !!body || !!from, onClose);
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!subject.trim()) {
+      setTried(true);
+      focusFirstInvalid(formRef.current);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -228,56 +258,49 @@ function RaiseDialog({
           dossier_id: dossierId,
           subject: subject.trim(),
           body: body.trim() || undefined,
+          raised_by: from.trim() || undefined,
         },
       });
       onDone();
       onClose();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
+    } catch (err) {
+      setError(errMsg(err));
       setBusy(false);
     }
   }
 
   return (
-    <Modal
+    <Dialog
       open
-      onClose={onClose}
-      title="Log a client query"
-      description="For a question that arrived by phone or email: it belongs on the file, where the next person to open it will see it."
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            onClick={submit}
-            loading={busy}
-            disabled={busy || !subject.trim()}
-          >
-            Log query
-          </Button>
-        </>
-      }
+      onClose={close}
+      title={tr("Log a Client Query")}
+      description={tr("For a question that came by phone or email: on the file, the next person to open it sees the question and its answer.")}
     >
-      <div className="space-y-3">
-        <Field label={tr("Subject")} required>
+      <form ref={formRef} className="space-y-4" onSubmit={submit} noValidate>
+        <Field
+          label={tr("Subject")}
+          required
+          error={tried && !subject.trim() ? tr("Write what the client asked.") : undefined}
+        >
           <Input
+            autoComplete="off"
+            maxLength={200}
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            placeholder="Why is customs still pending?"
+            placeholder={tr("Why is customs still pending?")}
           />
         </Field>
-        <Field label="Detail">
-          <Textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={3}
-          />
+        <Field label={tr("Asked By")}>
+          <Input autoComplete="off" maxLength={160} value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
-        {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
-      </div>
-    </Modal>
+        <Field label={tr("Details")}>
+          <Textarea value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} rows={3} />
+        </Field>
+        {error && <ErrorState message={error} />}
+        <FormButtons busy={busy} onCancel={close} saveLabel={tr("Log Query")} />
+      </form>
+      {closeDialog}
+    </Dialog>
   );
 }
 
@@ -286,31 +309,34 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
   const can = useCan("MOD-31");
   const list = useResource(() => listTickets(dossierId), [dossierId]);
   const [open, setOpen] = React.useState<string | null>(null);
-  const [raising, setRaising] = React.useState(false);
-
-  if (list.loading) return <SkeletonTable rows={3} cols={3} />;
-  if (list.error) return <ErrorState message={list.error} />;
+  const [logging, setLogging] = React.useState(false);
 
   const rows = list.data || [];
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="micro">
-          Client queries raised against a milestone. Answering here keeps the
-          question, the answer and the file in one place.
-        </p>
+        <div className="flex items-center gap-1.5">
+          <h3 className="font-semibold">{tr("Client Queries")}</h3>
+          <InfoHint label={tr("About client queries")}>
+            {tr("Questions a client asks about a stage. Answered here, the question, the answer and the file stay in one place.")}
+          </InfoHint>
+        </div>
         {dossierId && can("create") && (
-          <Button size="sm" variant="outline" onClick={() => setRaising(true)}>
-            Log a query
+          <Button size="sm" variant="outline" onClick={() => setLogging(true)}>
+            {tr("Log a Query")}
           </Button>
         )}
       </div>
 
-      {rows.length === 0 ? (
+      {list.loading ? (
+        <SkeletonTable rows={3} cols={3} />
+      ) : list.error ? (
+        <ErrorState message={list.error} />
+      ) : rows.length === 0 ? (
         <EmptyState
-          title="No open queries"
-          hint="Queries a client raises from the portal land here."
+          title={dossierId ? tr("No queries on this file") : tr("No open queries")}
+          hint={tr("What a client asks from the portal comes here.")}
         />
       ) : (
         <ul className="space-y-1.5">
@@ -319,40 +345,22 @@ export function QTickets({ dossierId }: { dossierId?: string }) {
               <button
                 type="button"
                 onClick={() => setOpen(t.q_ticket_id)}
-                className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left hover:opacity-80"
+                className="flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="min-w-0">
-                  <p className="text-sm text-foreground">{t.subject}</p>
-                  <p className="micro">
-                    {t.dossier_ref || "—"}
-                    {stageLabel(t.milestone_label, t.milestone_label_en)
-                      ? ` · ${stageLabel(t.milestone_label, t.milestone_label_en)}`
-                      : ""}
-                    {t.raised_by ? ` · ${t.raised_by}` : ""}
-                  </p>
-                </div>
-                <Pill tone={TONE[t.status] || "mute"}>
-                  {LABEL[t.status] || t.status}
-                </Pill>
+                <span className="min-w-0">
+                  <span className="block text-sm text-foreground">{t.subject}</span>
+                  <span className="micro block">{about(t) || dateTimeFmt(t.created_at)}</span>
+                </span>
+                <StatusPill status={t.status} />
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      {open && (
-        <TicketThread
-          ticketId={open}
-          onChanged={list.reload}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {raising && dossierId && (
-        <RaiseDialog
-          dossierId={dossierId}
-          onClose={() => setRaising(false)}
-          onDone={list.reload}
-        />
+      {open && <TicketThread ticketId={open} onChanged={list.reload} onClose={() => setOpen(null)} />}
+      {logging && dossierId && (
+        <LogQueryDialog dossierId={dossierId} onClose={() => setLogging(false)} onDone={list.reload} />
       )}
     </div>
   );

@@ -31,6 +31,7 @@ const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
+const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
 
 const LOCKED = new Set(["APPROVED_LOCKED", "REJECTED"]);
 
@@ -928,7 +929,7 @@ async function get(client, id, { lang = "en" } = {}) {
    * reader to infer it. 0661 has been writing that snapshot onto costings since
    * it landed, and until now nothing read it back.
    */
-  let details = costing.shipment_details_snapshot || null;
+  let details = shipmentRules.inLanguage(costing.shipment_details_snapshot, lang);
   let source = details ? "SNAPSHOT" : null;
   if (!details && costing.dossier_id) {
     try {

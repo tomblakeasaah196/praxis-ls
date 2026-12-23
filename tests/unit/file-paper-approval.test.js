@@ -1,0 +1,150 @@
+"use strict";
+/**
+ * Send for Approval on the papers of an operations file (owner, 23/12/2026):
+ * the transit order and the delivery note go through their chain before they
+ * are numbered, exactly as a quotation does (15754).
+ *
+ *   · Send for Approval starts the paper's own chain and locks the draft.
+ *   · Withdraw closes the open task and unlocks it.
+ *   · Approved by the chain: it may be issued. Refused: back with the reason.
+ *   · No chain applies: approved as it stands.
+ *   · Any change to an approved draft asks for approval again.
+ *   · Cancelling a paper that waits leaves nobody deciding on it.
+ */
+jest.mock("../../src/shared/db/tx", () => ({ atomically: async (_c, fn) => fn() }));
+jest.mock("../../src/shared/events/emit", () => ({
+  audit: jest.fn(async () => {}),
+  emitEvent: jest.fn(async () => {}),
+  resolveActorId: jest.fn(async (_c, id) => id),
+}));
+let mockStart = { autoApproved: false };
+jest.mock("../../src/services/workflow/executor", () => ({
+  start: jest.fn(async () => mockStart),
+  closeForEntity: jest.fn(async () => 1),
+}));
+jest.mock("../../src/modules/operations/shipment_details/shipment_details.service", () => ({
+  snapshotOnto: jest.fn(), forDossier: jest.fn(async () => ({ facets: {} })),
+}));
+
+const executor = require("../../src/services/workflow/executor");
+const onApproved = require("../../src/services/workflow/on-approved");
+const { audit } = require("../../src/shared/events/emit");
+const orders = require("../../src/modules/operations/transit_order/transit_order.service");
+const orderRepo = require("../../src/modules/operations/transit_order/transit_order.repo");
+const notes = require("../../src/modules/operations/delivery_note/delivery_note.service");
+const noteRepo = require("../../src/modules/operations/delivery_note/delivery_note.repo");
+
+const ID = "00000000-0000-4000-8000-000000000042";
+const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
+
+const PAPERS = [
+  ["transit order", {
+    service: orders, repo: orderRepo, lock: "lockTO", prefix: "transit_order", chain: "transit_order.submitted", amount: 30993968.25,
+    change: { instructions: "Call first" }, incomplete: { service_direction: null },
+    row: { transit_order_id: ID, status: "DRAFT", entity_id: "e1", dossier_id: "d1", customs_regime: "IM4", service_direction: "IMPORT", declared_value: 47250, declared_currency: "EUR", declared_fx_to_xaf: 655.957, submitted_docs: [] },
+  }],
+  ["delivery note", {
+    service: notes, repo: noteRepo, lock: "lockDN", prefix: "delivery_note", chain: "delivery_note.submitted", amount: null,
+    change: { phone: "+237 600" }, incomplete: { address: null },
+    row: { delivery_note_id: ID, status: "DRAFT", entity_id: "e1", dossier_id: "d1", consignee: "A client", address: "Zone Bassa, Douala" },
+  }],
+];
+
+describe.each(PAPERS)("%s", (name, paper) => {
+  let row;
+  const client = (rows = []) => ({ query: jest.fn(async () => ({ rows })) });
+  const { service } = paper;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockStart = { autoApproved: false };
+    row = { ...paper.row, approval_state: null };
+    jest.spyOn(paper.repo, paper.lock).mockImplementation(async () => (row ? { ...row } : null));
+    jest.spyOn(paper.repo, "getFull").mockImplementation(async () => (row ? { ...row } : null));
+    jest.spyOn(paper.repo, "listLines").mockResolvedValue([{ label: "Cartons", qty: 24 }]);
+    if (paper.repo.listContainers) jest.spyOn(paper.repo, "listContainers").mockResolvedValue([]);
+    jest.spyOn(paper.repo, "update").mockImplementation(async (_c, _id, patch) => { row = { ...row, ...patch }; return { ...row }; });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  test("starts its own chain and waits", async () => {
+    const out = await service.submitForApproval(client(), { id: ID, actor: ACTOR });
+    expect(executor.start).toHaveBeenCalledWith(expect.anything(), { eventTypeKey: paper.chain, entityRef: `${paper.prefix}:${ID}`, amountXaf: paper.amount, actorUserId: ACTOR.user_id });
+    expect(out).toMatchObject({ status: "DRAFT", approval_state: "PENDING" });
+    expect(audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: `${paper.prefix}.submitted`, after: { approval_state: "PENDING" } }));
+  });
+
+  test("is approved as it stands when no chain applies", async () => {
+    mockStart = { autoApproved: true, alreadyPending: false };
+    expect((await service.submitForApproval(client(), { id: ID, actor: ACTOR })).approval_state).toBe("APPROVED");
+  });
+
+  test("an incomplete draft is not sent to an approver", async () => {
+    row = { ...row, ...paper.incomplete };
+    await expect(service.submitForApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "INCOMPLETE" });
+    expect(executor.start).not.toHaveBeenCalled();
+  });
+
+  test("cannot change while it waits, and says how to", async () => {
+    row.approval_state = "PENDING";
+    await expect(service.update(client(), { id: ID, patch: paper.change, actor: ACTOR })).rejects.toMatchObject({
+      code: "PAPER_AWAITING_APPROVAL", message: `This ${name} is waiting for approval. Withdraw it from approval to change it.`,
+    });
+  });
+
+  test("is not sent for approval twice", async () => {
+    row.approval_state = "PENDING";
+    await expect(service.submitForApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_AWAITING_APPROVAL", status: 409 });
+    row.approval_state = "APPROVED";
+    await expect(service.submitForApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_ALREADY_APPROVED", status: 409 });
+    row = { ...row, status: "ISSUED", approval_state: null };
+    await expect(service.submitForApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "BAD_STATE" });
+  });
+
+  test("Withdraw closes the approver's task and unlocks the draft", async () => {
+    row.approval_state = "PENDING";
+    const out = await service.withdrawApproval(client(), { id: ID, actor: ACTOR });
+    expect(executor.closeForEntity).toHaveBeenCalledWith(expect.anything(), `${paper.prefix}:${ID}`, expect.anything());
+    expect(out.approval_state).toBeNull();
+    await expect(service.withdrawApproval(client(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_NOT_AWAITING" });
+  });
+
+  test("a change after approval asks for approval again", async () => {
+    row.approval_state = "APPROVED";
+    await service.update(client(), { id: ID, patch: paper.change, actor: ACTOR });
+    expect(row.approval_state).toBeNull();
+  });
+
+  test("saving nothing keeps the approval", async () => {
+    row.approval_state = "APPROVED";
+    await service.update(client(), { id: ID, patch: {}, actor: ACTOR });
+    expect(row.approval_state).toBe("APPROVED");
+  });
+
+  test("the chain's answer reaches the paper, with the reason of a refusal", async () => {
+    row.approval_state = "PENDING";
+    expect(onApproved.isAtomic(`${paper.prefix}:${ID}`)).toBe(true);
+    await onApproved.dispatch(client(), `${paper.prefix}:${ID}`, ACTOR);
+    expect(row).toMatchObject({ status: "DRAFT", approval_state: "APPROVED" });
+    row.approval_state = "PENDING";
+    await onApproved.dispatchReject(client([{ note: "The consignee is wrong." }]), `${paper.prefix}:${ID}`, ACTOR);
+    expect(row).toMatchObject({ status: "DRAFT", approval_state: "REJECTED", approval_note: "The consignee is wrong." });
+  });
+
+  test("cancelling it while it waits leaves nobody deciding on it", async () => {
+    row.approval_state = "PENDING";
+    await service.cancel(client(), { id: ID, reason: "Raised twice", actor: ACTOR });
+    expect(executor.closeForEntity).toHaveBeenCalledWith(expect.anything(), `${paper.prefix}:${ID}`, expect.anything());
+    expect(row.status).toBe("CANCELLED");
+  });
+});
+
+test("a value in a currency with no rate on file has no amount, so every step of the chain applies", async () => {
+  jest.spyOn(orderRepo, "lockTO").mockResolvedValue({ ...PAPERS[0][1].row, declared_currency: "USD", declared_fx_to_xaf: 1 });
+  jest.spyOn(orderRepo, "getFull").mockResolvedValue({ ...PAPERS[0][1].row });
+  jest.spyOn(orderRepo, "listLines").mockResolvedValue([]);
+  jest.spyOn(orderRepo, "update").mockResolvedValue({});
+  await orders.submitForApproval({ query: jest.fn() }, { id: ID, actor: ACTOR });
+  expect(executor.start).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ amountXaf: null }));
+  jest.restoreAllMocks();
+});

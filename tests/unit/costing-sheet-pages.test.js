@@ -166,7 +166,7 @@ describe("the shipment facts, once each", () => {
     for (const l of ["Carrier", "B/L · AWB", "ETA", "Incoterm"]) {
       expect(labels.filter((x) => x === l)).toHaveLength(1);
     }
-    expect(labels).not.toContain("Transport reference");
+    expect(labels).not.toContain("Transport Reference");
     expect(labels).not.toContain("Arrival");
     for (const [, v] of facts) expect(v).not.toMatch(/^\d{4}-\d{2}-\d{2}/);
     expect(facts.find(([l]) => l.en === "ETA")[1]).toBe("21/09/2026");
@@ -174,6 +174,6 @@ describe("the shipment facts, once each", () => {
 
   test("a facet the file's columns do not cover still prints", () => {
     const labels = doc.shipmentFacts(fixture.costing(1), "en").map(([l]) => (typeof l === "string" ? l : l.en));
-    expect(labels).toEqual(expect.arrayContaining(["Commodity", "Weight", "Customs regime", "Declaration"]));
+    expect(labels).toEqual(expect.arrayContaining(["Commodity", "Weight", "Customs Regime", "Declaration"]));
   });
 });

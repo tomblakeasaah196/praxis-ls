@@ -255,14 +255,14 @@ ignored — they are the floor every document starts from.
 
 ## 3b. Re-measuring
 
-`node scripts/dev/measure-instrument.js` still reports every block's rendered
-height and the page count across a sweep. Run it after any change to the sheet
-stylesheet or to which blocks a template renders.
+`node scripts/dev/measure-instrument.js` reports, in the browser that prints,
+how many pages a document chose, at what scale, and whether any page is taller
+than its paper, across a sweep of row counts. Run it after any change to the
+sheet stylesheet or to which blocks a template renders.
 
-The head and foot no longer need a constant — `shellMm` measures them — but the
-*body* constants in each template's `HEIGHT_MM` are still measurements, not
-aspirations. Verified after 12760: transit order one page at 1/8/20/**50** cargo
-lines (the documented ceiling); delivery note one page at 1/6/12/24 containers.
+The head and foot need no constant, `shellMm` measures them. A block's own
+height is worked out by `sheet.js` from the measured metrics in `M` (the
+payslip keeps its own `HEIGHT_MM`): measurements, not aspirations.
 
 ---
 
@@ -320,49 +320,49 @@ template, in both languages, and fails on anything else.
 
 | #   | Document                         | docType            | Module                       | Status | Doc-specific beautify             |
 | --- | -------------------------------- | ------------------ | ---------------------------- | ------ | --------------------------------- |
-| 7   | Delivery note (bon de livraison) | `DELIVERY_NOTE`    | operations/delivery_note     | ▫      | consignee block, no prices toggle |
-| 8   | Transit order                    | `TRANSIT_ORDER`    | operations/transit_order     | ✅     | **one-page instrument sheet** — see below |
+| 7   | Delivery note (bon de livraison) | `DELIVERY_NOTE`    | operations/delivery_note     | ✅     | **the approved sheet**: containers, progress, reservations; see below |
+| 8   | Transit order                    | `TRANSIT_ORDER`    | operations/transit_order     | ✅     | **the approved sheet**: regime, elections, attached documents; see below |
 | 9   | Purchase request                 | `PURCHASE_REQUEST` | procurement/purchase_request | ▫      | approver signatures               |
 | 10  | Purchase order                   | `PURCHASE_ORDER`   | procurement/purchase_order   | ▫      | supplier terms, delivery addr     |
 | 11  | Supplier invoice (recorded)      | `SUPPLIER_INVOICE` | procurement/supplier_invoice | ▫      | "COPY" watermark                  |
 | 12  | Cash request                     | `CASH_REQUEST`     | costing/cash_request         | ▫      | approval chain                    |
 | 13  | Régie advance                    | `REGIE_ADVANCE`    | costing/regie                | ▫      | float ledger                      |
 
-#### The instrument sheet (`TRANSIT_ORDER`, and the operations documents after it)
+#### The two papers of an operations file (`TRANSIT_ORDER`, `DELIVERY_NOTE`)
 
-A transit order, a delivery note and a goods-received note are the same KIND of
-page: a letterhead, a block of facts a clerk checks at a glance, a cargo table,
-a few elections, two signatures and a foot. `kit` carries that vocabulary —
-`instrumentHead`, `docName`, `factsGrid`, `ruledBlock`, `pairRow`, `cargoTable`,
-`clause`, `signStrip`, `instrumentFoot` — and it looks like a hard-ruled FORM,
-not like the card deck the rest of the family uses. A customs clerk reads it
-faster, and eight rounded `.box` cards cost ~55mm of height to carry sixteen
-short values.
+Both are printed on the approved design, the payslip's and the quotation's
+(owner, 22 Dec 2026), from the same parts: `templates/sheet.js`. Each has its own
+file (`transit-order-document.js`, `delivery-note-document.js`) and its data
+beside its module (`transit_order.document.js`, `delivery_note.document.js`).
 
-**Three contracts hold for any template built on it.**
+**What holds for both.**
 
-1. **One page.** `.sheet` is exactly one printable page tall less a 1mm rounding
-   guard (`kit.fitBudgetMm`), it is a flex column so the cargo table absorbs the
-   slack and the signatures land at the foot, and every compressible metric is
-   `calc(N * var(--k))`. The template estimates its own height from the record
-   (`HEIGHT_MM`) and sets `cfg.fit`; a fuller order is SET TIGHTER, never
-   truncated or summarised. Deterministic from data, so it is unit-testable and
-   there is no script in the rendered page. Measured ceiling for the transit
-   order: **50 cargo lines**.
+1. **One page.** The sheet works out its blocks' heights from the record and
+   sets the type tighter for a fuller paper, never below a readable size
+   (k = 0.7). Nothing is truncated or summarised: an order or a note with more
+   rows than a page can hold takes a clean second one, with the document's name
+   and the table's headings again. Deterministic from data, so it is
+   unit-testable and there is no script in the rendered page.
 
 2. **One language.** Every label reaching a template is a `{fr,en}` pair
-   resolved by `k.t` against `cfg.language`. A projection must never pre-join
-   them: "Émis / Issued" as a single value is a decision the template cannot
-   undo, and it is how a tenant configured `fr` ended up printing both halves on
-   every line of the page. The operator picks the language per render (a FR/EN
-   control on the document page); the tenant's Document Studio setting is the
-   default, and `bilingual` remains available as a deliberate third choice.
+   resolved against `cfg.language`. A projection must never pre-join them:
+   "Émis / Issued" as a single value is a decision the template cannot undo.
 
-3. **A signatory box the signature engine fills.** The client's side is a ruled
-   stamp well; ours carries the tenant's company cachet and, once the document
-   has been signed through MOD-64, `kit.sealBlock` beneath it —
-   see SIGNATURE_ENGINEERING_GUIDE §3.12a for the placement rules, including the
-   one-QR-per-page rule and why the cachet is not a signature.
+3. **Two signatory boxes the signature engine fills**, ours and the other
+   party's, the same height signed or not. Each side's seal stands in its own
+   box, and the QR prints once: in the seal, else in the foot
+   (SIGNATURE_ENGINEERING_GUIDE §3.12a).
+
+4. **The file's own words.** The conveyance and its paper are named by the
+   file's form (`_shared/file-facts.js`): a vessel and a bill of lading by sea, a
+   flight and an air waybill by air, a truck and a waybill by road. An issued
+   paper prints the facts and the names it froze at issue (0661), never the file
+   as it is today.
+
+5. **Every choice prints.** The transit order's regimes, elections and attached
+   documents all print, ticked or not: what was not asked for is part of what the
+   client signs. The delivery note always keeps 18mm for the client's
+   reservations, and lists every container, whatever the number.
 
 **The letterhead is DERIVED, never typed.** `instrumentHead` takes
 `entity.address_lines` and `instrumentFoot` takes `entity.identifiers`, both
@@ -384,11 +384,8 @@ Two consequences worth stating:
   name itself comes from `Intl.DisplayNames`, so a French document says
   "Cameroun" without a second country catalogue to maintain.
 
-**Re-measure after any change**: `node scripts/dev/measure-instrument.js`
-reports every block's rendered height and the page count across a sweep of
-cargo-line counts. The `HEIGHT_MM` constants come from it, not from reading the
-CSS — the first hand-written model was out by 12mm on the facts grid and 15mm on
-the foot, which is a second sheet.
+**Re-measure after any change**: see §3b. The first hand-written estimate was out
+by 12mm on the facts grid and 15mm on the foot, which is a second sheet.
 
 ### Phase 3 — Statements, reports & tax filings
 

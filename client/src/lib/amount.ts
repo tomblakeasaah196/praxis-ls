@@ -24,6 +24,20 @@ export function plainAmount(typed: string): string {
   return after ? `${whole || "0"}.${after}` : whole;
 }
 
+/**
+ * A weight, a volume or a count, as the plain number the API takes.
+ *
+ * Not the rule above: 12.345 is twelve cubic metres and a bit, never twelve
+ * thousand, so a point is always a decimal point. A comma is one too, except
+ * where English groups thousands with it (1,250). A minus sign is kept, so that
+ * a negative weight is refused in words and not quietly made positive.
+ */
+export function plainMeasure(typed: string): string {
+  const s = typed.replace("−", "-").replace(/\s/g, "");
+  if (!currentLocale().startsWith("fr") && /^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) return s.replace(/,/g, "");
+  return s.replace(",", ".");
+}
+
 /** A stored amount without the decimals it does not use: "300000.00" is "300000". */
 export function trimAmount(value: unknown): string {
   if (value === null || value === undefined || value === "") return "";
@@ -31,9 +45,10 @@ export function trimAmount(value: unknown): string {
   return Number.isFinite(n) ? String(n) : String(value);
 }
 
-/** The same amount as it is read: grouped, decimals only when there are some. */
-export function groupedAmount(value: string): string {
+/** The same amount as it is read: grouped, decimals only when there are some.
+ *  Two of them for money, three for a weight or a volume. */
+export function groupedAmount(value: string, decimals = 2): string {
   if (value.trim() === "") return "";
   const n = Number(value);
-  return Number.isFinite(n) ? n.toLocaleString(currentLocale(), { maximumFractionDigits: 2 }) : value;
+  return Number.isFinite(n) ? n.toLocaleString(currentLocale(), { maximumFractionDigits: decimals }) : value;
 }

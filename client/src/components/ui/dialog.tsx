@@ -42,6 +42,7 @@ import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { XIcon, AlertTriangleIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 
@@ -227,7 +228,7 @@ export function Dialog({
                 </RadixDialog.Title>
                 {description ? (
                   <InfoHint
-                    label={typeof title === "string" ? `About ${title}` : "About this dialog"}
+                    label={typeof title === "string" ? tv("About {{title}}", { title }) : tr("About this window")}
                     side="bottom"
                     iconSize={15}
                     hiddenText={false}
@@ -259,7 +260,7 @@ export function Dialog({
             <div className="flex shrink-0 items-center gap-2">
               {headerRight}
               <RadixDialog.Close
-                aria-label="Close"
+                aria-label={tr("Close")}
                 className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <XIcon width={18} height={18} />
@@ -313,8 +314,8 @@ export function ConfirmDialog({
   onConfirm,
   title,
   body,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = tr("Confirm"),
+  cancelLabel = tr("Cancel"),
   destructive,
   busy,
   confirmDisabled,
@@ -382,7 +383,7 @@ export function ConfirmDialog({
                 : "bg-primary",
             )}
           >
-            {busy ? "Working…" : confirmLabel}
+            {busy ? tr("Working…") : confirmLabel}
           </button>
         </>
       }

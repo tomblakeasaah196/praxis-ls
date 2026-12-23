@@ -125,10 +125,10 @@ export function FileLinkField({
       */}
       <OperationsFilePicker
         id={`${idPrefix}-file`}
-        label="Operations File"
+        label={tr("Operations File")}
         value={dossierId}
         disabled={disabled}
-        hint="Linking does not reassign it; it only makes it visible on the file."
+        hint={tr("Linking does not reassign it; it only makes it visible on the file.")}
         onSelect={pick}
         onClear={() => onChange(EMPTY_LINK)}
       />
@@ -137,9 +137,9 @@ export function FileLinkField({
           nothing to tick teaches nothing and takes a row of the form to say it. */}
       {dossierId && (loadingStages || stages.length > 0) && (
         <Field
-          label="Milestones"
-          about="Tick every stage of the chain this work belongs to. Leave them all unticked when it is on the file as a whole."
-          aboutLabel="About milestones"
+          label={tr("Milestones")}
+          about={tr("Tick every stage of the chain this work belongs to. Leave them all unticked when it is on the file as a whole.")}
+          aboutLabel={tr("About milestones")}
         >
           {/* `Field` clones its single child with the label's id, so this
               wrapper IS the labelled group — every chip inside is a checkbox
@@ -186,7 +186,7 @@ export function FileLinkField({
                   disabled={disabled}
                   onClick={() => onChange({ ...value, milestone_instance_ids: [] })}
                 >
-                  Clear milestones
+                  {tr("Clear milestones")}
                 </Button>
               )}
             </div>

@@ -181,7 +181,7 @@ describe("reading a ticket", () => {
       if (/FROM q_ticket_reply/.test(String(sql))) {
         return {
           rows: [
-            { q_ticket_reply_id: "r1", body: "public", is_internal: false },
+            { q_ticket_reply_id: "r1", body: "public", is_internal: false, author_name: "A Colleague" },
             {
               q_ticket_reply_id: "r2",
               body: "red channel, do not tell them",
@@ -202,5 +202,43 @@ describe("reading a ticket", () => {
     const forStaff = await service.detail(c, { ticketId: "t1" });
     expect(forClient.replies.map((r) => r.body)).toEqual(["public"]);
     expect(forStaff.replies).toHaveLength(2);
+    // Who answered is for the desk: the client reads the company's reply.
+    expect(forStaff.replies[0].author_name).toBe("A Colleague");
+    expect(forClient.replies[0]).not.toHaveProperty("author_name");
+  });
+
+  it("reads the file and the stage with the ticket, so its window can name them", async () => {
+    const seen = [];
+    const c = {
+      query: async (sql) => {
+        seen.push(String(sql));
+        return /FROM q_ticket_reply/.test(String(sql))
+          ? { rows: [] }
+          : { rows: [{ ...ticket, dossier_ref: "FILE-1", milestone_label: "Dédouanement", milestone_label_en: "Customs clearance" }] };
+      },
+    };
+    const { ticket: read } = await service.detail(c, { ticketId: "t1" });
+    expect(read).toMatchObject({ dossier_ref: "FILE-1", milestone_label_en: "Customs clearance" });
+    expect(seen[0]).toMatch(/dossier_visible/);
+  });
+});
+
+describe("the list", () => {
+  const sqlFor = async (q) => {
+    const seen = [];
+    await service.list({ query: async (sql) => (seen.push(String(sql)), { rows: [] }) }, q);
+    return seen[0];
+  };
+
+  it("leaves answered queries out of the queue", async () => {
+    expect(await sqlFor({})).toMatch(/t\.status <> 'RESOLVED'/);
+    // `?include_resolved=false` arrives as a string, and a string is true.
+    expect(await sqlFor({ include_resolved: "false" })).toMatch(/t\.status <> 'RESOLVED'/);
+  });
+
+  it("keeps them on a file that asks for them, after the ones still open", async () => {
+    const sql = await sqlFor({ dossier_id: "d1", include_resolved: "true" });
+    expect(sql).not.toMatch(/t\.status <> 'RESOLVED'/);
+    expect(sql).toMatch(/ORDER BY \(t\.status = 'RESOLVED'\), t\.created_at DESC/);
   });
 });

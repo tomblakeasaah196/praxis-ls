@@ -183,7 +183,7 @@ export function FileDrop({
       return (
         <img
           src={imageUrl}
-          alt="Selected image preview"
+          alt={tr("Selected image preview")}
           className={
             full
               ? "max-h-[70vh] max-w-full rounded-lg object-contain"
@@ -201,7 +201,7 @@ export function FileDrop({
     if (isPdf) return <PdfPreview file={file} />;
     return (
       <div className="flex h-28 items-center justify-center rounded-md border text-sm text-muted-foreground">
-        Preview unavailable for this file type.
+        {tr("Preview unavailable for this file type.")}
       </div>
     );
   }
@@ -253,8 +253,8 @@ export function FileDrop({
               className="text-muted-foreground"
             />
             <span className="text-sm text-foreground">
-              Drop a file here, or{" "}
-              <span className="text-primary-ink underline">browse</span>
+              {tr("Drop a file here, or")}{" "}
+              <span className="text-primary-ink underline">{tr("browse")}</span>
             </span>
           </>
         )}
@@ -296,7 +296,7 @@ export function FileDrop({
           className="sr-only"
           accept={accept}
           disabled={disabled}
-          aria-label={label || "File"}
+          aria-label={label || tr("File")}
           onChange={(e) => {
             const f = e.target.files?.[0] ?? null;
             e.target.value = "";
@@ -349,13 +349,13 @@ export function FileDrop({
       {file && canPreview && (
         <div className="rounded-lg border bg-muted/20 p-2">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="micro font-medium text-foreground">Preview</span>
+            <span className="micro font-medium text-foreground">{tr("Preview")}</span>
             <button
               type="button"
               className="micro text-primary-ink underline"
               onClick={() => setPreviewOpen(true)}
             >
-              Expand preview
+              {tr("Expand preview")}
             </button>
           </div>
           {previewBody()}
@@ -364,13 +364,13 @@ export function FileDrop({
       {percent !== null && (
         <div className="space-y-1" aria-live="polite">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{percent === 100 ? "Upload complete" : "Uploading…"}</span>
+            <span>{percent === 100 ? tr("Upload complete") : tr("Uploading…")}</span>
             <span className="num">{percent}%</span>
           </div>
           <div
             className="h-1.5 overflow-hidden rounded-full bg-muted"
             role="progressbar"
-            aria-label="Upload progress"
+            aria-label={tr("Upload progress")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
@@ -384,7 +384,7 @@ export function FileDrop({
       )}
       {uploadSuccess && (
         <p className="text-xs text-ok" role="status">
-          ✓ Upload successful
+          {tr("✓ Upload successful")}
         </p>
       )}
       {file && (
@@ -393,7 +393,7 @@ export function FileDrop({
           className="micro text-primary-ink underline"
           onClick={() => onPick(null)}
         >
-          Remove file
+          {tr("Remove file")}
         </button>
       )}
       {(pasteMessage || error) && (

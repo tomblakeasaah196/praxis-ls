@@ -49,8 +49,18 @@ const ENTITY = "33333333-3333-4333-8333-333333333333";
 const UNIT_A = "44444444-4444-4444-8444-444444444444";
 const UNIT_B = "55555555-5555-4555-8555-555555555555";
 
+/**
+ * A connection with no transaction open: Postgres refuses the savepoint
+ * `atomically` tries first, so the service opens one, and commits or rolls it
+ * back itself.
+ */
 function fakeClient() {
-  return { query: jest.fn().mockResolvedValue({ rows: [] }) };
+  return ({
+    query: jest.fn(async (sql) => {
+      if (/^SAVEPOINT/.test(String(sql))) throw Object.assign(new Error("no transaction is open"), { code: "25P01" });
+      return { rows: [] };
+    }),
+  });
 }
 
 /** A note in a given state, with the repo wired to round-trip updates. */
@@ -61,7 +71,7 @@ function stubNote(over = {}) {
     address: "Zone Industrielle, Douala", delivery_date: null,
     received_by_name: null, ...over,
   };
-  jest.spyOn(repo, "getDN").mockResolvedValue(row);
+  jest.spyOn(repo, "lockDN").mockResolvedValue(row);
   jest.spyOn(repo, "getFull").mockResolvedValue(row);
   jest.spyOn(repo, "update").mockImplementation(async (_c, _id, f) => ({ ...row, ...f }));
   return row;
@@ -95,8 +105,14 @@ describe("legacy — a number is burned once, at issue", () => {
     expect(row.doc_number).toBeUndefined();
   });
 
-  it("allocates exactly one number on issue", async () => {
+  it("burns no number on a note that nobody approved", async () => {
     stubNote({ status: "DRAFT" });
+    await expect(service.issue(fakeClient(), { id: DN })).rejects.toMatchObject({ code: "PAPER_NOT_APPROVED" });
+    expect(mockAllocate).not.toHaveBeenCalled();
+  });
+
+  it("allocates exactly one number on issue", async () => {
+    stubNote({ status: "DRAFT", approval_state: "APPROVED" });
     await service.issue(fakeClient(), { id: DN, actor: {} });
 
     expect(mockAllocate).toHaveBeenCalledTimes(1);
@@ -270,7 +286,7 @@ describe("lifecycle", () => {
   });
 
   it("rolls back a failed issue rather than leaving a half-issued note", async () => {
-    stubNote({ status: "DRAFT" });
+    stubNote({ status: "DRAFT", approval_state: "APPROVED" });
     mockAllocate.mockRejectedValue(new Error("sequence locked"));
     const client = fakeClient();
     await expect(service.issue(client, { id: DN })).rejects.toThrow();
@@ -309,32 +325,22 @@ describe("the printed manifest", () => {
     TEMPLATES.DELIVERY_NOTE.build({ ...TEMPLATES.DELIVERY_NOTE.sampleData, ...data }, cfg, { legal_name: "X" }, null);
 
   /*
-   * The manifest's shape is pinned in full by delivery-note-document.test.js,
-   * alongside the one-page fit and the monolingual rendering it is part of.
-   * What stays here is the pair of claims that belong to the LIFECYCLE: a form
-   * somebody can write on at the gate, and a manifest that never truncates.
+   * The sheet is pinned in full by delivery-note-document.test.js. What stays
+   * here is what belongs to the LIFECYCLE: a list that never truncates, and a
+   * form somebody can write on at the gate.
    */
-  it("pads to a ruled minimum so a box added at the gate can be written in", () => {
-    // Twelve, in four rows of three — the instrument sheet's manifest grid.
-    // (Legacy's eighteen was a single column and cost a third of the page.)
-    const html = render({ containers: [{ container_no: "TCLU1" }] });
-    expect((html.match(/______________/g) || [])).toHaveLength(11);
-  });
-
-  it("prints ALL containers when there are more than the minimum", () => {
-    // Legacy hard-coded 18 slots and silently dropped the rest — data loss on
-    // a document whose whole job is to say what was handed over.
+  it("prints ALL containers, however many", () => {
+    // Legacy hard-coded 18 slots and silently dropped the rest: data loss on a
+    // document whose whole job is to say what was handed over.
     const many = Array.from({ length: 22 }, (_, i) => ({ container_no: `TCLU${i}` }));
     const html = render({ containers: many });
-    expect(html).toContain("TCLU21");
-    // 22 boxes fill eight rows of three; the two spare cells stay ruled rather
-    // than leaving the last row two-thirds blank.
-    expect((html.match(/______________/g) || [])).toHaveLength(2);
+    for (const c of many) expect(html).toContain(`>${c.container_no}<`);
   });
 
-  it("prints an empty reservations box when the client wrote nothing", () => {
+  it("keeps a space for the client's reservations when they wrote nothing", () => {
     const html = render({ reservations: null });
-    expect(html).toMatch(/Comments \/ reservations \(client\)/);
+    expect(html).toContain("Comments and Reservations");
+    expect(html).toContain('style="min-height:18mm"');
   });
 
   it("names who signed, rather than an anonymous line", () => {
@@ -368,5 +374,19 @@ describe("migration 10695", () => {
 
   it("keeps a signed note intact when the file's container is deleted", () => {
     expect(sql).toMatch(/ON DELETE SET NULL/);
+  });
+});
+
+describe("when the goods were received", () => {
+  const now = Date.parse("2026-12-23T10:00:00Z");
+  const received = (receivedAt) => () => rules.assertCanDeliver({ receivedByName: "Awa Ndiaye", receivedAt, now });
+
+  it("cannot be in the future", () => {
+    expect(received("2026-12-24T08:00:00Z")).toThrow("The goods cannot have been received in the future. Check the date and the time.");
+  });
+
+  it("may be earlier, when it is recorded back at the office", () => {
+    expect(received("2026-12-20T16:30:00Z")).not.toThrow();
+    expect(received(null)).not.toThrow();
   });
 });

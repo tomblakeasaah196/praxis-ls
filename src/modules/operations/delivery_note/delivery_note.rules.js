@@ -13,6 +13,7 @@
  */
 "use strict";
 
+const { marks } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -107,13 +108,24 @@ function assertCanIssue(dn, ctx) {
  * named is exactly as useless as the legacy printout, and it is worse than
  * useless if anyone believes it, because it looks like a record.
  */
-function assertCanDeliver({ receivedByName }) {
+/** A clock a few minutes fast is not a delivery in the future. */
+const CLOCK_SLACK_MS = 10 * 60 * 1000;
+
+function assertCanDeliver({ receivedByName, receivedAt = null, now = Date.now() }) {
   if (!receivedByName || !String(receivedByName).trim()) {
     throw new AppError(
       "NO_RECIPIENT",
       "Record who received the goods: a delivery note without a name is not proof of anything.",
       422,
       { received_by_name: ["required to confirm a delivery"] },
+    );
+  }
+  if (receivedAt && new Date(receivedAt).getTime() > now + CLOCK_SLACK_MS) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "The goods cannot have been received in the future. Check the date and the time.",
+      422,
+      { received_at: ["in the future"] },
     );
   }
   return true;
@@ -176,14 +188,15 @@ function normaliseContainers(rows) {
     if (lineId) seenLines.add(lineId);
     if (no) seenNumbers.add(no);
 
-    const qty = raw.qty === null || raw.qty === undefined ? 1 : Number(raw.qty);
+    const given = raw.qty !== null && raw.qty !== undefined;
+    const qty = Number(raw.qty);
     out.push({
       dossier_container_unit_id: unitId,
       dossier_container_line_id: lineId,
       container_type_code: raw.container_type_code ? String(raw.container_type_code).trim().slice(0, 60) : null,
-      // A grouped row's quantity is how many of the type this note hands
-      // over; a per-box row is one box. At least one, and never fractional.
-      qty: Number.isFinite(qty) && qty >= 1 ? Math.floor(qty) : 1,
+      // How many boxes of the type this note hands over: a whole number, at
+      // least one. Null on a grouped row that does not say: all that are left.
+      qty: lineId && !given ? null : (qty >= 1 ? Math.floor(qty) : 1),
       container_no: no,
       seal_no: raw.seal_no ? String(raw.seal_no).trim() : null,
       gross_weight_kg: raw.gross_weight_kg === null || raw.gross_weight_kg === undefined
@@ -258,6 +271,9 @@ const STATUS_WORDS = {
 const statusWords = (status) => STATUS_WORDS[String(status || "").toUpperCase()]
   || { fr: String(status || ""), en: String(status || "") };
 
+/** What a box is, as a person and the document say it ("40'HC"), never our own code for it. */
+const boxType = (code, extra) => (code ? marks.marksTokenFor({ code, extra: extra || {} }) : null);
+
 /* ── Partial deliveries ─────────────────────────────────────────────────── */
 
 /**
@@ -299,6 +315,7 @@ function deliveryProgress({ units = [], lines = [] } = {}) {
       container_no: u.container_no || null,
       seal_no: u.seal_no || null,
       container_type_code: u.container_type_code || null,
+      container_type: boxType(u.container_type_code, u.type_extra),
       state,
       delivered_on_note: u.delivered_on_note || null,
       delivered_at: u.delivered_at || null,
@@ -320,6 +337,7 @@ function deliveryProgress({ units = [], lines = [] } = {}) {
       kind: "line",
       id: l.id,
       container_type_code: l.container_type_code || null,
+      container_type: boxType(l.container_type_code, l.type_extra),
       qty: open,
       delivered_qty: deliveredQty,
       in_transit_qty: issuedQty,
@@ -381,4 +399,5 @@ module.exports = {
   assertCanDeliver,
   assertEditable,
   normaliseContainers,
+  boxType,
 };

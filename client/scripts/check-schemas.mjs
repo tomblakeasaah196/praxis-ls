@@ -219,6 +219,17 @@ const ALLOW_LOCAL_SCHEMA = {
     + "the import and the query strings have never been shared and are still "
     + "declared here. Remove this entry when the dictionary line moves into "
     + "packages/shared.",
+  "src/modules/operations/transit_order/transit_order.validator.js":
+    "Partly migrated (23/12/2026). Send for Approval and Send to Client are "
+    + "`@praxis/shared` filePaper.approval / filePaper.send, the rules both "
+    + "papers of a file share with their page. The order's own header, lines and "
+    + "lifecycle bodies have never been shared and are still declared here.",
+  "src/modules/operations/delivery_note/delivery_note.validator.js":
+    "Partly migrated (23/12/2026). Send for Approval and Send to Client are "
+    + "`@praxis/shared` filePaper.approval / filePaper.send, the rules both "
+    + "papers of a file share with their page. The note's own header, goods, "
+    + "containers and receipt bodies have never been shared and are still "
+    + "declared here.",
   "src/modules/portal_auth/portal_auth.validator.js":
     "Partly migrated (meeting 6, PR 2). The portal's quote request and its "
     + "document upload are `@praxis/shared` quoteRequest.portalCreate / "

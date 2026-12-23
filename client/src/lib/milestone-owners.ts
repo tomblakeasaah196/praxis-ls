@@ -19,6 +19,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { tv } from "./i18n";
 import { useResource } from "./use-resource";
 import * as api from "./operations-api";
 
@@ -73,7 +74,7 @@ export function useMilestoneOwners(currentCode?: string | null) {
   const optionsWith = React.useCallback(
     (code?: string | null) => {
       if (!code || base.some((o) => o.code === code)) return base;
-      return [...base, { code, label: `${api.ownerLabelFrom(owners, code, lang)} (retired)` }];
+      return [...base, { code, label: tv("{{name}} (No Longer Offered)", { name: api.ownerLabelFrom(owners, code, lang) }) }];
     },
     [base, owners, lang],
   );

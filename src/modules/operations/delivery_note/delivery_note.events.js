@@ -1,6 +1,7 @@
 "use strict";
 /**
- * MOD-32 event keys. Seeded in `migrations/tenant/10696_delivery_note_events.sql`.
+ * MOD-32 event keys. Seeded in `migrations/tenant/10696_delivery_note_events.sql`
+ * and, for its approval and its email, in 15754.
  *
  * DELIVERED is the one worth wiring a milestone to: it is the only key that
  * means goods actually reached the client. `CREATED` means somebody opened a
@@ -10,6 +11,11 @@ module.exports = {
   MODULE: "MOD-32",
   CREATED: "delivery_note.created",
   UPDATED: "delivery_note.updated",
+  // Send for Approval, and Send to Client. MAIL_FAILED is the audit trail's:
+  // the note went nowhere, and the page says so.
+  SUBMITTED: "delivery_note.submitted",
+  SENT: "delivery_note.sent",
+  MAIL_FAILED: "delivery_note.mail_failed",
   ISSUED: "delivery_note.issued",
   DELIVERED: "delivery_note.delivered",
   CANCELLED: "delivery_note.cancelled",

@@ -22,7 +22,7 @@ import { tr } from "@/lib/i18n";
 export const Spinner = ({ className }: { className?: string }) => (
   <span
     role="img"
-    aria-label="Loading"
+    aria-label={tr("Loading")}
     className={cn(
       "inline-block h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent",
       className,
@@ -30,7 +30,7 @@ export const Spinner = ({ className }: { className?: string }) => (
   />
 );
 
-export const LoadingRow = ({ label = "Loading…" }: { label?: string }) => (
+export const LoadingRow = ({ label = tr("Loading…") }: { label?: string }) => (
   <div
     role="status"
     className="flex items-center gap-3 p-6 text-muted-foreground"

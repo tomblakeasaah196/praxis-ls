@@ -7,7 +7,7 @@
 const crypto = require("crypto");
 const repo = require("./operations_file.repo");
 const events = require("./operations_file.events");
-const { canTransition, isTerminal } = require("./operations_file.rules");
+const { canTransition, isTerminal, closedFile } = require("./operations_file.rules");
 const numbering = require("../../../services/documents/numbering.service");
 const milestones = require("../milestone/milestone.service");
 const geoPlace = require("../geo_place/geo_place.service");
@@ -125,6 +125,34 @@ async function resolvePlaces(client, dossier) {
   }
 }
 
+/** A port column and the catalogue link beside it. */
+const PORT_LINKS = [["pol", "pol_place_id"], ["pod", "pod_place_id"]];
+const samePort = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+
+/**
+ * A port that changes lets go of its old link.
+ *
+ * The link is what the map, the route, the Control Tower and the client's
+ * tracking page read, and `resolvePlaces` only ever fills an EMPTY one. So a
+ * file whose port of loading was corrected from one city to another printed the
+ * new name everywhere and went on being drawn from the old one. Emptied here,
+ * on the way into every save, it is filled again from the new name just after.
+ * A caller that sends the link itself is left alone.
+ */
+function relinkPorts(write, existing) {
+  if (!existing) return write;
+  const out = { ...write };
+  for (const [port, link] of PORT_LINKS) {
+    if (!(port in out) || link in out || samePort(out[port], existing[port])) continue;
+    out[link] = null;
+  }
+  return out;
+}
+
+/** Is this write moving the file to another service type (or giving it its first)? */
+const changesService = (existing, write) =>
+  !!existing && !!write.service_type_id && write.service_type_id !== existing.service_type_id;
+
 /**
  * Fold the service type's shipment-detail values into a dossier write.
  *
@@ -149,10 +177,17 @@ async function resolvePlaces(client, dossier) {
 async function foldDetails(client, { data, existing = null, enforceRequired }) {
   const { details: values, ...rest } = data;
   const serviceTypeId = rest.service_type_id || (existing && existing.service_type_id);
-  // Nothing to fold and no form to enforce: leave the write exactly as it was,
-  // so every caller that predates the SSDC keeps working untouched.
   let write;
-  if (values === undefined && !enforceRequired) {
+  if (changesService(existing, rest)) {
+    // Another service asks other questions: its own form is used, not the one
+    // the file was opened with, and the answers both ask for are kept.
+    const { patch } = await details.applyNewService(client, {
+      existing, serviceTypeId, values: values || {}, enforceRequired,
+    });
+    write = { ...patch, ...rest };
+  } else if (values === undefined && !enforceRequired) {
+    // Nothing to fold and no form to enforce: leave the write exactly as it was,
+    // so every caller that predates the SSDC keeps working untouched.
     write = rest;
   } else {
     const { patch } = await details.applyValues(client, {
@@ -174,7 +209,7 @@ async function foldDetails(client, { data, existing = null, enforceRequired }) {
   // choke point every create, promote and edit passes through, so whatever a
   // form or an API caller sent for it is replaced here by what the containers,
   // or the packages, say.
-  return fillMarks(client, { write, existing });
+  return fillMarks(client, { write: relinkPorts(write, existing), existing });
 }
 
 /**
@@ -293,6 +328,28 @@ async function sweepDrafts(client, { olderThanHours = 48, storage = null } = {})
   }
   if (storage) logger.info({ deleted }, "draft sweep complete");
   return { deleted, considered: rows.length };
+}
+
+/**
+ * Save step 1 of the wizard again, on the draft it already opened.
+ *
+ * Going back to correct the client or the service type and pressing Continue
+ * used to open a SECOND draft, and whatever had been attached to the first
+ * stayed behind on a file nobody would ever finish.
+ */
+async function saveDraft(client, { id, data, actor = {} }) {
+  if (data.client_id) await assertClientMayHaveFile(client, data.client_id);
+  return atomically(client, async () => {
+    const before = await repo.getForUpdate(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+    if (before.status !== "DRAFT") throw new AppError("NOT_A_DRAFT", "This file has already been opened", 422);
+    const rest = { ...data };
+    delete rest.ref;
+    delete rest.status;
+    const row = await repo.update(client, id, await foldDetails(client, { data: rest, existing: before, enforceRequired: false }));
+    await audit(client, { actorUserId: actor.user_id || null, action: "dossier.draft_saved", moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after: row });
+    return row;
+  });
 }
 
 async function insertForCreate(client, { data, actor = {} }) {
@@ -481,22 +538,36 @@ function assertReferenceUnchanged(before, patch) {
 }
 
 async function update(client, { id, patch, actor = {} }) {
-  const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  if (isTerminal(before.status)) throw new AppError("LOCKED", "A " + before.status + " operations file cannot be edited", 422);
-  assertReferenceUnchanged(before, patch);
-  const { status, ...rest } = patch;
-  // An echo of the file's own reference got this far (see above); it is dropped
-  // rather than rewritten, so `ref` never appears in an UPDATE statement.
-  delete rest.ref;
-  const fields = await foldDetails(client, { data: rest, existing: before, enforceRequired: false });
-  const row = await repo.update(client, id, fields);
-  await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after: row });
-  // The whole chain re-plans when the date it is scheduled against moves. Compared
-  // by DAY, not by value: these are `date` columns that arrive as strings from a
-  // form and as Date objects from pg, and a re-plan on every unrelated save would
-  // rewrite planned dates — and log a rebaseline row — for nothing.
-  await rescheduleOnTargetChange(client, { before, after: row, actor });
+  // The file, its audit entry and (on a new service type) the end of its old
+  // milestones are one step: held for the length of the save, so two people
+  // cannot write over each other and nobody edits a file just completed.
+  const { before, row } = await atomically(client, async () => {
+    const held = await repo.getForUpdate(client, id);
+    if (!held) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+    if (isTerminal(held.status)) throw closedFile(held.status);
+    assertReferenceUnchanged(held, patch);
+    // The status moves by `transition` alone. An echo of the file's own
+    // reference got this far (see above); it is dropped rather than rewritten,
+    // so `ref` never appears in an UPDATE statement.
+    const rest = { ...patch };
+    delete rest.status;
+    delete rest.ref;
+    if (changesService(held, rest)) await milestones.dropUnstartedChain(client, { dossierId: id });
+    const saved = await repo.update(client, id, await foldDetails(client, { data: rest, existing: held, enforceRequired: false }));
+    await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, before: held, after: saved });
+    return { before: held, row: saved };
+  });
+  if (changesService(before, row)) {
+    // The new service's own steps, planned from the dates the file has now.
+    // A draft gets its chain when it opens, like any other file.
+    if (row.status !== "DRAFT") await seedMilestones(client, row, actor);
+  } else {
+    // The whole chain re-plans when the date it is scheduled against moves. Compared
+    // by DAY, not by value: these are `date` columns that arrive as strings from a
+    // form and as Date objects from pg, and a re-plan on every unrelated save would
+    // rewrite planned dates, and log a rebaseline row, for nothing.
+    await rescheduleOnTargetChange(client, { before, after: row, actor });
+  }
   // Edits change ports too — retyping POL clears its id client-side, so this is
   // what re-links it. Safe to call unconditionally: it no-ops when both ids are
   // already set, which is the common case.
@@ -509,14 +580,32 @@ async function update(client, { id, patch, actor = {} }) {
   return resolved;
 }
 
+/**
+ * Write on a file a fact that another record settles, where the file has not
+ * answered it itself. A closed file is left as it is.
+ */
+async function answerFrom(client, { id, role, value, actor = {} }) {
+  const before = await repo.getForUpdate(client, id);
+  if (!before || isTerminal(before.status)) return null;
+  const write = await details.answerFor(client, { file: before, role, value });
+  if (!write) return null;
+  const after = await repo.update(client, id, write);
+  await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after });
+  return after;
+}
+
 async function transition(client, { id, to, actor = {} }) {
-  const before = await repo.get(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
-  if (!canTransition(before.status, to)) throw new AppError("BAD_TRANSITION", "Cannot move an operations file from " + before.status + " to " + to, 422);
-  const row = await repo.update(client, id, { status: to });
-  await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, actorUserId: actor.user_id || null });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(to), moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after: row });
-  return row;
+  return atomically(client, async () => {
+    const before = await repo.getForUpdate(client, id);
+    if (!before) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+    // Said without the two codes: the reader is somebody whose colleague moved
+    // the file while they were looking at it, and the page they reload says the rest.
+    if (!canTransition(before.status, to)) throw new AppError("BAD_TRANSITION", "This file is not at that step any more. Reload it to see where it stands.", 422);
+    const row = await repo.update(client, id, { status: to });
+    await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, actorUserId: actor.user_id || null });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.statusChange(to), moduleKey: events.MODULE, entityRef: "dossier:" + id, before, after: row });
+    return row;
+  });
 }
 
 
@@ -542,7 +631,7 @@ async function overview(client, id) {
   const actualCost = Number(agg.actual.actual_cost || 0);
   const grossMargin = round2(billed - actualCost);
   const marginPercent = billed > 0 ? round2((grossMargin / billed) * 100) : 0;
-  const milestones = agg.milestones.reduce((acc, m) => { acc[m.status] = m.n; return acc; }, {});
+  const milestoneCounts = agg.milestones.reduce((acc, m) => { acc[m.status] = m.n; return acc; }, {});
 
   // Money breakdown. Revenue side is the LOCKED final invoices (what was actually
   // billed); dossier margin = HT revenue (service + débours, VAT excluded) minus
@@ -592,8 +681,8 @@ async function overview(client, id) {
   // Lifecycle readiness (drives the 360° prompt + the dossier.milestones_completed /
   // dossier.fully_collected signals). Derived from live state so the badge is robust
   // even if a signal was missed.
-  const msTotal = Object.values(milestones).reduce((a, b) => a + b, 0);
-  const milestonesComplete = msTotal > 0 && (milestones.DONE || 0) === msTotal;
+  const msTotal = Object.values(milestoneCounts).reduce((a, b) => a + b, 0);
+  const milestonesComplete = msTotal > 0 && (milestoneCounts.DONE || 0) === msTotal;
   const fullyCollected = billed > 0 && Number(agg.outstanding.outstanding || 0) === 0;
   const readiness = {
     milestones_complete: milestonesComplete,
@@ -661,7 +750,7 @@ async function overview(client, id) {
     economics: { billed_ttc: billed, actual_cost: actualCost, gross_margin: grossMargin, margin_percent: marginPercent },
     money,
     people,
-    milestones,
+    milestones: milestoneCounts,
     procurement: { po_count: agg.procurement.po_count, po_total: Number(agg.procurement.po_total || 0) },
     documents: {
       transit_orders: agg.transit.count,
@@ -683,11 +772,11 @@ const listPaged = (client, q) => repo.listPaged(client, q);
 /** The file's vault documents, for screens that must show what is attached. */
 const listDocuments = (client, id) => repo.vaultDocuments(client, id);
 module.exports = {
-  create, update, transition, get, list, listPaged, overview, listDocuments,
+  create, update, answerFrom, transition, get, list, listPaged, overview, listDocuments,
   // The creation wizard's lifecycle: open a draft, fill it in, promote it.
   // `create` stays for every caller that opens a file in one shot — the AI
   // path, the sales→operations handoff, imports.
-  createDraft, promote, sweepDrafts,
+  createDraft, saveDraft, promote, sweepDrafts,
   // Boundary-free insertion for a wider business transaction, followed by an
   // explicit post-commit initializer.
   insertForCreate, openForWin, initializeCreated,

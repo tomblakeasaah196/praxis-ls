@@ -16,6 +16,7 @@ module.exports = {
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
   // The creation wizard: open a draft, then promote it. See the service.
   createDraft: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createDraft(c, { data: req.body, actor: actor(req) })) })),
+  saveDraft: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveDraft(c, { id: req.params.id, data: req.body, actor: actor(req) })) })),
   promote: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.promote(c, { id: req.params.id, data: req.body, actor: actor(req) })) })),
   update: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.update(c, { id: req.params.id, patch: req.body, actor: actor(req) })) })),
   transition: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, actor: actor(req) })) })),

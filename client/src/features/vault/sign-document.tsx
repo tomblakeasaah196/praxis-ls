@@ -21,7 +21,7 @@
  */
 
 import { useSigningProof } from "@/components/signing/use-signing-proof";
-import { tr } from "@/lib/i18n";
+import { currentLocale, screenLang, tr, tv } from "@/lib/i18n";
 import * as React from "react";
 import { tenant } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -33,10 +33,11 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { Pill } from "@/components/ui/pill";
 import { errMsg, useList, type Row } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
-import { currentLocale } from "@/lib/i18n";
+import { openVaultDoc } from "@/lib/vault-file";
+import { useConfirm } from "@/components/ui/use-confirm";
 import { isGated } from "./shared";
 import { SignatureCardGrid, type SignatureMenu } from "./signature-cards";
-import { STATUS_LABEL, statusTone, look } from "./signature-vocab";
+import { CHAIN_LABEL, STATUS_LABEL, statusTone, look } from "./signature-vocab";
 import { sendHint } from "./send-hint";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
@@ -92,7 +93,7 @@ export function SignDocumentModal({
     (async () => {
       try {
         const m = await tenant<SignatureMenu>(
-          `/signatures/menu?doc_type=${encodeURIComponent(docType)}`,
+          `/signatures/menu?doc_type=${encodeURIComponent(docType)}&lang=${screenLang()}`,
         );
         if (cancelled) return;
         setMenu(m);
@@ -217,7 +218,7 @@ export function SignDocumentModal({
               />
             </Field>
             {/* @prose:keep what is typed here is printed on the document. */}
-            <Field label={tr("Reason")} hint="Printed on the signature stamp.">
+            <Field label={tr("Reason")} hint={tr("Printed on the signature stamp.")}>
               <Select
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -281,19 +282,27 @@ export function SignDocumentModal({
 export function SignaturesOnRecord({
   entityRef,
   title,
+  refreshKey = 0,
 }: {
   entityRef: string;
+  /** Bump to re-read after signing — the list is not otherwise told. */
+  refreshKey?: number;
   /** Rendered as a heading, by this component, ONLY when there is something to
    *  head. The caller cannot wrap it in a section of its own: it would print an
    *  empty panel for a tenant whose signatures are switched off, which is worse
    *  than saying nothing. */
   title?: string;
 }) {
-  const { rows, error, errorCode } = useList(
+  const { rows, error, errorCode, reload } = useList(
     entityRef
-      ? `/signatures?entity_ref=${encodeURIComponent(entityRef)}`
+      ? `/signatures?entity_ref=${encodeURIComponent(entityRef)}&lang=${screenLang()}`
       : null,
   );
+  React.useEffect(() => {
+    if (refreshKey) reload();
+    // `reload` is stable per resource; re-running on its identity would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
   if (isGated(errorCode) || error) return null;
   if (rows === null) return <SkeletonTable />;
   if (!rows.length) return null;
@@ -321,7 +330,7 @@ export function SignaturesOnRecord({
                 </span>
               ) : null}
               <Pill tone={statusTone(status)}>
-                {look(STATUS_LABEL, status, status)}
+                {tr(look(STATUS_LABEL, status, status))}
               </Pill>
             </div>
             <div className="mt-0.5 text-sm text-muted-foreground">
@@ -585,7 +594,7 @@ export function SendForSignatureModal({
       open={open}
       onClose={onClose}
       title={tr("Send for Signature")}
-      description="Each signatory gets their own link, in order. They confirm a code sent to the address we hold. You never type it for them."
+      description={tr("Each signatory gets their own link, in order. They confirm a code sent to the address we hold. You never type it for them.")}
       size="lg"
     >
       <div className="space-y-4">
@@ -595,8 +604,8 @@ export function SendForSignatureModal({
           <>
             {cands?.counterparty ? (
               <Field
-                label={`${tr("Signatories at")} ${cands.counterparty.party_name}`}
-                about="Add someone on the client's file rather than typing an address."
+                label={tv("Signatories at {{name}}", { name: cands.counterparty.party_name })}
+                about={tr("Add someone on the client's file rather than typing an address.")}
               >
                 <div className="space-y-1">
                   {cands.counterparty.signatories.length === 0 ? (
@@ -621,7 +630,7 @@ export function SendForSignatureModal({
 
             <Field
               label={tr("Countersign from Your Side")}
-              about="Adds one of your own people to the signing chain."
+              about={tr("Adds one of your own people to the signing chain.")}
             >
               <Select
                 value=""
@@ -704,7 +713,7 @@ export function SendForSignatureModal({
                     onChange={(e) =>
                       setManual({ ...manual, override_reason: e.target.value })
                     }
-                    placeholder="e.g. New signatory named by the client on today's call"
+                    placeholder={tr("e.g. New signatory named by the client on today's call")}
                   />
                 </Field>
                 <div className="flex gap-2">
@@ -717,7 +726,7 @@ export function SendForSignatureModal({
                       setManual(null);
                     }}
                   >
-                    {tr("Add to the chain")}
+                    {tr("Add to the Chain")}
                   </Button>
                   <Button
                     size="sm"
@@ -733,7 +742,7 @@ export function SendForSignatureModal({
             <Field
               label={tr("Signing Order")}
               /* @prose:keep the order decides WHEN each signatory is emailed. */
-              hint="Each link is sent when the one before it is signed."
+              hint={tr("Each link is sent when the one before it is signed.")}
             >
               {parties.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
@@ -802,7 +811,7 @@ export function SendForSignatureModal({
 
             <Field
               label={tr("Message to the Signatories")}
-              about="Appears in the email each signatory receives."
+              about={tr("Appears in the email each signatory receives.")}
             >
               <Textarea
                 rows={2}
@@ -813,14 +822,12 @@ export function SendForSignatureModal({
             </Field>
 
             <div className="grid gap-2 sm:grid-cols-2">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={allowPaper}
-                  onChange={(e) => setAllowPaper(e.target.checked)}
-                />
-                {tr("Allow printing and signing by hand")}
-              </label>
+              <Checkbox
+                className="self-center"
+                checked={allowPaper}
+                onCheckedChange={setAllowPaper}
+                label={tr("Allow printing and signing by hand")}
+              />
               <Field label={tr("Expires After (Days)")}>
                 <Input
                   type="number"
@@ -864,17 +871,23 @@ function CandidateRow({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[rgb(var(--ink)/0.04)]">
-      <input type="checkbox" checked={checked} onChange={onToggle} />
-      <span className="min-w-0 flex-1">
-        <span className="font-medium text-foreground">{c.full_name}</span>
-        {c.party_role ? (
-          <span className="text-muted-foreground"> · {c.party_role}</span>
-        ) : null}
-        <span className="block text-xs text-muted-foreground">{c.email}</span>
-      </span>
+    <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[rgb(var(--ink)/0.04)]">
+      <Checkbox
+        className="min-w-0 flex-1"
+        checked={checked}
+        onCheckedChange={onToggle}
+        label={
+          <>
+            <span className="font-medium text-foreground">{c.full_name}</span>
+            {c.party_role ? (
+              <span className="text-muted-foreground"> · {c.party_role}</span>
+            ) : null}
+            <span className="block text-xs text-muted-foreground">{c.email}</span>
+          </>
+        }
+      />
       {c.is_primary ? <Pill tone="mute">{tr("Primary")}</Pill> : null}
-    </label>
+    </div>
   );
 }
 
@@ -909,6 +922,7 @@ export function SignatureChainOnRecord({
   // On MOD-64: sending the next link is `create` (…/dispatch), voiding is
   // `delete` (…/void). The certificate is a read.
   const can = useCan("MOD-64");
+  const [confirm, confirmDialog] = useConfirm();
 
   React.useEffect(() => {
     if (refreshKey) reload();
@@ -920,10 +934,11 @@ export function SignatureChainOnRecord({
     setBusy(id);
     setFailed(null);
     try {
-      await tenant(`/signature-requests/${encodeURIComponent(id)}/${path}`, {
-        method: "POST",
-        body: {},
-      });
+      const done = await tenant<{ doc_id?: string }>(
+        `/signature-requests/${encodeURIComponent(id)}/${path}`,
+        { method: "POST", body: {} },
+      );
+      if (path === "certificate" && done?.doc_id) await openVaultDoc(done.doc_id);
       reload();
     } catch (e) {
       setFailed(errMsg(e));
@@ -932,12 +947,24 @@ export function SignatureChainOnRecord({
     }
   };
 
+  const cancel = async (id: string) => {
+    const sure = await confirm({
+      title: tr("Cancel this signing request?"),
+      body: tr("The links already sent stop working. The signatures given so far stay on the record."),
+      confirmLabel: tr("Cancel the Request"),
+      cancelLabel: tr("Keep It"),
+      destructive: true,
+    });
+    if (sure) await run(id, "void");
+  };
+
   if (isGated(errorCode) || error) return null;
   if (rows === null) return null;
   if (!rows.length) return null;
 
   return (
     <div className="space-y-2">
+      {confirmDialog}
       {title ? (
         <div className="micro text-muted-foreground">{title}</div>
       ) : null}
@@ -952,14 +979,16 @@ export function SignatureChainOnRecord({
             className="rounded-lg border border-[rgb(var(--ink)/0.1)] px-3 py-2"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <Pill tone={chainTone(status)}>{status.replace(/_/g, " ")}</Pill>
+              <Pill tone={chainTone(status)}>{tr(look(CHAIN_LABEL, status, status))}</Pill>
               <span className="text-sm text-muted-foreground">
-                {String(r.signed_count ?? 0)} / {String(r.party_count ?? 0)}{" "}
-                {tr("signed")}
+                {tv("Signed: {{n}} of {{total}}", {
+                  n: String(r.signed_count ?? 0),
+                  total: String(r.party_count ?? 0),
+                })}
               </span>
               {r.expires_at ? (
                 <span className="text-sm text-muted-foreground">
-                  · {tr("expires")} {dateFmt(r.expires_at)}
+                  · {tv("expires on {{date}}", { date: dateFmt(r.expires_at) })}
                 </span>
               ) : null}
               <span className="ml-auto flex gap-1">
@@ -970,7 +999,7 @@ export function SignatureChainOnRecord({
                     loading={busy === id}
                     onClick={() => run(id, "dispatch")}
                   >
-                    {tr("Send next link")}
+                    {tr("Send Next Link")}
                   </Button>
                 ) : null}
                 {status === "COMPLETED" ? (
@@ -988,9 +1017,9 @@ export function SignatureChainOnRecord({
                     size="sm"
                     variant="ghost"
                     loading={busy === id}
-                    onClick={() => run(id, "void")}
+                    onClick={() => cancel(id)}
                   >
-                    {tr("Void")}
+                    {tr("Cancel the Request")}
                   </Button>
                 ) : null}
               </span>

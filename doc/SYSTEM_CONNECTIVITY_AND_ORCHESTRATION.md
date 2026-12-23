@@ -141,7 +141,7 @@ Two options:
 - `supplier_invoice.posted → cost-entry` — links a `cost_entry` to the invoice's **existing** GL `entry_id` (no re-post); HT amount; idempotent on `entry_id`.
 - `fuel_log.created → dossier-cost` — `recordCost` (GL + cost_entry) gated on `finance.fuel_expense_account`; idempotent on `source_doc_ref`.
 - `dossier.updated → instantiate-milestones` — catches a service_type set after the dossier opens (reuses the created-handler run; idempotent).
-- `transit_order.created` / `delivery_note.created → advance-milestone` — config-driven via `operations.milestone_map` (event → stage code); advances the mapped milestone to DONE; inert until mapped, skips already-DONE / disallowed transitions.
+- `transit_order.lodged` / `delivery_note.issued` / `delivery_note.delivered → advance-milestone` — the file's stage names the event it waits for (`auto_advance_on_event`; `operations.milestone_map` is the fallback). A note going out starts the delivery stage; the last delivery completes it. Skips already-DONE / disallowed transitions.
 - `milestone.advanced → dossier.milestones_completed` — emits a completion signal once all milestones are DONE (added the missing emit to `milestone.advance`); idempotent (emits once).
 - `fleet_dispatch RETURNED → driver-labour` — PRD §6.7/§1093 labour attribution: driver daily rate (`employee.base_salary` ÷ working days) × dispatch duration → analytical `cost_entry` on the dossier (661 already in payroll's GL — no re-post). Idempotent on `cost_entry.source_ref`.
 - `work_order DONE → dossier maintenance cost` — a dossier-tagged completed work order's `cost` → `cost_entry` (links its GL `entry_id` if present, else analytical). Idempotent on source_ref.

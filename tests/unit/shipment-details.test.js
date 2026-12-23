@@ -648,3 +648,79 @@ describe("SSDC — a request key is never used as a property name", () => {
     expect(details).toEqual({});
   });
 });
+
+describe("the shipment frozen on a paper, in the reader's language", () => {
+  const FROZEN = {
+    dossier: { ref: "F-1", service_type_name: "Sea Freight Import" },
+    service_type_name_fr: "Fret maritime import",
+    facets: { ORIGIN: { label: "Origin", value: "Kribi" }, DESTINATION: { label: "Destination", value: "Antwerp" } },
+    facets_fr: { ORIGIN: { label: "Origine", value: "Kribi" }, DESTINATION: { label: "Destination", value: "Anvers" } },
+    groups: [{ code: "CARGO", label: "Cargo" }],
+    groups_fr: [{ code: "CARGO", label: "Marchandise" }],
+    route_label: "Kribi → Antwerp",
+  };
+
+  it("answers in French with the French frozen beside it", () => {
+    const fr = rules.inLanguage(FROZEN, "fr");
+    expect(fr.facets.ORIGIN.label).toBe("Origine");
+    expect(fr.groups[0].label).toBe("Marchandise");
+    expect(fr.dossier.service_type_name).toBe("Fret maritime import");
+    expect(fr.route_label).toBe("Kribi → Anvers");
+  });
+
+  it("is left as it was frozen in English, and for a copy older than the French", () => {
+    expect(rules.inLanguage(FROZEN, "en")).toBe(FROZEN);
+    const old = { facets: FROZEN.facets, groups: FROZEN.groups, dossier: FROZEN.dossier };
+    expect(rules.inLanguage(old, "fr").facets.ORIGIN.label).toBe("Origin");
+    expect(rules.inLanguage(null, "fr")).toBeNull();
+  });
+});
+
+describe("a fact another record settles, written on the file (the declaration's number)", () => {
+  const repo = require("../../src/modules/operations/shipment_details/shipment_details.repo");
+  const DECLARATION = f({ key: "declaration_no", label_en: "Declaration No", facet_role: "CUSTOMS_REF" });
+  const VOYAGE = f({ key: "voyage_no", label_en: "Voyage No" });
+  const answer = (details_json, value = "2026 IM4 034127", fields = [VOYAGE, DECLARATION]) => {
+    jest.spyOn(repo, "fieldsOf").mockResolvedValue(fields);
+    return service.answerFor({}, { file: { service_type_field_set_id: "fs-1", details_json }, role: "CUSTOMS_REF", value });
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it("fills the question that holds it, beside the other answers", async () => {
+    expect(await answer({ voyage_no: "V12" })).toEqual({ details_json: { voyage_no: "V12", declaration_no: "2026 IM4 034127" } });
+    expect(await answer(null)).toEqual({ details_json: { declaration_no: "2026 IM4 034127" } });
+  });
+
+  it("never replaces what the file says, and leaves a form that does not ask alone", async () => {
+    expect(await answer({ declaration_no: "D-1" })).toBeNull();
+    expect(await answer({}, "x", [VOYAGE])).toBeNull();
+  });
+
+  it("does not stop the lodging when the form refuses the number", async () => {
+    expect(await answer({}, "2026 IM4 034127", [{ ...DECLARATION, validation_json: { max_length: 5 } }])).toBeNull();
+  });
+});
+
+describe("the form a file is edited with", () => {
+  const SET = (id) => ({ service_type_field_set_id: id, version: id === "fs-1" ? 1 : 2, name: "Sea" });
+  const repo = require("../../src/modules/operations/shipment_details/shipment_details.repo");
+  const client = { query: jest.fn(async () => ({ rows: [{ captures_containers: true, container_detail_mode: "GROUPED" }] })) };
+  const formId = async (serviceTypeId, opts) => (await service.formFor(client, serviceTypeId, opts)).field_set.service_type_field_set_id;
+
+  beforeEach(() => {
+    jest.spyOn(repo, "dossierFor").mockResolvedValue({ service_type_id: "s-1", service_type_field_set_id: "fs-1" });
+    jest.spyOn(repo, "fieldSetById").mockImplementation(async (_c, id) => SET(id));
+    jest.spyOn(repo, "activeFieldSet").mockResolvedValue(SET("fs-2"));
+    jest.spyOn(repo, "fieldsOf").mockResolvedValue([]);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("is the one it was opened with, although the form has changed since", async () => {
+    expect(await formId("s-1", { dossierId: "d-1" })).toBe("fs-1");
+  });
+
+  it("is today's for a new file, and for a file moved to another service", async () => {
+    expect(await formId("s-1", {})).toBe("fs-2");
+    expect(await formId("s-2", { dossierId: "d-1" })).toBe("fs-2");
+  });
+});

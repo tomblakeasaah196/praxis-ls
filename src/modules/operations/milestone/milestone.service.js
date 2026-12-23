@@ -246,6 +246,23 @@ async function activateTemplate(client, { id, actor = {} }) {
 /* ── Instantiation ──────────────────────────────────────────────────────── */
 
 /**
+ * Take a file's milestones away, because it is moving to another service type.
+ *
+ * Only while NOTHING on them has happened. A step somebody marked done is a fact
+ * about this file, with a date, a name and perhaps a proof; replacing the chain
+ * would erase it, so from then on the service type is fixed.
+ *
+ * A client's question about a step stays on the file, without the step. Joins
+ * the caller's transaction, so the chain goes only if the file is saved.
+ */
+async function dropUnstartedChain(client, { dossierId }) {
+  if (await repo.chainHasMoved(client, dossierId)) {
+    throw new AppError("SERVICE_TYPE_FIXED", "Work has started on this file's milestones, so its service type can no longer be changed.", 409);
+  }
+  return repo.dropChain(client, dossierId);
+}
+
+/**
  * Stamp the active template onto a dossier, with all three dates computed.
  *
  * Stage config is SNAPSHOTTED onto each instance rather than read through to the
@@ -880,7 +897,7 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
 }
 
 module.exports = {
-  publishTemplate, activateTemplate, instantiate, applyToOpenFiles, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
+  publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   getTemplate, listTemplates, listByDossier, listAssumptions, listSystemDefault, saveAssumptions, attribution,
   resolveTarget, resolveCalendar, resolvePolicy,

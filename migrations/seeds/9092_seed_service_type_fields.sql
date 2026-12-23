@@ -145,25 +145,25 @@ CREATE TEMP TABLE _stf_group (
   PRIMARY KEY (profile, code)
 ) ON COMMIT DROP;
 INSERT INTO _stf_group (profile, code, label_fr, label_en, seq) VALUES
-  ('SEA','TRANSPORT','Transport maritime','Sea transport',10),
+  ('SEA','TRANSPORT','Transport maritime','Sea Transport',10),
   ('SEA','CARGO','Marchandise','Cargo',20),
-  ('SEA','CUSTOMS','Douane & commerce','Customs & trade',30),
+  ('SEA','CUSTOMS','Douane & commerce','Customs & Trade',30),
 
-  ('AIR','TRANSPORT','Transport aérien','Air transport',10),
+  ('AIR','TRANSPORT','Transport aérien','Air Transport',10),
   ('AIR','CARGO','Marchandise','Cargo',20),
-  ('AIR','CUSTOMS','Douane & commerce','Customs & trade',30),
+  ('AIR','CUSTOMS','Douane & commerce','Customs & Trade',30),
 
-  ('HINTERLAND','TRANSPORT','Segment maritime','Sea leg',10),
-  ('HINTERLAND','ROAD','Segment terrestre','Road leg',20),
+  ('HINTERLAND','TRANSPORT','Segment maritime','Sea Leg',10),
+  ('HINTERLAND','ROAD','Segment terrestre','Road Leg',20),
   ('HINTERLAND','CARGO','Marchandise','Cargo',30),
-  ('HINTERLAND','CUSTOMS','Transit & douane','Transit & customs',40),
+  ('HINTERLAND','CUSTOMS','Transit & douane','Transit & Customs',40),
 
-  ('INLAND','ROAD','Transport terrestre','Road transport',10),
+  ('INLAND','ROAD','Transport terrestre','Road Transport',10),
   ('INLAND','ROUTE','Itinéraire','Route',20),
   ('INLAND','CARGO','Marchandise','Cargo',30),
 
   ('WAREHOUSE','STORAGE','Entreposage','Storage',10),
-  ('WAREHOUSE','GOODS','Marchandise stockée','Stored goods',20),
+  ('WAREHOUSE','GOODS','Marchandise stockée','Stored Goods',20),
 
   ('REPRESENTATION','MANDATE','Mandat','Mandate',10),
   ('REPRESENTATION','TERMS','Conditions','Terms',20),
@@ -172,23 +172,23 @@ INSERT INTO _stf_group (profile, code, label_fr, label_en, seq) VALUES
   ('CUSTOMS','CARGO','Marchandise','Cargo',20),
 
   ('PROJECT','TRANSPORT','Transport','Transport',10),
-  ('PROJECT','CARGO','Colis hors gabarit','Out-of-gauge cargo',20),
-  ('PROJECT','CUSTOMS','Douane & commerce','Customs & trade',30),
+  ('PROJECT','CARGO','Colis hors gabarit','Out-of-Gauge Cargo',20),
+  ('PROJECT','CUSTOMS','Douane & commerce','Customs & Trade',30),
 
-  ('RAIL','TRANSPORT','Transport ferroviaire','Rail transport',10),
+  ('RAIL','TRANSPORT','Transport ferroviaire','Rail Transport',10),
   ('RAIL','CARGO','Marchandise','Cargo',20),
-  ('RAIL','CUSTOMS','Douane & commerce','Customs & trade',30),
+  ('RAIL','CUSTOMS','Douane & commerce','Customs & Trade',30),
 
-  ('RAIL_HINTERLAND','TRANSPORT','Segment ferroviaire','Rail leg',10),
-  ('RAIL_HINTERLAND','ROAD','Livraison terminale','Final delivery leg',20),
+  ('RAIL_HINTERLAND','TRANSPORT','Segment ferroviaire','Rail Leg',10),
+  ('RAIL_HINTERLAND','ROAD','Livraison terminale','Final Delivery Leg',20),
   ('RAIL_HINTERLAND','CARGO','Marchandise','Cargo',30),
-  ('RAIL_HINTERLAND','CUSTOMS','Transit & douane','Transit & customs',40),
+  ('RAIL_HINTERLAND','CUSTOMS','Transit & douane','Transit & Customs',40),
 
-  ('END_TO_END_RAIL','PICKUP','Pré-acheminement','Pre-carriage (pickup)',10),
-  ('END_TO_END_RAIL','TRANSPORT','Transport ferroviaire principal','Main rail transport',20),
-  ('END_TO_END_RAIL','DELIVERY','Livraison finale','Final delivery',30),
+  ('END_TO_END_RAIL','PICKUP','Pré-acheminement','Pre-Carriage (Pickup)',10),
+  ('END_TO_END_RAIL','TRANSPORT','Transport ferroviaire principal','Main Rail Transport',20),
+  ('END_TO_END_RAIL','DELIVERY','Livraison finale','Final Delivery',30),
   ('END_TO_END_RAIL','CARGO','Marchandise','Cargo',40),
-  ('END_TO_END_RAIL','CUSTOMS','Douane & commerce','Customs & trade',50);
+  ('END_TO_END_RAIL','CUSTOMS','Douane & commerce','Customs & Trade',50);
 
 CREATE TEMP TABLE _stf_field (
   profile     text NOT NULL,
@@ -214,25 +214,25 @@ CREATE TEMP TABLE _stf_field (
 -- ── SEA ─────────────────────────────────────────────────────────────────────
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
   ('SEA','TRANSPORT',10,'bl_number','Connaissement (BL)','Bill of Lading','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('SEA','TRANSPORT',20,'shipping_line','Compagnie maritime','Shipping line','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
+  ('SEA','TRANSPORT',20,'shipping_line','Compagnie maritime','Shipping Line','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
   ('SEA','TRANSPORT',30,'vessel_name','Navire','Vessel','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('SEA','TRANSPORT',40,'voyage_no','Voyage №','Voyage No','TEXT',false,'CONVEYANCE',NULL,'HALF'),
-  ('SEA','TRANSPORT',50,'pol','Port de chargement (POL)','Port of loading (POL)','GEO_PLACE',true,'ORIGIN','pol','HALF'),
-  ('SEA','TRANSPORT',60,'pod','Port de déchargement (POD)','Port of discharge (POD)','GEO_PLACE',true,'DESTINATION','pod','HALF'),
+  ('SEA','TRANSPORT',40,'voyage_no','N° de voyage','Voyage No','TEXT',false,'CONVEYANCE',NULL,'HALF'),
+  ('SEA','TRANSPORT',50,'pol','Port de chargement (POL)','Port of Loading (POL)','GEO_PLACE',true,'ORIGIN','pol','HALF'),
+  ('SEA','TRANSPORT',60,'pod','Port de déchargement (POD)','Port of Discharge (POD)','GEO_PLACE',true,'DESTINATION','pod','HALF'),
   ('SEA','TRANSPORT',70,'eta','ETA','ETA','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('SEA','TRANSPORT',80,'ata','ATA (arrivée réelle)','ATA (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('SEA','TRANSPORT',80,'ata','ATA (arrivée réelle)','ATA (Actual Arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('SEA','TRANSPORT',85,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
-  ('SEA','TRANSPORT',90,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
+  ('SEA','TRANSPORT',90,'place_delivery','Lieu de livraison','Place of Delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('SEA','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('SEA','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('SEA','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('SEA','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('SEA','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('SEA','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
   ('SEA','CARGO',50,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('SEA','CARGO',60,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
-  ('SEA','CARGO',70,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
+  ('SEA','CARGO',60,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
+  ('SEA','CARGO',70,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
   ('SEA','CUSTOMS',10,'incoterm','Incoterm','Incoterm','SELECT',true,'INCOTERM','incoterm','THIRD'),
-  ('SEA','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
-  ('SEA','CUSTOMS',30,'declaration_no','№ de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD');
+  ('SEA','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
+  ('SEA','CUSTOMS',30,'declaration_no','N° de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD');
 
 -- ── AIR ─────────────────────────────────────────────────────────────────────
 -- Air is NOT sea with different words: it is priced on chargeable weight, the
@@ -242,24 +242,24 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
   ('AIR','TRANSPORT',10,'mawb','LTA mère (MAWB)','Master Air Waybill (MAWB)','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
   ('AIR','TRANSPORT',20,'hawb','LTA fille (HAWB)','House Air Waybill (HAWB)','TEXT',false,'TRANSPORT_REF',NULL,'HALF'),
   ('AIR','TRANSPORT',30,'airline','Compagnie aérienne','Airline','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
-  ('AIR','TRANSPORT',40,'flight_no','№ de vol','Flight No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('AIR','TRANSPORT',50,'origin_airport','Aéroport de départ','Origin airport','GEO_PLACE',true,'ORIGIN','pol','HALF'),
-  ('AIR','TRANSPORT',60,'dest_airport','Aéroport d''arrivée','Destination airport','GEO_PLACE',true,'DESTINATION','pod','HALF'),
-  ('AIR','TRANSPORT',65,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
+  ('AIR','TRANSPORT',40,'flight_no','N° de vol','Flight No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
+  ('AIR','TRANSPORT',50,'origin_airport','Aéroport de départ','Origin Airport','GEO_PLACE',true,'ORIGIN','pol','HALF'),
+  ('AIR','TRANSPORT',60,'dest_airport','Aéroport d''arrivée','Destination Airport','GEO_PLACE',true,'DESTINATION','pod','HALF'),
+  ('AIR','TRANSPORT',65,'place_delivery','Lieu de livraison','Place of Delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('AIR','TRANSPORT',70,'eta','ETA','ETA','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('AIR','TRANSPORT',80,'ata','ATA (arrivée réelle)','ATA (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('AIR','TRANSPORT',80,'ata','ATA (arrivée réelle)','ATA (Actual Arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('AIR','TRANSPORT',85,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
   ('AIR','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('AIR','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('AIR','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('AIR','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('AIR','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('AIR','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
-  ('AIR','CARGO',50,'chargeable_weight','Poids taxable','Chargeable weight','NUMBER',false,NULL,NULL,'THIRD'),
+  ('AIR','CARGO',50,'chargeable_weight','Poids taxable','Chargeable Weight','NUMBER',false,NULL,NULL,'THIRD'),
   ('AIR','CARGO',60,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('AIR','CARGO',70,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
-  ('AIR','CARGO',80,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','THIRD'),
+  ('AIR','CARGO',70,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
+  ('AIR','CARGO',80,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','THIRD'),
   ('AIR','CUSTOMS',10,'incoterm','Incoterm','Incoterm','SELECT',true,'INCOTERM','incoterm','THIRD'),
-  ('AIR','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
-  ('AIR','CUSTOMS',30,'declaration_no','№ de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD');
+  ('AIR','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
+  ('AIR','CUSTOMS',30,'declaration_no','N° de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD');
 
 -- ── HINTERLAND TRANSIT (sea leg + bonded road corridor) ─────────────────────
 -- The one composite case the legacy form got right (it rendered sea + inland
@@ -274,49 +274,49 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
 UPDATE service_type SET carrier_required_at_create = false WHERE key = 'HINTERLAND_TRANSIT';
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
   ('HINTERLAND','TRANSPORT',10,'bl_number','Connaissement (BL)','Bill of Lading','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('HINTERLAND','TRANSPORT',20,'shipping_line','Compagnie maritime','Shipping line','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
+  ('HINTERLAND','TRANSPORT',20,'shipping_line','Compagnie maritime','Shipping Line','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
   ('HINTERLAND','TRANSPORT',30,'vessel_name','Navire','Vessel','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('HINTERLAND','TRANSPORT',40,'pol','Port de chargement (POL)','Port of loading (POL)','GEO_PLACE',false,'ORIGIN','pol','HALF'),
-  ('HINTERLAND','TRANSPORT',50,'entry_port','Port d''entrée','Port of entry','GEO_PLACE',false,'ROUTE_VIA','pod','HALF'),
-  ('HINTERLAND','TRANSPORT',60,'eta','ETA au port d''entrée','ETA at port of entry','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('HINTERLAND','TRANSPORT',70,'ata','ATA au port d''entrée','ATA at port of entry','DATE',false,'ARRIVAL_DATE','ata','HALF'),
-  ('HINTERLAND','ROAD',10,'final_destination','Destination finale','Final destination','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
-  ('HINTERLAND','ROAD',20,'border_post','Poste frontalier','Border post','GEO_PLACE',false,'ROUTE_VIA',NULL,'HALF'),
-  ('HINTERLAND','ROAD',30,'truck_plate','Immatriculation camion','Truck plate','TEXT',false,NULL,NULL,'HALF'),
+  ('HINTERLAND','TRANSPORT',40,'pol','Port de chargement (POL)','Port of Loading (POL)','GEO_PLACE',false,'ORIGIN','pol','HALF'),
+  ('HINTERLAND','TRANSPORT',50,'entry_port','Port d''entrée','Port of Entry','GEO_PLACE',false,'ROUTE_VIA','pod','HALF'),
+  ('HINTERLAND','TRANSPORT',60,'eta','ETA au port d''entrée','ETA at Port of Entry','DATE',false,'ARRIVAL_DATE','eta','HALF'),
+  ('HINTERLAND','TRANSPORT',70,'ata','ATA au port d''entrée','ATA at Port of Entry','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('HINTERLAND','ROAD',10,'final_destination','Destination finale','Final Destination','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
+  ('HINTERLAND','ROAD',20,'border_post','Poste frontalier','Border Post','GEO_PLACE',false,'ROUTE_VIA',NULL,'HALF'),
+  ('HINTERLAND','ROAD',30,'truck_plate','Immatriculation camion','Truck Plate','TEXT',false,NULL,NULL,'HALF'),
   ('HINTERLAND','ROAD',40,'transporter','Transporteur','Haulier','RATE_PROVIDER',false,'CARRIER',NULL,'HALF'),
-  ('HINTERLAND','ROAD',50,'escort_required','Escorte requise','Escort required','BOOLEAN',false,NULL,NULL,'HALF'),
+  ('HINTERLAND','ROAD',50,'escort_required','Escorte requise','Escort Required','BOOLEAN',false,NULL,NULL,'HALF'),
   ('HINTERLAND','ROAD',60,'corridor_delivery_eta','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
   ('HINTERLAND','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('HINTERLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('HINTERLAND','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('HINTERLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('HINTERLAND','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('HINTERLAND','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
-  ('HINTERLAND','CARGO',50,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
-  ('HINTERLAND','CARGO',60,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
-  ('HINTERLAND','CUSTOMS',10,'transit_declaration','Déclaration de transit','Transit declaration','TEXT',false,'CUSTOMS_REF',NULL,'HALF'),
-  ('HINTERLAND','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
+  ('HINTERLAND','CARGO',50,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
+  ('HINTERLAND','CARGO',60,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
+  ('HINTERLAND','CUSTOMS',10,'transit_declaration','Déclaration de transit','Transit Declaration','TEXT',false,'CUSTOMS_REF',NULL,'HALF'),
+  ('HINTERLAND','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
   ('HINTERLAND','CUSTOMS',30,'incoterm','Incoterm','Incoterm','SELECT',false,'INCOTERM','incoterm','HALF');
 
 -- ── INLAND TRANSPORTATION ───────────────────────────────────────────────────
 -- No port, no BL, no incoterm: a domestic haul is a truck, two places and a
 -- waybill.
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
-  ('INLAND','ROAD',10,'waybill_no','№ de lettre de voiture','Waybill No','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('INLAND','ROAD',20,'truck_plate','Immatriculation camion','Truck plate','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('INLAND','ROAD',30,'trailer_plate','Immatriculation remorque','Trailer plate','TEXT',false,NULL,NULL,'HALF'),
+  ('INLAND','ROAD',10,'waybill_no','N° de lettre de voiture','Waybill No','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
+  ('INLAND','ROAD',20,'truck_plate','Immatriculation camion','Truck Plate','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
+  ('INLAND','ROAD',30,'trailer_plate','Immatriculation remorque','Trailer Plate','TEXT',false,NULL,NULL,'HALF'),
   ('INLAND','ROAD',40,'transporter','Transporteur','Haulier','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
   ('INLAND','ROAD',50,'driver_name','Chauffeur','Driver','TEXT',false,NULL,NULL,'HALF'),
-  ('INLAND','ROAD',60,'driver_phone','Téléphone chauffeur','Driver phone','TEXT',false,NULL,NULL,'HALF'),
-  ('INLAND','ROUTE',10,'place_receipt','Lieu d''enlèvement','Place of collection','GEO_PLACE',true,'ORIGIN','place_receipt','HALF'),
-  ('INLAND','ROUTE',20,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
-  ('INLAND','ROUTE',30,'collection_date','Date d''enlèvement','Collection date','DATE',false,'DEPARTURE_DATE',NULL,'HALF'),
-  ('INLAND','ROUTE',40,'eta','Livraison prévue','Planned delivery','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('INLAND','ROUTE',50,'ata','Livraison effective','Actual delivery','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('INLAND','ROAD',60,'driver_phone','Téléphone chauffeur','Driver Phone','TEXT',false,NULL,NULL,'HALF'),
+  ('INLAND','ROUTE',10,'place_receipt','Lieu d''enlèvement','Place of Collection','GEO_PLACE',true,'ORIGIN','place_receipt','HALF'),
+  ('INLAND','ROUTE',20,'place_delivery','Lieu de livraison','Place of Delivery','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
+  ('INLAND','ROUTE',30,'collection_date','Date d''enlèvement','Collection Date','DATE',false,'DEPARTURE_DATE',NULL,'HALF'),
+  ('INLAND','ROUTE',40,'eta','Livraison prévue','Planned Delivery','DATE',false,'ARRIVAL_DATE','eta','HALF'),
+  ('INLAND','ROUTE',50,'ata','Livraison effective','Actual Delivery','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('INLAND','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('INLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('INLAND','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('INLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('INLAND','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('INLAND','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
-  ('INLAND','CARGO',50,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
-  ('INLAND','CARGO',60,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF');
+  ('INLAND','CARGO',50,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
+  ('INLAND','CARGO',60,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF');
 
 -- ── WAREHOUSING — custody, not freight ──────────────────────────────────────
 -- Read this list next to the sea one: no port, no vessel, no BL, no incoterm,
@@ -324,187 +324,187 @@ INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_
 -- status, FROM WHEN, and ON WHAT BASIS they are charged.
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
   ('WAREHOUSE','STORAGE',10,'warehouse_location','Entrepôt','Warehouse','GEO_PLACE',true,'CUSTODY_LOCATION',NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',20,'storage_area','Zone / emplacement','Area / bay','TEXT',false,NULL,NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',30,'bonded_status','Statut douanier','Bonded status','SELECT',true,'CUSTODY_STATUS',NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',40,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
-  ('WAREHOUSE','STORAGE',50,'stock_in_date','Date d''entrée','Stock-in date','DATE',false,'CUSTODY_IN',NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',60,'expected_stock_out','Sortie prévue','Expected stock-out','DATE',false,'CUSTODY_OUT',NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',70,'storage_basis','Base de facturation','Charging basis','SELECT',false,NULL,NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',80,'free_storage_days','Jours francs','Free days','INTEGER',false,NULL,NULL,'HALF'),
-  ('WAREHOUSE','STORAGE',90,'handling_included','Manutention incluse','Handling included','BOOLEAN',false,NULL,NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',20,'storage_area','Zone / emplacement','Area / Bay','TEXT',false,NULL,NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',30,'bonded_status','Statut douanier','Bonded Status','SELECT',true,'CUSTODY_STATUS',NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',40,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
+  ('WAREHOUSE','STORAGE',50,'stock_in_date','Date d''entrée','Stock-In Date','DATE',false,'CUSTODY_IN',NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',60,'expected_stock_out','Sortie prévue','Expected Stock-Out','DATE',false,'CUSTODY_OUT',NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',70,'storage_basis','Base de facturation','Charging Basis','SELECT',false,NULL,NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',80,'free_storage_days','Jours francs','Free Days','INTEGER',false,NULL,NULL,'HALF'),
+  ('WAREHOUSE','STORAGE',90,'handling_included','Manutention incluse','Handling Included','BOOLEAN',false,NULL,NULL,'HALF'),
   ('WAREHOUSE','GOODS',10,'commodity','Marchandise','Goods','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('WAREHOUSE','GOODS',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('WAREHOUSE','GOODS',30,'package_count','Nombre de colis / palettes','Packages / pallets','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
-  ('WAREHOUSE','GOODS',40,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('WAREHOUSE','GOODS',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('WAREHOUSE','GOODS',30,'package_count','Nombre de colis / palettes','Packages / Pallets','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
+  ('WAREHOUSE','GOODS',40,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('WAREHOUSE','GOODS',50,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
   ('WAREHOUSE','GOODS',60,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('WAREHOUSE','GOODS',70,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','THIRD'),
-  ('WAREHOUSE','GOODS',80,'temperature_control','Température dirigée','Temperature controlled','BOOLEAN',false,NULL,NULL,'THIRD');
+  ('WAREHOUSE','GOODS',70,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','THIRD'),
+  ('WAREHOUSE','GOODS',80,'temperature_control','Température dirigée','Temperature Controlled','BOOLEAN',false,NULL,NULL,'THIRD');
 
 -- ── BUSINESS REPRESENTATION — a mandate, not a movement ─────────────────────
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
-  ('REPRESENTATION','MANDATE',10,'scope_summary','Objet du mandat','Scope of mandate','TEXTAREA',true,'SCOPE_SUMMARY',NULL,'FULL'),
-  ('REPRESENTATION','MANDATE',20,'principal_contact','Interlocuteur mandant','Principal contact','TEXT',false,'COUNTERPARTY',NULL,'HALF'),
+  ('REPRESENTATION','MANDATE',10,'scope_summary','Objet du mandat','Scope of Mandate','TEXTAREA',true,'SCOPE_SUMMARY',NULL,'FULL'),
+  ('REPRESENTATION','MANDATE',20,'principal_contact','Interlocuteur mandant','Principal Contact','TEXT',false,'COUNTERPARTY',NULL,'HALF'),
   ('REPRESENTATION','MANDATE',30,'contact_email','E-mail','Email','TEXT',false,NULL,NULL,'HALF'),
   ('REPRESENTATION','MANDATE',40,'contact_phone','Téléphone','Phone','TEXT',false,NULL,NULL,'HALF'),
-  ('REPRESENTATION','MANDATE',50,'territory_covered','Territoire couvert','Territory covered','TEXT',false,NULL,NULL,'HALF'),
-  ('REPRESENTATION','TERMS',10,'mandate_start','Début du mandat','Mandate start','DATE',true,'PERIOD_START',NULL,'HALF'),
-  ('REPRESENTATION','TERMS',20,'mandate_end','Fin du mandat','Mandate end','DATE',false,'PERIOD_END',NULL,'HALF'),
-  ('REPRESENTATION','TERMS',30,'retainer_basis','Mode de rémunération','Remuneration basis','SELECT',false,NULL,NULL,'HALF'),
-  ('REPRESENTATION','TERMS',40,'notice_period_days','Préavis (jours)','Notice period (days)','INTEGER',false,NULL,NULL,'HALF'),
-  ('REPRESENTATION','TERMS',50,'renewal_terms','Conditions de renouvellement','Renewal terms','TEXTAREA',false,NULL,NULL,'FULL');
+  ('REPRESENTATION','MANDATE',50,'territory_covered','Territoire couvert','Territory Covered','TEXT',false,NULL,NULL,'HALF'),
+  ('REPRESENTATION','TERMS',10,'mandate_start','Début du mandat','Mandate Start','DATE',true,'PERIOD_START',NULL,'HALF'),
+  ('REPRESENTATION','TERMS',20,'mandate_end','Fin du mandat','Mandate End','DATE',false,'PERIOD_END',NULL,'HALF'),
+  ('REPRESENTATION','TERMS',30,'retainer_basis','Mode de rémunération','Remuneration Basis','SELECT',false,NULL,NULL,'HALF'),
+  ('REPRESENTATION','TERMS',40,'notice_period_days','Préavis (jours)','Notice Period (Days)','INTEGER',false,NULL,NULL,'HALF'),
+  ('REPRESENTATION','TERMS',50,'renewal_terms','Conditions de renouvellement','Renewal Terms','TEXTAREA',false,NULL,NULL,'FULL');
 
 -- ── CUSTOMS BROKERAGE ───────────────────────────────────────────────────────
 -- The file never leaves the port/airport zone; the transport document is an
 -- INPUT to the declaration rather than a description of a movement we run.
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
-  ('CUSTOMS','DECLARATION',10,'declaration_no','№ de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'HALF'),
-  ('CUSTOMS','DECLARATION',20,'customs_regime','Régime douanier','Customs regime','SELECT',true,'CUSTOMS_REGIME','customs_regime','HALF'),
-  ('CUSTOMS','DECLARATION',30,'customs_office','Bureau de douane','Customs office','TEXT',false,NULL,NULL,'HALF'),
-  ('CUSTOMS','DECLARATION',40,'transport_doc_ref','Document de transport (BL/LTA)','Transport document (BL/AWB)','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('CUSTOMS','DECLARATION',50,'declared_value','Valeur déclarée','Declared value','NUMBER',false,NULL,NULL,'HALF'),
+  ('CUSTOMS','DECLARATION',10,'declaration_no','N° de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'HALF'),
+  ('CUSTOMS','DECLARATION',20,'customs_regime','Régime douanier','Customs Regime','SELECT',true,'CUSTOMS_REGIME','customs_regime','HALF'),
+  ('CUSTOMS','DECLARATION',30,'customs_office','Bureau de douane','Customs Office','TEXT',false,NULL,NULL,'HALF'),
+  ('CUSTOMS','DECLARATION',40,'transport_doc_ref','Document de transport (BL/LTA)','Transport Document (BL/AWB)','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
+  ('CUSTOMS','DECLARATION',50,'declared_value','Valeur déclarée','Declared Value','NUMBER',false,NULL,NULL,'HALF'),
   ('CUSTOMS','DECLARATION',60,'declared_currency','Devise','Currency','CURRENCY',false,NULL,NULL,'HALF'),
   ('CUSTOMS','DECLARATION',70,'incoterm','Incoterm','Incoterm','SELECT',true,'INCOTERM','incoterm','HALF'),
-  ('CUSTOMS','DECLARATION',80,'clearance_date','Date de mainlevée','Clearance date','DATE',false,NULL,NULL,'HALF'),
+  ('CUSTOMS','DECLARATION',80,'clearance_date','Date de mainlevée','Clearance Date','DATE',false,NULL,NULL,'HALF'),
   ('CUSTOMS','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('CUSTOMS','CARGO',20,'hs_code','Position tarifaire (SH)','HS code','TEXT',false,NULL,NULL,'HALF'),
-  ('CUSTOMS','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('CUSTOMS','CARGO',20,'hs_code','Position tarifaire (SH)','HS Code','TEXT',false,NULL,NULL,'HALF'),
+  ('CUSTOMS','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('CUSTOMS','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
-  ('CUSTOMS','CARGO',50,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
-  ('CUSTOMS','CARGO',60,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF');
+  ('CUSTOMS','CARGO',50,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
+  ('CUSTOMS','CARGO',60,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF');
 
 -- ── PROJECT / BREAK-BULK CARGO ──────────────────────────────────────────────
 -- What makes a project file different is not the route, it is the PIECE: its
 -- weight, its dimensions, what it takes to lift it and whether the road can
 -- carry it. Those questions have never had a home in this system.
 INSERT INTO _stf_field (profile, group_code, seq, key, label_fr, label_en, data_type, is_required, facet_role, column_name, width) VALUES
-  ('PROJECT','TRANSPORT',10,'bl_number','Connaissement / document de transport','Bill of Lading / transport doc','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
+  ('PROJECT','TRANSPORT',10,'bl_number','Connaissement / document de transport','Bill of Lading / Transport Doc','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
   ('PROJECT','TRANSPORT',20,'carrier','Transporteur / compagnie','Carrier','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
-  ('PROJECT','TRANSPORT',30,'vessel_name','Navire / moyen de transport','Vessel / conveyance','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
+  ('PROJECT','TRANSPORT',30,'vessel_name','Navire / moyen de transport','Vessel / Conveyance','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
   ('PROJECT','TRANSPORT',40,'pol','Origine','Origin','GEO_PLACE',true,'ORIGIN','pol','HALF'),
   ('PROJECT','TRANSPORT',50,'pod','Destination','Destination','GEO_PLACE',true,'DESTINATION','pod','HALF'),
-  ('PROJECT','TRANSPORT',55,'place_delivery','Lieu de livraison','Place of delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
+  ('PROJECT','TRANSPORT',55,'place_delivery','Lieu de livraison','Place of Delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('PROJECT','TRANSPORT',60,'eta','ETA','ETA','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('PROJECT','TRANSPORT',70,'ata','ATA (arrivée réelle)','ATA (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('PROJECT','TRANSPORT',70,'ata','ATA (arrivée réelle)','ATA (Actual Arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('PROJECT','TRANSPORT',75,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
-  ('PROJECT','CARGO',10,'commodity','Nature du colis','Nature of cargo','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('PROJECT','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('PROJECT','CARGO',30,'piece_count','Nombre de colis','Number of pieces','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
-  ('PROJECT','CARGO',40,'gross_weight','Poids brut total','Total gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('PROJECT','CARGO',10,'commodity','Nature du colis','Nature of Cargo','TEXT',true,'CARGO_DESC','commodity','HALF'),
+  ('PROJECT','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('PROJECT','CARGO',30,'piece_count','Nombre de colis','Number of Pieces','INTEGER',false,'CARGO_PACKAGES','package_count','THIRD'),
+  ('PROJECT','CARGO',40,'gross_weight','Poids brut total','Total Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('PROJECT','CARGO',50,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
-  ('PROJECT','CARGO',60,'heaviest_piece_kg','Colis le plus lourd (kg)','Heaviest piece (kg)','NUMBER',false,NULL,NULL,'THIRD'),
-  ('PROJECT','CARGO',70,'max_dimensions','Dimensions max (L×l×h)','Max dimensions (L×W×H)','TEXT',false,NULL,NULL,'THIRD'),
+  ('PROJECT','CARGO',60,'heaviest_piece_kg','Colis le plus lourd (kg)','Heaviest Piece (kg)','NUMBER',false,NULL,NULL,'THIRD'),
+  ('PROJECT','CARGO',70,'max_dimensions','Dimensions max (L×l×h)','Max Dimensions (L×W×H)','TEXT',false,NULL,NULL,'THIRD'),
   ('PROJECT','CARGO',80,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('PROJECT','CARGO',90,'lifting_equipment','Moyens de levage','Lifting equipment','TEXT',false,NULL,NULL,'HALF'),
-  ('PROJECT','CARGO',100,'route_survey_required','Étude d''itinéraire requise','Route survey required','BOOLEAN',false,NULL,NULL,'HALF'),
-  ('PROJECT','CARGO',110,'special_permits','Autorisations spéciales','Special permits','TEXT',false,NULL,NULL,'FULL'),
-  ('PROJECT','CARGO',120,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
+  ('PROJECT','CARGO',90,'lifting_equipment','Moyens de levage','Lifting Equipment','TEXT',false,NULL,NULL,'HALF'),
+  ('PROJECT','CARGO',100,'route_survey_required','Étude d''itinéraire requise','Route Survey Required','BOOLEAN',false,NULL,NULL,'HALF'),
+  ('PROJECT','CARGO',110,'special_permits','Autorisations spéciales','Special Permits','TEXT',false,NULL,NULL,'FULL'),
+  ('PROJECT','CARGO',120,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
   ('PROJECT','CUSTOMS',10,'incoterm','Incoterm','Incoterm','SELECT',true,'INCOTERM','incoterm','THIRD'),
-  ('PROJECT','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
-  ('PROJECT','CUSTOMS',30,'declaration_no','№ de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD'),
+  ('PROJECT','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
+  ('PROJECT','CUSTOMS',30,'declaration_no','N° de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD'),
 
   -- ── RAIL ────────────────────────────────────────────────────────────────────
   ('RAIL','TRANSPORT',10,'bl_number','Lettre de voiture ferroviaire (CIM/LVF)','Rail Consignment Note (CIM/Waybill)','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('RAIL','TRANSPORT',20,'rail_operator','Opérateur ferroviaire','Railway operator','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
-  ('RAIL','TRANSPORT',30,'train_no','№ de train / convoi','Train / convoy No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('RAIL','TRANSPORT',40,'wagon_nos','№ de wagon(s) / rame','Wagon / rake No(s)','TEXT',false,NULL,NULL,'HALF'),
-  ('RAIL','TRANSPORT',50,'pol','Gare / terminal de départ','Origin rail terminal / station','GEO_PLACE',true,'ORIGIN','pol','HALF'),
-  ('RAIL','TRANSPORT',60,'pod','Gare / terminal d''arrivée','Destination rail terminal / station','GEO_PLACE',true,'DESTINATION','pod','HALF'),
-  ('RAIL','TRANSPORT',70,'siding_branch','Embranchement particulier (ITE)','Private siding / industrial spur','TEXT',false,NULL,NULL,'HALF'),
-  ('RAIL','TRANSPORT',80,'eta','ETA en gare','ETA at rail terminal','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('RAIL','TRANSPORT',90,'ata','ATA en gare (arrivée réelle)','ATA at rail terminal (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('RAIL','TRANSPORT',20,'rail_operator','Opérateur ferroviaire','Railway Operator','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
+  ('RAIL','TRANSPORT',30,'train_no','N° de train / convoi','Train / Convoy No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
+  ('RAIL','TRANSPORT',40,'wagon_nos','N° de wagon(s) / rame','Wagon / Rake No(s)','TEXT',false,NULL,NULL,'HALF'),
+  ('RAIL','TRANSPORT',50,'pol','Gare / terminal de départ','Origin Rail Terminal / Station','GEO_PLACE',true,'ORIGIN','pol','HALF'),
+  ('RAIL','TRANSPORT',60,'pod','Gare / terminal d''arrivée','Destination Rail Terminal / Station','GEO_PLACE',true,'DESTINATION','pod','HALF'),
+  ('RAIL','TRANSPORT',70,'siding_branch','Embranchement particulier (ITE)','Private Siding / Industrial Spur','TEXT',false,NULL,NULL,'HALF'),
+  ('RAIL','TRANSPORT',80,'eta','ETA en gare','ETA at Rail Terminal','DATE',false,'ARRIVAL_DATE','eta','HALF'),
+  ('RAIL','TRANSPORT',90,'ata','ATA en gare (arrivée réelle)','ATA at Rail Terminal (Actual Arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
   ('RAIL','TRANSPORT',100,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
-  ('RAIL','TRANSPORT',110,'place_delivery','Lieu de livraison finale','Place of final delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
+  ('RAIL','TRANSPORT',110,'place_delivery','Lieu de livraison finale','Place of Final Delivery','GEO_PLACE',false,'FINAL_DELIVERY','place_delivery','HALF'),
   ('RAIL','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('RAIL','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('RAIL','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('RAIL','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('RAIL','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('RAIL','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
   ('RAIL','CARGO',50,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('RAIL','CARGO',60,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
-  ('RAIL','CARGO',70,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
+  ('RAIL','CARGO',60,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
+  ('RAIL','CARGO',70,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
   ('RAIL','CUSTOMS',10,'incoterm','Incoterm','Incoterm','SELECT',true,'INCOTERM','incoterm','THIRD'),
-  ('RAIL','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
-  ('RAIL','CUSTOMS',30,'declaration_no','№ de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD'),
+  ('RAIL','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
+  ('RAIL','CUSTOMS',30,'declaration_no','N° de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD'),
 
   -- ── RAIL HINTERLAND ─────────────────────────────────────────────────────────
   ('RAIL_HINTERLAND','TRANSPORT',10,'bl_number','Lettre de voiture ferroviaire (CIM/LVF)','Rail Consignment Note (CIM/Waybill)','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',20,'rail_operator','Opérateur ferroviaire','Railway operator','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',30,'train_no','№ de train / convoi','Train / convoy No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',40,'wagon_nos','№ de wagon(s) / rame','Wagon / rake No(s)','TEXT',false,NULL,NULL,'HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',50,'pol','Gare de départ','Origin rail station','GEO_PLACE',true,'ORIGIN','pol','HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',60,'border_station','Gare / poste frontière','Border rail post / station','GEO_PLACE',false,'ROUTE_VIA',NULL,'HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',70,'entry_terminal','Gare / terminal d''entrée pays enclavé','Destination border railhead','GEO_PLACE',true,'ROUTE_VIA','pod','HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',80,'eta','ETA gare frontière / terminal','ETA at railhead','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('RAIL_HINTERLAND','TRANSPORT',90,'ata','ATA gare frontière / terminal','ATA at railhead','DATE',false,'ARRIVAL_DATE','ata','HALF'),
-  ('RAIL_HINTERLAND','ROAD',10,'final_destination','Destination finale','Final destination','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
-  ('RAIL_HINTERLAND','ROAD',20,'transporter','Transporteur routier / acheminement','Road haulier (final leg)','TEXT',false,NULL,NULL,'HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',20,'rail_operator','Opérateur ferroviaire','Railway Operator','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',30,'train_no','N° de train / convoi','Train / Convoy No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',40,'wagon_nos','N° de wagon(s) / rame','Wagon / Rake No(s)','TEXT',false,NULL,NULL,'HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',50,'pol','Gare de départ','Origin Rail Station','GEO_PLACE',true,'ORIGIN','pol','HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',60,'border_station','Gare / poste frontière','Border Rail Post / Station','GEO_PLACE',false,'ROUTE_VIA',NULL,'HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',70,'entry_terminal','Gare / terminal d''entrée pays enclavé','Destination Border Railhead','GEO_PLACE',true,'ROUTE_VIA','pod','HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',80,'eta','ETA gare frontière / terminal','ETA at Railhead','DATE',false,'ARRIVAL_DATE','eta','HALF'),
+  ('RAIL_HINTERLAND','TRANSPORT',90,'ata','ATA gare frontière / terminal','ATA at Railhead','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('RAIL_HINTERLAND','ROAD',10,'final_destination','Destination finale','Final Destination','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
+  ('RAIL_HINTERLAND','ROAD',20,'transporter','Transporteur routier / acheminement','Road Haulier (Final Leg)','TEXT',false,NULL,NULL,'HALF'),
   ('RAIL_HINTERLAND','ROAD',30,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
   ('RAIL_HINTERLAND','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('RAIL_HINTERLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('RAIL_HINTERLAND','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('RAIL_HINTERLAND','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('RAIL_HINTERLAND','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('RAIL_HINTERLAND','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
   ('RAIL_HINTERLAND','CARGO',50,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('RAIL_HINTERLAND','CARGO',60,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
-  ('RAIL_HINTERLAND','CARGO',70,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
-  ('RAIL_HINTERLAND','CUSTOMS',10,'transit_declaration','Déclaration de transit','Transit declaration','TEXT',false,'CUSTOMS_REF',NULL,'HALF'),
-  ('RAIL_HINTERLAND','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
+  ('RAIL_HINTERLAND','CARGO',60,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
+  ('RAIL_HINTERLAND','CARGO',70,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
+  ('RAIL_HINTERLAND','CUSTOMS',10,'transit_declaration','Déclaration de transit','Transit Declaration','TEXT',false,'CUSTOMS_REF',NULL,'HALF'),
+  ('RAIL_HINTERLAND','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','HALF'),
   ('RAIL_HINTERLAND','CUSTOMS',30,'incoterm','Incoterm','Incoterm','SELECT',false,'INCOTERM','incoterm','HALF'),
 
   -- ── END_TO_END_RAIL ────────────────────────────────────────────────────────
-  ('END_TO_END_RAIL','PICKUP',10,'place_receipt','Lieu d''enlèvement','Place of collection','GEO_PLACE',true,'COLLECTION','place_receipt','HALF'),
-  ('END_TO_END_RAIL','PICKUP',20,'pickup_transporter','Transporteur enlèvement','Pickup haulier','TEXT',false,NULL,NULL,'HALF'),
-  ('END_TO_END_RAIL','PICKUP',30,'collection_date','Date d''enlèvement','Collection date','DATE',false,'DEPARTURE_DATE',NULL,'HALF'),
+  ('END_TO_END_RAIL','PICKUP',10,'place_receipt','Lieu d''enlèvement','Place of Collection','GEO_PLACE',true,'COLLECTION','place_receipt','HALF'),
+  ('END_TO_END_RAIL','PICKUP',20,'pickup_transporter','Transporteur enlèvement','Pickup Haulier','TEXT',false,NULL,NULL,'HALF'),
+  ('END_TO_END_RAIL','PICKUP',30,'collection_date','Date d''enlèvement','Collection Date','DATE',false,'DEPARTURE_DATE',NULL,'HALF'),
 
   ('END_TO_END_RAIL','TRANSPORT',10,'bl_number','Lettre de voiture ferroviaire (CIM/LVF)','Rail Consignment Note (CIM/Waybill)','TEXT',false,'TRANSPORT_REF','bl_mawb','HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',20,'rail_operator','Opérateur ferroviaire','Railway operator','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',30,'train_no','№ de train / convoi','Train / convoy No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',40,'wagon_nos','№ de wagon(s) / rame','Wagon / rake No(s)','TEXT',false,NULL,NULL,'HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',50,'pol','Gare de départ','Origin rail station','GEO_PLACE',true,'ORIGIN','pol','HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',60,'pod','Gare d''arrivée / frontière','Destination rail station / border','GEO_PLACE',true,'ROUTE_VIA','pod','HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',70,'eta','ETA en gare','ETA at railhead','DATE',false,'ARRIVAL_DATE','eta','HALF'),
-  ('END_TO_END_RAIL','TRANSPORT',80,'ata','ATA en gare (arrivée réelle)','ATA at railhead (actual arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',20,'rail_operator','Opérateur ferroviaire','Railway Operator','RATE_PROVIDER',false,'CARRIER','rate_provider_id','HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',30,'train_no','N° de train / convoi','Train / Convoy No','TEXT',false,'CONVEYANCE','vessel_flight','HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',40,'wagon_nos','N° de wagon(s) / rame','Wagon / Rake No(s)','TEXT',false,NULL,NULL,'HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',50,'pol','Gare de départ','Origin Rail Station','GEO_PLACE',true,'ORIGIN','pol','HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',60,'pod','Gare d''arrivée / frontière','Destination Rail Station / Border','GEO_PLACE',true,'ROUTE_VIA','pod','HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',70,'eta','ETA en gare','ETA at Railhead','DATE',false,'ARRIVAL_DATE','eta','HALF'),
+  ('END_TO_END_RAIL','TRANSPORT',80,'ata','ATA en gare (arrivée réelle)','ATA at Railhead (Actual Arrival)','DATE',false,'ARRIVAL_DATE','ata','HALF'),
 
-  ('END_TO_END_RAIL','DELIVERY',10,'place_delivery','Lieu de livraison finale','Place of final delivery','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
-  ('END_TO_END_RAIL','DELIVERY',20,'delivery_transporter','Transporteur livraison finale','Final delivery haulier','TEXT',false,NULL,NULL,'HALF'),
+  ('END_TO_END_RAIL','DELIVERY',10,'place_delivery','Lieu de livraison finale','Place of Final Delivery','GEO_PLACE',true,'DESTINATION','place_delivery','HALF'),
+  ('END_TO_END_RAIL','DELIVERY',20,'delivery_transporter','Transporteur livraison finale','Final Delivery Haulier','TEXT',false,NULL,NULL,'HALF'),
   ('END_TO_END_RAIL','DELIVERY',30,'estimated_delivery_date','Date de livraison estimée du projet','Estimated Project Delivery Date','DATE',false,'DELIVERY_DATE','promised_delivery_date','HALF'),
 
   ('END_TO_END_RAIL','CARGO',10,'commodity','Marchandise','Commodity','TEXT',true,'CARGO_DESC','commodity','HALF'),
-  ('END_TO_END_RAIL','CARGO',20,'commodity_desc','Description détaillée','Detailed description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
-  ('END_TO_END_RAIL','CARGO',30,'gross_weight','Poids brut','Gross weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
+  ('END_TO_END_RAIL','CARGO',20,'commodity_desc','Description détaillée','Detailed Description','TEXTAREA',false,NULL,'commodity_desc','FULL'),
+  ('END_TO_END_RAIL','CARGO',30,'gross_weight','Poids brut','Gross Weight','NUMBER',false,'CARGO_WEIGHT','gross_weight','THIRD'),
   ('END_TO_END_RAIL','CARGO',40,'weight_unit','Unité','Unit','SELECT',false,NULL,'weight_unit','THIRD'),
   ('END_TO_END_RAIL','CARGO',50,'volume_cbm','Volume (m³)','Volume (CBM)','NUMBER',false,'CARGO_VOLUME','volume_cbm','THIRD'),
-  ('END_TO_END_RAIL','CARGO',60,'package_count','Nombre de colis','Package count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
-  ('END_TO_END_RAIL','CARGO',70,'marks_numbers','Marques & numéros','Marks & numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
+  ('END_TO_END_RAIL','CARGO',60,'package_count','Nombre de colis','Package Count','INTEGER',false,'CARGO_PACKAGES','package_count','HALF'),
+  ('END_TO_END_RAIL','CARGO',70,'marks_numbers','Marques & numéros','Marks & Numbers','TEXT',false,'CARGO_MARKS','marks_numbers','HALF'),
 
   ('END_TO_END_RAIL','CUSTOMS',10,'incoterm','Incoterm','Incoterm','SELECT',true,'INCOTERM','incoterm','THIRD'),
-  ('END_TO_END_RAIL','CUSTOMS',20,'customs_regime','Régime douanier','Customs regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
-  ('END_TO_END_RAIL','CUSTOMS',30,'declaration_no','№ de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD');
+  ('END_TO_END_RAIL','CUSTOMS',20,'customs_regime','Régime douanier','Customs Regime','SELECT',false,'CUSTOMS_REGIME','customs_regime','THIRD'),
+  ('END_TO_END_RAIL','CUSTOMS',30,'declaration_no','N° de déclaration','Declaration No','TEXT',false,'CUSTOMS_REF',NULL,'THIRD');
 
 -- ── Option lists, written once and applied by key ───────────────────────────
 -- Repeating an eleven-element Incoterm array in eight places is eight chances
 -- to let one of them fall out of date.
 UPDATE _stf_field SET options = '[
-  {"value":"EXW","label_fr":"EXW — À l''usine","label_en":"EXW — Ex Works"},
-  {"value":"FCA","label_fr":"FCA — Franco transporteur","label_en":"FCA — Free Carrier"},
-  {"value":"FAS","label_fr":"FAS — Franco le long du navire","label_en":"FAS — Free Alongside Ship"},
-  {"value":"FOB","label_fr":"FOB — Franco à bord","label_en":"FOB — Free On Board"},
-  {"value":"CFR","label_fr":"CFR — Coût et fret","label_en":"CFR — Cost and Freight"},
-  {"value":"CIF","label_fr":"CIF — Coût, assurance et fret","label_en":"CIF — Cost, Insurance and Freight"},
-  {"value":"CPT","label_fr":"CPT — Port payé jusqu''à","label_en":"CPT — Carriage Paid To"},
-  {"value":"CIP","label_fr":"CIP — Port payé, assurance comprise","label_en":"CIP — Carriage and Insurance Paid To"},
-  {"value":"DAP","label_fr":"DAP — Rendu au lieu convenu","label_en":"DAP — Delivered At Place"},
-  {"value":"DPU","label_fr":"DPU — Rendu au lieu déchargé","label_en":"DPU — Delivered At Place Unloaded"},
-  {"value":"DDP","label_fr":"DDP — Rendu droits acquittés","label_en":"DDP — Delivered Duty Paid"}
+  {"value":"EXW","label_fr":"EXW (À l''usine)","label_en":"EXW (Ex Works)"},
+  {"value":"FCA","label_fr":"FCA (Franco transporteur)","label_en":"FCA (Free Carrier)"},
+  {"value":"FAS","label_fr":"FAS (Franco le long du navire)","label_en":"FAS (Free Alongside Ship)"},
+  {"value":"FOB","label_fr":"FOB (Franco à bord)","label_en":"FOB (Free On Board)"},
+  {"value":"CFR","label_fr":"CFR (Coût et fret)","label_en":"CFR (Cost and Freight)"},
+  {"value":"CIF","label_fr":"CIF (Coût, assurance et fret)","label_en":"CIF (Cost, Insurance and Freight)"},
+  {"value":"CPT","label_fr":"CPT (Port payé jusqu''à)","label_en":"CPT (Carriage Paid To)"},
+  {"value":"CIP","label_fr":"CIP (Port payé, assurance comprise, jusqu''à)","label_en":"CIP (Carriage and Insurance Paid To)"},
+  {"value":"DAP","label_fr":"DAP (Rendu au lieu de destination)","label_en":"DAP (Delivered at Place)"},
+  {"value":"DPU","label_fr":"DPU (Rendu au lieu de destination déchargé)","label_en":"DPU (Delivered at Place Unloaded)"},
+  {"value":"DDP","label_fr":"DDP (Rendu droits acquittés)","label_en":"DDP (Delivered Duty Paid)"}
 ]'::jsonb WHERE key = 'incoterm';
 
 -- The regimes `transit_order.customs_regime` already constrains (0310), so a
 -- file and the transit order raised from it speak the same vocabulary.
 UPDATE _stf_field SET options = '[
-  {"value":"IM4","label_fr":"IM4 — Mise à la consommation","label_en":"IM4 — Home use"},
-  {"value":"IM7","label_fr":"IM7 — Entrepôt douanier","label_en":"IM7 — Customs warehouse"},
-  {"value":"IM8","label_fr":"IM8 — Transit","label_en":"IM8 — Transit"},
-  {"value":"EX1","label_fr":"EX1 — Exportation définitive","label_en":"EX1 — Permanent export"},
-  {"value":"EX2","label_fr":"EX2 — Exportation temporaire","label_en":"EX2 — Temporary export"}
+  {"value":"IM4","label_fr":"IM4 (Mise à la consommation)","label_en":"IM4 (Home Use)"},
+  {"value":"IM7","label_fr":"IM7 (Entrepôt douanier)","label_en":"IM7 (Customs Warehouse)"},
+  {"value":"IM8","label_fr":"IM8 (Transit)","label_en":"IM8 (Transit)"},
+  {"value":"EX1","label_fr":"EX1 (Exportation définitive)","label_en":"EX1 (Permanent Export)"},
+  {"value":"EX2","label_fr":"EX2 (Exportation temporaire)","label_en":"EX2 (Temporary Export)"}
 ]'::jsonb WHERE key = 'customs_regime';
 
 -- Matches chk_dossier_weight_unit (0660) — the picker cannot offer a value the
@@ -517,22 +517,22 @@ UPDATE _stf_field SET options = '[
 
 UPDATE _stf_field SET options = '[
   {"value":"BONDED","label_fr":"Sous douane","label_en":"Bonded"},
-  {"value":"NON_BONDED","label_fr":"Hors douane","label_en":"Non-bonded"}
+  {"value":"NON_BONDED","label_fr":"Hors douane","label_en":"Non-Bonded"}
 ]'::jsonb WHERE key = 'bonded_status';
 
 UPDATE _stf_field SET options = '[
-  {"value":"PER_PALLET","label_fr":"Par palette / jour","label_en":"Per pallet / day"},
-  {"value":"PER_SQM","label_fr":"Par m² / jour","label_en":"Per m² / day"},
-  {"value":"PER_CBM","label_fr":"Par m³ / jour","label_en":"Per CBM / day"},
-  {"value":"PER_TON","label_fr":"Par tonne / jour","label_en":"Per tonne / day"},
-  {"value":"PER_CONTAINER","label_fr":"Par conteneur / jour","label_en":"Per container / day"},
-  {"value":"FLAT_MONTHLY","label_fr":"Forfait mensuel","label_en":"Flat monthly"}
+  {"value":"PER_PALLET","label_fr":"Par palette / jour","label_en":"Per Pallet / Day"},
+  {"value":"PER_SQM","label_fr":"Par m² / jour","label_en":"Per m² / Day"},
+  {"value":"PER_CBM","label_fr":"Par m³ / jour","label_en":"Per CBM / Day"},
+  {"value":"PER_TON","label_fr":"Par tonne / jour","label_en":"Per Tonne / Day"},
+  {"value":"PER_CONTAINER","label_fr":"Par conteneur / jour","label_en":"Per Container / Day"},
+  {"value":"FLAT_MONTHLY","label_fr":"Forfait mensuel","label_en":"Flat Monthly"}
 ]'::jsonb WHERE key = 'storage_basis';
 
 UPDATE _stf_field SET options = '[
-  {"value":"MONTHLY_RETAINER","label_fr":"Honoraires mensuels","label_en":"Monthly retainer"},
-  {"value":"PER_ASSIGNMENT","label_fr":"Par mission","label_en":"Per assignment"},
-  {"value":"COMMISSION","label_fr":"Commission sur affaires","label_en":"Commission on business"},
+  {"value":"MONTHLY_RETAINER","label_fr":"Honoraires mensuels","label_en":"Monthly Retainer"},
+  {"value":"PER_ASSIGNMENT","label_fr":"Par mission","label_en":"Per Assignment"},
+  {"value":"COMMISSION","label_fr":"Commission sur affaires","label_en":"Commission on Business"},
   {"value":"MIXED","label_fr":"Mixte","label_en":"Mixed"}
 ]'::jsonb WHERE key = 'retainer_basis';
 
@@ -541,6 +541,7 @@ UPDATE _stf_field SET options = '[
 UPDATE _stf_field SET ref_kind = 'SHIPPING_LINE' WHERE key = 'shipping_line' AND data_type = 'RATE_PROVIDER';
 UPDATE _stf_field SET ref_kind = 'AIRLINE'       WHERE key = 'airline'       AND data_type = 'RATE_PROVIDER';
 UPDATE _stf_field SET ref_kind = 'TRUCKING,RAIL' WHERE key = 'transporter'   AND data_type = 'RATE_PROVIDER';
+UPDATE _stf_field SET ref_kind = 'RAIL'          WHERE key = 'rail_operator' AND data_type = 'RATE_PROVIDER';
 
 -- Numeric floors. A negative weight or a negative package count is not a typo
 -- worth storing, and the browser is not the place that decision gets made.
@@ -629,7 +630,7 @@ INSERT INTO _stf_expanded (svc, profile, group_code, seq, key, label_fr, label_e
                            data_type, is_required, facet_role, column_name, width,
                            ref_kind, options, validation, help_fr, help_en, client_vis)
 SELECT v.svc, v.profile, 'TRANSPORT', 45, 'place_receipt',
-       'Lieu d''enlèvement', 'Place of collection', 'GEO_PLACE', true, 'COLLECTION', 'place_receipt', 'HALF',
+       'Lieu d''enlèvement', 'Place of Collection', 'GEO_PLACE', true, 'COLLECTION', 'place_receipt', 'HALF',
        NULL, '[]'::jsonb, '{}'::jsonb,
        'Où le camion charge chez l''expéditeur. Cette adresse ouvre l''itinéraire.',
        'Where the truck loads at the shipper. This address opens the itinerary.', true
@@ -701,7 +702,7 @@ END $$;
 
 -- ── Field sets: one active v1 per service type that has none ────────────────
 INSERT INTO service_type_field_set (service_type_id, version, is_active, name, is_system, source_version, published_at)
-SELECT st.service_type_id, 1, true, 'Détails standard — ' || st.name_fr, true, 1, now()
+SELECT st.service_type_id, 1, true, 'Détails standard : ' || st.name_fr, true, 1, now()
   FROM service_type st
  WHERE st.key IN (SELECT DISTINCT svc FROM _stf_expanded)
    AND NOT EXISTS (

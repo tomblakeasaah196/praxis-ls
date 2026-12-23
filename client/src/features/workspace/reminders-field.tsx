@@ -41,6 +41,7 @@ import type { RepeatScope } from "./api";
 import { REMINDER_PRESETS } from "./labels";
 import { CUSTOM, MAX_REMINDERS } from "./reminder-drafts";
 import type { ReminderDraft } from "./reminder-drafts";
+import { tr, tv } from "@/lib/i18n";
 export type { ReminderDraft } from "./reminder-drafts";
 
 /** The relatable presets, minus the "No reminder" option the row list itself
@@ -67,43 +68,43 @@ export function RemindersField({
 
   return (
     <Field
-      label="Reminders"
+      label={tr("Reminders")}
       htmlFor={`${idPrefix}-reminder-0`}
-      about={`Up to ${MAX_REMINDERS}: before the date, or at a time you pick.`}
+      about={tv("Up to {{n}}: before the date, or at a time you pick.", { n: MAX_REMINDERS })}
     >
       <div className="space-y-2">
         {rows.map((row, i) => (
           <div
             key={i}
             className="space-y-2 rounded-md border border-border/60 p-2"
-            aria-label={`Reminder ${i + 1}`}
+            aria-label={tv("Reminder {{n}}", { n: i + 1 })}
           >
             <div className="flex items-start gap-2">
               <NativeSelect
                 id={i === 0 ? `${idPrefix}-reminder-0` : undefined}
-                aria-label={`Reminder ${i + 1} timing`}
+                aria-label={tv("Reminder {{n}} timing", { n: i + 1 })}
                 value={row.when}
                 onChange={(e) => setRow(i, { when: e.target.value })}
               >
                 <option value="" disabled>
-                  Choose a time…
+                  {tr("Choose a time…")}
                 </option>
                 {WHEN_OPTIONS.map((p) => (
                   <option key={p.value} value={p.value}>
-                    {p.label}
+                    {tr(p.label)}
                   </option>
                 ))}
-                <option value={CUSTOM}>At a Time I Pick…</option>
+                <option value={CUSTOM}>{tr("At a Time I Pick…")}</option>
               </NativeSelect>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="text-muted-foreground"
-                aria-label={`Remove reminder ${i + 1}`}
+                aria-label={tv("Remove reminder {{n}}", { n: i + 1 })}
                 onClick={() => removeRow(i)}
               >
-                Remove
+                {tr("Remove")}
               </Button>
             </div>
             {row.when === CUSTOM && (
@@ -113,28 +114,28 @@ export function RemindersField({
               <Checkbox
                 checked={row.email}
                 onCheckedChange={(v) => setRow(i, { email: v })}
-                label="Also send by email"
+                label={tr("Also send by email")}
               />
               {recurring && (
                 <NativeSelect
-                  aria-label={`Reminder ${i + 1} occurrences`}
+                  aria-label={tv("Reminder {{n}} occurrences", { n: i + 1 })}
                   value={row.scope}
                   onChange={(e) => setRow(i, { scope: e.target.value as RepeatScope })}
                   className="w-auto"
                 >
-                  <option value="this">Just this one</option>
-                  <option value="series">Every occurrence</option>
+                  <option value="this">{tr("Just this one")}</option>
+                  <option value="series">{tr("Every occurrence")}</option>
                 </NativeSelect>
               )}
               {row.sent && (
-                <span className="micro">Already sent for this date</span>
+                <span className="micro">{tr("Already sent for this date")}</span>
               )}
             </div>
           </div>
         ))}
         {rows.length < MAX_REMINDERS && (
           <Button type="button" variant="outline" size="sm" onClick={addRow}>
-            {rows.length ? "Add another reminder" : "Add a reminder"}
+            {rows.length ? tr("Add another reminder") : tr("Add a reminder")}
           </Button>
         )}
       </div>

@@ -5,6 +5,12 @@
  * vault, and — unlike the legacy bordereau — able to record what was written in
  * the "Received By" box, which is the only thing that makes it evidence.
  *
+ * A draft is sent for approval on its own chain before it is numbered (owner
+ * decision, 23/12/2026): _shared/paper-approval.js, the same for the transit
+ * order. Send to Client is _shared/paper-send.js. Every write runs through
+ * `atomically`, never a raw BEGIN: the send issues a draft inside its own
+ * transaction, and an approval and what it does to the note commit together.
+ *
  * All SQL is in the repo; all lifecycle decisions are in the rules.
  */
 "use strict";
@@ -15,13 +21,43 @@ const events = require("./delivery_note.events");
 // Shared with the transit order — one mapping of "which dossier column feeds
 // which document field", so the two cannot drift when a column is added.
 const prefillShared = require("../_shared/dossier-prefill");
+const { paperApproval } = require("../_shared/paper-approval");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
+const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "delivery_note:" + id;
+
+/** The note, held for the change about to be made to it. */
+async function held(client, id) {
+  const row = await repo.lockDN(client, id);
+  if (!row) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
+  return row;
+}
+
+/** What is being delivered. One read after the other: a connection answers one question at a time. */
+async function cargoOf(client, id) {
+  const lines = await repo.listLines(client, id);
+  const containers = (await repo.listContainers(client, id))
+    .map(({ type_code: code, type_extra: extra, ...c }) => ({ ...c, container_type: rules.boxType(code, extra) }));
+  return { lines, containers };
+}
+
+/** Send for Approval, Withdraw, and what the chain's answer does (15754). A note has no amount: every step applies. */
+const approval = paperApproval({
+  prefix: "delivery_note",
+  name: "delivery note",
+  moduleKey: events.MODULE,
+  chain: events.SUBMITTED,
+  lock: (client, id) => repo.lockDN(client, id),
+  update: (client, id, fields) => repo.update(client, id, fields),
+  read: (client, id) => get(client, id),
+  ready: async (client, row) => rules.assertCanIssue(row, await cargoOf(client, row.delivery_note_id)),
+});
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
 
@@ -90,7 +126,7 @@ async function replaceContainers(client, { id, dossierId, containers }) {
     await repo.deliveredUnits(client, { unitIds, excludeNoteId: id }),
   );
   const lineIds = rows.map((r) => r.dossier_container_line_id).filter(Boolean);
-  const knownLines = await repo.linesOnDossier(client, dossierId, lineIds);
+  const knownLines = await repo.linesOnDossier(client, dossierId, lineIds, { excludeNoteId: id });
 
   const foreign = unitIds.filter((u) => !known.has(u));
   const foreignLines = lineIds.filter((l) => !knownLines.has(l));
@@ -108,15 +144,25 @@ async function replaceContainers(client, { id, dossierId, containers }) {
 
   for (const r of rows) {
     if (r.dossier_container_line_id) {
-      // The GROUPED shape (10708). The file's own type code and remaining
-      // quantity are snapshotted here, at pick time — a later correction to
-      // the file cannot rewrite what was signed for.
+      // The GROUPED shape (10708): so many boxes of a type, no numbers yet. The
+      // type is copied at pick time, so a later correction to the file cannot
+      // rewrite what was signed for.
       const line = knownLines.get(r.dossier_container_line_id);
+      const left = Number(line.remaining);
+      const qty = r.qty ?? left;
+      if (qty < 1 || qty > left) {
+        throw new AppError(
+          "VALIDATION_ERROR",
+          "Fewer containers of this type are left to deliver. Check how many this note hands over.",
+          422,
+          { containers: [r.dossier_container_line_id] },
+        );
+      }
       await repo.insertContainer(client, {
         delivery_note_id: id,
         dossier_container_line_id: r.dossier_container_line_id,
-        container_type_code: (line && line.container_type_code) || r.container_type_code,
-        qty: (line && Number(line.remaining) >= 1) ? Number(line.remaining) : r.qty,
+        container_type_code: line.container_type_code,
+        qty,
         seq: r.seq,
         container_no: null,
         seal_no: null,
@@ -146,20 +192,19 @@ async function replaceContainers(client, { id, dossierId, containers }) {
 async function get(client, id) {
   const dn = await repo.getFull(client, id);
   if (!dn) return null;
-  const [lines, containers] = await Promise.all([
-    repo.listLines(client, id),
-    repo.listContainers(client, id),
-  ]);
+  const { lines, containers } = await cargoOf(client, id);
   return {
     ...dn,
     lines,
     containers,
-    allowed_transitions: rules.NEXT[dn.status] || [],
+    allowed_transitions: filePaper.transitionsOf(dn, rules.NEXT[dn.status]),
     issue_blockers: dn.status === "DRAFT" ? rules.issueBlockers(dn, { lines, containers }) : [],
   };
 }
 
-const list = (client, q) => repo.listDN(client, q);
+const listPaged = (client, q) => repo.listPaged(client, q);
+/** The rows alone, for the assistant. */
+const list = async (client, q) => (await listPaged(client, q)).rows;
 const summary = (client, q) => repo.statusCounts(client, q);
 
 /**
@@ -220,7 +265,8 @@ async function prefill(client, { dossier_id }) {
 /** The file's boxes, for the picker. */
 async function availableContainers(client, { dossierId, excludeNoteId = null }) {
   if (!dossierId) throw new AppError("VALIDATION_ERROR", "dossier_id is required", 422);
-  return repo.containersForDossier(client, dossierId, { excludeNoteId });
+  const rows = await repo.containersForDossier(client, dossierId, { excludeNoteId });
+  return rows.map(({ type_extra: extra, ...r }) => ({ ...r, container_type: rules.boxType(r.container_type_code, extra) }));
 }
 
 /**
@@ -238,12 +284,20 @@ async function availableContainers(client, { dossierId, excludeNoteId = null }) 
  */
 async function progress(client, { dossierId }) {
   if (!dossierId) throw new AppError("VALIDATION_ERROR", "dossier_id is required", 422);
-  const [rows, captures] = await Promise.all([
-    repo.progressForDossier(client, dossierId),
-    repo.capturesContainers(client, dossierId),
-  ]);
+  const rows = await repo.progressForDossier(client, dossierId);
+  const captures = await repo.capturesContainers(client, dossierId);
   const out = rules.deliveryProgress(rows);
   return { ...out, containerised: captures && out.total > 0, captures_containers: captures };
+}
+
+/**
+ * Whether everything on this file has been delivered: every container it holds,
+ * or, on a file that moves packages, no note still to be delivered. What the
+ * file's delivery stage waits for.
+ */
+async function allDelivered(client, { dossierId }) {
+  const { containerised, delivered, total } = await progress(client, { dossierId });
+  return containerised ? delivered >= total : !(await repo.undelivered(client, dossierId));
 }
 
 /* ── writes ─────────────────────────────────────────────────────────────── */
@@ -271,8 +325,7 @@ async function create(client, {
     consignee = consignee || brief.client_name || null;
   }
 
-  await client.query("BEGIN");
-  try {
+  const id = await atomically(client, async () => {
     const dn = await repo.insertDN(client, {
       dossier_id: dossierId, entity_id: entity, consignee, city_zone: cityZone,
       contact_person: contactPerson, address, phone, delivery_date: deliveryDate,
@@ -294,28 +347,29 @@ async function create(client, {
       actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE,
       entityRef: ref(dn.delivery_note_id), after: dn,
     });
-    await client.query("COMMIT");
-    return get(client, dn.delivery_note_id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    return dn.delivery_note_id;
+  });
+  return get(client, id);
 }
 
 async function update(client, { id, patch = {}, lines = null, containers = null, actor = {} }) {
-  const before = await repo.getDN(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
-  rules.assertEditable(before, patch);
-  if ((lines || containers) && !rules.EDITABLE.has(before.status)) {
-    throw new AppError("LOCKED", `Cargo cannot change on a ${before.status} delivery note.`, 422);
-  }
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    approval.assertUnlocked(before);
+    rules.assertEditable(before, patch);
+    if ((lines || containers) && !rules.EDITABLE.has(before.status)) {
+      throw new AppError("LOCKED", `Cargo cannot change on a ${before.status} delivery note.`, 422);
+    }
 
-  const fields = {};
-  const copy = [
-    "dossier_id", "entity_id", "consignee", "city_zone", "contact_person",
-    "address", "phone", "delivery_date", "reservations",
-  ];
-  for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
+    const fields = {};
+    const copy = [
+      "dossier_id", "entity_id", "consignee", "city_zone", "contact_person",
+      "address", "phone", "delivery_date", "reservations",
+    ];
+    for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
+    // Any change after approval sends it back for approval.
+    if (Object.keys(fields).length || lines || containers) Object.assign(fields, approval.cleared(before));
 
-  await client.query("BEGIN");
-  try {
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
     if (lines) await replaceLines(client, id, lines);
     if (containers) {
@@ -327,31 +381,24 @@ async function update(client, { id, patch = {}, lines = null, containers = null,
       actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /**
  * Allocate the number, freeze the shipment details, capture the PDF.
  *
- * Completeness is asserted BEFORE `numbering.allocate` so an incomplete note
- * cannot burn a sequence number on its way to a 422 — the legacy failure that
- * left gaps in the DN series nobody could account for.
+ * Completeness and the approval are asserted BEFORE `numbering.allocate` so a
+ * note that may not go out cannot burn a sequence number on its way to a 422 —
+ * the legacy failure that left gaps in the DN series nobody could account for.
  */
 async function issue(client, { id, actor = {} }) {
-  const before = await repo.getDN(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
-  rules.assertTransition(before.status, "ISSUED");
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "ISSUED");
+    rules.assertCanIssue(before, await cargoOf(client, id));
+    approval.assertApproved(before);
 
-  const [lines, containers] = await Promise.all([
-    repo.listLines(client, id),
-    repo.listContainers(client, id),
-  ]);
-  rules.assertCanIssue(before, { lines, containers });
-
-  await client.query("BEGIN");
-  try {
     const { number } = await numbering.allocate(client, {
       moduleKey: events.MODULE,
       entityId: before.entity_id,
@@ -382,9 +429,8 @@ async function issue(client, { id, actor = {} }) {
       actorUserId: actor.user_id || null, action: events.ISSUED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /**
@@ -397,13 +443,10 @@ async function issue(client, { id, actor = {} }) {
 async function confirmDelivery(client, {
   id, receivedByName, receivedAt = null, reservations = null, signatureVaultId = null, actor = {},
 }) {
-  const before = await repo.getDN(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
-  rules.assertTransition(before.status, "DELIVERED");
-  rules.assertCanDeliver({ receivedByName });
-
-  await client.query("BEGIN");
-  try {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "DELIVERED");
+    rules.assertCanDeliver({ receivedByName, receivedAt });
     const fields = {
       status: "DELIVERED",
       received_by_name: String(receivedByName).trim(),
@@ -426,24 +469,22 @@ async function confirmDelivery(client, {
       actorUserId: actor.user_id || null, action: events.DELIVERED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /** Withdraw a note. The number is kept — a gap in the series is a question. */
 async function cancel(client, { id, reason, actor = {} }) {
-  const before = await repo.getDN(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Delivery note not found", 404);
-  rules.assertTransition(before.status, "CANCELLED");
-  if (!reason || !String(reason).trim()) {
-    throw new AppError("VALIDATION_ERROR", "A cancellation needs a reason.", 422, {
-      reason: ["required"],
-    });
-  }
-
-  await client.query("BEGIN");
-  try {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "CANCELLED");
+    if (!reason || !String(reason).trim()) {
+      throw new AppError("VALIDATION_ERROR", "A cancellation needs a reason.", 422, {
+        reason: ["required"],
+      });
+    }
+    // Nobody is left deciding on a note that is gone.
+    await approval.close(client, before);
     const after = await repo.update(client, id, {
       status: "CANCELLED",
       cancelled_at: new Date().toISOString(),
@@ -457,9 +498,8 @@ async function cancel(client, { id, reason, actor = {} }) {
       actorUserId: actor.user_id || null, action: events.CANCELLED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /** Generic transition, for the workflow control on the screen. */
@@ -473,5 +513,6 @@ async function transition(client, { id, to, reason = null, receivedByName = null
 
 module.exports = {
   create, update, issue, confirmDelivery, cancel, transition,
-  get, list, summary, availableContainers, progress, prefill,
+  submitForApproval: approval.submit, withdrawApproval: approval.withdraw,
+  get, list, listPaged, summary, availableContainers, progress, allDelivered, prefill,
 };

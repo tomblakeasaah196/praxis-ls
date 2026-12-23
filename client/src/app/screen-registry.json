@@ -1533,14 +1533,17 @@
       "route": "/operations/transit-orders",
       "area": "operations",
       "module_key": "MOD-30",
-      "purpose": "The client's written authorisation to declare cargo: draft, issue (allocates the OT number), record the client's signature, lodge the customs declaration.",
+      "purpose": "The client's written authorisation to declare cargo: draft, send for approval, send to the client by email (the order takes its number), record the client's signature, lodge the customs declaration.",
       "actions": [
         "list_transit_orders",
         "get_transit_order",
         "transit_order_summary",
         "create_transit_order",
         "update_transit_order_docs",
+        "submit_transit_order_for_approval",
+        "withdraw_transit_order_approval",
         "issue_transit_order",
+        "send_transit_order",
         "lodge_transit_order"
       ],
       "title_fr": "Ordres de transit"
@@ -1551,16 +1554,19 @@
       "route": "/operations/delivery-notes",
       "area": "operations",
       "module_key": "MOD-32",
-      "purpose": "Proof of delivery: draft against a file, pick the containers going out, issue (allocates the number), then record who signed for the goods and any reservations they noted.",
+      "purpose": "Proof of delivery: draft against a file, pick the containers going out, send for approval, send to the client by email (the note takes its number), then record who signed for the goods and any reservations they noted.",
       "actions": [
         "list_delivery_notes",
         "get_delivery_note",
         "delivery_note_summary",
         "create_delivery_note",
+        "submit_delivery_note_for_approval",
+        "withdraw_delivery_note_approval",
         "issue_delivery_note",
+        "send_delivery_note",
         "confirm_delivery"
       ],
-      "title_fr": "Bordereaux de livraison"
+      "title_fr": "Bons de livraison"
     },
     {
       "id": "master_service_types",

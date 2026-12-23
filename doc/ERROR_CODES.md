@@ -19,13 +19,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | Alias | Prefer | Raised |
 |---|---|---|
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 18× |
-| `BAD_STATE` | `BAD_STATUS` | 43× |
+| `BAD_STATE` | `BAD_STATUS` | 45× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 4× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1030)
+## All codes (1035)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -163,7 +163,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_SIGNATURE` | 422 | 1× | — |
 | `BAD_SNAPSHOT_TARGET` | 500 | 1× | — |
 | `BAD_SOURCE_KIND` | 422 | 4× | — |
-| `BAD_STATE` | 400, 409, 422 | 43× | `BAD_STATUS` |
+| `BAD_STATE` | 400, 409, 422 | 45× | `BAD_STATUS` |
 | `BAD_STATUS` | 422 | 6× | — |
 | `BAD_STEP` | 422 | 1× | — |
 | `BAD_STORAGE_BUFFER` | 400 | 4× | — |
@@ -233,7 +233,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COMPLIANCE_BLOCKED` | 409 | 3× | — |
 | `CONFIRM_RETURN_FIRST` | 422 | 1× | — |
 | `CONFLICT` | 409 | 3× | — |
-| `CONTAINERS_DISABLED` | 422 | 1× | — |
+| `CONTAINERS_DISABLED` | — | 1× | — |
+| `CONTAINER_ON_NOTE` | 409 | 1× | — |
 | `CONTAINER_TYPE_UNKNOWN` | 422 | 1× | — |
 | `CONTRACT_INCOMPLETE` | 422 | 1× | — |
 | `CONTRACT_NOT_DRAFT` | 422 | 1× | — |
@@ -288,7 +289,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DRIVER_LICENCE_REQUIRED` | 422 | 1× | — |
 | `DUPLICATE` | 409 | 5× | — |
 | `DUPLICATE_CODE` | 409 | 2× | — |
-| `DUPLICATE_CONTAINER` | 422 | 2× | — |
 | `DUPLICATE_DOSSIER` | 422 | 1× | — |
 | `DUPLICATE_KEY` | 422 | 2× | — |
 | `DUPLICATE_ORDER` | — | 1× | — |
@@ -526,7 +526,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_CASH_BOX` | 422 | 1× | — |
 | `NOT_A_DIRECT_CHANNEL` | 422 | 1× | — |
 | `NOT_A_DOCUMENT` | 422 | 1× | — |
-| `NOT_A_DRAFT` | 422 | 1× | — |
+| `NOT_A_DRAFT` | 422 | 2× | — |
 | `NOT_A_MEMBER` | 403 | 7× | `PERMISSION_DENIED` |
 | `NOT_A_PASSPORT_PHOTO` | 422 | 1× | — |
 | `NOT_A_PAYMENT` | 422 | 1× | — |
@@ -546,7 +546,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 1003× | — |
+| `NOT_FOUND` | 404, 422 | 999× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -613,7 +613,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 7× | — |
 | `NO_EXPENSE_ACCOUNT` | 422 | 3× | — |
-| `NO_FIELD_SET` | 422 | 1× | — |
+| `NO_FIELD_SET` | — | 1× | — |
 | `NO_FILE` | 400 | 5× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
 | `NO_FX_RATE` | 422 | 1× | — |
@@ -699,6 +699,11 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `OWN_EMPLOYMENT` | 422 | 1× | — |
 | `OWN_RECORD` | 403 | 1× | — |
 | `OWN_ROLE` | — | 1× | — |
+| `PAPER_ALREADY_APPROVED` | 409 | 1× | — |
+| `PAPER_AWAITING_APPROVAL` | 409, 422 | 2× | — |
+| `PAPER_NOT_APPROVED` | 422 | 1× | — |
+| `PAPER_NOT_AWAITING` | 409 | 1× | — |
+| `PAPER_SIGNING_UNAVAILABLE` | 422 | 1× | — |
 | `PARENT_POSTABLE` | 422 | 2× | — |
 | `PARTICIPANT_FORBIDDEN` | 403 | 1× | — |
 | `PARTY_GONE` | — | 2× | — |
@@ -733,7 +738,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PIN_EXPIRED` | 422 | 1× | — |
 | `PIN_LOGIN_UNAVAILABLE` | 401 | 1× | — |
 | `PLACE_NAME_TAKEN` | 409 | 1× | — |
-| `PLACE_NOT_STORED` | 409 | 1× | — |
+| `PLACE_NOT_STORED` | — | 1× | — |
 | `PLACE_PROVIDER_UNAVAILABLE` | 502 | 1× | — |
 | `PLACE_SUGGESTION_EXPIRED` | 409 | 1× | — |
 | `PLAN_IN_USE` | 409 | 1× | — |
@@ -913,6 +918,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SERVER_MISCONFIGURED` | 503 | 1× | — |
 | `SERVICE_PAUSED` | 424 | 1× | — |
 | `SERVICE_TYPES_LIVE_ONLY` | — | 1× | — |
+| `SERVICE_TYPE_FIXED` | — | 1× | — |
 | `SERVICE_TYPE_INVALID` | 422 | 2× | — |
 | `SERVICE_TYPE_NOT_FOUND` | 422 | 1× | — |
 | `SESSION_EXPIRED` | 401 | 3× | — |
@@ -988,7 +994,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `TOO_MANY_OVERRIDES` | 422 | 1× | — |
 | `TOO_MANY_STAGES` | 422 | 2× | — |
 | `TOO_MANY_TILES` | 422 | 1× | — |
-| `TOO_MANY_UNITS` | 422 | 1× | — |
 | `TOP_NEVER_ASKED` | 409 | 1× | — |
 | `TRAINING_CLOSED` | — | 1× | — |
 | `TRAINING_FULL` | 422 | 2× | — |
@@ -1038,7 +1043,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 2× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 404× | — |
+| `VALIDATION_ERROR` | 400, 422 | 407× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

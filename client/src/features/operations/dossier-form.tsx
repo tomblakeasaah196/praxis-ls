@@ -1,330 +1,203 @@
 /**
- * Create / edit an operations file.
+ * Edit an operations file. Opening one is `DossierWizard`.
  *
- * WHAT CHANGED, AND WHY (SSDC, migration 0660).
+ * WHAT IT ASKS IS THE SERVICE TYPE'S OWN FORM (SSDC, migration 0660). There used
+ * to be ONE fixed set of controls for all twelve service types, so a WAREHOUSING
+ * file was asked for a port it does not have and a Bill of Lading it will never
+ * be issued, while there was nowhere at all to record the warehouse. The top half
+ * holds what is true of every file; everything below is rendered from the form
+ * the file was OPENED with, so a form changed since does not ask it new questions
+ * the save would not accept.
  *
- * This form used to be ONE fixed set of controls for all twelve service types:
- * Port of loading, Port of discharge, BL/MAWB, Incoterm, Customs regime. That
- * meant a WAREHOUSING file was asked for a port it does not have and a Bill of
- * Lading it will never be issued, while there was nowhere at all to record the
- * warehouse, the bonded status or the stock-in date that a storage job is
- * actually about. Air files were asked for a BL and had nowhere to put a flight
- * number.
- *
- * Now the top half asks the three questions that are true of every file —
- * entity, client, service type — and everything below is rendered from the
- * SERVICE TYPE'S OWN FORM, fetched the moment a service type is picked. There
- * is no per-service-type code in this file, and adding a service type (or
- * changing what an existing one asks for) needs no change here at all.
- *
- * THE CARRIER USED TO BE HERE TWICE. A hard-coded `<Select>` in this file AND a
- * seeded `RATE_PROVIDER` field on SEA, AIR, HINTERLAND and PROJECT — both
- * writing `dossier.rate_provider_id`, so whichever saved last won. The select
- * also offered every shipping line and airline on every file, including a
- * warehousing job that has no carrier at all, and it could not offer a haulier
- * because the kind did not exist.
- *
- * The service-type field is now the single definition: correctly labelled per
- * mode ("Compagnie maritime" vs "Compagnie aérienne"), scoped to the kinds that
- * make sense (`ref_kind`), absent on warehousing, and already seeded. Deleting
- * the local copy is the point — two controls for one column is how they drift.
- *
- * The dossier columns have not moved: a field definition binds "Port of
- * loading" to `dossier.pol`, so the Control Tower map, the dossier search and
- * the carrier rate lookup all keep working on exactly the columns they always
- * read. See migration 0660's header for the storage split.
+ * THE CARRIER IS ONE OF THOSE ANSWERS, and nothing else here writes it. A second
+ * control for the same column is how the two came to disagree.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
-import { Dialog } from "@/components/ui/dialog";
-import { Field, Select } from "@/components/ui/modal";
-import { FormButtons } from "@/components/ui/form-buttons";
+import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
-import { ErrorState } from "@/components/ui/states";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Field, Select } from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useList, useResource, errMsg } from "@/lib/use-resource";
-import { useCanUseModule } from "@/lib/route-access";
-import type { Entity, Client } from "@/lib/masterdata-api";
+import { ErrorState } from "@/components/ui/states";
+import { focusFirstInvalid } from "@/lib/focus-first-invalid";
+import { currentLocale, localName, tr } from "@/lib/i18n";
+import type { Entity } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
-import { CarrierQuickAdd } from "./carrier-quick-add";
+import { useCloseGuard } from "@/lib/use-close-guard";
+import { errMsg, useList, useResource } from "@/lib/use-resource";
+import { answerProblems, answersFor, refusedFields } from "./detail-answers";
 import {
-  DetailFieldGroups,
-  missingRequired,
-  valuesFromDetails,
-  displaysFromDetails,
-  type DetailValues,
-  type DetailDisplays,
+  DetailFieldGroups, displaysFromDetails, valuesFromDetails, type DetailDisplays, type DetailValues,
 } from "./detail-fields";
 import { dossierBody } from "./dossier-form-model";
+import { ClientSelect, NoFormYet, ServiceTypeSelect, type PickedClient } from "./file-form-parts";
+import { useNewCarrier } from "./use-new-carrier";
 
-export function DossierForm({
-  row,
-  onClose,
-  onSaved,
-}: {
-  row: api.Dossier | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const isNew = row === null;
-  const { rows: entities } = useList<Entity>("/entities");
-  const { rows: clients } = useList<Client>("/clients");
-  // Service types drive the milestone chain, the Control Tower map's transport
-  // mode, AND — since 0660 — which fields this form renders at all. Active only:
-  // archived types stay valid on old dossiers but must not be selectable.
-  const { rows: serviceTypes } = useList<api.ServiceType>("/service-types");
-  // Rate providers are MOD-10. Offering "+ Add carrier" to someone with no
-  // grant there is a button that always fails — see useCanUseModule.
-  const canAddCarrier = useCanUseModule("MOD-10");
+type Props = { row: api.Dossier; onClose: () => void; onSaved: () => void };
 
-  const [entityId, setEntityId] = React.useState(row?.entity_id ?? "");
-  const [clientId, setClientId] = React.useState(row?.client_id ?? "");
-  const [serviceTypeId, setServiceTypeId] = React.useState(
-    row?.service_type_id ?? "",
+/** Opens once the file's own answers are read: a form drawn before them would
+ *  show a filled file as an empty one. */
+export function DossierForm(props: Props) {
+  const held = useResource(() => api.getShipmentDetails(props.row.dossier_id), [props.row.dossier_id, currentLocale()], { fresh: true });
+  if (held.data && !held.error) return <EditWindow {...props} held={held.data} />;
+  return (
+    <Dialog open onClose={props.onClose} size="lg" title={tr("Edit Operations File")}>
+      {held.error ? <ErrorState message={held.error} /> : <Skeleton className="h-64 w-full" />}
+    </Dialog>
   );
-  const [values, setValues] = React.useState<DetailValues>({});
-  /** The pending "+ Add carrier": which field asked, what they had typed, and
-   *  which kinds that field accepts. */
-  const [addCarrier, setAddCarrier] = React.useState<{
-    key: string;
-    term: string;
-    kinds: string[];
-  } | null>(null);
-  const [displays, setDisplays] = React.useState<DetailDisplays>({});
+}
+
+function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.ShipmentDetails }) {
+  const formId = React.useId();
+  const bodyRef = React.useRef<HTMLFormElement>(null);
+  const entities = useList<Entity>("/entities");
+  const services = useList<api.ServiceType>("/service-types");
+
+  const [entityId, setEntityId] = React.useState(row.entity_id ?? "");
+  const [client, setClient] = React.useState<PickedClient>(row.client_id ? { id: row.client_id, name: row.client_name || "" } : null);
+  const [serviceTypeId, setServiceTypeId] = React.useState(row.service_type_id ?? "");
+  const [title, setTitle] = React.useState(row.title ?? "");
+  const [values, setValues] = React.useState<DetailValues>(() => valuesFromDetails(held.groups));
+  // The carrier field stores an id; this is the name the projection resolved for
+  // it, so the picker opens reading "Maersk" and not the id.
+  const [displays, setDisplays] = React.useState<DetailDisplays>(() => displaysFromDetails(held.groups));
+  const [tried, setTried] = React.useState(false);
+  const [refused, setRefused] = React.useState<Record<string, string[]>>({});
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<Record<
-    string,
-    string[]
-  > | null>(null);
 
-  /**
-   * The service type's form. Re-fetched whenever the picker changes — this IS
-   * the "select the service type and it immediately gives you the fields"
-   * behaviour, and it is one request against definitions the tenant owns.
-   */
+  /** Moving to another service asks the new one's questions, as they stand today. */
+  const switched = !!row.service_type_id && serviceTypeId !== row.service_type_id;
   const form = useResource<api.DetailForm | null>(
-    () =>
-      serviceTypeId ? api.getDetailForm(serviceTypeId) : Promise.resolve(null),
-    [serviceTypeId],
+    () => (serviceTypeId ? api.getDetailForm(serviceTypeId, switched ? undefined : row.dossier_id) : Promise.resolve(null)),
+    [serviceTypeId, row.dossier_id, currentLocale()],
+    { fresh: true },
   );
-
-  /**
-   * When EDITING, load what the file already holds — from the projection, so the
-   * values are read by the same rule the panel displays them by (some live in
-   * dossier columns, the rest in details_json) rather than by a second copy of
-   * that logic here.
-   */
-  const existing = useResource<api.ShipmentDetails | null>(
-    () =>
-      row ? api.getShipmentDetails(row.dossier_id) : Promise.resolve(null),
-    [row?.dossier_id],
-  );
-  React.useEffect(() => {
-    if (!existing.data) return;
-    setValues(valuesFromDetails(existing.data.groups));
-    // The carrier field stores a uuid; this is the name the projection resolved
-    // for it, so the picker opens reading "Maersk" and not the id.
-    setDisplays(displaysFromDetails(existing.data.groups));
-  }, [existing.data]);
-
-  /**
-   * Changing the service type on an EXISTING file is deliberately destructive
-   * of the detail values, because they belong to the old form: a warehouse
-   * location has no meaning on a sea file. Clearing them and saying so is
-   * honest; carrying them across silently would leave orphaned values that no
-   * form renders and no panel explains.
-   */
-  const switched = !isNew && serviceTypeId !== (row?.service_type_id ?? "");
-  React.useEffect(() => {
-    if (switched) setValues({});
-  }, [switched]);
+  const asked = form.data ?? null;
 
   const setValue = (key: string, v: unknown) => {
     setValues((s) => ({ ...s, [key]: v }));
-    setFieldErrors((e) => (e && e[key] ? { ...e, [key]: [] } : e));
+    setRefused(({ [key]: _answered, ...rest }) => rest);
   };
+  const [askCarrier, carrierWindow] = useNewCarrier((key, id, name) => {
+    setValue(key, id);
+    setDisplays((d) => ({ ...d, [key]: name }));
+  });
 
-  const missing = missingRequired(form.data ?? null, values);
-  const canSubmit = !!entityId && !busy && missing.length === 0;
+  const now = JSON.stringify([entityId, client?.id ?? "", serviceTypeId, title, values]);
+  const [opened] = React.useState(now);
+  const [close, closeDialog] = useCloseGuard(now !== opened && !busy, onClose);
 
+  const problems = answerProblems(asked, values);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy || form.loading) return;
+    if (!entityId || form.error || Object.keys(problems).length) {
+      setTried(true);
+      focusFirstInvalid(bodyRef.current);
+      return;
+    }
     setBusy(true);
     setError(null);
-    setFieldErrors(null);
-    // NO `rate_provider_id` here. The service type's own CARRIER field binds to
-    // that column, and `foldDetails` lets an explicit body key win over the
-    // folded patch — so sending it from this form would overwrite whatever the
-    // picker chose with whatever this form last thought.
-    // On an edit, a client taken off the file is sent as null (see dossierBody).
-    const body = dossierBody(row, {
-      entityId,
-      clientId,
-      serviceTypeId,
-      values,
-    });
     try {
-      if (isNew) await api.createDossier(body);
-      else await api.updateDossier(row!.dossier_id, body);
+      await api.updateDossier(
+        row.dossier_id,
+        dossierBody(row, { entityId, clientId: client?.id ?? "", serviceTypeId, title, values: answersFor(asked, values) }),
+      );
       onSaved();
       onClose();
     } catch (err) {
-      // A 422 from the detail validator is field-keyed; route it to the
-      // controls rather than showing one banner over a twenty-field form.
-      const detail = (err as { details?: Record<string, string[]> })?.details;
-      if (detail && typeof detail === "object") setFieldErrors(detail);
-      setError(errMsg(err));
-    } finally {
+      const fields = refusedFields(err, asked);
+      setRefused(fields);
+      if (Object.keys(fields).length) {
+        setError(tr("The file was not saved. What to correct is marked below."));
+        focusFirstInvalid(bodyRef.current);
+      } else setError(errMsg(err));
       setBusy(false);
     }
   }
 
-  const chosen = (serviceTypes || []).find(
-    (s) => s.service_type_id === serviceTypeId,
-  );
-
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="lg"
-      title={isNew ? "New Operations File" : "Edit Operations File"}
-      description="An operations file is the anchor everything (costing, transit, invoicing) tags."
-    >
-      <form className="space-y-5" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")} required>
-            <Select
-              value={entityId}
-              onChange={(e) => setEntityId(e.target.value)}
+    <>
+      <Dialog
+        open
+        onClose={close}
+        size="lg"
+        title={tr("Edit Operations File")}
+        description={tr("Costing, transit, delivery and invoicing all read what is written here.")}
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={close} disabled={busy}>
+              {tr("Cancel")}
+            </Button>
+            <Button type="submit" form={formId} loading={busy || (!!serviceTypeId && form.loading)}>
+              {tr("Save Changes")}
+            </Button>
+          </>
+        }
+      >
+        <form id={formId} ref={bodyRef} className="space-y-5" onSubmit={submit} noValidate>
+          {/* First, so the reason is read before the marks it is about. */}
+          {error && <ErrorState message={error} />}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label={tr("Entity")} required error={tried && !entityId ? tr("Choose an entity.") : undefined}>
+              <Select value={entityId} disabled={busy} onChange={(e) => setEntityId(e.target.value)}>
+                {row.entity_id ? null : <option value="">{tr("Choose…")}</option>}
+                {(entities.rows || []).map((en) => (
+                  <option key={en.entity_id} value={en.entity_id}>
+                    {en.legal_name || en.code}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={tr("Client")}>
+              <ClientSelect value={client} onChange={setClient} clearable disabled={busy} />
+            </Field>
+            <Field
+              label={tr("Service Type")}
+              about={tr("It decides what this file asks for and which milestones it follows. It is fixed once work on the milestones has started.")}
             >
-              <option value="">—</option>
-              {(entities || []).map((en) => (
-                <option key={en.entity_id} value={en.entity_id}>
-                  {en.legal_name || en.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("Client")}>
-            <Select
-              value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
-            >
-              <option value="">—</option>
-              {(clients || []).map((c) => (
-                <option key={c.client_id} value={c.client_id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field
-            label={tr("Service Type")}
-            className="sm:col-span-2"
-            hint="Choosing a service decides which details this file captures, and its milestone chain."
-          >
-            <Select
-              value={serviceTypeId}
-              onChange={(e) => setServiceTypeId(e.target.value)}
-            >
-              {/* A file's service type can be changed, not removed: the API
-                  keeps it on a blank, so a blank on a typed file is not offered. */}
-              <option value="" disabled={!isNew && !!row?.service_type_id}>
-                —
-              </option>
-              {(serviceTypes || []).map((s) => (
-                <option key={s.service_type_id} value={s.service_type_id}>
-                  {s.name_en || s.name_fr}
-                  {s.has_active_template === false
-                    ? " (no milestone template)"
-                    : ""}
-                </option>
-              ))}
-            </Select>
-            {!(serviceTypes || []).length && (
-              <p className="micro mt-1">
-                No service types yet. Add them under Operations → Service
-                types. Without one, a file gets no milestone chain and no
-                detail form.
-              </p>
-            )}
-          </Field>
-        </div>
+              <ServiceTypeSelect
+                types={services.rows || []}
+                value={serviceTypeId}
+                onChange={setServiceTypeId}
+                held={row.service_type_id ? { id: row.service_type_id, name: localName(row.service_name_en, row.service_name_fr) || row.service_key || "" } : null}
+                disabled={busy}
+              />
+            </Field>
+            <Field label={tr("Title")} about={tr("Optional. A short name people will recognise the file by, beside its reference.")}>
+              <Input autoComplete="off" maxLength={200} disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} />
+            </Field>
+          </div>
 
-        {switched && (
-          <Callout tone="warn" title="Service type changed">
-            The details below belong to the new service type. Anything captured
-            under the previous one has been cleared: a warehouse location has
-            no meaning on a sea file.
-          </Callout>
-        )}
+          {switched ? (
+            <Callout tone="warn" title={tr("You are changing the service of this file")}>
+              {tr("The answers both services ask for are kept. The others are removed when you save, and the file takes the milestones of the new service.")}
+            </Callout>
+          ) : null}
 
-        {serviceTypeId && form.loading && <Skeleton className="h-32 w-full" />}
-        {form.error && <ErrorState message={form.error} />}
-
-        {form.data && !form.data.field_set && (
-          <Callout tone="warn" title={tr("No detail form yet")}>
-            {chosen?.name_en || chosen?.name_fr || "This service type"} has no
-            shipment-detail form. Add one under Service types → Details; until
-            then this file records only the fields above.
-          </Callout>
-        )}
-
-        {form.data?.field_set && (
-          <DetailFieldGroups
-            groups={form.data.groups}
-            values={values}
-            displays={displays}
-            onChange={setValue}
-            onCreateCarrier={
-              canAddCarrier
-                ? (key, term, kinds) => setAddCarrier({ key, term, kinds })
-                : undefined
-            }
-            errors={fieldErrors}
-            disabled={busy}
-            // What Marks & Numbers is read from. The containers belong to the
-            // file, so they still count after its service type is changed.
-            equipment={{
-              enabled: form.data.containers?.enabled === true,
-              lines: existing.data?.containers?.lines,
-            }}
-          />
-        )}
-
-        {/* Say WHY the button is disabled. A greyed-out control with no reason
-            is the single most common way a form wastes somebody's afternoon. */}
-        {missing.length > 0 && (
-          <p className="micro text-muted-foreground">
-            Still needed: {missing.map((f) => f.label).join(", ")}.
-          </p>
-        )}
-
-        {error && <ErrorState message={error} />}
-        <FormButtons
-          busy={busy}
-          disabled={!canSubmit}
-          onCancel={onClose}
-          saveLabel={isNew ? "Create file" : "Save changes"}
-        />
-      </form>
-
-      {/* Created and selected without leaving the file — the alternative is a
-          trip to Master data and a half-filled form abandoned behind it. */}
-      {addCarrier && (
-        <CarrierQuickAdd
-          open
-          initialName={addCarrier.term}
-          kinds={addCarrier.kinds}
-          onClose={() => setAddCarrier(null)}
-          onCreated={(row) => {
-            setValue(addCarrier.key, row.rate_provider_id);
-            setDisplays((d) => ({ ...d, [addCarrier.key]: row.name }));
-          }}
-        />
-      )}
-    </Dialog>
+          {serviceTypeId && form.loading ? <Skeleton className="h-32 w-full" /> : null}
+          {form.error ? <ErrorState message={form.error} /> : null}
+          {asked && !asked.field_set ? <NoFormYet /> : null}
+          {asked?.field_set ? (
+            <DetailFieldGroups
+              groups={asked.groups}
+              values={values}
+              displays={displays}
+              onChange={setValue}
+              onCreateCarrier={askCarrier}
+              errors={tried ? { ...refused, ...problems } : refused}
+              disabled={busy}
+              // What Marks & Numbers is read from. The containers belong to the
+              // file, so they still count after its service type is changed.
+              equipment={{ enabled: asked.containers?.enabled === true, lines: held.containers?.lines }}
+            />
+          ) : null}
+        </form>
+      </Dialog>
+      {carrierWindow}
+      {closeDialog}
+    </>
   );
 }

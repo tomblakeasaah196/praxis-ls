@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2329 |
+| Routes | 2338 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2329 mounted routes, grouped by path prefix.
+All 2338 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -946,7 +946,11 @@ All 2329 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/delivery-notes/:id/cancel` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
+| POST | `/api/tenant/delivery-notes/:id/send` | — |
+| GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
+| POST | `/api/tenant/delivery-notes/:id/submit-for-approval` | — |
 | POST | `/api/tenant/delivery-notes/:id/transition` | — |
+| POST | `/api/tenant/delivery-notes/:id/withdraw-approval` | — |
 | GET | `/api/tenant/delivery-notes/available-containers` | — |
 | GET | `/api/tenant/delivery-notes/prefill` | — |
 | GET | `/api/tenant/delivery-notes/progress` | — |
@@ -1832,6 +1836,7 @@ All 2329 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/operations/:id/shipment-details` | — |
 | POST | `/api/tenant/operations/:id/transition` | — |
 | POST | `/api/tenant/operations/drafts` | — |
+| PUT | `/api/tenant/operations/drafts/:id` | — |
 
 ### `tenant/outbound`
 
@@ -2907,8 +2912,12 @@ All 2329 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/transit-orders/:id/documents` | — |
 | POST | `/api/tenant/transit-orders/:id/issue` | — |
 | POST | `/api/tenant/transit-orders/:id/lodge` | — |
+| POST | `/api/tenant/transit-orders/:id/send` | — |
+| GET | `/api/tenant/transit-orders/:id/send-defaults` | — |
 | POST | `/api/tenant/transit-orders/:id/sign` | — |
+| POST | `/api/tenant/transit-orders/:id/submit-for-approval` | — |
 | POST | `/api/tenant/transit-orders/:id/transition` | — |
+| POST | `/api/tenant/transit-orders/:id/withdraw-approval` | — |
 | GET | `/api/tenant/transit-orders/currencies` | — |
 | GET | `/api/tenant/transit-orders/document-types` | — |
 | GET | `/api/tenant/transit-orders/prefill` | — |

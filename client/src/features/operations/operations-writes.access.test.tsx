@@ -7,7 +7,7 @@
  *   and inserting a stage are all MOD-31 `edit` on /milestones. A role that
  *   could read the chain was offered every one of them until 08/12/2026.
  *
- *   Client queries. "Log a query" is `POST /q-tickets`, MOD-31 `create`.
+ *   Client queries. "Log a Query" is `POST /q-tickets`, MOD-31 `create`.
  *
  * And the chains themselves (Milestones · Templates): MOD-31, on LIVE only.
  *
@@ -189,25 +189,25 @@ describe("Committed delivery date: Change Date follows the edit grant", () => {
   });
 });
 
-describe("Client queries: Log a query follows the create grant", () => {
+describe("Client queries: Log a Query follows the create grant", () => {
   const list = () => screen.findAllByText("When does the container leave the port?");
 
   it("is not drawn for a role that can only read the queries", async () => {
     shell({ actions: {} }, <QTickets dossierId="d-1" />);
     await list();
-    expect(btn("Log a query")).not.toBeInTheDocument();
+    expect(btn("Log a Query")).not.toBeInTheDocument();
   });
 
   it("is not satisfied by `edit`, which answers a query and raises none", async () => {
     shell({ actions: { "MOD-31": ["edit"] } }, <QTickets dossierId="d-1" />);
     await list();
-    expect(btn("Log a query")).not.toBeInTheDocument();
+    expect(btn("Log a Query")).not.toBeInTheDocument();
   });
 
   it("is drawn for a role that may create", async () => {
     shell({ actions: { "MOD-31": ["create"] } }, <QTickets dossierId="d-1" />);
     await list();
-    expect(btn("Log a query")).toBeInTheDocument();
+    expect(btn("Log a Query")).toBeInTheDocument();
   });
 });
 
@@ -223,21 +223,21 @@ describe("Milestone templates: changed on LIVE only", () => {
     vi.restoreAllMocks();
   });
 
-  it("draws New template and Activate in LIVE, for a role that may", async () => {
+  it("draws New Template and Use This Version in LIVE, for a role that may", async () => {
     vi.spyOn(tokenStore, "getEnv").mockReturnValue("live");
     await templates();
-    expect(btn("New template")).toBeInTheDocument();
-    expect(btn("Activate")).toBeInTheDocument();
+    expect(btn("New Template")).toBeInTheDocument();
+    expect(btn("Use This Version")).toBeInTheDocument();
     expect(screen.queryByText(/are changed in Live/i)).not.toBeInTheDocument();
   });
 
   it("draws neither in TEST, and says where they are changed", async () => {
     vi.spyOn(tokenStore, "getEnv").mockReturnValue("sandbox");
     await templates();
-    expect(btn("New template")).not.toBeInTheDocument();
-    expect(btn("Activate")).not.toBeInTheDocument();
+    expect(btn("New Template")).not.toBeInTheDocument();
+    expect(btn("Use This Version")).not.toBeInTheDocument();
     expect(screen.getByText(/are changed in Live\. Switch to Live/i)).toBeInTheDocument();
     // Reading a chain stays.
-    expect(btn("Read stages")).toBeInTheDocument();
+    expect(btn("Read Stages")).toBeInTheDocument();
   });
 });

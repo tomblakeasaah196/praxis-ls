@@ -14,6 +14,7 @@
  * explains it in a sentence.
  */
 import { Pill, type Tone } from "@/components/ui/pill";
+import { tr } from "@/lib/i18n";
 import type { GeoPlace } from "@/lib/operations-api";
 import {
   VERIFICATION_COPY,
@@ -41,8 +42,8 @@ export function LocationVerificationBadge({
   const resolved = state ?? verificationOf(place);
   const copy = VERIFICATION_COPY[resolved];
   return (
-    <span title={copy.hint} className={className}>
-      <Pill tone={TONE[resolved]}>{copy.label}</Pill>
+    <span title={tr(copy.hint)} className={className}>
+      <Pill tone={TONE[resolved]}>{tr(copy.label)}</Pill>
     </span>
   );
 }

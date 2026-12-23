@@ -21,6 +21,7 @@ const dossier360 = require("./service_type_360.service");
 // from the /360 payload on purpose — see service_type_commercial.repo.js.
 const commercial = require("./service_type_commercial.service");
 const { sendPaged } = require("../../../shared/http/paged");
+const { UUID_RE } = require("../../../shared/http/validate");
 const { MODULE, WEBSITE } = require("./service_type.events");
 // The shipment/service-detail form lives on the service type, so its routes
 // hang off this router rather than claiming a second basePath — `/service-types
@@ -176,16 +177,20 @@ router.get(
   }),
 );
 /**
- * The blank form for CREATING a file of this service type — definitions, no
- * values. This is the endpoint the operations-file screen calls the moment a
- * service type is picked, which is the behaviour this whole feature exists for:
- * choose the service, and the fields to fill appear.
+ * The blank form for a file of this service type — definitions, no values. This
+ * is the endpoint the operations-file screen calls the moment a service type is
+ * picked, which is the behaviour this whole feature exists for: choose the
+ * service, and the fields to fill appear.
+ *
+ * `?dossier_id=` is the file being edited: it is asked what it was opened with,
+ * not what the service has started asking since (see `details.formFor`).
  */
 router.get(
   "/:id/detail-form",
   requirePermission(MODULE, "view"),
   asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => details.formFor(c, req.params.id, { lang: req.query.lang })) });
+    const dossierId = UUID_RE.test(String(req.query.dossier_id || "")) ? req.query.dossier_id : null;
+    res.json({ data: await req.tenantDb((c) => details.formFor(c, req.params.id, { lang: req.query.lang, dossierId })) });
   }),
 );
 /** Start a new draft version — by default a clone of the live one, which is

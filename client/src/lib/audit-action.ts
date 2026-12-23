@@ -43,6 +43,17 @@ export function auditActionEn(row: Row): string {
 
 const SPECIALS_FR: Record<string, string> = {
   "quotation.approval_withdrawn": "Retrait d'un devis de l'approbation",
+  "transit_order.submitted": "Envoi d'un ordre de transit en approbation",
+  "transit_order.approval_rejected": "Refus d'un ordre de transit",
+  "transit_order.approval_withdrawn": "Retrait d'un ordre de transit de l'approbation",
+  "transit_order.sent": "Envoi d'un ordre de transit par e-mail",
+  "transit_order.mail_failed": "Échec de l'envoi d'un ordre de transit",
+  "delivery_note.submitted": "Envoi d'un bon de livraison en approbation",
+  "delivery_note.approval_rejected": "Refus d'un bon de livraison",
+  "delivery_note.approval_withdrawn": "Retrait d'un bon de livraison de l'approbation",
+  "delivery_note.sent": "Envoi d'un bon de livraison par e-mail",
+  "delivery_note.mail_failed": "Échec de l'envoi d'un bon de livraison",
+  "delivery_note.delivered": "Livraison des marchandises d'un bon de livraison",
   "client.account_opening": "Envoi d'une demande d'ouverture de compte en approbation",
   "client.application_started": "Demande d'ouverture de compte commencée",
   "client.application_sign_started": "Code de signature envoyé pour une ouverture de compte",

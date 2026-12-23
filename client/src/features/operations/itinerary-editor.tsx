@@ -327,7 +327,7 @@ function EditLeg({
 
   return (
     <div className="mt-3 space-y-3 border-t pt-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={tr("Status")}>
           <Select
             value={draft.status}
@@ -361,7 +361,7 @@ function EditLeg({
           />
         </Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(
           [
             ["planned_departure", "Planned Departure"],
@@ -481,7 +481,7 @@ function AddLeg({
           onChange={switchTo}
         />
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={tr("From")} error={fieldError("origin")}>
           <PlacePicker
             key={`from-${position}`}

@@ -55,10 +55,12 @@ router.put("/:id/containers", requirePermission(MODULE, "edit"), validateContain
 router.get("/:id/documents", requirePermission(MODULE, "view"), controller.documents);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 /** The creation wizard. `POST /drafts` opens a DRAFT so documents can be
- *  attached before the file is finished; `POST /:id/promote` allocates the ref,
- *  enforces the service type's required fields and fires `dossier.created`.
- *  Both gated on create, because between them they are one creation. */
+ *  attached before the file is finished; `PUT /drafts/:id` saves its first step
+ *  again when somebody goes back to correct it; `POST /:id/promote` allocates
+ *  the ref, enforces the service type's required fields and fires
+ *  `dossier.created`. All gated on create: between them they are one creation. */
 router.post("/drafts", requirePermission(MODULE, "create"), validator.create, controller.createDraft);
+router.put("/drafts/:id", requirePermission(MODULE, "create"), validator.create, controller.saveDraft);
 router.post("/:id/promote", requirePermission(MODULE, "create"), validator.promote, controller.promote);
 // API F-17: `update: create.partial()` makes the lifecycle field patchable, so
 // PATCH was a second, cheaper route to the same state change. It now meets the

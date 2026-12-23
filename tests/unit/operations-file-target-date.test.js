@@ -66,14 +66,23 @@ const DOSSIER = {
   promised_delivery_date: "2026-09-10",
 };
 
+/** A connection that can open a transaction and nothing else: a save that asked
+ *  the database for anything here would say so. */
+const connection = () => ({
+  async query(sql) {
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)) return { rows: [] };
+    throw new Error("Unexpected query: " + sql);
+  },
+});
+
 /** `update` with a patch, against a `before` and the row the repo returns after. */
 async function update(patch, after = {}) {
   const before = { ...DOSSIER };
-  jest.spyOn(repo, "get").mockResolvedValue(before);
+  jest.spyOn(repo, "getForUpdate").mockResolvedValue(before);
   jest
     .spyOn(repo, "update")
     .mockResolvedValue({ ...before, ...patch, ...after });
-  return service.update({}, { id: "d-1", patch, actor: { user_id: "u-1" } });
+  return service.update(connection(), { id: "d-1", patch, actor: { user_id: "u-1" } });
 }
 
 beforeEach(() => {
@@ -125,13 +134,13 @@ describe("moving the target date re-plans the chain", () => {
 
   test("setting a promise for the first time counts as a move", async () => {
     jest
-      .spyOn(repo, "get")
+      .spyOn(repo, "getForUpdate")
       .mockResolvedValue({ ...DOSSIER, promised_delivery_date: null });
     jest
       .spyOn(repo, "update")
       .mockResolvedValue({ ...DOSSIER, promised_delivery_date: "2026-09-25" });
     await service.update(
-      {},
+      connection(),
       { id: "d-1", patch: { promised_delivery_date: "2026-09-25" }, actor: {} },
     );
     // This is the case the new field creates: files that have never had one.
@@ -140,12 +149,12 @@ describe("moving the target date re-plans the chain", () => {
   });
 
   test("clearing it re-plans only: there is no new date to pin the stage to", async () => {
-    jest.spyOn(repo, "get").mockResolvedValue({ ...DOSSIER });
+    jest.spyOn(repo, "getForUpdate").mockResolvedValue({ ...DOSSIER });
     jest
       .spyOn(repo, "update")
       .mockResolvedValue({ ...DOSSIER, promised_delivery_date: null });
     await service.update(
-      {},
+      connection(),
       { id: "d-1", patch: { promised_delivery_date: null }, actor: {} },
     );
     expect(mockRecalculate).toHaveBeenCalledTimes(1);

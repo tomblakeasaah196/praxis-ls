@@ -1,5 +1,6 @@
-import { describe, expect, test } from "vitest";
-import { groupedAmount, plainAmount, trimAmount } from "./amount";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { groupedAmount, plainAmount, plainMeasure, trimAmount } from "./amount";
+import * as i18n from "./i18n";
 
 describe("an amount typed by hand", () => {
   test.each([
@@ -26,5 +27,28 @@ describe("an amount typed by hand", () => {
     expect(groupedAmount("300000").replace(/\D/g, "")).toBe("300000");
     expect(groupedAmount("300000")).not.toBe("300000");
     expect(groupedAmount("")).toBe("");
+  });
+});
+
+/** A weight is not money: twelve tonnes and a bit is typed "12.345", and nobody
+ *  groups it by thousands except an English spreadsheet. */
+describe("a weight, a volume or a temperature typed by hand", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const inEnglish: [string, string][] = [
+    ["12.345", "12.345"],
+    ["12,5", "12.5"],
+    ["21,000", "21000"],
+    ["21 000", "21000"],
+    ["1,250.75", "1250.75"],
+    ["-18", "-18"],
+    ["−18,5", "-18.5"],
+    ["", ""],
+  ];
+  test.each(inEnglish)("%s is %s", (typed, plain) => expect(plainMeasure(typed)).toBe(plain));
+
+  test("in French a comma is always the decimal", () => {
+    vi.spyOn(i18n, "currentLocale").mockReturnValue("fr-FR");
+    expect(plainMeasure("21,000")).toBe("21.000");
+    expect(plainMeasure("21\u202f000,5")).toBe("21000.5");
   });
 });

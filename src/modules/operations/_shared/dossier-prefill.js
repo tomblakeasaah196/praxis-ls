@@ -28,9 +28,9 @@
  *      an empty box, because an empty box gets filled in and a filled one gets
  *      skimmed past.
  *
- *   3. EVERY INFERENCE IS DECLARED. Exactly one value here is derived rather
- *      than copied — the direction, from the regime prefix — and it is reported
- *      in `inferred` so the UI can mark it as a suggestion rather than a fact.
+ *   3. EVERY INFERENCE IS DECLARED. A value that is worked out rather than
+ *      copied (the direction, from the regime or else from the service) is
+ *      reported in `inferred`, so the UI marks it as a suggestion.
  *
  * Shared because the delivery note wants the same thing from the same file, and
  * two copies of "which dossier column feeds which document field" would drift
@@ -45,6 +45,10 @@ function directionFromRegime(regime) {
   if (/^EX/.test(r)) return "EXPORT";
   return null;
 }
+
+/** An import or an export service says so itself; a transit or a domestic one says neither. */
+const directionFromService = (territory) =>
+  ({ INTERNATIONAL_IMPORT: "IMPORT", INTERNATIONAL_EXPORT: "EXPORT" })[territory] || null;
 
 /** The standard regimes; anything else the file holds is a write-in. */
 function splitRegime(regime, allowed) {
@@ -130,12 +134,12 @@ function transitOrderFrom(dossier, entity, regimes) {
   if (regime.customs_regime || regime.customs_regime_other) {
     Object.assign(body, regime);
     from.push("customs_regime");
-    const dir = directionFromRegime(dossier.customs_regime);
-    // The ONE derived value. Reported so the form can show it as a suggestion —
-    // an operator who is running an IM7 as something unusual must see that the
-    // direction was assumed rather than read off the file.
-    if (dir) { body.service_direction = dir; inferred.push("service_direction"); }
   }
+
+  // Reported as a suggestion: an operator who is running an IM7 as something
+  // unusual must see that the direction was assumed, not read off the file.
+  const dir = directionFromRegime(dossier.customs_regime) || directionFromService(dossier.service_territory);
+  if (dir) { body.service_direction = dir; inferred.push("service_direction"); }
 
   /*
    * Money. The currency comes from the ENTITY, not the file: the declared value
@@ -338,7 +342,8 @@ function deliveryNoteFrom(dossier, containers = [], lines = []) {
         dossier_container_unit_id: c.dossier_container_unit_id,
         container_no: c.container_no || null,
         seal_no: c.seal_no || null,
-        gross_weight_kg: num(c.gross_weight_kg),
+        // `num(null)` is 0, and a box that weighs nothing is one nobody weighed.
+        gross_weight_kg: num(c.gross_weight_kg) || null,
         already_on: Array.isArray(c.already_on) ? c.already_on : [],
       })),
     ];

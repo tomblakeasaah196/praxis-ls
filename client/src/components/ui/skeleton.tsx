@@ -15,6 +15,7 @@
  *                  panel, or next to a button. A skeleton there is overkill.
  */
 import { cn } from "@/lib/cn";
+import { tr } from "@/lib/i18n";
 
 export function Skeleton({ className }: { className?: string }) {
   // --ink-3 is a bare channel triplet, so the alpha here is reliable (unlike the
@@ -37,7 +38,7 @@ export function SkeletonTable({
   cols?: number;
 }) {
   return (
-    <div className="lux-card space-y-2 p-4" role="status" aria-label="Loading">
+    <div className="lux-card space-y-2 p-4" role="status" aria-label={tr("Loading")}>
       {Array.from({ length: rows }).map((_, r) => (
         <div key={r} className="flex gap-3">
           {Array.from({ length: cols }).map((_, c) => (

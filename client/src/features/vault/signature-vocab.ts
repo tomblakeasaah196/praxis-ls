@@ -72,6 +72,18 @@ export const STATUS_LABEL: Record<string, string> = dict({
   UNKNOWN: "Cannot Check",
 });
 
+/** Where a request sent to several people has got to. */
+export const CHAIN_LABEL: Record<string, string> = dict({
+  DRAFT: "Draft",
+  SENT: "Sent",
+  PARTIALLY_SIGNED: "Partly Signed",
+  COMPLETED: "Signed by All",
+  DECLINED: "Declined",
+  AMENDED: "Document Changed",
+  EXPIRED: "Expired",
+  VOIDED: "Cancelled",
+});
+
 type Tone = "ok" | "warn" | "bad" | "mute";
 
 const TONES: Record<string, Tone> = Object.assign(Object.create(null) as Record<string, Tone>, {
@@ -101,6 +113,8 @@ export const DOC_TYPE_LABEL: Record<string, string> = dict({
   PURCHASE_REQUEST: "Purchase Request",
   DELIVERY_NOTE: "Delivery Note",
   TRANSIT_ORDER: "Transit Order",
+  TRANSIT_ORDER_SIGNED: "Signed Transit Order",
+  POD: "Proof of Delivery",
   EMPLOYMENT_CONTRACT: "Employment Contract",
   PAYSLIP: "Payslip",
   COSTING: "Costing",
@@ -114,6 +128,26 @@ export const DOC_TYPE_LABEL: Record<string, string> = dict({
   WORK_ORDER: "Work Order",
   TRIP_SHEET: "Trip Sheet",
   SALARY_ADVANCE_AGREEMENT: "Salary Advance Agreement",
+  // What a milestone stage asks for as its proof.
+  ACCEPTANCE_CERTIFICATE: "Acceptance Certificate",
+  ASSESSMENT: "Assessment",
+  AWB: "Air Waybill",
+  BL: "Bill of Lading",
+  BOND: "Customs Bond",
+  BOOKING_CONFIRMATION: "Booking Confirmation",
+  CONTRACT: "Contract",
+  COUNT_SHEET: "Count Sheet",
+  DECLARATION: "Customs Declaration",
+  INSPECTION_REPORT: "Inspection Report",
+  INSURANCE: "Insurance Certificate",
+  INVOICE: "Invoice",
+  METHOD_STATEMENT: "Method Statement",
+  PACKING_LIST: "Packing List",
+  PAYMENT_PROOF: "Proof of Payment",
+  PERMIT: "Permit",
+  RELEASE_ORDER: "Release Order",
+  REPORT: "Report",
+  SCOPE_DOCUMENT: "Scope of Work",
 });
 
 export function docTypeLabel(code: unknown): string {

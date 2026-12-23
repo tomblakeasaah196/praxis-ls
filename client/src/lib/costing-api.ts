@@ -4,6 +4,7 @@
  */
 import type { SigningProof } from "@/lib/signing-proof";
 import { tenant, tenantDownload, uploadFile } from "./api-client";
+import { langParam } from "./i18n";
 import type { ShipmentDetails } from "./operations-api";
 import type { CompanyVat } from "./vat";
 
@@ -448,7 +449,8 @@ export const priceCostingLine = (opts: {
  *  in PR 2 does. */
 export const updateCosting = (id: string, body: Partial<CostingInput>) =>
   tenant<Costing>(`/costings/${id}`, { method: "PATCH", body });
-export const getCosting = (id: string) => tenant<Costing>(`/costings/${id}`);
+export const getCosting = (id: string, lang = langParam()) =>
+  tenant<Costing>(`/costings/${id}${lang ? `?lang=${lang}` : ""}`);
 export const createCosting = (body: CostingInput) =>
   tenant<Costing>("/costings", { method: "POST", body });
 // The backend expects an ACTION verb under `to` (not a status under `status`):

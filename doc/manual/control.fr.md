@@ -50,9 +50,10 @@ Vous voyez les chiffres de ce que vous pouvez ouvrir : une personne qui ne peut 
 
 ## Approbations {#ctl-approvals screen=/control/approvals}
 
-Approvals liste les demandes qui attendent une décision que vous pouvez prendre, dans LIVE : celles dont
-vous pouvez décider l'étape, et toutes pour le CEO. Une demande faite dans TEST s'applique
-aussitôt et n'attend jamais.
+Approvals liste les demandes qui attendent une décision que vous pouvez prendre : celles dont vous pouvez
+décider l'étape, et toutes pour le CEO. LIVE et TEST ont chacun leur liste. Dans TEST, une modification d'un
+client, d'un fournisseur, d'une de vos propres sociétés ou d'un compte de trésorerie s'applique aussitôt et
+n'attend jamais.
 
 La décision est expliquée là où vous la rencontrez : depuis **Awaiting Me** sur votre journée
 ([Lire une alerte ou une approbation](#ws-today-alerts)), sur un client ou un fournisseur
@@ -129,7 +130,7 @@ Une nouvelle entreprise démarre avec ces circuits :
 | Circuit | Étapes |
 |---|---|
 | *Leave request*, *Cash request* | Le responsable hiérarchique du demandeur, puis le CEO. Sans responsable enregistré, le CEO seul |
-| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Payroll run*, *Costing*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | Le CEO |
+| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Treasury account change approval*, *Account opening approval*, *Payroll run*, *Costing*, *Quotation*, *Transit Order*, *Delivery Note*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | Le CEO |
 
 Un responsable hiérarchique qui a aussi le rôle de l'étape suivante répond une seule fois, et sa réponse
 compte pour les deux étapes. Une personne qui dépend du CEO n'a donc besoin que d'une réponse du CEO, pas de

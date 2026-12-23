@@ -9,8 +9,22 @@
  * grouping "OTHER" differently, so it lives here once.
  */
 import type { DictRef } from "@/lib/masterdata-api";
+import { localName, tr } from "@/lib/i18n";
 
-/** Group by family, preserving the server's sort order within each group.
+/** The seeded families in words. A family a tenant invented keeps its own text. */
+const FAMILY: Record<string, string> = {
+  DRY: "Dry",
+  REEFER: "Reefer",
+  FLATRACK: "Flat Rack",
+  OPENTOP: "Open Top",
+  ISOTANK: "ISO Tank",
+  VENTILATED: "Ventilated",
+  BULK: "Dry Bulk",
+  OTHER: "Other Types",
+};
+
+/** Group by family, preserving the server's sort order within each group, each
+ *  group named as the reader's language has it.
  *  A type with no `family` lands in OTHER rather than vanishing — a tenant
  *  row created before the field was captured is still pickable. */
 export function groupTypes(types: DictRef[]): [string, DictRef[]][] {
@@ -20,12 +34,13 @@ export function groupTypes(types: DictRef[]): [string, DictRef[]][] {
     if (!out.has(fam)) out.set(fam, []);
     out.get(fam)!.push(t);
   }
-  return [...out.entries()];
+  return [...out].map(([family, list]) => [FAMILY[family] ? tr(FAMILY[family]) : family, list]);
 }
 
-/** The name to show. English, French, then the code — the code is never blank,
- *  so a row always renders as something a person can point at. */
-export const typeLabel = (t: DictRef) => t.name_en || t.name_fr || t.code;
+/** The name to show, in the reader's language, then the code — the code is never
+ *  blank, so a row always renders as something a person can point at. */
+export const typeLabel = (t: Pick<DictRef, "name_en" | "name_fr" | "code">) =>
+  localName(t.name_en, t.name_fr) || t.code;
 
 /** TEU for one type, 0 when the registry row never got one. Callers total on
  *  this, which is exactly why the API refuses to create a type without it. */

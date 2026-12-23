@@ -182,8 +182,8 @@ const MODULE_NAMES = {
     ["The steps of each shipment and who owns them.", "Les étapes de chaque expédition et leurs responsables."],
   ),
   "MOD-32": M(
-    ["Operations: Delivery Notes", "Opérations: Bordereaux de livraison"],
-    ["Delivery notes and their proof of delivery.", "Les bordereaux de livraison et leur preuve de livraison."],
+    ["Operations: Delivery Notes", "Opérations: Bons de livraison"],
+    ["Delivery notes and their proof of delivery.", "Les bons de livraison et leur preuve de livraison."],
   ),
   "MOD-33": M(["Warehouse: Inbound / GRN", "Entrepôt: Entrées / BR"], ["Goods arriving at the warehouse.", "Les marchandises qui arrivent à l'entrepôt."]),
   "MOD-34": M(["Warehouse: Locations", "Entrepôt: Emplacements"], ["Warehouse zones, aisles and bins.", "Les zones, allées et casiers de l'entrepôt."]),

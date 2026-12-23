@@ -40,9 +40,18 @@ const DN_ID = "11111111-1111-4111-8111-111111111111";
 const ENTITY = "22222222-2222-4222-8222-222222222222";
 const ITEM = "33333333-3333-4333-8333-333333333333";
 
-/** Swallows the transaction verbs so a test only sees the real calls. */
+/**
+ * A connection with no transaction open: Postgres refuses the savepoint
+ * `atomically` tries first, so the service opens one, and commits or rolls it
+ * back itself.
+ */
 function fakeClient() {
-  return { query: jest.fn().mockResolvedValue({ rows: [] }) };
+  return ({
+    query: jest.fn(async (sql) => {
+      if (/^SAVEPOINT/.test(String(sql))) throw Object.assign(new Error("no transaction is open"), { code: "25P01" });
+      return { rows: [] };
+    }),
+  });
 }
 
 beforeEach(() => {
