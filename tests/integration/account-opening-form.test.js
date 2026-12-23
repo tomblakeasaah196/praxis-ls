@@ -81,7 +81,9 @@ d("the Account Opening Form a company edited", () => {
     pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
     c = await pool.connect();
     await c.query("BEGIN");
-    entityId = (await one("INSERT INTO corporate_entity (code, legal_name, country_code) VALUES ($1, 'Smart Test SARL', 'CM') RETURNING entity_id", [`AO${stamp}`])).entity_id;
+    // Its own Document Prefix, as the product requires of a second company: left out, the column
+    // gives it the first company's, and its first client takes a number that company already used.
+    entityId = (await one("INSERT INTO corporate_entity (code, legal_name, country_code, doc_prefix) VALUES ($1, 'Smart Test SARL', 'CM', $2) RETURNING entity_id", [`AO${stamp}`, `AO${stamp}`])).entity_id;
     const role = await one("INSERT INTO role (code, name) VALUES ($1, 'Account opening test') RETURNING role_id", [`AO_${stamp}`]);
     await c.query("INSERT INTO permission (role_id, module_key, can_read, can_update) VALUES ($1, 'MOD-03', true, true)", [role.role_id]);
     for (const who of ["sales", "ops", "outsider"]) {
