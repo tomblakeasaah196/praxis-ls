@@ -41,6 +41,7 @@ import { tr, tv } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { useCan } from "@/lib/route-access";
 import type { MailArrange } from "@/lib/preferences";
+import { hasLetters } from "./arrange";
 import { isUnknownSender, type BulkOp, type MailFolder, type Thread } from "@/lib/mail-api";
 
 /** How long a press has to be held before it selects rather than opens. */
@@ -340,7 +341,7 @@ export function ThreadRow({
             touchSelect && "select-none [-webkit-touch-callout:none]",
           )}
           aria-current={active ? "true" : undefined}
-          aria-keyshortcuts={sort === "from" || sort === "to" || sort === "subject" ? "Enter" : "Enter x s"}
+          aria-keyshortcuts={hasLetters(sort) ? "Enter" : "Enter x s"}
         >
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span
@@ -533,7 +534,7 @@ export function ThreadList({
     const row = at >= 0 ? threads[at] : null;
     // Arranged by a name or a subject, a letter is a place in the list and the
     // page goes there (inbox/index.tsx), so j, k, o, x and s are letters again.
-    if ((sort === "from" || sort === "to" || sort === "subject") && /^[a-z]$/i.test(e.key)) return;
+    if (hasLetters(sort) && /^[a-z]$/i.test(e.key)) return;
     switch (e.key) {
       case "ArrowDown":
       case "j":

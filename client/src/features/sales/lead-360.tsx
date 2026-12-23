@@ -9,7 +9,7 @@
  * lead (ENG-06), and every other action sits behind ⋯ (New Request, Log
  * Activity, Schedule Meeting, Request Costing, Request Documents, New
  * Quotation, Edit, Make Client, Archive). No avatar: a company has no picture,
- * and initials alone only take room. The four tabs are everything that points
+ * and initials alone only take room. The tabs are everything that points
  * at the company (Activity, Requests, Quotations, Details).
  *
  * A lead comes in, and it is worked from here to the win: documents asked for
@@ -53,12 +53,14 @@ import {
   dialable,
   dueTone,
   fetchDossier,
+  fetchLeadMails,
   logActivity,
   lostReasonLabel,
   stageLabel,
   whatsappHref,
   type ActivityItem,
   type LeadDossier,
+  type LeadMailThread,
   type RequestCard,
 } from "@/lib/lead-api";
 import {
@@ -80,6 +82,7 @@ import { useStartQuotation } from "./new-quotation";
 import { quotationHref } from "@/lib/quotation-api";
 import { CLIENT_TYPE_LABEL } from "./lead-capture";
 import { NewMessageDialog } from "@/features/comms/inbox/composer/new-message";
+import { MailsTab } from "./lead-mails";
 import { CreateQuotationDialog } from "@/features/costing/create-quotation";
 import { RequestCostingDialog } from "./request-costing-dialog";
 import { RequestDocumentsDialog } from "./request-documents-dialog";
@@ -92,8 +95,8 @@ import {
   type CostingRequest,
 } from "@/lib/costing-request-api";
 
-/** The four tabs (§3.2). Their values are the `?tab=` a link can carry. */
-export const LEAD_TABS = ["Activity", "Requests", "Quotations", "Details"] as const;
+/** The five tabs (§3.2, and Emails since LED-03). Their values are the `?tab=` a link can carry. */
+export const LEAD_TABS = ["Activity", "Emails", "Requests", "Quotations", "Details"] as const;
 type LeadTab = (typeof LEAD_TABS)[number];
 
 type Dialogs =
@@ -558,6 +561,7 @@ export function LeadRecordView({
   // ENG-04: what Operations were asked to price for this company.
   const asksRes = useResource<CostingRequest[]>(() => leadCostingRequests(leadId), [leadId], { fresh: true });
   const asks = asksRes.data || [];
+  const mailsRes = useResource<LeadMailThread[]>(() => fetchLeadMails(leadId), [leadId], { fresh: true });
   const [costingRequestId, setCostingRequestId] = React.useState<string | null>(null);
   const [quoteFrom, setQuoteFrom] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<Dialogs>(null);
@@ -589,8 +593,9 @@ export function LeadRecordView({
   const reload = React.useCallback(() => {
     res.reload();
     asksRes.reload();
+    mailsRes.reload();
     onChanged?.();
-  }, [res, asksRes, onChanged]);
+  }, [res, asksRes, mailsRes, onChanged]);
 
   // My Workspace › Done on a lead's step: `?done=<task_id>` opens the same
   // dialog, once, and the parameter goes so a refresh does not reopen it.
@@ -630,6 +635,11 @@ export function LeadRecordView({
   const canEdit = can("edit");
   const openRequests = d.requests.filter((r) => r.stage !== "WON" && r.stage !== "LOST");
   const openCount = openRequests.length;
+  // LED-05: an email to the company opens on the number of the request it is
+  // most likely about, the newest open one. It is on screen and can be changed.
+  const mailRef = [...openRequests]
+    .filter((r) => r.public_ref)
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))[0]?.public_ref;
   // Request Costing is offered on an open request with no live ask on it.
   const costable = openRequests.filter((r) => !asks.some((a) => a.quote_request_id === r.quote_request_id && isLive(a)));
   const close = () => {
@@ -757,6 +767,7 @@ export function LeadRecordView({
         onChange={setTab}
         tabs={[
           { value: "Activity", label: tr("Activity"), count: d.counts.activity },
+          { value: "Emails", label: tr("Emails"), count: mailsRes.data?.length },
           { value: "Requests", label: tr("Requests"), count: d.counts.requests },
           ...(canSeeQuotes
             ? [{ value: "Quotations" as const, label: tr("Quotations"), count: d.counts.quotations }]
@@ -767,6 +778,14 @@ export function LeadRecordView({
 
       {tab === "Activity" ? (
         <ActivityTab d={d} canEdit={canEdit} onLogged={reload} onOpenRequest={openRequest} onOpenMeeting={setMeetingId} />
+      ) : tab === "Emails" ? (
+        <MailsTab
+          leadId={l.lead_id}
+          mails={mailsRes}
+          requests={d.requests}
+          canFile={canEdit}
+          onWrite={canMail ? () => setDialog("mail") : undefined}
+        />
       ) : tab === "Requests" ? (
         <RequestsTab d={d} asks={asks} onOpen={openRequest} />
       ) : tab === "Quotations" ? (
@@ -827,7 +846,14 @@ export function LeadRecordView({
       />
       <RequestDocumentsDialog open={dialog === "documents"} lead={l} onClose={close} onSent={reload} />
       {dialog === "mail" ? (
-        <NewMessageDialog open to={l.email ? [l.email] : []} entityRef={`lead:${l.lead_id}`} onClose={close} onSent={reload} />
+        <NewMessageDialog
+          open
+          to={l.email ? [l.email] : []}
+          subjectPrefix={mailRef ? `${mailRef}: ` : ""}
+          entityRef={`lead:${l.lead_id}`}
+          onClose={close}
+          onSent={reload}
+        />
       ) : null}
       {quoteFrom ? <CreateQuotationDialog costingId={quoteFrom} onClose={() => setQuoteFrom(null)} /> : null}
     </div>

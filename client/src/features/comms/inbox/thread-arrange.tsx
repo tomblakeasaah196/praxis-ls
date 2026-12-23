@@ -25,8 +25,7 @@ import { ChevronIcon } from "@/components/ui/icons";
 import { Select } from "@/components/ui/modal";
 import { tr, tv } from "@/lib/i18n";
 import type { MailArrange } from "@/lib/preferences";
-
-export const NEWEST_FIRST: MailArrange = { sort: "date", dir: "desc" };
+import { hasLetters } from "./arrange";
 
 const SORTS: { key: MailArrange["sort"]; label: string; first: MailArrange["dir"] }[] = [
   { key: "date", label: "Date", first: "desc" },
@@ -44,9 +43,6 @@ const DIRECTIONS: Record<MailArrange["sort"], { asc: string; desc: string }> = {
   subject: { asc: "A to Z", desc: "Z to A" },
   attachment: { desc: "With Files First", asc: "Without Files First" },
 };
-
-/** Whether the list can start at a letter. */
-export const hasLetters = (a: MailArrange) => a.sort === "from" || a.sort === "to" || a.sort === "subject";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
@@ -68,7 +64,7 @@ export function ThreadArrange({
 
   return (
     <span className="flex items-center gap-1">
-      {hasLetters(value) && (
+      {hasLetters(value.sort) && (
         <Select
           aria-label={tr("Go to a Letter")}
           title={tr("Go to a letter, or press it on the keyboard")}

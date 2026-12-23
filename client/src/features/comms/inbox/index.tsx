@@ -50,7 +50,8 @@ import { fetchMailPrefs, saveMailArrange, type MailArrange } from "@/lib/prefere
 import { FolderRail, type RailSelection } from "./folder-rail";
 import { ThreadList } from "./thread-list";
 import { ThreadFilter } from "./thread-filter";
-import { NEWEST_FIRST, ThreadArrange, hasLetters } from "./thread-arrange";
+import { NEWEST_FIRST, hasLetters } from "./arrange";
+import { ThreadArrange } from "./thread-arrange";
 import { ThreadView } from "./thread-view";
 import { DraftList, OutboxList } from "./pending";
 import { deletionNote } from "./deletion-note";
@@ -211,7 +212,7 @@ export function InboxPage() {
   /* PRESS B AND IT GOES TO B. Listened for on the page, not the list: somebody
    * who has just chosen "By From" has no row focused yet. Never while a field,
    * a menu or a dialog has the keyboard. */
-  const letters = hasLetters(arrange) && !sel.pending;
+  const letters = hasLetters(arrange.sort) && !sel.pending;
   React.useEffect(() => {
     if (!letters) return undefined;
     const onKey = (e: KeyboardEvent) => {

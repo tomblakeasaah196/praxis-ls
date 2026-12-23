@@ -1436,7 +1436,7 @@ async function linkedThread(client, scope, threadId, { userId }) {
       ORDER BY m.received_at`,
     [threadId],
   );
-  return { ...head[0], messages };
+  return { ...head[0], messages, names: await namesByAddress(client, messages) };
 }
 
 /** One attachment of a linked conversation, for the same readers. */
