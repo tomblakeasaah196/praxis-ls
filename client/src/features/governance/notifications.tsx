@@ -85,6 +85,7 @@ const FALLBACK_CATEGORIES: Category[] = [
   { key: "approvals", label: "Approvals", security: false },
   { key: "cash", label: "Costing & Cash", security: false },
   { key: "comms", label: "Mail & Messages", security: false },
+  // @prose:keep the server's own label (shared/notifications/categories.js), which this list stands in for
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },

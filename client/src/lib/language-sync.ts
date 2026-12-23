@@ -50,8 +50,9 @@ export function chooseLanguage(userId: string | null | undefined, lang: Lang) {
   setLang(lang);
   if (!userId) return;
   void save(userId, lang).catch(() => {
-    /* Offline or refused: the app is already in the chosen language, and the
-       next sign-in saves it (isUnsaved). Not worth interrupting anybody for. */
+    /* @silent:storage offline or refused: the app is already in the chosen
+       language, this browser keeps it as unsaved, and the next sign-in saves
+       it. Not worth interrupting anybody for. */
   });
 }
 

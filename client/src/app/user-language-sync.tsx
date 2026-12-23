@@ -14,8 +14,8 @@ export function UserLanguageSync() {
   React.useEffect(() => {
     if (!userId) return;
     void syncLanguage(userId).catch(() => {
-      /* Offline: the browser's own choice is already on screen, and the next
-         sign-in asks again. */
+      /* @silent:storage offline: the browser's own choice is already on screen,
+         and the next sign-in asks again. */
     });
   }, [userId]);
 
