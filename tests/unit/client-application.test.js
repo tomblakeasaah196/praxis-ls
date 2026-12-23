@@ -283,10 +283,82 @@ describe("the printed sheet's letterhead", () => {
     expect(lh.identifierText(ids)).toEqual(["HRB 746268, Registergericht Mannheim · RCCM: RC/DLA/2021/B/2060"]);
   });
 
+  test("only a kind that is really typed in the number is left out: any other keeps its label", () => {
+    const one = (kind, number) => lh.identifierText(lh.identifiers({}, [{ kind, number }]))[0];
+    expect(one("HRB", "746268")).toBe("HRB: 746268");
+    expect(one("hrb", "hrb 746268")).toBe("hrb 746268");
+    expect(one("SIREN", "SIRENE 12")).toBe("SIREN: SIRENE 12");
+    // A kind in another alphabet is a label like any other.
+    expect(one("ИНН", "7707083893")).toBe("ИНН: 7707083893");
+  });
+
   test("a German sheet's letterhead reads its capital in German, and the phone as dialled", () => {
     const out = blocks.compose({ entity: { legal_name: "Smart LS UG", legal_form: "UG", share_capital: 1000, share_capital_currency: "EUR", phone: "+491799017275", email: "info@example.com" } }, "de");
     const text = JSON.stringify(out);
     expect(text).toContain("Stammkapital 1.000 EUR");
     expect(text).toContain("+49 179 9017275");
+  });
+});
+
+describe("the legal forms an applicant picks from", () => {
+  const legalForms = require("@praxis/shared/data/legal-forms");
+  const forms = (country) => service.rulesFor(country).legal_forms;
+  const first = (country, n) => forms(country).slice(0, n).map((f) => f.abbreviation);
+
+  test("each country's usual forms come first, under the short name people use", () => {
+    expect(first("FR", 5)).toEqual(["SAS", "SARL", "SA", "SNC", "EI"]);
+    expect(first("DE", 7)).toEqual(["GmbH", "UG", "AG", "KG", "OHG", "e.K.", "GbR"]);
+    expect(first("GB", 4)).toEqual(["Ltd", "PLC", "LLP", "LP"]);
+    expect(first("CM", 7)).toEqual(["SARL", "SARLU", "SA", "SAS", "SASU", "SNC", "GIE"]);
+  });
+
+  test("every form of the country is offered, once each: the United States has 729", () => {
+    for (const country of ["FR", "DE", "CM", "US"]) {
+      const keys = forms(country).map((f) => f.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect([...keys].sort()).toEqual(legalForms.forCountry(country).map((f) => f.key).sort());
+    }
+    expect(forms("US").some((f) => f.name === "Limited Partnership")).toBe(true);
+  });
+});
+
+/*
+ * On screen, printed and stored are three calls, and each decides the
+ * letterhead's language for itself.
+ */
+describe("a German application's letterhead is German wherever it is drawn", () => {
+  const templates = require("../../src/modules/documents/template/template.service");
+  const ID = "4b1d4b1d-0000-4000-8000-000000000001";
+  const ENTITY = "11111111-1111-4111-8111-111111111111";
+  const client = (language) => ({
+    query: async (sql) => {
+      const q = String(sql);
+      if (/FROM client_application WHERE/.test(q)) {
+        return { rows: [{ client_application_id: ID, entity_id: ENTITY, ref: "AO-2026-0001", revision: 1, language, supplier_name: "Smart LS UG", declaration_text: "Erklärung.", payment_note_text: "", answers: shared.normalizeAnswers(parse(answers()).data), created_at: "2026-12-18T09:00:00Z" }] };
+      }
+      if (/FROM corporate_entity WHERE entity_id/.test(q)) {
+        return { rows: [{ entity_id: ENTITY, legal_name: "Smart LS UG", legal_form: "UG", share_capital: 1000, share_capital_currency: "EUR", country_code: "DE" }] };
+      }
+      if (/FROM entity_address/.test(q)) {
+        return { rows: [{ entity_id: ENTITY, line1: "Rheingoldstrasse 1", postal_code: "68199", city: "Mannheim", country_code: "DE", type: "REGISTERED", is_primary: true }] };
+      }
+      return { rows: [] };
+    },
+  });
+  const drawn = {
+    "on screen": async (language) => (await templates.preview(client(language), { docType: "ACCOUNT_OPENING", recordId: ID })).html,
+    "printed or stored": async (language) => (await templates.documentSheet(client(language), { docType: "ACCOUNT_OPENING", recordId: ID })).html,
+  };
+
+  test.each(Object.keys(drawn))("%s", async (where) => {
+    const german = await drawn[where]("de");
+    expect(german).toContain("Stammkapital 1.000 EUR");
+    expect(german).toContain("Deutschland");
+    expect(german).not.toMatch(/share capital|Germany/);
+
+    const english = await drawn[where]("en");
+    expect(english).toMatch(/share capital 1.000 EUR/);
+    expect(english).toContain("Germany");
+    expect(english).not.toMatch(/Stammkapital|Deutschland/);
   });
 });

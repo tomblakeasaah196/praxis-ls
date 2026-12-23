@@ -374,7 +374,11 @@ function identifierText(ids = [], inline = true) {
   if (!ids.length) return [];
   // A number typed with its kind ("HRB 746268") is not prefixed again: the
   // footer read "HRB: HRB 746268" (QA 18/12/2026).
-  const typed = (i) => new RegExp(`^${i.kind.replace(/[^A-Z0-9]/g, "")}\\b`, "i").test(i.number);
+  // Compared as text, not as a pattern, so a kind in any alphabet keeps its label.
+  const typed = (i) => {
+    const number = i.number.toUpperCase();
+    return number.startsWith(i.kind) && /^[^\p{L}\p{N}]/u.test(number.slice(i.kind.length));
+  };
   const court = (i) => (i.authority ? `, ${i.authority}` : "");
   if (inline) return [ids.map((i) => `${typed(i) ? i.number : `${i.kind}: ${i.number}`}${court(i)}`).join(" · ")];
   return ids.map((i) => `${typed(i) ? i.number : `${i.kind} ${i.number}`}${court(i)}`);

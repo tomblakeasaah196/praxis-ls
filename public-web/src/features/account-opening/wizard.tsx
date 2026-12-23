@@ -291,6 +291,7 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
    * answer stays until the next send, since only the server can lift it.
    */
   const checked = React.useRef<Set<string>>(new Set());
+  const picked = (Object.keys(pickers) as DocumentKind[]).map((k) => pickers[k].count).join();
   React.useEffect(() => {
     if (!checked.current.size) return;
     const now = check(step);
@@ -302,9 +303,10 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
       for (const k of fixed) delete out[k];
       return out;
     });
-    // `check` and `step` are read fresh on every change of what they read.
+    // Everything `check` reads: the answers, the country's rules, and the papers
+    // sent or only picked. `check` and `step` themselves are read fresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answers, docs]);
+  }, [answers, docs, rules, picked]);
 
   function next() {
     const e = check(step);

@@ -246,7 +246,9 @@ function orderedForms(code) {
     .filter((f) => !seen.has(f.key))
     .map((f) => ({ key: f.key, abbreviation: f.abbreviation || null, name: f.name }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
-  return [...common, ...rest].slice(0, 400);
+  // Never cut short: by name, a cut takes the end of the alphabet with it (the
+  // United States lost every "Limited Partnership" at 400 of its 729).
+  return [...common, ...rest];
 }
 
 function rulesFor(country) {
