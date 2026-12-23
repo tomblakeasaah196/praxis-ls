@@ -697,6 +697,7 @@ const CASES = {
       "de.review.edit", "de.review.declaration", "de.review.accuracy", "de.review.terms",
       "de.review.readTerms", "de.review.privacy", "de.review.stamp", "de.review.stampHint",
       "de.review.send", "de.review.saving", "de.review.uploading", "de.review.coding",
+      "de.review.checking", "de.review.checkFailed",
       "de.sign.codeSent", "de.sign.codeLabel", "de.sign.digit", "de.sign.resend",
       "de.sign.resent", "de.sign.how", "de.sign.card.STAMP", "de.sign.card.DRAWN",
       "de.sign.draw", "de.sign.clear", "de.sign.agree", "de.sign.sign",

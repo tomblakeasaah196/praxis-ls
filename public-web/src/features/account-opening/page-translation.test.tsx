@@ -16,7 +16,7 @@ import { en as site } from "@/lib/i18n-dict";
 import { __resetServiceCache } from "@/lib/use-services";
 import { countryRules } from "@/test/account-opening-form";
 import { describeTranslated, translatePage } from "@/test/page-translator";
-import { en } from "./account-opening-copy";
+import { en } from "./wizard-copy";
 import { ApplicationStatusPage } from "./account-opening-page";
 
 const TOKEN = "follow-1";

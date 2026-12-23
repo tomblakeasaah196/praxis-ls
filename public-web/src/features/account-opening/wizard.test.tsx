@@ -11,7 +11,7 @@ import "@/lib/i18n";
 import { BrandingProvider } from "@/app/branding";
 import { __resetServiceCache } from "@/lib/use-services";
 import { countryRules, standardForm } from "@/test/account-opening-form";
-import { en } from "./account-opening-copy";
+import { en } from "./wizard-copy";
 import { ApplicationStatusPage } from "./account-opening-page";
 
 const TOKEN = "follow-1";

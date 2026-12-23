@@ -1,5 +1,6 @@
 import * as React from "react";
 import "./account-opening.css";
+import "./wizard-i18n";
 import { cn } from "@/lib/cn";
 import { p } from "@/lib/base-path";
 import { dateFmt } from "@/lib/format";
@@ -239,7 +240,7 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
   }
 
   /** Save the answers. A form that changed meanwhile is read again, and only what is new on it is asked. */
-  async function save(now: CountryRules, pastTheCheck: <T>(create: () => Promise<T>) => Promise<T>, again = false): Promise<{ token: string; form: AoForm }> {
+  async function save(now: CountryRules, pastTheCheck: PastTheCheck, again = false): Promise<{ token: string; form: AoForm }> {
     const body = cleanAnswers(answers, now.form);
     try {
       if (follow) {
@@ -312,7 +313,7 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
         ) : null}
         {country && !ready ? (
           rulesFailed ? (
-            <div role="alert" className="grid justify-items-start gap-3 rounded-[var(--radius)] border border-border p-4">
+            <div role="alert" className="flex flex-col items-start gap-3 rounded-[var(--radius)] border border-border p-4">
               <p className="text-sm">{w("rulesFailed")}</p>
               <Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
                 {w("tryAgain")}
@@ -667,7 +668,7 @@ function OwnQuestion({
               aria-pressed={value === v}
               onClick={() => onChange(v)}
               className={cn(
-                "h-11 min-w-20 rounded-[var(--radius)] border px-4 text-sm transition-colors",
+                "h-11 rounded-[var(--radius)] border px-6 text-sm transition-colors",
                 value === v ? "border-[rgb(var(--brand-orange))] bg-[rgb(var(--brand-orange)/0.08)] font-semibold" : "border-border hover:bg-[rgb(var(--ink)/0.04)]",
               )}
             >
@@ -911,7 +912,7 @@ function ContactsStep({
   const [same, setSame] = React.useState(both && Boolean(accounting.name) && operations.name === accounting.name && operations.email === accounting.email);
   const setContacts = (patch: Partial<AoAnswers["contacts"]>) => set((x) => ({ ...x, contacts: { ...x.contacts, ...patch } }));
   // Their own fields come back when only the operations contact is missing.
-  const showOperations = !(both && same) || (Boolean(field("contacts.operations.name")) && !field("contacts.accounting.name"));
+  const showOperations = !(both && same) || (Boolean(field("contacts.operations.name")) && field("contacts.accounting.name") === null);
   const address = (key: "billing" | "delivery") => (
     <>
       <ToggleRow checked={a[key].same_as_registered} onChange={(v) => set((x) => ({ ...x, [key]: v ? { same_as_registered: true } : { same_as_registered: false, address: x[key].address || emptyAddress(country) } }))} label={w("contacts.sameAsOffice")} />
@@ -1273,6 +1274,9 @@ function ReviewBlock({ title, onEdit, w, children }: { title: string; onEdit: ()
 }
 
 type Phase = "review" | "checking" | "saving" | "uploading" | "coding" | "code" | "mark" | "signing";
+/** Runs the call that creates the application once the bot check has passed. */
+type PastTheCheck = <T>(create: () => Promise<T>) => Promise<T>;
+type Prepare = (report: (p: Phase) => void, pastTheCheck: PastTheCheck) => Promise<{ token: string; start: SignStart }>;
 
 function ReviewAndSign({
   a,
@@ -1307,7 +1311,7 @@ function ReviewAndSign({
   /** The application does not exist yet: creating it is behind the bot check. */
   needsHuman: boolean;
   onEdit: (step: StepKey) => void;
-  prepare: (report: (p: Phase) => void, pastTheCheck: <T>(create: () => Promise<T>) => Promise<T>) => Promise<{ token: string; start: SignStart }>;
+  prepare: Prepare;
   onSigned: (reference: string, token: string) => void;
 }) {
   const [phase, setPhase] = React.useState<Phase>("review");
