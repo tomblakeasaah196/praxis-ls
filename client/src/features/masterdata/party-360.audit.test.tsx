@@ -274,6 +274,16 @@ describe("P-05 Add Document after a failed upload", () => {
     await waitFor(() =>
       expect(calls.writes.filter((w) => w.method === "UPLOAD")).toHaveLength(2),
     );
+    // The save is over only when the dialog closes, 450 ms after the upload:
+    // ending before that leaves it to set state after jsdom is gone, which
+    // fails the whole run ("window is not defined") with every test passing.
+    await waitFor(
+      () =>
+        expect(
+          screen.queryByRole("dialog", { name: /Edit Document/ }),
+        ).toBeNull(),
+      { timeout: 5000 },
+    );
     expect(
       calls.writes.filter(
         (w) => w.method === "POST" && w.path === "/clients/c1/documents",
