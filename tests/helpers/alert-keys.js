@@ -74,9 +74,10 @@ function alertKeys() {
     const raw = fs.readFileSync(file, "utf8");
     if (!/notif|linked-events|tell/i.test(raw)) continue;
     // Praxis's own operators read those; a tenant's people read the rest.
-    if (/services\/platform\//.test(file) && !/notification\.service/.test(raw)) continue;
+    if (/services[\\/]platform[\\/]/.test(file) && !/notification\.service/.test(raw)) continue;
     const src = strip(raw);
-    const where = path.relative(path.join(SRC, ".."), file);
+    // Forward slashes on Windows too: the test names files the way git does.
+    const where = path.relative(path.join(SRC, ".."), file).split(path.sep).join("/");
     const held = constants(file, src);
     for (const m of src.matchAll(/\b(?:eventTypeKey|event):\s*([^,}\n]+)/g)) {
       const call = callAt(src, m.index);

@@ -113,6 +113,24 @@ function summary(rows) {
   };
 }
 
+/** The same silence as the email says it (shared/notifications/mail/words.js), in the reader's language. */
+const about = (r, hours) => ({
+  variant: waitingOnThem(r) ? "NO_ANSWER" : "WAITING",
+  client: r.company || null,
+  title: r.subject || null,
+  count: hours,
+});
+
+/** How many conversations one email lists. */
+const LISTED = 8;
+/** One of several: who, about what, and whose turn it is, as `[English, French]`. */
+function listed(r) {
+  const who = [r.company, r.subject].filter(Boolean).join(", ");
+  return waitingOnThem(r)
+    ? [`${who || "A client"}: no answer from them`, `${who || "Un client"}\u00a0: pas de réponse de leur part`]
+    : [`${who || "A client"}: waiting for your answer`, `${who || "Un client"}\u00a0: attend votre réponse`];
+}
+
 async function sweep(client, { now = new Date() } = {}) {
   const setting = (await getSetting(client, "mail", "reply_reminder", {})) || {};
   const hours = setting.hours === undefined || setting.hours === null ? HOURS : Number(setting.hours);
@@ -157,11 +175,12 @@ async function sweep(client, { now = new Date() } = {}) {
     const messages = one
       ? mine.map((r) => ({
         ...words(r, Math.round(hours)),
+        about: about(r, Math.round(hours)),
         entityRef: `email_thread:${r.email_thread_id}`,
         url: `/comms/mail?thread=${r.email_thread_id}${waitingOnThem(r) ? "&followup=1" : ""}`,
         dedupeKey: `SILENCE:${r.email_message_id}:${userId}`,
       }))
-      : [{ ...summary(mine), url: "/comms/mail", dedupeKey: `SILENCE:${local.date}:${local.hour}:${userId}` }];
+      : [{ ...summary(mine), about: { variant: "SEVERAL", count: mine.length, items: mine.slice(0, LISTED).map(listed) }, url: "/comms/mail", dedupeKey: `SILENCE:${local.date}:${local.hour}:${userId}` }];
     for (const m of messages) {
       try {
         await notify.notify(client, { userId, eventTypeKey: "mail.followup.due", ...m });

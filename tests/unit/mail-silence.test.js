@@ -130,3 +130,29 @@ describe("what keeps it from becoming noise", () => {
     expect(src).not.toMatch(/outbox|send_queue|\.send\(/);
   });
 });
+
+describe("the email of that reminder, as a person reads it", () => {
+  const { compose } = require("../../src/shared/notifications/mail/compose");
+  const read = (sent, lang) => compose({
+    alert: { ...sent, linkUrl: sent.url, category: "comms", record: null },
+    lang, tz: "Africa/Douala", origin: "https://acme.app.test", company: "Acme Freight",
+  });
+  const sent = async (rows) => { await silence.sweep(client(rows), { now: WEDNESDAY }); return notify.mock.calls[0][1]; };
+
+  test("never claims the person planned it: it says who has not answered, and offers the follow-up", async () => {
+    const m = await sent([silent(1)]);
+    const en = read(m, "en");
+    expect(en.heading).toBe("Kribi Foods has not answered for 48 hours");
+    expect(en.lead.join(" ")).toBe('Your email "Offer 1" has no answer yet. Open it to send a follow-up.');
+    expect(en.action).toEqual({ href: "https://acme.app.test/comms/mail?thread=t1&followup=1", label: "Write a Follow-Up" });
+    expect(read(m, "fr").heading).toBe("Kribi Foods n'a pas répondu depuis 48 heures");
+  });
+
+  test("lists several, each with whose turn it is", async () => {
+    const m = await sent([1, 2, 3, 4].map((n) => silent(n, { company: `Client ${n}`, direction: n === 4 ? "IN" : "OUT" })));
+    const en = read(m, "en");
+    expect(en.heading).toBe("4 client conversations are waiting");
+    expect(en.list.items).toEqual(["Client 1, Offer 1: no answer from them", "Client 2, Offer 2: no answer from them", "Client 3, Offer 3: no answer from them", "Client 4, Offer 4: waiting for your answer"]);
+    expect(en.action.label).toBe("Open the Inbox");
+  });
+});
