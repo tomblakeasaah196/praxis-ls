@@ -6,6 +6,14 @@ const { AppError } = require("../../../utils/errors");
  *  schema module. `mail-outbox.test.js` asserts the two lists are the same. */
 const UNDO_CHOICES = [0, 5, 10, 20, 30];
 
+/**
+ * The record a message was written from (LED-01). Only its length is checked:
+ * the composer opens from many kinds of record, `binding.linkWritten` links the
+ * ones a conversation can be named after, and a link is never a reason to
+ * refuse a message.
+ */
+const writtenFrom = z.string().trim().max(128).nullable().optional();
+
 /* ── Recipient lists ────────────────────────────────────────────────────────
  *
  * WHAT THE CLIENT ACTUALLY SENDS IS NOT ALWAYS AN ARRAY OF BARE ADDRESSES.
@@ -467,6 +475,7 @@ const schemas = {
     subject: z.string().max(998).nullable().optional(),   // RFC 5322 line limit
     body_json: z.object({}).passthrough().nullable().optional(),
     send_point_key: z.string().trim().max(64).nullable().optional(),
+    entity_ref: writtenFrom,
   }).strict(),
 
   /**
@@ -497,6 +506,7 @@ const schemas = {
     in_reply_to: z.string().max(998).nullable().optional(),
     references: z.array(z.string().max(998)).max(200).optional(),
     sendPoint: z.string().trim().max(64).nullable().optional(),
+    entity_ref: writtenFrom,
     // Only the offered values. A typo that produced a 200-second hold would
     // look exactly like sending being broken.
     undo_seconds: z.coerce.number().refine((n) => UNDO_CHOICES.includes(n), {

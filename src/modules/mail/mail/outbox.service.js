@@ -441,6 +441,9 @@ async function send(client, actor, input = {}) {
       references,
       threadIndex: th.threadIndex || null,
       replyToMessageId: input.reply_to_message_id || null,
+      // The record it was written from, a lead for example (LED-01). Linked when
+      // it is sent, because a new message has no conversation until then.
+      entityRef: input.entity_ref || null,
       sendPoint: input.sendPoint || "user.compose",
       attachmentIds: attachments.map((a) => a.email_attachment_id),
       cids,
@@ -737,6 +740,7 @@ async function flushOne(client, row, deps = {}) {
       // The conversation it was written in, for a reply (see recordOutbound),
       // and the subject the person wrote, which decides whether it stays there.
       threadId: row.email_thread_id || null, threadSubject: p.subject || "",
+      entityRef: p.entityRef || null,
       // The id the provider actually sent under (Gmail replaces ours, MBX-05),
       // which is what a reply to it will name.
       messageIdHeader: res.messageIdHeader || p.messageId, sentVia: origin.SENT_VIA.PRAXIS,
