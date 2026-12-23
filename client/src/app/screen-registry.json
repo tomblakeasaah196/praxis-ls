@@ -1305,19 +1305,6 @@
       "title_fr": "Simulation de frais supplémentaires"
     },
     {
-      "id": "commercial_pricing_variance",
-      "title": "Pricing Variance",
-      "route": "/commercial/pricing-variance",
-      "area": "commercial",
-      "module_key": "MOD-27",
-      "purpose": "Quoted vs realised price variance.",
-      "actions": [
-        "list_pricing_variance",
-        "get_pricing_variance"
-      ],
-      "title_fr": "Écart de prix"
-    },
-    {
       "id": "costing_sheets",
       "title": "Costing",
       "route": "/costing/costing",
@@ -1392,6 +1379,27 @@
         "list_receipts_owed"
       ],
       "title_fr": "Rapprochement budgétaire"
+    },
+    {
+      "id": "costing_variance_over_time",
+      "title": "Variance Over Time",
+      "route": "/costing/reconciliation?view=variance",
+      "area": "costing",
+      "module_key": "MOD-76",
+      "purpose": "Whether what we quote is enough, over the files Finance has settled: planned margin (quoted less budget) against actual margin (quoted less spent) by month, by service and by client, and the files that lost the most with the reason (priced below budget, or cost more than budgeted). Every figure shows how many files it is based on. For a role that sees margins.",
+      "actions": [
+        "get_margin_over_time"
+      ],
+      "title_fr": "Écarts dans le temps",
+      "synonyms": [
+        "pricing variance",
+        "margin over time",
+        "underpricing",
+        "loss-making files",
+        "écart de prix",
+        "marge par client",
+        "marge par service"
+      ]
     },
     {
       "id": "costing_cash_requests",
@@ -2968,6 +2976,11 @@
       "why": "Quotations moved to Sales & CRM (meeting 6, G6); the query string is kept."
     },
     {
+      "route": "/commercial/pricing-variance",
+      "to": "/costing/reconciliation?view=variance",
+      "why": "Pricing Variance became the Variance Over Time view of Reconciliation: it reads settled reconciliations, and only there is a quoted price compared with what was really spent."
+    },
+    {
       "route": "/sales/inbound-intake",
       "to": "/sales/enquiries",
       "why": "Inbound intake was a signpost tab of Leads; the enquiry desk is its own screen."
@@ -3193,6 +3206,22 @@
       "value": "ageing",
       "title": "Invoices: Ageing",
       "title_fr": "Factures : balance âgée",
+      "record_types": []
+    },
+    {
+      "id": "reconciliation_view_sheet",
+      "source": "client/src/features/costing/reconciliation-views.ts",
+      "value": "sheet",
+      "title": "Reconciliation: File Sheet",
+      "title_fr": "Rapprochement : fiche du dossier",
+      "record_types": []
+    },
+    {
+      "id": "reconciliation_view_variance",
+      "source": "client/src/features/costing/reconciliation-views.ts",
+      "value": "variance",
+      "title": "Reconciliation: Variance Over Time",
+      "title_fr": "Rapprochement : écarts dans le temps",
       "record_types": []
     },
     {

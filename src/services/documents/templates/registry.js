@@ -844,10 +844,10 @@ const TEMPLATES = {
    * −12 000 with no sentence explaining it is the document that generates the
    * email asking why — so the reason is a column, and the proofs are named.
    *
-   * The grades line (Q17) follows the same rule: three verdicts, each labelled
-   * with its question, because a file executed well against a budget quoted
-   * too cheap is WITHIN_BUDGET and a commercial loss at once, and one number
-   * would tell somebody something untrue.
+   * The grades line (Q17) follows the same rule: one verdict per question, each
+   * labelled with it, because one number would tell somebody something untrue.
+   * Whether the file made money is NOT printed: the paper is handed to people
+   * whose role does not show them margins (Field Visibility).
    *
    * Signatures print the chain Q6 defined — Operations PREPARED, Finance
    * SETTLED — with the dates they did it, so the paper reads the same
@@ -946,7 +946,7 @@ const TEMPLATES = {
         { item_code: "DEM", label: "Demurrage 2d", budget_ttc: 160000, disbursed: 160000, actual_ttc: 80000, variance: 80000, variance_reason: null, proofs: [], justification_required: false },
       ],
       totals: { budget_ttc: 2810000, disbursed: 2810000, actual_ttc: 2722000, variance: 88000, returned: 88000, outstanding: 0 },
-      grades: { execution: { key: "OVER_BUDGET", label: "Over budget", percent: 0.4 }, accountability: { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 }, commercial: { key: "NO_QUOTE", label: "No accepted quotation", percent: null } },
+      grades: { execution: { key: "OVER_BUDGET", label: "Over budget", percent: 0.4 }, accountability: { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 } },
       grade_sentences: [
         "Did we execute to plan? Over budget: 12 000 past the allowance, reason on file.",
         "Is the cash accounted for? Yes: everything not spent came back to the vault.",

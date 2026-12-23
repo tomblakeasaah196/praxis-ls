@@ -141,8 +141,8 @@ const MODULE_NAMES = {
   "MOD-27": M(
     ["Sales & CRM: Quotations", "Ventes & CRM: Devis"],
     [
-      "Quotations and their templates, with the margin simulation and pricing variance.",
-      "Les devis et leurs modèles, avec la simulation de marge et l'écart de prix.",
+      "Quotations and their templates, with the margin simulation.",
+      "Les devis et leurs modèles, avec la simulation de marge.",
     ],
   ),
   "MOD-28": M(

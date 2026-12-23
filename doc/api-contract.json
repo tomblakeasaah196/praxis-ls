@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 145,
-  "route_count": 2341,
+  "modules_mounted": 144,
+  "route_count": 2339,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 2003
+    "gated": 2001
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -2442,6 +2442,12 @@
       "tier": "self-scoped"
     },
     "GET /api/tenant/costing/reconciliations/owed/all": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/costing/reconciliations/variance": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -5085,24 +5091,6 @@
       "tier": "gated"
     },
     "GET /api/tenant/portals/client/invoice/:invoiceId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/pricing-variance/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/pricing-variance/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/pricing-variance/:id/finance": {
       "auth": true,
       "rbac": true,
       "validated": false,

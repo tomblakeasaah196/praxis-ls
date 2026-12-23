@@ -729,7 +729,8 @@ export type ReconTotals = {
 export type ReconGrades = {
   execution: { key: string; label: string; percent: number | null };
   accountability: { key: string; label: string; amount: number };
-  commercial: { key: string; label: string; percent: number | null };
+  /** "Did the file make money?" Null when the reader's role hides margins. */
+  margin: { key: string; label: string; percent: number | null } | null;
 };
 
 export type ReconBlocker = {
@@ -926,6 +927,67 @@ export type ReconTimeline = {
  *  A separate GET from the sheet: the drawer asks for it when it opens. */
 export const getReconTimeline = (dossierId: string) =>
   tenant<ReconTimeline>(`${RECON}/${encodeURIComponent(dossierId)}/timeline`);
+
+/* ── Variance over time: every settled file at once ── */
+
+/** The sums over a set of files. `files` is how many they are based on. */
+export type VarianceTotals = {
+  files: number;
+  quoted: number;
+  budget: number;
+  actual: number;
+  /** Quoted less budget: what the price promised. */
+  planned_margin: number;
+  planned_margin_percent: number | null;
+  /** Quoted less spent: what the files earned. */
+  actual_margin: number;
+  actual_margin_percent: number | null;
+  /** Spent less budget. Negative when the work cost less than planned. */
+  overspend: number;
+};
+export type VarianceMonth = VarianceTotals & { month: string };
+/** `key` null is the files with no service (or client) recorded. */
+export type VarianceGroup = VarianceTotals & {
+  key: string | null;
+  name_en: string | null;
+  name_fr: string | null;
+};
+/** PRICE sold below its budget · SPEND cost more than its budget · BOTH. */
+export type VarianceCause = "PRICE" | "SPEND" | "BOTH";
+export type VarianceFile = {
+  dossier_id: string;
+  ref: string;
+  title: string | null;
+  client_name: string | null;
+  service_en: string | null;
+  service_fr: string | null;
+  settled_at: string;
+  quoted: number;
+  budget: number;
+  actual: number;
+  planned_margin: number;
+  actual_margin: number;
+  actual_margin_percent: number | null;
+  overspend: number;
+  cause: VarianceCause | null;
+};
+export type VarianceReport = {
+  currency: string;
+  months: number;
+  /** Every settled file in the window, compared or not. */
+  settled: number;
+  /** Settled files with nothing to compare, and why. */
+  left_out: { no_quotation: number; no_rate: number; no_costing: number };
+  totals: VarianceTotals;
+  by_month: VarianceMonth[];
+  by_service: VarianceGroup[];
+  by_client: VarianceGroup[];
+  losses_total: number;
+  losses: VarianceFile[];
+};
+
+export const getVarianceOverTime = (months: number) =>
+  tenant<VarianceReport>(`${RECON}/variance?months=${months}`);
 
 export type ReconSendResult = {
   doc_id: string;

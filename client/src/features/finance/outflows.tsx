@@ -32,7 +32,7 @@ import { Pill } from "@/components/ui/pill";
 import { Chart, AnswerChart, type AnswerChartData } from "@/components/ui/chart";
 import { SearchField } from "@/features/workspace/search-field";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { money, moneyCompact, dateFmt, num, todayISO } from "@/lib/format";
+import { money, moneyCompact, dateFmt, monthFmt, num, todayISO } from "@/lib/format";
 import * as api from "@/lib/finance-api";
 import { useCan } from "@/lib/route-access";
 import { AccessLink } from "@/components/ui/access-link";
@@ -70,16 +70,6 @@ const REASON_LABEL: Record<string, string> = {
 };
 
 const yearStartISO = (iso: string) => iso.slice(0, 4) + "-01-01";
-/** "2026-03" as the reader's short month, day-first locales included. */
-function monthLabel(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  if (!y || !m) return ym;
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(currentLocale(), {
-    month: "short",
-    year: "2-digit",
-    timeZone: "UTC",
-  });
-}
 
 /* ── one line, in detail, with Finance's reclassification ── */
 function OutflowDetail({
@@ -372,7 +362,7 @@ export function OutflowsPage() {
         kind: "stacked_bar",
         series: FAMILIES.map((f) => ({ key: f, label: familyName(f) })),
         points: byMonthData.map((m) => ({
-          x: monthLabel(m.month),
+          x: monthFmt(m.month),
           ...Object.fromEntries(FAMILIES.map((f) => [f, m[f] ?? 0])),
         })),
       }

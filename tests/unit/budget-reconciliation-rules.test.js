@@ -211,12 +211,12 @@ describe("the footer and the three grades (Q17)", () => {
     // loss at once. One number would tell somebody something untrue.
     const { grades } = rules.summarise(lines(), { quotedHt: 50000 });
     expect(grades.execution.key).toBe("WITHIN_BUDGET");
-    expect(grades.commercial.key).toBe("LOSS");
+    expect(grades.margin.key).toBe("LOSS");
   });
 
   test("no accepted quotation → no commercial verdict rather than a fake red", () => {
     const { grades, totals } = rules.summarise(lines());
-    expect(grades.commercial.key).toBe("NO_QUOTE");
+    expect(grades.margin.key).toBe("NO_QUOTE");
     expect(totals.margin_ht).toBeNull();
   });
 

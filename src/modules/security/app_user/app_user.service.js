@@ -954,6 +954,10 @@ async function me(client, user) {
     ai_enabled,
     ai_features,
     channels,
+    // Field Visibility keys this person's roles hide (`dossier.margin`, …), so a
+    // screen that exists only to show one is not offered. The server still masks
+    // or refuses on its own: this decides what is drawn, never what is sent.
+    hidden_fields: user.is_ceo ? [] : await identityCache.getMaskedFieldKeys(client, user.user_id),
     // The sign-in and lock screens offer the PIN on any device where this is true.
     has_quick_pin: await quickPinFlag(client, user.user_id),
   };

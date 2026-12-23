@@ -76,9 +76,11 @@ function GradeCell({
 export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: ReconSheet["totals"] }) {
   const exec = grades.execution;
   const acc = grades.accountability;
-  const com = grades.commercial;
+  // Null for a role that does not see margins (Field Visibility): the question
+  // is then not asked, rather than shown with a blank for an answer.
+  const com = grades.margin;
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className={com ? "grid gap-3 sm:grid-cols-3" : "grid gap-3 sm:grid-cols-2"}>
       <GradeCell
         question={tr("Did we execute to plan?")}
         label={exec.label}
@@ -105,7 +107,7 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
             : `${money(acc.amount)} ${tr("still to account for")}`
         }
       />
-      <GradeCell
+      {com && <GradeCell
         question={tr("Did the file make money?")}
         label={com.label}
         tone={
@@ -120,7 +122,7 @@ export function GradesStrip({ grades, totals }: { grades: ReconGrades; totals: R
               ? "—"
               : `${totals.margin_ht >= 0 ? "+" : ""}${money(totals.margin_ht)} HT ${com.key === "PROFITABLE" ? tr("earned over the actual cost") : tr("below the quoted price")}`
         }
-      />
+      />}
     </div>
   );
 }

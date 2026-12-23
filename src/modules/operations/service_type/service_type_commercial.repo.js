@@ -18,17 +18,17 @@
  * SERVER-SIDE, 25 at a time, each one fetched only when the sub-tab holding it
  * is opened. Nothing here rides the /360 payload.
  *
- * ── THE ELEVEN BLOCKS ───────────────────────────────────────────────────────
+ * ── THE TEN BLOCKS ───────────────────────────────────────────────────────
  *
  * They are the document chain a service type actually generates, in order:
  *
- *   SELL   quotations · proforma · margin_sims · extra_charges · pricing_variance
+ *   SELL   quotations · proforma · margin_sims · extra_charges
  *   BILL   invoices (FINAL) · credit_notes · collections
  *   SPEND  costings · cash_requests · supplier_invoices
  *
  * Every one of them reaches this service type the same way — through
  * `dossier_visible`, which is the ONLY join that attributes a money document to
- * a service. Two consequences worth knowing before adding a twelfth:
+ * a service. Two consequences worth knowing before adding an eleventh:
  *
  *   1. The join is INNER, deliberately. `quotation.dossier_id`,
  *      `invoice.dossier_id` and `supplier_invoice.dossier_id` are all nullable
@@ -150,21 +150,6 @@ const BLOCK_SQL = {
       JOIN dossier_visible d ON d.dossier_id = e.dossier_id
      WHERE d.service_type_id = $1
      ORDER BY e.created_at DESC, e.extra_charge_simulation_id
-     LIMIT $2 OFFSET $3`,
-
-  // Quoted price against what it actually cost, per file. `flag` is the
-  // finance boundary's own verdict (GREEN/YELLOW/RED) and is the column worth
-  // scanning: a service type whose reds cluster is a service type priced wrong.
-  pricing_variance: `
-    SELECT pv.pricing_variance_id AS row_id, pv.quoted_price, pv.actual_cost,
-           pv.variance_percent, pv.flag, pv.computed_at,
-           d.dossier_id, d.ref AS dossier_ref, q.doc_number AS quotation_number,
-           ${TOTAL_COL}
-      FROM pricing_variance pv
-      JOIN dossier_visible d ON d.dossier_id = pv.dossier_id
-      LEFT JOIN quotation q ON q.quotation_id = pv.quotation_id
-     WHERE d.service_type_id = $1
-     ORDER BY pv.computed_at DESC, pv.pricing_variance_id
      LIMIT $2 OFFSET $3`,
 
   /* ── BILL ─────────────────────────────────────────────────────────────── */
@@ -368,19 +353,6 @@ const SUMMARY_SQL = `
       FROM extra_charge_simulation e JOIN dossier_visible d ON d.dossier_id = e.dossier_id
      WHERE d.service_type_id = $1 GROUP BY e.currency
   ),
-  -- No currency column on pricing_variance: it compares a quote and a cost that
-  -- were already reconciled upstream. Grouped on a constant so it keeps the
-  -- same array-of-one shape as its neighbours.
-  variance AS (
-    SELECT 'XAF'::text AS currency, COUNT(*)::int AS doc_count,
-           AVG(pv.variance_percent) AS avg_variance_percent,
-           COUNT(*) FILTER (WHERE pv.flag = 'RED')::int AS red_count,
-           COUNT(*) FILTER (WHERE pv.flag = 'YELLOW')::int AS yellow_count,
-           COUNT(*) FILTER (WHERE pv.flag = 'GREEN')::int AS green_count
-      FROM pricing_variance pv JOIN dossier_visible d ON d.dossier_id = pv.dossier_id
-     WHERE d.service_type_id = $1
-    HAVING COUNT(*) > 0
-  ),
   -- Billed: locked FINALs only, matching moneyRollup exactly so the Commercial
   -- tab and the header's "Billed" tile cannot disagree. raised_count counts every
   -- FINAL whatever its status, which is what the block below lists.
@@ -472,7 +444,6 @@ const SUMMARY_SQL = `
     'proforma',          COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM proforma t), '[]'::json),
     'margin_sims',       COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM margin_sims t), '[]'::json),
     'extra_charges',     COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM extra_charges t), '[]'::json),
-    'pricing_variance',  COALESCE((SELECT json_agg(t) FROM variance t), '[]'::json),
     'invoices',          COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM billed t), '[]'::json),
     'credit_notes',      COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM credit_notes t), '[]'::json),
     'collections',       COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM collections t), '[]'::json),

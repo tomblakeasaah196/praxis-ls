@@ -248,8 +248,8 @@ ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun m
 **Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
 devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
 dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
-factures proforma, simulations de marge, frais supplémentaires et écarts de prix de ses dossiers, chacun
-ouvrant son propre écran.
+factures proforma, simulations de marge, frais supplémentaires, factures finales, fiches de coûts et factures
+fournisseurs de ses dossiers, chacun ouvrant son propre écran.
 
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
 
@@ -582,7 +582,7 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 
 ```legend mds-st-commercial
 1: Ses devis et ses factures proforma
-2: Ses simulations de marge, ses frais supplémentaires et ses écarts
+2: Ses fiches de coûts, ses demandes de fonds et ses factures fournisseurs
 ```
 
 ```legend mds-dictionary

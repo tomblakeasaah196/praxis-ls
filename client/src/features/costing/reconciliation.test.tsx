@@ -109,7 +109,7 @@ const sheet = (over: Record<string, unknown> = {}) => ({
   grades: {
     execution: { key: "PENDING", label: "Awaiting inputs", percent: null },
     accountability: { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 },
-    commercial: { key: "NO_QUOTE", label: "No accepted quotation", percent: null },
+    margin: { key: "NO_QUOTE", label: "No accepted quotation", percent: null },
   },
   ...over,
 });

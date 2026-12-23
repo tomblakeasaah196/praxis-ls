@@ -204,12 +204,11 @@ export const AREAS: Area[] = [
     key: "commercial",
     label: "Commercial",
     basePath: "/commercial",
-    // Commercial keeps the simulators and pricing variance (G6); Quotations
-    // moved to Sales & CRM.
+    // Commercial keeps the simulators (G6). Quotations moved to Sales & CRM,
+    // Pricing Variance to Reconciliation (`?view=variance`).
     sections: [
       { key: "margin-simulation", label: "Margin Simulation" },
       { key: "extra-charge-simulation", label: "Extra-charge Simulation" },
-      { key: "pricing-variance", label: "Pricing Variance" },
     ],
   },
   {

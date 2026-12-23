@@ -849,6 +849,12 @@ export function App() {
                 path="commercial/quotations"
                 element={<KeepQueryRedirect to="/sales/quotations" />}
               />
+              {/* Pricing Variance is a view of Reconciliation, where the figures
+                  it reads are settled. */}
+              <Route
+                path="commercial/pricing-variance"
+                element={<Navigate to="/costing/reconciliation?view=variance" replace />}
+              />
               <Route path="commercial/:section" element={<CommercialHub />} />
               {/* Sales & CRM — one hub, deep-linkable tabs */}
               <Route path="sales" element={<SalesHub />} />

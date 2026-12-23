@@ -126,30 +126,6 @@ export const SPECS: ScreenSpec[] = [
     actions: ["Save simulation", "Rate configuration", "Re-apply"],
   },
   {
-    path: "commercial/pricing-variance",
-    area: "Commercial",
-    title: "Pricing variance",
-    purpose:
-      "Derived projection over each file's reconciliation: quote-vs-actual as an R/Y/G flag. Sales sees the flag + quote; only Finance sees cost and the per-line drill.",
-    module: "MOD-56",
-    status: "ready",
-    columns: [
-      "File",
-      "Quoted (HT)",
-      "Margin %",
-      "Flag",
-      "Reconciliation",
-      "As of",
-    ],
-    actions: [],
-  },
-
-  /* ───────────────────────────── Sales / CRM ─────────────────────────────
-   * BUILT (session 6): sales/leads + sales/meetings are live pages in
-   * features/sales/pages.tsx (no longer <Planned/>). Inbound intake is folded
-   * into the Leads screen as a tab; /sales/inbound-intake redirects there.
-   * These specs are retained as the build-map source of record. */
-  {
     path: "sales/leads",
     area: "Sales & CRM",
     title: "Leads & intake",

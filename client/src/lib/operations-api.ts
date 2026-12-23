@@ -933,7 +933,6 @@ export type CommercialBlock =
   | "proforma"
   | "margin_sims"
   | "extra_charges"
-  | "pricing_variance"
   | "invoices"
   | "credit_notes"
   | "collections"
@@ -1022,11 +1021,6 @@ export type CommercialExtraChargeRow = CommercialRowBase & {
   free_days?: number | null; out_of_port_on?: string | null;
   total_amount: Money; currency: string;
 };
-export type CommercialPricingVarianceRow = CommercialRowBase & {
-  quoted_price?: Money | null; actual_cost?: Money | null;
-  variance_percent?: Money | null; flag?: "GREEN" | "YELLOW" | "RED" | null;
-  computed_at?: string; quotation_number?: string | null;
-};
 export type CommercialInvoiceRow = CommercialRowBase & {
   doc_number?: string | null; status: string; currency: string;
   service_ht: Money; disbursement_total: Money; vat_total: Money; total_ttc: Money;
@@ -1063,7 +1057,6 @@ export type CommercialRowMap = {
   proforma: CommercialProformaRow;
   margin_sims: CommercialMarginSimRow;
   extra_charges: CommercialExtraChargeRow;
-  pricing_variance: CommercialPricingVarianceRow;
   invoices: CommercialInvoiceRow;
   credit_notes: CommercialCreditNoteRow;
   collections: CommercialCollectionRow;

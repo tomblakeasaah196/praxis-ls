@@ -58,7 +58,7 @@ and Phase-3 depth verification (see `PHASE0_4_FULL_AUDIT.md`, `MODULE_DEPTH_AUDI
 - MOD-47 Cost Tracking (costing) ✅
 - MOD-48 Project Cost Reconciliation (costing) ✅ (in cost_tracking)
 - MOD-49 Project Disbursal / cash request (costing) ✅ ↔ P1 — lifecycle wires to régie
-- MOD-27 Margin Simulator (commercial) ✅ ↔ P4 (Pricing Variance Index)
+- MOD-27 Margin Simulator (commercial) ✅ ↔ P4 (Variance Over Time, MOD-76)
 - MOD-28 Extra-Charges / Demurrage Simulator (commercial) ✅
 - MOD-50 Proforma & Advance Invoices (finance) ✅ ↔ P1
 - MOD-51 Final Invoice (finance) ✅ ↔ P1
@@ -108,7 +108,7 @@ domain methods), each covering its documented core flow — not stubs.
 
 - AI service layer (ai): orchestrator (gated on governance.canUseFeature + usage/budget), retrieval/ingest/llm/embeddings/redact (all DB-first vendor keys), action-registrar (auto catalogue from manifests), batch plans, worker-ai (voice/vision) ✅; `assistant` ✅ (auth-gated); `governance` ✅ real (EMV toggle, grants, spend caps, encrypted vendor keys, test-connection). Every module ships a `.ai.js` manifest.
 - MOD-63 Reporting & Insights (vault) ✅ — report registry (income statement, receivables ageing, cash position, dossier margin, procurement spend, TAFIRE, dossier 360) delegating to owning services; saved reports + dashboard tiles; .ai.js reads power chat-on-dashboards
-- MOD-27 Pricing Variance Index — Sales R/Y/G view (commercial) ✅ ↔ P2 — margin% quote vs actual cost, R/Y/G from tenant thresholds; Sales view strips raw cost (finance boundary), compute gated on MOD-56
+- MOD-76 Variance Over Time (costing, Reconciliation) ✅ ↔ P2 — planned against actual margin over the settled files, by month, service and client; replaced MOD-27 Pricing Variance Index on 23/12/2026
 - MOD-65 Compliance Checker (vault) ✅ — rule scans (missing proof, unmatched procurement, aged régie, débours-tax) → compliance_flag (INFO/WARN/RED), idempotent re-run, .ai.js reads
 - MOD-66 Document Verification / QR — public scan (vault) ✅ ↔ P1
 - MOD-70 Settings — full config hub (security) ✅ ↔ P0/P2 — real section/key hub (version-bump + audit + numbering-scheme validation)
@@ -142,7 +142,7 @@ domain methods), each covering its documented core flow — not stubs.
 - MOD-64 Vault — P1, P4
 - MOD-66 QR Verification — P1, P4
 - MOD-02 Employees — P2, P3
-- MOD-27 Margin Simulator / Pricing Variance — P2, P4
+- MOD-27 Margin Simulator — P2, P4
 
 ## Where we are — Phases 0–4 module-complete & real
 

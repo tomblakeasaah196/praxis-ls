@@ -36,6 +36,10 @@ router.use(authMiddleware);
 router.get("/owed", c.owedMine);
 router.get("/owed/all", requirePermission(M, "view"), c.owedAll);
 
+// Every settled file at once: is what we quote enough? Refused to a role masked
+// on margins (the controller), since the report is nothing else.
+router.get("/variance", requirePermission(M, "view"), v.varianceQuery, c.variance);
+
 // The sheet. Keyed on the DOSSIER, not on a reconciliation id: there is exactly
 // one per file (Q6) and a caller that has the file should not have to look up
 // an id that is guaranteed to be derivable from it.
