@@ -1311,6 +1311,7 @@
         "list_costing_requests",
         "get_costing_request",
         "list_lead_costing_requests",
+        "who_can_price_costings",
         "request_costing",
         "assign_costing_request",
         "start_costing_request",

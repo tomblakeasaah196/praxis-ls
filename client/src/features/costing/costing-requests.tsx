@@ -381,6 +381,10 @@ function CostingRequestSheet({
               onChange={(e) => assign(e.target.value)}
             >
               <option value="">{tr("Operations")}</option>
+              {/* Who holds it is always named, even once their right to price has gone. */}
+              {r.assigned_to && !(officers.data || []).some((o) => o.user_id === r.assigned_to) ? (
+                <option value={r.assigned_to}>{r.assigned_to_name || tr("Someone Else")}</option>
+              ) : null}
               {(officers.data || []).map((o) => (
                 <option key={o.user_id} value={o.user_id}>
                   {o.name}

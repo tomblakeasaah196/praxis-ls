@@ -47,6 +47,7 @@ const { logger } = require("../../../config/logger");
 
 const costings = () => require("../costing/costing.service");
 const leads = () => require("../../sales/lead/lead.service");
+const requests = () => require("../../sales/quote_request/quote_request.service");
 const shipmentRepo = () => require("../../operations/shipment_details/shipment_details.repo");
 const shipmentDetails = () => require("../../operations/shipment_details/shipment_details.service");
 
@@ -58,35 +59,68 @@ const REMINDER_MINUTES = 120;
 
 /* ── who may price ─────────────────────────────────────────────────────────── */
 
-/** Everyone who may price a costing (MOD-46 `create`): the officers the queue can assign. */
+/** The Operations team: everyone whose access lets them price a costing (MOD-46 `create`). */
 async function officerIds(client) {
   const { recipientsWithPermission } = require("../../notification/notification.repo");
   return recipientsWithPermission(client, events.COSTING_MODULE, "create");
 }
 
-/** The officers, by name, for the pickers. */
-async function officers(client) {
-  const ids = await officerIds(client);
-  if (!ids.length) return [];
+/** The CEO passes every permission check without a grant (middleware/rbac.js). */
+async function ceoIds(client) {
+  const { roleCodeRecipients } = require("../../notification/notification.repo");
+  return roleCodeRecipients(client, ["CEO"]);
+}
+
+async function people(client, ids) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return [];
   const { identityPrefix } = require("../../../shared/db/identity-schema");
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT user_id, full_name, email FROM ${id}app_user WHERE user_id = ANY($1::uuid[]) ORDER BY full_name NULLS LAST, email`,
-    [ids],
+    [unique],
   );
   return rows.map((u) => ({ user_id: u.user_id, name: u.full_name || u.email }));
 }
 
+/**
+ * Who a request can be given to, by name: the Operations team. When nobody is
+ * on it the CEO is offered instead, because somebody must be (CST-03).
+ */
+async function officers(client) {
+  const team = await officerIds(client);
+  return people(client, team.length ? team : await ceoIds(client));
+}
+
+/**
+ * Who can price, for the Request Costing form (CST-03). When nobody is on the
+ * team, a request sent to it would reach no one, so the form asks for a person
+ * instead, and names who can give someone the right.
+ */
+async function whoCanPrice(client) {
+  const team = await officerIds(client);
+  if (team.length) return { officers: await people(client, team), team_empty: false, can_grant: [] };
+  const { recipientsWithPermission } = require("../../notification/notification.repo");
+  const ceo = await ceoIds(client);
+  const admins = await recipientsWithPermission(client, events.ACCESS_MODULE, "approve");
+  return { officers: await people(client, ceo), team_empty: true, can_grant: await people(client, [...ceo, ...admins]) };
+}
+
 async function assertOfficer(client, userId) {
-  if (!userId) return;
-  if (!(await officerIds(client)).includes(userId)) {
-    throw new AppError(
-      "NOT_AN_OFFICER",
-      "This person cannot price costings. Pick someone who can, or send it to Operations as a team.",
-      422,
-      { assigned_to: ["cannot price costings"] },
-    );
-  }
+  if ((await officerIds(client)).includes(userId) || (await ceoIds(client)).includes(userId)) return;
+  throw new AppError(
+    "NOT_AN_OFFICER",
+    "This person cannot price costings. Pick someone who can, or send it to Operations as a team.",
+    422,
+    { assigned_to: ["cannot price costings"] },
+  );
+}
+
+/** A request nobody holds must be one somebody can take (CST-03). */
+async function assertTeamCanTakeIt(client) {
+  if ((await officerIds(client)).length) return;
+  const message = "Nobody on the Operations team can price costings yet. Pick a person.";
+  throw new AppError("NOBODY_CAN_PRICE", message, 422, { assigned_to: [message] });
 }
 
 /* ── the deadline task ─────────────────────────────────────────────────────── */
@@ -331,6 +365,13 @@ async function cleanFileDetails(client, { serviceTypeId, values }) {
   return out;
 }
 
+/**
+ * A request somebody is pricing is no longer New (LED-08). The next stage is
+ * Contacted, which the client reads as Under review. `auto` only moves forward,
+ * so a request already at a meeting, quoted or settled stays where it is.
+ */
+const underWay = (client, { id, actor }) => requests().moveStage(client, { id, stage: "CONTACTED", actor, auto: true });
+
 /* ── Sales: ask, withdraw ──────────────────────────────────────────────────── */
 
 /** The tenant's moment for a typed deadline: a bare day reads as the end of that working day. */
@@ -359,7 +400,8 @@ async function create(client, { data, actor = {} }) {
   if (live) {
     throw new AppError("COSTING_REQUEST_EXISTS", "A costing is already asked for on this request.", 409, { costing_request_id: live.costing_request_id });
   }
-  await assertOfficer(client, data.assigned_to || null);
+  if (data.assigned_to) await assertOfficer(client, data.assigned_to);
+  else await assertTeamCanTakeIt(client);
 
   const fileDetails = await cleanFileDetails(client, {
     serviceTypeId: request.service_type_id,
@@ -396,6 +438,7 @@ async function create(client, { data, actor = {} }) {
       actorUserId: actorId, action: events.REQUESTED, moduleKey: events.MODULE, entityRef: ref(r.costing_request_id),
       after: { quote_request_id: r.quote_request_id, assigned_to: r.assigned_to, due_at: r.due_at, watcher_ids: r.watcher_ids },
     });
+    await underWay(client, { id: request.quote_request_id, actor });
     // E2E-21: the company's next step moves on: follow the costing up by its deadline.
     await leads().advanceStep(client, {
       leadId: request.lead_id, stage: "COSTING_REQUESTED", requestRef: request.public_ref, dueAt: r.due_at, actor,
@@ -462,7 +505,8 @@ async function settleForRequest(client, { quoteRequestId, actor = {} }) {
 /* ── Operations: assign, start, send back ──────────────────────────────────── */
 
 async function assign(client, { id, assignedTo, actor = {} }) {
-  await assertOfficer(client, assignedTo || null);
+  if (assignedTo) await assertOfficer(client, assignedTo);
+  else await assertTeamCanTakeIt(client);
   const actorId = await resolveActorId(client, actor.user_id);
   const out = await atomically(client, async () => {
     const before = await repo.lock(client, id);
@@ -559,6 +603,7 @@ async function markPriced(client, { id, actor = {} }) {
     // E2E-21: the costing is ready, so the company's next step is the quotation.
     const priced = await repo.requestFor(client, row.quote_request_id);
     if (priced) {
+      await underWay(client, { id: priced.quote_request_id, actor });
       await leads().advanceStep(client, { leadId: priced.lead_id, stage: "COSTING_READY", requestRef: priced.public_ref, actor });
     }
     return { before, row, already: false };
@@ -602,7 +647,7 @@ const get = (client, id) => repo.get(client, id);
 const forLead = (client, leadId) => repo.forLead(client, leadId);
 
 module.exports = {
-  create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, forLead, officers, fileForm,
+  create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, forLead, officers, whoCanPrice, fileForm,
   missingFileFields, deadlineOf, REMINDER_MINUTES,
   // Exposed for the unit tests (E2E-17, E2E-22, E2E-31).
   routeValues, quoteStageForm, readableOption, commodityOf,

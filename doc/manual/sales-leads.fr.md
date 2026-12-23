@@ -156,7 +156,8 @@ d'opérations n'est ouvert pour la chiffrer.
 3. Choisissez la **Request** (« Demande ») si la société en a plusieurs en cours.
 4. Vérifiez **Needed By** (« Pour le ») : deux jours ouvrés à partir d'aujourd'hui sont choisis pour vous.
 5. Laissez **Send To** (« Envoyer à ») sur **Operations** (« Opérations ») pour que toute personne qui chiffre
-   puisse la prendre, ou choisissez une personne.
+   puisse la prendre, ou choisissez une personne. Quand personne dans l'équipe des opérations ne peut encore
+   chiffrer, le formulaire le dit en haut et vous choisissez la personne.
 6. Ajoutez des collègues dans **Also Tell** (« Informer aussi ») : ils sont avertis quand le chiffrage est
    prêt.
 7. Vérifiez les **File Details** (« Détails du dossier »). Ils s'ouvrent remplis depuis la demande : le
@@ -171,6 +172,10 @@ La **Next Step** (« Prochaine étape ») de la société avance seule : relance
 opérations chiffrent, envoyer le devis quand il est prêt, puis relancer le devis une fois envoyé. Vous
 pouvez toujours la changer à la main.
 
+L'étape de la demande suit aussi le travail : **Contacted** (« Contacté ») dès qu'un chiffrage est demandé,
+**Quoted** (« Chiffrée ») dès que le devis est envoyé, **Won** (« Gagné ») dès que le client l'accepte. Elle
+ne recule jamais seule.
+
 Quand les opérations la renvoient, l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton
 principal devient **Create Quotation** (« Créer le devis »).
 
@@ -178,7 +183,8 @@ principal devient **Create Quotation** (« Créer le devis »).
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
-| Fill in the required file fields | Un champ dont les opérations ont besoin est vide. | Remplissez les champs marqués sous **File Details**. |
+| Fill in the marked fields. | Un élément dont les opérations ont besoin est vide. Le formulaire vous amène au premier, et chacun dit ce qu'il attend. | Remplissez-les, puis appuyez de nouveau sur **Send to Operations**. |
+| Nobody on the Operations team can price costings yet. | Aucun rôle ne permet de chiffrer, donc une demande envoyée à l'équipe n'arriverait à personne. | Choisissez une personne sous **Send To**, ou demandez à l'une des personnes citées de donner ce droit à quelqu'un. |
 | Choose the service on the request first: Operations price a service. | La demande n'a pas de service. | Ouvrez la demande, choisissez le service, puis redemandez. |
 | A costing is already asked for on this request. | Les opérations ont déjà cette demande. | Attendez-la, ou ouvrez-la depuis le **Costing** de la demande. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | La personne choisie ne peut pas chiffrer. | Choisissez quelqu'un d'autre, ou laissez-la aux **Operations**. |

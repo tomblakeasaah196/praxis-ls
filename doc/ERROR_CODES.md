@@ -506,6 +506,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEEDS_MAPPING` | 409 | 1× | — |
 | `NEGATIVE_STOCK` | 422 | 1× | — |
 | `NEXT_STEP_REQUIRED` | — | 1× | — |
+| `NOBODY_CAN_PRICE` | 422 | 1× | — |
 | `NOTHING_DUE` | 422 | 1× | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | 1× | — |
 | `NOTHING_OUTSTANDING` | 409 | 1× | — |

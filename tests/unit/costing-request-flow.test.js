@@ -29,6 +29,8 @@ const mockAudit = jest.fn();
 const mockEmit = jest.fn();
 
 jest.mock("../../src/modules/costing/costing_request/costing_request.repo", () => mockRepo);
+// The stage a costing moves the request to: request-stage-follows-the-work.test.js.
+jest.mock("../../src/modules/sales/quote_request/quote_request.service", () => ({ moveStage: jest.fn() }));
 jest.mock("../../src/modules/sales/lead/lead.next-step", () => ({ close: (...a) => mockClose(...a) }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: (...a) => mockEmit(...a),

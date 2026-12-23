@@ -149,7 +149,8 @@ to price it.
 2. Press **Request Costing**. ![The Request Costing form](shot:sales-lead-costing)
 3. Pick the **Request** if the company has more than one open.
 4. Check **Needed By**: two working days from now is chosen for you.
-5. Leave **Send To** on **Operations** so anyone who prices costings can take it, or pick a person.
+5. Leave **Send To** on **Operations** so anyone who prices costings can take it, or pick a person. When
+   nobody on the Operations team can price yet, the form says so at the top and you pick the person.
 6. Add anyone to **Also Tell**: they are told when the costing is ready.
 7. Check the **File Details**. They open filled in from the request: the weight, packages, volume, the
    commodity and the places. Fill in what is still empty; required fields are marked. Nothing asked
@@ -161,6 +162,9 @@ The company's **Next Step** moves on by itself: to following up the costing whil
 to sending the quotation once it is ready, and to following up the quotation once it is sent. You can
 still change it by hand.
 
+The request's stage follows the work too: **Contacted** once a costing is asked for, **Quoted** once the
+quotation is sent, **Won** once the client accepts it. It never goes back by itself.
+
 When Operations send it back, the **Activity** shows **Costing ready** and the main button becomes
 **Create Quotation**.
 
@@ -168,7 +172,8 @@ When Operations send it back, the **Activity** shows **Costing ready** and the m
 
 | Message | What it means | What to do |
 |---|---|---|
-| Fill in the required file fields | A field Operations need is empty. | Fill in the marked fields under **File Details**. |
+| Fill in the marked fields. | Something Operations need is empty. The form takes you to the first one, and each says what it needs. | Fill them in, then press **Send to Operations** again. |
+| Nobody on the Operations team can price costings yet. | Nobody's role lets them price, so a request sent to the team would reach no one. | Pick a person under **Send To**, or ask one of the people named to give someone that right. |
 | Choose the service on the request first: Operations price a service. | The request has no service. | Open the request, choose the service, then ask again. |
 | A costing is already asked for on this request. | Operations already have this request. | Wait for it, or open it from the request's **Costing**. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | The person picked may not price. | Pick someone else, or leave it with **Operations**. |

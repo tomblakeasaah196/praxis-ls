@@ -16,6 +16,7 @@ module.exports = {
   }),
   kpis: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.kpis(c)) })),
   officers: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.officers(c)) })),
+  whoCanPrice: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.whoCanPrice(c)) })),
   fileForm: asyncHandler(async (req, res) => {
     const id = String((req.query && req.query.quote_request_id) || "");
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new AppError("VALIDATION_ERROR", "quote_request_id is required", 422, { quote_request_id: ["required"] });

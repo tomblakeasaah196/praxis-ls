@@ -58,6 +58,12 @@ export type CostingRequestTiles = {
 };
 
 export type Officer = { user_id: string; name: string };
+/**
+ * Who a request can be given to. `team_empty`: nobody on the Operations team
+ * can price, so a request needs a named person, and `can_grant` names who can
+ * give someone the right.
+ */
+export type WhoCanPrice = { officers: Officer[]; team_empty: boolean; can_grant: Officer[] };
 
 export const VIEW_LABEL: Record<CostingRequestView, string> = {
   open: "To Price",
@@ -122,6 +128,7 @@ export const leadCostingRequests = (leadId: string) =>
   tenant<CostingRequest[]>(`/costing-requests/for-lead/${leadId}`);
 
 export const costingOfficers = () => tenant<Officer[]>("/costing-requests/officers");
+export const whoCanPrice = () => tenant<WhoCanPrice>("/costing-requests/who-can-price");
 
 export const costingFileForm = (quoteRequestId: string, lang: string) =>
   tenant<{ form: DetailForm | null; values: Record<string, unknown> }>(
