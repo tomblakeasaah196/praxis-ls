@@ -65,6 +65,8 @@ Ces mots apparaissent à côté d'un pointage :
 > **Important:** Il n'y a qu'une horloge pour LIVE et TEST. En TEST, vous voyez les vraies présences et vous
 > ne pouvez pas les modifier : passez en LIVE pour corriger quoi que ce soit.
 
+[Vidéo : qui est là ce matin](video:emp3-time-and-conduct@00:24)
+
 ### Comment un pointage est compté {#time-clock}
 
 Chacun pointe avec l'horloge en haut de chaque page ([My HR](#ws-my-hr-attendance)). Trois règles répondent
@@ -96,6 +98,8 @@ approuvé ([Règles de pointage](#time-clock-rules)).
    motif, et le service ne compte pas.
 
 La journée est recalculée dès que vous décidez.
+
+[Vidéo : décider d'un pointage en attente](video:emp3-time-and-conduct@00:55)
 
 ### Corriger un service {#time-shift needs="MOD-14 edit"}
 
@@ -132,6 +136,8 @@ Une nouvelle entreprise compte et signale un pointage fait loin de tous les site
 appareil. Approuvez les appareils que vous connaissez avant de mettre les nouveaux en attente : sinon, tout
 le monde attend le premier matin.
 
+[Vidéo : choisir ce que fait un pointage inhabituel](video:emp3-time-and-conduct@01:06)
+
 ### Ajouter un site {#time-worksite needs="MOD-14 edit"}
 
 Un site est un point sur la carte avec un cercle autour. Un pointage fait dans le cercle est **On-site**.
@@ -147,6 +153,8 @@ Un site est un point sur la carte avec un cercle autour. Un pointage fait dans l
 **Disable** (« Désactiver ») : le site ne compte plus et garde son historique. **Enable** (« Activer ») le
 remet en service.
 
+[Vidéo : ajouter un site](video:emp3-time-and-conduct@01:45)
+
 ### Approuver ou bloquer un appareil {#time-device needs="MOD-14 edit"}
 
 Chaque téléphone ou ordinateur entre dans la liste la première fois que quelqu'un l'utilise pour pointer.
@@ -160,6 +168,8 @@ Chaque téléphone ou ordinateur entre dans la liste la première fois que quelq
 **Location** (« Localisation ») dit si l'appareil laisse Praxis voir où il se trouve. **Blocked**
 (« Bloqué ») à cet endroit veut dire que la personne l'a refusé sur son téléphone : elle peut l'autoriser
 dans les réglages du téléphone.
+
+[Vidéo : approuver un appareil](video:emp3-time-and-conduct@01:27)
 
 #### Messages que vous pouvez voir
 
@@ -202,6 +212,8 @@ Chaque nuit, Praxis arrête la journée qui vient de se terminer : une ligne par
 | **Download Excel** (« Télécharger en Excel ») | Les mêmes journées dans un classeur |
 | **More Actions** (« Autres actions ») | **Only Charged Days** (« Jours avec retenue seulement »), pour ne voir que ce qui coûte, et **Run a Day Again** (« Recalculer une journée ») |
 
+[Vidéo : lire l'historique](video:emp3-time-and-conduct@01:51)
+
 ### Ce que peut dire une journée {#time-day-status}
 
 | Statut | Ce qu'il signifie |
@@ -238,6 +250,8 @@ Pour une journée qui ne dit pas ce qui s'est vraiment passé : quelqu'un a trav
 
 Si Praxis avait posé une question sur cette journée, elle se clôt toute seule. **Undo Change** (« Annuler la
 modification ») remet ce que disait l'horloge.
+
+[Vidéo : corriger un jour](video:emp3-time-and-conduct@02:11)
 
 ### Annuler la retenue d'une journée {#time-day-waive needs="MOD-14 approve"}
 
@@ -277,6 +291,8 @@ arrête les nouvelles retenues. Ce qui a déjà été retenu le reste, jusqu'à 
 > **Important:** Prévenez votre personnel avant d'activer. Une retenue que l'on découvre sur son bulletin de
 > paie est celle que l'on conteste.
 
+[Vidéo : avant de faire payer les retards](video:emp3-time-and-conduct@02:53)
+
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
@@ -302,6 +318,8 @@ Votre entreprise commence avec deux règles, toutes deux sur **Off** (« Désact
 (retenue pour retard), par paliers, et `Unexcused absence` (absence injustifiée). Une règle ne coûte rien
 tant que deux choses ne sont pas vraies : la règle est sur **On** (« Activé »), et [Charge for Lateness and
 Absence](#time-charge) est activé.
+
+[Vidéo : ce que coûte un retard](video:emp3-time-and-conduct@02:30)
 
 ### Modifier une règle {#time-rule-edit needs="MOD-16 approve"}
 
@@ -403,6 +421,10 @@ Attendance indique **On Leave** (« En congé ») pour ces jours.
 > **Tip:** Un certificat médical ou un certificat de maternité ne peut être ouvert que par les personnes qui
 > ouvrent Leave, et par celle qui doit décider.
 
+[Vidéo : répondre à une demande de congé](video:emp3-time-and-conduct@03:05)
+
+[Vidéo : approuver un congé sur un téléphone](video:emp3-time-and-conduct@04:08)
+
 ### Enregistrer un congé pour quelqu'un {#time-leave-new needs="MOD-15 create"}
 
 Pour un collègue qui a demandé par téléphone, ou qui part en mission.
@@ -418,6 +440,8 @@ Pour un collègue qui a demandé par téléphone, ou qui part en mission.
 
 Elle est approuvée comme toutes les autres, par les mêmes personnes.
 
+[Vidéo : enregistrer un congé pour un collègue](video:emp3-time-and-conduct@03:29)
+
 ### Terminer un congé plus tôt ou l'annuler {#time-leave-cancel needs="MOD-15 edit"}
 
 1. Dans **All**, trouvez le congé approuvé.
@@ -430,6 +454,8 @@ Elle est approuvée comme toutes les autres, par les mêmes personnes.
 Un congé commencé garde les jours déjà pris et rend les autres, aujourd'hui compris. S'il n'a jamais été
 pris, cochez **This leave was never taken: give every day back** (« Ce congé n'a jamais été pris : rendre tous
 les jours »).
+
+[Vidéo : quelqu'un qui rentre plus tôt](video:emp3-time-and-conduct@03:42)
 
 #### Messages que vous pouvez voir
 
@@ -469,6 +495,8 @@ Une nouvelle entreprise commence avec ceux-ci :
 | **Workers' education leave** (« Congé d'éducation ouvrière ») | 18 par an | Non |
 | **Unpaid leave** (« Congé sans solde ») | Pas de nombre fixé | Non |
 
+[Vidéo : les types de congé](video:emp3-time-and-conduct@03:48)
+
 ### Modifier un type de congé {#time-leave-type needs="MOD-15 edit"}
 
 1. Dans [Leave](/hr/leave), appuyez sur le bouton des paramètres, à côté de **New Request** (« Nouvelle
@@ -498,6 +526,8 @@ Pour l'ancienneté, ou pour ce qui a été promis à l'embauche.
 
 **Change** (« Modifier ») le corrige. **Remove** (« Supprimer ») remet la personne au même droit que tout le
 monde.
+
+[Vidéo : le nombre de jours d'une personne](video:emp3-time-and-conduct@04:02)
 
 #### Voir aussi
 
@@ -540,6 +570,8 @@ Les quatre nombres du haut ouvrent les dossiers correspondants. En dessous, **Op
 
 La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline).
 
+[Vidéo : poser une question par écrit](video:emp3-time-and-conduct@04:24)
+
 ### Noter une réponse donnée sur papier {#time-query-answer needs="MOD-71 edit"}
 
 1. Ouvrez le dossier et appuyez sur **Record Their Answer** (« Noter sa réponse »).
@@ -553,6 +585,8 @@ La personne est prévenue aussitôt et répond dans [My HR](#ws-my-hr-discipline
 2. Appuyez sur **Close Without Sanction** (« Clôturer sans sanction »).
 3. Si la journée avait coûté quelque chose à la personne, cochez la case pour l'annuler aussi.
 4. Ajoutez une **Note** si vous le souhaitez, puis appuyez sur **Close Query** (« Clôturer la demande »).
+
+[Vidéo : lire la réponse et décider](video:emp3-time-and-conduct@04:55)
 
 ### Enregistrer une sanction {#time-sanction needs="MOD-71 create"}
 
@@ -582,6 +616,8 @@ for Approval** (« Envoyer pour approbation »), et rien n'arrive à l'employé 
    l'employé est prévenu. Jusque-là, la sanction indique **Upcoming** (« À venir »).
 3. Pour refuser, appuyez sur **Decline** (« Refuser ») et dites pourquoi. La personne qui l'a enregistrée est
    prévenue, la demande d'explication se rouvre, et l'employé n'en a jamais rien su.
+
+[Vidéo : approuver une suspension](video:emp3-time-and-conduct@05:46)
 
 ### Lever une sanction {#time-sanction-lift needs="MOD-71 edit"}
 
@@ -615,6 +651,8 @@ compte. L'employé n'en sait rien : c'est aux RH de l'émettre, de le changer ou
    clôturent avec elle.
 4. Si les réponses vous convainquent, appuyez sur **Drop Warning** (« Abandonner l'avertissement ») et dites
    pourquoi. Rien ne va au dossier, et le compte repart de zéro.
+
+[Vidéo : un avertissement préparé par Praxis](video:emp3-time-and-conduct@05:23)
 
 #### Messages que vous pouvez voir
 

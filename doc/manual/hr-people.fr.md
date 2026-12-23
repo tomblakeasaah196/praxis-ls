@@ -65,6 +65,8 @@ Le statut d'une personne est à côté de son nom :
 | **Suspended** (« Suspendu ») | Écartée par votre décision. À partir de ce jour : pas de paie, pas de congés acquis, pas de pointage. Son accès fonctionne toujours |
 | **Has Left** (« Parti ») | Son dernier jour de travail est passé. Sa fiche et son historique restent |
 
+[Vidéo : la liste du personnel](video:emp1-your-people@00:31)
+
 ### La fiche d'une personne {#people-record}
 
 ![La fiche d'une personne qui n'a pas encore commencé](shot:people-record)
@@ -91,6 +93,8 @@ manque. **Fill Them In** (« Les compléter ») ouvre le formulaire. Quand il ne
 > **Tip:** Dans TEST, un collègue copié de votre vraie entreprise l'indique sur sa fiche : **A real
 > employee, copied from Live**. Ce que vous modifiez reste dans TEST, et la prochaine modification de cette
 > personne dans LIVE le remplace.
+
+[Vidéo : la fiche d'une personne, onglet par onglet](video:emp1-your-people@01:10)
 
 ### Ajouter un employé {#people-new needs="MOD-02 create"}
 
@@ -129,6 +133,8 @@ congés et son pointage commencent. D'ici là, vous pouvez préparer son contrat
 ([Préparer un contrat](#people-contract-new)). Une personne sans date de début reste **Pending** tant que
 vous n'en donnez pas une.
 
+[Vidéo : ajouter une employée](video:emp1-your-people@01:48)
+
 ### Modifier les informations d'une personne {#people-edit needs="MOD-02 edit"}
 
 1. Ouvrez [People & HR · Employees](/hr/employees) et choisissez la personne.
@@ -166,6 +172,8 @@ statut se change avec les boutons de la fiche, pas ici.
 > change la rémunération de quelqu'un, son contrat propose **Update the Salary** (« Mettre à jour le
 > salaire »), qui la recopie ici.
 
+[Vidéo : la paie d'une personne](video:emp1-your-people@01:34)
+
 ### Suspendre ou faire revenir une personne {#people-suspend needs="MOD-02 edit"}
 
 1. Ouvrez la fiche.
@@ -198,6 +206,8 @@ coché. Une sanction de licenciement dans Discipline ouvre cette même fenêtre.
 D'ici là, la fiche indique la date du départ. Appuyez sur **Change** (« Modifier ») pour corriger la date
 ou le motif, ou sur **They Are Staying** (« La personne reste ») pour l'annuler. Personne ne peut mettre
 fin à son propre emploi : demandez à un collègue des RH.
+
+[Vidéo : quand quelqu'un s'en va](video:emp1-your-people@03:29)
 
 ### Faire revenir quelqu'un qui est parti {#people-return needs="MOD-02 edit"}
 
@@ -263,6 +273,8 @@ classé se trouve en dessous, avec sa copie.
 | **Missing** (« Manquant ») | Il est exigé et n'est pas là |
 | **Not Required** (« Non requis ») | Il ne concerne pas cette personne |
 
+[Vidéo : les papiers d'un chauffeur](video:emp1-your-people@02:38)
+
 ### Choisir les documents exigés {#people-papers-required needs="MOD-02 edit"}
 
 1. Ouvrez [People & HR · Employees](/hr/employees) et appuyez sur l'engrenage, **Required Documents**
@@ -286,6 +298,8 @@ Le lien cesse de fonctionner 30 jours après la date que vous avez donnée. Tant
 **Copy Link** (« Copier le lien ») le redonne. Pour ne plus demander un document, appuyez sur **Stop
 Asking** (« Ne plus demander ») sur sa ligne.
 
+[Vidéo : demander un papier](video:emp1-your-people@03:09)
+
 ### Vérifier un document reçu {#people-papers-check needs="MOD-02 edit"}
 
 1. Filtrez la liste par Papers to Check, et ouvrez la fiche. Dans **Documents**, le document indique **To
@@ -295,6 +309,8 @@ Asking** (« Ne plus demander ») sur sa ligne.
    **Expires On** (« Expire le ») s'il a une date d'expiration. Il passe à **On File**.
 4. S'il ne convient pas, appuyez sur **Reject** (« Rejeter »), écrivez **What Is Wrong** (« Ce qui ne va
    pas »), puis **Send Back** (« Renvoyer »). La personne sait pourquoi et le document lui est redemandé.
+
+[Vidéo : contrôler un papier reçu](video:emp1-your-people@02:51)
 
 ### Ajouter un document vous-même {#people-papers-add needs="MOD-02 edit"}
 
@@ -334,6 +350,8 @@ Pour ajouter beaucoup de personnes à la fois, ou mettre à jour beaucoup de fic
 Excel et chargez-le. C'est le plus simple quand votre entreprise commence avec Praxis.
 
 ![L'import des employés à partir du modèle](shot:people-import)
+
+[Vidéo : importer tout le personnel](video:emp1-your-people@06:10)
 
 ### Importer une liste {#people-import-run needs="MOD-02 create, MOD-02 edit"}
 
@@ -393,6 +411,8 @@ inachevé, sont repliés sous le nom : appuyez sur la ligne qui les compte.
 | **Past Its End** | Sa date de fin est passée et il n'a été ni renouvelé ni terminé |
 | **Ended** (« Terminé ») | Il a pris fin |
 
+[Vidéo : les contrats à regarder](video:emp1-your-people@04:01)
+
 ### Préparer un contrat {#people-contract-new needs="MOD-12 create"}
 
 Un contrat peut être préparé, envoyé et signé avant le premier jour de la personne. Elle reste tout de même
@@ -407,6 +427,8 @@ Un contrat peut être préparé, envoyé et signé avant le premier jour de la p
 4. Pour un avenant, **Contract Amendment** (« Avenant au contrat »), choisissez le **Contract to Amend**
    (« Contrat à modifier »). Ses conditions sont recopiées : vous ne changez que ce qui change.
 5. Appuyez sur **Create Draft** (« Créer le brouillon »). Le contrat s'ouvre, déjà rédigé.
+
+[Vidéo : préparer un contrat](video:emp1-your-people@04:20)
 
 ### Compléter et vérifier un brouillon {#people-contract-write needs="MOD-12 edit"}
 
@@ -425,6 +447,8 @@ Un contrat peut être préparé, envoyé et signé avant le premier jour de la p
 5. Le document à droite est celui qui sera imprimé. **Open PDF** (« Ouvrir le PDF ») l'ouvre seul.
 
 Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du travail. Praxis vous avertit quand vous en modifiez une.
+
+[Vidéo : compléter un brouillon](video:emp1-your-people@04:32)
 
 ### L'émettre, le signer et le classer {#people-contract-sign needs="MOD-12 edit"}
 
@@ -445,6 +469,8 @@ Une clause marquée **Statutory** (« Prévue par la loi ») suit le Code du tra
 
 S'il a été signé sur papier et que vous n'avez pas encore la copie, appuyez seulement sur **Mark Signed**
 et joignez la copie plus tard.
+
+[Vidéo : signer un contrat](video:emp1-your-people@04:54)
 
 ### Renouveler ou modifier un contrat {#people-contract-renew needs="MOD-12 create"}
 
@@ -525,16 +551,21 @@ Appuyez sur une personne pour voir son statut, son responsable, ceux qui lui ren
 accès. Appuyez sur un département pour voir son code, son responsable, ce à quoi il est rattaché et ses
 membres.
 
+[Vidéo : l'organigramme](video:emp1-your-people@05:34)
+
 ### Changer le responsable ou le département de quelqu'un {#people-org-move needs="MOD-02 edit"}
 
 1. Ouvrez [People & HR · Organisation](/hr/organisation).
-2. Faites glisser la personne sur son nouveau responsable ou département, ou appuyez dessus, puis sur
-   **Change Manager** (« Changer de responsable ») ou **Change Department** (« Changer de département »).
+2. Faites glisser la personne sur son nouveau responsable ou département. Ou appuyez dessus, puis sur
+   **Manage** (« Gérer »), et utilisez **Change Manager** (« Changer de responsable ») ou **Change
+   Department** (« Changer de département »).
 3. Lisez ce qui va changer et confirmez. Quand vous placez quelqu'un dans un département, une case propose
    qu'il rende aussi compte à son responsable. Décochez-la si son responsable ne change pas.
 
 Sa prochaine demande de congé va au nouveau responsable. Une demande déjà envoyée reste chez le
 responsable qui l'a reçue.
+
+[Vidéo : changer un responsable ou un service](video:emp1-your-people@05:45)
 
 ### Ajouter ou modifier un département {#people-org-department needs="MOD-67 edit"}
 

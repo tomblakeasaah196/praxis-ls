@@ -65,6 +65,8 @@ These words appear beside a clock-in:
 > **Important:** There is one clock for LIVE and TEST. In TEST you see the real attendance and cannot
 > change it: switch to LIVE to correct anything.
 
+[Watch: who is in this morning](video:emp3-time-and-conduct@00:24)
+
 ### How a Clock-In Is Counted {#time-clock}
 
 People clock in from the clock at the top of every page ([My HR](#ws-my-hr-attendance)). Three rules
@@ -95,6 +97,8 @@ every worksite, or from a device nobody has approved ([Clock-In Rules](#time-clo
 
 The day is worked out again as soon as you decide.
 
+[Watch: deciding a held clock-in](video:emp3-time-and-conduct@00:55)
+
 ### Correct a Shift {#time-shift needs="MOD-14 edit"}
 
 For somebody who forgot to clock out, or clocked out by mistake and is still at work.
@@ -124,6 +128,8 @@ To say that somebody who never clocked in was at work, [change the day](#time-da
 A new company counts and flags a clock-in away from every worksite, and counts one from a new device.
 Approve the devices you know before you hold the new ones: otherwise everybody waits on the first morning.
 
+[Watch: choosing what an unusual clock-in does](video:emp3-time-and-conduct@01:06)
+
 ### Add a Worksite {#time-worksite needs="MOD-14 edit"}
 
 A worksite is a point on the map and a circle around it. A clock-in inside the circle is **On-site**.
@@ -137,6 +143,8 @@ A worksite is a point on the map and a circle around it. A clock-in inside the c
 
 **Disable** stops a worksite from counting and keeps its history. **Enable** brings it back.
 
+[Watch: adding a worksite](video:emp3-time-and-conduct@01:45)
+
 ### Approve or Block a Device {#time-device needs="MOD-14 edit"}
 
 Each phone or computer is listed the first time somebody clocks in from it.
@@ -147,6 +155,8 @@ Each phone or computer is listed the first time somebody clocks in from it.
 
 **Location** says whether the device lets Praxis see where it is. **Blocked** there means the person has
 refused it on their phone: they can allow it in the phone's own settings.
+
+[Watch: approving a device](video:emp3-time-and-conduct@01:27)
 
 #### Messages You May See
 
@@ -188,6 +198,8 @@ Every night, Praxis settles the day that has just ended: one line for each perso
 | **Download Excel** | The same days in a workbook |
 | **More Actions** | **Only Charged Days**, to see only what costs money, and **Run a Day Again** |
 
+[Watch: reading the history](video:emp3-time-and-conduct@01:51)
+
 ### What Each Day Can Say {#time-day-status}
 
 | Status | What it means |
@@ -224,6 +236,8 @@ an agreement nobody recorded.
 A question Praxis had asked about that day closes by itself. **Undo Change** puts back what the clock
 said.
 
+[Watch: correcting a day](video:emp3-time-and-conduct@02:11)
+
 ### Waive the Cost of a Day {#time-day-waive needs="MOD-14 approve"}
 
 The day stays late or absent, and costs nothing.
@@ -259,6 +273,8 @@ charges. What was already charged stays, until you waive it.
 > **Important:** Tell your staff before you turn it on. A deduction somebody meets for the first time on
 > their payslip is the one they argue about.
 
+[Watch: before you charge for lateness](video:emp3-time-and-conduct@02:53)
+
 #### Messages You May See
 
 | Message | What it means | What to do |
@@ -283,6 +299,8 @@ question, take a share of the day's pay, or take a fixed amount.
 Your company starts with two rules, both **Off**: `Lateness deduction`, on a rising scale, and
 `Unexcused absence`. A rule costs nothing until two things are true: the rule is **On**, and [Charge
 for Lateness and Absence](#time-charge) is on.
+
+[Watch: what a late day costs](video:emp3-time-and-conduct@02:30)
 
 ### Change a Rule {#time-rule-edit needs="MOD-16 approve"}
 
@@ -373,6 +391,10 @@ Attendance reads **On Leave** for those days.
 > **Tip:** A sick note or a maternity certificate can be opened only by people who can open Leave, and by
 > whoever has to decide.
 
+[Watch: answering a leave request](video:emp3-time-and-conduct@03:05)
+
+[Watch: approving leave on a phone](video:emp3-time-and-conduct@04:08)
+
 ### Record Leave for Somebody {#time-leave-new needs="MOD-15 create"}
 
 For a colleague who asked by phone, or was sent on a mission.
@@ -386,6 +408,8 @@ For a colleague who asked by phone, or was sent on a mission.
 
 It is approved like any other request, by the same people.
 
+[Watch: recording leave for a colleague](video:emp3-time-and-conduct@03:29)
+
 ### End Leave Early or Cancel It {#time-leave-cancel needs="MOD-15 edit"}
 
 1. In **All**, find the approved leave.
@@ -395,6 +419,8 @@ It is approved like any other request, by the same people.
 
 Leave that has begun keeps the days already taken, and gives back the rest, today included. If it was
 never taken at all, tick **This leave was never taken: give every day back**.
+
+[Watch: somebody back sooner](video:emp3-time-and-conduct@03:42)
 
 #### Messages You May See
 
@@ -434,6 +460,8 @@ A new company starts with these:
 | **Workers' education leave** | 18 a year | No |
 | **Unpaid leave** | No set number | No |
 
+[Watch: the kinds of leave](video:emp3-time-and-conduct@03:48)
+
 ### Change a Kind of Leave {#time-leave-type needs="MOD-15 edit"}
 
 1. On [Leave](/hr/leave), press the settings button beside **New Request**.
@@ -460,6 +488,8 @@ For long service, or for what was promised when they were hired.
 4. Say why in **Reason**, then press **Save**. Their balance changes at once.
 
 **Change** corrects it. **Remove** puts the person back on what everybody gets.
+
+[Watch: one person's own allowance](video:emp3-time-and-conduct@04:02)
 
 #### Related
 
@@ -499,6 +529,8 @@ list.
 
 They are told at once and answer in [My HR](#ws-my-hr-discipline).
 
+[Watch: asking a question in writing](video:emp3-time-and-conduct@04:24)
+
 ### Write Down an Answer Given on Paper {#time-query-answer needs="MOD-71 edit"}
 
 1. Open the case and press **Record Their Answer**.
@@ -511,6 +543,8 @@ They are told at once and answer in [My HR](#ws-my-hr-discipline).
 2. Press **Close Without Sanction**.
 3. If the day had cost them something, tick the box to waive it as well.
 4. Add a **Note** if you want to, then press **Close Query**.
+
+[Watch: reading the answer and deciding](video:emp3-time-and-conduct@04:55)
 
 ### Record a Sanction {#time-sanction needs="MOD-71 create"}
 
@@ -539,6 +573,8 @@ nothing happens to the employee until the answer.
    day the sanction reads **Upcoming**.
 3. To refuse, press **Decline** and say why. Whoever recorded it is told, the query opens again, and
    the employee never knew.
+
+[Watch: approving a suspension](video:emp3-time-and-conduct@05:46)
 
 ### Lift a Sanction {#time-sanction-lift needs="MOD-71 edit"}
 
@@ -570,6 +606,8 @@ counts. The employee knows nothing of it: it is for HR to issue it, change it or
 3. Press **Issue Sanction**. The queries behind it close with it.
 4. If the answers convince you, press **Drop Warning** and say why. Nothing goes on their file, and the
    count starts again from zero.
+
+[Watch: a warning Praxis prepared](video:emp3-time-and-conduct@05:23)
 
 #### Messages You May See
 

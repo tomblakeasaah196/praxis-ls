@@ -58,6 +58,8 @@ A payroll moves through these steps, shown at the top of its page:
 | **Paid** | The money has gone out | Send the payslips |
 | **Rejected** | It was turned down. Nothing was posted | Start the month again |
 
+[Watch: the Payroll page and its rates](video:emp4-pay-and-performance@00:23)
+
 ### What Goes Into the Pay {#pay-what-counts}
 
 You type no figures into a payroll. It reads them from the rest of Praxis:
@@ -115,6 +117,8 @@ One page holds the whole month: where it stands, what to check, who is owed what
 If somebody is missing, a line above the list says who is not on this payroll and why: not started yet,
 suspended, left before the month, in another company, or with no company on their record.
 
+[Watch: a month of pay and its checks](video:emp4-pay-and-performance@00:53)
+
 ### Check a Payroll {#pay-check}
 
 A green check is fine. An orange one is not always wrong, but somebody should look before it is
@@ -143,6 +147,8 @@ Then press a name to read the payslip.
 The arrows at the top go from one person to the next. **Payslip PDF** opens the document, and **Open
 Employee** their record.
 
+[Watch: reading a payslip before you submit](video:emp4-pay-and-performance@01:31)
+
 ### Approve or Reject {#pay-approve needs="MOD-17 approve"}
 
 1. Open the payroll. It reads **Submitted**.
@@ -168,6 +174,8 @@ People can now read their payslip in My HR.
 A month before your company's accounts start in Praxis is not written in the ledger, and the page says
 **Before the Books**. That is expected.
 
+[Watch: approving, then validating](video:emp4-pay-and-performance@01:51)
+
 ### Ask Finance to Pay {#pay-pay needs="MOD-17 approve"}
 
 Nobody is paid from this page. You ask, and Finance pays.
@@ -180,6 +188,8 @@ Nobody is paid from this page. You ask, and Finance pays.
 4. Follow it under **Payment**: what is to pay, what was asked, what is paid.
 
 The payroll becomes **Paid** by itself when Finance has paid the request in full.
+
+[Watch: asking Finance to pay](video:emp4-pay-and-performance@02:04)
 
 ### The Pay List {#pay-list needs="MOD-17 approve or MOD-49 approve"}
 
@@ -197,6 +207,8 @@ It has to be paid too, to that third party.
 
 > **Important:** The list holds bank details. Every download is written in the [Audit Log](#ctl-audit), with
 > the name of the person who took it.
+
+[Watch: the pay list](video:emp4-pay-and-performance@02:11)
 
 ### Send the Payslips {#pay-emails needs="MOD-17 approve"}
 
@@ -240,6 +252,8 @@ taken for advances is owed again. The month is **Open**: correct what was wrong,
 
 If Finance has already paid any part of it, Praxis refuses. Correct the next payslip instead.
 
+[Watch: cancelling a payroll before it is paid](video:emp4-pay-and-performance@02:33)
+
 ### Correct Somebody's Pay After It Was Paid {#pay-correct needs="MOD-17 approve"}
 
 1. Open the paid payroll from **Run History** and press the person's name.
@@ -251,6 +265,8 @@ If Finance has already paid any part of it, Praxis refuses. Correct the next pay
 
 The next payslip carries a line that names the month it puts right. Until that payroll is validated, an
 amount owed can be withdrawn with **Take Back** on the same payslip.
+
+[Watch: correcting a payslip already paid](video:emp4-pay-and-performance@02:40)
 
 #### Messages You May See
 
@@ -300,6 +316,8 @@ Three rules come from the law, and Praxis keeps them:
 > **Tip:** Payroll takes nothing back for an advance until the money has been paid out. If an advance does
 > not come off the payslip, look at **Money** on its line.
 
+[Watch: advances and deductions](video:emp4-pay-and-performance@03:01)
+
 ### Answer an Advance Request {#pay-advance-decide needs="MOD-17 approve"}
 
 The employee chooses the amount and the months in My HR, and signs the agreement ([Advance
@@ -313,6 +331,8 @@ Requests](#ws-my-hr-advance-requests)).
 Approving does two things: the deduction is created with the signed agreement, and Finance is asked to pay
 the money. You have nothing else to do.
 
+[Watch: approving an advance on a phone](video:emp4-pay-and-performance@03:18)
+
 ### Record an Advance Yourself {#pay-advance-new needs="MOD-17 approve"}
 
 Use it when the agreement was made on paper.
@@ -324,6 +344,8 @@ Use it when the agreement was made on paper.
 5. Add the scan under **Signed Agreement**. An acompte does not need one.
 6. Press **Record Advance**.
 7. If they do not have the money yet, press **Request Payment** on the new line. Finance is asked to pay.
+
+[Watch: an advance agreed on paper](video:emp4-pay-and-performance@03:13)
 
 ### Record a Deduction {#pay-deduction-new needs="MOD-17 approve"}
 
@@ -409,6 +431,8 @@ right to edit Appraisals in [Control · Roles](/control/roles). Otherwise HR ent
 Each person's KPIs are copied from the template for their job title when the round starts. Changing a
 template afterwards does not change a round already started.
 
+[Watch: a round and its stages](video:emp4-pay-and-performance@03:36)
+
 ### Change Somebody's KPIs {#pay-round-kpis needs="MOD-13 edit"}
 
 Only while the round is **Open**.
@@ -440,6 +464,8 @@ everyone at once.
 The figures go under **Evidence** in each review. They are a suggestion. A rating given by a person is
 never replaced, and a submitted review is not touched, so it is safe to press it again.
 
+[Watch: scoring from the records](video:emp4-pay-and-performance@03:49)
+
 ### Rate a Person's Review {#hr-appraisal-review needs="MOD-13 edit"}
 
 1. On a round in **Scoring**, press **Reviews**, then press the person's name.
@@ -459,6 +485,8 @@ The person sees nothing until the round is released. Until then, somebody who ca
 open the review and press **Send Back to Draft** to correct it, or **Take Out of the Round** for a person
 who should not be in it.
 
+[Watch: rating somebody's work](video:emp4-pay-and-performance@04:09)
+
 ### Answer Somebody Who Disagrees {#pay-dispute needs="MOD-13 edit"}
 
 After the release, a person can acknowledge their review or say why they disagree. HR and whoever
@@ -473,6 +501,8 @@ submitted the review are told at once, and it reads **Disputed**.
 The review becomes **Finalised**, and the person reads your answer in My HR. You answer once, so discuss it
 with them before you write.
 
+[Watch: answering a disagreement](video:emp4-pay-and-performance@04:41)
+
 ### Recommend a Reward {#hr-appraisal-reward needs="MOD-13 approve"}
 
 1. Open [People & HR · Appraisals](/hr/appraisals).
@@ -485,6 +515,8 @@ press **Recompute**.
 
 To change it before it is paid, press **Adjust Reward**, then change the amount or press **Withdraw
 Reward**. Once a validated payroll has paid it, it reads **Locked**.
+
+[Watch: recommending a reward](video:emp4-pay-and-performance@05:00)
 
 #### Messages You May See
 
@@ -516,6 +548,8 @@ Press **Templates** on the Appraisals screen to open them.
 | **From the Role Library**, **Drafted by AI**, **Built In** | Where the template came from. With none, someone at your company wrote it |
 | The KPIs | Each KPI, and its target with its unit, such as *Books closed after month end (5 days)* |
 | How many roles have no template | The job titles of your staff that have no template yet, with **Fill Now** |
+
+[Watch: the KPIs of each job](video:emp4-pay-and-performance@03:56)
 
 ### What a KPI Is {#hr-appraisal-kpi}
 

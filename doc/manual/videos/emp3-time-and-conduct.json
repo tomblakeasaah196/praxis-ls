@@ -1,0 +1,617 @@
+{
+  "schema": 1,
+  "slug": "emp3-time-and-conduct",
+  "title": {
+    "fr": "Empower, partie 3 : temps et discipline",
+    "en": "Empower, Part 3: Time and Conduct"
+  },
+  "series": "Empower",
+  "part": 3,
+  "parts": 4,
+  "voice": "fr",
+  "duration": 377.33,
+  "file": "Praxis-LS-15-Temps-Discipline-FR-EN.mp4",
+  "captions": {
+    "en": "Praxis-LS-15-Temps-Discipline-FR-EN.en.vtt",
+    "fr": "Praxis-LS-15-Temps-Discipline-FR-EN.fr.vtt"
+  },
+  "poster": "Praxis-LS-15-Temps-Discipline-FR-EN.jpg",
+  "routes": [
+    "/hr/attendance",
+    "/hr/training",
+    "/hr/leave",
+    "/hr/leave/settings",
+    "/hr/discipline"
+  ],
+  "chapters": [
+    {
+      "n": 1,
+      "title": {
+        "fr": "Bienvenue",
+        "en": "Welcome"
+      },
+      "start": 0,
+      "end": 24.45
+    },
+    {
+      "n": 2,
+      "title": {
+        "fr": "Qui est là ce matin",
+        "en": "Who is in this morning"
+      },
+      "start": 24.45,
+      "end": 66.77
+    },
+    {
+      "n": 3,
+      "title": {
+        "fr": "Les règles du pointage",
+        "en": "The clock-in rules"
+      },
+      "start": 66.77,
+      "end": 111.97
+    },
+    {
+      "n": 4,
+      "title": {
+        "fr": "L'historique, et corriger un jour",
+        "en": "The history, and correcting a day"
+      },
+      "start": 111.97,
+      "end": 150.34
+    },
+    {
+      "n": 5,
+      "title": {
+        "fr": "Ce que coûte un retard",
+        "en": "What a late day costs"
+      },
+      "start": 150.34,
+      "end": 185.01
+    },
+    {
+      "n": 6,
+      "title": {
+        "fr": "Répondre à une demande de congé",
+        "en": "Answering a leave request"
+      },
+      "start": 185.01,
+      "end": 228.42
+    },
+    {
+      "n": 7,
+      "title": {
+        "fr": "Les types de congé",
+        "en": "The kinds of leave"
+      },
+      "start": 228.42,
+      "end": 248.87
+    },
+    {
+      "n": 8,
+      "title": {
+        "fr": "Sur téléphone",
+        "en": "On the phone"
+      },
+      "start": 248.87,
+      "end": 264.5
+    },
+    {
+      "n": 9,
+      "title": {
+        "fr": "Poser une question par écrit",
+        "en": "Asking a question in writing"
+      },
+      "start": 264.5,
+      "end": 295.63
+    },
+    {
+      "n": 10,
+      "title": {
+        "fr": "Lire la réponse et décider",
+        "en": "Reading the answer and deciding"
+      },
+      "start": 295.63,
+      "end": 360.54
+    },
+    {
+      "n": 11,
+      "title": {
+        "fr": "Pour conclure",
+        "en": "Wrapping up"
+      },
+      "start": 360.54,
+      "end": 377.33
+    }
+  ],
+  "cues": [
+    {
+      "start": 0.35,
+      "end": 6.25,
+      "chapter": 1,
+      "route": null,
+      "fr": "Bienvenue dans la troisième vidéo sur les ressources humaines : les présences, les congés et la discipline.",
+      "en": "Welcome to the third video about human resources: attendance, leave and discipline."
+    },
+    {
+      "start": 6.95,
+      "end": 12.32,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous verrez qui est là ce matin, comment répondre à une demande de congé, et comment traiter une faute.",
+      "en": "You will see who is in this morning, how to answer a leave request, and how to deal with misconduct."
+    },
+    {
+      "start": 13.02,
+      "end": 17.09,
+      "chapter": 1,
+      "route": null,
+      "fr": "L'application reste en anglais, et les noms de boutons sont dits en anglais.",
+      "en": "The application stays in English, and button names are spoken in English."
+    },
+    {
+      "start": 17.79,
+      "end": 24,
+      "chapter": 1,
+      "route": null,
+      "fr": "Vous suivrez Clarisse Moukouri, des ressources humaines, et Patrick Etoundi, le directeur. Tout est fictif.",
+      "en": "You will follow Clarisse Moukouri, from Human Resources, and Patrick Etoundi, the director. It is all fictional."
+    },
+    {
+      "start": 24.81,
+      "end": 30.27,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "«Attendance» s'ouvre sur «Today» : qui a pointé, qui manque, et ce qui attend votre réponse.",
+      "en": "Attendance opens on Today: who has clocked in, who is missing, and what waits for your answer."
+    },
+    {
+      "start": 30.98,
+      "end": 36.41,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "Chaque ligne dit l'heure, le lieu et l'appareil. Josiane Ekambi est sur place, au bureau de Bonanjo.",
+      "en": "Each line gives the time, the place and the device. Josiane Ekambi is on site, at the Bonanjo office."
+    },
+    {
+      "start": 37.11,
+      "end": 42.05,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "Carine Fokou a trente-quatre minutes de retard. Dix minutes sont tolérées chaque matin.",
+      "en": "Carine Fokou is thirty-four minutes late. Ten minutes are allowed every morning."
+    },
+    {
+      "start": 42.77,
+      "end": 49.19,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "Sous «Not In Yet», Serge Ndzana est attendu, et n'a pas pointé. Les congés et les jours fériés n'y sont pas.",
+      "en": "Under Not In Yet, Serge Ndzana is expected, and has not clocked in. Leave and public holidays are left out."
+    },
+    {
+      "start": 49.89,
+      "end": 55.05,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "Un pointage n'est jamais refusé. S'il est inhabituel, il est signalé, ou mis en attente.",
+      "en": "A clock-in is never refused. If it is unusual, it is marked, or held."
+    },
+    {
+      "start": 55.75,
+      "end": 61.11,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "Nadège Tchouameni a pointé loin de tout site, avec un nouveau téléphone. Elle était chez un client.",
+      "en": "Nadège Tchouameni clocked in far from every worksite, with a new phone. She was at a client's."
+    },
+    {
+      "start": 61.81,
+      "end": 66.3,
+      "chapter": 2,
+      "route": "/hr/attendance",
+      "fr": "«Approve» fait compter sa journée. «Reject» demande une raison, qu'elle lirait.",
+      "en": "Approve makes her day count. Reject asks for a reason, which she would read."
+    },
+    {
+      "start": 67.13,
+      "end": 73.07,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "Plus bas, «Clock-In Rules» décide pour un pointage loin de tout site, ou depuis un nouvel appareil.",
+      "en": "Further down, Clock-In Rules decides for a clock-in away from every worksite, or from a new device."
+    },
+    {
+      "start": 73.77,
+      "end": 80.95,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "«Count It» le compte. «Count It and Flag It» le compte et le signale. «Hold It for Approval» attend votre accord.",
+      "en": "Count It counts it. Count It and Flag It counts it and marks it. Hold It for Approval waits for your yes."
+    },
+    {
+      "start": 81.65,
+      "end": 87.07,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "Clarisse veut décider elle-même quand on pointe loin d'un site. Elle confirme avec «Hold Them».",
+      "en": "Clarisse wants to decide herself when someone clocks in away from a site. She confirms with Hold Them."
+    },
+    {
+      "start": 87.78,
+      "end": 92.93,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "«Registered Devices» liste les téléphones et les ordinateurs. Celui de Nadège attend.",
+      "en": "Registered Devices lists the phones and the computers. Nadège's is waiting."
+    },
+    {
+      "start": 93.64,
+      "end": 99.15,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "«Approve» quand vous le reconnaissez. «Block», sinon : ses pointages attendront toujours votre accord.",
+      "en": "Approve when you recognise it. Block, if not: its clock-ins will always wait for your yes."
+    },
+    {
+      "start": 99.86,
+      "end": 105.29,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "Approuvez les appareils connus avant de retenir les nouveaux. Sinon, tout le monde attend le premier matin.",
+      "en": "Approve the devices you know before you hold the new ones. Otherwise, everyone waits on the first morning."
+    },
+    {
+      "start": 105.99,
+      "end": 111.52,
+      "chapter": 3,
+      "route": "/hr/attendance",
+      "fr": "Un site, c'est un point et un cercle autour. «New Worksite» en ajoute un, avec son rayon en mètres.",
+      "en": "A worksite is a point and a circle around it. New Worksite adds one, with its radius in metres."
+    },
+    {
+      "start": 112.32,
+      "end": 117.96,
+      "chapter": 4,
+      "route": "/hr/attendance",
+      "fr": "Chaque nuit, Praxis clôt la journée : une ligne par personne. «History» montre la période de votre choix.",
+      "en": "Every night, Praxis settles the day: one line per person. History shows the period you choose."
+    },
+    {
+      "start": 118.67,
+      "end": 124.83,
+      "chapter": 4,
+      "route": "/hr/attendance",
+      "fr": "Vous lisez la présence, la ponctualité, les absences et les retards. Chaque carré de couleur est un jour.",
+      "en": "You read attendance, punctuality, absences and lateness. Each coloured square is a day."
+    },
+    {
+      "start": 125.55,
+      "end": 131.12,
+      "chapter": 4,
+      "route": "/hr/attendance",
+      "fr": "«Compare» met toute l'équipe côte à côte. «Download Excel» donne les mêmes jours dans un classeur.",
+      "en": "Compare puts the whole team side by side. Download Excel gives the same days in a workbook."
+    },
+    {
+      "start": 131.97,
+      "end": 138.54,
+      "chapter": 4,
+      "route": "/hr/attendance",
+      "fr": "Le 30 novembre, Serge est noté absent. Or il était au port toute la journée. Clarisse appuie sur «Change».",
+      "en": "On 30 November, Serge is marked absent. But he was at the port all day. Clarisse presses “Change”."
+    },
+    {
+      "start": 139.25,
+      "end": 143.77,
+      "chapter": 4,
+      "route": "/hr/attendance",
+      "fr": "Elle laisse «Present», et dit pourquoi. Serge lira cette raison sur sa fiche.",
+      "en": "She leaves Present, and says why. Serge will read this reason on his record."
+    },
+    {
+      "start": 144.47,
+      "end": 149.82,
+      "chapter": 4,
+      "route": "/hr/attendance",
+      "fr": "«Save Change» refait le compte. «Undo Change» remettrait ce que disait le pointage.",
+      "en": "Save Change counts again. Undo Change would put back what the clock said."
+    },
+    {
+      "start": 150.69,
+      "end": 156.16,
+      "chapter": 5,
+      "route": "/hr/training",
+      "fr": "Au départ, un retard ne coûte rien. Il faut deux choses : une règle active, et un interrupteur.",
+      "en": "To begin with, being late costs nothing. It takes two things: a rule that is on, and a switch."
+    },
+    {
+      "start": 156.87,
+      "end": 163.01,
+      "chapter": 5,
+      "route": "/hr/training",
+      "fr": "Les règles sont dans «House Rules». Celle-ci retire dix pour cent de la journée après une heure de retard.",
+      "en": "The rules are in House Rules. This one takes ten percent of the day after an hour of lateness."
+    },
+    {
+      "start": 163.72,
+      "end": 169.17,
+      "chapter": 5,
+      "route": "/hr/training",
+      "fr": "«Edit» change les paliers. La règle peut aussi demander une explication, sans rien retirer.",
+      "en": "Edit changes the tiers. The rule can also ask for an explanation, and take nothing."
+    },
+    {
+      "start": 173.15,
+      "end": 179.42,
+      "chapter": 5,
+      "route": "/hr/attendance",
+      "fr": "L'interrupteur est dans «Attendance». Prévenez vos équipes avant : une retenue découverte sur la paie se conteste.",
+      "en": "The switch is in Attendance. Tell your staff first: a deduction discovered on the payslip is disputed."
+    },
+    {
+      "start": 180.13,
+      "end": 184.55,
+      "chapter": 5,
+      "route": "/hr/attendance",
+      "fr": "Clarisse n'est pas prête : elle répond «Not Yet». Rien n'est retiré à personne.",
+      "en": "Clarisse is not ready: she answers “Not Yet”. Nothing is taken from anyone."
+    },
+    {
+      "start": 185.37,
+      "end": 190.86,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "«Leave» s'ouvre sur les demandes sans réponse : le type, les dates, les jours, et ce qu'il reste.",
+      "en": "Leave opens on the unanswered requests: the kind, the dates, the days, and what is left."
+    },
+    {
+      "start": 191.56,
+      "end": 197.66,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "Les employés demandent dans «My HR». Leur responsable répond d'abord, puis la personne suivante.",
+      "en": "Employees ask in My HR. Their manager answers first, then the next person."
+    },
+    {
+      "start": 198.36,
+      "end": 202.62,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "La demande de Brice attend Clarisse. Quatre jours, et il en a plus de vingt.",
+      "en": "Brice's request is waiting for Clarisse. Four days, and he has more than twenty."
+    },
+    {
+      "start": 203.32,
+      "end": 209.06,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "«Approve» : Brice est prévenu, et les jours sont retirés de son solde. «Reject» demande une raison.",
+      "en": "Approve: Brice is told, and the days come off his balance. Reject asks for a reason."
+    },
+    {
+      "start": 209.77,
+      "end": 214.9,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "«New Request» enregistre la demande d'un collègue qui a téléphoné. Elle suit le même chemin.",
+      "en": "New Request records the request of a colleague who phoned. It goes the same way."
+    },
+    {
+      "start": 215.6,
+      "end": 220.02,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "Une mission est un déplacement de travail. Elle ne retire aucun jour de congé.",
+      "en": "A mission is work, away from the office. It takes no day of leave."
+    },
+    {
+      "start": 222.18,
+      "end": 227.96,
+      "chapter": 6,
+      "route": "/hr/leave",
+      "fr": "Dans «All», «End Early» sert quand quelqu'un rentre plus tôt : les jours restants lui sont rendus.",
+      "en": "In All, End Early is for someone who comes back sooner: the days left are given back."
+    },
+    {
+      "start": 228.82,
+      "end": 234.46,
+      "chapter": 7,
+      "route": "/hr/leave/settings",
+      "fr": "«Leave Settings» tient la liste des congés. Le congé annuel se gagne chaque mois : un jour et demi.",
+      "en": "Leave Settings holds the list of leave types. Annual leave is earned every month: a day and a half."
+    },
+    {
+      "start": 235.17,
+      "end": 240.05,
+      "chapter": 7,
+      "route": "/hr/leave/settings",
+      "fr": "Ce qui reste au 31 décembre est perdu, sauf si vous choisissez de le reporter.",
+      "en": "What is left on 31 December is lost, unless you choose to carry it over."
+    },
+    {
+      "start": 242.14,
+      "end": 248.42,
+      "chapter": 7,
+      "route": "/hr/leave/settings",
+      "fr": "«Add Allowance» donne à une personne son propre nombre de jours. Serge en gagne deux par mois, après sept ans.",
+      "en": "Add Allowance gives one person their own number of days. Serge earns two a month, after seven years."
+    },
+    {
+      "start": 249.23,
+      "end": 255.22,
+      "chapter": 8,
+      "route": "/hr/leave",
+      "fr": "Patrick Etoundi, le directeur, répond depuis son téléphone. La demande d'Arlette Nkoulou l'attend.",
+      "en": "Patrick Etoundi, the director, answers from his phone. Arlette Nkoulou's request is waiting for him."
+    },
+    {
+      "start": 255.91,
+      "end": 259.78,
+      "chapter": 8,
+      "route": "/hr/leave",
+      "fr": "Quatre jours en famille à la fin de l'année. Il lui en restera quatorze.",
+      "en": "Four days with her family at the end of the year. She will have fourteen left."
+    },
+    {
+      "start": 260.49,
+      "end": 263.36,
+      "chapter": 8,
+      "route": "/hr/leave",
+      "fr": "Il touche «Approve». Arlette le sait aussitôt.",
+      "en": "He taps Approve. Arlette knows at once."
+    },
+    {
+      "start": 264.85,
+      "end": 271.35,
+      "chapter": 9,
+      "route": "/hr/discipline",
+      "fr": "«Discipline» range les dossiers par étape : à décider, en retard, à faire approuver, ou en attente d'une réponse.",
+      "en": "Discipline sorts the cases by stage: to decide, overdue, to be approved, or awaiting an answer."
+    },
+    {
+      "start": 272.06,
+      "end": 277.74,
+      "chapter": 9,
+      "route": "/hr/discipline",
+      "fr": "Avant toute sanction, on pose une question. Clarisse appuie sur «New Query», et choisit l'employé.",
+      "en": "Before any sanction, you ask a question. Clarisse presses “New Query”, and chooses the employee."
+    },
+    {
+      "start": 280,
+      "end": 283.88,
+      "chapter": 9,
+      "route": "/hr/discipline",
+      "fr": "Dans «Details», elle écrit les faits : quoi, quand, où. C'est ce qu'il lira.",
+      "en": "In Details, she writes the facts: what, when, where. This is what they will read."
+    },
+    {
+      "start": 285.58,
+      "end": 290.25,
+      "chapter": 9,
+      "route": "/hr/discipline",
+      "fr": "«Answer By» lui laisse au moins deux jours, et tombe toujours un jour où il travaille.",
+      "en": "Answer By leaves them at least two days, and always falls on a day they work."
+    },
+    {
+      "start": 290.96,
+      "end": 295.17,
+      "chapter": 9,
+      "route": "/hr/discipline",
+      "fr": "«Send Query» : l'employé est prévenu, et répond dans «My HR».",
+      "en": "Send Query: the employee is told, and answers in My HR."
+    },
+    {
+      "start": 295.99,
+      "end": 302.36,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Rodrigue Talla a répondu. La question et sa réponse se lisent ensemble : il a oublié de fermer son camion.",
+      "en": "Rodrigue Talla has answered. The question and his answer are read together: he forgot to lock his truck."
+    },
+    {
+      "start": 303.07,
+      "end": 309.08,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "«Sanction» propose un avertissement, un blâme, une suspension, une rétrogradation ou un licenciement.",
+      "en": "Sanction offers a warning, a reprimand, a suspension, a demotion or a dismissal."
+    },
+    {
+      "start": 309.79,
+      "end": 314.28,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Une suspension ou un licenciement demande l'accord de quelqu'un qui peut approuver.",
+      "en": "A suspension or a dismissal needs the yes of somebody who can approve."
+    },
+    {
+      "start": 317.16,
+      "end": 322.36,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Ici, la réponse suffit. «Close Without Sanction» clôt le dossier, avec un mot si vous voulez.",
+      "en": "Here, the answer is enough. Close Without Sanction closes the case, with a note if you like."
+    },
+    {
+      "start": 323.17,
+      "end": 328.49,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Pour les retards, Praxis pose la question lui-même, chaque lundi, après trois retards dans la semaine.",
+      "en": "For lateness, Praxis asks the question itself, every Monday, after three late days in the week."
+    },
+    {
+      "start": 329.19,
+      "end": 334.22,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Au bout de trois questions en trois mois, il prépare un avertissement. L'employé n'en sait rien.",
+      "en": "After three questions in three months, it prepares a warning. The employee knows nothing of it."
+    },
+    {
+      "start": 335.66,
+      "end": 339.03,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Vous lisez chaque jour de retard, et ce que Yannick a répondu.",
+      "en": "You read each late day, and what Yannick answered."
+    },
+    {
+      "start": 339.73,
+      "end": 346,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "«Review and Issue» l'envoie, après relecture. «Drop Warning» l'abandonne, et le compte repart de zéro.",
+      "en": "Review and Issue sends it, once you have read it. Drop Warning gives it up, and the count starts again from zero."
+    },
+    {
+      "start": 346.83,
+      "end": 352.57,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "Le directeur trouve ce qui attend son accord dans «Awaiting Approval» : une suspension de trois jours.",
+      "en": "The director finds what waits for his yes in Awaiting Approval: a three-day suspension."
+    },
+    {
+      "start": 353.28,
+      "end": 360.09,
+      "chapter": 10,
+      "route": "/hr/discipline",
+      "fr": "«Approve» l'accorde : elle s'applique à partir de son premier jour. «Decline» la refuse, et Francis n'en saurait rien.",
+      "en": "Approve agrees to it: it applies from its first day. Decline refuses it, and Francis would never know."
+    },
+    {
+      "start": 360.89,
+      "end": 363.54,
+      "chapter": 11,
+      "route": null,
+      "fr": "Voilà pour le temps de travail et la discipline.",
+      "en": "That wraps up working time and conduct."
+    },
+    {
+      "start": 364.24,
+      "end": 371.03,
+      "chapter": 11,
+      "route": null,
+      "fr": "Un pointage n'est jamais perdu, chaque demande de congé reçoit sa réponse, et la question vient avant la sanction.",
+      "en": "A clock-in is never lost, every leave request gets its answer, and the question comes before the sanction."
+    },
+    {
+      "start": 371.73,
+      "end": 374.72,
+      "chapter": 11,
+      "route": null,
+      "fr": "La dernière vidéo présente la paie et les évaluations.",
+      "en": "The last video covers pay and appraisals."
+    },
+    {
+      "start": 375.42,
+      "end": 376.88,
+      "chapter": 11,
+      "route": null,
+      "fr": "Merci d'avoir regardé.",
+      "en": "Thank you for watching."
+    }
+  ]
+}

@@ -81,6 +81,8 @@ une fourchette : vérifiez-la avant de publier. **Skip the Questions and Use a B
 questions et utiliser un formulaire vierge ») ne demande que le titre, la société, le département et une
 ligne de description, et vous laisse écrire l'annonce.
 
+[Vidéo : créer un poste](video:emp2-hiring-and-training@00:30)
+
 ### Vérifier et modifier l'annonce {#hiring-vacancy-edit needs="MOD-11 edit"}
 
 1. Choisissez le poste à gauche.
@@ -136,6 +138,8 @@ elle propose des alertes emploi ([Pages du site](#set-website)).
 > L'annonce porte la mention TEST, ne figure pas sur votre page carrières, et une candidature envoyée depuis
 > elle reste dans TEST, sans e-mail.
 
+[Vidéo : ouvrir et publier un poste](video:emp2-hiring-and-training@00:51)
+
 ### Ce qui se passe quand quelqu'un postule {#hiring-apply}
 
 - La personne voit une référence sur la page et reçoit un seul e-mail : nous avons bien reçu votre
@@ -173,6 +177,8 @@ Personne ne reçoit d'e-mail quand un candidat change d'étape. Si vous voulez q
 Le nom sur une carte ouvre la [page du candidat](#hiring-candidate), où les mêmes étapes sont dans une liste
 en haut.
 
+[Vidéo : trier les candidats](video:emp2-hiring-and-training@01:10)
+
 ### Faire lire les candidatures par l'IA {#hiring-score needs="MOD-11 edit"}
 
 La première note compare seulement ce que le candidat a saisi avec ce que le poste demande. L'IA Praxis peut
@@ -191,6 +197,8 @@ aide à décider qui lire en premier. Elle ne rejette personne, et elle n'est pa
 
 > **Tip:** Vous avez changé l'annonce ou les critères ? Les notes déjà données ne bougent pas toutes seules.
 > Relancez l'évaluation.
+
+[Vidéo : à quoi sert la note de l'IA](video:emp2-hiring-and-training@01:38)
 
 ### Suspendre, clôturer ou supprimer un poste {#hiring-vacancy-close needs="MOD-11 edit"}
 
@@ -277,6 +285,8 @@ Tout ce qui concerne une personne qui a postulé est sur une seule page : son CV
 **Set Follow-Up** ne le rappelle qu'à vous, le jour que vous choisissez. Votre rappel est sous **My
 Follow-Ups** (« Mes relances »).
 
+[Vidéo : la page d'un candidat](video:emp2-hiring-and-training@01:51)
+
 ### Planifier un entretien {#hiring-interview needs="MOD-11 edit"}
 
 1. Sur la page du candidat, appuyez sur **Schedule Interview**. ![La prise d'un entretien](shot:hiring-interview)
@@ -298,6 +308,8 @@ Pour le modifier, ouvrez l'onglet **Interviews** :
 | **Cancel Interview** (« Annuler l'entretien ») | Il quitte les calendriers du jury, qui est prévenu. Écrivez vous-même au candidat |
 | **Mark Held** (« Marquer comme tenu ») | L'entretien a eu lieu. Le candidat passe de lui-même à **Interviewed** (« Entretien passé ») |
 
+[Vidéo : planifier un entretien](video:emp2-hiring-and-training@02:35)
+
 ### Donner votre avis après un entretien {#hiring-verdict needs="MOD-11 edit"}
 
 1. Sur la page du candidat, ouvrez **Interviews**. ![Un entretien et l'avis du jury](shot:hiring-verdict)
@@ -312,6 +324,8 @@ L'**Interview Scorecard** (« Grille d'entretien »), dans **Overview**, est aut
 pour chaque candidat du poste, chacune notée sur cinq, pour pouvoir comparer les notes. **Draft with AI**
 (« Rédiger avec l'IA ») écrit les questions à partir de l'annonce. **Redraft with AI** (« Reformuler avec
 l'IA ») les remplace, mais jamais une question sur laquelle quelqu'un a déjà été noté.
+
+[Vidéo : votre avis après un entretien](video:emp2-hiring-and-training@02:17)
 
 ### Demander des documents {#hiring-documents needs="MOD-11 edit"}
 
@@ -333,6 +347,8 @@ ou trois semaines après la demande si vous n'avez fixé aucune date.
 
 Vous pouvez aussi ajouter les documents vous-même, avec **Add a Document** (« Ajouter un document ») dans le
 même onglet.
+
+[Vidéo : demander des papiers à un candidat](video:emp2-hiring-and-training@02:24)
 
 ### Écrire à un candidat {#hiring-email needs="MOD-72 create"}
 
@@ -384,6 +400,8 @@ Le reste de sa fiche, ses documents et son contrat viennent ensuite :
 > **Important:** Retirer quelqu'un de **Hired** ne supprime pas sa fiche d'employé. S'il ne vous rejoint
 > finalement pas, [mettez fin à son emploi](#people-end) depuis sa fiche.
 
+[Vidéo : embaucher quelqu'un](video:emp2-hiring-and-training@03:01)
+
 ### Modifier les modèles d'e-mail {#hiring-templates needs="MOD-11 edit"}
 
 1. Ouvrez [People & HR · Recruitment](/hr/recruitment) et appuyez sur **Email Templates** (« Modèles
@@ -434,6 +452,8 @@ vous avez rencontrées autrement.
   poste précis depuis votre page carrières. Une personne embauchée depuis n'y est plus.
 - **Added by Hand** (« Ajoutés à la main ») contient les personnes que vous ajoutez vous-même.
 
+[Vidéo : le vivier de candidats](video:emp2-hiring-and-training@03:30)
+
 ### Ajouter quelqu'un au vivier {#hiring-pool-add needs="MOD-19 create"}
 
 1. Ouvrez [Recruitment · Talent Pool](/hr/recruitment?view=pool).
@@ -454,6 +474,8 @@ lequel la personne a déjà été proposée la garde.
 Elle est sur le tableau de ce poste sous **Applied** (« Candidature »), avec son CV, ses compétences et ses
 coordonnées. Son ancienne note ne suit pas, car elle mesurait un autre travail. Si elle est déjà sur ce poste,
 Praxis le dit et n'ajoute rien.
+
+[Vidéo : proposer quelqu'un pour un poste](video:emp2-hiring-and-training@03:37)
 
 ## Formations {#hiring-trainings screen=/hr/training}
 
@@ -506,6 +528,8 @@ gens ont réussi reste enregistré, et **Turn On** (« Activer ») la remet.
 
 4. Appuyez sur **Schedule** (« Programmer »). La séance s'ouvre.
 
+[Vidéo : planifier une formation](video:emp2-hiring-and-training@03:58)
+
 ### Inscrire des personnes à une séance {#hiring-training-book needs="MOD-18 edit"}
 
 1. Ouvrez la séance.
@@ -538,6 +562,8 @@ Ce que cela change :
 
 Terminer ou annuler une séance demande le droit d'approuver, que le CEO et Human Resources ont.
 
+[Vidéo : dire qui est venu, sur un téléphone](video:emp2-hiring-and-training@04:14)
+
 ### Garder le compte rendu {#hiring-minutes needs="MOD-18 edit"}
 
 1. Ouvrez la séance.
@@ -561,6 +587,8 @@ Si l'IA Praxis n'est pas joignable, vos notes sont classées telles quelles.
 | **Expired** (« Expirée ») | C'est fini |
 | **Never Held** (« Jamais passée ») | La règle la concerne, et elle n'a jamais réussi |
 
+[Vidéo : qui est à jour](video:emp2-hiring-and-training@04:30)
+
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
@@ -582,6 +610,8 @@ Une procédure dit comment votre entreprise fait quelque chose : recevoir un con
 Praxis les garde toutes dans une seule liste, avec leur version, leur PDF et leur date d'entrée en vigueur.
 
 ![Une procédure en vigueur, et sa version précédente](shot:hiring-procedure)
+
+[Vidéo : une procédure et ses versions](video:emp2-hiring-and-training@04:46)
 
 ### Écrire une procédure {#hiring-procedure-new needs="MOD-16 create"}
 
@@ -684,6 +714,8 @@ Pour quelqu'un qui n'a pas été embauché par le recrutement, appuyez sur **New
 choisissez l'**Employee** (« Employé »), le **Template** (« Modèle ») et la **Start Date** (« Date de début »),
 puis appuyez sur **Create**.
 
+[Vidéo : la liste d'accueil d'une nouvelle collègue](video:emp2-hiring-and-training@05:11)
+
 #### Messages que vous pouvez voir
 
 | Message | Ce qu'il signifie | Que faire |
@@ -704,6 +736,8 @@ Un plan de succession nomme qui pourrait reprendre un poste clé, et dans combie
 **Appraisals** (« Évaluations »), à côté des évaluations.
 
 ![Qui pourrait reprendre quel poste](shot:hiring-succession)
+
+[Vidéo : qui pourrait prendre la relève](video:emp2-hiring-and-training@05:30)
 
 ### Écrire un plan {#hiring-succession-new needs="MOD-19 create"}
 
