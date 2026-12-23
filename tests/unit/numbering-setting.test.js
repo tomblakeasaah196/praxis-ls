@@ -91,7 +91,7 @@ describe("get: each company's next number (DN-09, D5)", () => {
       sequences: [{ module_key: "MOD-51", year: 2026, entity_id: E1, seq: 43, start_seq: null }],
     });
     const out = await service.get(c, "MOD-51");
-    expect(out.scheme).toEqual({ code: "INV", padding: 5, reset: "yearly", separator: "-" });
+    expect(out.scheme).toEqual({ code: "INV", padding: 5, reset: "yearly", separator: "-", year_digits: 4, year_joined: false });
     expect(out.scheme.prefix).toBeUndefined();
     const [a, b] = out.entities;
     expect(a).toMatchObject({ prefix: "SLAS", next_number: "SLAS-INV-2026-00044", issued_this_period: true, next: { yearly: 44, never: 1 } });

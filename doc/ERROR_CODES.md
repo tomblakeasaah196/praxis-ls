@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1040)
+## All codes (1043)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -516,6 +516,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOTHING_TO_DRAFT` | 422 | 1× | — |
 | `NOTHING_TO_PAY` | 422 | 2× | — |
 | `NOTHING_TO_POST` | 422 | 1× | — |
+| `NOTHING_TO_RENUMBER` | 409 | 1× | — |
 | `NOTHING_TO_REVIEW` | 409 | 2× | — |
 | `NOTHING_TO_SCORE` | 422 | 1× | — |
 | `NOTHING_TO_SUMMARISE` | 422 | 1× | — |
@@ -568,6 +569,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_QUERIED` | 422 | 1× | — |
 | `NOT_READY` | 409 | 3× | — |
 | `NOT_RELEASED` | 422 | 1× | — |
+| `NOT_RENUMBERED` | 422 | 1× | — |
 | `NOT_REPRINTABLE` | 409 | 1× | — |
 | `NOT_REVERSIBLE` | 422 | 1× | — |
 | `NOT_SENT` | 422 | 1× | — |
@@ -861,6 +863,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REGISTRATION_NUMBER_REQUIRED` | 422 | 1× | — |
 | `REJECTION_REASON_REQUIRED` | 422 | 2× | — |
 | `RELATED_IS_SELF` | 422 | 1× | — |
+| `RENUMBER_CHANGED` | — | 1× | — |
 | `REPORTING_CYCLE` | 422 | 2× | — |
 | `REQUEST_CLOSED` | 409 | 5× | — |
 | `REQUEST_NOT_WON` | 409 | 1× | — |

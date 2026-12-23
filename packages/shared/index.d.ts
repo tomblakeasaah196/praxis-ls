@@ -2607,7 +2607,15 @@ export declare namespace branding {
 /** Document Numbering (schemas/numbering.js, audit DN-01..DN-16, D4, D5). */
 export declare namespace numbering {
   type Reset = "yearly" | "never";
-  type Scheme = { code?: string; padding?: number; reset?: Reset; separator?: string };
+  type YearDigits = 4 | 2;
+  type Scheme = {
+    code?: string;
+    padding?: number;
+    reset?: Reset;
+    separator?: string;
+    year_digits?: YearDigits;
+    year_joined?: boolean;
+  };
   type FormatScheme = Scheme & { prefix?: string | null };
   const RESETS: ReadonlyArray<Reset>;
   const CODE_MAX: number;
@@ -2615,12 +2623,22 @@ export declare namespace numbering {
   const PADDING_MIN: number;
   const PADDING_MAX: number;
   const START_MAX: number;
+  const YEAR_DIGITS: ReadonlyArray<YearDigits>;
   const PREFIX_MESSAGE: string;
-  const DEFAULTS: { prefix: string; padding: number; reset: Reset; separator: string };
+  const DEFAULTS: {
+    prefix: string;
+    padding: number;
+    reset: Reset;
+    separator: string;
+    year_digits: YearDigits;
+    year_joined: boolean;
+  };
   const scheme: z.ZodTypeAny;
   const put: z.ZodTypeAny;
   const aiPut: z.ZodTypeAny;
   const start: z.ZodTypeAny;
+  const renumber: z.ZodTypeAny;
+  function yearPart(cfg: FormatScheme, year: number): string;
   function formatNumber(cfg: FormatScheme, at: { year: number; seq: number }): string;
 }
 
