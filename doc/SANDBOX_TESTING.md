@@ -13,7 +13,7 @@ corporate entities, 6 clients, 5 suppliers, 8 employees, 8 dictionary items (wit
 posting rules), 3 treasury accounts, 3 service types + a milestone template, 5
 dossiers at different stages, the sales funnel (leads → meetings → campaigns →
 opportunities across every pipeline stage → proposals), commercial (costings,
-quotations, a margin sim, an extra-charge sim, a pricing-variance flag),
+quotations, a margin sim, an extra-charge sim),
 finance documents, fixed assets, the full fleet (vehicles, compliance,
 fuel, dispatch, licences, work orders, incidents), WMS (locations, inbound,
 inventory, movements, outbound, equipment, cycle count), procurement (PR → PO →
@@ -137,7 +137,7 @@ Campaigns (2) + subscribers → Opportunities Kanban (drag across NEW→WON) →
 Proposals (2, with lines + narrative). Convert a lead, move an opportunity stage.
 
 **C. Commercial.** Quotations (2 — one SENT with débours line carrying no VAT, one
-DRAFT), Margin simulator, Extra-charge simulator, Pricing variance (GREEN flag).
+DRAFT), Margin simulator, Extra-charge simulator.
 Confirm margin is hidden from Sales-scoped roles.
 
 **D. Operations.** Dossiers (5, different service types/statuses), the 360° view,

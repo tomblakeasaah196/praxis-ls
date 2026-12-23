@@ -55,7 +55,6 @@ const BLOCK_GATE = {
   proforma: { module: "MOD-50", name: "Proforma invoices" },
   margin_sims: null,
   extra_charges: { module: "MOD-28", name: "Extra charge simulation" },
-  pricing_variance: { module: "MOD-27", name: "Pricing variance" },
   invoices: { module: "MOD-51", name: "FINAL invoices" },
   credit_notes: { module: "MOD-51", name: "Credit notes" },
   collections: { module: "MOD-09", name: "Collections" },
@@ -70,7 +69,6 @@ const BLOCK_GROUP = {
   proforma: "sell",
   margin_sims: "sell",
   extra_charges: "sell",
-  pricing_variance: "sell",
   invoices: "bill",
   credit_notes: "bill",
   collections: "bill",
@@ -83,10 +81,9 @@ const BLOCK_GROUP = {
  * Which blocks this request may read, resolved in ONE pass.
  *
  * `readPermissions` takes every [module, action] pair at once and the identity
- * cache answers them off one connection — eleven separate calls would be
- * eleven cache lookups for a page that renders in one go. The distinct modules
- * are deduplicated first because four of the eleven share two keys (MOD-27
- * twice, MOD-51 twice).
+ * cache answers them off one connection — ten separate calls would be
+ * ten cache lookups for a page that renders in one go. The distinct modules
+ * are deduplicated first because two of the ten share a key (MOD-51).
  *
  * @returns {Promise<{allowed: Record<string, boolean>, finance: boolean}>}
  */

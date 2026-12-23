@@ -590,8 +590,6 @@ BEGIN
     (v_ms1,v_di_handling,'Manutention',5,180000,220000);
   INSERT INTO extra_charge_simulation (dossier_id,shipping_line,container_variant,free_days,out_of_port_on,total_amount)
     VALUES (v_do1,'Maersk','40ft',7,CURRENT_DATE-2,450000);
-  INSERT INTO pricing_variance (dossier_id,quotation_id,costing_id,quoted_price,actual_cost,variance_percent,flag)
-    VALUES (v_do1,v_q1,v_co1,94800000,80000000,18.5,'GREEN');
 
   -- ==========================================================================
   -- 5. FINANCE (documents in pre-posting states; entry_id NULL — see header)

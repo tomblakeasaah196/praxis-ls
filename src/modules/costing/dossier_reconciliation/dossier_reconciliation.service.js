@@ -39,6 +39,8 @@ const regie = require("../regie/regie.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const crypto = require("crypto");
 
+const { variance, quotedForSheet } = require("./dossier_reconciliation.variance");
+
 const MODULE = events.MODULE;
 const decisions = require("../../../services/workflow/decisions");
 const ref = (id) => "dossier_reconciliation:" + id;
@@ -157,7 +159,14 @@ async function sheetFor(client, { dossierId }) {
   }
   for (const l of lines) l.documents = byLine.get(l.costing_line_id) || [];
 
-  const summary = rules.summarise(lines, { quotedHt: header ? header.quoted_ht : null });
+  // The price the file was sold at, from its accepted quotation. Read live, not
+  // off the header: `dossier_reconciliation.quoted_ht` has had no writer since
+  // 13801, so every sheet answered "Did the file make money?" with "no accepted
+  // quotation" whatever the client had signed.
+  const quotedHt = await quotedForSheet(client, {
+    dossierId, rateToXaf: header ? header.exchange_rate_to_xaf : costing.exchange_rate_to_xaf,
+  });
+  const summary = rules.summarise(lines, { quotedHt });
 
   return {
     dossier_id: dossierId,
@@ -1111,6 +1120,6 @@ module.exports = {
   patchLine, applyReason, attachDocument, detachDocument,
   submit, reject, settle, reopen,
   receiptsOwed,
-  timeline, invoiceGateFor,
+  timeline, variance, invoiceGateFor,
   mapUnaccounted, unaccountedEntryFor,
 };

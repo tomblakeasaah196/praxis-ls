@@ -159,7 +159,7 @@ module.exports = {
       key: "get_service_type_commercial",
       service: (c, p) => commercial.overview(c, (p && p.service_type_id) || p, { allowed: ALL_BLOCKS, finance: true }),
       permission: { module: "MOD-09", action: "view" },
-      describe: "The money rollup for one service type: quoted value and win rate, planned and actual cost, billed net of credit notes, realised margin, and the per-currency subtotal under each of the eleven commercial blocks (quotations, proforma, margin simulations, extra charges, pricing variance, FINAL invoices, credit notes, collections, costings, cash requests, supplier invoices). Figures are reported per currency and never converted.",
+      describe: "The money rollup for one service type: quoted value and win rate, planned and actual cost, billed net of credit notes, realised margin, and the per-currency subtotal under each of the ten commercial blocks (quotations, proforma, margin simulations, extra charges, FINAL invoices, credit notes, collections, costings, cash requests, supplier invoices). Figures are reported per currency and never converted.",
     },
     {
       key: "list_service_type_commercial_block",

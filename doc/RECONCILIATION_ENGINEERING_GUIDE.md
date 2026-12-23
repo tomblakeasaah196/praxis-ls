@@ -393,8 +393,7 @@ This is the transaction that makes the module load-bearing. In one `BEGIN`:
 ### 4.5 The one HT number
 
 Q4 retired HT from the grid. The margin question still has to be answerable, because
-`pricing_variance` is a derived projection over this record (`10741`) and Sales reads its R/Y/G flag
-without ever seeing a cost figure.
+the sheet asks "Did the file make money?" and Variance Over Time (§7.4) adds the answer up across files.
 
 **Derived at read, never stored:**
 
@@ -735,11 +734,20 @@ what keeps the 581 = 0 invariant honest.
 The `LINE_HAS_CLAIMS` protection `12771` added already covers the case that matters: a budget line
 carrying claims cannot be deleted out from under them, so a reconciliation line can never be orphaned.
 
-### 7.4 Pricing variance — unchanged, fed differently
+### 7.4 Pricing variance: the Variance Over Time view (23/12/2026)
 
-`10741` made `pricing_variance` a derived projection over this record. It keeps reading the same
-header shape; only the HT actual's derivation changes (§4.5). Sales still sees margin % and the R/Y/G
-flag with no cost figure, which is the boundary `10741` was written to hold.
+Pricing Variance left Commercial. It read `dossier_reconciliation.quoted_ht`, which nothing had written
+since `13801`, so it was always empty and every sheet's third question answered "No accepted quotation".
+
+- **The quoted price is derived, like the actual (§4.5):** the lines of the file's accepted quotation that
+  are not disbursements, in XAF at the quotation's rate (`dossier_reconciliation.variance.js`).
+- **`GET /costing/reconciliations/variance?months=3|6|12|24`** adds up the settled files: planned margin
+  (quoted less budget) and actual margin (quoted less spent) by month, service and client, and the files
+  that lost the most with the cause (`PRICE`, `SPEND`, `BOTH`). A settled file it cannot compare is counted
+  in `left_out`, never dropped in silence.
+- **Who sees it:** MOD-76 view, and a role Field Visibility does not hide `dossier.margin` from. Hidden, the
+  report is refused, the sheet answers two questions instead of three, and the assistant reads null. The PDF
+  statement never prints the margin, because it is handed to people outside that rule.
 
 ---
 

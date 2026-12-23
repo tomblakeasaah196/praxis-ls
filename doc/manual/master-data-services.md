@@ -229,8 +229,8 @@ no billed amount.
 
 **Commercial** gathers the money around the service, in your base currency: what was quoted, the win rate,
 the planned and actual cost, what was billed and the realised margin. Under it, **Sell**, **Bill** and
-**Spend** list the quotations, proforma invoices, margin simulations, extra charges and pricing variances
-of its files, each opening its own screen.
+**Spend** list the quotations, proforma invoices, margin simulations, extra charges, final invoices, costings
+and supplier invoices of its files, each opening its own screen.
 
 ![A service's commercial figures](shot:mds-st-commercial)
 
@@ -582,7 +582,7 @@ do:
 crop: viewport
 marks:
   1: button "Sell" | Its quotations and proformas
-  2: button "Spend" | Its margin simulations, extra charges and variances
+  2: button "Spend" | Its costings, cash requests and supplier invoices
 ```
 
 ```shot mds-dictionary

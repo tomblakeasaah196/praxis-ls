@@ -679,7 +679,86 @@ async function spendTimeline(client, { dossierId }) {
   return rows;
 }
 
+/* ═══════════════════════ Variance over time ═════════════════════════════ */
+
+/**
+ * The accepted quotations of these files, one row each, with their HT price.
+ *
+ * CONVERTED is an accepted quotation that has since become an invoice. A
+ * superseded version was replaced before anyone agreed to it. Débours stay out:
+ * money advanced for the client and billed back 1:1 is not part of the price.
+ */
+async function acceptedQuotations(client, dossierIds) {
+  const { rows } = await client.query(
+    `SELECT q.dossier_id, q.quotation_id, q.doc_number, q.currency,
+            COALESCE(q.answered_at, q.created_at) AS agreed_on,
+            COALESCE(SUM(ql.qty * ql.unit_price) FILTER (WHERE NOT ql.is_disbursement), 0) AS quoted_ht
+       FROM quotation q
+       LEFT JOIN quotation_line ql ON ql.quotation_id = q.quotation_id
+      WHERE q.dossier_id = ANY($1::uuid[])
+        AND q.status IN ('ACCEPTED', 'CONVERTED')
+        AND q.superseded_at IS NULL
+      GROUP BY q.quotation_id
+      ORDER BY q.created_at, q.quotation_id`,
+    [dossierIds],
+  );
+  return rows;
+}
+
+/**
+ * Every file whose reconciliation is SETTLED since `since`, with its budget and
+ * its actual in HT, service lines only, in the costing's currency.
+ *
+ * The budget is read from `costing_line` and the actual follows `lineView`, so
+ * this and the file's own sheet cannot disagree: what a person recorded (TTC,
+ * with that line's VAT taken back off), else what the ledger holds for the line.
+ * `budget_ht` is NULL, not 0, when the file has no approved costing any more.
+ */
+async function settledFiles(client, { since, timeZone }) {
+  const net = "cl.qty * cl.unit_cost";
+  const vat = costingRepo.LINE_VAT_SQL;
+  const { rows } = await client.query(
+    `SELECT r.dossier_id, r.settled_at,
+            to_char(r.settled_at AT TIME ZONE $2, 'YYYY-MM') AS month,
+            d.ref, d.title, d.client_id, cm.name AS client_name,
+            d.service_type_id, st.name_en AS service_en, st.name_fr AS service_fr,
+            ct.exchange_rate_to_xaf,
+            CASE WHEN ct.costing_id IS NOT NULL THEN COALESCE(agg.budget_ht, 0) END AS budget_ht,
+            CASE WHEN ct.costing_id IS NOT NULL THEN COALESCE(agg.actual_ht, 0) END AS actual_ht
+       FROM dossier_reconciliation r
+       JOIN dossier_visible d ON d.dossier_id = r.dossier_id
+       LEFT JOIN client_master cm ON cm.client_id = d.client_id
+       LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
+       LEFT JOIN costing ct ON ct.dossier_id = r.dossier_id AND ct.status = 'APPROVED_LOCKED'
+       LEFT JOIN LATERAL (
+         SELECT SUM(ROUND(${net}, 2)) AS budget_ht,
+                SUM(CASE
+                      WHEN rl.line_id IS NOT NULL THEN
+                        rl.actual_ttc * CASE WHEN (${net}) > 0 THEN (${net}) / (${net} + ${vat}) ELSE 1 END
+                      ELSE GREATEST(COALESCE(post.posted_ht, 0), 0)
+                    END) AS actual_ht
+           FROM costing_line cl
+           LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
+           LEFT JOIN dossier_reconciliation_line rl
+                  ON rl.reconciliation_id = r.reconciliation_id AND rl.costing_line_id = cl.costing_line_id
+           LEFT JOIN LATERAL (
+             SELECT ${POSTED_HT_SIGNED_SQL} AS posted_ht
+               FROM cost_entry ce
+              WHERE ce.costing_line_id = cl.costing_line_id AND ce.dossier_id = r.dossier_id
+           ) post ON TRUE
+          WHERE cl.costing_id = ct.costing_id
+            AND NOT COALESCE(cl.is_disbursement, false)
+       ) agg ON TRUE
+      WHERE r.status = 'SETTLED'
+        AND r.settled_at >= ($1::date)::timestamp AT TIME ZONE $2
+      ORDER BY r.settled_at DESC, r.dossier_id`,
+    [since, timeZone],
+  );
+  return rows;
+}
+
 module.exports = {
+  acceptedQuotations, settledFiles,
   get, forDossier, open, setStatus,
   gridFor, approvedCosting,
   upsertLine, clearLineFields, lineFor, costingLineOnDossier, applyReasonToLines,

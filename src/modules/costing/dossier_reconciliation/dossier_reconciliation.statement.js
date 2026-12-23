@@ -107,14 +107,15 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
         : `Is the cash accounted for? ${money(g.accountability.amount)} is still to account for.`,
     );
   }
-  if (g.commercial) {
-    grade_sentences.push(
-      g.commercial.key === "NO_QUOTE"
-        ? "Did the file make money? No accepted quotation on file, so the margin question does not arise."
-        : g.commercial.key === "PROFITABLE"
-          ? `Did the file make money? Yes — ${money(sheet.totals.margin_ht)} (HT) earned over the actual cost.`
-          : `Did the file make money? No — ${money(-sheet.totals.margin_ht)} (HT) below the quoted price.`,
-    );
+  /*
+   * The third question, "Did the file make money?", is NOT printed when it has
+   * an answer. This paper is stored in the vault and posted to the file's
+   * conversation, where people whose role hides margins (Operations, by default)
+   * read it; the screen can mask a figure per reader and a PDF cannot. Whoever
+   * may see the margin reads it on the sheet.
+   */
+  if (g.margin && g.margin.key === "NO_QUOTE") {
+    grade_sentences.push("Did the file make money? No accepted quotation on file, so the margin question does not arise.");
   }
 
   return {
@@ -143,10 +144,7 @@ async function statementData(client, { dossierId, dossierHeader = null }) {
       variance: sheet.totals.variance,
       returned: sheet.totals.returned,
       outstanding: sheet.totals.outstanding,
-      margin_ht: sheet.totals.margin_ht,
-      quoted_ht: sheet.costing && sheet.costing.quoted_ht !== null ? Number(sheet.costing.quoted_ht) : null,
     },
-    grades: g,
     grade_sentences,
     prepared_by_name: sheet.submitted_by ? names.get(sheet.submitted_by) || null : null,
     prepared_at: sheet.submitted_at || null,

@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2341 |
-| Modules mounted | 145 |
+| Routes | 2339 |
+| Modules mounted | 144 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2341 mounted routes, grouped by path prefix.
+All 2339 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -843,6 +843,7 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/unaccounted/:costEntryId/map` | — |
 | GET | `/api/tenant/costing/reconciliations/owed` | — |
 | GET | `/api/tenant/costing/reconciliations/owed/all` | — |
+| GET | `/api/tenant/costing/reconciliations/variance` | — |
 
 ### `tenant/costing-requests`
 
@@ -2104,14 +2105,6 @@ All 2341 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/portals/client` | — |
 | GET | `/api/tenant/portals/client/dossier/:dossierId` | — |
 | GET | `/api/tenant/portals/client/invoice/:invoiceId` | — |
-
-### `tenant/pricing-variance`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/pricing-variance/` | — |
-| GET | `/api/tenant/pricing-variance/:id` | — |
-| GET | `/api/tenant/pricing-variance/:id/finance` | — |
 
 ### `tenant/proformas`
 

@@ -287,10 +287,6 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
       label: "Margin Check",
       prompt: "Which quotations are priced below our target margin?",
     },
-    {
-      label: "Pricing Variance",
-      prompt: "Where has quoted pricing drifted from the tariff this month?",
-    },
   ],
   costing: [
     {

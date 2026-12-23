@@ -461,64 +461,6 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
   }),
 
-  pricing_variance: spec<api.CommercialPricingVarianceRow>({
-    title: "Pricing Variance",
-    link: { href: "/commercial/pricing-variance", label: "Open Pricing Variance →" },
-    empty: "No pricing variance has been computed for this service type.",
-    subtotal: [
-      { key: "doc_count", label: "Files", money: false },
-      { key: "red_count", label: "Red", money: false },
-      { key: "yellow_count", label: "Yellow", money: false },
-      { key: "green_count", label: "Green", money: false },
-    ],
-    head: (
-      <>
-        <Th>{tr("File")}</Th>
-        <Th>{tr("Quotation")}</Th>
-        <Th r>{tr("Quoted")}</Th>
-        <Th r>{tr("Actual Cost")}</Th>
-        <Th r>{tr("Variance %")}</Th>
-        <Th>{tr("Flag")}</Th>
-      </>
-    ),
-    row: (r) => (
-      <>
-        <Td><FileCell ref_={r.dossier_ref} /></Td>
-        <Td>{r.quotation_number || "—"}</Td>
-        <Td r>{money(r.quoted_price)}</Td>
-        <Td r>{money(r.actual_cost)}</Td>
-        <Td r>{pct(r.variance_percent)}</Td>
-        <Td>
-          {r.flag ? (
-            <Pill tone={r.flag === "RED" ? "bad" : r.flag === "YELLOW" ? "warn" : "ok"}>
-              {r.flag}
-            </Pill>
-          ) : (
-            "—"
-          )}
-        </Td>
-      </>
-    ),
-    card: (r) => (
-      <RecordCard
-        title={r.dossier_ref || r.quotation_number || tr("Draft, no number yet")}
-        pills={
-          r.flag ? (
-            <Pill tone={r.flag === "RED" ? "bad" : r.flag === "YELLOW" ? "warn" : "ok"}>
-              {r.flag}
-            </Pill>
-          ) : null
-        }
-        meta={[
-          [tr("Quotation"), r.quotation_number],
-          [tr("Quoted"), money(r.quoted_price)],
-          [tr("Actual Cost"), money(r.actual_cost)],
-          [tr("Variance %"), pct(r.variance_percent)],
-        ]}
-      />
-    ),
-  }),
-
   /* ── Bill ──────────────────────────────────────────────────────────────── */
   invoices: spec<api.CommercialInvoiceRow>({
     title: "FINAL Invoices",

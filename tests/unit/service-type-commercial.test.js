@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Commercial tab's eleven paged money blocks (MOD-29 → ST-360).
+ * The Commercial tab's ten paged money blocks (MOD-29 → ST-360).
  *
  * These pin the four things that would otherwise be found by a reader looking
  * at a wrong number on a screen:
@@ -29,8 +29,8 @@ const validator = require("../../src/modules/operations/service_type/service_typ
 const ID = "st-1";
 
 describe("commercial blocks", () => {
-  test("the eleven blocks, their gates and their groups agree", () => {
-    expect(repo.BLOCKS).toHaveLength(11);
+  test("the ten blocks, their gates and their groups agree", () => {
+    expect(repo.BLOCKS).toHaveLength(10);
     // Every block has a group and a gate entry (the gate may be null — exactly
     // one is, and the service header says which and why).
     for (const b of repo.BLOCKS) {
@@ -137,9 +137,7 @@ describe("commercial access", () => {
     grantOnly(["MOD-27"]);
     const { allowed, finance } = await service.access(reqWith(["MOD-27"]));
     expect(finance).toBe(false);
-    // MOD-27 owns quotations, margin sims and pricing variance.
     expect(allowed.quotations).toBe(true);
-    expect(allowed.pricing_variance).toBe(true);
     // ...and nothing else opens with it.
     expect(allowed.invoices).toBe(false);
     expect(allowed.supplier_invoices).toBe(false);

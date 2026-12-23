@@ -32,7 +32,7 @@ FR = {
  "Success stories": "Témoignages", "Quotations": "Devis",
  "Margin simulation": "Simulation de marge",
  "Extra-charge simulation": "Simulation de frais supplémentaires",
- "Pricing variance": "Écart de prix", "Requests": "Demandes",
+ "Requests": "Demandes",
  "Purchase orders": "Commandes fournisseurs", "Goods received": "Marchandises reçues",
  "Supplier invoices": "Factures fournisseurs", "Files": "Dossiers",
  "Milestones": "Jalons", "Transit orders": "Ordres de transit",

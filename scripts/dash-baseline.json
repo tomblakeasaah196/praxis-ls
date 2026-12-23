@@ -26,7 +26,6 @@
   "client/src/components/voice-input.tsx": 3,
   "client/src/features/commercial/extra-charge-simulations.tsx": 14,
   "client/src/features/commercial/margin-simulations.tsx": 7,
-  "client/src/features/commercial/pricing-variance.tsx": 3,
   "client/src/features/comms/chat/link-card.tsx": 1,
   "client/src/features/comms/chat/message-bubble.tsx": 3,
   "client/src/features/comms/chat/voice-note.tsx": 3,

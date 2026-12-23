@@ -143,6 +143,17 @@ export function dateFmt(d: unknown, lang?: "en" | "fr"): string {
   });
 }
 
+/** A calendar month, "2026-03", as the reader's short month: "Mar 26". */
+export function monthFmt(ym: string): string {
+  const [y, m] = String(ym).split("-").map(Number);
+  if (!y || !m) return ym;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(frDateLocale(), {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
 /**
  * Strict day-first numeric date for statutory/corporate records: dd/mm/yyyy.
  *

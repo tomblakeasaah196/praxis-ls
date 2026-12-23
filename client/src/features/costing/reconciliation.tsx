@@ -34,7 +34,10 @@ import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { ConsumptionTrack } from "@/components/ui/chart";
+import { Segmented } from "@/components/ui/segmented";
 import { FullViewDrawer, GradesStrip } from "./reconciliation-full-view";
+import { VarianceOverTime } from "./reconciliation-variance";
+import { useReconView } from "./reconciliation-views";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
@@ -488,7 +491,36 @@ function LineRow({
 
 /* ═══════════════════════════════ The page ════════════════════════════════ */
 
+/**
+ * Two views under one title: one file's sheet, or every settled file added up
+ * (reconciliation-views.ts). Each mounts alone, so the report never waits on a
+ * sheet and the sheet never loads the report.
+ */
 export function ReconciliationPage() {
+  const [view, setView, views] = useReconView();
+  return (
+    <section className={pageShell.wide}>
+      <PageHeader
+        eyebrow={<HubCrumb area="Costing" to="/costing" />}
+        title={tr("Budget Reconciliation")}
+        description={
+          view === "variance"
+            ? tr("Every file Finance has settled, added up: what we quoted, what was budgeted and what was really spent. Services only, before VAT, with disbursements left out.")
+            : tr("What this file actually cost, per budget line, evidenced — and the cash not spent, returned to the vault. All amounts TTC.")
+        }
+      />
+      <HubTabs />
+      {views.length > 0 && (
+        <div className="mb-4">
+          <Segmented label={tr("Reconciliation view")} value={view} onChange={setView} options={views} />
+        </div>
+      )}
+      {view === "variance" ? <VarianceOverTime /> : <FileSheet />}
+    </section>
+  );
+}
+
+function FileSheet() {
   /*
    * `?dossier=<id>&line=<costing line id>` opens the sheet on that file with
    * that line's modal open. It is how Today's "Cash to Account For" sends a
@@ -664,16 +696,7 @@ export function ReconciliationPage() {
   const reasonSeed = lines.find((l) => l.costing_line_id === reasonLine) || null;
 
   return (
-    <section className={pageShell.wide}>
-      <PageHeader
-        eyebrow={<HubCrumb area="Costing" to="/costing" />}
-        title={tr("Budget Reconciliation")}
-        description={tr(
-          "What this file actually cost, per budget line, evidenced — and the cash not spent, returned to the vault. All amounts TTC.",
-        )}
-      />
-      <HubTabs />
-
+    <>
       <Panel title={tr("Operations File")} className="mb-4">
         <div className="max-w-md">
           <OperationsFilePicker
@@ -1042,7 +1065,7 @@ export function ReconciliationPage() {
           onClose={() => setSendOpen(false)}
         />
       )}
-    </section>
+    </>
   );
 }
 
