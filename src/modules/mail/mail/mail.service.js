@@ -52,6 +52,7 @@ const { UNKNOWN_SENDER } = require("./sender");
 const triageHooks = require("../triage/ingest-hooks");
 const followupService = require("../triage/followup.service");
 const intake = require("../binding/intake.service");
+const binding = require("../binding/binding.service");
 const senderParty = require("../binding/sender-party");
 const decorativeRule = require("./decorative");
 const complianceIntake = require("../../vault/compliance_flag/compliance_request.intake");
@@ -2086,6 +2087,16 @@ async function recordOutbound(client, conn, m) {
     first_message_at: new Date(), last_message_at: new Date(),
     message_count: 0,
   });
+  if (m.entityRef) {
+    // The message has already left, so a link that fails is reported and never
+    // fails the send: the queue would deliver it a second time.
+    await binding.linkWritten(client, {
+      threadId: thread.email_thread_id, entityRef: m.entityRef, actor: { user_id: m.originUserId || null },
+    }).catch((err) => {
+      captureIfOurs(err, { route: "mail/outbox/link", extra: { thread_id: thread.email_thread_id } });
+      logger.warn({ err, threadId: thread.email_thread_id }, "[mail] sent message not linked to its record");
+    });
+  }
 
   const fields = {
     email_thread_id: thread.email_thread_id,
@@ -2543,7 +2554,6 @@ async function handleGraphNotification(client, body, ctx = {}) {
  *  the dossier / client timeline. Never throws into the sync loop. */
 async function autoLink(client, args) {
   try {
-    const binding = require("../binding/binding.service");
     await binding.suggestOnIngest(client, args);
   } catch { /* @silent:teardown — a failed suggestion never aborts the sync loop */ }
 }
