@@ -236,6 +236,8 @@ export function canOpenRoute(access: NavAccess, pathname: string): boolean {
   const held = new Set(access.modules.map((k) => String(k).toUpperCase()));
   if (!wanted.some((m) => held.has(m.toUpperCase()))) return false;
   const path = pathname.split("?")[0].split("#")[0].replace(/\/+$/, "");
+  // A page that is only one figure, hidden from this role by Field Visibility.
+  if (routeAccess.hidesItsField(access, path)) return false;
   const wider = WIDER_READ.find((w) => path === w.prefix || path.startsWith(w.prefix + "/"));
   return wider ? wider.also(access) : true;
 }

@@ -357,10 +357,6 @@ const PurchaseRequisitionNewPage = lazyNamed(
   () => import("@/features/comms/inbox/work/convert-pages"),
   "PurchaseRequisitionNewPage",
 );
-const CommercialHub = lazyNamed(
-  () => import("@/features/commercial/hub"),
-  "CommercialHub",
-);
 // The document library, its own area after Master Data (CFG-07).
 const LibraryHub = lazyNamed(() => import("@/features/library/hub"), "LibraryHub");
 const OperationsHub = lazyNamed(
@@ -839,12 +835,11 @@ export function App() {
             Control Tower, NOT under AI Control: this is where you USE the
             assistant, AI Control is where an administrator governs it. */}
               <Route path="ai" element={<AiWorkspace />} />
-              {/* Commercial */}
-              {/* Commercial — one hub, deep-linkable tabs */}
-              <Route path="commercial" element={<CommercialHub />} />
-              {/* Quotations moved to Sales & CRM (meeting 6, G6). The old
-                  address keeps working — bookmarks, emails, the AI's links —
+              {/* Commercial was folded into Sales & CRM (owner, 23/12/2026).
+                  Every address it had keeps working, for bookmarks, emails and
+                  the AI's links. Quotations had moved already (meeting 6, G6)
                   and keeps its `?focus=` so a linked quotation still opens. */}
+              <Route path="commercial" element={<Navigate to="/sales" replace />} />
               <Route
                 path="commercial/quotations"
                 element={<KeepQueryRedirect to="/sales/quotations" />}
@@ -855,7 +850,17 @@ export function App() {
                 path="commercial/pricing-variance"
                 element={<Navigate to="/costing/reconciliation?view=variance" replace />}
               />
-              <Route path="commercial/:section" element={<CommercialHub />} />
+              {/* One simulation priced one job before it was quoted, which the
+                  quotation's own Margin tab does now. What it could not do, the
+                  margin of all of them, is the Margins tab. */}
+              <Route
+                path="commercial/margin-simulation"
+                element={<Navigate to="/sales/margins" replace />}
+              />
+              <Route
+                path="commercial/extra-charge-simulation"
+                element={<KeepQueryRedirect to="/sales/extra-charge-simulation" />}
+              />
               {/* Sales & CRM — one hub, deep-linkable tabs */}
               <Route path="sales" element={<SalesHub />} />
               <Route

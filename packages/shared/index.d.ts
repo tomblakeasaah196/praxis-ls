@@ -2040,9 +2040,22 @@ export declare namespace quotation {
     lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; is_disbursement?: boolean }>,
     price: number,
   ): number[] | null;
+  /** Price, cost, margin and margin % from two sums. */
+  function marginOf(price: unknown, cost: unknown): QuotationMargin;
+  /** What a quotation earns over its lines, before VAT; `uncosted` lines count at a cost of 0. */
+  function figuresOf(
+    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; label?: unknown }>,
+  ): QuotationMargin & { uncosted: number };
+  /** At or below cost: Send for Approval then needs a written reason. */
+  function needsLossReason(figures: { margin: number }): boolean;
+  const LOSS_REASON_MIN: number;
+  const submitForApproval: z.ZodType<{ loss_reason?: string | null }, unknown>;
   /** Quotation Settings: the standard Terms, per language. */
   const termsSettings: z.ZodType<{ terms_en?: string | null; terms_fr?: string | null }, unknown>;
 }
+
+/** `percent` is the margin on the price, to one decimal; null with no price. */
+export type QuotationMargin = { price: number; cost: number; margin: number; percent: number | null };
 
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
 export type QuotationApprovalState = "PENDING" | "APPROVED" | "REJECTED";
@@ -2525,6 +2538,10 @@ export declare namespace routeAccess {
   const OWN_ACCOUNT: ReadonlyArray<string>;
   /** Pages the server grants per record, beyond the module grant. */
   const RECORD_GRANTED: ReadonlyArray<string>;
+  /** Pages that are one figure, and the Field Visibility key that hides it. */
+  const SHOWS_FIELD: Readonly<Record<string, string>>;
+  /** Is this page closed because its one figure is hidden from the reader's role? */
+  function hidesItsField(access: { hiddenFields?: string[] }, pathname: string): boolean;
   type RouteModel = unknown;
   function buildRouteModel(input: {
     registry: { screens: { route: string; module_key: string | null }[]; hubs?: { route: string }[] };

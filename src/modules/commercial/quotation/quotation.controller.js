@@ -7,26 +7,38 @@ const generator = require("./quotation.generator");
 const repo = require("./quotation.repo");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { canSeeFinancials } = require("../../master/_shared/confidential");
+const { isMasked } = require("../../../shared/rbac/field-mask");
+const { margins } = require("./quotation.margins");
 const { page } = require("../../../shared/db/query-helpers");
 const actor = (req) => req.user || { user_id: null };
 /** The host a link falls back to when the tenant has no public site on file. */
 const originOf = (req) => `${req.protocol}://${req.get("host")}`;
 const envOf = (req) => req.env || "live";
+/** Margins need both: the figures, and a role Field Visibility does not hide them from. */
+const canSeeMargins = async (req) => (await canSeeFinancials(req)) && !(await isMasked(req.identityDb, req.user, "dossier.margin"));
 module.exports = {
   // One page, its total and whether totals are shown (§3.4: the total is money-gated).
   list: asyncHandler(async (req, res) => {
     const canSee = await canSeeFinancials(req);
-    const out = await req.tenantDb((c) => service.listPage(c, req.query, { canSeeFinancials: canSee }));
+    const canSeeMargin = canSee && (await canSeeMargins(req));
+    const out = await req.tenantDb((c) => service.listPage(c, req.query, { canSeeFinancials: canSee, canSeeMargins: canSeeMargin }));
     const { limit, offset } = page(req.query);
     res.json({
       data: out.rows, total: out.total,
-      meta: { total: out.total, limit, offset, has_more: offset + out.rows.length < out.total, money_visible: out.money_visible },
+      meta: { total: out.total, limit, offset, has_more: offset + out.rows.length < out.total, money_visible: out.money_visible, margin_visible: out.margin_visible, totals: out.totals },
     });
+  }),
+  // Sales & CRM, Margins. Refused rather than emptied: it is nothing but margins.
+  margins: asyncHandler(async (req, res) => {
+    if (!(await canSeeMargins(req))) {
+      throw new AppError("MARGIN_HIDDEN", "Your role does not show margins. An administrator can change this in Field Visibility.", 403);
+    }
+    res.json({ data: await req.tenantDb((c) => margins(c, req.validatedQuery)) });
   }),
   // The standard terms: read with `view`, saved with `approve` (the routes).
   settings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.readTerms(c)) })),
   saveSettings: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveTerms(c, { data: req.body, actor: actor(req) })) })),
-  submitForApproval: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.submitForApproval(c, { id: req.params.id, actor: actor(req) })) })),
+  submitForApproval: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.submitForApproval(c, { id: req.params.id, lossReason: req.body.loss_reason || null, actor: actor(req) })) })),
   withdrawApproval: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.withdrawApproval(c, { id: req.params.id, actor: actor(req) })) })),
   declineReasons: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.declineReasons(c)) })),
   decline: asyncHandler(async (req, res) => res.json({

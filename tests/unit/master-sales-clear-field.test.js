@@ -15,7 +15,6 @@ const { schemas: supplier } = require("../../src/modules/master/supplier_master/
 const { schemas: lead } = require("../../src/modules/sales/lead/lead.validator");
 const { schemas: quoteRequest } = require("../../src/modules/sales/quote_request/quote_request.validator");
 const { schemas: dict } = require("../../src/modules/master/financial_dictionary/financial_dictionary.validator");
-const { schemas: margin } = require("../../src/modules/commercial/margin_simulation/margin_simulation.validator");
 
 const cases = [
   ["client master", client.update, ["entity_id", "trading_name", "niu", "rccm", "email", "payment_terms_days", "credit_limit"]],
@@ -54,12 +53,6 @@ describe("chart of accounts (Edit Account)", () => {
     expect(coa.update.parse({})).toEqual({});
     expect(coa.update.safeParse({ label_fr: null }).success).toBe(false);
   });
-});
-
-test("a margin simulation can be unlinked from its file and costing", () => {
-  const p = margin.update.safeParse({ id: "00000000-0000-4000-8000-000000000001", dossier_id: null, costing_id: null });
-  expect(p.success).toBe(true);
-  expect(p.data).toMatchObject({ dossier_id: null, costing_id: null });
 });
 
 describe("a blank is still 'not given', and required fields stay required", () => {

@@ -63,8 +63,7 @@ first file, a first final invoice. A service with no chain shows **No milestone 
 the rest as they come.
 
 The figures under it are the service's files (and how many are still live), its milestone chain, the
-dictionary lines it is sold with, its margin simulations and what it has billed, in your company's base
-currency. Press a figure to open the tab behind it.
+dictionary lines it is sold with and what it has billed, in your company's base currency. Press a figure to open the tab behind it.
 
 A search moves the page to the first service it finds. A link to a service from anywhere else, such as
 ⌘K, opens this screen on it. On a phone, the list fills the screen: press a service to open its page, and
@@ -229,7 +228,7 @@ no billed amount.
 
 **Commercial** gathers the money around the service, in your base currency: what was quoted, the win rate,
 the planned and actual cost, what was billed and the realised margin. Under it, **Sell**, **Bill** and
-**Spend** list the quotations, proforma invoices, margin simulations, extra charges, final invoices, costings
+**Spend** list the quotations, proforma invoices, extra charges, final invoices, costings
 and supplier invoices of its files, each opening its own screen.
 
 ![A service's commercial figures](shot:mds-st-commercial)

@@ -7,7 +7,7 @@
  *
  * The old tab had one money switch: `canSeeFinancials` (a read grant on
  * Treasury, MOD-09, or the CEO bypass) decided whether the whole rollup and the
- * invoice list rendered. With one block that was defensible. With eleven it is
+ * invoice list rendered. With one block that was defensible. With nine it is
  * not — it would hide a sales user's own quotations behind a Treasury grant,
  * and show a Treasury reader the supplier invoices by the same stroke.
  *
@@ -23,13 +23,6 @@
  * invoice list the old tab gave them, and the per-module grants only ADD
  * people who should have had it all along. A gate that quietly takes a screen
  * away from someone is a support ticket, not a security fix.
- *
- * ONE BLOCK IS UNGATED, and it is deliberate: `margin_sims` rendered for anyone
- * with MOD-29 `view` before this change, because it sat outside the masked
- * section of the old tab. Narrowing it to MOD-27 would remove a table that
- * people can see today, which is an owner's decision about commercial
- * confidentiality and not a refactor's to make. It is flagged here so the
- * decision is made on purpose rather than inherited.
  *
  * ── WHY NOTHING IS CONVERTED ────────────────────────────────────────────────
  *
@@ -47,13 +40,12 @@ const { canSeeFinancials } = require("../../master/_shared/confidential");
 
 /**
  * Block → the module whose `view` grant opens it, and the name to put in the
- * refusal. `null` means ungated beyond `view` on the service type
- * itself (see the header: margin sims, for continuity).
+ * refusal. Every block has one: the last ungated one, margin simulations, went
+ * with its module.
  */
 const BLOCK_GATE = {
   quotations: { module: "MOD-27", name: "Quotations" },
   proforma: { module: "MOD-50", name: "Proforma invoices" },
-  margin_sims: null,
   extra_charges: { module: "MOD-28", name: "Extra charge simulation" },
   invoices: { module: "MOD-51", name: "FINAL invoices" },
   credit_notes: { module: "MOD-51", name: "Credit notes" },
@@ -67,7 +59,6 @@ const BLOCK_GATE = {
 const BLOCK_GROUP = {
   quotations: "sell",
   proforma: "sell",
-  margin_sims: "sell",
   extra_charges: "sell",
   invoices: "bill",
   credit_notes: "bill",

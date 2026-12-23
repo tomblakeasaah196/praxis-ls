@@ -1,8 +1,8 @@
 ---
 title: Sales & CRM · Leads
 area: sales
-summary: Work every company from its first request to the win: the open pipeline, the company's record, its one Next Move, emailing it, asking for its papers, having Operations price a request, and pricing, approving and sending the quotation.
-covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
+summary: Work every company from its first request to the win: the open pipeline, the company's record, its one Next Move, emailing it, asking for its papers, having Operations price a request, pricing, approving and sending the quotation, and what your quotations earn.
+covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotations.tsx, client/src/features/commercial/margins.tsx, client/src/features/commercial/margin-totals.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
 ---
 
 **Leads** is where a sale starts and ends. A company comes in, you open its record, and everything you do
@@ -204,6 +204,7 @@ When a prospect's request is won, the main button says **Make Client**.
 #### Related
 
 - [Quotations](#sales-quotations)
+- [Margins](#sales-margins)
 - [Costing Requests](#sales-costing-requests)
 
 ## Quotations {#sales-quotations screen=/sales/quotations}
@@ -218,6 +219,10 @@ type, it is approved, and then it goes to the client with a link they answer on.
 | **Worksheet** | Every line by family: **Qty**, **Unit Cost**, **Unit Price**, **Amount**, its **VAT** as a rate and an amount, and the margin of each line and each family. The totals sit under it: **Cost**, **Price (HT)**, **Margin**, **Margin %**, **VAT** and **Total (TTC)**. |
 | **Margin** | The margin of the whole quotation and of each family, in a table and in bars that move as you change a price. |
 | **Preview** | The pages the client receives, as they print, in the quotation's language. |
+
+The list of quotations shows each one's company, request, total and status. If your role sees margins, it also
+shows **Cost**, **Margin** and **Margin %** on each row, and their totals above the list. The totals follow the
+search and the status you pick, and count one currency at a time.
 
 ### Price the Worksheet {#sales-quotations-price needs="MOD-27 edit"}
 
@@ -249,6 +254,8 @@ Every quotation is approved before it goes to the client, by the **Quotation** c
 [Approvals](/control/approvals). It goes to the CEO first; change who approves under **Approvals**, **Chains**.
 
 1. Press **Send for Approval**, then confirm. The quotation shows **Awaiting Approval** and is locked.
+   If it is priced at or below its cost, write why first: the approver reads your reason on the quotation
+   and in the email. Changing the lines clears the reason.
 2. To change it while it waits, press **Withdraw**. It unlocks; send it for approval again when ready.
 3. When it is approved, it shows **Approved** and **Send** appears. If it is not approved, it shows
    **Not Approved** with the approver's reason, and you can change it and send it again.
@@ -280,6 +287,27 @@ In TEST, nothing is emailed and no client link is made.
 | Add at least one line before sending this quotation for approval | The worksheet is empty. | Add a line or import a costing. |
 | Choose the client or the prospect this quotation is for | Nobody is named on it. | Pick the company under **Details**. |
 | The price cannot be below the family's disbursements, and the family needs at least one service line. | The **One Price** typed is too low. | Type a price above the family's disbursements. |
+
+## Margins {#sales-margins screen=/sales/margins}
+
+What your quotations earn, added up. It shows totals only: to see one quotation's margin, open it and press
+**Margin**. Use it to find which service, client or month to price higher.
+
+![The Margins tab](shot:sales-margins)
+
+| What you see | What it means |
+|---|---|
+| 3, 6, 12 or 24 months | How far back to look. A quotation counts in the month it was sent, or started when it is still a draft. |
+| **All**, **Draft**, **Sent** and the other statuses | Only the quotations in that status. |
+| **Currency** | Appears when you quoted in more than one. Two currencies are never added together. |
+| **Price**, **Cost**, **Margin** and **Margin %** | Before VAT, over every line. The percentage is the margin on the price. |
+| **By Status**, **By Month**, **By Service** and **By Client** | The same totals, split. Services and clients start with the lowest margin. |
+
+Each offer counts once, at the version last sent. A quotation with a line that has no cost reads too high, so the
+page says how many there are.
+
+This tab, and the margin on the quotations list, are shown only to roles that see margins. An administrator
+chooses them on the role, under **Hidden Fields**, in [Control · Roles](/control/roles).
 
 ## Costing Requests {#sales-costing-requests screen=/costing/requests}
 
@@ -364,6 +392,17 @@ marks:
   1: combobox "Set All Families" | How every family prints
   2: button "Send for Approval" | Sends it to the Quotation chain
   3: tab "Margin" | The margin by family, as you type
+```
+
+```shot sales-margins
+open: /sales/margins
+as: patrick
+do:
+  - wait: heading "By Service"
+sources: client/src/features/commercial/margins.tsx, client/src/features/commercial/margin-totals.tsx, client/src/components/margin-figures.tsx
+marks:
+  1: radio "12 Months" | How far back to look
+  2: radio "Accepted" | Only the quotations in one status
 ```
 
 ```shot sales-lead-costing

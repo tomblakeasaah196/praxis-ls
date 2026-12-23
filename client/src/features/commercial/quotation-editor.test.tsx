@@ -101,7 +101,7 @@ function quotation(over: Record<string, unknown> = {}) {
     sections: [],
     quote_request: { quote_request_id: "r1", public_ref: "SQ-2026-0042", stage: "QUOTED", title: null, lead_id: "l1" },
     costing: null,
-    workings: null,
+    loss_reason: null,
     views: [],
     open_revision_id: null,
     share_active: false,
@@ -223,6 +223,34 @@ describe("approval before it is sent", () => {
     const confirm = await screen.findByRole("dialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Send for Approval" }));
     await waitFor(() => expect(writes("/submit-for-approval")).toHaveLength(1));
+  });
+
+  it("priced at or below its cost, it asks why first, and sends the reason to the approver", async () => {
+    const q = quotation();
+    editorAt({ ...q, lines: q.lines.map((l) => ({ ...l, unit_price: l.unit_cost })) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    routes.current[`POST /quotations/${ID}/submit-for-approval`] = quotation({ approval_state: "PENDING" });
+    fireEvent.click(screen.getByRole("button", { name: "Send for Approval" }));
+    const ask = await screen.findByRole("dialog");
+    expect(within(ask).getByText("No profit here. Why send it?")).toBeInTheDocument();
+    const box = within(ask).getByRole("textbox");
+    const go = within(ask).getByRole("button", { name: "Send for Approval" });
+    // Too short to tell the approver anything.
+    fireEvent.change(box, { target: { value: "ok" } });
+    fireEvent.click(go);
+    expect(writes("/submit-for-approval")).toHaveLength(0);
+    fireEvent.change(box, { target: { value: "First job for this client, agreed with the MD." } });
+    fireEvent.click(within(ask).getByRole("button", { name: "Send for Approval" }));
+    await waitFor(() => expect(writes("/submit-for-approval")).toHaveLength(1));
+    expect(writes("/submit-for-approval")[0].body).toEqual({ loss_reason: "First job for this client, agreed with the MD." });
+  });
+
+  it("the approver reads that reason on the quotation", async () => {
+    const q = quotation({ approval_state: "PENDING", loss_reason: "First job for this client." });
+    editorAt({ ...q, lines: q.lines.map((l) => ({ ...l, unit_price: l.unit_cost })) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByText("Priced at or below its cost.")).toBeInTheDocument();
+    expect(screen.getByText("Reason given: First job for this client.")).toBeInTheDocument();
   });
 
   it("while it waits it is locked and offers Withdraw", async () => {

@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2339 |
-| Modules mounted | 144 |
+| Routes | 2330 |
+| Modules mounted | 143 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2339 mounted routes, grouped by path prefix.
+All 2330 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1657,21 +1657,6 @@ All 2339 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/mail/webhook/microsoft` | — |
 | GET | `/api/tenant/mail/zoho-preset` | — |
 
-### `tenant/margin-simulations`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/margin-simulations/` | — |
-| POST | `/api/tenant/margin-simulations/` | — |
-| GET | `/api/tenant/margin-simulations/:id` | — |
-| PATCH | `/api/tenant/margin-simulations/:id` | — |
-| POST | `/api/tenant/margin-simulations/:id/approve` | — |
-| POST | `/api/tenant/margin-simulations/:id/quote` | — |
-| POST | `/api/tenant/margin-simulations/:id/reject` | — |
-| POST | `/api/tenant/margin-simulations/:id/submit` | — |
-| GET | `/api/tenant/margin-simulations/from-costing/:costingId` | — |
-| POST | `/api/tenant/margin-simulations/preview` | — |
-
 ### `tenant/master-config`
 
 | Method | Path | Body validated |
@@ -2247,6 +2232,7 @@ All 2339 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/quotations/decline-reasons` | — |
 | GET | `/api/tenant/quotations/from-costing/:costingId` | — |
 | POST | `/api/tenant/quotations/from-costing/:costingId` | — |
+| GET | `/api/tenant/quotations/margins` | — |
 | GET | `/api/tenant/quotations/settings` | — |
 | PUT | `/api/tenant/quotations/settings` | — |
 | GET | `/api/tenant/quotations/templates` | — |

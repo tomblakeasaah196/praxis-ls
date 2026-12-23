@@ -13,15 +13,16 @@
  * and the screen says so instead of drawing one.
  */
 import * as React from "react";
-import { tr, tv, currentLocale } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { dateFmt, money, monthFmt, num } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 import { ScreenError } from "@/components/connection/screen-error";
+import { FigureHead, MarginFigure } from "@/components/margin-figures";
+import { lineName, pct } from "@/lib/margin-words";
 import { AccessLink } from "@/components/ui/access-link";
 import { Callout } from "@/components/ui/callout";
 import { Chart, SeriesBars } from "@/components/ui/chart";
-import { InfoHint } from "@/components/ui/info-hint";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { Panel } from "@/components/ui/panel";
 import { Pill, type Tone } from "@/components/ui/pill";
@@ -44,24 +45,6 @@ const CAUSE: Record<api.VarianceCause, { label: string; tone: Tone }> = {
   BOTH: { label: "Priced Low, Cost More", tone: "bad" },
 };
 
-const pct = (v: number | null) => (v === null ? "—" : `${num(v)}%`);
-const inkOf = (v: number) => (v < 0 ? "text-[rgb(var(--bad))]" : "text-foreground");
-
-function nameOf(row: { name_en: string | null; name_fr: string | null }, missing: string): string {
-  const fr = currentLocale().startsWith("fr");
-  return (fr ? row.name_fr || row.name_en : row.name_en || row.name_fr) || missing;
-}
-
-/** A margin as its percentage, with the amount beneath. */
-function Margin({ percent, amount }: { percent: number | null; amount: number }) {
-  return (
-    <span className="block">
-      <span className={cn("num block tabular-nums", inkOf(amount))}>{pct(percent)}</span>
-      <span className="micro num tabular-nums">{money(amount)}</span>
-    </span>
-  );
-}
-
 /** A figure that costs more than planned reads as bad, one that costs less as is. */
 function Overspend({ value }: { value: number }) {
   return (
@@ -69,18 +52,6 @@ function Overspend({ value }: { value: number }) {
       {value > 0 ? "+" : ""}
       {money(value)}
     </span>
-  );
-}
-
-/** A column heading with its meaning behind an ⓘ, beside it and never inside. */
-function Head({ label, about }: { label: string; about?: string }) {
-  return (
-    <TH className="text-right">
-      <span className="inline-flex items-center gap-1">
-        {label}
-        {about ? <InfoHint label={tv("About {{name}}", { name: label })}>{about}</InfoHint> : null}
-      </span>
-    </TH>
   );
 }
 
@@ -100,8 +71,8 @@ function VarianceTable({ caption, heading, lines }: { caption: string; heading: 
               : [
                   [tr("Files"), num(l.files)],
                   [tr("Quoted Price"), money(l.quoted)],
-                  [tr("Planned Margin"), <Margin percent={l.planned_margin_percent} amount={l.planned_margin} />],
-                  [tr("Actual Margin"), <Margin percent={l.actual_margin_percent} amount={l.actual_margin} />],
+                  [tr("Planned Margin"), <MarginFigure percent={l.planned_margin_percent} amount={l.planned_margin} />],
+                  [tr("Actual Margin"), <MarginFigure percent={l.actual_margin_percent} amount={l.actual_margin} />],
                   [tr("Against Budget"), <Overspend value={l.overspend} />],
                 ]
           }
@@ -112,17 +83,17 @@ function VarianceTable({ caption, heading, lines }: { caption: string; heading: 
         <THead>
           <TR>
             <TH>{heading}</TH>
-            <Head label={tr("Files")} />
-            <Head label={tr("Quoted Price")} />
-            <Head
+            <FigureHead label={tr("Files")} />
+            <FigureHead label={tr("Quoted Price")} />
+            <FigureHead
               label={tr("Planned Margin")}
               about={tr("The quoted price less the approved budget: what the price promised before any work was done.")}
             />
-            <Head
+            <FigureHead
               label={tr("Actual Margin")}
               about={tr("The quoted price less what was really spent: what the files earned.")}
             />
-            <Head
+            <FigureHead
               label={tr("Against Budget")}
               about={tr("What was spent less what was budgeted. A plus means the work cost more than planned.")}
             />
@@ -143,10 +114,10 @@ function VarianceTable({ caption, heading, lines }: { caption: string; heading: 
                 <>
                   <TD className="num text-right">{money(l.quoted)}</TD>
                   <TD className="text-right">
-                    <Margin percent={l.planned_margin_percent} amount={l.planned_margin} />
+                    <MarginFigure percent={l.planned_margin_percent} amount={l.planned_margin} />
                   </TD>
                   <TD className="text-right">
-                    <Margin percent={l.actual_margin_percent} amount={l.actual_margin} />
+                    <MarginFigure percent={l.actual_margin_percent} amount={l.actual_margin} />
                   </TD>
                   <TD className="text-right">
                     <Overspend value={l.overspend} />
@@ -183,7 +154,7 @@ function Losses({ report }: { report: api.VarianceReport }) {
   if (!losses.length) {
     return <p className="text-sm text-muted-foreground">{tr("No settled file lost money in this period.")}</p>;
   }
-  const service = (f: api.VarianceFile) => nameOf({ name_en: f.service_en, name_fr: f.service_fr }, "—");
+  const service = (f: api.VarianceFile) => lineName({ name_en: f.service_en, name_fr: f.service_fr }, "—");
   return (
     <ResponsiveList
       items={losses}
@@ -308,7 +279,7 @@ export function VarianceOverTime() {
     );
   }
 
-  const group = (missing: string) => (g: api.VarianceGroup): Line => ({ ...g, id: g.key ?? "none", name: nameOf(g, missing) });
+  const group = (missing: string) => (g: api.VarianceGroup): Line => ({ ...g, id: g.key ?? "none", name: lineName(g, missing) });
 
   return (
     <div className="space-y-4">

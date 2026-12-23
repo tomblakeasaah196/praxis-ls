@@ -1,13 +1,13 @@
 {
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
-  "modules_mounted": 144,
-  "route_count": 2339,
+  "modules_mounted": 143,
+  "route_count": 2330,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 2001
+    "gated": 1992
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -4122,24 +4122,6 @@
       "validated": false,
       "tier": "gated"
     },
-    "GET /api/tenant/margin-simulations/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/margin-simulations/:id": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "GET /api/tenant/margin-simulations/from-costing/:costingId": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
     "GET /api/tenant/master-config/:appliesTo": {
       "auth": true,
       "rbac": false,
@@ -5481,6 +5463,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/quotations/from-costing/:costingId": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/quotations/margins": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -7610,12 +7598,6 @@
       "tier": "gated"
     },
     "PATCH /api/tenant/mail/threads/:id/visibility": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "PATCH /api/tenant/margin-simulations/:id": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10788,42 +10770,6 @@
       "rbac": false,
       "validated": false,
       "tier": "public"
-    },
-    "POST /api/tenant/margin-simulations/": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/margin-simulations/:id/approve": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/margin-simulations/:id/quote": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/margin-simulations/:id/reject": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/margin-simulations/:id/submit": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/margin-simulations/preview": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
     },
     "POST /api/tenant/meetings/": {
       "auth": true,

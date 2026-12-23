@@ -1,7 +1,7 @@
 {
   "gs-account-menu": {
     "spec": "8c3bee5d8912f612",
-    "source": "b9c109847f36ae99",
+    "source": "c479d67f1353f6b2",
     "devices": [
       "desktop",
       "phone"
@@ -9,14 +9,14 @@
   },
   "gs-find-your-way": {
     "spec": "9f4deb4ecf912c95",
-    "source": "302f204bc136adb8",
+    "source": "4394c4596fde6d2a",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "ad023c839214b3a6",
+    "source": "0d753475bc7b027e",
     "devices": [
       "phone"
     ]
@@ -31,7 +31,7 @@
   },
   "gs-help": {
     "spec": "ee880e36814e00b7",
-    "source": "7104b0a345829aa5",
+    "source": "558a22d1ad1948a4",
     "devices": [
       "desktop",
       "phone"
@@ -55,7 +55,7 @@
   },
   "gs-live-test": {
     "spec": "4bd0598ea08ea749",
-    "source": "c2b09961e9184796",
+    "source": "b0660cb03b179dab",
     "devices": [
       "desktop",
       "phone"
@@ -63,7 +63,7 @@
   },
   "gs-lock-screen": {
     "spec": "2ab6d8a2ed7b4368",
-    "source": "9280c738bed01013",
+    "source": "58c281870ae00567",
     "devices": [
       "desktop",
       "phone"
@@ -71,7 +71,7 @@
   },
   "gs-notifications": {
     "spec": "1c60ac89d78ba30f",
-    "source": "a2d30a305a7f7743",
+    "source": "2ed591509a284f8f",
     "devices": [
       "desktop",
       "phone"
@@ -79,7 +79,7 @@
   },
   "gs-search": {
     "spec": "6e0181e732c986f4",
-    "source": "dbafe2d84318a59f",
+    "source": "9e2f5e92ff39ee83",
     "devices": [
       "desktop",
       "phone"

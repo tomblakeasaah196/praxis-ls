@@ -87,7 +87,7 @@ DECLARE
   -- meetings
   v_mtg1 uuid;
   -- quotations / costings
-  v_q1 uuid; v_q2 uuid; v_co1 uuid; v_co2 uuid; v_ms1 uuid;
+  v_q1 uuid; v_q2 uuid; v_co1 uuid; v_co2 uuid;
   -- invoices
   v_inv1 uuid; v_inv2 uuid; v_inv3 uuid; v_inv4 uuid;
   -- procurement
@@ -566,10 +566,10 @@ BEGIN
 
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,costing_id,quote_request_id,margin_percent,total_ht,total_ttc,status,valid_until)
     VALUES ('SBX-QUO-0001',v_ent1,v_cl1,v_do1,v_co1,v_rq1,18.5,94800000,112318500,'SENT',CURRENT_DATE+20) RETURNING quotation_id INTO v_q1;
-  INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_price,is_disbursement,tax_code_id,line_no) VALUES
-    (v_q1,v_di_freight,'Fret maritime 40ft',40,2400000,true,NULL,1),
-    (v_q1,v_di_transit,'Commission de transit',40,350000,false,v_tc_std,2),
-    (v_q1,v_di_customs,'Droits de douane (débours)',1,8500000,true,NULL,3);
+  INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_cost,unit_price,is_disbursement,tax_code_id,line_no) VALUES
+    (v_q1,v_di_freight,'Fret maritime 40ft',40,2000000,2400000,true,NULL,1),
+    (v_q1,v_di_transit,'Commission de transit',40,250000,350000,false,v_tc_std,2),
+    (v_q1,v_di_customs,'Droits de douane (débours)',1,8500000,8500000,true,NULL,3);
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,margin_percent,total_ht,total_ttc,status,valid_until)
     VALUES ('SBX-QUO-0002',v_ent1,v_cl3,v_do3,22.0,23560000,24052800,'DRAFT',CURRENT_DATE+30) RETURNING quotation_id INTO v_q2;
   -- A draft priced on its worksheet (owner, 17/12/2026): each line with its
@@ -583,11 +583,6 @@ BEGIN
     (v_q2,v_di_transit,'Commission de transit',1,900000,1500000,false,v_tc_std,4),
     (v_q2,v_di_comm,'Commission sur débours',1,0,1060000,false,v_tc_std,5);
 
-  INSERT INTO margin_simulation (dossier_id,service_type_id,margin_percent,total_cost,total_price,currency)
-    VALUES (v_do5,v_st_sea,20.0,15000000,18000000,'XAF') RETURNING margin_simulation_id INTO v_ms1;
-  INSERT INTO margin_simulation_line (margin_simulation_id,dictionary_item_id,label,qty,unit_cost,unit_price) VALUES
-    (v_ms1,v_di_freight,'Fret maritime',5,2000000,2400000),
-    (v_ms1,v_di_handling,'Manutention',5,180000,220000);
   INSERT INTO extra_charge_simulation (dossier_id,shipping_line,container_variant,free_days,out_of_port_on,total_amount)
     VALUES (v_do1,'Maersk','40ft',7,CURRENT_DATE-2,450000);
 

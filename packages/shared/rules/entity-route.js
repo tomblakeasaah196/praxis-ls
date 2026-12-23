@@ -175,7 +175,8 @@ const SECTION = {
   regie_advance: "/payments/advances",
   // Sales & CRM
   contact_enquiry: "/sales/enquiries",
-  margin_simulation: "/commercial/margin-simulation",
+  // Retired 23/12/2026: an old notification about one opens what replaced it.
+  margin_simulation: "/sales/margins",
   // Procurement
   purchase_request: "/procurement/purchase-requests",
   purchase_order: "/procurement/purchase-orders",

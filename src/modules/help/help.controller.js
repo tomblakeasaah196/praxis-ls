@@ -7,13 +7,13 @@
 "use strict";
 const service = require("./help.service");
 const answers = require("./help-answer");
-const permission = require("../security/permission/permission.service");
+const { accessOf } = require("./help-access");
 const { asyncHandler, AppError } = require("../../utils/errors");
 
 /** The reader of this request. Grants are identity data, so the identity connection. */
 async function readerOf(req) {
   if (!req._helpReader) {
-    const access = await req.identityDb((c) => permission.navAccess(c, req.user));
+    const access = await req.identityDb((c) => accessOf(c, req.user));
     req._helpReader = await service.readerOf(access);
   }
   return req._helpReader;

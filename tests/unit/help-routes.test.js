@@ -32,6 +32,12 @@ const mockAccess = {
   serge: { modules: ["MOD-51", "MOD-55"], actions: { "MOD-55": ["create"] }, isCeo: false },
   brice: { modules: ["MOD-29"], actions: { "MOD-29": ["create", "edit"] }, isCeo: false },
 };
+// Field Visibility: nobody here has a hidden figure unless a test says so.
+const mockHidden = {};
+jest.mock("../../src/shared/cache/identity-cache", () => ({
+  getMaskedFieldKeys: async (_client, userId) => mockHidden[userId] || [],
+}));
+
 jest.mock("../../src/modules/security/permission/permission.service", () => ({
   navAccess: async (_client, user) => mockAccess[user.user_id],
 }));
@@ -339,6 +345,20 @@ describe("GET /help/images/:chapter/:file", () => {
   it("refuses a name that is not a picture's", async () => {
     expect((await as("patrick").get(`${API}/images/finance/..%2F..%2Ffinance.md`)).status).toBe(422);
     expect((await as("patrick").get(`${API}/images/finance/finance.md`)).status).toBe(422);
+  });
+});
+
+describe("a page that is one hidden figure (Field Visibility)", () => {
+  const { accessOf, canOpen } = require("../../src/modules/help/help-access");
+
+  it("is not offered to a role the figure is hidden from, and is to the others", async () => {
+    mockAccess.arlette = { modules: ["MOD-27"], actions: {}, isCeo: false };
+    mockHidden.arlette = ["dossier.margin"];
+    const arlette = await accessOf({}, { user_id: "arlette" });
+    expect(canOpen(arlette, "/sales/margins")).toBe(false);
+    expect(canOpen(arlette, "/sales/quotations")).toBe(true);
+    mockHidden.arlette = [];
+    expect(canOpen(await accessOf({}, { user_id: "arlette" }), "/sales/margins")).toBe(true);
   });
 });
 

@@ -76,3 +76,10 @@ export function describeModule(
     screens: screens.map((s) => s.title),
   };
 }
+
+/** The one screen a path names, for a refusal that is about that page and not its module. */
+export function describeScreen(moduleKey: string, pathname: string): ReturnType<typeof describeModule> {
+  const path = pathname.replace(/[?#].*$/, "").replace(/\/+$/, "");
+  const here = screensForModule(moduleKey).find((s) => s.route === path);
+  return here ? { title: here.title, purpose: here.purpose ?? "", screens: [here.title] } : describeModule(moduleKey, pathname);
+}

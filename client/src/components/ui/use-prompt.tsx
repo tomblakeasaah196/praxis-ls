@@ -10,7 +10,7 @@
  *                     there is nothing for a screen reader to associate. This is
  *                     the exact failure the audit's F4 spent a whole component
  *                     (`Field`) fixing across 565 render sites.
- *   NO VALIDATION     `margin-simulations` needs at least 10 characters and
+ *   NO VALIDATION     A quotation sent below cost needs at least 10 characters and
  *                     `onboarding` needs a real date. Both had to accept
  *                     whatever was typed, submit it, and report the refusal
  *                     afterwards — a round trip to say "no, not like that".

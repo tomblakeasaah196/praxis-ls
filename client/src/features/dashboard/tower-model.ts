@@ -66,9 +66,10 @@ export const TOWER_SUBNAV_PREVIEW = 4;
  *
  * ELEVEN AREAS mapped to the same modules the previous hardcoded launcher
  * covered — Operations, Fleet, Warehouse, Finance (invoices), Treasury (a
- * master-data account list), CRM, Procurement, HR, plus Commercial and Vault
- * that were missing from the twelve-tile launcher and are two of the modules
- * an operator actually opens daily. Settings is last because that is the one
+ * master-data account list), CRM, Procurement, HR, plus Costing and the
+ * Library that were missing from the twelve-tile launcher and are two an
+ * operator actually opens daily. Costing took Commercial's tile when Commercial
+ * joined Sales & CRM (23/12/2026). Settings is last because that is the one
  * every role ends up in but rarely first thing in the morning.
  *
  * Filtered by access at resolve time — a user without Fleet does not see
@@ -76,6 +77,7 @@ export const TOWER_SUBNAV_PREVIEW = 4;
  */
 export const DEFAULT_TOWER_PINS = [
   "operations",
+  "costing",
   "fleet",
   "wms",
   // Finance split into four (Transact restructure, 17/12/2026); Billing,
@@ -83,7 +85,6 @@ export const DEFAULT_TOWER_PINS = [
   "billing",
   "master",
   "sales",
-  "commercial",
   "procurement",
   "hr",
   "library",

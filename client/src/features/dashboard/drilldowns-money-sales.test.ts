@@ -89,17 +89,20 @@ describe("buildCashRequestsDrill", () => {
 });
 
 describe("buildMarginDrill", () => {
-  const sims = [
-    { margin_simulation_id: "m1", status: "APPROVED", margin_percent: 31, approved_at: iso(3) },
-    { margin_simulation_id: "m2", status: "DRAFT", margin_percent: 99, approved_at: null },
+  const quote = (id: string, figures: unknown) => ({ quotation_id: id, doc_number: `DEV-${id}`, client_name: "Acme", figures });
+  const rows = [
+    quote("1", { price: 100, cost: 69, margin: 31, percent: 31, uncosted: 0 }),
+    quote("2", { price: 100, cost: 0, margin: 100, percent: 100, uncosted: 2 }),
   ];
 
   it("shows the TILE's average, not one recomputed off the page", () => {
-    const d = buildMarginDrill(sims, 24, 12);
+    const d = buildMarginDrill(rows, 24, 12);
     expect(d.badge.text).toBe("24 %");
     expect(d.meta[0]).toEqual({ label: "Closed Files Measured", value: "12" });
-    // Only the approved simulation is listed; the draft is a what-if.
-    expect(d.rows).toHaveLength(1);
+    // One with a charge nobody costed is not in the average, so it is not
+    // listed as if it earned 100 %: it is said to be left out.
+    expect(d.rows.map((r) => r.cells)).toEqual([["DEV-1", "Acme", "31 %"]]);
+    expect(d.note).toMatch(/no cost are left out/i);
   });
 
   it("an unmeasurable tile says so rather than printing 0 %", () => {
@@ -109,11 +112,7 @@ describe("buildMarginDrill", () => {
   });
 
   it("a per-row margin the server withheld renders as a dash, and the note says why", () => {
-    const d = buildMarginDrill(
-      [{ margin_simulation_id: "m3", status: "APPROVED", margin_percent: null, approved_at: iso(1) }],
-      18,
-      4,
-    );
+    const d = buildMarginDrill([quote("3", null)], 18, 4);
     expect(d.rows[0].cells[2]).toBe("—");
     expect(d.note).toMatch(/not shown for your role/i);
     // The aggregate the reader IS allowed still shows.

@@ -64,7 +64,7 @@ import { isGated } from "./vault/shared";
 import { DocumentsPage } from "./vault/documents";
 import { QuotationsPage } from "./commercial/quotations";
 import { QuotationEditorPage } from "./commercial/quotation-editor";
-import { MarginSimulationsPage } from "./commercial/margin-simulations";
+import { MarginsPage } from "./commercial/margins";
 import { ExtraChargeSimulationsPage } from "./commercial/extra-charge-simulations";
 import { AuditPage } from "./governance/audit";
 import { NotificationsPage } from "./governance/notifications";
@@ -454,7 +454,6 @@ const QUOTATION = {
     lead_id: "l1",
   },
   costing: null,
-  workings: null,
   views: [],
   open_revision_id: null,
   share_active: false,
@@ -1118,23 +1117,31 @@ const AREAS: Area[] = [
     ],
   },
   {
-    area: "Commercial",
+    area: "Sales & CRM: margins and extra charges",
     screens: [
       {
-        name: "Margin simulations",
-        render: () => <MarginSimulationsPage />,
+        name: "Margins",
+        render: () => <MarginsPage />,
+        // Its empty is a report with no quotation in it, not the register's `[]`:
+        // margins.test.tsx covers it.
+        states: ["loading", "error", "populated"],
         routes: {
-          "/margin-simulations": [
-            {
-              margin_simulation_id: "ms1",
-              status: "DRAFT",
-              margin_percent: 18,
-              total_price: 1_000_000,
-              total_cost: 820_000,
-              currency: "XAF",
-            },
-          ],
-          "/operations": [],
+          "/quotations/margins": {
+            currency: "XAF",
+            currencies: [
+              { currency: "XAF", quotations: 3 },
+              { currency: "EUR", quotations: 1 },
+            ],
+            months: 12,
+            status: null,
+            totals: { quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 },
+            by_status: [{ status: "SENT", quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 }],
+            by_month: [{ month: "2026-12", quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 }],
+            by_service: [
+              { key: "s1", name_en: "Sea Import", name_fr: "Import maritime", quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 },
+            ],
+            by_client: [{ key: null, name_en: null, name_fr: null, quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 }],
+          },
         },
       },
       {
@@ -1715,7 +1722,6 @@ const AREAS: Area[] = [
               template_versions: 1,
               active_template_version: 1,
               dictionary_items: 3,
-              margin_simulations: 2,
             },
             readiness: {
               has_active_template: true,
@@ -1786,7 +1792,7 @@ const AREAS: Area[] = [
               },
             ],
             dossiers_more: 3,
-            // Margin sims and invoices are no longer in this payload: the
+            // Invoices are no longer in this payload: the
             // Commercial tab pages them from /service-types/:id/commercial/*.
             money: {
               planned: [

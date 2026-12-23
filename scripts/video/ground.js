@@ -2284,6 +2284,48 @@ async function ensureMasterDataServices(log = console.warn) {
 }
 
 /**
+ * Quotations already answered, so Sales & CRM, Margins adds up more than two (its Help picture). TEST only,
+ * idempotent: each is looked for by its number. Written directly, not through the service, because each one was
+ * sent in an earlier month and a send is dated now.
+ *
+ *   [number, the file it was for, status, days ago, its lines as [label, qty, cost, price, a disbursement]]
+ */
+const PAST_QUOTATIONS = [
+  ["SBX-QUO-0901", "SBX-2026-0002", "ACCEPTED", 97, [["Ocean freight", 4, 1650000, 1650000, true], ["Customs clearance", 1, 420000, 780000, false], ["Delivery", 4, 95000, 140000, false]]],
+  ["SBX-QUO-0902", "SBX-2026-0004", "REJECTED", 66, [["Air freight", 1, 2850000, 3420000, false], ["Customs clearance", 1, 180000, 260000, false]]],
+  ["SBX-QUO-0903", "SBX-2026-0003", "ACCEPTED", 38, [["Road haulage", 3, 640000, 670000, false], ["Loading", 3, 45000, 45000, false]]],
+  ["SBX-QUO-0904", "SBX-2026-0005", "SENT", 9, [["Ocean freight", 2, 1720000, 1720000, true], ["Customs clearance", 1, 390000, 360000, false]]],
+];
+async function ensurePastQuotations(log = console.warn) {
+  const c = await tenantClient(SLUG, "sandbox");
+  try {
+    let added = 0;
+    for (const [number, file, status, ago, lines] of PAST_QUOTATIONS) {
+      if ((await c.query("SELECT 1 FROM quotation WHERE doc_number = $1", [number])).rows[0]) continue;
+      const price = lines.reduce((sum, [, qty, , unit]) => sum + qty * unit, 0);
+      const { rows } = await c.query(
+        `INSERT INTO quotation (doc_number, client_id, dossier_id, currency, status, total_ht, total_ttc, sent_at, created_at)
+         SELECT $1, client_id, dossier_id, 'XAF', $3, $4, $4, now() - $5 * interval '1 day', now() - $5 * interval '1 day'
+           FROM dossier WHERE ref = $2 RETURNING quotation_id`,
+        [number, file, status, price, ago],
+      );
+      if (!rows[0]) { log(`sales: ${file} is not on this copy, ${number} skipped`); continue; }
+      for (const [i, [label, qty, cost, unit, disbursement]] of lines.entries()) {
+        await c.query(
+          `INSERT INTO quotation_line (quotation_id, label, qty, unit_cost, unit_price, is_disbursement, line_no)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [rows[0].quotation_id, label, qty, cost, unit, disbursement, i + 1],
+        );
+      }
+      added += 1;
+    }
+    if (added) log(`sales: ${added} quotations of earlier months`);
+  } finally {
+    await c.end();
+  }
+}
+
+/**
  * The Library chapter's sample (doc/LIBRARY_AUDIT_2026-12-15.md, G-01 and G-02). TEST had nothing the chapter
  * must show: no file filed on the Library itself, no second version, nothing expiring, no operations file's
  * document, nothing in the Trash. TEST only, idempotent: each file is looked for by its title first.
@@ -2755,4 +2797,4 @@ async function resetSettingsTakes(log = console.warn) {
   }
 }
 
-module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataMoneyTakes, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, SUPPORT_SURVEYS, ensureMyHrData, ensureMyPapers, samplePdf, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes, resetSettingsTakes };
+module.exports = { SLUG, ORIGIN, PASSWORD, guard, tenantClient, applyBranding, switchOnAssistant, ensureSettingsData, ensureEntity, ensureCast, ensureSandboxData, ensureMasterDataParties, ensureMasterDataMoney, resetMasterDataMoneyTakes, resetMasterDataTakes, MASTER_DATA_TAKE_CLIENTS, newCompanyGrantStatement, ensureWorkspaceData, ensureCommsData, resetCommsTakes, steady, ensureSupportData, praxisAnswers, SUPPORT_TICKETS, SUPPORT_SURVEYS, ensureMyHrData, ensureMyPapers, samplePdf, resetMyHrTakes, forgetLeaveRequests, MY_HR_LEAVE_REASONS, lateDay, spokenDay, WORKSPACE_DAY, shiftDay, byDay, monthBefore, invite, ready, resetSecurity, setQuickPin, enableAuthenticator, codeFor, freshCode, ensureMasterDataServices, ensurePastQuotations, ensureLibraryData, ensureControlData, ensureControlVideoData, resetControlTakes, CONTROL_TAKES, CONTROL_AI_QUESTIONS, resetLibraryTakes, LIBRARY_TAKE_TITLES, resetMasterDataServicesTakes, resetSettingsTakes };

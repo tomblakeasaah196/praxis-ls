@@ -79,7 +79,7 @@ Threading follows the reply chain (`threading.js`, References then In-Reply-To) 
 6. **Appraisals:** one default template covers anyone without one; a round that reaches nobody cannot start (PRF-01). KPIs can be text with a weight, and Praxis AI drafts a template from a job title (PRF-05). Sales KPIs read the CRM before launch (PRF-04).
 7. **Clock-out rule stays:** reminder, Still Working, automatic clock-out 2 hours after the end time at the last activity (ATT-03).
 8. **TEST sends nothing and says so** on every Send button, before and after (PSL-01).
-9. **Pricing Variance leaves Commercial.** Actual margin moves to Costing, Reconciliation (ENG-01). Built 23/12/2026: a file counts once its reconciliation is settled, not once it has its final invoice, because settling is what fixes what it cost.
+9. **Pricing Variance leaves Commercial.** Actual margin moves to Costing, Reconciliation (ENG-01). Built 23/12/2026: a file counts once its reconciliation is settled, not once it has its final invoice, because settling is what fixes what it cost. The same day the rest of Commercial followed: Extra-charge Simulation moved to Sales & CRM as it was, and Margin Simulation gave way to Sales & CRM, Margins.
 10. **Company Profile goes entirely,** About Us included: a quotation is strictly commercial (ENG-02).
 11. **Costing moves to Fulfil;** addresses stay `/costing/*` (ENG-03).
 12. **Prospects are costed through a Costing Requests queue** under Costing. Sales asks from the request; Operations price it there and get no Leads access. The request carries the service type's required file fields and the client's Required Fields, so Make Client and Open File retype nothing (ENG-04).
@@ -115,7 +115,7 @@ No setting keys or dashes on screen; help behind the ⓘ; a place reads as stree
 
 ### 3.5 Commercial and Costing
 
-Commercial holds Margin Simulation and Extra-charge Simulation. Costing sits under Fulfil, with a Costing Requests sub-tab: a count badge, four KPIs (for example new, due today, overdue, priced this week) and the queue. A request has a deadline that creates a task with a reminder, watchers, and goes to Operations as a team or to a named officer; any officer can be assigned from the queue. Each reconciled file with a final invoice opens an Actual Margin view: KPI cards, a chart, then the detail.
+Commercial is gone (23/12/2026): Extra-charge Simulation and Margins are under Sales & CRM. Costing sits under Fulfil, with a Costing Requests sub-tab: a count badge, four KPIs (for example new, due today, overdue, priced this week) and the queue. A request has a deadline that creates a task with a reminder, watchers, and goes to Operations as a team or to a named officer; any officer can be assigned from the queue. Each reconciled file with a final invoice opens an Actual Margin view: KPI cards, a chart, then the detail.
 
 ### 3.6 Sales and CRM
 

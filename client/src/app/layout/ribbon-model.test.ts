@@ -176,7 +176,7 @@ describe("an area lands under exactly one verb", () => {
       monitor: ["tower", "workspace", "ai", "comms", "support", "help"],
       // Procurement keeps Engage two to one (MOD-60, MOD-62 against MOD-61,
       // which Goods Received shares with Payables).
-      engage: ["sales", "commercial", "procurement"],
+      engage: ["sales", "procurement"],
       // ENG-03 (16/12/2026): Costing is Operations' work, so it sits in Fulfil,
       // right after Operations in the map.
       fulfill: ["operations", "costing", "wms", "fleet"],

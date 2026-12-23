@@ -28,6 +28,7 @@
  */
 
 import type * as React from "react";
+import { routeAccess } from "@praxis/shared";
 
 /** One destination inside an area. `to` defaults to `<basePath>/<key>`. */
 export type AreaSection = {
@@ -56,14 +57,16 @@ export const SECTION_NEEDS: Readonly<Record<string, { anyOf: readonly string[]; 
 };
 
 /**
- * Does this person get the section at `route`? Yes unless SECTION_NEEDS names
- * it and they hold none of its modules with the action. Unknown actions (an
- * older API, the first paint) are offered, as `canDo` offers them.
+ * Does this person get the section at `route`? Yes unless its one figure is
+ * hidden from them, or SECTION_NEEDS names it and they hold none of its modules
+ * with the action. Unknown actions (an older API, the first paint) are offered,
+ * as `canDo` offers them.
  */
 export function sectionOffered(
-  access: { actions?: Record<string, string[]>; isCeo?: boolean },
+  access: { actions?: Record<string, string[]>; isCeo?: boolean; hiddenFields?: string[] },
   route: string,
 ): boolean {
+  if (routeAccess.hidesItsField(access, route)) return false;
   const needs = SECTION_NEEDS[route];
   if (!needs || access.isCeo || !access.actions) return true;
   const held = access.actions;
@@ -189,26 +192,20 @@ export const AREAS: Area[] = [
     label: "Sales & CRM",
     basePath: "/sales",
     sections: [
-      // The lean revamp (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.1): five tabs.
+      // The lean revamp (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.1).
       // Quote Requests, Opportunities and Meetings folded into Leads (a request
       // is the deal, a meeting is scheduled from the company); their old
       // addresses redirect (app.tsx). Proposals merged into Quotations in
       // PR 6; /sales/proposals redirects there.
+      // Commercial was folded in here (owner, 23/12/2026): its Margin
+      // Simulation became Margins, its calculator moved as it was, and Pricing
+      // Variance is a view of Reconciliation. Its addresses redirect.
       { key: "leads", label: "Leads" },
       { key: "quotations", label: "Quotations" },
+      { key: "margins", label: "Margins" },
+      { key: "extra-charge-simulation", label: "Extra-charge Simulation" },
       { key: "enquiries", label: "General Enquiries" },
       { key: "success-stories", label: "Success Stories" },
-    ],
-  },
-  {
-    key: "commercial",
-    label: "Commercial",
-    basePath: "/commercial",
-    // Commercial keeps the simulators (G6). Quotations moved to Sales & CRM,
-    // Pricing Variance to Reconciliation (`?view=variance`).
-    sections: [
-      { key: "margin-simulation", label: "Margin Simulation" },
-      { key: "extra-charge-simulation", label: "Extra-charge Simulation" },
     ],
   },
   {
@@ -506,6 +503,8 @@ export const RENAMED_AREA_KEY: Record<string, string> = {
   // Finance split into Billing, Payments, Accounting and Treasury (Transact
   // restructure, TRX-20). A pinned Finance opens Billing, its first area.
   finance: "billing",
+  // Commercial was folded into Sales & CRM (23/12/2026).
+  commercial: "sales",
 };
 
 /** A saved pin list read in today's keys, each area once, in its order. */

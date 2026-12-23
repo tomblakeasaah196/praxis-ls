@@ -108,7 +108,7 @@ function orderSiblings(siblings) {
 
 /**
  * The sibling a context presets. `context` is "billed" (the document bills a
- * client — a costing on a client's file, a margin simulation, an invoice) or
+ * client — a costing on a client's file, a quotation, an invoice) or
  * "own" (a purchase on our own account — PO, supplier invoice, office
  * expense). Falls back through the modes a group may hold: a billed context
  * with no débours row takes our own service; an own context with no own-cost

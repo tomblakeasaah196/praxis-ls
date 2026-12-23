@@ -19,13 +19,13 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | Alias | Prefer | Raised |
 |---|---|---|
 | `BAD_AMOUNT` | `INVALID_AMOUNT` | 18× |
-| `BAD_STATE` | `BAD_STATUS` | 45× |
+| `BAD_STATE` | `BAD_STATUS` | 43× |
 | `EMPLOYEE_NOT_FOUND` | `NOT_FOUND` | 4× |
 | `FORBIDDEN` | `PERMISSION_DENIED` | 11× |
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1040)
+## All codes (1039)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -70,7 +70,6 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ALREADY_PAID` | 409 | 2× | — |
 | `ALREADY_POSTED` | 409 | 3× | — |
 | `ALREADY_PROPOSED` | 409 | 1× | — |
-| `ALREADY_QUOTED` | 409 | 1× | — |
 | `ALREADY_RECONCILED` | 409 | 1× | — |
 | `ALREADY_REPLACED` | 409 | 1× | — |
 | `ALREADY_REQUESTED` | 409 | 3× | — |
@@ -164,7 +163,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_SIGNATURE` | 422 | 1× | — |
 | `BAD_SNAPSHOT_TARGET` | 500 | 1× | — |
 | `BAD_SOURCE_KIND` | 422 | 4× | — |
-| `BAD_STATE` | 400, 409, 422 | 45× | `BAD_STATUS` |
+| `BAD_STATE` | 400, 409, 422 | 43× | `BAD_STATUS` |
 | `BAD_STATUS` | 422 | 6× | — |
 | `BAD_STEP` | 422 | 1× | — |
 | `BAD_STORAGE_BUFFER` | 400 | 4× | — |
@@ -407,7 +406,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INSUFFICIENT_LEAVE` | — | 1× | — |
 | `INTERVIEW_CLOSED` | 409 | 1× | — |
 | `INVALID_2FA_CODE` | 401 | 2× | — |
-| `INVALID_AMOUNT` | 422 | 7× | — |
+| `INVALID_AMOUNT` | 422 | 6× | — |
 | `INVALID_CHALLENGE` | 400 | 12× | — |
 | `INVALID_CODE` | — | 1× | — |
 | `INVALID_CREDENTIALS` | 401 | 3× | — |
@@ -420,7 +419,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_MARGIN` | 100, 422 | 2× | — |
 | `INVALID_PRICE` | 422 | 2× | — |
 | `INVALID_PUBLIC_MEDIA` | 422 | 1× | — |
-| `INVALID_QTY` | 422 | 3× | — |
+| `INVALID_QTY` | 422 | 2× | — |
 | `INVALID_RESET_TOKEN` | 400 | 1× | — |
 | `INVALID_ROTATION` | 422 | 1× | — |
 | `INVALID_SNOOZE` | 422 | 1× | — |
@@ -469,10 +468,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_REQUIRED` | 422 | 1× | — |
 | `LINK_UNAVAILABLE` | — | 1× | — |
 | `LOCATION_REQUIRED` | 422 | 1× | — |
-| `LOCKED` | 422 | 39× | — |
+| `LOCKED` | 422 | 38× | — |
 | `LOCKED_NOT_DEFAULT` | — | 1× | — |
 | `LOGIN_THROTTLED` | 429 | 1× | — |
-| `LOW_MARGIN_JUSTIFICATION_REQUIRED` | 422 | 1× | — |
+| `LOSS_REASON_REQUIRED` | — | 1× | — |
 | `MAILBOX_ADDRESS_IN_USE` | — | 1× | — |
 | `MAILBOX_ARCHIVED` | 422 | 3× | — |
 | `MAILBOX_AUTH_FAILED` | — | 1× | — |
@@ -484,7 +483,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `MAIL_SOURCE_UNAVAILABLE` | 404 | 1× | — |
 | `MAINTENANCE_READ_ONLY` | 423 | 1× | — |
 | `MANDATORY_ITEMS_OUTSTANDING` | 422 | 1× | — |
-| `MARGIN_HIDDEN` | 403 | 1× | — |
+| `MARGIN_HIDDEN` | 403 | 2× | — |
 | `MEMBER_INVALID` | 422 | 1× | — |
 | `MEMBER_IS_SELF` | 422 | 1× | — |
 | `MEMBER_TAKEN` | 422 | 1× | — |
@@ -551,7 +550,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 997× | — |
+| `NOT_FOUND` | 404, 422 | 993× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -625,7 +624,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_ITEMS` | 422 | 2× | — |
 | `NO_JOURNAL` | 422 | 1× | — |
 | `NO_LEDGER_ACCOUNT` | 422 | 3× | — |
-| `NO_LINES` | 422 | 12× | — |
+| `NO_LINES` | 422 | 10× | — |
 | `NO_MAILBOX` | 409, 422 | 3× | — |
 | `NO_MODULE` | 422 | 2× | — |
 | `NO_NAME_STAMP` | 422 | 1× | — |
@@ -832,7 +831,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_REQUIRED` | — | 1× | — |
 | `RATE_STARTED` | — | 1× | — |
 | `RATINGS_MISSING` | 422 | 1× | — |
-| `REASON_REQUIRED` | 422 | 15× | — |
+| `REASON_REQUIRED` | 422 | 14× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | 1× | — |
 | `RECEIPT_NOT_THIS_REQUEST` | — | 1× | — |
@@ -1015,7 +1014,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `UNKNOWN_CLIENT_TYPE` | 422 | 1× | — |
 | `UNKNOWN_CONTAINER` | 422 | 1× | — |
 | `UNKNOWN_CONTAINER_TYPE` | 422 | 1× | — |
-| `UNKNOWN_CURRENCY` | 422 | 2× | — |
+| `UNKNOWN_CURRENCY` | 422 | 1× | — |
 | `UNKNOWN_DECLINE_REASON` | 422 | 2× | — |
 | `UNKNOWN_DEPARTMENT` | 422 | 1× | — |
 | `UNKNOWN_DOC` | 404 | 8× | — |

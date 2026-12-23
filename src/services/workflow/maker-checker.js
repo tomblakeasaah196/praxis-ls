@@ -11,7 +11,7 @@
  *
  * One function, so that every surface applies the same rule and the same log
  * line: the approvals engine, client and supplier sensitive changes, costing
- * approval, margin simulation approval, file settlement and HR's direct leave
+ * approval, file settlement and HR's direct leave
  * decision. Before this, each spelled the rule its own way and only costing had
  * an exemption (for the Super Admin training account, which it keeps).
  */

@@ -22,7 +22,7 @@
 import * as React from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { QuotationFamilyMode, QuotationLanguage } from "@shared";
-import { transitionActions } from "@praxis/shared";
+import { quotation as shared, transitionActions } from "@praxis/shared";
 import { tr, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { Button } from "@/components/ui/button";
@@ -38,12 +38,13 @@ import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem } from "@/components/ui/dropdown-menu";
 import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { usePrompt } from "@/components/ui/use-prompt";
 import { useToast } from "@/components/ui/toast";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb } from "@/components/tabbed-hub";
 import { useCan, useCanMove } from "@/lib/route-access";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, money } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import {
   convertQuotation,
@@ -89,6 +90,7 @@ function QuotationEditor({ id }: { id: string }) {
   const can = useCan("MOD-27");
   const mayMove = useCanMove("MOD-27", transitionActions.quotationTransition);
   const [confirm, confirmDialog] = useConfirm();
+  const [prompt, promptDialog] = usePrompt();
   const copy = useCopy();
 
   const [q, setQ] = React.useState<Quotation | null>(null);
@@ -184,6 +186,26 @@ function QuotationEditor({ id }: { id: string }) {
   async function onSubmitForApproval() {
     if (!q) return;
     if (dirty) await save({ lines: cleanLines(lines), family_order: familyOrder, family_billing: billing });
+    const figures = shared.figuresOf(lines);
+    if (shared.needsLossReason(figures)) {
+      // At or below cost (owner, 23/12/2026): the approver must know it was meant.
+      const reason = await prompt({
+        title: tr("No profit here. Why send it?"),
+        description: tr("It goes to the Quotation approval chain and is locked while it waits. The approver reads your reason."),
+        label: tr("Reason"),
+        hint: tv("Price {{price}}, cost {{cost}}. The approver reads your reason.", {
+          price: money(figures.price, ccy),
+          cost: money(figures.cost, ccy),
+        }),
+        multiline: true,
+        defaultValue: q.loss_reason || "",
+        validate: (v) => (v.trim().length < shared.LOSS_REASON_MIN ? tr("At least 10 characters.") : null),
+        confirmLabel: tr("Send for Approval"),
+      });
+      if (reason === null) return;
+      await act(() => submitQuotationForApproval(id, reason), tr("Sent for approval"));
+      return;
+    }
     const ok = await confirm({
       title: tr("Send this quotation for approval?"),
       body: tr("It goes to the Quotation approval chain and is locked while it waits. Once approved, you can send it to the client."),
@@ -344,6 +366,11 @@ function QuotationEditor({ id }: { id: string }) {
       {status === "DRAFT" && pending ? (
         <Callout tone="info" title={tr("Waiting for approval.")}>
           {tr("It is locked while the approver decides. Withdraw it to change it.")}
+        </Callout>
+      ) : null}
+      {status === "DRAFT" && q.approval_state && q.loss_reason ? (
+        <Callout tone="warn" title={tr("Priced at or below its cost.")}>
+          {tv("Reason given: {{reason}}", { reason: q.loss_reason })}
         </Callout>
       ) : null}
       {status === "DRAFT" && q.approval_state === "REJECTED" ? (
@@ -555,6 +582,7 @@ function QuotationEditor({ id }: { id: string }) {
         }}
       />
       {confirmDialog}
+      {promptDialog}
     </section>
   );
 }

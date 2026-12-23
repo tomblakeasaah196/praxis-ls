@@ -38,6 +38,7 @@
  */
 import * as React from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { routeAccess } from "@praxis/shared";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { canOpenRoute, gatingModulesForPath, isSwitchedOffPath } from "@/lib/route-access";
 import { NoAccessPage } from "@/features/access/no-access-page";
@@ -69,10 +70,13 @@ export function RouteAccessGate({
   // Switched off for the company (decision D3): nobody can grant it, so the
   // page says so instead of offering a request for access.
   if (isSwitchedOffPath(access, pathname)) return <SwitchedOffPage moduleKey={wanted[0]} />;
+  // The role holds the module and only the figure the page shows is hidden from
+  // it: saying "your role does not include Quotations" would be untrue.
+  const hiddenFigure = routeAccess.hidesItsField(access, pathname) && canOpenRoute({ ...access, hiddenFields: [] }, pathname);
   // `canOpenRoute` only ever refuses once it has found at least one real module
   // key, so `wanted[0]` is present here — this is narrowing rather than a
   // fallback for a missing value. It is the module the page NAMES; for a hub
   // the user is missing all of them, and naming the first reads better than
   // reciting four.
-  return <NoAccessPage moduleKey={wanted[0]} pathname={pathname} />;
+  return <NoAccessPage moduleKey={wanted[0]} pathname={pathname} hiddenFigure={hiddenFigure} />;
 }

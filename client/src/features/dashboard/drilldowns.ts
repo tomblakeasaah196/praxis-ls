@@ -71,7 +71,7 @@ export const KPI_ROUTE: Record<string, string> = {
   cash_collected: "/billing/invoices?view=ageing",
   payables_overdue: "/treasury/financing",
   cash_requests_awaiting: "/payments/requests",
-  margin_closed: "/commercial/margin-simulation",
+  margin_closed: "/sales/margins",
   dso: "/billing/invoices?view=ageing",
   pipeline_won: "/sales/leads?view=board",
   quote_requests_open: "/sales/leads?view=board",
@@ -1227,29 +1227,29 @@ export function buildCashRequestsDrill(rows: Row[] | null, currency: string): Dr
 }
 
 /**
- * Margin · closed files → approved simulations on completed files
- * (`/margin-simulations`, the MOD-27 read the tile is gated on).
+ * Margin · closed files → the accepted quotations on completed files
+ * (`/quotations?closed_file=1`, the MOD-27 read the tile is gated on).
  *
  * `marginPct` and `closedCount` come from the TILE: the average is computed
  * server-side over every closed file, and re-averaging a 200-row page would
  * put a different number in the modal than on the card.
  *
- * Per-file margin renders "—" whenever the row carries no `margin_percent`.
- * That is deliberately NOT a client-side permission test: masking is decided
- * server-side by `field_visibility`, and a client that decided for itself
- * which figures to blank would be a hint pretending to be a rule. If the
- * server sends the number, the reader was allowed it; if it withholds it, the
- * dash is already the honest rendering.
+ * A quotation with a charge nobody costed is not in the average, so it is
+ * counted in the note instead of listed with a margin that reads too high. A row
+ * with no figures at all is one the server withheld: masking is decided there
+ * (`field_visibility`), and the dash is the honest rendering of it.
  */
 export function buildMarginDrill(
   rows: Row[] | null,
   marginPct: number | null,
   closedCount: number,
 ): Drill {
-  const list = (rows || []).filter((r) => str(r.status) === "APPROVED");
-  const withheld = list.some(
-    (r) => r.margin_percent === null || r.margin_percent === undefined,
-  );
+  type Figures = { percent?: number | null; uncosted?: number } | null | undefined;
+  const figuresOf = (r: Row) => r.figures as Figures;
+  const all = rows || [];
+  const list = all.filter((r) => !figuresOf(r)?.uncosted);
+  const uncosted = all.length - list.length;
+  const withheld = list.some((r) => !figuresOf(r));
   return {
     title: "Margin on Closed Files",
     badge: { tone: "orange", text: marginPct === null ? "Not measurable" : `${marginPct} %` },
@@ -1257,24 +1257,27 @@ export function buildMarginDrill(
       { label: "Closed Files Measured", value: String(closedCount) },
       { label: "Average Margin", value: marginPct === null ? "—" : `${marginPct} %` },
     ],
-    columns: [{ label: "Simulation" }, { label: "Approved" }, { label: "Margin", align: "right" }],
-    rows: list.slice(0, 8).map((r) => ({
-      key: str(r.margin_simulation_id),
-      cells: [
-        str(r.margin_simulation_id).slice(0, 8),
-        dateFmt(r.approved_at),
-        r.margin_percent === null || r.margin_percent === undefined
-          ? "—"
-          : `${Number(r.margin_percent)} %`,
-      ],
-    })),
+    columns: [{ label: "Quotation" }, { label: "Client" }, { label: "Margin", align: "right" }],
+    rows: list.slice(0, 8).map((r) => {
+      const pct = figuresOf(r)?.percent;
+      return {
+        key: str(r.quotation_id),
+        cells: [
+          str(r.doc_number) || str(r.title) || "—",
+          str(r.client_name) || "—",
+          pct === null || pct === undefined ? "—" : `${pct} %`,
+        ],
+      };
+    }),
     note: withheld
       ? "Some per-file margins are not shown for your role; the average above is the aggregate you may read."
-      : undefined,
-    cta: { label: "Open Margin Simulations", to: KPI_ROUTE.margin_closed },
+      : uncosted > 0
+        ? "Quotations with a charge that has no cost are left out."
+        : undefined,
+    cta: { label: "Open Margins", to: KPI_ROUTE.margin_closed },
     empty: {
-      title: "No closed file has an approved margin",
-      hint: "Margin is measured once a file completes with its simulation approved.",
+      title: "No closed file has a quotation to measure",
+      hint: "It needs a completed file, and a cost on every charge of its quotation.",
     },
   };
 }

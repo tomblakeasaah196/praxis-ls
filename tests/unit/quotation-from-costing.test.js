@@ -4,7 +4,7 @@
  * Meeting 6, PR 4, owner decision G1 — "Create quotation" on a costing.
  *
  * One click on a validated or approved costing opens a DRAFT quotation priced
- * with the margin simulator's own rules:
+ * by the rules in quotation.pricing:
  *
  *   · débours pass through AT COST, with no margin and no VAT;
  *   · our services start at cost too since 17/12/2026 (E2E-08, owner: "No
@@ -13,19 +13,10 @@
  *   · own-cost lines (the catalogue's EXPENSE / ASSET siblings) are NOT billed —
  *     they set the floor the services must cover, and are shown as such;
  *   · families, container types, tax codes and quantities cross intact;
- *   · the workings are kept as a margin simulation linked both ways.
- *
- * The property the owner asked to be pinned: a quotation priced directly
- * EQUALS what the simulator would produce for the same costing at the same
- * margin (the rules are still exercised at several margins below).
+ *   · each line keeps its cost, which is what its Margin tab reads. No margin
+ *     simulation is written behind it any more (retired 23/12/2026).
  */
-const {
-  computeMargin,
-  priceForMargin,
-  priceCostingLines,
-  classifyLine,
-} = require("../../src/modules/commercial/margin_simulation/margin_simulation.rules");
-const { computeTotals } = require("../../src/modules/commercial/quotation/quotation.rules");
+const { priceForMargin, priceCostingLines, classifyLine } = require("../../src/modules/commercial/quotation/quotation.pricing");
 
 jest.mock("../../src/shared/events/emit", () => ({
   audit: jest.fn(async () => {}),
@@ -65,7 +56,7 @@ const costingLines = () => [
   { dictionary_item_id: UUID(14), label: "Transportation", qty: 1, unit_cost: 160000, is_disbursement: false, tax_code_id: UUID(90), client_heading: "TRANSPORT", container_type_ref_id: UUID(70), dict_direction: "REVENUE", dict_category: "service", dict_is_disbursement: false },
 ];
 
-/** The same mapping `margin_simulation.service.fromCosting` applies. */
+/** The same mapping `quotation.service.readCosting` applies. */
 const asLinked = (rows) => rows.map((l) => {
   const n = classifyLine({ is_disbursement: l.is_disbursement, vat_applicable: !!l.tax_code_id }, { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement });
   return {
@@ -75,8 +66,8 @@ const asLinked = (rows) => rows.map((l) => {
   };
 });
 
-describe("priceCostingLines — the simulator's rules in one pass", () => {
-  const out = priceCostingLines(asLinked(costingLines()), { targetMarginPercent: 20, vatRatePercent: 19.25 });
+describe("priceCostingLines", () => {
+  const out = priceCostingLines(asLinked(costingLines()), { targetMarginPercent: 20 });
 
   it("bills débours at cost, without VAT", () => {
     const d = out.billed.find((l) => l.label === "Customs duties");
@@ -115,12 +106,9 @@ describe("priceCostingLines — the simulator's rules in one pass", () => {
     expect(fee).toMatchObject({ qty: 2, client_heading: "CUSTOMS", container_type_ref_id: UUID(70), tax_code_id: UUID(90) });
   });
 
-  it("keeps the own costs in the workings at price 0, so the margin is the file's real margin", () => {
-    const own = out.workings.find((l) => l.label === "Transportation — Own Cost");
-    expect(own.unit_price).toBe(0);
-    // service cost 200 000 + 160 000 + 150 000 own; service price 450 000.
-    expect(out.totals.service_cost).toBe(510000);
-    expect(out.totals.margin_amount).toBe(-60000);
+  it("priceForMargin is margin on the price, and refuses 100 %", () => {
+    expect(priceForMargin(100, 33.33)).toBeCloseTo(150, 0);
+    expect(() => priceForMargin(100, 100)).toThrow();
   });
 
   it("refuses a margin outside [0, 100)", () => {
@@ -132,45 +120,17 @@ describe("priceCostingLines — the simulator's rules in one pass", () => {
   });
 });
 
-describe("priced directly = what the simulator produces at the same margin", () => {
-  /**
-   * The simulator path, by hand, exactly as a pricer walks it: LINK COSTING,
-   * price each service with "target margin %", leave each débours at cost,
-   * then computeMargin — and `quote` maps the priced lines to the quotation.
-   * Own-cost lines are not billed on either path.
-   */
-  function viaSimulator(lines, margin, vat) {
-    const priced = lines
-      .filter((l) => !(l.is_disbursement !== true && ["EXPENSE", "ASSET"].includes(l.cost_nature)))
-      .map((l) => ({ ...l, unit_price: l.is_disbursement ? l.unit_cost : priceForMargin(l.unit_cost, margin) }));
-    return {
-      totals: computeMargin(priced, { vatRatePercent: vat }),
-      quoteLines: priced.map((l) => ({ label: l.label, qty: l.qty, unit_price: l.unit_price, is_disbursement: l.is_disbursement, tax_code_id: l.vat_applicable && !l.is_disbursement ? l.tax_code_id : null })),
-    };
-  }
-
-  it.each([0, 12.5, 20, 35])("at %s %%", (margin) => {
-    const lines = asLinked(costingLines());
-    const direct = priceCostingLines(lines, { targetMarginPercent: margin, vatRatePercent: 19.25 });
-    const sim = viaSimulator(lines, margin, 19.25);
-    const directLines = direct.billed.map((l) => ({ label: l.label, qty: l.qty, unit_price: l.unit_price, is_disbursement: l.is_disbursement, tax_code_id: l.is_disbursement ? null : l.tax_code_id }));
-    expect(directLines).toEqual(sim.quoteLines);
-    expect(computeTotals(directLines, 19.25)).toEqual(computeTotals(sim.quoteLines, 19.25));
-    expect(computeMargin(direct.billed, { vatRatePercent: 19.25 })).toEqual(sim.totals);
-  });
-});
-
 /* ── the service: one click, one transaction ───────────────────────────────── */
 
 function fakeDb({ status = "APPROVED_LOCKED", requests = [], lines = costingLines() } = {}) {
-  const store = { quotation: [], quotation_line: [], margin_simulation: [], margin_simulation_line: [] };
+  const store = { quotation: [], quotation_line: [] };
   const queries = [];
   let seq = 100;
   const next = () => UUID((seq += 1));
   const insertRow = (table, sql, params) => {
     const cols = sql.match(/\(([^)]*)\) VALUES/)[1].split(",").map((s) => s.trim().replace(/"/g, ""));
     const row = Object.fromEntries(cols.map((c, i) => [c, params[i]]));
-    const pk = { quotation: "quotation_id", quotation_line: "quotation_line_id", margin_simulation: "margin_simulation_id", margin_simulation_line: "margin_simulation_line_id" }[table];
+    const pk = { quotation: "quotation_id", quotation_line: "quotation_line_id" }[table];
     row[pk] = row[pk] || next();
     store[table].push(row);
     return { rows: [row] };
@@ -181,7 +141,7 @@ function fakeDb({ status = "APPROVED_LOCKED", requests = [], lines = costingLine
     async query(sql, params = []) {
       queries.push({ sql, params });
       let m;
-      if ((m = sql.match(/^INSERT INTO (quotation_line|quotation|margin_simulation_line|margin_simulation) \(/))) return insertRow(m[1], sql, params);
+      if ((m = sql.match(/^INSERT INTO (quotation_line|quotation) \(/))) return insertRow(m[1], sql, params);
       if (/FROM costing WHERE costing_id/.test(sql)) {
         return { rows: [{ costing_id: UUID(1), doc_number: "CST-2026-0043", dossier_id: UUID(2), currency: "XAF", exchange_rate_to_xaf: 1, status, family_order: ["TRANSPORT", "CUSTOMS"] }] };
       }
@@ -206,9 +166,6 @@ function fakeDb({ status = "APPROVED_LOCKED", requests = [], lines = costingLine
         return { rows: row ? [row] : [] };
       }
       if (/FROM "?quotation"? WHERE "?quotation_id"?/.test(sql)) return { rows: store.quotation.filter((q) => q.quotation_id === params[0]) };
-      if (/FROM margin_simulation WHERE quotation_id/.test(sql)) return { rows: store.margin_simulation.filter((s) => s.quotation_id === params[0]) };
-      if (/FROM "?margin_simulation"? WHERE "?margin_simulation_id"?/.test(sql)) return { rows: store.margin_simulation.filter((s) => s.margin_simulation_id === params[0]) };
-      if (/FROM margin_simulation_line WHERE/.test(sql)) return { rows: store.margin_simulation_line.filter((l) => l.margin_simulation_id === params[0]) };
       return { rows: [] };
     },
   };
@@ -229,7 +186,7 @@ describe("createFromCosting — one click", () => {
   });
   const actor = { user_id: UUID(9) };
 
-  it("opens a DRAFT linked to the costing, every line at its cost and keeping it, with its workings", async () => {
+  it("opens a DRAFT linked to the costing, every line at its cost and keeping it", async () => {
     const db = fakeDb();
     const out = await quotation.createFromCosting(db, { costingId: UUID(1), actor });
     const q = db.store.quotation[0];
@@ -241,12 +198,8 @@ describe("createFromCosting — one click", () => {
     expect(lines.find((l) => l.label === "Customs duties")).toMatchObject({ unit_price: 450000, unit_cost: 450000, is_disbursement: true, tax_code_id: null });
     expect(lines.find((l) => l.label === "Clearance fee")).toMatchObject({ unit_price: 100000, unit_cost: 100000, qty: 2, tax_code_id: UUID(90), client_heading: "CUSTOMS", container_type_ref_id: UUID(70) });
 
-    // The workings: a simulation marked COSTING_DIRECT, linked both ways,
-    // with every costing line — the own cost at price 0.
-    const sim = db.store.margin_simulation[0];
-    expect(sim).toMatchObject({ origin: "COSTING_DIRECT", costing_id: UUID(1), quotation_id: q.quotation_id, target_margin_percent: 0 });
-    expect(db.store.margin_simulation_line).toHaveLength(4);
-    expect(db.store.margin_simulation_line.find((l) => l.label === "Transportation — Own Cost").unit_price).toBe(0);
+    // Nothing is written behind it: the lines carry their own costs.
+    expect(db.queries.some((x) => /margin_simulation/.test(x.sql))).toBe(false);
 
     expect(out.floor).toMatchObject({ own_cost_total: 150000, covered: true });
     // The standard terms in its language and the client's own payment days start it.

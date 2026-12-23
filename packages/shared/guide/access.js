@@ -26,6 +26,7 @@
  *     too, because hiding a screen for a forgotten registry line is worse;
  *   · a hub landing page (`/billing`) is gated by its sections, disjunctively;
  *   · a person's own account pages and the record-granted pages need no module;
+ *   · a page that is one figure is closed to a role Field Visibility hides it from;
  *   · the CEO opens everything, as rbac.js lets them; keys compare uppercased.
  */
 const { parseAreas } = require("./areas");
@@ -44,6 +45,19 @@ const OWN_ACCOUNT = Object.freeze([
 
 /** Pages whose server grants access PER RECORD, beyond the module grant. */
 const RECORD_GRANTED = Object.freeze(["/hr/candidates"]);
+
+/**
+ * Pages that are ONE figure and nothing else, and the Field Visibility key that
+ * hides it (Control, Roles, Hidden Fields). Offering such a page to someone it is hidden
+ * from opens a refusal. The page's own API refuses on its own
+ * (`src/shared/rbac/field-mask.js`); this keeps the tab, ⌘K, the guide and links
+ * from offering it. `access.hiddenFields` carries the reader's masked keys.
+ */
+const SHOWS_FIELD = Object.freeze({ "/sales/margins": "dossier.margin" });
+const hidesItsField = (access, pathname) => {
+  const field = SHOWS_FIELD[clean(pathname)];
+  return Boolean(field) && ((access && access.hiddenFields) || []).includes(field);
+};
 
 const clean = (pathname) => String(pathname || "").split("?")[0].split("#")[0].replace(/\/+$/, "");
 
@@ -167,6 +181,7 @@ function canOpenRoute(access, pathname, model) {
   const held = new Set(((access && access.modules) || []).map((k) => String(k).toUpperCase()));
   if (!wanted.some((m) => held.has(String(m).toUpperCase()))) return false;
   const path = String(pathname || "").split("?")[0].split("#")[0].replace(/\/+$/, "");
+  if (hidesItsField(access, path)) return false;
   const wider = WIDER_READ.find((w) => path === w.prefix || path.startsWith(w.prefix + "/"));
   return wider ? wider.also(access || {}, held) : true;
 }
@@ -193,6 +208,8 @@ function canDo(access, module, action) {
 
 exports.OWN_ACCOUNT = OWN_ACCOUNT;
 exports.RECORD_GRANTED = RECORD_GRANTED;
+exports.SHOWS_FIELD = SHOWS_FIELD;
+exports.hidesItsField = hidesItsField;
 exports.buildRouteModel = buildRouteModel;
 exports.moduleForPath = moduleForPath;
 exports.areaForPath = areaForPath;
