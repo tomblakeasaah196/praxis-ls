@@ -186,11 +186,32 @@ async function senderOf(client, entityRef, tenantName = "") {
  * AND its number, and the company it signs for (E2E-25). A reader who was not
  * expecting it is told what to do (reply) rather than left to guess.
  */
-function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null }) {
+function otpEmail({ party, request, code, tenantName, language, docNumber = null, company = null, brand = null, markChange = false }) {
   const lang = language === "en" ? "en" : "fr";
   const type = labelOf(request, lang);
   const doc = docNumber ? `${type} ${docNumber}` : type;
   const who = company || tenantName || "";
+  // My Signature asks for the same code before a signature is changed: it signs
+  // no document, so it says what it does instead.
+  if (markChange) {
+    return dressed({
+      lang, code,
+      subject: t({ fr: "Votre code pour modifier votre signature", en: "Your code to change your signature" }, lang),
+      heading: t({ fr: "Votre code pour modifier votre signature", en: "Your code to change your signature" }, lang),
+      preheader: t({ fr: `Il expire dans ${OTP.TTL_MINUTES} minutes.`, en: `It expires in ${OTP.TTL_MINUTES} minutes.` }, lang),
+      lead: [
+        greetingFor(party, request, lang),
+        t({
+          fr: `Ce code confirme que c'est bien vous qui modifiez votre signature ou votre tampon. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
+          en: `This code confirms that it is you changing your signature or name stamp. It expires in ${OTP.TTL_MINUTES} minutes.`,
+        }, lang),
+      ],
+      notes: [t({
+        fr: "Si vous n'avez rien demandé, ne saisissez pas ce code, changez votre mot de passe et prévenez votre administrateur.",
+        en: "If you did not ask for this, do not enter the code. Change your password and tell your administrator.",
+      }, lang)],
+    }, { brand, company: who });
+  }
   return dressed({
     lang,
     subject: t({ fr: `Votre code de signature : ${doc}`, en: `Your signing code: ${doc}` }, lang),

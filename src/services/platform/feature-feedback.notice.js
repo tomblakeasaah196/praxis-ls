@@ -29,6 +29,7 @@
 // A person named before 0150 has no language of their own on the questionnaire:
 // they are asked in their organisation's.
 const { organisationLanguage } = require("../../shared/notifications/mail/language");
+const { firstNameOf } = require("../../shared/text/greeting");
 
 const pick = (lang) => (lang === "fr" ? "fr" : "en");
 
@@ -55,7 +56,6 @@ function dayOf(value, lang) {
   return `${L === "fr" && d === 1 ? "1er" : d} ${MONTHS[L][m - 1]} ${y}`;
 }
 
-const firstName = (name) => (name ? String(name).trim().split(/\s+/)[0] : "");
 
 const featureOf = (s, L) => (L === "fr" ? s.feature_title_fr || s.feature_title : s.feature_title) || "";
 const titleOf = (s, L) => (L === "fr" ? s.title_fr || s.title_en : s.title_en) || "";
@@ -249,7 +249,7 @@ function mailFor(kind, { survey, lang, person = null, link = null, by = null }) 
   const { t } = f;
   const who = by || t.praxis;
   const words = { feature: f.feature, by: who, count: f.count, time: f.time };
-  const name = firstName(person && person.full_name);
+  const name = firstNameOf(person && person.full_name);
 
   const ty = typeset(L);
   const colon = L === "fr" ? "\u00a0: " : ": ";

@@ -142,24 +142,29 @@ describe("the email", () => {
   const base = { name: "Line Audrey HAPPY", employer: "Smart Logistics", names: ["Driving licence"], note: null, dueOn: "2026-12-31", link: "https://smartls.cm/careers/staff/abc", kind: "ask" };
 
   test("French by default: first name, the paper by name, the date day-first, one button", () => {
-    const { subject, html } = service.compose({ ...base, lang: "fr" });
+    const { subject, html, text } = service.compose({ ...base, lang: "fr" });
     expect(subject).toBe("Des documents vous sont demandés");
     expect(html).toContain("Bonjour Line,");
     expect(html).toContain("Driving licence");
-    expect(html).toContain("31/12/2026");
+    expect(html).toContain("31 décembre 2026");
     expect(html).toContain("https://smartls.cm/careers/staff/abc");
+    // The same words for a reader whose mail app shows plain text.
+    expect(text).toContain("- Driving licence");
+    expect(text).toContain("Envoyer mes documents\u00a0: https://smartls.cm/careers/staff/abc");
   });
 
   test("a rejection says why", () => {
-    const { html } = service.compose({ ...base, lang: "en", kind: "rejected", note: "The photo is blurred" });
+    const { subject, html } = service.compose({ ...base, lang: "en", kind: "rejected", note: "The photo is blurred" });
     expect(html).toContain("Reason: The photo is blurred");
+    // One paper refused: the subject names it, so it reads without opening.
+    expect(subject).toBe("Please send again: Driving licence");
   });
 
   test("no dash a person reads, in any variant", () => {
     for (const kind of ["ask", "reminder", "rejected"]) {
       for (const lang of ["fr", "en"]) {
-        const { subject, html } = service.compose({ ...base, lang, kind, note: "x" });
-        expect(subject + html).not.toMatch(/—|–|--/);
+        const { subject, html, text } = service.compose({ ...base, lang, kind, note: "x" });
+        expect(subject + text + html.replace(/<!--[\s\S]*?-->/g, "")).not.toMatch(/—|–|--/);
       }
     }
   });

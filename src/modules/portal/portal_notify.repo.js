@@ -291,7 +291,7 @@ async function proofs(client, { clientId, ids }) {
 async function quotations(client, { clientId, ids }) {
   if (!ids || !ids.length) return [];
   const { rows } = await client.query(
-    `SELECT quotation_id, doc_number
+    `SELECT quotation_id, doc_number, currency, total_ttc, valid_until
        FROM quotation
       WHERE client_id = $1 AND quotation_id = ANY($2::uuid[]) AND status = 'SENT'`,
     [clientId, ids],
@@ -303,7 +303,7 @@ async function quotations(client, { clientId, ids }) {
 async function stages(client, { clientId, ids }) {
   const { rows } = await client.query(
     `SELECT mi.milestone_instance_id, mi.label, mi.label_en, mi.completed_at,
-            d.dossier_id, d.ref AS dossier_ref
+            d.dossier_id, d.ref AS dossier_ref, d.pol, d.pod
        FROM milestone_instance mi
        JOIN dossier_visible d ON d.dossier_id = mi.dossier_id
       WHERE d.client_id = $1 AND mi.milestone_instance_id = ANY($2::uuid[])
@@ -323,7 +323,7 @@ async function stages(client, { clientId, ids }) {
  */
 async function quoteRequests(client, { clientId, ids }) {
   const { rows } = await client.query(
-    `SELECT quote_request_id, public_ref, stage, created_at
+    `SELECT quote_request_id, public_ref, stage, created_at, origin_location, destination_location
        FROM quote_request
       WHERE client_id = $1 AND quote_request_id = ANY($2::uuid[]) AND intake_channel = 'PORTAL'`,
     [clientId, ids],

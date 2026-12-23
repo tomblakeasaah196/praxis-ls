@@ -23,4 +23,15 @@ const OPENS = /^\s*(?:hello|hi|dear|good (?:morning|afternoon|evening|day)|bonjo
 /** Words somebody typed that already greet: they need no second greeting above them. */
 const opensWithGreeting = (words) => OPENS.test(String(words || ""));
 
-module.exports = { formalGreeting, opensWithGreeting };
+/**
+ * The name a colleague is greeted by. A family name is often written first and
+ * in capitals ("NGO Marie Claire"), and "Hello NGO," is nobody's greeting: when
+ * a name mixes both styles, the first word that is not in capitals is the first
+ * name. Empty when there is no name to use.
+ */
+function firstNameOf(full) {
+  const words = String(full || "").trim().split(/\s+/).filter(Boolean);
+  return words.find((w) => w !== w.toUpperCase()) || words[0] || "";
+}
+
+module.exports = { formalGreeting, opensWithGreeting, firstNameOf };

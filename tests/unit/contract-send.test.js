@@ -192,6 +192,10 @@ describe("the signed copy, once both have signed", () => {
     const en = signing.signedCopyEmail({ name: "Ama", company: "Example SARL", language: "en" });
     expect(en.subject).toBe("Your signed employment contract");
     expect(`${en.subject}${en.text}`).not.toMatch(/—|--/);
+    const fr = signing.signedCopyEmail({ name: "Ama Nkeng", company: "Example SARL", language: "fr", number: "CTR-2026-0042", signedOn: "2026-12-23" });
+    expect(fr.text).toContain("Bonjour Ama,");
+    expect(fr.text).toContain("Signé le\u00a0: 23 décembre 2026");
+    expect(fr.html).toContain("CTR-2026-0042");
   });
 });
 

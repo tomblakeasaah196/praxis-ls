@@ -48,6 +48,9 @@ async function queueMail(req, row) {
     enquiryId: row.contact_enquiry_id,
     tenantName: (req.tenant && req.tenant.name) || "",
     siteOrigin: `${req.protocol}://${req.get("host")}`,
+    // The language the visitor reads the site in: their acknowledgement is
+    // written in it, as a quote request's is.
+    language: ["en", "fr"].includes(String(req.query.lang || "").toLowerCase()) ? String(req.query.lang).toLowerCase() : null,
   };
   try {
     const { enqueue } = require("../../../jobs/queue-producer");

@@ -47,6 +47,11 @@ const { AppError } = require("../../../utils/errors");
 const { coarseUserAgent } = require("../../../services/signatures/mask");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const { kit } = require("../../../shared/notifications/mail/format");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
+const { deviceName } = require("../../../shared/text/device");
+const { firstNameOf } = require("../../../shared/text/greeting");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand, contextOrigin } = require("../../../services/mail-brand");
 
 const MODULE = "MOD-64";
 const KINDS = Object.freeze({ signature: "SIGNATURE", "name-stamp": "NAME_STAMP" });
@@ -194,10 +199,40 @@ async function applyOptions(client, userId) {
   };
 }
 
-const WORDS = {
-  SIGNATURE: { en: "signature", fr: "signature" },
-  NAME_STAMP: { en: "name stamp", fr: "tampon nominatif" },
+const CHANGED = {
+  SIGNATURE: {
+    changed: ["Your signature was changed", "Votre signature a été modifiée"],
+    removed: ["Your signature was removed", "Votre signature a été supprimée"],
+  },
+  NAME_STAMP: {
+    changed: ["Your name stamp was changed", "Votre tampon nominatif a été modifié"],
+    removed: ["Your name stamp was removed", "Votre tampon nominatif a été supprimé"],
+  },
 };
+
+/** The email itself: what changed, when, from which device, and where to check it. */
+function changeMail({ lang, kind, change, name, at, device, ip, origin }) {
+  const fr = lang === "fr";
+  const heading = CHANGED[kind][change][fr ? 1 : 0];
+  const first = firstNameOf(name);
+  return {
+    lang, heading,
+    preheader: fr ? "Si ce n'est pas vous, changez votre mot de passe." : "If this was not you, change your password.",
+    lead: [
+      `${[fr ? "Bonjour" : "Hello", first].filter(Boolean).join(" ")},`,
+      fr
+        ? "Si c'est bien vous, vous n'avez rien à faire. Sinon, changez votre mot de passe sans attendre et prévenez votre administrateur."
+        : "If this was you, there is nothing to do. If it was not, change your password now and tell your administrator.",
+    ],
+    facts: [
+      { label: fr ? "Quand" : "When", value: at },
+      { label: fr ? "Appareil" : "Device", value: device || (fr ? "Inconnu" : "Unknown") },
+      { label: fr ? "Adresse IP" : "IP address", value: ip || (fr ? "Inconnue" : "Unknown") },
+    ].filter((f) => f.value),
+    action: origin ? { href: `${origin}/workspace/my-signature`, label: fr ? "Vérifier ma signature" : "Check My Signature" } : null,
+    secondary: origin ? [{ href: `${origin}/workspace/my-security`, label: fr ? "Changer mon mot de passe" : "Change My Password" }] : [],
+  };
+}
 
 /**
  * Tell the person their mark changed. Not optional and not a preference: the
@@ -208,29 +243,23 @@ async function emailChange(client, { userId, kind, change, ip, userAgent }) {
   try {
     const u = await repo.userContact(client, userId);
     if (!u || !u.email) return;
-    const what = WORDS[kind].en;
-    const quoi = WORDS[kind].fr;
-    const subject = change === "removed"
-      ? `Your ${what} was removed from My Signature`
-      : `Your ${what} was changed on My Signature`;
-    const lines = [
-      change === "removed" ? `Your ${what} was removed.` : `Your ${what} was changed.`,
-      `IP address: ${ip || "unknown"}`,
-      `Device: ${userAgent || "unknown"}`,
-      "If this was not you, change your password now and tell your administrator.",
-      "",
-      change === "removed" ? `Votre ${quoi} a été supprimé(e).` : `Votre ${quoi} a été modifié(e).`,
-      "Si ce n'était pas vous, changez votre mot de passe et prévenez votre administrateur.",
-    ];
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const lang = await personLanguage(client, userId);
+    const origin = await contextOrigin();
+    const tz = await timezoneOf(client).catch(() => undefined);
+    const mail = changeMail({
+      lang, kind, change, name: u.full_name, ip, origin,
+      at: kit(lang, tz).moment(new Date(), { year: "always" }),
+      device: deviceName(userAgent, lang),
+    });
     await emailService.send(client, {
       to: u.email,
-      subject,
-      text: lines.join("\n"),
-      html: lines.map((l) => (l ? `<p>${esc(l)}</p>` : "<hr>")).join(""),
+      subject: mail.heading,
+      html: systemMailHtml({ ...mail, brand: await mailBrand(client, { origin }) }),
+      text: systemMailText(mail),
       purpose: "NOTIFICATIONS",
       moduleKey: MODULE,
       sendPoint: "notification.security",
+      language: lang,
     });
   } catch (err) {
     logger.error({ err, user_id: userId, kind }, "[my-signature] change email failed to send");

@@ -100,6 +100,10 @@ describe("D1: a CEO's account", () => {
     expect(mockMail[0].to).toBe("marie@co.test");
     expect(mockMail[0].text).toContain("marie.ngo@co.test");
     expect(mockMail[0].text).toContain("Josiane Ekambi");
+    // From their company, never from the product; and in the company's language
+    // while the person has not picked one.
+    expect(mockMail[0].subject).toBe("Votre adresse de connexion a changé");
+    expect(mockMail[0].html).toContain("<h1");
   });
 
   test("a mail failure does not undo the change", async () => {

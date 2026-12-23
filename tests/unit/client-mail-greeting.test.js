@@ -64,9 +64,11 @@ describe.each(Object.entries(CLIENT_MAILS))("%s", (_name, say) => {
 });
 
 test("the website's acknowledgement does not call the visitor by the name typed in the form", () => {
-  const { text } = enquiry.composeAck({ row: { name: PERSON, public_ref: "MSG-1" }, tenantName: "Acme" });
-  expect(text).toMatch(/^Dear Sir or Madam,\n/);
-  expect(text).not.toContain(PERSON);
+  for (const language of ["en", "fr"]) {
+    const { text, html } = enquiry.composeAck({ row: { name: PERSON, public_ref: "MSG-1" }, tenantName: "Acme", language });
+    expect(text.split(`\n${formalGreeting(language)}\n`)).toHaveLength(2);
+    expect(text + html).not.toContain(PERSON);
+  }
 });
 
 describe("a person we know keeps their name", () => {

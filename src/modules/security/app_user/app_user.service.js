@@ -42,8 +42,12 @@ const identityCache = require("../../../shared/cache/identity-cache");
 const sessionStore = require("../../../shared/cache/session-store");
 const encryption = require("../../../services/encryption.service");
 const emailService = require("../../../services/email.service");
-const { systemMailHtml } = require("../../../services/mail-layout");
+const { firstNameOf } = require("../../../shared/text/greeting");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
+const { kit } = require("../../../shared/notifications/mail/format");
+const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const storage = require("../../../services/storage.service");
 const imagePipeline = require("../../../services/image-pipeline.service");
 const qr = require("../../../services/signatures/qr");
@@ -1059,37 +1063,54 @@ async function logout(client, { actor, sessionId }) {
 // ── Self-service password reset (email one-time link) ──
 const sha256 = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
 
+const PASTE_LINK = {
+  en: "If the button does not work, paste this link into your browser:",
+  fr: "Si le bouton ne fonctionne pas, collez ce lien dans votre navigateur\u00a0:",
+};
+
 /**
- * Branded HTML for the reset email, in the shared system-mail frame. `brand` is
- * the company's look (services/mail-brand.js): its Display Name, logo and
- * primary, the way portal emails already wear it (D7, audit X-01).
+ * An account email as it leaves: the company's look (services/mail-brand.js),
+ * its Display Name, logo and primary, the way portal emails already wear it
+ * (D7, audit X-01), and the same words as plain text.
  */
-function resetEmailHtml({ name, link, brand = { name: "Praxis LS" } }) {
-  return systemMailHtml({
-    brand,
-    heading: "Reset your password",
-    preheader: `This link expires in ${RESET_TTL_MIN} minutes and works once.`,
-    lead: [
-      `Hi ${name}, we received a request to reset your ${brand.name} password. Choose the button below to set a new one.`,
-      `This link expires in ${RESET_TTL_MIN} minutes and can be used once.`,
-    ],
-    action: { href: link, label: "Reset password" },
-    linkIntro: "If the button does not work, paste this link into your browser:",
-    notes: ["Did not request this? You can safely ignore this email. Your password will not change."],
-  });
+const dressed = (mail, brand) => ({ html: systemMailHtml({ ...mail, brand }), text: systemMailText(mail) });
+
+/** "You asked for this": the link that lets somebody choose a new password. */
+function resetMail({ lang, name, link, orgName }) {
+  const fr = lang === "fr";
+  return {
+    lang,
+    heading: fr ? "Réinitialisez votre mot de passe" : "Reset your password",
+    preheader: fr
+      ? `Ce lien expire dans ${RESET_TTL_MIN} minutes et ne sert qu'une fois.`
+      : `This link expires in ${RESET_TTL_MIN} minutes and works once.`,
+    lead: fr
+      ? [
+        `Bonjour${name ? ` ${name}` : ""}, nous avons reçu une demande de réinitialisation de votre mot de passe ${orgName}. Utilisez le bouton ci-dessous pour en choisir un nouveau.`,
+        `Ce lien expire dans ${RESET_TTL_MIN} minutes et ne peut être utilisé qu'une fois.`,
+      ]
+      : [
+        `Hi ${name || "there"}, we received a request to reset your ${orgName} password. Use the button below to set a new one.`,
+        `This link expires in ${RESET_TTL_MIN} minutes and can be used once.`,
+      ],
+    action: { href: link, label: fr ? "Réinitialiser le mot de passe" : "Reset Password" },
+    linkIntro: PASTE_LINK[lang],
+    notes: [fr
+      ? "Vous n'avez rien demandé\u00a0? Ignorez cet e-mail, votre mot de passe ne changera pas."
+      : "Did not request this? You can safely ignore this email. Your password will not change."],
+  };
 }
 
-async function sendResetEmail(client, { to, name, token, origin }) {
+async function sendResetEmail(client, { to, name, userId = null, token, origin }) {
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
-  const firstName = name ? String(name).trim().split(/\s+/)[0] : "there";
   const brand = await mailBrand(client, { origin: base });
-  const text = `Hi ${firstName},\n\nWe received a request to reset your ${brand.name} password. Open the link below within ${RESET_TTL_MIN} minutes to choose a new one (single use):\n\n${link}\n\nIf you didn't request this, ignore this email. Your password won't change.`;
+  const lang = await personLanguage(client, userId);
   await emailService.send(client, {
     to,
-    subject: `Reset your ${brand.name} password`,
-    html: resetEmailHtml({ name: firstName, link, brand }),
-    text,
+    subject: lang === "fr" ? `Réinitialisez votre mot de passe ${brand.name}` : `Reset your ${brand.name} password`,
+    ...dressed(resetMail({ lang, name: firstNameOf(name), link, orgName: brand.name }), brand),
+    language: lang,
     purpose: "NOTIFICATIONS",
     moduleKey: events.MODULE,
     // §3.5 — the SEND POINT, not just the broad purpose. `mail_send_point`
@@ -1110,19 +1131,36 @@ async function sendResetEmail(client, { to, name, token, origin }) {
  * news, and it has to carry who the account is for and what it is for — a person
  * who was not expecting it should be able to tell whether it is real.
  */
-function inviteEmailHtml({ name, link, orgName, hours, brand = null }) {
-  return systemMailHtml({
-    brand: brand || orgName,
-    heading: `Your ${orgName} account is ready`,
-    preheader: `Choose a password to activate it. The link works once and expires in ${hours} hours.`,
-    lead: [
-      `Hi ${name}, an account has been created for you. Choose a password to activate it.`,
-      `This link expires in ${hours} hours and can be used once.`,
+function inviteMail({ lang, name, email, link, base, orgName, hours }) {
+  const fr = lang === "fr";
+  // Whole days read as days: "3 days", not "72 hours".
+  const lasts = hours >= 48 && hours % 24 === 0 ? `${hours / 24} ${fr ? "jours" : "days"}` : `${hours} ${fr ? "heures" : "hours"}`;
+  return {
+    lang,
+    heading: fr ? `Votre compte ${orgName} est prêt` : `Your ${orgName} account is ready`,
+    preheader: fr
+      ? `Choisissez un mot de passe pour l'activer. Le lien ne sert qu'une fois et expire dans ${lasts}.`
+      : `Choose a password to activate it. The link works once and expires in ${lasts}.`,
+    lead: fr
+      ? [
+        `Bonjour${name ? ` ${name}` : ""}, un compte a été créé pour vous. Choisissez un mot de passe pour l'activer.`,
+        `Ce lien expire dans ${lasts} et ne peut être utilisé qu'une fois.`,
+      ]
+      : [
+        `Hi ${name || "there"}, an account has been created for you. Choose a password to activate it.`,
+        `This link expires in ${lasts} and can be used once.`,
+      ],
+    // What to keep once the link is used: who to sign in as, and where.
+    facts: [
+      { label: fr ? "Votre identifiant" : "You sign in with", value: email },
+      { label: fr ? "À l'adresse" : "At this address", value: String(base).replace(/^https?:\/\//, ""), href: base },
     ],
-    action: { href: link, label: "Set my password" },
-    linkIntro: "If the button does not work, paste this link into your browser:",
-    notes: ["Not expecting this? Tell your administrator. The account cannot be used until a password is set."],
-  });
+    action: { href: link, label: fr ? "Choisir mon mot de passe" : "Set My Password" },
+    linkIntro: PASTE_LINK[lang],
+    notes: [fr
+      ? "Vous ne vous attendiez pas à cet e-mail\u00a0? Prévenez votre administrateur. Le compte ne peut pas servir tant qu'aucun mot de passe n'est choisi."
+      : "Not expecting this? Tell your administrator. The account cannot be used until a password is set."],
+  };
 }
 
 /**
@@ -1155,20 +1193,19 @@ async function issueInvite(client, { userId, origin, actor = {} }) {
 
   const base = origin || `https://app.${config.APP_BASE_DOMAIN}`;
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
-  const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
   // The company's Display Name, logo and colour (D7, audit X-01). It used to be
   // the first entity's LEGAL name, which is not what staff call the company.
   // mailBrand never throws and falls back to the product name.
   const brand = await mailBrand(client, { origin: base });
   const orgName = brand.name;
   const hours = Math.round(INVITE_TTL_MIN / 60);
-  const text = `Hi ${firstName},\n\nAn account has been created for you on ${orgName}. Open the link below within ${hours} hours to choose your password (single use):\n\n${link}\n\nNot expecting this? Tell your administrator. The account cannot be used until a password is set.`;
+  const lang = await personLanguage(client, userId);
   try {
     await emailService.send(client, {
       to: user.email,
-      subject: `Activate your ${orgName} account`,
-      html: inviteEmailHtml({ name: firstName, link, orgName, hours, brand }),
-      text,
+      subject: lang === "fr" ? `Activez votre compte ${orgName}` : `Activate your ${orgName} account`,
+      ...dressed(inviteMail({ lang, name: firstNameOf(user.full_name), email: user.email, link, base, orgName, hours }), brand),
+      language: lang,
       purpose: "NOTIFICATIONS",
       moduleKey: events.MODULE,
       sendPoint: "auth.password_reset",
@@ -1210,7 +1247,7 @@ async function requestPasswordReset(client, { email, ip, origin }) {
     await emitEvent(client, { eventTypeKey: events.PASSWORD_RESET_REQUESTED, moduleKey: events.MODULE, entityRef: `app_user:${user.user_id}`, actorUserId: user.user_id });
     await audit(client, { actorUserId: user.user_id, action: events.PASSWORD_RESET_REQUESTED, moduleKey: events.MODULE, entityRef: `app_user:${user.user_id}`, ip });
     try {
-      await sendResetEmail(client, { to: user.email, name: user.full_name, token, origin });
+      await sendResetEmail(client, { to: user.email, name: user.full_name, userId: user.user_id, token, origin });
     } catch (err) {
       // Mail failure must not change the response (no enumeration) — the token
       // stays valid so a retry/resend can still deliver. Surface it in logs.
@@ -1651,15 +1688,35 @@ async function assertMaySetPassword(client, { id, actor }) {
  * either way, and a mail server having a bad day must not undo it.
  */
 async function tellOldAddress(client, { user, newEmail, actor = {} }) {
-  const firstName = user.full_name ? String(user.full_name).trim().split(/\s+/)[0] : "there";
-  const by = actor.display_name || actor.full_name || actor.email || "an administrator";
-  const text = `Hi ${firstName},\n\nThe email you sign in to Praxis with was changed to ${newEmail} by ${by}. From now on, sign-in links and password resets go to the new address.\n\nIf you did not expect this, tell your administrator straight away.`;
   try {
+    const brand = await mailBrand(client);
+    const lang = await personLanguage(client, user.user_id);
+    const fr = lang === "fr";
+    const name = firstNameOf(user.full_name);
+    const heading = fr ? "Votre adresse de connexion a changé" : "Your sign-in email was changed";
+    const mail = {
+      lang, heading,
+      preheader: fr ? "Si vous ne vous y attendiez pas, prévenez votre administrateur." : "If you did not expect this, tell your administrator.",
+      lead: fr
+        ? [
+          `Bonjour${name ? ` ${name}` : ""}, l'adresse avec laquelle vous vous connectez à ${brand.name} a été modifiée. Les liens de connexion et de réinitialisation du mot de passe iront désormais à la nouvelle adresse.`,
+          "Si vous ne vous y attendiez pas, prévenez votre administrateur sans attendre.",
+        ]
+        : [
+          `Hi ${name || "there"}, the email you sign in to ${brand.name} with was changed. From now on, sign-in links and password resets go to the new address.`,
+          "If you did not expect this, tell your administrator straight away.",
+        ],
+      facts: [
+        { label: fr ? "Nouvelle adresse" : "New email", value: newEmail },
+        { label: fr ? "Modifiée par" : "Changed by", value: actor.display_name || actor.full_name || actor.email || (fr ? "Un administrateur" : "An administrator") },
+        { label: fr ? "Le" : "On", value: kit(lang, await timezoneOf(client).catch(() => undefined)).moment(new Date(), { year: "always" }) },
+      ],
+    };
     await emailService.send(client, {
       to: user.email,
-      subject: "Your sign-in email was changed",
-      html: systemMailHtml({ heading: "Your sign-in email was changed", lead: text.split("\n\n") }),
-      text,
+      subject: heading,
+      ...dressed(mail, brand),
+      language: lang,
       purpose: "NOTIFICATIONS",
       moduleKey: events.MODULE,
       sendPoint: "auth.email_changed",

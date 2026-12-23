@@ -204,7 +204,37 @@ describe("composing", () => {
     const ack = mail.composeAck({ row: ROW, tenantName: "SMART LOGISTICS AND SERVICES" });
     expect(ack.subject).toContain("MSG-7Z3K9QW2");
     for (const s of [m.subject, m.text, m.html, ack.subject, ack.text, ack.html]) {
-      expect(s).not.toMatch(/\u2014|\u2013|--/);
+      // The frame's own comments are not copy.
+      expect(s.replace(/<!--[\s\S]*?-->/g, "")).not.toMatch(/\u2014|\u2013|--/);
+    }
+  });
+
+  it("is worked from: the whole message, a number to press, and a button to that enquiry", () => {
+    const long = `Good morning,\n${"We need two containers moved. ".repeat(40)}Thank you.`;
+    const m = mail.composeInbox({
+      row: { ...ROW, message: long, phone: "+237 677 00 11 22" }, attachments: [], mode: "none", tenantName: "X", workspace: "https://acme.example",
+    });
+    expect(m.text).toContain(long.trim());
+    expect(m.html).toContain('href="tel:+237677001122"');
+    expect(m.html).toContain(`href="mailto:${ROW.email}"`);
+    expect(m.html).toContain(`href="https://acme.example/sales/enquiries?focus=${ROW.contact_enquiry_id}"`);
+  });
+
+  it("is written in the company's language, down to the size of a file", () => {
+    const m = mail.composeInbox({
+      row: ROW, language: "fr", mode: "attach", tenantName: "X", linkFor: () => null,
+      attachments: [{ doc_id: DOC, original_name: "manifeste.pdf", byte_size: 12 * 1024 * 1024 }],
+    });
+    expect(m.subject).toBe("Message du site web MSG-7Z3K9QW2\u00a0: Amina Bello, Relief Freight Ltd");
+    expect(m.text).toContain("Amina Bello vous a écrit depuis le site web");
+    expect(m.text).toContain("manifeste.pdf (12,0\u00a0Mo)");
+  });
+
+  it("the acknowledgement never repeats a stranger's words under the company's letterhead", () => {
+    const row = { ...ROW, message: "CLICK https://evil.example NOW", subject: "WIN A PRIZE", name: "WIN A PRIZE" };
+    for (const language of ["en", "fr"]) {
+      const ack = mail.composeAck({ row, tenantName: "X", language });
+      expect(ack.text + ack.html + ack.subject).not.toMatch(/evil\.example|WIN A PRIZE/);
     }
   });
 
@@ -255,6 +285,15 @@ describe("deliverEnquiry", () => {
     expect(ack.replyTo).toBe("info@smartlsgroup.com");
     expect(repo.markDelivery).toHaveBeenCalledWith({}, ENQ, { inbox: true });
     expect(repo.markDelivery).toHaveBeenCalledWith({}, ENQ, { ack: true });
+  });
+
+  it("acknowledges the visitor in the language they read the site in, and writes to the desk in the company's", async () => {
+    const client = { query: jest.fn(async (sql) => ({ rows: /default_language/.test(sql) ? [{ default_language: "en" }] : [] })) };
+    await mail.deliverEnquiry(client, { enquiryId: ENQ, slug: "smartls", tenantName: "SMART LOGISTICS AND SERVICES", language: "fr" }, tx);
+    const [inbox, ack] = sent;
+    expect(inbox.subject).toMatch(/^Website message/);
+    expect(ack.subject).toMatch(/^Nous avons bien reçu votre message/);
+    expect(ack.text).toContain("Madame, Monsieur,");
   });
 
   it("never sends an email twice: a retry sends only what has not left", async () => {

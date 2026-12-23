@@ -16,7 +16,7 @@
  */
 
 import type { DocumentKind, HinterlandDirection, QuoteCard, QuoteFlow, QuoteService } from "./quote-scope";
-import { tStatic } from "./i18n";
+import { getLang, tStatic } from "./i18n";
 import { reportLater } from "./report";
 import { portalSession, refreshPortalSession, PORTAL_SIGNED_OUT } from "./portal-session";
 
@@ -202,11 +202,11 @@ export type Tokens = {
 export const portalLogin = (email: string, password: string, trust: boolean) =>
   portalApi<Tokens>("/auth/login", { method: "POST", auth: false, body: { email, password, trust_device: trust } });
 export const portalRequestCode = (email: string) =>
-  portalApi<{ ok: true }>("/auth/code", { method: "POST", auth: false, body: { email } });
+  portalApi<{ ok: true }>(`/auth/code?lang=${getLang()}`, { method: "POST", auth: false, body: { email } });
 export const portalVerifyCode = (email: string, code: string, trust: boolean) =>
   portalApi<Tokens>("/auth/code/verify", { method: "POST", auth: false, body: { email, code, trust_device: trust } });
 export const portalForgot = (email: string) =>
-  portalApi<{ ok: true }>("/auth/forgot", { method: "POST", auth: false, body: { email } });
+  portalApi<{ ok: true }>(`/auth/forgot?lang=${getLang()}`, { method: "POST", auth: false, body: { email } });
 export const portalAccept = (token: string, password: string, trust: boolean) =>
   portalApi<Tokens>("/auth/accept", { method: "POST", auth: false, body: { token, password, trust_device: trust } });
 export const portalLogout = () => {

@@ -253,6 +253,7 @@ const SECTION = {
 const FOCUS = new Set([
   "invoice", "final_invoice", "proforma", "purchase_order", "supplier_invoice",
   "employee", "vehicle", "document_vault", "client", "supplier", "service_type",
+  "contact_enquiry",
 ]);
 
 const DETAIL_BY_TYPE = new Map(Object.entries(DETAIL));

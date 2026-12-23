@@ -44,6 +44,7 @@ import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { pageShell } from "@/lib/layout";
 import { cell, dateFmt } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
+import { useFocusOpen } from "@/lib/use-focus-row";
 import { ManageEnquiryModal } from "./enquiry-forms";
 
 /** TOTAL plus one count per status; `OTHER` only ever appears if a row carries
@@ -131,6 +132,10 @@ export function EnquiriesPage() {
   React.useEffect(() => {
     void reload();
   }, [reload]);
+
+  // The alert and the email about a message link here with `?focus=<id>`: open
+  // that message, not the list it sits in.
+  useFocusOpen(data?.rows, (r) => r.contact_enquiry_id, setManaging);
 
   function exportCsv() {
     const qs = params().toString();

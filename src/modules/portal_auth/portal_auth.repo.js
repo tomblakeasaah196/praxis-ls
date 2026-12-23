@@ -340,7 +340,25 @@ async function deletePasskey(client, credentialId, portalUserId) {
   return rows[0] || null;
 }
 
+/**
+ * The language this person is written to in: the one they chose in the portal,
+ * else the one their company is written to in. Null when neither says.
+ */
+async function languageOf(client, email) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(
+       (SELECT s.language FROM portal_notify_setting s
+         WHERE s.subject_email = $1 AND s.language IS NOT NULL ORDER BY s.updated_at DESC LIMIT 1),
+       (SELECT c.preferred_language FROM portal_access a JOIN client_master c ON c.client_id = a.client_id
+         WHERE a.subject_email = $1 AND a.is_active AND c.preferred_language IS NOT NULL ORDER BY a.created_at DESC LIMIT 1)
+     ) AS language`,
+    [email],
+  );
+  return rows[0] ? rows[0].language : null;
+}
+
 module.exports = {
+  languageOf,
   findByEmail, findById, insert, setPassword, setStatus, setFullName, fillMissingName, touchLogin, bumpFailed, list,
   usersByEmails, namesFor,
   createInvite, invalidateInvites, findInviteByHash, markInviteUsed, inviteStatus, latestInvites,

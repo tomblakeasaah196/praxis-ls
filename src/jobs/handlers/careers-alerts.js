@@ -44,8 +44,11 @@ const careersRepo = require("../../modules/hr/careers/careers.repo");
 const vacancyRepo = require("../../modules/hr/vacancy/vacancy.repo");
 // The path shape of a careers link, shared with the recruiter-facing screen
 // so the URL a subscriber is mailed and the one a recruiter copies agree.
-const { careersUrl } = require("../../modules/hr/careers/careers.link");
+const { careersUrl, careersIndexUrl } = require("../../modules/hr/careers/careers.link");
 const email = require("../../services/email.service");
+const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
+const { mailBrand } = require("../../services/mail-brand");
+const { kit } = require("../../shared/notifications/mail/format");
 const { logger } = require("../../config/logger");
 const { captureIfOurs } = require("../../shared/observability/capture");
 
@@ -71,10 +74,14 @@ const COPY = {
     greeting: (name) => (name ? `Bonjour ${name},` : "Bonjour,"),
     intro: (company) =>
       company
-        ? `Voici ce que ${company} a publié depuis votre dernière notification :`
-        : "Voici ce qui a été publié depuis votre dernière notification :",
+        ? `Voici ce que ${company} a publié depuis votre dernière notification.`
+        : "Voici ce qui a été publié depuis votre dernière notification.",
     viewRole: "Voir le poste",
+    viewAll: "Voir tous les postes",
+    department: "Service",
+    location: "Lieu",
     closes: "Candidatures jusqu'au",
+    why: (company) => (company ? `Vous avez demandé à être prévenu des nouveaux postes chez ${company}.` : "Vous avez demandé à être prévenu des nouveaux postes."),
     unsubscribe: "Se désinscrire de ces alertes",
   },
   en: {
@@ -85,10 +92,14 @@ const COPY = {
     greeting: (name) => (name ? `Hello ${name},` : "Hello,"),
     intro: (company) =>
       company
-        ? `Here is what ${company} has posted since we last wrote:`
-        : "Here is what has been posted since we last wrote:",
+        ? `Here is what ${company} has posted since we last wrote.`
+        : "Here is what has been posted since we last wrote.",
     viewRole: "View role",
+    viewAll: "View all roles",
+    department: "Department",
+    location: "Location",
     closes: "Applications close",
+    why: (company) => (company ? `You asked to hear about new roles at ${company}.` : "You asked to hear about new roles."),
     unsubscribe: "Unsubscribe from these alerts",
   },
 };
@@ -110,58 +121,46 @@ const dmy = (d) =>
   new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })
     .format(d instanceof Date ? d : new Date(d));
 
-const escapeHtml = (s) =>
-  String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
 /**
- * One digest.
+ * One digest, in the letterhead every email wears. One new role is the whole
+ * mail: its facts and its button. Several are listed, each with its own way in.
  *
- * Every interpolated value is escaped: `title`, `department` and `location` are
- * typed by a recruiter into an admin form, the subscriber's `name` is typed on a
- * public form, and `company` is the tenant's display name — this is the one
- * place any of them is rendered as HTML rather than as React text. A role titled
- * `Déclarant <b>` is a formatting bug; the same field is also the obvious place
- * to put a tag that is not one.
+ * Everything here is plain text and the frame escapes it: `title`,
+ * `department` and `location` are typed by a recruiter into an admin form, the
+ * subscriber's `name` on a public one, and `company` is the tenant's own.
  */
-function digest({ rows, locale, baseUrl, token, company, name }) {
-  const t = COPY[locale] || COPY.fr;
-  const one = rows.length === 1;
-  const subject = oneLine(
-    one ? t.subjectOne(company, rows[0].title) : t.subjectMany(company, rows.length),
-  );
-  const items = rows.map((v) => {
-    const facts = [v.department, v.location].filter(Boolean).map(escapeHtml).join(" · ");
-    const closes = v.closes_on ? `<br><small>${t.closes} ${dmy(v.closes_on)}</small>` : "";
-    const href = careersUrl(baseUrl, v.public_token);
-    // The title stays a link AND there is an explicit "View role" action below
-    // it: a linked heading alone is easy to read past, and the one thing this
-    // mail wants is the click through to the advert.
-    return `<li style="margin:0 0 16px">`
-      + `<a href="${href}" style="font-weight:600">${escapeHtml(v.title)}</a>`
-      + (facts ? `<br><small>${facts}</small>` : "")
-      + closes
-      + `<br><a href="${href}">${t.viewRole} &rarr;</a>`
-      + `</li>`;
-  });
-  const unsubHref = `${baseUrl}/careers/alerts/unsubscribe/${encodeURIComponent(token)}`;
-  // `name` is typed by the subscriber on a public form and `company` is the
-  // tenant's display name: both are escaped here for the same reason the role
-  // fields are — this is where they become HTML.
-  const html = `<p>${escapeHtml(t.greeting(name))}</p>`
-    + `<p>${escapeHtml(t.intro(company))}</p>`
-    + `<ul style="padding-left:18px">${items.join("")}</ul>`
-    + `<p style="margin-top:24px"><small><a href="${unsubHref}">${t.unsubscribe}</a></small></p>`;
-  const text = [
-    t.greeting(name),
-    "",
-    t.intro(company),
-    "",
-    ...rows.map((v) => `- ${v.title}${v.closes_on ? ` (${t.closes} ${dmy(v.closes_on)})` : ""}\n  ${t.viewRole}: ${careersUrl(baseUrl, v.public_token)}`),
-    "",
-    `${t.unsubscribe}: ${unsubHref}`,
-  ].join("\n");
-  return { subject, html, text };
+function digest({ rows, locale, baseUrl, token, company, name, brand = null }) {
+  const lang = locale === "en" ? "en" : "fr";
+  const t = COPY[lang];
+  const one = rows.length === 1 ? rows[0] : null;
+  const subject = oneLine(one ? t.subjectOne(company, one.title) : t.subjectMany(company, rows.length));
+  const facts = (list) => list.filter(([, value]) => value).map(([label, value]) => ({ label, value: String(value) }));
+  const mail = {
+    lang,
+    heading: one ? one.title : subject,
+    preheader: rows.map((v) => v.title).join(", "),
+    lead: [t.greeting(name), t.intro(company)],
+    facts: one
+      ? facts([[t.department, one.department], [t.location, one.location], [t.closes, one.closes_on ? kit(lang).day(one.closes_on, { year: "always" }) : null]])
+      : [],
+    entries: one ? null : {
+      items: rows.map((v) => ({
+        title: v.title,
+        note: [[v.department, v.location].filter(Boolean).join(" · "), v.closes_on ? `${t.closes} ${dmy(v.closes_on)}` : ""].filter(Boolean).join("\n"),
+        href: careersUrl(baseUrl, v.public_token),
+        cta: t.viewRole,
+      })),
+    },
+    action: one ? { href: careersUrl(baseUrl, one.public_token), label: t.viewRole } : { href: careersIndexUrl(baseUrl), label: t.viewAll },
+    footer: t.why(company),
+    footerLink: { href: `${baseUrl}/careers/alerts/unsubscribe/${encodeURIComponent(token)}`, label: t.unsubscribe },
+  };
+  const look = brand || {};
+  return {
+    subject,
+    html: systemMailHtml({ ...mail, brand: { ...look, name: company || look.name } }),
+    text: systemMailText(mail),
+  };
 }
 
 module.exports = async function careersAlerts(job) {
@@ -196,6 +195,7 @@ module.exports = async function careersAlerts(job) {
     // in which case the copy falls back to the un-named wording. The slug is NOT
     // a fallback — "smartls" in a subject line is worse than no name at all.
     const company = tenantMeta.display_name || null;
+    const brand = await mailBrand(client);
 
     const sentIds = [];
     const at = new Date();
@@ -212,6 +212,7 @@ module.exports = async function careersAlerts(job) {
         token: sub.unsubscribe_token,
         company,
         name: sub.name,
+        brand,
       });
       try {
         await email.send(client, {

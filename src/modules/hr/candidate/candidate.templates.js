@@ -26,6 +26,8 @@
  */
 "use strict";
 
+const { firstNameOf } = require("../../../shared/text/greeting");
+
 const KEYS = ["acknowledgement", "interview_invite", "document_request", "rejection", "offer", "blank"];
 
 /** Display names for the picker, in both languages. */
@@ -210,7 +212,6 @@ function timeOf(iso, lang, timeZone) {
 }
 
 /** First word of a name, for the salutation. "Marie-Claire Nguema" → "Marie-Claire". */
-const firstNameOf = (full) => String(full || "").trim().split(/\s+/)[0] || "";
 
 /** The words an interview field reads when nothing is booked yet. A tenant's
  *  own template may still name the four fields one by one, and "Date: to be
