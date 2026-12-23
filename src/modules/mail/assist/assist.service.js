@@ -772,7 +772,7 @@ async function summary(client, { threadId, language, force = false } = {}, user 
     "SELECT * FROM email_thread_summary WHERE email_thread_id = $1",
     [threadId],
   );
-  // The one in the reader's language (15732), or a row from before languages
+  // The one in the reader's language (15746), or a row from before languages
   // were kept apart. Fresh means nothing has been said since: it names the next
   // step, and a step taken in the last reply is no longer the next one.
   const have = cached[0];

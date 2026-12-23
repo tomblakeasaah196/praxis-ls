@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 15732 a conversation keeps its summary in each language it was
+-- TENANT DB: 15746 a conversation keeps its summary in each language it was
 -- read in.
 --
 -- ── DEPENDENCIES ───────────────────────────────────────────────────────────
@@ -38,4 +38,4 @@
 ALTER TABLE email_thread_summary ADD COLUMN IF NOT EXISTS by_language jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 COMMENT ON COLUMN email_thread_summary.by_language IS
-  'The summary in each language it was read in (15732): {"fr": {summary, messages, model, at}}. Written by assist.service summary.';
+  'The summary in each language it was read in (15746): {"fr": {summary, messages, model, at}}. Written by assist.service summary.';
