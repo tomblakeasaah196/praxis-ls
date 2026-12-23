@@ -515,13 +515,13 @@ BEGIN
   -- 3. SALES & CRM
   -- ==========================================================================
   INSERT INTO lead (company_name,contact_name,email,phone,source,service_interest,status,client_id)
-    VALUES ('SABC Boissons','Paul Etoa','p.etoa@sabc.cm','+237677001122','WEBSITE','Sea freight import','OPEN',v_cl1) RETURNING lead_id INTO v_ld1;
+    VALUES ('SABC Boissons','Paul Etoa','p.etoa@sabc.example','+237677001122','WEBSITE','Sea freight import','OPEN',v_cl1) RETURNING lead_id INTO v_ld1;
   INSERT INTO lead (company_name,contact_name,email,phone,source,service_interest,status)
-    VALUES ('Chococam SA','Marie Bilong','m.bilong@chococam.cm','+237699223344','REFERRAL','Customs clearance','OPEN') RETURNING lead_id INTO v_ld2;
+    VALUES ('Chococam SA','Marie Bilong','m.bilong@chococam.example','+237699223344','REFERRAL','Customs clearance','OPEN') RETURNING lead_id INTO v_ld2;
   INSERT INTO lead (company_name,contact_name,email,source,service_interest,status)
-    VALUES ('Nestlé Cameroun','Jean Kamga','j.kamga@nestle.cm','CAMPAIGN','Hinterland transit','OPEN') RETURNING lead_id INTO v_ld3;
+    VALUES ('Nestlé Cameroun','Jean Kamga','j.kamga@nestle.example','CAMPAIGN','Hinterland transit','OPEN') RETURNING lead_id INTO v_ld3;
   INSERT INTO lead (company_name,contact_name,email,source,service_interest,status,archived_reason,archived_at)
-    VALUES ('Prometal','Alice Fon','a.fon@prometal.cm','MANUAL','Air freight','ARCHIVED','Chose a competitor on price',now()) RETURNING lead_id INTO v_ld4;
+    VALUES ('Prometal','Alice Fon','a.fon@prometal.example','MANUAL','Air freight','ARCHIVED','Chose a competitor on price',now()) RETURNING lead_id INTO v_ld4;
 
   INSERT INTO meeting (subject,lead_id,scheduled_at) VALUES ('Découverte besoins fret — SABC',v_ld1,now()+interval '2 days') RETURNING meeting_id INTO v_mtg1;
   INSERT INTO meeting_note (meeting_id,body,is_minutes) VALUES (v_mtg1,'Client importe ~40 conteneurs/an depuis Anvers. Sensible aux délais de dédouanement.',true);
@@ -539,7 +539,7 @@ BEGIN
   INSERT INTO success_story (title,dossier_id,summary,is_published,ai_generated)
     VALUES ('Dédouanement express pour Dangote',v_do2,'Réduction du délai de dédouanement de 30%.',true,true);
   INSERT INTO contact_enquiry (name,email,subject,message,status)
-    VALUES ('Visiteur Web','prospect@example.cm','Demande de devis','Nous cherchons un transitaire pour import Chine.','NEW');
+    VALUES ('Visiteur Web','prospect@visiteur.example','Demande de devis','Nous cherchons un transitaire pour import Chine.','NEW');
 
   -- ==========================================================================
   -- 4. COMMERCIAL — costing, quotations, simulators
@@ -724,7 +724,7 @@ BEGIN
   INSERT INTO vacancy (title,department,description,status,posted_to_website)
     VALUES ('Déclarant en douane','Operations','Poste basé à Douala, 3+ ans d''expérience.','OPEN',true) RETURNING vacancy_id INTO v_vac1;
   INSERT INTO job_applicant (vacancy_id,full_name,email,status)
-    VALUES (v_vac1,'Sandrine Manga','s.manga@example.cm','SHORTLISTED') RETURNING applicant_id INTO v_app1;
+    VALUES (v_vac1,'Sandrine Manga','s.manga@candidat.example','SHORTLISTED') RETURNING applicant_id INTO v_app1;
   INSERT INTO hr_contract (employee_id,kind,effective_on,status)
     VALUES (v_emp4,'EMPLOYMENT',CURRENT_DATE-365,'SIGNED');
   INSERT INTO kpi_target (employee_id,set_by,period_code,metric,target_value,weight)

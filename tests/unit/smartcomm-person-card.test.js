@@ -152,6 +152,20 @@ describe("personCard", () => {
     expect(client.calls[0].params).toEqual([ROW.employee_id]);
   });
 
+  it("reads presence from LIVE by name, so the chart's TEST connection finds it", async () => {
+    const client = fakeClient();
+    await people.personCard(client, { employeeId: ROW.employee_id, now });
+    expect(client.calls[0].sql).toMatch(/LEFT JOIN live\.comms_user_presence/);
+  });
+
+  it("answers what the two share apart, and nothing for no login or the reader's own", async () => {
+    const client = fakeClient();
+    expect(await people.sharedPart(client, { viewerId: "v", userId: null })).toBeNull();
+    expect(await people.sharedPart(client, { viewerId: ROW.user_id, userId: ROW.user_id })).toBeNull();
+    expect(client.calls).toHaveLength(0);
+    expect(await people.sharedPart(client, { viewerId: "v", userId: ROW.user_id })).toMatchObject({ direct_group_id: "g-direct" });
+  });
+
   it("is a 404 for an unknown person or a key that is not an id", async () => {
     await expect(people.personCard(fakeClient({ row: null }), { userId: ROW.user_id, now })).rejects.toMatchObject({
       status: 404,

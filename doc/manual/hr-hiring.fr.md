@@ -25,8 +25,8 @@ Voici les rôles avec lesquels une nouvelle entreprise commence. Votre entrepris
 
 > **Important:** Pour écrire à un candidat, il faut aussi le droit d'envoyer des e-mails, qui se donne à
 > part. Dans une nouvelle entreprise, le rôle Human Resources ne l'a pas. Tant qu'il n'est pas ajouté sous
-> **Mail** (« Messagerie ») dans [Control · Roles](/control/roles), le bouton **Email** (« E-mail ») et
-> l'onglet **Mail** ne sont pas affichés.
+> **Mail** (« Messagerie ») dans [Control · Roles](/control/roles), les boutons **Email** (« E-mail ») et
+> **Email Invite** (« Envoyer l'invitation ») et l'onglet **Mail** ne sont pas affichés.
 
 ## Recrutement {#hiring-recruitment screen=/hr/recruitment}
 
@@ -294,7 +294,7 @@ Pour le modifier, ouvrez l'onglet **Interviews** :
 
 | Bouton | Ce qui se passe |
 |---|---|
-| **Reschedule** (« Reprogrammer ») | Les calendriers et le rappel suivent, et le jury est prévenu. Le candidat ne l'est pas : appuyez sur **Email Invite** (« Envoyer l'invitation ») pour lui donner la nouvelle heure |
+| **Reschedule** (« Reprogrammer ») | Les calendriers et le rappel suivent, et le jury est prévenu. Le candidat ne l'est pas : appuyez sur **Email Invite** (« Envoyer l'invitation ») pour lui donner la nouvelle heure, ou demandez à un collègue qui peut envoyer des e-mails |
 | **Cancel Interview** (« Annuler l'entretien ») | Il quitte les calendriers du jury, qui est prévenu. Écrivez vous-même au candidat |
 | **Mark Held** (« Marquer comme tenu ») | L'entretien a eu lieu. Le candidat passe de lui-même à **Interviewed** (« Entretien passé ») |
 
@@ -323,13 +323,16 @@ Le candidat reçoit un lien privé et envoie ses documents sans avoir de compte.
 3. Fixez **Due By** (« Date limite ») et la langue de l'e-mail.
 4. Appuyez sur **Continue to Email** (« Continuer vers l'e-mail »), relisez l'e-mail et envoyez-le.
 
+Si vous ne pouvez pas envoyer d'e-mail, le bouton devient **Create Link** (« Créer le lien »). Appuyez dessus,
+puis sur **Copy** (« Copier »), et envoyez vous-même le lien au candidat, par WhatsApp par exemple. Il n'est
+affiché qu'une fois : copiez-le avant d'appuyer sur **Done** (« Terminé »).
+
 Chaque document est dans l'onglet **Documents** dès son arrivée, marqué **From Candidate** (« Du candidat »).
 Quand le dernier est là, vous êtes prévenu. Le lien cesse de fonctionner une semaine après la date limite,
 ou trois semaines après la demande si vous n'avez fixé aucune date.
 
-Si vous ne pouvez pas envoyer d'e-mail, la demande est enregistrée mais rien ne part : demandez à un collègue
-qui le peut, ou ajoutez vous-même les documents avec **Add a Document** (« Ajouter un document ») dans le même
-onglet.
+Vous pouvez aussi ajouter les documents vous-même, avec **Add a Document** (« Ajouter un document ») dans le
+même onglet.
 
 ### Écrire à un candidat {#hiring-email needs="MOD-72 create"}
 

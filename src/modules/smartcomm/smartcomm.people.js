@@ -8,11 +8,14 @@
  * card. The Smart Comms door is gated on Chat `view`, the chart's door on the
  * employees module's `view`, each the gate its screen already has.
  *
- * ALWAYS THE LIVE SCHEMA. People are real in both modes (14250 copies every live
- * employee into the sandbox under the same id, and Smart Comms is live in both
- * modes, smartcomm.env.js). A card read on the TEST connection would show the
- * sandbox copy of a real person, and a TEST-made person has no login to chat
- * with. The caller runs this through `commsDb`.
+ * WHICH SCHEMA. The Smart Comms door reads LIVE: people are real in both modes
+ * and Smart Comms is live in both (smartcomm.env.js), so its caller runs this
+ * through `commsDb`. The chart's door reads the mode on screen, as the chart
+ * does: read on LIVE, somebody added in TEST answered "Person not found" from
+ * their own chart, and the rest showed their LIVE department (23/12/2026). What
+ * the two people share in chat is LIVE's either way, so that door asks for it
+ * apart (`sharedPart`). `live.` is written on the presence table for the same
+ * reason.
  *
  * ── WHAT IS ON IT: WORK INFORMATION ONLY (owner, 10 Dec 2026) ──────────────
  * Everyone who can open the card sees the same card. It carries the post, the
@@ -106,7 +109,7 @@ async function personRow(client, { userId = null, employeeId = null }) {
        LEFT JOIN scope s ON s.scope_id = e.scope_id
        LEFT JOIN scope ps ON ps.scope_id = s.parent_scope_id
        LEFT JOIN employee mgr ON mgr.employee_id = e.reports_to AND mgr.status <> 'TERMINATED'
-       LEFT JOIN comms_user_presence p ON p.user_id = u.user_id
+       LEFT JOIN live.comms_user_presence p ON p.user_id = u.user_id
       WHERE ${where}`,
     [byUser ? userId : employeeId],
   );
@@ -267,9 +270,13 @@ async function personCard(client, { userId = null, employeeId = null, viewerId =
   const timeZone = row.employee_id ? await timeZoneFor(client, row.entity_id) : FALLBACK_TZ;
   const today = localIsoDate(now, timeZone);
   const away = row.employee_id ? await awayFor(client, row.employee_id, today) : null;
-  const shared =
-    viewerId && row.user_id && viewerId !== row.user_id ? await sharedWith(client, viewerId, row.user_id) : null;
+  const shared = await sharedPart(client, { viewerId, userId: row.user_id });
   return shapeCard(row, { timeZone, away, shared });
 }
 
-module.exports = { personCard, shapeCard, localIsoDate, LEAVE_LOOKAHEAD_DAYS };
+/** What the reader and this login share in chat; null for no login, or the reader's own. */
+async function sharedPart(client, { viewerId = null, userId = null }) {
+  return viewerId && userId && viewerId !== userId ? sharedWith(client, viewerId, userId) : null;
+}
+
+module.exports = { personCard, sharedPart, shapeCard, localIsoDate, LEAVE_LOOKAHEAD_DAYS };

@@ -113,6 +113,46 @@ describe("GET /employees/org-chart", () => {
   });
 });
 
+/* Seen while filming, 23/12/2026: the chart read TEST and its card read LIVE,
+   so somebody added in TEST answered "Person not found" from their own chart. */
+describe("GET /employees/org-chart/people/:employeeId", () => {
+  const ID = "22222222-2222-4222-8222-222222222222";
+  const ME = "33333333-3333-4333-8333-333333333333";
+  const read = async (row) => {
+    const order = [];
+    const connection = (name, sharedRows) => async (fn) => {
+      order.push(name);
+      return fn({
+        query: async (sql) => {
+          if (/FROM employee e\s+LEFT JOIN LATERAL/.test(sql)) return { rows: name === "mode" ? [row] : [] };
+          if (/count\(\*\) OVER/.test(sql)) return { rows: sharedRows };
+          return { rows: [] };
+        },
+      });
+    };
+    const req = {
+      params: { employeeId: ID },
+      user: { user_id: ME },
+      tenantDb: connection("mode", []),
+      identityDb: connection("live", [{ group_id: "g1", name: "Ops", total: "1" }]),
+    };
+    const res = { json: jest.fn() };
+    await controller.orgChartPerson(req, res, (e) => { throw e; });
+    return { order, data: res.json.mock.calls[0][0].data };
+  };
+
+  test("the record comes from the mode on screen, what is shared in chat from LIVE", async () => {
+    const { order, data } = await read({ employee_id: ID, user_id: "44444444-4444-4444-8444-444444444444", full_name: "Estelle", department_name: "Import" });
+    expect(order).toEqual(["mode", "live"]);
+    expect(data).toMatchObject({ full_name: "Estelle", department: "Import", shared: { groups: [{ group_id: "g1", name: "Ops" }] } });
+  });
+
+  test("somebody with no login has a card, and shares nothing", async () => {
+    const { data } = await read({ employee_id: ID, user_id: null, full_name: "Estelle" });
+    expect(data).toMatchObject({ full_name: "Estelle", has_account: false, shared: null });
+  });
+});
+
 describe("the person card: photo, work contacts, login and presence", () => {
   const CARDS = [
     { employee_id: "p-boss", avatar_ref: "/media/amina.jpg", email: "amina@smartls.cm", phone_mobile: "+237 600 000 000", phone_desk: null, user_id: "u-amina", presence_hidden: false, last_seen_at: "2026-12-04T09:00:00.000Z" },

@@ -8,7 +8,7 @@
   },
   "hiring-candidate": {
     "spec": "6a3e5ead3f464de7",
-    "source": "2467cc4ef2275fe5",
+    "source": "9582743db8b65ac0",
     "devices": [
       "desktop"
     ]
@@ -35,8 +35,8 @@
     ]
   },
   "hiring-documents": {
-    "spec": "f4d49d99e48c9299",
-    "source": "2467cc4ef2275fe5",
+    "spec": "01846ce5aa6bc2e1",
+    "source": "9582743db8b65ac0",
     "devices": [
       "desktop"
     ]
@@ -50,7 +50,7 @@
   },
   "hiring-interview": {
     "spec": "fd079963e05afb73",
-    "source": "2467cc4ef2275fe5",
+    "source": "9582743db8b65ac0",
     "devices": [
       "desktop"
     ]
@@ -127,7 +127,7 @@
   },
   "hiring-verdict": {
     "spec": "51487e8bb4189186",
-    "source": "2467cc4ef2275fe5",
+    "source": "9582743db8b65ac0",
     "devices": [
       "desktop"
     ]

@@ -256,7 +256,7 @@ function InterviewCard({
   canEdit: boolean;
   onChanged: () => void;
   onReschedule: () => void;
-  onEmailInvite: (interviewId: string) => void;
+  onEmailInvite?: (interviewId: string) => void;
 }) {
   const [confirm, confirmDialog] = useConfirm();
   const toast = useToast();
@@ -318,9 +318,11 @@ function InterviewCard({
         </div>
         {canEdit && interview.status === "SCHEDULED" && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" icon={<MailIcon width={16} height={16} />} onClick={() => onEmailInvite(interview.candidate_interview_id)}>
-              {interview.invite_sent ? tr("Email Again") : tr("Email Invite")}
-            </Button>
+            {onEmailInvite && (
+              <Button size="sm" variant="outline" icon={<MailIcon width={16} height={16} />} onClick={() => onEmailInvite(interview.candidate_interview_id)}>
+                {interview.invite_sent ? tr("Email Again") : tr("Email Invite")}
+              </Button>
+            )}
             {past && (
               <Button size="sm" variant="outline" onClick={() => void setStatus("DONE")}>
                 {tr("Mark Held")}
@@ -378,7 +380,8 @@ export function InterviewsPanel({
   /** Bumped by the page after it books one, so this list refetches. */
   reloadKey: number;
   onSchedule: () => void;
-  onEmailInvite: (interviewId: string) => void;
+  /** Absent when the reader cannot send mail: the button is then not drawn. */
+  onEmailInvite?: (interviewId: string) => void;
   /** Marking one held or giving a verdict can move the candidate to
    *  Interviewed (REC-03), so the page refetches the candidate too. */
   onCandidateChanged?: () => void;
@@ -398,7 +401,11 @@ export function InterviewsPanel({
           onClose={() => setMoving(null)}
           onScheduled={() => {
             setMoving(null);
-            toast.success(tr("Interview moved. Email the candidate the new time."));
+            toast.success(
+              onEmailInvite
+                ? tr("Interview moved. Email the candidate the new time.")
+                : tr("Interview moved. Ask a colleague who can send email to give the candidate the new time."),
+            );
             list.reload();
             onCandidateChanged?.();
           }}

@@ -26,7 +26,8 @@ These are the roles a new company starts with. Your company can change them in
 
 > **Important:** Writing to a candidate also needs the right to send mail, which is given apart. The
 > Human Resources role does not have it in a new company. Until it is added under **Mail** in
-> [Control · Roles](/control/roles), the **Email** button and the **Mail** tab are not drawn.
+> [Control · Roles](/control/roles), the **Email** and **Email Invite** buttons and the **Mail** tab are not
+> drawn.
 
 ## Recruitment {#hiring-recruitment screen=/hr/recruitment}
 
@@ -273,7 +274,7 @@ To change it, open the **Interviews** tab:
 
 | Button | What happens |
 |---|---|
-| **Reschedule** | The calendars and the reminder move, and the panel is told. The candidate is not: press **Email Invite** to send them the new time |
+| **Reschedule** | The calendars and the reminder move, and the panel is told. The candidate is not: press **Email Invite** to send them the new time, or ask a colleague who can send mail |
 | **Cancel Interview** | It leaves the panel's calendars, and they are told. Write to the candidate yourself |
 | **Mark Held** | The interview took place. The candidate moves to **Interviewed** by themselves |
 
@@ -300,12 +301,14 @@ The candidate gets a private link, and sends their papers without an account.
 3. Set **Due By**, and the language of the email.
 4. Press **Continue to Email**, read the email and send it.
 
+If you cannot send mail, the button reads **Create Link**. Press it, then **Copy**, and send the link to
+the candidate yourself, by WhatsApp for example. It is shown only once, so copy it before you press **Done**.
+
 Each paper is in the **Documents** tab as soon as it arrives, marked **From Candidate**. When the last one
 is in, you are told. The link stops working a week after the due date, or three weeks after you asked when
 you set no date.
 
-If you cannot send mail, the request is saved but nothing leaves: ask a colleague who can, or bring the
-papers in yourself with **Add a Document** in the same tab.
+You can also bring papers in yourself, with **Add a Document** in the same tab.
 
 ### Write to a Candidate {#hiring-email needs="MOD-72 create"}
 
@@ -764,7 +767,7 @@ marks:
 
 ```shot hiring-documents
 open: /hr/candidates/5e0a11ed-7e1e-4c00-8a11-0000000ca001?tab=documents
-as: clarisse
+as: patrick
 env: test
 device: desktop
 do:
