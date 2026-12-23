@@ -103,19 +103,18 @@ async function followUp(client, q, actor) {
 }
 
 /**
- * The covering mail (E2E-47): a greeting by name, what the quotation is for,
+ * The covering mail (E2E-47): a formal greeting, what the quotation is for,
  * its total, until when it holds, and the button that opens it. One language,
  * the document's.
  */
 async function coveringMail(client, q, { message, url, language, attached }) {
   const words = require("./quotation.mail");
-  const [company, name, asked] = await Promise.all([
+  const [company, asked] = await Promise.all([
     words.companyName(client, q.entity_id),
-    words.nameAt(client, q, q.sent_to),
     words.requested(client, q.quote_request_id, language),
   ]);
   return words.dressed(client, words.covering({
-    ...asked, name, company, message, url, language, attached,
+    ...asked, message, url, language, attached,
     number: q.doc_number, title: q.title, currency: q.currency, validUntil: q.valid_until,
     total: q.total_ttc, vat: Number(q.total_ttc || 0) - Number(q.total_ht || 0),
   }), { company });

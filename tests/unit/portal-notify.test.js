@@ -359,7 +359,9 @@ describe("a reply from the team", () => {
     });
     await notify.deliver(null, { tenant: TENANT, clientId: CLIENT, topic: "MESSAGES", thread: "general", stage: "email" });
     expect(mockEmails).toHaveLength(1);
-    expect(mockEmails[0].subject).toBe("Acme Logistics vous a écrit");
+    expect(mockEmails[0].subject).toBe("Nous vous avons écrit");
+    expect(mockEmails[0].text).toContain("\n\nMadame, Monsieur,\n\n");
+    expect(mockEmails[0].html).toContain("Madame, Monsieur,");
     expect(mockEmails[0].text).toContain("Awa : Le camion est parti");
     expect(mockEmails[0].text).toContain("https://acme.example/portal?chat=general");
     expect(mockEmails[0].sendPoint).toBe("portal.notify");

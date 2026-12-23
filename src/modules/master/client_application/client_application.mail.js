@@ -26,6 +26,7 @@
 
 const repo = require("./client_application.repo");
 const rules = require("./client_application.rules");
+const { formalGreeting } = require("../../../shared/text/greeting");
 const { systemMailHtml } = require("../../../services/mail-layout");
 const { mailBrand } = require("../../../services/mail-brand");
 const emailService = require("../../../services/email.service");
@@ -79,9 +80,9 @@ const COPY = {
     "Sie erhalten eine separate E-Mail, um Ihr Passwort für unser Kundenportal festzulegen. Dort verfolgen Sie Ihre Sendungen, Dokumente und Rechnungen.",
   ),
   approvedNoPortal: L(
-    "Your contact at {supplier} will be in touch to start working together.",
-    "Votre interlocuteur chez {supplier} prendra contact avec vous pour démarrer notre collaboration.",
-    "Ihr Ansprechpartner bei {supplier} meldet sich bei Ihnen, um die Zusammenarbeit zu beginnen.",
+    "We will contact you shortly to start working together.",
+    "Nous prendrons contact avec vous prochainement pour démarrer notre collaboration.",
+    "Wir melden uns in Kürze bei Ihnen, um die Zusammenarbeit zu beginnen.",
   ),
   rejectedSubject: L("Your account opening application {ref}", "Votre demande d'ouverture de compte {ref}", "Ihr Antrag auf Kontoeröffnung {ref}"),
   rejectedHeading: L("About your application", "Au sujet de votre demande", "Zu Ihrem Antrag"),
@@ -140,10 +141,12 @@ async function signedCopy(client, app) {
   return { filename: out.filename || `${app.ref}.pdf`, content: buffer, contentType: "application/pdf" };
 }
 
-function applicantMail(brand, { heading, lead, action = null, linkIntro = "", notes = [] }) {
+/** An email to the applicant, in their language: it opens with the formal greeting (EML-01). */
+function applicantMail(brand, lang, { heading, lead, action = null, linkIntro = "", notes = [] }) {
+  const words = [formalGreeting(lang), ...lead];
   return {
-    html: systemMailHtml({ brand, heading, lead, action, linkIntro, notes }),
-    text: [heading, "", ...lead, action ? `${action.label}: ${action.href}` : "", ...notes].filter((x) => x !== null).join("\n"),
+    html: systemMailHtml({ brand, heading, lead: words, action, linkIntro, notes }),
+    text: [heading, "", ...words, action ? `${action.label}: ${action.href}` : "", ...notes].filter((x) => x !== null).join("\n"),
   };
 }
 
@@ -197,7 +200,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     if (app.signed_at && !app.signed_copy_sent_at) {
       await attempt("signed copy", async () => {
         const pdf = await signedCopy(client, app);
-        const m = applicantMail(brand, {
+        const m = applicantMail(brand, lang, {
           heading: say("signedHeading", lang), lead: [say("signedLead", lang, vars), say("signedNext", lang)],
           action: link ? { href: link, label: say("follow", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
         });
@@ -223,7 +226,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "RETURNED" && !app.decision_mail_sent_at) {
     await attempt("returned", async () => {
-      const m = applicantMail(brand, {
+      const m = applicantMail(brand, lang, {
         heading: say("returnedHeading", lang), lead: [say("returnedLead", lang, vars), app.returned_reason || "", say("returnedNext", lang)],
         action: link ? { href: link, label: say("correct", lang) } : null, linkIntro: say("linkIntro", lang), notes: [say("keepPrivate", lang)],
       });
@@ -245,9 +248,9 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
     }
     if (!app.decision_mail_sent_at) {
       await attempt("approved", async () => {
-        const m = applicantMail(brand, {
+        const m = applicantMail(brand, lang, {
           heading: say("approvedHeading", lang),
-          lead: [say("approvedLead", lang, vars), invite ? say("approvedPortal", lang) : say("approvedNoPortal", lang, vars)],
+          lead: [say("approvedLead", lang, vars), invite ? say("approvedPortal", lang) : say("approvedNoPortal", lang)],
         });
         await send(client, { app, to: String(app.signatory_email), subject: say("approvedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
         await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
@@ -257,7 +260,7 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
   if (app.status === "REJECTED" && !app.decision_mail_sent_at) {
     await attempt("rejected", async () => {
-      const m = applicantMail(brand, { heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
+      const m = applicantMail(brand, lang, { heading: say("rejectedHeading", lang), lead: [say("rejectedLead", lang, vars), say("rejectedNext", lang)] });
       await send(client, { app, to: String(app.signatory_email), subject: say("rejectedSubject", lang, vars), ...m, sendPoint: "client.application.decided", slug });
       await repo.update(client, app.client_application_id, { decision_mail_sent_at: new Date() });
     });
@@ -273,7 +276,6 @@ async function deliver(client, { applicationId, slug = null, invite = false, ten
 
 const SHARE = {
   subject: L("Open your client account with {supplier}", "Ouvrez votre compte client chez {supplier}", "Eröffnen Sie Ihr Kundenkonto bei {supplier}"),
-  greeting: L("Hello,", "Bonjour,", "Guten Tag,"),
   intro: L(
     "Thank you for your interest in working with {supplier}. To open your client account, please complete our account opening form online:",
     "Merci de votre intérêt pour {supplier}. Pour ouvrir votre compte client, merci de remplir notre fiche d'ouverture de compte en ligne :",
@@ -302,7 +304,7 @@ const escapeHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 function shareEmail({ supplier, url, language }) {
   const lang = rules.langOf(language);
   const w = (key) => fill(SHARE[key][lang], { supplier });
-  const paras = [w("greeting"), w("intro"), null, w("how"), w("after"), w("reply"), w("thanks")];
+  const paras = [formalGreeting(lang), w("intro"), null, w("how"), w("after"), w("reply"), w("thanks")];
   const html = paras
     .map((p) => (p === null
       ? `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`
@@ -312,4 +314,4 @@ function shareEmail({ supplier, url, language }) {
   return { subject: w("subject"), html, text, language: lang };
 }
 
-module.exports = { deliver, COPY, say, teamMail, shareEmail };
+module.exports = { deliver, COPY, say, applicantMail, teamMail, shareEmail };

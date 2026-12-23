@@ -40,7 +40,7 @@ test("no company on the record: the workspace's own name, never an empty space",
 test.each(["en", "fr"])("link and reminder read as whole sentences with and without a name (%s)", (language) => {
   for (const build of [mail.signingLinkEmail, mail.reminderEmail]) {
     const named = build({ party, request, url: "https://x.test/s", tenantName: "Test Company SARL", language, nudge: 1 });
-    expect(named.text).toContain("Test Company SARL ");
+    expect(named.text).toMatch(/(?:Requested by|Demandé par\s?): Test Company SARL/);
     const bare = build({ party, request, url: "https://x.test/s", tenantName: "", language, nudge: 1 });
     expect(bare.text).not.toMatch(/\n (has|is|vous|attend)/);
     expect(bare.text).not.toContain("undefined");

@@ -56,7 +56,7 @@ async function alreadySent(client, { entityRef, subject }) {
  */
 async function acknowledgeRequest(client, { quoteRequestId }) {
   const { rows } = await client.query(
-    `SELECT quote_request_id, public_ref, requester_name, requester_email, requester_language,
+    `SELECT quote_request_id, public_ref, requester_email, requester_language,
             intake_channel, entity_id
        FROM quote_request WHERE quote_request_id = $1`,
     [quoteRequestId],
@@ -69,7 +69,7 @@ async function acknowledgeRequest(client, { quoteRequestId }) {
   const company = await words.companyName(client, r.entity_id);
   const mail = words.acknowledged({
     ...(await words.requested(client, r.quote_request_id, r.requester_language)),
-    name: r.requester_name, reference: r.public_ref || "", company, language: r.requester_language,
+    reference: r.public_ref || "", company, language: r.requester_language,
   });
   if (await alreadySent(client, { entityRef, subject: mail.subject })) return { skipped: "already sent" };
   await emailService.send(client, {
@@ -114,7 +114,7 @@ async function confirmAcceptance(client, { quotationId }) {
   const signed = sig[0] || {};
   const asked = await words.requested(client, row.quote_request_id, language);
   const say = (attached) => words.accepted({
-    ...asked, name: signed.signer_name || null, number: row.doc_number, company, language, title: row.title,
+    ...asked, number: row.doc_number, language, title: row.title,
     total: row.total_ttc, vat: Number(row.total_ttc || 0) - Number(row.total_ht || 0), currency: row.currency,
     signedBy: signed.signer_name || null, signedOn: signed.created_at || null, attached,
   });

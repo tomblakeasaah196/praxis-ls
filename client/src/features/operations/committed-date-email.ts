@@ -51,18 +51,19 @@ export type DateMove = {
   newDate: string;
 };
 
-/**
- * The polite fixed wording. `contactName` greets a known person; without one the
- * greeting stays formal rather than guessing a name.
- */
+/** How a client is always greeted (EML-01): formally, never by name. */
+const GREETING: Record<EmailLang, string> = {
+  en: "Dear Sir or Madam,",
+  fr: "Madame, Monsieur,",
+};
+
+/** The polite fixed wording. */
 export function fixedEmail(
   lang: EmailLang,
   move: DateMove,
-  contactName?: string | null,
 ): { subject: string; body: string } {
   const was = dayFirst(move.oldDate);
   const now = dayFirst(move.newDate);
-  const name = String(contactName ?? "").trim();
   if (lang === "fr") {
     const change = was
       ? `est passée du ${was} au ${now}`
@@ -70,7 +71,7 @@ export function fixedEmail(
     return {
       subject: `Nouvelle date de livraison, dossier ${move.ref}`,
       body: [
-        name ? `Bonjour ${name},` : "Madame, Monsieur,",
+        GREETING.fr,
         "",
         `Nous vous informons que la date de livraison prévue pour votre expédition, dossier ${move.ref}, ${change}.`,
         "",
@@ -86,7 +87,7 @@ export function fixedEmail(
   return {
     subject: `New delivery date for file ${move.ref}`,
     body: [
-      name ? `Dear ${name},` : "Dear Sir or Madam,",
+      GREETING.en,
       "",
       `We are writing to let you know that the expected delivery date for your shipment, file ${move.ref}, ${change}.`,
       "",
@@ -113,6 +114,7 @@ export function assistBrief(
     `Write a short, very polite and professional email from a logistics company to its client, in ${lang === "fr" ? "French" : "English"}.`,
     `It tells the client that the expected delivery date for file ${move.ref} ${was ? `has changed from ${was} to ${now}` : `is now ${now}`}.`,
     `Write both dates exactly as ${was ? `${was} and ${now}` : now}, day first.`,
+    `Open with “${GREETING[lang]}” and nothing else: never address the client by name. Speak for the company as ${lang === "fr" ? "“nous”" : "“we”"}.`,
     "Apologise briefly for the inconvenience and thank the client for their understanding. Do not invent a cause, a promise, a name or any other fact.",
     line ? `The sender asks you to mention: ${line}` : "",
     "Do not sign with a name.",

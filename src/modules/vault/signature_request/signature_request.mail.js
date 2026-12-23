@@ -25,6 +25,7 @@ const { OTP } = require("../../../services/signatures/otp");
 const { mailBrand, PRODUCT } = require("../../../services/mail-brand");
 const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
 const { dateFmt } = require("../../../services/documents/templates/kit");
+const { formalGreeting } = require("../../../shared/text/greeting");
 
 const t = (pair, lang) => (lang === "en" ? pair.en : pair.fr);
 /**
@@ -55,6 +56,23 @@ function labelOf(request, lang) {
 }
 
 /**
+ * How the signer is greeted. A client or a supplier signing one of our papers
+ * reads the formal greeting (EML-01); a colleague, a witness, and whoever signs
+ * an HR paper (a new hire, an employee) are people we know, and keep their name.
+ */
+function greetingFor(party, request, lang) {
+  let module = "";
+  try {
+    module = (require("../../../services/documents/templates/registry").get(request.doc_type) || {}).module || "";
+  } catch {
+    /* @silent:parse an unregistered doc type names no module: it is not an HR paper. */
+  }
+  return party.party_kind === "COUNTERPARTY" && !module.startsWith("hr/")
+    ? formalGreeting(lang)
+    : `${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`;
+}
+
+/**
  * "Please sign this document."
  *
  * The link is the credential (§3.7), so the copy says so plainly rather than
@@ -72,11 +90,9 @@ function signingLinkEmail({ party, request, url, tenantName, language, brand = n
     heading: t({ fr: "Un document à signer", en: "A document to sign" }, lang),
     preheader: [doc, who].filter(Boolean).join(", "),
     lead: [
-      `${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`,
-      who
-        ? t({ fr: `${who} vous demande de signer un document.`, en: `${who} has asked you to sign a document.` }, lang)
-        : t({ fr: "Vous êtes invité à signer un document.", en: "You have been asked to sign a document." }, lang),
-      message ? t({ fr: `Message de l'expéditeur : « ${message} »`, en: `Message from the sender: “${message}”` }, lang) : "",
+      greetingFor(party, request, lang),
+      t({ fr: "Nous vous invitons à signer le document ci-dessous.", en: "We invite you to sign the document below." }, lang),
+      message ? t({ fr: `Notre message : « ${message} »`, en: `Our message: “${message}”` }, lang) : "",
     ].filter(Boolean),
     facts: aboutFacts({ doc, docNumber, who, expires: request.expires_at }, lang),
     action: { href: url, label: t({ fr: "Ouvrir le document", en: "Open the Document" }, lang) },
@@ -181,7 +197,7 @@ function otpEmail({ party, request, code, tenantName, language, docNumber = null
     heading: t({ fr: "Votre code de signature", en: "Your signing code" }, lang),
     preheader: doc,
     lead: [
-      `${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`,
+      greetingFor(party, request, lang),
       who
         ? t({
           fr: `Ce code signe « ${doc} » pour ${who}. Il expire dans ${OTP.TTL_MINUTES} minutes.`,
@@ -235,10 +251,8 @@ function reminderEmail({ party, request, url, tenantName, language, nudge, brand
     heading: t({ fr: "Votre signature est attendue", en: "Your signature is still awaited" }, lang),
     preheader: [doc, who].filter(Boolean).join(", "),
     lead: [
-      `${t({ fr: "Bonjour", en: "Hello" }, lang)} ${party.full_name},`,
-      who
-        ? t({ fr: `${who} attend toujours votre signature sur « ${doc} ».`, en: `${who} is still waiting for your signature on “${doc}”.` }, lang)
-        : t({ fr: `Votre signature est toujours attendue sur « ${doc} ».`, en: `Your signature on “${doc}” is still awaited.` }, lang),
+      greetingFor(party, request, lang),
+      t({ fr: `Nous attendons toujours votre signature sur « ${doc} ».`, en: `We are still waiting for your signature on “${doc}”.` }, lang),
       nudge >= 2 ? t({ fr: "C'est notre dernier rappel.", en: "This is our last reminder." }, lang) : "",
     ].filter(Boolean),
     facts: aboutFacts({ doc, docNumber, who, expires: request.expires_at }, lang),
