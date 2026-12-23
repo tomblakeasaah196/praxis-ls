@@ -1,7 +1,8 @@
 /**
  * Copy live PEOPLE into the sandbox — live employees, the companies they belong
  * to, the link from each provisioned account to its employee, and (since 15460)
- * the departments they sit in.
+ * the departments they sit in. And, since 15751, the SERVICE TYPES with their
+ * file forms and milestones: see `copyLiveServiceTypes` at the end.
  *
  * WHY (owner decision, 2026-09-29). "The sandbox shows real employees, but the
  * live never shows sandbox." A person hired in LIVE has to be there when someone
@@ -73,4 +74,27 @@ async function copyLivePeopleIntoSandbox(client) {
   return out;
 }
 
-module.exports = { copyLivePeopleIntoSandbox };
+/**
+ * TEST's service types, file forms and milestone chains, made the same as LIVE's
+ * (migration 15751, OPS-01).
+ *
+ * NOT gap-fill, unlike the people above. A person edited in TEST stays edited
+ * until they next change in LIVE; a form does not, because it may only be changed
+ * on LIVE and a TEST that asks other questions teaches the wrong screen. So every
+ * call puts TEST back to LIVE's, whatever happened to it: the seeds of a wipe, a
+ * copy the live trigger had to skip, or a hand in the database.
+ *
+ * `left` is what still differs afterwards, in words. It is empty unless
+ * something is wrong, and the caller says so out loud.
+ */
+async function copyLiveServiceTypes(client) {
+  const { rows: has } = await client.query(
+    "SELECT to_regprocedure('live.copy_live_service_types()') IS NOT NULL AS ok",
+  );
+  if (!has[0] || has[0].ok !== true) return { changed: 0, left: [], skipped: "not-migrated" };
+  const { rows } = await client.query("SELECT live.copy_live_service_types() AS n");
+  const { rows: left } = await client.query("SELECT item, difference FROM live.service_types_out_of_step()");
+  return { changed: Number(rows[0] && rows[0].n) || 0, left };
+}
+
+module.exports = { copyLivePeopleIntoSandbox, copyLiveServiceTypes };

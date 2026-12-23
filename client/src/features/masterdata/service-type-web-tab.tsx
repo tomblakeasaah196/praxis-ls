@@ -117,7 +117,8 @@ function ReadinessChecklist({
   canWrite,
 }: {
   readiness: api.ServiceTypeWebReadiness;
-  onJumpNameEn: () => void;
+  /** Absent when this reader cannot edit the service type itself. */
+  onJumpNameEn?: () => void;
   canWrite: boolean;
 }) {
   const rows: {
@@ -130,7 +131,7 @@ function ReadinessChecklist({
       key: "name_en",
       ok: readiness.name_en_present,
       label: tr("English name: set on the service type"),
-      action: canWrite
+      action: canWrite && onJumpNameEn
         ? { label: tr("Edit service type"), onClick: onJumpNameEn }
         : undefined,
     },
@@ -508,8 +509,10 @@ export function ServiceTypeWebTab({
    * checklist ticks without the tab writing name_en itself.
    */
   serviceTypeNameEn?: string | null;
-  /** Opens the existing service-type edit modal (name_en jump target). */
-  onEditServiceType: () => void;
+  /** Opens the existing service-type edit modal (name_en jump target). Absent
+   *  when this reader cannot edit the service type: its website page is MOD-80,
+   *  its name MOD-79, and changed on LIVE only (OPS-01). */
+  onEditServiceType?: () => void;
   /** False when the caller knows the user has no edit right (optional). */
   canWrite?: boolean;
 }) {
@@ -1077,7 +1080,7 @@ export function ServiceTypeWebTab({
           )}
           <ReadinessChecklist
             readiness={readiness}
-            onJumpNameEn={() => {
+            onJumpNameEn={onEditServiceType && (() => {
               // Open the existing service-type edit modal (parent's three-state
               // `editing`). The form lives on the parent and only reloads the
               // list on save — poll the tab GET briefly so readiness.name_en
@@ -1096,7 +1099,7 @@ export function ServiceTypeWebTab({
                   nameEnPollRef.current = null;
                 }
               }, 1500);
-            }}
+            })}
             canWrite={canWrite && !isArchived}
           />
         </div>

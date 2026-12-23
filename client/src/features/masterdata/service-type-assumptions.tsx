@@ -31,6 +31,7 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { useCan } from "@/lib/route-access";
+import { useLiveOnly } from "./service-types-live";
 
 export type Assumption = {
   service_type_assumption_id?: string;
@@ -67,7 +68,8 @@ export function ServiceTypeAssumptions({
   );
   // PUT /milestones/assumptions/:id is the Milestones module: MOD-31 `edit`
   // (milestone.routes.js). A reader sees the register, not the way to change it.
-  const mayEdit = useCan("MOD-31")("edit");
+  // On LIVE only, like the chain it explains (OPS-01).
+  const mayEdit = useLiveOnly(useCan("MOD-31"))("edit");
   const [rows, setRows] = React.useState<Assumption[] | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);

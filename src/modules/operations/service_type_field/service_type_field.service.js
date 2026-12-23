@@ -31,6 +31,7 @@
 const repo = require("../shipment_details/shipment_details.repo");
 const { isMarksField } = require("../shipment_details/shipment_details.rules");
 const { refreshMarksOfService } = require("../_shared/file-marks");
+const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
 const events = require("./service_type_field.events");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -90,6 +91,7 @@ async function get(client, serviceTypeId, fieldSetId) {
  * it is an empty set, for a service type being defined from scratch.
  */
 async function createVersion(client, { serviceTypeId, from = null, name = null, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   const st = await assertServiceType(client, serviceTypeId);
   await client.query("BEGIN");
   try {
@@ -131,6 +133,7 @@ async function createVersion(client, { serviceTypeId, from = null, name = null, 
  * created against. Existing files keep the version they were created under.
  */
 async function publish(client, { serviceTypeId, fieldSetId, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   await assertServiceType(client, serviceTypeId);
   const set = await assertSet(client, serviceTypeId, fieldSetId);
   if (set.is_active) return set;
@@ -207,6 +210,7 @@ function whatTheSystemFills(field, before = null) {
 }
 
 async function addField(client, { serviceTypeId, fieldSetId, data, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   await assertServiceType(client, serviceTypeId);
   const set = assertDraft(await assertSet(client, serviceTypeId, fieldSetId));
   await assertBindable(client, fieldSetId, data);
@@ -234,6 +238,7 @@ async function addField(client, { serviceTypeId, fieldSetId, data, actor = {} })
 }
 
 async function updateField(client, { serviceTypeId, fieldSetId, fieldId, patch, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   await assertServiceType(client, serviceTypeId);
   assertDraft(await assertSet(client, serviceTypeId, fieldSetId));
   const before = await repo.getField(client, fieldId);
@@ -271,6 +276,7 @@ async function updateField(client, { serviceTypeId, fieldSetId, fieldId, patch, 
  * is destroyed by a change to the form.
  */
 async function removeField(client, { serviceTypeId, fieldSetId, fieldId, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   await assertServiceType(client, serviceTypeId);
   assertDraft(await assertSet(client, serviceTypeId, fieldSetId));
   const before = await repo.getField(client, fieldId);
@@ -313,6 +319,7 @@ async function removeField(client, { serviceTypeId, fieldSetId, fieldId, actor =
  *   arrives.
  */
 async function configureContainers(client, { serviceTypeId, capturesContainers, detailMode, actor = {} }) {
+  await assertServiceTypesOnLive(client);
   const before = await assertServiceType(client, serviceTypeId);
   const { rows } = await client.query(
     `UPDATE service_type

@@ -718,6 +718,21 @@ jobs:
         # provisions a tenant from nothing.
         run: node scripts/db/check-schema-parity.js --slug=citenant
 
+      - name: TEST asks an operations file for what LIVE asks
+        # OPS-01. The file form had 22 fields only in TEST, 34 only in LIVE and
+        # 20 set differently, and nothing had ever compared them. A wipe rebuilds
+        # TEST from the migrations and then the seeds, so every migration that had
+        # corrected a form ran before the rows it corrects existed.
+        #
+        # Twice, because there are two ways to get it wrong: on the workspace just
+        # provisioned (where --fresh also runs those migrations again over the
+        # seeds, and fails if a seed is behind one), and on a TEST wiped and
+        # rebuilt, which is where the two came apart.
+        run: |
+          node scripts/db/check-service-types.js --slug=citenant --fresh
+          node scripts/db/sandbox-wipe.js --slug=citenant
+          node scripts/db/check-service-types.js --slug=citenant
+
       - name: AI catalogue syncs to live AND sandbox
         # Audit I4. Nothing calls `syncCatalogue` on provision — the only caller
         # in the tree is this script — so a freshly provisioned tenant carries

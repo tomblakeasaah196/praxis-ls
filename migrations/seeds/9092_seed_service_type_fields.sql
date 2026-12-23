@@ -44,9 +44,9 @@
 --   first, and the rows appear afterwards. So TEST came back from every wipe
 --   with the first draft of these forms while LIVE had the corrected ones, 22
 --   fields against 34. A migration that changes a field from now on changes
---   this file in the same commit; `check-service-type-seed.js` replays those
---   migrations over a fresh seed in CI and fails if one of them still finds
---   something to change.
+--   this file in the same commit: scripts/db/check-service-types.js runs those
+--   migrations again over a new workspace in CI, and fails if one of them still
+--   finds something to change.
 -- ============================================================================
 
 -- ── Container types: give the specials a size ───────────────────────────────

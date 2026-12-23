@@ -41,6 +41,9 @@ themselves.
 
 Service Types lists the services you sell, with the selected one's page beside the list.
 
+Service types are changed in LIVE. TEST shows the same ones and takes every change by itself, so a
+practice file asks for exactly what a real file asks for ([LIVE and TEST](#gs-live-test)).
+
 ![The Service Types list and a service's page](shot:mds-service-types)
 
 | Part | What it shows |
@@ -71,7 +74,7 @@ press back to return to the list.
 
 ### Add a Service Type {#mds-st-new needs="MOD-79 create"}
 
-1. Press **New Service Type**.
+1. In LIVE, press **New Service Type**.
 2. Fill in the form:
 
    | Field | What to enter | Needed |
@@ -94,7 +97,7 @@ Give it both before the first file is opened ([Publish a Milestone Chain](#mds-s
 
 ### Change, Archive or Restore a Service Type {#mds-st-edit needs="MOD-79 edit"}
 
-1. Select the service in the list.
+1. In LIVE, select the service in the list.
 2. Press **Edit**, change what you need and press **Save**. The **Key** cannot be changed.
 3. {needs="MOD-79 delete"} To stop using a service, press **Archive**, read what it does and press
    **Archive Service Type**.
@@ -114,6 +117,7 @@ still rename it.
 | A system service type cannot be archived | The service shipped with the product | Rename it if the name does not suit you, or stop selling it in your quotations |
 | Two characters, letters or digits, like SM | The reference code is not two letters or digits | Enter two, such as `SM` |
 | Service type not found | The service was removed while the page was open | Press refresh and select it again |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where service types can only be read | Switch to LIVE and make the change there: TEST follows by itself |
 
 ## The Milestones Tab {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
@@ -130,11 +134,11 @@ after the file opens it is due.
 | **Scheduling Policy** | How due dates are worked out: calendar or working days, and the horizon |
 | **Open in Milestones** | Opens the same chain on [Operations · Milestones](/operations/milestones) |
 
-A stage's names can be corrected in place: press the name, type, and press `Enter`.
+In LIVE, a stage's names can be corrected in place: press the name, type, and press `Enter`.
 
 ### Publish a Milestone Chain {#mds-st-chain needs="MOD-31 create"}
 
-1. Open the service's **Milestones** tab.
+1. In LIVE, open the service's **Milestones** tab.
 2. Press **Publish New Version**. The editor opens on the live chain.
    ![The milestone chain editor](shot:mds-st-chain)
 3. Change the stages: their names, their weight, their owner, their order (the arrows), or **Remove** one.
@@ -159,19 +163,23 @@ alone, and a file that already has a chain is not touched.
 | The segment must be MAIN, INBOUND, STEADY or OUTBOUND | A stage's segment is not one of the four | Pick a segment from the list |
 | Every stage needs a French name. | A stage has no French name | Type its French name |
 | This service type has no published milestone chain yet | You pressed Apply before any chain was published | Publish a chain first |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where a chain can only be read | Switch to LIVE and publish it there: TEST follows by itself |
 
 [Watch: a service's milestone chain](video:mds1-services-costs-rates@01:18)
 [Watch: the milestone chain editor](video:mds1-services-costs-rates@01:31)
 
 ## The Details Tab {#mds-st-details screen=/master/service-types?tab=Details}
 
-The Details tab sets what a file of this service records.
+The Details tab sets what a file of this service records. It is changed in LIVE, and TEST follows by itself.
 
 - **Equipment on the File**: whether the service moves containers (**This service moves containers**),
   and how much detail per container: **Counts by type**, or **Counts by type, plus each container
   individually**.
 - The fields: each field a file of this service asks for, its label in French and English, its type,
   whether it is required and whether the client sees it. Press a label to correct it in place.
+- **Filled Automatically** marks a field nobody types: the file fills it. Marks and numbers comes from
+  the containers, such as `02*40'HC`, or from the package count where there is no container, such as
+  `24*PKG`.
 - **New Version from Live** starts a new version of the fields from the live one, so a change never
   alters files already open.
 
@@ -490,6 +498,7 @@ the day before it starts. A row without a currency takes your base currency.
 ```shot mds-service-types
 open: /master/service-types
 as: josiane
+env: live
 device: desktop
 do:
   - fill: css=input[placeholder^="Search service"] = sea freight import
@@ -504,6 +513,7 @@ marks:
 ```shot mds-st-milestones
 open: /master/service-types?tab=Milestones
 as: brice
+env: live
 device: desktop
 do:
   - fill: css=input[placeholder^="Search service"] = sea freight import
@@ -518,6 +528,7 @@ marks:
 ```shot mds-st-chain
 open: /master/service-types?tab=Milestones
 as: brice
+env: live
 device: desktop
 do:
   - fill: css=input[placeholder^="Search service"] = sea freight import

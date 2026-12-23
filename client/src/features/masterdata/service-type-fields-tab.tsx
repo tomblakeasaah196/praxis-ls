@@ -37,6 +37,7 @@ import * as api from "@/lib/operations-api";
 import { FieldOptionsDialog } from "./field-options-dialog";
 import { useCan } from "@/lib/route-access";
 import { optionProblems } from "./field-options";
+import { useLiveOnly } from "./service-types-live";
 
 /* ── The equipment toggle ──────────────────────────────────────────────────── */
 
@@ -549,8 +550,8 @@ export function ServiceTypeFieldsTab({
 
   const set = detail.data;
   // Every write on this tab is MOD-79 `edit` (service_type.routes.js: field-sets,
-  // fields, publish, containers).
-  const mayEdit = useCan("MOD-79")("edit");
+  // fields, publish, containers), and on LIVE only: TEST takes the form (OPS-01).
+  const mayEdit = useLiveOnly(useCan("MOD-79"))("edit");
   const editable = !!set && !set.is_active && mayEdit;
   const optionsField =
     (set?.fields || []).find((f) => f.service_type_field_id === optionsFor) ||

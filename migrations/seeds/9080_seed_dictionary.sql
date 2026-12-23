@@ -147,23 +147,45 @@ ON CONFLICT (kind, code) DO NOTHING;
 -- export territory on Tuesday, and only the SERVICE knows which. The values are
 -- the legacy `territory` enum, which is why TRANSIT_HINTERLAND and
 -- PORT_AIRPORT_ZONE appear — they came from the company's own data.
-INSERT INTO service_type (key, name_fr, name_en, territory, is_system) VALUES
-  ('SEA_FREIGHT_IMPORT','Fret Maritime Import','Sea Freight Import','INTERNATIONAL_IMPORT',true),
-  ('SEA_FREIGHT_EXPORT','Fret Maritime Export','Sea Freight Export','INTERNATIONAL_EXPORT',true),
-  ('AIR_FREIGHT_IMPORT','Fret Aérien Import','Air Freight Import','INTERNATIONAL_IMPORT',true),
-  ('AIR_FREIGHT_EXPORT','Fret Aérien Export','Air Freight Export','INTERNATIONAL_EXPORT',true),
-  ('HINTERLAND_TRANSIT','Transit Hinterland','Hinterland Transit','TRANSIT_HINTERLAND',true),
-  ('INLAND_TRANSPORTATION','Transport Terrestre','Inland Transportation','DOMESTIC_INLAND',true),
-  ('WAREHOUSING','Entreposage','Warehousing','DOMESTIC_INLAND',true),
-  ('END_TO_END_AIR_FREIGHT','Fret Aérien Porte-à-Porte','End-to-End Air Freight','END_TO_END_INTERNATIONAL',true),
-  ('END_TO_END_SEA_FREIGHT','Fret Maritime Porte-à-Porte','End-to-End Sea Freight','END_TO_END_INTERNATIONAL',true),
-  ('BUSINESS_REPRESENTATION','Représentation Commerciale','Business Representation','DOMESTIC_INLAND',true),
-  ('CUSTOMS_BROKERAGE','Dédouanement','Customs Brokerage','PORT_AIRPORT_ZONE',true),
-  ('PROJECT_CARGO','Cargaison Spéciale','Project & Break-bulk','END_TO_END_INTERNATIONAL',true),
-  ('RAIL_TRANSPORTATION','Transport Ferroviaire','Rail Transportation','DOMESTIC_INLAND',true),
-  ('RAIL_HINTERLAND_TRANSIT','Transit Ferroviaire Hinterland','Rail Hinterland Transit','TRANSIT_HINTERLAND',true),
-  ('END_TO_END_RAIL_FREIGHT','Fret Ferroviaire Porte-à-Porte','End-to-End Rail Freight','END_TO_END_INTERNATIONAL',true)
+INSERT INTO service_type (key, name_fr, name_en, territory, ops_reference_code, is_system) VALUES
+  ('SEA_FREIGHT_IMPORT','Fret Maritime Import','Sea Freight Import','INTERNATIONAL_IMPORT','SM',true),
+  ('SEA_FREIGHT_EXPORT','Fret Maritime Export','Sea Freight Export','INTERNATIONAL_EXPORT','SX',true),
+  ('AIR_FREIGHT_IMPORT','Fret Aérien Import','Air Freight Import','INTERNATIONAL_IMPORT','AM',true),
+  ('AIR_FREIGHT_EXPORT','Fret Aérien Export','Air Freight Export','INTERNATIONAL_EXPORT','AX',true),
+  ('HINTERLAND_TRANSIT','Transit Hinterland','Hinterland Transit','TRANSIT_HINTERLAND','HT',true),
+  ('INLAND_TRANSPORTATION','Transport Terrestre','Inland Transportation','DOMESTIC_INLAND','IT',true),
+  ('WAREHOUSING','Entreposage','Warehousing','DOMESTIC_INLAND','WH',true),
+  ('END_TO_END_AIR_FREIGHT','Fret Aérien Porte-à-Porte','End-to-End Air Freight','END_TO_END_INTERNATIONAL','AF',true),
+  ('END_TO_END_SEA_FREIGHT','Fret Maritime Porte-à-Porte','End-to-End Sea Freight','END_TO_END_INTERNATIONAL','EF',true),
+  ('BUSINESS_REPRESENTATION','Représentation Commerciale','Business Representation','DOMESTIC_INLAND','BR',true),
+  ('CUSTOMS_BROKERAGE','Dédouanement','Customs Brokerage','PORT_AIRPORT_ZONE','CB',true),
+  ('PROJECT_CARGO','Cargaison Spéciale','Project & Break-bulk','END_TO_END_INTERNATIONAL','PC',true),
+  ('RAIL_TRANSPORTATION','Transport Ferroviaire','Rail Transportation','DOMESTIC_INLAND','RT',true),
+  ('RAIL_HINTERLAND_TRANSIT','Transit Ferroviaire Hinterland','Rail Hinterland Transit','TRANSIT_HINTERLAND','RH',true),
+  ('END_TO_END_RAIL_FREIGHT','Fret Ferroviaire Porte-à-Porte','End-to-End Rail Freight','END_TO_END_INTERNATIONAL','ER',true)
 ON CONFLICT (key) DO NOTHING;
+
+-- The usual route of a file of each service, which migration 0673 gave to the
+-- services that existed the day it ran. Seeds run AFTER every migration, so on a
+-- new workspace it found none, and a new file proposed no legs at all. The
+-- reference letters above were 0682's, for the same reason. A migration that
+-- changes one of these from now on changes this file in the same commit:
+-- scripts/db/check-service-types.js fails in CI when the two disagree (OPS-01).
+UPDATE service_type SET itinerary_template = v.template::jsonb
+FROM (VALUES
+ ('SEA_FREIGHT_IMPORT','[{"leg_type":"MAIN_CARRIAGE","mode":"SEA"},{"leg_type":"CUSTOMS","mode":"OTHER","is_optional":true},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('SEA_FREIGHT_EXPORT','[{"leg_type":"MAIN_CARRIAGE","mode":"SEA"},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('AIR_FREIGHT_IMPORT','[{"leg_type":"MAIN_CARRIAGE","mode":"AIR"},{"leg_type":"CUSTOMS","mode":"OTHER","is_optional":true},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('AIR_FREIGHT_EXPORT','[{"leg_type":"MAIN_CARRIAGE","mode":"AIR"},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('HINTERLAND_TRANSIT','[{"leg_type":"INLAND_TRANSIT","mode":"LAND"},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('INLAND_TRANSPORTATION','[{"leg_type":"PICKUP","mode":"LAND"},{"leg_type":"INLAND_TRANSIT","mode":"LAND"},{"leg_type":"FINAL_DELIVERY","mode":"LAND"}]'),
+ ('END_TO_END_AIR_FREIGHT','[{"leg_type":"PICKUP","mode":"LAND"},{"leg_type":"MAIN_CARRIAGE","mode":"AIR"},{"leg_type":"CUSTOMS","mode":"OTHER"},{"leg_type":"FINAL_DELIVERY","mode":"LAND"}]'),
+ ('END_TO_END_SEA_FREIGHT','[{"leg_type":"PICKUP","mode":"LAND"},{"leg_type":"MAIN_CARRIAGE","mode":"SEA"},{"leg_type":"CUSTOMS","mode":"OTHER"},{"leg_type":"FINAL_DELIVERY","mode":"LAND"}]'),
+ ('PROJECT_CARGO','[{"leg_type":"MAIN_CARRIAGE","mode":"LAND","is_optional":true},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('RAIL_TRANSPORTATION','[{"leg_type":"PICKUP","mode":"LAND","is_optional":true},{"leg_type":"MAIN_CARRIAGE","mode":"RAIL"},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('RAIL_HINTERLAND_TRANSIT','[{"leg_type":"INLAND_TRANSIT","mode":"RAIL"},{"leg_type":"CUSTOMS","mode":"OTHER","is_optional":true},{"leg_type":"FINAL_DELIVERY","mode":"LAND","is_optional":true}]'),
+ ('END_TO_END_RAIL_FREIGHT','[{"leg_type":"PICKUP","mode":"LAND"},{"leg_type":"MAIN_CARRIAGE","mode":"RAIL"},{"leg_type":"CUSTOMS","mode":"OTHER"},{"leg_type":"FINAL_DELIVERY","mode":"LAND"}]')
+) AS v(key, template) WHERE service_type.key = v.key AND service_type.itinerary_template = '[]'::jsonb;
 
 -- ── 4. Staging ──────────────────────────────────────────────────────────────
 -- The catalogue is authored ONCE into a staging table and everything else is

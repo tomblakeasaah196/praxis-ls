@@ -32,6 +32,28 @@ This mirrors the Milestones tab beside it deliberately — somebody who has lear
 how milestone templates work already knows how this works, and both solve the
 identical problem.
 
+## TEST has the forms of LIVE
+
+A service type is changed **in LIVE only**, and TEST takes the change by itself: its
+names, reference letters, container setting, usual route, every version of its form,
+its assumptions and its milestone chain (OPS-01, migration `15751`). In TEST the
+screens show it all without the buttons, and the API answers
+`SERVICE_TYPES_LIVE_ONLY`.
+
+- **One way, by name.** Rows are matched by `key`, version and stage `code`, never by
+  id, because the two schemas gave theirs different ones and TEST's own files point
+  at TEST's.
+- **When.** On every write in LIVE (deferred triggers), on every deploy and after
+  every wipe (`copyLiveServiceTypes`, `src/shared/db/sandbox-live-copy.js`). By hand:
+  `node scripts/tenant/mirror-users.js --slug=<slug>`.
+- **What stays TEST's own**: a file's own milestones, the costing lines a service is
+  sold with, its website page and the scheduling policy.
+- **A LIVE write is never refused** because the copy could not follow. The database
+  logs a `WARNING`, the next deploy tries again and logs an error if TEST still differs.
+
+`node scripts/db/check-service-types.js --slug=<slug>` compares the two and exits 1 on
+any difference, naming each. CI runs it on a fresh workspace and again on a wiped TEST.
+
 ## What a row on the Details table can change
 
 | Column             | Editable on a draft               | Notes                                                                |
@@ -137,6 +159,13 @@ is eight chances to let one fall out of date. What ships:
 A tenant's edits are theirs from then on — the seed is idempotent by filename and
 never re-applied.
 
+**A migration that corrects one of these rows corrects the seed in the same commit.**
+Seeds run after every migration, on a new workspace and on every TEST wipe, so a
+migration alone fixes the workspaces that exist and leaves the next one wrong. That is
+how TEST came to ask for 22 fields LIVE does not have.
+`check-service-types.js --fresh` runs every such migration again over a workspace just
+made and fails if one of them still finds something to change.
+
 ## The API, for anything scripted
 
 ```
@@ -195,3 +224,6 @@ republished detail form leaves open files alone. New files get the fourteen.
 
 `tests/unit/milestone-seed-parity.test.js` reads `9091` and `0680` and fails if the
 stage rows they share ever stop agreeing.
+
+TEST no longer keeps the demo chain at all: it runs the chains of LIVE (`15751`), and
+`seed-sandbox.sql` finds them there and adds none of its own.
