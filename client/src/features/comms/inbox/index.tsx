@@ -748,7 +748,10 @@ export function InboxPage() {
               sheetTitle={thread.data?.subject || tr("Conversation")}
           >
             {listPane}
-            {viewPane}
+            {/* The pane's eyebrow ("Conversation") stands 1.5rem tall above an open email. At full height the
+                pane ran that much past the frame: its last lines were cut, and opening Reply slid the whole
+                frame up, over the list's own top line (23/12/2026). */}
+            <div className={openId ? "h-full lg:h-[calc(100%-1.5rem)]" : "h-full"}>{viewPane}</div>
           </SplitPane>
           ))}
 
