@@ -7,6 +7,7 @@
  *
  * ── WHAT EACH EMAIL IS ─────────────────────────────────────────────────────
  *
+ *   in the letterhead every email wears, with the company's logo and colour
  *   in the employee's contract language, falling back to the company's
  *   from their company's own address: send point `payslip.sent`, per entity
  *   with the sealed PDF attached, rendered after the run was marked Paid so
@@ -27,14 +28,14 @@
 "use strict";
 const { logger } = require("../../../config/logger");
 const { capture, captureIfOurs } = require("../../../shared/observability/capture");
+const { firstNameOf } = require("../../../shared/text/greeting");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 
 const MONTHS = {
   fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
 };
-
-const esc = (v) => String(v ?? "")
-  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function monthOf(code, lang) {
   const [y, m] = String(code || "").split("-").map(Number);
@@ -48,31 +49,36 @@ const acknowledgeLink = (origin, itemId) =>
 
 /**
  * The email itself. Exported for the test that pins its two promises: no
- * amount anywhere in it, and one link to acknowledge.
+ * amount anywhere in it, and one link, to acknowledge.
  */
-function compose({ lang, name, period, employer, link }) {
+function compose({ lang, name, period, employer, link, brand = null }) {
   const fr = lang === "fr";
   const month = monthOf(period, fr ? "fr" : "en");
-  const first = String(name || "").trim().split(/\s+/)[0] || "";
-  const subject = fr ? `Votre bulletin de paie de ${month}` : `Your payslip for ${month}`;
-  const hello = fr ? `Bonjour ${esc(first)},` : `Hello ${esc(first)},`;
-  const line = fr
-    ? `Votre bulletin de paie de ${esc(month)} est joint à ce message.`
-    : `Your payslip for ${esc(month)} is attached to this message.`;
-  const ask = fr
-    ? "Merci de confirmer que vous l'avez bien reçu."
-    : "Please confirm that you have received it.";
-  const button = fr ? "Confirmer la réception" : "Confirm Receipt";
-  const sign = employer ? `<p style="margin:20px 0 0;font-size:13px;color:#6b7a90">${esc(employer)}</p>` : "";
-  const html = `<!doctype html><html><body style="margin:0;font-family:Roboto,'Noto Sans',sans-serif;color:#101e34">
-  <div style="max-width:520px;margin:0 auto;padding:24px">
-    <p style="margin:0 0 12px;font-size:15px">${hello}</p>
-    <p style="margin:0 0 12px;font-size:15px;line-height:1.5">${line}</p>
-    <p style="margin:0 0 20px;font-size:15px;line-height:1.5">${ask}</p>
-    <p style="margin:0"><a href="${esc(link)}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#101e34;color:#ffffff;text-decoration:none;font-weight:600">${button}</a></p>
-    ${sign}
-  </div></body></html>`;
-  return { subject, html };
+  // "d'avril", "d'août", "d'octobre": French elides before a vowel.
+  const ofMonth = /^[aeiou]/i.test(month) ? `d'${month}` : `de ${month}`;
+  const first = firstNameOf(name);
+  const subject = fr ? `Votre bulletin de paie ${ofMonth}` : `Your payslip for ${month}`;
+  const mail = {
+    lang: fr ? "fr" : "en",
+    heading: subject,
+    preheader: fr ? "Il est joint à ce message." : "It is attached to this message.",
+    lead: [
+      [fr ? "Bonjour" : "Hello", first].filter(Boolean).join(" ") + ",",
+      fr
+        ? `Votre bulletin de paie ${ofMonth} est joint à ce message. Merci de confirmer que vous l'avez bien reçu.`
+        : `Your payslip for ${month} is attached to this message. Please confirm that you have received it.`,
+    ],
+    action: { href: link, label: fr ? "Confirmer la réception" : "Confirm Receipt" },
+    notes: [fr
+      ? "Les montants figurent uniquement dans le document joint."
+      : "Your pay figures are only in the attached document."],
+  };
+  const look = brand || {};
+  return {
+    subject,
+    html: systemMailHtml({ ...mail, brand: { ...look, name: employer || look.name } }),
+    text: systemMailText(mail),
+  };
 }
 
 /** The items of a run still to send, with what each email needs. */
@@ -108,7 +114,10 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
   const vault = deps.vault || require("../../vault/document_vault/document_vault.service");
   const email = deps.email || require("../../../services/email.service");
   const out = { sent: 0, no_email: 0, failed: 0 };
-  for (const it of await pending(client, runId)) {
+  const waiting = await pending(client, runId);
+  if (!waiting.length) return out;
+  const brand = await mailBrand(client, { origin });
+  for (const it of waiting) {
     const id = it.payroll_run_item_id;
     if (!it.email) {
       await stamp(client, id, "NO_EMAIL");
@@ -124,14 +133,15 @@ async function deliverRun(client, { runId, origin = null, env = "live" }, deps =
       // The language the PDF was printed in is the one the email speaks.
       const rec = await templateSvc.loadRecord(client, "PAYSLIP", id);
       const lang = (rec && rec.data && rec.data.reader_language) || it.default_language || "fr";
-      const { subject, html } = compose({
-        lang, name: it.full_name, period: it.period_code, employer: it.legal_name, link: acknowledgeLink(origin, id),
+      const { subject, html, text } = compose({
+        lang, name: it.full_name, period: it.period_code, employer: it.legal_name, link: acknowledgeLink(origin, id), brand,
       });
       stage = "send";
       const sent = await email.send(client, {
         to: it.email,
         subject,
         html,
+        text,
         attachments: [{ filename: `bulletin-${it.period_code}.pdf`, content: buffer, contentType: "application/pdf" }],
         purpose: "NOTIFICATIONS",
         moduleKey: "MOD-17",

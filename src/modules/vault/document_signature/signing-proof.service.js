@@ -60,6 +60,8 @@ const otpRepo = require("../signature_request/signature_request.repo");
 const webauthn = require("../../security/app_user/webauthn.service");
 const webauthnRepo = require("../../security/app_user/webauthn.repo");
 const signingWindow = require("./signing-window.service");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
+const { firstNameOf } = require("../../../shared/text/greeting");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
@@ -286,20 +288,24 @@ async function verifyPassword(identityClient, { userId, password }) {
 /** Send (or resend) the emailed code for one document, to the signer's own address. */
 async function sendOtp(client, { actor = {}, docType, entityRef }) {
   if (!actor.user_id) throw new AppError("NO_ACTOR", "Sign in to sign", 401);
-  const { rows } = await client.query("SELECT email FROM app_user WHERE user_id = $1", [actor.user_id]);
+  const { rows } = await client.query("SELECT email, full_name FROM app_user WHERE user_id = $1", [actor.user_id]);
   const email = rows[0] && rows[0].email;
   if (!email) throw new AppError("NO_RECIPIENT", "Your account has no email address for a code", 422);
   const contentHash = await currentHash(client, { docType, entityRef });
   const { code, otp: row } = await otp.issue(otpRepo, client, {
     userId: actor.user_id, entityRef, contentHash, sentTo: email,
   });
+  // The same email a client signs with: it names the document the code signs.
   const mail = require("../signature_request/signature_request.mail");
-  const subject = "Your signing code";
-  const text = `Your code is ${code}. It expires in ${otp.OTP.TTL_MINUTES} minutes. If you did not ask to sign a document, ignore this email.`;
-  await mail.send(client, {
-    to: email, subject, text, html: `<p>Your code is <b style="font-size:20px;letter-spacing:2px">${code}</b>.</p><p>It expires in ${otp.OTP.TTL_MINUTES} minutes.</p>`,
-    entityRef, sendPoint: "signature.otp",
+  const from = await mail.senderOf(client, entityRef);
+  const words = mail.otpEmail({
+    party: { full_name: firstNameOf(rows[0].full_name) },
+    request: { doc_type: docType },
+    markChange: docType === MARK_DOC_TYPE,
+    code, language: await personLanguage(client, actor.user_id),
+    docNumber: from.number, company: from.company, brand: from.brand,
   });
+  await mail.send(client, { to: email, ...words, entityRef, sendPoint: "signature.otp" });
   return otp.present(row);
 }
 

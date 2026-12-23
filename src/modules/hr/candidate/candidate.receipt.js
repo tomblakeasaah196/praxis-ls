@@ -24,6 +24,8 @@ const repo = require("./candidate.repo");
 const activity = require("./candidate.activity");
 const templates = require("./candidate.templates");
 const emailService = require("../../../services/email.service");
+const { systemMailHtml } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 
 const SEND_POINT = "recruitment.received";
 const FROM_THE_SITE = ["careers", "careers_open"];
@@ -37,13 +39,24 @@ const plain = (html) => String(html)
   .replace(/\n{3,}/g, "\n\n")
   .trim();
 
-/** The email itself. Pure, so a test can read every word of it. */
-function compose({ applicant, company, stored = [], language }) {
+/**
+ * The email itself, the tenant's words in the letterhead every email wears.
+ * Pure, so a test can read every word of it. The template was sanitised when it
+ * was saved and `fill` escapes what the candidate typed, which is why it may be
+ * handed over as `rich`.
+ */
+function compose({ applicant, company, stored = [], language, brand = null }) {
   const lang = language === "fr" ? "fr" : "en";
   const template = templates.withoutGaps(templates.resolve(stored, "acknowledgement", lang), { applicant });
   const values = templates.fieldValues({ applicant, company, sender: company, interview: null, request: null, lang });
-  const html = templates.fill(template.body_html, values);
-  return { subject: templates.fill(template.subject, values, { plain: true }).trim(), html, text: plain(html) };
+  const words = templates.fill(template.body_html, values);
+  const subject = templates.fill(template.subject, values, { plain: true }).trim();
+  const look = brand || {};
+  return {
+    subject,
+    html: systemMailHtml({ lang, heading: subject, rich: words, brand: { ...look, name: company || look.name } }),
+    text: plain(words),
+  };
 }
 
 async function deliver(client, { applicantId, tenantSlug = null, tenantName = "" }) {
@@ -59,7 +72,7 @@ async function deliver(client, { applicantId, tenantSlug = null, tenantName = ""
     repo.listTemplates(client),
     repo.companyName(client, applicant.vacancy_id),
   ]);
-  const mail = compose({ applicant, company: company || tenantName, stored, language });
+  const mail = compose({ applicant, company: company || tenantName, stored, language, brand: await mailBrand(client) });
   const out = await emailService.send(client, {
     to: applicant.email,
     ...mail,

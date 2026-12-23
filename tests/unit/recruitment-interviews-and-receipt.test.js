@@ -218,6 +218,9 @@ describe("the automatic receipt (HIR-43)", () => {
     expect(mail).toMatchObject({ to: "ngo@example.test", language: "fr", signature: "none", sendPoint: "recruitment.received" });
     expect(mail.subject).toBe("Nous avons bien reçu votre candidature au poste de Comptable");
     expect(mail.text).toMatch(/Bonjour Ngo,[\s\S]*Cordialement,\nAcme$/);
+    // The tenant's own words, inside the letterhead every email wears.
+    expect(mail.html).toMatch(/<h1[^>]*>Nous avons bien reçu votre candidature/);
+    expect(mail.html).toContain("Bonjour Ngo,");
     expect(c.sql(/SET acknowledged_at = now\(\)/)).toHaveLength(1);
   });
 

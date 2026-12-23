@@ -17,6 +17,8 @@ const pdf = require("../../../services/pdf.service");
 const { renderCached } = require("../../../services/pdf-cache");
 const brandLogo = require("../../../services/brand-logo.service");
 const emailSvc = require("../../../services/email.service");
+const { systemMailHtml, systemMailText } = require("../../../services/mail-layout");
+const { mailBrand } = require("../../../services/mail-brand");
 const verifyLink = require("../../../services/signatures/verify-link");
 const sealView = require("../../../services/signatures/seal-view");
 // The one outbound-language helper (mail/signature/language.js). A second copy
@@ -2396,6 +2398,30 @@ async function reportFile(client, { layout, format, fonts = {} }) {
   return pdf.renderHtml(aiReport.toHtml(layout, sheet, entity));
 }
 
+/**
+ * The email a document travels in: the wording the composer opens with
+ * (registry.emailCopy), in the letterhead every email wears, with the document's
+ * own number on it. A type with no wording of its own says only what is attached.
+ */
+async function coverLetter(client, { docType, title, lang, data, entity }) {
+  const fr = lang === "fr";
+  const copy = registry.emailCopy(docType, data, { language: lang, entity })
+    || { subject: [title, data.number].filter(Boolean).join(" "), body: fr ? "Bonjour,\n\nVous trouverez le document ci-joint." : "Hello,\n\nPlease find the document attached." };
+  const look = await mailBrand(client);
+  const mail = {
+    lang,
+    heading: title,
+    reference: data.number || "",
+    preheader: copy.subject,
+    lead: String(copy.body).split(/\n{2,}/).filter((p) => p.trim()),
+  };
+  return {
+    subject: copy.subject,
+    html: systemMailHtml({ ...mail, brand: { ...look, name: entity.legal_name || look.name } }),
+    text: systemMailText(mail),
+  };
+}
+
 /** Send a document to a recipient: render it, attach the PDF (falling back to
  *  inline HTML if the render fails), then vault a PDF copy (best-effort) and
  *  audit. `to` is resolved from the record where possible (e.g. a proposal's
@@ -2413,8 +2439,10 @@ async function send(client, { docType, entityId, recordId, to, subject, actor = 
   }
   const recipient = to || (await resolveRecipient(client, docType, recordId));
   if (!recipient) throw new AppError("NO_RECIPIENT", "recipient email 'to' is required", 422);
-  const { html } = await preview(client, { docType, entityId, recordId, origin, language });
-  const title = (tpl.title && (tpl.title.en || tpl.title.fr)) || docType;
+  const shown = await preview(client, { docType, entityId, recordId, origin, language });
+  const { html } = shown;
+  const lang = shown.language === "en" ? "en" : "fr";
+  const title = (tpl.title && (tpl.title[lang] || tpl.title.en || tpl.title.fr)) || docType;
 
   // Attach the rendered PDF so the recipient gets a real document, not just an
   // inline HTML body. Best-effort: if Puppeteer fails, still send inline.
@@ -2431,8 +2459,13 @@ async function send(client, { docType, entityId, recordId, to, subject, actor = 
     capture(err, { route: `documents/send/pdf-render`, extra: { doc_type: docType } });
   }
 
+  // With the PDF attached, the email is a letter about it. Only when there is no
+  // PDF is the sheet itself the body: then it is the only copy they get.
+  const letter = await coverLetter(client, { docType, title, lang, data: shown.data || {}, entity: shown.entity || {} });
   await emailSvc.send(client, {
-    to: recipient, subject: subject || title, html, attachments, purpose: "NOTIFICATIONS", moduleKey: "MOD-70",
+    to: recipient, subject: subject || letter.subject, attachments, language: lang,
+    ...(attachments ? { html: letter.html, text: letter.text } : { html }),
+    purpose: "NOTIFICATIONS", moduleKey: "MOD-70",
     // §3.5 — every generated document emailed from its record. This is the send
     // point a group most wants bound PER CORPORATE ENTITY, so each company's
     // paperwork leaves from that company's address; `entityId` is what lets

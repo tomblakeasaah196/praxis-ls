@@ -255,7 +255,7 @@ describe("D7 and X-01: staff emails wear the company's look", () => {
     jest.spyOn(userRepo, "invalidateUserResets").mockResolvedValue();
     jest.spyOn(userRepo, "createResetToken").mockResolvedValue();
     const svc = require("../../src/modules/security/app_user/app_user.service");
-    await svc.requestPasswordReset({ query: jest.fn(async () => ({ rows: [] })) }, { email: "marie@acme.test", origin: "https://acme.app.test" });
+    await svc.requestPasswordReset({ query: jest.fn(async (sql) => ({ rows: /default_language/.test(sql) ? [{ default_language: "en" }] : [] })) }, { email: "marie@acme.test", origin: "https://acme.app.test" });
     expect(sent[0].subject).toBe("Reset your Acme Freight password");
     expect(sent[0].html).toContain("reset your Acme Freight password");
     expect(sent[0].html).not.toContain("Praxis LS");

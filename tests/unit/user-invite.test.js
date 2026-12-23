@@ -160,8 +160,28 @@ describe("creating a login by invitation", () => {
     const mail = emailService.send.mock.calls[0][1];
     expect(mail.html).toMatch(/https:\/\/smartls\.praxisls\.com\/reset-password\?token=/);
     // Branded with the company's Display Name: an invitation from "Praxis LS"
-    // to somebody who has never heard of Praxis LS reads as phishing.
-    expect(mail.subject).toBe("Activate your Smart LS account");
+    // to somebody who has never heard of Praxis LS reads as phishing. In French,
+    // the company's own default, until the person picks a language.
+    expect(mail.subject).toBe("Activez votre compte Smart LS");
+  });
+
+  test("it is written in the person's language, and says who to sign in as and where", async () => {
+    const french = fakeClient();
+    const known = french.query.getMockImplementation();
+    french.query.mockImplementation(async (sql, params) =>
+      (/section = 'language'/.test(sql) ? { rows: [{ language: "fr" }] } : known(sql, params)));
+    await svc.createUser(french, {
+      data: { email: "a@b.cm", full_name: "A B", invite: true },
+      origin: "https://smartls.praxisls.com",
+    });
+    const mail = emailService.send.mock.calls[0][1];
+    expect(mail.subject).toBe("Activez votre compte Smart LS");
+    expect(mail.language).toBe("fr");
+    expect(mail.text).toContain("Votre identifiant\u00a0: florence@smartls.cm");
+    expect(mail.text).toContain("À l'adresse\u00a0: smartls.praxisls.com");
+    expect(mail.text).toContain("expire dans 3 jours");
+    // "SPECIMEN Marie Claire": the family name comes first, in capitals.
+    expect(mail.text).toContain("Bonjour Marie, ");
   });
 
   test("only a HASH of the token is stored", async () => {

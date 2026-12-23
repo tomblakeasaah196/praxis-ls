@@ -149,16 +149,22 @@ describe("the employee confirms receipt", () => {
 describe("the payslip email", () => {
   test("carries no amount, in either language, and one link to confirm receipt", () => {
     for (const lang of ["fr", "en"]) {
-      const { subject, html } = mail.compose({
+      const { subject, html, text } = mail.compose({
         lang, name: "Jean Mballa", period: "2026-07", employer: "SMART LOGISTICS", link: "https://x.test/ack?i=1",
       });
-      const text = `${subject} ${html.replace(/<[^>]*>/g, " ")}`.replace(/2026/g, "");
-      expect(text).not.toMatch(/\d/);
+      // What a person reads: the sheet without its stylesheet, and the plain copy.
+      const read = html.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<[^>]*>/g, " ");
+      const words = `${subject} ${read} ${text.replace("https://x.test/ack?i=1", "")}`.replace(/2026/g, "");
+      expect(words).not.toMatch(/\d/);
       expect(html.match(/<a /g)).toHaveLength(1);
       expect(html).toContain('href="https://x.test/ack?i=1"');
     }
     expect(mail.compose({ lang: "fr", name: "Jean", period: "2026-07" }).subject).toBe("Votre bulletin de paie de juillet 2026");
     expect(mail.compose({ lang: "en", name: "Jean", period: "2026-07" }).subject).toBe("Your payslip for July 2026");
+    // French elides before a vowel: "d'avril", never "de avril".
+    for (const [period, month] of [["2026-04", "d'avril"], ["2026-08", "d'août"], ["2026-10", "d'octobre"]]) {
+      expect(mail.compose({ lang: "fr", name: "Jean", period }).subject).toBe(`Votre bulletin de paie ${month} 2026`);
+    }
   });
 
   test("the link opens My HR's Pay tab on that payslip", () => {

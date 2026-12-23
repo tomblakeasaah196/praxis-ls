@@ -86,8 +86,8 @@ person and fails when one has no words, so step 1 cannot be forgotten.
 
 `GET` and `PUT /me/preferences/language`. The EN/FR switch at the top of the app writes it, so a choice
 made on one device follows the person to the others (`client/src/lib/language-sync.ts`). Reading it for
-an email is `shared/notifications/mail/language.js`: the person's choice, then the company's default
-language, then English.
+an email is `personLanguage` in `shared/notifications/mail/language.js`: the person's choice, then the
+company's default language (`corporate_entity.default_language`), then French.
 
 ## 5. Which category
 
@@ -99,3 +99,38 @@ Each alert sits in one row of [My Workspace · Notifications · Preferences]. Tw
   15742 copied each person's own answers over, so nobody's choice changed.
 
 Preferences saves only the boxes a person changed, so the rest keep following the defaults above.
+
+## 6. The emails that are not alerts
+
+Some emails are not news about a record: a payslip, a sign-in code, an answer to a visitor. The module
+that sends one writes its words, and draws it with the same two calls: `systemMailHtml({ brand, ...mail })`
+and `systemMailText(mail)` from `services/mail-layout.js`, from one `mail` object, so the two halves can
+never say different things. The company's look comes from `mailBrand(client)`.
+
+| Email | Written in | Its reader's language is |
+|---|---|---|
+| Everything the client portal says | `modules/portal/portal_notify.service.js` | their portal choice, then their company's |
+| Portal code, invitation, new password | `modules/portal_auth/portal_auth.service.js` | the page they asked from, then as above |
+| Account invitation, new password, address changed | `modules/security/app_user/app_user.service.js` | the person's (§4) |
+| Your signature was changed | `modules/vault/my_signature/my_signature.service.js` | the person's (§4) |
+| Signing link, code and reminder | `modules/vault/signature_request/signature_request.mail.js` | the signer's |
+| Payslip | `modules/hr/payroll/payslip.mail.js` | the employment contract's |
+| Papers asked for, or refused | `modules/master/employees/employees.papers.service.js` | the employment contract's |
+| Signed contract copy | `modules/hr/hr_contract/hr_contract.sign.js` | the contract's |
+| Job alerts, and "we received your application" | `jobs/handlers/careers-alerts.js`, `modules/hr/candidate/candidate.receipt.js` | the one they chose on the careers page |
+| A message from the website: to the desk, and the acknowledgement | `modules/sales/public_intake/enquiry-mail.service.js` | the company's; the page the visitor wrote from |
+| A document sent on its own | `modules/documents/template/template.service.js` | the document's |
+| The mail server test | `modules/smartcomm/smartcomm.config.service.js` | the company's |
+
+Three rules hold for all of them:
+
+- **An answer to a public form never repeats what was typed in it.** Anybody can type anybody's address,
+  and a stranger's words must not leave under a company's letterhead. The acknowledgement gives the
+  reference and nothing else.
+- **What is private stays in the attachment or behind the sign-in.** The payslip email holds no figure.
+- **`rich` is the only thing the frame does not escape.** It takes words that were sanitised when they
+  were saved (a template from the rich editor), never what a visitor typed.
+
+`tests/unit/standalone-mails.test.js` reads the source for every file that hands words to the mailer and
+fails when one does not use the letterhead. A reply a colleague types is the one exception: it is their
+letter, under their own signature.

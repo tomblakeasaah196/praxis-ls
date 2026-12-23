@@ -244,6 +244,38 @@ function numberedList({ title = "", items = [] }) {
       ${table(rows, { style: "margin:0 0 12px" })}`;
 }
 
+/**
+ * A list of things, one row each between hairlines: the roles a job alert
+ * tells of, the files a message came with, the updates a client is sent. Each
+ * has its own words, a quieter line under them, and its own way in.
+ */
+function entriesBox({ title = "", items = [], more = "" }) {
+  const rows = items
+    .map((e, i) => {
+      const line = i || title ? `border-top:1px solid ${C.rule};` : "";
+      // The title is the link when nothing under it is, and then it looks like one.
+      const name = e.href
+        ? `<a href="${esc(e.href)}" style="${e.cta ? `color:${C.ink};text-decoration:none` : `color:${C.link};text-decoration:underline`}">${esc(e.title)}</a>`
+        : esc(e.title);
+      return `<tr><td style="${line}padding:13px 0">
+            <div style="${type(16, 24, C.ink, `font-weight:${e.note || e.href ? 700 : 500}`)}">${name}</div>${e.note ? `
+            <div style="${type(14, 21, C.quiet, "padding-top:2px")}">${esc(e.note).replace(/\r?\n/g, "<br>")}</div>` : ""}${e.href && e.cta ? `
+            <div style="${type(15, 22, C.link, "padding-top:6px;font-weight:600")}"><a href="${esc(e.href)}" style="color:${C.link};text-decoration:underline">${esc(e.cta)}</a></div>` : ""}
+          </td></tr>`;
+    })
+    .join("\n          ");
+  return `${title ? `<p style="margin:0 0 10px;${type(16, 24, C.ink, "font-weight:700")}">${esc(title)}</p>` : ""}
+      ${table(rows, { style: `margin:0 0 ${more ? 4 : 20}px` })}${more ? `
+      <p style="margin:0 0 20px;${type(14, 21, C.quiet)}">${esc(more)}</p>` : ""}`;
+}
+
+/**
+ * Words that are already HTML, in the sheet's own type: a template a tenant
+ * wrote in the rich editor. The caller sanitised it; nothing else may come in
+ * this way. The type sits on the cell because its <p>s carry none of their own.
+ */
+const richBox = (html) => table(`<tr><td style="${type(16, 26, C.body)}">${html}</td></tr>`, { style: "margin:0 0 8px" });
+
 function linkFallback(href, intro) {
   return `<p style="margin:10px 0 4px;${type(14, 21, C.quiet)}">${esc(intro)}</p>
       <p style="margin:0 0 4px;${type(14, 21, C.link, "word-break:break-all")}"><a href="${esc(href)}" style="color:${C.link};text-decoration:underline">${esc(href)}</a></p>`;
@@ -274,6 +306,10 @@ function letterhead(l, reference) {
  *        `{kind:"amount",label,value,note}`, `{kind:"quote",text,by}` or `{kind:"when",day,month,title,note}`
  * @param {{label:string,value:string,href?:string}[]} [o.facts]  labelled facts, under the hero
  * @param {{title?:string,items:string[]}} [o.list]   a numbered list under the facts
+ * @param {{title?:string,items:{title:string,note?:string,href?:string,cta?:string}[],more?:string}} [o.entries]
+ *        a list of things, each with a quieter line and its own link
+ * @param {string} [o.rich]       words that are already sanitised HTML (a template from the rich editor):
+ *        the one thing here that is NOT escaped, so never anything a visitor typed
  * @param {string} [o.code]       a one-time code, shown large
  * @param {{href:string,label:string}} [o.action]
  * @param {{href:string,label:string}[]} [o.secondary]  up to two quieter actions under it
@@ -281,10 +317,10 @@ function letterhead(l, reference) {
  * @param {string[]} [o.notes]    small print under a rule
  * @param {string} [o.footer]     one line under the whole sheet
  * @param {{href:string,label:string}} [o.footerLink]  a link that ends that line
- * @param {"en"|"fr"} [o.lang]    the language the mail is written in
+ * @param {"en"|"fr"|"de"} [o.lang]  the language the mail is written in
  */
 function systemMailHtml({
-  brand, heading, reference = "", preheader = "", lead = [], hero = null, facts = [], list = null, code = "",
+  brand, heading, reference = "", preheader = "", lead = [], rich = "", hero = null, facts = [], list = null, entries = null, code = "",
   action = null, secondary = [], linkIntro = "", notes = [], footer = "", footerLink = null, lang = "en",
 }) {
   const l = look(brand);
@@ -292,9 +328,11 @@ function systemMailHtml({
   const rows = [
     `<h1 style="margin:0 0 ${lead.length ? 10 : 20}px;${type(26, 33, C.ink, "font-weight:700;letter-spacing:-0.3px")}">${esc(heading)}</h1>`,
     ...lead.map((t, i) => para(t, { after: i === lead.length - 1 ? 22 : 14 })),
+    rich ? richBox(rich) : "",
     heroBox(hero, l),
     facts && facts.length ? factsBox(facts) : "",
     list && list.items && list.items.length ? numberedList(list) : "",
+    entries && entries.items && entries.items.length ? entriesBox(entries) : "",
     code ? codeBox(code) : "",
     action ? button(action, l) : "",
     others.length ? secondaryRow(others) : "",
@@ -312,7 +350,7 @@ function systemMailHtml({
   const more = footerLink && footerLink.href ? ` <a href="${esc(footerLink.href)}" style="color:${C.link};text-decoration:underline">${esc(footerLink.label)}</a>` : "";
 
   return `<!doctype html>
-<html lang="${lang === "fr" ? "fr" : "en"}">
+<html lang="${lang === "fr" || lang === "de" ? lang : "en"}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -369,18 +407,25 @@ function heroText(hero, says) {
  * judge a mail by its plain half: what `systemMailHtml` says, in its order.
  */
 function systemMailText({
-  heading, reference = "", lead = [], hero = null, facts = [], list = null, code = "", action = null,
+  heading, reference = "", lead = [], hero = null, facts = [], list = null, entries = null, code = "", action = null,
   secondary = [], notes = [], footer = "", footerLink = null, lang = "en",
 }) {
   const some = (v) => v !== null && v !== undefined && String(v) !== "";
   const says = lang === "fr" ? "\u00a0: " : ": ";
   const go = (a) => (a && a.href ? `${a.label}${says}${a.href}` : "");
+  /** "- Manifest.pdf: https://…"; with words of its own, the link goes on the line under. */
+  const entry = (e) => [
+    `- ${e.title}${e.href && !e.cta ? `${says}${e.href}` : ""}`,
+    e.note ? `  ${String(e.note).replace(/\r?\n/g, "\n  ")}` : "",
+    e.href && e.cta ? `  ${go({ href: e.href, label: e.cta })}` : "",
+  ].filter(some).join("\n");
   return [
     [heading, reference].filter(some).join("\n"),
     ...lead,
     heroText(hero, says),
     (facts || []).map((f) => `${f.label}${says}${f.value}`).join("\n"),
     list && list.items && list.items.length ? [list.title, ...list.items.map((t, i) => `${i + 1}. ${t}`)].filter(some).join("\n") : "",
+    entries && entries.items && entries.items.length ? [entries.title, ...entries.items.map(entry), entries.more].filter(some).join("\n") : "",
     code,
     go(action),
     // A "tel:" or "mailto:" address means nothing typed out: the number is a fact above.

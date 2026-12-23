@@ -45,6 +45,8 @@ const { logger } = require("../../config/logger");
 const storage = require("../../services/storage.service");
 const { audit, resolveActorId } = require("../../shared/events/emit");
 const { formalGreeting, opensWithGreeting } = require("../../shared/text/greeting");
+const { kit } = require("../../shared/notifications/mail/format");
+const { systemMailHtml, systemMailText } = require("../../services/mail-layout");
 const { AppError } = require("../../utils/errors");
 
 const MODULE = "MOD-67";
@@ -217,10 +219,15 @@ const COPY = {
     portal: "Client portal",
     kind: { IMAGE: "Photo", FILE: "File", VOICE: "Voice note", LOCATION: "Location", TEXT: "Message" },
     and: (n) => `and ${n} more`,
+    labels: {
+      shipment: "Shipment", document: "Document", due: "Send it before", reason: "Reason", supporting: "Supporting documents",
+      stage: "Stage", doneOn: "Done on", route: "Route", from: "From", to: "To", total: "Total",
+    },
     messages: {
       subject: (n) => (n === 1 ? "We sent you a message" : `We sent you ${n} messages`),
+      from: (who) => `${who} wrote to you`,
+      lead: (n, ref) => `You have ${n === 1 ? "a message" : `${n} messages`} from our team${ref ? ` about shipment ${ref}` : ""}.`,
       pushMany: (n) => `${n} new messages`,
-      about: (ref) => `About shipment ${ref}`,
       cta: "Reply",
     },
     requests: {
@@ -229,6 +236,13 @@ const COPY = {
       again: "Please send again",
       question: "Question",
       by: (d) => `by ${d}`,
+      one: (name) => `Document needed: ${name}`,
+      oneAgain: (name) => `Please send again: ${name}`,
+      oneQuestion: "We have a question for you",
+      lead: "We need the document below to continue. You can take a photo of it or upload a file in your portal.",
+      leadAgain: "We could not accept the document you sent. Please send it again in your portal.",
+      leadQuestion: "Please answer the question below in your portal.",
+      leadMany: "We need the items below to continue. You can send them in your portal.",
       cta: "Open my documents",
     },
     billing: {
@@ -238,6 +252,18 @@ const COPY = {
       documents: (doc, n) => `Invoice ${doc}: ${n === 1 ? "1 supporting document" : `${n} supporting documents`} to download`,
       paid: (amount) => `Your payment of ${amount} is confirmed. Thank you.`,
       unpaid: (amount) => `We could not confirm your payment of ${amount}`,
+      oneInvoice: (doc) => `Your invoice ${doc}`,
+      leadInvoice: "Your invoice is ready. You can read it, download it and tell us about your payment in your portal.",
+      due: (d) => `Due ${d}`,
+      toDownload: (n) => `${n} to download`,
+      oneDocuments: (doc) => `Supporting documents for invoice ${doc}`,
+      leadDocuments: "The documents that support this invoice are ready to download in your portal.",
+      onePaid: "Your payment is confirmed",
+      leadPaid: "Thank you. We have received your payment and recorded it on your account.",
+      oneUnpaid: "We could not confirm your payment",
+      leadUnpaid: "We could not confirm the payment below. Please check it and send us a new proof in your portal.",
+      payment: "Payment",
+      leadMany: "Here is what is new on your account.",
       cta: "Open billing",
     },
     quotes: {
@@ -247,27 +273,42 @@ const COPY = {
       quoted: (ref) => `Your quotation for ${ref} is ready`,
       won: (ref) => `You accepted our quotation for ${ref}. Thank you.`,
       lost: (ref) => `Your request ${ref} is closed`,
+      one: {
+        received: "We received your quote request", review: "We are reviewing your request", quoted: "Your quotation is ready",
+        won: "Thank you for accepting our quotation", lost: "Your quote request is closed",
+      },
+      leadMany: "Here is what is new on your quote requests.",
       pushMany: (n) => `${n} quote request updates`,
       cta: "Open my quote requests",
     },
     message: {
       subject: (company, ref, tenant) => (ref ? `${company} · ${ref}` : `Message from ${tenant}`),
       heading: (who) => (who ? `${who} wrote to you` : "A message from our team"),
-      about: (ref, route) => [ref ? `Shipment ${ref}` : null, route].filter(Boolean).join(" · "),
+      files: "Files",
       attached: (n) => (n === 1 ? "1 file attached" : `${n} files attached`),
-      linked: "Files too large to attach — open them in your portal:",
+      linked: "Too large to attach. Open it in your portal.",
       cta: "Open your portal",
     },
     quotations: {
       subject: (n) => (n === 1 ? "We sent you a quotation" : `We sent you ${n} quotations`),
       line: (doc) => `Quotation ${doc || ""}`.trim(),
+      one: (doc) => `Your quotation ${doc || ""}`.trim(),
+      lead: "We have prepared a quotation for you. You can read it and answer it in your portal.",
+      leadMany: "We have prepared the quotations below for you. You can read them and answer them in your portal.",
+      validUntil: (d) => `Valid until ${d}`,
       pushMany: (n) => `${n} new quotations`,
-      cta: "Review",
+      cta: "Review the quotation",
+      ctaMany: "Review the quotations",
     },
     shipments: {
       subject: (n, t) => (n === 1 ? `${t}: your shipment moved` : `${t}: ${n} shipment updates`),
+      one: "Your shipment has moved forward",
+      oneSubject: (ref, stage) => `Shipment ${ref}: ${stage}`,
+      lead: "A new stage of your shipment is done.",
+      leadMany: "Here is how far your shipments have come.",
       pushMany: (n) => `${n} shipment updates`,
-      cta: "Track",
+      cta: "Track my shipment",
+      ctaMany: "Track my shipments",
     },
     footer: (t) => `You receive this because you have access to the ${t} client portal.`,
     manage: "Choose what you are told about",
@@ -278,10 +319,15 @@ const COPY = {
     portal: "Portail client",
     kind: { IMAGE: "Photo", FILE: "Fichier", VOICE: "Message vocal", LOCATION: "Position", TEXT: "Message" },
     and: (n) => `et ${n} de plus`,
+    labels: {
+      shipment: "Expédition", document: "Document", due: "À envoyer avant le", reason: "Motif", supporting: "Justificatifs",
+      stage: "Étape", doneOn: "Franchie le", route: "Trajet", from: "De", to: "Vers", total: "Total TTC",
+    },
     messages: {
       subject: (n) => (n === 1 ? "Nous vous avons écrit" : `Nous vous avons envoyé ${n} messages`),
+      from: (who) => `${who} vous a écrit`,
+      lead: (n, ref) => `Vous avez ${n === 1 ? "un message" : `${n} messages`} de notre équipe${ref ? ` au sujet de l'expédition ${ref}` : ""}.`,
       pushMany: (n) => `${n} nouveaux messages`,
-      about: (ref) => `Expédition ${ref}`,
       cta: "Répondre",
     },
     requests: {
@@ -290,6 +336,13 @@ const COPY = {
       again: "À renvoyer",
       question: "Question",
       by: (d) => `avant le ${d}`,
+      one: (name) => `Document attendu${NNBSP}: ${name}`,
+      oneAgain: (name) => `À renvoyer${NNBSP}: ${name}`,
+      oneQuestion: "Nous avons une question pour vous",
+      lead: "Nous avons besoin du document ci-dessous pour continuer. Vous pouvez le photographier ou le déposer depuis votre portail.",
+      leadAgain: "Nous n'avons pas pu accepter le document envoyé. Merci de le renvoyer depuis votre portail.",
+      leadQuestion: "Merci de répondre à la question ci-dessous depuis votre portail.",
+      leadMany: "Nous avons besoin des éléments ci-dessous pour continuer. Vous pouvez les envoyer depuis votre portail.",
       cta: "Ouvrir mes documents",
     },
     billing: {
@@ -299,6 +352,18 @@ const COPY = {
       documents: (doc, n) => `Facture ${doc}${NNBSP}: ${n === 1 ? "1 justificatif" : `${n} justificatifs`} à télécharger`,
       paid: (amount) => `Votre paiement de ${amount} est confirmé. Merci.`,
       unpaid: (amount) => `Nous n’avons pas pu confirmer votre paiement de ${amount}`,
+      oneInvoice: (doc) => `Votre facture ${doc}`,
+      leadInvoice: "Votre facture est disponible. Vous pouvez la consulter, la télécharger et nous signaler votre paiement depuis votre portail.",
+      due: (d) => `Échéance le ${d}`,
+      toDownload: (n) => `${n} à télécharger`,
+      oneDocuments: (doc) => `Justificatifs de la facture ${doc}`,
+      leadDocuments: "Les justificatifs de cette facture sont prêts à être téléchargés depuis votre portail.",
+      onePaid: "Votre paiement est confirmé",
+      leadPaid: "Nous vous remercions. Nous avons bien reçu votre paiement et l'avons enregistré sur votre compte.",
+      oneUnpaid: "Nous n'avons pas pu confirmer votre paiement",
+      leadUnpaid: "Nous n'avons pas pu confirmer le paiement ci-dessous. Merci de le vérifier et de nous envoyer un nouveau justificatif depuis votre portail.",
+      payment: "Paiement",
+      leadMany: "Voici les nouveautés de votre compte.",
       cta: "Ouvrir la facturation",
     },
     quotes: {
@@ -308,27 +373,42 @@ const COPY = {
       quoted: (ref) => `Votre cotation pour ${ref} est prête`,
       won: (ref) => `Vous avez accepté notre cotation pour ${ref}. Merci.`,
       lost: (ref) => `Votre demande ${ref} est clôturée`,
+      one: {
+        received: "Nous avons bien reçu votre demande de devis", review: "Nous étudions votre demande", quoted: "Votre cotation est prête",
+        won: "Merci d'avoir accepté notre cotation", lost: "Votre demande de devis est clôturée",
+      },
+      leadMany: "Voici où en sont vos demandes de devis.",
       pushMany: (n) => `${n} mises à jour de vos demandes de devis`,
       cta: "Ouvrir mes demandes de devis",
     },
     message: {
       subject: (company, ref, tenant) => (ref ? `${company} · ${ref}` : `Message de ${tenant}`),
       heading: (who) => (who ? `${who} vous a écrit` : "Un message de notre équipe"),
-      about: (ref, route) => [ref ? `Expédition ${ref}` : null, route].filter(Boolean).join(" · "),
+      files: "Fichiers",
       attached: (n) => (n === 1 ? "1 fichier joint" : `${n} fichiers joints`),
-      linked: `Fichiers trop volumineux pour être joints — ouvrez-les dans votre portail${NNBSP}:`,
+      linked: "Trop volumineux pour être joint. Ouvrez-le depuis votre portail.",
       cta: "Ouvrir votre portail",
     },
     quotations: {
       subject: (n) => (n === 1 ? "Nous vous avons envoyé un devis" : `Nous vous avons envoyé ${n} devis`),
       line: (doc) => `Devis ${doc || ""}`.trim(),
+      one: (doc) => `Votre devis ${doc || ""}`.trim(),
+      lead: "Nous avons préparé un devis pour vous. Vous pouvez le consulter et y répondre depuis votre portail.",
+      leadMany: "Nous avons préparé les devis ci-dessous pour vous. Vous pouvez les consulter et y répondre depuis votre portail.",
+      validUntil: (d) => `Valable jusqu'au ${d}`,
       pushMany: (n) => `${n} nouveaux devis`,
-      cta: "Voir",
+      cta: "Consulter le devis",
+      ctaMany: "Consulter les devis",
     },
     shipments: {
       subject: (n, t) => (n === 1 ? `${t}${NNBSP}: votre expédition avance` : `${t}${NNBSP}: ${n} étapes franchies`),
+      one: "Votre expédition avance",
+      oneSubject: (ref, stage) => `Expédition ${ref}${NNBSP}: ${stage}`,
+      lead: "Une nouvelle étape de votre expédition est franchie.",
+      leadMany: "Voici où en sont vos expéditions.",
       pushMany: (n) => `${n} étapes franchies`,
-      cta: "Suivre",
+      cta: "Suivre mon expédition",
+      ctaMany: "Suivre mes expéditions",
     },
     footer: (t) => `Vous recevez ce message car vous avez accès au portail client ${t}.`,
     manage: "Choisir mes notifications",
@@ -357,15 +437,22 @@ const clip = (s, n = 140) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
-const escapeHtml = (s) =>
-  String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (ch) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+/** A labelled fact, or nothing when there is nothing to say. */
+const fact = (label, value) => (value ? { label, value: String(value) } : null);
+
+/** The journey, drawn large; a file with one end missing has none to draw. */
+function routeHero(lang, from, to, note = "") {
+  const l = COPY[lang].labels;
+  return from && to ? { kind: "route", from: { label: l.from, place: from }, to: { label: l.to, place: to }, note } : null;
+}
 
 /* ── what each topic says ──────────────────────────────────────────────── */
 
 /**
- * The rows of one batch, resolved against what is true NOW. Returns
- * `{ ids, lines(lang) }` — or, for MESSAGES, the ids to check per person.
+ * The rows of one batch, resolved against what is true NOW, or, for MESSAGES,
+ * the ids to check per person. `lines(lang)` is what a phone shows; the email
+ * says more: `one(lang)` is the whole mail when the batch is about one thing,
+ * and `entries(lang)` the list when it is about several.
  */
 async function resolve(c, { clientId, topic, rows }) {
   const idsOf = (prefixes) =>
@@ -382,7 +469,7 @@ async function resolve(c, { clientId, topic, rows }) {
       lines: (lang) => {
         const w = COPY[lang].requests;
         return found.map((r) => {
-          const name = (lang === "fr" ? r.doc_type_fr : r.doc_type_en) || r.doc_type_en || r.title || w.question;
+          const name = requestName(r, lang);
           const bits = [r.status === "REJECTED" ? `${w.again}${COPY[lang].colon}${name}` : name];
           if (r.dossier_ref) bits.push(r.dossier_ref);
           if (r.status !== "REJECTED" && r.due_on) bits.push(w.by(dmy(r.due_on)));
@@ -395,6 +482,36 @@ async function resolve(c, { clientId, topic, rows }) {
         return found.length === 1
           ? found[0].status === "REJECTED" ? lines[0] : `${w.push(1)}${COPY[lang].colon}${lines[0]}`
           : w.push(found.length);
+      },
+      one: (lang) => {
+        if (found.length !== 1) return null;
+        const w = COPY[lang].requests;
+        const l = COPY[lang].labels;
+        const r = found[0];
+        const again = r.status === "REJECTED";
+        const question = r.kind === "INFO";
+        const name = requestName(r, lang);
+        return {
+          heading: again ? w.oneAgain(name) : question ? w.oneQuestion : w.one(name),
+          reference: r.dossier_ref,
+          preheader: question ? clip(name) : "",
+          lead: [again ? w.leadAgain : question ? w.leadQuestion : w.lead],
+          hero: question ? { kind: "quote", text: name } : null,
+          facts: [
+            question ? null : fact(l.document, name),
+            fact(l.shipment, r.dossier_ref),
+            again ? fact(l.reason, clip(r.review_note, 400)) : fact(l.due, kit(lang).day(r.due_on, { year: "always" })),
+          ],
+        };
+      },
+      entries: (lang) => {
+        const w = COPY[lang].requests;
+        return found.map((r) => {
+          const again = r.status === "REJECTED";
+          const name = requestName(r, lang);
+          const more = again ? clip(r.review_note, 160) : r.due_on ? w.by(dmy(r.due_on)) : null;
+          return { title: again ? w.oneAgain(name) : name, note: [r.dossier_ref, more].filter(Boolean).join(" · ") };
+        });
       },
       path: () => "/portal/documents",
     };
@@ -438,6 +555,31 @@ async function resolve(c, { clientId, topic, rows }) {
         });
       },
       push: (lang, lines) => (entries.length === 1 ? lines[0] : COPY[lang].billing.pushMany(entries.length)),
+      one: (lang) => {
+        // An invoice and its supporting documents in one window are one piece
+        // of news about one invoice.
+        if (!entries.length || !(entries.length === 1 || onlyInvoice)) return null;
+        const w = COPY[lang].billing;
+        const l = COPY[lang].labels;
+        const { row } = entries[0];
+        const has = (kind) => entries.some((e) => e.kind === kind);
+        if (has("invoice") || has("documents")) {
+          const due = kit(lang).day(row.payment_due_on, { year: "always" });
+          return {
+            heading: has("invoice") ? w.oneInvoice(row.doc_number) : w.oneDocuments(row.doc_number),
+            lead: [has("invoice") ? w.leadInvoice : w.leadDocuments],
+            hero: has("invoice") ? { kind: "amount", label: l.total, value: money(row.total_ttc, row.currency, lang), note: due ? w.due(due) : "" } : null,
+            facts: [has("documents") ? fact(l.supporting, w.toDownload(row.documents)) : null],
+          };
+        }
+        const paid = has("paid");
+        return {
+          heading: paid ? w.onePaid : w.oneUnpaid,
+          lead: [paid ? w.leadPaid : w.leadUnpaid],
+          hero: { kind: "amount", label: w.payment, value: money(row.amount, row.currency, lang) },
+          facts: [paid ? null : fact(l.reason, clip(row.review_note, 400))],
+        };
+      },
       path: () =>
         onlyInvoice && entries.length ? `/portal/billing?invoice=${entries[0].row.invoice_id}` : "/portal/billing",
     };
@@ -461,6 +603,16 @@ async function resolve(c, { clientId, topic, rows }) {
       count: entries.length,
       lines: (lang) => entries.map(({ event, row }) => COPY[lang].quotes[QUOTE_WORDS[stageOfEvent(event, row)] || "review"](row.public_ref || "")),
       push: (lang, lines) => (entries.length === 1 ? lines[0] : COPY[lang].quotes.pushMany(entries.length)),
+      one: (lang) => {
+        if (entries.length !== 1) return null;
+        const w = COPY[lang].quotes;
+        const { event, row } = entries[0];
+        const says = QUOTE_WORDS[stageOfEvent(event, row)] || "review";
+        return {
+          heading: w.one[says], reference: row.public_ref, lead: [w[says](row.public_ref || "")],
+          hero: routeHero(lang, row.origin_location, row.destination_location),
+        };
+      },
       path: () => "/portal/requests",
     };
   }
@@ -476,6 +628,25 @@ async function resolve(c, { clientId, topic, rows }) {
       copyKey: "quotations",
       lines: (lang) => quotes.map((q) => COPY[lang].quotations.line(q.doc_number)),
       push: (lang, lines) => (count === 1 ? lines[0] : COPY[lang].quotations.pushMany(count)),
+      one: (lang) => {
+        if (count !== 1) return null;
+        const w = COPY[lang].quotations;
+        const [q] = quotes;
+        const until = kit(lang).day(q.valid_until, { year: "always" });
+        return {
+          heading: w.one(q.doc_number), lead: [w.lead],
+          hero: Number(q.total_ttc) > 0
+            ? { kind: "amount", label: COPY[lang].labels.total, value: money(q.total_ttc, q.currency, lang), note: until ? w.validUntil(until) : "" }
+            : null,
+        };
+      },
+      entries: (lang) => quotes.map((q) => {
+        const until = kit(lang).day(q.valid_until, { year: "always" });
+        return {
+          title: COPY[lang].quotations.line(q.doc_number),
+          note: [Number(q.total_ttc) > 0 ? money(q.total_ttc, q.currency, lang) : null, until ? COPY[lang].quotations.validUntil(until) : null].filter(Boolean).join(" · "),
+        };
+      }),
       path: () => (count === 1 ? `/portal/quotations/${quotes[0].quotation_id}` : "/portal/quotations"),
     };
   }
@@ -485,18 +656,44 @@ async function resolve(c, { clientId, topic, rows }) {
   const files = new Set(found.map((s) => s.dossier_id));
   return {
     count: found.length,
-    lines: (lang) => found.map((s) => `${s.dossier_ref} — ${(lang === "en" && s.label_en) || s.label}`),
+    lines: (lang) => found.map((s) => `${s.dossier_ref}${COPY[lang].colon}${stageName(s, lang)}`),
     push: (lang, lines) => (found.length === 1 ? lines[0] : COPY[lang].shipments.pushMany(found.length)),
+    one: (lang) => {
+      if (found.length !== 1) return null;
+      const w = COPY[lang].shipments;
+      const l = COPY[lang].labels;
+      const [s] = found;
+      return {
+        heading: w.one, subject: w.oneSubject(s.dossier_ref, stageName(s, lang)), reference: s.dossier_ref, lead: [w.lead],
+        hero: routeHero(lang, s.pol, s.pod),
+        facts: [fact(l.stage, stageName(s, lang)), fact(l.doneOn, kit(lang).day(s.completed_at, { year: "always" }))],
+      };
+    },
+    entries: (lang) => found.map((s) => ({
+      title: stageName(s, lang),
+      note: [s.dossier_ref, kit(lang).day(s.completed_at, { year: "always" })].filter(Boolean).join(" · "),
+    })),
     path: () => (files.size === 1 ? `/portal/shipments/${[...files][0]}` : "/portal/shipments"),
   };
 }
 
-/** One team reply as a line: "Awa: the truck left" — or what was sent, when it has no words. */
-function replyLine(m, lang) {
+/** What a client is asked for: the document's name, or the question itself. */
+const requestName = (r, lang) =>
+  (lang === "fr" ? r.doc_type_fr : r.doc_type_en) || r.doc_type_en || r.title || COPY[lang].requests.question;
+
+const stageName = (s, lang) => (lang === "en" && s.label_en) || s.label;
+
+/** What a team reply says, or what was sent when it has no words. */
+function replyWords(m, lang, max) {
   const w = COPY[lang];
   const kind = m.attachment_kind || (m.has_location ? "LOCATION" : "TEXT");
-  const what = clip(m.body) || w.kind[kind] || w.kind.TEXT;
-  return m.author ? `${m.author}${w.colon}${what}` : what;
+  return clip(m.body, max) || w.kind[kind] || w.kind.TEXT;
+}
+
+/** One team reply as a line: "Awa: the truck left". */
+function replyLine(m, lang) {
+  const what = replyWords(m, lang);
+  return m.author ? `${m.author}${COPY[lang].colon}${what}` : what;
 }
 
 /* ── the email ─────────────────────────────────────────────────────────── */
@@ -537,63 +734,35 @@ async function context(c, tenant) {
 }
 
 /**
- * THE client email layout — the tenant's logo and colour, a heading, what it
- * is about, the lines, a button back to the portal. Every email a client gets
- * from the portal uses it: the automatic notices and, since 14261, a team
- * message sent by hand ("Send by email"), which adds `body` — the message
- * itself, its paragraphs kept — above the list. One layout, not a second
- * template that drifts from it.
+ * THE client email: the frame every email wears (services/mail-layout.js) in
+ * the tenant's logo and colour, opened formally, with what happened, the one
+ * thing it is about, and a button back to the portal. Every email a client gets
+ * from the portal is built here: the automatic notices and, since 14261, a team
+ * message sent by hand ("Send by email"), which adds `body`, the message itself
+ * with its paragraphs kept. One layout, not a second template that drifts.
+ *
+ * `mail` is what `messageFor` (or the hand-sent message) has to say, as plain
+ * text: the frame escapes every word of it.
  */
-function emailHtml({ ctx, lang, heading, about, lines = [], more, cta, link, body = null }) {
+function compose({ ctx, lang, mail, link, body = null }) {
   const w = COPY[lang];
-  const items = lines
-    .map((l) => `<li style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#1f2d3a">${escapeHtml(l)}</li>`)
-    .join("");
   // Formal, unless the colleague's own message already greets (EML-01).
-  const greeting = opensWithGreeting(body) ? "" : formalGreeting(lang);
-  const paragraphs = greeting || body
-    ? [greeting, body].filter(Boolean).join("\n\n")
-      .split(/\n{2,}/)
-      .map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#1f2d3a">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-      .join("")
-    : "";
-  const brandRow = ctx.logo
-    ? `<img src="${escapeHtml(ctx.logo)}" alt="${escapeHtml(ctx.name)}" height="28" style="display:block;height:28px;max-width:180px;border:0">`
-    : `<p style="margin:0;font-size:15px;font-weight:700;color:${ctx.primary}">${escapeHtml(ctx.name)}</p>`;
-  return `<!doctype html><html lang="${lang}"><body style="margin:0;background:#f3f6fb;font-family:Roboto,'Noto Sans',Arial,sans-serif">
-  <div style="max-width:520px;margin:32px auto;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e3e9f2">
-    <div style="height:4px;background:${ctx.primary}"></div>
-    <div style="padding:26px 30px 28px">
-      ${brandRow}
-      <h1 style="margin:22px 0 6px;font-size:20px;line-height:1.3;color:#0b2030">${escapeHtml(heading)}</h1>
-      ${about ? `<p style="margin:0 0 14px;font-size:13px;color:#6b8193">${escapeHtml(about)}</p>` : ""}
-      ${paragraphs ? `<div style="margin:16px 0 0">${paragraphs}</div>` : ""}
-      ${items ? `<ul style="margin:14px 0 0;padding:0 0 0 18px">${items}</ul>` : ""}
-      ${more ? `<p style="margin:0 0 0 18px;font-size:13px;color:#6b8193">${escapeHtml(more)}</p>` : ""}
-      <p style="margin:24px 0 0"><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:${ctx.primary};color:${ctx.onPrimary};text-decoration:none;font-weight:600;font-size:14px">${escapeHtml(cta)}</a></p>
-    </div>
-    <div style="padding:14px 30px 18px;border-top:1px solid #eef2f7">
-      <p style="margin:0;font-size:12px;line-height:1.5;color:#84a0b0">${escapeHtml(w.footer(ctx.name))}
-        <a href="${escapeHtml(`${ctx.origin}/portal/account`)}" style="color:#6b8193">${escapeHtml(w.manage)}</a></p>
-    </div>
-  </div></body></html>`;
-}
-
-function emailText({ ctx, lang, heading, about, lines = [], more, cta, link, body = null }) {
-  const w = COPY[lang];
-  return [
-    heading,
-    about || null,
-    "",
-    ...(opensWithGreeting(body) ? [] : [formalGreeting(lang), ""]),
-    ...(body ? [String(body), ""] : []),
-    ...lines.map((l) => `• ${l}`),
-    more || null,
-    "",
-    `${cta}${w.colon}${link}`,
-    "",
-    `${w.footer(ctx.name)} ${w.manage}${w.colon}${ctx.origin}/portal/account`,
-  ].filter((l) => l !== null).join("\n");
+  const greeting = opensWithGreeting(body) ? null : formalGreeting(lang);
+  const said = body ? String(body).split(/\n{2,}/).map((p) => p.trim()) : [];
+  const words = {
+    lang,
+    heading: mail.heading,
+    reference: mail.reference || "",
+    preheader: mail.preheader || "",
+    lead: [greeting, ...said, ...(mail.lead || [])].filter(Boolean),
+    hero: mail.hero || null,
+    facts: (mail.facts || []).filter((f) => f && f.value),
+    entries: mail.entries && mail.entries.length ? { items: mail.entries, more: mail.more || "" } : null,
+    action: { href: link, label: mail.cta },
+    footer: w.footer(ctx.name),
+    footerLink: { href: `${ctx.origin}/portal/account`, label: w.manage },
+  };
+  return { html: systemMailHtml({ ...words, brand: ctx }), text: systemMailText(words) };
 }
 
 /* ── delivery ──────────────────────────────────────────────────────────── */
@@ -629,17 +798,22 @@ async function messageFor(c, { person, topic, thread, batch, lang, ctx, clientId
     if (byHand.size) unread = unread.filter((m) => !byHand.has(m.message_id));
     if (!unread.length) return null;
     const ref = unread[unread.length - 1].dossier_ref || null;
-    const lines = unread.map((m) => replyLine(m, lang));
-    const last = lines[lines.length - 1];
+    const last = replyLine(unread[unread.length - 1], lang);
+    const only = unread.length === 1 ? unread[0] : null;
+    // One message is read where it lands; several are listed, newest last.
+    const heading = only && only.author ? w.messages.from(only.author) : w.messages.subject(unread.length);
     return {
-      heading: w.messages.subject(unread.length, ctx.name),
-      about: ref ? w.messages.about(ref) : null,
-      lines: lines.slice(-EMAIL_LINES),
-      more: lines.length > EMAIL_LINES ? w.and(lines.length - EMAIL_LINES) : null,
+      heading,
+      reference: ref,
+      preheader: last,
+      lead: [w.messages.lead(unread.length, ref)],
+      hero: only ? { kind: "quote", text: replyWords(only, lang, 600), by: only.author || "" } : null,
+      entries: only ? null : unread.slice(-EMAIL_LINES).map((m) => ({ title: replyWords(m, lang), note: m.author || "" })),
+      more: unread.length > EMAIL_LINES ? w.and(unread.length - EMAIL_LINES) : null,
       cta: w.messages.cta,
       path: `/portal?chat=${thread || "general"}`,
       pushTitle: ref ? `${ctx.name} · ${ref}` : ctx.name,
-      pushBody: unread.length === 1 ? last : `${w.messages.pushMany(unread.length)} — ${last}`,
+      pushBody: only ? last : `${w.messages.pushMany(unread.length)}${w.colon}${last}`,
       urgency: "high",
     };
   }
@@ -647,12 +821,17 @@ async function messageFor(c, { person, topic, thread, batch, lang, ctx, clientId
   const all = batch.lines(lang);
   // A batch may name its own copy (PROPOSALS reads as quotations).
   const key = batch.copyKey || topic.toLowerCase();
+  const one = batch.one ? batch.one(lang) : null;
+  const items = one ? null : batch.entries ? batch.entries(lang) : all.map((title) => ({ title }));
   return {
-    heading: w[key].subject(all.length, ctx.name),
-    about: null,
-    lines: all.slice(0, EMAIL_LINES),
-    more: all.length > EMAIL_LINES ? w.and(all.length - EMAIL_LINES) : null,
-    cta: w[key].cta,
+    preheader: all.slice(0, 2).join(" · "),
+    ...(one || {
+      heading: w[key].subject(all.length, ctx.name),
+      lead: [w[key].leadMany],
+      entries: items.slice(0, EMAIL_LINES),
+      more: items.length > EMAIL_LINES ? w.and(items.length - EMAIL_LINES) : null,
+    }),
+    cta: (!one && w[key].ctaMany) || w[key].cta,
     path: batch.path(),
     pushTitle: ctx.name,
     pushBody: batch.push(lang, all),
@@ -717,12 +896,10 @@ async function deliver(c, { tenant, clientId, topic, thread = null, stage }) {
           if (r.failed && !r.sent) throw new Error(`push failed on ${r.failed} device(s)`);
           out.pushed += r.sent ? 1 : 0;
         } else {
-          const words = { ctx, lang, heading: msg.heading, about: msg.about, lines: msg.lines, more: msg.more, cta: msg.cta, link };
           await emailService.send(c, {
             to: person.email,
-            subject: msg.heading,
-            html: emailHtml(words),
-            text: emailText(words),
+            subject: msg.subject || [msg.heading, msg.reference].filter(Boolean).join(" · "),
+            ...compose({ ctx, lang, mail: msg, link }),
             purpose: "NOTIFICATIONS",
             moduleKey: MODULE,
             sendPoint: "portal.notify",
@@ -812,7 +989,7 @@ async function recipientsFor(c, { messageId }) {
 
 /**
  * Email one team message NOW, whatever the automatic rules say (D8): the
- * tenant's layout (`emailHtml`, the one every portal email uses), "<company> ·
+ * tenant's layout (`compose`, the one every portal email uses), "<company> ·
  * <shipment ref>" or "Message from <tenant>" as the subject, the message
  * itself with the shipment and route it is about, its files attached (a portal
  * link for what will not fit), the sender's own signature
@@ -883,26 +1060,24 @@ async function emailTeamMessage(c, { messageId, recipients = [], requestKey, act
     }
     const lang = languageOf({ language: person && person.language }, profile);
     const w = COPY[lang].message;
-    const lines = [
-      ...(attachments.length ? [w.attached(attachments.length)] : []),
-      ...(linked.length ? [`${w.linked} ${linked.join(", ")}`] : []),
-    ];
-    const words = {
-      ctx, lang,
+    const l = COPY[lang].labels;
+    const mail = {
       heading: w.heading(m.author_name),
-      about: w.about(m.dossier_ref, route),
-      body: m.body || "",
-      lines,
-      more: null,
+      reference: m.dossier_ref,
+      preheader: clip(m.body),
+      facts: [
+        fact(l.shipment, m.dossier_ref),
+        fact(l.route, route),
+        fact(w.files, attachments.length ? w.attached(attachments.length) : null),
+      ],
+      entries: linked.map((title) => ({ title, note: w.linked })),
       cta: w.cta,
-      link,
     };
     try {
       const sent = await emailService.send(c, {
         to: email,
         subject: w.subject(profile && profile.name ? profile.name : ctx.name, m.dossier_ref, ctx.name),
-        html: emailHtml(words),
-        text: emailText(words),
+        ...compose({ ctx, lang, mail, link, body: m.body || "" }),
         replyTo: m.author_email || undefined,
         attachments: attachments.length ? attachments : null,
         purpose: "NOTIFICATIONS",
@@ -1002,7 +1177,7 @@ async function messageDelivery(c, { clientId, thread, messages = [] }) {
 }
 
 module.exports = {
-  emailTeamMessage, recipientsFor, messageDelivery, emailHtml, emailText, context, sendable, PUSH_ONLY, QUOTE_WORDS, stageOfEvent,
+  emailTeamMessage, recipientsFor, messageDelivery, compose, context, sendable, PUSH_ONLY, QUOTE_WORDS, stageOfEvent,
   settings, saveSettings, devices, subscribe, unsubscribe, rememberLanguage, test,
   deliver, staffReach,
   sees, topicsFor, TOPICS, DEFAULTS, COPY,
