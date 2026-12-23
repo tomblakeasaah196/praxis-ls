@@ -1,5 +1,5 @@
 /**
- * Commercial — extra-charge simulator (MOD-28), the five-family model.
+ * Sales & CRM — extra-charge simulator (MOD-28), the five-family model.
  *
  * WHAT CHANGED AND WHY. This screen used to drive the generic tiered engine:
  * one container variant, a free-days/occupied-days pair, and a hand-edited
@@ -715,7 +715,7 @@ export function ExtraChargeSimulationsPage() {
   return (
     <PageContainer>
       <PageHeader
-        eyebrow={<HubCrumb area="Commercial" to="/commercial" />}
+        eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
         title="Extra-charge Simulator"
         description="Demurrage, storage, yard occupancy, plugging and detention across a container list — an estimate, with no accounting entries."
         action={

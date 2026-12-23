@@ -102,12 +102,6 @@ export const OperationsIcon = (p: IP) => (
     <path d="M4 5h6l2 3h8v11H4z" />
   </svg>
 );
-export const CommercialIcon = (p: IP) => (
-  <svg {...sic(p)}>
-    <rect x="3" y="7" width="18" height="12" rx="2" />
-    <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-  </svg>
-);
 export const SalesIcon = (p: IP) => (
   <svg {...sic(p)}>
     <circle cx="8" cy="9" r="2.5" />
@@ -217,7 +211,6 @@ export const LogoutIcon = (p: IP) => (
 );
 export const AREA_ICON: Record<string, (p: IP) => React.JSX.Element> = {
   Monitor: TowerIcon,
-  Commercial: CommercialIcon,
   "Sales & CRM": SalesIcon,
   Operations: OperationsIcon,
   Procurement: ProcurementIcon,

@@ -6,11 +6,11 @@
  * rollup (planned costing / actual GL / billed FINAL invoices), and a small
  * readiness checklist.
  *
- * WHAT IT NO LONGER RETURNS, AND WHY. The margin simulations and the FINAL
- * invoices used to ride this payload, 25 of each, with a `_more` count beside
- * them. They are now two of the ELEVEN blocks the Commercial tab pages
- * server-side (service_type_commercial.repo.js), because a service type sold
- * for three years carries thousands of each and "25 most recent, 4,117 older
+ * WHAT IT NO LONGER RETURNS, AND WHY. The FINAL invoices used to ride this
+ * payload, 25 of them, with a `_more` count beside them. They are now one of
+ * the blocks the Commercial tab pages server-side
+ * (service_type_commercial.repo.js), because a service type sold for three
+ * years carries thousands and "25 most recent, 4,117 older
  * not listed here" is a sentence telling the reader the screen cannot answer
  * their question. Shipping them here also charged every caller who opened
  * Milestones for a tab they did not open.
@@ -56,7 +56,6 @@ const EMPTY_STATS = {
   template_versions: 0,
   active_template_version: null,
   dictionary_items: 0,
-  margin_simulations: 0,
   files_without_chain: 0,
 };
 

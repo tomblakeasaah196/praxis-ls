@@ -161,7 +161,7 @@ describe("usePrompt", () => {
   });
 
   /*
-   * The whole point of the conversion at margin-simulations: the 10-character
+   * What the reason for a price at or below cost relies on: the 10-character
    * rule used to be enforced AFTER the prompt, by rejecting the submission and
    * discarding it. Now the dialog will not accept a value it would refuse.
    */

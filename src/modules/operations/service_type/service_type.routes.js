@@ -17,7 +17,7 @@ const controller = require("./service_type.controller");
 const service = require("./service_type.service");
 const validator = require("./service_type.validator");
 const dossier360 = require("./service_type_360.service");
-// The Commercial tab's eleven paged money blocks and its KPI strip. Separate
+// The Commercial tab's nine paged money blocks and its KPI strip. Separate
 // from the /360 payload on purpose — see service_type_commercial.repo.js.
 const commercial = require("./service_type_commercial.service");
 const { sendPaged } = require("../../../shared/http/paged");
@@ -51,7 +51,7 @@ router.use(authMiddleware);
 router.get("/", pickList("service-types"), controller.list);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
-// The 360° rollup: dossiers/templates/dictionary/margin sims/money — money keys
+// The 360° rollup: dossiers/templates/dictionary/money — money keys
 // arrive nulled for callers without finance visibility (MOD-09 read), same rule
 // the party masters use. Gated MOD-79 view like the base record.
 router.get(
@@ -66,7 +66,7 @@ router.get(
 /* ── Commercial tab (ST-360) ──────────────────────────────────────────────
  *
  * Two routes, not twelve. The first answers "what is on this tab" — which of
- * the eleven money blocks this caller may open, the per-currency subtotal
+ * the nine money blocks this caller may open, the per-currency subtotal
  * under each and the KPI strip. The second returns ONE page of ONE block.
  *
  * Nothing here rides the /360 payload: a service type sold for three years has
@@ -77,7 +77,7 @@ router.get(
  *
  * Gated MOD-79 `view` at the door, like every other route on this router —
  * that is the grant to READ A SERVICE TYPE. Which money a caller then sees is
- * a second question with eleven answers, resolved by `commercial.access` from
+ * a second question with nine answers, resolved by `commercial.access` from
  * the module that owns each block. The route refuses a block the caller may
  * not read rather than returning an empty page, so "nothing here" and "not for
  * you" stay distinguishable.

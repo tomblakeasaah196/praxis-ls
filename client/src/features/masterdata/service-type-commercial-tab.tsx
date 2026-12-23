@@ -3,15 +3,15 @@
  *
  * ── WHAT CHANGED, AND WHY ───────────────────────────────────────────────────
  *
- * The tab used to show three things: a per-currency money rollup, the 25 most
- * recent margin simulations and the 25 most recent FINAL invoices. Everything
+ * The tab used to show a per-currency money rollup and the 25 most recent FINAL
+ * invoices (and margin simulations, retired since). Everything
  * else a service type generates in money terms was absent — the quotations
  * that sold it, the proforma between quote and invoice, the credit notes that
  * reduce the revenue figure, what was actually collected against it, the
  * costing sheets behind the planned number, the cash it consumes before it
  * bills, and the suppliers paid to deliver it.
  *
- * All eleven are here now, and every one of them PAGES SERVER-SIDE at 25. That
+ * All nine are here now, and every one of them PAGES SERVER-SIDE at 25. That
  * is the part that could not be bolted onto the old shape: the /360 endpoint
  * returns the whole page in one payload, so adding eight collections to it
  * would have made every tab of the dossier pay for a tab most readers never
@@ -19,7 +19,7 @@
  *
  * ── THE THREE SUB-TABS ──────────────────────────────────────────────────────
  *
- * Eleven paginated tables on one page is a scroll, not a report, so they are
+ * Nine paginated tables on one page is a scroll, not a report, so they are
  * grouped by what the reader is asking:
  *
  *   SELL    did we win it, and at what price
@@ -30,7 +30,7 @@
  * service_type_commercial.service.js), not a second copy here, and the active
  * sub-tab is in `?sub=` so a reader can send someone the Bill view directly.
  * Only the blocks of the open sub-tab are mounted, so opening Commercial costs
- * one summary call plus three or five row calls, never eleven.
+ * one summary call plus three row calls, never nine.
  *
  * ── MONEY RULES THIS SCREEN KEEPS ───────────────────────────────────────────
  *
@@ -165,7 +165,7 @@ function Subtotal({
 /* ── One block ────────────────────────────────────────────────────────────── */
 
 /** What a block renders. `row` is typed to that block's own row shape; `spec`
- *  below erases it exactly once so the eleven can live in one map. */
+ *  below erases it exactly once so the nine can live in one map. */
 type BlockSpec<T> = {
   /** Chrome, so Title Case — `npm run check:prose` checks the strip and the
    *  registry, and a heading that names a thing is a name. */
@@ -197,7 +197,7 @@ type BlockSpec<T> = {
  * Each spec below is written against its own row type and checked as such; the
  * generic block component renders a list it cannot name the element type of,
  * because the element type depends on the block and the block is chosen at
- * runtime. Erasing it here, once, beats eleven casts at eleven call sites or a
+ * runtime. Erasing it here, once, beats nine casts at nine call sites or a
  * `Record<string, unknown>` row that would type-check `r.totl_ttc`.
  */
 function spec<T>(s: BlockSpec<T>): BlockSpec<unknown> {
@@ -281,7 +281,7 @@ function CommercialBlockTable({
   );
 }
 
-/* ── The eleven specs ─────────────────────────────────────────────────────── */
+/* ── The nine specs ─────────────────────────────────────────────────────── */
 
 const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
   /* ── Sell ──────────────────────────────────────────────────────────────── */
@@ -377,51 +377,9 @@ const SPECS: Record<api.CommercialBlock, BlockSpec<unknown>> = {
     ),
   }),
 
-  margin_sims: spec<api.CommercialMarginSimRow>({
-    title: "Margin Simulations",
-    link: { href: "/commercial/margin-simulation", label: "Open Margin Simulation →" },
-    empty: "No margin simulation has ever been filed under this service type.",
-    subtotal: [
-      { key: "doc_count", label: "Sims", money: false },
-      { key: "total_price", label: "Price", money: true },
-      { key: "total_cost", label: "Cost", money: true },
-    ],
-    head: (
-      <>
-        <Th>{tr("File")}</Th>
-        <Th>{tr("Currency")}</Th>
-        <Th r>{tr("Total Cost")}</Th>
-        <Th r>{tr("Total Price")}</Th>
-        <Th r>{tr("Margin %")}</Th>
-        <Th>{tr("Created")}</Th>
-      </>
-    ),
-    row: (r) => (
-      <>
-        <Td><FileCell ref_={r.dossier_ref} /></Td>
-        <Td>{r.currency}</Td>
-        <Td r>{money(r.total_cost, r.currency)}</Td>
-        <Td r>{money(r.total_price, r.currency)}</Td>
-        <Td r>{pct(r.margin_percent)}</Td>
-        <Td>{dateFmt(r.created_at)}</Td>
-      </>
-    ),
-    card: (r) => (
-      <RecordCard
-        title={r.dossier_ref || tr("No file")}
-        meta={[
-          [tr("Total Cost"), money(r.total_cost, r.currency)],
-          [tr("Total Price"), money(r.total_price, r.currency)],
-          [tr("Margin %"), pct(r.margin_percent)],
-          [tr("Created"), dateFmt(r.created_at)],
-        ]}
-      />
-    ),
-  }),
-
   extra_charges: spec<api.CommercialExtraChargeRow>({
     title: "Extra Charges",
-    link: { href: "/commercial/extra-charge-simulation", label: "Open Extra Charges Simulation →" },
+    link: { href: "/sales/extra-charge-simulation", label: "Open Extra Charges Simulation →" },
     empty: "No demurrage or detention has been simulated on a file of this service type.",
     subtotal: [
       { key: "doc_count", label: "Sims", money: false },

@@ -15,7 +15,7 @@
  *                     any service" section. Rows deep-link to the dictionary.
  *   Dossiers        — 25 most-recent files of this type with client / status /
  *                     milestone progress. Row → /operations/files?focus=<id>.
- *   Commercial      — eleven money blocks under Sell / Bill / Spend, each
+ *   Commercial      — nine money blocks under Sell / Bill / Spend, each
  *                     paged server-side at 25, plus a six-tile KPI strip.
  *                     Lives in service-type-commercial-tab.tsx and fetches its
  *                     own data; each block is gated on the module that owns
@@ -71,7 +71,7 @@ import { useLiveOnly } from "./service-types-live";
 import { ServiceTypeFieldsTab } from "./service-type-fields-tab";
 // Website tab (PR2) — ninth tab, only when the `website` feature is on.
 import { ServiceTypeWebTab } from "./service-type-web-tab";
-// Commercial: eleven money blocks, each paged server-side, under three
+// Commercial: nine money blocks, each paged server-side, under three
 // sub-tabs. Its own file because it fetches its own data — none of it rides
 // the /360 payload any more. See service-type-commercial-tab.tsx.
 import { ServiceTypeCommercialTab } from "./service-type-commercial-tab";
@@ -1038,7 +1038,7 @@ function DictionaryTab({
           </h3>
           <InfoHint label={tr("About charges for this service")}>
             {tr(
-              "Costing sheets, margin simulations and invoices of this service offer these lines first. Suggest Charges ticks the core lines and offers the others unticked. A line added here starts unticked: tick Core once it belongs on almost every file of this service.",
+              "Costing sheets, quotations and invoices of this service offer these lines first. Suggest Charges ticks the core lines and offers the others unticked. A line added here starts unticked: tick Core once it belongs on almost every file of this service.",
             )}
           </InfoHint>
         </span>
@@ -1462,10 +1462,6 @@ function OverviewTab({
             label={tr("Dictionary Lines")}
             value={num(d.stats.dictionary_items)}
           />
-          <Stat
-            label={tr("Margin Sims")}
-            value={num(d.stats.margin_simulations)}
-          />
         </div>
       </div>
       <QuoteCardPanel st={st} onSaveMode={onSaveMode} canEdit={canEdit} />
@@ -1782,11 +1778,6 @@ export function ServiceTypeDossier({
           label={tr("Dictionary")}
           value={num(d.stats.dictionary_items)}
           onClick={() => setTab("Dictionary")}
-        />
-        <KpiTile
-          label={tr("Margin Sims")}
-          value={num(d.stats.margin_simulations)}
-          onClick={() => setTab("Commercial")}
         />
         {/* The company's base currency, not XAF (X-06): a company on XOF read
             "—" here because the XAF row it looked for did not exist. Other

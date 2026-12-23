@@ -23,7 +23,7 @@
 "use strict";
 const { help: shared } = require("@praxis/shared");
 const service = require("./help.service");
-const permission = require("../security/permission/permission.service");
+const { accessOf } = require("./help-access");
 
 module.exports = {
   type: "help",
@@ -32,7 +32,7 @@ module.exports = {
   route: "/help",
 
   async gate(identityClient, user) {
-    return service.readerOf(await permission.navAccess(identityClient, user));
+    return service.readerOf(await accessOf(identityClient, user));
   },
 
   async search(_c, { term, limit, context }) {

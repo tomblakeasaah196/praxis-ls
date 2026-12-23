@@ -3,7 +3,7 @@
  * share. Routes mirror src/modules/commercial/quotation.
  *
  * Meeting 6, PR 4 (owner decision G1): "Create quotation" on a costing prices
- * it on the server with the margin simulator's own rules — the client sends no
+ * it on the server (quotation.pricing.js) — the client sends no
  * lines and no prices, only which request it answers and when it lapses
  * (`@praxis/shared` quotation.fromCosting).
  */
@@ -19,6 +19,7 @@ import type {
   QuotationSectionKey,
   QuotationSendInput,
   QuotationTemplateInput,
+  QuotationMargin,
 } from "@shared";
 
 export type FromCostingLine = {
@@ -131,19 +132,63 @@ export type QuotationListRow = QuotationRow & {
   version: number;
   /** Null when the reader may not see money (§3.4: the total is money-gated). */
   total_ttc: number;
+  /** What it earns, before VAT. Null when the reader may not see margins, and
+   *  when the quotation has no charge yet. */
+  figures: QuotationFigures | null;
 };
 
-export type QuotationPage = { rows: QuotationListRow[]; total: number; moneyVisible: boolean };
+/** `uncosted` counts what has no cost: charges on one quotation, quotations in a total. */
+export type QuotationFigures = QuotationMargin & { uncosted: number };
+
+export type QuotationPage = {
+  rows: QuotationListRow[];
+  total: number;
+  moneyVisible: boolean;
+  marginVisible: boolean;
+  /** Under the list's own filters, one per currency, the most used first. */
+  totals: (QuotationFigures & { currency: string; quotations: number })[];
+};
 
 export async function listQuotationPage(q: { status?: string; q?: string; offset?: number; limit?: number }): Promise<QuotationPage> {
   const p = new URLSearchParams();
   if (q.status) p.set("status", q.status);
   if (q.q && q.q.trim()) p.set("q", q.q.trim());
+  p.set("figures", "1");
   p.set("limit", String(q.limit ?? 50));
   p.set("offset", String(q.offset ?? 0));
   const res = await tenantPaged<QuotationListRow[]>(`/quotations?${p.toString()}`);
   const rows = res.data || [];
-  return { rows, total: res.total ?? rows.length, moneyVisible: res.meta?.money_visible !== false };
+  return {
+    rows,
+    total: res.total ?? rows.length,
+    moneyVisible: res.meta?.money_visible !== false,
+    marginVisible: res.meta?.margin_visible === true,
+    totals: (res.meta?.totals as QuotationPage["totals"] | null | undefined) ?? [],
+  };
+}
+
+/* ── Sales & CRM, Margins ─────────────────────────────────────────────────── */
+
+type MarginSums = QuotationFigures & { quotations: number };
+export type QuotationMarginGroup = MarginSums & { key: string | null; name_en: string | null; name_fr: string | null };
+export type QuotationMarginReport = {
+  currency: string;
+  /** Every currency quoted in over the period, the most used first. */
+  currencies: { currency: string; quotations: number }[];
+  months: number;
+  status: string | null;
+  totals: MarginSums;
+  by_status: (MarginSums & { status: string })[];
+  by_month: (MarginSums & { month: string })[];
+  by_service: QuotationMarginGroup[];
+  by_client: QuotationMarginGroup[];
+};
+
+export function getQuotationMargins(q: { months: number; status?: string; currency?: string | null }) {
+  const p = new URLSearchParams({ months: String(q.months) });
+  if (q.status) p.set("status", q.status);
+  if (q.currency) p.set("currency", q.currency);
+  return tenant<QuotationMarginReport>(`/quotations/margins?${p.toString()}`);
 }
 
 /* ── one quotation: the editor (§3.4) ─────────────────────────────────────── */
@@ -207,13 +252,14 @@ export type Quotation = QuotationListRow & {
   /** Where the draft stands with the Quotation approval chain. */
   approval_state: QuotationApprovalState | null;
   approval_note: string | null;
+  /** Why it was sent for approval at or below its cost. Null when it earns something. */
+  loss_reason: string | null;
   approval_requested_at: string | null;
   approval_decided_at: string | null;
   lines: QuotationLine[];
   sections: QuotationSection[];
   quote_request: { quote_request_id: string; public_ref: string | null; stage: string; title: string | null; lead_id: string | null } | null;
   costing: { costing_id: string; doc_number: string | null; status: string } | null;
-  workings: { margin_simulation_id: string; target_margin_percent: number | null } | null;
   lead: { lead_id: string; company_name: string | null; client_id: string | null } | null;
   views: QuotationView[];
   open_revision_id: string | null;
@@ -272,7 +318,8 @@ export const shareQuotation = (id: string) =>
 export const revokeQuotationLink = (id: string) => post<Quotation>(`${at(id)}/share/revoke`, {});
 export const reviseQuotation = (id: string) => post<Quotation>(`${at(id)}/revise`, {});
 /** Send for approval on the Quotation chain (CEO first), and take it back to change it. */
-export const submitQuotationForApproval = (id: string) => post<Quotation>(`${at(id)}/submit-for-approval`, {});
+export const submitQuotationForApproval = (id: string, lossReason: string | null = null) =>
+  post<Quotation>(`${at(id)}/submit-for-approval`, lossReason ? { loss_reason: lossReason } : {});
 export const withdrawQuotationApproval = (id: string) => post<Quotation>(`${at(id)}/withdraw-approval`, {});
 
 export const recordAcceptance = (id: string, body: { by_name?: string | null; by_email?: string | null; convert?: boolean } = {}) =>

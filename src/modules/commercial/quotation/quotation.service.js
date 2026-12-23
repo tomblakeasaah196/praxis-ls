@@ -7,10 +7,9 @@
  * Meeting 6, PR 4 added three things:
  *
  *   · FROM A COSTING IN ONE CLICK (G1) — `fromCostingPreview` / `createFromCosting`
- *     price a costing with the margin simulator's own rules (débours at cost,
- *     services at the tenant's target margin, own costs not billed but kept as
- *     the floor), open a DRAFT, and keep the workings as a linked margin
- *     simulation the pricer is never walked through.
+ *     price a costing (quotation.pricing: débours at cost, services at cost
+ *     until Sales types a price, own costs not billed but kept as the floor)
+ *     and open a DRAFT.
  *   · THE REQUEST IT ANSWERS — `quote_request_id`, picked by staff (or found
  *     through an opportunity from before the lean revamp, whose request 14512
  *     made); the portal's request page reads it. Since the revamp it is the one
@@ -21,14 +20,16 @@
  *     through the signature programme exactly as proposals do — G4).
  *
  * Every write runs through `atomically`, not a raw BEGIN/COMMIT: the one-click
- * path creates the quotation AND its workings in one transaction, and a raw
- * COMMIT in here would commit that transaction half-made.
+ * path creates the quotation inside its own transaction, and a raw COMMIT in
+ * here would commit that transaction half-made.
  */
 "use strict";
 
+const { quotation: shared } = require("@praxis/shared");
 const repo = require("./quotation.repo");
 const events = require("./quotation.events");
 const rules = require("./quotation.rules");
+const pricing = require("./quotation.pricing");
 const { assertTransition, computeTotals, normaliseFamilyOrder, COSTING_QUOTABLE, assertLanguage, assertOutput, assertParty, marginSettingOf } = rules;
 const quotationSections = require("./quotation.sections");
 const quotationDoc = require("./quotation.document");
@@ -312,6 +313,8 @@ async function updateDraft(client, { id, patch = {}, lines = null, actor = {} })
     if (changed && before.approval_state === "APPROVED") {
       Object.assign(fields, { approval_state: null, approval_note: null, approval_decided_at: null });
     }
+    // New charges, new figures: the reason given for the old ones goes with them.
+    if (Array.isArray(lines) && before.loss_reason) fields.loss_reason = null;
     if (fields.quote_request_id !== undefined || patch.opportunity_id !== undefined) {
       fields.quote_request_id = await resolveQuoteRequest(client, {
         quoteRequestId: fields.quote_request_id !== undefined ? fields.quote_request_id : before.quote_request_id,
@@ -626,17 +629,78 @@ async function decline(client, { id, reasonCode, reason, by = null, via = "PORTA
 
 /* ── a quotation straight from a costing (meeting 6, G1) ──────────────────── */
 
+/** A line's client-heading override (14130), trimmed; null = the catalogue's. */
+const headingOf = (l) => (l && l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null);
+
 /**
- * The costing, read and priced once: its lines classified against the
- * catalogue (the simulator's LINK COSTING read, in the costing's own currency)
- * and run through the simulator's own rules at the tenant's target margin.
+ * A costing's lines as a quotation prices them, in the costing's own currency:
+ * each classified against the catalogue, none priced yet.
+ *
+ * The catalogue classifies, not the copied boolean (§2.1). The costing's tax
+ * code is the pricer's starting intent; `classifyLine` overrides it to false on
+ * a disbursement, because the database refuses that combination anyway.
+ *
+ * Guard on `dict_direction`, NOT on `dictionary_item_id`: the join is a LEFT one
+ * and the item may be gone (recycled, 0641). A missing row would otherwise
+ * present as a catalogue answer of "no direction", which reads as "not a
+ * disbursement" and would silently declassify a débours. `direction` is NOT NULL
+ * in the catalogue (0630), so its presence proves a row.
  */
+async function readCosting(client, costingId) {
+  const costing = await repo.costingToQuote(client, costingId);
+  if (!costing) throw new AppError("NOT_FOUND", "Costing not found", 404);
+  const unclassified = [];
+  const lines = (await repo.costingLinesToQuote(client, costingId)).map((l) => {
+    const dict = l.dict_direction
+      ? { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement }
+      : null;
+    const rate = l.tax_rate_percent === null || l.tax_rate_percent === undefined ? null : Number(l.tax_rate_percent);
+    // A line sold at 0 % has no VAT to add. Its code still crosses, below.
+    const nature = pricing.classifyLine(
+      { is_disbursement: l.is_disbursement === true, vat_applicable: !!l.tax_code_id && rate !== 0 },
+      dict,
+    );
+    if (nature.source === "line") unclassified.push(l.label);
+    return {
+      dictionary_item_id: l.dictionary_item_id,
+      label: l.label,
+      qty: Number(l.qty) || 1,
+      unit_cost: Math.round((Number(l.unit_cost) || 0) * 100) / 100,
+      unit_price: 0,
+      is_disbursement: nature.is_disbursement,
+      vat_applicable: nature.vat_applicable,
+      cost_nature: nature.nature,
+      client_heading: headingOf(l),
+      container_type_ref_id: l.container_type_ref_id || null,
+      tax_code_id: nature.is_disbursement ? null : l.tax_code_id || null,
+      tax_rate_percent: nature.is_disbursement ? null : rate,
+    };
+  });
+  return {
+    costing: {
+      costing_id: costing.costing_id,
+      doc_number: costing.doc_number,
+      dossier_id: costing.dossier_id,
+      dossier_ref: costing.dossier_ref || null,
+      quote_request_id: costing.quote_request_id || null,
+      lead_id: costing.lead_id || null,
+      client_id: costing.client_id || null,
+      entity_id: costing.entity_id || null,
+      service_type_id: costing.service_type_id || null,
+      family_order: costing.family_order || null,
+      currency: costing.currency,
+      status: costing.status,
+    },
+    lines,
+    // These have no catalogue entry, so their nature is only a copied flag, and
+    // the screen says so rather than implying it is known.
+    unclassified,
+  };
+}
+
+/** The costing, read and priced once. */
 async function priceCosting(client, costingId) {
-  // Required lazily: the simulator's service requires THIS file (its `quote`
-  // creates a quotation), so a top-level require would be a cycle.
-  const simulation = require("../margin_simulation/margin_simulation.service");
-  const { priceCostingLines } = require("../margin_simulation/margin_simulation.rules");
-  const link = await simulation.fromCosting(client, { costingId, convert: false });
+  const link = await readCosting(client, costingId);
   if (!COSTING_QUOTABLE.has(link.costing.status)) {
     throw new AppError(
       "COSTING_NOT_READY",
@@ -648,7 +712,7 @@ async function priceCosting(client, costingId) {
   // No default margin (E2E-08): every line starts at what the costing says.
   const margin = await targetMargin();
   const vat = await vatRate(client);
-  return { link, margin, marginEnabled: false, vat, priced: priceCostingLines(link.lines, { targetMarginPercent: margin, vatRatePercent: vat }) };
+  return { link, margin, marginEnabled: false, vat, priced: pricing.priceCostingLines(link.lines, { targetMarginPercent: margin }) };
 }
 
 /** A billed line as the quotation stores it. */
@@ -672,7 +736,7 @@ const quoteLineOf = (l) => ({
  * applied, and the client's open requests to link it to.
  */
 async function fromCostingPreview(client, { costingId }) {
-  return (await buildPreview(client, costingId)).preview;
+  return buildPreview(client, costingId);
 }
 
 async function buildPreview(client, costingId) {
@@ -703,7 +767,6 @@ async function buildPreview(client, costingId) {
     own_costs: priced.own.map((l) => ({ label: l.label, qty: l.qty, unit_cost: l.unit_cost, amount: Math.round(l.qty * l.unit_cost * 100) / 100 })),
     floor: priced.floor,
     totals: computeTotals(lines, vat),
-    workings: priced.totals,
     unclassified: link.unclassified,
     quote_requests: requests.map((r) => ({
       quote_request_id: r.quote_request_id, public_ref: r.public_ref, stage: r.stage, title: r.title, created_at: r.created_at,
@@ -711,20 +774,18 @@ async function buildPreview(client, costingId) {
     })),
     suggested_quote_request_id: suggested ? suggested.quote_request_id : null,
   };
-  return { preview, priced };
+  return preview;
 }
 
 /**
- * "Create quotation" — one click (G1). The DRAFT quotation and its workings
- * are written in one transaction: a quotation without the simulation that
- * explains its prices, or the other way round, is never left behind.
+ * "Create quotation" — one click (G1). Each line of the DRAFT keeps what it
+ * costs, which is what its Margin tab, the list and Margins all read.
  *
  * `quoteRequestId` undefined = take the suggested request (one open request of
  * this client for this service, nothing answering it yet); null = link none.
  */
 async function createFromCosting(client, { costingId, quoteRequestId = undefined, validUntil = null, actor = {} }) {
-  const simulation = require("../margin_simulation/margin_simulation.service");
-  const { preview, priced } = await buildPreview(client, costingId);
+  const preview = await buildPreview(client, costingId);
   const c = preview.costing;
   const requestId = quoteRequestId === undefined ? preview.suggested_quote_request_id || c.quote_request_id || null : quoteRequestId;
   // E2E-03: the prospect and the client come from the request the costing
@@ -743,17 +804,6 @@ async function createFromCosting(client, { costingId, quoteRequestId = undefined
         lines: preview.lines,
       },
       actor,
-    });
-    // The workings: every costing line, billed ones at their price and own
-    // costs at 0, so the simulation's margin is the file's real margin.
-    await simulation.create(client, {
-      dossierId: c.dossier_id, serviceTypeId: c.service_type_id, costingId: c.costing_id, currency: c.currency,
-      lines: priced.workings.map((l) => ({
-        dictionary_item_id: l.dictionary_item_id || null, label: l.label, qty: l.qty, unit_cost: l.unit_cost, unit_price: l.unit_price,
-        is_disbursement: l.is_disbursement === true, vat_applicable: l.vat_applicable === true, notes: l.notes || null,
-        client_heading: l.client_heading || null,
-      })),
-      origin: "COSTING_DIRECT", targetMarginPercent: preview.target_margin_percent, quotationId: q.quotation_id, actor,
     });
     await emitEvent(client, {
       eventTypeKey: events.CREATED_FROM_COSTING, moduleKey: events.MODULE, entityRef: ref(q.quotation_id), actorUserId: actor.user_id || null,
@@ -816,10 +866,9 @@ async function get(client, id) {
   const raw = await repo.get(client, id);
   if (!raw) return null;
   const q = strip(raw);
-  const [lines, request, workings, costing, sections, lead, views, revision] = await Promise.all([
+  const [lines, request, costing, sections, lead, views, revision] = await Promise.all([
     repo.listLines(client, id),
     repo.quoteRequestHead(client, q.quote_request_id),
-    repo.workingsFor(client, id),
     repo.costingHead(client, q.costing_id),
     quotationSections.read(client, id),
     repo.leadHead(client, q.lead_id),
@@ -827,13 +876,12 @@ async function get(client, id) {
     repo.openRevisionOf(client, id),
   ]);
   q.lines = lines;
-  // The request it answers, the costing it was priced from and the workings
-  // behind its prices — each a link on the quotation's screen.
+  // The request it answers and the costing it was priced from, each a link on
+  // the quotation's screen.
   q.quote_request = request
     ? { quote_request_id: request.quote_request_id, public_ref: request.public_ref, stage: request.stage, title: request.title, lead_id: request.lead_id }
     : null;
   q.costing = costing;
-  q.workings = workings;
   q.sections = sections;
   q.lead = lead ? { lead_id: lead.lead_id, company_name: lead.company_name, client_id: lead.client_id } : null;
   // The company it is for, by name, as the list shows it (the header and the
@@ -854,16 +902,28 @@ const list = async (client, q) => (await repo.list(client, q)).rows.map(strip);
  * gated on finance visibility as the Leads list gates its value: without it a
  * total is null, never zero.
  */
-async function listPage(client, q = {}, { canSeeFinancials = false } = {}) {
-  const { rows, total } = await repo.list(client, q);
+async function listPage(client, q = {}, { canSeeFinancials = false, canSeeMargins = false } = {}) {
+  // Cost, margin and % on each row, and their totals under the same filters
+  // (owner, 23/12/2026). Asked for (`?figures=1`), because the Client 360 and
+  // the costing read this list too and need neither; given only to someone who
+  // may see margins, and null, never zero, to anyone else.
+  const figures = canSeeMargins && String(q.figures || "") === "1";
+  const { rows, total } = await repo.list(client, q, { figures });
+  const totals = figures ? await repo.figureTotals(client, q) : null;
   const money = (v) => (canSeeFinancials ? v : null);
   return {
     rows: rows.map((r) => {
-      const row = strip(r);
-      return { ...row, total_ht: money(row.total_ht), total_ttc: money(row.total_ttc) };
+      const { figure_lines: charges, figure_price: price, figure_cost: cost, figure_uncosted: uncosted, ...row } = strip(r);
+      return {
+        ...row, total_ht: money(row.total_ht), total_ttc: money(row.total_ttc),
+        // A quotation with no charge yet earns nothing and loses nothing.
+        figures: figures && charges ? { ...shared.marginOf(price, cost), uncosted } : null,
+      };
     }),
     total,
     money_visible: canSeeFinancials,
+    margin_visible: canSeeMargins,
+    totals: totals && totals.map((t) => ({ currency: t.currency, quotations: t.quotations, ...shared.marginOf(t.price, t.cost), uncosted: t.uncosted })),
   };
 }
 
@@ -883,7 +943,26 @@ const APPROVAL_EVENT = "quotation.submitted";
 /** The amount the chain's thresholds read: the total with VAT, in XAF only. */
 const approvalAmount = (q) => (String(q.currency || "XAF").toUpperCase() === "XAF" ? Number(q.total_ttc) || 0 : null);
 
-async function submitForApproval(client, { id, actor = {} }) {
+/**
+ * A quotation priced at or below what it costs us needs a written reason first
+ * (owner, 23/12/2026). It is kept on the draft, so the approver reads it beside
+ * the figures, and it is dropped when the charges change: a reason given for
+ * other prices is not a reason for these (`updateDraft`).
+ */
+function lossReasonFor(before, lines, given) {
+  const figures = shared.figuresOf(lines);
+  if (!shared.needsLossReason(figures)) return null;
+  const reason = String(given || before.loss_reason || "").trim().slice(0, 1000);
+  if (reason.length >= shared.LOSS_REASON_MIN) return reason;
+  throw new AppError(
+    "LOSS_REASON_REQUIRED",
+    "This quotation is priced at or below what it costs us. Say why, in at least 10 characters, so the approver can decide.",
+    422,
+    { price: figures.price, cost: figures.cost, margin: figures.margin, currency: before.currency },
+  );
+}
+
+async function submitForApproval(client, { id, lossReason = null, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quotation not found", 404);
   if (before.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a draft quotation is sent for approval", 422, { status: before.status });
@@ -892,9 +971,10 @@ async function submitForApproval(client, { id, actor = {} }) {
   assertParty(before);
   const lines = await repo.listLines(client, id);
   if (!lines.length) throw new AppError("QUOTATION_NO_LINES", "Add at least one line before sending this quotation for approval", 422);
+  const reason = lossReasonFor(before, lines, lossReason);
   const executor = require("../../../services/workflow/executor");
   await atomically(client, async () => {
-    await repo.update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null });
+    await repo.update(client, id, { approval_state: "PENDING", approval_note: null, approval_requested_at: new Date(), approval_decided_at: null, loss_reason: reason });
     const started = await executor.start(client, {
       eventTypeKey: APPROVAL_EVENT, entityRef: ref(id), amountXaf: approvalAmount(before), actorUserId: actor.user_id || null,
     });
@@ -904,7 +984,7 @@ async function submitForApproval(client, { id, actor = {} }) {
     }
     await audit(client, {
       actorUserId: actor.user_id || null, action: "quotation.submitted", moduleKey: events.MODULE, entityRef: ref(id),
-      after: { approval_state: started && started.autoApproved && !started.alreadyPending ? "APPROVED" : "PENDING", total_ttc: Number(before.total_ttc) || 0, currency: before.currency },
+      after: { approval_state: started && started.autoApproved && !started.alreadyPending ? "APPROVED" : "PENDING", total_ttc: Number(before.total_ttc) || 0, currency: before.currency, ...(reason ? { loss_reason: reason } : {}) },
     });
   });
   return get(client, id);

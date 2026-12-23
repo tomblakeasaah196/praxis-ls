@@ -11,7 +11,7 @@
  *
  * It is also where a pricer MOVES a line to another family for this file, or
  * makes one up ("DAP Douala–Bangui"). The choice is saved on the line as
- * `client_heading` and rides costing → margin simulation → quotation →
+ * `client_heading` and rides costing → quotation →
  * invoice; "Catalogue default" clears it back to the dictionary's heading.
  *
  * A registry heading is stored by its CODE, which survives a rename and

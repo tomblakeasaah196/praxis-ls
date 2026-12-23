@@ -8,7 +8,7 @@
  *      cannot knock the reader out of Commercial the way sharing `?tab=`
  *      would.
  *   2. Only the open sub-tab's blocks are MOUNTED. That is the whole point of
- *      the split: eleven paginated tables that all fetch on open is eleven
+ *      the split: nine paginated tables that all fetch on open is nine
  *      requests for a page showing three.
  *   3. A refused block says so. An empty table and a refusal look identical,
  *      and mean opposite things.
@@ -31,7 +31,6 @@ const ST_ID = "st-commercial-1";
 const BLOCKS = [
   { block: "quotations", group: "sell", allowed: true, gate: "MOD-27" },
   { block: "proforma", group: "sell", allowed: true, gate: "MOD-50" },
-  { block: "margin_sims", group: "sell", allowed: true, gate: null },
   { block: "extra_charges", group: "sell", allowed: true, gate: "MOD-28" },
   // Refused: this reader has no MOD-51 and no finance visibility.
   { block: "invoices", group: "bill", allowed: false, gate: "MOD-51" },
@@ -47,7 +46,6 @@ const SUMMARY = {
   totals: {
     quotations: [{ currency: "XAF", doc_count: 3, total_ttc: 2146500, won_ttc: 1788750 }],
     proforma: [],
-    margin_sims: [],
     extra_charges: [],
     invoices: null,
     credit_notes: null,
@@ -110,7 +108,6 @@ const ROUTES = {
   [`/service-types/${ST_ID}/commercial/quotations`]: QUOTATION_ROWS,
   [`/service-types/${ST_ID}/commercial/costings`]: COSTING_ROWS,
   [`/service-types/${ST_ID}/commercial/proforma`]: [],
-  [`/service-types/${ST_ID}/commercial/margin_sims`]: [],
   [`/service-types/${ST_ID}/commercial/extra_charges`]: [],
   [`/service-types/${ST_ID}/commercial/collections`]: [],
   [`/service-types/${ST_ID}/commercial/cash_requests`]: [],

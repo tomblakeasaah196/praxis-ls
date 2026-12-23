@@ -130,37 +130,22 @@ const ENTRIES = [
     id: "margin_closed",
     domain: "money",
     unit: "pct",
-    // MOD-27 (Margin simulation), not the MOD-46 (Costing) PR-1 declared, and
-    // `margin_simulation`, not the "costing_result" it named. Three things had
-    // to agree here and none of them did:
-    //
-    //   the RELATION  "costing_result" does not exist in any schema, and
-    //                 `dashboard.service.kpiCatalogPayload` gates offerability
-    //                 on `availableRelations().has(sourceRelation)` — so the
-    //                 tile would have been live, eligible, and still absent
-    //                 from every picker, with nothing failing anywhere.
-    //   the COLUMN    `costing.margin_percent` is deprecated and never written
-    //                 (costing.service §2.2: "margin belongs to
-    //                 margin_simulation + quotation"), so a costing-based
-    //                 query answers NULL forever — a permanently unmeasurable
-    //                 tile that looks like a tenant with no closed files.
-    //   the GRANT     the margin figure is served by `/margin-simulations`,
-    //                 which is gated MOD-27. Reading it behind MOD-46 would
-    //                 show a margin to a costing reader the margin module
-    //                 never granted — the tile would be GRANTING, which is the
-    //                 one thing this catalog's §4 says a tile never does.
-    //
-    // `drillTo` already pointed at /commercial/margin-simulation, which is the
-    // MOD-27 screen: the entry's own drill knew where the number lived.
+    // MOD-27: the margin is the quotation's, so the tile is gated on the module
+    // that serves it, never on Costing (MOD-46). A tile must not show a reader
+    // something its own module never granted them. `costing.margin_percent` is
+    // deprecated and never written, so a costing-based query would answer NULL
+    // for ever. Until 23/12/2026 this read approved margin simulations, which
+    // were retired then; the quotation the client accepted is the better source,
+    // because it is the price that was actually sold.
     module: "MOD-27",
-    sourceRelation: "margin_simulation",
+    sourceRelation: "quotation",
     status: "live",
     labelKey: "dash.marginClosed",
     hintKey: "dash.marginClosedHint",
     badgeKey: null,
     tone: "orange",
     icon: "margin",
-    drillTo: "/commercial/margin-simulation",
+    drillTo: "/sales/margins",
     // A masked reader gets NO tile — "margin 0.0" from a role that must not
     // see margin is a leak-shaped answer to a question they may not ask.
     sensitive_field: "dossier.margin",
@@ -265,13 +250,18 @@ async function values(client, { num, count, ratio }) {
   );
   out.margin_closed = await ratio(
     client,
-    // APPROVED simulations on COMPLETED files: the margin someone signed off,
-    // on work that is finished. A DRAFT simulation is a what-if and a file
-    // still running has not earned its margin yet.
-    "SELECT round(AVG(m.margin_percent)) AS value, count(*) AS denominator " +
-      "FROM margin_simulation m JOIN dossier_visible d ON d.dossier_id = m.dossier_id " +
-      "WHERE m.status = 'APPROVED' AND d.status = 'COMPLETED' " +
-      "AND m.margin_percent IS NOT NULL",
+    // Accepted quotations on COMPLETED files: the price the client agreed to, on
+    // work that is finished. The margin is the quotation's own (packages/shared
+    // `figuresOf`): price less cost over its lines. One with a charge nobody
+    // costed reads too high, so it is left out rather than flattering the
+    // average; /quotations?closed_file=1 lists the same set (quotation.repo).
+    "SELECT round(AVG((f.price - f.cost) / NULLIF(f.price, 0) * 100)) AS value, count(*) AS denominator " +
+      "FROM quotation q JOIN dossier_visible d ON d.dossier_id = q.dossier_id " +
+      "JOIN LATERAL (SELECT SUM(ql.qty * ql.unit_price) AS price, SUM(ql.qty * ql.unit_cost) AS cost, " +
+      "count(*) FILTER (WHERE ql.unit_cost IS NULL) AS uncosted " +
+      "FROM quotation_line ql WHERE ql.quotation_id = q.quotation_id) f ON TRUE " +
+      "WHERE q.status IN ('ACCEPTED','CONVERTED') AND q.superseded_at IS NULL AND d.status = 'COMPLETED' " +
+      "AND f.uncosted = 0 AND f.price > 0",
   );
   out.dso = await num(
     client,

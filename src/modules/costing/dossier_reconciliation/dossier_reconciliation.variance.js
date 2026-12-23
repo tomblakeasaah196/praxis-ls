@@ -34,6 +34,7 @@
 const repo = require("./dossier_reconciliation.repo");
 const rules = require("./dossier_reconciliation.rules");
 const { rateFor } = require("../../master/currency/currency.service");
+const { monthsBack } = require("../../../shared/date/months-back");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
 const { AppError } = require("../../../utils/errors");
 
@@ -43,18 +44,6 @@ const WINDOWS = [3, 6, 12, 24];
 const DEFAULT_WINDOW = 12;
 /** How many losing files the list carries. The count says how many there are. */
 const LOSSES_SHOWN = 10;
-
-/** The `span` months ending with the current one in the tenant's zone, oldest
- *  first: ["2026-10", "2026-11", "2026-12"]. */
-function monthsBack(span, timeZone, now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(now);
-  const get = (t) => Number(parts.find((p) => p.type === t).value);
-  const last = get("year") * 12 + (get("month") - 1);
-  return Array.from({ length: span }, (_, i) => {
-    const m = last - (span - 1 - i);
-    return `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
-  });
-}
 
 const isoDay = (v) => {
   if (!v) return null;
@@ -170,4 +159,4 @@ async function variance(client, { months } = {}) {
   };
 }
 
-module.exports = { WINDOWS, DEFAULT_WINDOW, LOSSES_SHOWN, monthsBack, variance, quotedByDossier, quotedForSheet };
+module.exports = { WINDOWS, DEFAULT_WINDOW, LOSSES_SHOWN, variance, quotedByDossier, quotedForSheet };

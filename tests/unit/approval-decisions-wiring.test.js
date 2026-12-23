@@ -22,7 +22,6 @@ const DECIDED_ON_THEIR_OWN_SCREEN = {
   "src/modules/hr/leave_allowance/leave_allowance.service.js": null,
   "src/modules/hr/attendance/attendance.service.js": null,
   "src/modules/master/reconciliation/reconciliation.service.js": null,
-  "src/modules/commercial/margin_simulation/margin_simulation.service.js": null,
   // costing.service.js left this list on 17/12/2026 (E2E-02): its own-screen
   // decision was the validator's, and the validation step was retired. Its
   // one remaining wait is the approval, listed by START_WITH_FALLBACK below.

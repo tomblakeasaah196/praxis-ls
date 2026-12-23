@@ -12,6 +12,8 @@
  *   · No chain applies: approved as it stands.
  *   · A draft is sent to the client only once approved; any change after
  *     approval asks for approval again.
+ *   · Priced at or below its cost, it needs a written reason first (owner,
+ *     23/12/2026), which is kept for the approver and dropped with the prices.
  */
 let mockRow = null;
 let mockLines = [];
@@ -102,6 +104,59 @@ describe("Send for Approval", () => {
   test("refuses a quotation with no lines", async () => {
     mockLines = [];
     await expect(quotation.submitForApproval(db(), { id: ID, actor: ACTOR })).rejects.toMatchObject({ code: "QUOTATION_NO_LINES" });
+  });
+});
+
+describe("a price at or below its cost", () => {
+  const REASON = "First job for this client, agreed with the MD";
+  const priced = (price, cost) => [{ quotation_line_id: "l1", label: "Clearance", qty: 2, unit_price: price, unit_cost: cost }];
+  const submit = (lossReason) => quotation.submitForApproval(db(), { id: ID, lossReason, actor: ACTOR });
+
+  test.each([["below", 90000], ["exactly at", 100000]])("%s cost: refused without a reason, with the figures, and nothing is started", async (_n, price) => {
+    mockLines = priced(price, 100000);
+    await expect(submit()).rejects.toMatchObject({
+      code: "LOSS_REASON_REQUIRED", status: 422,
+      details: { price: price * 2, cost: 200000, margin: price * 2 - 200000, currency: "XAF" },
+    });
+    expect(executor.start).not.toHaveBeenCalled();
+    expect(mockUpdates).toHaveLength(0);
+  });
+
+  test("a token reason is not a reason", async () => {
+    mockLines = priced(90000, 100000);
+    await expect(submit("ok")).rejects.toMatchObject({ code: "LOSS_REASON_REQUIRED" });
+  });
+
+  test("with one it goes, and the reason is kept and audited", async () => {
+    mockLines = priced(90000, 100000);
+    const out = await submit(REASON);
+    expect(out).toMatchObject({ approval_state: "PENDING", loss_reason: REASON });
+    expect(audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ after: expect.objectContaining({ loss_reason: REASON }) }));
+  });
+
+  test("a quotation that earns something keeps no reason, even one it is given", async () => {
+    mockLines = priced(120000, 100000);
+    expect((await submit(REASON)).loss_reason).toBeNull();
+  });
+
+  test("a line nobody costed counts as costing nothing, as the Margin tab counts it", async () => {
+    mockLines = priced(50000, null);
+    expect((await submit()).approval_state).toBe("PENDING");
+  });
+
+  test("new charges drop the reason given for the old ones; a new title does not", async () => {
+    mockRow = draft({ loss_reason: REASON });
+    await quotation.updateDraft(db(), { id: ID, title: "Import of machines", actor: ACTOR });
+    expect(mockRow.loss_reason).toBe(REASON);
+    await quotation.updateDraft(db(), { id: ID, lines: [{ label: "Clearance", qty: 1, unit_price: 5 }], actor: ACTOR });
+    expect(mockRow.loss_reason).toBeNull();
+  });
+
+  test("the assistant's submit carries it too", () => {
+    const { schemas } = require("../../src/modules/commercial/quotation/quotation.validator");
+    expect(schemas.aiSubmitForApproval.parse({ quotation_id: ID, loss_reason: REASON })).toEqual({ quotation_id: ID, loss_reason: REASON });
+    expect(schemas.submitForApproval.parse({})).toEqual({});
+    expect(schemas.submitForApproval.safeParse({ loss_reason: "ok" }).success).toBe(false);
   });
 });
 

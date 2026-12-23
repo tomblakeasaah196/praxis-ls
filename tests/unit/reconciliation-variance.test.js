@@ -18,6 +18,7 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({
 
 const rules = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.rules");
 const report = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.variance");
+const { monthsBack } = require("../../src/shared/date/months-back");
 const service = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.service");
 const controller = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.controller");
 const ai = require("../../src/modules/costing/dossier_reconciliation/dossier_reconciliation.ai");
@@ -81,14 +82,14 @@ describe("adding files up", () => {
 
 describe("the window", () => {
   test("the current month counts, and a year boundary is crossed", () => {
-    expect(report.monthsBack(3, "Africa/Douala", new Date("2027-01-15T12:00:00Z"))).toEqual(["2026-11", "2026-12", "2027-01"]);
+    expect(monthsBack(3, "Africa/Douala", new Date("2027-01-15T12:00:00Z"))).toEqual(["2026-11", "2026-12", "2027-01"]);
   });
 
   test("the month is the company's, not the server's", () => {
     // 23:30 UTC on 31 December is already January in Douala (UTC+1).
     const at = new Date("2026-12-31T23:30:00Z");
-    expect(report.monthsBack(1, "Africa/Douala", at)).toEqual(["2027-01"]);
-    expect(report.monthsBack(1, "UTC", at)).toEqual(["2026-12"]);
+    expect(monthsBack(1, "Africa/Douala", at)).toEqual(["2027-01"]);
+    expect(monthsBack(1, "UTC", at)).toEqual(["2026-12"]);
   });
 
   test("the address takes the windows the screen offers, 12 when it says nothing", () => {

@@ -44,17 +44,20 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
 import { tenant } from "@/lib/api-client";
-import { describeModule } from "./describe-module";
+import { describeModule, describeScreen } from "./describe-module";
 import { SecurityIcon } from "@/app/layout/nav-icons";
 
 export function NoAccessPage({
   moduleKey,
   pathname,
+  hiddenFigure = false,
 }: {
   moduleKey: string;
   pathname: string;
+  /** The role holds the module; the one figure this page shows is hidden from it (Hidden Fields). */
+  hiddenFigure?: boolean;
 }) {
-  const { title, purpose, screens } = describeModule(moduleKey, pathname);
+  const { title, purpose, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");
@@ -69,11 +72,13 @@ export function NoAccessPage({
           title: `Access request: ${title} (${moduleKey})`,
           body:
             `I tried to open ${pathname} and do not have access to ${title} (${moduleKey}).\n` +
-            `Please review my role's grant for this module.`,
+            (hiddenFigure
+              ? `My role has the module, but this page's figures are hidden from it (Control, Roles, Hidden Fields).`
+              : `Please review my role's grant for this module.`),
           // The breadcrumb the API's `context` field exists for. Whoever triages
           // this needs the module key, not a prose paraphrase of it.
           context: {
-            reason: "access_request",
+            reason: hiddenFigure ? "hidden_figure" : "access_request",
             module_key: moduleKey,
             route: pathname,
           },
@@ -112,11 +117,17 @@ export function NoAccessPage({
         )}
 
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-          Your role does not include{" "}
-          <span className="font-mono text-xs text-foreground">{moduleKey}</span>
-          , so this page has nothing from it to show you: not a summary, not a
-          count. If you need it for your work, ask for it and an administrator
-          can grant it.
+          {hiddenFigure ? (
+            "Your role does not see these figures. An administrator can change that."
+          ) : (
+            <>
+              Your role does not include{" "}
+              <span className="font-mono text-xs text-foreground">{moduleKey}</span>
+              , so this page has nothing from it to show you: not a summary, not a
+              count. If you need it for your work, ask for it and an administrator
+              can grant it.
+            </>
+          )}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">

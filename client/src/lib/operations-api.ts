@@ -870,7 +870,6 @@ export type ServiceTypeDossier = {
     template_versions: number;
     active_template_version: number | null;
     dictionary_items: number;
-    margin_simulations: number;
     /** Open and in-progress files with no milestone chain (D6). */
     files_without_chain?: number;
   };
@@ -892,8 +891,8 @@ export type ServiceTypeDossier = {
   dictionary_items_generic: ServiceTypeDictionaryItem[];
   dossiers: ServiceTypeDossierRow[];
   dossiers_more: number;
-  /** Margin sims and FINAL invoices are no longer here: they are two of the
-   *  eleven blocks the Commercial tab pages server-side. `money` stays, because
+  /** FINAL invoices are no longer here: they are one of the nine blocks the
+   *  Commercial tab pages server-side. `money` stays, because
    *  the header's Billed tile reads it. */
   money: ServiceTypeMoneyRollup;
   /** The shipment/service-detail form (0660): every version, plus the fields of
@@ -931,7 +930,6 @@ export const getServiceTypeDossier = (id: string) =>
 export type CommercialBlock =
   | "quotations"
   | "proforma"
-  | "margin_sims"
   | "extra_charges"
   | "invoices"
   | "credit_notes"
@@ -995,8 +993,8 @@ export const getServiceTypeCommercial = (id: string) =>
 export const serviceTypeCommercialPath = (id: string, block: CommercialBlock) =>
   `/service-types/${id}/commercial/${block}`;
 
-/* The eleven row shapes. Every one carries `row_id` — the server aliases each
- * table's own primary key to it so one component can render all eleven. */
+/* The nine row shapes. Every one carries `row_id` — the server aliases each
+ * table's own primary key to it so one component can render all nine. */
 type CommercialRowBase = {
   row_id: string;
   dossier_id?: string | null;
@@ -1012,9 +1010,6 @@ export type CommercialProformaRow = CommercialRowBase & {
   doc_number?: string | null; status: string; currency: string;
   service_ht: Money; total_ttc: Money; payment_due_on?: string | null;
   client_name?: string | null;
-};
-export type CommercialMarginSimRow = CommercialRowBase & {
-  currency: string; margin_percent?: Money | null; total_cost: Money; total_price: Money;
 };
 export type CommercialExtraChargeRow = CommercialRowBase & {
   shipping_line?: string | null; container_variant?: string | null;
@@ -1055,7 +1050,6 @@ export type CommercialSupplierInvoiceRow = CommercialRowBase & {
 export type CommercialRowMap = {
   quotations: CommercialQuotationRow;
   proforma: CommercialProformaRow;
-  margin_sims: CommercialMarginSimRow;
   extra_charges: CommercialExtraChargeRow;
   invoices: CommercialInvoiceRow;
   credit_notes: CommercialCreditNoteRow;

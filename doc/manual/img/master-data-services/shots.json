@@ -22,49 +22,49 @@
   },
   "mds-rate-set": {
     "spec": "449244960f1f5401",
-    "source": "aa9986d226cea08a",
+    "source": "927ce4696f0e28c7",
     "devices": [
       "desktop"
     ]
   },
   "mds-rates": {
     "spec": "a29b5b4442040f32",
-    "source": "aa9986d226cea08a",
+    "source": "927ce4696f0e28c7",
     "devices": [
       "desktop"
     ]
   },
   "mds-service-types": {
     "spec": "e2a8850275aad09a",
-    "source": "b1d84ef1167c2e6f",
+    "source": "ba4ce802995403e5",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-chain": {
     "spec": "9eaf1d697c5c37b3",
-    "source": "b1d84ef1167c2e6f",
+    "source": "ba4ce802995403e5",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-commercial": {
     "spec": "9206a951db7112ed",
-    "source": "b1d84ef1167c2e6f",
+    "source": "ba4ce802995403e5",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-dictionary": {
     "spec": "27d4d1df5a8c907b",
-    "source": "b1d84ef1167c2e6f",
+    "source": "ba4ce802995403e5",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-milestones": {
     "spec": "6b0b41778a703acf",
-    "source": "b1d84ef1167c2e6f",
+    "source": "ba4ce802995403e5",
     "devices": [
       "desktop"
     ]

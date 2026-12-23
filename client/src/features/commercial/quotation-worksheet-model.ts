@@ -20,22 +20,11 @@ export const num = (v: unknown) => {
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const hasCost = (l: QLine) => String(l.unit_cost ?? "").trim() !== "";
 
-export type Figures = { cost: number; price: number; margin: number; percent: number | null; uncosted: number };
+export type Figures = ReturnType<typeof shared.figuresOf>;
 
-/** Cost, price, margin and margin on the price, of some lines. A line nobody costed counts at 0 and is counted. */
-export function figuresOf(lines: QLine[]): Figures {
-  let cost = 0;
-  let price = 0;
-  let uncosted = 0;
-  for (const l of lines) {
-    const q = num(l.qty);
-    price += q * num(l.unit_price);
-    cost += q * num(l.unit_cost);
-    if (!hasCost(l) && l.label.trim()) uncosted += 1;
-  }
-  const margin = round2(price - cost);
-  return { cost: round2(cost), price: round2(price), margin, percent: price > 0 ? Math.round((margin / price) * 1000) / 10 : null, uncosted };
-}
+/** Cost, price, margin and margin on the price, of some lines. A line nobody
+ *  costed counts at 0 and is counted. The server's own function. */
+export const figuresOf = (lines: QLine[]): Figures => shared.figuresOf(lines);
 
 /** VAT as the server computes it: each taxed, non-disbursement line at its tax code's rate. */
 export function vatOf(lines: QLine[], taxCodes: TaxCode[]): number {

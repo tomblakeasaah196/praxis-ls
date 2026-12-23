@@ -73,8 +73,8 @@ export const SPECS: ScreenSpec[] = [
         columns: ["Service", "Qty", "Unit price", "Tax", "Line total"],
       },
       {
-        label: "Margin simulation",
-        columns: ["Service", "Revenue", "Cost", "Margin", "Margin %"],
+        label: "Margins",
+        columns: ["Status", "Quotations", "Price", "Cost", "Margin", "Margin %"],
       },
       {
         label: "Extra-charge simulation",
@@ -83,33 +83,8 @@ export const SPECS: ScreenSpec[] = [
     ],
   },
   {
-    path: "commercial/margin-simulation",
-    area: "Commercial",
-    title: "Margin simulation",
-    purpose:
-      "Cost the file, then price it: LINK COSTING imports the costing's lines; per-line margin + KPI finds the line that kills the deal; DRAFT → Submit → Approve → quotation (§3.1). Margin on services only (débours excluded, KB §6.7).",
-    module: "MOD-27",
-    status: "ready",
-    columns: [
-      "File",
-      "Status",
-      "Margin %",
-      "Price",
-      "Cost",
-      "Created",
-    ],
-    actions: [
-      "New simulation",
-      "Link costing",
-      "Save and submit",
-      "Approve",
-      "Reject",
-      "Create quotation",
-    ],
-  },
-  {
-    path: "commercial/extra-charge-simulation",
-    area: "Commercial",
+    path: "sales/extra-charge-simulation",
+    area: "Sales & CRM",
     title: "Extra-charge simulation",
     purpose:
       "Five-family demurrage/detention workbench per FILE (§3.2): pick the operations file and the containers/ATA/shipping line prefill; Rate Configuration lives ON the screen and persists; saved simulations re-apply.",
@@ -233,7 +208,7 @@ export const SPECS: ScreenSpec[] = [
     area: "Master data",
     title: "Service types",
     purpose:
-      "The tenant's own service taxonomy (services as DATA, not code) with a per-service 360°: milestone templates, applicable financial dictionary lines, operations files, margin sims, invoices and money rollup. Backend module still lives under operations and rides MOD-29 — this is a Master Data UI regrouping.",
+      "The tenant's own service taxonomy (services as DATA, not code) with a per-service 360°: milestone templates, applicable financial dictionary lines, operations files, invoices and money rollup. Backend module still lives under operations and rides MOD-29 — this is a Master Data UI regrouping.",
     module: "operations/service_type",
     status: "ready",
     columns: ["Service", "Territory", "Milestones", "Status"],
@@ -323,7 +298,7 @@ export const SPECS: ScreenSpec[] = [
     area: "Costing",
     title: "Operations file costing",
     purpose:
-      "Job-costing sheet per operations file — budget, HT / VAT / TTC (débours pass-through, §6.7). No margin: pricing lives in the margin simulator and the quotation (§2.2).",
+      "Job-costing sheet per operations file — budget, HT / VAT / TTC (débours pass-through, §6.7). No margin: pricing lives in the quotation (§2.2).",
     module: "MOD-46",
     status: "ready",
     tabs: [

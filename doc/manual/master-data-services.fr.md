@@ -69,7 +69,7 @@ du dictionnaire, un premier dossier, une première facture définitive. Un servi
 indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
 
 Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), sa chaîne de jalons,
-les lignes du dictionnaire avec lesquelles il est vendu, ses simulations de marge et ce qu'il a facturé,
+les lignes du dictionnaire avec lesquelles il est vendu et ce qu'il a facturé,
 dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
 
 Une recherche amène la page sur le premier service trouvé. Un lien vers un service depuis un autre endroit,
@@ -248,7 +248,7 @@ ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun m
 **Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
 devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
 dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
-factures proforma, simulations de marge, frais supplémentaires, factures finales, fiches de coûts et factures
+factures proforma, frais supplémentaires, factures finales, fiches de coûts et factures
 fournisseurs de ses dossiers, chacun ouvrant son propre écran.
 
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)

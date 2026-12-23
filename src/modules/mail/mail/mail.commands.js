@@ -187,7 +187,7 @@ module.exports = [
   },
   {
     key: "quotation",
-    module_key: "MOD-27",              // Margin Simulator (owns quotations)
+    module_key: "MOD-27",              // Quotations
     permission: "view",
     params: ["quotation_no?"],
     label_en: "Quotation", label_fr: "Devis",

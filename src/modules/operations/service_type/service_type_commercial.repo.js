@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Commercial tab's eleven paged blocks, and the one summary query behind
+ * The Commercial tab's nine paged blocks, and the one summary query behind
  * its KPI strip.
  *
  * ── WHY THIS IS A SEPARATE FILE ─────────────────────────────────────────────
@@ -18,17 +18,17 @@
  * SERVER-SIDE, 25 at a time, each one fetched only when the sub-tab holding it
  * is opened. Nothing here rides the /360 payload.
  *
- * ── THE TEN BLOCKS ───────────────────────────────────────────────────────
+ * ── THE NINE BLOCKS ───────────────────────────────────────────────────────
  *
  * They are the document chain a service type actually generates, in order:
  *
- *   SELL   quotations · proforma · margin_sims · extra_charges
+ *   SELL   quotations · proforma · extra_charges
  *   BILL   invoices (FINAL) · credit_notes · collections
  *   SPEND  costings · cash_requests · supplier_invoices
  *
  * Every one of them reaches this service type the same way — through
  * `dossier_visible`, which is the ONLY join that attributes a money document to
- * a service. Two consequences worth knowing before adding an eleventh:
+ * a service. Two consequences worth knowing before adding a tenth:
  *
  *   1. The join is INNER, deliberately. `quotation.dossier_id`,
  *      `invoice.dossier_id` and `supplier_invoice.dossier_id` are all nullable
@@ -75,14 +75,14 @@ const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
  */
 const LOCKED = "('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')";
 
-/* ── The eleven blocks ────────────────────────────────────────────────────── */
+/* ── The nine blocks ────────────────────────────────────────────────────── */
 
 /**
  * One SQL statement per block, each taking ($1 service_type_id, $2 limit,
  * $3 offset) and each returning `row_id` plus `_total`.
  *
  * `row_id` is a deliberate alias rather than the table's own primary-key name.
- * The UI renders eleven different row shapes through one component, and a
+ * The UI renders nine different row shapes through one component, and a
  * single stable key column is what lets it do that without a per-block `key`
  * expression — the same trick `financial_dictionary.repo.js:347` uses for the
  * four document kinds behind a usage tile.
@@ -122,21 +122,6 @@ const BLOCK_SQL = {
       LEFT JOIN client_master cm ON cm.client_id = i.client_id
      WHERE d.service_type_id = $1 AND i.type = 'PROFORMA'
      ORDER BY i.created_at DESC, i.invoice_id
-     LIMIT $2 OFFSET $3`,
-
-  // The only block that joins `dossier_visible` LEFT rather than INNER, because
-  // `margin_simulation` carries `service_type_id` ITSELF — a simulation is
-  // filed under a service before any file exists, which is the whole point of
-  // simulating. The file ref is decoration when it is there.
-  margin_sims: `
-    SELECT ms.margin_simulation_id AS row_id, ms.currency, ms.margin_percent,
-           ms.total_cost, ms.total_price, ms.created_at,
-           ms.dossier_id, d.ref AS dossier_ref,
-           ${TOTAL_COL}
-      FROM margin_simulation ms
-      LEFT JOIN dossier_visible d ON d.dossier_id = ms.dossier_id
-     WHERE ms.service_type_id = $1
-     ORDER BY ms.created_at DESC, ms.margin_simulation_id
      LIMIT $2 OFFSET $3`,
 
   // Demurrage and detention (MOD-28). Priced by formula rather than by a rate
@@ -220,7 +205,7 @@ const BLOCK_SQL = {
 
   // The costing SHEETS, which the old tab never listed — only the sum of their
   // lines appeared, as one number per currency. A reader could see that the
-  // service was planned at 40M and had no way to ask which eleven files that
+  // service was planned at 40M and had no way to ask which files that
   // was, or how many of them were still DRAFT.
   costings: `
     SELECT co.costing_id AS row_id, co.doc_number, co.status, co.currency,
@@ -340,14 +325,6 @@ const SUMMARY_SQL = `
       FROM invoice i JOIN dossier_visible d ON d.dossier_id = i.dossier_id
      WHERE d.service_type_id = $1 AND i.type = 'PROFORMA' GROUP BY i.currency
   ),
-  margin_sims AS (
-    SELECT ms.currency, COUNT(*)::int AS doc_count,
-           COALESCE(SUM(ms.total_cost), 0) AS total_cost,
-           COALESCE(SUM(ms.total_price), 0) AS total_price,
-           AVG(ms.margin_percent) AS avg_margin_percent
-      FROM margin_simulation ms
-     WHERE ms.service_type_id = $1 GROUP BY ms.currency
-  ),
   extra_charges AS (
     SELECT e.currency, COUNT(*)::int AS doc_count, COALESCE(SUM(e.total_amount), 0) AS total_amount
       FROM extra_charge_simulation e JOIN dossier_visible d ON d.dossier_id = e.dossier_id
@@ -442,7 +419,6 @@ const SUMMARY_SQL = `
   SELECT json_build_object(
     'quotations',        COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM quotations t), '[]'::json),
     'proforma',          COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM proforma t), '[]'::json),
-    'margin_sims',       COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM margin_sims t), '[]'::json),
     'extra_charges',     COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM extra_charges t), '[]'::json),
     'invoices',          COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM billed t), '[]'::json),
     'credit_notes',      COALESCE((SELECT json_agg(t ORDER BY t.currency) FROM credit_notes t), '[]'::json),
@@ -455,7 +431,7 @@ const SUMMARY_SQL = `
   ) AS summary`;
 
 /**
- * Per-currency totals for all eleven blocks plus the ledger actual.
+ * Per-currency totals for all nine blocks plus the ledger actual.
  *
  * @returns {Promise<object>} keyed by block name; every value is an array
  *                            except `actual_xaf` and `actual_billed_xaf`,

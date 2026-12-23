@@ -20,7 +20,7 @@
 const { z } = require("zod");
 const { help: shared } = require("@praxis/shared");
 const service = require("./help.service");
-const permission = require("../security/permission/permission.service");
+const { accessOf } = require("./help-access");
 const embeddings = require("../../services/ai/embeddings.service");
 
 const NOTHING = Object.freeze({ sections: [], moments: [] });
@@ -38,7 +38,7 @@ async function searchHelp(client, payload, caller) {
   // Grants are identity data, which lives in the LIVE schema even while the
   // assistant runs in TEST (read-runner resolves the field masks the same way).
   const { onLedger } = require("../ai/governance/governance.service");
-  const access = await onLedger(client, (live) => permission.navAccess(live, user));
+  const access = await onLedger(client, (live) => accessOf(live, user));
   const reader = await service.readerOf(access);
   // The assistant only runs with AI on, so the meaning takes part whenever an
   // embeddings vendor is configured; whatever fails there, the words answer.

@@ -1,7 +1,7 @@
 /**
  * Service types — the tenant's own service taxonomy, plus everything each one
  * governs (milestone template, applicable financial dictionary lines, the
- * dossiers/margin sims/invoices classified under it).
+ * dossiers/invoices classified under it).
  *
  * Master Data hub tab — the taxonomy IS master data (0310_operations.sql:7,
  * "services as DATA, not code"). The backend module lives at

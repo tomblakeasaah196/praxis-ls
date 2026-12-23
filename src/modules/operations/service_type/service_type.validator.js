@@ -124,7 +124,7 @@ const dictionaryTier = z.object({
 /**
  * The Commercial tab's page window. 25 is what the tab asks for; the ceiling is
  * 100 rather than the shared `page()` default of 200 because every one of the
- * eleven blocks carries money columns a reader scans by eye, and a 200-row
+ * nine blocks carries money columns a reader scans by eye, and a 200-row
  * money table is a scroll, not a report. A caller that wants more pages them.
  */
 const commercialQuery = z.object({
@@ -148,7 +148,7 @@ const qmw = (k) => (req, _res, next) => {
 };
 
 /**
- * `:block` is one of the eleven the Commercial tab renders; anything else is a
+ * `:block` is one of the nine the Commercial tab renders; anything else is a
  * route that does not exist, so 404 rather than 422 — same call the dictionary
  * makes for its usage tiles (financial_dictionary.validator.js:229).
  *

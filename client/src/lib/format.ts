@@ -424,7 +424,7 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-24": "Sales pipeline",
   "MOD-25": "Inbound intake",
   "MOD-26": "Project portfolio",
-  "MOD-27": "Margin simulation",
+  "MOD-27": "Quotations",
   "MOD-28": "Extra-charge simulation",
   "MOD-29": "Operations files",
   "MOD-30": "Transit orders",

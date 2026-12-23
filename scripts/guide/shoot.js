@@ -519,6 +519,8 @@ async function main() {
     await ground.ensureMasterDataMoney(console.warn);
     // Expense rates with a history and a scheduled rate, on two lines (Master Data services, audit G-01).
     await ground.ensureMasterDataServices(console.warn);
+    // Quotations of earlier months, for Sales & CRM, Margins.
+    await ground.ensurePastQuotations(console.warn);
     await ground.ensureWorkspaceData(console.warn);
     // Brice's HR record (his month of attendance, the query, the review, the contracts, the advance, August's
     // leave in the ledger): the My HR pictures read it. Only the ws2 video's prepare made it before, so on a

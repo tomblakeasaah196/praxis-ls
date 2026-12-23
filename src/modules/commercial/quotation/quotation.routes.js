@@ -36,6 +36,9 @@ router.get("/settings", requirePermission(MODULE, "view"), controller.settings);
 router.put("/settings", requirePermission(MODULE, "approve"), validator.settings, controller.saveSettings);
 // The reasons a client declines for, in both languages (the same list the link offers).
 router.get("/decline-reasons", requirePermission(MODULE, "view"), controller.declineReasons);
+// Sales & CRM, Margins: totals over many quotations. Refused to a role that does
+// not see margins (the controller). Before /:id, so "margins" is never read as one.
+router.get("/margins", requirePermission(MODULE, "view"), validator.marginsQuery, controller.margins);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 // The one render: preview (HTML) and the PDF, as Full or Extract, EN or FR.
 router.get("/:id/preview", requirePermission(MODULE, "view"), validator.renderQuery, controller.preview);
@@ -57,7 +60,7 @@ router.post("/:id/share", requirePermission(MODULE, "edit"), validator.share, co
 router.post("/:id/share/revoke", requirePermission(MODULE, "edit"), validator.revoke, controller.revokeShare);
 // Send for approval (the Quotation chain, CEO first) and take it back to
 // change it: both are Sales working on their own draft, so `edit`.
-router.post("/:id/submit-for-approval", requirePermission(MODULE, "edit"), validator.approval, controller.submitForApproval);
+router.post("/:id/submit-for-approval", requirePermission(MODULE, "edit"), validator.submitForApproval, controller.submitForApproval);
 router.post("/:id/withdraw-approval", requirePermission(MODULE, "edit"), validator.approval, controller.withdrawApproval);
 // Revise makes a new quotation (version + 1), so it takes `create`.
 router.post("/:id/revise", requirePermission(MODULE, "create"), validator.revise, controller.revise);

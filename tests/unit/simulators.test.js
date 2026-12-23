@@ -1,39 +1,8 @@
 "use strict";
 const {
-  computeMargin,
-  priceForMargin,
-} = require("../../src/modules/commercial/margin_simulation/margin_simulation.rules");
-const {
   computeDemurrage,
   daysBetween,
 } = require("../../src/modules/commercial/extra_charge_simulation/extra_charge_simulation.rules");
-
-describe("margin simulator (MOD-27)", () => {
-  test("margin is on services only; débours excluded", () => {
-    const r = computeMargin([
-      { qty: 1, unit_cost: 100, unit_price: 150 }, // service
-      { qty: 2, unit_cost: 50, unit_price: 50, is_disbursement: true }, // pass-through
-    ]);
-    expect(r.total_cost).toBe(200); // 100 + 2*50
-    expect(r.total_price).toBe(250); // 150 + 2*50
-    expect(r.service_cost).toBe(100);
-    expect(r.service_price).toBe(150);
-    expect(r.disbursement_total).toBe(100);
-    expect(r.margin_amount).toBe(50);
-    expect(r.margin_percent).toBeCloseTo(33.33, 1);
-    expect(r.markup_percent).toBe(50);
-  });
-  test("priceForMargin inverts margin", () => {
-    expect(priceForMargin(100, 33.33)).toBeCloseTo(150, 0);
-    expect(() => priceForMargin(100, 100)).toThrow();
-  });
-  test("rejects empty and bad qty", () => {
-    expect(() => computeMargin([])).toThrow();
-    expect(() =>
-      computeMargin([{ qty: 0, unit_cost: 1, unit_price: 2 }]),
-    ).toThrow();
-  });
-});
 
 describe("demurrage simulator (MOD-28)", () => {
   const tiers = [

@@ -53,6 +53,8 @@ const ROLES: Record<string, NavAccess> = {
   // D4: Treasury view alone opens the pickers, not the Treasury page.
   "sales with treasury pickers": role(["MOD-09", "MOD-29"], { actions: { "MOD-29": ["create"] } }),
   "treasury keeper": role(["MOD-09"], { actions: { "MOD-09": ["edit"] } }),
+  // Field Visibility: a page that is one hidden figure closes, its module's others do not.
+  "sales, margins hidden": role(["MOD-27", "MOD-28"], { hiddenFields: ["dossier.margin"] }),
   // Decision D3: a module switched off for the company closes for everyone.
   "ceo, fleet switched off": role([], { isCeo: true, off: ["MOD-39", "MOD-40", "MOD-42", "MOD-43", "MOD-44", "MOD-45"] }),
   "every module, operations switched off": role(allModules, { off: ["MOD-29", "MOD-31"] }),

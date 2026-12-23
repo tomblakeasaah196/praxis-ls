@@ -179,6 +179,8 @@ const REGISTRY = {
       subject: "NULLIF(t.title, '')", until: isoDay("t.valid_until"), signer: "NULLIF(t.answered_by_name, '')",
       origin: "NULLIF(q.origin_location, '')", destination: "NULLIF(q.destination_location, '')",
       reason: short("NULLIF(t.decline_reason, '')", 500),
+      // For the approver alone: once decided, it is nobody else's business.
+      loss: short("CASE WHEN t.status = 'DRAFT' AND t.approval_state = 'PENDING' THEN NULLIF(t.loss_reason, '') END", 500),
     },
     card: (r, k) => ({
       reference: r.ref, client: r.client, who: r.signer, amount: k.money(r.total, r.currency), reason: r.reason,
@@ -188,15 +190,9 @@ const REGISTRY = {
         [["Subject", "Objet"], r.subject],
         [["Route", "Trajet"], [r.origin, r.destination].filter(has).join(" → ")],
         [["Valid until", "Valable jusqu'au"], k.day(r.until)],
+        [["Priced at or below cost because", "Vendu à son coût ou en dessous, car"], r.loss],
       ],
     }),
-  },
-  margin_simulation: {
-    a: ["a margin simulation", "une simulation de marge", "la simulation de marge"], f: true,
-    from: `margin_simulation t ${FILE} LEFT JOIN app_user u ON u.user_id = t.submitted_by`, pk: "t.margin_simulation_id",
-    cols: { ...FILE_COLS, by: "u.full_name", at: instant("t.submitted_at") },
-    // No cost, price or margin: the app masks them per role.
-    card: (r) => ({ reference: r.file, client: r.client, by: r.by, at: r.at, facts: [FILE_FACT(r), [["Route", "Trajet"], lane(r)]] }),
   },
 
   /* ── the client portal ──────────────────────────────────────────────────── */

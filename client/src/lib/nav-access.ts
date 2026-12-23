@@ -64,6 +64,12 @@ export type NavAccess = {
    * switched-off page.
    */
   off?: string[];
+  /**
+   * Figures Field Visibility hides from this person's role ("dossier.margin").
+   * The shell adds them from the signed-in user; a page that shows only one of
+   * them is not offered (@praxis/shared routeAccess.SHOWS_FIELD).
+   */
+  hiddenFields?: string[];
 };
 
 /** Praxis AI's own line. Off with the company's assistant switch. */
