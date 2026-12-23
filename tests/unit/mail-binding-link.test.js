@@ -92,6 +92,43 @@ describe("a conversation links itself when it is certain (LED-02)", () => {
   });
 });
 
+describe("mail from before the rule, read by the same rule (LED-04)", () => {
+  const past = (messages) => {
+    const wrote = [];
+    const c = client([
+      [/FROM email_message m/, () => ({ rows: messages.map((m, i) => ({ email_message_id: `m${i}`, direction: "IN", filenames: [], body_text: "", ...m })) })],
+      [/^\s*(INSERT|UPDATE)/, (sql, p) => { wrote.push({ sql, p }); return { rows: /UPDATE email_thread/.test(sql) ? [{ entity_ref: p[1] }] : [] }; }],
+      [/FROM quotation q/, (_s, [numbers]) => ({ rows: [["ACMESQ20260001", LEAD_1], ["ACMESQ20260002", LEAD_2]].filter(([n]) => numbers.includes(n)).map(([doc_number, entity_ref]) => ({ doc_number, entity_ref })) })],
+    ]);
+    return { c, wrote };
+  };
+  const own = { addresses: ["commercial@ours.cm"], domains: ["ours.cm"] };
+
+  test("the count writes nothing", async () => {
+    const { c, wrote } = past([{ from_address: "x@new.cm", subject: "ACME-SQ-2026-0001" }]);
+    expect(await binding.readPast(c, { threadId: "t1", own })).toEqual({ ref: LEAD_1, asks: false });
+    expect(wrote).toHaveLength(0);
+  });
+
+  test("applied, it links as a new message would", async () => {
+    const { c, wrote } = past([{ from_address: "x@new.cm", subject: "ACME-SQ-2026-0001" }, { from_address: "x@new.cm", subject: "thanks" }]);
+    await binding.readPast(c, { threadId: "t1", own, apply: true });
+    expect(wrote.find((w) => /UPDATE email_thread/.test(w.sql)).p).toEqual(["t1", LEAD_1]);
+  });
+
+  test("MESSAGES THAT DISAGREE ARE A QUESTION: suggested, not linked", async () => {
+    const { c, wrote } = past([{ from_address: "x@new.cm", subject: "ACME-SQ-2026-0001" }, { from_address: "x@new.cm", subject: "ACME-SQ-2026-0002" }]);
+    expect(await binding.readPast(c, { threadId: "t1", own, apply: true })).toEqual({ ref: null, asks: true });
+    expect(wrote.some((w) => /UPDATE email_thread/.test(w.sql))).toBe(false);
+    expect(wrote.filter((w) => /INSERT INTO email_binding_suggestion/.test(w.sql))).toHaveLength(2);
+  });
+
+  test("mail between colleagues about a client is not the client's", async () => {
+    const { c } = past([{ from_address: "news@ours.cm", subject: "ACME-SQ-2026-0001" }]);
+    expect(await binding.readPast(c, { threadId: "t1", own })).toEqual({ ref: null, asks: false });
+  });
+});
+
 describe("a message written from a record links its conversation (LED-01)", () => {
   const LEAD = "lead:5b0f4a52-0c1d-4a55-9a53-1f2c1c5b7f10";
   const world = (free) => {

@@ -94,24 +94,25 @@ async function ours(client) {
   };
 }
 
-async function outsiders(client, addresses) {
+async function outsiders(client, addresses, known = null) {
   const all = [...new Set((addresses || []).map(senderParty.bareAddress).filter(Boolean))];
   if (!all.length) return [];
-  const own = await ours(client);
+  const own = known || (await ours(client));
   return all.filter((a) => !own.addresses.includes(a) && !own.domains.includes(emailDomain.domainOf(a)));
 }
 
 /**
  * @param {object} message { subject, bodyText, filenames[], addresses[] }: `addresses` is who wrote
- *                         it when it arrived, who it was written to when we sent it
+ *                         it when it arrived, who it was written to when we sent it. `own` is
+ *                         what `ours` answered, for a caller reading many messages
  * @returns {Promise<object>} the `world` binding.extract reads, plus `people`, the outside addresses on it
  */
-async function lookup(client, { subject, bodyText, filenames, addresses }) {
+async function lookup(client, { subject, bodyText, filenames, addresses, own = null }) {
   const text = [String(subject || "").slice(0, 1000), String(bodyText || "").slice(0, 4096), ...(filenames || [])].join("\n");
   const numbers = [...new Set(extract.referencesIn(text).flat().map((r) => extract.plain(r.text)))].slice(0, MOST);
   const waybills = extract.waybillsIn(text).slice(0, MOST);
   const containers = extract.containersIn(text).slice(0, MOST);
-  const people = (await outsiders(client, addresses)).slice(0, MOST_PEOPLE);
+  const people = (await outsiders(client, addresses, own)).slice(0, MOST_PEOPLE);
 
   const dossiers = numbers.length || waybills.length || containers.length
     ? (await client.query(DOSSIERS, [numbers, waybills, containers])).rows : [];
