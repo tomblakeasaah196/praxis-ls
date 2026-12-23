@@ -2247,7 +2247,7 @@ export function EmployeeDetail({
               <Td r>{cash(s.amount_xaf)}</Td>
               <Td>{day(s.effective_date)}</Td>
               <Td>
-                <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
+                <Pill tone={sanctionStatusTone(s.status, s.effective_date)}>{sanctionStatusLabel(s.status, s.effective_date)}</Pill>
               </Td>
             </tr>
           ))}

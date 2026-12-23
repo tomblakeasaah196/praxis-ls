@@ -122,7 +122,7 @@ export function CandidatesList({
     { key: "applied_at", label: tr("Applied"), className: "num", render: (r) => (r.applied_at ? dateFmt(r.applied_at) : "") },
     { key: "source", label: tr("Source"), render: (r) => (r.source ? tr(sourceLabel(r.source)) : "") },
     { key: "email", label: tr("Email"), render: (r) => r.email || "" },
-    { key: "phone", label: tr("Phone"), className: "num", render: (r) => r.phone || "" },
+    { key: "phone", label: tr("Phone"), className: "num whitespace-nowrap", render: (r) => r.phone || "" },
     {
       key: "experience_years",
       label: tr("Experience"),

@@ -4,7 +4,7 @@
  * "In Effect" on one, "Active" on another and "In Force" on the third (TIM-46).
  */
 import { tr, tv } from "@/lib/i18n";
-import { dateFmt } from "@/lib/format";
+import { dateFmt, todayISO } from "@/lib/format";
 import type { Tone } from "@/components/ui/pill";
 import type { hrDiscipline } from "@praxis/shared";
 
@@ -27,8 +27,14 @@ const SANCTION_STATUS: Record<string, { label: string; tone: Tone }> = {
   DROPPED: { label: "Dropped", tone: "mute" },
 };
 export const sanctionTypeLabel = (type?: string | null) => (type ? tr(SANCTION_TYPE[type] || type) : "");
-export const sanctionStatusLabel = (status?: string | null) => (status ? tr(SANCTION_STATUS[status]?.label || status) : "");
-export const sanctionStatusTone = (status?: string | null): Tone => SANCTION_STATUS[status || ""]?.tone ?? "mute";
+/** Approved for a later day: decided, and not applying yet. It read "In Effect"
+ *  from the approval, days before the suspension began (23/12/2026). */
+const upcoming = (status?: string | null, from?: string | null) => status === "ACTIVE" && Boolean(from) && String(from).slice(0, 10) > todayISO();
+/** `from` is the sanction's first day, so one that has not begun says so. */
+export const sanctionStatusLabel = (status?: string | null, from?: string | null) =>
+  !status ? "" : upcoming(status, from) ? tr("Upcoming") : tr(SANCTION_STATUS[status]?.label || status);
+export const sanctionStatusTone = (status?: string | null, from?: string | null): Tone =>
+  upcoming(status, from) ? "warn" : (SANCTION_STATUS[status || ""]?.tone ?? "mute");
 
 /** What a weekly lateness query is about, as data (15682). Null on a query
  *  somebody wrote, and on the weekly ones sent before 22 Dec 2026. */

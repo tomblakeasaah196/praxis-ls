@@ -535,7 +535,8 @@ so what they record takes effect at once. For anybody else the button reads **Se
 nothing happens to the employee until the answer.
 
 1. In **Awaiting Approval**, open the case. ![A suspension waiting for approval](shot:time-sanction-approve)
-2. Press **Approve** and confirm. It takes effect, and the employee is told.
+2. Press **Approve** and confirm. It takes effect from its first day, and the employee is told. Until that
+   day the sanction reads **Upcoming**.
 3. To refuse, press **Decline** and say why. Whoever recorded it is told, the query opens again, and
    the employee never knew.
 

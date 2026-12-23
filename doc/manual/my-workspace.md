@@ -1534,9 +1534,9 @@ ones waiting for your answer.
 ## Sanctions {#ws-my-hr-sanctions screen=/workspace/my-hr?tab=sanctions}
 
 **Sanctions** is your disciplinary record: each sanction, such as a *Warning* or a *Suspension*, with
-**In Effect** while it applies, **Ended** once its last day has passed or **Lifted** when HR took it back,
-the reason, and the dates it starts and ends. **Nothing on your disciplinary record.** shows when there is
-none.
+**Upcoming** until its first day, **In Effect** while it applies, **Ended** once its last day has passed or
+**Lifted** when HR took it back, the reason, and the dates it starts and ends. **Nothing on your
+disciplinary record.** shows when there is none.
 
 #### Related
 

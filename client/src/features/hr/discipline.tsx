@@ -544,7 +544,7 @@ function SanctionCard({ s }: { s: SanctionLite }) {
     <div className="rounded-lg border p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={s.status === "ACTIVE" ? "bad" : "mute"}>{sanctionTypeLabel(s.type)}</Pill>
-        <Pill tone={sanctionStatusTone(s.status)}>{sanctionStatusLabel(s.status)}</Pill>
+        <Pill tone={sanctionStatusTone(s.status, s.effective_date)}>{sanctionStatusLabel(s.status, s.effective_date)}</Pill>
         {!undecided && (
           <span className="num text-muted-foreground">
             {s.end_date
