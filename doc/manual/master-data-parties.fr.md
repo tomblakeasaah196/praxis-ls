@@ -756,7 +756,8 @@ chaque document qu'elles émettent.
    plus tard), et la **Legal Name** (« Raison sociale »). Le reste peut suivre : son pays et sa **Legal
    Form**, son contact, son **Registered Office**, sa constitution et son capital, son **Document Prefix**
    (« Préfixe de document »), son **Accounting Framework**, sa **Default Currency**, son **Payroll Country**,
-   **VAT Registered** et sa **Parent Entity** dans votre groupe.
+   **VAT Registered** et sa **Parent Entity** dans votre groupe. Le **Document Prefix** ouvre les numéros propres
+   à la société, donc chaque société a le sien : `SLAS` et `SLAS-DE`, par exemple.
 4. Choisissez l'**Opening Status** : **Draft** pour la compléter plus tard, **Pending Review** ou **Active**.
 5. Appuyez sur **Create Entity**. Sa page s'ouvre.
 
