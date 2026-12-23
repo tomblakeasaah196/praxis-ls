@@ -195,25 +195,6 @@ async function activateFieldSet(client, serviceTypeId, fieldSetId) {
   return rows[0] || null;
 }
 
-/** Copy every field of one set onto another — the clone behind "edit the live
- *  form", which never mutates a published version in place. */
-async function copyFields(client, fromSetId, toSetId) {
-  const { rowCount } = await client.query(
-    `INSERT INTO service_type_field (
-        service_type_field_set_id, group_code, group_label_fr, group_label_en, group_seq,
-        seq, key, label_fr, label_en, help_text_fr, help_text_en, placeholder,
-        data_type, options_json, ref_kind, validation_json, default_value,
-        is_required, is_client_visible, is_active, is_system, facet_role, column_name, width)
-     SELECT $2, group_code, group_label_fr, group_label_en, group_seq,
-        seq, key, label_fr, label_en, help_text_fr, help_text_en, placeholder,
-        data_type, options_json, ref_kind, validation_json, default_value,
-        is_required, is_client_visible, is_active, is_system, facet_role, column_name, width
-       FROM service_type_field WHERE service_type_field_set_id = $1`,
-    [fromSetId, toSetId],
-  );
-  return rowCount;
-}
-
 const FIELD_WRITABLE = new Set([
   "group_code", "group_label_fr", "group_label_en", "group_seq", "seq", "key",
   "label_fr", "label_en", "help_text_fr", "help_text_en", "placeholder",
@@ -246,6 +227,29 @@ const FIELD_WRITABLE = new Set([
  * a column added to one is a column the other accepts.
  */
 const INSERT_WRITABLE = new Set([...FIELD_WRITABLE, "service_type_field_set_id"]);
+
+/**
+ * Copy every field of one set onto another: the clone behind "edit the live
+ * form", which never mutates a published version in place.
+ *
+ * WHAT IT COPIES IS FIELD_WRITABLE, NOT A SECOND LIST. It used to name its own
+ * columns, and `is_readonly` (0670) was never added to them. So the first time
+ * anybody opened a new version of a form, Marks & numbers came back as a box to
+ * type in, on a service where the containers fill it. A clone that quietly drops
+ * a property is a different form, and nobody asked for that one. `is_system` is
+ * the one property a tenant may not write and a clone must still carry.
+ */
+const COPIED_COLS = [...FIELD_WRITABLE, "is_system"].join(", ");
+
+async function copyFields(client, fromSetId, toSetId) {
+  const { rowCount } = await client.query(
+    `INSERT INTO service_type_field (service_type_field_set_id, ${COPIED_COLS})
+     SELECT $2, ${COPIED_COLS}
+       FROM service_type_field WHERE service_type_field_set_id = $1`,
+    [fromSetId, toSetId],
+  );
+  return rowCount;
+}
 
 /**
  * The jsonb columns on `service_type_field`.
