@@ -1877,6 +1877,8 @@ export declare namespace lead {
   const aiMakeClient: z.ZodTypeAny;
   // Read by the API only.
   const documentRequestQuery: z.ZodTypeAny;
+  const mailsQuery: z.ZodTypeAny;
+  const mailParams: z.ZodTypeAny;
 }
 
 export type QuotationFromCosting = {

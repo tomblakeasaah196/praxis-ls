@@ -1261,6 +1261,77 @@ const timelineByEntity = (client, entityRef, { limit = 100, userId = null } = {}
   ).then((r) => r.rows);
 };
 
+/* ── A record's own correspondence ─────────────────────────────────────────
+ *
+ * LED-03, the owner's decision of 23/12/2026: whoever can open a lead can READ
+ * the emails linked to it, and only the people of a mailbox can answer from it.
+ * So these two do not apply `accessible` or `vis`, on purpose. What stands in
+ * their place is the link: a conversation is returned only while it is linked
+ * to the record, and the caller's right to that record was checked by the route
+ * that built `scope` (sales/lead/lead.mail.js). Unlinking takes it away again.
+ *
+ * `can_open` says whether this person may also open it in the mailbox, with the
+ * two predicates every other read carries.
+ *
+ * `scope.refs` are the record and its other rows (a lead and the client it
+ * became). `scope.files` are its operations files, whose mail is shown only
+ * when one of `scope.addresses`, the company's own people, is on it: a carrier
+ * writing about the file is not the client's correspondence.
+ */
+const LINKED = `(t.entity_ref = ANY($1::text[])
+       OR (t.entity_ref = ANY($2::text[]) AND t.participants && $3::text[]::citext[]))`;
+const READABLE = "m.folder NOT IN ('TRASH', 'SPAM', 'DRAFTS')";
+const scopeParams = (scope) => [scope.refs || [], scope.files || [], scope.addresses || []];
+
+const linkedThreads = (client, scope, { userId, limit = 50 }) =>
+  client.query(
+    `SELECT t.email_thread_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
+            n.message_count, n.has_attachment, last.direction AS last_direction, last.from_address AS last_from_address,
+            COALESCE(NULLIF(btrim(last.from_name), ''), ${partyNameOf("last.from_address")}, u.full_name) AS last_from_name,
+            last.to_address::text[] AS last_to_address, last.body_preview AS last_preview, last.received_at AS last_message_at,
+            (t.email_connection_id IN ${accessible(4)} AND ${vis(4)}) AS can_open
+       FROM email_thread t
+       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+       JOIN LATERAL (SELECT count(*)::int AS message_count, bool_or(m.has_attachment) AS has_attachment
+                       FROM email_message m WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}) n ON n.message_count > 0
+       JOIN LATERAL (SELECT m.* FROM email_message m
+                      WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}
+                      ORDER BY m.received_at DESC LIMIT 1) last ON true
+       LEFT JOIN app_user u ON u.user_id = last.origin_user_id
+      WHERE ${LINKED}
+      ORDER BY last.received_at DESC LIMIT $5`,
+    [...scopeParams(scope), userId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
+  ).then((r) => r.rows);
+
+async function linkedThread(client, scope, threadId, { userId }) {
+  const { rows: head } = await client.query(
+    `SELECT t.email_thread_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
+            (t.email_connection_id IN ${accessible(4)} AND ${vis(4)}) AS can_open
+       FROM email_thread t
+       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+      WHERE ${LINKED} AND t.email_thread_id = $5`,
+    [...scopeParams(scope), userId, threadId],
+  );
+  if (!head[0]) return null;
+  const { rows: messages } = await client.query(
+    `SELECT m.email_message_id, m.direction, m.from_address,
+            COALESCE(NULLIF(btrim(m.from_name), ''), ${partyNameOf("m.from_address")}, u.full_name) AS from_name,
+            m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address,
+            m.subject, m.body_html, m.body_text, m.body_policy, m.received_at,
+            COALESCE((SELECT json_agg(json_build_object('email_attachment_id', a.email_attachment_id, 'vault_id', a.vault_id,
+                               'filename', a.filename, 'content_type', a.content_type, 'size_bytes', a.size_bytes)
+                               ORDER BY a.created_at)
+                        FROM email_attachment a
+                       WHERE a.email_message_id = m.email_message_id AND a.disposition IS DISTINCT FROM 'inline'), '[]'::json) AS attachments
+       FROM email_message m
+       LEFT JOIN app_user u ON u.user_id = m.origin_user_id
+      WHERE m.email_thread_id = $1 AND ${READABLE}
+      ORDER BY m.received_at`,
+    [threadId],
+  );
+  return { ...head[0], messages };
+}
+
 /* ── §9.5 gate reads ───────────────────────────────────────────────────────
  *
  * The cheap half of `getThread`, for `./visible.js` to run as route middleware.
@@ -1439,7 +1510,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
-  streamRules, knownParty, timelineByEntity,
+  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,

@@ -211,6 +211,10 @@ const documentRequestQuery = z.object({
   language: z.enum(["en", "fr"]).optional(),
 });
 
+/** The company's emails: how many conversations, and which one is opened. */
+const mailsQuery = z.object({ limit: z.coerce.number().int().min(1).max(200).optional() });
+const mailParams = z.object({ id: guid, threadId: guid });
+
 /* ── the AI (each names the lead in its payload) ─────────────────────────── */
 
 const aiActivity = activity.extend({ lead_id: guid });
@@ -238,6 +242,8 @@ module.exports = {
   makeClient,
   defaultOwnerSetting,
   documentRequestQuery,
+  mailsQuery,
+  mailParams,
   aiActivity,
   aiNextStep,
   aiArchive,

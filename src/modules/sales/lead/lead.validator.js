@@ -24,6 +24,8 @@ const schemas = {
   // The Leads page's settings (SET-09): the default sales owner.
   settings: lead.defaultOwnerSetting,
   documentRequest: lead.documentRequestQuery,
+  mails: lead.mailsQuery,
+  mail: lead.mailParams,
   // AI-facing variants carry lead_id in the payload (REST gets it from the URL).
   aiActivity: lead.aiActivity,
   aiNextStep: lead.aiNextStep,
@@ -59,6 +61,11 @@ module.exports = {
   duplicates: mwQuery("duplicates"),
   list: mwQuery("list"),
   documentRequest: mwQuery("documentRequest"),
+  mails: mwQuery("mails"),
+  // A conversation's id comes from a link somebody may have shortened: not one
+  // of ours is "not found", never a database error.
+  mail: (req, _res, next) =>
+    next(schemas.mail.safeParse(req.params).success ? undefined : new AppError("NOT_FOUND", "This conversation is not linked to this lead.", 404)),
   schemas,
   CLIENT_TYPE: lead.CLIENT_TYPES,
   SOURCES: lead.SOURCES,

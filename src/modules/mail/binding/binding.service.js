@@ -1,11 +1,16 @@
 /**
- * Binding suggestions. Ingest NEVER writes email_thread.entity_ref while
- * auto-accept is off (Q18, ships null). Accepting is a human act and is audited.
+ * What a conversation is about: the link between a mail thread and a record.
+ *
+ * A message that is CERTAINLY about one client, lead or file links its
+ * conversation by itself (`extract.certain`; LED-02, the owner's decision of
+ * 23/12/2026, which replaced "suggest only", Q18). Anything less certain is a
+ * suggestion a person accepts. Three things are never undone by the app: a link
+ * somebody made, a link somebody removed, and a suggestion somebody refused.
  */
 "use strict";
 
 const extract = require("./binding.extract");
-const senderParty = require("./sender-party");
+const world = require("./binding.world");
 const { AppError } = require("../../../utils/errors");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
@@ -13,48 +18,26 @@ const { getSetting } = require("../../../shared/config/settings");
 /** The records a conversation can be named after: `LABEL_COLUMN` in mail-context.service. */
 const LINKABLE = /^(client|supplier|dossier|lead):[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-async function lookupWorld(client, fromAddress) {
-  // The sender's party comes from the one rule the Library files attachments
-  // by (sender-party.js, DOC-04): exact address, then company domain, never a
-  // webmail domain, clients AND suppliers, exactly one party or none. The
-  // values are spelled the way `extract` compares them.
-  const from = String(fromAddress || "").toLowerCase();
-  const domain = from.includes("@") ? from.split("@")[1] : "";
-  const [dossiers, invoices, party] = await Promise.all([
-    client.query(`SELECT dossier_id, ref FROM dossier_visible LIMIT 500`).then((r) => r.rows).catch(() => []),
-    client.query(`SELECT invoice_id, doc_number FROM invoice LIMIT 500`).then((r) => r.rows).catch(() => []),
-    senderParty.partyForSender(client, fromAddress).catch(() => {
-      /* @silent:storage a suggestion is advisory; no party means no party suggestion */
-      return null;
-    }),
-  ]);
-  const hit = party ? { entity_ref: `${party.kind}:${party.id}`, label: party.label } : null;
-  const contacts = hit && party.matched_on === "SENDER_ADDRESS" ? [{ ...hit, email: from }] : [];
-  const domains = hit && party.matched_on === "SENDER_DOMAIN" ? [{ ...hit, domain }] : [];
-  return { dossiers, invoices, contacts, domains, pos: [], quotes: [] };
-}
+/**
+ * Read one message, as it arrives or as it is sent, for the record it is about.
+ *
+ * `toAddresses` is read when we wrote it: the other side of a sent message is
+ * who it went to.
+ */
+async function suggestOnIngest(client, {
+  threadId, messageId, fromAddress, toAddresses = [], direction = "IN", subject, bodyText, filenames,
+}) {
+  const known = await world.lookup(client, {
+    subject, bodyText, filenames, addresses: direction === "OUT" ? toAddresses : [fromAddress],
+  });
+  const { rows } = await client.query("SELECT entity_ref FROM email_thread WHERE email_thread_id = $1", [threadId]);
+  const linked = rows[0] && rows[0].entity_ref;
+  if (linked) known.existingBinding = { entity_ref: linked };
 
-async function suggestOnIngest(client, { threadId, messageId, fromAddress, subject, bodyText, filenames, existingBinding }) {
-  const world = await lookupWorld(client, fromAddress);
-  world.existingBinding = existingBinding || null;
-  if (!existingBinding) {
-    const { rows } = await client.query(
-      `SELECT entity_ref FROM email_thread WHERE email_thread_id = $1`,
-      [threadId],
-    );
-    if (rows[0] && rows[0].entity_ref) {
-      world.existingBinding = { entity_ref: rows[0].entity_ref };
-    }
-  }
   const suggestions = extract.extract(
-    { subject, body_text: bodyText, from_address: fromAddress, filenames },
-    world,
+    { subject, body_text: bodyText, from_address: fromAddress, addresses: known.people, filenames },
+    known,
   );
-
-  const setting = (await getSetting(client, "mail", "binding", {})) || {};
-  const threshold = setting.auto_accept_threshold;
-  const autoAccept = typeof threshold === "number" && threshold > 0;
-
   for (const s of suggestions) {
     await client.query(
       `INSERT INTO email_binding_suggestion (
@@ -63,18 +46,38 @@ async function suggestOnIngest(client, { threadId, messageId, fromAddress, subje
        ON CONFLICT (email_thread_id, entity_ref, signal) DO NOTHING`,
       [threadId, messageId || null, s.entity_ref, s.entity_label, s.signal, s.matched_text, s.confidence],
     );
-    // THREAD_HISTORY is not a new binding — it is the same one. Apply it so
-    // later messages inherit without a chip. Auto-accept otherwise stays OFF.
-    if (s.signal === "THREAD_HISTORY" && world.existingBinding) {
-      await client.query(
-        `UPDATE email_thread SET entity_ref = $2 WHERE email_thread_id = $1 AND entity_ref IS NULL`,
-        [threadId, s.entity_ref],
-      );
-    } else if (autoAccept && s.confidence >= threshold) {
-      await accept(client, { threadId, suggestionId: null, entityRef: s.entity_ref, actor: { user_id: null }, auto: true });
-    }
   }
+  if (linked || !known.people.length) return suggestions;
+
+  const setting = (await getSetting(client, "mail", "binding", {})) || {};
+  if (setting.auto_link !== false) await linkCertain(client, threadId, extract.certain(suggestions));
   return suggestions;
+}
+
+/**
+ * Link what is certain, and leave a trace that says the app did it: the
+ * suggestion is ACCEPTED with nobody in `decided_by`. A person's own Unlink or
+ * refusal (REJECTED) stands, however many messages follow.
+ */
+async function linkCertain(client, threadId, sure) {
+  if (!sure || !LINKABLE.test(sure.entity_ref)) return null;
+  const { rows } = await client.query(
+    `UPDATE email_thread SET entity_ref = $2, updated_at = now()
+      WHERE email_thread_id = $1 AND entity_ref IS NULL
+        AND NOT EXISTS (SELECT 1 FROM email_binding_suggestion s
+                         WHERE s.email_thread_id = $1 AND s.entity_ref = $2 AND s.status = 'REJECTED')
+      RETURNING email_thread_id, entity_ref`,
+    [threadId, sure.entity_ref],
+  );
+  if (!rows[0]) return null;
+  await client.query(
+    `UPDATE email_binding_suggestion
+        SET status = CASE WHEN entity_ref = $2 THEN 'ACCEPTED' ELSE 'SUPERSEDED' END, decided_at = now()
+      WHERE email_thread_id = $1 AND status = 'SUGGESTED'`,
+    [threadId, sure.entity_ref],
+  );
+  await recordBound(client, { threadId, entityRef: sure.entity_ref, signal: sure.signal });
+  return rows[0];
 }
 
 const list = (client, threadId) =>
@@ -83,7 +86,7 @@ const list = (client, threadId) =>
     [threadId],
   ).then((r) => r.rows);
 
-async function accept(client, { threadId, suggestionId, entityRef, actor = {}, auto = false }) {
+async function accept(client, { threadId, suggestionId, entityRef, actor = {} }) {
   let row = null;
   if (suggestionId) {
     const { rows } = await client.query(
@@ -105,7 +108,7 @@ async function accept(client, { threadId, suggestionId, entityRef, actor = {}, a
       WHERE email_thread_id = $1 AND status='SUGGESTED' AND entity_ref <> $2`,
     [threadId, entityRef],
   );
-  if (!auto) await recordBound(client, { threadId, entityRef, actor, signal: row && row.signal });
+  await recordBound(client, { threadId, entityRef, actor, signal: row && row.signal });
   return { email_thread_id: threadId, entity_ref: entityRef };
 }
 
@@ -176,10 +179,21 @@ async function bind(client, { threadId, entityRef, actor = {} }) {
 async function unbind(client, { threadId, actor = {} }) {
   const before = await client.query(`SELECT entity_ref FROM email_thread WHERE email_thread_id = $1`, [threadId]);
   await client.query(`UPDATE email_thread SET entity_ref = NULL WHERE email_thread_id = $1`, [threadId]);
+  const was = before.rows[0] && before.rows[0].entity_ref;
+  if (was) {
+    // Remembered as a refusal, or the client's next reply would link it again.
+    await client.query(
+      `INSERT INTO email_binding_suggestion (email_thread_id, entity_ref, signal, confidence, status, decided_by, decided_at)
+       VALUES ($1, $2, 'THREAD_HISTORY', 0.99, 'REJECTED', $3, now())
+       ON CONFLICT (email_thread_id, entity_ref, signal)
+         DO UPDATE SET status = 'REJECTED', decided_by = EXCLUDED.decided_by, decided_at = now()`,
+      [threadId, was, actor.user_id || null],
+    );
+  }
   await emitEvent(client, {
     eventTypeKey: "email.thread.unbound", moduleKey: "MOD-72",
     entityRef: `email_thread:${threadId}`, actorUserId: actor.user_id || null,
-    payload: { was: before.rows[0] && before.rows[0].entity_ref },
+    payload: { was },
   }).catch(() => { /* @silent:storage the unbound row is the outcome */ });
   await audit(client, {
     actorUserId: actor.user_id || null, action: "email.thread.unbound",

@@ -36,6 +36,10 @@ router.get("/:id/360", requirePermission(MODULE, "view"), controller.dossier);
 // Request Documents: the checklist and the email's words. Writing the mail is
 // the composer's (MOD-72), so reading this asks only the lead's `view`.
 router.get("/:id/document-request", requirePermission(MODULE, "view"), validator.documentRequest, controller.documentRequest);
+// The company's emails, read by whoever may open the lead; answering is the
+// mailbox's (MOD-72), which `can_open` on each conversation says.
+router.get("/:id/mails", requirePermission(MODULE, "view"), validator.mails, controller.mails);
+router.get("/:id/mails/:threadId", requirePermission(MODULE, "view"), validator.mail, controller.mail);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);

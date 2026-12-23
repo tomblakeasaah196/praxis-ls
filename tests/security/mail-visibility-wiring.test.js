@@ -183,3 +183,58 @@ describe("the predicate itself is still defined once", () => {
     expect(visibility.clause("$7")).not.toContain("$USER");
   });
 });
+
+/**
+ * A lead's emails (LED-03, owner 23/12/2026): whoever may open the lead reads
+ * them, so these two reads leave the predicate out of WHERE on purpose. What
+ * keeps that narrow is pinned here: the link is in the WHERE, the predicate
+ * still decides who may open the conversation in the mailbox, one module calls
+ * them, and its routes ask for the lead's own permission.
+ */
+describe("a lead's emails are read through the lead, and only through it", () => {
+  const scope = { refs: ["lead:1", "client:2"], files: ["dossier:3"], addresses: ["buyer@kribi.cm"] };
+
+  test("only what is linked to the record comes back, and can_open is the mailbox's answer", async () => {
+    for (const read of [
+      (c) => repo.linkedThreads(c, scope, { userId: "user-1" }),
+      (c) => repo.linkedThread(c, scope, "thr-1", { userId: "user-1" }),
+    ]) {
+      const c = recorder([{ email_thread_id: "thr-1", can_open: false }]);
+      await read(c);
+      const { text, params } = c.calls[0];
+      expect(params.slice(0, 4)).toEqual([scope.refs, scope.files, scope.addresses, "user-1"]);
+      expect(text.slice(text.lastIndexOf("WHERE"))).toMatch(/t\.entity_ref = ANY\(\$1::text\[\]\)/);
+      // A file's mail only when the company's own people are on it.
+      expect(text).toMatch(/t\.entity_ref = ANY\(\$2::text\[\]\) AND t\.participants && \$3/);
+      expectVisibilityApplied(text.slice(0, text.indexOf("AS can_open")) + " JOIN email_connection c");
+      expect(c.sql()).toMatch(/NOT IN \('TRASH', 'SPAM', 'DRAFTS'\)/);
+    }
+  });
+
+  test("a conversation that is not linked is not found, and its messages are never read", async () => {
+    const c = recorder([]);
+    expect(await repo.linkedThread(c, scope, "thr-9", { userId: "user-1" })).toBeNull();
+    expect(c.calls).toHaveLength(1);
+  });
+
+  test("a record with nothing linked asks for nothing by accident", async () => {
+    const c = recorder();
+    await repo.linkedThreads(c, {}, { userId: "user-1" });
+    expect(c.calls[0].params.slice(0, 3)).toEqual([[], [], []]);
+  });
+
+  test("the lead's own mail module is the only caller, behind the lead's view permission", () => {
+    const hits = [];
+    (function walk(dir) {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.name.endsWith(".js") && /\blinkedThreads?\(/.test(fs.readFileSync(p, "utf8"))) hits.push(path.basename(p));
+      }
+    })(SRC);
+    expect(hits.sort()).toEqual(["lead.mail.js", "thread.repo.js"]);
+    const routes = fs.readFileSync(path.join(SRC, "modules/sales/lead/lead.routes.js"), "utf8");
+    expect(routes).toMatch(/"\/:id\/mails", requirePermission\(MODULE, "view"\)/);
+    expect(routes).toMatch(/"\/:id\/mails\/:threadId", requirePermission\(MODULE, "view"\)/);
+  });
+});
