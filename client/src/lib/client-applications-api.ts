@@ -4,6 +4,7 @@
  * fills in arrives here as an application, signed, waiting for its decision.
  */
 import { tenant, download, tenantObjectUrl } from "@/lib/api-client";
+import type { AccountOpeningForm, AccountOpeningLayout } from "@shared";
 
 export type FormLanguage = "en" | "fr" | "de";
 export const FORM_LANGUAGES: FormLanguage[] = ["en", "fr", "de"];
@@ -15,6 +16,7 @@ export type FormSettings = {
   declaration_other: LangText;
   payment_note: LangText;
   notify_emails: string[];
+  notify_user_ids: string[];
   sepa_creditor_id: string | null;
   terms_doc_key: string | null;
 };
@@ -29,7 +31,34 @@ export type CompanyForm = {
   has_form: boolean;
   is_enabled: boolean | null;
   link_url: string | null;
+  /** The company changed its form from the standard one. */
+  customised: boolean;
+  /** The colleagues told about its applications, by name. */
+  notify_people: { user_id: string; name: string | null; job_title?: string | null; reachable: boolean }[];
   settings: FormSettings | null;
+};
+
+/** An entry of the company's document list for clients (Clients › gear). */
+export type DocumentType = {
+  document_type_id: string;
+  code: string;
+  name: string;
+  is_required: boolean;
+  required_for_activation: boolean;
+  applies_to_countries: string[] | null;
+  exempt_outside_country: string | null;
+};
+
+/** One company's form, to edit: only what it changed from the standard one. */
+export type FormEditorData = {
+  entity_id: string;
+  company: { legal_name: string; trading_name: string | null; country_code: string | null } | null;
+  layout: AccountOpeningLayout;
+  version: number;
+  sepa: boolean;
+  updated_at: string | null;
+  updated_by: string | null;
+  document_types: DocumentType[];
 };
 
 export type ShareMail = {
@@ -73,33 +102,34 @@ export type ApplicationRow = {
   created_at: string;
 };
 
-type Address = { line1: string; line2?: string; postal_code: string; city: string; country_code: string };
+type Address = { line1: string; line2?: string; postal_code?: string; city: string; country_code: string };
 type Contact = { name: string; email: string; phone?: string };
 type Registration = { number?: string; authority?: string };
 
+/** What a company answered. Only what its form asked is there (15750). */
 export type ApplicationAnswers = {
   language: FormLanguage;
   company: {
     legal_name: string;
     trade_name?: string;
-    legal_form: string;
+    legal_form?: string;
     country_code: string;
     registered_address: Address;
-    register: Registration;
-    tax: Registration;
+    register?: Registration;
+    tax?: Registration;
     website?: string;
     phone?: string;
     email?: string;
-    legal_representative: { first_name: string; last_name: string; role: string };
+    legal_representative?: { first_name: string; last_name: string; role: string };
   };
-  billing: { same_as_registered: boolean; address?: Address };
-  delivery: { same_as_registered: boolean; address?: Address };
-  invoice_email: string;
-  contacts: { accounting: Contact; operations: Contact };
-  services: string[];
+  billing?: { same_as_registered: boolean; address?: Address };
+  delivery?: { same_as_registered: boolean; address?: Address };
+  invoice_email?: string;
+  contacts?: { accounting?: Contact; operations?: Contact };
+  services?: string[];
   notes?: string;
-  payment: {
-    method: "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
+  payment?: {
+    method?: "TRANSFER" | "SEPA_DEBIT" | "PREPAYMENT" | "OTHER";
     method_other?: string;
     terms_days?: number;
     iban?: string;
@@ -107,7 +137,7 @@ export type ApplicationAnswers = {
     bank_name?: string;
   };
   signatory: { full_name: string; role: string; email: string; phone?: string; is_legal_representative: boolean };
-  place: string;
+  place?: string;
 };
 
 export type ApplicationDocument = {
@@ -129,6 +159,11 @@ export type Application = ApplicationRow & {
   documents: ApplicationDocument[];
   pending_task: { approval_task_id: string; on_chain: boolean; created_at: string } | null;
   labels: { register: string; register_authority: string | null; tax: string } | null;
+  /** The form it was filled in on, and the answers to the company's own questions. */
+  form?: AccountOpeningForm | null;
+  extras?: { id: string; label: LangText; shown: LangText }[];
+  /** Papers the document list wants before a client is active, that the form did not bring. */
+  still_to_collect?: { document_type_id: string; name: string }[];
 };
 
 const B = "/client-applications";
@@ -138,6 +173,9 @@ export const createForm = (entityId: string) =>
   tenant<{ entity_id: string; is_enabled: boolean; link_url: string | null }>(`${B}/forms/${entityId}`, { method: "POST" });
 export const saveForm = (entityId: string, body: Partial<FormSettings> & { is_enabled?: boolean }) =>
   tenant<{ entity_id: string; is_enabled: boolean; link_url: string | null }>(`${B}/forms/${entityId}`, { method: "PUT", body });
+export const formEditor = (entityId: string) => tenant<FormEditorData>(`${B}/forms/${entityId}/editor`);
+export const publishForm = (entityId: string, layout: AccountOpeningLayout, version: number) =>
+  tenant<FormEditorData>(`${B}/forms/${entityId}/layout`, { method: "PUT", body: { layout, version } });
 export const rotateLink = (entityId: string) =>
   tenant<{ entity_id: string; link_url: string | null }>(`${B}/forms/${entityId}/rotate`, { method: "POST" });
 export const shareMail = (entityId: string, language: FormLanguage) =>

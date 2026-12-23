@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2328 |
+| Routes | 2330 |
 | Modules mounted | 145 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2328 mounted routes, grouped by path prefix.
+All 2330 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -682,6 +682,8 @@ All 2328 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/client-applications/forms/:entityId` | — |
 | PUT | `/api/tenant/client-applications/forms/:entityId` | — |
 | GET | `/api/tenant/client-applications/forms/:entityId/blank.pdf` | — |
+| GET | `/api/tenant/client-applications/forms/:entityId/editor` | — |
+| PUT | `/api/tenant/client-applications/forms/:entityId/layout` | — |
 | POST | `/api/tenant/client-applications/forms/:entityId/rotate` | — |
 | GET | `/api/tenant/client-applications/forms/:entityId/share` | — |
 

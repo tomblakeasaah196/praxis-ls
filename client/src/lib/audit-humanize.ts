@@ -386,6 +386,13 @@ const SPECIALS: Record<string, SpecialText> = {
   "site.document_withdrawn": { text: "You withdrew a document from a site", kind: "delete" },
   "quotation.approval_withdrawn": { text: "You withdrew a quotation from approval", kind: "update" },
   "client.account_opening": { text: "You sent an account opening application for approval", kind: "update" },
+  // The form itself, and the two reminders: neither happened to a client.
+  "client.application_form_created": { text: "You created a company's account opening form", kind: "create" },
+  "client.application_form_published": { text: "You published a company's account opening form", kind: "update" },
+  "client.application_form_updated": { text: "You changed the settings of an account opening form", kind: "update" },
+  "client.application_link_rotated": { text: "You replaced the link of an account opening form", kind: "update" },
+  "client.application_unsigned": { text: "An account opening application was not signed after a day", kind: "update" },
+  "client.application_undecided": { text: "An account opening application waited more than two days", kind: "update" },
   "sop.new_version": { text: "You started a new version of an SOP", kind: "create" },
   // The first day and the last one: things that happen to a person, not to "you".
   "employee.started": { text: "An employee started work", kind: "update" },

@@ -2,12 +2,13 @@
 "use strict";
 const { insertOne, updateOne, jsonbFields } = require("../../../shared/db/query-helpers");
 
-const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note"];
-const APP_JSON = ["answers", "possible_matches"];
+const FORM_JSON = ["declaration_eu", "declaration_other", "payment_note", "layout"];
+const APP_JSON = ["answers", "possible_matches", "form_snapshot"];
 
 /* ── The form: one per corporate entity ───────────────────────────────────── */
 
-const FORM_COLS = ["is_enabled", "declaration_eu", "declaration_other", "payment_note", "notify_emails", "sepa_creditor_id", "terms_doc_key", "updated_by", "link_token"];
+const FORM_COLS = ["is_enabled", "declaration_eu", "declaration_other", "payment_note", "notify_emails", "sepa_creditor_id", "terms_doc_key", "updated_by", "link_token",
+  "layout", "layout_version", "layout_updated_at", "layout_updated_by", "notify_user_ids"];
 
 async function form(client, entityId) {
   const { rows } = await client.query("SELECT * FROM client_application_form WHERE entity_id = $1", [entityId]);
@@ -37,7 +38,8 @@ async function companies(client) {
   const { rows } = await client.query(
     `SELECT e.entity_id, e.code, e.legal_name, e.trading_name, e.country_code, e.default_language, e.is_active,
             f.link_token, f.is_enabled, f.declaration_eu, f.declaration_other, f.payment_note,
-            f.notify_emails, f.sepa_creditor_id, f.terms_doc_key, f.updated_at
+            f.notify_emails, f.notify_user_ids, f.sepa_creditor_id, f.terms_doc_key, f.updated_at,
+            f.layout_version, (f.layout IS NOT NULL AND f.layout <> '{}'::jsonb) AS customised
        FROM corporate_entity e
        LEFT JOIN client_application_form f ON f.entity_id = e.entity_id
       WHERE e.is_active IS NOT FALSE
@@ -54,7 +56,7 @@ const APP_COLS = [
   "signatory_email", "supplier_name", "declaration_text", "payment_note_text", "follow_token_hash", "revision",
   "client_id", "possible_matches", "stamp_doc_id", "signed_at", "submitted_at", "returned_reason", "returned_at",
   "returned_by", "decided_at", "decided_note", "signed_copy_sent_at", "team_notified_at", "decision_mail_sent_at",
-  "portal_invited_at", "mail_error",
+  "portal_invited_at", "mail_error", "form_snapshot", "unsigned_reminded_at", "unsigned_mail_sent_at", "undecided_alerted_at",
 ];
 
 const insert = (client, data) => insertOne(client, "client_application", jsonbFields(data, APP_JSON), "*", APP_COLS);
@@ -178,6 +180,90 @@ async function documentTypeId(client, code) {
   return rows[0] ? rows[0].document_type_id : null;
 }
 
+/** An entry of the company's document list, when it is still in use. */
+async function activeTypeId(client, id) {
+  if (!id) return null;
+  const { rows } = await client.query("SELECT document_type_id FROM party_document_type WHERE document_type_id = $1 AND is_active", [id]);
+  return rows[0] ? rows[0].document_type_id : null;
+}
+
+/** The documents a client may be asked for, for the form's editor: the company's own list. */
+async function documentTypes(client) {
+  const { rows } = await client.query(
+    `SELECT document_type_id, code, name, is_required, required_for_activation, applies_to_countries, exempt_outside_country
+       FROM party_document_type
+      WHERE is_active AND applies_to IN ('CLIENT', 'BOTH', 'ALL')
+      ORDER BY required_for_activation DESC, name`,
+  );
+  return rows;
+}
+
+/** The types a client already has on file, whatever their check says except refused. */
+async function typesOnFile(client, clientId) {
+  const { rows } = await client.query(
+    "SELECT DISTINCT document_type_id FROM client_document WHERE client_id = $1 AND document_type_id IS NOT NULL AND verification_status <> 'REJECTED'",
+    [clientId],
+  );
+  return new Set(rows.map((r) => String(r.document_type_id)));
+}
+
+/** Papers of an application whose kind its form no longer asks for: taken off, their bytes kept in the vault. */
+async function dropDocumentsNotIn(client, applicationId, kinds) {
+  await client.query(
+    "UPDATE client_application_document SET is_active = false WHERE client_application_id = $1 AND is_active AND NOT (kind = ANY($2::text[]))",
+    [applicationId, kinds],
+  );
+}
+
+/* ── What waits too long ──────────────────────────────────────────────────── */
+
+/**
+ * Claim the applications started and never signed: a day old, no more than a
+ * week, once per round (sending one back to correct opens a new one). Not
+ * claimed when the same person has another application with us that is newer or
+ * signed: they have finished, on the other one.
+ */
+async function claimUnsigned(client, { afterHours, maxDays, limit }) {
+  const { rows } = await client.query(
+    `UPDATE client_application t
+        SET unsigned_reminded_at = now()
+      WHERE t.client_application_id IN (
+              SELECT a.client_application_id FROM client_application a
+               WHERE a.status IN ('AWAITING_SIGNATURE', 'RETURNED') AND a.unsigned_reminded_at IS NULL
+                 AND GREATEST(a.updated_at, COALESCE(a.returned_at, a.updated_at)) <= now() - make_interval(hours => $1)
+                 AND COALESCE(a.returned_at, a.created_at) >= now() - make_interval(days => $2)
+                 AND NOT EXISTS (
+                       SELECT 1 FROM client_application b
+                        WHERE b.entity_id = a.entity_id AND b.signatory_email = a.signatory_email
+                          AND b.client_application_id <> a.client_application_id
+                          AND (b.created_at > a.created_at OR b.status IN ('SUBMITTED', 'APPROVED')))
+               ORDER BY a.created_at
+               LIMIT $3
+               FOR UPDATE SKIP LOCKED)
+      RETURNING t.*`,
+    [afterHours, maxDays, limit],
+  );
+  return rows;
+}
+
+/** Claim the signed applications nobody has decided, once per signature. */
+async function claimUndecided(client, { afterHours, limit }) {
+  const { rows } = await client.query(
+    `UPDATE client_application t
+        SET undecided_alerted_at = now()
+      WHERE t.client_application_id IN (
+              SELECT client_application_id FROM client_application
+               WHERE status = 'SUBMITTED' AND undecided_alerted_at IS NULL
+                 AND submitted_at <= now() - make_interval(hours => $1)
+               ORDER BY submitted_at
+               LIMIT $2
+               FOR UPDATE SKIP LOCKED)
+      RETURNING t.*`,
+    [afterHours, limit],
+  );
+  return rows;
+}
+
 /** The pending approval of an application, if there is one. */
 async function pendingTask(client, entityRef) {
   const { rows } = await client.query(
@@ -194,6 +280,24 @@ async function lastRejectionNote(client, entityRef) {
     [entityRef],
   );
   return rows[0] ? rows[0].note : null;
+}
+
+/** These people, as a settings screen shows them: their name, their job, and whether they can still be told. */
+async function people(client, userIds) {
+  const ids = [...new Set((userIds || []).filter(Boolean).map(String))];
+  if (!ids.length) return [];
+  const { identityPrefix } = require("../../../shared/db/identity-schema");
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT u.user_id, u.email, u.status, COALESCE(e.full_name, NULLIF(u.full_name, ''), u.email) AS name, e.job_title
+       FROM ${id}app_user u LEFT JOIN employee e ON e.employee_id = u.employee_id
+      WHERE u.user_id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const by = new Map(rows.map((r) => [String(r.user_id), r]));
+  return ids.map((u) => by.get(u)).filter(Boolean).map((r) => ({
+    user_id: r.user_id, name: r.name, job_title: r.job_title || null, email: r.email || null, reachable: r.status === "ACTIVE",
+  }));
 }
 
 /** Who stands behind a signing request: whoever last set the form up, else a CEO. */
@@ -213,5 +317,6 @@ async function senderFor(client, entityId) {
 module.exports = {
   form, formByToken, insertForm, updateForm, companies,
   insert, update, get, lock, byFollowHash, list, nextRef,
-  documents, addDocument, removeDocument, documentTypeId, pendingTask, lastRejectionNote, senderFor,
+  documents, addDocument, removeDocument, dropDocumentsNotIn, documentTypeId, activeTypeId, documentTypes, typesOnFile,
+  claimUnsigned, claimUndecided, people, pendingTask, lastRejectionNote, senderFor,
 };

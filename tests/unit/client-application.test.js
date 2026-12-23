@@ -45,7 +45,8 @@ function answers(overrides = {}) {
     ...overrides,
   };
 }
-const parse = (a) => shared.answers.safeParse(a);
+// The standard form: what a company that changed nothing asks.
+const parse = (a) => shared.answersFor({}).safeParse(a);
 const issues = (r) => (r.success ? [] : r.error.issues.map((i) => i.path.join(".")));
 
 describe("the answers", () => {
@@ -142,8 +143,9 @@ describe("the words the applicant signs", () => {
 
 describe("the papers", () => {
   test("the register extract and the representative's ID always; a power of attorney when someone else signs", () => {
-    expect(service.missingPapers(answers(), [])).toEqual(["REGISTER_EXTRACT", "REPRESENTATIVE_ID"]);
-    const other = answers({ signatory: { ...answers().signatory, is_legal_representative: false } });
+    const app = (a) => ({ country_code: "FR", answers: a });
+    expect(service.missingPapers(app(answers()), [])).toEqual(["REGISTER_EXTRACT", "REPRESENTATIVE_ID"]);
+    const other = app(answers({ signatory: { ...answers().signatory, is_legal_representative: false } }));
     expect(service.missingPapers(other, [{ kind: "REGISTER_EXTRACT" }, { kind: "REPRESENTATIVE_ID" }])).toEqual(["POWER_OF_ATTORNEY"]);
   });
 });

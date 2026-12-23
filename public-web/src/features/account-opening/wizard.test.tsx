@@ -1,7 +1,8 @@
 /**
  * What the Account Opening Form marks, and when the mark goes (QA 18/12/2026):
  * "Required" goes the moment the answer is given or the paper picked, not at
- * the next Continue, and the first step offers no way back.
+ * the next Continue, and the first step offers no way back. And that it asks
+ * what the company's own form asks (15750), no more and no less.
  */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -9,7 +10,8 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import "@/lib/i18n";
 import { BrandingProvider } from "@/app/branding";
 import { __resetServiceCache } from "@/lib/use-services";
-import { en } from "./account-opening-copy";
+import { countryRules, standardForm } from "@/test/account-opening-form";
+import { en } from "./wizard-copy";
 import { ApplicationStatusPage } from "./account-opening-page";
 
 const TOKEN = "follow-1";
@@ -43,19 +45,31 @@ const APPLICATION = {
   },
 };
 
-beforeEach(async () => {
+type Reply = { status: number; body: unknown };
+const NOT_FOUND: Reply = { status: 404, body: { error: { code: "NOT_FOUND", message: "no" } } };
+/** What the server answers, by "METHOD last part of the path"; and what it was sent. */
+let replies: Record<string, () => Reply>;
+let sent: { call: string; body: { answers?: Record<string, unknown>; form_version?: number; kind?: string } }[];
+
+beforeEach(() => {
   sessionStorage.clear();
   __resetServiceCache();
+  sent = [];
+  replies = {
+    [`GET ${TOKEN}`]: () => ({ status: 200, body: { data: APPLICATION } }),
+    "GET CM": () => ({ status: 200, body: { data: countryRules() } }),
+  };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: unknown) => {
-      const mine = String(input).endsWith(`/public/account-opening/a/${TOKEN}`);
-      return new Response(JSON.stringify(mine ? { data: APPLICATION } : { error: { code: "NOT_FOUND", message: "no" } }), {
-        status: mine ? 200 : 404,
-        headers: { "content-type": "application/json" },
-      });
+    vi.fn(async (input: unknown, init?: RequestInit) => {
+      const call = `${init?.method || "GET"} ${String(input).split("?")[0].split("/").pop()}`;
+      if (typeof init?.body === "string") sent.push({ call, body: JSON.parse(init.body) });
+      const { status, body } = (replies[call] || (() => NOT_FOUND))();
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     }),
   );
+});
+async function openForm() {
   render(
     <BrandingProvider>
       <MemoryRouter initialEntries={[`/open-account/status/${TOKEN}`]}>
@@ -65,8 +79,12 @@ beforeEach(async () => {
       </MemoryRouter>
     </BrandingProvider>,
   );
-  await screen.findByLabelText(new RegExp(en.company.legalName));
-});
+  await screen.findByLabelText(new RegExp(`^${en.company.country}`));
+}
+/** The form as this company changed it. */
+const withForm = (change: Parameters<typeof standardForm>[0], version = 2) => {
+  replies["GET CM"] = () => ({ status: 200, body: { data: countryRules(standardForm(change), version) } });
+};
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
@@ -76,7 +94,8 @@ afterEach(() => {
 const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole("button", { name: new RegExp(name) })); });
 
 it("clears a mark as soon as its answer is given, and leaves the others", async () => {
-  const name = screen.getByLabelText(new RegExp(en.company.legalName));
+  await openForm();
+  const name = await screen.findByLabelText(new RegExp(en.company.legalName));
   const city = screen.getByLabelText(new RegExp(en.company.city));
   fireEvent.change(name, { target: { value: "" } });
   fireEvent.change(city, { target: { value: "" } });
@@ -93,6 +112,8 @@ it("clears a mark as soon as its answer is given, and leaves the others", async 
 });
 
 it("clears a paper's mark as soon as the paper is picked", async () => {
+  await openForm();
+  await screen.findByLabelText(new RegExp(en.company.legalName));
   await press(en.steps.documents);
   // Each needed paper says "Required" beside its name; a missing one is marked too.
   const labels = screen.getAllByText(en.required).length;
@@ -108,7 +129,100 @@ it("clears a paper's mark as soon as the paper is picked", async () => {
 });
 
 it("offers Back from the second step, not on the first", async () => {
+  await openForm();
+  await screen.findByLabelText(new RegExp(en.company.legalName));
   expect(screen.queryByRole("button", { name: en.back })).not.toBeInTheDocument();
   await press(en.next);
   expect(screen.getByRole("button", { name: en.back })).toBeInTheDocument();
+});
+
+it("asks only what the company's form asks, under the names it chose", async () => {
+  withForm((f) => {
+    f.fields["company.website"].on = false;
+    f.fields["company.trade_name"].label = { fr: "Enseigne" };
+    f.fields["company.legal_name"].label = { en: "Registered Company Name" };
+    for (const k of ["payment.method", "payment.terms_days", "payment.iban", "payment.bic", "payment.bank_name"]) f.fields[k].on = false;
+    f.documents.push({ key: "D_ACFCERT1", required: true, multiple: false, when: null, label: { fr: "Attestation de Conformité Fiscale" }, hint: null });
+  });
+  await openForm();
+  await screen.findByLabelText(/Registered Company Name/);
+  expect(screen.queryByLabelText(new RegExp(`^${en.company.website}`))).not.toBeInTheDocument();
+  // Renamed in French only: English keeps its own word.
+  expect(screen.getByLabelText(new RegExp(`^${en.company.tradeName}`))).toBeInTheDocument();
+  // Nothing is left on the payment step, so there is no payment step.
+  expect(screen.queryByRole("button", { name: new RegExp(en.steps.payment) })).not.toBeInTheDocument();
+  await press(en.steps.documents);
+  expect(screen.getByText("RCCM Extract")).toBeInTheDocument();
+  // The company's own paper, in the one language it was written in.
+  expect(screen.getByText("Attestation de Conformité Fiscale")).toBeInTheDocument();
+  expect(screen.queryByText(en.docs.POWER_OF_ATTORNEY)).not.toBeInTheDocument();
+});
+
+it("asks the company's own questions and sends their answers with the form they were asked on", async () => {
+  withForm((f) => {
+    const q = { step: "company" as const, required: true, hint: null };
+    f.questions = [
+      { ...q, id: "q_volume1", type: "NUMBER", label: { en: "Containers a Month" } },
+      { ...q, id: "q_bonded1", type: "YES_NO", label: { en: "Bonded Warehouse" } },
+      { ...q, id: "q_source1", type: "CHOICE", required: false, label: { en: "How You Heard of Us" }, options: [{ id: "o_friend1", label: { en: "A Friend" } }] },
+    ];
+  }, 7);
+  await openForm();
+  const volume = await screen.findByLabelText(/Containers a Month/);
+  await press(en.next);
+  expect(screen.getAllByText(en.required)).toHaveLength(2);
+  fireEvent.change(volume, { target: { value: "forty" } });
+  await press("^Yes$");
+  await press(en.next);
+  expect(screen.getByText(en.badNumber)).toBeInTheDocument();
+  fireEvent.change(volume, { target: { value: "40" } });
+  await press(en.next);
+
+  // The papers are on file: signing saves the answers first.
+  replies[`GET ${TOKEN}`] = () => NOT_FOUND;
+  await press(en.steps.documents);
+  const files = document.querySelectorAll<HTMLInputElement>('input[type="file"]');
+  await act(async () => { fireEvent.change(files[0], { target: { files: [new File(["%PDF-1.4"], "rccm.pdf", { type: "application/pdf" })] } }); });
+  await press(en.steps.review);
+  expect(screen.getByText("Containers a Month").nextSibling).toHaveTextContent("40");
+  await press(en.review.send);
+  const put = sent.find((x) => x.call === `PUT ${TOKEN}`)!;
+  expect(put.body.form_version).toBe(7);
+  expect(put.body.answers).toMatchObject({ extra: { q_volume1: "40", q_bonded1: true } });
+});
+
+it("takes the country's calling code alone for a phone left blank", async () => {
+  const bare = structuredClone(APPLICATION);
+  bare.answers.company.phone = "+237 ";
+  replies[`GET ${TOKEN}`] = () => ({ status: 200, body: { data: bare } });
+  await openForm();
+  await screen.findByLabelText(new RegExp(en.company.legalName));
+  await press(en.next);
+  expect(screen.queryByText(en.badPhone)).not.toBeInTheDocument();
+  expect(screen.getByText(en.contacts.billing)).toBeInTheDocument();
+});
+
+it("offers to try again when the questions for a country do not load", async () => {
+  replies["GET CM"] = () => ({ status: 500, body: { error: { code: "ERROR", message: "no" } } });
+  await openForm();
+  expect(await screen.findByText(en.rulesFailed)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: en.next })).toBeDisabled();
+  replies["GET CM"] = () => ({ status: 200, body: { data: countryRules() } });
+  await press(en.tryAgain);
+  expect(await screen.findByLabelText(new RegExp(en.company.legalName))).toBeInTheDocument();
+});
+
+it("shows what is new when the form changed while it was being filled in", async () => {
+  const signed = structuredClone(APPLICATION);
+  signed.documents = [...signed.documents, { id: "d1", kind: "REGISTER_EXTRACT", name: "rccm.pdf", size: 1000 }];
+  replies[`GET ${TOKEN}`] = () => ({ status: 200, body: { data: signed } });
+  replies[`PUT ${TOKEN}`] = () => ({ status: 409, body: { error: { code: "FORM_CHANGED", message: "changed" } } });
+  await openForm();
+  await screen.findByLabelText(new RegExp(en.company.legalName));
+  await press(en.steps.review);
+  withForm((f) => { f.fields["company.website"].required = true; });
+  await press(en.review.send);
+  expect(await screen.findByText(en.formChanged)).toBeInTheDocument();
+  expect(screen.getByLabelText(new RegExp(`^${en.company.website}`))).toBeRequired();
+  expect(screen.getAllByText(en.required)).toHaveLength(1);
 });
