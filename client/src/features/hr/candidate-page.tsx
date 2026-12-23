@@ -55,7 +55,7 @@ import { scoreBasis, scoreBasisHint } from "./score-basis";
 import { FilePreview } from "./candidate/file-preview";
 import { NotesPanel } from "./candidate/notes-panel";
 import { InterviewsPanel, ScheduleDialog } from "./candidate/interviews-panel";
-import { DocumentsPanel, RequestDialog } from "./candidate/documents-panel";
+import { DocumentsPanel, RequestDialog, UploadLinkDialog } from "./candidate/documents-panel";
 import { MailPanel, EmailStarter } from "./candidate/mail-panel";
 import { HireDialog } from "./candidate/hire-dialog";
 import { useComposer } from "./candidate/use-composer";
@@ -275,6 +275,7 @@ export function CandidatePage() {
     | { kind: "email"; key?: string; interviewId?: string | null }
     | { kind: "schedule" }
     | { kind: "request" }
+    | { kind: "link"; url: string }
     | { kind: "hire" }
     | { kind: "details" }
     | { kind: "score-role" }
@@ -386,7 +387,7 @@ export function CandidatePage() {
           me={me}
           reloadKey={bump}
           onSchedule={() => setDialog({ kind: "schedule" })}
-          onEmailInvite={(interviewId) => setDialog({ kind: "email", key: "interview_invite", interviewId })}
+          onEmailInvite={canWrite ? (interviewId) => setDialog({ kind: "email", key: "interview_invite", interviewId }) : undefined}
           onCandidateChanged={() => {
             res.reload();
             interviews.reload();
@@ -567,17 +568,19 @@ export function CandidatePage() {
       {dialog?.kind === "request" && (
         <RequestDialog
           candidate={candidate}
+          canMail={canWrite}
           onClose={() => setDialog(null)}
-          onCreated={(email) => {
-            setDialog(null);
+          onCreated={(email, uploadUrl) => {
             setBump((n) => n + 1);
             if (canWrite) {
+              setDialog(null);
               setPendingInvite(null);
               composer.open(email);
-            } else toast.info(tr("Request saved. You have no mailbox to send it from, so ask a colleague to email the link."));
+            } else setDialog({ kind: "link", url: uploadUrl });
           }}
         />
       )}
+      {dialog?.kind === "link" && <UploadLinkDialog url={dialog.url} onClose={() => setDialog(null)} />}
       {dialog?.kind === "hire" && (
         <HireCandidate candidate={candidate} onClose={() => setDialog(null)} onHired={refresh} />
       )}

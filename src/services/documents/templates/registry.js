@@ -1355,7 +1355,7 @@ const TEMPLATES = {
       amount_in_words: 2848000,
       beneficiary: "DHL Global Forwarding",
       remarks: "Joindre les factures acquittées au dossier.",
-      party: { name: "Jean Mballa", lines: ["jean.mballa@example.cm"] },
+      party: { name: "Jean Mballa", lines: ["jean.mballa@candidat.example"] },
       seals: [], currency: "XAF",
     },
   },

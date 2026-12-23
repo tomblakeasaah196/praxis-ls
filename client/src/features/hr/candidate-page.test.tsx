@@ -13,13 +13,25 @@
  *     stranger's document into the app's own origin.
  *   - The KPI band never adds the AI's number to the interviewers' stars.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
+/* Mail (MOD-72) is a right of its own: the recruiter has it unless a test says no. */
+const grants = vi.hoisted(() => ({ mail: true }));
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return {
+    ...actual,
+    useCan: (module: string) => {
+      const can = actual.useCan(module);
+      return (action: Parameters<typeof can>[0]) => (module === "MOD-72" ? grants.mail : can(action));
+    },
+  };
+});
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 /* The interview write is recorded; every other call is the real one, served by
    the fixtures. */
@@ -184,6 +196,76 @@ describe("CandidatePage", () => {
   /* B-10: an Interview Invitation opened from Email (no interview named) is
      filled by the server from the next booked interview, and sending it marks
      THAT interview "Invite Sent". Any other template marks nothing. */
+  /* Seen while filming, 23/12/2026: the header and the Mail tab asked for the
+     right to send mail, the interview card did not, so its button opened a
+     window whose last step was refused. */
+  describe("Email Invite on a booked interview", () => {
+    const BOOKED = {
+      candidate_interview_id: "i-next", applicant_id: ID, title: "Interview", status: "SCHEDULED", format: "VIDEO",
+      starts_at: "2099-01-05T09:00:00Z", ends_at: "2099-01-05T09:45:00Z", meeting_url: null, location: null,
+      panel_user_ids: [], panel_names: [], invite_sent: false, feedback: [],
+    };
+    const openInterviews = async () => {
+      const user = userEvent.setup();
+      open(base, { [`/candidates/${ID}/interviews`]: [BOOKED] });
+      await user.click(await screen.findByRole("button", { name: /^Interviews/ }));
+      await screen.findByRole("button", { name: "Reschedule" });
+    };
+    afterEach(() => {
+      grants.mail = true;
+    });
+
+    it("is offered to somebody who can send mail", async () => {
+      await openInterviews();
+      expect(screen.getByRole("button", { name: "Email Invite" })).toBeInTheDocument();
+    });
+
+    it("is not drawn for somebody who cannot, and the rest of the card stays", async () => {
+      grants.mail = false;
+      await openInterviews();
+      expect(screen.queryByRole("button", { name: "Email Invite" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cancel Interview" })).toBeInTheDocument();
+    });
+  });
+
+  /* The link exists only in the answer to the request. Somebody with no right to
+     send mail was told to ask a colleague for it, and no colleague could read it. */
+  describe("Request Documents", () => {
+    const LINK = "https://jobs.example/careers/documents/one-time";
+    const ask = async (candidate: Candidate = base) => {
+      const user = userEvent.setup();
+      open(candidate, {
+        [`/candidates/${ID}/document-requests`]: {
+          request: { upload_url: LINK },
+          email: { to: candidate.email, subject: "Documents", body_html: "<p>x</p>", language: "en", interview_id: null },
+        },
+      });
+      await user.click(await screen.findByRole("button", { name: /^Documents/ }));
+      await user.click(await screen.findByRole("button", { name: "Request Documents" }));
+      await user.click(within(await screen.findByRole("dialog")).getByRole("checkbox", { name: "Updated CV" }));
+      return user;
+    };
+    afterEach(() => {
+      grants.mail = true;
+    });
+
+    it("opens the email for somebody who can send mail", async () => {
+      const user = await ask();
+      await user.click(screen.getByRole("button", { name: "Continue to Email" }));
+      expect(await screen.findByRole("button", { name: "Probe Send: Documents" })).toBeInTheDocument();
+      expect(screen.queryByText("Link Ready")).not.toBeInTheDocument();
+    });
+
+    it("hands the link over to somebody who cannot, even with no email address on file", async () => {
+      grants.mail = false;
+      const user = await ask({ ...base, email: null });
+      expect(screen.queryByRole("button", { name: "Continue to Email" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Create Link" }));
+      expect(await screen.findByRole("textbox", { name: "Link to Send by Chat" })).toHaveValue(LINK);
+      expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
+    });
+  });
+
   describe("emailing from the page", () => {
     const TEMPLATES = {
       fields: [],
