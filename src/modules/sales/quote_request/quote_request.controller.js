@@ -137,7 +137,7 @@ module.exports = {
 
   /** Files the company sent by mail that this caller may read (Request Documents). */
   mailFiles: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.mailFiles(c, { id: req.params.id, userId: actor(req).user_id })) }),
+    res.json({ data: await req.tenantDb((c) => service.mailFiles(c, { id: req.params.id })) }),
   ),
 
   /** One of those files, filed on the request: the same vault document, not a copy. */

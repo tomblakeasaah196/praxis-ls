@@ -1376,6 +1376,17 @@ async function linkedThread(client, scope, threadId, { userId }) {
   return { ...head[0], messages };
 }
 
+/** One attachment of a linked conversation, for the same readers. */
+const linkedAttachment = (client, scope, attachmentId) =>
+  client.query(
+    `SELECT a.email_attachment_id, a.vault_id, a.filename, a.content_type
+       FROM email_attachment a
+       JOIN email_message m ON m.email_message_id = a.email_message_id AND ${READABLE}
+       JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+      WHERE ${LINKED} AND a.email_attachment_id = $4 AND a.vault_id IS NOT NULL`,
+    [...scopeParams(scope), attachmentId],
+  ).then((r) => r.rows[0] || null);
+
 /* ── §9.5 gate reads ───────────────────────────────────────────────────────
  *
  * The cheap half of `getThread`, for `./visible.js` to run as route middleware.
@@ -1554,7 +1565,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
-  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread,
+  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,

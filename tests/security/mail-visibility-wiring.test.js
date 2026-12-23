@@ -217,6 +217,26 @@ describe("a lead's emails are read through the lead, and only through it", () =>
     expect(c.calls).toHaveLength(1);
   });
 
+  test("an attachment opens only with an email of the same scope, and never from Trash", async () => {
+    const c = recorder([]);
+    expect(await repo.linkedAttachment(c, scope, "att-1")).toBeNull();
+    const { text, params } = c.calls[0];
+    expect(params).toEqual([scope.refs, scope.files, scope.addresses, "att-1"]);
+    expect(text).toMatch(/t\.entity_ref = ANY\(\$1::text\[\]\)/);
+    expect(text).toMatch(/a\.email_attachment_id = \$4/);
+    expect(text).toMatch(/NOT IN \('TRASH', 'SPAM', 'DRAFTS'\)/);
+  });
+
+  test("a request lists the files of its own company's mail, and of no other", async () => {
+    const requests = require("../../src/modules/sales/quote_request/quote_request.repo");
+    const c = recorder([]);
+    await requests.mailFiles(c, { quoteRequestId: "q1", refs: ["lead:l1", "client:c1"], attachmentId: "att-1" });
+    const { text, params } = c.calls[0];
+    expect(params).toEqual(["q1", ["lead:l1", "client:c1", "quote_request:q1"], "att-1"]);
+    expect(text).toMatch(/t\.entity_ref = ANY\(\$2::text\[\]\)/);
+    expect(text).toMatch(/NOT IN \('TRASH', 'SPAM'\)/);
+  });
+
   test("a record with nothing linked asks for nothing by accident", async () => {
     const c = recorder();
     await repo.linkedThreads(c, {}, { userId: "user-1" });
@@ -229,12 +249,13 @@ describe("a lead's emails are read through the lead, and only through it", () =>
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
-        else if (e.name.endsWith(".js") && /\blinkedThreads?\(/.test(fs.readFileSync(p, "utf8"))) hits.push(path.basename(p));
+        else if (e.name.endsWith(".js") && /\blinked(Threads?|Attachment)\(/.test(fs.readFileSync(p, "utf8"))) hits.push(path.basename(p));
       }
     })(SRC);
     expect(hits.sort()).toEqual(["lead.mail.js", "thread.repo.js"]);
     const routes = fs.readFileSync(path.join(SRC, "modules/sales/lead/lead.routes.js"), "utf8");
     expect(routes).toMatch(/"\/:id\/mails", requirePermission\(MODULE, "view"\)/);
     expect(routes).toMatch(/"\/:id\/mails\/:threadId", requirePermission\(MODULE, "view"\)/);
+    expect(routes).toMatch(/"\/:id\/mails\/attachments\/:attachmentId", requirePermission\(MODULE, "view"\)/);
   });
 });

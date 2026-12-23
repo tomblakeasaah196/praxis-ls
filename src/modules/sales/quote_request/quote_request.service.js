@@ -73,6 +73,7 @@ const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const rules = require("./quote_request.rules");
 const vault = require("../../vault/document_vault/document_vault.service");
+const leadMail = require("../lead/lead.mail");
 const storage = require("../../../services/storage.service");
 const numbering = require("../../../services/documents/numbering.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
@@ -602,21 +603,25 @@ async function fileFromChat(client, { id, chatAttachmentId, documentKind = null,
 
 /**
  * Files the company sent by mail (Request Documents): every attachment on an
- * inbound message of a thread bound to the request's lead or to the request,
- * that the caller may read by the mail's own visibility rule, newest first.
- * A signature logo is not a document (decorative). `filed` says whether it is
- * already on this request.
+ * inbound message of a thread linked to the request, its lead or the client the
+ * lead became, newest first. Whoever may open the request sees them, with or
+ * without the mailbox (LED-03, the owner's decision of 23/12/2026). A signature
+ * logo is not a document (decorative). `filed` says whether it is already on
+ * this request.
  */
-async function mailFiles(client, { id, userId }) {
+async function mailFiles(client, { id }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
-  return repo.mailFiles(client, { quoteRequestId: id, leadId: before.lead_id || null, userId });
+  return repo.mailFiles(client, { quoteRequestId: id, refs: await companyRefs(client, before) });
 }
+
+/** What this company's mail can be linked to: the lead's own rows and its client. */
+const companyRefs = async (client, request) =>
+  (request.lead_id ? (await leadMail.scope(client, request.lead_id)).refs : []);
 
 /**
  * File one of those on the request, linked like a chat file (`fileFromChat`).
- * A file the caller may not read, or from another company's mail, is "no such
- * file": one answer for both.
+ * A file from another company's mail is "no such file".
  */
 async function fileFromMail(client, { id, emailAttachmentId, documentKind = null, actor = {} }) {
   const before = await repo.get(client, id);
@@ -624,7 +629,7 @@ async function fileFromMail(client, { id, emailAttachmentId, documentKind = null
   if (rules.isSettled(before.stage)) {
     throw new AppError("LOCKED", "Cannot add attachments to a " + before.stage.toLowerCase() + " request", 422);
   }
-  const files = await repo.mailFiles(client, { quoteRequestId: id, leadId: before.lead_id || null, userId: actor.user_id || null, attachmentId: emailAttachmentId });
+  const files = await repo.mailFiles(client, { quoteRequestId: id, refs: await companyRefs(client, before), attachmentId: emailAttachmentId });
   const att = files[0];
   if (!att) throw new AppError("NOT_FOUND", "No such file in this company's mail", 404);
   const existing = await repo.attachmentByVault(client, { quote_request_id: id, vault_id: att.vault_id });

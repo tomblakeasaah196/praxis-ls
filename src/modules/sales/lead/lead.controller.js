@@ -4,6 +4,7 @@ const sales360 = require("../sales-360.service");
 const leadMail = require("./lead.mail");
 const { canSeeFinancials } = require("../../master/_shared/confidential");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { contentDisposition } = require("../../../shared/http/content-disposition");
 const actor = (req) => req.user || { user_id: null };
 
 module.exports = {
@@ -47,6 +48,14 @@ module.exports = {
   mail: asyncHandler(async (req, res) => {
     const of = await req.tenantDb((c) => leadMail.scope(c, req.params.id));
     res.json({ data: await req.identityDb((c) => leadMail.read(c, of, req.params.threadId, { userId: actor(req).user_id })) });
+  }),
+  mailAttachment: asyncHandler(async (req, res) => {
+    const of = await req.tenantDb((c) => leadMail.scope(c, req.params.id));
+    const file = await req.identityDb((c) => leadMail.attachment(c, of, req.params.attachmentId));
+    res.setHeader("Content-Type", file.content_type || "application/octet-stream");
+    res.setHeader("Content-Disposition", contentDisposition(file.filename, { fallback: "attachment" }));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(file.buffer);
   }),
 
   /** One page of company rows, its total and the three tiles (§3.2). */

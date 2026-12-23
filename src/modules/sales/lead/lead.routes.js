@@ -39,6 +39,7 @@ router.get("/:id/document-request", requirePermission(MODULE, "view"), validator
 // The company's emails, read by whoever may open the lead; answering is the
 // mailbox's (MOD-72), which `can_open` on each conversation says.
 router.get("/:id/mails", requirePermission(MODULE, "view"), validator.mails, controller.mails);
+router.get("/:id/mails/attachments/:attachmentId", requirePermission(MODULE, "view"), validator.mailFile, controller.mailAttachment);
 router.get("/:id/mails/:threadId", requirePermission(MODULE, "view"), validator.mail, controller.mail);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);

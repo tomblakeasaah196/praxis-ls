@@ -9,6 +9,7 @@
 "use strict";
 
 const threads = require("../../mail/mail/thread.repo");
+const documentVault = require("../../vault/document_vault/document_vault.service");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -45,4 +46,12 @@ async function read(mail, of, threadId, { userId }) {
   return thread;
 }
 
-module.exports = { scope, list, read };
+/** An attachment's bytes, for whoever may read the email it came with. */
+async function attachment(mail, of, attachmentId) {
+  const file = await threads.linkedAttachment(mail, of, attachmentId);
+  if (!file) throw new AppError("NOT_FOUND", "This file is not in an email linked to this lead.", 404);
+  const { buffer } = await documentVault.fetchBytes(mail, file.vault_id);
+  return { ...file, buffer };
+}
+
+module.exports = { scope, list, read, attachment };
