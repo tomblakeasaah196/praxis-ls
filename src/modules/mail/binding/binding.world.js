@@ -15,6 +15,7 @@
  */
 "use strict";
 
+const { emailDomain } = require("@praxis/shared");
 const extract = require("./binding.extract");
 const senderParty = require("./sender-party");
 
@@ -85,14 +86,19 @@ const LEADS = `
 const OURS = `
   SELECT lower(email_address::text) AS address, kind = 'SHARED' AS shared FROM email_connection`;
 
+async function ours(client) {
+  const { rows } = await client.query(OURS);
+  return {
+    addresses: [...new Set(rows.map((r) => r.address))],
+    domains: [...new Set(rows.filter((r) => r.shared).map((r) => emailDomain.companyDomainOf(r.address)).filter(Boolean))],
+  };
+}
+
 async function outsiders(client, addresses) {
-  const { emailDomain } = require("@praxis/shared");
   const all = [...new Set((addresses || []).map(senderParty.bareAddress).filter(Boolean))];
   if (!all.length) return [];
-  const { rows } = await client.query(OURS);
-  const mine = new Set(rows.map((r) => r.address));
-  const domains = new Set(rows.filter((r) => r.shared).map((r) => emailDomain.companyDomainOf(r.address)).filter(Boolean));
-  return all.filter((a) => !mine.has(a) && !domains.has(emailDomain.domainOf(a)));
+  const own = await ours(client);
+  return all.filter((a) => !own.addresses.includes(a) && !own.domains.includes(emailDomain.domainOf(a)));
 }
 
 /**
@@ -163,4 +169,4 @@ async function named(client, words) {
   return { refs: (rows[0] && rows[0].refs) || [], addresses: (rows[0] && rows[0].addresses) || [] };
 }
 
-module.exports = { lookup, outsiders, named };
+module.exports = { lookup, ours, outsiders, named };
