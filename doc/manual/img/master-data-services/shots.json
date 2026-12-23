@@ -1,21 +1,21 @@
 {
   "mds-dict-new": {
     "spec": "07738a99608f6efc",
-    "source": "d9d37b6769d924f5",
+    "source": "17be643774954b88",
     "devices": [
       "desktop"
     ]
   },
   "mds-dict-posting": {
     "spec": "c56d71a611eed6fc",
-    "source": "d9d37b6769d924f5",
+    "source": "17be643774954b88",
     "devices": [
       "desktop"
     ]
   },
   "mds-dictionary": {
     "spec": "ad6d5ac5a33877cf",
-    "source": "d9d37b6769d924f5",
+    "source": "17be643774954b88",
     "devices": [
       "desktop"
     ]
@@ -36,35 +36,35 @@
   },
   "mds-service-types": {
     "spec": "e2a8850275aad09a",
-    "source": "d365177cc59ff691",
+    "source": "ee9ab62e086d66c7",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-chain": {
     "spec": "9eaf1d697c5c37b3",
-    "source": "d365177cc59ff691",
+    "source": "ee9ab62e086d66c7",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-commercial": {
     "spec": "cedf25b02ab59f28",
-    "source": "d365177cc59ff691",
+    "source": "ee9ab62e086d66c7",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-dictionary": {
     "spec": "27d4d1df5a8c907b",
-    "source": "d365177cc59ff691",
+    "source": "ee9ab62e086d66c7",
     "devices": [
       "desktop"
     ]
   },
   "mds-st-milestones": {
     "spec": "6b0b41778a703acf",
-    "source": "d365177cc59ff691",
+    "source": "ee9ab62e086d66c7",
     "devices": [
       "desktop"
     ]

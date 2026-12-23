@@ -63,6 +63,10 @@ type MilestoneCounted = Pick<api.Dossier, "milestone_total" | "milestone_done">;
 export const serviceLabel = (r: ServiceNamed): string =>
   localName(r.service_name_en, r.service_name_fr) || (r.service_key ? humanizeKey(r.service_key) : "");
 
+/** `/operations/files/<id>`, the file's own address, and one of its tabs. */
+export const filePath = (fileId: string, tab?: string) =>
+  `/operations/files/${encodeURIComponent(fileId)}${tab && tab !== "details" ? `?tab=${tab}` : ""}`;
+
 /** "Shanghai → Douala". Empty when neither end is recorded. */
 export const routeLabel = (r: Routed): string => (r.pol || r.pod ? `${r.pol || "?"} → ${r.pod || "?"}` : "");
 

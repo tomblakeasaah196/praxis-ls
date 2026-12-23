@@ -124,10 +124,14 @@ const quotationTransition = Object.freeze({
   REJECTED: "approve",
 });
 
-/** MOD-29 operations files, field `to`. */
+/**
+ * MOD-29 operations files, field `to`. Operations complete their own finished
+ * files (owner, 23/12/2026); one whose milestones are not all done still takes
+ * `approve`, which only the file can say: operations_file.closing asks for it.
+ */
 const operationsFileTransition = Object.freeze({
   IN_PROGRESS: "edit",
-  COMPLETED: "approve",
+  COMPLETED: "edit",
   CANCELLED: "approve",
 });
 

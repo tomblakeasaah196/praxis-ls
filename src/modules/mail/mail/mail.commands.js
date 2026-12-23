@@ -66,6 +66,12 @@ const text = (s) => ({ type: "text", text: String(s ?? "") });
 const para = (s) => ({ type: "paragraph", content: [text(s)] });
 const bold = (s) => ({ type: "text", text: String(s ?? ""), marks: [{ type: "bold" }] });
 
+/** An operations file's status, in the words a client reads. */
+const FILE_STATUS = {
+  OPEN: ["Open", "Ouvert"], IN_PROGRESS: ["In progress", "En cours"],
+  COMPLETED: ["Completed", "Terminé"], CANCELLED: ["Cancelled", "Annulé"],
+};
+
 /** A two-column label/value table — the shape every one of these blocks wants. */
 const rows = (pairs) => ({
   type: "table",
@@ -251,18 +257,21 @@ module.exports = [
     // even though it is the one command with no document behind it.
     describe_en: "Insert a shipment's current status, vessel and dates.",
     describe_fr: "Insérer le statut actuel d'un dossier, le navire et les dates.",
-    resolve: (client, params, ctx) => require("../../operations/operations_file/operations_file.service")
-      .get(client, needId(idFrom(params, ctx, "dossier"), ctx.lang, ASK.dossier)),
+    // The file as its own list shows it: a client reads this, so it carries the
+    // names and the step it has reached, never a code.
+    resolve: async (client, params, ctx) => (await require("../../operations/operations_file/operations_file.service")
+      .listPaged(client, { ids: needId(idFrom(params, ctx, "dossier"), ctx.lang, ASK.dossier) })).rows[0] || {},
     render: (d, lang) => ({
-      label: `${T(lang, "Shipment", "Dossier")} ${d.file_ref || d.ref || ""}`.trim(),
+      label: `${T(lang, "Shipment", "Dossier")} ${d.ref || ""}`.trim(),
       nodes: [rows([
-        [T(lang, "Reference", "Référence"), d.file_ref || d.ref],
+        [T(lang, "Reference", "Référence"), d.ref],
         [T(lang, "Client", "Client"), d.client_name],
-        [T(lang, "Mode", "Mode"), d.transport_mode],
-        [T(lang, "Vessel / flight", "Navire / vol"), d.vessel_name || d.flight_no],
-        [T(lang, "BL / AWB", "BL / LTA"), d.bl_number || d.awb_number],
-        [T(lang, "ETA", "ETA"), date(d.eta)],
-        [T(lang, "Status", "Statut"), d.status],
+        [T(lang, "Service", "Service"), T(lang, d.service_name_en || d.service_name_fr, d.service_name_fr || d.service_name_en)],
+        [T(lang, "Vessel / flight", "Navire / vol"), d.vessel_flight],
+        [T(lang, "BL / AWB", "BL / LTA"), d.bl_mawb],
+        [T(lang, "ETA", "Arrivée prévue"), date(d.eta)],
+        [T(lang, "Current step", "Étape en cours"), T(lang, d.current_milestone_en || d.current_milestone, d.current_milestone)],
+        [T(lang, "Status", "Statut"), FILE_STATUS[d.status] ? T(lang, ...FILE_STATUS[d.status]) : null],
       ])],
     }),
   },

@@ -94,6 +94,15 @@ const SEGMENT_LABEL: Record<string, string> = {
   OUTBOUND: "Outbound",
 };
 
+/** What can complete a stage by itself (`fileClosing.STAGE_EVENTS`). */
+const STAGE_EVENT_LABEL: Record<string, string> = {
+  "transit_order.lodged": "The Customs Declaration Is Recorded",
+  "delivery_note.issued": "A Delivery Note Is Issued",
+  "delivery_note.delivered": "All the Goods Are Delivered",
+  "invoice.issued": "The Final Invoice Is Issued",
+  "dossier.completed": "The File Is Completed",
+};
+
 const pick = (map: Record<string, string>, v?: string | null): string => {
   if (!v) return "—";
   const hit = map[v];
@@ -107,3 +116,4 @@ export const dictionaryCategoryLabel = (v?: string | null) => pick(DICTIONARY_CA
 export const fieldTypeLabel = (v?: string | null) => pick(FIELD_TYPE_LABEL, v);
 export const facetRoleLabel = (v?: string | null) => pick(FACET_ROLE_LABEL, v);
 export const segmentLabel = (v?: string | null) => pick(SEGMENT_LABEL, v);
+export const stageEventLabel = (v?: string | null) => pick(STAGE_EVENT_LABEL, v);

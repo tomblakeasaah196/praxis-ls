@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1035)
+## All codes (1039)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -88,6 +88,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `APPLICATION_HAS_NO_CLIENT` | 409 | 1× | — |
 | `APPLICATION_LOCKED` | 409 | 7× | — |
 | `APPLICATION_NOT_SUBMITTED` | 409 | 3× | — |
+| `APPROVAL_NEEDED` | — | 1× | — |
 | `APPROVAL_PENDING` | 422 | 1× | — |
 | `ARCHIVED_RETENTION` | 409 | 1× | — |
 | `ASSET_DISPOSED` | 422 | 1× | — |
@@ -220,6 +221,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLIENT_NOT_FOUND` | 422 | 2× | — |
 | `CLIENT_REQUIRED` | 422 | 17× | — |
 | `CLOCK_OUT_TIME_NEEDED` | 422 | 1× | — |
+| `CLOSES_WITH_FILE` | 422 | 1× | — |
 | `CLOSE_BLOCKED` | 422 | 1× | — |
 | `COA_IS_MANAGED` | 422 | 1× | — |
 | `CODE_BUSY` | 409 | 2× | — |
@@ -333,6 +335,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ESIGN_UNAVAILABLE` | 409 | 2× | — |
 | `EVENT_FORBIDDEN` | 403 | 2× | — |
 | `EVERY_LINE_NEEDS_BUDGET` | — | 1× | — |
+| `EVIDENCE_NOT_ON_FILE` | 422 | 1× | — |
+| `EVIDENCE_REQUIRED` | — | 1× | — |
 | `EXISTS` | 409 | 3× | — |
 | `EXTERNAL_SIGNING_OFF` | — | 1× | — |
 | `FEATURE_DISABLED` | 403 | 4× | — |
@@ -827,7 +831,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `RATE_REQUIRED` | — | 1× | — |
 | `RATE_STARTED` | — | 1× | — |
 | `RATINGS_MISSING` | 422 | 1× | — |
-| `REASON_REQUIRED` | 422 | 14× | — |
+| `REASON_REQUIRED` | 422 | 15× | — |
 | `REAUTH_REQUIRED` | 403 | 2× | — |
 | `RECEIPT_NOT_THIS_ADVANCE` | — | 1× | — |
 | `RECEIPT_NOT_THIS_REQUEST` | — | 1× | — |
@@ -1043,7 +1047,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `USE_PAYMENT_REQUEST` | — | 1× | — |
 | `VACANCY_CLOSED` | — | 2× | — |
 | `VACANCY_HAS_APPLICANTS` | — | 1× | — |
-| `VALIDATION_ERROR` | 400, 422 | 407× | — |
+| `VALIDATION_ERROR` | 400, 422 | 408× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |

@@ -337,6 +337,7 @@ export function DeliveryForm({
             {/* The file first and alone: everything below is derived from it. */}
             <OperationsFilePicker
               label={tr("Operations File")}
+              path="/operations?open=true"
               required
               value={f.dossier_id || null}
               disabled={!!note}

@@ -14,7 +14,8 @@
  *      rejection always carries the reason the client will read.
  *   4. Confirming a payment drafts a receipt only when it names invoices, and a
  *      failed draft puts the claim back so it cannot read as done.
- *   5. A client team always keeps an admin, nobody removes themselves, and a
+ *   5. A shipment's stages are named in the language the client reads.
+ *   6. A client team always keeps an admin, nobody removes themselves, and a
  *      person with another company's access is not silently moved.
  */
 
@@ -24,6 +25,7 @@ let mockAudits = [];
 let mockVault = [];
 let mockReceipts = [];
 let mockReceiptFails = false;
+let mockChain = [];
 
 jest.mock("../../src/modules/portal/portal_client.repo", () => new Proxy({}, {
   get: (_t, name) => (...args) => {
@@ -56,7 +58,7 @@ jest.mock("../../src/shared/events/emit", () => ({
   resolveActorId: async (c, id) => id || null,
 }));
 jest.mock("../../src/modules/portal/portal.service", () => ({
-  clientChain: async () => ({ milestones: [], assumptions: [] }),
+  clientChain: async () => ({ milestones: mockChain, assumptions: [] }),
   clientDocuments: async () => [],
   clientInvoice: async () => ({ invoice: {}, lines: [] }),
 }));
@@ -242,6 +244,23 @@ describe("confirming a payment claim", () => {
 
   it("a rejection must say why", async () => {
     expect((await rejection(svc.rejectProof(c, { proofId: "pp-1", note: "" }))).code).toBe("REASON_REQUIRED");
+  });
+});
+
+describe("a shipment's stages", () => {
+  test("are named in the language the client reads, and in the other when that is all there is", async () => {
+    mockChain = [
+      { code: "BOOKED", stage_seq: "1.0000", label: "Réservation confirmée", label_en: "Booking confirmed", status: "DONE" },
+      { code: "CUSTOM", stage_seq: "2.0000", label: "Étape ajoutée", label_en: null, status: "PENDING" },
+    ];
+    mockRepo = {
+      shipmentCard: async () => ({ dossier_id: "d1", total: 2, done: 1 }),
+      stageIds: async () => [{ code: "BOOKED", stage_seq: "1.0000", milestone_instance_id: "m1" }],
+      clientRequests: async () => [], syncRuleRequests: async () => {},
+    };
+    const names = async (lang) => (await svc.shipment(c, { clientId: "c1", dossierId: "d1", scope: "OPS", lang })).milestones.map((m) => m.label);
+    expect(await names("en")).toEqual(["Booking confirmed", "Étape ajoutée"]);
+    expect(await names("fr")).toEqual(["Réservation confirmée", "Étape ajoutée"]);
   });
 });
 

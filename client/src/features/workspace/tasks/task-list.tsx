@@ -160,7 +160,8 @@ export function TaskList({
   audience: Audience;
   selectedId: string | null;
   onOpen: (id: string) => void;
-  onCreate: () => void;
+  /** Left out where no task can be added: a closed file. */
+  onCreate?: () => void;
   /** A search owned by the caller (the Tasks page's one box for both views).
    *  When given — even empty — the list renders no search box of its own and
    *  uses this; absent, the list keeps its own (the file's Tasks tab). */
@@ -459,7 +460,7 @@ export function TaskList({
                   : undefined
           }
           action={
-            !filtered && can("create") ? (
+            !filtered && onCreate && can("create") ? (
               <Button type="button" onClick={onCreate}>
                 {tr("Add the First Task")}
               </Button>

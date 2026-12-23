@@ -6,8 +6,8 @@
  * delivery stages) exists from day one instead of being created by hand.
  *
  * IDEMPOTENT + safe: milestone.instantiate already refuses to double-instantiate
- * (ALREADY_INSTANTIATED) and needs an active template (NO_TEMPLATE) — both are
- * treated as clean skips. Dossiers opened without a service_type (e.g. the
+ * (ALREADY_INSTANTIATED), needs an active template (NO_TEMPLATE) and refuses a
+ * closed file (LOCKED) — all three are clean skips. Dossiers opened without a service_type (e.g. the
  * opportunity.won auto-open) are skipped until a service_type is chosen.
  */
 "use strict";
@@ -36,7 +36,7 @@ module.exports = {
       const out = await milestone.instantiate(client, { dossierId, serviceTypeId: d.service_type_id, actor: { user_id: null } });
       return { instantiated: Array.isArray(out) ? out.length : true };
     } catch (err) {
-      if (err && (err.code === "ALREADY_INSTANTIATED" || err.code === "NO_TEMPLATE")) {
+      if (err && ["ALREADY_INSTANTIATED", "NO_TEMPLATE", "LOCKED"].includes(err.code)) {
         return { skipped: err.code };
       }
       throw err;

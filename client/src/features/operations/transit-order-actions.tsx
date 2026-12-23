@@ -67,8 +67,11 @@ export function OrderActions({
   const { status } = order;
   const may = (s: api.TransitStatus) => (order.allowed_transitions || []).includes(s) && mayMove(s);
   const draft = status === "DRAFT";
+  // Its file is closed: nothing on it changes, and a draft goes nowhere. What
+  // went out before can still be signed, or sent again.
+  const over = Boolean(order.file_closed);
   const pending = draft && order.approval_state === "PENDING";
-  const approved = draft && order.approval_state === "APPROVED";
+  const approved = draft && !over && order.approval_state === "APPROVED";
   const numbered = !draft && status !== "CANCELLED";
   const sent = Boolean(order.sent_at);
   const entityRef = `transit_order:${id}`;
@@ -89,7 +92,7 @@ export function OrderActions({
   } else if (approved) {
     next = sendButton;
   } else if (draft) {
-    next = can("create") ? (
+    next = can("create") && !over ? (
       <Button size="sm" loading={approval.busy} disabled={Boolean(order.issue_blockers?.length)} onClick={() => void approval.onSubmit()}>
         {tr("Send for Approval")}
       </Button>
@@ -140,7 +143,7 @@ export function OrderActions({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <DocButton docType="TRANSIT_ORDER" id={id} title={order.ref || tr("Transit Order")} label={tr("View")} />
-      {!pending && status !== "LODGED" && status !== "CANCELLED" && can("edit") ? (
+      {!pending && !over && status !== "LODGED" && status !== "CANCELLED" && can("edit") ? (
         <Button size="sm" variant="outline" onClick={onEdit}>
           {tr("Edit")}
         </Button>

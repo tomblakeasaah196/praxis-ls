@@ -230,6 +230,16 @@ const ALLOW_LOCAL_SCHEMA = {
     + "papers of a file share with their page. The note's own header, goods, "
     + "containers and receipt bodies have never been shared and are still "
     + "declared here.",
+  "src/modules/operations/operations_file/operations_file.validator.js":
+    "Partly migrated (23/12/2026). Moving a file along and the closing check are "
+    + "`@praxis/shared` fileClosing.transition / fileClosing.closing, the rules "
+    + "the closing window follows. The file's own header has never been shared: "
+    + "it is still declared here.",
+  "src/modules/operations/milestone/milestone.validator.js":
+    "Partly migrated (23/12/2026). Moving a milestone along and giving it its "
+    + "document are `@praxis/shared` fileClosing.advance / "
+    + "fileClosing.stageDocument. Templates, stages, the promised date and the "
+    + "public details have never been shared and are still declared here.",
   "src/modules/portal_auth/portal_auth.validator.js":
     "Partly migrated (meeting 6, PR 2). The portal's quote request and its "
     + "document upload are `@praxis/shared` quoteRequest.portalCreate / "

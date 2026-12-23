@@ -2594,9 +2594,11 @@ async function spawnDue(client, { now = new Date(), limit = 200 } = {}) {
       parent_task_id: row.parent_task_id, entity_type: row.entity_type,
       entity_id: row.entity_id, is_personal: row.is_personal, scope_id: row.scope_id,
       recurrence_rule: row.recurrence_rule, recurrence_series_id: row.recurrence_series_id,
+      dossier_id: row.dossier_id, milestone_instance_id: row.milestone_instance_id,
     });
     if (spawned) {
       await repo.copySubtasks(client, row.task_id, spawned.task_id);
+      await repo.copyTaskMilestones(client, row.task_id, spawned.task_id);
       // Series-level relative reminders re-materialise per occurrence: the new
       // row gets the template (scope=series, never rings) for the occurrence
       // after it, and its own armed copy, computed from THIS occurrence's date,

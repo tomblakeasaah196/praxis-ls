@@ -1494,6 +1494,7 @@
         "open_dossier",
         "update_dossier",
         "transition_dossier",
+        "dossier_closing_check",
         "get_dossier_itinerary",
         "add_itinerary_leg",
         "list_geo_places",
@@ -1513,6 +1514,8 @@
       "actions": [
         "list_milestone_templates",
         "dossier_milestones",
+        "dossier_documents_for_milestones",
+        "add_milestone_document",
         "service_type_assumptions",
         "publish_milestone_template",
         "instantiate_milestones",

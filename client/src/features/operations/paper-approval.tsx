@@ -39,7 +39,8 @@ export function PaperCallouts({
   /** Opens the form, for a reader who may change the paper. */
   onComplete?: () => void;
 }) {
-  if (paper.status !== "DRAFT") return null;
+  // On a closed file a draft waits for nothing any more: its own line says so.
+  if (paper.status !== "DRAFT" || paper.file_closed) return null;
   if (paper.approval_state === "PENDING")
     return (
       <Callout tone="info" title={tr("Waiting for approval.")}>

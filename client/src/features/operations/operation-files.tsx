@@ -46,7 +46,7 @@ import { DossierWizard } from "./dossier-wizard";
 import { OperationFile360Modal } from "./file-360";
 import { routeLabel, serviceLabel, tone } from "./shared";
 import { useFileMoneyAccess } from "./use-file-money-access";
-import { isClosed, nextMove, useFileMoves } from "./use-file-moves";
+import { isClosed, isFinished, nextMove, useFileMoves } from "./use-file-moves";
 
 const PAGE_SIZE = 25;
 /** The chips, in the order a file lives them. The first one is every file. */
@@ -111,9 +111,9 @@ export function OperationsFilesPage() {
   // A desktop opens the file's own page, a phone opens a sheet over this list.
   const {
     openRecord: openFile,
+    sheetId,
     sheetRecord: view,
     closeSheet: closeFile,
-    isDesktop,
   } = useRecordOpener("/operations/files", list.rows, (d) => d.dossier_id);
   useTrailTitle(view ? tv("Operations File {{ref}}", { ref: view.ref }) : null);
 
@@ -155,7 +155,7 @@ export function OperationsFilesPage() {
       key: "route",
       label: tr("Route"),
       className: "sm:min-w-[7rem]",
-      render: (r) => <span className="text-muted-foreground">{routeLabel(r)}</span>,
+      render: (r) => <span className="text-muted-foreground">{routeLabel(r) || "—"}</span>,
     },
     { key: "milestone", label: tr("Milestone"), render: (r) => <MilestoneCell row={r} /> },
     ...(held.costing
@@ -177,7 +177,10 @@ export function OperationsFilesPage() {
       key: "_a",
       label: "",
       render: (r) => {
-        const next = nextMove(r.status);
+        // From the list a file is completed when its milestones are all done.
+        // Closing one before that starts on the file, where they are.
+        const step = nextMove(r);
+        const next = step === "COMPLETED" && !isFinished(r) ? null : step;
         return (
           <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()} role="presentation">
             {can("edit") && !isClosed(r.status) && (
@@ -305,7 +308,7 @@ export function OperationsFilesPage() {
       {creating && <DossierWizard onClose={() => setCreating(false)} onCreated={refreshFiles} />}
       {editing && <DossierForm row={editing} onClose={() => setEditing(null)} onSaved={refreshFiles} />}
       {/* Phone only: a desktop `?focus=` was exchanged for the route above. */}
-      {view && !isDesktop && <OperationFile360Modal file={view} onClose={closeFile} onChanged={refreshFiles} />}
+      {sheetId && <OperationFile360Modal key={sheetId} fileId={sheetId} refLabel={view?.ref} onClose={closeFile} onChanged={refreshFiles} />}
       {dialog}
     </ListPage>
   );

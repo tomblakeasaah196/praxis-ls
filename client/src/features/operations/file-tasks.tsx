@@ -42,9 +42,16 @@ import { TaskDialog } from "@/features/workspace/tasks/task-dialog";
 import { useCan } from "@/lib/route-access";
 import { tr } from "@/lib/i18n";
 
-export function FileTasksTab({ fileId }: { fileId: string }) {
+export function FileTasksTab({
+  fileId,
+  closed = false,
+}: {
+  fileId: string;
+  /** Its tasks were closed with the file: no new one is taken on. */
+  closed?: boolean;
+}) {
   // A task is POST /workspace/tasks, which is the Workspace's MOD-00A `create`.
-  const can = useCan("MOD-00A");
+  const mayAdd = useCan("MOD-00A")("create") && !closed;
   const navigate = useNavigate();
   const [createOpen, setCreateOpen] = React.useState(false);
 
@@ -88,7 +95,7 @@ export function FileTasksTab({ fileId }: { fileId: string }) {
             {tr("Work people have taken on for this file. Finishing a task never moves a milestone: the milestones are what the client was promised.")}
           </InfoHint>
         </div>
-        {can("create") && (
+        {mayAdd && (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             {tr("New Task")}
           </Button>
@@ -99,7 +106,7 @@ export function FileTasksTab({ fileId }: { fileId: string }) {
         audience="all"
         selectedId={null}
         onOpen={openTask}
-        onCreate={() => setCreateOpen(true)}
+        onCreate={mayAdd ? () => setCreateOpen(true) : undefined}
         dossierId={fileId}
       />
 

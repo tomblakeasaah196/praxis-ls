@@ -20,6 +20,11 @@ describe("dates", () => {
     expect(forecastLine("2026-03-02", 1)).toBe("Forecast 02 Mar 2026, 1 day later");
     expect(forecastLine("2026-03-02", -1)).toBe("Forecast 02 Mar 2026, 1 day earlier");
     expect(forecastLine("2026-03-02", -4)).toBe("Forecast 02 Mar 2026, 4 days earlier");
+    // Once it is done, its date is a fact.
+    expect(forecastLine("2026-03-02", 3, true)).toBe("Done 02 Mar 2026, 3 days late");
+    expect(forecastLine("2026-03-02", 1, true)).toBe("Done 02 Mar 2026, 1 day late");
+    expect(forecastLine("2026-03-02", -1, true)).toBe("Done 02 Mar 2026, 1 day early");
+    expect(forecastLine("2026-03-02", -4, true)).toBe("Done 02 Mar 2026, 4 days early");
   });
 });
 

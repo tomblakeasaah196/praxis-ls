@@ -1640,6 +1640,7 @@ async function listSpawnDueTasks(client, nowIso, limit) {
   const { rows } = await client.query(
     `SELECT task_id, title, description, priority, assigned_to, created_by, due_at,
             parent_task_id, entity_type, entity_id, is_personal, scope_id,
+            dossier_id, milestone_instance_id,
             recurrence_rule, recurrence_series_id
        FROM task
       WHERE recurrence_rule IS NOT NULL AND is_deleted = false
@@ -1701,8 +1702,8 @@ async function insertSpawnedTask(client, t) {
     `INSERT INTO task (
        title, description, status, priority, assigned_to, created_by, due_at,
        parent_task_id, entity_type, entity_id, is_personal, scope_id,
-       recurrence_rule, recurrence_series_id
-     ) VALUES ($1,$2,'TO_DO',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id
+     ) VALUES ($1,$2,'TO_DO',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
      ON CONFLICT (recurrence_series_id, due_at)
        WHERE recurrence_series_id IS NOT NULL AND due_at IS NOT NULL
        DO NOTHING
@@ -1712,6 +1713,7 @@ async function insertSpawnedTask(client, t) {
       t.created_by, t.due_at, t.parent_task_id ?? null, t.entity_type ?? null,
       t.entity_id ?? null, t.is_personal === true, t.scope_id ?? null,
       t.recurrence_rule ?? null, t.recurrence_series_id ?? null,
+      t.dossier_id ?? null, t.milestone_instance_id ?? null,
     ],
   );
   return rows[0] || null;
@@ -2261,6 +2263,16 @@ async function replaceTaskMilestones(client, taskId, ids) {
   return rows.map((r) => r.milestone_instance_id);
 }
 
+/** A repeat of a task is about the same milestones as the task it repeats. */
+async function copyTaskMilestones(client, fromTaskId, toTaskId) {
+  await client.query(
+    `INSERT INTO task_milestone (task_id, milestone_instance_id)
+     SELECT $2, milestone_instance_id FROM task_milestone WHERE task_id = $1
+     ON CONFLICT DO NOTHING`,
+    [fromTaskId, toTaskId],
+  );
+}
+
 /**
  * Cycle time — creation to completion, for work finished in the window.
  *
@@ -2476,7 +2488,7 @@ module.exports = {
   listReminderTemplates, materialiseReminders, settleRemindersForDoneTask, settleClosedReminders,
   rearmOwnerReminders, syncParentReminderColumns,
   listSpawnDueTasks, listSpawnDueEvents, countSeriesTasks, countSeriesEvents,
-  insertSpawnedTask, insertSpawnedEvent, copySubtasks, copyParticipants,
+  insertSpawnedTask, insertSpawnedEvent, copySubtasks, copyParticipants, copyTaskMilestones,
   advanceTaskCursor, advanceEventCursor, endTaskRecurrence, endEventRecurrence, changeRecurrence,
   updateSeriesTasks, updateSeriesEvents,
 };

@@ -283,6 +283,60 @@ describe("Operations File 360 · the page", () => {
     expect(screen.queryByRole("button", { name: /^Start$/ })).toBeNull();
   });
 
+  it("leaves an open file to start by itself: its first milestone does it", async () => {
+    renderScreen(<OperationFile360Page />, {
+      routes: { ...routes, [`/operations/${ID}/360`]: { ...OVERVIEW, dossier: { ...OVERVIEW.dossier, status: "OPEN", milestone_done: 0, milestone_left: 10 } } },
+      path: `/operations/files/${ID}`,
+      pattern: "/operations/files/:fileId",
+    });
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel the File" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Start the File|Complete the File/ })).toBeNull();
+  });
+
+  /** Owner, 23/12/2026: a file says how it was closed, and what was left. */
+  describe("a closed file", () => {
+    const closed = (closing: unknown, status = "COMPLETED") =>
+      renderScreen(<OperationFile360Page />, {
+        routes: {
+          ...routes,
+          [`/operations/${ID}/360`]: { ...OVERVIEW, dossier: { ...OVERVIEW.dossier, status, milestone_left: 6 }, closing },
+        },
+        path: `/operations/files/${ID}`,
+        pattern: "/operations/files/:fileId",
+      });
+    const WITH = {
+      milestones: [{ code: "POD", label_fr: "Livraison", label_en: "Delivery" }], milestones_total: 10,
+      documents: [], papers: [{ kind: "TRANSIT_ORDER_NOT_SIGNED", ref: "TO-7" }], money: 2, tasks: 3, events: 0, queries: 0,
+    };
+
+    it("says when, by whom, why, and what was still open", async () => {
+      const user = userEvent.setup();
+      closed({ closed_at: "2026-12-23T10:00:00Z", closed_by_name: "Awa Njoya", reason: "The client took over the clearance.", with: WITH });
+      const record = await screen.findByRole("region", { name: "How this file was closed" });
+      expect(record).toHaveTextContent("File completed on 23 Dec 2026 by Awa Njoya");
+      expect(record).toHaveTextContent("The client took over the clearance.");
+      expect(record).not.toHaveTextContent("Delivery");
+      await user.click(screen.getByRole("button", { name: "See What Was Open" }));
+      expect(record).toHaveTextContent("1 of 10");
+      expect(record).toHaveTextContent("Delivery");
+      expect(record).toHaveTextContent("Transit order TO-7: not signed by the client");
+      expect(record).toHaveTextContent("Some of its money was not settled");
+      expect(record).toHaveTextContent("3 tasks were closed");
+      // A record: nothing on it leads anywhere or changes anything.
+      expect(record.querySelector("a")).toBeNull();
+      for (const name of ["Edit", "Complete the File", "Cancel the File"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    });
+
+    it("says it was all done when it was, and nothing when it was closed before files kept it", async () => {
+      closed({ closed_at: "2026-12-23T10:00:00Z", closed_by_name: null, reason: null, with: { ...WITH, milestones: [], papers: [], money: 0, tasks: 0 } });
+      const record = await screen.findByRole("region", { name: "How this file was closed" });
+      expect(record).toHaveTextContent("File completed on 23 Dec 2026");
+      expect(record).toHaveTextContent("Everything on it was done.");
+      expect(screen.queryByRole("button", { name: "See What Was Open" })).toBeNull();
+    });
+  });
+
   /**
    * The costing card (12766). Before this, the one screen that told you a file
    * HAD a costing was the one place you could not open it: the reference was
@@ -417,13 +471,13 @@ describe("Operations Files list · how the 360 opens", () => {
   ];
   const listRoutes = { ...routes, "/operations": LIST, "/service-types": [] };
 
-  const renderList = (path = "/operations/files") =>
+  const renderList = (path = "/operations/files", more: Record<string, unknown> = {}) =>
     renderScreen(
       <>
         <OperationsFilesPage />
         <LocationProbe />
       </>,
-      { routes: listRoutes, path, pattern: "/operations/*" },
+      { routes: { ...listRoutes, ...more }, path, pattern: "/operations/*" },
     );
 
   it("sends a desktop click to the file's own page", async () => {
@@ -490,6 +544,12 @@ describe("Operations Files list · how the 360 opens", () => {
       expect(screen.getByTestId("loc")).toHaveTextContent(
         `/operations/files?focus=${ID}`,
       );
+    });
+
+    it("opens a file its list does not hold, from a link in an email or an alert", async () => {
+      // The list has its first 25 files; the link leads to an older one.
+      renderList(`/operations/files?focus=${ID}`, { "/operations": [] });
+      expect(await screen.findByRole("dialog", { name: "SBX-2026-0001" })).toHaveTextContent("Brasseries du Cameroun SA");
     });
   });
 });

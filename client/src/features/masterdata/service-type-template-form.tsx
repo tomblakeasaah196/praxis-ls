@@ -50,9 +50,12 @@
  * dictionary's contract, applied to milestones.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { fileClosing } from "@shared";
+import { localName, tr, tv } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { CHAIN_SEGMENTS, segmentLabel } from "./service-type-labels";
+import { docTypeLabel } from "@/features/vault/signature-vocab";
+import { listDictRefs } from "@/lib/masterdata-api";
+import { CHAIN_SEGMENTS, segmentLabel, stageEventLabel } from "./service-type-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -211,6 +214,8 @@ export function TemplateForm({
     () => api.milestoneSystemDefault(svc.service_type_id),
     [svc.service_type_id],
   );
+  const documentTypes = useResource(() => listDictRefs("DOCUMENT_TYPE"), []);
+  const docTypes = (documentTypes.data || []).filter((d) => d.is_active !== false);
   const [rows, setRows] = React.useState<Row[] | null>(null);
   const [open, setOpen] = React.useState<number | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -543,32 +548,47 @@ export function TemplateForm({
                         ))}
                       </Select>
                     </Field>
+                    {/* Both were typed as codes, and a code nobody can choose
+                        on a document asks for a proof that can never be given
+                        (15758). A stored value outside the list stays visible
+                        so it can be fixed. */}
                     <Field
-                      label={tr("Required Evidence")}
-                      about={tr("Document type that proves this stage happened.")}
+                      label={tr("Required Document")}
+                      about={tr("This stage is completed with this document, or with a reason why there is none.")}
                     >
-                      <Input
+                      <Select
                         value={r.required_evidence_doc_type}
-                        onChange={(e) =>
-                          setRow(i, {
-                            required_evidence_doc_type:
-                              e.target.value.toUpperCase(),
-                          })
-                        }
-                        placeholder={tr("POD")}
-                      />
+                        onChange={(e) => setRow(i, { required_evidence_doc_type: e.target.value })}
+                      >
+                        <option value="">{tr("None")}</option>
+                        {r.required_evidence_doc_type && !docTypes.some((d) => d.code === r.required_evidence_doc_type) ? (
+                          <option value={r.required_evidence_doc_type}>{tr(docTypeLabel(r.required_evidence_doc_type))}</option>
+                        ) : null}
+                        {docTypes.map((d) => (
+                          <option key={d.code} value={d.code}>
+                            {localName(d.name_en, d.name_fr) || d.code}
+                          </option>
+                        ))}
+                      </Select>
                     </Field>
                     <Field
-                      label={tr("Completed Automatically By")}
-                      about={tr("An event key that completes this stage when it fires, like delivery_note.delivered.")}
+                      label={tr("Completed Automatically When")}
+                      about={tr("What completes this stage by itself. Somebody can still complete it by hand, except the one that closes with the file.")}
                     >
-                      <Input
+                      <Select
                         value={r.auto_advance_on_event}
-                        onChange={(e) =>
-                          setRow(i, { auto_advance_on_event: e.target.value })
-                        }
-                        placeholder="delivery_note.delivered"
-                      />
+                        onChange={(e) => setRow(i, { auto_advance_on_event: e.target.value })}
+                      >
+                        <option value="">{tr("Never: somebody completes it")}</option>
+                        {r.auto_advance_on_event && !(fileClosing.STAGE_EVENTS as readonly string[]).includes(r.auto_advance_on_event) ? (
+                          <option value={r.auto_advance_on_event}>{r.auto_advance_on_event}</option>
+                        ) : null}
+                        {fileClosing.STAGE_EVENTS.map((event) => (
+                          <option key={event} value={event}>
+                            {stageEventLabel(event)}
+                          </option>
+                        ))}
+                      </Select>
                     </Field>
                     <div className="space-y-2 sm:col-span-2 lg:col-span-3">
                       <Checkbox

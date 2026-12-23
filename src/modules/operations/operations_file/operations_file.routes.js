@@ -25,6 +25,10 @@ const MODULE = "MOD-29";
  * Advancing is `edit`; a decision that ends the record, or that is irreversible
  * outside the system, is `approve`. Anything not listed falls back to `approve`
  * so a state added later fails closed.
+ *
+ * Completing is `edit` because Operations complete their own finished files
+ * (owner, 23/12/2026). Whether a file IS finished only the file can say, so
+ * completing one early asks for `approve` in operations_file.closing.
  */
 const TRANSITION_ACTION = transitionActions.operationsFileTransition;
 
@@ -33,6 +37,9 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
+/** What is still open on the file, before it is completed or cancelled (15758).
+ *  The money in it is cut to what the reader may see. */
+router.get("/:id/closing", requirePermission(MODULE, "view"), validator.closingQuery, controller.closing);
 router.get("/:id/itinerary", requirePermission(MODULE, "view"), controller.itinerary);
 router.put("/:id/itinerary", requirePermission(MODULE, "edit"), validateItinerary, controller.replaceItinerary);
 /** One leg at a time, before or after the file's base route. The base itself is

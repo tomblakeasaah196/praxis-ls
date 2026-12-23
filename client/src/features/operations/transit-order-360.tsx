@@ -40,7 +40,7 @@ import { useResource } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { DossierDocuments, Fact } from "./components";
 import { PaperCallouts, PaperPills, SentPanel } from "./paper-approval";
-import { directionLabel, paperHint, paperWord, partyLabel, regimeLabel } from "./paper-words";
+import { directionLabel, paperHint, paperTitle, paperWord, partyLabel, regimeLabel, type NamedPaper } from "./paper-words";
 import { ShipmentDetailsPanel } from "./shipment-details";
 import { OrderActions } from "./transit-order-actions";
 import { TransitForm } from "./transit-order-form";
@@ -249,11 +249,14 @@ export function TransitOrder360({
   id,
   variant = "page",
   onChanged,
+  onRead,
 }: {
   id: string;
   variant?: "page" | "modal";
   /** The list behind this view reloads when the order's status changes. */
   onChanged?: () => void;
+  /** The sheet around this view takes its title from the order itself. */
+  onRead?: (paper: NamedPaper) => void;
 }) {
   const can = useCan("MOD-30");
   const order = useResource(() => api.getTransitOrder(id), [id, currentLocale()]);
@@ -275,6 +278,10 @@ export function TransitOrder360({
   // Names this step for the back-arrow tooltip and the hold-menu. The route can
   // only ever say "Transit Orders"; this screen knows which one.
   useTrailTitle(variant === "page" && data ? data.ref || paperWord("TRANSIT_ORDER", "draftTitle") : null);
+
+  React.useEffect(() => {
+    if (data) onRead?.(data);
+  }, [data, onRead]);
 
   if (order.loading) return <SkeletonTable rows={5} cols={4} />;
   if (order.error) return <ErrorState message={order.error} />;
@@ -375,27 +382,28 @@ export function TransitOrder360({
  */
 export function TransitOrder360Modal({
   id,
-  refLabel,
-  fileLabel,
+  row,
   onClose,
   onChanged,
 }: {
   id: string;
-  /** From the list row, so the dialog can name itself on the first frame. */
-  refLabel?: string | null;
-  fileLabel?: string | null;
+  /** The list row when the list holds it, so the sheet has its name at once. A
+   *  link may open one it does not hold, and the sheet then names itself. */
+  row?: NamedPaper | null;
   onClose: () => void;
   onChanged?: () => void;
 }) {
+  const [read, setRead] = React.useState<NamedPaper>();
+  const paper = read ?? row;
   return (
     <Dialog
       open
       onClose={onClose}
       size="xl"
-      title={refLabel || paperWord("TRANSIT_ORDER", "draftTitle")}
-      description={fileLabel ? tv("File {{ref}}", { ref: fileLabel }) : undefined}
+      title={paperTitle("TRANSIT_ORDER", paper)}
+      description={paper?.dossier_ref ? tv("File {{ref}}", { ref: paper.dossier_ref }) : undefined}
     >
-      <TransitOrder360 id={id} variant="modal" onChanged={onChanged} />
+      <TransitOrder360 id={id} variant="modal" onChanged={onChanged} onRead={setRead} />
     </Dialog>
   );
 }

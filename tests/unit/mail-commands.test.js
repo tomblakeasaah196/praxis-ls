@@ -22,9 +22,12 @@ jest.mock("../../src/shared/cache/identity-cache", () => ({ getGrants: jest.fn(a
 // doMock inside a test: `resolve` requires them lazily, so the first require
 // wins for the rest of the file and a later doMock would silently not apply.
 const mockInvoiceGet = jest.fn(async () => ({ invoice_no: "INV-1" }));
-const mockDossierGet = jest.fn(async () => ({ file_ref: "SLAS-2026-0001" }));
+const mockFiles = jest.fn(async () => ({ rows: [{
+  ref: "SLAS-2026-0001", status: "IN_PROGRESS", client_name: "Baobab SARL", service_name_en: "Sea import", service_name_fr: "Import maritime",
+  vessel_flight: "MSC LUCIA", bl_mawb: "MAEU1", current_milestone: "Navire arrivé", current_milestone_en: "Vessel arrived",
+}] }));
 jest.mock("../../src/modules/finance/final_invoice/final_invoice.service", () => ({ get: (...a) => mockInvoiceGet(...a) }));
-jest.mock("../../src/modules/operations/operations_file/operations_file.service", () => ({ get: (...a) => mockDossierGet(...a) }));
+jest.mock("../../src/modules/operations/operations_file/operations_file.service", () => ({ listPaged: (...a) => mockFiles(...a) }));
 
 const identityCache = require("../../src/shared/cache/identity-cache");
 const commands = require("../../src/modules/mail/mail/commands.service");
@@ -272,13 +275,23 @@ describe("defaulting to the conversation's bound entity", () => {
     // reference to paste into their own message.
     grant(true);
     await commands.run({}, USER, "dossier", {}, { boundEntityRef: "dossier:dos-42" });
-    expect(mockDossierGet).toHaveBeenCalledWith({}, "dos-42");
+    expect(mockFiles).toHaveBeenCalledWith({}, { ids: "dos-42" });
   });
 
   test("an explicit argument beats the binding", async () => {
     grant(true);
     await commands.run({}, USER, "dossier", { id: "dos-99" }, { boundEntityRef: "dossier:dos-42" });
-    expect(mockDossierGet).toHaveBeenCalledWith({}, "dos-99");
+    expect(mockFiles).toHaveBeenCalledWith({}, { ids: "dos-99" });
+  });
+
+  test("a client reads the shipment's names and step, never a code", async () => {
+    grant(true);
+    const say = async (lang) => JSON.stringify(await commands.run({}, USER, "dossier", { id: "dos-42" }, { lang }));
+    const en = await say("en");
+    for (const word of ["Baobab SARL", "Sea import", "MSC LUCIA", "MAEU1", "Vessel arrived", "In progress"]) expect(en).toContain(word);
+    const fr = await say("fr");
+    for (const word of ["Import maritime", "Navire arrivé", "En cours"]) expect(fr).toContain(word);
+    expect(en + fr).not.toContain("IN_PROGRESS");
   });
 
   test("a binding of the WRONG KIND is ignored rather than passed as an id", async () => {

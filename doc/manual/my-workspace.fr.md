@@ -399,6 +399,10 @@ La tâche passe aussitôt dans sa colonne sur le tableau. Une tâche annulée qu
 la vue List. Quand une tâche est marquée **Done**, ses rappels s'arrêtent. Une tâche bloquée ne peut pas être
 marquée **Done**, mais elle peut être annulée.
 
+Quand un dossier d'opérations est terminé ou annulé, les tâches encore ouvertes sur ce dossier sont
+annulées avec lui, et ses événements à venir quittent le calendrier. Chaque personne concernée reçoit une
+seule notification.
+
 ### Avancer étape par étape {#ws-task-steps needs="MOD-00A edit"}
 
 Les étapes sont la liste de contrôle de la tâche. Une étape peut avoir sa propre échéance, à la minute près ;

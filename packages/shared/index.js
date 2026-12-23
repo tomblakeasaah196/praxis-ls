@@ -57,6 +57,7 @@ const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
 const filePaper = require("./schemas/file-paper");
+const fileClosing = require("./schemas/file-closing");
 const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
@@ -274,6 +275,9 @@ exports.quotation = quotation;
 // The papers of an operations file that go to the client (MOD-30, MOD-32):
 // approved, then sent from their own page.
 exports.filePaper = filePaper;
+// Closing an operations file and completing its milestones: the reason, the
+// document or why there is none, and what completes a milestone by itself.
+exports.fileClosing = fileClosing;
 // Search that finds everything (meeting 6, PR 4 — G5): the /search query the
 // palette sends and the API validates, the ONE synonym list both read (the
 // palette to match pages, the API to read "facture 0042" as a type hint), and

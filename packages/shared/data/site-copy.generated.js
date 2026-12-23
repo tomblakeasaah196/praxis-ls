@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1203 keys in 37 sections.
+ * 1206 keys in 37 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -1121,6 +1121,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.trackPage.current","trackPage","Current","Current stage","Étape en cours"],
   ["site.trackPage.destination","trackPage","Destination","Destination","Destination"],
   ["site.trackPage.failedTitle","trackPage","Failed Title","The lookup did not go through","La recherche n’a pas abouti"],
+  ["site.trackPage.finished","trackPage","Finished","Nothing more is planned on this shipment.","Plus rien n’est prévu sur cet envoi."],
   ["site.trackPage.lastUpdate","trackPage","Last Update","Last update","Dernière mise à jour"],
   ["site.trackPage.lastUpdateNone","trackPage","Last Update None","No stage completed yet","Aucune étape encore terminée"],
   ["site.trackPage.loading","trackPage","Loading","Looking up that reference…","Recherche de cette référence…"],
@@ -1143,7 +1144,9 @@ exports.SITE_COPY_ENTRIES = [
   ["site.trackPage.titleAccent","trackPage","Title Accent","shipment","envoi"],
   ["site.trackPage.titleMain","trackPage","Title Main","Track a","Suivre un"],
   ["site.trackPage.tooMany","trackPage","Too Many","Too many lookups","Trop de recherches"],
+  ["site.trackPage.verdictCancelled","trackPage","Verdict Cancelled","Cancelled","Annulé"],
   ["site.trackPage.verdictDone","trackPage","Verdict Done","Delivered","Livré"],
+  ["site.trackPage.verdictFinished","trackPage","Verdict Finished","Finished","Terminé"],
   ["site.trackPage.verdictMoving","trackPage","Verdict Moving","On the move","En mouvement"],
   ["site.trackPage.verdictOpened","trackPage","Verdict Opened","Opened, not yet moving","Ouvert, pas encore en mouvement"],
   ["site.trackPage.whereRef","trackPage","Where Ref","The reference is on the documents your account manager sent you: the booking confirmation, the transport order or the invoice.","La référence figure sur les documents transmis par votre gestionnaire de compte : la confirmation de réservation, l’ordre de transport ou la facture."],

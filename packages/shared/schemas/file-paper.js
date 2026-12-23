@@ -9,7 +9,8 @@
  *                    `sign_online` asks the client to sign a transit order from
  *                    the email itself
  *   transitionsOf    what may happen next to a paper: a draft is only issued
- *                    once it is approved, so no screen offers it before that
+ *                    once it is approved, and never once its file is closed, so
+ *                    no screen offers it
  */
 const { z } = require("zod");
 
@@ -31,11 +32,11 @@ const send = z
 /** Send for Approval and Withdraw say nothing: the paper is the request. */
 const approval = z.object({}).strict();
 
-/** The states a paper may move to: `next` from its lifecycle, less Issue until it is approved. */
+/** The states a paper may move to: `next` from its lifecycle, less Issue until it is approved or once its file is closed. */
 function transitionsOf(paper, next) {
   const states = Array.isArray(next) ? next : [];
   const p = paper || {};
-  if (p.status !== "DRAFT" || p.approval_state === "APPROVED") return states;
+  if (p.status !== "DRAFT" || (p.approval_state === "APPROVED" && !p.file_closed)) return states;
   return states.filter((s) => s !== "ISSUED");
 }
 

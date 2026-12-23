@@ -320,10 +320,12 @@ export function ConfirmDialog({
   busy,
   confirmDisabled,
   dismissible,
+  size,
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  /** Left out when the reader may not go ahead: only the way out is shown. */
+  onConfirm?: () => void;
   title: string;
   body?: React.ReactNode;
   confirmLabel?: string;
@@ -343,6 +345,8 @@ export function ConfirmDialog({
   confirmDisabled?: boolean;
   /** See `Dialog.dismissible` — false makes the sentence unskippable. */
   dismissible?: boolean;
+  /** For a question that comes with a list to read: see `Dialog.size`. */
+  size?: "md" | "lg";
 }) {
   return (
     <Dialog
@@ -350,6 +354,7 @@ export function ConfirmDialog({
       onClose={onClose}
       title={title}
       dismissible={dismissible}
+      size={size}
       wrapTitle
       titleIcon={
         destructive ? (
@@ -372,19 +377,21 @@ export function ConfirmDialog({
           >
             {cancelLabel}
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy || confirmDisabled}
-            className={cn(
-              "h-9 rounded-md px-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50",
-              destructive
-                ? "bg-[rgb(var(--bad-fill))] shadow-[var(--shadow-s)] hover:bg-[rgb(var(--bad))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--bad))]"
-                : "bg-primary",
-            )}
-          >
-            {busy ? tr("Working…") : confirmLabel}
-          </button>
+          {onConfirm && (
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={busy || confirmDisabled}
+              className={cn(
+                "h-9 rounded-md px-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50",
+                destructive
+                  ? "bg-[rgb(var(--bad-fill))] shadow-[var(--shadow-s)] hover:bg-[rgb(var(--bad))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--bad))]"
+                  : "bg-primary",
+              )}
+            >
+              {busy ? tr("Working…") : confirmLabel}
+            </button>
+          )}
         </>
       }
     >

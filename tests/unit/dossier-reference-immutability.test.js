@@ -18,6 +18,11 @@
  * such field), but `service.update` is also called IN PROCESS by the AI action
  * registry and the orchestration handlers, with no zod anywhere near them.
  */
+// Closing looks at the whole file first (operations-file-closing.test.js); what
+// it does to the reference is all this suite asks.
+jest.mock("../../src/modules/operations/operations_file/operations_file.closing", () => ({
+  settle: jest.fn(async () => null), tell: jest.fn(async () => {}), check: jest.fn(), MONEY_MODULES: [],
+}));
 const service = require("../../src/modules/operations/operations_file/operations_file.service");
 
 const OPEN_REF = "SL7Z3K9QW2M4XBSM";

@@ -10,6 +10,7 @@
  *   · No chain applies: approved as it stands.
  *   · Any change to an approved draft asks for approval again.
  *   · Cancelling a paper that waits leaves nobody deciding on it.
+ *   · Nothing more leaves a file that is closed (15758).
  */
 jest.mock("../../src/shared/db/tx", () => ({ atomically: async (_c, fn) => fn() }));
 jest.mock("../../src/shared/events/emit", () => ({
@@ -66,6 +67,19 @@ describe.each(PAPERS)("%s", (name, paper) => {
     jest.spyOn(paper.repo, "update").mockImplementation(async (_c, _id, patch) => { row = { ...row, ...patch }; return { ...row }; });
   });
   afterEach(() => jest.restoreAllMocks());
+
+  test("a draft of a closed file is not changed, approved or issued", async () => {
+    const closed = () => client([{ status: "COMPLETED" }]);
+    const refused = { code: "LOCKED", status: 422 };
+    await expect(service.submitForApproval(closed(), { id: ID, actor: ACTOR })).rejects.toMatchObject(refused);
+    row.approval_state = "APPROVED";
+    await expect(service.update(closed(), { id: ID, patch: paper.change, actor: ACTOR })).rejects.toMatchObject(refused);
+    await expect(service.issue(closed(), { id: ID, actor: ACTOR })).rejects.toMatchObject(refused);
+    expect(executor.start).not.toHaveBeenCalled();
+    expect(paper.repo.update).not.toHaveBeenCalled();
+    row.file_closed = true;
+    expect((await service.get(client(), ID)).allowed_transitions).toEqual(["CANCELLED"]);
+  });
 
   test("starts its own chain and waits", async () => {
     const out = await service.submitForApproval(client(), { id: ID, actor: ACTOR });
@@ -144,7 +158,7 @@ test("a value in a currency with no rate on file has no amount, so every step of
   jest.spyOn(orderRepo, "getFull").mockResolvedValue({ ...PAPERS[0][1].row });
   jest.spyOn(orderRepo, "listLines").mockResolvedValue([]);
   jest.spyOn(orderRepo, "update").mockResolvedValue({});
-  await orders.submitForApproval({ query: jest.fn() }, { id: ID, actor: ACTOR });
+  await orders.submitForApproval({ query: jest.fn(async () => ({ rows: [] })) }, { id: ID, actor: ACTOR });
   expect(executor.start).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ amountXaf: null }));
   jest.restoreAllMocks();
 });

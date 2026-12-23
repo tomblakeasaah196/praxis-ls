@@ -322,6 +322,7 @@ export function TransitForm({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <OperationsFilePicker
                 label={tr("Operations File")}
+                path="/operations?open=true"
                 required
                 value={f.dossier_id || null}
                 onSelect={(picked) => void pickFile(picked.dossier_id)}

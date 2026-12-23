@@ -30,45 +30,62 @@ import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { cn } from "@/lib/cn";
 import { dateFmt } from "@/lib/format";
-import { tr, trc, tv } from "@/lib/i18n";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useCan } from "@/lib/route-access";
 import { errMsg, useResource } from "@/lib/use-resource";
 import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
 import { InsertStageDialog, PublicDetailsDialog, ReopenDialog } from "./milestone-dialogs";
+import { MilestoneDocumentDialog } from "./milestone-document";
 import { advanceLabel, dayGap, forecastLine, healthLabel, proofName, stageName, workingTime } from "./milestone-words";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
 import { useStageQuestions } from "./stage-questions-data";
 
 type Milestone = api.MilestoneInstance;
 /** The window open on a stage. */
-type Open = { window: "reopen" | "public" | "insert"; milestone: Milestone };
+type Open = { window: "reopen" | "public" | "insert" | "document"; milestone: Milestone };
 
 /** `at` when it is the whole chain that was asked for, not one stage. */
 const WHOLE_CHAIN = "all";
+
+/** The last one of most chains: it is done by completing the file itself. */
+const closesWithFile = (m: Milestone) => m.auto_advance_on_event === "dossier.completed";
+/** Its document, or null: what the company calls it. */
+const wantedDocument = (m: Milestone) =>
+  m.required_document ? localName(m.required_document.name_en, m.required_document.name_fr) || proofName(m.required_document.code) : null;
 
 export function MilestoneChain({
   dossierId,
   clientId = null,
   compact = false,
+  closed = false,
+  onChanged,
 }: {
   dossierId: string;
   /** The file's client — with it, each stage shows the client's questions (1.7). */
   clientId?: string | null;
   compact?: boolean;
+  /** The file is completed or cancelled: what was not done stays not done, and
+   *  only a late document can still be added. */
+  closed?: boolean;
+  /** The chain moved: the file around it shows its step and its progress. */
+  onChanged?: () => void;
 }) {
   // Every change to a file's chain (advance, reopen, re-forecast, public
   // details, a stage inserted) is MOD-31 `edit` on /milestones.
-  const mayEdit = useCan("MOD-31")("edit") && !compact;
+  const mayChange = useCan("MOD-31")("edit") && !compact;
+  const mayEdit = mayChange && !closed;
   const chain = useResource(() => api.milestonesByDossier(dossierId), [dossierId]);
   // The client's questions per stage (tenant review 29 Sep 2026, item 1.7).
   const questions = useStageQuestions(compact ? null : clientId, dossierId);
   const owners = useMilestoneOwners();
   const [openQuestions, setOpenQuestions] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<Open | null>(null);
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
   const [busyAt, setBusyAt] = React.useState<string | null>(null);
   const [refusal, setRefusal] = React.useState<{ at: string; message: string } | null>(null);
   // The committed-date strip re-reads whenever the chain does: an advance or a
@@ -78,7 +95,8 @@ export function MilestoneChain({
   const reload = React.useCallback(() => {
     reloadChain();
     setReloadKey((k) => k + 1);
-  }, [reloadChain]);
+    onChanged?.();
+  }, [reloadChain, onChanged]);
 
   async function run(at: string, act: () => Promise<unknown>) {
     setBusyAt(at);
@@ -95,7 +113,11 @@ export function MilestoneChain({
 
   function advance(m: Milestone) {
     const to = api.nextMilestoneStatus(m.status);
-    if (to) void run(m.milestone_instance_id, () => api.advanceMilestone(m.milestone_instance_id, { to }));
+    if (!to) return;
+    // With its document on the file, the milestone is completed with it. Without,
+    // the window asks for it, or why there is none.
+    if (to === "DONE" && m.required_document && !m.document) setOpen({ window: "document", milestone: m });
+    else void run(m.milestone_instance_id, () => api.advanceMilestone(m.milestone_instance_id, { to }));
   }
 
   if (chain.loading) return <SkeletonTable rows={5} cols={4} />;
@@ -111,8 +133,8 @@ export function MilestoneChain({
     );
   }
 
-  const breaching = rows.some((r) => r.health === "BREACH_FORECAST");
-  const anchor = rows.find((r) => r.is_anchor);
+  const breaching = !closed && rows.some((r) => r.health === "BREACH_FORECAST");
+  const anchor = closed ? undefined : rows.find((r) => r.is_anchor);
   const provisional = !!anchor && anchor.status !== "DONE";
   const done = rows.filter((r) => r.status === "DONE").length;
 
@@ -159,15 +181,18 @@ export function MilestoneChain({
           const id = m.milestone_instance_id;
           const name = stageName(m);
           const committed = m.planned_due || m.due_date;
-          const slip = dayGap(committed, m.forecast_due);
+          const undone = m.status !== "DONE";
+          const slip = closed && undone ? 0 : dayGap(committed, m.forecast_due);
+          const wanted = wantedDocument(m);
+          const paper = m.document;
+          const lacking = !undone && wanted && !paper;
           const late = m.status === "DONE" && !!m.attributed_to && Number(m.variance_hours) > 0;
           const facts = [
             owners.label(m.owner_tier),
             late && tv("{{time}} late, charged to {{owner}}", { time: workingTime(m.variance_hours), owner: owners.label(m.attributed_to) }),
             m.reopen_reason && tv("Reopened: {{reason}}", { reason: m.reopen_reason }),
-            m.status !== "DONE" &&
-              m.required_evidence_doc_type &&
-              tv("Document expected: {{document}}", { document: proofName(m.required_evidence_doc_type) }),
+            undone && !closed && wanted && !paper && tv("Document expected: {{document}}", { document: wanted }),
+            undone && !closed && closesWithFile(m) && tr("Completed by itself when the file is completed"),
           ].filter(Boolean);
           const shared = [m.public_location, m.public_stage_reference, m.public_progress_note].filter(Boolean);
           return (
@@ -176,6 +201,7 @@ export function MilestoneChain({
                 <div className="min-w-0 flex-1 basis-60">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-sm text-foreground">{name}</span>
+                    {m.status === "IN_PROGRESS" && !closed && <Pill tone="blue">{tr("In Progress")}</Pill>}
                     {m.is_target_lock && <Pill tone="orange">{tr("SLA")}</Pill>}
                     {m.is_anchor && <Pill tone="blue">{tr("Anchor")}</Pill>}
                     {m.is_ad_hoc && <Pill tone="mute">{trc("Added", "stage")}</Pill>}
@@ -189,6 +215,22 @@ export function MilestoneChain({
                     )}
                   </div>
                   <p className="micro">{facts.join(" · ")}</p>
+                  {paper && (
+                    <button
+                      type="button"
+                      className="micro block max-w-full truncate text-left text-primary-ink underline underline-offset-2"
+                      onClick={() => setPreview({ doc_id: paper.doc_id, title: paper.name || wanted || tr("Document"), filename: paper.name })}
+                    >
+                      {tv("Document: {{name}}", { name: paper.name || localName(paper.type_name_en, paper.type_name_fr) || wanted || "" })}
+                    </button>
+                  )}
+                  {lacking && (
+                    <p className="micro text-[rgb(var(--bad))]">
+                      {m.evidence_missing_reason
+                        ? tv("Done without its document, {{document}}: {{reason}}", { document: wanted, reason: m.evidence_missing_reason })
+                        : tv("Done without its document: {{document}}", { document: wanted })}
+                    </p>
+                  )}
                   {shared.length > 0 && (
                     <p className="micro mt-1">{tv("Public tracking: {{details}}", { details: shared.join(" · ") })}</p>
                   )}
@@ -201,11 +243,20 @@ export function MilestoneChain({
                         twice on every row is noise. */}
                     {slip !== 0 && (
                       <div className={cn("micro", slip > 0 && "text-[rgb(var(--bad))]")}>
-                        {forecastLine(m.forecast_due, slip)}
+                        {forecastLine(m.forecast_due, slip, !undone)}
                       </div>
                     )}
                   </div>
-                  <Pill tone={api.milestoneHealthTone(m.health || m.status)}>{healthLabel(m)}</Pill>
+                  {closed && undone ? (
+                    <Pill tone="mute">{tr("Not Done")}</Pill>
+                  ) : (
+                    <Pill tone={api.milestoneHealthTone(m.health || m.status)}>{healthLabel(m)}</Pill>
+                  )}
+                  {lacking && mayChange && (
+                    <Button size="sm" variant="outline" onClick={() => setOpen({ window: "document", milestone: m })}>
+                      {tr("Add the Document")}
+                    </Button>
+                  )}
                   {mayEdit && (
                     <StageActions
                       milestone={m}
@@ -236,6 +287,10 @@ export function MilestoneChain({
         })}
       </ol>
 
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
+      {open?.window === "document" && (
+        <MilestoneDocumentDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
+      )}
       {open?.window === "reopen" && (
         <ReopenDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
       )}
@@ -271,7 +326,7 @@ function StageActions({
   const addAfter = tv("Add a stage after {{stage}}", { stage: name });
   return (
     <div className="flex items-center gap-1">
-      {api.nextMilestoneStatus(m.status) && (
+      {api.nextMilestoneStatus(m.status) && !closesWithFile(m) && (
         <Button size="sm" variant="outline" loading={busy} onClick={onAdvance}>
           {advanceLabel(m.status)}
         </Button>

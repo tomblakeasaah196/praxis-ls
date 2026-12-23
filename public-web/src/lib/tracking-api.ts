@@ -20,7 +20,9 @@ import { publicGet } from "./api";
 
 export type PublicMilestone = {
   code: string;
+  /** In English, or in French when that is the only name it has. */
   label: string;
+  label_fr?: string | null;
   public_state: "COMPLETED" | "CURRENT" | "UPCOMING";
   is_complete: boolean;
   is_current: boolean;
@@ -51,7 +53,8 @@ export type PublicServiceType = {
 
 export type TrackingResult = {
   reference: string;
-  computed_status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
+  /** COMPLETED and CANCELLED are the end of the file, whatever its stages say. */
+  computed_status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
   service_type: PublicServiceType | null;
   /**
    * The latest milestone completion — NOT `dossier.updated_at`.

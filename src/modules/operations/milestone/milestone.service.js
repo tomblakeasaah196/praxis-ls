@@ -23,7 +23,10 @@
 const repo = require("./milestone.repo");
 const ownerRegistry = require("../../master/milestone_owner/milestone_owner.repo");
 const events = require("./milestone.events");
-const { computeDue, canAdvance } = require("./milestone.rules");
+const fileEvents = require("../operations_file/operations_file.events");
+const { isTerminal, closedFile } = require("../operations_file/operations_file.rules");
+const { fileClosing } = require("@praxis/shared");
+const { computeDue, canAdvance, allotDocuments, CLOSES_WITH_FILE } = require("./milestone.rules");
 const cal = require("./milestone.calendar");
 const scheduler = require("./milestone.schedule");
 const { getSetting } = require("../../../shared/config/settings");
@@ -265,6 +268,10 @@ async function dropUnstartedChain(client, { dossierId }) {
 /**
  * Stamp the active template onto a dossier, with all three dates computed.
  *
+ * The first milestone starts there and then (owner, 23/12/2026): opening a file
+ * IS the beginning of its work, and a chain of fourteen "Pending" said nobody
+ * had taken it up.
+ *
  * Stage config is SNAPSHOTTED onto each instance rather than read through to the
  * template. A template is versioned and editable; a chain in flight must not
  * silently change weight or ownership underneath the file it is scheduling.
@@ -276,6 +283,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
   const stageRows = await repo.stages(client, tpl.milestone_template_id);
 
   const ctx = await repo.scheduleContext(client, dossierId);
+  if (ctx && isTerminal(ctx.status)) throw closedFile(ctx.status);
   const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
   const policy = await resolvePolicy(client, serviceTypeId);
   const base = baseDate || isoDate((ctx && ctx.created_at) || new Date());
@@ -308,6 +316,7 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
   try {
     const out = [];
     for (const s of stageRows) {
+      const first = s === stageRows[0];
       const d = decisions.get(s.stage_id) || {};
       // No horizon → the offset fallback, which is exactly what it is for.
       const fallback = computeDue(base, s.default_offset_days);
@@ -322,7 +331,8 @@ async function instantiate(client, { dossierId, serviceTypeId, baseDate, actor =
         baseline_due: isoDate(d.baselineDue) || plannedDue,
         planned_due: plannedDue,
         forecast_due: isoDate(d.forecastDue) || plannedDue,
-        status: "PENDING",
+        status: first ? "IN_PROGRESS" : "PENDING",
+        actual_start: first ? new Date().toISOString() : null,
         health: d.health || "OK",
         weight: s.weight || 0,
         min_duration_hours: s.min_duration_hours || 0,
@@ -394,6 +404,8 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
   if (!rows.length) return { changed: 0, meta: null };
 
   const ctx = await repo.scheduleContext(client, dossierId);
+  // A closed file keeps the dates it was closed with: nothing on it is still to come.
+  if (ctx && isTerminal(ctx.status)) return { changed: 0, meta: null };
   const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
   const policy = await resolvePolicy(client, ctx && ctx.service_type_id);
   const openedAt = new Date((ctx && ctx.created_at) || Date.now());
@@ -474,55 +486,174 @@ async function recalculate(client, { dossierId, trigger = "SCAN", actor = {} }) 
 
 /* ── Advancing ──────────────────────────────────────────────────────────── */
 
-async function advance(client, { instanceId, to, evidenceVaultId = null, causeReasonCode = null, causeNote = null, actor = {} }) {
-  const inst = await repo.getInstance(client, instanceId);
-  if (!inst) throw new AppError("NOT_FOUND", "Milestone not found", 404);
-  if (!canAdvance(inst.status, to)) throw new AppError("BAD_TRANSITION", "Cannot move milestone from " + inst.status + " to " + to, 422);
+/**
+ * A milestone of a file that is still being worked on, with its file held.
+ *
+ * Everything that moves a chain comes through here, so "a closed file no longer
+ * changes" is said once. The file is taken before the milestone is read again:
+ * the one this answers with cannot have moved since.
+ */
+async function openStage(client, instanceId) {
+  const found = await repo.getInstance(client, instanceId);
+  if (!found) throw new AppError("NOT_FOUND", "Milestone not found", 404);
+  await assertFileOpen(client, found.dossier_id);
+  return repo.getInstance(client, instanceId);
+}
 
-  const fields = { status: to };
-  if (to === "IN_PROGRESS" && !inst.actual_start) fields.actual_start = new Date().toISOString();
-  if (to === "DONE") {
-    const completedAt = new Date();
-    fields.completed_at = completedAt.toISOString();
-    // completed_by is REFERENCES app_user(user_id) in the schema being written
-    // to. Under TEST that's the sandbox schema while the user lives in LIVE, so
-    // a raw id raises 23503 and the milestone can never be completed — Start
-    // worked (no actor column) and Complete didn't. Record the completion even
-    // when the actor can't be validated here.
-    fields.completed_by = await resolveActorId(client, actor.user_id);
-    fields.health = "DONE";
-    // A completed stage's forecast IS its actual — leaving the last prediction
-    // frozen in place would leave the row disagreeing with itself forever.
-    // `planned_due` is untouched: that is the promise, and whether it was kept
-    // is precisely what `variance_hours` below records.
-    fields.forecast_due = isoDate(completedAt);
+async function assertFileOpen(client, dossierId) {
+  const file = await repo.lockFile(client, dossierId);
+  if (file && isTerminal(file.status)) throw closedFile(file.status);
+}
 
-    // GUARDRAIL 4 — attribute the slip to the tier that owns THIS stage.
-    const ctx = await repo.scheduleContext(client, inst.dossier_id);
-    const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
-    const variance = scheduler.attributeVariance({
-      stage: toStageInput(inst), completedAt, calendar, causeReasonCode,
+/** One of the file's documents, by id, or the refusal somebody can act on. */
+async function documentOnFile(client, dossierId, docId) {
+  const doc = (await repo.fileDocuments(client, dossierId)).find((d) => d.doc_id === docId);
+  if (!doc) throw new AppError("EVIDENCE_NOT_ON_FILE", "That document is not on this file any more. Choose another one.", 422, { evidence_vault_id: ["not on this file"] });
+  return doc;
+}
+
+/**
+ * What a milestone is completed with: its document, or why it has none (15758).
+ *
+ * The document somebody chose, whatever its type; else the one already on the
+ * file that fits; else the reason. Completed by an event, a milestone is never
+ * refused: the paper that proves the work is signed, and the gap shows on the
+ * milestone and when the file is closed.
+ */
+async function proofOf(client, inst, { evidenceVaultId, missingReason, fromEvent }) {
+  if (evidenceVaultId) {
+    const doc = await documentOnFile(client, inst.dossier_id, evidenceVaultId);
+    return { evidence_vault_id: doc.doc_id, evidence_missing_reason: null };
+  }
+  if (!inst.required_evidence_doc_type) return {};
+  const stages = await repo.listByDossier(client, inst.dossier_id);
+  const doc = allotDocuments(stages, await repo.fileDocuments(client, inst.dossier_id)).get(inst.milestone_instance_id);
+  if (doc) return { evidence_vault_id: doc.doc_id, evidence_missing_reason: null };
+  if (fileClosing.isReason(missingReason)) return { evidence_missing_reason: String(missingReason).trim() };
+  if (fromEvent) return {};
+  throw new AppError(
+    "EVIDENCE_REQUIRED",
+    "This milestone asks for a document that is not on the file. Add it, or say why it is missing.",
+    422,
+    { evidence_missing_reason: ["required"], required_evidence_doc_type: inst.required_evidence_doc_type },
+  );
+}
+
+/**
+ * A file starts being worked on when its chain moves past opening it: its first
+ * milestone completed, or another one started. Nobody has to press Start.
+ */
+async function startFile(client, dossierId, actor) {
+  const file = await repo.startFile(client, dossierId);
+  if (!file) return;
+  const entityRef = "dossier:" + dossierId;
+  await emitEvent(client, { eventTypeKey: fileEvents.UPDATED, moduleKey: fileEvents.MODULE, entityRef, actorUserId: actor.user_id || null });
+  await audit(client, { actorUserId: actor.user_id || null, action: fileEvents.statusChange(file.status), moduleKey: fileEvents.MODULE, entityRef, before: { status: "OPEN" }, after: { status: file.status } });
+}
+
+/**
+ * Move a milestone along.
+ *
+ * @param fromEvent the work was proved by another record (a transit order
+ *   lodged, a delivery note signed, the file itself closed), not said by a person
+ */
+async function advance(client, { instanceId, to, evidenceVaultId = null, missingReason = null, causeReasonCode = null, causeNote = null, fromEvent = false, actor = {} }) {
+  return atomically(client, async () => {
+    const inst = await openStage(client, instanceId);
+    if (!canAdvance(inst.status, to)) throw new AppError("BAD_TRANSITION", "Cannot move milestone from " + inst.status + " to " + to, 422);
+    // "File closed" is only true once the file is.
+    if (to === "DONE" && !fromEvent && inst.auto_advance_on_event === CLOSES_WITH_FILE) {
+      throw new AppError("CLOSES_WITH_FILE", "This milestone completes itself when the file is completed.", 422);
+    }
+
+    const fields = { status: to };
+    if (to === "IN_PROGRESS" && !inst.actual_start) fields.actual_start = new Date().toISOString();
+    if (to === "DONE") {
+      Object.assign(fields, await proofOf(client, inst, { evidenceVaultId, missingReason, fromEvent }));
+      const completedAt = new Date();
+      fields.completed_at = completedAt.toISOString();
+      // completed_by is REFERENCES app_user(user_id) in the schema being written
+      // to. Under TEST that's the sandbox schema while the user lives in LIVE, so
+      // a raw id raises 23503 and the milestone can never be completed — Start
+      // worked (no actor column) and Complete didn't. Record the completion even
+      // when the actor can't be validated here.
+      fields.completed_by = await resolveActorId(client, actor.user_id);
+      fields.health = "DONE";
+      // A completed stage's forecast IS its actual — leaving the last prediction
+      // frozen in place would leave the row disagreeing with itself forever.
+      // `planned_due` is untouched: that is the promise, and whether it was kept
+      // is precisely what `variance_hours` below records.
+      fields.forecast_due = isoDate(completedAt);
+
+      // GUARDRAIL 4 — attribute the slip to the tier that owns THIS stage.
+      const ctx = await repo.scheduleContext(client, inst.dossier_id);
+      const calendar = await resolveCalendar(client, ctx && ctx.entity_id);
+      const variance = scheduler.attributeVariance({
+        stage: toStageInput(inst), completedAt, calendar, causeReasonCode,
+      });
+      fields.variance_hours = variance.varianceHours;
+      fields.attributed_to = variance.attributedTo;
+      fields.cause_reason_code = variance.causeReasonCode;
+      if (causeNote) fields.cause_note = causeNote;
+    } else if (evidenceVaultId) {
+      fields.evidence_vault_id = (await documentOnFile(client, inst.dossier_id, evidenceVaultId)).doc_id;
+    }
+
+    const row = await repo.updateInstance(client, instanceId, fields);
+
+    // The first milestone was started by opening the file; any other move is work.
+    if (to === "DONE" || (to === "IN_PROGRESS" && inst.status === "PENDING")) await startFile(client, inst.dossier_id, actor);
+
+    // Reality moved, so the rest of the chain is re-forecast from the ACTUAL
+    // completion rather than left pointing at dates that are now fiction.
+    if (to === "DONE") {
+      await recalculate(client, { dossierId: inst.dossier_id, trigger: "ADVANCE", actor });
+    }
+
+    // Emit on the DOSSIER ref so orchestration can react (e.g. all-milestones-done
+    // → dossier.milestones_completed). Previously advance only audited.
+    await emitEvent(client, { eventTypeKey: events.ADVANCED, moduleKey: events.MODULE, entityRef: "dossier:" + inst.dossier_id, actorUserId: actor.user_id || null, payload: { milestone_instance_id: instanceId, code: inst.code, to, variance_hours: row.variance_hours, attributed_to: row.attributed_to } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.ADVANCED, moduleKey: events.MODULE, entityRef: "milestone_instance:" + instanceId, before: inst, after: row });
+    return row;
+  });
+}
+
+/**
+ * Complete the milestones that closing the file completes (15758): "File closed"
+ * at the end of a chain no invoice ends. Called while the file is being closed,
+ * before it is, so the record of it is an ordinary milestone's.
+ */
+async function completeWithFile(client, { dossierId, actor = {} }) {
+  const stages = (await repo.listByDossier(client, dossierId))
+    .filter((s) => s.auto_advance_on_event === CLOSES_WITH_FILE && s.status !== "DONE");
+  for (const s of stages) {
+    const move = (to) => advance(client, { instanceId: s.milestone_instance_id, to, fromEvent: true, actor });
+    if (s.status !== "IN_PROGRESS") await move("IN_PROGRESS");
+    await move("DONE");
+  }
+  return stages.length;
+}
+
+/**
+ * The document a milestone asked for, added after it was completed without one.
+ *
+ * Allowed on a closed file too: a late paper is exactly what the closing record
+ * says is missing, and refusing it would leave the file wrong for good.
+ */
+async function addDocument(client, { instanceId, evidenceVaultId, actor = {} }) {
+  return atomically(client, async () => {
+    const before = await repo.getInstance(client, instanceId);
+    if (!before) throw new AppError("NOT_FOUND", "Milestone not found", 404);
+    const doc = await documentOnFile(client, before.dossier_id, evidenceVaultId);
+    const row = await repo.updateInstance(client, instanceId, { evidence_vault_id: doc.doc_id, evidence_missing_reason: null });
+    await audit(client, {
+      actorUserId: actor.user_id || null, action: events.DOCUMENT_ADDED, moduleKey: events.MODULE,
+      entityRef: "milestone_instance:" + instanceId,
+      before: { evidence_vault_id: before.evidence_vault_id || null, evidence_missing_reason: before.evidence_missing_reason || null },
+      after: { evidence_vault_id: doc.doc_id, document: doc.name || doc.type_code || null },
     });
-    fields.variance_hours = variance.varianceHours;
-    fields.attributed_to = variance.attributedTo;
-    fields.cause_reason_code = variance.causeReasonCode;
-    if (causeNote) fields.cause_note = causeNote;
-  }
-  if (evidenceVaultId) fields.evidence_vault_id = evidenceVaultId;
-
-  const row = await repo.updateInstance(client, instanceId, fields);
-
-  // Reality moved, so the rest of the chain is re-forecast from the ACTUAL
-  // completion rather than left pointing at dates that are now fiction.
-  if (to === "DONE") {
-    await recalculate(client, { dossierId: inst.dossier_id, trigger: "ADVANCE", actor });
-  }
-
-  // Emit on the DOSSIER ref so orchestration can react (e.g. all-milestones-done
-  // → dossier.milestones_completed). Previously advance only audited.
-  await emitEvent(client, { eventTypeKey: events.ADVANCED, moduleKey: events.MODULE, entityRef: "dossier:" + inst.dossier_id, actorUserId: actor.user_id || null, payload: { milestone_instance_id: instanceId, code: inst.code, to, variance_hours: row.variance_hours, attributed_to: row.attributed_to } });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.ADVANCED, moduleKey: events.MODULE, entityRef: "milestone_instance:" + instanceId, before: inst, after: row });
-  return row;
+    return row;
+  });
 }
 
 /**
@@ -531,28 +662,33 @@ async function advance(client, { instanceId, to, evidenceVaultId = null, causeRe
  * Frozen-DONE is what makes variance measurable, so this is the ONLY way back —
  * governed, reasoned and audited, rather than an ordinary transition. Without
  * it a fat-fingered Complete would poison a chain's anchor permanently.
+ *
+ * Its document stays with it; why it had none does not, because that was about
+ * the completion being undone.
  */
 async function reopen(client, { instanceId, reason, actor = {} }) {
-  const inst = await repo.getInstance(client, instanceId);
-  if (!inst) throw new AppError("NOT_FOUND", "Milestone not found", 404);
-  if (inst.status !== "DONE") throw new AppError("NOT_DONE", "Only a completed milestone can be reopened", 422);
-  if (!reason || !String(reason).trim()) throw new AppError("REASON_REQUIRED", "A reason is required to reopen a milestone", 422);
+  return atomically(client, async () => {
+    const inst = await openStage(client, instanceId);
+    if (inst.status !== "DONE") throw new AppError("NOT_DONE", "Only a completed milestone can be reopened", 422);
+    if (!reason || !String(reason).trim()) throw new AppError("REASON_REQUIRED", "A reason is required to reopen a milestone", 422);
 
-  const row = await repo.updateInstance(client, instanceId, {
-    status: "IN_PROGRESS",
-    completed_at: null,
-    completed_by: null,
-    health: "OK",
-    variance_hours: null,
-    attributed_to: null,
-    reopened_at: new Date().toISOString(),
-    reopened_by: await resolveActorId(client, actor.user_id),
-    reopen_reason: String(reason).trim(),
+    const row = await repo.updateInstance(client, instanceId, {
+      status: "IN_PROGRESS",
+      completed_at: null,
+      completed_by: null,
+      health: "OK",
+      variance_hours: null,
+      attributed_to: null,
+      evidence_missing_reason: null,
+      reopened_at: new Date().toISOString(),
+      reopened_by: await resolveActorId(client, actor.user_id),
+      reopen_reason: String(reason).trim(),
+    });
+    await recalculate(client, { dossierId: inst.dossier_id, trigger: "REOPEN", actor });
+    await emitEvent(client, { eventTypeKey: events.REOPENED, moduleKey: events.MODULE, entityRef: "dossier:" + inst.dossier_id, actorUserId: actor.user_id || null, payload: { milestone_instance_id: instanceId, code: inst.code } });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.REOPENED, moduleKey: events.MODULE, entityRef: "milestone_instance:" + instanceId, before: inst, after: row });
+    return row;
   });
-  await recalculate(client, { dossierId: inst.dossier_id, trigger: "REOPEN", actor });
-  await emitEvent(client, { eventTypeKey: events.REOPENED, moduleKey: events.MODULE, entityRef: "dossier:" + inst.dossier_id, actorUserId: actor.user_id || null, payload: { milestone_instance_id: instanceId, code: inst.code } });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.REOPENED, moduleKey: events.MODULE, entityRef: "milestone_instance:" + instanceId, before: inst, after: row });
-  return row;
 }
 
 /**
@@ -564,17 +700,20 @@ async function reopen(client, { instanceId, reason, actor = {} }) {
  */
 async function addStage(client, { dossierId, afterSeq, code, label, labelEn = null, weight = 0, minDurationHours = 0, ownerTier = null, isClientVisible = true, actor = {} }) {
   await assertOwnersExist(client, [{ owner_tier: ownerTier }]);
-  const count = await repo.existingInstances(client, dossierId);
-  if (count >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
-  const seq = await repo.seqBetween(client, dossierId, Number(afterSeq || 0));
-  const row = await repo.insertInstance(client, {
-    dossier_id: dossierId, stage_seq: seq, code, label, label_en: labelEn,
-    status: "PENDING", is_ad_hoc: true, weight, min_duration_hours: minDurationHours,
-    owner_tier: ownerTier, is_client_visible: isClientVisible, chain_segment: "MAIN",
+  return atomically(client, async () => {
+    await assertFileOpen(client, dossierId);
+    const count = await repo.existingInstances(client, dossierId);
+    if (count >= MAX_STAGES) throw new AppError("TOO_MANY_STAGES", `A chain cannot have more than ${MAX_STAGES} stages.`, 422);
+    const seq = await repo.seqBetween(client, dossierId, Number(afterSeq || 0));
+    const row = await repo.insertInstance(client, {
+      dossier_id: dossierId, stage_seq: seq, code, label, label_en: labelEn,
+      status: "PENDING", is_ad_hoc: true, weight, min_duration_hours: minDurationHours,
+      owner_tier: ownerTier, is_client_visible: isClientVisible, chain_segment: "MAIN",
+    });
+    await recalculate(client, { dossierId, trigger: "INSERT", actor });
+    await audit(client, { actorUserId: actor.user_id || null, action: events.STAGE_INSERTED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, after: row });
+    return repo.getInstance(client, row.milestone_instance_id);
   });
-  await recalculate(client, { dossierId, trigger: "INSERT", actor });
-  await audit(client, { actorUserId: actor.user_id || null, action: events.STAGE_INSERTED, moduleKey: events.MODULE, entityRef: "dossier:" + dossierId, after: row });
-  return repo.getInstance(client, row.milestone_instance_id);
 }
 
 /**
@@ -637,6 +776,37 @@ async function renameStage(client, { stageId, labelFr, labelEn, actor = {} }) {
 const getTemplate = (client, id) => repo.getTemplate(client, id);
 const listTemplates = (client, q) => repo.listTemplates(client, q);
 const listByDossier = (client, dossierId) => repo.listByDossier(client, dossierId);
+
+/**
+ * A file's chain as a person reads it: each milestone with the document it asks
+ * for, in the company's own words, and the one it has. `document.linked` is
+ * false when the document is only waiting on the file: completing the milestone
+ * takes it.
+ */
+async function chain(client, dossierId) {
+  const stages = await repo.listByDossier(client, dossierId);
+  const codes = [...new Set(stages.map((s) => s.required_evidence_doc_type).filter(Boolean))];
+  const [documents, types] = await Promise.all([
+    codes.length || stages.some((s) => s.evidence_vault_id) ? repo.fileDocuments(client, dossierId) : [],
+    repo.documentTypes(client, codes),
+  ]);
+  const held = allotDocuments(stages, documents);
+  const byCode = new Map(types.map((t) => [t.code, t]));
+  return stages.map((s) => {
+    const wanted = s.required_evidence_doc_type;
+    const type = byCode.get(wanted);
+    return {
+      ...s,
+      required_document: wanted
+        ? { code: wanted, ref_id: type ? type.ref_id : null, name_en: type ? type.name_en : null, name_fr: type ? type.name_fr : null }
+        : null,
+      document: held.get(s.milestone_instance_id) || null,
+    };
+  });
+}
+
+/** The documents somebody may give a milestone: every one that counts on its file, newest first. */
+const listDocuments = async (client, dossierId) => (await repo.fileDocuments(client, dossierId)).reverse();
 const listAssumptions = (client, serviceTypeId) => repo.assumptions(client, serviceTypeId);
 
 /** Delay attribution: by owner tier, and the stages behind each tier's number. */
@@ -687,8 +857,7 @@ async function updatePublicDetails(client, { instanceId, details, actor = {} }) 
     if (Object.prototype.hasOwnProperty.call(details, key)) fields[key] = clean(details[key]);
   }
   return atomically(client, async () => {
-    const before = await repo.getInstance(client, instanceId);
-    if (!before) throw new AppError("NOT_FOUND", "Milestone not found", 404);
+    const before = await openStage(client, instanceId);
     const row = await repo.updateInstance(client, instanceId, fields);
     await audit(client, {
       actorUserId: actor.user_id || null,
@@ -731,7 +900,8 @@ function soleLock(rows) {
 }
 
 /** Why the date cannot be changed here, or null when it can. */
-function commitmentBlock(rows, lock) {
+function commitmentBlock(rows, lock, fileStatus) {
+  if (isTerminal(fileStatus)) return "FILE_CLOSED";
   if (!rows.length) return "NO_CHAIN";
   if (!lock) return rows.some((r) => r.is_target_lock) ? "SEVERAL_SLA_STAGES" : "NO_SLA_STAGE";
   if (lock.status === "DONE") return "DELIVERED";
@@ -739,6 +909,7 @@ function commitmentBlock(rows, lock) {
 }
 
 const BLOCK_MESSAGE = {
+  FILE_CLOSED: "This file is closed, so its delivery date can no longer be changed.",
   NO_CHAIN: "This file has no milestones yet, so there is no committed date to change.",
   NO_SLA_STAGE: "This file's milestones have no delivery commitment to change.",
   SEVERAL_SLA_STAGES: "This file has more than one commitment stage, so its date cannot be changed from here.",
@@ -757,7 +928,7 @@ async function commitment(client, { dossierId }) {
   if (!ctx) return null;
   const rows = await repo.listByDossier(client, dossierId);
   const lock = soleLock(rows);
-  const block = commitmentBlock(rows, lock);
+  const block = commitmentBlock(rows, lock, ctx.status);
   const [contacts, history] = await Promise.all([
     repo.clientContacts(client, ctx.client_id),
     repo.commitmentHistory(client, dossierId),
@@ -879,7 +1050,7 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
 
   const rows = await repo.listByDossier(client, dossierId);
   const lock = soleLock(rows);
-  const block = commitmentBlock(rows, lock);
+  const block = commitmentBlock(rows, lock, ctx.status);
   if (block) throw new AppError(block, BLOCK_MESSAGE[block], 422);
 
   if (isoDate(lock.planned_due) === date) {
@@ -897,9 +1068,9 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
 }
 
 module.exports = {
-  publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, reopen, addStage, renameStage, recalculate, updatePublicDetails,
+  publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, renameStage, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
-  getTemplate, listTemplates, listByDossier, listAssumptions, listSystemDefault, saveAssumptions, attribution,
+  getTemplate, listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution,
   resolveTarget, resolveCalendar, resolvePolicy,
   MIN_STAGES, MAX_STAGES,
 };

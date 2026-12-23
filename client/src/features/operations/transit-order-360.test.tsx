@@ -215,13 +215,13 @@ describe("Transit order 360 · the page", () => {
 });
 
 describe("Transit orders list · how the 360 opens", () => {
-  const renderList = (path = "/operations/transit-orders") =>
+  const renderList = (path = "/operations/transit-orders", more: Record<string, unknown> = {}) =>
     renderScreen(
       <>
         <TransitOrdersPage />
         <LocationProbe />
       </>,
-      { routes, path, pattern: "/operations/*" },
+      { routes: { ...routes, ...more }, path, pattern: "/operations/*" },
     );
 
   it("sends a desktop click to the order's own page", async () => {
@@ -286,6 +286,11 @@ describe("Transit orders list · how the 360 opens", () => {
       expect(screen.getByTestId("loc")).toHaveTextContent(
         `/operations/transit-orders?focus=${ID}`,
       );
+    });
+
+    it("opens one its list does not hold, under its own number", async () => {
+      renderList(`/operations/transit-orders?focus=${ID}`, { "/transit-orders": [] });
+      expect(await screen.findByRole("dialog", { name: "OT-2026-0114" })).toBeInTheDocument();
     });
 
     it("hands a shared desktop link to the sheet", async () => {

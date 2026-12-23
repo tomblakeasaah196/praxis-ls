@@ -102,7 +102,7 @@ const added = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-function renderEditor(legs: unknown[] = [leg()]) {
+function renderEditor(legs: unknown[] = [leg()], closed = false) {
   fixtures.current = {
     routes: {
       "/operations/d-1/itinerary": legs,
@@ -110,7 +110,7 @@ function renderEditor(legs: unknown[] = [leg()]) {
       "/rate-providers": [],
     },
   };
-  return renderScreen(<ItineraryEditor dossierId="d-1" />, {
+  return renderScreen(<ItineraryEditor dossierId="d-1" closed={closed} />, {
     routes: fixtures.current.routes,
   });
 }
@@ -137,6 +137,12 @@ describe("the route from the file", () => {
     expect(
       screen.getByRole("button", { name: /Edit Final delivery: Douala → Garoua-Boulaï/ }),
     ).toBeInTheDocument();
+  });
+
+  it("on a closed file, is only read", async () => {
+    renderEditor([leg(), added()], true);
+    expect(await screen.findByText("Nhava Sheva → Douala")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Edit|Add Leg)/ })).toBeNull();
   });
 
   it("says what to do when the file names no places", async () => {

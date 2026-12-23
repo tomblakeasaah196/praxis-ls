@@ -1,5 +1,6 @@
 "use strict";
 const { z } = require("zod");
+const { fileClosing } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 /**
@@ -68,14 +69,8 @@ const instantiate = z.object({
   base_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
-const advance = z.object({
-  to: z.enum(["IN_PROGRESS", "DONE", "BLOCKED", "PENDING"]),
-  evidence_vault_id: z.string().guid().optional(),
-  // Force majeure. Recorded alongside the measured variance, never instead of
-  // it, so an excused delay is still a delay in the numbers.
-  cause_reason_code: z.string().max(64).optional(),
-  cause_note: z.string().max(500).optional(),
-});
+/** The document a milestone asks for, or why it has none: one rule with the screen. */
+const { advance, stageDocument } = fileClosing;
 
 /** Reopening a completed stage is governed: the reason is the whole point. */
 const reopen = z.object({ reason: z.string().min(3).max(500) });
@@ -150,13 +145,15 @@ const publicDetails = z.object({
 // AI-facing: the stage instance is in the URL for HTTP, in the payload for the copilot.
 const aiAdvance = advance.extend({ milestone_instance_id: z.string().guid() });
 const aiCommittedDate = committedDate.extend({ dossier_id: z.string().guid() });
-const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, reopen, addStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
+const aiStageDocument = stageDocument.extend({ milestone_instance_id: z.string().guid() });
+const schemas = { publishTemplate, instantiate, applyToOpenFiles, advance, aiAdvance, stageDocument, aiStageDocument, reopen, addStage, renameStage, recalculate, committedDate, aiCommittedDate, saveAssumptions, publicDetails };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 module.exports = {
   publishTemplate: mw("publishTemplate"),
   instantiate: mw("instantiate"),
   applyToOpenFiles: mw("applyToOpenFiles"),
   advance: mw("advance"),
+  stageDocument: mw("stageDocument"),
   reopen: mw("reopen"),
   addStage: mw("addStage"),
   renameStage: mw("renameStage"),

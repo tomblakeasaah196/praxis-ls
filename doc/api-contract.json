@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2338,
+  "route_count": 2341,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 2000
+    "gated": 2003
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -4237,6 +4237,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/milestones/dossier/:dossierId/documents": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/milestones/system-default/:serviceTypeId": {
       "auth": true,
       "rbac": true,
@@ -4382,6 +4388,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/operations/:id/360": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/operations/:id/closing": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -13802,6 +13814,12 @@
       "tier": "self-scoped"
     },
     "PUT /api/tenant/meetings/:id/discovery/:sectionKey": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/milestones/:id/document": {
       "auth": true,
       "rbac": true,
       "validated": false,

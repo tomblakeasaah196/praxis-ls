@@ -67,6 +67,10 @@ const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
  *  prototype setter can fire on the way out. */
 function applyMask(value, propSet) {
   if (Array.isArray(value)) return value.map((v) => applyMask(v, propSet));
+  // A date is a value, not a box of properties. Walked into, it has none, so
+  // every timestamp of a masked answer reached the reader as `{}`: when a file
+  // was closed, when a sheet was approved.
+  if (value instanceof Date) return value;
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value)

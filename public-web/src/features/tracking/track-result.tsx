@@ -65,6 +65,9 @@ function modeStyle(view: TrackingResult): React.CSSProperties | undefined {
   return token ? ({ "--mode": token } as React.CSSProperties) : undefined;
 }
 
+/** A stage in the visitor's language. */
+const stageName = (m: PublicMilestone) => (getLang() === "fr" && m.label_fr) || m.label || m.code;
+
 /**
  * The one scheduled date this file actually carries, if any.
  *
@@ -96,6 +99,9 @@ function Verdict({
   const closed = isClosed(view.computed_status);
   const end = scheduledEnd(milestones);
   const percent = Math.max(0, Math.min(100, Number(view.progress?.percent ?? 0)));
+  // Closed by the desk with a stage not done: over, and not "delivered".
+  const cancelled = view.computed_status === "CANCELLED";
+  const early = cancelled || percent < 100;
   const total = view.progress?.total ?? milestones.length;
   const done =
     view.progress?.completed ?? milestones.filter((m) => m.is_complete).length;
@@ -108,7 +114,7 @@ function Verdict({
     : null;
 
   const statusLabel = closed
-    ? t("site.trackPage.verdictDone")
+    ? t(cancelled ? "site.trackPage.verdictCancelled" : early ? "site.trackPage.verdictFinished" : "site.trackPage.verdictDone")
     : view.computed_status === "IN_PROGRESS"
       ? t("site.trackPage.verdictMoving")
       : t("site.trackPage.verdictOpened");
@@ -135,20 +141,20 @@ function Verdict({
                list the visitor cannot see. Losing this sentence when the
                headline replaced the old status pill was a real regression — the
                test that asserts it is why it came back. */
-            <span>{t("site.trackPage.closed")}</span>
+            <span>{t(early ? "site.trackPage.finished" : "site.trackPage.closed")}</span>
           ) : end ? (
             <>
               <span className="micro mr-2">{t("site.trackPage.scheduled")}</span>
               <time dateTime={end.due_date || undefined} className="num font-medium text-foreground">
                 {dateFmt(end.due_date)}
               </time>
-              <span className="ml-2">· {end.label || end.code}</span>
+              <span className="ml-2">· {stageName(end)}</span>
             </>
           ) : view.current_stage ? (
             <>
               <span className="micro mr-2">{t("site.trackPage.current")}</span>
               <span className="font-medium text-foreground">
-                {view.current_stage.label || view.current_stage.code}
+                {stageName(view.current_stage)}
               </span>
             </>
           ) : (
@@ -256,9 +262,12 @@ function Stage({
   state,
   mode,
   last,
+  over,
 }: {
   milestone: PublicMilestone;
   state: MilestoneState;
+  /** The file is finished or cancelled: a stage not done is not upcoming. */
+  over: boolean;
   mode: React.ComponentType<{ size?: number; className?: string }>;
   last: boolean;
 }) {
@@ -318,9 +327,9 @@ function Stage({
                 now ? "font-semibold text-foreground" : "font-medium",
               )}
             >
-              {milestone.label || milestone.code}
+              {stageName(milestone)}
             </h3>
-            <MilestoneStatePill state={state} />
+            {over && !done ? null : <MilestoneStatePill state={state} />}
           </div>
           {milestone.location || at ? (
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -381,6 +390,7 @@ export function TrackingView({
                 state={milestoneState(m)}
                 mode={motion}
                 last={i === milestones.length - 1}
+                over={isClosed(view.computed_status)}
               />
             ))}
           </ol>

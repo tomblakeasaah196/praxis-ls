@@ -188,9 +188,9 @@ export function DeliveryNotesPage() {
       {/* Phone only: a desktop `?focus=` was exchanged for the route. */}
       {sheetId && (
         <DeliveryNote360Modal
+          key={sheetId}
           id={sheetId}
-          refLabel={sheetRecord?.ref}
-          fileLabel={sheetRecord?.dossier_ref}
+          row={sheetRecord}
           onClose={closeSheet}
           onChanged={refresh}
         />

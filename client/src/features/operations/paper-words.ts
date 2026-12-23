@@ -47,7 +47,11 @@ const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
     CANCELLED: "Withdrawn. Its number is kept and never used again.",
   },
 };
-export const paperHint = (kind: PaperKind, paper: { status: string; ref?: string | null; sent_at?: string | null }): string => {
+export const paperHint = (
+  kind: PaperKind,
+  paper: { status: string; ref?: string | null; sent_at?: string | null; file_closed?: boolean },
+): string => {
+  if (paper.status === "DRAFT" && paper.file_closed) return tr("Its file is closed, so this draft can no longer be changed or sent.");
   if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
   // A draft has no number to keep.
   if (paper.status === "CANCELLED" && !paper.ref) return tr("Withdrawn before it was issued.");
@@ -58,6 +62,7 @@ export const paperHint = (kind: PaperKind, paper: { status: string; ref?: string
 /** What the screens of each paper say about it. */
 const WORD: Record<PaperKind, Record<string, string>> = {
   TRANSIT_ORDER: {
+    title: "Transit Order",
     draftTitle: "Transit Order (Draft)",
     actions: "Transit order actions",
     submitTitle: "Send this transit order for approval?",
@@ -70,6 +75,7 @@ const WORD: Record<PaperKind, Record<string, string>> = {
     cancelExample: "e.g. The client withdrew the booking",
   },
   DELIVERY_NOTE: {
+    title: "Delivery Note",
     draftTitle: "Delivery Note (Draft)",
     actions: "Delivery note actions",
     submitTitle: "Send this delivery note for approval?",
@@ -83,6 +89,14 @@ const WORD: Record<PaperKind, Record<string, string>> = {
   },
 };
 export const paperWord = (kind: PaperKind, key: keyof (typeof WORD)["TRANSIT_ORDER"]): string => tr(WORD[kind][key]);
+
+/** What a sheet needs of a paper to name itself: its number and its file's. */
+export type NamedPaper = { ref?: string | null; dossier_ref?: string | null };
+
+/** What a paper's sheet is called: its number, "Draft" before it has one, and
+ *  the plain word while nothing about it has been read yet. */
+export const paperTitle = (kind: PaperKind, paper?: NamedPaper | null): string =>
+  paper ? paper.ref || paperWord(kind, "draftTitle") : paperWord(kind, "title");
 
 /** Import or export, in the reader's language. */
 export const directionLabel = (d: string | null | undefined): string => (d === "IMPORT" ? tr("Import") : d === "EXPORT" ? tr("Export") : "");

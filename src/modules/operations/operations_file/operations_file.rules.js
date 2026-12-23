@@ -22,4 +22,6 @@ const closedFile = (status) =>
   new AppError("LOCKED", status === "CANCELLED"
     ? "This file is cancelled, so it can no longer be changed."
     : "This file is completed, so it can no longer be changed.", 422);
-module.exports = { canTransition, isTerminal, closedFile, ALLOWED };
+/** Refuse the change when the file it is made on is over. */
+const assertOpenFile = (status) => { if (isTerminal(status)) throw closedFile(status); };
+module.exports = { canTransition, isTerminal, closedFile, assertOpenFile, ALLOWED };

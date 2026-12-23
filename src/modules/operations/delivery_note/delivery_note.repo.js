@@ -12,6 +12,7 @@ const { insertOne, getById, updateOne, page, TOTAL_COL, splitTotal } = require("
  */
 const COLUMNS = `dn.*, dn.doc_number AS ref,
          d.ref AS dossier_ref,
+         COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name AS client_name,
          s.full_name AS sent_by_name`;
 const FROM = `
@@ -391,7 +392,7 @@ async function linesOnDossier(client, dossierId, lineIds, { excludeNoteId = null
  */
 async function dossierBrief(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.details_json,
+    `SELECT d.dossier_id, d.ref, d.status, d.entity_id, d.client_id, d.details_json,
             c.name AS client_name
        FROM dossier_visible d
        LEFT JOIN client_master c ON c.client_id = d.client_id
