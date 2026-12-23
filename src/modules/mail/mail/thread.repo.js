@@ -181,7 +181,7 @@ const NEWEST = "t.last_message_at DESC";
 const ORDER = {
   date: { desc: `t.is_vip DESC, ${NEWEST}`, asc: "t.last_message_at ASC" },
   from: { key: "lower(COALESCE(last.last_sender_name, last.last_from_address::text))", first: "asc" },
-  to: { key: "lower(array_to_string(last.last_to_address::text[], ' '))", first: "asc" },
+  to: { key: "lower(array_to_string(last.last_to_address, ' '))", first: "asc" },
   subject: { key: SUBJECT_KEY, first: "asc" },
   attachment: { desc: `t.has_attachment DESC, ${NEWEST}`, asc: `t.has_attachment ASC, ${NEWEST}` },
 };
@@ -317,7 +317,7 @@ async function listThreads(client, userId, q = {}) {
          -- 21 Dec 2026). COALESCE stops at the first name, so the records are
          -- only looked up for a sender who sent none.
          SELECT ml.direction AS last_direction, ml.origin_user_id AS last_origin_user_id,
-                ml.from_address AS last_from_address, ml.to_address AS last_to_address,
+                ml.from_address AS last_from_address, ml.to_address::text[] AS last_to_address,
                 COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name,
                          CASE WHEN ml.direction = 'IN' THEN ${partyNameOf("ml.from_address")} END) AS last_sender_name
            FROM email_message ml
@@ -1338,7 +1338,9 @@ const linkedThreads = (client, scope, { userId, limit = 50 }) =>
        JOIN email_connection c ON c.email_connection_id = t.email_connection_id
        JOIN LATERAL (SELECT count(*)::int AS message_count, bool_or(m.has_attachment) AS has_attachment
                        FROM email_message m WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}) n ON n.message_count > 0
-       JOIN LATERAL (SELECT m.* FROM email_message m
+       JOIN LATERAL (SELECT m.direction, m.from_address, m.from_name, m.to_address::text[] AS to_address,
+                            m.body_preview, m.received_at, m.origin_user_id
+                       FROM email_message m
                       WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}
                       ORDER BY m.received_at DESC LIMIT 1) last ON true
        LEFT JOIN app_user u ON u.user_id = last.origin_user_id

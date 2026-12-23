@@ -69,7 +69,8 @@ const SILENT = `
     LEFT JOIN client_master cm ON cm.client_id = COALESCE(d.client_id, l.client_id)
                                OR t.entity_ref = 'client:' || cm.client_id::text
     JOIN LATERAL (
-      SELECT m.* FROM email_message m
+      SELECT m.email_message_id, m.message_id_header, m.direction, m.received_at, m.origin_user_id
+        FROM email_message m
        WHERE m.email_thread_id = t.email_thread_id AND m.folder NOT IN ('TRASH', 'SPAM', 'DRAFTS')
          AND CASE WHEN m.direction = 'IN' THEN ${OUTSIDE("m.from_address")}
                   ELSE EXISTS (SELECT 1 FROM unnest(m.to_address) AS a(address) WHERE ${OUTSIDE("a.address")}) END
