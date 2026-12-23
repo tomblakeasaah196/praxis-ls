@@ -48,8 +48,11 @@ const SCROLLER =
 /** Pinned under the app bar. `bg-background` is not decoration: without an
  *  opaque surface the rows scrolling underneath show through the strip. Only
  *  set on a phone by default — on a desktop the strip has room and pinning it
- *  takes a permanent slice off a tall table. */
-const STICKY = "sticky top-0 z-20 bg-background";
+ *  takes a permanent slice off a tall table.
+ *
+ *  `--strip-top` is what scrolls, saying how much it pads its content: a box
+ *  pinned at 0 stops below that padding, and the rows showed in the gap above. */
+const STICKY = "sticky top-[var(--strip-top,0px)] z-20 bg-background";
 
 function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]) {
   return (node: T | null) => {

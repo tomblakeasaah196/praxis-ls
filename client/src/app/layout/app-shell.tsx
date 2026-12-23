@@ -1267,10 +1267,12 @@ export function AppShell() {
                 key={env}
                 className={cn(
                   "relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain overflow-x-hidden p-4 pb-[10.5rem] focus:outline-none md:p-6 md:pb-6 2xl:px-8",
+                  // The same padding, for a tab strip pinned under the menu.
+                  "[--strip-top:-1rem] md:[--strip-top:-1.5rem]",
                   (chatWorkstation || immersive) && "overflow-hidden",
                   // Edge to edge: no gutter, and no clearance for a bottom nav
                   // that is not drawn.
-                  immersive && "max-md:p-0",
+                  immersive && "max-md:p-0 max-md:[--strip-top:0px]",
                 )}
               >
                 {/* App-wide pull-to-refresh. It wraps every routed screen rather

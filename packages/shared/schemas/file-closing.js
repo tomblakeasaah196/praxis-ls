@@ -14,6 +14,7 @@
  *   stageDocument    the document a milestone asked for, added afterwards
  *   STAGE_EVENTS     what can complete a milestone by itself; the stage editor
  *                    offers these, and `dossier.completed` is the closing itself
+ *   CHAIN_SEGMENTS   the parts a chain can be made of; the stage editor offers these
  */
 const { z } = require("zod");
 
@@ -69,3 +70,7 @@ exports.closing = closing;
 exports.advance = advance;
 exports.stageDocument = stageDocument;
 exports.STAGE_EVENTS = STAGE_EVENTS;
+
+// Every part a shipped chain uses: a chain the product ships must be one a
+// company can edit and publish again.
+exports.CHAIN_SEGMENTS = Object.freeze(["MAIN", "INBOUND", "MANDATE", "STEADY", "OUTBOUND", "RENEWAL"]);

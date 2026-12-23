@@ -115,18 +115,26 @@ const DEFAULT_CALENDAR = buildCalendar({
   holidays: [],
 });
 
+/** One reader per zone, kept: building one costs far more than using it, and a
+ *  single chain asks for the time hundreds of times. */
+const clocks = new Map();
+function clockIn(tz) {
+  /* @date-format:parts — only ever read with formatToParts(), below: this reads
+     NAMED fields to compute a UTC offset and never renders a date string. */
+  if (!clocks.has(tz)) clocks.set(tz, new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, hour12: false,
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }));
+  return clocks.get(tz);
+}
+
 /**
  * Minutes to add to UTC to get local wall-clock time, at this instant.
  * Derived from Intl so DST zones are handled at the transition, not assumed away.
  */
 function offsetMinutes(tz, date) {
-  /* @date-format:parts — formatToParts() on the very next line; this reads
-     NAMED fields to compute a UTC offset and never renders a date string. */
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz, hour12: false,
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
-  }).formatToParts(date).reduce((acc, p) => { acc[p.type] = p.value; return acc; }, {});
+  const parts = clockIn(tz).formatToParts(date).reduce((acc, p) => { acc[p.type] = p.value; return acc; }, {});
   const asUTC = Date.UTC(
     Number(parts.year), Number(parts.month) - 1, Number(parts.day),
     Number(parts.hour) % 24, Number(parts.minute), Number(parts.second),
@@ -162,9 +170,9 @@ function fromLocal(spec, { y, m, d, min }) {
   return new Date(naive - offsetMinutes(spec.timezone, guess) * MIN);
 }
 
-/** Calendar-walk one local day forward. */
-function nextDay({ y, m, d }) {
-  const t = new Date(Date.UTC(y, m - 1, d) + DAY_MIN * MIN);
+/** Calendar-walk one local day forward, or back with a step of -1. */
+function nextDay({ y, m, d }, step = 1) {
+  const t = new Date(Date.UTC(y, m - 1, d) + step * DAY_MIN * MIN);
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
 }
 
@@ -253,28 +261,52 @@ function workingHoursBetween(spec, a, b) {
 }
 
 /**
- * Add working DAYS — used for `default_duration_days` and the offset fallback,
- * where a tenant means "seven working days", not fifty-three working hours.
+ * Add working DAYS — used for `default_duration_days`, where a tenant means
+ * "seven working days", not fifty-three working hours. Negative counts back.
  */
 function addWorkingDays(spec, instant, days) {
-  let left = Math.max(0, Math.round(Number(days || 0)));
+  const count = Math.round(Number(days || 0));
+  let left = Math.abs(count);
   let local = toLocal(spec, instant);
   for (let i = 0; i < MAX_DAYS && left > 0; i += 1) {
-    local = { ...nextDay(local), min: local.min };
+    local = { ...nextDay(local, Math.sign(count)), min: local.min };
     if (isWorkingDay(spec, local)) left -= 1;
   }
   if (left > 0) throw new Error("addWorkingDays exceeded " + MAX_DAYS + " days");
   return fromLocal(spec, local);
 }
 
+/** A service's usual duration after an instant, in the unit it is counted in. */
+function addDuration(spec, instant, { count, basis }) {
+  if (basis === "CALENDAR_DAYS") return new Date(instant.getTime() + count * DAY_MIN * MIN);
+  if (basis !== "MONTHS") return addWorkingDays(spec, instant, count);
+  const d = new Date(instant);
+  d.setUTCMonth(d.getUTCMonth() + count);
+  return d;
+}
+
 /** Local calendar date (YYYY-MM-DD) of an instant — what gets stored. */
 const localDate = (spec, instant) => toLocal(spec, instant).iso;
+
+const EVENING = 18 * 60;
+
+/**
+ * The moment a stored date is over: that local day's evening, once its doors
+ * have closed. `localDate` writes a date and this reads it back, and nothing
+ * else goes between the two: what is due on a day is on time at any hour of it.
+ */
+function dueBy(spec, day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const win = windowOn(spec, { y, m, d });
+  return fromLocal(spec, { y, m, d, min: Math.min(DAY_MIN - 1, Math.max(EVENING, win ? win.close : 0)) });
+}
 
 module.exports = {
   buildCalendar,
   DEFAULT_CALENDAR,
   addWorkingHours,
   addWorkingDays,
+  addDuration,
   workingHoursBetween,
   nextOpen,
   isWorkingDay,
@@ -283,5 +315,6 @@ module.exports = {
   toLocal,
   fromLocal,
   localDate,
+  dueBy,
   offsetMinutes,
 };

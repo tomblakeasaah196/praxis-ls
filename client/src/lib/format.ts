@@ -243,7 +243,7 @@ export function dateTimeFmt(d: string | Date | null | undefined, timeZone?: stri
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "—";
-  return dt.toLocaleString("en-GB", {
+  return dt.toLocaleString(frDateLocale(), {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -304,6 +304,15 @@ export function distanceFmt(metres: unknown): string {
   if (m < 1000) return `${Math.round(m)} m`;
   if (m < 10000) return `${(m / 1000).toLocaleString(currentLocale(), { maximumFractionDigits: 1 })} km`;
   return `${Math.round(m / 1000).toLocaleString(currentLocale())} km`;
+}
+
+/** A file's size in the units of the screen's language: "412 KB", "412 Ko". */
+export function fileSizeFmt(bytes: number): string {
+  const byte = currentLocale() === "fr-FR" ? "o" : "B";
+  if (bytes < 1024) return `${bytes} ${byte}`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} K${byte}`;
+  const megas = (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${megas} M${byte}`;
 }
 
 /**

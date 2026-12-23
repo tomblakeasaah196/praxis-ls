@@ -32,7 +32,6 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { cn } from "@/lib/cn";
-import { dateFmt } from "@/lib/format";
 import { localName, tr, trc, tv } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useCan } from "@/lib/route-access";
@@ -41,7 +40,7 @@ import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
 import { InsertStageDialog, PublicDetailsDialog, ReopenDialog } from "./milestone-dialogs";
 import { MilestoneDocumentDialog } from "./milestone-document";
-import { advanceLabel, dayGap, forecastLine, healthLabel, proofName, stageName, workingTime } from "./milestone-words";
+import { advanceLabel, dayGap, dueLine, forecastLine, healthLabel, proofName, stageName, workingTime } from "./milestone-words";
 import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
 import { useStageQuestions } from "./stage-questions-data";
 
@@ -169,7 +168,7 @@ export function MilestoneChain({
               {tr("Re-forecast")}
             </Button>
             <InfoHint label={tr("About Re-forecast")}>
-              {tr("Works out the expected date of every open stage again, from today. It never moves the date promised to the client: Change Date does that.")}
+              {tr("Works out the expected date of every open stage again, from the last stage completed. It never moves the date promised to the client: Change Date does that.")}
             </InfoHint>
           </div>
         )}
@@ -238,7 +237,7 @@ export function MilestoneChain({
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <div className="sm:text-right">
-                    <div className="micro">{dateFmt(committed)}</div>
+                    <div className="micro">{dueLine(m)}</div>
                     {/* Only when it disagrees with the promise: the same date
                         twice on every row is noise. */}
                     {slip !== 0 && (
@@ -250,7 +249,10 @@ export function MilestoneChain({
                   {closed && undone ? (
                     <Pill tone="mute">{tr("Not Done")}</Pill>
                   ) : (
-                    <Pill tone={api.milestoneHealthTone(m.health || m.status)}>{healthLabel(m)}</Pill>
+                    // "On Plan" is a claim about a date: without one there is nothing to say.
+                    (committed || m.health !== "OK") && (
+                      <Pill tone={api.milestoneHealthTone(m.health || m.status)}>{healthLabel(m)}</Pill>
+                    )
                   )}
                   {lacking && mayChange && (
                     <Button size="sm" variant="outline" onClick={() => setOpen({ window: "document", milestone: m })}>

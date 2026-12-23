@@ -2,6 +2,7 @@
 /** Milestone engine (MOD-31): due-date from offsets + stage transitions. */
 const {
   computeDue,
+  stageDays,
   canAdvance,
 } = require("../../src/modules/operations/milestone/milestone.rules");
 
@@ -13,6 +14,28 @@ describe("computeDue", () => {
   it("crosses month/year boundaries", () => {
     expect(computeDue("2026-02-26", 5)).toBe("2026-03-03");
     expect(computeDue("2026-12-30", 3)).toBe("2027-01-02");
+  });
+});
+
+describe("stageDays: the day each stage of a published chain falls on", () => {
+  const stage = (weight, chain_segment, default_offset_days) => ({ weight, chain_segment, default_offset_days });
+  const DAYS = { count: 10, basis: "WORKING_DAYS" };
+
+  it("is its share of what the service usually takes, never the day the file opens", () => {
+    const chain = [stage(5, "MAIN"), stage(55, "MAIN"), stage(40, "MAIN")];
+    expect(stageDays(chain, [], DAYS)).toEqual([1, 6, 10]);
+    expect(stageDays(chain.map((s) => ({ weight: s.weight })), [], DAYS)).toEqual([1, 6, 10]);
+    // Nobody said how long it takes: no days, rather than invented ones.
+    expect(stageDays(chain, [], null)).toEqual([0, 0, 0]);
+  });
+
+  it("keeps the days a part had, and moves its stages with their new weights", () => {
+    const before = [stage(50, "MANDATE", 10), stage(50, "MANDATE", 20), stage(0, "STEADY", 0), stage(100, "RENEWAL", 10)];
+    const year = { count: 12, basis: "MONTHS" };
+    expect(stageDays(before, before, year)).toEqual([10, 20, 0, 10]);
+    expect(stageDays([stage(20, "MANDATE"), stage(80, "MANDATE"), stage(0, "STEADY"), stage(100, "RENEWAL")], before, year)).toEqual([4, 20, 0, 10]);
+    // Twelve months are how long the agreement runs, not how long a new part of it takes.
+    expect(stageDays([stage(100, "INBOUND")], before, year)).toEqual([0]);
   });
 });
 

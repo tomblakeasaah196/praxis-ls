@@ -21,6 +21,7 @@
 import * as React from "react";
 import { withChunkReload } from "@/lib/chunk-reload";
 import { cn } from "@/lib/cn";
+import { fileSizeFmt } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import type { UploadItem } from "@/lib/use-upload";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
@@ -30,13 +31,6 @@ import { LoadingRow } from "@/components/ui/states";
 import { acceptsOnlyImages, pasteFileFromEvent } from "@/components/ui/upload-paste";
 
 const PdfPages = React.lazy(withChunkReload(() => import("@/components/pdf-pages")));
-
-/** Compact human file size for the chosen-file chip. */
-function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function isImageFile(file: File): boolean {
   return (
@@ -242,7 +236,7 @@ export function FileDrop({
           <span className="flex flex-wrap items-center justify-center gap-2 text-sm">
             <span className="font-medium text-foreground">{file.name}</span>
             <span className="micro text-muted-foreground">
-              {fileSize(file.size)}
+              {fileSizeFmt(file.size)}
             </span>
           </span>
         ) : (

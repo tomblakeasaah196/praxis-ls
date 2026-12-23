@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "i18next";
 import "@/lib/i18n";
-import { advanceLabel, dayGap, forecastLine, healthLabel, stageCode, workingTime } from "./milestone-words";
+import { advanceLabel, dayGap, dueLine, forecastLine, healthLabel, stageCode, workingTime } from "./milestone-words";
 
 afterEach(async () => {
   await i18n.changeLanguage("en");
@@ -25,6 +25,21 @@ describe("dates", () => {
     expect(forecastLine("2026-03-02", 1, true)).toBe("Done 02 Mar 2026, 1 day late");
     expect(forecastLine("2026-03-02", -1, true)).toBe("Done 02 Mar 2026, 1 day early");
     expect(forecastLine("2026-03-02", -4, true)).toBe("Done 02 Mar 2026, 4 days early");
+  });
+});
+
+describe("when a stage is due", () => {
+  it("is its day, or the day it was done when it never had one", () => {
+    expect(dueLine({ planned_due: "2027-01-10", completed_at: "2027-01-08T10:00:00Z" })).toBe("10 Jan 2027");
+    expect(dueLine({ planned_due: null, completed_at: "2027-01-08T10:00:00Z" })).toBe("08 Jan 2027");
+  });
+
+  it("is how often it comes back, or that nobody can date it yet", async () => {
+    expect(dueLine({ planned_due: null, cadence: "MONTHLY" })).toBe("Monthly");
+    expect(dueLine({ planned_due: null })).toBe("No date yet");
+    await i18n.changeLanguage("fr");
+    expect(dueLine({ planned_due: null, cadence: "MONTHLY" })).toBe("Mensuel");
+    expect(dueLine({ planned_due: null })).toBe("Pas encore de date");
   });
 });
 

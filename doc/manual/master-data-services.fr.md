@@ -164,6 +164,18 @@ ouverts gardent les étapes qu'ils ont reçues ; la nouvelle version est celle a
 prochain dossier. **Milestone Owners…** (« Responsables des jalons… ») tient la liste des responsables
 qu'une étape peut avoir, par exemple la douane ou la compagnie maritime.
 
+Le segment d'une étape est la partie de la chaîne à laquelle elle appartient. La plupart des services n'en
+ont qu'un, **Main** (« Principal »). Deux sortes de services en ont plusieurs, parce qu'ils ne se terminent
+pas à une date de livraison :
+
+| Service | Ses segments | Quand ses étapes sont attendues |
+|---|---|---|
+| Entreposage | **Inbound** (« Entrées »), **Steady (Cadence)** (« Régime courant (cadence) »), **Outbound** (« Sorties ») | Les entrées comptent depuis l'ouverture du dossier. Les sorties n'ont pas de date tant que l'ordre de sortie n'est pas terminé, puis comptent à partir de lui |
+| Un accord compté en mois, comme la représentation commerciale | **Mandate** (« Mandat »), **Steady (Cadence)**, **Renewal** (« Renouvellement ») | Le mandat compte depuis l'ouverture du dossier. Le renouvellement se décide le jour où l'accord se termine |
+
+Les étapes **Steady (Cadence)** reviennent chaque jour, semaine, mois, trimestre ou année : elles n'ont pas
+de date et ne sont jamais en retard.
+
 Deux détails d'une étape décident de la façon dont un dossier avance :
 
 | Détail | Ce qu'il fait |
@@ -185,7 +197,7 @@ dossier qui a déjà une chaîne n'est pas modifié.
 |---|---|---|
 | A chain needs at least 3 stages. | La chaîne est trop courte | Ajoutez une étape |
 | A chain cannot have more than 15 stages. | La chaîne est trop longue | Retirez une étape |
-| The segment must be MAIN, INBOUND, STEADY or OUTBOUND | Le segment d'une étape n'est pas l'un des quatre | Choisissez un segment dans la liste |
+| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL | Le segment d'une étape n'est pas dans la liste | Choisissez un segment dans la liste |
 | Every stage needs a French name. | Une étape n'a pas de nom en français | Saisissez son nom en français |
 | This service type has no published milestone chain yet | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
 | Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où une chaîne se lit seulement | Passez en LIVE et publiez-la là : TEST suit tout seul |

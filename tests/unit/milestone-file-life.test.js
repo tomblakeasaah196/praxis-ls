@@ -1,0 +1,321 @@
+"use strict";
+/**
+ * The life of a file, on every service the product ships: opened at any hour of
+ * the day, its milestones completed as they fall due, and what the chain says
+ * about it on the way.
+ *
+ * People judge the app by two things here, and both were wrong until 23/12/2026.
+ * Work done on the day it was due was called late: a file opened in the evening
+ * was born late, and one kept to the day was said to be missing its delivery.
+ * And dates nobody had moved moved by themselves.
+ *
+ * The service and the engine run for real on the shipped chains; only the
+ * database is a list in memory.
+ */
+
+const mockEmit = jest.fn();
+jest.mock("../../src/shared/events/emit", () => ({
+  emitEvent: (...a) => mockEmit(...a),
+  audit: jest.fn(),
+  resolveActorId: jest.fn(async (_c, id) => id || null),
+}));
+
+const repo = require("../../src/modules/operations/milestone/milestone.repo");
+const service = require("../../src/modules/operations/milestone/milestone.service");
+const { shippedStages, shippedDurations } = require("../helpers/shipped-milestones");
+
+const STAGES = shippedStages();
+const DURATIONS = shippedDurations();
+const SERVICES = Object.keys(DURATIONS);
+const DAY = 86400000;
+const D = { dossierId: "d-1" };
+
+const client = { query: jest.fn(async () => ({ rows: [] })) };
+let file;
+let rows;
+
+const byCode = (code) => rows.find((r) => r.code === code);
+const lock = () => rows.find((r) => r.is_target_lock);
+const dates = (list = rows) => Object.fromEntries(list.map((r) => [r.code, r.planned_due]));
+const breaches = () => mockEmit.mock.calls.filter((c) => c[1].eventTypeKey === "milestone.sla_breach_forecast").length;
+
+/** A shipped chain, as its rows come out of the template table. */
+const template = (svc) => STAGES.filter((s) => s.svc === svc).map((s) => ({
+  stage_id: s.code, stage_seq: s.seq, code: s.code, label_fr: s.labelFr, label_en: s.labelEn,
+  weight: s.weight, min_duration_hours: s.minHours, owner_tier: s.owner,
+  is_anchor: s.anchor, is_target_lock: s.lock, chain_segment: s.segment, cadence: s.cadence,
+  default_offset_days: s.offsetDays, required_evidence_doc_type: null, auto_advance_on_event: null,
+}));
+
+beforeEach(() => {
+  jest.restoreAllMocks();
+  mockEmit.mockReset();
+  // Only the clock is faked: awaits and promises must keep running.
+  jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "clearImmediate", "setInterval", "clearInterval", "setTimeout", "clearTimeout", "queueMicrotask", "performance", "hrtime"] });
+  rows = [];
+  const db = (name, answer) => jest.spyOn(repo, name).mockImplementation(async (_client, ...args) => answer(...args));
+  db("existingInstances", () => rows.length);
+  db("activeTemplate", (svc) => ({ milestone_template_id: svc }));
+  db("stages", template);
+  db("scheduleContext", () => file);
+  db("workingCalendar", () => null); // Mon to Fri 07:30 to 17:00, Sat 08:00 to 13:00, Douala
+  db("lockFile", () => file);
+  db("startFile", () => null);
+  db("logRebaseline", () => ({}));
+  db("listByDossier", () => rows.map((r) => ({ ...r })));
+  db("getInstance", (id) => ({ ...byCode(id) }));
+  db("updateInstance", (id, fields) => Object.assign(byCode(id), fields));
+  db("insertInstance", (data) => {
+    const row = { milestone_instance_id: data.code, completed_at: null, manual_due_override: null, ...data };
+    rows = [...rows, row].sort((a, b) => a.stage_seq - b.stage_seq);
+    return row;
+  });
+});
+
+afterEach(() => jest.useRealTimers());
+
+/** Opens a file of one service at `when`, the way a person does. */
+async function openFile(svc, when, given = {}) {
+  const { days, basis } = DURATIONS[svc];
+  jest.setSystemTime(new Date(when));
+  file = {
+    dossier_id: "d-1", entity_id: null, status: "OPEN", created_at: new Date(when), service_type_id: svc,
+    promised_delivery_date: null, eta: null, default_duration_days: days, duration_basis: basis, ...given,
+  };
+  rows = [];
+  await service.instantiate(client, { ...D, serviceTypeId: svc });
+}
+
+const done = async (row, when) => {
+  jest.setSystemTime(when);
+  const instanceId = row.milestone_instance_id;
+  if (row.status === "PENDING") await service.advance(client, { instanceId, to: "IN_PROGRESS" });
+  await service.advance(client, { instanceId, to: "DONE" });
+};
+
+/**
+ * Lives the file to its end: every milestone completed at four in the afternoon,
+ * `shift` days from the day it was due, with the scanner passing just before.
+ * Returns what was said of the work still open, and the promises that moved.
+ */
+async function live(shift = 0) {
+  const said = new Set();
+  const moved = [];
+  const promised = {};
+  const look = () => {
+    for (const r of rows.filter((x) => x.status !== "DONE")) {
+      said.add(r.health);
+      if (promised[r.code] && promised[r.code] !== r.planned_due) moved.push(`${r.code} ${promised[r.code]} to ${r.planned_due}`);
+      if (r.planned_due) promised[r.code] = r.planned_due;
+      if (r.is_target_lock && r.forecast_due > r.planned_due) said.add(`${r.code} forecast after its day`);
+    }
+  };
+  look();
+  let now = Date.now();
+  for (;;) {
+    const open = rows.filter((r) => r.status !== "DONE" && r.chain_segment !== "STEADY");
+    if (!open.length) return { said: [...said], moved };
+    const next = open.filter((r) => r.planned_due).sort((a, b) => a.planned_due.localeCompare(b.planned_due) || a.stage_seq - b.stage_seq)[0];
+    // Work that waits for a release order has no day: the order comes three weeks later.
+    const due = next ? Date.parse(`${next.planned_due}T15:00:00Z`) + shift * DAY : now + 21 * DAY;
+    now = Math.max(due, now + 60000);
+    jest.setSystemTime(now);
+    await service.recalculate(client, D);
+    look();
+    await done(next || open[0], now);
+    look();
+  }
+}
+
+const LATE = ["DELAYED", "BREACH_FORECAST"];
+
+describe.each(SERVICES)("%s", (svc) => {
+  // First thing on a Monday, a Thursday afternoon before a short week-end, and a Saturday night.
+  it.each(["2027-01-04T06:35:17Z", "2027-01-07T15:40:00Z", "2027-01-09T21:40:00Z"])(
+    "opened %s and kept to the day: nothing is late, and no promised date moves",
+    async (when) => {
+      await openFile(svc, when);
+      expect(rows.filter((r) => LATE.includes(r.health)).map((r) => r.code)).toEqual([]);
+      const { said, moved } = await live();
+      expect(said.filter((h) => !["OK", "DUE", "AT_RISK"].includes(h))).toEqual([]);
+      expect(moved).toEqual([]);
+      expect(breaches()).toBe(0);
+    },
+  );
+
+  it("a day ahead all the way: the promises stay where they were, after the delivery too", async () => {
+    await openFile(svc, "2027-01-05T09:00:00Z");
+    const { said, moved } = await live(-1);
+    expect(said.filter((h) => !["OK", "DUE", "AT_RISK"].includes(h))).toEqual([]);
+    expect(moved).toEqual([]);
+  });
+
+  it("two days behind all the way: it says so, and the delivery promised does not move", async () => {
+    await openFile(svc, "2027-01-05T09:00:00Z");
+    const { said, moved } = await live(2);
+    expect(said).toContain("DELAYED");
+    const locked = rows.filter((r) => r.is_target_lock).map((r) => r.code);
+    expect(moved.filter((m) => locked.includes(m.split(" ")[0]))).toEqual([]);
+  });
+});
+
+describe("goods that leave the warehouse on a release order", () => {
+  const OUT = ["RELEASE_ORDER", "PICK", "PACK_STAGE", "GATE_OUT", "FILE_CLOSED"];
+
+  it("have no dates until it comes, then count from it", async () => {
+    await openFile("WAREHOUSING", "2027-01-05T09:00:00Z");
+    expect(OUT.map((c) => byCode(c).planned_due)).toEqual([null, null, null, null, null]);
+    expect(OUT.map((c) => byCode(c).health)).toEqual(["OK", "OK", "OK", "OK", "OK"]);
+    // The part that receives them is dated as any other work.
+    expect(byCode("GRN_ISSUED").planned_due).toBe("2027-01-08");
+
+    // Weeks in store: the scanner invents nothing.
+    jest.setSystemTime(new Date("2027-02-16T09:00:00Z"));
+    await service.recalculate(client, D);
+    expect(byCode("GATE_OUT").planned_due).toBeNull();
+
+    await done(byCode("RELEASE_ORDER"), new Date("2027-02-17T09:00:00Z"));
+    // Three working days, the service's usual duration, from the order.
+    expect(byCode("GATE_OUT")).toMatchObject({ planned_due: "2027-02-20", baseline_due: "2027-02-20", due_date: "2027-02-20" });
+    expect(byCode("PICK").planned_due >= "2027-02-17").toBe(true);
+  });
+
+  it("are not late for the date the goods were promised in", async () => {
+    await openFile("WAREHOUSING", "2027-01-05T09:00:00Z", { promised_delivery_date: "2027-01-15" });
+    expect(byCode("GRN_ISSUED").planned_due).toBe("2027-01-15");
+    await done(byCode("RELEASE_ORDER"), new Date("2027-02-17T09:00:00Z"));
+    expect(byCode("GATE_OUT")).toMatchObject({ planned_due: "2027-02-20", health: "DUE" });
+  });
+
+  it("work that repeats has no date, and loses the one an older version gave it", async () => {
+    await openFile("WAREHOUSING", "2027-01-05T09:00:00Z");
+    const steady = rows.filter((r) => r.chain_segment === "STEADY");
+    expect(steady.map((r) => r.planned_due)).toEqual([null, null, null]);
+    for (const r of steady) Object.assign(r, { planned_due: "2027-01-05", due_date: "2027-01-05", forecast_due: "2027-01-05" });
+    jest.setSystemTime(new Date("2027-01-06T09:00:00Z"));
+    await service.recalculate(client, D);
+    for (const r of steady) expect(byCode(r.code)).toMatchObject({ planned_due: null, due_date: null, forecast_due: null, health: "OK" });
+  });
+});
+
+describe("an agreement of a year", () => {
+  const opened = () => openFile("BUSINESS_REPRESENTATION", "2027-01-05T09:00:00Z");
+  const renewalOf = () => dates(rows.filter((r) => r.chain_segment === "RENEWAL"));
+
+  it("is set up in its first month, and renewed the day it runs out", async () => {
+    await opened();
+    expect(dates(rows.filter((r) => r.chain_segment !== "STEADY"))).toEqual({
+      // Twenty working days to set it up.
+      MANDATE_SIGNED: "2027-01-09",
+      SCOPE_AGREED: "2027-01-14",
+      KICKOFF: "2027-01-19",
+      REGISTRATIONS: "2027-01-26",
+      REP_ACTIVE: "2027-01-28",
+      // The review some days before the year is up, the decision on the day, then the paperwork.
+      PERFORMANCE_REVIEW: "2027-12-31",
+      RENEWAL_DECISION: "2028-01-05",
+      FILE_CLOSED: "2028-01-08",
+    });
+  });
+
+  it("keeps the dates of its renewal all year, and says when they are missed", async () => {
+    await opened();
+    const renewal = renewalOf();
+    jest.setSystemTime(new Date("2027-07-01T09:00:00Z"));
+    await service.recalculate(client, D);
+    expect(renewalOf()).toEqual(renewal);
+    expect(byCode("PERFORMANCE_REVIEW")).toMatchObject({ health: "OK", forecast_due: renewal.PERFORMANCE_REVIEW });
+    jest.setSystemTime(new Date("2028-01-03T09:00:00Z"));
+    await service.recalculate(client, D);
+    expect(byCode("PERFORMANCE_REVIEW").health).toBe("DELAYED");
+    expect(byCode("RENEWAL_DECISION").health).toBe("DUE");
+  });
+
+  it("is planned the same without the work that repeats, and never tighter than its stages", async () => {
+    await opened();
+    const renewal = renewalOf();
+    const chain = template("BUSINESS_REPRESENTATION").filter((s) => s.chain_segment !== "STEADY");
+    jest.spyOn(repo, "stages").mockResolvedValue(chain);
+    await opened();
+    expect(renewalOf()).toEqual(renewal);
+    // A chain whose stages were given no days: what they need at the least.
+    jest.spyOn(repo, "stages").mockResolvedValue(chain.map((s) => ({ ...s, default_offset_days: 0 })));
+    await opened();
+    expect(byCode("REP_ACTIVE").planned_due).toBe("2027-01-12");
+    expect(byCode("RENEWAL_DECISION").planned_due).toBe("2028-01-05");
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+    // Nor any time at all, opened after closing: a day, not a miss.
+    jest.spyOn(repo, "stages").mockResolvedValue(chain.map((s) => ({ ...s, default_offset_days: 0, min_duration_hours: 0 })));
+    await openFile("BUSINESS_REPRESENTATION", "2027-01-05T20:00:00Z");
+    expect(byCode("REP_ACTIVE").planned_due).toBe("2027-01-06");
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+});
+
+describe("a milestone added by hand", () => {
+  const addAfter = async (code) => {
+    await openFile("WAREHOUSING", "2027-01-05T09:00:00Z");
+    jest.spyOn(repo, "seqBetween").mockImplementation(async (_c, _d, after) => after + 0.5);
+    await service.addStage(client, { ...D, afterSeq: byCode(code).stage_seq, code: "EXTRA", label: "Extra" });
+    return byCode("EXTRA");
+  };
+
+  it("belongs to the work it is added to", async () => {
+    // Goods coming in are dated from the opening; goods going out wait for their order.
+    const receiving = await addAfter("GATE_IN");
+    expect(receiving.chain_segment).toBe("INBOUND");
+    expect(receiving.planned_due).toMatch(/^2027-01-0[5-8]$/);
+    expect(await addAfter("PICK")).toMatchObject({ chain_segment: "OUTBOUND", planned_due: null });
+  });
+});
+
+describe("a delivery that cannot be met", () => {
+  it("is announced once, not at every scan, and again if it happens again", async () => {
+    // Forty-five working days of project cargo, promised for next week.
+    await openFile("PROJECT_CARGO", "2027-01-05T09:00:00Z", { promised_delivery_date: "2027-01-13" });
+    expect(lock()).toMatchObject({ planned_due: "2027-01-13", health: "BREACH_FORECAST" });
+    expect(breaches()).toBe(1);
+    for (const day of ["06", "07", "08"]) {
+      jest.setSystemTime(new Date(`2027-01-${day}T09:00:00Z`));
+      await service.recalculate(client, D);
+    }
+    expect(breaches()).toBe(1);
+
+    // A later date is agreed, then lost in its turn.
+    for (const r of rows) r.planned_due = null;
+    file.promised_delivery_date = "2027-04-30";
+    await service.recalculate(client, D);
+    expect(rows.filter((r) => r.health === "BREACH_FORECAST")).toEqual([]);
+    for (const r of rows) r.planned_due = null;
+    file.promised_delivery_date = "2027-01-20";
+    await service.recalculate(client, D);
+    expect(breaches()).toBe(2);
+  });
+
+  it("is over once the goods are delivered: what is left to do misses nothing", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-05T09:00:00Z");
+    while (lock().status !== "DONE") {
+      const next = rows.find((r) => r.status !== "DONE");
+      await done(next, new Date(`${lock().planned_due}T15:00:00Z`));
+    }
+    expect(rows.filter((r) => r.status !== "DONE").map((r) => r.code)).toEqual(["EMPTY_RETURN", "FILE_CLOSED"]);
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+});
+
+describe("a service with no usual duration", () => {
+  const none = { default_duration_days: null };
+
+  it("keeps the days its template gives, from the day the file opened", async () => {
+    await openFile("CUSTOMS_BROKERAGE", "2027-01-05T09:00:00Z", none);
+    expect(rows[0].planned_due).toBe("2027-01-06");
+    expect(rows[13].planned_due).toBe("2027-01-12");
+  });
+
+  it("gives no dates when its template has none: everything today is not a plan", async () => {
+    jest.spyOn(repo, "stages").mockResolvedValue(template("CUSTOMS_BROKERAGE").map((s) => ({ ...s, default_offset_days: 0 })));
+    await openFile("CUSTOMS_BROKERAGE", "2027-01-05T09:00:00Z", none);
+    expect(Object.values(dates()).filter(Boolean)).toEqual([]);
+    expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+});

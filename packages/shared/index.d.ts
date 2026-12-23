@@ -2133,6 +2133,8 @@ export declare namespace fileClosing {
   const STAGE_EVENTS: ReadonlyArray<
     "transit_order.lodged" | "delivery_note.issued" | "delivery_note.delivered" | "invoice.issued" | "dossier.completed"
   >;
+  /** The parts a milestone chain can be made of, each totalling 100 on its own. */
+  const CHAIN_SEGMENTS: ReadonlyArray<"MAIN" | "INBOUND" | "MANDATE" | "STEADY" | "OUTBOUND" | "RENEWAL">;
 }
 
 export type SearchQuery = { q: string; types?: string; limit?: number };

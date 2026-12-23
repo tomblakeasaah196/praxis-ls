@@ -55,7 +55,8 @@ import { localName, tr, tv } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { docTypeLabel } from "@/features/vault/signature-vocab";
 import { listDictRefs } from "@/lib/masterdata-api";
-import { CHAIN_SEGMENTS, segmentLabel, stageEventLabel } from "./service-type-labels";
+import { stageShare } from "./chain-days";
+import { segmentLabel, stageEventLabel } from "./service-type-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -86,6 +87,9 @@ type Row = {
    *  (12754) reads them, and dropping them stopped the clock on every edit. */
   is_clearance_start: boolean;
   is_clearance_end: boolean;
+  /** The day the stage falls on, for what a weight comes to in an agreement. The
+   *  server works it out again when the chain is published. */
+  default_offset_days: number;
 };
 
 const BLANK: Row = {
@@ -105,6 +109,7 @@ const BLANK: Row = {
   auto_advance_on_event: "",
   is_clearance_start: false,
   is_clearance_end: false,
+  default_offset_days: 0,
 };
 
 /** Bounds mirror milestone.validator.js and the 0650 trigger. */
@@ -128,6 +133,7 @@ const toRow = (s: api.MilestoneStage): Row => ({
   auto_advance_on_event: s.auto_advance_on_event || "",
   is_clearance_start: !!s.is_clearance_start,
   is_clearance_end: !!s.is_clearance_end,
+  default_offset_days: Number(s.default_offset_days || 0),
 });
 
 /** Weight totals per chain segment — the invariant publishing is gated on. */
@@ -138,24 +144,6 @@ function segmentTotals(rows: Row[]) {
     out.set(seg, (out.get(seg) || 0) + (Number(r.weight) || 0));
   }
   return [...out.entries()];
-}
-
-/**
- * What a weight means in days, against the service's own horizon.
- *
- * Returns null when the service has no duration (nothing honest to show) and for
- * a STEADY segment, which runs on cadence and never enters the horizon maths. The
- * figure is deliberately approximate — the real schedule runs on a working
- * calendar and per-stage floors (milestone.schedule) — so it is rendered with ≈
- * and never presented as the date anything is due.
- */
-function weightDays(svc: api.ServiceType, weight: string, segment: string): number | null {
-  if (segment === "STEADY") return null;
-  const total = Number(svc.default_duration_days || 0);
-  if (!(total > 0)) return null;
-  const w = Number(weight) || 0;
-  if (w <= 0) return null;
-  return Math.round(((total * w) / 100) * 10) / 10;
 }
 
 /** The unit `default_duration_days` is counted in, for the preview's wording. */
@@ -414,14 +402,10 @@ export function TemplateForm({
                     />
                     <span className="micro whitespace-nowrap">
                       %
-                      {/* What the percentage is, in the unit the operator thinks
-                          in. Approximate on purpose — the real dates come off the
-                          working calendar and the per-stage floors. */}
+                      {/* What the percentage is, in the unit the operator thinks in. */}
                       {(() => {
-                        const d = weightDays(svc, r.weight, r.chain_segment);
-                        return d === null ? null : (
-                          <span className="text-muted-foreground"> ≈{d}</span>
-                        );
+                        const share = stageShare(svc, list, r);
+                        return share && <span className="text-muted-foreground"> ≈{share}</span>;
                       })()}
                     </span>
                   </div>
@@ -510,22 +494,22 @@ export function TemplateForm({
                         className="num"
                       />
                     </Field>
-                    {/* A select of the four segments (ST-10). Free text let a
-                        typo open a fifth segment that then had to total 100 on
-                        its own, with a message that did not say why. A stored
-                        value outside the four stays visible so it can be fixed. */}
+                    {/* A select of the segments there are (ST-10). Free text let a
+                        typo open one more that then had to total 100 on its own,
+                        with a message that did not say why. A stored value outside
+                        the list stays visible so it can be fixed. */}
                     <Field
                       label={tr("Segment")}
-                      about={tr("Main for a normal chain. Inbound, Steady and Outbound for open-ended services such as warehousing: each totals 100 on its own, and Steady stages run on a cadence and carry no weight.")}
+                      about={tr("Main for a normal chain. An open-ended service has several parts, each totalling 100 on its own: Inbound and Outbound for warehousing, Mandate and Renewal for an agreement. Steady stages run on a cadence and carry no weight.")}
                     >
                       <Select
                         value={r.chain_segment || "MAIN"}
                         onChange={(e) => setRow(i, { chain_segment: e.target.value })}
                       >
-                        {(CHAIN_SEGMENTS as readonly string[]).includes(r.chain_segment || "MAIN") ? null : (
+                        {(fileClosing.CHAIN_SEGMENTS as readonly string[]).includes(r.chain_segment || "MAIN") ? null : (
                           <option value={r.chain_segment}>{r.chain_segment}</option>
                         )}
-                        {CHAIN_SEGMENTS.map((seg) => (
+                        {fileClosing.CHAIN_SEGMENTS.map((seg) => (
                           <option key={seg} value={seg}>
                             {segmentLabel(seg)}
                           </option>
@@ -543,7 +527,7 @@ export function TemplateForm({
                         <option value="">{tr("None: scheduled normally")}</option>
                         {api.CADENCES.map((c) => (
                           <option key={c} value={c}>
-                            {tr(c.charAt(0) + c.slice(1).toLowerCase())}
+                            {api.cadenceLabel(c)}
                           </option>
                         ))}
                       </Select>

@@ -5,7 +5,7 @@
 import type { FilePaperSendInput } from "@shared";
 import type { ApprovalState } from "./approval-state";
 import { tenant, tenantWithProgress } from "./api-client";
-import { langParam, trc } from "./i18n";
+import { langParam, tr, trc } from "./i18n";
 
 /* ── Operation files / dossiers(/operations) ── */
 export type Dossier = {
@@ -1406,6 +1406,7 @@ export const CADENCES = [
   "ANNUAL",
 ] as const;
 export type Cadence = (typeof CADENCES)[number];
+export const cadenceLabel = (c: Cadence) => tr(c.charAt(0) + c.slice(1).toLowerCase());
 
 /**
  * One stage of a milestone template.
@@ -1505,6 +1506,8 @@ export type MilestoneInstance = {
   health?: string | null;
   owner_tier?: OwnerTier | null;
   weight?: number | null;
+  /** How often its work comes back: such a stage has no date and is never late. */
+  cadence?: Cadence | null;
   is_anchor?: boolean;
   is_target_lock?: boolean;
   is_client_visible?: boolean;

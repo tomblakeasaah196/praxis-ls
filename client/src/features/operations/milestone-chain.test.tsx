@@ -72,6 +72,23 @@ describe("a stage's row", () => {
     expect(screen.getByText("1 of 3 stages complete")).toBeInTheDocument();
   });
 
+  it("claims nothing about a stage nobody can date yet", async () => {
+    show(<MilestoneChain dossierId="d-1" />, {
+      "/milestones/dossier/d-1": [
+        stage("m-1", "Put-away", { health: "OK" }),
+        stage("m-2", "Cycle count", { health: "OK", cadence: "MONTHLY", planned_due: null, forecast_due: null }),
+        stage("m-3", "Pick", { health: "OK", planned_due: null, forecast_due: null }),
+        stage("m-4", "Dispatch", { health: "BLOCKED", status: "BLOCKED", planned_due: null, forecast_due: null }),
+      ],
+    });
+    expect(within(await row("Put-away")).getByText("On Plan")).toBeInTheDocument();
+    expect(within(await row("Cycle count")).getByText("Monthly")).toBeInTheDocument();
+    expect(within(await row("Pick")).getByText("No date yet")).toBeInTheDocument();
+    for (const name of ["Cycle count", "Pick"]) expect(within(await row(name)).queryByText("On Plan")).toBeNull();
+    // Being blocked is a fact about the work, with a date or without.
+    expect(within(await row("Dispatch")).getByText("Blocked")).toBeInTheDocument();
+  });
+
   it("offers a stage the client does not see no public details", async () => {
     show(<MilestoneChain dossierId="d-1" />);
     expect(within(await row("Delivery")).queryByRole("button", { name: "Public Details" })).toBeNull();

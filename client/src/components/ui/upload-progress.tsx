@@ -18,13 +18,6 @@ import { cn } from "@/lib/cn";
 import type { UploadState } from "@/lib/use-upload";
 import { tr } from "@/lib/i18n";
 
-/** Compact human file size — shared with the file chip so both agree. */
-export function fileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 const LABEL: Record<UploadState, string> = {
   idle: "Ready",
   compressing: "Optimising…",

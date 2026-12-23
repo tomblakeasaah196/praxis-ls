@@ -16,15 +16,9 @@
  */
 const fs = require("fs");
 const path = require("path");
-
-const SEED = path.join(
-  __dirname,
-  "..",
-  "..",
-  "migrations",
-  "seeds",
-  "9091_seed_milestone_templates.sql",
-);
+const { SEED, shippedStages, shippedDurations } = require("../helpers/shipped-milestones");
+const { schemas } = require("../../src/modules/operations/milestone/milestone.validator");
+const { stageDays } = require("../../src/modules/operations/milestone/milestone.rules");
 
 /** The 15 system service types 9080 seeds; each must ship a chain. */
 const SERVICES = [
@@ -71,39 +65,7 @@ const OWNER_TIERS = new Set(
   ].map((m) => m[1]),
 );
 
-/**
- * Parse the `_ms_stage` VALUES rows. Deliberately a narrow regex over the
- * leading, fixed-position columns (service, seq, code, then two quoted labels,
- * then weight/floor/owner) rather than a general SQL parser — the labels
- * contain commas, apostrophes and accents, and a naive split on "," would
- * mangle them.
- */
-function stages() {
-  const sql = fs.readFileSync(SEED, "utf8");
-  const re =
-    /^\s*\('([A-Z_]+)',\s*(\d+),'([A-Z0-9_]+)','((?:[^']|'')*)','((?:[^']|'')*)',(\d+),(\d+),'([A-Z]+)',(true|false),(true|false),(true|false),(NULL|'[A-Z_]+'),'([A-Z]+)'/gm;
-  const out = [];
-  let m;
-  while ((m = re.exec(sql)) !== null) {
-    out.push({
-      svc: m[1],
-      seq: Number(m[2]),
-      code: m[3],
-      labelEn: m[4],
-      labelFr: m[5],
-      weight: Number(m[6]),
-      minHours: Number(m[7]),
-      owner: m[8],
-      anchor: m[9] === "true",
-      lock: m[10] === "true",
-      visible: m[11] === "true",
-      segment: m[13],
-    });
-  }
-  return out;
-}
-
-const all = stages();
+const all = shippedStages();
 const forService = (svc) => all.filter((s) => s.svc === svc);
 
 describe("seeded milestone chains", () => {
@@ -185,6 +147,20 @@ describe("seeded milestone chains", () => {
       }
     },
   );
+
+  it.each(SERVICES)("%s can be edited and published again, and keeps its days", (svc) => {
+    // A company could not touch its business representation chain: two of the
+    // parts it ships with were not among those the editor accepted.
+    const stages = forService(svc).map((s) => ({
+      code: s.code, label_fr: s.labelFr, label_en: s.labelEn, weight: s.weight, min_duration_hours: s.minHours,
+      owner_tier: s.owner, chain_segment: s.segment, ...(s.cadence ? { cadence: s.cadence } : {}),
+    }));
+    const sent = schemas.publishTemplate.safeParse({ service_type_id: "5b6d1c1e-3f0a-4a52-9a5e-0d6f4a7c2b11", stages });
+    expect(sent.error).toBeUndefined();
+    const shipped = forService(svc).map((s) => s.offsetDays);
+    const before = stages.map((s, i) => ({ ...s, default_offset_days: shipped[i] }));
+    expect(stageDays(sent.data.stages, before, { count: shippedDurations()[svc].days, basis: shippedDurations()[svc].basis })).toEqual(shipped);
+  });
 
   it("gives every stage a valid owner tier — attribution depends on it", () => {
     // The registry parse must not be vacuous: an empty set would make the
