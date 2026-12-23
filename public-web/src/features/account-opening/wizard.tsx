@@ -16,7 +16,8 @@ import { Stepper } from "@/components/ui/stepper";
 import { FilePicker } from "@/components/ui/file-input";
 import { UploadList } from "@/components/ui/upload-list";
 import { CheckIcon, DocumentIcon, ShieldIcon, AlertIcon } from "@/components/ui/icons";
-import { HumanCheck } from "@/components/site/human-check";
+import { HumanCheck, type HumanState } from "@/components/site/human-check";
+import { isHumanCheckCode, whenHumanReady } from "@/lib/human-check";
 import { CodeInput } from "@/features/portal/ui/code-input";
 import { SignaturePad } from "@/features/portal/ui/signature-pad";
 import {
@@ -388,9 +389,9 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
             needed={needed}
             pickers={pickers}
             docs={docs}
-            isNew={!followToken}
+            needsHuman={!follow}
             onEdit={goTo}
-            prepare={async (report) => {
+            prepare={async (report, pastTheCheck) => {
               const e = [0, 1, 2, 3, 4].reduce<Errors>((acc, i) => ({ ...acc, ...check(i) }), {});
               setErrors(e);
               if (Object.keys(e).length) {
@@ -403,7 +404,7 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
               report("saving");
               try {
                 if (!token) {
-                  const made = await createApplication(formToken || "", body, startedAt.current);
+                  const made = await pastTheCheck(() => createApplication(formToken || "", body, startedAt.current));
                   token = made.follow_token;
                   setFollow(token);
                 } else {
@@ -1042,7 +1043,7 @@ function ReviewBlock({ title, onEdit, w, children }: { title: string; onEdit: ()
   );
 }
 
-type Phase = "review" | "saving" | "uploading" | "coding" | "code" | "mark" | "signing";
+type Phase = "review" | "checking" | "saving" | "uploading" | "coding" | "code" | "mark" | "signing";
 
 function ReviewAndSign({
   a,
@@ -1055,7 +1056,7 @@ function ReviewAndSign({
   needed,
   pickers,
   docs,
-  isNew,
+  needsHuman,
   onEdit,
   prepare,
   onSigned,
@@ -1070,9 +1071,10 @@ function ReviewAndSign({
   needed: DocumentKind[];
   pickers: Record<DocumentKind, Upload>;
   docs: AoDocument[];
-  isNew: boolean;
+  /** The application does not exist yet: creating it is behind the bot check. */
+  needsHuman: boolean;
   onEdit: (step: number) => void;
-  prepare: (report: (p: Phase) => void) => Promise<{ token: string; start: SignStart }>;
+  prepare: (report: (p: Phase) => void, pastTheCheck: <T>(create: () => Promise<T>) => Promise<T>) => Promise<{ token: string; start: SignStart }>;
   onSigned: (reference: string, token: string) => void;
 }) {
   const [phase, setPhase] = React.useState<Phase>("review");
@@ -1102,13 +1104,40 @@ function ReviewAndSign({
     if (codeName === "SIGNING_UNAVAILABLE" || codeName === "ESIGN_UNAVAILABLE") return w("sign.unavailable");
     if (codeName === "DOCUMENTS_MISSING") return w("docs.missing");
     if (codeName === "LOCAL_CHECK") return w("fixErrors");
+    if (isHumanCheckCode(codeName)) return w("review.checkFailed");
     return messageFor(e, w("failed"));
+  }
+
+  // Where the bot check stands, read by `begin` at the moment it matters.
+  const human = React.useRef<HumanState>("pending");
+  const onHuman = React.useCallback((s: HumanState) => {
+    human.current = s;
+  }, []);
+
+  /**
+   * One press does it all. The bot check may still be running (it takes
+   * seconds, longer on a slow line, and its token expires while a long form is
+   * read), so creating the application waits for it, and a refusal gets a
+   * fresh token and one more try before the applicant is told anything.
+   */
+  async function pastTheCheck<T>(create: () => Promise<T>, again = false): Promise<T> {
+    setPhase("checking");
+    if (!(await whenHumanReady("account-opening", () => human.current === "off"))) {
+      throw new PublicApiError("HUMAN_CHECK_REQUIRED", w("review.checkFailed"), 422);
+    }
+    setPhase("saving");
+    try {
+      return await create();
+    } catch (e) {
+      if (!again && e instanceof PublicApiError && isHumanCheckCode(e.code)) return pastTheCheck(create, true);
+      throw e;
+    }
   }
 
   async function begin() {
     setError(null);
     try {
-      const out = await prepare((p) => setPhase(p));
+      const out = await prepare((p) => setPhase(p), pastTheCheck);
       setToken(out.token);
       setStart(out.start);
       const first = out.start.cards.find((x) => x.preset_code === "DRAWN") || out.start.cards[0];
@@ -1152,8 +1181,8 @@ function ReviewAndSign({
     reader.readAsDataURL(f);
   }
 
-  const busy = phase === "saving" || phase === "uploading" || phase === "coding" || phase === "signing";
-  const working = phase === "saving" ? w("review.saving") : phase === "uploading" ? w("review.uploading") : phase === "coding" ? w("review.coding") : null;
+  const busy = phase === "checking" || phase === "saving" || phase === "uploading" || phase === "coding" || phase === "signing";
+  const working = phase === "checking" ? w("review.checking") : phase === "saving" ? w("review.saving") : phase === "uploading" ? w("review.uploading") : phase === "coding" ? w("review.coding") : null;
 
   if (phase === "code" || phase === "mark" || phase === "signing") {
     return (
@@ -1319,7 +1348,7 @@ function ReviewAndSign({
         {stamp ? <img src={stamp} alt={w("review.stamp")} className="h-20 w-auto max-w-[12rem] object-contain" /> : null}
       </div>
 
-      {isNew ? <HumanCheck action="account-opening" /> : null}
+      {needsHuman ? <HumanCheck action="account-opening" onState={onHuman} /> : null}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
         <Button variant="ghost" onClick={() => onEdit(3)} disabled={busy}>

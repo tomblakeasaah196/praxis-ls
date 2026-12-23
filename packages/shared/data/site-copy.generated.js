@@ -2,7 +2,7 @@
 /**
  * GENERATED FILE — do not hand-edit.
  * The site copy catalogue: every `site.*` string a tenant may override.
- * 1177 keys in 37 sections.
+ * 1181 keys in 37 sections.
  * Source: public-web/src/lib/i18n-dict.ts
  * Regenerate with: node scripts/gen/gen-site-copy-catalogue.js
  *
@@ -206,6 +206,8 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.de.promiseTime","accountOpening","De · Promise Time","Etwa 10 Minuten","Etwa 10 Minuten"],
   ["site.accountOpening.de.required","accountOpening","De · Required","Pflichtfeld","Pflichtfeld"],
   ["site.accountOpening.de.review.accuracy","accountOpening","De · Review · Accuracy","Die obigen Angaben sind richtig.","Die obigen Angaben sind richtig."],
+  ["site.accountOpening.de.review.checkFailed","accountOpening","De · Review · Check Failed","Die Sicherheitsprüfung wurde nicht abgeschlossen. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf die Schaltfläche.","Die Sicherheitsprüfung wurde nicht abgeschlossen. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf die Schaltfläche."],
+  ["site.accountOpening.de.review.checking","accountOpening","De · Review · Checking","Kurze Sicherheitsprüfung. Falls oben ein Kästchen erscheint, setzen Sie bitte ein Häkchen","Kurze Sicherheitsprüfung. Falls oben ein Kästchen erscheint, setzen Sie bitte ein Häkchen"],
   ["site.accountOpening.de.review.coding","accountOpening","De · Review · Coding","Ihr Code wird gesendet","Ihr Code wird gesendet"],
   ["site.accountOpening.de.review.declaration","accountOpening","De · Review · Declaration","Erklärung","Erklärung"],
   ["site.accountOpening.de.review.edit","accountOpening","De · Review · Edit","Bearbeiten","Bearbeiten"],
@@ -333,6 +335,8 @@ exports.SITE_COPY_ENTRIES = [
   ["site.accountOpening.promiseTime","accountOpening","Promise Time","About 10 Minutes","Environ 10 Minutes"],
   ["site.accountOpening.required","accountOpening","Required","Required","Obligatoire"],
   ["site.accountOpening.review.accuracy","accountOpening","Review · Accuracy","The information above is accurate.","Les informations ci-dessus sont exactes."],
+  ["site.accountOpening.review.checkFailed","accountOpening","Review · Check Failed","The security check did not finish. Check your connection, then press the button again.","La vérification de sécurité n’a pas abouti. Vérifiez votre connexion, puis appuyez à nouveau sur le bouton."],
+  ["site.accountOpening.review.checking","accountOpening","Review · Checking","Running a quick security check. If a box appears above, tick it","Vérification de sécurité en cours. Si une case apparaît ci-dessus, cochez-la"],
   ["site.accountOpening.review.coding","accountOpening","Review · Coding","Sending your code","Envoi de votre code"],
   ["site.accountOpening.review.declaration","accountOpening","Review · Declaration","Declaration","Déclaration"],
   ["site.accountOpening.review.edit","accountOpening","Review · Edit","Edit","Modifier"],

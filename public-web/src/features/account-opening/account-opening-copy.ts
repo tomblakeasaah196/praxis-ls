@@ -167,6 +167,8 @@ export const en = {
     saving: "Saving your answers",
     uploading: "Sending your documents",
     coding: "Sending your code",
+    checking: "Running a quick security check. If a box appears above, tick it",
+    checkFailed: "The security check did not finish. Check your connection, then press the button again.",
   },
   sign: {
     codeSent: "We sent a 6-digit code to {{email}}.",
@@ -366,6 +368,8 @@ export const en = {
       saving: "Ihre Angaben werden gespeichert",
       uploading: "Ihre Unterlagen werden gesendet",
       coding: "Ihr Code wird gesendet",
+      checking: "Kurze Sicherheitsprüfung. Falls oben ein Kästchen erscheint, setzen Sie bitte ein Häkchen",
+      checkFailed: "Die Sicherheitsprüfung wurde nicht abgeschlossen. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf die Schaltfläche.",
     },
     sign: {
       codeSent: "Wir haben einen 6-stelligen Code an {{email}} gesendet.",
@@ -567,6 +571,8 @@ export const fr = {
     saving: "Enregistrement de vos réponses",
     uploading: "Envoi de vos pièces",
     coding: "Envoi de votre code",
+    checking: "Vérification de sécurité en cours. Si une case apparaît ci-dessus, cochez-la",
+    checkFailed: "La vérification de sécurité n’a pas abouti. Vérifiez votre connexion, puis appuyez à nouveau sur le bouton.",
   },
   sign: {
     codeSent: "Nous avons envoyé un code à 6 chiffres à {{email}}.",
@@ -766,6 +772,8 @@ export const fr = {
       saving: "Ihre Angaben werden gespeichert",
       uploading: "Ihre Unterlagen werden gesendet",
       coding: "Ihr Code wird gesendet",
+      checking: "Kurze Sicherheitsprüfung. Falls oben ein Kästchen erscheint, setzen Sie bitte ein Häkchen",
+      checkFailed: "Die Sicherheitsprüfung wurde nicht abgeschlossen. Prüfen Sie Ihre Verbindung und klicken Sie dann erneut auf die Schaltfläche.",
     },
     sign: {
       codeSent: "Wir haben einen 6-stelligen Code an {{email}} gesendet.",
