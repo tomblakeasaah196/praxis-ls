@@ -1529,6 +1529,8 @@ export declare namespace serviceScope {
 
 /** The quote engine: website service + answers to one service type or desk review. See rules/quote-engine.js. */
 export declare const quoteEngine: typeof import("./rules/quote-engine");
+/** How a typed port or airport is matched, for the API and every picker. See rules/place-search.js. */
+export declare const placeSearch: typeof import("./rules/place-search");
 
 /**
  * Which part of an email says who the sender works for, and the public

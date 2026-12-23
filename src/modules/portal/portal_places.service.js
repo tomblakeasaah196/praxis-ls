@@ -44,6 +44,7 @@ const geoRepo = require("../operations/geo_place/geo_place.repo");
 const geoPlace = require("../operations/geo_place/geo_place.service");
 const geoPublic = require("../operations/geo_place_public/geo_place_public.service");
 const { logger } = require("../../config/logger");
+const { placeSearch } = require("@praxis/shared");
 
 /**
  * Kinds that are shared geography rather than somebody's premises. WAREHOUSE,
@@ -69,6 +70,12 @@ function toPlace(row) {
     region: row.region || null,
     kind: row.kind || null,
     unlocode: row.unlocode || null,
+    iata: row.iata || null,
+    icao: row.icao || null,
+    city: row.city || null,
+    official_name: row.official_name || null,
+    other_names: (row.other_names || []).slice(0, 6),
+    traffic_rank: Number(row.traffic_rank) || 0,
     formatted: row.formatted || null,
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),
@@ -108,13 +115,7 @@ async function searchLocal(client, { clientId, q = "", kinds = null, limit = 8 }
   places.forEach((p) => seen.add(p.geo_place_id));
   const pop = popular.filter((p) => !seen.has(p.geo_place_id));
 
-  const key = geoRepo.normalise(term);
-  const code = term.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  const hasExact =
-    !!key &&
-    [...recent, ...catalogue].some(
-      (p) => geoRepo.normalise(p.name) === key || (p.unlocode && p.unlocode === code),
-    );
+  const hasExact = !!term && [...recent, ...catalogue].some((p) => placeSearch.isExact(term, p));
 
   return {
     places: places.map(toPlace),

@@ -78,21 +78,26 @@ const confirm = z.object({
  * somebody will inevitably try — is a 422 naming the key rather than an
  * unfiltered result set that looks like it worked.
  */
+// Repeatable: `?kind=SEAPORT&kind=AIRPORT`. Express gives a string for one
+// occurrence and an array for several, so both shapes are accepted and
+// normalised to an array.
+const kindFilter = z
+  .union([z.enum(KINDS), z.array(z.enum(KINDS)).max(KINDS.length)])
+  .transform((v) => (Array.isArray(v) ? v : [v]))
+  .optional();
+
 const searchQuery = strictQuery({
   country: country.optional(),
-  // Repeatable: `?kind=SEAPORT&kind=AIRPORT`. Express gives a string for one
-  // occurrence and an array for several, so both shapes are accepted and
-  // normalised to an array.
-  kind: z
-    .union([z.enum(KINDS), z.array(z.enum(KINDS)).max(KINDS.length)])
-    .transform((v) => (Array.isArray(v) ? v : [v]))
-    .optional(),
+  kind: kindFilter,
   // Opt IN to the provider. Off by default so typing never spends quota and the
   // decision to search the world is always something a person asked for.
   provider: filters.bool,
 });
 
-const schemas = { create, confirm, searchQuery };
+/** The list a port field holds before anything is typed. */
+const starterQuery = z.object({ kind: kindFilter }).strict();
+
+const schemas = { create, confirm, searchQuery, starterQuery };
 const mw = (k) => (req, _res, next) => {
   const p = schemas[k].safeParse(req.body);
   if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors));
@@ -104,6 +109,7 @@ module.exports = {
   create: mw("create"),
   confirm: mw("confirm"),
   search: query(searchQuery),
+  starter: query(starterQuery),
   schemas,
   KINDS,
 };

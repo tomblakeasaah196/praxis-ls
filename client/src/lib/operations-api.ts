@@ -1106,6 +1106,13 @@ export type GeoPlace = {
   kind?: string | null;
   /** UN/LOCODE where the place has one — CMDLA, NLRTM, SGSIN. */
   unlocode?: string | null;
+  /** The library's facts about a port or an airport (15740). */
+  iata?: string | null;
+  icao?: string | null;
+  official_name?: string | null;
+  city?: string | null;
+  other_names?: string[] | null;
+  traffic_rank?: number | null;
   /** The provider's formatted address, or (for airports) the IATA code line. */
   formatted?: string | null;
   latitude: string | number;

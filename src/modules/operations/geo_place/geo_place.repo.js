@@ -4,6 +4,8 @@
  */
 "use strict";
 
+const { placeSearch } = require("@praxis/shared");
+
 /**
  * Normalise a free-text place into the cache key.
  *
@@ -36,7 +38,7 @@ function normalise(place) {
 const COLUMNS =
   "geo_place_id, query_key, name, country, region, kind, unlocode, formatted, " +
   "latitude, longitude, source, provenance, confidence, is_reference_point, " +
-  "is_active, verified_at, resolved_at";
+  "is_active, verified_at, resolved_at, official_name, city, iata, icao, other_names, traffic_rank";
 
 /** Freight-first kind ordering, shared by both branches of `search` so a filtered
  *  browse and a search agree about what a "place" usually is on this product. */
@@ -106,118 +108,137 @@ async function upsert(client, {
   return rows[0] || null;
 }
 
+/** How many rows the database hands the ranking. The busiest come first, so a
+ *  two-letter question still sees every port anybody means by it. */
+const CANDIDATES = 300;
+
 /**
- * Ranked, cache-first place search — what the picker types against.
+ * Ranked, cache-first place search: what every port, airport and place field
+ * types against, in the staff app, the website and the portal (PRT-02).
  *
- * THE RANKING IS THE FEATURE, and it is deliberately explicit SQL rather than a
- * similarity score. An operator typing "dou" wants Douala first, every time, on
- * every tenant; a float that reorders results when the catalogue grows is not a
- * usable picker. So the order is a fixed ladder:
+ * TWO HALVES. The database finds the rows that could answer, by `search_text`
+ * (15740: every name and code of the place, folded), and `placeSearch.rank`
+ * (packages/shared/rules/place-search.js) puts them in order. The order is a
+ * fixed ladder, exact code, exact name, starts with, other name, close
+ * spelling, with the busier port first inside a step; the browser ranks its own
+ * short list with the same function, so the two never disagree.
  *
- *   0  exact UN/LOCODE or IATA code   — "CMDLA", "NBO": they typed an identifier
- *   1  exact normalised name          — "douala"
- *   2  name starts with the term      — "dou" → Douala, Douala Airport
- *   3  name contains the term         — "gentil" → Port-Gentil
- *   4  formatted address contains it  — how "NBO" reaches Nairobi's airport
- *
- * …then, within a rank: verified before unverified, exact places before
- * reference points, ports and airports before cities (a freight file usually
- * means the port), then name, then id. The last two make it TOTAL — no tie is
- * broken by whatever order the planner happened to return, so the same query
- * gives the same page twice.
+ * CLOSE SPELLING IS A SECOND QUESTION, asked only when the first found nothing:
+ * "roterdam" is worth a trigram scan, "rotterdam" is not. The same second
+ * question brings the places that hold most of the words ("port tampa bay").
  *
  * INACTIVE ROWS ARE EXCLUDED. A retired terminal must stop being offered while
  * still resolving for the files that already point at it (findByKeys/findByIds
  * do not filter, and that is the difference between them and this).
  *
- * `confirmedOnly` narrows the offer to places a human confirmed at the exact
- * spot — verified, and not a reference point. The operator picker does not set
- * it (an unverified row is exactly what it offers to upgrade); the client
- * portal does, because a client should only ever be offered a place somebody
- * on the desk vouched for.
+ * `confirmedOnly` narrows the offer to places a human or the library confirmed
+ * at the exact spot. The operator picker does not set it (an unverified row is
+ * exactly what it offers to upgrade); the website and the portal do.
  *
- * Every LIKE pattern is built from `normalise`d text, which strips everything
- * outside [a-z0-9 ] — so `%` and `_` cannot reach the pattern and there is no
- * wildcard injection to escape. Values are bound, never interpolated.
+ * Every LIKE pattern is built from folded text, which holds nothing outside
+ * [a-z0-9 ], so `%` and `_` cannot reach a pattern. Values are bound, never
+ * interpolated.
  */
 async function search(client, { q = null, country = null, kinds = null, limit = 20, includeInactive = false, confirmedOnly = false } = {}) {
-  const term = normalise(q);
-  // Codes are matched whole: a UN/LOCODE is 5 chars, an IATA code is 3, and
-  // "por" must not be treated as a code hunt for every three-letter word.
-  const code = String(q || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  const params = [];
-  const add = (v) => { params.push(v); return "$" + params.length; };
+  const typed = placeSearch.readQuery(q);
 
-  const where = [];
-  if (!includeInactive) where.push("is_active");
-  if (confirmedOnly) where.push("verified_at IS NOT NULL AND NOT is_reference_point");
-  if (country) where.push("country = " + add(String(country).toUpperCase().slice(0, 2)));
-  if (Array.isArray(kinds) && kinds.length) where.push("kind = ANY(" + add(kinds) + "::text[])");
-
-  // No term: the browsable catalogue, filtered. Same shape of answer, so the
-  // caller does not need two code paths for "searching" and "just looking".
-  if (!term && !code) {
+  const ask = async (matching, order, beside = null) => {
+    const params = [];
+    const add = (v) => { params.push(v); return "$" + params.length; };
+    const extra = beside ? ", " + beside(add) : "";
+    const where = [];
+    if (!includeInactive) where.push("is_active");
+    if (confirmedOnly) where.push("verified_at IS NOT NULL AND NOT is_reference_point");
+    if (country) where.push("country = " + add(String(country).toUpperCase().slice(0, 2)));
+    if (Array.isArray(kinds) && kinds.length) where.push("kind = ANY(" + add(kinds) + "::text[])");
+    if (matching) where.push(matching(add));
+    const by = order(add);
     const { rows } = await client.query(
-      `SELECT ${COLUMNS} FROM geo_place${where.length ? " WHERE " + where.join(" AND ") : ""} ` +
-        `ORDER BY (verified_at IS NOT NULL) DESC, ${KIND_ORDER}, name, geo_place_id LIMIT ${add(limit)}`,
+      `SELECT ${COLUMNS} FROM geo_place${extra}${where.length ? " WHERE " + where.join(" AND ") : ""} ` +
+        `ORDER BY ${by} LIMIT ${add(matching ? CANDIDATES : limit)}`,
       params,
     );
     return rows;
+  };
+
+  // Nothing typed: the busiest of what the field takes.
+  if (!typed.whole) {
+    return ask(null, () => `(verified_at IS NOT NULL) DESC, traffic_rank DESC NULLS LAST, ${KIND_ORDER}, name, geo_place_id`);
   }
 
-  // NULL, not a sentinel string, when the term cannot be a code. `unlocode = NULL`
-  // is never true in SQL, which is exactly the semantics wanted, and it removes
-  // the need for a magic value that must not collide with a real code.
-  const pCode = add(code.length === 5 || code.length === 3 ? code : null);
-  const pTerm = add(term);
-  const pPrefix = add(term + "%");
-  const pContains = add("%" + term + "%");
-  where.push(
-    `(unlocode = ${pCode} OR formatted ILIKE ${pContains} OR query_key = ${pTerm} ` +
-      `OR query_key LIKE ${pPrefix} OR query_key LIKE ${pContains})`,
+  // Every word of the question somewhere in the place's names, or in its country's.
+  const word = (add, w) => {
+    const begins = placeSearch.spellings(w).map((x) => (x.length > 3 ? `%${x}%` : `% ${x}%`));
+    const lands = placeSearch.countryCodes(w);
+    return `(search_text LIKE ANY(${add(begins)}::text[])${lands.length ? ` OR country = ANY(${add(lands)}::text[])` : ""})`;
+  };
+  const strict = await ask(
+    (add) => {
+      const code = add(typed.tight.toUpperCase());
+      const parts = [`unlocode = ${code}`, `iata = ${code}`, `icao = ${code}`, "(" + typed.core.map((w) => word(add, w)).join(" AND ") + ")"];
+      // "portgentil", "le havre" and "lehavre": one word or two.
+      if (typed.tight.length > 4) parts.push(`replace(search_text, ' ', '') LIKE ${add("%" + typed.tight + "%")}`);
+      return "(" + parts.join(" OR ") + ")";
+    },
+    (add) =>
+      `(COALESCE(unlocode, '') = ${add(typed.tight.toUpperCase())} OR COALESCE(iata, '') = ${add(typed.tight.toUpperCase())}) DESC, ` +
+      `(search_text LIKE ${add(" " + typed.whole + "%")}) DESC, traffic_rank DESC NULLS LAST, geo_place_id`,
   );
+  const found = placeSearch.rank(q, strict, { limit });
+  if (found.length || typed.tight.length < 4) return found;
 
+  // Each word's likeness once a row, not once a clause: OFFSET 0 keeps the
+  // planner from copying the call into WHERE and ORDER BY. A short word holds
+  // few trigrams, so one slip costs it more ("yrok" for York scores 0.2).
+  const slipped = [...new Set(typed.core.length > 1 ? [...typed.core, typed.tight] : typed.core)].filter((w) => w.length > 3);
+  if (!slipped.length) return [];
+  const like = (w) => `n.s${slipped.indexOf(w)}`;
+  const close = await ask(
+    (add) => {
+      const all = typed.core.map((w) => {
+        if (w.length < 4) return word(add, w);
+        const lands = placeSearch.countryCodes(w, { close: true });
+        return `(${like(w)} > ${w.length < 6 ? 0.18 : 0.28}${lands.length ? ` OR country = ANY(${add(lands)}::text[])` : ""})`;
+      });
+      const parts = [all.join(" AND ")];
+      if (typed.core.length > 1) {
+        parts.push(`${like(typed.tight)} > 0.4`);
+        const telling = typed.core.filter((w) => w.length > 3 && !placeSearch.VAGUE.has(w));
+        if (telling.length) parts.push(`search_text LIKE ANY(${add(telling.map((w) => `% ${w} %`))}::text[])`);
+      }
+      return `((${parts.join(") OR (")}))`;
+    },
+    () => `(${slipped.map(like).join(" + ")}) DESC, traffic_rank DESC NULLS LAST, geo_place_id`,
+    (add) => `LATERAL (SELECT ${slipped.map((w, i) => `word_similarity(${add(w)}, search_text) AS s${i}`).join(", ")} OFFSET 0) n`,
+  );
+  return placeSearch.rank(q, close, { limit });
+}
+
+/**
+ * The busiest places of a kind, for a field to hold before anything is typed:
+ * the answer to "rott" is then already in the browser when the connection is a
+ * slow 3G one. Names and codes only, and never an unconfirmed row.
+ */
+async function busiest(client, { kinds, limit = 200 }) {
   const { rows } = await client.query(
-    `SELECT ${COLUMNS},
-            CASE
-              WHEN unlocode = ${pCode} THEN 0
-              WHEN query_key = ${pTerm} THEN 1
-              WHEN query_key LIKE ${pPrefix} THEN 2
-              WHEN query_key LIKE ${pContains} THEN 3
-              ELSE 4
-            END AS match_rank
-       FROM geo_place
-      WHERE ${where.join(" AND ")}
-      ORDER BY match_rank,
-               (verified_at IS NOT NULL) DESC,
-               is_reference_point,
-               ${KIND_ORDER},
-               name,
-               geo_place_id
-      LIMIT ${add(limit)}`,
-    params,
+    "SELECT geo_place_id, name, official_name, city, country, kind, unlocode, iata, icao, traffic_rank, " +
+      "other_names[1:6] AS other_names FROM geo_place " +
+      "WHERE is_active AND verified_at IS NOT NULL AND NOT is_reference_point AND kind = ANY($1::text[]) " +
+      "ORDER BY traffic_rank DESC NULLS LAST, name, geo_place_id LIMIT $2",
+    [kinds, limit],
   );
   return rows;
 }
 
 /**
- * The legacy list endpoint, unchanged in contract.
- *
- * Kept because `SearchSelect` and two settings screens call `/geo-places?q=`
- * and expect ILIKE-anywhere behaviour with no ranking. New callers use `search`.
+ * The plain list behind `GET /geo-places` and the assistant's "what places do we
+ * have": A to Z, or the ranked search when something was asked for. A retired
+ * place is listed here, which is the difference from `search`.
  */
 async function list(client, { q = null, limit = 200 } = {}) {
-  const params = [limit];
-  let where = "";
-  if (q) {
-    params.push(`%${q}%`);
-    where = ` WHERE name ILIKE $${params.length} OR query_key ILIKE $${params.length}`;
-  }
-  const { rows } = await client.query(
-    `SELECT * FROM geo_place${where} ORDER BY name LIMIT $1`,
-    params,
-  );
+  if (q) return search(client, { q, limit, includeInactive: true });
+  const { rows } = await client.query(`SELECT ${COLUMNS} FROM geo_place ORDER BY name LIMIT $1`, [limit]);
   return rows;
 }
 
-module.exports = { normalise, findByKeys, findByIds, upsert, search, list, COLUMNS };
+module.exports = { normalise, findByKeys, findByIds, upsert, search, busiest, list, COLUMNS };

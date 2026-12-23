@@ -6,6 +6,8 @@
  * which code an operator recognises, what "verified" means, which facts make two
  * same-named places distinguishable — and decisions want tests, not a renderer.
  */
+import { placeSearch } from "@shared";
+import { currentLocale } from "@/lib/i18n";
 import type { GeoPlace, PlaceSuggestion } from "@/lib/operations-api";
 
 /* ── verification ────────────────────────────────────────────────────────── */
@@ -61,22 +63,33 @@ export const VERIFICATION_COPY: Record<
 /* ── identity ────────────────────────────────────────────────────────────── */
 
 /**
- * The code an operator would recognise.
+ * The code an operator would recognise: IATA at an airport (CDG), UN/LOCODE
+ * everywhere else (CMDLA). The shared rule, so the website and the portal show
+ * the same code for the same place.
  *
- * UN/LOCODE where the place has one. Otherwise the IATA code, which airport rows
- * carry at the head of `formatted` ("NBO · Nairobi Jomo Kenyatta airport,
- * Nairobi") because UN/LOCODE codes the LOCALITY and so cannot distinguish a
- * city's port from its airport — see migration 0675, which is why the two codes
- * live in two columns.
+ * An airport added before the library (15740) has its IATA code only at the head
+ * of `formatted` ("NBO · Nairobi Jomo Kenyatta airport, Nairobi").
  */
 export function codeOf(
-  place: Pick<GeoPlace, "unlocode" | "formatted">,
+  place: Pick<GeoPlace, "unlocode" | "formatted" | "iata" | "kind">,
 ): string | null {
-  if (place.unlocode) return place.unlocode;
+  const code = placeSearch.codeOf(place);
+  if (code) return code;
   const head = String(place.formatted || "")
     .split("·")[0]
     .trim();
   return /^[A-Z]{3}$/.test(head) ? head : null;
+}
+
+/** "CM" as "Cameroon" or "Cameroun", in the reader's language. */
+export function countryNameOf(code: string | null | undefined): string | null {
+  if (!code) return null;
+  try {
+    return new Intl.DisplayNames([currentLocale()], { type: "region" }).of(code) || code;
+  } catch {
+    // class D, best-effort: a code the browser does not know reads as itself.
+    return code;
+  }
 }
 
 /** The address line, minus the code prefix a badge already shows. */
@@ -112,9 +125,11 @@ export function metaOfPlace(place: GeoPlace): PlaceMeta {
     name: place.name,
     code: codeOf(place),
     kind: place.kind,
-    country: place.country,
-    region: place.region,
-    address: addressOf(place),
+    country: countryNameOf(place.country),
+    // A port or an airport is told apart by its city. Everything else keeps its
+    // region, and its address line below.
+    region: place.city ? (placeKey(place.city) === placeKey(place.name) ? null : place.city) : place.region,
+    address: place.city ? null : addressOf(place),
     isReferencePoint: place.is_reference_point === true,
     unverified: !place.verified_at,
     confidence: null,
@@ -126,7 +141,7 @@ export function metaOfSuggestion(s: PlaceSuggestion): PlaceMeta {
     name: s.name,
     code: null,
     kind: s.kind,
-    country: s.country,
+    country: countryNameOf(s.country),
     region: s.region,
     address: s.formatted || null,
     isReferencePoint: false,

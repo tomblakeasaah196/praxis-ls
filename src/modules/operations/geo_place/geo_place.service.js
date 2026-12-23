@@ -22,6 +22,7 @@ const events = require("./geo_place.events");
 const geoapify = require("../../../services/geoapify.service");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { placeSearch } = require("@praxis/shared");
 const { logger } = require("../../../config/logger");
 
 /**
@@ -224,11 +225,8 @@ async function search(client, { q = null, country = null, kinds = null, limit = 
   const places = await repo.search(client, { q, country, kinds, limit });
   // An exact code or exact name match means the catalogue already knows the
   // answer, so a worldwide search would spend a request to re-derive it.
-  const key = repo.normalise(q);
-  const code = String(q || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  const hasExact = places.some(
-    (p) => p.query_key === key || (p.unlocode && p.unlocode === code),
-  );
+  // "Roissy" is an exact answer too: another name of a place counts as its name.
+  const hasExact = places.some((p) => placeSearch.isExact(q, p));
 
   if (!provider || hasExact) {
     return {
@@ -261,6 +259,15 @@ async function search(client, { q = null, country = null, kinds = null, limit = 
       results: suggestions,
     },
   };
+}
+
+/** Kinds a field may hold a starting list of: shared geography, never a customer's door. */
+const STARTER_KINDS = ["SEAPORT", "AIRPORT", "TERMINAL", "RAIL_TERMINAL", "INLAND", "BORDER_POST"];
+
+/** What a port or airport field holds before anything is typed (repo.busiest). */
+async function starter(client, { kinds = null } = {}) {
+  const wanted = (Array.isArray(kinds) && kinds.length ? kinds : ["SEAPORT", "AIRPORT"]).filter((k) => STARTER_KINDS.includes(k));
+  return wanted.length ? repo.busiest(client, { kinds: wanted }) : [];
 }
 
 /**
@@ -441,6 +448,7 @@ module.exports = {
   resolveMany,
   list,
   search,
+  starter,
   confirmSuggestion,
   resolveVerified,
   createManual,

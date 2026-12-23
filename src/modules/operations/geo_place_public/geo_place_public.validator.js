@@ -17,9 +17,11 @@ const schemas = {
     q: z.string().trim().min(1).max(120),
     country: z.string().trim().length(2).regex(/^[A-Za-z]{2}$/).optional(),
     limit: z.coerce.number().int().min(1).max(8).optional(),
-    // An airport or a seaport field asks the place catalogue (E2E-19).
+    // An airport or a seaport field asks the port and airport library (E2E-19, PRT-03).
     kind: z.enum(["AIRPORT", "SEAPORT"]).optional(),
   }).strict(),
+  // The list a port or airport field holds before anything is typed.
+  starter: z.object({ kind: z.enum(["AIRPORT", "SEAPORT"]) }).strict(),
 };
 
 const mw = (key) => (req, _res, next) => {
@@ -36,4 +38,4 @@ const mw = (key) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { schemas, search: mw("search") };
+module.exports = { schemas, search: mw("search"), starter: mw("starter") };

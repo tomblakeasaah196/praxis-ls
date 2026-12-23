@@ -49,8 +49,9 @@ until step 1 has visibly failed**. That is the whole UX: the common case stays
 two keystrokes, and the hard case is reachable without anybody knowing in advance
 that it exists.
 
-1. **The catalogue.** Type, pick. 322 seeded places, so this is almost always the
-   answer, and it costs nothing.
+1. **The catalogue.** Type, pick. Since 15741 it holds the world's commercial
+   ports and airports (see "The port and airport library"), so this is almost
+   always the answer, and it costs nothing.
 2. **Worldwide search.** One button, shown only when the catalogue came back
    thin (≤3 hits and no exact match). Opt-in: typing never spends provider quota.
 3. **A nearby reference point.** A toggle on the confirmation step, not a separate
@@ -137,6 +138,102 @@ The migration **never touches an existing coordinate**. `ON CONFLICT DO NOTHING`
 on the insert, and the one gap-filling `UPDATE` is scoped to rows that are
 `SEED`/`CATALOGUE` with a NULL code — never `MANUAL`, never `GEOAPIFY`.
 
+## The port and airport library (15741)
+
+Seaports that take cargo and airports with scheduled or cargo service, worldwide:
+about 3,900 ports and 4,500 airports in 239 countries. Each has its name, official
+name, city, country, UN/LOCODE, IATA and ICAO codes, coordinates, a traffic rank
+and its other names in English, French and common use ("Anvers", "Roissy").
+Heliports, closed airports, airstrips, marinas and fishing harbours are left out.
+
+### Sources and licences
+
+Everything was downloaded on 23 December 2026.
+
+| Source                                                                              | Licence                 | What it gives                                                         |
+| ----------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------- |
+| National Geospatial-Intelligence Agency, World Port Index (Pub 150), September 2026 | Public domain (US gov.) | Seaports, coordinates, facilities, most UN/LOCODEs                    |
+| OurAirports `airports.csv`                                                          | Public domain           | Airports, IATA and ICAO codes, coordinates, size, scheduled service   |
+| Wikidata                                                                            | CC0                     | Other names by language, towns served, missing codes, how well known  |
+| `scripts/places/extra-places.json`                                                  | Ours                    | Ports the sources lack, wrong codes and names, each looked up by hand |
+
+**UN/LOCODE's own table is not one of them.** The codes are free to use, but the
+terms of the site that publishes the table allow personal, non-commercial copies
+only, and this repository is public. So the codes come from the sources above, and
+the table is read only as a private cross-check (`--check`), which prints codes that
+do not exist or that belong to a place far away. Nothing is copied from it in bulk.
+
+### Building it again
+
+1. Put the downloads in a folder OUTSIDE the repository (the header of
+   `build-library.js` names each file).
+2. `node scripts/places/build-library.js <folder> --check --out migrations/tenant/<next number>_<name>.sql`
+3. A migration that has run is never edited: a new build is a new number.
+
+A missing port or a wrong name is a line in `extra-places.json`, never an edit of
+the SQL.
+
+### What it never does
+
+- Change a `geo_place_id`, a `name` or a `query_key` that exists. A file stores its
+  port by name, so a rename would cut the link. The modern name goes to
+  `official_name` and `other_names`.
+- Move a place an operator entered or confirmed (`MANUAL`, `GEOAPIFY`).
+- Create a second row for a port that is there. It matches on key, code, and on
+  name and distance.
+
+Two ports with one name cannot share a key, so the busier keeps the plain name and
+the other says its country ("Tripoli, Lebanon").
+
+## The search
+
+One implementation for the staff app, the website and the portal.
+
+- **The order** is `packages/shared/rules/place-search.js`: exact code, exact name,
+  starts with, other name, every word found in any order, close spelling, then most
+  of the words. Inside a step the busier port is first.
+- **The candidates** come from `geo_place.repo.js` `search`, on `search_text`. Close
+  spelling is a second query, asked only when the first found nothing.
+- **The starter list** (`/geo-places/starter`, `/public/places/starter`) is the 200
+  busiest places of a kind, 16 to 20 kB compressed. A field holds it and ranks it
+  with the same function, so common ports answer before the network does.
+- The staff starter list is never cached by the browser: LIVE and TEST give the same
+  port different ids. The public one always reads LIVE and may be cached.
+- Accents are folded twice, by `fold` in JavaScript and by the trigger of 15740 in
+  SQL. `place-search.test.js` holds the two together.
+
+### How much of the world it finds
+
+Measured on 23 December 2026 against lists that were not sources of the library:
+the World Bank's container port index, the busiest ports and cargo airports, ports
+for Panamax ships, national port lists (China, India, Türkiye, Spain, Indonesia,
+US), thirteen airlines' networks, shipping lines' ports in West and Central Africa,
+the WFP's logistics assessments and the ASECNA treaty. "Found" means the right
+place is in the first five answers for the name exactly as the list prints it.
+
+The lists were scored in three rounds. Each round was scored BEFORE anything was
+repaired against it, then the gaps it showed were closed. Taken out by hand first:
+53 names in round 2 that are not ports in use (never built, one company's jetty
+inside a listed port, ferry piers), and 39 dirt airfields in round 1.
+
+| Round       | Names | Found before repair | Found after repair |
+| ----------- | ----- | ------------------- | ------------------ |
+| 1           | 1,036 | 96.0%               | 99.9%              |
+| 2           | 771   | 96.4%               | 99.5%              |
+| 3           | 954   | 95.5%               | 98.1%              |
+| **All**     | 2,761 | **95.9%**           | **99.2%**          |
+| Cameroon    | 27    | 100%                | 100%               |
+| Other CEMAC | 55    | 76%                 | 100%               |
+
+**Which figure to use:** a name nobody has tested yet is found about 96 times in
+100, not 99. The second column is flattering, because the library was repaired
+against those very lists. What it misses is mostly small: river ports in the US,
+inter-island ports in Indonesia, ports still being built. Fifteen dirt airfields in
+Chad, the Central African Republic and Congo with no code are left out too.
+
+`tests/fixtures/ports-as-others-write-them.json` keeps 823 of those names, and the
+suite fails if fewer than 98% are found or if any in Cameroon or CEMAC is not.
+
 ## Migrations
 
 | File                                  | What                                                                                                                                                                          |
@@ -144,6 +241,8 @@ on the insert, and the one gap-filling `UPDATE` is scoped to rows that are
 | `0674_geo_place_verification.sql`     | `unlocode`, `region`, `provider_place_id`, `confidence`, `is_reference_point`, `is_active`, `verified_at`, `provenance`; widened `kind`/`source` vocabularies; search indexes |
 | `0675_geo_place_catalogue.sql`        | The 322-place catalogue, plus the airport block                                                                                                                               |
 | `0676_movement_fields_use_places.sql` | Converts seeded `TEXT` location fields to `GEO_PLACE` by facet role                                                                                                           |
+| `15740_geo_place_library_columns.sql` | `official_name`, `city`, `iata`, `icao`, `other_names`, `traffic_rank`, and `search_text`, which a trigger writes                                                             |
+| `15741_port_airport_library.sql`      | The library itself. GENERATED by `scripts/places/build-library.js`: never edit it by hand                                                                                     |
 | `0678_delivery_place_asked_once.sql`  | The `COLLECTION` / `FINAL_DELIVERY` roles, and the delivery/collection fields three profiles were missing                                                                     |
 
 0676 is the one that matters most to the road service types: `place_receipt`,
