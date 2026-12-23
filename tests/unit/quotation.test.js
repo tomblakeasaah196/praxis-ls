@@ -30,6 +30,12 @@ describe("Quotation (MOD-27)", () => {
     expect(t.vat_total).toBe(192.5); // 19.25% of 1000 only
     expect(t.total_ttc).toBe(1892.5);
   });
+  test("each line is taxed at its own code's rate: a 0 % line adds nothing, an unknown rate is the company's", () => {
+    const line = (unit_price, tax_rate_percent) => ({ qty: 1, unit_price, tax_code_id: "code", tax_rate_percent, is_disbursement: false });
+    expect(computeTotals([line(1000, 19.25), line(4000, 0)], 19.25).vat_total).toBe(192.5);
+    expect(computeTotals([line(1000, 19.25), line(1000, 10)], 19.25).vat_total).toBe(292.5);
+    expect(computeTotals([line(1000, "19.2500"), line(1000, null)], 19.25).vat_total).toBe(385);
+  });
   test("zero-VAT when nothing taxed", () => {
     const t = computeTotals([{ qty: 3, unit_price: 100 }], 19.25);
     expect(t.total_ht).toBe(300);

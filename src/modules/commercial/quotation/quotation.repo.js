@@ -14,9 +14,12 @@ async function deleteLines(client, id) { await client.query("DELETE FROM quotati
 const LINE_SELECT =
   "SELECT ql.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
+  // The rate of the line's own tax code: its VAT, and the total's, are worked out from it.
+  "tc.rate_percent AS tax_rate_percent, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM quotation_line ql LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id " +
+  "LEFT JOIN tax_code tc ON tc.tax_code_id = ql.tax_code_id " +
   "LEFT JOIN dictionary_item di ON di.dictionary_item_id = ql.dictionary_item_id " +
   clientHeadingJoin("di") + " ";
 async function listLines(client, id) {

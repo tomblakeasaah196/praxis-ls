@@ -8,6 +8,7 @@
  * (`@praxis/shared` quotation.fromCosting).
  */
 import { download, tenant, tenantPaged } from "./api-client";
+import type { CompanyVat } from "./vat";
 import type {
   QuotationFromCosting,
   QuotationApprovalState,
@@ -217,6 +218,9 @@ export type Quotation = QuotationListRow & {
   views: QuotationView[];
   open_revision_id: string | null;
   languages: ("EN" | "FR")[];
+  /** What this company charges when a charge names no VAT; null once it is no
+   *  longer a draft. */
+  sales_vat?: CompanyVat | null;
   updated_at: string | null;
 };
 

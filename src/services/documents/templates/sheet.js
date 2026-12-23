@@ -150,9 +150,10 @@ const MIN_ROWS = 3;
  *
  * `columns` = [{ key, label, num, code, muted, weight }]. A figure column is as
  * wide as its widest figure; the text columns share the rest by `weight`.
- * `rows` = [{ <key>: text, kind, note, indent }], `kind` being nothing (a line),
- * "group" (a family's name across the table), "sub" (a bold total) or "soft"
- * (a quieter one). `note` prints small under the line's first text.
+ * `rows` = [{ <key>: text, kind, note, tag, indent }], `kind` being nothing (a
+ * line), "group" (a family's name across the table), "sub" (a bold total) or
+ * "soft" (a quieter one). `note` prints small under the line's first text and
+ * `tag` small beside it: a word or two that say what the line is.
  * `grow` (the default) lets the frame take the page's slack.
  */
 function table(columns, rows, { label = null, grow = true, empty = null } = {}) {
@@ -188,7 +189,8 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
     const tallest = Math.max(1, ...cols.map((c, i) => {
       if (c.num) return 1;
       const mm = ws[i] - (2 * C.padX + (c === main && r.indent ? C.indent : 0)) * kk;
-      const n = lines(said(r, c), { mm, pt: (c.code ? 7 : C.pt) * kk, bold });
+      // The tag is set smaller; measured at the line's own size, it never surprises.
+      const n = lines(c === main && has(r.tag) ? `${said(r, c)} ${r.tag}` : said(r, c), { mm, pt: (c.code ? 7 : C.pt) * kk, bold });
       const note = c === main && r.note ? lines(r.note, { mm, pt: C.note * kk }) * (C.note / C.pt) : 0;
       return n + note;
     }));
@@ -225,7 +227,8 @@ function table(columns, rows, { label = null, grow = true, empty = null } = {}) 
         return `<tr${tr ? ` class="${tr}"` : ""}>${cols.map((c) => {
           const note = c === main && r.note ? `<div class="note">${k.esc(r.note).replace(/\n/g, "<br>")}</div>` : "";
           const indent = c === main && r.indent ? " in" : "";
-          return `<td class="${`${cls(c)}${indent}`.trim()}">${k.esc(said(r, c)).replace(/\n/g, "<br>")}${note}</td>`;
+          const tag = c === main && has(r.tag) ? ` <span class="tag">${k.esc(r.tag)}</span>` : "";
+          return `<td class="${`${cls(c)}${indent}`.trim()}">${k.esc(said(r, c)).replace(/\n/g, "<br>")}${tag}${note}</td>`;
         }).join("")}</tr>`;
       }).join("");
       return `<div class="s-t">${label ? `<div class="hd">${word(label, lang)}</div>` : ""}<table><colgroup>${group}</colgroup><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`;
@@ -543,6 +546,7 @@ const STYLE = `<style>
   .s-t td.mut, .s-t tr.mut td { color: var(--s-muted); }
   .s-t td.in { padding-left: ${cmm(M.cell.padX + M.cell.indent)}; }
   .s-t .note { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; }
+  .s-t .tag { font-size: ${cpt(M.cell.note)}; color: var(--s-muted); font-weight: 400; white-space: nowrap; margin-left: ${cmm(0.6)}; }
   .s-t .cont { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--s-muted); }
   .s-t tr.grp td { background: var(--s-band); font-size: ${cpt(M.group.pt)}; line-height: ${M.group.lead}; font-weight: 700; letter-spacing: 0.08em;
     text-transform: uppercase; padding-top: ${cmm(M.group.top)}; padding-bottom: ${cmm(M.group.bottom)}; }

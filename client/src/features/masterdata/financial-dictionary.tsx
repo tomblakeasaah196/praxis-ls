@@ -47,7 +47,8 @@ import { DictUsageDrill } from "./financial-dictionary-usage";
 import { SetRateModal } from "./rate-modals";
 import { vatBasisLine } from "@/lib/vat-basis";
 import { PencilIcon } from "@/components/ui/icons";
-import { dictLabel } from "@/lib/dict-label";
+import { dictLabel, readerName } from "@/lib/dict-label";
+import { territoryLabel } from "./service-type-labels";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { useCan, useHoldsModule } from "@/lib/route-access";
 import { useDictionaryRegister, DICTIONARY_PAGE_SIZE } from "./dictionary-register";
@@ -162,7 +163,7 @@ export function FinancialDictionaryPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Master Data" to="/master" />}
         title={tr("Financial Dictionary")}
-        description="Priced lines with their OHADA posting rules: the single source every quote, invoice and costing reads."
+        description={tr("Priced lines with their OHADA posting rules: the single source every quote, invoice and costing reads.")}
         action={
           <div className="flex items-center gap-2">
             {can("create") && (
@@ -210,7 +211,7 @@ export function FinancialDictionaryPage() {
       ) : (
         <SplitPane
           storageKey="master.dictionary"
-          label="Dictionary list width"
+          label={tr("Dictionary list width")}
           defaultSize={300}
           min={240}
           max={520}
@@ -222,7 +223,7 @@ export function FinancialDictionaryPage() {
           }}
           sheetTitle={
             selectedRow
-              ? `${selectedRow.code} · ${selectedRow.label_en || selectedRow.label_fr || ""}`
+              ? `${selectedRow.code} · ${readerName(selectedRow.label_en, selectedRow.label_fr)}`
               : null
           }
         >
@@ -251,7 +252,7 @@ export function FinancialDictionaryPage() {
                         {r.code}
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {r.label_en || r.label_fr}
+                        {readerName(r.label_en, r.label_fr)}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1">
@@ -403,6 +404,9 @@ function DictDossier({
   const it = d.item;
   const u = d.usage;
   const sub = it.subcategory ? refLabel(subcats.data, it.subcategory) : null;
+  // The name in the reader's language, and the other one under it.
+  const name = readerName(it.label_en, it.label_fr);
+  const otherName = name === it.label_fr ? it.label_en : it.label_fr;
 
   async function toggleActive() {
     // Deactivating says what still uses the line, at the point of commit
@@ -463,7 +467,7 @@ function DictDossier({
               {/* h2 (not h3): PageHeader is the page's only h1, so the dossier
                   heading is the next level down (heading-order, WCAG 1.3.1). */}
               <h2 className="truncate text-lg font-semibold text-foreground">
-                {it.label_en || it.label_fr}
+                {name}
               </h2>
               <Pill tone={DIR_TONE[it.direction] || "mute"}>
                 {dirLabel(it.direction)}
@@ -480,7 +484,7 @@ function DictDossier({
             </div>
             <p className="mt-1 micro">
               {[
-                it.label_fr,
+                otherName,
                 categoryLabel(it.category),
                 sub,
                 applicabilityLabel(it.applicability_mode),
@@ -656,7 +660,7 @@ function DictDossier({
       {pricing && (
         <SetRateModal
           itemId={id}
-          title={`${tr("Standard rate")}: ${it.label_en || it.label_fr}`}
+          title={`${tr("Standard rate")}: ${name}`}
           providerLabel={tr("Standard rate")}
           providerId={null}
           containerTypeId={null}
@@ -763,14 +767,17 @@ function DictDossier({
             >
               {it.applicability_mode === "NON_OPERATIONAL"
                 ? tr("This line is not tied to operations, so it never appears in a service pick-list.")
-                : tr("This line surfaces on every operations file, regardless of service type.")}
+                : d.service_tiers.length === 0
+                  ? tr("This line can be added to any operations file. No service offers it by itself.")
+                  : tr("This line can be added to any operations file. On the services below, Suggest Charges also offers it by itself.")}
             </Callout>
           ) : d.service_tiers.length === 0 ? (
             <EmptyState
               title={tr("No services yet")}
               hint={tr("Add the services this line belongs to. Tick Core for the usual ones.")}
             />
-          ) : (
+          ) : null}
+          {
             // Core (offered ticked by Suggest charges) or one of the service's
             // more charges (offered unticked) — meeting 5; BASIC = core.
             (
@@ -795,9 +802,9 @@ function DictDossier({
                   <ul className="divide-y divide-border">
                     {inTier.map((s) => (
                       <li key={s.service_type_id} className="px-3 py-2 text-sm">
-                        {s.name_en || s.name_fr}
+                        {readerName(s.name_en, s.name_fr)}
                         {s.territory ? (
-                          <span className="ml-2 micro">{s.territory}</span>
+                          <span className="ml-2 micro">{territoryLabel(s.territory)}</span>
                         ) : null}
                       </li>
                     ))}
@@ -805,7 +812,7 @@ function DictDossier({
                 </div>
               );
             })
-          )}
+          }
         </div>
       )}
 
@@ -827,12 +834,12 @@ function DictDossier({
           </Panel>
           <Panel title={tr("Disbursement & VAT")}>
             <KV
-              k={tr("Is débours")}
+              k={tr("Disbursement")}
               v={
                 d.compliance.is_disbursement ? (
                   <span className="inline-flex items-center gap-1.5">
                     {tr("Yes (pass-through)")}
-                    <InfoHint label={tr("About débours VAT")}>
+                    <InfoHint label={tr("About VAT on a disbursement")}>
                       {tr("Re-bills the VAT-inclusive amount and adds no VAT of ours.")}
                     </InfoHint>
                   </span>
@@ -842,7 +849,7 @@ function DictDossier({
               }
             />
             <KV
-              k={tr("Shows upstream VAT")}
+              k={tr("Shows supplier VAT")}
               v={
                 d.compliance.disbursement_vat_transparent
                   ? tr("Yes: client sees VAT paid on their behalf")

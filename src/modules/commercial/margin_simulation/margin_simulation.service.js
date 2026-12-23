@@ -88,8 +88,11 @@ async function fromCosting(client, { costingId, convert = true }) {
     const dict = l.dict_direction
       ? { direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement }
       : null;
+    const rate = l.tax_rate_percent === null || l.tax_rate_percent === undefined ? null : Number(l.tax_rate_percent);
+    // The simulator has one switch, "VAT", at the company's rate: a line sold
+    // at 0 % has none to add. Its code still crosses to the quotation, below.
     const nature = classifyLine(
-      { is_disbursement: l.is_disbursement === true, vat_applicable: !!l.tax_code_id },
+      { is_disbursement: l.is_disbursement === true, vat_applicable: !!l.tax_code_id && rate !== 0 },
       dict,
     );
     if (nature.source === "line") unclassified.push(l.label);
@@ -110,7 +113,8 @@ async function fromCosting(client, { costingId, convert = true }) {
       // tax codes and quantities cross intact"). The simulator's own line has
       // no column for either and ignores them.
       container_type_ref_id: l.container_type_ref_id || null,
-      tax_code_id: nature.vat_applicable ? l.tax_code_id || null : null,
+      tax_code_id: nature.is_disbursement ? null : l.tax_code_id || null,
+      tax_rate_percent: nature.is_disbursement ? null : rate,
     };
   });
   return {

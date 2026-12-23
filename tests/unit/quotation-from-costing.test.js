@@ -162,7 +162,7 @@ describe("priced directly = what the simulator produces at the same margin", () 
 
 /* ── the service: one click, one transaction ───────────────────────────────── */
 
-function fakeDb({ status = "APPROVED_LOCKED", requests = [] } = {}) {
+function fakeDb({ status = "APPROVED_LOCKED", requests = [], lines = costingLines() } = {}) {
   const store = { quotation: [], quotation_line: [], margin_simulation: [], margin_simulation_line: [] };
   const queries = [];
   let seq = 100;
@@ -186,17 +186,21 @@ function fakeDb({ status = "APPROVED_LOCKED", requests = [] } = {}) {
         return { rows: [{ costing_id: UUID(1), doc_number: "CST-2026-0043", dossier_id: UUID(2), currency: "XAF", exchange_rate_to_xaf: 1, status, family_order: ["TRANSPORT", "CUSTOMS"] }] };
       }
       if (/FROM dossier_visible WHERE dossier_id/.test(sql)) return { rows: [{ client_id: UUID(3), entity_id: UUID(4), service_type_id: UUID(5), ref: "SBX-2026-0001" }] };
-      if (/FROM costing_line/.test(sql)) return { rows: costingLines() };
+      if (/FROM costing_line/.test(sql)) return { rows: lines };
       if (/FROM quote_request qr/.test(sql)) return { rows: requests };
       if (/FROM quote_request WHERE quote_request_id/.test(sql)) {
         const r = requests.find((x) => x.quote_request_id === params[0]);
         return { rows: r ? [{ ...r, client_id: UUID(3) }] : [] };
       }
       if (/FROM dictionary_item WHERE dictionary_item_id = ANY/.test(sql)) {
-        return { rows: costingLines().map((l) => ({ dictionary_item_id: l.dictionary_item_id, code: l.label, direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement })) };
+        return { rows: lines.map((l) => ({ dictionary_item_id: l.dictionary_item_id, code: l.label, direction: l.dict_direction, category: l.dict_category, is_disbursement: l.dict_is_disbursement })) };
       }
       if (/DELETE FROM quotation_line/.test(sql)) { store.quotation_line = store.quotation_line.filter((l) => l.quotation_id !== params[0]); return { rows: [] }; }
-      if (/FROM quotation_line ql/.test(sql)) return { rows: store.quotation_line.filter((l) => l.quotation_id === params[0]) };
+      if (/FROM quotation_line ql/.test(sql)) {
+        // The rate of the line's own code, as the join on tax_code gives it.
+        const rateOf = (id) => (lines.find((x) => id && x.tax_code_id === id) || {}).tax_rate_percent;
+        return { rows: store.quotation_line.filter((l) => l.quotation_id === params[0]).map((l) => ({ ...l, tax_rate_percent: rateOf(l.tax_code_id) })) };
+      }
       if (/^UPDATE "?quotation"? SET/.test(sql) || /^UPDATE quotation SET/.test(sql)) {
         const row = store.quotation.find((q) => q.quotation_id === params[0]);
         return { rows: row ? [row] : [] };
@@ -213,6 +217,16 @@ function fakeDb({ status = "APPROVED_LOCKED", requests = [] } = {}) {
 
 describe("createFromCosting — one click", () => {
   beforeEach(() => jest.clearAllMocks());
+
+  it("keeps each line's own VAT: one sold at 0 % stays at 0 % and adds none to the total", async () => {
+    const fee = { ...costingLines()[0], qty: 1, unit_cost: 100000, tax_rate_percent: "19.2500" };
+    const db = fakeDb({ lines: [fee, { ...fee, label: "Export papers", unit_cost: 400000, tax_code_id: UUID(91), tax_rate_percent: "0.0000" }] });
+    await quotation.createFromCosting(db, { costingId: UUID(1), actor });
+    expect(db.store.quotation_line.map((l) => [l.label, l.tax_code_id])).toEqual([["Clearance fee", UUID(90)], ["Export papers", UUID(91)]]);
+    // 500,000 in all, and 19.25% of the first line alone.
+    const saved = db.queries.filter((x) => /^UPDATE/.test(x.sql) && /total_ttc/.test(x.sql)).pop();
+    expect(saved.params).toEqual(expect.arrayContaining([500000, 519250]));
+  });
   const actor = { user_id: UUID(9) };
 
   it("opens a DRAFT linked to the costing, every line at its cost and keeping it, with its workings", async () => {

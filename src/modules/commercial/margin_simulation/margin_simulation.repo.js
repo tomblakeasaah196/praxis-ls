@@ -98,12 +98,14 @@ async function costingLinesForLink(client, costingId) {
   const { rows } = await client.query(
     `SELECT cl.dictionary_item_id, cl.label, cl.qty, cl.unit_cost,
             cl.is_disbursement, cl.tax_code_id, cl.client_heading, cl.container_type_ref_id,
+            tc.rate_percent AS tax_rate_percent,
             di.direction   AS dict_direction,
             di.category    AS dict_category,
             di.is_disbursement AS dict_is_disbursement,
             di.code        AS dict_code
        FROM costing_line cl
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
+       LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
       WHERE cl.costing_id = $1
       ORDER BY cl.line_no NULLS LAST, cl.costing_line_id`,
     [costingId],

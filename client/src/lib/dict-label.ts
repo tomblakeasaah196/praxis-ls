@@ -22,3 +22,14 @@ export function dictLabel(h: DictLabelled, lang: string = i18n.language || "en")
   const second = fr ? h.label_en : h.label_fr;
   return (first && first.trim()) || (second && second.trim()) || h.code || "";
 }
+
+/**
+ * A record's name in the reader's language: `readerName(r.name_en, r.name_fr)`.
+ * The other language when theirs is missing, then `fallback`. Screens that read
+ * `name_en || name_fr` showed a French reader English everywhere (22/12/2026).
+ */
+export const readerName = (
+  en: string | null | undefined,
+  fr: string | null | undefined,
+  fallback: string | null | undefined = "",
+): string => dictLabel({ label_en: en, label_fr: fr, code: fallback });

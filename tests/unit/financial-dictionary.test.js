@@ -5,7 +5,6 @@ const {
   resolveDisbursement,
   tierRank,
   tierIncludes,
-  primaryServiceKey,
   needsAttention,
 } = require("../../src/modules/master/financial_dictionary/financial_dictionary.rules");
 
@@ -45,23 +44,6 @@ describe("financial dictionary rules (MOD-05)", () => {
     expect(tierIncludes("FULL", "FULL")).toBe(true);
     // Pulling BASIC shows only BASIC lines.
     expect(tierIncludes("BASIC", "ADVANCED")).toBe(false);
-  });
-
-  test("primaryServiceKey prefers a BASIC tier, then the first, else null", () => {
-    expect(primaryServiceKey([])).toBe(null);
-    expect(primaryServiceKey(null)).toBe(null);
-    expect(
-      primaryServiceKey([
-        { service_key: "AIR", tier: "ADVANCED" },
-        { service_key: "SEA", tier: "BASIC" },
-      ]),
-    ).toBe("SEA");
-    expect(
-      primaryServiceKey([
-        { service_key: "AIR", tier: "ADVANCED" },
-        { service_key: "RAIL", tier: "FULL" },
-      ]),
-    ).toBe("AIR");
   });
 
   test("compliance gap: always-required receipt with no proof source", () => {

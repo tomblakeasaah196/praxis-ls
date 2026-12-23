@@ -151,7 +151,9 @@ describe("Suggest charges — one line per service, preset from the file", () =>
     ]);
     jest.spyOn(costingRepo, "containerTypesOnFile").mockResolvedValue([]);
     jest.spyOn(costingRepo, "ratesForItems").mockResolvedValue(new Map());
-    jest.spyOn(costingRepo, "defaultSalesTaxCode").mockResolvedValue(null);
+    jest.spyOn(require("../../src/shared/finance/sales-vat"), "companySalesVat").mockResolvedValue({
+      charged: true, regime: "REEL", tax_code_id: "tc-std", code: "TVA_STD", rate_percent: 19.25,
+    });
   };
 
   it("a client's file is billed: Gate-Pass Fee is suggested once, as the débours row", async () => {
@@ -162,6 +164,9 @@ describe("Suggest charges — one line per service, preset from the file", () =>
     expect(lines[0].dictionary_item_id).toBe("d153");
     expect(lines[0].is_disbursement).toBe(true);
     expect(lines[0].siblings.map((s) => s.mode)).toEqual(["billed", "own"]);
+    // Each way of billing carries its own VAT, so switching one switches both:
+    // a disbursement none, our own cost the company's rate (E2E-10).
+    expect(lines[0].siblings.map((s) => s.tax_code_id)).toEqual([null, "tc-std"]);
     expect(out.file.fulfilment).toBe("billed");
   });
 

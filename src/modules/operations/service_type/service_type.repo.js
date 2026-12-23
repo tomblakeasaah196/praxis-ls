@@ -14,6 +14,7 @@
  */
 "use strict";
 const { standardRateJoin, STANDARD_RATE_COLUMNS } = require("../../master/expense_rate/standard-rate.sql");
+const { syncServiceKey } = require("../../master/financial_dictionary/financial_dictionary.repo");
 const { makeRepo } = require("../../../shared/crud/resource");
 // Actual spend is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
@@ -282,40 +283,13 @@ async function removeDictionaryTier(client, serviceTypeId, dictionaryItemId) {
   return rows[0] || null;
 }
 
-/**
- * Re-derive `dictionary_item.service_type_key` for one item after its tier links
- * changed.
- *
- * That column is the denormalised single-value hint 0630 kept alive until the
- * ST-360 finishes moving to the join, and `stats.dictionary_items` still counts
- * on it. Editing tiers from the service side without re-deriving it would leave
- * the header count disagreeing with the table directly beneath it.
- *
- * Same rule as financial_dictionary.rules.primaryServiceKey: the first BASIC
- * service, else the first of any tier, else NULL when the item is no longer
- * scoped to anything.
- */
-async function syncServiceTypeKey(client, dictionaryItemId) {
-  const { rows } = await client.query(
-    `UPDATE dictionary_item di SET service_type_key = (
-       SELECT st.key FROM service_type_dictionary_item sti
-         JOIN service_type st ON st.service_type_id = sti.service_type_id
-        WHERE sti.dictionary_item_id = di.dictionary_item_id
-        ORDER BY CASE sti.tier WHEN 'BASIC' THEN 1 WHEN 'ADVANCED' THEN 2 ELSE 3 END, st.key
-        LIMIT 1)
-      WHERE di.dictionary_item_id = $1
-      RETURNING di.dictionary_item_id, di.service_type_key`,
-    [dictionaryItemId],
-  );
-  return rows[0] || null;
-}
-
 module.exports = {
   ...base,
   list,
   setDictionaryTier,
   removeDictionaryTier,
-  syncServiceTypeKey,
+  // The one rule for the label left on the line itself, shared with the dictionary.
+  syncServiceTypeKey: syncServiceKey,
   templatesWithStages,
   dictionaryItemsFor,
   dossiersFor,

@@ -38,6 +38,7 @@ const documents = require("../../../services/documents/document.service");
 const { getRule, getSetting } = require("../../../shared/config/settings");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { atomically } = require("../../../shared/db/tx");
+const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const { AppError } = require("../../../utils/errors");
 
 const ref = (id) => "quotation:" + id;
@@ -659,6 +660,7 @@ const quoteLineOf = (l) => ({
   unit_price: l.unit_price,
   is_disbursement: l.is_disbursement === true,
   tax_code_id: l.is_disbursement === true ? null : l.tax_code_id || null,
+  tax_rate_percent: l.is_disbursement === true ? null : l.tax_rate_percent ?? null,
   container_type_ref_id: l.container_type_ref_id || null,
   client_heading: l.client_heading || null,
   cost_nature: l.cost_nature || null,
@@ -841,6 +843,8 @@ async function get(client, id) {
   q.views = views;
   q.open_revision_id = revision;
   q.languages = rules.languagesOf(q);
+  // The VAT a line added by hand starts with (E2E-10), as on the costing.
+  q.sales_vat = q.status === "DRAFT" ? await companySalesVat(client, { entityId: q.entity_id || null }) : null;
   return q;
 }
 const list = async (client, q) => (await repo.list(client, q)).rows.map(strip);

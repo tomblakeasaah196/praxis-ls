@@ -232,7 +232,7 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
 
 | Onglet | Ce qu'il montre |
 |---|---|
-| **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** (« TVA ») et **Total (TTC)**. |
+| **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), sa **VAT** (« TVA ») en taux et en montant, et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** et **Total (TTC)**. |
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. |
 | **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. |
 
@@ -252,6 +252,10 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
    **Set All Families** (« Régler toutes les familles ») applique un même choix à toutes les familles. Les
    flèches à côté d'une famille la montent ou la descendent.
 4. Appuyez sur **Save Worksheet** (« Enregistrer la feuille de calcul »).
+
+Chaque ligne commence avec sa propre TVA, telle que le dictionnaire financier la définit pour ce frais. Sur le
+devis, la TVA est un montant sur chaque ligne, et le taux est écrit une seule fois, à côté du total. Un débours
+affiche 0 : il est facturé à son coût réel, et une phrase sous le total le dit.
 
 Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux

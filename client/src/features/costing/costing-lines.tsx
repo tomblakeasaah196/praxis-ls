@@ -42,15 +42,15 @@ import type { EquipmentPick } from "@/components/equipment-step";
 import { money, amount } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { priceCostingLine } from "@/lib/costing-api";
-import { useIsDesktop } from "@/lib/use-media-query";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { Checkbox } from "@/components/ui/checkbox";
+import { defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
 import type { LineSelection } from "@/lib/client-families-state";
 import {
   BLANK_LINE,
   NO_VAT,
   STD_RATE,
   computeTotals,
-  defaultVatCode,
   deboursVatChoice,
   deboursVatFromRate,
   lineKey,
@@ -113,6 +113,9 @@ function NumberBox({
 
 /* ── The grid ──────────────────────────────────────────────────────────────── */
 
+/** Where eight columns fit with every figure readable. Below it, a card a line. */
+const GRID_QUERY = "(min-width: 1280px)";
+
 export function LineGrid({
   lines,
   dossierId,
@@ -120,6 +123,7 @@ export function LineGrid({
   currency,
   exchangeRate = 1,
   vatCodes,
+  companyVat,
   readOnly,
   onChange,
   familyCell,
@@ -141,6 +145,8 @@ export function LineGrid({
    *  a hand-picked line arrive already converted at it. */
   exchangeRate?: number;
   vatCodes: VatCode[];
+  /** What this company charges when a charge's own rule names no VAT. */
+  companyVat?: CompanyVat | null;
   readOnly: boolean;
   onChange: (next: LineDraft[]) => void;
   /** Meeting 6, G2: each line's client family, changed without leaving this
@@ -149,7 +155,7 @@ export function LineGrid({
   /** Ticked lines, shared with the By-family view, for "Move to family…". */
   selection?: LineSelection;
 }) {
-  const isDesktop = useIsDesktop();
+  const wide = useMediaQuery(GRID_QUERY, true);
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
@@ -212,9 +218,9 @@ export function LineGrid({
   const replaceLine = (i: number, line: LineDraft) =>
     onChange(lines.map((l, j) => (j === i ? line : l)));
 
-  /** The VAT control's default — TVA_STD (12768). Every VAT box a new line is
-   *  born with lands here unless the catalogue or the user says otherwise. */
-  const defaultTax = defaultVatCode(vatCodes);
+  /** The VAT a new line starts with (12768): the company's standard rate, unless
+   *  the charge's own sale rule or the user says otherwise (E2E-10). */
+  const defaultTax = defaultVat(vatCodes, companyVat);
 
   /** Patch a line and, if it is a rate-priced débours, re-derive its VAT from
    *  the new net — so changing a quantity or unit cost keeps the VAT honest. */
@@ -228,7 +234,7 @@ export function LineGrid({
   };
 
   /** Box 1: pick a tax code (or No VAT); the amount follows from the net.
-   *  Keyed by CODE (E2E-10): "No VAT" and TVA_EXPORT are both 0%, and a box
+   *  Keyed by CODE (E2E-10): "No VAT" and the export rate are both 0%, and a box
    *  keyed by rate reloaded one as the other. */
   const setDeboursRate = (i: number, choice: string) => {
     const code = vatCodes.find((c) => c.tax_code_id === choice);
@@ -288,8 +294,8 @@ export function LineGrid({
     (at: number) =>
     (id: string, label: string, hit: DictSearchHit, picks: EquipmentPick[]) => {
       const made: LineDraft[] = picks.map((p) =>
-        // A picked line is born here, so it gets the TVA_STD default (12768) —
-        // rate mode for a débours, the standard code for a service line.
+        // A picked line is born here, so it gets its default VAT (12768): rate
+        // mode for a débours, the charge's own sale VAT for a service line.
         withVatDefault(
           {
             ...BLANK_LINE,
@@ -303,7 +309,7 @@ export function LineGrid({
             client_heading_fr: hit.client_heading_fr ?? null,
             client_heading_en: hit.client_heading_en ?? null,
           },
-          defaultTax,
+          vatOfCharge(hit, vatCodes, companyVat),
         ),
       );
       if (!made.length) return;
@@ -341,7 +347,7 @@ export function LineGrid({
             upstream_vat_amount: undefined,
             vat_mode: undefined,
           },
-          defaultTax,
+          vatOfCharge(id ? hit : null, vatCodes, companyVat),
         ),
       );
       if (id && changed) fillPrice(id, null);
@@ -375,7 +381,7 @@ export function LineGrid({
           upstream_vat_amount: undefined,
           vat_mode: undefined,
         },
-        defaultTax,
+        vatOfCharge(to, vatCodes, companyVat),
       ),
     );
     if (!Number(l.unit_cost))
@@ -465,8 +471,8 @@ export function LineGrid({
   );
   /*
    * The VAT cell. Read-only, every line says the same two things the same way
-   * (E2E-10): the VAT amount, and in words which VAT it is ("TVA_STD 19.25%",
-   * "Supplier VAT TVA_STD 19.25%", "No VAT"). No dashes, no blanks, no mix of
+   * (E2E-10): the VAT amount, and in words which VAT it is ("VAT 19.25%",
+   * "Supplier VAT 19.25%", "No VAT"). No dashes, no blanks, no codes, no mix of
    * amounts on some lines and rates on others.
    */
   const vatReadOnly = (l: LineDraft) => (
@@ -475,34 +481,44 @@ export function LineGrid({
       <span className="micro block">{vatWords(l, vatCodes)}</span>
     </span>
   );
+  /** What the rate chosen above comes to. The VAT itself is an amount, always
+      shown (owner, 23/12/2026), as it prints; a disbursement says whose it is. */
+  const vatAmount = (l: LineDraft) => (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <span className="micro text-muted-foreground">{l.is_disbursement ? tr("Supplier VAT") : tr("VAT")}</span>
+      <span className="num ml-auto text-sm text-foreground">{amount(lineVat(l))}</span>
+    </span>
+  );
   const vatCell = (l: LineDraft, i: number) => {
     if (readOnly) return vatReadOnly(l);
     if (!l.is_disbursement)
       return (
-        <Select
-          value={l.tax_code_id || ""}
-          aria-label={`${tr("VAT code")}, ${l.label || tr("line")} ${i + 1}`}
-          onChange={(e) => {
-            const code = vatCodes.find((c) => c.tax_code_id === e.target.value);
-            setLine(i, {
-              tax_code_id: e.target.value || null,
-              tax_rate_percent: rateOf(code?.rate_percent),
-            });
-          }}
-        >
-          <option value="">{tr("No VAT")}</option>
-          {vatCodes.map((c) => (
-            <option key={c.tax_code_id} value={c.tax_code_id}>
-              {c.code}
-              {rateOf(c.rate_percent) !== null ? ` (${pct(c.rate_percent)})` : ""}
-            </option>
-          ))}
-        </Select>
+        <div className="space-y-1">
+          <Select
+            value={l.tax_code_id || ""}
+            aria-label={`${tr("VAT code")}, ${l.label || tr("line")} ${i + 1}`}
+            onChange={(e) => {
+              const code = vatCodes.find((c) => c.tax_code_id === e.target.value);
+              setLine(i, {
+                tax_code_id: e.target.value || null,
+                tax_rate_percent: rateOf(code?.rate_percent),
+              });
+            }}
+          >
+            <option value="">{tr("No VAT")}</option>
+            {vatChoices(vatCodes, { keep: l.tax_code_id, prefer: defaultTax?.tax_code_id }).map((c) => (
+              <option key={c.tax_code_id} value={c.tax_code_id}>
+                {c.label}
+              </option>
+            ))}
+          </Select>
+          {vatAmount(l)}
+        </div>
       );
     // A disbursement: the supplier's own VAT, BUDGETED into the total (12768).
     // It defaults to the standard rate for now (owner, 17/12/2026; the
-    // accountant decides later), and the cell SAYS so: "Supplier VAT
-    // TVA_STD 19.25%: 19,250.00" (E2E-07).
+    // accountant decides later), and the cell SAYS so: "Supplier VAT 19.25%:
+    // 19,250.00" (E2E-07). A supplier's zero rate is "No VAT", said once.
     const choice = deboursVatChoice(l, vatCodes);
     return (
       <div className="space-y-1">
@@ -522,14 +538,13 @@ export function LineGrid({
             onChange={(e) => setDeboursRate(i, e.target.value)}
           >
             <option value={NO_VAT}>{tr("No VAT")}</option>
-            {vatCodes.map((c) => (
+            {vatChoices(vatCodes, { keep: choice, prefer: defaultTax?.tax_code_id, zero: false }).map((c) => (
               <option key={c.tax_code_id} value={c.tax_code_id}>
-                {c.code}
-                {rateOf(c.rate_percent) !== null ? ` (${pct(c.rate_percent)})` : ""}
+                {c.label}
               </option>
             ))}
             {choice.startsWith("rate:") && (
-              <option value={choice}>{pct(l.upstream_vat_rate_percent)}</option>
+              <option value={choice}>{`${tr("VAT")} ${pct(l.upstream_vat_rate_percent)}`}</option>
             )}
           </Select>
         ) : (
@@ -549,10 +564,7 @@ export function LineGrid({
             }
           />
         )}
-        <span className="micro block text-muted-foreground">
-          {vatWords(l, vatCodes)}
-          {Number(l.upstream_vat_amount) > 0 ? `: ${amount(l.upstream_vat_amount)}` : ""}
-        </span>
+        {vatAmount(l)}
       </div>
     );
   };
@@ -597,11 +609,12 @@ export function LineGrid({
     </div>
   );
 
-  if (!isDesktop) {
+  if (!wide) {
     /*
      * A PHONE EDITS LINES AS CARDS (owner decision, 28 Sep 2026: full editing
-     * on the phone). Seven columns do not fit 390px — the table scrolled
-     * sideways, and a quantity typed off-screen is a quantity nobody checks.
+     * on the phone), and so does a tablet. The columns do not fit — the table
+     * scrolled sideways, or squeezed a quantity until it could not be read, and
+     * a quantity nobody can read is a quantity nobody checks.
      * One card per line: the charge, then quantity and cost side by side, the
      * VAT, and the line's amount where the thumb ends.
      */
@@ -621,12 +634,13 @@ export function LineGrid({
                 </span>
                 <div className="min-w-0 flex-1">{chargeCell(l, i)}</div>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <label className="block">
+              {/* The price keeps the room it needs; the quantity takes the rest. */}
+              <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(9.5rem,1.4fr)] gap-2">
+                <label className="block min-w-0">
                   <span className="micro mb-1 block">{tr("Qty")}</span>
                   {qtyCell(l, i)}
                 </label>
-                <label className="block">
+                <label className="block min-w-0">
                   <span className="micro mb-1 block">{tr("Unit cost")}</span>
                   {unitCell(l, i)}
                 </label>
@@ -660,15 +674,15 @@ export function LineGrid({
         <Table>
           <THead>
             <TR>
-              {selection && <TH className="w-8"><span className="sr-only">{tr("Ticked")}</span></TH>}
-              <TH className="w-10">#</TH>
-              <TH>{tr("Charge")}</TH>
-              <TH className="w-24 text-right">{tr("Qty")}</TH>
-              <TH className="w-40 text-right">{tr("Unit cost")}</TH>
-              <TH className="w-52">{tr("VAT")}</TH>
-              {familyCell && <TH className="w-52">{tr("Family")}</TH>}
-              <TH className="w-32 text-right">{tr("Amount")}</TH>
-              {!readOnly && <TH className="w-24" />}
+              {selection && <TH className="w-8 pr-0"><span className="sr-only">{tr("Ticked")}</span></TH>}
+              <TH className="w-8 px-2">#</TH>
+              <TH className="px-2">{tr("Charge")}</TH>
+              <TH className="w-24 px-2 text-right">{tr("Qty")}</TH>
+              <TH className="w-36 px-2 text-right">{tr("Unit cost")}</TH>
+              <TH className="w-40 px-2">{tr("VAT")}</TH>
+              {familyCell && <TH className="w-48 px-2">{tr("Family")}</TH>}
+              <TH className="w-28 px-2 text-right">{tr("Amount")}</TH>
+              {!readOnly && <TH className="w-24 pl-0" />}
             </TR>
           </THead>
           <TBody>
@@ -677,15 +691,15 @@ export function LineGrid({
                 (Number(l.qty) || 0) * (Number(l.unit_cost) || 0);
               return (
                 <TR key={`${lineKey(l)}-${i}`}>
-                  {selection && <TD>{tickCell(i)}</TD>}
-                  <TD className="num text-muted-foreground">{i + 1}</TD>
-                  <TD>{chargeCell(l, i)}</TD>
-                  <TD className="text-right">{qtyCell(l, i)}</TD>
-                  <TD className="text-right">{unitCell(l, i)}</TD>
-                  <TD>{vatCell(l, i)}</TD>
-                  {familyCell && <TD>{familyCell(l, i)}</TD>}
-                  <TD className="num text-right">{amount(lineAmount)}</TD>
-                  {!readOnly && <TD>{rowActions(i)}</TD>}
+                  {selection && <TD className="pr-0">{tickCell(i)}</TD>}
+                  <TD className="num px-2 text-muted-foreground">{i + 1}</TD>
+                  <TD className="min-w-[12.5rem] px-2">{chargeCell(l, i)}</TD>
+                  <TD className="min-w-[5.25rem] px-2 text-right">{qtyCell(l, i)}</TD>
+                  <TD className="min-w-[8.25rem] px-2 text-right">{unitCell(l, i)}</TD>
+                  <TD className="min-w-[9.75rem] px-2">{vatCell(l, i)}</TD>
+                  {familyCell && <TD className="min-w-[10rem] px-2">{familyCell(l, i)}</TD>}
+                  <TD className="num px-2 text-right">{amount(lineAmount)}</TD>
+                  {!readOnly && <TD className="pl-0">{rowActions(i)}</TD>}
                 </TR>
               );
             })}

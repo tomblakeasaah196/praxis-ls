@@ -8,6 +8,7 @@
 const repo = require("./chart_of_accounts.repo");
 const events = require("./chart_of_accounts.events");
 const { assertCodeClass } = require("./chart_of_accounts.rules");
+const { CONTROL_ACCOUNTS } = require("../party-accounting.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -59,5 +60,6 @@ async function remove(client, { code, actor = {} }) {
 }
 
 const get = (client, code) => repo.get(client, code);
-const list = (client, q) => repo.list(client, q);
+/** `purpose=rule` lists what a posting rule or a tax code may name (rule-accounts.sql). */
+const list = (client, q = {}) => repo.list(client, { ...q, control_accounts: CONTROL_ACCOUNTS });
 module.exports = { create, update, remove, get, list };

@@ -40,6 +40,7 @@
 const k = require("./kit");
 const s = require("./sheet");
 const { groupLines, resolveHeading, familyRank } = require("./client-headings");
+const { withVat, vatRows } = require("./vat-amounts");
 const { quotation: shared, dictionarySibling } = require("@praxis/shared");
 
 const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
@@ -54,6 +55,17 @@ const SECTION_TITLE = {
   next_steps: { en: "How to Accept", fr: "Pour accepter" },
 };
 
+/**
+ * A charge we only pass on says so beside its name, and one sentence under the
+ * total says why its VAT is 0: a client read it as a missing tax (22/12/2026).
+ * The portal shows the same two words beside the line.
+ */
+const AT_COST = { en: "At cost", fr: "Débours" };
+const AT_COST_WHY = {
+  en: "Amounts we pay to third parties on your behalf. They are billed at cost, with no VAT added.",
+  fr: "Sommes que nous payons à des tiers pour votre compte. Elles sont facturées à leur coût réel, sans TVA ajoutée.",
+};
+
 const lang2 = (cfg) => (cfg.language === "fr" ? "fr" : "en");
 /** A label's words in the sheet's language, not escaped: the sheet escapes what it prints. */
 const pick = (label, cfg) => label[lang2(cfg)];
@@ -63,7 +75,6 @@ const modeOf = (billing, key) => {
   return shared.FAMILY_MODES.includes(m) ? m : shared.DEFAULT_FAMILY_MODE;
 };
 
-const taxText = (tax, cfg) => (has(tax) ? `${String(tax).replace(".", lang2(cfg) === "fr" ? "," : ".")}%` : "");
 /** A quantity as typed: whole numbers whole, at most three decimals, grouped like the amounts beside it (kit `money`). */
 const qtyText = (qty, cfg) => {
   const n = Number(qty);
@@ -86,17 +97,27 @@ function lineName(l, lang) {
   return dictionarySibling.clientLabel((lang === "fr" ? fr : en) || l.label);
 }
 
+const currencyOf = (data, cfg) => data.currency || cfg.base_currency || "XAF";
+const vatTotal = (data) => (data.totals ? data.totals.vat_total : null);
+
+/** The lines with their VAT in money beside them, adding up to the VAT total (vat-amounts.js). */
+function taxedLines(data, cfg) {
+  const all = data.lines || [];
+  return withVat(all, { total: vatTotal(data), decimals: k.decimalsOf(currencyOf(data, cfg), cfg) }) || all;
+}
+
 /**
  * The price table's rows, family by family, in the document's family order:
- * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax,
- * is_disbursement }`. The client portal lists these very rows, so its page and
- * the download cannot disagree.
+ * `{ kind: "family" | "line" | "group", label, qty, unit, amount, tax, vat,
+ * is_disbursement, named }`: `tax` the rate, `vat` the amount, `named` when the
+ * label already says it is a disbursement. The client portal lists these very
+ * rows, so its page and the download cannot disagree.
  */
-function priceRows(data, cfg) {
+function priceRows(data, cfg, lines = taxedLines(data, cfg)) {
   const lang = lang2(cfg);
   const registry = data.client_headings || [];
   const rank = familyRank(data.family_order);
-  const display = (data.lines || []).map((l) => (l && l.tax_rate !== undefined ? { ...l, tax: l.tax_rate } : l));
+  const display = lines.map((l) => (l && l.tax_rate !== undefined ? { ...l, tax: l.tax_rate } : l));
   const families = new Map();
   for (const l of display) {
     const h = resolveHeading(l, registry);
@@ -112,11 +133,11 @@ function priceRows(data, cfg) {
       rows.push({ kind: "family", label: name });
       for (const l of f.lines) {
         const amount = l.amount !== undefined && l.amount !== null ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0);
-        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax, is_disbursement: l.is_disbursement === true });
+        rows.push({ kind: "line", label: lineName(l, lang), qty: Number(l.qty), unit: Number(l.unit || 0), amount, tax: l.is_disbursement ? null : l.tax, vat: l.vat ?? 0, is_disbursement: l.is_disbursement === true });
       }
     } else {
       for (const g of groupLines(f.lines, lang, registry, null)) {
-        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, is_disbursement: g.is_disbursement });
+        rows.push({ kind: "group", label: g.label, qty: null, unit: null, amount: g.amount, tax: g.tax, vat: g.vat ?? 0, is_disbursement: g.is_disbursement, named: g.mixed });
       }
     }
   }
@@ -131,14 +152,16 @@ const unitOf = (ccy, cfg) => (cfg.currencies && cfg.currencies[ccy] && cfg.curre
  * named in the headings and on the total, never on every line.
  */
 function pricing(data, cfg) {
-  const ccy = data.currency || cfg.base_currency || "XAF";
-  const rows = priceRows(data, cfg).map((r) => (r.kind === "family"
+  const ccy = currencyOf(data, cfg);
+  const lines = taxedLines(data, cfg);
+  const rows = priceRows(data, cfg, lines).map((r) => (r.kind === "family"
     ? { kind: "group", label: r.label }
     : {
       label: r.label,
+      tag: r.is_disbursement && !r.named ? pick(AT_COST, cfg) : null,
       qty: r.kind === "line" ? qtyText(r.qty, cfg) : "",
       unit: r.kind === "line" ? k.figure(r.unit, ccy, cfg) : "",
-      tax: taxText(r.tax, cfg),
+      tax: k.figure(r.vat, ccy, cfg),
       amount: k.figure(r.amount, ccy, cfg),
       indent: r.kind === "line",
     }));
@@ -147,7 +170,13 @@ function pricing(data, cfg) {
     rows,
     ccy,
     itemised: rows.some((r) => r.qty || r.unit),
-    totals: { subtotal: k.figure(t.service_ht, ccy, cfg), vat: k.figure(t.vat_total, ccy, cfg), total: k.figure(t.total_ttc, ccy, cfg), amount: Number(t.total_ttc || 0) },
+    passes_on: (data.lines || []).some((l) => l && l.is_disbursement === true),
+    totals: {
+      subtotal: k.figure(t.service_ht, ccy, cfg),
+      vat: vatRows(lines, t.vat_total, { decimals: k.decimalsOf(ccy, cfg) }).map((r) => [r.label, k.figure(r.amount, ccy, cfg)]),
+      total: k.figure(t.total_ttc, ccy, cfg),
+      amount: Number(t.total_ttc || 0),
+    },
   };
 }
 
@@ -158,7 +187,7 @@ function priceTable({ rows, ccy, itemised }, cfg) {
     { key: "label", label: { en: "Description", fr: "Désignation" } },
     itemised ? { key: "qty", label: { en: "Qty", fr: "Qté" }, num: true } : null,
     itemised ? { key: "unit", label: inUnit({ en: "Unit Price", fr: "Prix unitaire" }), num: true } : null,
-    { key: "tax", label: { en: "VAT", fr: "TVA" }, num: true },
+    { key: "tax", label: inUnit({ en: "VAT", fr: "TVA" }), num: true },
     { key: "amount", label: inUnit({ en: "Amount", fr: "Montant HT" }), num: true },
   ], rows);
 }
@@ -232,12 +261,13 @@ function build(data, cfg, entity, verify) {
       priceTable(price, cfg),
       s.summary([
         [{ en: "Subtotal", fr: "Total HT" }, totals.subtotal],
-        [{ en: "VAT", fr: "TVA" }, totals.vat],
+        ...totals.vat,
       ], {
         label: s.inCurrency({ en: "Total", fr: "Total TTC" }, unitOf(price.ccy, cfg)),
         value: totals.total,
         words: cfg.show && cfg.show.words === false ? null : s.amountInWords(totals.amount, price.ccy, cfg, decimals),
       }),
+      price.passes_on ? s.text(null, [{ label: AT_COST, text: pick(AT_COST_WHY, cfg) }]) : null,
       s.pair([
         cfg.show && cfg.show.notes === false ? null : s.text(SECTION_TITLE.notes, [{ typed: d.notes }]),
         s.text(SECTION_TITLE.terms, [{ typed: d.terms }]),

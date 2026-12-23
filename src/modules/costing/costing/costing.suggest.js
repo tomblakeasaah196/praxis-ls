@@ -35,10 +35,18 @@ const { pickRate } = require("../../master/expense_rate/expense_rate.rules");
 const currencySvc = require("../../master/currency/currency.service");
 const { dictionarySibling } = require("@praxis/shared");
 const requestScope = require("../../sales/quote_request/quote_request.scope");
+const salesVat = require("../../../shared/finance/sales-vat");
 const { AppError } = require("../../../utils/errors");
 
 const round2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v || 0);
+
+/** A VAT decision as the wizard reads it: the code, and the rate as a number. */
+const vatColumns = (vat) => ({
+  tax_code_id: vat ? vat.tax_code_id : null,
+  tax_code: vat ? vat.code : null,
+  tax_rate_percent: vat ? num(vat.rate_percent) : null,
+});
 
 /** Nested, so ADVANCED yields BASIC + ADVANCED. Mirrors 0630's CASE exactly. */
 const TIERS = ["BASIC", "ADVANCED", "FULL"];
@@ -290,15 +298,15 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   }
 
   const [allItems, containers] = await Promise.all([
-    repo.tieredItems(client, { serviceTypeId: file.service_type_id, tier: wanted }),
+    repo.tieredItems(client, { serviceTypeId: file.service_type_id, tier: wanted, onDate: date }),
     // E2E-18: a request's sheet reads the containers the request asks for.
     dossierId ? repo.containerTypesOnFile(client, dossierId) : repo.containerTypesOnRequest(client, quoteRequestId),
   ]);
 
   // E2E-20: the work the request asks for (its stored scope, else its
   // Incoterm and direction). A core charge for work outside it is offered
-  // unticked; the freight and clearance lines are ticked when it includes
-  // them. Null when the request does not say: nothing moves.
+  // unticked; work it includes with no core charge of its own gets one ticked.
+  // Null when the request does not say: nothing moves.
   const scoped = requestScope.scopeOf(file);
 
   // ONE line per service, not one per fulfilment mode (meeting 6, F2). 9082
@@ -309,6 +317,11 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
   // cost — and `siblings` lets the dialog switch with one tap.
   // A request's sheet is priced for a company, a prospect included: billed.
   const context = file.client_id || file.lead_id ? "billed" : "own";
+
+  // What this company charges, on this date, when a charge's own sale rule
+  // names no VAT (Q24). "None" is a real answer (the franchise regime) and is
+  // carried through rather than replaced with a guess.
+  const companyVat = await salesVat.companySalesVat(client, { entityId: file.entity_id || null, onDate: date });
   const groups = new Map();
   for (const it of allItems) {
     if (!it.sibling_group) continue;
@@ -334,6 +347,8 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       direction: m.direction,
       mode: dictionarySibling.modeOf(m.direction),
       is_disbursement: m.is_disbursement === true,
+      // Its own VAT: switching a line to another mode is a decision on VAT too.
+      ...vatColumns(salesVat.vatOf(m, companyVat)),
     }));
     // The chosen sibling keeps the band and order the group first appeared at.
     items.push({ ...chosen, tier: it.tier, sort_order: it.sort_order, siblings: ordered });
@@ -341,26 +356,25 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
 
   const rateRows = await repo.ratesForItems(client, items.map((i) => i.dictionary_item_id));
 
-  // The VAT a service line should default to on this entity, at this date (Q24).
-  // Null is a real answer — a FRANCHISE-regime entity charges none — and is
-  // carried through rather than replaced with a guess.
-  const vat = await repo.defaultSalesTaxCode(client, { entityId: file.entity_id, onDate: date });
-
   const bands = new Map(TIERS.map((t) => [t, []]));
   // Into the sheet's currency when the caller names one — see toSheetCurrency.
   const fx = new Map();
   const inSheet = (priced) => toSheetCurrency(client, priced, sheet && { ...sheet, date }, fx);
 
-  for (const item of items) {
+  // Over the whole offer at once: one line per part of the work, never two.
+  const places = requestScope.placeCharges(items, scoped);
+
+  for (const [at, item] of items.entries()) {
     const rows = rateRows.get(item.dictionary_item_id) || [];
-    const place = requestScope.placeCharge(item, scoped);
+    const place = places[at];
     const placeTier = place.tier;
     const note = requestScope.scopeNote(place.moved, place.role);
     const isDisbursement = item.is_disbursement === true;
     // Pass-through is never taxed — the DB refuses a disbursement line with a
-    // tax code (chk_disbursement_no_tax, 0230:92) — so the default must not
-    // offer one. Its upstream VAT is disclosed separately, not charged.
-    const taxCodeId = isDisbursement ? null : (vat ? vat.tax_code_id : null);
+    // tax code (chk_disbursement_no_tax, 0230:92) — so none is offered. Its
+    // upstream VAT is disclosed separately, not charged. A service line starts
+    // with the VAT its own sale rule names (E2E-10), then the company's.
+    const vat = salesVat.vatOf({ ...item, is_disbursement: isDisbursement }, companyVat);
 
     const common = {
       dictionary_item_id: item.dictionary_item_id,
@@ -374,9 +388,7 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
       is_disbursement: isDisbursement,
       is_billable: item.is_billable !== false,
       disbursement_vat_transparent: isDisbursement && item.disbursement_vat_transparent !== false,
-      tax_code_id: taxCodeId,
-      tax_code: taxCodeId ? vat.code : null,
-      tax_rate_percent: taxCodeId ? num(vat.rate_percent) : null,
+      ...vatColumns(vat),
       tier: placeTier,
       sort_order: item.sort_order,
       // E2E-20: why the charge was moved in or out of the core list, if it was.
@@ -482,10 +494,9 @@ async function build(client, { dossierId, quoteRequestId = null, tier = "FULL", 
     defaults: {
       // Surfaced so the worksheet can say WHY no VAT is being offered, rather
       // than looking broken on a franchise-regime entity.
-      tax_code_id: vat ? vat.tax_code_id : null,
-      tax_code: vat ? vat.code : null,
-      tax_rate_percent: vat ? num(vat.rate_percent) : null,
-      vat_regime: vat ? vat.regime : null,
+      ...vatColumns(companyVat.tax_code_id ? companyVat : null),
+      charges_vat: companyVat.charged,
+      vat_regime: companyVat.regime,
       priced_on: date,
     },
   };

@@ -1,6 +1,7 @@
 /** Chart of Accounts repository (MOD-06). All chart_of_accounts SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne, listComplete } = require("../../../shared/db/query-helpers");
+const { ruleAccountSql } = require("./rule-accounts.sql");
 
 const insert = (client, data) => insertOne(client, "chart_of_accounts", data);
 const get = (client, code) => getById(client, "chart_of_accounts", "code", code);
@@ -46,6 +47,13 @@ async function list(client, q = {}) {
   if (q.parent_code) { params.push(q.parent_code); wh.push("parent_code = $" + params.length); }
   if (q.postable !== undefined) { params.push(q.postable === "true" || q.postable === true); wh.push("is_postable = $" + params.length); }
   if (q.q) { params.push("%" + q.q + "%"); wh.push("(code ILIKE $" + params.length + " OR label_fr ILIKE $" + params.length + ")"); }
+  // The accounts a posting rule or a tax code may name, for their pickers. In
+  // the query, not on the screen: a picker asks for twenty rows, and twenty
+  // suppliers' own accounts under 4011 left nothing to choose (E2E-65).
+  if (q.purpose === "rule") {
+    params.push(q.control_accounts || []);
+    wh.push(ruleAccountSql("chart_of_accounts", "$" + params.length) + " AND is_active IS DISTINCT FROM false");
+  }
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   if (!paged) {
     const { rows } = await listComplete(client, "SELECT * FROM chart_of_accounts " + where + " ORDER BY code", params, { label: "The chart of accounts" });

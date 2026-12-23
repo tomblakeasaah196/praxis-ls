@@ -22,8 +22,11 @@
  */
 import { dictLabel } from "@/lib/dict-label";
 import { tr, tv, currentLocale } from "@/lib/i18n";
-import { amount, num } from "@/lib/format";
+import { amount } from "@/lib/format";
+import { rateOf, rateText, vatName, type VatCode } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
+
+export { rateOf, type VatCode };
 
 /** Where a costing sheet lives. One route, whether it opens as a page or in a
  *  dialog — a pasted link has to land on the same sheet (FRONTEND_GUIDE §3.11). */
@@ -51,23 +54,10 @@ export const suggestionKey = (l: api.SuggestedLine) =>
   `${l.dictionary_item_id}|${l.container_type_ref_id || "-"}`;
 
 
-/** The standard rate, as a last-resort default when the tax-code list has not
- *  loaded yet. The real TVA_STD from the catalogue is preferred everywhere it
- *  is available (see `defaultVatCode`). */
+/** The standard rate, as a last-resort default for a supplier's VAT when the
+ *  tax-code list has not loaded yet. The company's own standard rate is
+ *  preferred everywhere it is available (`defaultVat`, lib/vat). */
 export const STD_RATE = 19.25;
-
-/** A sales tax code as the worksheet holds it. `rate_percent` arrives from
- *  Postgres as text ("19.25"); read it through `rateOf`, never directly. */
-export type VatCode = { tax_code_id: string; code: string; rate_percent?: number | string | null };
-
-/** A rate as a number, or null. E2E-01: a code's rate was carried onto the
- *  line as the text the API sent, and the save was refused with "expected
- *  number, received string". Every rate that reaches a line goes through here. */
-export const rateOf = (v: unknown): number | null => {
-  if (v === null || v === undefined || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
 
 /** "4,500,000" and "1", never "4500000" or "1.0000"; blank stays blank. */
 export const qtyText = (v: unknown, maxDecimals = 4): string => {
@@ -93,25 +83,15 @@ export function parseTyped(raw: string): number | null | undefined {
 }
 
 /** A rate as a person reads it: "19.25%", in the reader's own number format. */
-export const pct = (v: unknown): string => {
-  const n = rateOf(v);
-  return n === null ? "" : `${num(n)}%`;
-};
-
-/** The default a new VAT control lands on: TVA_STD, by code then by rate, else
- *  the first available (Q — "all VAT controls default to TVA_STD 19.25%"). */
-export const defaultVatCode = (codes: VatCode[]): VatCode | undefined =>
-  codes.find((c) => c.code === "TVA_STD")
-  || codes.find((c) => rateOf(c.rate_percent) === STD_RATE)
-  || codes[0];
+export const pct = (v: unknown): string => rateText(v);
 
 /** The "No VAT" choice in a disbursement's VAT box: rate 0, no code. */
 export const NO_VAT = "none";
 
 /**
  * Which choice a disbursement's VAT box shows (E2E-10). Keyed by TAX CODE, not
- * by rate: "No VAT" and TVA_EXPORT are both 0%, and keying by rate reloaded a
- * line saved as "No VAT" as TVA_EXPORT. A line saved before 15600 carries only
+ * by rate: "No VAT" and the export code are both 0%, and keying by rate reloaded
+ * a line saved as "No VAT" as an export. A line saved before 15600 carries only
  * a rate, so it is matched to the first code with that rate, and 0% with no
  * code is "No VAT". A rate no code carries is shown as itself (`rate:<n>`).
  */
@@ -126,9 +106,9 @@ export const deboursVatChoice = (l: LineDraft, codes: VatCode[]): string => {
 
 /**
  * The VAT a line carries, in words, the same on every screen (E2E-07, E2E-10):
- * "Supplier VAT TVA_STD 19.25%" on a disbursement, "TVA_STD 19.25%" on a
- * service line, "No VAT" when there is none. A disbursement's VAT typed as an
- * amount says so. Never "(PT)" (owner, 17/12/2026).
+ * "Supplier VAT 19.25%" on a disbursement, "VAT 19.25%" on a service line, "No
+ * VAT" when there is none. A disbursement's VAT typed as an amount says so.
+ * Never "(PT)" (owner, 17/12/2026), and never the code behind the rate.
  */
 export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
   if (l.is_disbursement) {
@@ -136,13 +116,11 @@ export const vatWords = (l: LineDraft, codes: VatCode[]): string => {
       return Number(l.upstream_vat_amount) > 0 ? tr("Supplier VAT, typed amount") : tr("No VAT");
     const choice = deboursVatChoice(l, codes);
     if (choice === NO_VAT) return tr("No VAT");
-    const code = codes.find((c) => c.tax_code_id === choice);
-    const rate = rateOf(l.upstream_vat_rate_percent);
-    return `${tr("Supplier VAT")} ${code ? `${code.code} ` : ""}${pct(rate)}`.trim();
+    return `${tr("Supplier VAT")} ${pct(l.upstream_vat_rate_percent)}`.trim();
   }
   if (!l.tax_code_id) return tr("No VAT");
   const code = codes.find((c) => c.tax_code_id === l.tax_code_id);
-  return `${code?.code ?? ""} ${pct(l.tax_rate_percent ?? code?.rate_percent)}`.trim();
+  return vatName({ code: code?.code, rate_percent: l.tax_rate_percent ?? code?.rate_percent });
 };
 
 /** A line's VAT amount: the supplier's on a disbursement, ours on a service. */
@@ -216,9 +194,10 @@ export const deboursVatFromRate = (l: LineDraft, rate: number): number =>
  * Give a freshly-created line its default VAT (12768). Applied only where a line
  * is BORN — added by hand, picked from the catalogue, imported from Suggest —
  * never on a saved line being re-loaded, so it cannot undo a choice already
- * made. A débours defaults to rate mode at TVA_STD; a service line whose VAT was
- * never decided (undefined/null) defaults to TVA_STD too. A rate the catalogue
- * or the user has already set is left alone.
+ * made. A débours defaults to rate mode at the standard rate; a service line
+ * whose VAT was never decided (undefined/null) takes the default it is given,
+ * and none when there is none (a company on the franchise regime). A rate the
+ * catalogue or the user has already set is left alone.
  */
 export const withVatDefault = (l: LineDraft, def?: VatCode): LineDraft => {
   // A number, always (E2E-01): the code's rate arrives as text.

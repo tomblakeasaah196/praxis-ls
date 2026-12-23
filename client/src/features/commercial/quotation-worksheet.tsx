@@ -32,6 +32,7 @@ import { FamilyPicker } from "@/components/client-families";
 import { customFamilies, useFamilyRegistry, useNewFamily } from "@/lib/client-families-state";
 import { headingLabel } from "@/lib/client-headings";
 import { type TaxCode } from "@/lib/masterdata-api";
+import { defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
 import { dictLabel } from "@/lib/dict-label";
 import { cell, money, num as figure } from "@/lib/format";
 import { blankLine, type QLine } from "./quotation-model";
@@ -71,8 +72,6 @@ function FigureBox({ value, onText, ariaLabel, className, readOnly, title }: {
 
 /* ── the worksheet ────────────────────────────────────────────────────────── */
 
-const taxCodeLabel = (c: TaxCode) => `${c.code}${c.rate_percent != null ? ` · ${c.rate_percent}%` : ""}`;
-
 export function Worksheet({
   lines,
   onChange,
@@ -84,6 +83,7 @@ export function Worksheet({
   onBilling,
   taxCodes,
   taxCodesDegraded,
+  companyVat,
 }: {
   lines: QLine[];
   onChange: (next: QLine[] | ((prev: QLine[]) => QLine[])) => void;
@@ -95,6 +95,8 @@ export function Worksheet({
   onBilling: (next: Record<string, QuotationFamilyMode>) => void;
   taxCodes: TaxCode[];
   taxCodesDegraded: boolean;
+  /** What this company charges when a charge's own rule names no VAT. */
+  companyVat?: CompanyVat | null;
 }) {
   const registry = useFamilyRegistry();
   const [askFamily, askFamilyDialog] = useNewFamily();
@@ -135,7 +137,7 @@ export function Worksheet({
               {tr("Show Lines prints each line. One Total prints the family as one line with its total. One Price lets you type the family's price: it is spread over its service lines, and disbursements stay at cost.")}
             </InfoHint>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => onChange((l) => [...l, blankLine()])}>
+          <Button size="sm" variant="ghost" onClick={() => onChange((l) => [...l, blankLine(defaultVat(taxCodes, companyVat)?.tax_code_id)])}>
             {tr("Add Line")}
           </Button>
         </div>
@@ -167,6 +169,7 @@ export function Worksheet({
               readOnly={readOnly}
               priceLocked={priceLocked}
               taxCodes={taxCodes}
+              companyVat={companyVat}
               registry={registry}
               customs={customs}
               onNew={askFamily}
@@ -304,6 +307,7 @@ function LineRow({
   readOnly,
   priceLocked,
   taxCodes,
+  companyVat,
   registry,
   customs,
   onNew,
@@ -316,6 +320,7 @@ function LineRow({
   readOnly: boolean;
   priceLocked: boolean;
   taxCodes: TaxCode[];
+  companyVat?: CompanyVat | null;
   registry: ReturnType<typeof useFamilyRegistry>;
   customs: string[];
   onNew: () => Promise<string | null>;
@@ -324,6 +329,7 @@ function LineRow({
 }) {
   const f = figuresOf([l]);
   const name = l.label || tv("line {{n}}", { n: i + 1 });
+  const standardVat = defaultVat(taxCodes, companyVat)?.tax_code_id ?? null;
   const marginCls = `num px-2 py-1.5 text-right ${f.margin < 0 ? "text-bad" : "text-muted-foreground"}`;
   if (readOnly) {
     return (
@@ -364,6 +370,12 @@ function LineRow({
                 client_heading_fr: r.client_heading_fr == null ? null : String(r.client_heading_fr),
                 client_heading_en: r.client_heading_en == null ? null : String(r.client_heading_en),
                 is_disbursement: r.is_disbursement === true,
+                // The charge's own VAT, as on the costing (E2E-10): it used to
+                // stay at "No VAT" until somebody noticed.
+                tax_code_id:
+                  r.is_disbursement === true
+                    ? null
+                    : (vatOfCharge({ sale_tax_code_id: r.sale_tax_code_id == null ? null : String(r.sale_tax_code_id) }, taxCodes, companyVat)?.tax_code_id ?? null),
               })
             }
             allowFreeText
@@ -400,7 +412,7 @@ function LineRow({
             ) : (
               <Checkbox
                 checked={l.is_disbursement}
-                onCheckedChange={(v) => onPatch({ is_disbursement: v, tax_code_id: v ? null : l.tax_code_id })}
+                onCheckedChange={(v) => onPatch({ is_disbursement: v, tax_code_id: v ? null : (l.tax_code_id ?? standardVat) })}
                 label={<span className="text-xs text-muted-foreground">{tr("Débours")}</span>}
               />
             )}
@@ -418,12 +430,14 @@ function LineRow({
                 className="h-8 py-0 text-xs"
               >
                 <option value="">{l.is_disbursement ? tr("Untaxed") : tr("No VAT")}</option>
-                {taxCodes.map((c) => (
+                {vatChoices(taxCodes, { keep: l.tax_code_id, prefer: standardVat }).map((c) => (
                   <option key={c.tax_code_id} value={c.tax_code_id}>
-                    {taxCodeLabel(c)}
+                    {c.label}
                   </option>
                 ))}
               </Select>
+              {/* The rate is the choice; the VAT is an amount, as it prints. */}
+              <span className="num whitespace-nowrap text-xs text-foreground">{money(vatOf([l], taxCodes), currency)}</span>
             </span>
             <Button size="sm" variant="ghost" className="ml-auto" aria-label={tv("Remove {{name}}", { name })} onClick={onRemove}>
               {tr("Remove")}
@@ -447,7 +461,7 @@ export function Totals({ lines, currency, taxCodes, large = false }: { lines: QL
         <Stat label={tr("Cost")} value={<span className={size}>{money(f.cost, currency)}</span>} />
         <Stat label={tr("Price (HT)")} value={<span className={size}>{money(f.price, currency)}</span>} tone="accent" />
         <Stat label={tr("Margin")} value={<span className={size}>{money(f.margin, currency)}</span>} tone={f.margin < 0 ? "bad" : "ok"} />
-        <Stat label={tr("Margin %")} value={<span className={size}>{pct(f.percent) || "0 %"}</span>} tone={f.margin < 0 ? "bad" : "ok"} />
+        <Stat label={tr("Margin %")} value={<span className={size}>{pct(f.percent) || pct(0)}</span>} tone={f.margin < 0 ? "bad" : "ok"} />
         <Stat label={tr("VAT")} value={<span className={size}>{money(vat, currency)}</span>} />
         <Stat label={tr("Total (TTC)")} value={<span className={size}>{money(round2(f.price + vat), currency)}</span>} />
       </div>

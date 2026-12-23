@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1024)
+## All codes (1026)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -37,6 +37,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ACCOUNT_MISMATCH` | 422 | 1× | — |
 | `ACCOUNT_NOT_CASH_CAPABLE` | 422 | 1× | — |
 | `ACCOUNT_NOT_POSTABLE` | 422 | 2× | — |
+| `ACCOUNT_OF_ONE_PARTY` | — | 1× | — |
 | `ACCOUNT_REQUIRED` | 422 | 1× | — |
 | `ACTIVATION_REQUIREMENTS_MISSING` | 422 | 2× | — |
 | `ADVANCE_NOT_CLEARED` | 422 | 3× | — |
@@ -459,6 +460,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_COUNT_MISMATCH` | 422 | 1× | — |
 | `LINE_HAS_CLAIMS` | — | 1× | — |
 | `LINE_NOT_ON_COSTING` | 422 | 2× | — |
+| `LINE_ON_SERVICES` | 422 | 1× | — |
 | `LINE_REQUIRED` | 422 | 1× | — |
 | `LINK_UNAVAILABLE` | — | 1× | — |
 | `LOCATION_REQUIRED` | 422 | 1× | — |

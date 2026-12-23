@@ -1578,6 +1578,10 @@ export type DictSearchHit = {
   client_heading_code?: string | null;
   client_heading_fr?: string | null;
   client_heading_en?: string | null;
+  /** The VAT this charge is sold at (its sale rule's), or null when it names none. */
+  sale_tax_code_id?: string | null;
+  sale_tax_code?: string | null;
+  sale_tax_rate_percent?: number | string | null;
   score?: number;
   /** 14342: the rows of one service in its fulfilment modes share this id. */
   sibling_group?: string | null;

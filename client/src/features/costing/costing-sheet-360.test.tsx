@@ -15,8 +15,8 @@
  *
  * 3. DÉBOURS VAT IS BUDGETED, AND SAID IN WORDS (12768, E2E-07). The débours
  *    net is in HT and the supplier's VAT is in the VAT total and TTC: a costing
- *    is a cash budget. The line says "Supplier VAT TVA_STD 19.25%" and its
- *    amount; "(PT)" is gone from every screen (owner, 17/12/2026).
+ *    is a cash budget. The line says "Supplier VAT" and its amount under
+ *    the rate; "(PT)" is gone from every screen (owner, 17/12/2026).
  *
  * 4. SUGGEST TOPS UP. A charge already on the sheet is offered as already
  *    present, never re-added — because re-adding it would silently duplicate a
@@ -176,7 +176,9 @@ describe("the costing worksheet", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Pass-through — not taxed/i)).not.toBeInTheDocument();
     // …and says in words which VAT it carries, with its amount (E2E-07).
-    expect((await screen.findAllByText(/Supplier VAT TVA_STD 19\.25%: 19,250/)).length).toBeGreaterThan(0);
+    const demurrage = screen.getByLabelText(/VAT rate, Demurrage/i);
+    expect(demurrage).toHaveDisplayValue("VAT 19.25%");
+    expect(demurrage.closest("td")).toHaveTextContent(/Supplier VAT\s*19,250\.00$/);
     // "(PT)" is on no screen any more (owner, 17/12/2026).
     expect(document.body.textContent).not.toMatch(/\(PT\)|Pass-through/);
   });

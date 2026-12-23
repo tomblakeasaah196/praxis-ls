@@ -219,6 +219,8 @@ export function QuotationPage() {
           <Total label={t("portal.offer.vat")} value={money(q.totals.vat, q.currency)} />
           <Total label={t("portal.offer.ttc")} value={money(q.totals.ttc, q.currency)} strong />
         </dl>
+        {/* The sentence the PDF prints: a line with no VAT is not a missing tax. */}
+        {q.lines.some((l) => l.is_disbursement) ? <p className="mt-3 text-sm text-muted-foreground">{t("portal.offer.atCostWhy")}</p> : null}
       </section>
 
       {open ? (

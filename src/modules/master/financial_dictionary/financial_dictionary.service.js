@@ -10,6 +10,7 @@ const expenseRateService = require("../expense_rate/expense_rate.service");
 const expenseRateRepo = require("../expense_rate/expense_rate.repo");
 const erEvents = require("../expense_rate/expense_rate.events");
 const { PARTY } = require("../party-accounting.service");
+const { partyOwnSql } = require("../chart_of_accounts/rule-accounts.sql");
 const { page } = require("../../../shared/db/query-helpers");
 const crypto = require("crypto");
 const { dictionarySibling, dictionaryPosting } = require("@praxis/shared");
@@ -30,7 +31,7 @@ const ITEM_COLS = [
   "unit_of_measure", "applicability_mode", "is_disbursement", "is_billable",
   "currency", "shipping_line", "provider_kind", "proof_source",
   "requires_justification", "receipt_requirement", "disbursement_vat_transparent",
-  "pricing_mode", "is_active", "service_type_key", "client_heading_ref_id",
+  "pricing_mode", "is_active", "client_heading_ref_id",
 ];
 
 const listItems = (c, q) => repo.listItems(c, q);
@@ -428,11 +429,6 @@ function withCreateDefaults(item, { currency, isBillable } = {}) {
   };
 }
 
-// Keep the legacy single-value service_type_key in step with the tiers so the
-// Service-Type 360 (which still reads the column) stays correct until PR2 cuts
-// it over to the join.
-const primaryServiceKey = rules.primaryServiceKey;
-
 function ruleRow(r, itemId, itemDisbursement) {
   return {
     dictionary_item_id: itemId,
@@ -445,6 +441,25 @@ function ruleRow(r, itemId, itemDisbursement) {
 }
 
 const isUniqueViolation = (err) => err && err.code === "23505";
+
+/** A line's services as the audit trail and a comparison read them. */
+const servicesOf = (tiers) =>
+  tiers
+    .map((t) => ({ service: t.service_key, tier: t.tier, sort_order: t.sort_order }))
+    .sort((a, b) => String(a.service).localeCompare(String(b.service)));
+
+/**
+ * Save a line's whole list of services inside the caller's transaction, and say
+ * what it was and what it is now: a service taken off a line stops Suggest
+ * Charges offering it, so it is recorded, never silent (E2E-67).
+ */
+async function saveServices(c, id, tiers) {
+  const before = servicesOf(await repo.listTiers(c, id));
+  await repo.saveTiers(c, id, tiers);
+  await repo.syncServiceKey(c, id);
+  const after = servicesOf(await repo.listTiers(c, id));
+  return { before, after, changed: JSON.stringify(before) !== JSON.stringify(after) };
+}
 
 /**
  * `client_heading_ref_id` is a plain uuid (14130 — no FK on an existing table,
@@ -481,23 +496,35 @@ async function assertProviderKind(c, kind, current = null) {
  * (services audit FD-01, FD-02, FD-13). A heading such as 706 cannot: the
  * ledger refuses a line on it at posting time, in another module, much later.
  * The client and supplier control accounts are allowed whatever their flag,
- * as on the import (repo.postableAccounts).
+ * as on the import (repo.postableAccounts); one party's own account is not
+ * (E2E-65), unless `itemId` already names it, so an old line still saves.
  */
-async function assertPostingRules(c, { isBillable, rules: postingRules }) {
+async function assertPostingRules(c, { isBillable, rules: postingRules, itemId = null }) {
   const problems = dictionaryPosting.postingProblems({ is_billable: isBillable, posting_rules: postingRules });
   if (problems.length) throw new AppError("POSTING_RULES_INVALID", problems[0], 422);
   const codes = [...new Set(postingRules.flatMap((r) => [r.debit_account, r.credit_account]).map(String))];
   const control = Object.values(PARTY).map((p) => p.parent);
   const { rows } = await c.query(
-    `SELECT code FROM chart_of_accounts
-      WHERE code = ANY($1::text[]) AND (is_postable = true OR code = ANY($2::text[]))
-        AND is_active IS DISTINCT FROM false`,
+    `SELECT coa.code, ${partyOwnSql("coa")} AS party_own FROM chart_of_accounts coa
+      WHERE coa.code = ANY($1::text[]) AND (coa.is_postable = true OR coa.code = ANY($2::text[]))
+        AND coa.is_active IS DISTINCT FROM false`,
     [codes, control],
   );
   const ok = new Set(rows.map((r) => String(r.code)));
   const bad = codes.find((code) => !ok.has(code));
   if (bad) {
     throw new AppError("ACCOUNT_NOT_POSTABLE", `Account ${bad} cannot be posted to: it is a heading or is not in your chart of accounts. Pick an account under it.`, 422);
+  }
+  const owned = rows.filter((r) => r.party_own).map((r) => String(r.code));
+  if (!owned.length) return;
+  const onFile = new Set(itemId ? (await repo.listRules(c, itemId)).flatMap((r) => [r.debit_account, r.credit_account]).map(String) : []);
+  const taken = owned.find((code) => !onFile.has(code));
+  if (taken) {
+    throw new AppError(
+      "ACCOUNT_OF_ONE_PARTY",
+      `Account ${taken} belongs to one client or supplier, and this line is used for all of them. Choose the general account: 4111 for clients, 4011 for suppliers.`,
+      422,
+    );
   }
 }
 
@@ -538,10 +565,10 @@ async function create(c, { data, actor }) {
   for (let attempt = 0; attempt < 6; attempt++) {
     await c.query("BEGIN");
     try {
-      const row = { ...base, code: await repo.nextCode(c, base.direction), service_type_key: primaryServiceKey(service_tiers) };
+      const row = { ...base, code: await repo.nextCode(c, base.direction) };
       const item = await repo.createItem(c, row);
       for (const r of posting_rules) await repo.createRule(c, ruleRow(r, item.dictionary_item_id, item.is_disbursement));
-      if (service_tiers.length) await repo.replaceTiers(c, item.dictionary_item_id, service_tiers);
+      if (service_tiers.length) await saveServices(c, item.dictionary_item_id, service_tiers);
       if (price !== null) {
         const { row: rate } = await openRateSeries(c, item, { rate: price, currency: data.currency || null });
         await audit(c, { actorUserId: actor.user_id, action: events.RATE_SUPERSEDED, moduleKey: events.MODULE, entityRef: `dict:${item.code}`, before: null, after: rate });
@@ -571,13 +598,25 @@ async function update(c, { id, patch, actor }) {
   // and the Sale rule whenever the line is or becomes billable: a patch that
   // only ticks Billable is checked against the rules on file (FD-01, D4).
   if (rulesSent) {
-    await assertPostingRules(c, { isBillable: itemData.is_billable === true, rules: posting_rules });
+    await assertPostingRules(c, { isBillable: itemData.is_billable === true, rules: posting_rules, itemId: id });
   } else if (patch.is_billable === true && !before.is_billable) {
     if (!dictionaryPosting.hasSaleRule(await repo.listRules(c, id))) {
       throw new AppError("POSTING_RULES_INVALID", dictionaryPosting.RULE_MESSAGES.saleNeeded, 422);
     }
   }
-  if (tiersSent) itemData.service_type_key = primaryServiceKey(service_tiers);
+  // An overhead is never on a service's list (service_type.setDictionaryTier
+  // refuses one too). A line that becomes one leaves its services only when the
+  // caller says so: an empty `service_tiers` sent with the change.
+  if (itemData.applicability_mode === "NON_OPERATIONAL" && before.applicability_mode !== "NON_OPERATIONAL") {
+    const kept = tiersSent ? service_tiers.length : (await repo.listTiers(c, id)).length;
+    if (kept) {
+      throw new AppError(
+        "LINE_ON_SERVICES",
+        `This line is still offered on ${kept === 1 ? "1 service" : `${kept} services`}. Take it off them before you make it an overhead.`,
+        422,
+      );
+    }
+  }
 
   // A direction change moves the item to the new letter's next free number and
   // frees the old one (meeting 5, 01:20:04). Before this, "Documentation fee"
@@ -624,7 +663,14 @@ async function updateOnce(c, { id, before, itemData, posting_rules, service_tier
       await repo.deleteRules(c, id);
       for (const r of posting_rules) await repo.createRule(c, ruleRow(r, id, row ? row.is_disbursement : before.is_disbursement));
     }
-    if (tiersSent) await repo.replaceTiers(c, id, service_tiers);
+    const services = tiersSent ? await saveServices(c, id, service_tiers) : null;
+    if (services && services.changed) {
+      await audit(c, {
+        actorUserId: actor.user_id, action: events.SERVICES_CHANGED, moduleKey: events.MODULE,
+        entityRef: `dict:${row.code}`,
+        before: { services: services.before }, after: { services: services.after },
+      });
+    }
     await emitEvent(c, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: `dict:${row.code}`, actorUserId: actor.user_id });
     await audit(c, { actorUserId: actor.user_id, action: events.UPDATED, moduleKey: events.MODULE, entityRef: `dict:${row.code}`, before, after: row });
     await c.query("COMMIT");
