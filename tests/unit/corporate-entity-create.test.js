@@ -231,4 +231,32 @@ describe("one Document Prefix per company (audit D4, 15/12/2026)", () => {
     });
     expect(c.state.insertedRow).toBeNull();
   });
+
+  it("left empty, asks for one when the default is another company's, before anything is written", async () => {
+    const body = { ...FULL_BODY, doc_prefix: undefined };
+    for (const blank of [undefined, "", "  "]) {
+      const c = fakeCreate({ usedPrefixes: { SLS: "SLAS" } });
+      const parsed = entityCommon.masterCreate.parse({ ...body, code: "SLAS-DE", doc_prefix: blank });
+      await expect(service.create(c, { ...parsed, actor: { user_id: "u1" } })).rejects.toMatchObject({
+        code: "DOC_PREFIX_IN_USE",
+        status: 409,
+        message: expect.stringMatching(/such as SLAS-DE\. .*SLS, which SLAS already uses/),
+        details: { doc_prefix: [expect.stringMatching(/SLAS-DE/)] },
+      });
+      expect(c.state.insertedRow).toBeNull();
+    }
+  });
+
+  it("left empty, the first company still takes the default", async () => {
+    const body = { ...FULL_BODY, doc_prefix: undefined };
+    const c = fakeCreate();
+    await service.create(c, { ...entityCommon.masterCreate.parse(body), actor: { user_id: "u1" } });
+    expect(c.state.insertedRow).not.toBeNull();
+    expect(c.state.insertedRow.doc_prefix).toBeUndefined();
+  });
+
+  it("checks the default the column really has", () => {
+    const sql = require("fs").readFileSync(require("path").join(__dirname, "../../migrations/tenant/0100_identity.sql"), "utf8");
+    expect(sql).toMatch(/doc_prefix\s+text NOT NULL DEFAULT 'SLS'/);
+  });
 });
