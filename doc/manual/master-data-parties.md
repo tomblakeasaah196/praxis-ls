@@ -699,7 +699,8 @@ Their details print on every invoice and document they issue.
 3. Fill in at least the **Code**, a short key that leads its references (it cannot be changed later),
    and the **Legal Name**. The rest can follow: its country and **Legal Form**, contact, **Registered
    Office**, incorporation and capital, **Document Prefix**, **Accounting Framework**, **Default Currency**,
-   **Payroll Country**, **VAT Registered** and its **Parent Entity** in your group.
+   **Payroll Country**, **VAT Registered** and its **Parent Entity** in your group. The **Document Prefix**
+   leads the company's own numbers, so each company needs a different one: `SLAS` and `SLAS-DE`, for example.
 4. Pick the **Opening Status**: **Draft** to complete it later, **Pending Review** or **Active**.
 5. Press **Create Entity**. Its page opens.
 

@@ -280,7 +280,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOCUMENT_AMENDED` | 409 | 3× | — |
 | `DOCUMENT_NOT_YOURS` | 422 | 1× | — |
 | `DOCUMENT_UNREADABLE` | — | 1× | — |
-| `DOC_PREFIX_IN_USE` | — | 1× | — |
+| `DOC_PREFIX_IN_USE` | — | 2× | — |
 | `DOC_TYPE_NOT_SIGNABLE` | 422 | 1× | — |
 | `DOSSIERS_REQUIRED` | 422 | 1× | — |
 | `DOSSIER_REQUIRED` | 422 | 1× | — |
