@@ -125,7 +125,7 @@ function parseDate(raw) {
 function parseQuery(q) {
   const filters = {
     from: [], to: [], subject: [], folder: null, client: null,
-    unread: null, starred: null, hasAttachment: null, stream: null, vip: null,
+    unread: null, starred: null, mentioned: null, hasAttachment: null, stream: null, vip: null,
     before: null, after: null,
   };
   const terms = [];
@@ -168,7 +168,9 @@ function parseQuery(q) {
         const v = val.toLowerCase();
         if (v === "unread") filters.unread = true;
         else if (v === "read") filters.unread = false;
-        else if (v === "starred") filters.starred = true;
+        // Outlook's word for the same star.
+        else if (v === "starred" || v === "flagged") filters.starred = true;
+        else if (v === "mentioned") filters.mentioned = true;
         else if (v === "vip") filters.vip = true;
         else { terms.push(value); tsqTerms.push({ text: value, quoted: false }); }
         break;

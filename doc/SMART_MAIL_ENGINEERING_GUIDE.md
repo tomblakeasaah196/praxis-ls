@@ -2088,7 +2088,7 @@ client/src/features/comms/mail/
 ### 7.10 Tests
 
 `tests/unit/`: `mail-binding-extract.test.js` (every signal, ISO 6346 checksum, quoted-history
-downgrade) · `mail-binding-suggest-only.test.js` (**ingest never writes `entity_ref`**) ·
+downgrade) · `mail-binding-link.test.js` (**ingest links only what is certain**, since 23/12/2026) ·
 `mail-cards-readiness.test.js` · `mention-fanout.test.js` (three channels, exactly once) ·
 `notification-dedupe.test.js` · `doc-classification.test.js`.
 `tests/integration/`: `mail-context-budget.test.js` (**≤ 6 statements, p95 assertions**) ·

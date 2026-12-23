@@ -81,12 +81,17 @@ const MATCH_SQL = `
  * Pure, so the rule is tested without a database.
  */
 function pick(rows) {
-  if (!rows || !rows.length) return null;
+  const top = strongest(rows);
+  return top.length === 1 ? top[0] : null;
+}
+
+/** Every party left at the best rank: one is the answer, several are a question. */
+function strongest(rows) {
+  if (!rows || !rows.length) return [];
   const best = Math.min(...rows.map((r) => Number(r.rank)));
-  const top = rows.filter((r) => Number(r.rank) === best);
-  if (top.length !== 1) return null;
-  const r = top[0];
-  return { kind: r.kind, id: r.id, label: r.label || null, matched_on: best === 1 ? "SENDER_ADDRESS" : "SENDER_DOMAIN" };
+  return rows
+    .filter((r) => Number(r.rank) === best)
+    .map((r) => ({ kind: r.kind, id: r.id, label: r.label || null, matched_on: best === 1 ? "SENDER_ADDRESS" : "SENDER_DOMAIN" }));
 }
 
 /**
@@ -97,11 +102,17 @@ function pick(rows) {
  * @returns {Promise<{kind:"client"|"supplier", id:string, label:string|null, matched_on:string}|null>}
  */
 async function partyForSender(client, address) {
+  const found = await partiesForSender(client, address);
+  return found.length === 1 ? found[0] : null;
+}
+
+/** The same rule, with every party it could be when there is more than one. */
+async function partiesForSender(client, address) {
   const bare = bareAddress(address);
-  if (!bare) return null;
+  if (!bare) return [];
   const domain = emailDomain.companyDomainOf(bare);
   const { rows } = await client.query(MATCH_SQL, [bare, domain]);
-  return pick(rows);
+  return strongest(rows);
 }
 
 /** `"Ada" <Ada@Acme.cm>` → `ada@acme.cm`; null when there is no address. */
@@ -112,4 +123,4 @@ function bareAddress(address) {
   return emailDomain.domainOf(bare) ? bare : null;
 }
 
-module.exports = { partyForSender, pick, bareAddress, MATCH_SQL };
+module.exports = { partyForSender, partiesForSender, pick, bareAddress, MATCH_SQL };

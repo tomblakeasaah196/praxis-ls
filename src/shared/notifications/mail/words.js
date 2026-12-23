@@ -674,6 +674,23 @@ const WORDS = {
     variants: {
       SNOOZE: { head: [["Back in your inbox: {title}", "De retour dans votre boîte\u00a0: {title}"], ["A conversation is back in your inbox", "Une conversation est de retour dans votre boîte"]], lead: [["You had put it aside until now.", "Vous l'aviez mise de côté jusqu'à maintenant."]] },
       NO_REPLY: { head: [["Still no reply: {title}", "Toujours sans réponse\u00a0: {title}"], ["Still no reply on an email", "Un e-mail reste sans réponse"]], lead: [["You asked to know if nobody answered.", "Vous vouliez savoir si personne ne répondait."]] },
+      // The 48-hour reminder nobody planned (triage/silence.service.js): the client
+      // has not answered us, or we have not answered the client.
+      NO_ANSWER: {
+        head: [["{client} has not answered for {count} hours", "{client} n'a pas répondu depuis {count} heures"], ["A client has not answered your email", "Un client n'a pas répondu à votre e-mail"]],
+        lead: [["Your email \"{title}\" has no answer yet. Open it to send a follow-up.", "Votre e-mail «\u00a0{title}\u00a0» est toujours sans réponse. Ouvrez-le pour envoyer une relance."], ["Open the conversation to send a follow-up.", "Ouvrez la conversation pour envoyer une relance."]],
+        go: ["Write a Follow-Up", "Écrire une relance"],
+      },
+      WAITING: {
+        head: [["{client} is waiting for an answer", "{client} attend une réponse"], ["A client is waiting for an answer", "Un client attend une réponse"]],
+        lead: [["Nobody has answered \"{title}\" for {count} hours.", "Personne n'a répondu à «\u00a0{title}\u00a0» depuis {count} heures."], ["Nobody has answered yet.", "Personne n'a encore répondu."]],
+        go: ["Read and Answer", "Lire et répondre"],
+      },
+      SEVERAL: {
+        head: [["{count} client conversations are waiting", "{count} conversations avec des clients attendent"], ["Client conversations are waiting", "Des conversations avec des clients attendent"]],
+        lead: [["Answer the clients who wrote, and follow up with those who did not answer.", "Répondez aux clients qui ont écrit, et relancez ceux qui n'ont pas répondu."]],
+        go: ["Open the Inbox", "Ouvrir la boîte de réception"],
+      },
     },
   },
   "comms.message_posted": {

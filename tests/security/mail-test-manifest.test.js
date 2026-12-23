@@ -52,9 +52,9 @@ const COVERED_ELSEWHERE = {
   "mail-search-parse.test.js": "tests/integration/mail-search.test.js",
   // The undo race, the idempotency key, the retry plan.
   "mail-send-queue.test.js": "tests/unit/mail-outbox.test.js",
-  // §7's claim verbatim: ingest writes a suggestion and never sets entity_ref
-  // while auto-accept is off.
-  "mail-binding.test.js": "tests/unit/mail-binding-suggest-only.test.js",
+  // Ingest links what is certain, asks about the rest, and links nothing when
+  // the company turned automatic filing off (LED-02, 23/12/2026).
+  "mail-binding.test.js": "tests/unit/mail-binding-link.test.js",
   // §3.7's outbound-HTML row — 61 tests including the 102 KB clip threshold and
   // the plain-text part. Recorded in the audit at §11.2.
   "mail-html-serializer.test.js": "tests/unit/mail-compose.test.js",

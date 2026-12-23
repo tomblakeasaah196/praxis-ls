@@ -1,0 +1,90 @@
+/**
+ * The mail list: its orders (MAI-03), its filters (MAI-02), the records a search
+ * names (MAI-10) and the names of our own mailboxes (MAI-05).
+ *
+ * The repo runs for real against a recording client, so what is asserted is the
+ * SQL that would reach the database.
+ */
+"use strict";
+
+const repo = require("../../src/modules/mail/mail/thread.repo");
+const world = require("../../src/modules/mail/binding/binding.world");
+const search = require("../../src/modules/mail/mail/search");
+
+const recorder = (rows = []) => {
+  const calls = [];
+  return { calls, query: async (text, params) => { calls.push({ text, params }); return { rows }; } };
+};
+const listed = async (q) => {
+  const c = recorder();
+  await repo.listThreads(c, "user-1", q);
+  return c.calls[0];
+};
+const orderOf = async (q) => {
+  const { text } = await listed(q);
+  return text.slice(text.lastIndexOf("ORDER BY"), text.lastIndexOf("LIMIT")).trim();
+};
+
+describe("the order is the database's, so it covers the whole folder", () => {
+  test("newest first, VIP on top, until somebody chooses", async () => {
+    expect(await orderOf({})).toBe("ORDER BY t.is_vip DESC, t.last_message_at DESC");
+  });
+
+  test("each order the menu offers, and names go from A to Z", async () => {
+    expect(await orderOf({ sort: "date", dir: "asc" })).toBe("ORDER BY t.last_message_at ASC");
+    expect(await orderOf({ sort: "from" })).toMatch(/last_sender_name.* ASC NULLS LAST, t\.last_message_at DESC$/);
+    expect(await orderOf({ sort: "to", dir: "desc" })).toMatch(/last_to_address.* DESC NULLS LAST/);
+    expect(await orderOf({ sort: "subject" })).toMatch(/regexp_replace.*subject.* ASC NULLS LAST/);
+    expect(await orderOf({ sort: "attachment" })).toBe("ORDER BY t.has_attachment DESC, t.last_message_at DESC");
+  });
+
+  test("NOTHING TYPED REACHES THE ORDER: a word it does not know is the default", async () => {
+    for (const sort of ["subject; DROP TABLE lead", "constructor", "__proto__", "", null]) {
+      expect(await orderOf({ sort, dir: "asc; --" })).toBe("ORDER BY t.is_vip DESC, t.last_message_at DESC");
+    }
+  });
+});
+
+describe("filters", () => {
+  test("Mentioned is the reader's own mentions", async () => {
+    const { text, params } = await listed({ mentioned: true });
+    expect(text).toMatch(/mn\.mentioned_user_id = \$1 AND mn\.context_ref = 'email_thread:'/);
+    expect(params[0]).toBe("user-1");
+  });
+
+  test("the search box knows both, Outlook's word for a star included", () => {
+    expect(search.parseQuery("is:mentioned").filters.mentioned).toBe(true);
+    expect(search.parseQuery("is:flagged").filters.starred).toBe(true);
+  });
+});
+
+describe("a search that names a record finds the mail about it", () => {
+  test("the words, or the record, or its people: one of the three is enough", async () => {
+    const { text, params } = await listed({ tsquery: "kribi:*", about: { refs: ["lead:1"], addresses: ["buyer@kribi.cm"] } });
+    expect(text).toMatch(/search_tsv @@ [\s\S]* OR t\.entity_ref = ANY\([\s\S]* OR t\.participants && /);
+    expect(params).toEqual(expect.arrayContaining([["lead:1"], ["buyer@kribi.cm"]]));
+    // Still inside what this reader may see: the OR is one bracketed condition.
+    expect(text).toMatch(/AND \(EXISTS \(SELECT 1 FROM email_message m5/);
+  });
+
+  test("words that name nothing leave the text search as it was", async () => {
+    const { text } = await listed({ tsquery: "demur:*", about: { refs: [], addresses: [] } });
+    expect(text).not.toMatch(/ OR t\.entity_ref = ANY/);
+  });
+
+  test("a name is a name and a number is a number, however it is typed", async () => {
+    const asked = async (words) => { const c = recorder([{ refs: ["client:1"], addresses: [] }]); const out = await world.named(c, words); return { params: c.calls[0] && c.calls[0].params, out }; };
+    expect((await asked("Kribi Foods")).params).toEqual(["%Kribi Foods%", null]);
+    expect((await asked("ACME-SQ-2026-0012")).params).toEqual(["%ACME-SQ-2026-0012%", "%ACMESQ20260012%"]);
+    expect((await asked("50%_off")).params[0]).toBe("%50\\%\\_off%");
+    expect(await asked("ab")).toEqual({ params: undefined, out: { refs: [], addresses: [] } });
+  });
+});
+
+describe("our own mailboxes have names", () => {
+  test("a shared one by its name, a colleague's by the colleague, and only after the people we know", () => {
+    const sql = repo.partyNameOf("m.from_address");
+    expect(sql).toMatch(/mb\.kind = 'PERSONAL' THEN COALESCE\(ow\.full_name, mb\.display_name\) ELSE mb\.display_name END, 8/);
+    expect(sql.indexOf("FROM employee")).toBeLessThan(sql.indexOf("FROM email_connection mb"));
+  });
+});

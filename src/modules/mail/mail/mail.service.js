@@ -1486,7 +1486,8 @@ async function syncConnection(client, id, ctx = {}) {
         }
         await autoLink(client, {
           threadId: row.thread_id, messageId: row.email_message_id,
-          fromAddress: m.from, subject: m.subject, bodyText: m.bodyText,
+          fromAddress: m.from, toAddresses: [...(m.to || []), ...(m.cc || [])], direction: row.direction,
+          subject: m.subject, bodyText: m.bodyText,
           filenames: (m.attachments || []).map((a) => a.filename).filter(Boolean),
         });
         // A client reply cancels every pending boomerang on the thread (§9.3,
@@ -2139,6 +2140,12 @@ async function recordOutbound(client, conn, m) {
     await triageHooks.onMessageSent(client, { ...fields, ...row, thread_id: thread.email_thread_id });
     await threadRepo.refreshThreadCounts(client, thread.email_thread_id);
     await threadRepo.seedStateForMembers(client, row.email_message_id, conn.email_connection_id);
+    // Written from the mailbox, to a client or quoting a request: the copy the
+    // Sent folder brings back later is this row, so it is matched here or never.
+    await autoLink(client, {
+      threadId: thread.email_thread_id, messageId: row.email_message_id, direction: "OUT",
+      fromAddress: conn.email_address, toAddresses: to, subject: m.subject, bodyText: m.text,
+    });
     if (m.originUserId) {
       await threadRepo.setThreadRead(client, m.originUserId, thread.email_thread_id, true).catch(() => {
         /* @silent:storage the sender having "read" their own send is a nicety */
@@ -2549,13 +2556,17 @@ async function handleGraphNotification(client, body, ctx = {}) {
   return { notified: notes.length, synced: results.length, results };
 }
 
-/** Best-effort CRM link on ingest: a dossier ref in the subject wins (most
- *  specific), else the sender's client. Tags entity_ref so the message shows on
- *  the dossier / client timeline. Never throws into the sync loop. */
+/** Link the conversation to the record it is about when that is certain, and
+ *  suggest it when it is not (binding.service). Never throws into the sync
+ *  loop or a send; a failure is reported, because one that nobody hears about
+ *  looks exactly like mail that matches nothing. */
 async function autoLink(client, args) {
   try {
     await binding.suggestOnIngest(client, args);
-  } catch { /* @silent:teardown — a failed suggestion never aborts the sync loop */ }
+  } catch (err) {
+    captureIfOurs(err, { route: "mail/binding/suggest", extra: { thread_id: args.threadId } });
+    logger.warn({ err, threadId: args.threadId }, "[mail] conversation not matched to a record");
+  }
 }
 
 /**

@@ -48,7 +48,9 @@ const { UNKNOWN_SENDER } = require("./sender");
  * system, use the name we have for them; if not, the full address", because a
  * bare "log1" reads as nobody. The person before the company: a colleague,
  * then a client's or supplier's contact, then the client or supplier record,
- * then a lead. Matched case-insensitively, as `knownParty` is, on the
+ * then a lead, then the mailbox itself: mail from our own `operations@` reads
+ * "Operations", and from a colleague's connected mailbox, the colleague
+ * (MAI-05). Matched case-insensitively, as `knownParty` is, on the
  * `lower(email)` indexes of 10736 and 15630.
  */
 const partyNameOf = (expr) => `(
@@ -72,6 +74,10 @@ const partyNameOf = (expr) => `(
     UNION ALL
     SELECT COALESCE(NULLIF(btrim(l.contact_name), ''), l.company_name), 7 FROM lead l
      WHERE lower(l.email) = lower(${expr}::text)
+    UNION ALL
+    SELECT CASE WHEN mb.kind = 'PERSONAL' THEN COALESCE(ow.full_name, mb.display_name) ELSE mb.display_name END, 8
+      FROM email_connection mb LEFT JOIN app_user ow ON ow.user_id = mb.owner_user_id
+     WHERE mb.email_address = ${expr}::citext
   ) k
   WHERE NULLIF(btrim(k.n), '') IS NOT NULL
   ORDER BY k.r LIMIT 1)`;
@@ -163,6 +169,31 @@ const accessible = (n) => ACCESSIBLE.replace(/\$USER/g, `$${n}`);
 /* ── Threads ──────────────────────────────────────────────────────────────── */
 
 /**
+ * The orders the list can be put in (MAI-03), over the whole folder: the list
+ * loads more by asking for a longer one, so the order is the database's.
+ *
+ * A subject sorts without its `Re:` and `Tr:`, or every answer would sit under
+ * R. VIP comes first only in the default order, newest first: in a list
+ * arranged by sender, a name out of its place reads as a fault.
+ */
+const SUBJECT_KEY = "lower(btrim(regexp_replace(COALESCE(t.subject, ''), '^\\s*((re|fw|fwd|tr|rép|aw|wg)\\s*(\\[\\d+\\])?\\s*:\\s*)+', '', 'i')))";
+const NEWEST = "t.last_message_at DESC";
+const ORDER = {
+  date: { desc: `t.is_vip DESC, ${NEWEST}`, asc: "t.last_message_at ASC" },
+  from: { key: "lower(COALESCE(last.last_sender_name, last.last_from_address::text))", first: "asc" },
+  to: { key: "lower(array_to_string(last.last_to_address, ' '))", first: "asc" },
+  subject: { key: SUBJECT_KEY, first: "asc" },
+  attachment: { desc: `t.has_attachment DESC, ${NEWEST}`, asc: `t.has_attachment ASC, ${NEWEST}` },
+};
+
+/** Only the words above reach the SQL; anything else is the default order. */
+function orderBy(sort, dir) {
+  const o = Object.prototype.hasOwnProperty.call(ORDER, String(sort)) ? ORDER[sort] : ORDER.date;
+  const way = dir === "asc" || dir === "desc" ? dir : o.first || "desc";
+  return o.key ? `NULLIF(${o.key}, '') ${way.toUpperCase()} NULLS LAST, ${NEWEST}` : o[way];
+}
+
+/**
  * The inbox list.
  *
  * Read state is computed per user here rather than stored on the thread, because
@@ -202,9 +233,11 @@ async function listThreads(client, userId, q = {}) {
   if (q.client) {
     // `client:` binds by NAME against the entity the thread is bound to. It is
     // deliberately not a participant match: a client whose accounting address
-    // is cc'd on someone else's thread has not sent that mail.
-    where.push(`t.entity_ref IN (SELECT 'client:' || cm.client_id::text FROM client_master cm
-                                  WHERE cm.name ILIKE ${add(`%${q.client}%`)})`);
+    // is cc'd on someone else's thread has not sent that mail. A lead counts:
+    // the company is one before it is the other.
+    const name = add(`%${q.client}%`);
+    where.push(`t.entity_ref IN (SELECT 'client:' || cm.client_id::text FROM client_master cm WHERE cm.name ILIKE ${name}
+                                  UNION SELECT 'lead:' || l.lead_id::text FROM lead l WHERE l.company_name ILIKE ${name})`);
   }
   if (q.tsquery) {
     // THE QUERY IS FOLDED TOO, with the same function that folded the document.
@@ -215,8 +248,18 @@ async function listThreads(client, userId, q = {}) {
     // The half of the corpus that most needs accent handling is exactly the half
     // that would have been broken, and it fails silently: no error, no results,
     // indistinguishable from "there is no such mail".
-    where.push(`EXISTS (SELECT 1 FROM email_message m5 WHERE m5.email_thread_id = t.email_thread_id
-                         AND m5.search_tsv @@ to_tsquery('simple', unaccent_safe(${add(q.tsquery)})))`);
+    const found = [`EXISTS (SELECT 1 FROM email_message m5 WHERE m5.email_thread_id = t.email_thread_id
+                         AND m5.search_tsv @@ to_tsquery('simple', unaccent_safe(${add(q.tsquery)})))`];
+    // Or the words name a record (MAI-10): a client, a lead, a reference, a
+    // container. Then the mail about it is what was meant, whatever its text.
+    const about = q.about || {};
+    if (about.refs && about.refs.length) found.push(`t.entity_ref = ANY(${add(about.refs)}::text[])`);
+    if (about.addresses && about.addresses.length) found.push(`t.participants && ${add(about.addresses)}::text[]::citext[]`);
+    where.push(`(${found.join(" OR ")})`);
+  }
+  // Somebody named this reader in a note on the conversation (mention.service).
+  if (q.mentioned) {
+    where.push("EXISTS (SELECT 1 FROM mention mn WHERE mn.mentioned_user_id = $1 AND mn.context_ref = 'email_thread:' || t.email_thread_id::text)");
   }
   // Unread and starred are per user, so they filter on the state rows, and
   // "unread" means NO state row at all as well as one saying false — a message
@@ -274,6 +317,7 @@ async function listThreads(client, userId, q = {}) {
          -- 21 Dec 2026). COALESCE stops at the first name, so the records are
          -- only looked up for a sender who sent none.
          SELECT ml.direction AS last_direction, ml.origin_user_id AS last_origin_user_id,
+                ml.from_address AS last_from_address, ml.to_address::text[] AS last_to_address,
                 COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name,
                          CASE WHEN ml.direction = 'IN' THEN ${partyNameOf("ml.from_address")} END) AS last_sender_name
            FROM email_message ml
@@ -282,7 +326,7 @@ async function listThreads(client, userId, q = {}) {
           ORDER BY ml.received_at DESC LIMIT 1) last ON true
        ${TRIAGE_JOINS.trim()}
       WHERE ${where.join(" AND ")}
-      ORDER BY t.is_vip DESC, t.last_message_at DESC
+      ORDER BY ${orderBy(q.sort, q.dir)}
       LIMIT ${limit}`,
     p,
   );
@@ -1261,6 +1305,90 @@ const timelineByEntity = (client, entityRef, { limit = 100, userId = null } = {}
   ).then((r) => r.rows);
 };
 
+/* ── A record's own correspondence ─────────────────────────────────────────
+ *
+ * LED-03, the owner's decision of 23/12/2026: whoever can open a lead can READ
+ * the emails linked to it, and only the people of a mailbox can answer from it.
+ * So these two do not apply `accessible` or `vis`, on purpose. What stands in
+ * their place is the link: a conversation is returned only while it is linked
+ * to the record, and the caller's right to that record was checked by the route
+ * that built `scope` (sales/lead/lead.mail.js). Unlinking takes it away again.
+ *
+ * `can_open` says whether this person may also open it in the mailbox, with the
+ * two predicates every other read carries.
+ *
+ * `scope.refs` are the record and its other rows (a lead and the client it
+ * became). `scope.files` are its operations files, whose mail is shown only
+ * when one of `scope.addresses`, the company's own people, is on it: a carrier
+ * writing about the file is not the client's correspondence.
+ */
+const LINKED = `(t.entity_ref = ANY($1::text[])
+       OR (t.entity_ref = ANY($2::text[]) AND t.participants && $3::text[]::citext[]))`;
+const READABLE = "m.folder NOT IN ('TRASH', 'SPAM', 'DRAFTS')";
+const scopeParams = (scope) => [scope.refs || [], scope.files || [], scope.addresses || []];
+
+const linkedThreads = (client, scope, { userId, limit = 50 }) =>
+  client.query(
+    `SELECT t.email_thread_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
+            n.message_count, n.has_attachment, last.direction AS last_direction, last.from_address AS last_from_address,
+            COALESCE(NULLIF(btrim(last.from_name), ''), ${partyNameOf("last.from_address")}, u.full_name) AS last_from_name,
+            last.to_address::text[] AS last_to_address, last.body_preview AS last_preview, last.received_at AS last_message_at,
+            (t.email_connection_id IN ${accessible(4)} AND ${vis(4)}) AS can_open
+       FROM email_thread t
+       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+       JOIN LATERAL (SELECT count(*)::int AS message_count, bool_or(m.has_attachment) AS has_attachment
+                       FROM email_message m WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}) n ON n.message_count > 0
+       JOIN LATERAL (SELECT m.direction, m.from_address, m.from_name, m.to_address::text[] AS to_address,
+                            m.body_preview, m.received_at, m.origin_user_id
+                       FROM email_message m
+                      WHERE m.email_thread_id = t.email_thread_id AND ${READABLE}
+                      ORDER BY m.received_at DESC LIMIT 1) last ON true
+       LEFT JOIN app_user u ON u.user_id = last.origin_user_id
+      WHERE ${LINKED}
+      ORDER BY last.received_at DESC LIMIT $5`,
+    [...scopeParams(scope), userId, Math.min(Math.max(Number(limit) || 50, 1), 200)],
+  ).then((r) => r.rows);
+
+async function linkedThread(client, scope, threadId, { userId }) {
+  const { rows: head } = await client.query(
+    `SELECT t.email_thread_id, t.subject, t.entity_ref, c.email_address AS mailbox_address,
+            (t.email_connection_id IN ${accessible(4)} AND ${vis(4)}) AS can_open
+       FROM email_thread t
+       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+      WHERE ${LINKED} AND t.email_thread_id = $5`,
+    [...scopeParams(scope), userId, threadId],
+  );
+  if (!head[0]) return null;
+  const { rows: messages } = await client.query(
+    `SELECT m.email_message_id, m.direction, m.from_address,
+            COALESCE(NULLIF(btrim(m.from_name), ''), ${partyNameOf("m.from_address")}, u.full_name) AS from_name,
+            m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address,
+            m.subject, m.body_html, m.body_text, m.body_policy, m.received_at,
+            COALESCE((SELECT json_agg(json_build_object('email_attachment_id', a.email_attachment_id, 'vault_id', a.vault_id,
+                               'filename', a.filename, 'content_type', a.content_type, 'size_bytes', a.size_bytes)
+                               ORDER BY a.created_at)
+                        FROM email_attachment a
+                       WHERE a.email_message_id = m.email_message_id AND a.disposition IS DISTINCT FROM 'inline'), '[]'::json) AS attachments
+       FROM email_message m
+       LEFT JOIN app_user u ON u.user_id = m.origin_user_id
+      WHERE m.email_thread_id = $1 AND ${READABLE}
+      ORDER BY m.received_at`,
+    [threadId],
+  );
+  return { ...head[0], messages };
+}
+
+/** One attachment of a linked conversation, for the same readers. */
+const linkedAttachment = (client, scope, attachmentId) =>
+  client.query(
+    `SELECT a.email_attachment_id, a.vault_id, a.filename, a.content_type
+       FROM email_attachment a
+       JOIN email_message m ON m.email_message_id = a.email_message_id AND ${READABLE}
+       JOIN email_thread t ON t.email_thread_id = m.email_thread_id
+      WHERE ${LINKED} AND a.email_attachment_id = $4 AND a.vault_id IS NOT NULL`,
+    [...scopeParams(scope), attachmentId],
+  ).then((r) => r.rows[0] || null);
+
 /* ── §9.5 gate reads ───────────────────────────────────────────────────────
  *
  * The cheap half of `getThread`, for `./visible.js` to run as route middleware.
@@ -1439,7 +1567,7 @@ module.exports = {
   adoptLocalSend, adoptLegacyCopy, translateExternalIds, externalIdsFor, deleteThreadIfEmpty,
   threadInConnection, joinConversation,
   conversationCandidates, replyParent, resortSnapshot, applyResort, countConversations,
-  streamRules, knownParty, timelineByEntity,
+  streamRules, knownParty, timelineByEntity, linkedThreads, linkedThread, linkedAttachment,
   unknownSenderBatch, setRecoveredSender, partyNameOf,
   headIfVisible, messageIfVisible, attachmentIfVisible, filterVisibleThreadIds,
   archivedMessageIds, deleteThreadMessages, messagesInFolder,

@@ -365,7 +365,7 @@ test("persists attachments to the vault and links them to the MESSAGE", async ()
   expect(repo.addAttachment.mock.calls[0][1].checksum_sha256).toMatch(/^[a-f0-9]{64}$/);
 });
 
-test("ingest writes a binding SUGGESTION, never entity_ref (Q18)", async () => {
+test("ingest hands each message to the matcher, which alone decides on a link (LED-02)", async () => {
   mockFetchSince.mockResolvedValue({
     messages: [inbound({ externalMessageId: "<d>", from: "client@acme.cm", subject: "Re: SLAS-2026-0001 shipment" })],
     nextCursor: null,

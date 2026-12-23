@@ -560,14 +560,14 @@ const LIFECYCLE_ACTIONS = [
 ];
 
 /**
- * Files on inbound mail of threads bound to the lead or the request, that the
- * caller may read (mail visibility), signature logos left out. `attachmentId`
- * narrows to one file, for filing.
+ * Files on inbound mail of threads linked to one of `refs` (the request, its
+ * lead, the client the lead became), signature logos left out. `attachmentId`
+ * narrows to one file, for filing. Whoever may open the request may see them,
+ * as on the lead (LED-03): the link is what lets them in.
  */
-async function mailFiles(client, { quoteRequestId, leadId, userId, attachmentId = null }) {
-  const visibility = require("../../mail/triage/visibility");
+async function mailFiles(client, { quoteRequestId, refs = [], attachmentId = null }) {
   const { decorativeSql } = require("../../mail/mail/decorative");
-  const params = [userId, quoteRequestId, leadId ? `lead:${leadId}` : null, `quote_request:${quoteRequestId}`];
+  const params = [quoteRequestId, [...refs, `quote_request:${quoteRequestId}`]];
   let one = "";
   if (attachmentId) {
     params.push(attachmentId);
@@ -577,16 +577,14 @@ async function mailFiles(client, { quoteRequestId, leadId, userId, attachmentId 
     `SELECT a.email_attachment_id, a.vault_id, a.filename, a.content_type, a.size_bytes,
             m.from_address, m.subject, m.received_at, t.email_thread_id,
             EXISTS (SELECT 1 FROM quote_request_attachment qa
-                     WHERE qa.quote_request_id = $2 AND qa.vault_id = a.vault_id) AS filed
+                     WHERE qa.quote_request_id = $1 AND qa.vault_id = a.vault_id) AS filed
        FROM email_attachment a
        JOIN email_message m ON m.email_message_id = a.email_message_id
        JOIN email_thread t ON t.email_thread_id = m.email_thread_id
-       JOIN email_connection c ON c.email_connection_id = t.email_connection_id
-      WHERE t.entity_ref IN ($3, $4)
-        AND m.direction = 'IN'
+      WHERE t.entity_ref = ANY($2::text[])
+        AND m.direction = 'IN' AND m.folder NOT IN ('TRASH', 'SPAM')
         AND a.vault_id IS NOT NULL
-        AND NOT ${decorativeSql("a")}
-        AND ${visibility.clause("$1")}${one}
+        AND NOT ${decorativeSql("a")}${one}
       ORDER BY m.received_at DESC NULLS LAST, a.filename
       LIMIT 100`,
     params,
