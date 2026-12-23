@@ -37,6 +37,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { errMsg, useResource, type Row } from "@/lib/use-resource";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import {
   CHANNELS,
   DURATIONS,
@@ -189,8 +190,7 @@ export function QuoteRequestForm({
     boxes.find((b) => !place?.firstElementChild?.contains(b))?.focus();
   }, [errors, error]);
 
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, editing?.quote_request_id as string | undefined, () => {
     const seed = (v: unknown, fb: unknown) =>
       v !== null && v !== undefined && v !== "" ? String(v) : fb !== null && fb !== undefined && fb !== "" ? String(fb) : "";
     setRequesterName(seed(editing?.requester_name, initial?.requester_name));
@@ -223,7 +223,7 @@ export function QuoteRequestForm({
     setMatch(null);
     setEntityId(null);
     setAsksEntity(false);
-  }, [open, editing, initial]);
+  });
 
   const list = services.data || [];
   const service = list.find((x) => x.service_type_id === serviceTypeId) || null;
@@ -460,7 +460,7 @@ export function QuoteRequestForm({
           <Input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} maxLength={3} />
         </Field>
         <Field label={tr("Requester Name")}>
-          <Input value={requesterName} onChange={(e) => setRequesterName(e.target.value)} />
+          <Input autoComplete="on" name="contact_name" value={requesterName} onChange={(e) => setRequesterName(e.target.value)} />
         </Field>
         <Field label={tr("Requester Company")}>
           <Input value={requesterCompany} onChange={(e) => setRequesterCompany(e.target.value)} />
@@ -469,7 +469,7 @@ export function QuoteRequestForm({
           <Input type="email" value={requesterEmail} onChange={(e) => setRequesterEmail(e.target.value)} />
         </Field>
         <Field label={tr("Phone")}>
-          <Input value={requesterPhone} onChange={(e) => setRequesterPhone(e.target.value)} />
+          <Input type="tel" value={requesterPhone} onChange={(e) => setRequesterPhone(e.target.value)} />
         </Field>
         <Field label={tr("Intake Channel")} {...at("intake_channel")}>
           <Select value={intakeChannel} onChange={(e) => setIntakeChannel(e.target.value)}>

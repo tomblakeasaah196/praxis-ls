@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { saveShellPrefs } from "@/lib/preferences";
+import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import {
   MAX_BAND_TILES,
   BAND_DOMAINS,
@@ -66,21 +67,24 @@ export function KpiPicker({
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [draft, setDraft] = React.useState<string[]>([]);
+  /**
+   * null until the person changes something. Until then the picker shows the band
+   * as the server last sent it, so a reopened picker follows a catalog that is
+   * still being fetched; from the first change on, only the person moves a tile.
+   */
+  const [edited, setEdited] = React.useState<string[] | null>(null);
+  const draft = edited ?? (catalog ? draftInitial(catalog, bandSlotIds) : []);
+  const setDraft = (next: string[] | ((d: string[]) => string[])) =>
+    setEdited((d) => (typeof next === "function" ? next(d ?? draft) : next));
   const [search, setSearch] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
-  // Re-seed the draft every time the picker opens, and when the catalog
-  // arrives while it is open (cold first fetch) — but NEVER while the user
-  // is mid-edit: the effect keys on `open` and catalog IDENTITY, not on
-  // catalog content, so a background tower refresh cannot reorder slots.
-  React.useEffect(() => {
-    if (!open) return;
+  useSeedOnOpen(open, null, () => {
     setSearch("");
     setSaveError(null);
-    if (catalog) setDraft(draftInitial(catalog, bandSlotIds));
-  }, [open, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+    setEdited(null);
+  });
 
   if (!open) return null;
 

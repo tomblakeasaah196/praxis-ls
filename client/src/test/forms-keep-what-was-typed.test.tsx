@@ -1,0 +1,224 @@
+/**
+ * An open form is never reset by a refresh (APP-01, launch review rule 1).
+ *
+ * Every list is read again when the window regains focus, and after any action
+ * on the page. The page behind a form then hands it NEW objects for the same
+ * record. Each form below is opened, typed in, refreshed that way, and must
+ * still hold what was typed. A form that reopens must start clean, which is the
+ * other half: a guard that never seeds again passes the first half alone.
+ *
+ * Request Costing has its own file (request-costing-dialog.test.tsx).
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+import { authContextMock, renderScreen } from "@/test/screen-harness";
+
+type Call = { path: string; method: string; body: Record<string, unknown> };
+const calls: Call[] = [];
+const routes: { current: Record<string, unknown> } = { current: {} };
+
+vi.mock("@/lib/api-client", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
+  const tenant = async (path: string, o: { method?: string; body?: unknown } = {}) => {
+    calls.push({ path, method: o.method || "GET", body: (o.body || {}) as Record<string, unknown> });
+    const hit = routes.current[path.split("?")[0]];
+    return structuredClone(hit ?? []);
+  };
+  return {
+    ...actual,
+    tenant,
+    api: tenant,
+    tenantPaged: async (p: string) => ({ data: await tenant(p), total: null, limit: null, offset: null, hasMore: false, meta: null }),
+  };
+});
+vi.mock("@/app/auth/auth-context", async () => authContextMock({ is_ceo: true }));
+
+import { AskModal } from "@/features/portal/client-portal-staff";
+import { AssetCreateForm, AssetDepreciateForm, AssetDisposeForm } from "@/features/finance/asset-forms";
+import { EnquiryCreateForm, ManageEnquiryModal } from "@/features/sales/enquiry-forms";
+import { StoryForm } from "@/features/sales/success-stories";
+import { LeadForm } from "@/features/sales/lead-forms";
+import { QuoteRequestForm } from "@/features/sales/quote-request-forms";
+import { RateConfigModal } from "@/features/commercial/extra-charge-simulations";
+import { KpiPicker } from "@/features/dashboard/components/kpi-picker";
+import type { KpiCatalog } from "@/features/dashboard/kpi-model";
+import type { Asset } from "@/lib/finance-api";
+
+const nothing = () => {};
+
+/** The page behind a form: each refresh draws it again with new objects, and reads every list again. */
+let refresh: () => Promise<void> = async () => {};
+let setOpen: (open: boolean) => void = nothing;
+function open(draw: (open: boolean) => React.ReactElement) {
+  function Page() {
+    const client = useQueryClient();
+    const [, again] = React.useReducer((n: number) => n + 1, 0);
+    const [isOpen, set] = React.useState(true);
+    setOpen = (next) => act(() => set(next));
+    refresh = async () => {
+      await act(async () => {
+        await client.invalidateQueries();
+        again();
+      });
+      await act(async () => again());
+    };
+    return draw(isOpen);
+  }
+  return renderScreen(<Page />);
+}
+const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
+
+beforeEach(() => {
+  calls.length = 0;
+  routes.current = {};
+});
+
+describe("what was typed stays after a refresh, and a reopened form starts clean", () => {
+  it("Ask the client", async () => {
+    open((o) => <AskModal open={o} clientId="c1" dossiers={[{ dossier_id: "d1", ref: "F-1" }]} onClose={nothing} onSaved={nothing} />);
+    type(await screen.findByLabelText(/^Title/), "Packing list");
+    type(screen.getByLabelText(/^Note to the Client/), "The signed one");
+    type(screen.getByLabelText("Shipment"), "");
+    await refresh();
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Packing list");
+    expect(screen.getByLabelText(/^Note to the Client/)).toHaveValue("The signed one");
+    expect(screen.getByLabelText("Shipment")).toHaveValue("");
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByLabelText(/^Title/)).toHaveValue("");
+    expect(screen.getByLabelText("Shipment")).toHaveValue("d1");
+  });
+
+  it("a new asset", async () => {
+    open((o) => <AssetCreateForm open={o} onClose={nothing} onCreated={nothing} />);
+    type(await screen.findByLabelText(/^Asset/), "Forklift");
+    await refresh();
+    expect(screen.getByLabelText(/^Asset/)).toHaveValue("Forklift");
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByLabelText(/^Asset/)).toHaveValue("");
+  });
+
+  const asset = () => ({ asset_id: "a1", label: "Forklift" }) as unknown as Asset;
+
+  it("the month to depreciate", async () => {
+    routes.current["/assets/a1"] = { asset_id: "a1", schedule: [{ period_code: "2026-11", posted: true }, { period_code: "2026-12", posted: false }] };
+    open((o) => <AssetDepreciateForm asset={o ? asset() : null} onClose={nothing} onDone={nothing} />);
+    const period = await screen.findByLabelText(/^Period/);
+    await waitFor(() => expect(period).toHaveValue("2026-12"));
+    type(period, "2027-02");
+    await refresh();
+    expect(screen.getByLabelText(/^Period/)).toHaveValue("2027-02");
+  });
+
+  it("the proceeds of a disposal", async () => {
+    open((o) => <AssetDisposeForm asset={o ? asset() : null} onClose={nothing} onDone={nothing} />);
+    type(await screen.findByLabelText(/^Proceeds/), "250000");
+    await refresh();
+    expect(screen.getByLabelText(/^Proceeds/)).toHaveValue(250000);
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByLabelText(/^Proceeds/)).toHaveValue(null);
+  });
+
+  it("an enquiry's notes and reply, and the notes also after an action", async () => {
+    routes.current["/intake/enquiries/e1"] = { contact_enquiry_id: "e1", status: "READ", email: "a@example.test", subject: "Rates", internal_notes: "" };
+    open((o) => <ManageEnquiryModal enquiry={o ? { contact_enquiry_id: "e1", status: "READ" } : null} onClose={nothing} onDone={() => {}} />);
+    type(await screen.findByLabelText("Message"), "Good morning");
+    type(screen.getByLabelText("Internal Notes"), "Ask Ama first");
+    await refresh();
+    expect(screen.getByLabelText("Message")).toHaveValue("Good morning");
+    expect(screen.getByLabelText("Internal Notes")).toHaveValue("Ask Ama first");
+
+    fireEvent.click(screen.getByRole("button", { name: "Send reply" }));
+    await waitFor(() => expect(screen.getByLabelText("Message")).toHaveValue(""));
+    expect(calls.find((c) => c.path.endsWith("/respond"))?.body).toMatchObject({ body: "Good morning" });
+    expect(screen.getByLabelText("Internal Notes")).toHaveValue("Ask Ama first");
+  });
+
+  it("a new enquiry", async () => {
+    open((o) => <EnquiryCreateForm open={o} initial={{ name: "Ben" }} onClose={nothing} onSaved={nothing} />);
+    expect(await screen.findByLabelText("Name")).toHaveValue("Ben");
+    type(screen.getByLabelText("Subject"), "Two containers");
+    await refresh();
+    expect(screen.getByLabelText("Subject")).toHaveValue("Two containers");
+  });
+
+  it("a success story", async () => {
+    routes.current["/success-stories/eligible-dossiers"] = { rows: [], total: 0, limit: 25, offset: 0 };
+    open((o) => <StoryForm open={o} editing={{ success_story_id: "s1", title: "Cement" }} onClose={nothing} onSaved={nothing} />);
+    type(await screen.findByLabelText(/^Title/), "Cement to Bangui");
+    type(screen.getByLabelText(/^Executive summary/i), "Twelve days");
+    await refresh();
+    expect(screen.getByLabelText(/^Title/)).toHaveValue("Cement to Bangui");
+    expect(screen.getByLabelText(/^Executive summary/i)).toHaveValue("Twelve days");
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByLabelText(/^Title/)).toHaveValue("Cement");
+  });
+
+  it("a lead", async () => {
+    open((o) => <LeadForm open={o} editing={{ lead_id: "l1", contact_name: "Ama" }} onClose={nothing} onSaved={nothing} />);
+    type(await screen.findByLabelText("Contact Name"), "Ama Mensah");
+    await refresh();
+    expect(screen.getByLabelText("Contact Name")).toHaveValue("Ama Mensah");
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByLabelText("Contact Name")).toHaveValue("Ama");
+  });
+
+  it("a quote request", async () => {
+    open((o) => <QuoteRequestForm open={o} editing={{ quote_request_id: "q1", title: "Cement" }} onClose={nothing} onSaved={nothing} />);
+    type(await screen.findByLabelText("Title"), "Cement, 2 x 40HC");
+    await refresh();
+    expect(screen.getByLabelText("Title")).toHaveValue("Cement, 2 x 40HC");
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByLabelText("Title")).toHaveValue("Cement");
+  });
+});
+
+describe("a window that shows what the server holds follows it until something is changed", () => {
+  it("the tariff", async () => {
+    const path = "/extra-charge-simulations/rates";
+    routes.current[path] = { rates: { storage: { daily: 100, weekly: 500 } }, source: "tenant" };
+    open((o) => <RateConfigModal open={o} onClose={nothing} onSaved={nothing} />);
+    expect(await screen.findByLabelText("daily")).toHaveValue("100");
+
+    routes.current[path] = { rates: { storage: { daily: 120, weekly: 500 } }, source: "tenant" };
+    await refresh();
+    await waitFor(() => expect(screen.getByLabelText("daily")).toHaveValue("120"));
+
+    type(screen.getByLabelText("weekly"), "650");
+    routes.current[path] = { rates: { storage: { daily: 130, weekly: 500 } }, source: "tenant" };
+    await refresh();
+    expect(screen.getByLabelText("weekly")).toHaveValue("650");
+    setOpen(false);
+    setOpen(true);
+    await waitFor(() => expect(screen.getByLabelText("weekly")).toHaveValue("500"));
+    expect(screen.getByLabelText("daily")).toHaveValue("130");
+  });
+
+  it("the tiles of the dashboard", async () => {
+    const tile = (id: string, labelKey: string) =>
+      ({ id, domain: "money", unit: "money", module: "MOD-51", status: "live", tone: "orange", icon: "revenue", labelKey, hintKey: "", badgeKey: "", drillTo: null });
+    const catalog = () =>
+      ({
+        maxTiles: 4,
+        tiles: [tile("revenue", "dash.revenue"), tile("files_active", "dash.filesActive")],
+        currentIds: ["revenue"], roleDefaultIds: ["revenue"], lockedIds: [], withheldCount: 0,
+      }) as unknown as KpiCatalog;
+    open((o) => <KpiPicker open={o} onClose={nothing} catalog={catalog()} bandSlotIds={["revenue"]} loading={false} error={null} />);
+    const chosen = () => screen.queryAllByRole("button", { pressed: true }).length;
+    expect(chosen()).toBe(1);
+    fireEvent.click(screen.getByRole("button", { pressed: false }));
+    expect(chosen()).toBe(2);
+    await refresh();
+    expect(chosen()).toBe(2);
+    setOpen(false);
+    setOpen(true);
+    expect(chosen()).toBe(1);
+  });
+});

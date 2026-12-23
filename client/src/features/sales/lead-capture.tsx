@@ -277,7 +277,7 @@ export function CaptureLeadDialog({
             <Input value={company} onChange={(e) => setCompany(e.target.value)} />
           </Field>
           <Field label={tr("Phone or Email")} required error={err("phone") || err("email")}>
-            <Input value={reach} onChange={(e) => setReach(e.target.value)} placeholder="+237 6XX XXX XXX" />
+            <Input autoComplete="on" name="phone_or_email" value={reach} onChange={(e) => setReach(e.target.value)} placeholder="+237 6XX XXX XXX" />
           </Field>
           <Field label={tr("What Do They Need?")}>
             <Select value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
@@ -309,10 +309,10 @@ export function CaptureLeadDialog({
         {more ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Contact Person")}>
-              <Input value={contactName} onChange={(e) => setContactName(e.target.value)} />
+              <Input autoComplete="on" name="contact_name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
             </Field>
             <Field label={first.email ? tr("Phone") : tr("Email")} error={first.email ? err("phone") : err("email")}>
-              <Input value={second} onChange={(e) => setSecond(e.target.value)} />
+              <Input type={first.email ? "tel" : "email"} value={second} onChange={(e) => setSecond(e.target.value)} />
             </Field>
             <Field label={tr("Country")}>
               <Input value={country} onChange={(e) => setCountry(e.target.value)} />
