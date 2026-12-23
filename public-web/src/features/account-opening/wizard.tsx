@@ -1135,10 +1135,12 @@ function DocumentSlot({
     <div className={cn("grid gap-3 rounded-[var(--radius)] border p-4", error ? "border-[rgb(var(--bad))]" : "border-border")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 font-semibold">
-            <DocumentIcon size={16} className="shrink-0 text-muted-foreground" />
-            <span>{name}</span>
-            {paper.required ? <span className="text-xs font-semibold text-[var(--primary-ink)]">{w("required")}</span> : null}
+          <p className="flex items-start gap-2 font-semibold">
+            <DocumentIcon size={16} className="mt-1 shrink-0 text-muted-foreground" />
+            <span>
+              {name}
+              {paper.required ? <span className="text-xs font-semibold text-[var(--primary-ink)]"> {w("required")}</span> : null}
+            </span>
           </p>
           {hint ? <p className="mt-1 text-sm text-muted-foreground">{hint}</p> : null}
         </div>

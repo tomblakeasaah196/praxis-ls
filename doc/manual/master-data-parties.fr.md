@@ -513,10 +513,12 @@ société dont elle a utilisé le lien, au statut **Pending Review** (« En atte
 sa décision dans **To Review**. Le signataire reçoit aussitôt la copie signée par e-mail, avec un lien pour
 suivre la demande.
 
-Chacune de vos sociétés a son propre lien. La fiche demande les informations de la société (les numéros
-d'immatriculation de son pays), ses adresses de facturation et de livraison, ses contacts comptabilité et
-opérations, son mode de paiement souhaité et ses pièces : toujours l'extrait du registre et la pièce
-d'identité du signataire, et une procuration quand le signataire n'est pas le représentant légal.
+Chacune de vos sociétés a son propre lien et sa propre fiche. La fiche standard demande les informations de la
+société (les numéros d'immatriculation de son pays), ses adresses de facturation et de livraison, ses
+contacts comptabilité et opérations, son mode de paiement souhaité et ses pièces : l'extrait du registre, la
+pièce d'identité du représentant légal, et une procuration quand une autre personne signe. Tout ce qui n'est
+pas indispensable à l'ouverture d'un compte peut être retiré, renommé ou complété
+([Changer ce que la fiche demande](#mdp-account-opening-edit)).
 
 Le délai de paiement indiqué sur la fiche est une demande. Le client est informé qu'il est convenu après
 votre étude de crédit.
@@ -535,6 +537,41 @@ votre étude de crédit.
 langue de la fiche elle-même. La même fiche s'ouvre depuis le lien d'ouverture de compte de votre site web
 et de la page de connexion du portail client.
 
+### Changer ce que la fiche demande {#mdp-account-opening-edit needs="MOD-03 edit"}
+
+Sous **Form** (« Formulaire ») dans la même fenêtre, pour la société choisie :
+
+1. Appuyez sur l'interrupteur à côté d'une ligne pour la retirer de la fiche, par exemple **IBAN**. Appuyez de
+   nouveau pour la remettre.
+2. Cochez **Required** (« Obligatoire ») quand la fiche ne peut pas partir sans la réponse. **By Country**
+   (« Selon le pays ») signifie que le pays du client décide, comme pour les numéros d'immatriculation.
+3. Appuyez sur le nom d'une ligne pour ouvrir le reste : son **Name** (« Nom ») et une **Help Line** (« Ligne
+   d'aide ») en anglais, en français et en allemand, les pays où elle est demandée, **Asked In** (« Demandé
+   dans »), et **Name It Differently in Some Countries** (« Un autre nom dans certains pays »).
+4. Appuyez sur **Add a Question** (« Ajouter une question ») à la fin d'une section pour une réponse qui vous
+   est propre : un texte, un nombre, une date, oui ou non, ou un choix parmi plusieurs.
+5. Sous **Papers** (« Pièces »), appuyez sur **Add a Paper** (« Ajouter une pièce »). Une pièce de votre liste de
+   documents est déjà nommée, et celle qui relève d'un pays, comme l'attestation de conformité fiscale (ACF)
+   du Cameroun, n'est demandée qu'aux sociétés de ce pays.
+6. Appuyez sur **Preview** (« Aperçu ») pour lire la fiche comme une société d'un pays donné, dans chaque langue.
+7. Appuyez sur **Publish Form** (« Publier le formulaire »). Les sociétés qui remplissent la fiche ensuite voient
+   le changement.
+
+Les lignes marquées **Always asked** (« Toujours demandé ») peuvent être renommées mais pas retirées : le nom,
+le pays et l'adresse de la société, et qui signe avec quelle adresse e-mail. Les demandes déjà signées gardent
+la fiche sur laquelle elles ont été signées.
+
+Le ⋮ de l'onglet contient **Restore the Standard Form** (« Rétablir le formulaire standard ») et **Copy From**
+(« Copier depuis ») pour partir de la fiche d'une autre de vos sociétés. Les deux ne changent que la fiche à
+l'écran, jusqu'à sa publication.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| This form was published by someone else | Un collègue a publié la fiche de cette société pendant que vous la modifiiez | Appuyez sur **Load Their Form** (« Charger leur formulaire »), puis refaites vos modifications |
+| Leave without publishing? | Vos modifications ne sont pas encore sur la fiche | **Keep Editing** (« Continuer à modifier ») et publiez, ou **Discard Changes** |
+
 ### Imprimer la fiche vierge {#mdp-account-opening-print}
 
 Pour une société qui préfère le papier, appuyez sur **Print Blank Form** (« Imprimer le formulaire
@@ -548,7 +585,8 @@ Sous **Settings** (« Paramètres ») dans la même fenêtre :
 
 | Paramètre | Ce qu'il fait |
 |---|---|
-| **Who Is Told** (« Personnes informées ») | Les adresses qui reçoivent chaque demande signée, en plus des personnes de son circuit d'approbation |
+| **Colleagues Told** (« Collègues prévenus ») | Les personnes prévenues dans l'application, sur leur téléphone et par e-mail, en plus de la personne qui approuve ([Qui est prévenu, et quand](#mdp-account-opening-told)) |
+| **Other Addresses** (« Autres adresses ») | Les adresses qui reçoivent chaque demande signée, pour une boîte partagée ou une personne hors de Praxis |
 | **SEPA Creditor ID** (« Identifiant créancier SEPA ») | Avec un identifiant, la fiche propose le prélèvement SEPA et le mandat est signé avec lui |
 | **Terms** (« Conditions ») | La page légale du site qu'ouvrent les conditions de la déclaration |
 | **Payment Terms Line** (« Ligne sur les délais de paiement ») | La phrase sous le délai de paiement demandé, dans chaque langue |
@@ -558,6 +596,18 @@ Appuyez sur **Save Settings** (« Enregistrer les paramètres »). **Accepting a
 acceptées ») met le lien en pause sans le changer. **Replace Link** (« Remplacer le lien ») en crée un
 nouveau : l'ancien cesse aussitôt de fonctionner, et les demandes déjà commencées continuent.
 
+### Qui est prévenu, et quand {#mdp-account-opening-told}
+
+| Quand | Qui est prévenu |
+|---|---|
+| Une demande est signée | La personne qui l'approuve, **Colleagues Told** et **Other Addresses** |
+| Elle est approuvée ou refusée | La société par e-mail, et **Colleagues Told** |
+| Elle a été commencée et n'est pas signée après un jour | La société par e-mail, avec son lien pour terminer, et **Colleagues Told** |
+| Elle attend sa décision depuis plus de deux jours | La personne qui l'approuve, de nouveau, et **Colleagues Told** |
+
+Dans l'application, sur le téléphone et par e-mail. Chaque personne règle ce qu'elle reçoit dans ses
+préférences de notification.
+
 ## Les demandes d'ouverture de compte {#mdp-applications screen=/master/clients needs="MOD-03 view"}
 
 Les fiches signées attendent dans **To Review** sur [Master Data · Clients](/master/clients) (le ⋮ à côté de
@@ -565,7 +615,7 @@ la roue dentée). Le circuit d'approbation des ouvertures de compte, dans
 [Control · Approval Chains](/control/approval-chains), désigne qui décide. Par défaut, c'est le CEO, qui voit
 aussi chaque demande dans [Control · Approvals](/control/approvals).
 
-Une demande montre toutes les réponses, un avertissement quand elle **May already be a client** (« Peut-être
+Une demande montre toutes les réponses sous les noms que leur donne votre fiche, un avertissement quand elle **May already be a client** (« Peut-être
 déjà client ») avec les fiches qu'elle rappelle, les pièces à télécharger, et **Open Signed Copy** (« Ouvrir
 la copie signée »).
 
@@ -581,7 +631,9 @@ la copie signée »).
    - **Send Back** (« Renvoyer ») : dites ce qui doit être corrigé. La société le reçoit par e-mail avec son
      lien, corrige la fiche et la signe à nouveau (il faut le droit de modifier les clients).
 
-L'approbation peut demander ce que votre société exige avant qu'un client soit actif ([Activer un client ou un fournisseur](#mdp-activate)).
+C'est votre fiche qui décide de ce qui ouvre le compte : une pièce de votre liste de documents que la fiche n'a
+pas demandée ne bloque jamais l'approbation. Elle est nommée sous **Still to collect** (« Reste à recueillir »)
+sur la demande, et reste signalée sur le client jusqu'à son classement.
 
 #### Messages que vous pouvez voir
 
