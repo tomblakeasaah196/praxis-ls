@@ -135,8 +135,9 @@ export function ClientsPage() {
                   label: tr("To Review"),
                   count: reviewCount,
                   onSelect: () => {
-                    // Open on whichever side has something waiting.
-                    setQueueTab(applicationCount || !showPortalQueue ? "applications" : "portal");
+                    // Open on whichever side has something waiting, and on the
+                    // account openings when neither has.
+                    setQueueTab(showApplications && (applicationCount || !portalCount) ? "applications" : "portal");
                     setQueueOpen(true);
                   },
                 },

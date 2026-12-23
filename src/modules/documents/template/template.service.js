@@ -87,7 +87,7 @@ function countryName(code, language) {
   const c = String(code || "").trim().toUpperCase();
   if (c.length !== 2) return null;
   try {
-    return new Intl.DisplayNames([language === "fr" ? "fr" : "en"], { type: "region" }).of(c) || null;
+    return new Intl.DisplayNames([language === "fr" || language === "de" ? language : "en"], { type: "region" }).of(c) || null;
   } catch {
     /* @silent:parse — a runtime built without full ICU, or an unassigned code.
        The caller falls back to the raw code, which is still true. */
@@ -295,6 +295,16 @@ function resolveDocLanguage(picked, saved, entityDefault, docType = null, record
 }
 
 /**
+ * A sheet printed in a language the kit does not speak (German, for the
+ * Account Opening Form, 15620): its letterhead and registered office are then
+ * composed in that language, while the kit's own words stay in the language
+ * `recordLanguageFor` gives. Null for every other document.
+ */
+function sheetLanguageFor(docType, data) {
+  return docType === "ACCOUNT_OPENING" && data && data.language === "de" ? "de" : null;
+}
+
+/**
  * The language a RECORD fixes for itself, ahead of everything including the
  * operator's pick at print time (14402).
  *
@@ -385,7 +395,7 @@ async function companyTimeZone(client) {
 /** Build inside the company's time zone; the kit reads it while the build runs. */
 const buildIn = (cfg, fn) => kit.withTimeZone(cfg && cfg.time_zone, fn);
 
-async function resolveCfg(client, docType, entityId, override, { language = null, recordLanguage = null, readerLanguage = null, skipSaved = false } = {}) {
+async function resolveCfg(client, docType, entityId, override, { language = null, recordLanguage = null, readerLanguage = null, sheetLanguage = null, skipSaved = false } = {}) {
   const saved = skipSaved ? {} : await savedConfig(client, docType, entityId);
   // Language, decided BEFORE the entity, in one call rather than two: operator's
   // pick, then the Studio's saved doc-type language, then the entity's own
@@ -393,7 +403,7 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   // so address_lines and identifiers come out matching the sheet they print on.
   const entityDefault = await peekEntityDefaultLanguage(client, entityId);
   const picked = resolveDocLanguage(language, saved, entityDefault, docType, recordLanguage, readerLanguage);
-  const { entity, brand } = await resolveEntity(client, entityId, { language: picked });
+  const { entity, brand } = await resolveEntity(client, entityId, { language: sheetLanguage || picked });
   const fromEntity = entityLetterheadCfg(entity);
   // `language` is forced onto the merged cfg (rather than spread conditionally
   // as before) so a legacy Studio config carrying language:'bilingual' cannot
@@ -450,7 +460,7 @@ async function resolveCfg(client, docType, entityId, override, { language = null
     establishments: src.establishments || [],
     logo_url: (cfg.logo && cfg.logo.show !== false && cfg.logo.url) || null,
     logo_height_mm: (cfg.logo && cfg.logo.height_mm) || null,
-  }, cfg.language === "fr" ? "fr" : "en");
+  }, sheetLanguage || (cfg.language === "fr" ? "fr" : "en"));
 
   return { cfg, entity };
 }
@@ -2192,7 +2202,7 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
       signedRef = `${docType.toLowerCase()}:${recordId}`;
     }
   }
-  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, config, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
   // G2, as `documentSheet` below: a TEST record is marked TEST SANDBOX when it prints,
   // so its preview is too.
   if (real) cfg.watermark = kit.watermarkFor(client, cfg.watermark);
@@ -2231,7 +2241,7 @@ async function preview(client, { docType, entityId, recordId, config, origin = n
 async function documentLanguage(client, docType, rec, language = null) {
   const data = (rec && rec.data) || {};
   const { cfg } = await resolveCfg(client, docType, (rec && rec.entity_id) || null, null, {
-    language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data),
+    language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data),
   });
   return cfg.language;
 }
@@ -2257,7 +2267,7 @@ async function documentSheet(client, { docType, entityId, recordId, origin = nul
   // The record's own entity first (DT-01): the stored copy, and the signatures'
   // artifact hash written from it, must be of the document as issued.
   const ent = (rec && rec.entity_id) || entityId;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
   const entityRef = `${docType.toLowerCase()}:${recordId || "adhoc"}`;
   // G2 — sandbox renders are watermarked TEST SANDBOX regardless of config.
   cfg.watermark = rec ? kit.watermarkFor(client, cfg.watermark) : SAMPLE_MARK;
@@ -2527,7 +2537,7 @@ async function composePrefill(client, { docType, recordId, entityId = null, acto
   if (!rec) throw new AppError("NOT_FOUND", `No ${docType} ${recordId}`, 404);
   const data = rec.data;
   const ent = rec.entity_id || entityId;
-  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data) });
+  const { cfg, entity } = await resolveCfg(client, docType, ent, null, { language, recordLanguage: recordLanguageFor(docType, data), readerLanguage: readerLanguageFor(docType, data), sheetLanguage: sheetLanguageFor(docType, data) });
 
   // The artifact, vaulted. Not best-effort: a compose window that opens with
   // nothing attached is worse than an error, because the operator will write

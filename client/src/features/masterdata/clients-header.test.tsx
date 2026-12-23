@@ -13,6 +13,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import {
+  apiError,
   apiClientMock,
   authContextMock,
   renderScreen,
@@ -123,6 +124,26 @@ describe("Clients header", () => {
     const dialog = await screen.findByRole("dialog", { name: /to review/i });
     expect(await within(dialog).findByText("Massomba Trading SAS")).toBeInTheDocument();
     expect(within(dialog).getByText("To Decide")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["on the account openings when nothing waits on either side", {}, /account opening forms companies signed/i],
+    [
+      "on what clients sent for someone who cannot open the account openings",
+      { "/client-applications/count": apiError(403, "Not allowed") },
+      /sent through their portal/i,
+    ],
+  ])("opens To Review %s", async (_when, more, words) => {
+    const user = userEvent.setup();
+    renderScreen(<ClientsPage />, {
+      routes: { ...routes, "/portal/client-requests": [], ...more },
+      path: "/master/clients",
+    });
+    await screen.findByText(CLIENT.name);
+    await user.click(screen.getByRole("button", { name: "More Actions" }));
+    await user.click(screen.getByRole("menuitem", { name: /to review/i }));
+    const dialog = await screen.findByRole("dialog", { name: /to review/i });
+    expect(within(dialog).getByText(words)).toBeInTheDocument();
   });
 
   it("opens Settings from the gear, which has no visible word on it", async () => {

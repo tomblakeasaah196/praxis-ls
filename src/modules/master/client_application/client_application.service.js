@@ -214,6 +214,43 @@ async function followCountryRules(client, { token, country }) {
   return rulesFor(country);
 }
 
+/**
+ * The legal forms people actually use, per country, listed first and under
+ * their short name (QA 18/12/2026: France offered 255 forms, alphabetically,
+ * starting with "(Autre) Collectivité territoriale"). Each is the short name
+ * shown and saved, and how to find it in the catalogue: its abbreviation or
+ * alias, or a pattern on its name where the catalogue has only the long one.
+ */
+const OHADA = ["CM", "CF", "TD", "CG", "GA", "GQ", "BJ", "BF", "CI", "KM", "CD", "GW", "GN", "ML", "NE", "SN", "TG"];
+const OHADA_COMMON = [["SARL"], ["SARLU"], ["SA"], ["SAS"], ["SASU"], ["SNC"], ["GIE"]];
+const COMMON_FORMS = {
+  FR: [["SAS"], ["SARL", /^Société à responsabilité limitée \(sans/i], ["SA"], ["SNC", /^Société en nom collectif$/i], ["EI", /^Entrepreneur individuel$/i]],
+  DE: [["GmbH"], ["UG"], ["AG"], ["KG"], ["OHG"], ["e.K."], ["GbR"]],
+  GB: [["Ltd", /^Private Limited Company$/i], ["PLC", /^Public Limited Company$/i], ["LLP"], ["LP"]],
+  BE: [["SRL"], ["SA"], ["SNC"]],
+  NL: [["BV"], ["NV"], ["VOF"]],
+  ...Object.fromEntries(OHADA.map((c) => [c, OHADA_COMMON])),
+};
+
+function orderedForms(code) {
+  const all = legalForms.forCountry(code);
+  const common = [];
+  const seen = new Set();
+  for (const [short, pattern] of COMMON_FORMS[code] || []) {
+    const f = pattern ? all.find((x) => pattern.test(x.name)) : legalForms.matchStored(code, short);
+    if (!f || seen.has(f.key)) continue;
+    seen.add(f.key);
+    common.push({ key: f.key, abbreviation: short, name: f.name, common: true });
+  }
+  const rest = all
+    .filter((f) => !seen.has(f.key))
+    .map((f) => ({ key: f.key, abbreviation: f.abbreviation || null, name: f.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+  // Never cut short: by name, a cut takes the end of the alphabet with it (the
+  // United States lost every "Limited Partnership" at 400 of its 729).
+  return [...common, ...rest];
+}
+
 function rulesFor(country) {
   const code = String(country || "").toUpperCase();
   if (!/^[A-Z]{2}$/.test(code)) throw new AppError("VALIDATION_ERROR", "Choose a country", 422, { country: ["Choose a country"] });
@@ -223,7 +260,7 @@ function rulesFor(country) {
     eu: r.eu,
     register: r.register,
     tax: r.tax[0],
-    legal_forms: legalForms.forCountry(code).slice(0, 400).map((f) => ({ key: f.key, abbreviation: f.abbreviation || null, name: f.name })),
+    legal_forms: orderedForms(code),
   };
 }
 
@@ -894,7 +931,7 @@ onApproved.registerReject(rules.REF, (c, { id, actor }) => reject(c, { id, actor
 module.exports = {
   followToken,
   companies, ensureForm, updateForm, rotateLink,
-  publicConfig, configForEntity, openForms, countryRules, followCountryRules, create, followView, updateAnswers, addDocument, removeDocument,
+  publicConfig, configForEntity, openForms, countryRules, followCountryRules, rulesFor, create, followView, updateAnswers, addDocument, removeDocument,
   signStart, signResend, signComplete, afterSigned, missingPapers, clientData, sepaMandateText,
   approve, reject, returnForCorrections,
   list, get, pdf, blankPdf, followPdf, publicBlankPdf, openCount,

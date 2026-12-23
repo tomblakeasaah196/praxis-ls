@@ -197,20 +197,27 @@ function establishmentLine(s) {
  * does not control. The tax registration carries it; a document that must
  * print it composes it on the tax module's authority, not this one.
  */
+/** The German registers kept by a court, whose number reads with the court's name. */
+const COURT_REGISTERS = new Set(["HRB", "HRA", "GNR", "PR", "VR"]);
+
 function identifiers(entity, registrations = []) {
   const out = [];
   const seen = new Set();
-  const add = (kind, number) => {
+  const add = (kind, number, authority = null) => {
     const k = String(kind || "").toUpperCase();
     if (!k || !number || seen.has(k)) return;
     // An employer's social-security number (EMP-03) is a registration the
     // contracts read, not a trade-register line every letterhead prints.
     if (k.replace(/[^A-Z]/g, "").endsWith("CNPS")) return;
     seen.add(k);
-    out.push({ kind: k, number: String(number).trim() });
+    const row = { kind: k, number: String(number).trim() };
+    // A German register number is printed with its court ("HRB 746268,
+    // Registergericht Mannheim"): the number alone names no register.
+    if (COURT_REGISTERS.has(k) && authority && String(authority).trim()) row.authority = String(authority).trim();
+    out.push(row);
   };
 
-  for (const r of registrations) if (r.number) add(r.kind, r.number);
+  for (const r of registrations) if (r.number) add(r.kind, r.number, r.issuing_authority);
   add("NIU", entity.niu);
   add("RCCM", entity.rccm);
   return out;
@@ -365,8 +372,16 @@ function poBox(entity, addresses = [], config = null) {
  */
 function identifierText(ids = [], inline = true) {
   if (!ids.length) return [];
-  if (inline) return [ids.map((i) => `${i.kind}: ${i.number}`).join(" · ")];
-  return ids.map((i) => `${i.kind} ${i.number}`);
+  // A number typed with its kind ("HRB 746268") is not prefixed again: the
+  // footer read "HRB: HRB 746268" (QA 18/12/2026).
+  // Compared as text, not as a pattern, so a kind in any alphabet keeps its label.
+  const typed = (i) => {
+    const number = i.number.toUpperCase();
+    return number.startsWith(i.kind) && /^[^\p{L}\p{N}]/u.test(number.slice(i.kind.length));
+  };
+  const court = (i) => (i.authority ? `, ${i.authority}` : "");
+  if (inline) return [ids.map((i) => `${typed(i) ? i.number : `${i.kind}: ${i.number}`}${court(i)}`).join(" · ")];
+  return ids.map((i) => `${typed(i) ? i.number : `${i.kind} ${i.number}`}${court(i)}`);
 }
 
 /**
