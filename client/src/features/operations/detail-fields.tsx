@@ -32,6 +32,7 @@ import type {
   DetailGroupDef,
   DetailForm,
 } from "@/lib/operations-api";
+import { fileMarks, type FileEquipment } from "./file-marks";
 
 /** Values keyed by field key, exactly as the API takes them under `details`. */
 export type DetailValues = Record<string, unknown>;
@@ -169,91 +170,44 @@ function CurrencyControl({
   );
 }
 
+/** Marks & numbers, by column or by role: the field the system fills in. */
+const isMarks = (f: DetailFieldDef) =>
+  f.column_name === "marks_numbers" || f.facet_role === "CARGO_MARKS";
+/** The file's package count, whatever a service calls it ("Pieces" on project cargo). */
+const isPackages = (f: DetailFieldDef) =>
+  f.column_name === "package_count" || f.facet_role === "CARGO_PACKAGES";
+
 /**
- * A field the system fills in — marks & numbers being the one that does.
+ * A field the system fills in: Marks & Numbers, on every service (OPS-02).
  *
- * LOCKED, WITH A KEY. Legacy made it read-only outright, which left nowhere to
- * describe a break-bulk consignment carrying the shipper's own marks; a lock
- * with no key just moves the problem into a notes box. So the value is shown
- * as text, and "Edit" turns it into a normal input.
+ * SHOWN, NEVER TYPED. It lists the file's containers, or its packages where it
+ * has no container. The services that move no container used to offer an Edit
+ * link here, so an air or a warehousing file printed whatever somebody wrote.
+ * The server passes over anything sent for it, so a box would be a lie.
  *
- * Unlocking is not a UI state — it is a decision the file records. Writing the
- * field sets `marks_numbers_is_manual` server-side, and from then on the
- * generator leaves it alone. Saying so here, before the click rather than
- * after, is the difference between an override and a surprise.
+ * `<output>` because that is what it is, the result of the answers around it. It
+ * takes the field's label, and a screen reader hears it change while the package
+ * count is being typed.
  */
 function GeneratedControl({
-  field,
-  value,
-  onChange,
-  capturesContainers = false,
+  text,
+  waiting,
   ...aria
 }: {
-  field: DetailFieldDef;
-  value: unknown;
-  onChange: (v: unknown) => void;
-  /** On a file that captures equipment, this field mirrors the container list
-   *  and is server-owned — there is no unlock, only a pointer to where the
-   *  value actually comes from. Editing it here is the drift this removes. */
-  capturesContainers?: boolean;
+  text: string;
+  waiting: string;
 } & React.AriaAttributes & { id?: string }) {
-  const [unlocked, setUnlocked] = React.useState(false);
-
-  // Containerised files: marks & numbers belongs to the boxes. Read-only, no
-  // key — the server refuses a manual value on these types, and offering an
-  // "Edit" that cannot stick would be the surprise, not the courtesy.
-  if (capturesContainers) {
-    return (
-      <div className="space-y-1">
-        <div className="flex min-h-9 items-center rounded-md border bg-muted/40 px-3 py-1.5">
-          <span className="min-w-0 truncate text-sm text-foreground">
-            {asString(value) || (
-              <span className="text-muted-foreground">
-                Generated from the containers on this file
-              </span>
-            )}
-          </span>
-        </div>
-        <p className="micro text-muted-foreground">
-          Mirrors the boxes on this file. Change it under Edit containers.
-        </p>
-      </div>
-    );
-  }
-
-  if (unlocked) {
-    return (
-      <div className="space-y-1">
-        <Input
-          value={asString(value)}
-          placeholder={field.placeholder || undefined}
-          onChange={(e) => onChange(e.target.value)}
-          {...aria}
-        />
-        <p className="micro text-muted-foreground">
-          Editing this stops it updating from the containers on this file.
-        </p>
-      </div>
-    );
-  }
   return (
-    <div className="flex min-h-9 items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5">
-      <span className="min-w-0 truncate text-sm text-foreground">
-        {asString(value) || (
-          <span className="text-muted-foreground">
-            Generated from the containers on this file
-          </span>
-        )}
-      </span>
-      {/* @access:open unlocks a generated field of the form it sits in; nothing is written until that form is saved */}
-      <button
-        type="button"
-        onClick={() => setUnlocked(true)}
-        className="shrink-0 text-xs font-medium text-primary-ink underline"
-      >
-        Edit
-      </button>
-    </div>
+    <output
+      {...aria}
+      className="flex min-h-9 items-center rounded-md border bg-muted/40 px-3 py-1.5 text-sm"
+    >
+      {text ? (
+        <span className="num min-w-0 break-words text-foreground">{text}</span>
+      ) : (
+        <span className="text-muted-foreground">{waiting}</span>
+      )}
+    </output>
   );
 }
 
@@ -295,7 +249,8 @@ function Control({
   onChange,
   onCreateCarrier,
   canCreatePlace = false,
-  capturesContainers = false,
+  generated = "",
+  waiting = "",
   ...aria
 }: {
   field: DetailFieldDef;
@@ -305,8 +260,9 @@ function Control({
   onCreateCarrier?: (fieldKey: string, term: string, kinds: string[]) => void;
   /** May this user add a place by hand? Resolved once by the group renderer. */
   canCreatePlace?: boolean;
-  /** Does this file capture equipment? Locks the generated marks field. */
-  capturesContainers?: boolean;
+  /** What a field the system fills in says now, and what to say until it does. */
+  generated?: string;
+  waiting?: string;
 } & React.AriaAttributes & { id?: string }) {
   /*
    * `aria` is what `<Field>` cloned onto this element — id, aria-labelledby,
@@ -326,15 +282,7 @@ function Control({
   // Checked before the type switch: "the system fills this in" is a fact about
   // the field, not about what kind of value it holds.
   if (field.is_readonly)
-    return (
-      <GeneratedControl
-        field={field}
-        value={value}
-        onChange={onChange}
-        capturesContainers={capturesContainers}
-        {...aria}
-      />
-    );
+    return <GeneratedControl text={generated} waiting={waiting} {...aria} />;
   switch (field.data_type) {
     case "TEXTAREA":
       return (
@@ -504,7 +452,7 @@ export function DetailFieldGroups({
   errors,
   disabled,
   omitKeys,
-  capturesContainers,
+  equipment,
 }: {
   groups: DetailGroupDef[];
   values: DetailValues;
@@ -517,9 +465,9 @@ export function DetailFieldGroups({
   errors?: Record<string, string[]> | null;
   disabled?: boolean;
   omitKeys?: readonly string[];
-  /** True when the file's service type captures equipment. Locks the generated
-   *  marks & numbers field to the container list — see GeneratedControl. */
-  capturesContainers?: boolean;
+  /** The containers Marks & Numbers is read from, where the service records any.
+   *  Without them it is read from the package count: see `fileMarks`. */
+  equipment?: FileEquipment;
 }) {
   // Resolved once here rather than inside each control: hooks cannot be called
   // from a switch, and a form with three place fields should ask about the grant
@@ -527,6 +475,8 @@ export function DetailFieldGroups({
   // 403s is worse than no affordance, so the picker hides manual entry without it.
   const canCreatePlace = useCanUseModule("MOD-29");
   if (!groups.length) return null;
+  const packages = groups.flatMap((g) => g.fields).find(isPackages);
+  const marksNow = fileMarks(equipment, packages && values[packages.key]);
   const skip = new Set(omitKeys || []);
   const shown = groups
     .map((g) => ({ ...g, fields: g.fields.filter((f) => !skip.has(f.key)) }))
@@ -544,8 +494,15 @@ export function DetailFieldGroups({
               <Field
                 key={f.key}
                 label={f.label}
-                required={f.is_required}
+                required={f.is_required && !f.is_readonly}
                 hint={f.help || undefined}
+                about={
+                  f.is_readonly && isMarks(f)
+                    ? tr(
+                        "Filled by the system: the containers on the file, or its packages when it has none. Nobody types it.",
+                      )
+                    : undefined
+                }
                 error={errors?.[f.key]?.[0]}
                 className={COL[f.width] || COL.HALF}
               >
@@ -556,7 +513,12 @@ export function DetailFieldGroups({
                   onChange={(v) => onChange(f.key, v)}
                   onCreateCarrier={onCreateCarrier}
                   canCreatePlace={canCreatePlace}
-                  capturesContainers={capturesContainers}
+                  generated={isMarks(f) ? marksNow : asString(values[f.key])}
+                  waiting={
+                    equipment?.enabled
+                      ? tr("Filled from the containers or the package count")
+                      : tr("Filled from the package count")
+                  }
                 />
               </Field>
             ))}
@@ -585,7 +547,7 @@ export function missingRequired(
     v === null || v === undefined || (typeof v === "string" && v.trim() === "");
   return form.groups
     .flatMap((g) => g.fields)
-    .filter((f) => f.is_required && blank(values[f.key]));
+    .filter((f) => f.is_required && !f.is_readonly && blank(values[f.key]));
 }
 
 /**

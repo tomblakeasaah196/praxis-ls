@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 145,
-  "route_count": 2328,
+  "route_count": 2327,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 1990
+    "gated": 1989
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -10976,12 +10976,6 @@
       "tier": "gated"
     },
     "POST /api/tenant/operations/:id/itinerary/legs": {
-      "auth": true,
-      "rbac": true,
-      "validated": false,
-      "tier": "gated"
-    },
-    "POST /api/tenant/operations/:id/marks/revert": {
       "auth": true,
       "rbac": true,
       "validated": false,

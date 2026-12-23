@@ -285,9 +285,12 @@ export function DossierForm({
             }
             errors={fieldErrors}
             disabled={busy}
-            // Marks & numbers is locked to the container list on equipment files
-            // — the container editor is the only place it changes.
-            capturesContainers={form.data.containers?.enabled === true}
+            // What Marks & Numbers is read from. The containers belong to the
+            // file, so they still count after its service type is changed.
+            equipment={{
+              enabled: form.data.containers?.enabled === true,
+              lines: existing.data?.containers?.lines,
+            }}
           />
         )}
 

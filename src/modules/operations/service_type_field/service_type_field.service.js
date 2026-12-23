@@ -29,6 +29,8 @@
 "use strict";
 
 const repo = require("../shipment_details/shipment_details.repo");
+const { isMarksField } = require("../shipment_details/shipment_details.rules");
+const { refreshMarksOfService } = require("../_shared/file-marks");
 const events = require("./service_type_field.events");
 const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
@@ -193,6 +195,17 @@ async function assertBindable(client, fieldSetId, { column_name }, excludeFieldI
   }
 }
 
+/**
+ * Marks & numbers is filled by the system on every service (OPS-02), whichever
+ * field of the form holds it. So it is always read-only and never required:
+ * nobody could answer it, and a file would be refused for a box with no key.
+ * A field that stops meaning marks & numbers is given back to whoever types it.
+ */
+function whatTheSystemFills(field, before = null) {
+  if (isMarksField(field)) return { is_readonly: true, is_required: false };
+  return before && isMarksField(before) ? { is_readonly: false } : {};
+}
+
 async function addField(client, { serviceTypeId, fieldSetId, data, actor = {} }) {
   await assertServiceType(client, serviceTypeId);
   const set = assertDraft(await assertSet(client, serviceTypeId, fieldSetId));
@@ -209,7 +222,7 @@ async function addField(client, { serviceTypeId, fieldSetId, data, actor = {} })
     const inGroup = existing.filter((f) => f.group_code === (data.group_code || "DETAILS"));
     data.seq = inGroup.length ? Math.max(...inGroup.map((f) => Number(f.seq))) + 10 : 10;
   }
-  const row = await repo.insertField(client, fieldSetId, data);
+  const row = await repo.insertField(client, fieldSetId, { ...data, ...whatTheSystemFills(data) });
   await audit(client, {
     actorUserId: actor.user_id || null,
     action: events.FIELD_ADDED,
@@ -239,7 +252,7 @@ async function updateField(client, { serviceTypeId, fieldSetId, fieldId, patch, 
   if (patch.column_name !== undefined && patch.column_name !== before.column_name) {
     await assertBindable(client, fieldSetId, patch, fieldId);
   }
-  const row = await repo.updateField(client, fieldId, patch);
+  const row = await repo.updateField(client, fieldId, { ...patch, ...whatTheSystemFills({ ...before, ...patch }, before) });
   await audit(client, {
     actorUserId: actor.user_id || null,
     action: events.FIELD_UPDATED,
@@ -309,6 +322,9 @@ async function configureContainers(client, { serviceTypeId, capturesContainers, 
       RETURNING service_type_id, key, captures_containers, container_detail_mode`,
     [serviceTypeId, capturesContainers ?? null, detailMode ?? null],
   );
+  // Its files start, or stop, showing a container list, and their marks are read
+  // from it where there is one.
+  if (rows[0].captures_containers !== before.captures_containers) await refreshMarksOfService(client, serviceTypeId);
   await audit(client, {
     actorUserId: actor.user_id || null,
     action: events.CONTAINERS_CONFIGURED,

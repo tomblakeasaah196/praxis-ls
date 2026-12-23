@@ -208,8 +208,9 @@ exports.taxRegimes = taxRegimes;
 exports.ledger = ledger;
 // Not a Zod schema either — the marks & numbers FORMAT, which must stay
 // byte-identical to the legacy generator because five printed documents read
-// the string it produces. The API recomputes on every container write; the
-// client previews it live under the container editor. See rules/marks.js.
+// the string it produces. Nobody types it: the API fills it from the containers,
+// or from the packages where there is none, and the client previews the same
+// answer while the form is open. See rules/marks.js.
 exports.marks = marks;
 // Not a Zod schema — the shared *resolution* of the installed-app design (see
 // pwa-design.js). It crosses the same boundary for the same reason: the API

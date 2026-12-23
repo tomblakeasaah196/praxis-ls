@@ -411,7 +411,16 @@ function fieldCells({ field, editable, onPatch, onRemove, onEditOptions, busy }:
     ) : (
       <span className="text-sm">{field.facet_role ? facetRoleLabel(field.facet_role) : "—"}</span>
     ),
-    required: (
+    // Marks & Numbers is filled by the system on every service (OPS-02): there is
+    // nothing to demand of a person, so there is no box to tick.
+    required: field.is_readonly ? (
+      <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+        {tr("Filled Automatically")}
+        <InfoHint label={tr("About a field filled automatically")}>
+          {tr("Filled by the system: the containers on the file, or its packages when it has none. Nobody types it.")}
+        </InfoHint>
+      </span>
+    ) : (
       <Checkbox
         checked={field.is_required}
         disabled={!editable || busy}
@@ -485,7 +494,7 @@ function FieldCard(props: FieldRowProps) {
         <div className="flex flex-wrap gap-4">
           <span className="flex items-center gap-1.5">
             {c.required}
-            <span aria-hidden>{tr("Required")}</span>
+            {!field.is_readonly && <span aria-hidden>{tr("Required")}</span>}
           </span>
           <span className="flex items-center gap-1.5">
             {c.visible}
