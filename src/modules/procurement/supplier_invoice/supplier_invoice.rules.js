@@ -115,7 +115,7 @@ function payState(totalTtc, paid) {
 const netPayable = (si) => round2(Number(si.amount_ttc || 0) - Number(si.wht_total || 0));
 
 /**
- * The VAT of each line, in cents: as written on the lines (15780), else the
+ * The VAT of each line, in cents: as written on the lines (15781), else the
  * bill's one total shared by what each line comes to before VAT, the last one
  * taking the rounding.
  */

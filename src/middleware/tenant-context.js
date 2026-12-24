@@ -11,6 +11,7 @@ const registry = require("../services/tenant/registry.service");
 const { AppError } = require("../utils/errors");
 const { config } = require("../config/env");
 const { logger } = require("../config/logger");
+const { runAfterCommit, dropAfterCommit } = require("../shared/db/tx");
 
 /**
  * How long one request may hold its tenant connection before it is reported as
@@ -293,7 +294,10 @@ function tenantContext(req, res, next) {
     try {
       const client = lease;
       try {
-        return await fn(client);
+        const out = await fn(client);
+        // What waited for a transaction this call opened by hand (shared/db/tx.js).
+        await runAfterCommit(client);
+        return out;
       } finally {
         // Only when this call actually moved the pin, and only while the lease is
         // still ours — a handler that released mid-flight has nothing to restore.
@@ -314,6 +318,7 @@ function tenantContext(req, res, next) {
     const client = lease;
     lease = null;
     leaseWatch.stop();
+    dropAfterCommit(client);
     client.release();
   }
 

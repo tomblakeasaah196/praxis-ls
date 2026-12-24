@@ -1,5 +1,5 @@
 -- ============================================================================
--- TENANT DB: 15780 a supplier's bill says the VAT of each of its lines.
+-- TENANT DB: 15781 a supplier's bill says the VAT of each of its lines.
 --
 -- ── DEPENDENCIES ───────────────────────────────────────────────────────────
 -- 0342   supplier_invoice, supplier_invoice_line
@@ -38,4 +38,4 @@
 ALTER TABLE supplier_invoice_line ADD COLUMN IF NOT EXISTS vat_amount numeric(18,2);
 
 COMMENT ON COLUMN supplier_invoice_line.vat_amount IS
-  'The VAT printed on this line of the supplier''s bill (15780). NULL on a bill that only gives one VAT total.';
+  'The VAT printed on this line of the supplier''s bill (15781). NULL on a bill that only gives one VAT total.';

@@ -100,7 +100,21 @@ export type TaskMilestone = {
   status: string | null;
 };
 
+/** A note on a task. `auto` is one Praxis wrote, said in the reader's language. */
+export type TaskNote = {
+  task_note_id: string;
+  body: string;
+  auto: { kind: string } | null;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_at: string;
+};
+
 export type Task = {
+  /** Only on the detail read. */
+  notes?: TaskNote[];
+  /** Who gave it to its doer; null when nobody has it, or Praxis gave it. */
+  assigned_by?: string | null;
   task_id: string;
   title: string;
   description: string | null;
@@ -666,11 +680,24 @@ export const updateTask = (id: string, input: Partial<TaskInput>, audience?: Aud
  * the edit dialog all end here, so one gesture cannot produce a different
  * history from another (B-04).
  */
-export const moveTask = (id: string, status: TaskStatus, audience?: Audience) =>
+export const moveTask = (id: string, status: TaskStatus, audience?: Audience, note?: string | null) =>
   tenant<Task>(`/workspace/tasks/${id}/status`, {
     method: "POST",
-    body: audience ? { status, audience } : { status },
+    body: { status, ...(audience ? { audience } : {}), ...(note ? { note } : {}) },
   });
+
+export const addTaskNote = (id: string, body: string, audience?: Audience) =>
+  tenant<Task>(`/workspace/tasks/${id}/notes${qs({ audience })}`, { method: "POST", body: { body } });
+
+/* ── Task Settings (LED-09) ───────────────────────────────────────────────── */
+
+export type TaskSender = { user_id: string; name: string | null; active: boolean };
+/** Whose name the tasks Praxis gives out by itself carry. `default_senders`
+ *  is who is used while nobody is chosen: the active CEO-role accounts. */
+export type TaskSettings = { senders: TaskSender[]; default_senders: TaskSender[] };
+export const getTaskSettings = () => tenant<TaskSettings>("/workspace/task-settings");
+export const saveTaskSettings = (body: { senders: string[] }) =>
+  tenant<TaskSettings>("/workspace/task-settings", { method: "PUT", body });
 
 export const deleteTask = (id: string, audience?: Audience) =>
   tenant<void>(`/workspace/tasks/${id}${qs({ audience })}`, { method: "DELETE" });

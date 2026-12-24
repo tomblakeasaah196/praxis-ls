@@ -68,6 +68,7 @@ const registry = require("../../services/tenant/registry.service");
 const repo = require("../../modules/dashboard/workspace/tasks.repo");
 const events = require("../../modules/dashboard/workspace/workspace.events");
 const service = require("../../modules/dashboard/workspace/tasks.service");
+const notices = require("../../modules/dashboard/workspace/task-notice.service");
 const { isOver } = require("../../modules/dashboard/workspace/reminder-time");
 const { entityRoute } = require("@praxis/shared");
 const { logger } = require("../../config/logger");
@@ -216,9 +217,14 @@ module.exports = async function workspaceReminderSweep(job) {
     // for the occurrence that is here, then the series materialises its next one
     // (13840). One connection, one tick, both halves of "recurring".
     const spawned = await service.spawnDue(c, { limit });
-    return { ...reminders, spawnedTasks: spawned.tasks, spawnedEvents: spawned.events };
+    // Third half: the doer of a task that has just gone past its date hears it
+    // once, from whoever gave it, and a task message that could not be sent when
+    // it was written goes now (task-notice.service.js).
+    const overdue = await notices.sweepOverdue(c, { limit });
+    const messages = await notices.flush(c, { limit });
+    return { ...reminders, spawnedTasks: spawned.tasks, spawnedEvents: spawned.events, overdue, messages };
   });
-  if (out.tasks || out.events || out.failures || out.spawnedTasks || out.spawnedEvents) {
+  if (out.tasks || out.events || out.failures || out.spawnedTasks || out.spawnedEvents || out.overdue || out.messages) {
     logger.info({ tenant: tenantMeta.slug, env, ...out }, "[workspace] reminders swept, occurrences spawned");
   }
   return out;
