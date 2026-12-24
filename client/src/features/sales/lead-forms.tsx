@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { errMsg, type Row } from "@/lib/use-resource";
+import { proposedNextStep } from "@/lib/lead-api";
 import { useSeedOnOpen } from "@/lib/use-seed-on-open";
 import { SearchSelect } from "@/components/ui/search-select";
 import { lead as leadShape } from "@shared";
@@ -109,7 +110,7 @@ export function LeadForm({
         // capture's default, Call back tomorrow morning.
         const capture = {
           ...body,
-          next_step: { action: leadShape.DEFAULT_NEXT_STEP_ACTION, due_at: tomorrowIsoDay() },
+          next_step: { action: proposedNextStep(), due_at: tomorrowIsoDay() },
         };
         const parsed = leadShape.capture.safeParse(capture);
         if (!parsed.success) {

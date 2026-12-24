@@ -32,6 +32,7 @@ import {
   captureLead,
   clientRow,
   findDuplicates,
+  proposedNextStep,
   tomorrowAtNine,
   type Duplicate,
 } from "@/lib/lead-api";
@@ -126,7 +127,7 @@ export function CaptureLeadDialog({
   const [company, setCompany] = React.useState("");
   const [reach, setReach] = React.useState("");
   const [serviceId, setServiceId] = React.useState("");
-  const [action, setAction] = React.useState<string>(leadShape.DEFAULT_NEXT_STEP_ACTION);
+  const [action, setAction] = React.useState(proposedNextStep());
   const [dueAt, setDueAt] = React.useState(tomorrowAtNine());
   const [more, setMore] = React.useState(false);
   const [contactName, setContactName] = React.useState("");
@@ -152,7 +153,7 @@ export function CaptureLeadDialog({
     setCompany("");
     setReach("");
     setServiceId("");
-    setAction(leadShape.DEFAULT_NEXT_STEP_ACTION);
+    setAction(proposedNextStep());
     setDueAt(tomorrowAtNine());
     setMore(false);
     setContactName("");

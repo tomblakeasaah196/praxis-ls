@@ -380,6 +380,9 @@ export function localMoment(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** The next step a form proposes, "Call back", in the reader's language: it goes into a box they can change. */
+export const proposedNextStep = () => tr(leadShape.DEFAULT_NEXT_STEP_ACTION);
+
 /** Tomorrow at 09:00, the default next step's date (§3.2). */
 export function tomorrowAtNine(now = new Date()): string {
   const d = new Date(now);

@@ -39,12 +39,15 @@ import { AskModal } from "@/features/portal/client-portal-staff";
 import { AssetCreateForm, AssetDepreciateForm, AssetDisposeForm } from "@/features/finance/asset-forms";
 import { EnquiryCreateForm, ManageEnquiryModal } from "@/features/sales/enquiry-forms";
 import { StoryForm } from "@/features/sales/success-stories";
+import { NextStepDialog } from "@/features/sales/lead-dialogs";
 import { LeadForm } from "@/features/sales/lead-forms";
 import { QuoteRequestForm } from "@/features/sales/quote-request-forms";
 import { RateConfigModal } from "@/features/commercial/extra-charge-simulations";
 import { KpiPicker } from "@/features/dashboard/components/kpi-picker";
 import type { KpiCatalog } from "@/features/dashboard/kpi-model";
 import type { Asset } from "@/lib/finance-api";
+import type { LeadRecord } from "@/lib/lead-api";
+import { setLang } from "@/lib/i18n";
 
 const nothing = () => {};
 
@@ -132,7 +135,7 @@ describe("what was typed stays after a refresh, and a reopened form starts clean
     expect(screen.getByLabelText("Message")).toHaveValue("Good morning");
     expect(screen.getByLabelText("Internal Notes")).toHaveValue("Ask Ama first");
 
-    fireEvent.click(screen.getByRole("button", { name: "Send reply" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Reply" }));
     await waitFor(() => expect(screen.getByLabelText("Message")).toHaveValue(""));
     expect(calls.find((c) => c.path.endsWith("/respond"))?.body).toMatchObject({ body: "Good morning" });
     expect(screen.getByLabelText("Internal Notes")).toHaveValue("Ask Ama first");
@@ -167,6 +170,31 @@ describe("what was typed stays after a refresh, and a reopened form starts clean
     setOpen(false);
     setOpen(true);
     expect(await screen.findByLabelText("Contact Name")).toHaveValue("Ama");
+  });
+
+  // Its step comes from the company's page, which is read again: a new object each time.
+  it("a company's next step, being changed", async () => {
+    const lead = { lead_id: "l1" } as unknown as LeadRecord;
+    open((o) => (
+      <NextStepDialog open={o} lead={lead} step={{ task_id: "t1", action: "Send the quotation", due_at: "2026-12-28T16:00:00Z" }} onClose={nothing} onSaved={nothing} />
+    ));
+    type(await screen.findByRole("textbox", { name: /^Next Step/ }), "Ask for the packing list");
+    await refresh();
+    expect(screen.getByRole("textbox", { name: /^Next Step/ })).toHaveValue("Ask for the packing list");
+    setOpen(false);
+    setOpen(true);
+    expect(await screen.findByRole("textbox", { name: /^Next Step/ })).toHaveValue("Send the quotation");
+  });
+
+  it("proposes the next step in the reader's language", async () => {
+    const lead = { lead_id: "l1" } as unknown as LeadRecord;
+    act(() => setLang("fr"));
+    try {
+      open((o) => <NextStepDialog open={o} lead={lead} step={null} onClose={nothing} onSaved={nothing} />);
+      expect(await screen.findByDisplayValue("Rappeler")).toBeInTheDocument();
+    } finally {
+      act(() => setLang("en"));
+    }
   });
 
   it("a quote request", async () => {

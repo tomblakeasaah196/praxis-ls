@@ -6541,6 +6541,7 @@ export const en = {
     "Tap to answer": "Tap to answer",
     "That call has already ended": "That call has already ended",
     "Call again": "Call again",
+    "Call back": "Call back",
     // ── Call recording & summary (PR-2) ──
     "Call Summary": "Call Summary",
     "Call summary": "Call summary",
@@ -20830,6 +20831,7 @@ export const fr: Dict = {
     "Tap to answer": "Touchez pour répondre",
     "That call has already ended": "Cet appel est déjà terminé",
     "Call again": "Rappeler",
+    "Call back": "Rappeler",
     // ── Enregistrement et résumé des appels (PR-2) ──
     "Call Summary": "Résumé de l'appel",
     "Call summary": "Résumé de l'appel",
