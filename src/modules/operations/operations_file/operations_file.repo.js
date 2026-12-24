@@ -4,6 +4,7 @@ const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("
 const { normaliseReference } = require("../../../services/documents/operation-reference");
 // Actual cost is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { nameSql } = require("./operations_file.in_charge");
 
 /**
  * Every column of `dossier` a caller may write, and nothing else.
@@ -86,6 +87,20 @@ const MILESTONE_COLS =
   "AND NOT mi.is_optional AND mi.auto_advance_on_event IS DISTINCT FROM 'dossier.completed') AS milestone_left, " +
   `${CURRENT_STAGE("label")} AS current_milestone, ${CURRENT_STAGE("label_en")} AS current_milestone_en `;
 
+/**
+ * Who is in charge of the file `d`, by name, and whether they can still be told.
+ * Joined in the file's own schema: TEST holds a copy of the company's people.
+ */
+const IN_CHARGE_COLS = `${nameSql("io", "ie")} AS in_charge_name, (io.status = 'ACTIVE') AS in_charge_active, `;
+const IN_CHARGE_JOIN =
+  "LEFT JOIN app_user io ON io.user_id = d.owner_ops_id LEFT JOIN employee ie ON ie.employee_id = io.employee_id ";
+
+/** An open file with a milestone past its day, or a promise it can no longer
+ *  keep: what the Late filter shows and what a late alert opens. */
+const IS_LATE =
+  "(d.status NOT IN ('COMPLETED','CANCELLED') AND EXISTS (SELECT 1 FROM milestone_instance ml WHERE ml.dossier_id = d.dossier_id " +
+  "AND ml.status <> 'DONE' AND ml.health IN ('DELAYED','BREACH_FORECAST')))";
+
 const insert = (client, data) => insertOne(client, "dossier", data, "*", WRITABLE);
 const get = (client, id) => getById(client, "dossier", "dossier_id", id);
 
@@ -166,6 +181,9 @@ async function listPaged(client, q = {}) {
   // What a new paper can be raised on: a closed file takes nothing new.
   if (q.open === "true") wh.push("d.status NOT IN ('COMPLETED','CANCELLED')");
   if (q.service_type_id) { params.push(q.service_type_id); wh.push("d.service_type_id = $" + params.length); }
+  // The files one person is in charge of. A malformed id matches nobody.
+  if (q.in_charge) { params.push(UUID_RE.test(String(q.in_charge)) ? q.in_charge : null); wh.push("d.owner_ops_id = $" + params.length + "::uuid"); }
+  if (q.late === "true") wh.push(IS_LATE);
   if (q.q) {
     params.push("%" + q.q + "%");
     const p = "$" + params.length;
@@ -173,6 +191,7 @@ async function listPaged(client, q = {}) {
     // files of that kind in the task and invoice file pickers, which search
     // through this same endpoint. `st` is joined below for the row anyway.
     const clauses = [`d.ref ILIKE ${p}`, `cm.name ILIKE ${p}`, `d.bl_mawb ILIKE ${p}`, `d.vessel_flight ILIKE ${p}`,
+      `${nameSql("io", "ie")} ILIKE ${p}`,
       `st.name_en ILIKE ${p}`, `st.name_fr ILIKE ${p}`, `st.key ILIKE ${p}`];
     // Operation references are STORED without separators (`SL7Z3K9QW2M4XBSM`)
     // and DISPLAYED with them (`SL-7Z3K9QW2M4XB-SM`), so the form a person
@@ -192,12 +211,14 @@ async function listPaged(client, q = {}) {
     `SELECT d.*, cm.name AS client_name, ${TOTAL_COL}, ` +
     "st.key AS service_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, st.territory AS service_territory, " +
     "rp.name AS rate_provider_name, rp.kind AS rate_provider_kind, " +
+    IN_CHARGE_COLS +
     "(SELECT COALESCE(SUM(cl.qty * cl.unit_cost), 0) FROM costing_line cl JOIN costing c ON c.costing_id = cl.costing_id WHERE c.dossier_id = d.dossier_id) AS costing_total, " +
     MILESTONE_COLS +
     "FROM dossier_visible d " +
     "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
     "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
     "LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id " +
+    IN_CHARGE_JOIN +
     where + " ORDER BY d.created_at DESC LIMIT $1 OFFSET $2";
   const { rows } = await client.query(sql, params);
   return splitTotal(rows);
@@ -397,11 +418,13 @@ async function headerJoins(client, dossierId) {
       "st.captures_containers AS captures_containers, st.container_detail_mode AS container_detail_mode, " +
       "(SELECT COALESCE(SUM(l.qty), 0)::int FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id) AS container_boxes, " +
       "rp.name AS rate_provider_name, " +
+      IN_CHARGE_COLS +
       MILESTONE_COLS +
       "FROM dossier d " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
       "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
       "LEFT JOIN rate_provider rp ON rp.rate_provider_id = d.rate_provider_id " +
+      IN_CHARGE_JOIN +
       "WHERE d.dossier_id = $1",
     [dossierId],
   );

@@ -909,7 +909,7 @@ export declare namespace notificationInterrupt {
  * matrix draws its checkbox from it. See rules/notification-email-default.js.
  */
 export declare namespace notificationEmailDefault {
-  /** Categories whose EMAIL channel defaults ON. Today: tasks and clients. */
+  /** Categories whose EMAIL channel defaults ON: tasks, client activity, approvals, and the reader's files. */
   const EMAIL_DEFAULT_CATEGORIES: ReadonlySet<string>;
   /** The answer absent any preference row. */
   function emailDefaultFor(category?: string | null): boolean;
@@ -2135,6 +2135,14 @@ export declare namespace filePaper {
     paper: { status?: string | null; approval_state?: string | null; file_closed?: boolean } | null | undefined,
     next: S[],
   ): S[];
+}
+
+/** Who else hears of a late milestone, beside the person in charge (rules/late-milestones.js). */
+export declare namespace lateMilestones {
+  /** The role codes ticked until a company says otherwise. */
+  const ALSO_TELL: readonly string[];
+  /** The role codes a scheduling policy names. An empty list is an answer: nobody else. */
+  function alsoTold(policy?: { alsoTell?: string[] | null } | null): string[];
 }
 
 /** Closing an operations file and completing its milestones (schemas/file-closing.js). */

@@ -89,6 +89,7 @@ const FALLBACK_CATEGORIES: Category[] = [
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
+  { key: "files", label: "Files & Deadlines", security: false },
   { key: "tasks", label: "Tasks", security: false },
   { key: "sales", label: "Sales & CRM", security: false },
   { key: "compliance", label: "Compliance", security: false },
@@ -137,7 +138,7 @@ function PreferencesPanel() {
 
   // Defaults when the user has set no explicit row: IN_APP on (cheap, in-product),
   // INTERRUPT and EMAIL from the shared per-category rules (email starts on where
-  // somebody is waiting on you: tasks, client activity and approvals), and SMS off
+  // somebody is waiting on you: tasks, client activity, approvals, files), and SMS off
   // (no SMS dispatch exists yet). Mirrors notification.repo.isChannelEnabled's
   // defaults.
   const key = (c: string, ch: string) => `${ch}::${c}`;

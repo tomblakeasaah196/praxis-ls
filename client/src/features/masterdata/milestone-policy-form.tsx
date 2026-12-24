@@ -22,6 +22,10 @@
  * scheduler producing a plan that looks feasible and is not — configuration
  * ends where honesty begins.
  *
+ * WHO IS TOLD is the third setting, and it belongs to the company as a whole
+ * ("Also Tell", owner, 24/12/2026): one person gets one message for all their
+ * late work, so it cannot differ by service.
+ *
  * Stored in the ONE setting `operations.milestone_policy`: tenant-wide keys at
  * the top, per-service under `by_service.<service_type_id>`.
  */
@@ -31,9 +35,11 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
+import { ErrorState } from "@/components/ui/states";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { tenant } from "@/lib/api-client";
 import { tr, tv } from "@/lib/i18n";
+import { lateMilestones } from "@shared";
 
 /** Mirrors DEFAULT_POLICY in milestone.schedule.js. */
 export type MilestonePolicy = {
@@ -41,7 +47,8 @@ export type MilestonePolicy = {
   onFloorReached?: "HOLD_AND_ALERT" | "AUTO_RELEASE" | "REQUIRE_REPLAN";
   dueHours?: number;
   showForecastToClient?: boolean;
-  notifyTiers?: string[];
+  /** Role codes told of every late milestone. Company-wide only. */
+  alsoTell?: string[];
 };
 
 type Stored = MilestonePolicy & {
@@ -89,12 +96,12 @@ const FLOOR_OPTIONS: {
   {
     value: "HOLD_AND_ALERT",
     label: "Hold the date and raise the breach",
-    means: "The commitment stands, the forecast runs past it, and the owners are told.",
+    means: "The promised date stands, and the person in charge and the CEO are told it will be missed.",
   },
   {
     value: "AUTO_RELEASE",
     label: "Release the lock and move the date",
-    means: "The schedule stays internally consistent; the SLA quietly moves.",
+    means: "The promised date moves with the work, and the person in charge and the CEO are told.",
   },
   {
     value: "REQUIRE_REPLAN",
@@ -103,13 +110,58 @@ const FLOOR_OPTIONS: {
   },
 ];
 
+/** A company that never saved a policy has none on the server: it follows the
+ *  shipped one, and that is what the window opens on. */
 const readPolicy = () =>
-  tenant<{ value?: Stored } | Stored>("/settings/operations/milestone_policy");
+  tenant<{ value?: Stored } | Stored>("/settings/operations/milestone_policy").catch((e: { status?: number }) => {
+    if (e?.status === 404) return {} as Stored;
+    throw e;
+  });
 const writePolicy = (value: Stored) =>
   tenant("/settings/operations/milestone_policy", {
     method: "PUT",
     body: { value },
   });
+
+/** The company's roles, and how many people hold each. */
+type AlertRole = { code: string; name: string; people: number };
+const readRoles = () => tenant<AlertRole[]>("/milestones/alert-roles");
+const heldBy = (n: number) => (n === 1 ? tr("1 person") : tv("{{n}} people", { n }));
+
+/**
+ * Who hears of every late milestone, besides the person in charge of its file.
+ * The company's own roles: two companies rarely have the same departments.
+ */
+function AlsoTell({ value, onChange }: { value: string[]; onChange: (codes: string[]) => void }) {
+  const roles = useResource(readRoles, []);
+  const ticked = new Set(value);
+  const tick = (code: string, on: boolean) => onChange(on ? [...value, code] : value.filter((c) => c !== code));
+  return (
+    <Field
+      label={tr("Also Tell")}
+      about={tr("The person in charge of a file is told of its late milestones, and the CEO of a promised date that will be missed. The roles ticked here are told too, for every file. Each person gets one message in the morning and one in the evening, at most, by the bell and by email.")}
+    >
+      {roles.error ? (
+        <ErrorState message={roles.error} />
+      ) : (
+        <div role="group" className="grid gap-2 sm:grid-cols-2">
+          {(roles.data || []).map((r) => (
+            <Checkbox
+              key={r.code}
+              checked={ticked.has(r.code.toUpperCase())}
+              onCheckedChange={(on) => tick(r.code.toUpperCase(), on)}
+              label={
+                <>
+                  {r.name} <span className="micro">{heldBy(r.people)}</span>
+                </>
+              }
+            />
+          ))}
+        </div>
+      )}
+    </Field>
+  );
+}
 
 /** The stored shape has moved around; accept either envelope. */
 function unwrap(raw: unknown): Stored {
@@ -130,7 +182,7 @@ function unwrap(raw: unknown): Stored {
 const optionsAbout = (
   lead: string,
   options: { label: string; means: string }[],
-) => [tr(lead), ...options.map((o) => `${tr(o.label)}: ${tr(o.means)}`)].join(" ");
+) => [lead, ...options.map((o) => `${tr(o.label)}: ${tr(o.means)}`)].join(" ");
 
 export function MilestonePolicyForm({
   serviceTypeId,
@@ -154,7 +206,7 @@ export function MilestonePolicyForm({
   const all = React.useMemo(() => unwrap(stored.data), [stored.data]);
   const tenantWide: MilestonePolicy = React.useMemo(() => {
     const { by_service: _omit, ...rest } = all;
-    return { ...DEFAULTS, ...rest };
+    return { ...DEFAULTS, ...rest, alsoTell: lateMilestones.alsoTold(rest) };
   }, [all]);
 
   React.useEffect(() => {
@@ -184,7 +236,8 @@ export function MilestonePolicyForm({
         // Clearing the override is a real action, not "save the same values" —
         // otherwise a service silently keeps a frozen copy of whatever the
         // tenant default happened to be on the day it was set.
-        if (overriding) by[serviceTypeId] = form;
+        const { alsoTell: _company, ...own } = form;
+        if (overriding) by[serviceTypeId] = own;
         else delete by[serviceTypeId];
         next.by_service = by;
       }
@@ -209,12 +262,12 @@ export function MilestonePolicyForm({
       title={
         scoped
           ? tv("Scheduling Policy: {{name}}", { name: serviceTypeName || tr("this service") })
-          : tr("Scheduling & SLA Policy")
+          : tr("Scheduling Policy: Every Service")
       }
       description={
         scoped
-          ? tr("How this service type schedules and what happens when its SLA cannot be met. Falls back to the tenant default unless overridden. Checked twice a day, and only when a milestone's health changes.")
-          : tr("How every milestone chain schedules by default, and what happens when an SLA date can no longer be met. Checked twice a day, and only when a milestone's health changes.")
+          ? tr("How this service schedules its files and what happens when a promised date can no longer be met. It follows the company's policy until you give it its own. Checked twice a day.")
+          : tr("How every service schedules unless it has a policy of its own, what happens when a promised date can no longer be met, and who is told that work is late. Checked twice a day.")
       }
       footer={
         <>
@@ -237,14 +290,14 @@ export function MilestonePolicyForm({
             <Checkbox
               checked={overriding}
               onCheckedChange={setOverriding}
-              label={tr("Override the tenant default for this service type")}
-              about={tr("Off means this service follows whatever the tenant-wide policy says, including future changes to it.")}
+              label={tr("Give this service a policy of its own")}
+              about={tr("Off means this service follows the company's policy, including future changes to it.")}
             />
           )}
 
           <Field
             label={tr("When a Stage Finishes Early")}
-            about={optionsAbout("Delays always push the schedule out. This is only about the other direction.", EARLY_OPTIONS)}
+            about={optionsAbout(tr("Delays always push the schedule out. This is only about the other direction."), EARLY_OPTIONS)}
           >
             <Select
               value={form.earlyCompletion || "HOLD"}
@@ -265,8 +318,8 @@ export function MilestonePolicyForm({
           </Field>
 
           <Field
-            label={tr("When an SLA Date Can No Longer Be Met")}
-            about={optionsAbout("Raised when the remaining stages will not fit before the locked date even at their minimum durations.", FLOOR_OPTIONS)}
+            label={tr("When a Promised Date Can No Longer Be Met")}
+            about={optionsAbout(tr("This happens when the work that is left does not fit before the promised date, even at its shortest."), FLOOR_OPTIONS)}
           >
             <Select
               value={form.onFloorReached || "HOLD_AND_ALERT"}
@@ -291,7 +344,7 @@ export function MilestonePolicyForm({
               tone="warn"
               title={tr("Releasing the lock moves the client's date")}
             >
-              {tr("Every release is recorded and the owners are notified, but a date that moves whenever it is inconvenient stops being a commitment. Prefer holding it and acting on the alert.")}
+              {tr("Every move is recorded, and the person in charge and the CEO are told. But a date that moves whenever it is inconvenient stops being a promise. Prefer holding it and acting on the alert.")}
             </Callout>
           )}
 
@@ -320,6 +373,8 @@ export function MilestonePolicyForm({
             about={tr("Off shows only the commitment on the portal. The forecast is always visible internally.")}
             disabled={disabled}
           />
+
+          {!scoped && <AlsoTell value={form.alsoTell || []} onChange={(alsoTell) => set({ alsoTell })} />}
 
           {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
         </div>

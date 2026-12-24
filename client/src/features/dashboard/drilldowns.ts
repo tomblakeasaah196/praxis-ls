@@ -14,7 +14,12 @@
  * it, `escHtml` is gone, and the whole class of bug goes with it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { dateFmt, enumLabel, friendlyModule } from "@/lib/format";
+import { runStatus } from "@/features/hr/payroll-shared";
+import { dateFmt, friendlyModule } from "@/lib/format";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
+import { stageLabel as leadStage } from "@/lib/lead-api";
+import { ownerLabelFrom } from "@/lib/operations-api";
+import { stageLabel } from "@/lib/stage-name";
 import { daysBetween, fileRoute, grouped, isLockedFinal, str, type Row } from "./model";
 
 export type DrillCell = string | { text: string; tone: Tone };
@@ -79,6 +84,16 @@ export const KPI_ROUTE: Record<string, string> = {
   purchase_requests: "/procurement/purchase-requests",
 };
 
+/** "1 day", "12 days". */
+const dayNoun = (n: number) => tn(n, "1 day", "{{n}} days");
+
+/** A record's status, severity or kind as a person reads it, in their language.
+ *  Not `enumLabel`, which keeps short codes as they are ("XAF"): LOW is a word. */
+const word = (code: unknown, context = "state"): string => {
+  const s = str(code).trim().toLowerCase().replace(/_/g, " ");
+  return s && trc(s.charAt(0).toUpperCase() + s.slice(1), context);
+};
+
 /** Catalog tile ids are the drill ids; anything else opens no drill. */
 export type KpiId = string;
 
@@ -123,29 +138,29 @@ export function buildRevenueDrill(
   const sampled = availableCount > (invoices || []).length;
 
   return {
-    title: "Revenue · Locked Invoices",
+    title: tr("Revenue · Locked Invoices"),
     badge: {
       tone: "orange",
-      text: `${finals.length} locked invoice${finals.length === 1 ? "" : "s"}`,
+      text: tn(finals.length, "1 locked invoice", "{{n}} locked invoices"),
     },
     meta: [
-      { label: "Revenue", value: `${grouped(headline)} ${currency}` },
-      { label: "Locked Invoices", value: String(finals.length) },
-      { label: "Clients", value: String(ranked.length) },
+      { label: tr("Revenue"), value: `${grouped(headline)} ${currency}` },
+      { label: tr("Locked Invoices"), value: String(finals.length) },
+      { label: tr("Clients"), value: String(ranked.length) },
       ...(ranked.length
-        ? [{ label: "Top", value: clientName[ranked[0][0]] || "Unattributed" }]
+        ? [{ label: trc("Top", "client"), value: clientName[ranked[0][0]] || tr("Unattributed") }]
         : []),
     ],
     columns: [
-      { label: "Client" },
-      { label: "Invoices", align: "right" },
+      { label: tr("Client") },
+      { label: tr("Invoices"), align: "right" },
       { label: currency, align: "right" },
-      { label: "Share", align: "right" },
+      { label: trc("Share", "portion"), align: "right" },
     ],
     rows: ranked.slice(0, 8).map(([id, v]) => ({
       key: id,
       cells: [
-        clientName[id] || "Unattributed",
+        clientName[id] || tr("Unattributed"),
         String(v.count),
         grouped(v.total),
         scannedTotal > 0
@@ -154,12 +169,15 @@ export function buildRevenueDrill(
       ],
     })),
     note: sampled
-      ? `Ranked over the ${(invoices || []).length} most recent invoices of ${availableCount}. The revenue figure above covers all of them.`
+      ? tv("Ranked over the {{n}} most recent invoices of {{total}}. The revenue figure above covers all of them.", {
+          n: (invoices || []).length,
+          total: availableCount,
+        })
       : undefined,
-    cta: { label: "Open Invoices", to: KPI_ROUTE.revenue },
+    cta: { label: tr("Open Invoices"), to: KPI_ROUTE.revenue },
     empty: {
-      title: "No revenue posted yet",
-      hint: "Revenue lands here as final invoices are issued and locked.",
+      title: tr("No revenue posted yet"),
+      hint: tr("Revenue lands here as final invoices are issued and locked."),
     },
   };
 }
@@ -179,21 +197,21 @@ export function buildSlaDrill(dossiers: Row[] | null): Drill {
   const route = (d: Row) => fileRoute(d) || "—";
 
   return {
-    title: "On-time Delivery",
+    title: tr("On-time Delivery"),
     badge: {
       tone: late.length ? "warn" : "ok",
-      text: `${measured.length} arrival${measured.length === 1 ? "" : "s"} measured`,
+      text: tn(measured.length, "1 arrival measured", "{{n}} arrivals measured"),
     },
     meta: [
-      { label: "On Time", value: pct === null ? "—" : `${pct}%` },
-      { label: "Measured", value: String(measured.length) },
-      { label: "Late", value: String(late.length) },
+      { label: tr("On Time"), value: pct === null ? "—" : `${pct}%` },
+      { label: tr("Measured"), value: String(measured.length) },
+      { label: tr("Late"), value: String(late.length) },
     ],
     columns: [
-      { label: "File" },
-      { label: "Route" },
-      { label: "ETA" },
-      { label: "Result" },
+      { label: tr("File") },
+      { label: tr("Route") },
+      { label: tr("ETA") },
+      { label: tr("Result") },
     ],
     rows: [
       ...late.sort((a, b) => b.slip - a.slip),
@@ -208,16 +226,16 @@ export function buildSlaDrill(dossiers: Row[] | null): Drill {
           dateFmt(s.d.eta),
           {
             text: s.onTime
-              ? "On time"
-              : `${s.slip} day${s.slip === 1 ? "" : "s"} late`,
+              ? tr("On time")
+              : tn(s.slip, "1 day late", "{{n}} days late"),
             tone: (s.onTime ? "ok" : s.slip > 3 ? "bad" : "warn") as Tone,
           },
         ],
       })),
-    cta: { label: "Open Operations Files", to: KPI_ROUTE.sla_on_time },
+    cta: { label: tr("Open Operations Files"), to: KPI_ROUTE.sla_on_time },
     empty: {
-      title: "No arrivals recorded yet",
-      hint: "An on-time rate needs both an ETA and an ATA on an operations file.",
+      title: tr("No arrivals recorded yet"),
+      hint: tr("An on-time rate needs both an ETA and an ATA on an operations file."),
     },
   };
 }
@@ -245,24 +263,24 @@ export function buildOverdueDrill(
   const oldest = invoices.length ? Number(invoices[0].days_overdue) || 0 : 0;
 
   return {
-    title: "Receivables · Past Due",
-    badge: { tone: "warn", text: "Outstanding past due date" },
+    title: tr("Receivables · Past Due"),
+    badge: { tone: "warn", text: tr("Outstanding past due date") },
     meta: [
       {
-        label: "Outstanding",
+        label: tr("Outstanding"),
         value: `${grouped(Number(payload?.total) || 0)} ${currency}`,
       },
-      { label: "Invoices", value: String(payload?.count ?? invoices.length) },
-      { label: "Clients", value: String(payload?.clients ?? 0) },
+      { label: tr("Invoices"), value: String(payload?.count ?? invoices.length) },
+      { label: tr("Clients"), value: String(payload?.clients ?? 0) },
       ...(invoices.length
-        ? [{ label: "Oldest", value: `${oldest} days` }]
+        ? [{ label: tr("Oldest"), value: dayNoun(oldest) }]
         : []),
     ],
     columns: [
-      { label: "Invoice" },
-      { label: "Client" },
+      { label: tr("Invoice") },
+      { label: tr("Client") },
       { label: currency, align: "right" },
-      { label: "Age" },
+      { label: tr("Age") },
     ],
     rows: invoices.slice(0, 8).map((r) => {
       const age = Number(r.days_overdue) || 0;
@@ -272,14 +290,14 @@ export function buildOverdueDrill(
           str(r.doc_number) || str(r.invoice_id).slice(0, 8),
           clientName[str(r.client_id)] || "—",
           grouped(Number(r.outstanding) || 0),
-          { text: `${age} days`, tone: (age > 30 ? "bad" : "warn") as Tone },
+          { text: dayNoun(age), tone: (age > 30 ? "bad" : "warn") as Tone },
         ],
       };
     }),
-    cta: { label: "Open Receivables", to: KPI_ROUTE.receivables_overdue },
+    cta: { label: tr("Open Receivables"), to: KPI_ROUTE.receivables_overdue },
     empty: {
-      title: "Nothing past due",
-      hint: "Every locked invoice is within its payment terms.",
+      title: tr("Nothing past due"),
+      hint: tr("Every locked invoice is within its payment terms."),
     },
   };
 }
@@ -290,36 +308,36 @@ export function buildFleetDrill(vehicles: Row[] | null): Drill {
   const active = all.filter((v) => str(v.status).toUpperCase() === "ACTIVE");
 
   return {
-    title: "Fleet Utilisation",
-    badge: { tone: "blue", text: `${active.length} of ${all.length} active` },
+    title: tr("Fleet Utilisation"),
+    badge: { tone: "blue", text: tv("{{n}} of {{total}} active", { n: active.length, total: all.length }) },
     meta: [
-      { label: "Active", value: String(active.length) },
-      { label: "Fleet Size", value: String(all.length) },
+      { label: trc("Active", "count"), value: String(active.length) },
+      { label: tr("Fleet Size"), value: String(all.length) },
       {
-        label: "Utilisation",
+        label: tr("Utilisation"),
         value: all.length
           ? `${Math.round((active.length / all.length) * 100)}%`
           : "—",
       },
     ],
-    columns: [{ label: "Vehicle" }, { label: "Category" }, { label: "Status" }],
+    columns: [{ label: tr("Vehicle") }, { label: tr("Category") }, { label: tr("Status") }],
     rows: all.slice(0, 8).map((v) => ({
       key: str(v.vehicle_id) || str(v.registration),
       cells: [
         str(v.registration) || str(v.vehicle_id).slice(0, 8),
         str(v.category) || "—",
         {
-          text: enumLabel(str(v.status)),
+          text: word(v.status),
           tone: (str(v.status).toUpperCase() === "ACTIVE"
             ? "blue"
             : "mute") as Tone,
         },
       ],
     })),
-    cta: { label: "Open Fleet", to: KPI_ROUTE.fleet_utilisation },
+    cta: { label: tr("Open Fleet"), to: KPI_ROUTE.fleet_utilisation },
     empty: {
-      title: "No vehicles visible",
-      hint: "The fleet module may be switched off for this tenant, or you may not have the grant to read it.",
+      title: tr("No vehicles visible"),
+      hint: tr("The fleet module may be switched off for this tenant, or you may not have the grant to read it."),
     },
   };
 }
@@ -342,18 +360,18 @@ export function buildFilesActiveDrill(dossiers: Row[] | null): Drill {
   });
   const inProgress = open.filter((d) => str(d.status).toUpperCase() === "IN_PROGRESS").length;
   return {
-    title: "Active Operations Files",
-    badge: { tone: "blue", text: `${open.length} active` },
+    title: tr("Active Operations Files"),
+    badge: { tone: "blue", text: tn(open.length, "1 active", "{{n}} active") },
     meta: [
-      { label: "Active", value: String(open.length) },
-      { label: "In Progress", value: String(inProgress) },
-      { label: "Not Started", value: String(open.length - inProgress) },
+      { label: trc("Active", "count"), value: String(open.length) },
+      { label: tr("In Progress"), value: String(inProgress) },
+      { label: trc("Not Started", "count"), value: String(open.length - inProgress) },
     ],
     columns: [
-      { label: "File" },
-      { label: "Route" },
-      { label: "Status" },
-      { label: "Opened", align: "right" },
+      { label: tr("File") },
+      { label: tr("Route") },
+      { label: tr("Status") },
+      { label: tr("Opened"), align: "right" },
     ],
     rows: open.slice(0, 8).map((d) => ({
       key: str(d.dossier_id) || str(d.ref),
@@ -361,16 +379,16 @@ export function buildFilesActiveDrill(dossiers: Row[] | null): Drill {
         str(d.ref) || str(d.dossier_id).slice(0, 8),
         fileRoute(d) || "—",
         {
-          text: str(d.status).toUpperCase() === "IN_PROGRESS" ? "In progress" : "Open",
+          text: word(d.status),
           tone: (str(d.status).toUpperCase() === "IN_PROGRESS" ? "blue" : "mute") as Tone,
         },
         dateFmt(d.created_at),
       ],
     })),
-    cta: { label: "Open Operations Files", to: KPI_ROUTE.files_active },
+    cta: { label: tr("Open Operations Files"), to: KPI_ROUTE.files_active },
     empty: {
-      title: "Nothing moving",
-      hint: "No files are open or in progress right now.",
+      title: tr("Nothing moving"),
+      hint: tr("No files are open or in progress right now."),
     },
   };
 }
@@ -381,23 +399,23 @@ export function buildFilesActiveDrill(dossiers: Row[] | null): Drill {
 export function buildNeedsLocationDrill(shipments: Row[] | null): Drill {
   const list = shipments || [];
   return {
-    title: "Files That Need a Verified Place",
-    badge: { tone: "warn", text: `${list.length} in the queue` },
-    meta: [{ label: "Needs a Location", value: String(list.length) }],
-    columns: [{ label: "File" }, { label: "Origin Named" }, { label: "Destination Named" }, { label: "Status" }],
+    title: tr("Files That Need a Verified Place"),
+    badge: { tone: "warn", text: tv("{{n}} in the queue", { n: list.length }) },
+    meta: [{ label: tr("Needs a Location"), value: String(list.length) }],
+    columns: [{ label: tr("File") }, { label: tr("Origin Named") }, { label: tr("Destination Named") }, { label: tr("Status") }],
     rows: list.slice(0, 8).map((d) => ({
       key: str(d.dossier_id) || str(d.ref),
       cells: [
         str(d.ref) || str(d.dossier_id).slice(0, 8),
         str(d.origin) || "—",
         str(d.destination) || "—",
-        enumLabel(str(d.status)),
+        word(d.status),
       ],
     })),
-    cta: { label: "Open Operations Files", to: KPI_ROUTE.needs_location },
+    cta: { label: tr("Open Operations Files"), to: KPI_ROUTE.needs_location },
     empty: {
-      title: "The map can plot everything",
-      hint: "Every file with named endpoints resolves to a verified place.",
+      title: tr("The map can plot everything"),
+      hint: tr("Every file with named endpoints resolves to a verified place."),
     },
   };
 }
@@ -408,22 +426,22 @@ export function buildNeedsLocationDrill(shipments: Row[] | null): Drill {
 export function buildApprovalsDrill(rows: Row[] | null): Drill {
   const list = rows || [];
   return {
-    title: "Approvals Awaiting",
-    badge: { tone: "orange", text: `${list.length} open task${list.length === 1 ? "" : "s"}` },
-    meta: [{ label: "Pending", value: String(list.length) }],
-    columns: [{ label: "Record" }, { label: "Module" }, { label: "Raised", align: "right" }],
+    title: tr("Approvals Awaiting"),
+    badge: { tone: "orange", text: tn(list.length, "1 open task", "{{n}} open tasks") },
+    meta: [{ label: tr("Pending"), value: String(list.length) }],
+    columns: [{ label: tr("Record") }, { label: tr("Module") }, { label: tr("Raised"), align: "right" }],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.task_id) || str(r.entity_ref),
       cells: [
         str(r.entity_ref) || str(r.workflow_id).slice(0, 8) || "—",
-        r.module_key ? friendlyModule(str(r.module_key)) : "—",
+        r.module_key ? tr(friendlyModule(str(r.module_key))) : "—",
         dateFmt(r.created_at),
       ],
     })),
-    cta: { label: "Open Approvals", to: KPI_ROUTE.approvals_awaiting },
+    cta: { label: tr("Open Approvals"), to: KPI_ROUTE.approvals_awaiting },
     empty: {
-      title: "Nothing waiting",
-      hint: "No approval task is pending, or the approvals queue is not yours to open.",
+      title: tr("Nothing waiting"),
+      hint: tr("No approval task is pending, or the approvals queue is not yours to open."),
     },
   };
 }
@@ -435,28 +453,28 @@ export function buildComplianceDrill(rows: Row[] | null): Drill {
   const sevTone = (s: string): Tone =>
     s === "HIGH" || s === "CRITICAL" ? "bad" : s === "MEDIUM" ? "warn" : "mute";
   return {
-    title: "Open Compliance Flags",
-    badge: { tone: "bad", text: `${list.length} unresolved` },
+    title: tr("Open Compliance Flags"),
+    badge: { tone: "bad", text: tn(list.length, "1 unresolved", "{{n}} unresolved") },
     meta: [
-      { label: "Open Flags", value: String(list.length) },
+      { label: tr("Open Flags"), value: String(list.length) },
       {
-        label: "High",
+        label: trc("High", "count"),
         value: String(list.filter((r) => sevTone(str(r.severity).toUpperCase()) === "bad").length),
       },
     ],
-    columns: [{ label: "Flag" }, { label: "Severity" }, { label: "Raised", align: "right" }],
+    columns: [{ label: trc("Flag", "compliance") }, { label: tr("Severity") }, { label: tr("Raised"), align: "right" }],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.flag_id) || String(r.id ?? ""),
       cells: [
         str(r.title) || str(r.note).slice(0, 48) || str(r.flag_id).slice(0, 8) || "—",
-        { text: enumLabel(str(r.severity).toUpperCase()), tone: sevTone(str(r.severity).toUpperCase()) },
+        { text: word(r.severity, "severity"), tone: sevTone(str(r.severity).toUpperCase()) },
         dateFmt(r.created_at),
       ],
     })),
-    cta: { label: "Open the Register", to: KPI_ROUTE.compliance_open },
+    cta: { label: tr("Open the Register"), to: KPI_ROUTE.compliance_open },
     empty: {
-      title: "No open flags",
-      hint: "Nothing is unresolved in the compliance register right now.",
+      title: tr("No open flags"),
+      hint: tr("Nothing is unresolved in the compliance register right now."),
     },
   };
 }
@@ -468,36 +486,36 @@ export function buildProformasDrill(rows: Row[] | null, currency: string, author
   const list = rows || [];
   const total = list.reduce((s, r) => s + (Number(r.total_ttc ?? r.amount) || 0), 0);
   return {
-    title: "Proforma Invoices",
+    title: tr("Proforma Invoices"),
     badge: {
       tone: "blue",
-      text: `${authoritativeCount ?? list.length} issued`,
+      text: tn(authoritativeCount ?? list.length, "1 issued", "{{n}} issued"),
     },
     meta: [
-      { label: "Proformas", value: String(authoritativeCount ?? list.length) },
-      { label: `Value (page)`, value: `${grouped(total)} ${currency}` },
+      { label: tr("Proformas"), value: String(authoritativeCount ?? list.length) },
+      { label: tr("Value (Page)"), value: `${grouped(total)} ${currency}` },
     ],
     columns: [
-      { label: "Document" },
-      { label: "Status" },
+      { label: tr("Document") },
+      { label: tr("Status") },
       { label: currency, align: "right" },
     ],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.advance_id) || str(r.doc_number),
       cells: [
         str(r.doc_number) || str(r.advance_id).slice(0, 8),
-        enumLabel(str(r.status)),
+        word(r.status),
         grouped(Number(r.total_ttc ?? r.amount) || 0),
       ],
     })),
     note:
       list.length && authoritativeCount !== null && authoritativeCount > list.length
-        ? `Ranked over the ${list.length} most recent of ${authoritativeCount}.`
+        ? tv("Ranked over the {{n}} most recent of {{total}}.", { n: list.length, total: authoritativeCount })
         : undefined,
-    cta: { label: "Open Proformas", to: KPI_ROUTE.proformas_open },
+    cta: { label: tr("Open Proformas"), to: KPI_ROUTE.proformas_open },
     empty: {
-      title: "No proformas issued",
-      hint: "Proforma invoices land here as commercial quotes are raised.",
+      title: tr("No proformas issued"),
+      hint: tr("Proforma invoices land here as commercial quotes are raised."),
     },
   };
 }
@@ -507,25 +525,25 @@ export function buildProformasDrill(rows: Row[] | null, currency: string, author
 export function buildJournalsDrill(rows: Row[] | null): Drill {
   const drafts = (rows || []).filter((r) => str(r.status).toLowerCase() === "draft");
   return {
-    title: "Unposted Journal Entries",
-    badge: { tone: "mute", text: `${drafts.length} draft${drafts.length === 1 ? "" : "s"}` },
+    title: tr("Unposted Journal Entries"),
+    badge: { tone: "mute", text: tn(drafts.length, "1 draft", "{{n}} drafts") },
     meta: [
-      { label: "Drafts", value: String(drafts.length) },
-      { label: "Of Which Today", value: String(drafts.filter((r) => str(r.posted_date || r.created_at).startsWith(new Date().toISOString().slice(0, 10))).length) },
+      { label: tr("Drafts"), value: String(drafts.length) },
+      { label: tr("Of Which Today"), value: String(drafts.filter((r) => str(r.posted_date || r.created_at).startsWith(new Date().toISOString().slice(0, 10))).length) },
     ],
-    columns: [{ label: "Entry" }, { label: "Date" }, { label: "Status" }],
+    columns: [{ label: tr("Entry") }, { label: tr("Date") }, { label: tr("Status") }],
     rows: drafts.slice(0, 8).map((r) => ({
       key: str(r.journal_entry_id) || str(r.entry_number) || String(r.id ?? ""),
       cells: [
         str(r.entry_number) || str(r.journal_entry_id).slice(0, 8) || "—",
         dateFmt(r.posted_date ?? r.created_at),
-        enumLabel(str(r.status).toUpperCase()),
+        word(r.status),
       ],
     })),
-    cta: { label: "Open Journals", to: KPI_ROUTE.journals_unposted },
+    cta: { label: tr("Open Journals"), to: KPI_ROUTE.journals_unposted },
     empty: {
-      title: "Ledger is current",
-      hint: "No draft journal entries: everything raised has been posted.",
+      title: tr("Ledger is current"),
+      hint: tr("No draft journal entries: everything raised has been posted."),
     },
   };
 }
@@ -551,8 +569,6 @@ export function kpiRoute(id: string): string | null {
   return KPI_ROUTE[id] ?? null;
 }
 
-const dayNoun = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
-
 /** Start of today in the browser's clock, for a DATE-typed ETA comparison —
  *  the server counts `eta < CURRENT_DATE`, so a file due today is not late. */
 const startOfToday = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -577,14 +593,14 @@ export function buildLateVsEtaDrill(dossiers: Row[] | null, now: Date = new Date
     .sort((a, b) => b.days - a.days);
   const worst = late.length ? late[0].days : 0;
   return {
-    title: "Past ETA · Undelivered",
-    badge: { tone: late.length ? "bad" : "ok", text: `${late.length} late` },
+    title: tr("Past ETA · Undelivered"),
+    badge: { tone: late.length ? "bad" : "ok", text: tv("{{n}} late", { n: late.length }) },
     meta: [
-      { label: "Past ETA", value: String(late.length) },
-      { label: "Over a Week", value: String(late.filter((l) => l.days > 7).length) },
-      ...(late.length ? [{ label: "Worst", value: dayNoun(worst) }] : []),
+      { label: tr("Past ETA"), value: String(late.length) },
+      { label: tr("Over a Week"), value: String(late.filter((l) => l.days > 7).length) },
+      ...(late.length ? [{ label: tr("Worst"), value: dayNoun(worst) }] : []),
     ],
-    columns: [{ label: "File" }, { label: "Route" }, { label: "ETA" }, { label: "Overdue By", align: "right" }],
+    columns: [{ label: tr("File") }, { label: tr("Route") }, { label: tr("ETA") }, { label: tr("Overdue By"), align: "right" }],
     rows: late.slice(0, 8).map(({ d, days }) => ({
       key: str(d.dossier_id) || str(d.ref),
       cells: [
@@ -594,10 +610,10 @@ export function buildLateVsEtaDrill(dossiers: Row[] | null, now: Date = new Date
         { text: dayNoun(days), tone: (days > 7 ? "bad" : "warn") as Tone },
       ],
     })),
-    cta: { label: "Open Operations Files", to: KPI_ROUTE.late_vs_eta },
+    cta: { label: tr("Open Operations Files"), to: KPI_ROUTE.late_vs_eta },
     empty: {
-      title: "Nothing past its ETA",
-      hint: "Every open file with an ETA is either not due yet or already has an arrival recorded.",
+      title: tr("Nothing past its ETA"),
+      hint: tr("Every open file with an ETA is either not due yet or already has an arrival recorded."),
     },
   };
 }
@@ -637,16 +653,16 @@ export function buildHeadcountDrill(employees: Row[] | null): Drill {
     list.map((e) => str(e.department).trim()).filter(Boolean),
   );
   return {
-    title: "Active Employees",
-    badge: { tone: "blue", text: `${list.length} active` },
+    title: tr("Active Employees"),
+    badge: { tone: "blue", text: tn(list.length, "1 active", "{{n}} active") },
     meta: [
-      { label: "Active (Page)", value: String(list.length) },
-      { label: "Departments", value: String(departments.size) },
+      { label: tr("Active (Page)"), value: String(list.length) },
+      { label: tr("Departments"), value: String(departments.size) },
     ],
     columns: [
-      { label: "Employee" },
-      { label: "Department" },
-      { label: "Job Title" },
+      { label: tr("Employee") },
+      { label: tr("Department") },
+      { label: tr("Job Title") },
     ],
     rows: list.slice(0, 8).map((e) => ({
       key: str(e.employee_id) || str(e.full_name),
@@ -658,12 +674,12 @@ export function buildHeadcountDrill(employees: Row[] | null): Drill {
     })),
     note:
       list.length >= 200
-        ? "The table lists the 200 most recent active employees; the tile's headcount covers the whole register."
+        ? tr("The table lists the 200 most recent active employees; the tile's headcount covers the whole register.")
         : undefined,
-    cta: { label: "Open the Staff Register", to: KPI_ROUTE.headcount },
+    cta: { label: tr("Open the Staff Register"), to: KPI_ROUTE.headcount },
     empty: {
-      title: "No active employees",
-      hint: "The staff register is empty. Add employees and the headcount follows.",
+      title: tr("No active employees"),
+      hint: tr("The staff register is empty. Add employees and the headcount follows."),
     },
   };
 }
@@ -682,31 +698,35 @@ export function buildDwellDrill(
   const tiers = attribution?.by_tier || [];
   const stages = attribution?.by_stage || [];
   const totalHours = tiers.reduce((s, t) => s + (Number(t.total_hours) || 0), 0);
-  const tierName = (t: string) =>
-    ({ INTERNAL: "Internal", CARRIER: "Carrier", TERMINAL: "Terminal", AUTHORITY: "Authority", CLIENT: "Client" })[t] || t || "—";
+  // The owner by the name this company gave it, in the reader's language. A company
+  // that has since deleted the owner leaves only its code.
+  const tierName = (r: Row) => {
+    const name = localName(str(r.owner_name), str(r.owner_name_fr));
+    return name && name !== str(r.owner_tier) ? name : ownerLabelFrom(null, str(r.owner_tier).toUpperCase());
+  };
   return {
-    title: "Dwell · Arrival to Delivery",
-    badge: { tone: "mute", text: dwellDays === null ? "No delivery measured" : `${dayNoun(dwellDays)} average` },
+    title: tr("Dwell · Arrival to Delivery"),
+    badge: { tone: "mute", text: dwellDays === null ? tr("No delivery measured") : tv("{{days}} average", { days: dayNoun(dwellDays) }) },
     meta: [
-      { label: "Average Dwell", value: dwellDays === null ? "—" : dayNoun(dwellDays) },
-      { label: "Slips Attributed", value: String(tiers.reduce((s, t) => s + (Number(t.slips) || 0), 0)) },
-      { label: "Hours Lost", value: String(Math.round(totalHours)) },
+      { label: tr("Average Dwell"), value: dwellDays === null ? "—" : dayNoun(dwellDays) },
+      { label: tr("Slips Attributed"), value: String(tiers.reduce((s, t) => s + (Number(t.slips) || 0), 0)) },
+      { label: tr("Hours Lost"), value: String(Math.round(totalHours)) },
     ],
-    columns: [{ label: "Stage" }, { label: "Charged To" }, { label: "Slips", align: "right" }, { label: "Avg Hours", align: "right" }],
+    columns: [{ label: tr("Stage") }, { label: tr("Charged To") }, { label: tr("Slips"), align: "right" }, { label: tr("Avg Hours"), align: "right" }],
     rows: stages.slice(0, 8).map((r, i) => ({
       key: `${str(r.code)}-${str(r.owner_tier)}-${i}`,
       cells: [
-        str(r.label) || str(r.code) || "—",
-        tierName(str(r.owner_tier).toUpperCase()),
+        stageLabel(str(r.label), str(r.label_en)) || str(r.code) || "—",
+        tierName(r),
         String(Number(r.slips) || 0),
         String(Number(r.avg_hours) || 0),
       ],
     })),
-    note: stages.length ? "Slips are settled milestone variances; force-majeure stays counted, never netted away." : undefined,
-    cta: { label: "Open Milestones", to: KPI_ROUTE.dwell_days },
+    note: stages.length ? tr("Slips are settled milestone variances; force-majeure stays counted, never netted away.") : undefined,
+    cta: { label: tr("Open Milestones"), to: KPI_ROUTE.dwell_days },
     empty: {
-      title: "No slips to attribute",
-      hint: "Attribution fills in as milestones complete late and are charged to a tier.",
+      title: tr("No slips to attribute"),
+      hint: tr("Attribution fills in as milestones complete late and are charged to a tier."),
     },
   };
 }
@@ -730,21 +750,21 @@ export function buildAttendanceDrill(punches: Row[] | null): Drill {
   const present = [...byEmployee.values()];
   const stillIn = present.filter((p) => !p.clock_out_at).length;
   return {
-    title: "Attendance · Today",
+    title: tr("Attendance · Today"),
     badge: {
       tone: "ok",
-      text: `${present.length} clocked in`,
+      text: tn(present.length, "1 clocked in", "{{n}} clocked in"),
     },
     meta: [
-      { label: "Clocked In", value: String(present.length) },
-      { label: "Punches", value: String(list.length) },
-      { label: "Still Clocked In", value: String(stillIn) },
+      { label: trc("Clocked In", "count"), value: String(present.length) },
+      { label: tr("Punches"), value: String(list.length) },
+      { label: tr("Still Clocked In"), value: String(stillIn) },
     ],
     columns: [
-      { label: "Employee" },
-      { label: "Department" },
-      { label: "Clock In" },
-      { label: "Clock Out" },
+      { label: tr("Employee") },
+      { label: tr("Department") },
+      { label: trc("Clock In", "time") },
+      { label: trc("Clock Out", "time") },
     ],
     rows: present.slice(0, 8).map((p) => ({
       key: str(p.attendance_id) || str(p.employee_id),
@@ -752,17 +772,17 @@ export function buildAttendanceDrill(punches: Row[] | null): Drill {
         str(p.employee_name) || str(p.employee_id).slice(0, 8) || "—",
         str(p.department) || "—",
         p.clock_in_at ? dateFmt(p.clock_in_at) : "—",
-        p.clock_out_at ? dateFmt(p.clock_out_at) : { text: "In", tone: "ok" as Tone },
+        p.clock_out_at ? dateFmt(p.clock_out_at) : { text: trc("In", "present"), tone: "ok" as Tone },
       ],
     })),
     note:
       list.length >= 200
-        ? "The table lists the 200 most recent punches of the day."
+        ? tr("The table lists the 200 most recent punches of the day.")
         : undefined,
-    cta: { label: "Open Attendance", to: KPI_ROUTE.attendance_today },
+    cta: { label: tr("Open Attendance"), to: KPI_ROUTE.attendance_today },
     empty: {
-      title: "Nobody has clocked in yet",
-      hint: "Punches land here as the team badges in. The tile's expected count comes from the roster's working days.",
+      title: tr("Nobody has clocked in yet"),
+      hint: tr("Punches land here as the team badges in. The tile's expected count comes from the roster's working days."),
     },
   };
 }
@@ -775,16 +795,16 @@ export function buildFleetDocsDrill(rows: Row[] | null): Drill {
   const list = [...(rows || [])].sort((a, b) => (Number(a.days_left) || 0) - (Number(b.days_left) || 0));
   const lapsed = list.filter((r) => (Number(r.days_left) || 0) < 0).length;
   const kindName = (k: string) =>
-    ({ INSURANCE: "Insurance", VISITE_TECHNIQUE: "Technical inspection" })[k] || k || "—";
+    ({ INSURANCE: tr("Insurance"), VISITE_TECHNIQUE: tr("Technical inspection") })[k] || k || "—";
   return {
-    title: "Fleet Documents · Expiring Within 30 Days",
-    badge: { tone: lapsed ? "bad" : list.length ? "warn" : "ok", text: `${list.length} to renew` },
+    title: tr("Fleet Documents · Expiring Within 30 Days"),
+    badge: { tone: lapsed ? "bad" : list.length ? "warn" : "ok", text: tv("{{n}} to renew", { n: list.length }) },
     meta: [
-      { label: "Expiring", value: String(list.length) },
-      { label: "Already Lapsed", value: String(lapsed) },
-      { label: "Vehicles", value: String(new Set(list.map((r) => str(r.vehicle_id))).size) },
+      { label: trc("Expiring", "count"), value: String(list.length) },
+      { label: tr("Already Lapsed"), value: String(lapsed) },
+      { label: tr("Vehicles"), value: String(new Set(list.map((r) => str(r.vehicle_id))).size) },
     ],
-    columns: [{ label: "Vehicle" }, { label: "Document" }, { label: "Expires" }, { label: "Status" }],
+    columns: [{ label: tr("Vehicle") }, { label: tr("Document") }, { label: tr("Expires") }, { label: tr("Status") }],
     rows: list.slice(0, 8).map((r) => {
       const left = Number(r.days_left) || 0;
       return {
@@ -794,16 +814,16 @@ export function buildFleetDocsDrill(rows: Row[] | null): Drill {
           kindName(str(r.kind).toUpperCase()),
           dateFmt(r.expires_on),
           {
-            text: left < 0 ? `Lapsed ${dayNoun(-left)} ago` : left === 0 ? "Expires today" : `${dayNoun(left)} left`,
+            text: left < 0 ? tv("Lapsed {{days}} ago", { days: dayNoun(-left) }) : left === 0 ? tr("Expires today") : trc("{{days}} left", "expiry", { days: dayNoun(left) }),
             tone: (left < 0 ? "bad" : left <= 7 ? "warn" : "mute") as Tone,
           },
         ],
       };
     }),
-    cta: { label: "Open Fleet Compliance", to: KPI_ROUTE.fleet_docs_expiring },
+    cta: { label: tr("Open Fleet Compliance"), to: KPI_ROUTE.fleet_docs_expiring },
     empty: {
-      title: "Nothing expiring",
-      hint: "No insurance or inspection on the register falls due in the next 30 days.",
+      title: tr("Nothing expiring"),
+      hint: tr("No insurance or inspection on the register falls due in the next 30 days."),
     },
   };
 }
@@ -818,31 +838,31 @@ export function buildLeaveDrill(rows: Row[] | null): Drill {
     return on && (!acc || on < acc) ? on : acc;
   }, null);
   return {
-    title: "Leave Requests · Pending",
-    badge: { tone: "warn", text: `${list.length} awaiting a decision` },
+    title: tr("Leave Requests · Pending"),
+    badge: { tone: "warn", text: tv("{{n}} awaiting a decision", { n: list.length }) },
     meta: [
-      { label: "Pending", value: String(list.length) },
-      ...(oldest ? [{ label: "Earliest Starts", value: dateFmt(oldest) }] : []),
+      { label: tr("Pending"), value: String(list.length) },
+      ...(oldest ? [{ label: tr("Earliest Starts"), value: dateFmt(oldest) }] : []),
     ],
     columns: [
-      { label: "Employee" },
-      { label: "Type" },
-      { label: "From" },
-      { label: "To" },
+      { label: tr("Employee") },
+      { label: tr("Type") },
+      { label: trc("From", "date") },
+      { label: trc("To", "date") },
     ],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.leave_request_id) || str(r.employee_id),
       cells: [
         str(r.employee_name) || str(r.employee_id).slice(0, 8) || "—",
-        str(r.leave_type_name) || "Leave",
+        str(r.leave_type_name) || tr("Leave"),
         dateFmt(r.starts_on),
         dateFmt(r.ends_on),
       ],
     })),
-    cta: { label: "Open the Leave Queue", to: KPI_ROUTE.leave_pending },
+    cta: { label: tr("Open the Leave Queue"), to: KPI_ROUTE.leave_pending },
     empty: {
-      title: "Nothing awaiting a decision",
-      hint: "Every leave request has been approved or rejected.",
+      title: tr("Nothing awaiting a decision"),
+      hint: tr("Every leave request has been approved or rejected."),
     },
   };
 }
@@ -859,30 +879,30 @@ export function buildWorkOrdersDrill(rows: Row[] | null, now: Date = new Date())
     .sort((a, b) => b.age - a.age);
   const corrective = open.filter(({ r }) => str(r.kind).toUpperCase() === "CORRECTIVE").length;
   return {
-    title: "Open Work Orders",
-    badge: { tone: "mute", text: `${open.length} open` },
+    title: trc("Open Work Orders", "state"),
+    badge: { tone: "mute", text: tn(open.length, "1 open", "{{n}} open") },
     meta: [
-      { label: "Open", value: String(open.length) },
-      { label: "Corrective", value: String(corrective) },
-      { label: "Preventive", value: String(open.length - corrective) },
+      { label: trc("Open", "count"), value: String(open.length) },
+      { label: trc("Corrective", "count"), value: String(corrective) },
+      { label: trc("Preventive", "count"), value: String(open.length - corrective) },
     ],
-    columns: [{ label: "Vehicle" }, { label: "Kind" }, { label: "Status" }, { label: "Open For", align: "right" }],
+    columns: [{ label: tr("Vehicle") }, { label: tr("Kind") }, { label: tr("Status") }, { label: tr("Open For"), align: "right" }],
     rows: open.slice(0, 8).map(({ r, age }) => ({
       key: str(r.work_order_id),
       cells: [
-        str(r.registration) || str(r.vehicle_id).slice(0, 8) || "Equipment",
-        str(r.kind).toUpperCase() === "CORRECTIVE" ? "Corrective" : "Preventive",
+        str(r.registration) || str(r.vehicle_id).slice(0, 8) || tr("Equipment"),
+        str(r.kind).toUpperCase() === "CORRECTIVE" ? tr("Corrective") : tr("Preventive"),
         {
-          text: str(r.status).toUpperCase() === "IN_PROGRESS" ? "In progress" : "Open",
+          text: word(r.status),
           tone: (str(r.status).toUpperCase() === "IN_PROGRESS" ? "blue" : "mute") as Tone,
         },
         dayNoun(age),
       ],
     })),
-    cta: { label: "Open Work Orders", to: KPI_ROUTE.work_orders_open },
+    cta: { label: tr("Open Work Orders"), to: KPI_ROUTE.work_orders_open },
     empty: {
-      title: "Workshop is clear",
-      hint: "No maintenance order is open or in progress.",
+      title: tr("Workshop is clear"),
+      hint: tr("No maintenance order is open or in progress."),
     },
   };
 }
@@ -894,16 +914,16 @@ export function buildVacanciesDrill(rows: Row[] | null): Drill {
   const list = (rows || []).filter((v) => str(v.status).toUpperCase() === "OPEN");
   const posted = list.filter((v) => v.posted_to_website).length;
   return {
-    title: "Open Vacancies",
-    badge: { tone: "mute", text: `${list.length} open` },
+    title: tr("Open Vacancies"),
+    badge: { tone: "mute", text: tn(list.length, "1 open", "{{n}} open") },
     meta: [
-      { label: "Open", value: String(list.length) },
-      { label: "On the Website", value: String(posted) },
+      { label: trc("Open", "count"), value: String(list.length) },
+      { label: tr("On the Website"), value: String(posted) },
     ],
     columns: [
-      { label: "Role" },
-      { label: "Department" },
-      { label: "Posted", align: "right" },
+      { label: trc("Role", "job") },
+      { label: tr("Department") },
+      { label: trc("Posted", "vacancy"), align: "right" },
     ],
     rows: list.slice(0, 8).map((v) => ({
       key: str(v.vacancy_id) || str(v.title),
@@ -915,12 +935,12 @@ export function buildVacanciesDrill(rows: Row[] | null): Drill {
     })),
     note:
       (rows || []).length >= 200
-        ? "The table lists the 200 most recent vacancies; the count covers the open ones among them."
+        ? tr("The table lists the 200 most recent vacancies; the count covers the open ones among them.")
         : undefined,
-    cta: { label: "Open Recruitment", to: KPI_ROUTE.vacancies_open },
+    cta: { label: tr("Open Recruitment"), to: KPI_ROUTE.vacancies_open },
     empty: {
-      title: "No open vacancies",
-      hint: "Nothing is being hired for right now: open a vacancy and it lands here.",
+      title: tr("No open vacancies"),
+      hint: tr("Nothing is being hired for right now: open a vacancy and it lands here."),
     },
   };
 }
@@ -957,18 +977,18 @@ export function buildWarehouseOccupancyDrill(
   const label = (l: Row) =>
     str(l.label) || [str(l.zone), str(l.aisle), str(l.rack), str(l.bin), str(l.yard)].filter(Boolean).join("-") || str(l.location_id).slice(0, 8);
   return {
-    title: "Warehouse Occupancy",
+    title: tr("Warehouse Occupancy"),
     badge: {
       tone: measurable ? (pair.value >= 90 ? "warn" : "orange") : "mute",
-      text: measurable ? `${headline} of recorded capacity` : "No capacity recorded",
+      text: measurable ? tv("{{pct}} of recorded capacity", { pct: headline }) : tr("No capacity recorded"),
     },
     meta: [
-      { label: "Occupancy", value: headline },
-      { label: "Capacity Units", value: measurable ? grouped(pair.denominator) : "—" },
-      { label: "Locations with Capacity", value: String(withCap.length) },
-      { label: "Full (≥ 90 %)", value: String(withCap.filter((x) => x.pct >= 90).length) },
+      { label: tr("Occupancy"), value: headline },
+      { label: tr("Capacity Units"), value: measurable ? grouped(pair.denominator) : "—" },
+      { label: tr("Locations with Capacity"), value: String(withCap.length) },
+      { label: tr("Full (≥ 90 %)"), value: String(withCap.filter((x) => x.pct >= 90).length) },
     ],
-    columns: [{ label: "Location" }, { label: "On Hand", align: "right" }, { label: "Capacity", align: "right" }, { label: "Occupied", align: "right" }],
+    columns: [{ label: trc("Location", "warehouse") }, { label: tr("On Hand"), align: "right" }, { label: tr("Capacity"), align: "right" }, { label: tr("Occupied"), align: "right" }],
     rows: withCap.slice(0, 8).map(({ l, cap, used, pct }) => ({
       key: str(l.location_id),
       cells: [
@@ -979,12 +999,12 @@ export function buildWarehouseOccupancyDrill(
       ],
     })),
     note: measurable
-      ? "Units are whatever each location records as capacity; a site mixing pallets and bags reads approximately."
-      : "Give locations a capacity (Warehouse → Locations) and this ratio becomes measurable.",
-    cta: { label: "Open Warehouse", to: KPI_ROUTE.warehouse_occupancy },
+      ? tr("Units are whatever each location records as capacity; a site mixing pallets and bags reads approximately.")
+      : tr("Give locations a capacity (Warehouse → Locations) and this ratio becomes measurable."),
+    cta: { label: tr("Open Warehouse"), to: KPI_ROUTE.warehouse_occupancy },
     empty: {
-      title: "No location has a recorded capacity",
-      hint: "Occupancy is units on hand against capacity. With no capacity recorded there is nothing to divide by.",
+      title: tr("No location has a recorded capacity"),
+      hint: tr("Occupancy is units on hand against capacity. With no capacity recorded there is nothing to divide by."),
     },
   };
 }
@@ -1016,26 +1036,26 @@ export function buildPayrollDrill(
   }, 0);
   const figuresComplete = items.length > 0 && items.every((it) => it.net_pay !== null && it.net_pay !== undefined);
   return {
-    title: "Payroll Runs",
+    title: tr("Payroll Runs"),
     badge: {
       tone: "orange",
       text: inFlight.length
-        ? `${inFlight.length} in flight`
-        : "All runs settled",
+        ? tv("{{n}} in flight", { n: inFlight.length })
+        : tr("All runs settled"),
     },
     meta: [
-      { label: "In Flight", value: String(inFlight.length) },
-      { label: "Latest Period", value: str(all[0]?.period_code) || "—" },
-      { label: "Payslips (in Flight)", value: items.length ? String(items.length) : "—" },
+      { label: tr("In Flight"), value: String(inFlight.length) },
+      { label: tr("Latest Period"), value: str(all[0]?.period_code) || "—" },
+      { label: tr("Payslips (in Flight)"), value: items.length ? String(items.length) : "—" },
       {
-        label: `Net (in flight), ${currency}`,
+        label: tv("Net (In Flight), {{currency}}", { currency }),
         value: figuresComplete ? `${grouped(net)} ${currency}` : "—",
       },
     ],
     columns: [
-      { label: "Period" },
-      { label: "Status" },
-      { label: "Updated", align: "right" },
+      { label: tr("Period") },
+      { label: tr("Status") },
+      { label: tr("Updated"), align: "right" },
     ],
     rows: [...inFlight, ...settled].slice(0, 8).map((r) => {
       const status = str(r.status).toUpperCase() || "—";
@@ -1043,18 +1063,18 @@ export function buildPayrollDrill(
         key: str(r.payroll_run_id) || str(r.period_code),
         cells: [
           str(r.period_code) || str(r.payroll_run_id).slice(0, 8) || "—",
-          { text: enumLabel(status), tone: payrollStatusTone(status) },
+          { text: runStatus(status), tone: payrollStatusTone(status) },
           dateFmt(r.updated_at ?? r.created_at),
         ],
       };
     }),
     note: all.length >= 200
-      ? "The table lists the 200 most recent runs; the in-flight count is the tile's figure over all periods."
+      ? tr("The table lists the 200 most recent runs; the in-flight count is the tile's figure over all periods.")
       : undefined,
-    cta: { label: "Open Payroll", to: KPI_ROUTE.payroll_run_state },
+    cta: { label: tr("Open Payroll"), to: KPI_ROUTE.payroll_run_state },
     empty: {
-      title: "No payroll runs yet",
-      hint: "A run appears here each payroll period is opened: the count stays 0 until then, truthfully.",
+      title: tr("No payroll runs yet"),
+      hint: tr("A run appears here each payroll period is opened: the count stays 0 until then, truthfully."),
     },
   };
 }
@@ -1083,16 +1103,16 @@ export function buildAttritionDrill(rows: Row[] | null): Drill {
     return Number.isFinite(days) && days <= ATTRITION_WINDOW_DAYS;
   }).length;
   return {
-    title: "Attrition · 90 Days",
-    badge: { tone: "bad", text: `${leftWithinWindow} left within 90 days` },
+    title: tr("Attrition · 90 Days"),
+    badge: { tone: "bad", text: tn(leftWithinWindow, "1 left within 90 days", "{{n}} left within 90 days") },
     meta: [
-      { label: "Left Within 90 Days", value: String(leftWithinWindow) },
-      { label: "Off the Active Register", value: String(list.length) },
+      { label: tr("Left Within 90 Days"), value: String(leftWithinWindow) },
+      { label: tr("Off the Active Register"), value: String(list.length) },
     ],
     columns: [
-      { label: "Employee" },
-      { label: "Status" },
-      { label: "Left On", align: "right" },
+      { label: tr("Employee") },
+      { label: tr("Status") },
+      { label: tr("Left On"), align: "right" },
     ],
     rows: list.slice(0, 8).map((e) => {
       const status = str(e.status).toUpperCase();
@@ -1100,17 +1120,17 @@ export function buildAttritionDrill(rows: Row[] | null): Drill {
         key: str(e.employee_id) || str(e.full_name),
         cells: [
           str(e.full_name) || str(e.employee_id).slice(0, 8) || "—",
-          { text: status || "—", tone: (status === "TERMINATED" ? "bad" : "warn") as Tone },
+          { text: word(status, "employee") || "—", tone: (status === "TERMINATED" ? "bad" : "warn") as Tone },
           e.terminated_on ? dateFmt(e.terminated_on) : "—",
         ],
       };
     }),
     note:
-      "The headline counts employee.deactivated events over the last 90 days; the rows are the current non-active register (suspensions and terminations).",
-    cta: { label: "Open the Staff Register", to: KPI_ROUTE.attrition_90d },
+      tr("The headline counts the employees deactivated over the last 90 days; the rows are the current non-active register (suspensions and terminations)."),
+    cta: { label: tr("Open the Staff Register"), to: KPI_ROUTE.attrition_90d },
     empty: {
-      title: "Nobody has left",
-      hint: "No employee has been deactivated in the last 90 days, and the register holds no one off the active list.",
+      title: tr("Nobody has left"),
+      hint: tr("No employee has been deactivated in the last 90 days, and the register holds no one off the active list."),
     },
   };
 }
@@ -1135,22 +1155,22 @@ export function buildCashCollectedDrill(rows: Row[] | null, currency: string): D
   const list = rows || [];
   const total = list.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   return {
-    title: "Cash Collected This Month",
+    title: tr("Cash Collected This Month"),
     badge: { tone: "ok", text: `${grouped(total)} ${currency}` },
     meta: [
-      { label: "Receipts", value: String(list.length) },
-      { label: `Collected (${currency})`, value: grouped(total) },
+      { label: tr("Receipts"), value: String(list.length) },
+      { label: tv("Collected ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: "Received" }, { label: "Method" }, { label: currency, align: "right" }],
+    columns: [{ label: trc("Received", "date") }, { label: tr("Method") }, { label: currency, align: "right" }],
     rows: list.slice(0, 8).map((r) => ({
       key: str(r.receipt_id),
-      cells: [dateFmt(r.received_on), str(r.method) || "—", grouped(Number(r.amount) || 0)],
+      cells: [dateFmt(r.received_on), word(r.method, "method") || "—", grouped(Number(r.amount) || 0)],
     })),
-    note: list.length >= 200 ? "The table lists the 200 most recent receipts; the tile totals the month." : undefined,
-    cta: { label: "Open Receivables", to: KPI_ROUTE.cash_collected },
+    note: list.length >= 200 ? tr("The table lists the 200 most recent receipts; the tile totals the month.") : undefined,
+    cta: { label: tr("Open Receivables"), to: KPI_ROUTE.cash_collected },
     empty: {
-      title: "Nothing collected yet this month",
-      hint: "Posted receipts land here as payments are recorded. The month is young, not empty.",
+      title: tr("Nothing collected yet this month"),
+      hint: tr("Posted receipts land here as payments are recorded. The month is young, not empty."),
     },
   };
 }
@@ -1169,13 +1189,13 @@ export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill 
   const total = due.reduce((sum, r) => sum + outstanding(r), 0);
   const ranked = [...due].sort((a, b) => outstanding(b) - outstanding(a));
   return {
-    title: "Supplier Invoices Past Due",
+    title: tr("Supplier Invoices Past Due"),
     badge: { tone: "warn", text: `${grouped(total)} ${currency}` },
     meta: [
-      { label: "Invoices", value: String(due.length) },
-      { label: `Outstanding (${currency})`, value: grouped(total) },
+      { label: tr("Invoices"), value: String(due.length) },
+      { label: tv("Outstanding ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: "Document" }, { label: "Due" }, { label: "Days" , align: "right" }, { label: currency, align: "right" }],
+    columns: [{ label: tr("Document") }, { label: tr("Due") }, { label: tr("Days") , align: "right" }, { label: currency, align: "right" }],
     rows: ranked.slice(0, 8).map((r) => ({
       key: str(r.supplier_invoice_id) || str(r.doc_number),
       cells: [
@@ -1185,11 +1205,11 @@ export function buildPayablesDrill(rows: Row[] | null, currency: string): Drill 
         grouped(outstanding(r)),
       ],
     })),
-    note: (rows || []).length >= 200 ? "Ranked over the 200 most recent invoices; the tile totals them all." : undefined,
-    cta: { label: "Open Supplier Debt", to: KPI_ROUTE.payables_overdue },
+    note: (rows || []).length >= 200 ? tr("Ranked over the 200 most recent invoices; the tile totals them all.") : undefined,
+    cta: { label: tr("Open Supplier Debt"), to: KPI_ROUTE.payables_overdue },
     empty: {
-      title: "Nothing past due",
-      hint: "Every supplier invoice is either settled or not yet at its due date.",
+      title: tr("Nothing past due"),
+      hint: tr("Every supplier invoice is either settled or not yet at its due date."),
     },
   };
 }
@@ -1199,28 +1219,28 @@ export function buildCashRequestsDrill(rows: Row[] | null, currency: string): Dr
   const waiting = (rows || []).filter((r) => ["SUBMITTED", "VALIDATED"].includes(str(r.status)));
   const total = waiting.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   return {
-    title: "Cash Requests Awaiting a Decision",
-    badge: { tone: "bad", text: `${waiting.length} waiting` },
+    title: tr("Cash Requests Awaiting a Decision"),
+    badge: { tone: "bad", text: tv("{{n}} waiting", { n: waiting.length }) },
     meta: [
-      { label: "Requests", value: String(waiting.length) },
-      { label: `Requested (${currency})`, value: grouped(total) },
+      { label: tr("Requests"), value: String(waiting.length) },
+      { label: tv("Requested ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: "Document" }, { label: "Stage" }, { label: "Raised" }, { label: currency, align: "right" }],
+    columns: [{ label: tr("Document") }, { label: tr("Stage") }, { label: tr("Raised") }, { label: currency, align: "right" }],
     rows: waiting.slice(0, 8).map((r) => ({
       key: str(r.cash_request_id) || str(r.doc_number),
       cells: [
         str(r.doc_number) || str(r.cash_request_id).slice(0, 8),
         // SUBMITTED waits on a validator, VALIDATED on an approver — naming
         // which desk it sits at is the point of opening this modal.
-        str(r.status) === "SUBMITTED" ? "Awaiting validation" : "Awaiting approval",
+        str(r.status) === "SUBMITTED" ? tr("Awaiting validation") : tr("Awaiting approval"),
         dateFmt(r.created_at),
         grouped(Number(r.amount) || 0),
       ],
     })),
-    cta: { label: "Open Cash Requests", to: KPI_ROUTE.cash_requests_awaiting },
+    cta: { label: tr("Open Cash Requests"), to: KPI_ROUTE.cash_requests_awaiting },
     empty: {
-      title: "No request is waiting",
-      hint: "Every raised cash request has been decided.",
+      title: tr("No request is waiting"),
+      hint: tr("Every raised cash request has been decided."),
     },
   };
 }
@@ -1250,13 +1270,13 @@ export function buildMarginDrill(
   const uncosted = all.length - list.length;
   const withheld = list.some((r) => !figuresOf(r));
   return {
-    title: "Margin on Closed Files",
-    badge: { tone: "orange", text: marginPct === null ? "Not measurable" : `${marginPct} %` },
+    title: tr("Margin on Closed Files"),
+    badge: { tone: "orange", text: marginPct === null ? tr("Not measurable") : `${marginPct} %` },
     meta: [
-      { label: "Closed Files Measured", value: String(closedCount) },
-      { label: "Average Margin", value: marginPct === null ? "—" : `${marginPct} %` },
+      { label: tr("Closed Files Measured"), value: String(closedCount) },
+      { label: tr("Average Margin"), value: marginPct === null ? "—" : `${marginPct} %` },
     ],
-    columns: [{ label: "Quotation" }, { label: "Client" }, { label: "Margin", align: "right" }],
+    columns: [{ label: tr("Quotation") }, { label: tr("Client") }, { label: tr("Margin"), align: "right" }],
     rows: list.slice(0, 8).map((r) => {
       const pct = figuresOf(r)?.percent;
       return {
@@ -1269,14 +1289,14 @@ export function buildMarginDrill(
       };
     }),
     note: withheld
-      ? "Some per-file margins are not shown for your role; the average above is the aggregate you may read."
+      ? tr("Some per-file margins are not shown for your role; the average above is the aggregate you may read.")
       : uncosted > 0
-        ? "Quotations with a charge that has no cost are left out."
+        ? tr("Quotations with a charge that has no cost are left out.")
         : undefined,
-    cta: { label: "Open Margins", to: KPI_ROUTE.margin_closed },
+    cta: { label: tr("Open Margins"), to: KPI_ROUTE.margin_closed },
     empty: {
-      title: "No closed file has a quotation to measure",
-      hint: "It needs a completed file, and a cost on every charge of its quotation.",
+      title: tr("No closed file has a quotation to measure"),
+      hint: tr("It needs a completed file, and a cost on every charge of its quotation."),
     },
   };
 }
@@ -1299,14 +1319,14 @@ export function buildDsoDrill(rows: Row[] | null, dsoDays: number | null, curren
     0,
   );
   return {
-    title: "Days Sales Outstanding",
-    badge: { tone: "blue", text: dsoDays === null ? "Not measurable" : `${dsoDays} days` },
+    title: tr("Days Sales Outstanding"),
+    badge: { tone: "blue", text: dsoDays === null ? tr("Not measurable") : dayNoun(dsoDays) },
     meta: [
-      { label: "Open Invoices", value: String(open.length) },
-      { label: `Outstanding (${currency})`, value: grouped(outstanding) },
-      { label: "Weighted Age", value: dsoDays === null ? "—" : `${dsoDays} days` },
+      { label: trc("Open Invoices", "state"), value: String(open.length) },
+      { label: tv("Outstanding ({{currency}})", { currency }), value: grouped(outstanding) },
+      { label: tr("Weighted Age"), value: dsoDays === null ? "—" : dayNoun(dsoDays) },
     ],
-    columns: [{ label: "Invoice" }, { label: "Issued" }, { label: "Age", align: "right" }, { label: currency, align: "right" }],
+    columns: [{ label: tr("Invoice") }, { label: trc("Issued", "date") }, { label: tr("Age"), align: "right" }, { label: currency, align: "right" }],
     rows: ranked.slice(0, 8).map((r) => ({
       key: str(r.invoice_id) || str(r.doc_number),
       cells: [
@@ -1316,11 +1336,11 @@ export function buildDsoDrill(rows: Row[] | null, dsoDays: number | null, curren
         grouped((Number(r.total_ttc) || 0) - (Number(r.amount_paid) || 0)),
       ],
     })),
-    note: (rows || []).length >= 200 ? "Ranked over the 200 most recent invoices; the tile weights them all." : undefined,
-    cta: { label: "Open Receivables", to: KPI_ROUTE.dso },
+    note: (rows || []).length >= 200 ? tr("Ranked over the 200 most recent invoices; the tile weights them all.") : undefined,
+    cta: { label: tr("Open Receivables"), to: KPI_ROUTE.dso },
     empty: {
-      title: "Nothing is outstanding",
-      hint: "Every locked final invoice has been settled: there is no age to weigh.",
+      title: tr("Nothing is outstanding"),
+      hint: tr("Every locked final invoice has been settled: there is no age to weigh."),
     },
   };
 }
@@ -1335,13 +1355,13 @@ export function buildPipelineWonDrill(rows: Row[] | null, currency: string): Dri
   );
   const total = won.reduce((sum, r) => sum + (Number(r.estimated_value) || 0), 0);
   return {
-    title: "Won This Month",
+    title: tr("Won This Month"),
     badge: { tone: "ok", text: `${grouped(total)} ${currency}` },
     meta: [
-      { label: "Requests", value: String(won.length) },
-      { label: `Value (${currency})`, value: grouped(total) },
+      { label: tr("Requests"), value: String(won.length) },
+      { label: tv("Value ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: "Request" }, { label: "Settled" }, { label: currency, align: "right" }],
+    columns: [{ label: tr("Request") }, { label: trc("Settled", "won") }, { label: currency, align: "right" }],
     rows: won.slice(0, 8).map((r) => ({
       key: str(r.quote_request_id) || str(r.public_ref),
       cells: [
@@ -1350,10 +1370,10 @@ export function buildPipelineWonDrill(rows: Row[] | null, currency: string): Dri
         grouped(Number(r.estimated_value) || 0),
       ],
     })),
-    cta: { label: "Open Leads", to: KPI_ROUTE.pipeline_won },
+    cta: { label: tr("Open Leads"), to: KPI_ROUTE.pipeline_won },
     empty: {
-      title: "Nothing won yet this month",
-      hint: "Requests appear here as they are won. The month is young, not empty.",
+      title: tr("Nothing won yet this month"),
+      hint: tr("Requests appear here as they are won. The month is young, not empty."),
     },
   };
 }
@@ -1367,26 +1387,26 @@ export function buildQuoteRequestsDrill(rows: Row[] | null): Drill {
   const waiting = (r: Row) => daysBetween(new Date(str(r.created_at)), today);
   const ranked = [...open].sort((a, b) => waiting(b) - waiting(a));
   return {
-    title: "Quote Requests Awaiting an Answer",
-    badge: { tone: "blue", text: `${open.length} open` },
+    title: tr("Quote Requests Awaiting an Answer"),
+    badge: { tone: "blue", text: tn(open.length, "1 open", "{{n}} open", "request") },
     meta: [
-      { label: "Open Requests", value: String(open.length) },
-      { label: "Longest Waiting", value: ranked.length ? `${waiting(ranked[0])} days` : "—" },
+      { label: trc("Open Requests", "state"), value: String(open.length) },
+      { label: tr("Longest Waiting"), value: ranked.length ? dayNoun(waiting(ranked[0])) : "—" },
     ],
-    columns: [{ label: "Reference" }, { label: "Requester" }, { label: "Stage" }, { label: "Waiting", align: "right" }],
+    columns: [{ label: tr("Reference") }, { label: tr("Requester") }, { label: tr("Stage") }, { label: trc("Waiting", "duration"), align: "right" }],
     rows: ranked.slice(0, 8).map((r) => ({
       key: str(r.quote_request_id) || str(r.public_ref),
       cells: [
         str(r.public_ref) || str(r.quote_request_id).slice(0, 8),
         str(r.lead_company_name) || str(r.requester_company) || str(r.requester_name) || "—",
-        enumLabel(str(r.stage)) || "—",
-        `${waiting(r)} d`,
+        leadStage(str(r.stage)) || "—",
+        tv("{{n}} d", { n: waiting(r) }),
       ],
     })),
-    cta: { label: "Open Quote Requests", to: KPI_ROUTE.quote_requests_open },
+    cta: { label: tr("Open Quote Requests"), to: KPI_ROUTE.quote_requests_open },
     empty: {
-      title: "Every request has been answered",
-      hint: "Nothing is waiting on a quote from us.",
+      title: tr("Every request has been answered"),
+      hint: tr("Nothing is waiting on a quote from us."),
     },
   };
 }
@@ -1405,13 +1425,13 @@ export function buildPosInFlightDrill(rows: Row[] | null, inFlight: number, curr
   const issued = (rows || []).filter((r) => ISSUED.includes(str(r.status)));
   const total = issued.reduce((sum, r) => sum + (Number(r.total_ttc) || 0), 0);
   return {
-    title: "Purchase Orders Awaiting Receipt",
-    badge: { tone: "warn", text: `${inFlight} in flight` },
+    title: tr("Purchase Orders Awaiting Receipt"),
+    badge: { tone: "warn", text: tv("{{n}} in flight", { n: inFlight }) },
     meta: [
-      { label: "Awaiting Receipt", value: String(inFlight) },
-      { label: `Issued value (${currency})`, value: grouped(total) },
+      { label: tr("Awaiting Receipt"), value: String(inFlight) },
+      { label: tv("Issued Value ({{currency}})", { currency }), value: grouped(total) },
     ],
-    columns: [{ label: "Order" }, { label: "Supplier" }, { label: "Due" }, { label: currency, align: "right" }],
+    columns: [{ label: tr("Order") }, { label: tr("Supplier") }, { label: tr("Due") }, { label: currency, align: "right" }],
     rows: issued.slice(0, 8).map((r) => ({
       key: str(r.po_id) || str(r.doc_number),
       cells: [
@@ -1423,12 +1443,12 @@ export function buildPosInFlightDrill(rows: Row[] | null, inFlight: number, curr
     })),
     note:
       issued.length !== inFlight
-        ? "The table lists issued orders; the tile counts those with no goods received yet."
+        ? tr("The table lists issued orders; the tile counts those with no goods received yet.")
         : undefined,
-    cta: { label: "Open Purchase Orders", to: KPI_ROUTE.pos_in_flight },
+    cta: { label: tr("Open Purchase Orders"), to: KPI_ROUTE.pos_in_flight },
     empty: {
-      title: "Nothing is awaiting receipt",
-      hint: "Every issued order has had its goods received.",
+      title: tr("Nothing is awaiting receipt"),
+      hint: tr("Every issued order has had its goods received."),
     },
   };
 }
@@ -1438,26 +1458,26 @@ export function buildPurchaseRequestsDrill(rows: Row[] | null): Drill {
   const PENDING = ["SUBMITTED", "APPROVED"];
   const pending = (rows || []).filter((r) => PENDING.includes(str(r.status)));
   return {
-    title: "Purchase Requests Awaiting an Order",
-    badge: { tone: "mute", text: `${pending.length} waiting` },
+    title: tr("Purchase Requests Awaiting an Order"),
+    badge: { tone: "mute", text: tv("{{n}} waiting", { n: pending.length }) },
     meta: [
-      { label: "Awaiting a PO", value: String(pending.length) },
-      { label: "Approved", value: String(pending.filter((r) => str(r.status) === "APPROVED").length) },
+      { label: tr("Awaiting a PO"), value: String(pending.length) },
+      { label: trc("Approved", "count"), value: String(pending.filter((r) => str(r.status) === "APPROVED").length) },
     ],
-    columns: [{ label: "Request" }, { label: "Department" }, { label: "Stage" }, { label: "Raised" }],
+    columns: [{ label: tr("Request") }, { label: tr("Department") }, { label: tr("Stage") }, { label: tr("Raised") }],
     rows: pending.slice(0, 8).map((r) => ({
       key: str(r.pr_id) || str(r.doc_number),
       cells: [
         str(r.doc_number) || str(r.pr_id).slice(0, 8),
         str(r.department) || "—",
-        str(r.status) === "APPROVED" ? "Approved, awaiting PO" : "Awaiting approval",
+        str(r.status) === "APPROVED" ? tr("Approved, awaiting PO") : tr("Awaiting approval"),
         dateFmt(r.created_at),
       ],
     })),
-    cta: { label: "Open Purchase Requests", to: KPI_ROUTE.purchase_requests },
+    cta: { label: tr("Open Purchase Requests"), to: KPI_ROUTE.purchase_requests },
     empty: {
-      title: "Nothing is awaiting an order",
-      hint: "Every approved request has been turned into a purchase order.",
+      title: tr("Nothing is awaiting an order"),
+      hint: tr("Every approved request has been turned into a purchase order."),
     },
   };
 }

@@ -2130,7 +2130,7 @@ d'autre.
    | Colonne | Ce que fait une case cochée |
    |---|---|
    | **In-app** | La notification arrive dans la cloche et sur cette page |
-   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals, Client activity et Tasks seulement, car quelqu'un vous attend |
+   | **Email** | Elle est aussi envoyée à votre adresse e-mail. Cochée au départ pour Approvals, Client activity, Files & Deadlines et Tasks seulement, car quelqu'un vous attend ou un travail est en retard |
    | **Interrupt** | Elle émet un son, garde sa bannière à l'écran jusqu'à ce que vous la traitiez, et fait vibrer un téléphone. Une notification **High** interrompt quoi que dise cette case |
 
 5. Appuyez sur **Save Preferences**. **Preferences saved.** s'affiche à côté. Appuyez plutôt sur **Discard**

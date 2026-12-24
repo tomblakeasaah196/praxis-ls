@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2331 |
+| Routes | 2335 |
 | Modules mounted | 143 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2331 mounted routes, grouped by path prefix.
+All 2335 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -1714,6 +1714,7 @@ All 2331 mounted routes, grouped by path prefix.
 | PUT | `/api/tenant/milestones/:id/document` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
 | POST | `/api/tenant/milestones/:id/reopen` | — |
+| GET | `/api/tenant/milestones/alert-roles` | — |
 | POST | `/api/tenant/milestones/apply-to-open-files` | — |
 | GET | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
 | PUT | `/api/tenant/milestones/assumptions/:serviceTypeId` | — |
@@ -1771,6 +1772,8 @@ All 2331 mounted routes, grouped by path prefix.
 |---|---|---|
 | GET | `/api/tenant/numbering-schemes/:moduleKey` | — |
 | PUT | `/api/tenant/numbering-schemes/:moduleKey` | — |
+| GET | `/api/tenant/numbering-schemes/:moduleKey/renumber` | — |
+| POST | `/api/tenant/numbering-schemes/:moduleKey/renumber` | — |
 | PUT | `/api/tenant/numbering-schemes/:moduleKey/start` | — |
 
 ### `tenant/office-expenses`
@@ -1826,6 +1829,7 @@ All 2331 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/operations/:id/transition` | — |
 | POST | `/api/tenant/operations/drafts` | — |
 | PUT | `/api/tenant/operations/drafts/:id` | — |
+| GET | `/api/tenant/operations/in-charge-candidates` | — |
 
 ### `tenant/outbound`
 

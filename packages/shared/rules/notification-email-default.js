@@ -48,7 +48,13 @@
  * workflow (a costing approved, a request paid) waits on nobody and has its own
  * category, `cash`, which stays opt-in.
  */
-const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals"]);
+/*
+ * `files` is the fourth (owner, 24/12/2026: "by the bell and by email"): a file
+ * put in your charge, and the late work on it. The same rule holds. Late work
+ * waits on the person in charge and on the roles the company ticked to hear of
+ * it, and each gets at most one message a scan, two a day.
+ */
+const EMAIL_DEFAULT_CATEGORIES = new Set(["tasks", "clients", "approvals", "files"]);
 
 /**
  * Does this category email by default, absent any preference from the user?

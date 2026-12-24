@@ -12,7 +12,7 @@
  * and "not started" are different facts and a 0%-width bar asserts the wrong one.
  */
 import { Card } from "@/components/ui/card";
-import { tr } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
 import { EmptyState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
@@ -111,7 +111,7 @@ function ShipmentRow({
             <span
               className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[rgb(var(--ink)_/_0.08)]"
               role="progressbar"
-              aria-label={`${s.ref} milestone progress`}
+              aria-label={tv("{{ref}} milestone progress", { ref: s.ref })}
               aria-valuenow={s.progress}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -147,7 +147,7 @@ export function LiveShipments({
         {/* The files on this page of the list: the hero's count is every open
             file, so this one says "shown" rather than "active". */}
         <Pill tone={shipments.length ? "ok" : "mute"}>
-          {`${shipments.length} shown`}
+          {tn(shipments.length, "1 shown", "{{n}} shown")}
         </Pill>
       </div>
       {shipments.length ? (
@@ -170,8 +170,8 @@ export function LiveShipments({
       ) : (
         <div className="p-4">
           <EmptyState
-            title="No live shipments"
-            hint="Open operations files appear here. If filters are set, press Reset."
+            title={tr("No live shipments")}
+            hint={tr("Open operations files appear here. If filters are set, press Reset.")}
             className="border-0 p-6"
           />
         </div>

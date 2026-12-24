@@ -20,6 +20,7 @@
  */
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "@/app/auth/auth-context";
 import { useTrailTitle } from "@/app/layout/nav-trail-context";
 import type { Column } from "@/components/data-list";
 import { ListPage } from "@/components/list-page";
@@ -68,6 +69,7 @@ function useStatusCount(filters: Record<string, string | undefined>, status: Sta
 
 export function OperationsFilesPage() {
   const can = useCan("MOD-29");
+  const { user } = useAuth();
   const held = useFileMoneyAccess();
   // `?ref=` seeds the search box with a file reference: the Control Tower's
   // live-shipment rows use it, and it stays the friendlier half of the pair now
@@ -79,6 +81,10 @@ export function OperationsFilesPage() {
   const [serviceTypeId, setServiceTypeId] = React.useState(
     () => searchParams.get("service_type_id") || "",
   );
+  /** The files the reader is in charge of, and the late ones. Either, both, or
+   *  neither, beside whatever status is chosen. An alert links to them. */
+  const [mine, setMine] = React.useState(() => searchParams.get("mine") === "1");
+  const [late, setLate] = React.useState(() => searchParams.get("late") === "1");
   const [page, setPage] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
   const [editing, setEditing] = React.useState<api.Dossier | null>(null);
@@ -86,11 +92,14 @@ export function OperationsFilesPage() {
 
   const search = useDebounced(q, 300);
   // Page 3 of the last filter is usually past the end of this one.
-  React.useEffect(() => setPage(0), [search, status, serviceTypeId]);
+  React.useEffect(() => setPage(0), [search, status, serviceTypeId, mine, late]);
 
   const { rows: serviceTypes } = useList<api.ServiceType>("/service-types");
 
-  const filters = { q: search, service_type_id: serviceTypeId || undefined };
+  const isMine = { in_charge: user?.user_id };
+  const isLate = { late: "true" };
+  const asked = { q: search, service_type_id: serviceTypeId || undefined };
+  const filters = { ...asked, ...(mine ? isMine : {}), ...(late ? isLate : {}) };
   const list = useListPaged<api.Dossier>("/operations", {
     ...filters,
     status: status === "ALL" ? undefined : status,
@@ -104,6 +113,9 @@ export function OperationsFilesPage() {
     COMPLETED: useStatusCount(filters, "COMPLETED"),
     CANCELLED: useStatusCount(filters, "CANCELLED"),
   };
+  // Each says how many it would leave, with everything else as it is.
+  const mineCount = useStatusCount({ ...filters, ...isMine }, status);
+  const lateCount = useStatusCount({ ...filters, ...isLate }, status);
   // `?focus=<dossier_id>` scrolls the row into view and highlights it: from the
   // client 360's files, and from the back arrow.
   const { focusId } = useFocusRow(list.rows);
@@ -140,7 +152,18 @@ export function OperationsFilesPage() {
       key: "ref",
       label: tr("Reference"),
       className: "whitespace-nowrap",
-      render: (r) => <span className="num font-medium text-foreground">{r.ref}</span>,
+      // Who follows it, under its reference: there is no room for a column on a laptop.
+      render: (r) => (
+        <>
+          <span className="num font-medium text-foreground">{r.ref}</span>
+          {r.in_charge_name && (
+            <span className="micro mt-0.5 block max-w-[11rem] truncate">
+              <span className="sr-only">{tr("Person in Charge")}: </span>
+              {r.in_charge_name}
+            </span>
+          )}
+        </>
+      ),
     },
     // Two lines when they need them, as the milestone always has: a long name or
     // route pushed the row's buttons off the edge of a laptop screen.
@@ -239,6 +262,13 @@ export function OperationsFilesPage() {
                 {key === "ALL" ? tr("All") : fileStatusLabel(key)} <span className="ct num">{counts[key] ?? 0}</span>
               </button>
             ))}
+            <span aria-hidden className="mx-1 w-px self-stretch bg-border" />
+            <button type="button" onClick={() => setMine((v) => !v)} aria-pressed={mine} className={`chip ${mine ? "on" : ""}`}>
+              {tr("Mine")} <span className="ct num">{mineCount ?? 0}</span>
+            </button>
+            <button type="button" onClick={() => setLate((v) => !v)} aria-pressed={late} className={`chip ${late ? "on" : ""}`}>
+              {tr("Late")} <span className="ct num">{lateCount ?? 0}</span>
+            </button>
           </div>
           <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
             <Select
@@ -277,7 +307,7 @@ export function OperationsFilesPage() {
         hint: tr("Open a file to start moving a shipment."),
         action: newFile,
       }}
-      filtered={!!search || status !== "ALL" || !!serviceTypeId}
+      filtered={!!search || status !== "ALL" || !!serviceTypeId || mine || late}
       emptyFiltered={{
         title: tr("No operations file matches"),
         action: (
@@ -288,6 +318,8 @@ export function OperationsFilesPage() {
               setQ("");
               setStatus("ALL");
               setServiceTypeId("");
+              setMine(false);
+              setLate(false);
             }}
           >
             {tr("Clear Filters")}

@@ -13,6 +13,8 @@ import { refreshScreen, samePlace } from "@/lib/open-in-app";
 import { notificationLink } from "@/lib/notification-link";
 import { Popover } from "@/components/ui/popover";
 import { tenant } from "@/lib/api-client";
+import { fmtRelative } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
 import { LoadingRow } from "@/components/ui/states";
 
 type Notif = {
@@ -28,15 +30,6 @@ type Notif = {
   /** The fallback `link_url` is resolved from when it is null. */
   entity_ref?: string | null;
 };
-
-function timeAgo(iso?: string | null): string {
-  if (!iso) return "";
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
 
 const BellGlyph = () => (
   <svg
@@ -113,7 +106,7 @@ function NotificationRow({
     <span className="min-w-0 flex-1">
       {/* The unread state was conveyed by a coloured dot and bold weight only —
           both invisible to a screen reader. */}
-      {!n.read_at && <span className="sr-only">Unread. </span>}
+      {!n.read_at && <span className="sr-only">{tr("Unread")}. </span>}
       <span
         className={`block truncate text-sm ${n.read_at ? "text-muted-foreground" : "font-semibold text-foreground"}`}
       >
@@ -125,13 +118,13 @@ function NotificationRow({
         </span>
       )}
       <span className="mt-0.5 block text-micro text-muted-foreground">
-        {timeAgo(n.created_at)}
+        {n.created_at ? fmtRelative(n.created_at) : ""}
         {/* Naming the weaker promise rather than letting the row imply the
             stronger one. "Payroll posted" opening the Payroll list is useful;
             opening it while implying it was about to show the exact run is how
             a feature gets a reputation for not working. */}
         {target?.precision === "section" && (
-          <span className="ml-1.5 opacity-70">· Opens the list</span>
+          <span className="ml-1.5 opacity-70">· {tr("Opens the list")}</span>
         )}
       </span>
     </span>
@@ -256,7 +249,7 @@ export function NotificationBell({
   return (
     <div data-navarea>
       <Popover
-        label="Notifications"
+        label={tr("Notifications")}
         open={open}
         onOpenChange={setOpen}
         className="w-80"
@@ -264,7 +257,7 @@ export function NotificationBell({
           <button
             type="button"
             aria-label={
-              count > 0 ? `Notifications (${count} unread)` : "Notifications"
+              count > 0 ? tv("Notifications ({{n}} unread)", { n: count }) : tr("Notifications")
             }
             /*
              * AT EVERY WIDTH, including a phone. It used to be `hidden … sm:grid`,
@@ -297,7 +290,7 @@ export function NotificationBell({
       >
         <div className="flex items-center justify-between border-b px-3 py-2.5">
           <h2 className="text-sm font-semibold text-foreground">
-            Notifications
+            {tr("Notifications")}
           </h2>
           {count > 0 && (
             <button
@@ -306,7 +299,7 @@ export function NotificationBell({
               disabled={busy === "__all"}
               className="text-xs font-medium text-primary-ink transition-opacity hover:opacity-80 disabled:opacity-50"
             >
-              Mark all read
+              {tr("Mark all read")}
             </button>
           )}
         </div>
@@ -322,7 +315,7 @@ export function NotificationBell({
             <LoadingRow />
           ) : rows.length === 0 ? (
             <div className="px-3 py-8 text-center text-xs text-muted-foreground">
-              You're all caught up.
+              {tr("You're all caught up.")}
             </div>
           ) : (
             <ul className="m-0 list-none p-0">
@@ -348,7 +341,7 @@ export function NotificationBell({
           onClick={() => setOpen(false)}
           className="block border-t px-3 py-2.5 text-center text-sm font-medium text-primary-ink transition-colors hover:bg-accent/50"
         >
-          View all notifications
+          {tr("View all notifications")}
         </Link>
       </Popover>
     </div>

@@ -12,20 +12,39 @@ import userEvent from "@testing-library/user-event";
 
 import {
   apiClientMock,
+  apiError,
   authContextMock,
   fixtures,
   renderScreen,
 } from "@/test/screen-harness";
 
-vi.mock("@/lib/api-client", async () => apiClientMock());
+const saved = vi.hoisted(() => [] as { value: Record<string, unknown> }[]);
+vi.mock("@/lib/api-client", async () => {
+  const mock = await apiClientMock();
+  return {
+    ...mock,
+    tenant: (path: string, opts?: { method?: string; body?: { value: Record<string, unknown> } }) => {
+      if (opts?.method === "PUT" && opts.body) saved.push(opts.body);
+      return mock.tenant(path);
+    },
+  };
+});
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
 import { MilestonePolicyForm } from "./milestone-policy-form";
 
-const ROUTES = { "/settings/operations/milestone_policy": { value: {} } };
+const ROLES = [
+  { code: "CEO", name: "CEO", people: 1 },
+  { code: "OPERATIONS", name: "Operations", people: 3 },
+  { code: "SALES", name: "Sales", people: 1 },
+  { code: "TRANSIT_AGENT", name: "Transit Agent", people: 0 },
+];
+const policy = (value: unknown) => ({ "/settings/operations/milestone_policy": { value }, "/milestones/alert-roles": ROLES });
+const ROUTES = policy({});
 
 beforeEach(() => {
   fixtures.current = {};
+  saved.length = 0;
 });
 
 describe("MilestonePolicyForm", () => {
@@ -50,6 +69,27 @@ describe("MilestonePolicyForm", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
   });
 
+  // A company that never saved one answered 404, and the window showed "No setting
+  // operations.milestone_policy" with nothing to choose and nothing to save.
+  it("opens on the shipped policy when the company never saved one, and saves it", async () => {
+    renderScreen(<MilestonePolicyForm onClose={() => {}} />, {
+      routes: { ...ROUTES, "/settings/operations/milestone_policy": apiError(404, "No setting operations.milestone_policy") },
+    });
+    expect(await screen.findByRole("checkbox", { name: /^Operations/ })).toBeChecked();
+    expect(screen.queryByText(/No setting/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save Policy" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].value).toMatchObject({ onFloorReached: "HOLD_AND_ALERT", alsoTell: ["OPERATIONS", "SALES"] });
+  });
+
+  it("says so when the policy could not be read, rather than show the shipped one as theirs", async () => {
+    renderScreen(<MilestonePolicyForm onClose={() => {}} />, {
+      routes: { ...ROUTES, "/settings/operations/milestone_policy": apiError(500, "The server did not answer") },
+    });
+    expect(await screen.findByText(/The server did not answer/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /^Operations/ })).not.toBeInTheDocument();
+  });
+
   it("calls onSaved after the save, so the 360 behind it refreshes", async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn();
@@ -60,5 +100,47 @@ describe("MilestonePolicyForm", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Save Policy" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+  });
+
+  /** Owner, 24/12/2026: "Each company picks its roles". */
+  describe("who else is told that work is late", () => {
+    const open = (value: unknown = {}, over: Partial<React.ComponentProps<typeof MilestonePolicyForm>> = {}) =>
+      renderScreen(<MilestonePolicyForm onClose={() => {}} {...over} />, { routes: policy(value) });
+    const box = (name: RegExp) => screen.getByRole("checkbox", { name });
+
+    it("has Operations and Sales ticked until the company says otherwise, among its own roles", async () => {
+      open();
+      expect(await screen.findByRole("checkbox", { name: /^Operations 3 people/ })).toBeChecked();
+      expect(box(/^Sales 1 person/)).toBeChecked();
+      expect(box(/^CEO/)).not.toBeChecked();
+      expect(box(/^Transit Agent 0 people/)).not.toBeChecked();
+    });
+
+    it("saves the roles ticked, and nobody when none is", async () => {
+      const user = userEvent.setup();
+      open();
+      await user.click(await screen.findByRole("checkbox", { name: /^Transit Agent/ }));
+      await user.click(box(/^Sales/));
+      await user.click(screen.getByRole("button", { name: "Save Policy" }));
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0].value.alsoTell).toEqual(["OPERATIONS", "TRANSIT_AGENT"]);
+
+      await user.click(box(/^Operations/));
+      await user.click(box(/^Transit Agent/));
+      await user.click(screen.getByRole("button", { name: "Save Policy" }));
+      await waitFor(() => expect(saved).toHaveLength(2));
+      expect(saved[1].value.alsoTell).toEqual([]);
+    });
+
+    it("is one list for the company: a service neither shows it nor keeps a copy", async () => {
+      const user = userEvent.setup();
+      open({ alsoTell: ["SALES"], dueHours: 10 }, { serviceTypeId: "st-1", serviceTypeName: "Sea freight" });
+      await user.click(await screen.findByRole("checkbox", { name: "Give this service a policy of its own" }));
+      expect(screen.queryByRole("checkbox", { name: /^Sales/ })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Save Policy" }));
+      await waitFor(() => expect(saved).toHaveLength(1));
+      expect(saved[0].value.alsoTell).toEqual(["SALES"]);
+      expect((saved[0].value.by_service as Record<string, object>)["st-1"]).not.toHaveProperty("alsoTell");
+    });
   });
 });

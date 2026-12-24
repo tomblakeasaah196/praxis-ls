@@ -219,7 +219,7 @@ async function controlTower(client, options = {}) {
     // and a transit read as they do in the files list.
     `SELECT d.dossier_id, d.created_at, d.ref, d.status, ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination, ` +
       "d.pol, d.pod, d.place_receipt, d.place_delivery, " +
-      "d.vessel_flight, d.eta, d.promised_delivery_date, st.key AS service_key, st.name_en AS service_name, " +
+      "d.vessel_flight, d.eta, d.promised_delivery_date, st.key AS service_key, st.name_en AS service_name, st.name_fr AS service_name_fr, " +
       MODE_EXPR + " AS mode, " +
       IS_MOVEMENT_EXPR + " AS is_movement, " +
       NEEDS_LOCATION_EXPR + " AS needs_location, " +
@@ -294,7 +294,9 @@ async function controlTower(client, options = {}) {
         client_name: s.client_name || null,
         vessel_flight: s.vessel_flight || null, eta: s.eta || null,
         promised_delivery_date: s.promised_delivery_date || null,
-        service_key: s.service_key || null, service_name: s.service_name || null,
+        service_key: s.service_key || null,
+        // Both names: the screen picks the reader's language.
+        service_name: s.service_name || null, service_name_fr: s.service_name_fr || null,
         // Derived server-side from the itinerary, so the map, the list and the
         // mode filter cannot disagree about what a file travels by.
         mode: s.mode || "OTHER",

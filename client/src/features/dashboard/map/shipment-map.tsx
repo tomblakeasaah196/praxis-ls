@@ -31,7 +31,8 @@
  * keeps overlapping lanes legible; it is NOT a claim about the sailed track.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tn, tr, tv } from "@/lib/i18n";
+import { timeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
@@ -109,8 +110,7 @@ const LANE_ANIM: Record<ShipmentMode, string> = {
 /** A stable "HH:MM" for the footer, recomputed only when the lanes change. */
 function useUpdatedAt(dep: unknown): string {
   return React.useMemo(
-    () =>
-      new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    () => timeFmt(new Date()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dep],
   );
@@ -340,8 +340,14 @@ export function ShipmentMap({
         role="img"
         aria-label={
           laneCount
-            ? `Live shipment map: ${counts.sea} sea, ${counts.road} road and ${counts.air} air legs across ${fileCount} operations ${fileCount === 1 ? "file" : "files"}`
-            : "Live shipment map: no plottable routes"
+            ? tv("Live shipment map. Legs drawn: {{sea}} by sea, {{air}} by air, {{road}} by road and {{rail}} by rail. Operations files: {{files}}.", {
+                sea: counts.sea,
+                air: counts.air,
+                road: counts.road,
+                rail: counts.rail,
+                files: fileCount,
+              })
+            : tr("Live shipment map: no plottable routes")
         }
       >
         <defs>
@@ -362,8 +368,7 @@ export function ShipmentMap({
             textAnchor="middle"
             className="fill-muted-foreground text-[11px]"
           >
-            No plottable routes. A file needs a verified origin and
-            destination to be drawn.
+            {tr("No plottable routes. A file needs a verified origin and destination to be drawn.")}
           </text>
         ) : (
           <>
@@ -411,7 +416,11 @@ export function ShipmentMap({
             <g
               role="application"
               tabIndex={0}
-              aria-label={`${fileCount} operation ${fileCount === 1 ? "file" : "files"} on the map. Use the arrow keys to move between them and Enter to open one.`}
+              aria-label={tn(
+                fileCount,
+                "1 operations file on the map. Press Enter to open it.",
+                "{{n}} operations files on the map. Use the arrow keys to move between them and Enter to open one.",
+              )}
               onKeyDown={onRoutesKeyDown}
               onBlur={() => setHover(null)}
               className="outline-none [&:focus-visible>rect]:opacity-100"
@@ -625,9 +634,11 @@ export function ShipmentMap({
         </h2>
         <p className="mt-0.5 text-label text-muted-foreground">
           {laneCount
-            ? `${laneCount} ${laneCount === 1 ? "leg" : "legs"} across ${fileCount} open ${fileCount === 1 ? "file" : "files"}`
-            : "No routes to plot"}
-          {selected !== null && " · 1 selected"}
+            ? fileCount === 1
+              ? tn(laneCount, "1 leg across 1 open file", "{{n}} legs across 1 open file")
+              : tv("{{legs}} legs across {{files}} open files", { legs: laneCount, files: fileCount })
+            : tr("No routes to plot")}
+          {selected !== null && ` · ${tr("1 selected")}`}
         </p>
       </div>
       <div className="pointer-events-auto flex shrink-0 items-center gap-2">
@@ -682,7 +693,7 @@ export function ShipmentMap({
           aria-hidden
           className="h-[7px] w-[7px] animate-pulse rounded-full bg-[rgb(var(--ok))]"
         />
-        Updated {updatedAt}
+        {tv("Updated {{time}}", { time: updatedAt })}
       </span>
     </div>
   );
@@ -702,7 +713,7 @@ export function ShipmentMap({
   if (fullScreen) {
     return (
       <ScreenOverlay
-        label="Live shipment map, full screen"
+        label={tr("Live shipment map, full screen")}
         className="p-3 sm:p-4"
       >
         <Card className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

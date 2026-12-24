@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1043)
+## All codes (1044)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -433,6 +433,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVITE_NOT_SENT` | 502 | 1× | — |
 | `INVOICE_NOT_ISSUED` | 409 | 1× | — |
 | `INVOICE_POSTED` | 422 | 1× | — |
+| `IN_CHARGE_INACTIVE` | 422 | 1× | — |
 | `IN_USE` | 409 | 3× | — |
 | `ISSUER_NOT_SIGNED` | 409 | 1× | — |
 | `ITINERARY_INVALID` | 422 | 2× | — |

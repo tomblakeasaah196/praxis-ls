@@ -155,10 +155,20 @@ export function trIn(lang: "en" | "fr", label: string, vars: Record<string, stri
  * else stays on `tr()`, where the key is the copy and a reader of the source can
  * see what will render.
  */
-export function trc(label: string, context: string): string {
-  const out = i18n.t(`strings.${label}_${context}`, { defaultValue: "" });
+export function trc(label: string, context: string, vars: Record<string, string | number> = {}): string {
+  const out = i18n.t(`strings.${label}_${context}`, { defaultValue: "", ...vars });
   if (typeof out === "string" && out) return out;
-  return tr(label);
+  return tv(label, vars);
+}
+
+/**
+ * A count in words: `tn(n, "1 open task", "{{n}} open tasks")`. Two phrases,
+ * because French agrees with the number where English does not ("1 actif",
+ * "3 actifs"), and a context for a word that also has a gender.
+ */
+export function tn(n: number, one: string, many: string, context?: string): string {
+  const label = n === 1 ? one : many;
+  return context ? trc(label, context, { n }) : tv(label, { n });
 }
 
 /**

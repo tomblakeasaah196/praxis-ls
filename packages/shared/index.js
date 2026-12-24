@@ -59,6 +59,7 @@ const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
 const filePaper = require("./schemas/file-paper");
 const fileClosing = require("./schemas/file-closing");
+const lateMilestones = require("./rules/late-milestones");
 const search = require("./schemas/search");
 const websiteMessages = require("./schemas/website-messages");
 const transitionActions = require("./rules/transition-actions");
@@ -280,6 +281,9 @@ exports.filePaper = filePaper;
 // Closing an operations file and completing its milestones: the reason, the
 // document or why there is none, and what completes a milestone by itself.
 exports.fileClosing = fileClosing;
+// Which roles hear of late milestones ("Also Tell"): ticked in the Scheduling
+// Policy window, read by the twice-daily scan.
+exports.lateMilestones = lateMilestones;
 // Search that finds everything (meeting 6, PR 4 — G5): the /search query the
 // palette sends and the API validates, the ONE synonym list both read (the
 // palette to match pages, the API to read "facture 0042" as a type hint), and

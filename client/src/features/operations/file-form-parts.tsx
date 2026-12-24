@@ -1,11 +1,12 @@
 /**
- * What opening a file and editing one both ask: the client, the service, and the
- * carrier added on the spot. One copy, so the two cannot come to ask differently.
+ * What opening a file and editing one both ask: the client, the service, the
+ * person in charge, and the carrier added on the spot. One copy, so the two
+ * cannot come to ask differently.
  */
 import * as React from "react";
 import { Callout } from "@/components/ui/callout";
 import { Select } from "@/components/ui/modal";
-import { SearchSelect } from "@/components/ui/search-select";
+import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { localName, tr, tv } from "@/lib/i18n";
 import type * as api from "@/lib/operations-api";
 
@@ -32,6 +33,45 @@ export function ClientSelect({
       getLabel={(r) => String(r.name || "")}
       onSelect={(r) => onChange({ id: String(r.client_id), name: String(r.name || "") })}
       onClear={clearable ? () => onChange(null) : undefined}
+      id={field.id}
+      aria-invalid={field["aria-invalid"]}
+      aria-describedby={field["aria-describedby"]}
+    />
+  );
+}
+
+export type PickedPerson = { id: string; name: string } | null;
+
+/** What being in charge of a file means, wherever it is asked. */
+export const aboutInCharge = () =>
+  tr("Who follows this file. They are told when it is late, its client's messages reach them, and they can declare receipts and ask for payments on it.");
+
+/** Matched by name or by job, as the server matches them. */
+const personWords = (r: Row) => [r.name, r.job_title].filter(Boolean).join(" ");
+
+export function InChargeSelect({
+  value,
+  onChange,
+  disabled,
+  ...field
+}: FieldProps & { value: PickedPerson; onChange: (p: PickedPerson) => void; disabled?: boolean }) {
+  return (
+    <SearchSelect
+      path="/operations/in-charge-candidates"
+      label={tr("Person in Charge")}
+      value={value?.name ?? null}
+      placeholder={tr("Nobody for now")}
+      disabled={disabled}
+      getKey={(r) => String(r.user_id)}
+      getLabel={personWords}
+      renderRow={(r) => (
+        <>
+          <span className="block text-foreground">{String(r.name || "")}</span>
+          {r.job_title ? <span className="micro block">{String(r.job_title)}</span> : null}
+        </>
+      )}
+      onSelect={(r) => onChange({ id: String(r.user_id), name: String(r.name || "") })}
+      onClear={() => onChange(null)}
       id={field.id}
       aria-invalid={field["aria-invalid"]}
       aria-describedby={field["aria-describedby"]}

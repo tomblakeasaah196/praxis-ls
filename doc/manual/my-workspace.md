@@ -1977,7 +1977,7 @@ quietly. These settings are yours alone: they change nothing for anyone else.
    | Column | What a ticked box does |
    |---|---|
    | **In-app** | The notification arrives in the bell and on this page |
-   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity and Tasks only, because somebody is waiting on you |
+   | **Email** | It is also sent to your email. Ticked from the start for Approvals, Client activity, Files & Deadlines and Tasks only, because somebody is waiting on you or work is late |
    | **Interrupt** | It plays a sound, keeps its banner on screen until you deal with it, and vibrates a phone. A **High** notification interrupts whatever this box says |
 
 5. Press **Save Preferences**. **Preferences saved.** shows beside it. Press **Discard** instead to put

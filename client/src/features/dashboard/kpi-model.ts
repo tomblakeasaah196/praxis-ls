@@ -19,6 +19,7 @@
  * with a reason rather than a gap in the grid.
  */
 import type { Tone } from "@/components/ui/pill";
+import { num } from "@/lib/format";
 import { millions } from "./model";
 
 /* ── types mirroring the band payload (`dashboard.service.kpiBand`) ───────── */
@@ -134,10 +135,10 @@ export function formatBandValue(
       };
     }
     case "days":
-      return { text: String(slot.value), unit: t("dash.unitDays") };
+      return { text: num(slot.value), unit: t("dash.unitDays") };
     case "count":
     default:
-      return { text: String(slot.value), unit: null };
+      return { text: num(slot.value), unit: null };
   }
 }
 

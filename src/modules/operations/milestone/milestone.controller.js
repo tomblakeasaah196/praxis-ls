@@ -15,6 +15,7 @@ module.exports = {
   /* D6 (ST-05): the service's active chain onto its open files that have none. */
   applyToOpenFiles: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.applyToOpenFiles(c, { serviceTypeId: req.body.service_type_id, actor: actor(req) })) })),
   byDossier: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.chain(c, req.params.dossierId)) })),
+  alertRoles: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.alertRoles(c)) })),
   documents: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.listDocuments(c, req.params.dossierId)) })),
   advance: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.advance(c, { instanceId: req.params.id, to: req.body.to, evidenceVaultId: req.body.evidence_vault_id, missingReason: req.body.evidence_missing_reason, causeReasonCode: req.body.cause_reason_code, causeNote: req.body.cause_note, startNextId: req.body.start_next_id, actor: actor(req) })) })),
   addDocument: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.addDocument(c, { instanceId: req.params.id, evidenceVaultId: req.body.evidence_vault_id, actor: actor(req) })) })),

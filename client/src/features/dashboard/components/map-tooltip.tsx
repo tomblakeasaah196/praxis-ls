@@ -18,6 +18,7 @@
  */
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
+import { tr, trc } from "@/lib/i18n";
 import { MODE_ICON, MODE_LABEL } from "../mode-icons";
 import { LEG_TYPE_LABEL } from "../leg-labels";
 import type { MapLane } from "../map/projection";
@@ -77,9 +78,9 @@ export function MapTooltip({
 
       <div className="mt-1 flex items-center gap-1.5 text-micro font-semibold normal-case text-muted-foreground">
         <Icon width={12} height={12} />
-        {MODE_LABEL[lane.mode]}
+        {tr(MODE_LABEL[lane.mode])}
         <span aria-hidden>·</span>
-        {LEG_TYPE_LABEL[lane.legType] || lane.legType}
+        {tr(LEG_TYPE_LABEL[lane.legType] || lane.legType)}
       </div>
 
       <p className="mt-1 truncate text-label font-medium text-foreground">
@@ -95,7 +96,7 @@ export function MapTooltip({
         <p className="text-micro normal-case text-muted-foreground">
           {/* Already a date as the reader reads it (model.ts formats it once);
               formatting it again turned a French "27 juil. 2026" into "—". */}
-          Due {eta}
+          {trc("Due {{date}}", "arrival", { date: eta })}
         </p>
       )}
 

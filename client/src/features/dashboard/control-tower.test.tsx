@@ -761,7 +761,7 @@ describe("ShipmentMap", () => {
     // and the count that matters to a reader is both numbers.
     expect(
       screen.getByRole("img", {
-        name: /1 sea, 0 road and 0 air legs across 1 operations file/,
+        name: /1 by sea, 0 by air, 0 by road and 0 by rail\. Operations files: 1/,
       }),
     ).toBeInTheDocument();
   });

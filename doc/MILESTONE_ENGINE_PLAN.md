@@ -264,8 +264,14 @@ override.
   working days. `AT_RISK` is not a number of hours: a stage before it is late
   (owner, 23/12/2026)
 - Scan cadence — default **06:00 and 18:00** tenant-local, configurable to hourly
-- Who is notified per owner tier, on which channel (in-app, email, portal Q
-  ticket), and with which template
+- Who is told (owner, 24/12/2026; `milestone.late.js`): the person in charge of
+  the file (`dossier.owner_ops_id`) hears of each late milestone and of a
+  promise that breaks; the roles the company ticked under **Also Tell**
+  (`alsoTell`, Operations and Sales until it says otherwise) hear the same for
+  every file; the CEO hears only of a promise. One message per person and scan,
+  by bell and email, and each thing once (`milestone_instance.told_health`,
+  `milestone_rebaseline_log.told_at`). Late work with nobody to tell goes to
+  whoever may change operations files
 - Force-majeure reason codes available to ops when overriding attribution
 
 Every outcome — re-baseline, late, breach forecast, lock release — is an event
