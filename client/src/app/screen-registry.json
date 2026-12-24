@@ -4195,6 +4195,21 @@
       ]
     },
     {
+      "id": "lead_360_emails",
+      "source": "client/src/features/sales/lead-360.tsx",
+      "value": "Emails",
+      "title": "Emails",
+      "title_fr": "E-mails",
+      "record_types": [
+        "lead"
+      ],
+      "synonyms": [
+        "mails",
+        "courriels",
+        "correspondance"
+      ]
+    },
+    {
       "id": "lead_360_requests",
       "source": "client/src/features/sales/lead-360.tsx",
       "value": "Requests",

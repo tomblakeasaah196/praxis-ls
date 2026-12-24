@@ -97,9 +97,23 @@ const calls = z.object({
 /** The language of the app and of the mail it sends this person. Null = the company's default. */
 const language = z.object({ language: z.enum(["en", "fr"]).nullable().optional() });
 
+/**
+ * How this person arranges the mail list (MAI-03), folder by folder: the Inbox
+ * by date and Sent by recipient are both ordinary, for the same person.
+ */
+const MAIL_FOLDERS = ["INBOX", "SENT", "ARCHIVE", "SPAM", "TRASH"];
+const arrangement = z.object({
+  sort: z.enum(["date", "from", "to", "subject", "attachment"]),
+  dir: z.enum(["asc", "desc"]),
+}).strict();
+const mail = z.object({
+  arrange: z.object(Object.fromEntries(MAIL_FOLDERS.map((f) => [f, arrangement.optional()]))).strict().nullable().optional(),
+});
+
 const validateAppearance = validate(appearance);
 const validateShell = validate(shell);
 const validateCalls = validate(calls);
 const validateLanguage = validate(language);
+const validateMail = validate(mail);
 
-module.exports = { validateAppearance, validateShell, validateCalls, validateLanguage };
+module.exports = { validateAppearance, validateShell, validateCalls, validateLanguage, validateMail };

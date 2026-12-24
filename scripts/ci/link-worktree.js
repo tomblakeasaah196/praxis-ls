@@ -15,10 +15,13 @@
  *
  * This makes the worktree's root node_modules a real folder holding one link
  * per package of the main checkout's, except `@praxis/shared`, which links to
- * this worktree's own packages/shared. The three apps' node_modules are linked
- * whole (they have no workspace package). Nothing is copied, and nothing in the
- * main checkout changes: an old whole-folder link is removed as a link (never
- * followed), and the folders it pointed at are untouched.
+ * this worktree's own packages/shared. An app whose own node_modules holds
+ * `@praxis/shared` too (the client) gets the same: linked whole, its
+ * screens were built with the MAIN checkout's shared package, so a worktree
+ * ahead of it built an app that failed on open. An app without it is linked
+ * whole. Nothing is copied, and nothing in the main checkout changes: an old
+ * whole-folder link is removed as a link (never followed), and the folders it
+ * pointed at are untouched.
  */
 "use strict";
 
@@ -52,14 +55,16 @@ function unlink(p) {
   fs.rmdirSync(p); // on a junction this removes the link only
 }
 
-function linkRoot(mainRoot) {
-  const from = path.join(mainRoot, "node_modules");
-  const to = path.join(ROOT, "node_modules");
-  if (!exists(from)) throw new Error(`the main checkout has no node_modules (${from}); run npm ci there first`);
+/** What a tool writes for itself, and npm's own record: each worktree makes its own, or needs none. */
+const NOT_LINKED = new Set([".vite", ".vitest", ".tmp", ".cache", ".package-lock.json"]);
+
+/** A real folder holding one link per package of `from`, except `@praxis/shared`: this worktree's own. */
+function linkEach(from, to) {
   if (isLink(to)) unlink(to);
   if (!exists(to)) fs.mkdirSync(to);
   let made = 0;
   for (const name of fs.readdirSync(from)) {
+    if (NOT_LINKED.has(name)) continue;
     const src = path.join(from, name);
     const dst = path.join(to, name);
     if (name.startsWith("@")) {
@@ -88,10 +93,20 @@ function linkRoot(mainRoot) {
   return made;
 }
 
+function linkRoot(mainRoot) {
+  const from = path.join(mainRoot, "node_modules");
+  if (!exists(from)) throw new Error(`the main checkout has no node_modules (${from}); run npm ci there first`);
+  return linkEach(from, path.join(ROOT, "node_modules"));
+}
+
 function linkApp(mainRoot, app) {
   const from = path.join(mainRoot, app, "node_modules");
   const to = path.join(ROOT, app, "node_modules");
-  if (exists(to) || isLink(to) || !exists(from)) return false;
+  if (!exists(from)) return false;
+  // Its own install (npm ci in the worktree) is a real folder this script did not make: left alone.
+  const ours = !exists(to) || isLink(to) || isLink(path.join(to, "react"));
+  if (exists(path.join(from, "@praxis", "shared"))) return ours && linkEach(from, to) > 0;
+  if (exists(to) || isLink(to)) return false;
   link(from, to);
   return true;
 }
