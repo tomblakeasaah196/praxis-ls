@@ -56,6 +56,8 @@ export class ApiError extends Error {
   path?: string;
   /** The server's X-Request-Id, which joins this report to its own log line. */
   requestId?: string;
+  /** What the server wrote, in English. `message` is in the reader's language. */
+  said?: string;
   constructor(
     code: string,
     message: string,
@@ -488,6 +490,7 @@ export async function apiPaged<T = unknown>(
     e.method = method;
     e.path = path;
     e.requestId = requestId;
+    e.said = err.message;
     // A 5xx the server answered: recorded at `notice` (the server has its own
     // fault). Refusals and input mistakes (4xx) are filtered out inside.
     reportFailure(e, { where: "api-client" });
@@ -725,6 +728,7 @@ export async function apiWithProgress<T = unknown>(
       failure.method = method;
       failure.path = path;
       failure.requestId = requestId;
+      failure.said = err.message;
       reportFailure(failure, { where: "upload", kind: "upload" });
       reject(failure);
     };

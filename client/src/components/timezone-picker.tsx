@@ -12,7 +12,7 @@ import { timezones, type Timezone } from "@shared";
 import { Popover } from "@/components/ui/popover";
 import { flagOf } from "@/components/smart-country-picker";
 import { cn } from "@/lib/cn";
-import { currentLocale, tr, trc, tv, tn } from "@/lib/i18n";
+import { tr, trc, tv, tn, screenLang } from "@/lib/i18n";
 import { countryName, countryTerms } from "@/lib/names";
 
 type ZoneView = Timezone & {
@@ -98,11 +98,13 @@ function offsetSearchTerms(minutes: number): string {
 let cachedHour = "";
 let cachedViews: ZoneView[] = [];
 
-/** Build current offsets at most once an hour, even with several pickers open. */
-function catalogueViews(): ZoneView[] {
+/**
+ * Build current offsets at most once an hour, even with several pickers open. The
+ * countries are named in the reader's language, `lang`, so a switch makes the list again.
+ */
+function catalogueViews(lang: string): ZoneView[] {
   const now = new Date();
-  // The country's name is in the reader's language, so a switch makes the list again.
-  const hour = `${currentLocale()} ${now.toISOString().slice(0, 13)}`;
+  const hour = `${lang} ${now.toISOString().slice(0, 13)}`;
   if (cachedHour === hour && cachedViews.length) return cachedViews;
 
   cachedHour = hour;
@@ -170,14 +172,15 @@ export function TimezonePicker({
   const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const deviceZone = React.useMemo(currentDeviceZone, []);
   const canonicalValue = value ? timezones.normalize(value) : "";
-  const views = React.useMemo(() => (open ? catalogueViews() : []), [open]);
+  const lang = screenLang();
+  const views = React.useMemo(() => (open ? catalogueViews(lang) : []), [open, lang]);
 
   // The closed trigger needs only its own row; do not calculate 419 offsets until
   // the user actually opens the catalogue.
   const selected = React.useMemo(() => {
     if (!canonicalValue) return null;
-    return catalogueViews().find((zone) => zone.id === canonicalValue) || null;
-  }, [canonicalValue]);
+    return catalogueViews(lang).find((zone) => zone.id === canonicalValue) || null;
+  }, [canonicalValue, lang]);
 
   const filtered = React.useMemo(() => {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);

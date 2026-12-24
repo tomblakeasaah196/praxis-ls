@@ -47,6 +47,7 @@ import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
 import { MeetingRecorder, ScheduleForm } from "./trainings";
 import { STATUS_TONE, MODE_LABEL, durationLabel } from "./training-shared";
+import { serverWords } from "@/lib/server-words";
 
 /* ── 1. What the session is ─────────────────────────────────────────────── */
 
@@ -85,7 +86,7 @@ function SessionDetails({ t }: { t: api.TrainingDetail }) {
                 {tr("Open the session link")}
               </a>
             ) : (
-              <span className="text-muted-foreground">{t.join_state?.message || t.join_url}</span>
+              <span className="text-muted-foreground">{serverWords(t.join_state?.message) || t.join_url}</span>
             )}
           </Detail>
         )}

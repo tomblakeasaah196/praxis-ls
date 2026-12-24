@@ -13,11 +13,13 @@
  * What counts as said to a person: the message of an AppError and the notes on
  * its fields, the message of a plain Error given a 4xx status, the message of a
  * form rule (Zod), a `message` in an answer, a `reason` or `hint` that is a whole
- * sentence, and what is put in a list of warnings, errors, reasons, notes or
- * missing things. A helper that passes its own parameter on is followed to its
- * calls, and a table of sentences to its cells (`const [status, code, message] =
- * PG[err.code]`). A title, a label or a note in an answer is not read: nothing
- * tells the app's words from the record's there.
+ * sentence, what is put in a list of warnings, errors, reasons, notes or missing
+ * things, and the title and the line of an alert, which the bell shows
+ * (client/src/lib/server-words.ts, alertWords). A helper that passes its own
+ * parameter on is followed to its calls, and a table of sentences to its cells
+ * (`const [status, code, message] = PG[err.code]`). A title, a label or a note in
+ * any other answer is not read: nothing tells the app's words from the record's
+ * there.
  */
 "use strict";
 
@@ -41,6 +43,15 @@ const WHY_PROPS = new Set(["reason", "hint"]);
 const isSentence = (text) => /^\p{Lu}/u.test(text) && /\s\S+\s/.test(text);
 /** `warnings.push("Row 4 has no name")`: a list a screen shows line by line. */
 const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.push$/;
+/**
+ * `{ eventTypeKey, title, body }`, however the producer calls the event, and an
+ * entry of the catalogue in shared/notifications/notify-events.js.
+ */
+const ALERT = ["title", "body"];
+const isAlert = (keys) => keys.has("title") && !keys.has("title_fr") && ["eventTypeKey", "event", "conversation"].some((k) => keys.has(k));
+const inCatalogue = (file) => /shared[/\\]notifications[/\\]notify-events\.js$/.test(file);
+/** The bell says each side of a " · " by itself. */
+const PARTS = " · ";
 const LOGS = /(^|\.)(logger|log|console|report)(\.|$)|^(report|reportFailure|log)$/;
 
 /** A 4xx: the screen shows what comes with it (middleware/error-handler.js). */
@@ -99,6 +110,19 @@ function numbered(text) {
     used.set(name, n);
     return `{{${n === 1 ? name : name + n}}}`;
   });
+}
+
+/** What a function answers with: every `return` of its own, or the expression it is. */
+function answersOf(fn) {
+  if (fn.body.type !== "BlockStatement") return [fn.body];
+  const said = [];
+  const look = (inner) => {
+    if (inner.type === "ReturnStatement" && inner.argument) said.push(inner.argument);
+    if (/Function/.test(inner.type)) return;
+    for (const [child] of children(inner)) look(child);
+  };
+  look(fn.body);
+  return said;
 }
 
 /** `list[index]`, for a name that was taken out of a list. */
@@ -212,6 +236,11 @@ function serverSentences({ root, sources = null }) {
         : v.type === "LogicalExpression" && v.operator !== "&&" ? [v.left, v.right]
         : v.type === "Identifier" && deep < 3 ? ([...names, at.values].find((map) => map.has(v.name))?.get(v.name) ?? []).filter((x) => x !== v)
         : [];
+      // A helper of the server: one of its answers is a day, a name, a count.
+      if (/CallExpression$/.test(v.type) && deep < 3) {
+        const fn = calledFunction(at, v.callee);
+        return !!fn && answersOf(fn[1]).some((a) => !waysOf(a, fn[0], [fn[0].own.get(fn[1])], depth + 1));
+      }
       return parts.some((x) => !again(x) || open(x, deep + 1));
     };
     const joined = (parts) => {
@@ -219,14 +248,35 @@ function serverSentences({ root, sources = null }) {
       for (const part of parts) {
         const found = typeof part === "string" ? [part] : again(part);
         const gap = `{{${gapName(part)}}}`;
+        // `${dmy(day)}` is one gap, though the helper answers "" for no day; `${why ? `: ${why}` : ""}` makes two sentences.
+        const helper = typeof part !== "string" && /CallExpression$/.test(unwrap(part).type);
         const more =
-          !found || (typeof part !== "string" && found.every((way) => way && isGap(way))) ? [gap]
+          !found || (typeof part !== "string" && (found.every((way) => !way) || found.every((way) => (way || helper) && isGap(way)))) ? [gap]
           : typeof part !== "string" && open(part) ? [...new Set([...found, gap])]
           : found;
         const kept = ways.length * more.length > MOST_WAYS ? [gap] : more;
         ways = ways.flatMap((way) => kept.map((m) => way + m));
       }
       return ways;
+    };
+    /** `["A file to review", who && `From ${who}`].filter(Boolean).join(" · ")`: its parts, or null when it is not a list written here. */
+    const listedIn = (call) => {
+      if (!/\.join$/.test(nameOf(call.callee))) return null;
+      const from = unwrap(call.callee.object);
+      const array = /CallExpression$/.test(from?.type) && /\.filter$/.test(nameOf(from.callee)) ? unwrap(from.callee.object) : from;
+      return array?.type === "ArrayExpression" ? array.elements.filter(Boolean) : null;
+    };
+    /** Every way a joined list can read: a part that is only there sometimes is left out in some of them. */
+    const joinedList = (parts, by) => {
+      let ways = [[]];
+      for (const part of parts) {
+        const v = unwrap(part);
+        const sometimes = (v.type === "LogicalExpression" && v.operator === "&&") || (v.type === "ConditionalExpression" && [v.consequent, v.alternate].some((x) => /NullLiteral/.test(unwrap(x).type)));
+        const found = again(part)?.filter(Boolean) ?? [`{{${gapName(part)}}}`];
+        const more = found.length ? found : [`{{${gapName(part)}}}`];
+        ways = ways.flatMap((way) => [...more.map((m) => [...way, m]), ...(sometimes ? [way] : [])]).slice(0, MOST_WAYS);
+      }
+      return [...new Set(ways.map((way) => way.join(by)).filter(Boolean))];
     };
     switch (node.type) {
       case "StringLiteral":
@@ -252,18 +302,13 @@ function serverSentences({ root, sources = null }) {
       }
       case "CallExpression":
       case "OptionalCallExpression": {
+        const list = listedIn(node);
+        if (list) return list.length ? joinedList(list, node.arguments[0]?.value ?? ",") : null;
+        if (/\.trim$/.test(nameOf(node.callee))) return again(node.callee.object);
         const fn = calledFunction(at, node.callee);
         if (!fn) return null;
         const [there, body] = fn;
-        const said = [];
-        const look = (inner) => {
-          if (inner.type === "ReturnStatement" && inner.argument) said.push(inner.argument);
-          if (/Function/.test(inner.type)) return;
-          for (const [child] of children(inner)) look(child);
-        };
-        if (body.body.type === "BlockStatement") look(body.body);
-        else said.push(body.body);
-        const found = said.map((s) => waysOf(s, there, [there.own.get(body)], depth + 1)).filter(Boolean).flat();
+        const found = answersOf(body).map((s) => waysOf(s, there, [there.own.get(body)], depth + 1)).filter(Boolean).flat();
         return found.length ? [...new Set(found)] : null;
       }
       default:
@@ -276,8 +321,8 @@ function serverSentences({ root, sources = null }) {
   const out = [];
   const visited = new Set();
 
-  /** `n` is said to a person. */
-  const say = (n, at, names, fn, like = reads) => {
+  /** `n` is said to a person. `by` is what cuts it into parts said one by one. */
+  const say = (n, at, names, fn, like = reads, by = null) => {
     const node = unwrap(n);
     if (!node || visited.has(node)) return false;
     visited.add(node);
@@ -300,7 +345,8 @@ function serverSentences({ root, sources = null }) {
       else if (v.type === "BinaryExpression") { given(v.left, false); given(v.right, false); }
     };
     given(node, true);
-    for (const text of waysOf(node, at, names) || []) {
+    const texts = (waysOf(node, at, names) || []).flatMap((text) => (by ? text.split(by) : [text]));
+    for (const text of new Set(texts)) {
       if (reads(text) && like(text) && !at.kept.has(node.loc.start.line)) out.push({ file: at.file, line: node.loc.start.line, text: numbered(clean(text)) });
     }
     return grew;
@@ -349,6 +395,13 @@ function serverSentences({ root, sources = null }) {
       }
       if (node.type === "ObjectExpression" && !silent && !/\.ai\.js$/.test(at.file)) {
         const keys = new Set(node.properties.map((p) => p.key && (p.key.name || p.key.value)));
+        const alert = isAlert(keys) || (inCatalogue(at.file) && keys.has("title"));
+        for (const p of alert ? node.properties : []) {
+          if (p.type !== "ObjectProperty" || !ALERT.includes(p.key.name)) continue;
+          const v = unwrap(p.value);
+          const names = /Function/.test(v.type) ? [at.own.get(v), ...around] : around;
+          for (const said of /Function/.test(v.type) ? answersOf(v) : [v]) grew = say(said, at, names, inside, reads, PARTS) || grew;
+        }
         for (const p of node.properties) {
           const key = p.type === "ObjectProperty" && (p.key.name || p.key.value);
           const why = WHY_PROPS.has(key);

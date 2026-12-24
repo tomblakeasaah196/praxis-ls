@@ -76,6 +76,7 @@ import {
   verificationOf,
 } from "./place-meta";
 import { PlaceResultRow } from "./place-result";
+import { serverWords } from "@/lib/server-words";
 
 /** Long enough that the catalogue query is not issued per keystroke, short
  *  enough that the list feels like it is tracking the typing. */
@@ -713,7 +714,7 @@ export function PlacePicker({
               {providerFailed && result.provider.message && (
                 <div className="px-1 py-1.5">
                   <Callout tone="warn" title={tr("No worldwide search right now")}>
-                    {tr(result.provider.message)}
+                    {serverWords(result.provider.message)}
                   </Callout>
                 </div>
               )}

@@ -9,7 +9,7 @@
  * (`<Field error>`, `<ErrorState>`), and a screen passes it on as it is.
  * See doc/TRANSLATION_GUIDE.md, "What the server says".
  */
-import { en, fr } from "./i18n-dict";
+import { fr } from "./i18n-dict";
 import { currentLocale, tr, trWords, tv } from "./i18n";
 
 const inFrench = () => currentLocale().startsWith("fr");
@@ -44,13 +44,16 @@ function allPatterns(): Pattern[] {
   return patterns;
 }
 
-/** The words of the English half that the French half never writes: "reason", "request", and not "transport". */
+/**
+ * The words of the English sentences that the French ones never write: "reason", "request", and not "transport".
+ * The sentences are the French half's keys: a build leaves out what the English half repeats of them (config/dictionary-size.ts).
+ */
 let onlyEnglish: Set<string> | null = null;
 function englishWords(): Set<string> {
   if (onlyEnglish) return onlyEnglish;
   const wordsIn = (texts: string[]) => new Set(texts.flatMap((t) => t.replace(/\{\{\w+\}\}/g, " ").toLowerCase().match(/\p{L}+/gu) ?? []));
   const inFrenchToo = wordsIn(Object.values(french));
-  onlyEnglish = new Set([...wordsIn(Object.values(en.strings))].filter((w) => !inFrenchToo.has(w)));
+  onlyEnglish = new Set([...wordsIn(Object.keys(french))].filter((w) => !inFrenchToo.has(w)));
   return onlyEnglish;
 }
 /** Words that hold an English sentence together. The ones that also stand inside a name: "Bank of Africa". */
@@ -154,24 +157,30 @@ const PREDICATE = /^(must|should|cannot|can't|is|are|has|have)\b/i;
 const FRAGMENT =
   /^(required|invalid|expected|string must|number must|array must|too (small|big|long|short)|not a valid)\b/i;
 
+/** A field's name in French, or null when the dictionary does not have it. "Date" is the same word in both. */
+function nameInFrench(name: string): string | null {
+  const said = trWords(name);
+  const title = name.replace(/(?<= )\p{Ll}/gu, (letter) => letter.toUpperCase());
+  return said !== name || [name, title].some((form) => Object.prototype.hasOwnProperty.call(french, form)) ? said : null;
+}
+
 /**
  * One field message, read as a sentence without its API key. English builds
  * the sentence around the field's name; French names the field, then says what
- * is wrong with it: « Prix unitaire : un nombre est attendu. »
+ * is wrong with it: « Prix unitaire : un nombre est attendu. » When the French
+ * of either half is missing the whole sentence is said in English, never half of it.
  */
 export function fieldSentence(key: string, message: string): string {
   const text = message.trim();
   if (!text) return "";
   const name = fieldName(key);
   const needsName = !!name && (PREDICATE.test(text) || FRAGMENT.test(text));
-  if (inFrench()) {
-    const words = serverWords(text);
-    return asSentence(
-      needsName ? tv("{{field}}: {{problem}}", { field: trWords(name), problem: words.charAt(0).toLowerCase() + words.slice(1) }) : words,
-    );
-  }
+  const words = serverWords(text);
+  const field = needsName ? nameInFrench(name) : "";
+  if (inFrench() && words !== text && field !== null)
+    return asSentence(needsName ? tv("{{field}}: {{problem}}", { field, problem: words.charAt(0).toLowerCase() + words.slice(1) }) : words);
   const lower = text.charAt(0).toLowerCase() + text.slice(1);
-  // @french:keep the English reader only: the French was made above
+  // @french:keep the English reader, and a sentence with no French: the French was made above
   if (name && /^required\.?$/i.test(text)) return `${name} is required.`;
   if (!needsName) return asSentence(text);
   return asSentence(PREDICATE.test(text) ? `${name} ${lower}` : `${name}: ${lower}`);

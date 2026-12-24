@@ -137,7 +137,7 @@ export const ErrorState = ({
   // this sentence for SERVICE_PAUSED, so every screen gets it without edits.
   // No retry button: the server re-tests every 15 minutes and finishes the
   // safe work by itself, so pressing retry could only fail again.
-  if (message === SERVICE_PAUSED_MESSAGE)
+  if ([SERVICE_PAUSED_MESSAGE, tr(SERVICE_PAUSED_MESSAGE)].includes(message))
     return (
       <div
         role="status"

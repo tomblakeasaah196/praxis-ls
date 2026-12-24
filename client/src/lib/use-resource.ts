@@ -159,7 +159,7 @@ export function errMsg(e: unknown): string {
 export function errText(e: unknown): string {
   // A paused paid service (owner's decision 4): a calm sentence on that
   // feature, never a red "Could not". The server raised the fault itself.
-  if (isServicePaused(e)) return SERVICE_PAUSED_MESSAGE;
+  if (isServicePaused(e)) return tr(SERVICE_PAUSED_MESSAGE);
   if (e instanceof ApiError) {
     if (e.status === 403)
       return serverWords(e.message) || tr("You don't have permission to do this.");

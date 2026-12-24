@@ -55,6 +55,14 @@ const CODE_NAMES = new Set(
    mime contentType engine format dateStyle timeStyle timeZone locale currency display behavior block inline cursor
    testId tag signature stack hash algorithm provider model layoutId ease keywords aliases synonyms terms search needle tab defaultTab`.split(/\s+/),
 );
+/**
+ * Of those, the ones a component may draw: `<KpiTile value="Not set yet">`, `<StatusPill status="On site">`.
+ * A phrase in one of them is words. One word alone may be a code ("DRAFT", a tab's address), and stays one.
+ */
+const MAY_BE_WORDS = new Set("name kind type value status state field position feature".split(" "));
+/** `<TabsContent value="Identity & Registrations">` and `<option value="Bank transfer">`: an address, or what is stored. */
+const HOLDS_VALUES = /^(Tab|Option|Radio|Select|Segment|Toggle|Choice)|(Tabs?|Option|Radio|Item|Trigger|Content|Provider)$/;
+const isPhrase = (text) => /\p{L}\s+(\S+\s+)*\p{L}/u.test(text);
 const READABLE_ARIA = new Set(["aria-label", "aria-description", "aria-valuetext", "aria-roledescription", "aria-placeholder"]);
 const isCodeName = (name) =>
   CODE_NAMES.has(name) || /^(data-|on[A-Z])/.test(name) || /(ClassName|Key|Id|Url|Path|Href|Icon|Ref|Class|Tone|Param)$/.test(name) ||
@@ -214,10 +222,12 @@ function wordsOf(n) {
   return values || props.size ? { values, props } : null;
 }
 
-/** Does this function answer with words as they are typed: `return "Held by us"`? */
-function answersWords(fn) {
+/** Does this function answer with words as they are typed: `return "Held by us"`? One marked `@french:keep` is a name. */
+function answersWords(fn, kept) {
   let found = false;
-  const look = (n) => { if (textsOf(n).some(({ text }) => readsAsWords(text) && readsAsLabel(text))) found = true; };
+  const look = (n) => {
+    if (textsOf(n).some(({ node, text }) => !kept.has(node.loc.start.line) && readsAsWords(text) && readsAsLabel(text))) found = true;
+  };
   const walk = (node) => {
     if (found || !node) return;
     if (node.type === "ReturnStatement") look(node.argument);
@@ -232,29 +242,44 @@ function answersWords(fn) {
 /** What runs its function there and then. Any other function inside a useMemo runs later, in the language of that moment. */
 const AT_ONCE = /^(map|filter|flatMap|forEach|find|some|every|reduce|sort|from|useMemo)$/;
 
-/** The first thing said in the reader's language while a function runs: `tr("New Invoice")`. */
-function firstSaid(n, runs = true) {
+/** The first thing said in the reader's language while a function runs: `tr("New Invoice")`. `says` knows the app's own helpers. */
+function firstSaid(n, runs = true, says = () => false) {
   if (!runs && /Function|Method$/.test(n.type)) return null;
-  if (/CallExpression$/.test(n.type) && SAID_ONCE.has(nameOf(n.callee))) {
+  if (/CallExpression$/.test(n.type) && (SAID_ONCE.has(nameOf(n.callee)) || says(nameOf(n.callee)))) {
     const text = n.arguments.map(textOf).find((t) => t);
     return `${nameOf(n.callee)}(${text ? `"${text}"` : "…"})`;
   }
   const atOnce = /CallExpression$/.test(n.type) && AT_ONCE.test(lastPart(nameOf(n.callee)));
   for (const [child] of children(n)) {
-    const said = firstSaid(child, atOnce);
+    const said = firstSaid(child, atOnce, says);
     if (said) return said;
   }
   return null;
 }
 
+/** The functions of a file that answer in the reader's language: `const kindLabel = (k) => tr(KIND[k])`. A component draws, and is not one. */
+function sayers(ast) {
+  const found = new Set();
+  for (const statement of ast.program.body) {
+    const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    const functions =
+      declaration?.type === "FunctionDeclaration" ? [[declaration.id?.name, declaration]]
+      : declaration?.type === "VariableDeclaration" ? declaration.declarations.map((d) => [d.id.name, unwrap(d.init)])
+      : [];
+    for (const [name, fn] of functions) if (/^(?!use[A-Z])[a-z]/.test(name || "") && fn && /Function/.test(fn.type) && firstSaid(fn.body)) found.add(name);
+  }
+  return found;
+}
+
 /** The module constants of a file that hold words, and its functions that answer with them. */
 function wordConstants(ast) {
   const found = new Map();
+  const kept = keptLines(ast);
   for (const statement of ast.program.body) {
     const declaration = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
     if (!declaration) continue;
     if (declaration.type === "FunctionDeclaration" && /^[a-z]/.test(declaration.id?.name || "")) {
-      if (!isOneLanguage(declaration.id.name) && answersWords(declaration)) found.set(declaration.id.name, { answers: true, props: new Set() });
+      if (!isOneLanguage(declaration.id.name) && answersWords(declaration, kept)) found.set(declaration.id.name, { answers: true, props: new Set() });
       continue;
     }
     if (declaration.type !== "VariableDeclaration") continue;
@@ -262,7 +287,7 @@ function wordConstants(ast) {
       if (d.id.type !== "Identifier" || isOneLanguage(d.id.name)) continue;
       const init = unwrap(d.init);
       if (init && /Function/.test(init.type)) {
-        if (/^[a-z]/.test(d.id.name) && answersWords(init)) found.set(d.id.name, { answers: true, props: new Set() });
+        if (/^[a-z]/.test(d.id.name) && answersWords(init, kept)) found.set(d.id.name, { answers: true, props: new Set() });
         continue;
       }
       const words = wordsOf(init);
@@ -276,14 +301,15 @@ function wordConstants(ast) {
 
 /**
  * Scans one parsed file. `french` is `{ has(text), hasNav(text), hasKey(dotted) }`;
- * `constantsOf(name)` answers for a constant this file imports.
+ * `constantsOf(name)` answers for a constant this file imports, and `says(name)` for a
+ * function of the app that answers in the reader's language.
  *
  * Besides its findings it reports what one file cannot decide alone: `draws`,
  * the words a component here draws straight from a list it is given
  * (`tabs.map((t) => <b>{t.label}</b>)`), and `hands`, the lists of words this
  * file gives to a component. `scanScreens()` puts the two together.
  */
-function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf = () => null }) {
+function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf = () => null, says = () => false }) {
   const kept = keptLines(ast);
   const constant = (name) => constants.get(name) || constantsOf(name);
   const findings = [];
@@ -300,6 +326,10 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     findings.push({ rule, line, text: clean(text), ...extra });
   };
 
+  /** Functions that run while the file loads. */
+  const atLoad = new Set();
+  /** What a useMemo makes again when the language changes. */
+  const madeAgain = new Set();
   const own = new Set();
   for (const statement of ast.program.body) {
     if (statement.type === "ImportDeclaration" && /\/(format|i18n|names)$/.test(statement.source.value))
@@ -350,7 +380,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     if (!node) return null;
     if (node.type === "LogicalExpression") return drawnConstant(node.left, scope) || (node.operator === "&&" ? drawnConstant(node.right, scope) : null);
     if (node.type === "ConditionalExpression") return drawnConstant(node.consequent, scope) || drawnConstant(node.alternate, scope);
-    if (node.type === "Identifier") return !scope.has(node.name) && constant(node.name)?.text ? node.name : null;
+    if (node.type === "Identifier") return scope.has(node.name) ? (scope.get(node.name).said ?? null) : constant(node.name)?.text ? node.name : null;
     if (/CallExpression$/.test(node.type)) {
       const name = nameOf(node.callee);
       return constant(name)?.answers ? `${name}(…)` : null;
@@ -470,6 +500,10 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (!value) return;
         const html = /^[a-z]/.test(tag);
         const reads = html ? HTML_READABLE.has(name) : !isCodeName(name) || (tag === "ErrorBoundary" && name === "name");
+        if (!html && MAY_BE_WORDS.has(name) && !reads && !HOLDS_VALUES.test(tag)) {
+          for (const { node: at, text } of textsOf(value.type === "JSXExpressionContainer" ? value.expression : value))
+            if (isPhrase(text) && readsAsWords(text)) push("raw", at, text);
+        }
         if (reads) {
           if (value.type === "StringLiteral") {
             if (readsAsWords(value.value) && (readsAsLabel(value.value) || WORD_NAMES.test(name))) push("raw", value, value.value);
@@ -493,7 +527,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
       case "NewExpression": {
         const name = nameOf(node.callee);
         const short = lastPart(name);
-        if (!scope.inside && SAID_ONCE.has(name) && own.has(name)) push("memo", node, firstSaid(node));
+        if (!scope.inside && ((SAID_ONCE.has(name) && own.has(name)) || says(name))) push("memo", node, firstSaid(node, true, says));
         if (TRANSLATORS.has(name)) {
           translate(node, name);
           node.arguments.forEach((arg, i) => {
@@ -510,9 +544,12 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
           return;
         }
         if (short === "useMemo" && node.arguments[0]) {
-          const said = firstSaid(node.arguments[0]);
-          const deps = unwrap(node.arguments[1])?.elements || [];
-          if (said && !deps.some((dep) => dep && LANGUAGE_DEP.test(lastPart(nameOf(dep))))) push("memo", node, said);
+          const said = firstSaid(node.arguments[0], true, says);
+          const deps = (unwrap(node.arguments[1])?.elements || []).map((dep) => nameOf(dep));
+          const again = deps.some((dep) => LANGUAGE_DEP.test(lastPart(dep)) || madeAgain.has(dep));
+          // What depends on this one is made again with it.
+          if (again && parent?.type === "VariableDeclarator") madeAgain.add(nameOf(parent.id));
+          if (said && !again) push("memo", node, said);
         }
         visit(node.callee, "callee", node, scope);
         const code = node.type === "NewExpression" ? !/^(ApiError|AppError)$/.test(name) : isCodeCall(name);
@@ -521,6 +558,8 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         const list = /^(map|filter|forEach|find|flatMap|some|every)$/.test(short) ? elementOfList(listOf(name.replace(/\.\w+$/, ""), scope)) : null;
         for (const arg of node.arguments) {
           const fn = unwrap(arg);
+          // `const VIEWS = LIST.map((v) => tr(LABELS[v]))`, in the open: it runs while the file loads.
+          if (!scope.inside && fn && /Function/.test(fn.type) && AT_ONCE.test(short)) atLoad.add(fn);
           if (list && fn && /Function/.test(fn.type) && fn.params[0] && fn.params[0].type === "Identifier") {
             const inner = new Map(scope);
             inner.component = scope.component;
@@ -540,10 +579,12 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         // `const cfg = STATUS[x]`: from here on, `cfg` is one of STATUS. `const tabs = [{…}]` is a list of its own.
         if (node.id.type === "Identifier" && scope.component) {
           const known = elementOf(node.init, scope) || wordsOf(node.init);
+          const said = drawnConstant(node.init, scope);
           const text = !known && textsOf(node.init).some((t) => readsAsWords(t.text));
           let template = false;
           if (!known && !text) eachTemplate(node.init, (t) => { template = template || readsAsWords(templateText(t)); });
-          if (known) scope.set(node.id.name, known);
+          if (said) scope.set(node.id.name, { ...(known || { props: new Set() }), said });
+          else if (known) scope.set(node.id.name, known);
           else if (text || template) scope.set(node.id.name, { typed: node.init, props: new Set() });
         }
         visit(node.init, "kept", node, scope);
@@ -555,7 +596,10 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (node.computed) visit(node.key, "code", node, scope);
         if (isOneLanguage(name) || (parent && hasTwin(name, keysOf(parent)))) return;
         const text = textOf(node.value);
-        const phrase = text !== null && /^(name|kind|type)$/.test(name) && /\p{L}\s+(\S+\s+)*\p{L}/u.test(text);
+        // `{ value: "Bank transfer", label: … }` stores its value; one with no label is drawn by it.
+        const names = parent ? keysOf(parent) : new Set();
+        const stored = !/^(name|kind|type)$/.test(name) && [...names].some((other) => WORD_NAMES.test(other) || other === "name");
+        const phrase = text !== null && MAY_BE_WORDS.has(name) && !stored && isPhrase(text);
         // `headers: { Accept: "…" }` is for a server, `headers: [{ label: "Holder" }]` heads a table's columns.
         const columns = name === "headers" && unwrap(node.value)?.type === "ArrayExpression";
         if (key === "code" || (isCodeName(name) && !phrase && !columns)) {
@@ -632,7 +676,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     if (/Function|BlockStatement/.test(node.type)) {
       inner = new Map(scope);
       inner.component = scope.component;
-      inner.inside = scope.inside || /Function/.test(node.type) || /Method$/.test(parent?.type || "");
+      inner.inside = scope.inside || (/Function/.test(node.type) && !atLoad.has(node)) || /Method$/.test(parent?.type || "");
       if (/Function/.test(node.type)) {
         const name = componentName(node, parent);
         if (name) {
@@ -676,7 +720,7 @@ function scanScreens({ root, french, sources = null }) {
         if (s.type === "ImportSpecifier") imports.set(s.local.name, [statement.source.value, s.imported.name || s.imported.value]);
       }
     }
-    files.set(file, { ast, imports, constants: wordConstants(ast) });
+    files.set(file, { ast, imports, constants: wordConstants(ast), sayers: sayers(ast) });
   }
   const home = (from, spec) => {
     const base = spec.startsWith("@/") ? path.join(src, spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
@@ -705,7 +749,12 @@ function scanScreens({ root, french, sources = null }) {
       const at = origin(file, name);
       return (at && files.get(at[0]).constants.get(at[1])) || null;
     };
-    const scan = scanScreen({ ast, french, constants, constantsOf });
+    const says = (name) => {
+      if (files.get(file).sayers.has(name)) return true;
+      const at = files.get(file).imports.has(name) ? origin(file, name) : null;
+      return !!at && files.get(at[0]).sayers.has(at[1]);
+    };
+    const scan = scanScreen({ ast, french, constants, constantsOf, says });
     scans.set(file, scan);
     for (const finding of scan.findings) out.push({ file, ...finding });
   }

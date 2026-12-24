@@ -60,9 +60,15 @@ const signedOutLang = (): Lang => read("sessionStorage", SIGN_IN_KEY) ?? read("l
 /** The language a page opens in. While somebody is signed in here, the loading screen is in theirs. */
 export const detectLang = (): Lang => read("localStorage", HERE_KEY) ?? signedOutLang();
 
+/** The language of whoever is signed in, as this browser knows it. */
+const langOf = (userId: string): Lang => chosenLang(userId) ?? read("localStorage", startKeyFor(userId)) ?? "en";
+
+/** The language of a page that has its own while it is open (holdLang). */
+let held: Lang | null = null;
+
 function show(lang: Lang) {
   keep("localStorage", HERE_KEY, languageOwner ? lang : null);
-  if (i18n.language !== lang) void i18n.changeLanguage(lang);
+  if (!held && i18n.language !== lang) void i18n.changeLanguage(lang);
 }
 
 /** Who the language on screen belongs to, or null when nobody is signed in. */
@@ -75,14 +81,28 @@ export const boundLanguageOwner = (): string | null => languageOwner;
  */
 export function bindLanguageOwner(userId: string | null | undefined) {
   languageOwner = userId || null;
-  show(languageOwner ? (chosenLang(languageOwner) ?? read("localStorage", startKeyFor(languageOwner)) ?? "en") : signedOutLang());
+  show(languageOwner ? langOf(languageOwner) : signedOutLang());
 }
 
 /** The company's Default Language arrived with its branding: whoever is not signed in reads it. */
 export function setCompanyLang(lang: unknown) {
   if (lang !== "en" && lang !== "fr") return;
   keep("localStorage", COMPANY_LANG_KEY, lang);
-  if (!languageOwner) void i18n.changeLanguage(detectLang());
+  if (!languageOwner && !held) void i18n.changeLanguage(detectLang());
+}
+
+/**
+ * A page in a language of its own, whatever the app is in: the public signing
+ * page is in its signer's. What answers while it is open (the company's look, an
+ * account) is kept for afterwards. Returns what ends it, as an effect wants.
+ */
+export function holdLang(lang: Lang): () => void {
+  held = lang;
+  void i18n.changeLanguage(lang);
+  return () => {
+    held = null;
+    void i18n.changeLanguage(languageOwner ? langOf(languageOwner) : detectLang());
+  };
 }
 
 /**

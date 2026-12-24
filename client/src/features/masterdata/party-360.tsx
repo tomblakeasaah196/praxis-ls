@@ -178,6 +178,8 @@ type FieldSpec = {
     | "checkbox"
     | "select";
   options?: { value: string; label: string }[];
+  /** Says an option's code in the reader's language, when its label is only the code. */
+  say?: (code: string) => string;
   placeholder?: string;
 };
 
@@ -258,7 +260,7 @@ function AddModal({
                 <option value="">—</option>
                 {(f.options || []).map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {f.say ? f.say(o.value) : o.label}
                   </option>
                 ))}
               </Select>
@@ -326,10 +328,8 @@ const ADDRESS_FIELDS: FieldSpec[] = [
     key: "type",
     label: "Type",
     type: "select",
-    options: ADDRESS_TYPES.map((t) => ({
-      value: t,
-      label: enumLabel(t),
-    })),
+    options: ADDRESS_TYPES.map((t) => ({ value: t, label: t })),
+    say: enumLabel,
   },
 ];
 const BANK_FIELDS: FieldSpec[] = [
@@ -787,7 +787,7 @@ export function AddDocumentModal({
             about="Generated automatically when the document is added."
           >
             <Input
-              value="Assigned on save"
+              value={tr("Assigned on save")}
               readOnly
               className="bg-muted text-muted-foreground"
             />
@@ -1798,7 +1798,7 @@ function KpiDetails({
 
   // The 360 caps at 25 recent rows per collection; when the modal actually
   // holds that many, remind the user the KPI figure includes older records.
-  const moreHint = rows.length >= 25 ? RECENT_CAP_HINT : undefined;
+  const moreHint = rows.length >= 25 ? tr(RECENT_CAP_HINT) : undefined;
 
   return (
     <KpiDetailsModal

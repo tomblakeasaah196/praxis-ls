@@ -196,10 +196,11 @@ export function passkeyLabel(stored?: string | null): string {
 
 /** What the OS will actually ask for, in the words the person knows it by. */
 export function biometricName(ua = typeof navigator !== "undefined" ? navigator.userAgent : ""): string {
+  // @french:keep Apple's and Microsoft's own names, the same in French
   if (/iPhone/.test(ua)) return "Face ID";
   if (/iPad/.test(ua)) return tr("Touch ID or Face ID");
-  if (/Macintosh|Mac OS X/.test(ua)) return "Touch ID";
-  if (/Windows/.test(ua)) return "Windows Hello";
+  if (/Macintosh|Mac OS X/.test(ua)) return "Touch ID"; // @french:keep a name
+  if (/Windows/.test(ua)) return "Windows Hello"; // @french:keep a name
   if (/Android/.test(ua)) return tr("your fingerprint");
   return tr("your passkey");
 }

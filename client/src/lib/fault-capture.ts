@@ -200,7 +200,7 @@ export function reportFailure(e: unknown, ctx: FailureContext): void {
               method: api.method,
               path: api.path,
               request_id: api.requestId,
-              server_message: api.message?.slice(0, 200),
+              server_message: (api.said ?? api.message)?.slice(0, 200),
             }
           : {}),
         ...ctx.detail,

@@ -237,7 +237,7 @@ function SentDialog({ kind, sent, onClose }: { kind: PaperKind; sent: Sent; onCl
         </Callout>
       ) : (
         <Callout tone="warn" title={tr("The email was not delivered.")}>
-          {tr(mail.reason || "TEST does not send emails or client links.")}
+          {serverWords(mail.reason) || tr("TEST does not send emails or client links.")}
         </Callout>
       )}
     </Dialog>

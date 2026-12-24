@@ -45,6 +45,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Textarea } from "@/components/ui/textarea";
 import { tr } from "@/lib/i18n";
 import * as api from "@/lib/mail-api";
+import { serverWords } from "@/lib/server-words";
 
 const VERDICT: Record<api.AuthVerdict, { tone: Tone; label: string; why: string }> = {
   VERIFIED: {
@@ -170,7 +171,7 @@ export function GuardrailBar({
     <div className="space-y-2">
       {blocks.map((b) => (
         <Callout key={b.code} tone="bad" title={tr("This send is blocked.")}>
-          {b.message}
+          {serverWords(b.message)}
         </Callout>
       ))}
 
@@ -204,7 +205,7 @@ export function GuardrailBar({
         <ul className="space-y-1">
           {warnings.map((w) => (
             <li key={w.code} className="text-xs text-muted-foreground">
-              · {w.message}
+              · {serverWords(w.message)}
             </li>
           ))}
         </ul>

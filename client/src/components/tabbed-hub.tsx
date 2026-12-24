@@ -168,7 +168,7 @@ export function TabbedHub({
   const tabsNode = (
     <div className={cn(carried && "md:hidden")}>
       <TabList
-        label={tv("{{eyebrow}} sections", { eyebrow })}
+        label={tv("{{eyebrow}} sections", { eyebrow: navT(t, eyebrow) })}
         tabs={tabs.map((x) => ({ value: x.key, label: navT(t, x.label) }))}
       />
     </div>
@@ -179,7 +179,7 @@ export function TabbedHub({
       <HubTabsContext.Provider value={tabsNode}>
         {inlineTabs && (
           <div className={cn("mb-4", pageShell.wide)}>
-            <div className="micro mb-2">{eyebrow}</div>
+            <div className="micro mb-2">{navT(t, eyebrow)}</div>
             {tabsNode}
           </div>
         )}

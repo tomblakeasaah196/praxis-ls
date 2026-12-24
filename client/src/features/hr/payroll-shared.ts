@@ -13,6 +13,7 @@ import { ApiError } from "@/lib/api-client";
 import { addMonths, monthYear } from "@/lib/months";
 import { errMsg } from "@/lib/use-resource";
 import type * as api from "@/lib/hr-api";
+import { serverWords } from "@/lib/server-words";
 
 const n = (v: unknown) => (v == null || v === "" ? 0 : Number(v));
 
@@ -119,7 +120,7 @@ export function refusalText(r: { code: string; message: string; fields?: unknown
       country: countryName(f.country),
     });
   }
-  return tr(r.message);
+  return serverWords(r.message);
 }
 
 /** `errMsg` for a payroll call: the refusals above in the reader's language, and any other as usual. */
@@ -127,7 +128,7 @@ export function payrollErrMsg(e: unknown): string {
   if (e instanceof ApiError && ["RUN_OUT_OF_DATE", "SALARY_CURRENCY", "PAYROLL_COUNTRY"].includes(e.code)) {
     return refusalText(e);
   }
-  return tr(errMsg(e));
+  return errMsg(e);
 }
 
 /** The first and last month a new schedule may start: from last month, for two years. */

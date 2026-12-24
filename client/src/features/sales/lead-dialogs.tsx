@@ -52,7 +52,7 @@ import { useCan } from "@/lib/route-access";
 import { serverWords } from "@/lib/server-words";
 
 type Kind = (typeof ACTIVITY_KINDS)[number];
-const KIND_OPTIONS = ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
+const kindOptions = () => ACTIVITY_KINDS.map((k) => ({ value: k as Kind, label: activityKindLabel(k) }));
 
 const firstError = (errors: Record<string, string[] | undefined>) =>
   Object.values(errors).find((v) => v && v.length)?.[0] || null;
@@ -178,7 +178,7 @@ export function DoneDialog({
       <div className="space-y-4">
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">{tr("What Happened?")}</legend>
-          <Segmented label={tr("What Happened?")} value={kind} options={KIND_OPTIONS} onChange={setKind} />
+          <Segmented label={tr("What Happened?")} value={kind} options={kindOptions()} onChange={setKind} />
           <Input aria-label={tr("What happened, in one line")} value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
         </fieldset>
         <fieldset className="space-y-2">
@@ -263,7 +263,7 @@ export function LogActivityDialog({
       footer={<Footer onClose={onClose} onSave={() => void save()} busy={busy} disabled={!body.trim()} label={tr("Log Activity")} />}
     >
       <div className="space-y-4">
-        <Segmented label={tr("Kind")} value={kind} options={KIND_OPTIONS} onChange={setKind} />
+        <Segmented label={tr("Kind")} value={kind} options={kindOptions()} onChange={setKind} />
         <Field label={tr("What Happened")} required>
           <Input value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
         </Field>
