@@ -1,15 +1,25 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Honeypot, Input, Select, Textarea } from "@/components/ui/field";
+import { Honeypot, Input, Textarea } from "@/components/ui/field";
+import { Select } from "@/components/ui/select-field";
 import { SuccessState } from "@/components/state";
 import { FilePicker } from "@/components/ui/file-input";
 import { UploadList } from "@/components/ui/upload-list";
 import { DocumentIcon } from "@/components/ui/icons";
-import { HumanCheck, type HumanState } from "@/components/site/human-check";
+import type { HumanState } from "@/components/site/human-check";
+import { withChunkReload } from "@/lib/report";
 import { sendContactEnquiry } from "@/lib/intake-upload";
 import { useIntake } from "@/lib/use-intake";
 import { useUpload } from "@/lib/use-upload";
+
+/** The bot check, loaded apart so the contact page's first paint stays inside
+ *  its budget (check-bundle F-18), as in the quote wizard. */
+const HumanCheck = React.lazy(
+  withChunkReload(() =>
+    import("@/components/site/human-check").then((m) => ({ default: m.HumanCheck })),
+  ),
+);
 
 /**
  * The general enquiry — `POST /public/intake/contact-enquiries`, which lands in
@@ -238,7 +248,9 @@ export function ContactForm({
           </p>
         ) : null}
       </div>
-      <HumanCheck action="contact" onState={setHuman} />
+      <React.Suspense fallback={null}>
+        <HumanCheck action="contact" onState={setHuman} />
+      </React.Suspense>
       {human === "error" ? (
         <p role="alert" className="text-sm text-[rgb(var(--bad))]">
           {t("errors.humanCheckUnavailable")}
