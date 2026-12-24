@@ -210,6 +210,8 @@ describe("a required field left empty (CST-06)", () => {
 
     fireEvent.change(commodity, { target: { value: "Cement" } });
     expect(screen.queryByText("Commodity is required.")).toBeNull();
+    // Nothing is missing any more, so the line beside Send goes with the last mark (CST-05).
+    expect(screen.queryByText("Fill in the marked fields.")).toBeNull();
     scroll.mockRestore();
   });
 

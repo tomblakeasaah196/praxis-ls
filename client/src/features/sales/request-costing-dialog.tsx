@@ -104,9 +104,16 @@ export function RequestCostingDialog({
   const values: DetailValues = { ...(form.data?.values || {}), ...(typed[requestId] || {}) };
   const options = picked && !requests.some((r) => r.quote_request_id === picked.quote_request_id) ? [...requests, picked] : requests;
 
-  /** A field that is being answered is no longer marked. */
-  const clear = (key: string) =>
-    setFieldErrors((e) => (e[key] ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== key)) : e));
+  /**
+   * A field that is being answered is no longer marked. Once the last one is,
+   * the line beside Send goes too: it asked for nothing any more (CST-05).
+   */
+  const clear = (key: string) => {
+    if (!fieldErrors[key]) return;
+    const left = Object.fromEntries(Object.entries(fieldErrors).filter(([k]) => k !== key));
+    setFieldErrors(left);
+    if (!Object.keys(left).length) setError(null);
+  };
   const refuse = (errors: Record<string, string[]>, message: string) => {
     setFieldErrors(errors);
     setError(message);

@@ -73,6 +73,7 @@ const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const rules = require("./quote_request.rules");
 const ports = require("./quote_request.ports");
+const answered = require("./quote_request.answers");
 const vault = require("../../vault/document_vault/document_vault.service");
 const leadMail = require("../lead/lead.mail");
 const storage = require("../../../services/storage.service");
@@ -413,6 +414,26 @@ async function update(client, { id, patch = {}, actor = {} }) {
   }
   const row = await repo.update(client, id, fields);
   await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before, after: row });
+  return row;
+}
+
+/**
+ * What Sales answered on Request Costing, kept on the request itself (CST-05):
+ * quote_request.answers.js holds the rules. `answers` are by file column. Runs on
+ * the caller's transaction, writes nothing when the request already says it all.
+ */
+async function keepAnswers(client, { id, answers = {}, actor = {} }) {
+  const before = await repo.view(client, id);
+  if (!before || rules.isSettled(before.stage)) return before;
+  const names = answered.placeNames(answers);
+  const places = names.length
+    ? await require("../../operations/geo_place/geo_place.service").resolveVerified(client, names)
+    : new Map();
+  const patch = answered.patchFrom(before, answers, places);
+  if (!Object.keys(patch).length) return before;
+  const row = await repo.update(client, id, patch);
+  const was = Object.fromEntries(Object.keys(patch).map((k) => [k, before[k] ?? null]));
+  await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(id), before: was, after: patch });
   return row;
 }
 
@@ -936,7 +957,7 @@ async function list(client, q = {}) {
 const listForExport = (client, q = {}) => repo.listForExport(client, q, EXPORT_CAP);
 
 module.exports = {
-  create, update, moveStage, markLost, markWon, openFile, mailFiles, fileFromMail,
+  create, update, keepAnswers, moveStage, markLost, markWon, openFile, mailFiles, fileFromMail,
   uploadAttachment, removeAttachment, listAttachments, fileFromChat,
   clientMatch, quoteServices, quoteServiceCard, stageTimeline,
   stageClientDocument, addClientDocument, sweepStagedDocuments, clientView, clientDocument,
