@@ -34,7 +34,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { navT } from "@/lib/i18n";
+import { navT, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -134,7 +134,7 @@ function ArrowButton({
 
   const tip = target
     ? `${label} — ${target.context ? `${target.context} · ` : ""}${target.label}`
-    : `${label} (nothing ${direction === -1 ? "behind" : "ahead"})`;
+    : tv(direction === -1 ? "{{label}} (nothing behind)" : "{{label}} (nothing ahead)", { label });
 
   return (
     <div className="relative">

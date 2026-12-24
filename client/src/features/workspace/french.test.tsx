@@ -1,15 +1,12 @@
 /**
  * My Workspace in French (WSP-02).
  *
- * `i18n-coverage.test.ts` holds that every phrase handed to `tr` HAS its
- * French. This holds what that cannot see: a phrase nobody handed to `tr`. Each
- * screen is drawn in English and in French, and a text that reads the same in
- * both is a phrase left in English. Everything a person typed below carries a
- * digit, so it is known for what it is.
+ * Each screen is drawn in English and in French, and a text that reads the same
+ * in both is a phrase left in English (`@/test/two-languages`). Everything a
+ * person typed below carries a digit, so it is known for what it is.
  */
-import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
@@ -24,7 +21,7 @@ vi.mock("@/lib/route-access", async () => {
   return { ...actual, useCan: () => () => true };
 });
 
-import { renderScreen } from "@/test/screen-harness";
+import { leftInEnglish, type TwoLanguageScreen } from "@/test/two-languages";
 import i18n from "@/lib/i18n";
 import type { CalendarEvent, Deadline, TaskBoard as Board } from "./api";
 import { CalendarPage } from "./calendar/calendar-page";
@@ -106,7 +103,7 @@ const CALENDAR = {
 };
 const CLOCK = { "/workspace/context": { timeZone: "Africa/Douala" } };
 
-const SCREENS: Record<string, { ui: React.ReactElement; path?: string; routes?: Record<string, unknown>; ready: () => Promise<unknown> }> = {
+const SCREENS: Record<string, TwoLanguageScreen> = {
   "the board": {
     ui: <TaskBoard board={BOARD} loading={false} selectedId={null} onOpen={() => {}} onCreate={() => {}} />,
     ready: () => screen.findByText("T1"),
@@ -179,33 +176,6 @@ const SCREENS: Record<string, { ui: React.ReactElement; path?: string; routes?: 
 
 /** Words both languages spell the same way. */
 const SAME = new Set(["Notes", "Notifications", "Type", "XAF", "Hub"]);
-const words = (s: string) => (s.replace(/\S*\d\S*/g, " ").match(/\p{L}{2,}/gu) ?? []).filter((w) => !SAME.has(w));
-
-/** What a reader reads or hears: the text, and the names and hints of the controls. */
-function said(): string[] {
-  const out: string[] = [];
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  while (walk.nextNode()) {
-    const parent = walk.currentNode.parentElement;
-    if (!parent?.closest("style,script")) out.push(walk.currentNode.textContent ?? "");
-  }
-  for (const el of document.body.querySelectorAll("*")) {
-    for (const name of ["aria-label", "aria-roledescription", "aria-description", "placeholder", "title", "alt"]) out.push(el.getAttribute(name) ?? "");
-  }
-  return [...new Set(out.map((s) => s.trim()))].filter((s) => words(s).length > 0);
-}
-
-async function drawn(name: string, language: string) {
-  await act(async () => {
-    await i18n.changeLanguage(language);
-  });
-  const { ui, routes, path, ready } = SCREENS[name];
-  renderScreen(ui, { routes, path });
-  await ready();
-  const out = said();
-  cleanup();
-  return out;
-}
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
@@ -217,10 +187,9 @@ afterEach(async () => {
 
 describe("the screens, in French", () => {
   it.each(Object.keys(SCREENS))("%s", async (name) => {
-    const en = new Set(await drawn(name, "en"));
-    const fr = await drawn(name, "fr");
-    expect(en.size).toBeGreaterThan(5);
-    expect(fr.filter((s) => en.has(s))).toEqual([]);
+    const { read, left } = await leftInEnglish(SCREENS[name], SAME);
+    expect(read).toBeGreaterThan(5);
+    expect(left.join("\n")).toBe("");
   });
 });
 

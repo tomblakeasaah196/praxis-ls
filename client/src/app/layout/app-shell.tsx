@@ -75,7 +75,7 @@ import { disconnectCommsSocket } from "@/lib/comms-socket";
 import { setAppBadge } from "@/lib/app-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LangChoice, LangToggle } from "@/components/lang-toggle";
-import { navT, tr } from "@/lib/i18n";
+import { navT, tr, tv } from "@/lib/i18n";
 import { getMode, setMode, resolved } from "@/lib/theme-mode";
 import { ClockPunchChip, ClockPunchProvider } from "@/components/clock-punch";
 import { openInstallUi, isStandalone } from "@/lib/pwa-install";
@@ -447,10 +447,10 @@ function UserMenu({
     user?.display_name ||
     user?.full_name ||
     (user?.email ? user.email.split("@")[0] : "") ||
-    "Account"
+    tr("Account")
   ).replace(/[._-]+/g, " ");
   const email = user?.email || "";
-  const role = user?.role || "Member";
+  const role = user?.role || tr("Member");
   // "Share the app" (tenant review 29 Sep 2026, item 1.9): the workspace's
   // address to copy, send on WhatsApp or scan — installing it needs nobody to
   // explain where the app lives any more.
@@ -480,7 +480,7 @@ function UserMenu({
             // button announced as "button". That was always wrong; it became
             // load-bearing when the theme preference moved in here for small
             // screens, since this is now the only door to it.
-            aria-label={`Account: ${name}`}
+            aria-label={tv("Account: {{name}}", { name })}
             className="flex items-center gap-2 rounded-lg border p-1 pr-2 transition-colors hover:bg-accent/50"
           >
             {user?.avatar_url && !avatarPic.failed ? (
@@ -1064,7 +1064,7 @@ export function AppShell() {
               type="button"
               className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:hidden"
               onClick={() => setSidebarOpen(true)}
-              aria-label="Open menu"
+              aria-label={tr("Open menu")}
             >
               <MenuIcon width={18} height={18} />
             </button>
@@ -1095,8 +1095,8 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                aria-label="Search"
-                title="Search (⌘K)"
+                aria-label={tr("Search")}
+                title={navT(t, "Search (⌘K)")}
                 className="wco-touch flex min-w-[40px] items-center justify-center rounded-lg border bg-accent/40 text-muted-foreground transition-colors hover:text-foreground lg:h-auto lg:min-w-0 lg:justify-start lg:gap-2 lg:px-3 lg:py-1.5"
               >
                 <SearchIcon width={16} height={16} />
@@ -1295,7 +1295,7 @@ export function AppShell() {
                   crashed screen clears the error rather than stranding the user on it.
                   The root boundary in main.tsx is the backstop; this one keeps the
                   shell, the nav and the copilot alive when a single screen throws. */}
-                  <ErrorBoundary key={location.pathname} name="This screen">
+                  <ErrorBoundary key={location.pathname} name={tr("This screen")}>
                     {/* Screens are lazy (app.tsx), so the routed element can suspend while
                     its chunk downloads. The boundary sits HERE rather than around the
                     whole app so the nav, topbar and copilot stay painted and only the
