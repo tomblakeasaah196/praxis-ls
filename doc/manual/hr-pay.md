@@ -194,7 +194,7 @@ Nobody is paid from this page. You ask, and Finance pays.
 
 The payroll becomes **Paid** by itself when Finance has paid the request in full.
 
-[Watch: asking Finance to pay](video:emp4-pay-and-performance@02:04)
+[Watch: asking Finance to pay](video:emp4-pay-and-performance@02:03)
 
 ### The Pay List {#pay-list needs="MOD-17 approve or MOD-49 approve or MOD-49 edit"}
 
@@ -321,7 +321,7 @@ Three rules come from the law, and Praxis keeps them:
 > **Tip:** Payroll takes nothing back for an advance until the money has been paid out. If an advance does
 > not come off the payslip, look at **Money** on its line.
 
-[Watch: advances and deductions](video:emp4-pay-and-performance@03:01)
+[Watch: advances and deductions](video:emp4-pay-and-performance@03:02)
 
 ### Answer an Advance Request {#pay-advance-decide needs="MOD-17 approve"}
 
@@ -336,7 +336,7 @@ Requests](#ws-my-hr-advance-requests)).
 Approving does two things: the deduction is created with the signed agreement, and Finance is asked to pay
 the money. You have nothing else to do.
 
-[Watch: approving an advance on a phone](video:emp4-pay-and-performance@03:18)
+[Watch: approving an advance on a phone](video:emp4-pay-and-performance@03:19)
 
 ### Record an Advance Yourself {#pay-advance-new needs="MOD-17 approve"}
 
@@ -440,7 +440,7 @@ only HR changes the KPIs, moves the round on and releases the results.
 Each person's KPIs are copied from the template for their job title when the round starts. Changing a
 template afterwards does not change a round already started.
 
-[Watch: a round and its stages](video:emp4-pay-and-performance@03:36)
+[Watch: a round and its stages](video:emp4-pay-and-performance@03:37)
 
 ### Change Somebody's KPIs {#pay-round-kpis needs="MOD-13 edit"}
 
@@ -473,7 +473,7 @@ everyone at once.
 The figures go under **Evidence** in each review. They are a suggestion. A rating given by a person is
 never replaced, and a submitted review is not touched, so it is safe to press it again.
 
-[Watch: scoring from the records](video:emp4-pay-and-performance@03:49)
+[Watch: scoring from the records](video:emp4-pay-and-performance@03:50)
 
 ### Rate a Person's Review {#hr-appraisal-review needs="MOD-13 edit"}
 
@@ -494,7 +494,7 @@ The person sees nothing until the round is released. Until then, somebody who ca
 open the review and press **Send Back to Draft** to correct it, or **Take Out of the Round** for a person
 who should not be in it.
 
-[Watch: rating somebody's work](video:emp4-pay-and-performance@04:09)
+[Watch: rating somebody's work](video:emp4-pay-and-performance@04:10)
 
 ### Answer Somebody Who Disagrees {#pay-dispute needs="MOD-13 edit"}
 
@@ -510,7 +510,7 @@ submitted the review are told at once, and it reads **Disputed**.
 The review becomes **Finalised**, and the person reads your answer in My HR. You answer once, so discuss it
 with them before you write.
 
-[Watch: answering a disagreement](video:emp4-pay-and-performance@04:41)
+[Watch: answering a disagreement](video:emp4-pay-and-performance@04:42)
 
 ### Recommend a Reward {#hr-appraisal-reward needs="MOD-13 approve"}
 
@@ -526,7 +526,7 @@ press **Recompute**.
 To change it before it is paid, press **Adjust Reward**, then change the amount or press **Withdraw
 Reward**. Once a validated payroll has paid it, it reads **Locked**.
 
-[Watch: recommending a reward](video:emp4-pay-and-performance@05:00)
+[Watch: recommending a reward](video:emp4-pay-and-performance@05:01)
 
 #### Messages You May See
 
@@ -559,7 +559,7 @@ Press **Templates** on the Appraisals screen to open them.
 | The KPIs | Each KPI, and its target with its unit, such as *Books closed after month end (5 days)* |
 | How many roles have no template | The job titles of your staff that have no template yet, with **Fill Now** |
 
-[Watch: the KPIs of each job](video:emp4-pay-and-performance@03:56)
+[Watch: the KPIs of each job](video:emp4-pay-and-performance@03:57)
 
 ### What a KPI Is {#hr-appraisal-kpi}
 

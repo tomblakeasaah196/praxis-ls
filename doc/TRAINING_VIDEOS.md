@@ -30,8 +30,8 @@ paper (how a line is spoken, how a subtitle splits, the cast, that a scene is wh
 | Settings & Admin: Paramètres et administration (the eight tabs and who sees them, Appearance and Login Screen, App & PWA, Website Pages on desktop and phone, Document Numbering and a starting number, Document Templates, Calls, Module Catalogue) | `set1-settings-admin.js` | Filmed 16/12/2026, 7:46, 9 chapters; manifest in `doc/manual/videos/`, 13 moments in Settings & Admin's chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Empower, part 1: Vos employés (Employees and its filters, a record tab by tab, New Employee, Documents and Request Documents, End Employment, Contracts, a draft completed, its signatures, the list on a phone, Organisation and Reporting Lines, Import) | `emp1-your-people.js` | Filmed 23/12/2026, 7:01, 12 chapters; manifest in `doc/manual/videos/`, 15 moments in the Your People chapter; for JBS Praxis to upload in Help Videos (§5) |
 | Empower, part 2: Recruter et former (New Vacancy, the Board, a candidate's page, Schedule Interview, Hire, Talent Pool, Training & SOPs with a session marked on a phone, Who Is Current, Procedures, Onboarding and Succession Plans) | `emp2-hiring-and-training.js` | Filmed 23/12/2026, 5:57, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Hiring and Training chapter; for JBS Praxis to upload in Help Videos (§5) |
-| Empower, part 3: Temps et discipline (Attendance this morning, Clock-In Rules, the history and a day corrected, House Rules, a leave request and Leave Settings, the same on the Managing Director's phone, a query, its answer and the decision) | `emp3-time-and-conduct.js` | Filmed 23/12/2026, 6:17, 11 chapters; manifest in `doc/manual/videos/`, 19 moments in the Time and Conduct chapter; for JBS Praxis to upload in Help Videos (§5) |
-| Empower, part 4: Paie et évaluations (Payroll, its Rates, a month prepared, checked and submitted, the Pay List and Request Payment, a paid payslip corrected, Deductions with an approval on a phone, a round of appraisals, a review rated, a disagreement and a reward) | `emp4-pay-and-performance.js` | Filmed 23/12/2026, 5:30, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Pay and Performance chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Empower, part 3: Temps et discipline (Attendance this morning, Clock-In Rules, the history and a day corrected, House Rules, a leave request and Leave Settings, the same on the Managing Director's phone, a query, its answer and the decision) | `emp3-time-and-conduct.js` | Filmed 23/12/2026, one shot again on 24/12/2026, 6:20, 11 chapters; manifest in `doc/manual/videos/`, 19 moments in the Time and Conduct chapter; for JBS Praxis to upload in Help Videos (§5) |
+| Empower, part 4: Paie et évaluations (Payroll, its Rates, a month prepared, checked and submitted, the Pay List and Request Payment, a paid payslip corrected, Deductions with an approval on a phone, a round of appraisals, a review rated, a disagreement and a reward) | `emp4-pay-and-performance.js` | Filmed 23/12/2026, four shots again on 24/12/2026, 5:34, 11 chapters; manifest in `doc/manual/videos/`, 17 moments in the Pay and Performance chapter; for JBS Praxis to upload in Help Videos (§5) |
 
 ---
 
@@ -500,8 +500,8 @@ Each is fixed on the video's branch, in the screen's own code, and listed here.
 | 23/12/2026 | A colleague's card, in TEST | The card of somebody on the organigram said the person was not found | Fixed the same day in #981 |
 | 23/12/2026 | Attendance, Today | After **Approve** on a held clock-in, its row in the list below still read "Held" until the page was opened again: `HeldPunches` reloaded only its own list | Fixed the same day in #982, and the shot filmed again |
 | 23/12/2026 | Discipline | A suspension approved for a later date read "In Effect" at once | Fixed the same day in #982 (it reads **Upcoming**), and the shot filmed again |
-| 23/12/2026 | Discipline, **Approve** | The question before the approval still says "It takes effect now" for a suspension that begins later | Open, handed to the People & HR chat |
-| 23/12/2026 | Leave, a request on a chain | When somebody's manager is also the last approver, the same person is asked twice, and after the first **Approve** the request looks unchanged | Open, handed to the People & HR chat |
+| 23/12/2026 | Discipline, **Approve** | The question before the approval still said "It takes effect now" for a suspension that begins later | Fixed the same day in #990 (it names the day), and the shot filmed again |
+| 23/12/2026 | Leave, a request on a chain | When somebody's manager is also the last approver, the same person was asked twice, and after the first **Approve** the request looked unchanged | Fixed the same day in #990: one person answers a request once |
 
 ## 8 · Where the work stands
 
@@ -745,10 +745,13 @@ suspension; Attendance is read from LIVE on the filming copy, where clock-ins ar
 2026, the morning the chapters' sample was written for (§6.48); the discipline part opens on the 23rd, after its cases
 were raised. Every take is undone by `takes.js` (§6.49).
 Validating a payroll asks for a fingerprint or a password: said, never filmed. No mail is sent, no signing link and no
-real address is shown; the careers link is blurred. 249 lines (3,648 French words) and 45 filmed shots: 7:01, 5:57,
-6:17 and 5:30; each 1920 × 1080 at about -16 LUFS, with its manifest, two VTT files and a poster; 68 moments in the
-four chapters and their French. The faults the screens showed are in §7: five fixed the same day (#981, #982), with the
-shots of **Email Invite**, the held clock-in and the suspension filmed again on the fixed screens; two still open.
+real address is shown; the careers link is blurred. 249 lines (3,651 French words) and 45 filmed shots: 7:01, 5:57,
+6:20 and 5:34; each 1920 × 1080 at about -16 LUFS, with its manifest, two VTT files and a poster; 68 moments in the
+four chapters and their French. The faults the screens showed are in §7: all seven fixed the same day (#981, #982,
+#990), with the shots of **Email Invite**, the held clock-in and the suspension filmed again on the fixed screens.
+Five shots were filmed again on 24/12/2026, after #990: the question before **Approve** names the day a suspension
+begins; the title of a payslip's correction reads in full; a round of appraisals shows its name, not its code; and
+part 4 says who reads payslips now that they follow the salary setting, with a new voice line.
 
 - [x] Plan, build the tooling, write, film and check part 1.
 - [x] Part 2 (safer sign-in), the same day.
