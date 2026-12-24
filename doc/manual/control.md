@@ -442,9 +442,13 @@ extra access given to them alone.
    **Custom** means the actions were set one by one.
 3. It applies at once to everyone who holds the role.
 
-**Copy access from…** makes the role's access the same as another's. **Hidden Fields** hides a field from
-the role, such as a salary. **Control Tower Band** chooses the figures people with this role see at
-the top of their Control Tower.
+**Copy access from…** makes the role's access the same as another's. **Control Tower Band** chooses the
+figures people with this role see at the top of their Control Tower.
+
+**Hidden Fields** hides a field from the role. A new role starts with **Salary** masked: its people read
+no salary and no payslip but their own. For a role that works on pay, press **Delete** on that line, and
+its people see salaries at once. **Hide a Field** hides another field. When someone holds several roles,
+the strictest one applies.
 
 Someone who may not change what roles can do sees **Read Only** over the levels: they can still give
 the role to people in Users. The CEO role says **Always Full Access** and cannot be limited.

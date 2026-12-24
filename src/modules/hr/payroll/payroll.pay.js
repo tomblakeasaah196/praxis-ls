@@ -95,7 +95,7 @@ async function forAssistant(client, run, user) {
   const { rows } = await client.query(
     `SELECT 1 FROM ${idp}field_visibility fv
        JOIN ${idp}user_role ur ON ur.role_id = fv.role_id
-      WHERE ur.user_id = $1 AND fv.field_key = $2 AND fv.visibility = 'masked' LIMIT 1`,
+      WHERE ur.user_id = $1 AND fv.field_key = $2 AND fv.visibility <> 'visible' LIMIT 1`,
     [user.user_id || null, FIELD_KEY],
   );
   return rows.length ? runWithoutPay(run) : run;
