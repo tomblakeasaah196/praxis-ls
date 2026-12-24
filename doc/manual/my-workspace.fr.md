@@ -52,19 +52,19 @@ vous avez fait récemment.
 
 ![Votre journée sur Today](shot:ws-today)
 
-Appuyez sur le ⓘ à côté de **Today** pour lire à quoi sert la page. Sur un téléphone, tout s'empile sur une
-seule colonne et les onglets des sections (**Today**, **Tasks**, **Calendar** et les autres) se trouvent en
-haut de la page.
+Appuyez sur le ⓘ à côté de **Today** (« Aujourd'hui ») pour lire à quoi sert la page. Sur un téléphone, tout
+s'empile sur une seule colonne et les onglets des sections (**Today**, **Tasks** (« Tâches »), **Calendar**
+(« Calendrier ») et les autres) se trouvent en haut de la page.
 
 | Élément | Ce qu'il affiche |
 |---|---|
-| **New Event** | Ouvre le formulaire pour prévoir un événement. Voir [My Workspace · Calendar](/workspace/calendar) |
-| **New Task** | Ouvre le formulaire pour ajouter une tâche ([Ajouter une tâche](#ws-task-new)) |
-| **Awaiting Me** | Ce qui attend votre approbation, jusqu'à huit lignes, chacune avec son montant, par exemple `702 400 XAF`. Toute demande qui vous attend s'y trouve, y compris celles qui se décident sur leur propre écran, par exemple une avance sur salaire, un pointage retenu ou la preuve de paiement d'un client. Affiché si vous pouvez ouvrir [Control · Approvals](/control/approvals), ou quand quelque chose vous attend nommément ou sur son propre écran. **Open Queue** ouvre la file d'attente |
-| **Unread Alerts** | Vos notifications non lues, jusqu'à huit, avec **High** ou **Normal**, le titre et le jour. **All Notifications** ouvre [My Workspace · Notifications](/workspace/notifications) |
-| **The Day** | Vos tâches, étapes et événements du jour, dans l'ordre des heures. Sous le titre, un décompte, par exemple 3 task deadlines, 1 step deadline, 2 events |
-| **Recent Activity** (« Activité récente ») | Ce que vous avez fait vous-même, du plus récent au plus ancien : **Last 24 hours**, ou **Latest actions** quand rien n'est aussi récent |
-| **Cash to Account For** | L'argent que vous avez reçu et qui attend encore un justificatif, par dossier d'opérations et par ligne de budget, avec le nombre et le total sous le titre. **Open Sheets** ouvre [Costing · Reconciliation](/costing/reconciliation) |
+| **New Event** (« Nouvel événement ») | Ouvre le formulaire pour prévoir un événement. Voir [My Workspace · Calendar](/workspace/calendar) |
+| **New Task** (« Nouvelle tâche ») | Ouvre le formulaire pour ajouter une tâche ([Ajouter une tâche](#ws-task-new)) |
+| **Awaiting Me** (« En attente de moi ») | Ce qui attend votre approbation, jusqu'à huit lignes, chacune avec son montant, par exemple `702 400 XAF`. Toute demande qui vous attend s'y trouve, y compris celles qui se décident sur leur propre écran, par exemple une avance sur salaire, un pointage retenu ou la preuve de paiement d'un client. Affiché si vous pouvez ouvrir [Control · Approvals](/control/approvals), ou quand quelque chose vous attend nommément ou sur son propre écran. **Open Queue** (« Ouvrir la file ») ouvre la file d'attente |
+| **Unread Alerts** (« Alertes non lues ») | Vos notifications non lues, jusqu'à huit, avec **High** (« Haute ») ou **Normal** (« Normale »), le titre et le jour. **All Notifications** (« Toutes les notifications ») ouvre [My Workspace · Notifications](/workspace/notifications) |
+| **The Day** (« La journée ») | Vos tâches, étapes et événements du jour, dans l'ordre des heures. Sous le titre, un décompte, par exemple 3 task deadlines, 1 step deadline, 2 events |
+| **Recent Activity** (« Activité récente ») | Ce que vous avez fait vous-même, du plus récent au plus ancien : **Last 24 hours** (« Dernières 24 heures »), ou **Latest actions** (« Dernières actions ») quand rien n'est aussi récent |
+| **Cash to Account For** (« Fonds à justifier ») | L'argent que vous avez reçu et qui attend encore un justificatif, par dossier d'opérations et par ligne de budget, avec le nombre et le total sous le titre. **Open Sheets** (« Ouvrir les feuilles ») ouvre [Costing · Reconciliation](/costing/reconciliation) |
 
 **The Day** ne liste que votre propre travail : les tâches qui vous sont attribuées ou que vous avez écrites,
 leurs étapes, et les événements que vous organisez ou auxquels vous êtes invité. Le travail encore ouvert qui
@@ -74,12 +74,12 @@ liste.
 | Dans une ligne | Ce que cela signifie |
 |---|---|
 | Le point | Rouge : en retard. En couleur : un événement. Gris : une tâche ou une étape pas encore due |
-| L'heure | L'heure à laquelle elle est due ou commence aujourd'hui, par exemple `11:30`. Un élément en retard reporté indique aussi son jour, par exemple `28 Nov, 17:00`. Un événement sur toute la journée affiche **All day** |
-| **Low**, **Normal**, **High**, **Urgent** | La priorité d'une tâche |
-| **Step** | Une étape d'une tâche qui a sa propre échéance. La tâche à laquelle elle appartient suit son titre |
+| L'heure | L'heure à laquelle elle est due ou commence aujourd'hui, par exemple `11:30`. Un élément en retard reporté indique aussi son jour, par exemple `28 Nov, 17:00`. Un événement sur toute la journée affiche **All day** (« Journée entière ») |
+| **Low** (« Basse »), **Normal**, **High**, **Urgent** (« Urgente ») | La priorité d'une tâche |
+| **Step** (« Étape ») | Une étape d'une tâche qui a sa propre échéance. La tâche à laquelle elle appartient suit son titre |
 | Un type d'événement, par exemple *Meeting* ou *Call* | Un événement. Son lieu et le nombre d'invités suivent, par exemple *3 invited* |
-| **Overdue** | Son heure d'échéance est passée et elle n'est pas terminée |
-| **To Do**, **In Progress**, **In Review**, **Done** | Le statut de la tâche. Une étape affiche **Open** |
+| **Overdue** (« En retard ») | Son heure d'échéance est passée et elle n'est pas terminée |
+| **To Do** (« À faire »), **In Progress** (« En cours »), **In Review** (« En revue »), **Done** (« Terminé ») | Le statut de la tâche. Une étape affiche **Open** (« Ouverte ») |
 | Un décompte, par exemple `1/3` | Les étapes cochées sur le total des étapes de la tâche |
 | Un nom | La personne à qui la tâche est attribuée |
 | Un lien Open, par exemple Open Lead | Ouvre la fiche dont parle la tâche ou l'événement. Affiché seulement si vous pouvez l'ouvrir |
@@ -92,7 +92,7 @@ pour que le titre reste lisible.
 ### Ouvrir un élément de votre journée {#ws-today-open}
 
 1. Ouvrez [My Workspace · Today](/workspace/today).
-2. Appuyez sur une ligne de **The Day**. Une tâche ou une étape ouvre sa tâche dans
+2. Appuyez sur une ligne de **The Day** (« La journée »). Une tâche ou une étape ouvre sa tâche dans
    [My Workspace · Tasks](/workspace/tasks), avec le panneau de la tâche ouvert à côté du tableau. Un événement
    s'ouvre dans [My Workspace · Calendar](/workspace/calendar).
 3. Pour aller directement à la fiche dont parle une tâche, appuyez plutôt sur le lien Open au bout de sa ligne.
@@ -101,14 +101,15 @@ pour que le titre reste lisible.
 
 ### Lire une alerte ou une approbation {#ws-today-alerts}
 
-1. Dans **Unread Alerts**, appuyez sur une alerte. Ce qu'elle concerne s'ouvre et elle est marquée comme lue.
-   Une alerte qui ne mène nulle part où vous pouvez aller est simplement marquée comme lue.
-2. Dans **Awaiting Me**, appuyez sur une ligne. La file des approbations s'ouvre sur cette approbation, avec
-   ses boutons d'approbation et de refus à côté. Une demande qui vous attend en tant que responsable
-   hiérarchique du demandeur porte ses propres boutons **Approve** (« Approuver ») et **Reject**
-   (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une demande qui se
-   décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, ouvre cet écran, où
-   se trouvent ses propres boutons.
+1. Dans **Unread Alerts** (« Alertes non lues »), appuyez sur une alerte. Ce qu'elle concerne s'ouvre et elle
+   est marquée comme lue. Une alerte qui ne mène nulle part où vous pouvez aller est simplement marquée comme
+   lue.
+2. Dans **Awaiting Me** (« En attente de moi »), appuyez sur une ligne. La file des approbations s'ouvre sur
+   cette approbation, avec ses boutons d'approbation et de refus à côté. Une demande qui vous attend en tant
+   que responsable hiérarchique du demandeur porte ses propres boutons **Approve** (« Approuver ») et
+   **Reject** (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une
+   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, ouvre
+   cet écran, où se trouvent ses propres boutons.
 3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more, pour
    voir le reste.
 
@@ -121,9 +122,10 @@ demandeur est prévenu à chaque étape, et par une notification sur son télép
 ### Ajouter une tâche ou un événement depuis Today {#ws-today-new needs="MOD-00A create"}
 
 1. Ouvrez [My Workspace · Today](/workspace/today).
-2. Appuyez sur **New Task** et remplissez le formulaire comme dans [Ajouter une tâche](#ws-task-new). Quand
-   **The Day** est vide, **New Task** se trouve aussi au milieu.
-3. Ou appuyez sur **New Event** pour prévoir un événement : le formulaire est décrit dans
+2. Appuyez sur **New Task** (« Nouvelle tâche ») et remplissez le formulaire comme dans
+   [Ajouter une tâche](#ws-task-new). Quand **The Day** (« La journée ») est vide, **New Task** se trouve
+   aussi au milieu.
+3. Ou appuyez sur **New Event** (« Nouvel événement ») pour prévoir un événement : le formulaire est décrit dans
    [My Workspace · Calendar](/workspace/calendar).
 
 Une tâche due aujourd'hui apparaît dans **The Day** dès qu'elle est enregistrée.
@@ -132,10 +134,10 @@ Une tâche due aujourd'hui apparaît dans **The Day** dès qu'elle est enregistr
 
 ### Justifier l'argent reçu {#ws-today-cash}
 
-1. Dans **Cash to Account For**, trouvez le dossier et la ligne de budget, par exemple
+1. Dans **Cash to Account For** (« Fonds à justifier »), trouvez le dossier et la ligne de budget, par exemple
    *SBX-2026-0001 · Transport*.
-2. Appuyez sur **Upload** sur sa ligne. La feuille de rapprochement s'ouvre sur ce dossier, avec cette ligne
-   ouverte, prête à recevoir le justificatif.
+2. Appuyez sur **Upload** (« Importer ») sur sa ligne. La feuille de rapprochement s'ouvre sur ce dossier,
+   avec cette ligne ouverte, prête à recevoir le justificatif.
 
 La ligne et son montant s'affichent pour toute personne qui a de l'argent à justifier. Le lien ne fonctionne
 que si vous pouvez ouvrir [Costing · Reconciliation](/costing/reconciliation) ; sinon la ligne est du texte
@@ -145,10 +147,11 @@ simple.
 
 ### Voir ce que vous avez fait {#ws-today-activity}
 
-1. Dans **Recent Activity** (« Activité récente »), appuyez sur une ligne. Son détail s'ouvre : **Area**,
-   **Entity**, **Actor**, **When**, et ce qui a changé sous **Before** et **After**. Une ligne marquée
-   **Sensitive** a touché quelque chose de privé.
-2. Appuyez sur **Prev** ou **Next** (« Suivant ») pour parcourir les actions plus anciennes.
+1. Dans **Recent Activity** (« Activité récente »), appuyez sur une ligne. Son détail s'ouvre : **Area**
+   (« Module »), **Entity** (« Enregistrement »), **Actor** (« Auteur »), **When** (« Quand »), et ce qui a
+   changé sous **Before** (« Avant ») et **After** (« Après »). Une ligne marquée **Sensitive** (« Sensible »)
+   a touché quelque chose de privé.
+2. Appuyez sur **Previous** (« Précédent ») ou **Next** (« Suivant ») pour parcourir les actions plus anciennes.
 
 [Vidéo : ce que vous avez fait](video:ws1-your-day@01:28)
 
@@ -162,7 +165,7 @@ simple.
 | No receipts owed. | Vous n'avez pas d'argent à justifier. | Rien. |
 | No activity yet | Vous n'avez encore rien fait qui soit enregistré. | Rien. Vos actions apparaissent ici au fil de votre travail. |
 | Open Tasks or Calendar for the complete set. | Votre journée contient plus que cette liste ne peut afficher. | Appuyez sur **Tasks** ou **Calendar** dans cette phrase. |
-| Couldn't load recent activity. | Vos actions récentes n'ont pas pu être lues. | Appuyez sur **Retry**. |
+| Couldn't load recent activity. | Vos actions récentes n'ont pas pu être lues. | Appuyez sur **Retry** (« Réessayer »). |
 | Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Le panneau se recharge de lui-même quand vous êtes de retour. |
 
 Quand un panneau ne peut pas être lu, il affiche la raison et un bouton **Retry** : appuyez dessus. Les autres
@@ -182,27 +185,27 @@ pouvez filtrer et trier. Appuyez sur une tâche pour l'ouvrir à côté du table
 
 ![Vos tâches sur le tableau](shot:ws-tasks)
 
-Appuyez sur le ⓘ à côté de **Tasks** pour lire à quoi sert la page.
+Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert la page.
 
 | Élément | À quoi il sert |
 |---|---|
-| **New Task** | Ajoute une tâche ([Ajouter une tâche](#ws-task-new)) |
-| **Board** et **List** | La disposition des tâches. **Board** est la disposition par défaut |
-| **My work**, **My team**, **Everyone** | Les tâches de qui vous voyez ([Voir le travail de qui](#ws-tasks-audience)). Affiché seulement quand vous avez plus d'un choix |
+| **New Task** (« Nouvelle tâche ») | Ajoute une tâche ([Ajouter une tâche](#ws-task-new)) |
+| **Board** (« Tableau ») et **List** (« Liste ») | La disposition des tâches. **Board** est la disposition par défaut |
+| **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Les tâches de qui vous voyez ([Voir le travail de qui](#ws-tasks-audience)). Affiché seulement quand vous avez plus d'un choix |
 | Recherche, **Search title, notes, file or client…** (« Rechercher dans le titre, les notes, le dossier ou le client… ») | Trouve des tâches par un mot de leur titre, de leurs notes, de la référence du dossier d'opérations, de son client ou du titre d'une étape. Fonctionne dans les deux dispositions. Appuyez sur la croix, ou sur `Esc`, pour l'effacer |
-| Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** et sa référence, ou **Assigned To** et un nom. Appuyez sur **Clear** sur une pastille pour la retirer |
+| Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** (« Dossier d’opérations ») et sa référence, ou **Assigned To** (« Attribué à ») et un nom. Appuyez sur **Clear** (« Effacer ») sur une pastille pour la retirer |
 
 ### Voir le travail de qui {#ws-tasks-audience}
 
 | Choix | Ce qu'il affiche |
 |---|---|
-| **My work** | Les tâches qui vous sont attribuées, et celles que vous avez écrites |
-| **My team** | Votre travail, plus les tâches de la partie de votre entreprise que couvre votre accès. Proposé quand votre accès est limité à une partie de l'organisation |
-| **Everyone** | Toutes les tâches de votre entreprise. Proposé quand votre accès couvre toute l'entreprise |
+| **My work** (« Mon travail ») | Les tâches qui vous sont attribuées, et celles que vous avez écrites |
+| **My team** (« Mon équipe ») | Votre travail, plus les tâches de la partie de votre entreprise que couvre votre accès. Proposé quand votre accès est limité à une partie de l'organisation |
+| **Everyone** (« Tout le monde ») | Toutes les tâches de votre entreprise. Proposé quand votre accès couvre toute l'entreprise |
 
 À côté du sélecteur, Showing my team ou Showing everyone vous rappelle que vous ne regardez pas votre propre
-liste. Une **Personal Task** n'est jamais montrée à personne d'autre que la personne qui l'a écrite et celle à
-qui elle est attribuée, quel que soit leur choix.
+liste. Une **Personal Task** (« Tâche personnelle ») n'est jamais montrée à personne d'autre que la personne
+qui l'a écrite et celle à qui elle est attribuée, quel que soit leur choix.
 
 [Vidéo : voir le travail de qui](video:ws1-your-day@02:41)
 
@@ -210,41 +213,42 @@ qui elle est attribuée, quel que soit leur choix.
 
 | Colonne | Ce qu'elle contient |
 |---|---|
-| **To Do** | Pas commencé |
-| **In Progress** | En cours de travail |
-| **In Review** | Fait par la personne à qui la tâche est attribuée, en attente de vérification |
-| **Done** | Terminé dans les 14 derniers jours. Appuyez sur son ⓘ pour le lire. Les tâches terminées plus anciennes sont dans la vue List |
+| **To Do** (« À faire ») | Pas commencé |
+| **In Progress** (« En cours ») | En cours de travail |
+| **In Review** (« En revue ») | Fait par la personne à qui la tâche est attribuée, en attente de vérification |
+| **Done** (« Terminé ») | Terminé dans les 14 derniers jours. Appuyez sur son ⓘ pour le lire. Les tâches terminées plus anciennes sont dans la vue List |
 
 Le nombre en haut d'une colonne est le nombre de tâches qu'elle contient. Dans une colonne, le travail urgent
 vient en premier, puis l'échéance la plus proche. Une tâche annulée n'est pas sur le tableau ; retrouvez-la
-dans la vue List avec **Status** réglé sur **Cancelled**.
+dans la vue List avec **Status** (« Statut ») réglé sur **Cancelled** (« Annulé »).
 
 Une carte affiche, de gauche à droite :
 
 | Sur une carte | Ce que cela signifie |
 |---|---|
 | Le titre | Ce qui doit être fait |
-| **Low**, **Normal**, **High**, **Urgent** | La priorité |
+| **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute »), **Urgent** (« Urgente ») | La priorité |
 | Une répétition, par exemple *Repeats every week on Monday* | La tâche se répète ([Répéter une tâche](#ws-task-repeat)) |
-| Le jour d'échéance, par exemple `01 Dec 2026` | Le jour où elle est due. En rouge, après **Overdue**, quand elle est en retard |
+| Le jour d'échéance, par exemple `01 Dec 2026` | Le jour où elle est due. En rouge, après **Overdue** (« En retard »), quand elle est en retard |
 | Un décompte, par exemple `1/3` | Les étapes cochées sur le total des étapes de la tâche |
 | Un décompte, par exemple *0 of 1 child task done* | Ses tâches enfants, terminées sur le total ([Découper une tâche en tâches enfants](#ws-task-children)) |
-| **Blocked**, ou *Blocked by 1* | Elle ne peut pas encore être terminée : un blocage, ou des tâches qu'elle attend |
+| **Blocked** (« Bloqué »), ou *Blocked by 1* | Elle ne peut pas encore être terminée : un blocage, ou des tâches qu'elle attend |
 | ⛔ et une phrase | La note du blocage |
 | Un nom | La personne à qui elle est attribuée |
 | Une référence, par exemple *SBX-2026-0001* | Le dossier d'opérations sur lequel porte le travail, et le jalon quand il y en a un |
 
 La carte de la tâche ouverte est marquée d'une barre sur sa gauche.
 
-Le tableau contient jusqu'à 200 tâches. Quand il y en a plus, une note en dessous indique combien y
-tiennent, par exemple 200 of 230 tasks fit on the board, avec un lien **Open the List view**.
+Le tableau contient jusqu'à 200 tâches. Quand il y en a plus, une note en dessous indique combien y tiennent,
+par exemple 200 of 230 tasks fit on the board, avec un lien **Open the List view** (« Ouvrez la vue Liste »).
 
 [Vidéo : le tableau](video:ws1-your-day@01:55)
 
 ### Déplacer une tâche vers une autre colonne {#ws-tasks-move needs="MOD-00A edit"}
 
 1. Ouvrez [My Workspace · Tasks](/workspace/tasks).
-2. Appuyez sur **Move** sous la carte, puis sur la colonne de destination, par exemple **In Progress**.
+2. Appuyez sur **Move** (« Déplacer ») sous la carte, puis sur la colonne de destination, par exemple **In
+   Progress** (« En cours »).
 3. Ou faites glisser la carte dans la colonne avec la souris. Sur un téléphone, appuyez longuement sur la carte
    jusqu'à ce qu'elle se soulève, puis faites-la glisser. Au clavier, allez sur le bord supérieur de la carte
    avec `Tab`, appuyez sur `Space`, choisissez la colonne avec les touches fléchées et appuyez de nouveau sur
@@ -252,7 +256,7 @@ tiennent, par exemple 200 of 230 tasks fit on the board, avec un lien **Open the
 
 La carte se déplace aussitôt. Les observateurs de la tâche, son auteur et la personne à qui elle est
 attribuée sont prévenus du déplacement. Une tâche qui attend quelque chose ne peut pas être déplacée dans
-**Done** : les messages à la fin de cette section expliquent pourquoi.
+**Done** (« Terminé ») : les messages à la fin de cette section expliquent pourquoi.
 
 > **Tip:** Une tâche qui est la prochaine étape d'un prospect se termine sur le prospect. La déplacer dans
 > **Done** ouvre le prospect, qui demande ce qui s'est passé et ce qui vient ensuite.
@@ -270,28 +274,29 @@ page.
 ![La vue List et ses filtres](shot:ws-tasks-list)
 
 1. Ouvrez [My Workspace · Tasks](/workspace/tasks).
-2. Appuyez sur **List**.
+2. Appuyez sur **List** (« Liste »).
 3. Affinez-la avec les filtres :
 
    | Filtre | Ce qu'il fait |
    |---|---|
-   | **Status** | **All statuses**, ou l'un de **To Do**, **In Progress**, **In Review**, **Done**, **Cancelled** |
-   | **Priority** | **All priorities**, ou l'une de **Low**, **Normal**, **High**, **Urgent** |
-   | **Operations File** | Seulement les tâches d'un dossier. Tapez une référence, un client ou un B/L et choisissez le dossier ; appuyez sur **Change** (« Modifier ») pour en choisir un autre. Affiché si vous pouvez ouvrir Operations |
-   | **Sort** | **Soonest Due First**, **Latest Due First**, **Most Urgent First** ou **Newest First** |
+   | **Status** (« Statut ») | **All statuses** (« Tous les statuts »), ou l'un de **To Do** (« À faire »), **In Progress** (« En cours »), **In Review** (« En revue »), **Done** (« Terminé »), **Cancelled** (« Annulé ») |
+   | **Priority** (« Priorité ») | **All priorities** (« Toutes les priorités »), ou l'une de **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute »), **Urgent** (« Urgente ») |
+   | **Operations File** (« Dossier d’opérations ») | Seulement les tâches d'un dossier. Tapez une référence, un client ou un B/L et choisissez le dossier ; appuyez sur **Change** (« Modifier ») pour en choisir un autre. Affiché si vous pouvez ouvrir Operations |
+   | **Sort** (« Trier ») | **Soonest Due First** (« Échéance la plus proche d'abord »), **Latest Due First** (« Échéance la plus lointaine d'abord »), **Most Urgent First** (« Les plus urgentes d'abord ») ou **Newest First** (« Les plus récentes d'abord ») |
 
 4. Appuyez sur le titre d'une ligne pour ouvrir la tâche. Un titre long affiche ses deux premières lignes :
    appuyez sur les points à côté pour le lire en entier, et de nouveau pour le replier.
-5. Appuyez sur **Next** et **Previous** pour changer de page. Le décompte à côté indique les lignes que vous
-   voyez et sur combien.
+5. Appuyez sur **Next** (« Suivant ») et **Previous** (« Précédent ») pour changer de page. Le décompte à côté
+   indique les lignes que vous voyez et sur combien.
 
 Une ligne affiche le titre, le jour d'échéance, la personne à qui la tâche est attribuée, le dossier
 d'opérations, ainsi que la répétition, la priorité et le statut. Avec la permission de modification, **Move**
-sur une ligne fonctionne comme sur le tableau.
+(« Déplacer ») sur une ligne fonctionne comme sur le tableau.
 
 Quand vous arrivez depuis [My Workspace · Analytics](/workspace/analytics), la liste est déjà filtrée sur ce
-que le chiffre comptait, et elle l'indique : **Assigned To**, **Milestone** ou **Showing** (par exemple
-*Overdue*, ou *Completed* entre deux jours), chacun avec **Clear**.
+que le chiffre comptait, et elle l'indique : **Assigned To** (« Attribué à »), **Milestone** (« Jalon ») ou
+**Showing** (« Affichage ») (par exemple *Overdue*, ou *Completed* entre deux jours), chacun avec **Clear**
+(« Effacer »).
 
 [Vidéo : la vue List](video:ws1-your-day@02:29)
 
@@ -299,19 +304,19 @@ que le chiffre comptait, et elle l'indique : **Assigned To**, **Milestone** ou *
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
-| Nothing on the board | Vous n'avez aucune tâche ouverte, et aucune terminée dans les 14 derniers jours. | Appuyez sur **Add the First Task**, ou sur la vue List pour les tâches plus anciennes. |
+| Nothing on the board | Vous n'avez aucune tâche ouverte, et aucune terminée dans les 14 derniers jours. | Appuyez sur **Add the First Task** (« Ajouter la première tâche »), ou sur la vue List pour les tâches plus anciennes. |
 | No tasks match "chase" (avec les mots que vous avez tapés) | Aucune tâche ne contient ces mots. | Essayez un autre mot, ou appuyez sur **Show All Tasks** (« Afficher toutes les tâches »). |
-| Drop here, or add a task | La colonne est vide. | Faites-y glisser une carte, ou appuyez dessus pour ajouter une tâche. Sans la permission de modification, elle affiche **Add a Task** ; sans aucune des deux permissions, **Nothing here**. |
+| Drop here, or add a task | La colonne est vide. | Faites-y glisser une carte, ou appuyez dessus pour ajouter une tâche. Sans la permission de modification, elle affiche **Add a Task** (« Ajouter une tâche ») ; sans aucune des deux permissions, **Nothing here** (« Rien ici »). |
 | Nothing matches those filters | Aucune tâche ne correspond aux filtres choisis. | Retirez un ou deux filtres. |
 | Nothing on your list | Vous n'avez aucune tâche sous **My work**. | Appuyez sur **Add the First Task**. |
 | Nothing on your team's list | Votre équipe n'a aucune tâche. | Appuyez sur **Add the First Task**. |
 | No tasks yet | Votre entreprise n'a aucune tâche. | Appuyez sur **Add the First Task**. |
-| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. | La tâche est retenue par un blocage, elle ne peut donc pas passer dans **Done**. | Ouvrez-la et appuyez sur **Resolve Blockage** ([Signaler un blocage](#ws-task-blockage)). |
-| This task is still waiting on another task. Finish it, or override the dependency first. | Une tâche qu'elle attend n'est pas terminée. | Terminez cette tâche, ou appuyez sur **Override** ([Faire attendre une tâche sur une autre](#ws-task-dependency)). |
+| This task has an active blockage: "Waiting for the port authority to reopen the badge office.". Resolve the blockage first. Resolving moves the due date by the time you were blocked. | La tâche est retenue par un blocage, elle ne peut donc pas passer dans **Done**. | Ouvrez-la et appuyez sur **Resolve Blockage** (« Lever le blocage ») ([Signaler un blocage](#ws-task-blockage)). |
+| This task is still waiting on another task. Finish it, or override the dependency first. | Une tâche qu'elle attend n'est pas terminée. | Terminez cette tâche, ou appuyez sur **Override** (« Ignorer ») ([Faire attendre une tâche sur une autre](#ws-task-dependency)). |
 | This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
 | Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Actualisez la page. |
 | No permission for MOD-00A.edit | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
-| Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again**, ou attendez : la page se recharge d'elle-même. |
+| Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again** (« Réessayer »), ou attendez : la page se recharge d'elle-même. |
 
 #### Voir aussi
 
@@ -323,30 +328,30 @@ que le chiffre comptait, et elle l'indique : **Assigned To**, **Milestone** ou *
 Appuyez sur une tâche dans le tableau ou dans la liste, et elle s'ouvre en entier. Sur un grand écran, elle
 s'affiche à côté du tableau, pour que vous puissiez continuer à le lire ; appuyez sur une autre carte pour
 changer. Sur un téléphone ou un écran plus petit, elle s'ouvre en feuille par-dessus le tableau. Appuyez sur
-**Close** pour la fermer.
+**Close** (« Fermer ») pour la fermer.
 
 ![Une tâche ouverte à côté du tableau](shot:ws-task)
 
 | Élément | Ce qu'il affiche |
 |---|---|
 | Le titre, et Added 2 hours ago by Nadège Tchouameni | La tâche, quand elle a été écrite et par qui |
-| **Edit** | Ouvre le formulaire de la tâche ([Modifier une tâche](#ws-task-edit)) |
-| Les pastilles | Sa priorité et son statut, et **Personal**, **Overdue** ou **Blocked** quand c'est le cas |
+| **Edit** (« Modifier ») | Ouvre le formulaire de la tâche ([Modifier une tâche](#ws-task-edit)) |
+| Les pastilles | Sa priorité et son statut, et **Personal** (« Personnelle »), **Overdue** (« En retard ») ou **Blocked** (« Bloqué ») quand c'est le cas |
 | Une note orange | Pourquoi elle est bloquée : un blocage, des tâches qu'elle attend, ou les deux, et ce qui la débloque |
-| **Part of** | Pour une tâche enfant : la tâche à laquelle elle appartient. Appuyez dessus pour ouvrir cette tâche |
+| **Part of** (« Fait partie de ») | Pour une tâche enfant : la tâche à laquelle elle appartient. Appuyez dessus pour ouvrir cette tâche |
 | Un bouton Open, par exemple Open Lead | Ouvre la fiche dont parle la tâche, si vous pouvez l'ouvrir |
-| **Operations File** | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** ouvre l'onglet Tasks du dossier |
-| **Status** | Le statut, que vous pouvez changer ici ([Changer le statut d'une tâche](#ws-task-status)) |
-| **Due** | Le moment où elle est due, avec l'heure, ou **No deadline**. En rouge quand elle est en retard |
-| **Assigned** | La personne à qui elle est attribuée, ou **Nobody yet** |
-| **Reminder** | Le moment où son rappel doit partir, quand elle en a un |
+| **Operations File** (« Dossier d’opérations ») | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** (« Ouvrir le dossier ») ouvre l'onglet Tasks du dossier |
+| **Status** (« Statut ») | Le statut, que vous pouvez changer ici ([Changer le statut d'une tâche](#ws-task-status)) |
+| **Due** (« Échéance ») | Le moment où elle est due, avec l'heure, ou **No deadline** (« Sans échéance »). En rouge quand elle est en retard |
+| **Assigned** (« Attribuée à ») | La personne à qui elle est attribuée, ou **Nobody yet** (« Personne pour l'instant ») |
+| **Reminder** (« Rappel ») | Le moment où son rappel doit partir, quand elle en a un |
 | Les notes | Ce qui a été écrit dans **Notes** |
-| **Steps** | La liste de contrôle, avec un décompte, par exemple `1/3` ([Avancer étape par étape](#ws-task-steps)) |
-| **Child Tasks** | Des morceaux de la tâche confiés à d'autres personnes ([Découper une tâche en tâches enfants](#ws-task-children)) |
-| **Blockages** | Ce qui retient le travail de l'extérieur ([Signaler un blocage](#ws-task-blockage)) |
-| **Waiting On** | Les tâches avant lesquelles celle-ci ne peut pas se terminer ([Faire attendre une tâche sur une autre](#ws-task-dependency)) |
-| **Watching** | Les autres personnes qui suivent la tâche ([Ajouter un observateur](#ws-task-watchers)) |
-| **Delete Task** | Supprime la tâche ([Supprimer une tâche](#ws-task-delete)) |
+| **Steps** (« Étapes ») | La liste de contrôle, avec un décompte, par exemple `1/3` ([Avancer étape par étape](#ws-task-steps)) |
+| **Child Tasks** (« Tâches enfants ») | Des morceaux de la tâche confiés à d'autres personnes ([Découper une tâche en tâches enfants](#ws-task-children)) |
+| **Blockages** (« Blocages ») | Ce qui retient le travail de l'extérieur ([Signaler un blocage](#ws-task-blockage)) |
+| **Waiting On** (« En attente de ») | Les tâches avant lesquelles celle-ci ne peut pas se terminer ([Faire attendre une tâche sur une autre](#ws-task-dependency)) |
+| **Watching** (« Observateurs ») | Les autres personnes qui suivent la tâche ([Ajouter un observateur](#ws-task-watchers)) |
+| **Delete Task** (« Supprimer la tâche ») | Supprime la tâche ([Supprimer une tâche](#ws-task-delete)) |
 
 Sans la permission de modification, vous pouvez tout lire, mais les boutons qui modifient la tâche ne sont pas
 affichés.
@@ -354,46 +359,51 @@ affichés.
 ### Ajouter une tâche {#ws-task-new needs="MOD-00A create"}
 
 1. Ouvrez [My Workspace · Tasks](/workspace/tasks).
-2. Appuyez sur **New Task**. **New Task** s'ouvre. ![Le formulaire New Task](shot:ws-task-new)
+2. Appuyez sur **New Task** (« Nouvelle tâche »). **New Task**
+   s'ouvre. ![Le formulaire New Task](shot:ws-task-new)
 3. Remplissez le formulaire :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
    |---|---|---|
-   | **Title** | Ce qui doit être fait, en commençant par le verbe, par exemple `Chase the BL`. Jusqu'à 300 caractères | Oui |
+   | **Title** (« Titre ») | Ce qui doit être fait, en commençant par le verbe, par exemple `Chase the BL`. Jusqu'à 300 caractères | Oui |
    | **Notes** | Tout ce dont la personne qui s'en charge a besoin. Le décompte en dessous indique combien des 4000 caractères vous avez utilisés | Non |
-   | **Status** | **To Do**, **In Progress**, **In Review**, **Done** ou **Cancelled**. **To Do** au départ | Non |
-   | **Priority** | **Low**, **Normal**, **High** ou **Urgent**. **Normal** au départ | Non |
-   | **Due** | Le jour et l'heure d'échéance, par exemple `01/12/2026 11:30`. Laissez-le vide pour ne fixer aucune échéance | Non |
-   | **Operations File** | Le dossier sur lequel porte le travail : tapez une référence, un client ou un B/L et choisissez-le. Le lier affiche la tâche sur le dossier ; cela ne la confie à personne. Affiché si vous pouvez ouvrir Operations | Non |
-   | **Milestones** | Une fois un dossier choisi : cochez chaque jalon du dossier auquel ce travail appartient, ou aucune quand il concerne tout le dossier. **Clear milestones** les décoche | Non |
-   | **Reminders** | Jusqu'à trois ([Programmer des rappels](#ws-task-reminders)) | Non |
-   | **Repeats** | **Does Not Repeat**, ou la fréquence à laquelle elle revient ([Répéter une tâche](#ws-task-repeat)) | Non |
-   | **Assigned To** | Tapez un nom et choisissez la personne. Appuyez sur **Change** pour choisir quelqu'un d'autre. Laissez-le vide et la tâche reste sur votre propre liste | Non |
-   | **Personal Task** | Cochez-la pour tenir la tâche à l'écart de la vue de votre équipe. Une tâche personnelle n'est attribuée à personne d'autre | Non |
+   | **Status** (« Statut ») | **To Do** (« À faire »), **In Progress** (« En cours »), **In Review** (« En revue »), **Done** (« Terminé ») ou **Cancelled** (« Annulé »). **To Do** au départ | Non |
+   | **Priority** (« Priorité ») | **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute ») ou **Urgent** (« Urgente »). **Normal** au départ | Non |
+   | **Due** (« Échéance ») | Le jour et l'heure d'échéance, par exemple `01/12/2026 11:30`. Laissez-le vide pour ne fixer aucune échéance | Non |
+   | **Operations File** (« Dossier d’opérations ») | Le dossier sur lequel porte le travail : tapez une référence, un client ou un B/L et choisissez-le. Le lier affiche la tâche sur le dossier ; cela ne la confie à personne. Affiché si vous pouvez ouvrir Operations | Non |
+   | **Milestones** (« Jalons ») | Une fois un dossier choisi : cochez chaque jalon du dossier auquel ce travail appartient, ou aucune quand il concerne tout le dossier. **Clear milestones** (« Retirer les jalons ») les décoche | Non |
+   | **Reminders** (« Rappels ») | Jusqu'à trois ([Programmer des rappels](#ws-task-reminders)) | Non |
+   | **Repeats** (« Se répète ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle elle revient ([Répéter une tâche](#ws-task-repeat)) | Non |
+   | **Assigned To** (« Attribué à ») | Tapez un nom et choisissez la personne. Appuyez sur **Change** (« Modifier ») pour choisir quelqu'un d'autre. Laissez-le vide et la tâche reste sur votre propre liste | Non |
+   | **Personal Task** (« Tâche personnelle ») | Cochez-la pour tenir la tâche à l'écart de la vue de votre équipe. Une tâche personnelle n'est attribuée à personne d'autre | Non |
 
-4. Appuyez sur **Add Task**. **Task added** s'affiche, et la carte apparaît dans sa colonne.
+4. Appuyez sur **Add Task** (« Ajouter la tâche »). **Task added** (« Tâche ajoutée ») s'affiche, et la carte
+   apparaît dans sa colonne.
 
-La personne à qui vous l'attribuez est prévenue, et la tâche apparaît sous son **My work**. Une tâche due
-aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
+La personne à qui vous l'attribuez est prévenue, et la tâche apparaît sous son **My work** (« Mon travail »).
+Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 
 [Vidéo : ajouter une tâche](video:ws1-your-day@02:50)
 
 ### Modifier une tâche {#ws-task-edit needs="MOD-00A edit"}
 
 1. Ouvrez la tâche ([Le panneau d'une tâche](#ws-task)).
-2. Appuyez sur **Edit**. **Edit Task** s'ouvre avec les champs de la tâche, comme dans
-   [Ajouter une tâche](#ws-task-new).
-3. Changez ce qu'il faut. Pour confier la tâche à quelqu'un d'autre, appuyez sur **Change** à côté de
-   **Assigned To** et choisissez la personne ; laissez-le vide pour ne l'attribuer à personne. Pour la retirer
-   du dossier d'opérations, appuyez sur **Change** et laissez le dossier vide.
-4. Pour une tâche qui se répète, choisissez dans **Apply Changes To** : **Just this one**, ou **This and
-   future occurrences**.
-5. Appuyez sur **Save Changes**. **Task updated** s'affiche.
+2. Appuyez sur **Edit** (« Modifier »). **Edit Task** (« Modifier la tâche ») s'ouvre avec les champs de la
+   tâche, comme dans [Ajouter une tâche](#ws-task-new).
+3. Changez ce qu'il faut. Pour confier la tâche à quelqu'un d'autre, appuyez sur **Change** (« Modifier ») à
+   côté de **Assigned To** (« Attribué à ») et choisissez la personne ; laissez-le vide pour ne l'attribuer à
+   personne. Pour la retirer du dossier d'opérations, appuyez sur **Change** et laissez le dossier vide.
+4. Pour une tâche qui se répète, choisissez dans **Apply Changes To** (« Appliquer les modifications à ») :
+   **Just this one** (« Celle-ci seulement »), ou **This and future occurrences** (« Celle-ci et les
+   suivantes »).
+5. Appuyez sur **Save Changes** (« Enregistrer les modifications »). **Task updated** (« Tâche modifiée »)
+   s'affiche.
 
 ### Changer le statut d'une tâche {#ws-task-status needs="MOD-00A edit"}
 
 1. Ouvrez la tâche.
-2. Appuyez sur **Status** et choisissez **To Do**, **In Progress**, **In Review**, **Done** ou **Cancelled**.
+2. Appuyez sur **Status** (« Statut ») et choisissez **To Do** (« À faire »), **In Progress** (« En cours »),
+   **In Review** (« En revue »), **Done** (« Terminé ») ou **Cancelled** (« Annulé »).
 
 La tâche passe aussitôt dans sa colonne sur le tableau. Une tâche annulée quitte le tableau ; elle reste dans
 la vue List. Quand une tâche est marquée **Done**, ses rappels s'arrêtent. Une tâche bloquée ne peut pas être
@@ -409,17 +419,18 @@ Les étapes sont la liste de contrôle de la tâche. Une étape peut avoir sa pr
 elle s'affiche alors sur [Aujourd'hui](#ws-today) et dans le calendrier, à son jour.
 
 1. Ouvrez la tâche.
-2. Sous **Steps**, tapez l'étape dans **Add a step**.
-3. Pour lui donner une échéance, réglez le jour et l'heure à côté de **Due (optional)**.
-4. Appuyez sur **Add**, ou sur `Enter`. L'étape rejoint la liste, et vous pouvez taper la suivante. `Esc` vide
-   le champ.
+2. Sous **Steps** (« Étapes »), tapez l'étape dans **Add a step** (« Ajouter une étape »).
+3. Pour lui donner une échéance, réglez le jour et l'heure à côté de **Due (optional)** (« Échéance
+   (facultatif) »).
+4. Appuyez sur **Add** (« Ajouter »), ou sur `Enter`. L'étape rejoint la liste, et vous pouvez taper la
+   suivante. `Esc` vide le champ.
 5. Cochez une étape quand elle est faite. Le décompte à côté de **Steps** augmente.
 6. Pour déplacer l'échéance d'une étape, changez le jour et l'heure sur sa ligne. Elle est enregistrée quand
    vous quittez le champ, ou dès que vous choisissez un jour dans le calendrier. Videz le champ pour retirer
    l'échéance.
-7. Appuyez sur **Remove** sur la ligne d'une étape pour la retirer.
+7. Appuyez sur **Remove** (« Retirer ») sur la ligne d'une étape pour la retirer.
 
-Une étape en retard affiche **Overdue** sur sa ligne.
+Une étape en retard affiche **Overdue** (« En retard ») sur sa ligne.
 
 [Vidéo : les étapes](video:ws1-your-day@03:43)
 
@@ -431,19 +442,22 @@ l'ajoutez ou la modifiez.
 
 ![Les rappels et une répétition dans le formulaire de la tâche](shot:ws-task-repeat)
 
-1. Dans le formulaire, sous **Reminders**, appuyez sur **Add a reminder**. Une ligne apparaît, réglée sur
-   **1 Day Before**.
-2. Choisissez quand il part : **At the Time**, **15 Minutes Before**, **1 Hour Before**, **3 Hours Before**,
-   **1 Day Before** ou **1 Week Before** l'heure d'échéance, ou **At a Time I Pick…** et réglez le jour et
-   l'heure.
-3. Cochez **Also send by email** pour l'envoyer aussi par e-mail.
-4. Pour une tâche qui se répète, choisissez **Just this one** ou **Every occurrence** sur la ligne.
-5. Appuyez sur **Add another reminder** pour un deuxième ou un troisième, jusqu'à trois. Appuyez sur
-   **Remove** sur une ligne pour le retirer.
-6. Appuyez sur **Add Task** ou **Save Changes**.
+1. Dans le formulaire, sous **Reminders** (« Rappels »), appuyez sur **Add a reminder** (« Ajouter un
+   rappel »). Une ligne apparaît, réglée sur **1 Day Before** (« 1 jour avant »).
+2. Choisissez quand il part : **At the Time** (« À l'heure prévue »), **15 Minutes Before** (« 15 minutes
+   avant »), **1 Hour Before** (« 1 heure avant »), **3 Hours Before** (« 3 heures avant »), **1 Day Before**
+   ou **1 Week Before** (« 1 semaine avant ») l'heure d'échéance, ou **At a Time I Pick…** (« À l'heure de mon
+   choix… ») et réglez le jour et l'heure.
+3. Cochez **Also send by email** (« Envoyer aussi par e-mail ») pour l'envoyer aussi par e-mail.
+4. Pour une tâche qui se répète, choisissez **Just this one** (« Celle-ci seulement ») ou **Every occurrence**
+   (« Chaque fois ») sur la ligne.
+5. Appuyez sur **Add another reminder** (« Ajouter un autre rappel ») pour un deuxième ou un troisième,
+   jusqu'à trois. Appuyez sur **Remove** (« Supprimer ») sur une ligne pour le retirer.
+6. Appuyez sur **Add Task** (« Ajouter la tâche ») ou **Save Changes** (« Enregistrer les modifications »).
 
 Un rappel réglé avant l'heure d'échéance se déplace avec l'échéance quand vous la changez. Un rappel réglé à
-une heure choisie reste où il est. Un rappel déjà parti indique **Already sent for this date**.
+une heure choisie reste où il est. Un rappel déjà parti indique **Already sent for this date** (« Déjà envoyé
+pour cette date »).
 
 [Vidéo : programmer un rappel](video:ws1-your-day@03:04)
 
@@ -452,18 +466,21 @@ une heure choisie reste où il est. Un rappel déjà parti indique **Already sen
 Une tâche qui se répète revient d'elle-même, par exemple un rapport chaque lundi. Elle a besoin d'une
 échéance à partir de laquelle se répéter.
 
-1. Dans le formulaire, réglez **Due**.
-2. Choisissez **Daily**, **Weekly**, **Monthly** ou **Yearly** dans **Repeats**.
-3. Dans **Every**, tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour toutes les deux
-   semaines.
-4. Pour **Weekly**, choisissez le jour dans **On**. Pour **Monthly**, tapez le jour du mois dans **On Day** :
-   les mois sans ce jour sont sautés.
-5. Pour l'arrêter à une date, réglez **Until**. Laissez-le vide pour la répéter jusqu'à ce que vous l'arrêtiez.
-6. Appuyez sur **Add Task** ou **Save Changes**.
+1. Dans le formulaire, réglez **Due** (« Échéance »).
+2. Choisissez **Daily** (« Quotidien »), **Weekly** (« Hebdomadaire »), **Monthly** (« Mensuel ») ou
+   **Yearly** (« Chaque année ») dans **Repeats** (« Se répète »).
+3. Dans **Every** (« Tous les »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour
+   toutes les deux semaines.
+4. Pour **Weekly**, choisissez le jour dans **On** (« Le »). Pour **Monthly**, tapez le jour du mois dans **On
+   Day** (« Le jour ») : les mois sans ce jour sont sautés.
+5. Pour l'arrêter à une date, réglez **Until** (« Jusqu’au »). Laissez-le vide pour la répéter jusqu'à ce que
+   vous l'arrêtiez.
+6. Appuyez sur **Add Task** (« Ajouter la tâche ») ou **Save Changes** (« Enregistrer les modifications »).
 
 La carte affiche la règle, par exemple *Repeats every week on Monday*. Quand l'échéance passe, la suivante
 apparaît avec les mêmes étapes, que celle-ci soit terminée ou non. Pour arrêter une série, modifiez-la,
-choisissez **Does Not Repeat** et **This and future occurrences**. Une tâche enfant ne peut pas se répéter.
+choisissez **Does Not Repeat** (« Ne se répète pas ») et **This and future occurrences** (« Celle-ci et les
+suivantes »). Une tâche enfant ne peut pas se répéter.
 
 [Vidéo : une tâche qui se répète chaque semaine](video:ws1-your-day@03:16)
 
@@ -473,10 +490,10 @@ Un observateur est prévenu quand la tâche change de colonne ou qu'un blocage s
 recevoir un ping.
 
 1. Ouvrez la tâche.
-2. Sous **Watching**, tapez un nom dans **Add a Watcher** et choisissez la personne. Elle est ajoutée à la
-   liste.
-3. Pour retirer quelqu'un, appuyez sur **Remove** à côté de son nom. Pour ne plus suivre une tâche vous-même,
-   appuyez sur **Stop Watching**.
+2. Sous **Watching** (« Observateurs »), tapez un nom dans **Add a Watcher** (« Ajouter un observateur ») et
+   choisissez la personne. Elle est ajoutée à la liste.
+3. Pour retirer quelqu'un, appuyez sur **Remove** (« Retirer ») à côté de son nom. Pour ne plus suivre une
+   tâche vous-même, appuyez sur **Stop Watching** (« Ne plus suivre »).
 
 ### Envoyer un ping aux personnes d'une tâche {#ws-task-ping needs="MOD-00A edit"}
 
@@ -487,11 +504,12 @@ personne d'autre.
 ![Envoyer un ping aux personnes d'une tâche](shot:ws-task-ping)
 
 1. Ouvrez la tâche.
-2. Sous **Watching**, appuyez sur **Ping everyone on this task**. **The ping goes to** liste qui le recevra,
-   et pourquoi : **Creator**, **Assignee** ou **Watcher**.
+2. Sous **Watching** (« Observateurs »), appuyez sur **Ping everyone on this task** (« Envoyer un ping à tout
+   le monde »). **The ping goes to** (« Le ping est envoyé à ») liste qui le recevra, et pourquoi :
+   **Creator** (« Auteur »), **Assignee** (« Responsable ») ou **Watcher** (« Observateur »).
 3. Tapez un message si vous le souhaitez. Il est facultatif.
-4. Appuyez sur **Send the ping**. Pinged 1 person, ou le nombre de personnes, s'affiche. Appuyez sur
-   **Cancel** pour ne rien envoyer.
+4. Appuyez sur **Send the ping** (« Envoyer le ping »). Pinged 1 person, ou le nombre de personnes, s'affiche.
+   Appuyez sur **Cancel** (« Annuler ») pour ne rien envoyer.
 
 Quand personne d'autre n'est sur la tâche, le bouton ne peut pas être utilisé : attribuez la tâche ou ajoutez
 d'abord un observateur.
@@ -503,19 +521,21 @@ d'abord un observateur.
 Un blocage est quelque chose d'extérieur à la tâche qui arrête le travail, par exemple un bureau fermé.
 Signalez-le dès qu'il survient : il compte pour votre évaluation de performance même quand la tâche est en
 retard, et le lever repousse l'échéance du temps pendant lequel vous avez été bloqué. Le ⓘ à côté de
-**Blockages** dit la même chose.
+**Blockages** (« Blocages ») dit la même chose.
 
 ![Signaler un blocage](shot:ws-task-blockage-add)
 
 1. Ouvrez la tâche.
-2. Sous **Blockages**, appuyez sur **Add Blockage**.
+2. Sous **Blockages**, appuyez sur **Add Blockage** (« Ajouter un blocage »).
 3. Dites dans le champ ce qui bloque le travail, par exemple `Held at customs, network down since Tuesday`.
-4. Si vous savez quand il devrait se lever, réglez **Expected to clear by (optional)**.
-5. Pour prévenir des personnes, tapez un nom dans **Add Person** et choisissez la personne, une fois par
-   personne. Elles reçoivent une notification qu'elles ne peuvent pas désactiver, et un message SmartComm.
-   Appuyez sur la croix d'un nom pour le retirer.
+4. Si vous savez quand il devrait se lever, réglez **Expected to clear by (optional)** (« Levée prévue le
+   (facultatif) »).
+5. Pour prévenir des personnes, tapez un nom dans **Add Person** (« Ajouter une personne ») et choisissez la
+   personne, une fois par personne. Elles reçoivent une notification qu'elles ne peuvent pas désactiver, et un
+   message SmartComm. Appuyez sur la croix d'un nom pour le retirer.
 6. Pour le publier aussi dans un canal SmartComm, appuyez sur le canal sous Post to a SmartComm channel.
-7. Appuyez sur **Register Blockage**. La tâche affiche **Blocked**, et la carte du tableau affiche la note.
+7. Appuyez sur **Register Blockage** (« Enregistrer le blocage »). La tâche affiche **Blocked** (« Bloqué »),
+   et la carte du tableau affiche la note.
 
 Une tâche ne peut porter qu'un blocage à la fois. Une tâche terminée ou annulée ne peut pas être bloquée.
 
@@ -525,40 +545,42 @@ Une tâche ne peut porter qu'un blocage à la fois. Une tâche terminée ou annu
 
 ![Un blocage, ouvert](shot:ws-task-blockage)
 
-1. Ouvrez la tâche. Sous **Blockages**, le blocage affiche **Blocked**, sa note et depuis quand.
-2. Appuyez dessus pour tout voir : qui l'a signalé, quand, et quand il devait se lever. **Collapse** le replie.
-3. Appuyez sur **Resolve Blockage**. Une fenêtre indique que l'échéance sera repoussée du temps pendant
-   lequel vous avez été bloqué.
+1. Ouvrez la tâche. Sous **Blockages** (« Blocages »), le blocage affiche **Blocked** (« Bloqué »), sa note et
+   depuis quand.
+2. Appuyez dessus pour tout voir : qui l'a signalé, quand, et quand il devait se lever. **Collapse**
+   (« Replier ») le replie.
+3. Appuyez sur **Resolve Blockage** (« Lever le blocage »). Une fenêtre indique que l'échéance sera repoussée
+   du temps pendant lequel vous avez été bloqué.
 4. Tapez ce qui s'est passé si vous le souhaitez, par exemple `Network restored at Douala customs`.
 5. Appuyez sur **Resolve Blockage**. La tâche est débloquée, et son échéance est repoussée du temps de
    blocage.
 
 L'auteur de la tâche, la personne à qui elle est attribuée et ses observateurs sont prévenus. Les blocages
-passés sont conservés : appuyez sur **Past blockages** pour voir chacun d'eux, quand il a été signalé et
-levé, de combien l'échéance a été repoussée et qui l'a levé.
+passés sont conservés : appuyez sur **Past blockages** (« Blocages passés ») pour voir chacun d'eux, quand il
+a été signalé et levé, de combien l'échéance a été repoussée et qui l'a levé.
 
 ### Faire attendre une tâche sur une autre {#ws-task-dependency needs="MOD-00A edit"}
 
-Une tâche qui en attend une autre ne peut pas être marquée **Done** tant que l'autre n'est pas terminée. Sur
-le tableau, elle affiche *Blocked by 1*.
+Une tâche qui en attend une autre ne peut pas être marquée **Done** (« Terminé ») tant que l'autre n'est pas
+terminée. Sur le tableau, elle affiche *Blocked by 1*.
 
 ![Une tâche qui en attend une autre](shot:ws-task-dependency)
 
 1. Ouvrez la tâche qui doit attendre.
-2. Sous **Waiting On**, appuyez sur **Add a dependency**.
+2. Sous **Waiting On** (« En attente de »), appuyez sur **Add a dependency** (« Ajouter une dépendance »).
 3. Tapez un mot du titre de l'autre tâche, et appuyez sur la tâche dans la liste. Elle rejoint **Waiting On**,
-   avec son statut. Appuyez sur **Cancel** pour ne rien ajouter.
-4. Pour laisser le travail avancer malgré tout, appuyez sur **Override** sur la ligne, puis sur
-   **Override it**. Votre nom est conservé avec cette décision. Appuyez sur **Withdraw override** pour
-   l'annuler.
-5. Appuyez sur **Remove** sur une ligne pour ne plus attendre cette tâche.
+   avec son statut. Appuyez sur **Cancel** (« Annuler ») pour ne rien ajouter.
+4. Pour laisser le travail avancer malgré tout, appuyez sur **Override** (« Ignorer ») sur la ligne, puis sur
+   **Override it** (« Ignorer et avancer »). Votre nom est conservé avec cette décision. Appuyez sur
+   **Withdraw override** (« Ne plus ignorer ») pour l'annuler.
+5. Appuyez sur **Remove** (« Retirer ») sur une ligne pour ne plus attendre cette tâche.
 
 | Sur une ligne | Ce que cela signifie |
 |---|---|
 | **Done** | L'autre tâche est terminée : elle ne retient plus celle-ci |
-| Son statut, par exemple **In Progress**, ou **Not finished** | Elle retient toujours celle-ci |
-| **Cancelled, still blocking** | Elle a été annulée, ce qui ne veut pas dire terminée : passez outre pour avancer |
-| **Overridden** | Quelqu'un a laissé le travail avancer. Son nom suit |
+| Son statut, par exemple **In Progress** (« En cours »), ou **Not finished** (« Non terminée ») | Elle retient toujours celle-ci |
+| **Cancelled, still blocking** (« Annulée, toujours bloquante ») | Elle a été annulée, ce qui ne veut pas dire terminée : passez outre pour avancer |
+| **Overridden** (« Ignorée ») | Quelqu'un a laissé le travail avancer. Son nom suit |
 | A task you cannot view | Elle attend une tâche que vous n'avez pas le droit d'ouvrir. Vous voyez quand même si elle est terminée |
 
 [Vidéo : faire attendre une tâche sur une autre](video:ws1-your-day@04:32)
@@ -572,16 +594,18 @@ d'opérations que sa tâche parente, sauf si vous le changez.
 ![Une tâche avec une tâche enfant](shot:ws-task-children)
 
 1. Ouvrez la tâche.
-2. Sous **Child Tasks**, tapez le morceau de travail dans **Add a child task**.
-3. S'il a une échéance, réglez le jour à côté de **Due (optional)**. Il est dû à la fin de cette journée de
-   travail.
-4. Tapez un nom dans **Assigned To** et choisissez la personne. Appuyez sur **Clear** pour choisir quelqu'un
-   d'autre.
-5. Appuyez sur **Add**, ou sur `Enter`. La tâche enfant rejoint la liste et le champ se vide pour la suivante ;
-   la personne reste choisie.
+2. Sous **Child Tasks** (« Tâches enfants »), tapez le morceau de travail dans **Add a child task** (« Ajouter
+   une tâche enfant »).
+3. S'il a une échéance, réglez le jour à côté de **Due (optional)** (« Échéance (facultatif) »). Il est dû à
+   la fin de cette journée de travail.
+4. Tapez un nom dans **Assigned To** (« Attribué à ») et choisissez la personne. Appuyez sur **Clear**
+   (« Effacer ») pour choisir quelqu'un d'autre.
+5. Appuyez sur **Add** (« Ajouter »), ou sur `Enter`. La tâche enfant rejoint la liste et le champ se vide
+   pour la suivante ; la personne reste choisie.
 6. Pour une tâche enfant qui a besoin de notes, d'une priorité ou de rappels, appuyez sur **Add With Notes or
-   Priority**. **New Child Task** s'ouvre : remplissez-le comme dans [Ajouter une tâche](#ws-task-new) et
-   appuyez sur **Add Child Task**.
+   Priority** (« Ajouter avec des notes ou une priorité »). **New Child Task** (« Nouvelle tâche enfant »)
+   s'ouvre : remplissez-le comme dans [Ajouter une tâche](#ws-task-new) et appuyez sur **Add Child Task**
+   (« Ajouter la tâche enfant »).
 
 Le décompte à côté de **Child Tasks**, par exemple `1/3`, indique combien sont terminées, et combien ont été
 annulées. Appuyez sur le titre d'une tâche enfant pour l'ouvrir. Une tâche enfant ne peut pas avoir ses
@@ -592,14 +616,15 @@ propres enfants : ajoutez plutôt une étape.
 ### Supprimer une tâche {#ws-task-delete}
 
 Vous pouvez supprimer une tâche que vous avez écrite. La tâche de quelqu'un d'autre demande la permission de
-suppression. **Delete Task** ne s'affiche que pour les personnes qui peuvent l'utiliser.
+suppression. **Delete Task** (« Supprimer la tâche ») ne s'affiche que pour les personnes qui peuvent
+l'utiliser.
 
 1. Ouvrez la tâche.
-2. Appuyez sur **Delete Task**. **Delete this task for ever?** vous demande de confirmer, et indique ce qui
-   disparaît avec elle.
+2. Appuyez sur **Delete Task**. **Delete this task for ever?** (« Supprimer cette tâche définitivement ? »)
+   vous demande de confirmer, et indique ce qui disparaît avec elle.
    ![Confirmer la suppression](shot:ws-task-delete)
-3. Appuyez sur **Delete task**, ou sur **Keep it** pour la garder. **Task deleted** s'affiche et le panneau se
-   ferme.
+3. Appuyez sur **Delete task** (« Supprimer la tâche »), ou sur **Keep it** (« La garder ») pour la garder.
+   **Task deleted** (« Tâche supprimée ») s'affiche et le panneau se ferme.
 
 > **Important:** La tâche et ses étapes sont supprimées définitivement. Ses tâches enfants restent, comme des
 > tâches à part entière.
@@ -628,7 +653,7 @@ suppression. **Delete Task** ne s'affiche que pour les personnes qui peuvent l'u
 | Blockage resolved. The task is unblocked. | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
 | Blockage not found on this task, or already resolved | Quelqu'un l'a déjà levé. | Actualisez la page. |
 | No permission for MOD-00A.delete | La tâche n'est pas la vôtre, et votre rôle ne peut pas supprimer les tâches des autres. | Adressez-vous à la personne qui l'a écrite, ou à quelqu'un qui peut supprimer des tâches. |
-| This task could not be loaded. | La tâche n'a pas pu être lue. | Appuyez sur **Try again**. |
+| This task could not be loaded. | La tâche n'a pas pu être lue. | Appuyez sur **Try again** (« Réessayer »). |
 | Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Fermez le panneau et actualisez la page. |
 
 #### Voir aussi
@@ -640,18 +665,20 @@ suppression. **Delete Task** ne s'affiche que pour les personnes qui peuvent l'u
 ## Nouvelle tâche depuis un e-mail {#ws-task-from-mail screen=/workspace/tasks/new}
 
 Un e-mail peut devenir une tâche. Dans [Smart Comms · Mail](/comms/mail), ouvrez le menu de l'e-mail, appuyez
-sur **Turn into a record**, choisissez **A Task** et appuyez sur **Create a new one**. Le formulaire
-**New Task** s'ouvre avec l'objet de l'e-mail dans **Title** et son texte dans **Notes**.
+sur **Turn into a record** (« Transformer en fiche »), choisissez **A Task** (« Une tâche ») et appuyez sur
+**Create a new one** (« En créer un nouveau »). Le formulaire **New Task** (« Nouvelle tâche ») s'ouvre avec
+l'objet de l'e-mail dans **Title** (« Titre ») et son texte dans **Notes**.
 
 ![Une tâche remplie à partir d'un e-mail](shot:ws-task-from-mail)
 
 ### Créer une tâche à partir d'un e-mail {#ws-task-from-mail-save needs="MOD-00A create"}
 
-1. Vérifiez **Title** et **Notes**, et remplissez le reste comme dans [Ajouter une tâche](#ws-task-new). Le ⓘ
-   à côté de **New Task** indique que les détails viennent d'un e-mail.
-2. Appuyez sur **Add Task**. La tâche est enregistrée, l'e-mail lui est lié, et
+1. Vérifiez **Title** (« Titre ») et **Notes**, et remplissez le reste comme dans
+   [Ajouter une tâche](#ws-task-new). Le ⓘ à côté de **New Task** (« Nouvelle tâche ») indique que les détails
+   viennent d'un e-mail.
+2. Appuyez sur **Add Task** (« Ajouter la tâche »). La tâche est enregistrée, l'e-mail lui est lié, et
    [My Workspace · Tasks](/workspace/tasks) s'ouvre.
-3. Appuyez sur **Cancel** pour revenir aux tâches sans enregistrer. Rien n'est créé.
+3. Appuyez sur **Cancel** (« Annuler ») pour revenir aux tâches sans enregistrer. Rien n'est créé.
 
 #### Voir aussi
 
