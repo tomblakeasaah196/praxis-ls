@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1045)
+## All codes (1047)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -756,6 +756,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PORTAL_FORBIDDEN` | 403 | 1× | — |
 | `PORTAL_SCOPE` | 403 | 2× | — |
 | `PORTAL_USER_INACTIVE` | 401 | 2× | — |
+| `PORT_NOT_PICKED` | 422 | 1× | — |
+| `PORT_NOT_VERIFIED` | 422 | 1× | — |
 | `POSTING_RULES_INVALID` | 422 | 2× | — |
 | `PO_NOT_RECEIVABLE` | 422 | 1× | — |
 | `PREFIX_IN_USE` | 422 | 1× | — |

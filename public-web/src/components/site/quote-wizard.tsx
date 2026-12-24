@@ -3,7 +3,6 @@ import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Honeypot, Input, Textarea } from "@/components/ui/field";
-import { PlaceInput } from "@/components/ui/place-input";
 import { Stepper, type Step } from "@/components/ui/stepper";
 import { cn } from "@/lib/cn";
 import { ErrorState, SuccessState } from "@/components/state";
@@ -20,6 +19,7 @@ const HumanCheck = React.lazy(
   ),
 );
 import type { PlacePick } from "@/lib/places-api";
+import type { PlaceKind, PortChoice } from "@/lib/port-search";
 import { useIntake } from "@/lib/use-intake";
 import { useWizardDraft } from "@/lib/use-wizard-draft";
 import { getLang } from "@/lib/i18n";
@@ -73,6 +73,15 @@ import "@/components/quote/quote-steps-i18n";
  * fallback is what someone sees only if they get there faster than a request.
  */
 const loadDocumentsStep = () => import("@/components/quote/quote-documents");
+/** The address search is the second step's, so it is not in the page's first load. */
+const loadPlaceInput = () => import("@/components/ui/place-input");
+const PlaceInput = React.lazy(withChunkReload(() => loadPlaceInput().then((m) => ({ default: m.PlaceInput }))));
+/**
+ * The port field carries the ranking the API uses (rules/place-search), so it is
+ * a chunk of its own too, fetched as soon as a sea or air service is chosen.
+ */
+const loadPortInput = () => import("@/components/ui/port-input");
+const PortInput = React.lazy(withChunkReload(loadPortInput));
 /**
  * "Your Terms" (website v2, PR 3) carries the quote engine, so it is a chunk of
  * its own like the documents step, fetched as soon as the wizard is on screen.
@@ -151,6 +160,10 @@ type Draft = ServicePick & {
   service_category: string;
   origin_location: string;
   destination_location: string;
+  /** The ports behind the two texts above, on a sea or air request. Kept with
+   *  the draft, so a refresh does not turn a chosen port back into words. */
+  origin_port: PortChoice | null;
+  destination_port: PortChoice | null;
   delivery_location: string;
   warehouse_location: string;
   warehouse_duration: string;
@@ -174,6 +187,8 @@ const EMPTY: Draft = {
   service_category: "",
   origin_location: "",
   destination_location: "",
+  origin_port: null,
+  destination_port: null,
   delivery_location: "",
   warehouse_location: "",
   warehouse_duration: "",
@@ -194,6 +209,9 @@ function routeLabelKeys(card: QuoteCard | ""): { origin: string; destination: st
   if (card === "AIR") return { origin: "originAirport", destination: "destinationAirport" };
   return { origin: "originPlace", destination: "destinationPlace" };
 }
+
+/** What the request sends for a chosen port: its id, and the name it was shown by. */
+const portPick = (port: PortChoice | null) => (port ? { geo_place_id: port.geo_place_id, query: port.name } : undefined);
 
 const readAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -263,6 +281,7 @@ export function QuoteWizard({
   React.useEffect(() => {
     void loadDocumentsStep();
     void loadSelect();
+    void loadPlaceInput();
     if (websitePath) void loadTermsStep();
   }, [websitePath]);
 
@@ -302,9 +321,28 @@ export function QuoteWizard({
         ? "STORAGE"
         : "ROUTE";
   const warehousing = shape === "STORAGE";
+  // A sea route runs port to port and an air route airport to airport: both
+  // fields search the library of them, never towns (E2E-19, PRT-03).
+  const routeCard = chosenWeb && chosenWeb.quote ? chosenWeb.quote.card : f.card;
+  const portKind: PlaceKind | null = shape !== "ROUTE" ? null : routeCard === "SEA" ? "SEAPORT" : routeCard === "AIR" ? "AIRPORT" : null;
+  /** The chosen port, while it is still the kind the route asks for: a seaport is
+   *  no answer once the visitor has switched to air. */
+  const portOf = (end: "origin" | "destination") => {
+    const port = f[`${end}_port`];
+    return port && port.kind === portKind ? port : null;
+  };
+  const [mustPickPort, setMustPickPort] = React.useState(false);
+  React.useEffect(() => {
+    if (!portKind) return;
+    void loadPortInput();
+    void import("@/components/site/human-check")
+      .then((m) => m.intakeConfig())
+      .then((c) => setMustPickPort(c?.quote_port_must_pick === true))
+      // class D, best-effort: typed ports are fine then, and the server has the last word.
+      .catch(() => undefined);
+  }, [portKind]);
   /* No movement to describe, so no step to describe it in. */
   const noRoute = shape === "NONE";
-  const routeCard = chosenWeb && chosenWeb.quote ? chosenWeb.quote.card : f.card;
   // Air freight is priced on weight and volume, so it asks for the packages (E2E-19).
   const byAir = routeCard === "AIR" && shape === "ROUTE";
 
@@ -362,6 +400,11 @@ export function QuoteWizard({
       } else {
         if (f.origin_location.trim().length < 2) out.origin_location = t("site.quote.errOrigin");
         if (f.destination_location.trim().length < 2) out.destination_location = t("site.quote.errDestination");
+        if (portKind && mustPickPort) {
+          const choose = t(portKind === "AIRPORT" ? "site.port.mustPickAir" : "site.port.mustPickSea");
+          if (!portOf("origin")) out.origin_location = choose;
+          if (!portOf("destination")) out.destination_location = choose;
+        }
         if (toDoor && f.delivery_location.trim().length < 5) out.delivery_location = t("site.quote.errDeliveryAddress");
       }
     }
@@ -465,8 +508,8 @@ export function QuoteWizard({
               destination_location: f.destination_location.trim(),
               // Sent only while the text still matches what was picked — the
               // picker clears these the moment the input is edited.
-              origin_place: originPick || undefined,
-              destination_place: destinationPick || undefined,
+              origin_place: portKind ? portPick(portOf("origin")) : originPick || undefined,
+              destination_place: portKind ? portPick(portOf("destination")) : destinationPick || undefined,
               ...(toDoor && f.delivery_location.trim()
                 ? { delivery_location: f.delivery_location.trim(), delivery_place: deliveryPick || undefined }
                 : {}),
@@ -515,9 +558,6 @@ export function QuoteWizard({
   }
 
   const labels = routeLabelKeys(routeCard);
-  // An air route is airport to airport: both fields search the app's airport
-  // list (PVG, DLA), never towns (E2E-19).
-  const placeKind = routeCard === "AIR" ? ("AIRPORT" as const) : undefined;
 
   return (
     <form onSubmit={onSubmit} className="space-y-6" noValidate>
@@ -602,32 +642,51 @@ export function QuoteWizard({
         )}
 
         {stepKey === "route" && !warehousing && (
+          <React.Suspense fallback={<p className="min-h-24 text-sm text-muted-foreground">{t("common.loading")}</p>}>
           <div className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <PlaceInput
-                id="q-origin"
-                label={t(`site.quote.${labels.origin}`)}
-                required
-                value={f.origin_location}
-                onChange={(v) => set("origin_location", v)}
-                onPick={setOriginPick}
-                kind={placeKind}
-                error={err("origin_location")}
-                hint={t("site.quote.placeHint")}
-                placeholder={t("site.quote.originPlaceholder")}
-              />
-              <PlaceInput
-                id="q-destination"
-                label={t(`site.quote.${labels.destination}`)}
-                required
-                value={f.destination_location}
-                onChange={(v) => set("destination_location", v)}
-                onPick={setDestinationPick}
-                kind={placeKind}
-                error={err("destination_location")}
-                placeholder={t("site.quote.destinationPlaceholder")}
-              />
-            </div>
+            {portKind ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(["origin", "destination"] as const).map((end) => (
+                    <PortInput
+                      key={end}
+                      id={`q-${end}`}
+                      label={t(`site.quote.${labels[end]}`)}
+                      required
+                      kind={portKind}
+                      value={f[`${end}_location`]}
+                      choice={portOf(end)}
+                      onChange={(text, port) => setF((prev) => ({ ...prev, [`${end}_location`]: text, [`${end}_port`]: port }))}
+                      mustPick={mustPickPort}
+                      error={err(`${end}_location`)}
+                      placeholder={t(`site.quote.${end}Placeholder`)}
+                    />
+                  ))}
+                </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <PlaceInput
+                  id="q-origin"
+                  label={t(`site.quote.${labels.origin}`)}
+                  required
+                  value={f.origin_location}
+                  onChange={(v) => set("origin_location", v)}
+                  onPick={setOriginPick}
+                  error={err("origin_location")}
+                  hint={t("site.quote.placeHint")}
+                  placeholder={t("site.quote.originPlaceholder")}
+                />
+                <PlaceInput
+                  id="q-destination"
+                  label={t(`site.quote.${labels.destination}`)}
+                  required
+                  value={f.destination_location}
+                  onChange={(v) => set("destination_location", v)}
+                  onPick={setDestinationPick}
+                  error={err("destination_location")}
+                  placeholder={t("site.quote.destinationPlaceholder")}
+                />
+              </div>
+            )}
             {toDoor ? (
               <PlaceInput
                 id="q-delivery"
@@ -651,9 +710,11 @@ export function QuoteWizard({
               </p>
             ) : null}
           </div>
+          </React.Suspense>
         )}
 
         {stepKey === "route" && warehousing && (
+          <React.Suspense fallback={<p className="min-h-24 text-sm text-muted-foreground">{t("common.loading")}</p>}>
           <div className="grid gap-4 sm:grid-cols-2">
             <PlaceInput
               id="q-warehouse"
@@ -680,6 +741,7 @@ export function QuoteWizard({
               />
             </React.Suspense>
           </div>
+          </React.Suspense>
         )}
 
         {stepKey === "details" && (

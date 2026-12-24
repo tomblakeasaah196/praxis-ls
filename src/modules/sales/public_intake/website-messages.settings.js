@@ -3,11 +3,12 @@
 /**
  * Reading Settings › Website › Messages on the server.
  *
- * Three settings, all in the tenant's LIVE schema (public routes are pinned to
+ * Four settings, all in the tenant's LIVE schema (public routes are pinned to
  * live, and so is everything they read):
  *
  *   website_messages.delivery      inbox + sender mailbox (no password)
  *   website_messages.turnstile     the Turnstile site key (public by design)
+ *   website_messages.quote_ports   whether a port must be chosen from the list
  *   integration_secret.*           the two secrets, encrypted at rest:
  *     website_smtp_pass              the sender mailbox password
  *     turnstile_secret               the Turnstile secret key
@@ -73,10 +74,19 @@ async function turnstileKeys(client) {
   return { siteKey, secret };
 }
 
-/** What the website is told: the site key when the check is on, else null. */
-async function publicConfig(client) {
-  const keys = await turnstileKeys(client);
-  return { turnstile_site_key: keys ? keys.siteKey : null };
+/**
+ * Must a sea or air request name its ports from the library (PRT-05)? No until
+ * the company says so: what the visitor typed is then kept, and Sales confirm it.
+ */
+async function portMustBePicked(client) {
+  const v = (await getSetting(client, SECTION, "quote_ports", {})) || {};
+  return v.must_pick === true;
 }
 
-module.exports = { delivery, senderMailbox, turnstileKeys, publicConfig, SECTION, SMTP_SECRET, TURNSTILE_SECRET };
+/** What the website is told: the site key when the check is on, and how a port is given. */
+async function publicConfig(client) {
+  const keys = await turnstileKeys(client);
+  return { turnstile_site_key: keys ? keys.siteKey : null, quote_port_must_pick: await portMustBePicked(client) };
+}
+
+module.exports = { delivery, senderMailbox, turnstileKeys, portMustBePicked, publicConfig, SECTION, SMTP_SECRET, TURNSTILE_SECRET };

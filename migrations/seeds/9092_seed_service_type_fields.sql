@@ -604,6 +604,15 @@ UPDATE _stf_field SET
   help_en = 'The date promised to the client. The milestone chain is scheduled against it: a delay upstream compresses the remaining stages and does not move this date.'
  WHERE key = 'estimated_delivery_date' AND profile IN ('SEA','AIR','PROJECT');
 
+-- What a port or airport field searches (15744, PRT-04). Rail stations, Project
+-- Cargo's two ends and every address stay open: they may be any kind of place.
+UPDATE _stf_field SET ref_kind = 'SEAPORT'
+ WHERE data_type = 'GEO_PLACE'
+   AND ((profile = 'SEA' AND key IN ('pol','pod'))
+        OR (profile = 'HINTERLAND' AND key IN ('pol','entry_port')));
+UPDATE _stf_field SET ref_kind = 'AIRPORT'
+ WHERE data_type = 'GEO_PLACE' AND profile = 'AIR' AND key IN ('origin_airport','dest_airport');
+
 -- ── Expand profiles onto the real service types, then override ──────────────
 CREATE TEMP TABLE _stf_expanded ON COMMIT DROP AS
 SELECT p.svc, f.*

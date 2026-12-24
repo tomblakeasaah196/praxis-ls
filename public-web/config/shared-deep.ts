@@ -39,6 +39,10 @@ export const SHARED_DEEP_MODULES = [
   "@praxis/shared/rules/quote-engine",
   // What a cargo is packed as: both quote forms and the portal's request.
   "@praxis/shared/rules/packages",
+  // How a typed port or airport is matched (PRT-02): the API ranks with the same
+  // file. Only the port field imports it, which loads on the quote's route step
+  // and in the portal.
+  "@praxis/shared/rules/place-search",
 ];
 
 export function sharedDeep(appDir: string) {

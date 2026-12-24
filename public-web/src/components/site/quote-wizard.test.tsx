@@ -1,10 +1,13 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrandingProvider } from "@/app/branding";
 import { QuoteWizard } from "@/components/site/quote-wizard";
 import { en } from "@/lib/i18n-dict";
 import { en as pkg } from "@/components/quote/package-sizes-copy";
 import { en as steps } from "@/components/quote/quote-steps-copy";
+import { en as ports } from "@/components/ui/port-copy";
+import { forgetIntakeConfig } from "@/components/site/human-check";
+import { forgetStarters } from "@/lib/port-search";
 import type { ServiceCard } from "@/lib/services-api";
 
 /**
@@ -161,7 +164,17 @@ async function fillContactAndSend() {
   await waitFor(() => expect(sentBody()).toBeTruthy());
 }
 
+// The cards and the port field are chunks of their own; loaded once here, any test
+// can be run alone and finds them drawn.
+beforeAll(async () => {
+  await import("@/components/quote/quote-service-step");
+  await import("@/components/ui/port-input");
+  await import("@/components/ui/place-input");
+});
+
 beforeEach(() => {
+  forgetIntakeConfig();
+  forgetStarters();
   responses.length = 0;
   responses.push({
     url: /\/public\/intake\/quote-requests/,
@@ -414,6 +427,99 @@ describe("the branch", () => {
     await stepNeed(en.site.quote.modeAIR, null);
     expect(await screen.findByLabelText(labelRe(en.site.quote.originAirport))).toBeInTheDocument();
     expect(screen.queryByLabelText(labelRe(en.site.quote.originPort))).not.toBeInTheDocument();
+  });
+});
+
+describe("the ports of a sea or air request (PRT-03, PRT-05)", () => {
+  const port = (id: string, name: string, unlocode: string, country: string, kind = "SEAPORT") => ({
+    geo_place_id: id, name, official_name: null, city: name, country, kind, unlocode, iata: null, icao: null, other_names: [], traffic_rank: 90,
+  });
+  const SHANGHAI = port("p-sha", "Shanghai", "CNSHA", "CN");
+  const DOUALA = port("p-dla", "Douala", "CMDLA", "CM");
+  const placeCalls = () => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/public/places"));
+
+  beforeEach(() => {
+    responses.push(
+      { url: /\/public\/places\/starter/, body: { data: [SHANGHAI, DOUALA] } },
+      { url: /\/public\/places\?.*q=Shang/, body: { data: { status: "OK", results: [SHANGHAI] } } },
+      { url: /\/public\/places\?.*q=Doua/, body: { data: { status: "OK", results: [DOUALA] } } },
+      { url: /\/public\/places\?.*kind=/, body: { data: { status: "OK", results: [] } } },
+    );
+  });
+
+  /** The wizard focuses a new step's heading on the next frame; a visitor is never faster. */
+  const headingFocused = (heading: string) => waitFor(() => expect(screen.getByRole("heading", { name: heading })).toHaveFocus());
+  const toRoute = async (card: string = en.site.quote.modeSEA, flow: string | null = steps.flowIMPORT) => {
+    await stepNeed(card, flow);
+    await headingFocused(en.site.quote.stepRoute);
+  };
+  const pick = async (label: string, text: string, name: string) => {
+    act(() => field(label).focus());
+    type(label, text);
+    fireEvent.pointerDown(await screen.findByRole("option", { name: new RegExp("^" + name) }));
+  };
+
+  it("sends the ports that were picked, by id and by name", async () => {
+    await mount();
+    await toRoute();
+    await pick(en.site.quote.originPort, "Shang", "Shanghai");
+    await pick(en.site.quote.destinationPort, "Doua", "Douala");
+    choose("FOB");
+    press(en.site.quote.next);
+    await settle();
+    await toContact();
+    await fillContactAndSend();
+    expect(sentBody()).toMatchObject({
+      origin_location: "Shanghai",
+      destination_location: "Douala",
+      origin_place: { geo_place_id: "p-sha", query: "Shanghai" },
+      destination_place: { geo_place_id: "p-dla", query: "Douala" },
+    });
+    // Ports only, never a town or an address.
+    expect(placeCalls().every((u) => u.includes("kind=SEAPORT"))).toBe(true);
+  });
+
+  it("sends a port that is not in the list as it was typed", async () => {
+    await mount();
+    await toRoute();
+    await pick(en.site.quote.originPort, "Shang", "Shanghai");
+    type(en.site.quote.destinationPort, "Port of Nowhere");
+    choose("FOB");
+    press(en.site.quote.next);
+    await settle();
+    await toContact();
+    await fillContactAndSend();
+    expect(sentBody().destination_location).toBe("Port of Nowhere");
+    expect(sentBody()).not.toHaveProperty("destination_place");
+  });
+
+  it("does not let a typed port through when the company wants one from the list", async () => {
+    responses.push({ url: /\/public\/intake\/config/, body: { data: { turnstile_site_key: null, quote_port_must_pick: true } } });
+    await mount();
+    await toRoute();
+    await pick(en.site.quote.originPort, "Shang", "Shanghai");
+    type(en.site.quote.destinationPort, "Port of Nowhere");
+    choose("FOB");
+    press(en.site.quote.next);
+    await waitFor(() => expect(field(en.site.quote.destinationPort)).toHaveAccessibleDescription(ports.mustPickSea));
+    expect(field(en.site.quote.originPort)).toBeValid();
+    await pick(en.site.quote.destinationPort, "Doua", "Douala");
+    press(en.site.quote.next);
+    expect(await screen.findByLabelText(labelRe(en.site.quote.weight))).toBeInTheDocument();
+  });
+
+  it("asks for airports on an air service, and forgets a seaport picked before", async () => {
+    await mount();
+    await toRoute();
+    await pick(en.site.quote.originPort, "Shang", "Shanghai");
+    expect(screen.getByText("CNSHA")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(en.site.quote.stepNeed) })[0]);
+    await headingFocused(en.site.quote.stepNeed);
+    await toRoute(en.site.quote.modeAIR, null);
+    // The words stay; the seaport behind them is no answer to an airport.
+    expect(await screen.findByLabelText(labelRe(en.site.quote.originAirport))).toHaveValue("Shanghai");
+    expect(screen.queryByText("CNSHA")).not.toBeInTheDocument();
+    await waitFor(() => expect(placeCalls().some((u) => u.includes("kind=AIRPORT"))).toBe(true));
   });
 });
 

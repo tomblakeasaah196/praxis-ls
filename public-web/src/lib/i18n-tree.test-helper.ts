@@ -17,6 +17,7 @@ import {
 } from "@/components/quote/quote-steps-copy";
 import { en as quoteEngineEn, fr as quoteEngineFr } from "@/components/quote/quote-engine-copy";
 import { en as packageSizesEn, fr as packageSizesFr } from "@/components/quote/package-sizes-copy";
+import { en as portEn, fr as portFr } from "@/components/ui/port-copy";
 import {
   en as quotationEn,
   fr as quotationFr,
@@ -41,6 +42,7 @@ import {
   en as partnersPageEn,
   fr as partnersPageFr,
 } from "@/features/partners/partners-copy";
+import { en as portfolioPageEn, fr as portfolioPageFr } from "@/features/portfolio/portfolio-copy";
 import {
   en as trustEn,
   fr as trustFr,
@@ -85,12 +87,12 @@ import {
  */
 export const en = {
   ...baseEn,
-  site: { ...baseEn.site, careers: careersEn, candidateDocs: candidateDocsEn, quoteSteps: quoteStepsEn, quoteEngine: quoteEngineEn, packageSizes: packageSizesEn, quotation: quotationEn, trackPage: trackPageEn, corridor: corridorEn, brand: brandEn, aboutPage: aboutPageEn, partnersPage: partnersPageEn, trust: trustEn, legal: legalEn, share: shareEn },
+  site: { ...baseEn.site, careers: careersEn, candidateDocs: candidateDocsEn, quoteSteps: quoteStepsEn, quoteEngine: quoteEngineEn, packageSizes: packageSizesEn, port: portEn, quotation: quotationEn, trackPage: trackPageEn, corridor: corridorEn, brand: brandEn, aboutPage: aboutPageEn, partnersPage: partnersPageEn, portfolioPage: portfolioPageEn, trust: trustEn, legal: legalEn, share: shareEn },
   portal: { ...baseEn.portal, ...portalEn },
 };
 
 export const fr = {
   ...baseFr,
-  site: { ...baseFr.site, careers: careersFr, candidateDocs: candidateDocsFr, quoteSteps: quoteStepsFr, quoteEngine: quoteEngineFr, packageSizes: packageSizesFr, quotation: quotationFr, trackPage: trackPageFr, corridor: corridorFr, brand: brandFr, aboutPage: aboutPageFr, partnersPage: partnersPageFr, trust: trustFr, legal: legalFr, share: shareFr },
+  site: { ...baseFr.site, careers: careersFr, candidateDocs: candidateDocsFr, quoteSteps: quoteStepsFr, quoteEngine: quoteEngineFr, packageSizes: packageSizesFr, port: portFr, quotation: quotationFr, trackPage: trackPageFr, corridor: corridorFr, brand: brandFr, aboutPage: aboutPageFr, partnersPage: partnersPageFr, portfolioPage: portfolioPageFr, trust: trustFr, legal: legalFr, share: shareFr },
   portal: { ...baseFr.portal, ...portalFr },
 };

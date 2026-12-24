@@ -135,6 +135,12 @@ const clientCargo = {
 
 /* ── the desk ─────────────────────────────────────────────────────────────── */
 
+/**
+ * A port the desk picked, or added, for one end of the route (PRT-05): by its id,
+ * which the server checks is a verified place. `null` unlinks it.
+ */
+const staffPlacePick = z.object({ geo_place_id: z.string().guid() }).strict().nullable().optional();
+
 const staffFields = {
   // Which corporate entity the enquiry belongs to. Optional: the service
   // resolves it from the linked lead, or from the tenant's only active entity,
@@ -158,6 +164,8 @@ const staffFields = {
   service_type: text(255),
   origin_location: text(255),
   destination_location: text(255),
+  origin_place: staffPlacePick,
+  destination_place: staffPlacePick,
   // 14220 — the doors either side of the main leg.
   collection_location: text(255),
   delivery_location: text(255),
@@ -181,8 +189,9 @@ const staffFields = {
   currency: z.string().trim().length(3).transform((v) => v.toUpperCase()).optional().nullable(),
   // origin_place_id / destination_place_id / attachment_doc_id (and 14220's
   // collection_place_id / delivery_place_id) are deliberately NOT here. They
-  // are written by the intake paths that earn them — the coordinates come from
-  // re-querying the provider, the document from the vault's own sniffing write.
+  // are written by the server: the visitor's coordinates come from re-querying
+  // the provider, the desk's port from the pick above once it is checked, the
+  // document from the vault's own sniffing write.
   // A PATCH that could set attachment_doc_id to any uuid would let a staff user
   // hang any document in the vault off any quote request: the shape of an IDOR.
 };

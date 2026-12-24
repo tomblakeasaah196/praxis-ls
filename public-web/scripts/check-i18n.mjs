@@ -90,6 +90,11 @@ const FEATURE_DICTS = [
     mount: "site.packageSizes",
   },
   {
+    // The port and airport field (PRT-02), its own chunk.
+    file: path.join(SRC, "components/ui/port-copy.ts"),
+    mount: "site.port",
+  },
+  {
     // The quote engine's questions (website v2, PR 3), the Terms step's chunk.
     file: path.join(SRC, "components/quote/quote-engine-copy.ts"),
     mount: "site.quoteEngine",
@@ -141,6 +146,11 @@ const FEATURE_DICTS = [
     // For Partners (PR 4).
     file: path.join(SRC, "features/partners/partners-copy.ts"),
     mount: "site.partnersPage",
+  },
+  {
+    // Our Work, read on its own lazy route only.
+    file: path.join(SRC, "features/portfolio/portfolio-copy.ts"),
+    mount: "site.portfolioPage",
   },
   {
     // Trust and Compliance and the documents (PR 4).

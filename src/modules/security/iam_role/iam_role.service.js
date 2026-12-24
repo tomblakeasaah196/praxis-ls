@@ -13,6 +13,14 @@
  * START FROM ANOTHER ROLE. `from_role_id` creates the role as a copy of an
  * existing one's access and hidden fields, in the same transaction, so the
  * starter roles work as templates ("Copy, plus ready-made roles").
+ *
+ * A NEW ROLE DOES NOT SEE SALARIES (PEO-59; owner decision, 24/12/2026). A field
+ * with no rule is shown, so a role somebody made to post entries could read
+ * every salary the day it was given Staff, and nothing on its page said so. The
+ * rule is now written with the role, copied or not, and shows under Hidden
+ * Fields, where an administrator removes it for the roles that work on pay. A
+ * person's own extras (`personal_user_id`) are not made here and get no rule:
+ * the strictest role wins, so one would hide pay from the HR person it is given to.
  */
 "use strict";
 const { access } = require("@praxis/shared");
@@ -26,11 +34,24 @@ const guard = require("../permission/grant-guard");
 
 const base = makeService({ repo, moduleKey: events.MODULE, entity: "iam_role", events, deleteMode: "hard"});
 
+/** Hidden from a new role until somebody chooses to show it. */
+const HIDDEN_AT_FIRST = "employee.salary";
+
+const hideSalary = (client, roleId) => client.query(
+  `INSERT INTO field_visibility (role_id, field_key, visibility) VALUES ($1, $2, 'masked')
+   ON CONFLICT (role_id, field_key) DO NOTHING`,
+  [roleId, HIDDEN_AT_FIRST],
+);
+
 async function create(client, { data, actor }) {
   const { from_role_id: fromRoleId, ...fields } = data || {};
   const code = access.roleCodeFromName(fields.name, await repo.codes(client));
   if (!fromRoleId) {
-    const r = await base.create(client, { data: { ...fields, code }, actor });
+    const r = await grants.inTransaction(client, async () => {
+      const row = await base.create(client, { data: { ...fields, code }, actor });
+      await hideSalary(client, row.role_id);
+      return row;
+    });
     await identityCache.invalidateGrants();
     return r;
   }
@@ -43,6 +64,8 @@ async function create(client, { data, actor }) {
   const r = await grants.inTransaction(client, async () => {
     const row = await base.create(client, { data: { ...fields, code }, actor });
     const copied = await grants.copyGrants(client, fromRoleId, row.role_id);
+    // After the copy, which replaces the role's hidden fields by the source's.
+    await hideSalary(client, row.role_id);
     await grants.record(client, actor, `role:${row.role_id}`, {
       role: row.name, copied_from: source.name, modules: copied,
     });

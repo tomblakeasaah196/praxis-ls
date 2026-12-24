@@ -43,6 +43,7 @@ const repo = require("./portal_places.repo");
 const geoRepo = require("../operations/geo_place/geo_place.repo");
 const geoPlace = require("../operations/geo_place/geo_place.service");
 const geoPublic = require("../operations/geo_place_public/geo_place_public.service");
+const { portMustBePicked } = require("../sales/public_intake/website-messages.settings");
 const { logger } = require("../../config/logger");
 const { placeSearch } = require("@praxis/shared");
 
@@ -122,8 +123,14 @@ async function searchLocal(client, { clientId, q = "", kinds = null, limit = 8 }
     recent: recent.map(toPlace),
     popular: pop.map(toPlace),
     has_exact: hasExact,
+    // A sea or air field whose company wants the port chosen from the list
+    // offers no "as written" row (PRT-05).
+    must_pick: portField(kinds) ? await portMustBePicked(client) : false,
   };
 }
+
+/** Does this field ask for a seaport or an airport, and nothing else? */
+const portField = (kinds) => Array.isArray(kinds) && kinds.length > 0 && kinds.every((k) => k === "SEAPORT" || k === "AIRPORT");
 
 /**
  * The provider half, asked only when the caller wants it and the catalogue

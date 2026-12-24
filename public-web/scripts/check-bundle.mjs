@@ -347,15 +347,28 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * first paint where it would have added 17.5, and the quote page adds what it
  * did. Measured 263.9; two tenths over it.
  *
- * ── 264.1 → 267.3, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
+ * ── 264.1 → 271.6, FOR A PORT FOUND AS IT IS TYPED (24/12/2026) ─────────────
+ *
+ * A sea or an air quote request chooses its ports from a library of the world's.
+ * What a visitor gets for it is an answer before the network's: on a slow 3G line
+ * a question to the server is half a second away, so the field holds the 200
+ * busiest ports and ranks them itself, with the rules the server uses
+ * (`@praxis/shared` rules/place-search). 3.4 kB is that ranking and the asking,
+ * 2.6 kB the field and its words in two languages, and only a sea or an air
+ * request downloads either. The address search left the quote page's first load at
+ * the same time (1.6 kB, now a chunk of its own), so that page went from 17.0 kB
+ * to 16.4 kB. The portal's picker shares the ranking and gained 0.3 kB. First
+ * paint is where it was. Measured 271.4; two tenths over it.
+ *
+ * ── 271.6 → 274.9, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
  *
  * How many packages and how big, on the website's form and the portal's
  * (E2E-19): `package-sizes`, 2.5 kB with its arithmetic and its words in two
  * languages, loaded only by somebody sending goods by air. The rest is the two
- * forms' wiring and the portal showing the packages back. Measured 267.1; two
+ * forms' wiring and the portal showing the packages back. Measured 274.7; two
  * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 267.3;
+const DEFERRED_BUDGET_KB = 274.9;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

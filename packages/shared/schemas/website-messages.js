@@ -74,6 +74,13 @@ const turnstileSetting = z
   })
   .strict();
 
+/**
+ * Settings, Website, the quote form's ports (PRT-05): `website_messages.quote_ports`.
+ * A port that is not in the library is either kept as the visitor typed it, for
+ * Sales to confirm (the default), or must be chosen from the list.
+ */
+const quotePortsSetting = z.object({ must_pick: z.boolean() }).strict();
+
 /* ── Attachments ──────────────────────────────────────────────────────────── */
 
 /** All files on one message together, decoded. The owner's number. */
@@ -106,6 +113,7 @@ const ATTACHMENT_TYPES = Object.freeze([
 module.exports = {
   deliverySetting,
   turnstileSetting,
+  quotePortsSetting,
   ATTACHMENTS_TOTAL_BYTES,
   ATTACHMENTS_MAX_FILES,
   ATTACHMENTS_INLINE_BYTES,

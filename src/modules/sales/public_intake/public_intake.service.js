@@ -9,6 +9,8 @@ const geoPlace = require("../../operations/geo_place/geo_place.service");
 const vault = require("../../vault/document_vault/document_vault.service");
 const websiteService = require("../../operations/service_type_web/website-service");
 const { quoteRequest } = require("@praxis/shared");
+const quotePorts = require("../quote_request/quote_request.port-rules");
+const ports = require("../quote_request/quote_request.ports");
 const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
@@ -49,7 +51,7 @@ const CATALOGUE_KINDS = ["AIRPORT", "SEAPORT"];
  * from an anonymous form must not claim that — somebody reading the catalogue
  * later has to be able to tell which places a colleague vouched for.
  */
-async function resolvePlace(client, pick, label) {
+async function resolvePlace(client, pick, label, kind = null) {
   // A port from the catalogue (E2E-19): taken by its id, and only when it is
   // an active, confirmed airport or seaport. Anything else is no pin.
   if (pick && pick.geo_place_id) {
@@ -58,7 +60,7 @@ async function resolvePlace(client, pick, label) {
         `SELECT geo_place_id FROM geo_place
           WHERE geo_place_id = $1 AND is_active AND kind = ANY($2::text[])
             AND verified_at IS NOT NULL AND NOT is_reference_point`,
-        [pick.geo_place_id, CATALOGUE_KINDS],
+        [pick.geo_place_id, kind ? [kind] : CATALOGUE_KINDS],
       );
       return rows[0] ? rows[0].geo_place_id : null;
     } catch (err) {
@@ -224,6 +226,9 @@ async function routeWebsiteQuote(client, data) {
       engine: 1,
       website_service_name: found.name,
       website_service_name_fr: found.name_fr,
+      // Which card it came through, for a request the desk gives a type later:
+      // it says whether its two ends are seaports or airports (quote_request.port-rules.js).
+      card: found.service.card || null,
       outcome: r.outcome,
       reason: r.reason,
       span: r.span,
@@ -283,9 +288,11 @@ async function submitQuote(client, data, { language = null } = {}) {
     ? await quote.resolveService(client, data.service_type_id, { publishedOnly: !routed })
     : null;
   if (st) quote.assertIncotermOffered(st, data.incoterm);
+  const portKind = st ? quotePorts.kindOfCard(st.transport_mode) : quotePorts.kindOf(data);
+  await ports.assertPicked(client, { kind: portKind, data });
   const documents = await storeDocuments(client, data);
-  const originPlaceId = await resolvePlace(client, data.origin_place, "origin");
-  const destinationPlaceId = await resolvePlace(client, data.destination_place, "destination");
+  const originPlaceId = await resolvePlace(client, data.origin_place, "origin", portKind);
+  const destinationPlaceId = await resolvePlace(client, data.destination_place, "destination", portKind);
   const deliveryPlaceId = data.delivery_location ? await resolvePlace(client, data.delivery_place, "delivery") : null;
 
   return atomically(client, async () => {

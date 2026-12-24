@@ -1,5 +1,6 @@
 /** Quote request (MOD-20-intake) — repository. All SQL lives here. */
 "use strict";
+const quotePorts = require("./quote_request.port-rules");
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
 
 const TABLE = "quote_request";
@@ -206,12 +207,26 @@ const LIST_COLUMNS = `q.*, st.name_en AS service_name_en, st.name_fr AS service_
  */
 async function view(client, id) {
   const { rows } = await client.query(
-    `SELECT ${LIST_COLUMNS}, ld.client_id AS lead_client_id, ld.merged_into_lead_id AS lead_merged_into
-       FROM ${LIST_FROM} WHERE q.quote_request_id = $1`,
+    `SELECT ${LIST_COLUMNS}, ld.client_id AS lead_client_id, ld.merged_into_lead_id AS lead_merged_into,
+            ${placeOf("op")} AS origin_place, ${placeOf("dp")} AS destination_place
+       FROM ${LIST_FROM}
+       LEFT JOIN geo_place op ON op.geo_place_id = q.origin_place_id
+       LEFT JOIN geo_place dp ON dp.geo_place_id = q.destination_place_id
+      WHERE q.quote_request_id = $1`,
     [id],
   );
-  return rows[0] || null;
+  return withPorts(rows[0]) || null;
 }
+
+/** The place one end is linked to, as the picker and the request panel show it. */
+const placeOf = (t) => `CASE WHEN ${t}.geo_place_id IS NULL THEN NULL ELSE jsonb_build_object(
+  'geo_place_id', ${t}.geo_place_id, 'name', ${t}.name, 'city', ${t}.city, 'country', ${t}.country, 'kind', ${t}.kind,
+  'unlocode', ${t}.unlocode, 'iata', ${t}.iata, 'formatted', ${t}.formatted, 'verified_at', ${t}.verified_at,
+  'is_reference_point', ${t}.is_reference_point) END`;
+
+/** The row, with the kind of port its two ends are and which are still to confirm (PRT-05). */
+const withPorts = (row) =>
+  row && { ...row, port_kind: quotePorts.kindOf(row), ports_to_confirm: quotePorts.toConfirm(row) };
 
 /**
  * List + total + the KPI GROUP BY.
@@ -239,7 +254,7 @@ async function list(client, q = {}) {
     kpiQ.params,
   );
 
-  return { rows, total: totalRows[0] ? totalRows[0].c : 0, kpiRows, limit, offset };
+  return { rows: rows.map(withPorts), total: totalRows[0] ? totalRows[0].c : 0, kpiRows, limit, offset };
 }
 
 /**
@@ -596,6 +611,7 @@ async function mailFiles(client, { quoteRequestId, refs = [], attachmentId = nul
 }
 
 module.exports = {
+  withPorts,
   mailFiles,
   insert, get, view, update, list, listForExport, defaultEntityId,
   addAttachment, listAttachments, getAttachment, removeAttachment, demotePrimary,

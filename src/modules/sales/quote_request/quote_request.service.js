@@ -72,6 +72,7 @@
 const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const rules = require("./quote_request.rules");
+const ports = require("./quote_request.ports");
 const vault = require("../../vault/document_vault/document_vault.service");
 const leadMail = require("../lead/lead.mail");
 const storage = require("../../../services/storage.service");
@@ -304,6 +305,7 @@ async function create(client, { data, actor = {}, options = {} }) {
   data = { ...data, ...packageSizes.figures(data) };
   // A direction with no hinterland service to belong to is dropped, not stored.
   const scope = st ? scopeOf(st, data, { requireDirection: options.requireDirection === true }) : { hinterland_direction: null };
+  Object.assign(scope, await ports.endFields(client, data));
   const link = data.client_id
     ? await clientLink(client, { clientId: data.client_id, ownerUserId: data.owner_user_id, requesterCompany: data.requester_company })
     : {};
@@ -374,6 +376,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
     if (patch[k] !== undefined) fields[k] = patch[k];
   }
   if (fields.containers !== undefined) fields.containers = await cleanContainers(client, fields.containers);
+  Object.assign(fields, await ports.endFields(client, patch, before));
 
   // The service: a new one is resolved like a create's; the same one may be
   // archived since and is kept. Its name is the display copy, and a direction

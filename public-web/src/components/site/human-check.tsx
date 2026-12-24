@@ -15,7 +15,8 @@ import { onHumanTokenTaken, setHumanToken, type HumanAction } from "@/lib/human-
  * `lib/human-check`, from which the form's request takes it.
  *
  * The secret key never reaches the browser: the site key comes from
- * `GET /public/intake/config`, which returns that and nothing else.
+ * `GET /public/intake/config`, which returns that and whether a sea or air quote
+ * must choose its ports from the list (PRT-05), and nothing else.
  */
 
 export type HumanState = "off" | "pending" | "ready" | "error";
@@ -34,26 +35,41 @@ declare global {
 
 const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-let config: Promise<string | null> | null = null;
+type IntakeConfig = {
+  /** The Turnstile site key, or null when the bot check is off. */
+  turnstile_site_key: string | null;
+  /** Must a sea or air request choose its ports from the list (PRT-05)? */
+  quote_port_must_pick?: boolean;
+};
+
+let config: Promise<IntakeConfig | null> | null = null;
 /**
- * The tenant's site key, fetched once per page load. Null when the check is off.
+ * What the server tells a public form before it is drawn, asked once per page
+ * load for every form. Here and not in a file of its own, whose name alone would
+ * put the site's first load over its budget (check-bundle).
  *
  * A read that FAILED is not an answer and is not kept: kept, one dropped
- * request on a slow line switched the check off in the browser for the life of
- * the page, while the server went on asking for it, and every send was refused.
+ * request on a slow line switched the bot check off in the browser for the life
+ * of the page, while the server went on asking for it, and every send was
+ * refused. Whoever asks decides what a failure means to them.
  */
-export function turnstileSiteKey(): Promise<string | null> {
+export function intakeConfig(): Promise<IntakeConfig | null> {
   if (!config) {
-    config = publicApi<{ turnstile_site_key: string | null }>("/public/intake/config").then(
-      (c) => c?.turnstile_site_key || null,
-      (err) => {
-        config = null;
-        throw err;
-      },
-    );
+    config = publicApi<IntakeConfig>("/public/intake/config").catch((err) => {
+      config = null;
+      throw err;
+    });
   }
   return config;
 }
+
+/** Tests only: forget the answer. */
+export const forgetIntakeConfig = () => {
+  config = null;
+};
+
+/** The tenant's site key. Null when the check is off; rejects when the read failed. */
+export const turnstileSiteKey = (): Promise<string | null> => intakeConfig().then((c) => c?.turnstile_site_key || null);
 
 /** When to ask for the site key again after a failed read, then give up. */
 const CONFIG_RETRY_MS = [1500, 4000, 8000];

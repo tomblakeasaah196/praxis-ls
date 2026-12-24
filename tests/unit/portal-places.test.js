@@ -168,6 +168,25 @@ describe("what the catalogue half may offer", () => {
   });
 });
 
+describe("a port the company wants chosen from the list (PRT-05)", () => {
+  const client = (mustPick) => {
+    const c = fakeClient({ catalogue: [place()] });
+    const base = c.query.bind(c);
+    c.query = async (sql, params) => ((params || []).includes("quote_ports") ? { rows: mustPick ? [{ value: { must_pick: true } }] : [] } : base(sql, params));
+    return c;
+  };
+  const search = (c, kinds) => service.searchLocal(c, { clientId: CLIENT, q: "doua", kinds });
+
+  it("tells a sea or air field, so it offers no typed row", async () => {
+    expect((await search(client(true), ["SEAPORT"])).must_pick).toBe(true);
+    expect((await search(client(false), ["SEAPORT"])).must_pick).toBe(false);
+  });
+
+  it("never applies to a door, which only the client knows", async () => {
+    expect((await search(client(true), ["WAREHOUSE", "CLIENT_SITE"])).must_pick).toBe(false);
+  });
+});
+
 describe("the client's own places", () => {
   it("scopes every branch of the union to this client", async () => {
     const c = fakeClient();
