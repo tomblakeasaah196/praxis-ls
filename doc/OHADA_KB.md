@@ -507,6 +507,8 @@ Dr  521  Banque .................................. gross received
     Cr  4191 Clients, avances et acomptes reçus ... gross received
 ```
 
+An advance names its operations file (owner, 24/12/2026): an invoice deducts the advances of its own file, received by the same company of the group.
+
 ### 8.2 Disbursement paid on client's behalf (débours) — MOD-49
 
 ```
@@ -515,6 +517,8 @@ Dr  4731 Mandants – <client> (dossier <id>) ....... amount
 ```
 
 Repeat per débours (customs 4426-type receipt, port, shipping line). **No VAT, no class 6/7.**
+
+`amount` is everything we pay, the supplier's own VAT included: that VAT is not ours to deduct, and the client is billed it with the rest (owner, 22/12/2026). The costing, the quotation and the invoice each carry it on the line (`supplier_vat_amount`), and the price is locked at the cost (`packages/shared/rules/line-money.js`).
 
 > **These clean entries are the _output_ of the cash-handling workflow, not the input.** When Ops draws a lump-sum cash advance to the port and spends an unknown amount, the money first sits in a **régie d'avance (581)**; the `Dr 4731 / Cr 521` lines above are generated only once the advance is _retired_ against receipts. See **§6.8** for the state machine.
 
@@ -526,6 +530,8 @@ Dr  4111 Clients – <client> .......................... service_TTC + disbursem
     Cr  4432 État, TVA facturée sur prestations ...... service_HT × 19.25%
     Cr  4731 Mandants – <client> ..................... disbursement_total   (clears §8.2)
 ```
+
+A credit note against it never takes the total credited above the invoice's own total, earlier credit notes included.
 
 Then clear the advance:
 
@@ -559,6 +565,8 @@ Dr  6xx  <expense by nature> ......................... amount_HT
 Dr  4452 État, TVA récupérable sur achats ............ amount_HT × 19.25%   (if recoverable)
     Cr  4011 Fournisseurs ........................... amount_TTC
 ```
+
+Line by line, the VAT goes on the account named by the charge's own purchase rule (4453 for transport), and on 4452 only when it names none (`src/shared/finance/input-vat.js`).
 
 Payment:
 
@@ -988,7 +996,7 @@ Cameroon withholds tax at source in several situations. **These are advances on 
 
 - **WHT is computed on the taxable service/purchase base — never on débours.**
 - When SmartLS is **withheld from** (as a supplier): reduce cash received, book the withheld amount to **449** (receivable), offset against IS at year-end.
-- When SmartLS **must withhold** (paying a non-resident for services, or paying certain local suppliers): withhold, book to **447** (payable to State), remit, and reduce the supplier payment.
+- When SmartLS **must withhold** (paying a non-resident for services, or paying certain local suppliers): withhold, book to **4474** (payable to State, one account for every supplier; 4471 holds the tax on salaries), remit, and reduce the supplier payment.
 - The **précompte "n'est pas récupérable sur le prix"** and is **calculated without CAC**.
 
 ---

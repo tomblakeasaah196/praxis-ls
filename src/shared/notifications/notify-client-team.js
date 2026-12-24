@@ -51,6 +51,7 @@
 "use strict";
 
 const { logger } = require("../../config/logger");
+const { moneyText } = require("../text/figures");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (ref) => {
@@ -106,7 +107,7 @@ const EVENTS = {
   "payment_proof.submitted": {
     conversation: "payments",
     title: (company) => `${company} reported a payment`,
-    body: (p) => [p.amount ? `${new Intl.NumberFormat("en-GB").format(Number(p.amount))} ${p.currency || ""}`.trim() : null, who(p.by) && `From ${who(p.by)}`]
+    body: (p) => [p.amount ? moneyText(p.amount, p.currency) : null, who(p.by) && `From ${who(p.by)}`]
       .filter(Boolean).join(" · "),
     url: (clientId) => `/master/clients?focus=${clientId}&tab=Portal`,
   },

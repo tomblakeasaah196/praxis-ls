@@ -70,6 +70,8 @@ describe("withholding return (§17)", () => {
     expect(r.withheld_payable).toBe(164000);
     expect(r.precompte_suffered).toBe(44000);
     expect(r.net_remittance).toBe(164000);
+    // Remitted together, closed separately: each account is paid what it holds.
+    expect(r.by_account).toEqual([{ account_code: "4471", amount: 120000 }, { account_code: "4474", amount: 44000 }]);
   });
 });
 

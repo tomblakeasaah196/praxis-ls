@@ -1003,9 +1003,12 @@ export type QuotationLine = {
 export type QuotationDetail = {
   quotation: QuotationCard & {
     payment_terms_days: number | null;
-    totals: { ht: number; vat: number; ttc: number };
+    /** `made_of`: what the total adds up from, as the PDF prints it, in the reader's language. */
+    totals: { ht: number; vat: number; ttc: number; made_of: { label: string; amount: number }[] };
     /** The price table's rows exactly as the PDF prints them. */
     lines: QuotationLine[];
+    /** Why the charges passed on carry no VAT, in the PDF's words; null when there are none. */
+    at_cost_why: string | null;
     decline_reason: string | null;
     answered_at: string | null;
   };

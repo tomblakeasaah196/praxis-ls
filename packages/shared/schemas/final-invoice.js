@@ -46,6 +46,10 @@ const line = z
     /** @deprecated use qty + unit_price. Treated as one unit at this price. */
     amount: positiveAmount.optional(),
     is_disbursement: z.boolean().optional(),
+    // The supplier's VAT for the whole line, on a charge passed on (15775): the
+    // client is billed what we really pay. Ignored on a service, whose VAT is
+    // ours and comes from its tax code.
+    supplier_vat_amount: z.number().nonnegative().max(1e13).nullish(),
     tax_code_id: uuid.nullish(),
     // Which container type the charge was priced for (0663). NULL/absent is the
     // normal case — most of the catalogue has no equipment dimension at all.

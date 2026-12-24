@@ -74,7 +74,8 @@ export type PayAdvanceInput = {
   entity_id: string;
   /** Whose advance it is: it is held on that client's own account. */
   client_id: string;
-  dossier_id?: string;
+  /** What it is for: an invoice deducts the advances of its own file. */
+  dossier_id: string;
   amount: number;
   treasury_coa?: string;
   entry_date: string;
@@ -93,7 +94,10 @@ export type InvoiceLineInput = {
   unit_price?: number;
   /** @deprecated one unit at this price — use qty + unit_price. */
   amount?: number;
+  /** The server goes by the charge's own nature (E2E-09); this is for a line that names none. */
   is_disbursement?: boolean;
+  /** The supplier's VAT for the whole line, on a charge paid for the client. */
+  supplier_vat_amount?: number | null;
   label?: string;
   container_type_ref_id?: string | null;
   /** 14130: the family this line prints under; null = the catalogue's. */
@@ -132,10 +136,13 @@ export type InvoiceDetail = {
   lines?: Array<{
     dictionary_item_id?: string | null;
     label?: string | null;
+    item_label_en?: string | null;
+    item_label_fr?: string | null;
     line_ht?: number | string;
     qty?: number | string | null;
     unit_price?: number | string | null;
     is_disbursement?: boolean;
+    supplier_vat_amount?: number | string | null;
     /** 14130: the family this line prints under, when moved on this invoice. */
     client_heading?: string | null;
     tax_code_id?: string | null;
@@ -263,8 +270,10 @@ export type CreditNote = {
   client_name?: string | null;
   dossier_ref?: string | null;
   reverses_invoice_id?: string | null;
-  /** The number of the invoice it credits. */
+  /** The number of the invoice it credits, what that one was issued for, and what is credited of it so far. */
   original_number?: string | null;
+  original_total?: number | string | null;
+  original_credited?: number | string | null;
   status: string;
   doc_number?: string | null;
   total_ttc?: number | string | null;
@@ -282,6 +291,8 @@ export type CreditNoteDetail = CreditNote & {
   lines?: Array<{
     dictionary_item_id?: string | null;
     label?: string | null;
+    item_label_en?: string | null;
+    item_label_fr?: string | null;
     amount?: number | string;
     line_ht?: number | string;
     is_disbursement?: boolean;
@@ -692,7 +703,7 @@ export type TreasuryAccount = {
 export const listTreasuryAccounts = () =>
   tenant<TreasuryAccount[]>("/treasury-accounts");
 
-/* read-only VAT/total preview for a draft invoice (HT / débours / TVA / TTC + open advance) */
+/* read-only VAT/total preview for a draft invoice (HT / débours / TVA / TTC, and the advance it will deduct) */
 export type InvoiceTotals = {
   totals: {
     subtotal_ht: number;
@@ -700,7 +711,10 @@ export type InvoiceTotals = {
     tax_total: number;
     total: number;
   };
-  advance_open: number;
+  /** What posting will deduct of the client's advances on its file. */
+  advance_applied: number;
+  /** What is then left to pay. */
+  net_due: number;
   line_count: number;
   /** What it still needs before it can be submitted. */
   missing?: ("client_id" | "dossier_id")[];

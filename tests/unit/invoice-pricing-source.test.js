@@ -73,6 +73,17 @@ describe("reconcileAgainstQuotation — the price is the quotation's (§2.7)", (
     expect(r.violations[0].quoted).toBe("disbursement");
   });
 
+  /* 15775: a charge passed on is quoted with the VAT its supplier charges, for
+   * the whole line. One unit of it, that VAT included, is what is compared. */
+  it("holds the supplier's VAT to the quotation too, whatever quantity was needed", () => {
+    const quoted = [{ dictionary_item_id: UUID(2), label: "Manutention", qty: 2, unit_price: 1250000, supplier_vat_amount: 481250, is_disbursement: true }];
+    const billed = (over) => reconcileAgainstQuotation([{ dictionary_item_id: UUID(2), qty: 2, unit_price: 1250000, supplier_vat_amount: 481250, is_disbursement: true, ...over }], quoted);
+    expect(billed({}).ok).toBe(true);
+    expect(billed({ qty: 1, supplier_vat_amount: 240625 }).ok).toBe(true);
+    expect(billed({ supplier_vat_amount: null }).violations[0].code).toBe("PRICE_MISMATCH");
+    expect(billed({ supplier_vat_amount: 600000 }).violations[0].code).toBe("PRICE_MISMATCH");
+  });
+
   it("lets QUANTITY vary — 38 boxes cleared against 40 quoted is a fact, not a violation", () => {
     const r = reconcileAgainstQuotation(
       [{ dictionary_item_id: UUID(1), qty: 38, unit_price: 2600000, is_disbursement: false }],

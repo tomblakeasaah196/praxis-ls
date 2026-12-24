@@ -216,11 +216,11 @@ const CASES = {
       "status.SENT", "status.ACCEPTED", "status.REJECTED", "status.EXPIRED",
       "status.CONVERTED", "switchRequests", "switchQuotations", "back", "details",
       "service", "route", "incoterm", "validUntil", "paymentTerms", "onReceipt",
-      "request", "file", "pricing", "atCost", "ht", "vat", "ttc", "download", "ask",
+      "request", "file", "pricing", "atCost", "ttc", "download", "ask",
       "acceptTitle", "declineSend",
     ],
     PROSE: [
-      "sub", "noneHint", "awaiting", "daysAfterInvoice", "atCostWhy", "accepted", "declined",
+      "sub", "noneHint", "awaiting", "daysAfterInvoice", "accepted", "declined",
       "declinedTitle", "signAgree",
     ],
   },

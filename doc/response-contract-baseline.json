@@ -35,7 +35,8 @@
     "setting_key": "CONFIG_MISSING's contract (doc/ERROR_HANDLING.md class G), read by ConfigMissingCallout from an error's fields. No route throws it since pdf.service's dead renderDocType was removed (Settings & Admin audit DT-16, 15/12/2026); the callout stays for the next prerequisite that does.",
     "cancelled_by_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find.",
     "rejected_by_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find.",
-    "target_custodian_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find."
+    "target_custodian_name": "treasury_transfer.repo withNames reads each person column out through its NAME_OF map at runtime (cancelled_by -> cancelled_by_name, ...), so no literal key exists to find.",
+    "supplier_vat_rate": "Screen state only (lib/supplier-vat.ts): the rate the amount follows while a quantity or a cost is typed. It is worked out from supplier_vat_amount, which is what the server stores and sends."
   },
   "tables": [
     "ageing",
@@ -55,7 +56,6 @@
   "allow": [
     "actor_email_snapshot",
     "actual_count",
-    "advance_open",
     "bank_account_number",
     "bank_branch",
     "bank_extra",
@@ -158,6 +158,7 @@
     "setting_key",
     "cancelled_by_name",
     "rejected_by_name",
-    "target_custodian_name"
+    "target_custodian_name",
+    "supplier_vat_rate"
   ]
 }

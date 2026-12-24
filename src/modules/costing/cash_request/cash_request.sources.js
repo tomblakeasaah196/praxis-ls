@@ -55,12 +55,34 @@ const TAX_ROLE = {
   TVA: ["tax_vat", "4441"],
   IS: ["tax_profit", "441"],
   MIN_TAX: ["tax_profit", "441"],
-  WHT: ["tax_withheld", "4471"],
+  WHT: ["tax_withheld", "4474"],
   CNPS: ["tax_social", "4313"],
   DIPE: ["tax_social", "4313"],
   PATENTE: ["tax_other", "641"],
   DSF: ["tax_other", "641"],
 };
+
+/**
+ * The withheld-tax return pays each account what that account holds: the tax on
+ * salaries sits on 4471 and the tax kept back from suppliers on 4474, and one
+ * of them paid for both would close neither. Null when the return kept no split
+ * (computed before it had one) or the split is not what is due.
+ */
+async function withheldLines(client, d, due) {
+  const parts = (d.computed_dataset && d.computed_dataset.by_account) || [];
+  let left = due;
+  const taken = [];
+  for (const p of parts) {
+    const amount = round2(Math.min(left, Number(p.amount)));
+    if (!(amount > 0)) continue;
+    taken.push({ settle_account: p.account_code, amount });
+    left = round2(left - amount);
+  }
+  if (!taken.length || left > 0.005) return null;
+  const { rows } = await client.query("SELECT code, COALESCE(NULLIF(label_en, ''), label_fr) AS label FROM chart_of_accounts WHERE code = ANY($1)", [taken.map((t) => t.settle_account)]);
+  const nameOf = new Map(rows.map((r) => [r.code, r.label]));
+  return taken.map((t) => ({ ...t, label: `${d.kind} ${d.period_code}: ${nameOf.get(t.settle_account) || t.settle_account}` }));
+}
 
 /* ── Supplier invoice (Payables, MOD-61) ───────────────────────────────────── */
 const SUPPLIER_INVOICE = {
@@ -245,6 +267,7 @@ const TAX = {
     const due = d.amount_due === null || d.amount_due === undefined ? round2(amount) : round2(d.amount_due);
     if (!(due > 0)) throw new AppError("NOTHING_DUE", "This declaration has no amount due. Enter the amount to pay", 422);
     const [role, fallback] = TAX_ROLE[d.kind] || ["tax_other", "641"];
+    const split = d.kind === "WHT" ? await withheldLines(client, d, due) : null;
     return {
       entity_id: d.entity_id,
       currency: "XAF",
@@ -252,7 +275,7 @@ const TAX = {
       label: d.kind + " " + d.period_code,
       total: due,
       paid_outside: d.status === "PAID" ? due : 0,
-      lines: [{ label: d.kind + " " + d.period_code, settle_account: await account(client, role, fallback) }],
+      lines: split || [{ label: d.kind + " " + d.period_code, settle_account: await account(client, role, fallback) }],
     };
   },
   async onPaid(client, { sourceId, fullyPaid, paidOn, actor }) {

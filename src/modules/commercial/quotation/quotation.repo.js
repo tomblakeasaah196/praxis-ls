@@ -2,6 +2,7 @@
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
+const { lineAmountSql } = require("../../../shared/finance/line-money.sql");
 
 const insert = (client, data) => insertOne(client, "quotation", data);
 const get = (client, id) => getById(client, "quotation", "quotation_id", id);
@@ -35,16 +36,17 @@ async function update(client, id, fields) {
   return updateOne(client, "quotation", "quotation_id", id, fields, "*", null, { touch: "updated_at" });
 }
 /**
- * What one quotation is priced at and costs us, summed over its lines, before
- * VAT: packages/shared `quotation.figuresOf` in SQL. A line with no cost counts at 0 and
- * is counted.
+ * What one quotation is priced at and costs us, before our VAT: packages/shared
+ * `quotation.figuresOf` in SQL. The supplier's VAT on a disbursement is on both
+ * sides; what the costing counted and nobody is billed is on the cost's. A line
+ * with no cost counts at 0 and is counted.
  */
 const FIGURES_JOIN = `
        LEFT JOIN LATERAL (
          SELECT COUNT(*)::int AS line_count,
                 COUNT(*) FILTER (WHERE ql.unit_cost IS NULL)::int AS uncosted,
-                COALESCE(SUM(ql.qty * ql.unit_price), 0) AS price,
-                COALESCE(SUM(ql.qty * COALESCE(ql.unit_cost, 0)), 0) AS cost
+                COALESCE(SUM(${lineAmountSql("ql", "unit_price")}), 0) AS price,
+                COALESCE(SUM(${lineAmountSql("ql", "unit_cost")}), 0) + COALESCE(q.own_cost_total, 0) AS cost
            FROM quotation_line ql WHERE ql.quotation_id = q.quotation_id
        ) f ON TRUE`;
 
@@ -324,10 +326,12 @@ async function costingLinesToQuote(client, costingId) {
   const { rows } = await client.query(
     `SELECT cl.dictionary_item_id, cl.label, cl.qty, cl.unit_cost,
             cl.is_disbursement, cl.tax_code_id, cl.client_heading, cl.container_type_ref_id,
+            cl.upstream_vat_amount,
             tc.rate_percent AS tax_rate_percent,
             di.direction   AS dict_direction,
             di.category    AS dict_category,
             di.is_disbursement AS dict_is_disbursement,
+            di.is_billable AS dict_is_billable,
             di.label_en    AS item_label_en,
             di.label_fr    AS item_label_fr,
             dr.code        AS container_type_code,

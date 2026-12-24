@@ -33,7 +33,8 @@ const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emi
 const { getSetting } = require("../../../shared/config/settings");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
-const { accountFor, financeAccounts } = require("../../../shared/config/finance-accounts");
+const { accountFor } = require("../../../shared/config/finance-accounts");
+const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const costTracking = require("../cost_tracking/cost_tracking.service");
 const regie = require("../regie/regie.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
@@ -790,7 +791,6 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
 
       // Each receipt debits the accounts the file's lines settle (15530).
       const disb = await accountFor(client, "disbursement");
-      const vatAccount = (await financeAccounts(client)).vat_input || "4452";
       const lineAccounts = new Map();
       for (const l of sheet.lines) {
         if (!(Number(l.actual_ttc) > 0)) continue;
@@ -809,6 +809,10 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
       // the retirement covers the whole file; that date is when money left the
       // holder's hands.
       const advanceEntryDate = await repo.earliestSpentOn(client, { dossierId, reconciliationId: header.reconciliation_id }) || new Date().toISOString().slice(0, 10);
+      // By charge alone: the code on a costing line is the VAT we charge the client.
+      const vatAccounts = await inputVatAccounts(client, sheet.lines.map((l) => ({ dictionary_item_id: l.dictionary_item_id })), { onDate: advanceEntryDate });
+      const lineVatAccounts = new Map(sheet.lines.map((l, i) => [l.costing_line_id, vatAccounts[i]]));
+      const vatAccountOf = (l) => lineVatAccounts.get(l.costing_line_id);
 
       for (let i = 0; i < advances.length; i += 1) {
         const adv = advances[i];
@@ -861,7 +865,7 @@ async function settle(client, { dossierId, returned = {}, actor = {}, ip = null 
             kind: "RECEIPT",
             dossierId,
             amount: receiptDelta,
-            debitLines: rules.receiptSplit({ lines: sheet.lines, amount: receiptDelta, accountOf, vatAccount, dossierId }),
+            debitLines: rules.receiptSplit({ lines: sheet.lines, amount: receiptDelta, accountOf, vatAccountOf, dossierId }),
             proofVaultId: anyDoc,
             memo: `Settlement of reconciliation ${header.reconciliation_id} (${adv.cash_request_ref || adv.cash_request_id})`,
             entityId, entryDate: advanceEntryDate,

@@ -124,6 +124,8 @@ module.exports = {
       service_type_id: req.query.service_type_id,
       include_inactive: req.query.include_inactive === "true",
       group: req.query.group !== "false",
+      billed: req.query.billed === "true",
+      bought: req.query.bought === "true",
     })),
   })),
   // One service, several fulfilment modes (14342, meeting 6 F2).
