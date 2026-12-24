@@ -183,10 +183,10 @@ export function useScreenContext(): ScreenContext | null {
 /** A hub's own page as a screen: the hub's title, and the area whose base it is. */
 function hubScreen(pathname: string): Screen | undefined {
   const path = pathname.replace(/\/+$/, "") || "/";
-  const hub = (registry.hubs as { route: string; title: string }[]).find((h) => h.route === path);
+  const hub = (registry.hubs as { route: string; title: string; title_fr: string }[]).find((h) => h.route === path);
   const area = AREAS.find((a) => a.basePath === path);
   if (!hub || !area) return undefined;
-  return { id: `hub:${hub.route}`, title: hub.title, route: hub.route, area: area.key, module_key: null, purpose: "", actions: [] };
+  return { id: `hub:${hub.route}`, title: hub.title, title_fr: hub.title_fr, route: hub.route, area: area.key, module_key: null, purpose: "", actions: [] };
 }
 
 /* ───────────────────────── suggestions ───────────────────────── */

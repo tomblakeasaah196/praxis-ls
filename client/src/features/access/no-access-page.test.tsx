@@ -11,7 +11,7 @@
  * operations files. The website is MOD-80 now (D1), and a permission with a
  * name of its own is named.
  */
-import { describe, it, expect, vi } from "vitest";
+import { afterAll, beforeAll, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -20,6 +20,7 @@ vi.mock("@/lib/api-client", async () => {
   return { ...actual, tenant: vi.fn() };
 });
 
+import i18n from "@/lib/i18n";
 import { NoAccessPage } from "./no-access-page";
 
 const mount = (moduleKey: string, pathname: string) =>
@@ -61,6 +62,28 @@ describe("the no-access page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Margins is not part of your access");
     expect(screen.getByText(/Your role does not see these figures/)).toBeInTheDocument();
     expect(screen.queryByText(/does not include/)).toBeNull();
+  });
+});
+
+describe("in French, a page is called by its own French name", () => {
+  beforeAll(() => i18n.changeLanguage("fr"));
+  afterAll(() => i18n.changeLanguage("en"));
+
+  it("lists every page the permission covers as the registry names it", () => {
+    mount("MOD-80", "/settings/website/copy");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Vous n'avez pas accès à\s*«\s*Site web\s*»/);
+    const covers = screen.getByText(/^Cette partie comprend/).textContent;
+    expect(covers).toContain("Textes du site web");
+    expect(covers).not.toMatch(/Website|Insights|Trust Documents/);
+  });
+
+  it("names one page as the registry does, not by the dictionary's word for something else", () => {
+    render(
+      <MemoryRouter>
+        <NoAccessPage moduleKey="MOD-27" pathname="/sales/margins" hiddenFigure />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Marges");
   });
 });
 

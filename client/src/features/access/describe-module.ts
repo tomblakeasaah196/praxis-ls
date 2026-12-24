@@ -1,10 +1,15 @@
 /** What the access pages can honestly say about a module, shared by the no-access and switched-off pages. */
-import { screensForModule } from "@/app/screen-registry";
+import { screenName, screensForModule } from "@/app/screen-registry";
 import { AREAS } from "@/app/layout/areas";
 import { moduleNames } from "@praxis/shared";
+import i18n, { navT } from "@/lib/i18n";
+
+/** An area or a permission, named as the menu names it. */
+const menuName = (label: string) => navT((k, o) => String(i18n.t(k, o)), label);
 
 /**
- * What we can honestly say about a module, from the static registry alone.
+ * What we can honestly say about a module, from the static registry alone, in
+ * the reader's language except `purpose`, which is written in English only.
  *
  * The catalogue's own name for a module lives in `platform.module_catalogue`
  * and is served by `GET /catalogue/modules`, which is MOD-67 gated — so the one
@@ -52,9 +57,9 @@ export function describeModule(
   // Control read "Settings & Admin").
   if (here && (best < 2 || !area || !(here.route === area.basePath || here.route.startsWith(area.basePath + "/")))) {
     return {
-      title: here.title,
+      title: screenName(here),
       purpose: here.purpose ?? "",
-      screens: screens.map((s) => s.title),
+      screens: screens.map(screenName),
     };
   }
 
@@ -63,7 +68,7 @@ export function describeModule(
   // a website screen said "Settings & Admin is not part of your access" to a
   // person who holds Settings (WS-10).
   const own = moduleNames.moduleText(moduleKey)?.name;
-  const standalone = own && !own.includes(":") ? own : undefined;
+  const named = (own && !own.includes(":") ? own : undefined) ?? area?.label;
 
   return {
     // The area reads better than a screen title when a module gates several
@@ -71,9 +76,9 @@ export function describeModule(
     // answer when it gates one. Falling back to the raw key is deliberate: a
     // module with no screen in this client is a real state, and "MOD-73" is a
     // more useful thing to quote to an administrator than "this area".
-    title: standalone ?? area?.label ?? screens[0]?.title ?? moduleKey,
+    title: named ? menuName(named) : screens[0] ? screenName(screens[0]) : moduleKey,
     purpose: screens[0]?.purpose ?? "",
-    screens: screens.map((s) => s.title),
+    screens: screens.map(screenName),
   };
 }
 
@@ -81,5 +86,5 @@ export function describeModule(
 export function describeScreen(moduleKey: string, pathname: string): ReturnType<typeof describeModule> {
   const path = pathname.replace(/[?#].*$/, "").replace(/\/+$/, "");
   const here = screensForModule(moduleKey).find((s) => s.route === path);
-  return here ? { title: here.title, purpose: here.purpose ?? "", screens: [here.title] } : describeModule(moduleKey, pathname);
+  return here ? { title: screenName(here), purpose: here.purpose ?? "", screens: [screenName(here)] } : describeModule(moduleKey, pathname);
 }

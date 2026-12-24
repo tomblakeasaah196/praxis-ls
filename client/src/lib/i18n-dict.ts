@@ -15095,6 +15095,7 @@ export const en = {
     "Choose a verified place": "Choose a verified place",
     "choose a verified place from the list": "choose a verified place from the list",
     "Primary_feminine": "Primary",
+    "you@company.com": "you@company.com",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -29110,7 +29111,7 @@ export const fr: Dict = {
     "Passwords match": "Les mots de passe correspondent",
     "Update password": "Modifier le mot de passe",
     "← Back to sign in": "← Retour à la connexion",
-    "Enter your full email address, like you@company.com.": "Saisissez votre adresse e-mail complète, par exemple vous@societe.com.",
+    "Enter your full email address, like you@company.com.": "Saisissez votre adresse e-mail complète, par exemple vous@entreprise.com.",
     "That email or password doesn't match. Try again.": "L'e-mail ou le mot de passe ne correspond pas. Réessayez.",
     "This account is suspended. Contact your administrator.": "Ce compte est suspendu. Contactez votre administrateur.",
     "That code isn't right. Check your authenticator and retry.": "Ce code n'est pas bon. Vérifiez votre application d'authentification et réessayez.",
@@ -29148,7 +29149,7 @@ export const fr: Dict = {
     "Hide keypad": "Masquer le pavé numérique",
     "Show keypad": "Afficher le pavé numérique",
     "Unlock with PIN": "Déverrouiller avec le code PIN",
-    "Sign in with PIN": "Se connecter avec le code PIN",
+    "Sign in with PIN": "Se connecter par code PIN",
     "Not you? Switch account": "Ce n'est pas vous ? Changer de compte",
     "Not you?": "Ce n'est pas vous ?",
     "Unlock with your passkey: {{bio}}": "Déverrouiller avec votre clé d'accès : {{bio}}",
@@ -30222,6 +30223,7 @@ export const fr: Dict = {
     "Choose a verified place": "Choisissez un lieu vérifié",
     "choose a verified place from the list": "choisissez un lieu vérifié dans la liste",
     "Primary_feminine": "Principale",
+    "you@company.com": "vous@entreprise.com",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

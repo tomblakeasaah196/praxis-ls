@@ -10,7 +10,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { pageShell } from "@/lib/layout";
-import i18n, { navT, tr, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { SecurityIcon } from "@/app/layout/nav-icons";
 import { describeModule } from "./describe-module";
 
@@ -23,7 +23,7 @@ export function SwitchedOffPage({ moduleKey }: { moduleKey: string }) {
           <SecurityIcon width={20} height={20} />
         </span>
         <h1 className="mt-5 font-display text-2xl tracking-tight">
-          {tv("{{name}} is switched off for your company", { name: navT((k, o) => String(i18n.t(k, o)), title) })}
+          {tv("{{name}} is switched off for your company", { name: title })}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {tr("Praxis switches modules on and off. If you need this one, ask your administrator to contact Praxis.")}

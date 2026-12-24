@@ -4,11 +4,13 @@
  * map, and the frontend can use it for navigation/breadcrumbs. Keep the JSON in
  * sync when you add a <Route> (see doc/AI_READINESS.md).
  */
+import { localName } from "@/lib/i18n";
 import registry from "./screen-registry.json";
 
 export interface Screen {
   id: string;
   title: string;
+  title_fr: string;
   route: string;
   area: string;
   module_key: string | null;
@@ -18,6 +20,10 @@ export interface Screen {
 }
 
 export const SCREENS: Screen[] = registry.screens as Screen[];
+
+/** A screen's name for the reader: its own French, not a word the dictionary uses for something else. */
+export const screenName = (s: Pick<Screen, "title" | "title_fr">): string => localName(s.title, s.title_fr);
+
 export const screenByRoute = (route: string): Screen | undefined =>
   SCREENS.find((s) => s.route === route);
 export const screensForModule = (moduleKey: string): Screen[] =>

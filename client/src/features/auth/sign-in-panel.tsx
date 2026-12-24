@@ -678,7 +678,7 @@ export function SignInPanel({
                   setEmail(e.target.value);
                   setEmailError(null);
                 }}
-                placeholder="you@company.com"
+                placeholder={tr("you@company.com")}
                 aria-invalid={emailError ? true : undefined}
                 aria-describedby={emailError ? `lm-email-${mode}-error` : undefined}
               />
@@ -918,7 +918,7 @@ export function SignInPanel({
                       setEmail(e.target.value);
                       setEmailError(null);
                     }}
-                    placeholder="you@company.com"
+                    placeholder={tr("you@company.com")}
                     aria-invalid={emailError ? true : undefined}
                     aria-describedby={emailError ? `lm-pin-email-${mode}-error` : undefined}
                   />
@@ -989,7 +989,7 @@ export function SignInPanel({
                   setEmail(e.target.value);
                   setEmailError(null);
                 }}
-                placeholder="you@company.com"
+                placeholder={tr("you@company.com")}
                 aria-invalid={emailError ? true : undefined}
                 aria-describedby={emailError ? `lm-forgot-email-${mode}-error` : undefined}
               />

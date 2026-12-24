@@ -46,7 +46,7 @@ import { pageShell } from "@/lib/layout";
 import { tenant } from "@/lib/api-client";
 import { describeModule, describeScreen } from "./describe-module";
 import { SecurityIcon } from "@/app/layout/nav-icons";
-import i18n, { currentLocale, navT, tr, tv, trx } from "@/lib/i18n";
+import { currentLocale, tr, tv, trx } from "@/lib/i18n";
 
 export function NoAccessPage({
   moduleKey,
@@ -59,10 +59,8 @@ export function NoAccessPage({
   hiddenFigure?: boolean;
 }) {
   const found = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
-  // Named as the menu names them. What a module is for is written in English only.
-  const named = (label: string) => navT((k, o) => String(i18n.t(k, o)), label);
-  const title = named(found.title);
-  const screens = found.screens.map(named);
+  const { title, screens } = found;
+  // What a module is for is written in English only.
   const purpose = (currentLocale().startsWith("en") && found.purpose) || (hiddenFigure ? "" : tr("This part of the workspace is restricted."));
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
