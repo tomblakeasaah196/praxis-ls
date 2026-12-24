@@ -16,7 +16,12 @@ const mockRepo = {
   documentsOf: jest.fn(async () => []), hasDocument: jest.fn(async () => false),
 };
 const mockNotify = jest.fn(async () => ({ notification_id: "n" }));
-const mockChannel = jest.fn(async (_c, { data }) => ({ group_id: "dm-" + data.member_ids[0] }));
+// Refuses what the database refuses: `comms_group.name` may not be empty.
+const mockOpenChat = async (_c, { data }) => {
+  if (!data.name) throw new Error('null value in column "name" of relation "comms_group"');
+  return { group_id: "dm-" + data.member_ids[0] };
+};
+const mockChannel = jest.fn(mockOpenChat);
 const mockPost = jest.fn(async () => ({ message_id: "m" }));
 const mockLog = { error: jest.fn(), warn: jest.fn(), info: jest.fn() };
 const mockTeam = jest.fn(() => ["ops1", "ops2"]);
@@ -65,7 +70,7 @@ const CR = "33333333-3333-4333-8333-333333333333";
 const INACTIVE = new Set(["left"]);
 const client = {
   query: jest.fn(async (sql, params) => ({
-    rows: /app_user/.test(sql) ? params[0].filter((id) => !INACTIVE.has(id)).map((id) => ({ user_id: id, full_name: id })) : [],
+    rows: /app_user/.test(sql) ? params[0].filter((id) => !INACTIVE.has(id)).map((id) => ({ user_id: id, name: "Name of " + id })) : [],
   })),
 };
 const TEST_ENV = Symbol.for("praxis.conn.env");
@@ -83,7 +88,7 @@ beforeEach(() => {
   mockTeam.mockReturnValue(["ops1", "ops2"]);
   mockFields.mockResolvedValue([]);
   mockNotify.mockResolvedValue({ notification_id: "n" });
-  mockChannel.mockImplementation(async (_c, { data }) => ({ group_id: "dm-" + data.member_ids[0] }));
+  mockChannel.mockImplementation(mockOpenChat);
   mockRepo.requestFor.mockResolvedValue(REQUEST);
   mockRepo.liveForRequest.mockResolvedValue(null);
   mockRepo.lastReminder.mockResolvedValue(null);
@@ -108,6 +113,8 @@ describe("when a costing is asked", () => {
     expect(m.actor).toEqual({ user_id: "sales" });
     // One bell, not two for the same sentence.
     expect(m.notifyMembers).toBe(false);
+    // A first conversation carries the colleague's name, as one opened from the app does.
+    expect(mockChannel.mock.calls[0][1].data).toEqual({ kind: "DIRECT", name: "Name of ops1", member_ids: ["ops1"] });
     expect(m.body).toBe([
       "Costing requested: SQ-1 · Acme", "Needed by 05/01/2027 17:00", "Note: Client is in a hurry", `/costing/requests?focus=${CR}`,
     ].join("\n"));

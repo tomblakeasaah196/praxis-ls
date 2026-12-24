@@ -95,24 +95,28 @@ function variantFor({ kind, url, info }) {
   return null;
 }
 
-/** The active accounts among these ids, once each, never the person acting. */
+/** The active accounts among these ids, by name, once each, never the person acting. */
 async function recipientsAmong(client, userIds, actorId) {
   const wanted = [...new Set((userIds || []).filter(Boolean))].filter((u) => u !== actorId);
   if (!wanted.length) return [];
   const id = await identityPrefix(client);
   const { rows } = await client.query(
-    `SELECT user_id FROM ${id}app_user WHERE user_id = ANY($1::uuid[]) AND status = 'ACTIVE'`,
+    `SELECT user_id, COALESCE(full_name, email) AS name FROM ${id}app_user WHERE user_id = ANY($1::uuid[]) AND status = 'ACTIVE'`,
     [wanted],
   );
-  const active = new Set(rows.map((r) => r.user_id));
-  return wanted.filter((u) => active.has(u));
+  const active = new Map(rows.map((r) => [r.user_id, r]));
+  return wanted.filter((u) => active.has(u)).map((u) => active.get(u));
 }
 
-/** A direct message from the person who acted. True when it was posted. */
-async function postDirect(client, { from, to, body, id }) {
+/**
+ * A direct message from the person who acted. True when it was posted. Their
+ * first conversation is made here, and a conversation is never saved without a
+ * name: the app gives it the other person's, and so does this.
+ */
+async function postDirect(client, { from, to, name, body, id }) {
   const comms = require("../../smartcomm/smartcomm.service");
   try {
-    const dm = await comms.createChannel(client, { data: { kind: "DIRECT", member_ids: [to] }, actor: { user_id: from } });
+    const dm = await comms.createChannel(client, { data: { kind: "DIRECT", name, member_ids: [to] }, actor: { user_id: from } });
     // The bell has already told them: a second one for the same sentence is noise.
     await comms.postMessage(client, { groupId: dm.group_id, body, actor: { user_id: from }, notifyMembers: false });
     return true;
@@ -145,7 +149,9 @@ async function ring(client, { to, kind, id, title, body, url, rowId, about }) {
  */
 async function open(client, { row, kind, userIds, actorId = null }) {
   const people = await recipientsAmong(client, userIds, actorId);
-  return repo.insertNotices(client, { id: row.costing_request_id, kind, userIds: people, sentBy: actorId });
+  const names = new Map(people.map((p) => [p.user_id, p.name]));
+  const rows = await repo.insertNotices(client, { id: row.costing_request_id, kind, userIds: [...names.keys()], sentBy: actorId });
+  return rows.map((r) => ({ ...r, name: names.get(r.user_id) }));
 }
 
 /**
@@ -172,7 +178,7 @@ async function send(client, { row, request, kind, notices, actorId = null, chat 
       about: { actorUserId: actorId, variant: variantFor({ kind, url, info: forInfo.includes(n.user_id) }) },
     });
     const posted = canChat
-      ? await postDirect(client, { from: actorId, to: n.user_id, id, body: [title, ...lines, url].filter(Boolean).join("\n") })
+      ? await postDirect(client, { from: actorId, to: n.user_id, name: n.name, id, body: [title, ...lines, url].filter(Boolean).join("\n") })
       : false;
     if (bell || posted) await repo.markNotice(client, n.costing_request_notice_id, { bell, chat: posted });
     out.push({ ...n, bell, chat: posted });
