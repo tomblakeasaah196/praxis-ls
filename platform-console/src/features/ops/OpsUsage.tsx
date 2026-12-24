@@ -7,6 +7,7 @@ import {
 import type { Plan } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { Button, Card, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/Toast";
 import { can } from "@/lib/api";
 
@@ -206,9 +207,9 @@ function PlanLimitsModal({
     <Modal title="Plan limits" onClose={onClose} maxWidth={640}>
       <div className="stack" style={{ gap: 12 }}>
         <Field label="Plan">
-          <select value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <Select value={planId} onChange={(e) => setPlanId(e.target.value)}>
             {plans.map((p) => <option key={p.plan_id} value={p.plan_id}>{p.name || p.code}</option>)}
-          </select>
+          </Select>
         </Field>
 
         {forPlan.length > 0 && (
@@ -233,11 +234,11 @@ function PlanLimitsModal({
 
         <div className="grid2">
           <Field label="Metric" hint={spec && !spec.metered ? "No meter reports this yet, so usage will read zero." : undefined}>
-            <select value={metric} onChange={(e) => setMetric(e.target.value)}>
+            <Select value={metric} onChange={(e) => setMetric(e.target.value)}>
               {metrics.map((m) => (
                 <option key={m.metric} value={m.metric}>{m.label}{m.metered ? "" : " (not measured yet)"}</option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={`Limit${spec?.unit ? ` (${spec.unit})` : ""}`}>
             <input type="number" min={0} value={limit} onChange={(e) => setLimit(e.target.value)} />
@@ -252,10 +253,10 @@ function PlanLimitsModal({
               : "Soft: the organisation goes over and is warned. Nothing is blocked."
           }
         >
-          <select value={hard ? "hard" : "soft"} onChange={(e) => setHard(e.target.value === "hard")}>
+          <Select value={hard ? "hard" : "soft"} onChange={(e) => setHard(e.target.value === "hard")}>
             <option value="soft">Soft: warn only</option>
             <option value="hard">Hard: block the action</option>
-          </select>
+          </Select>
         </Field>
 
         {hard && (

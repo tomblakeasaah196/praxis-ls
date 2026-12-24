@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { errorsApi, type ShareTargets } from "@/lib/errors-api";
 import { platform } from "@/lib/api";
 import { Button, Loading, Modal } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/Toast";
 
 type PlatformUser = { platform_user_id: string; email: string; full_name: string | null };
@@ -103,14 +104,14 @@ export function ShareErrorModal({ errorId, onClose }: { errorId: string; onClose
                 Send to a platform team member. It appears in their bell and stays there until read
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <select value={toUser} onChange={(e) => setToUser(e.target.value)}>
+                <Select aria-label="Recipient" value={toUser} onChange={(e) => setToUser(e.target.value)}>
                   <option value="">Select recipient…</option>
                   {users.map((u) => (
                     <option key={u.platform_user_id} value={u.platform_user_id}>
                       {u.full_name || u.email}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <input placeholder="Optional note…" value={note} onChange={(e) => setNote(e.target.value)} />
                 <Button size="sm" variant="primary" loading={sending} onClick={() => void sendInHouse()}>
                   Send Notification

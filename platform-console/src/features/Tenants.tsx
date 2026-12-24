@@ -6,6 +6,7 @@ import type { Plan, TenantListRow } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDate, initials, titleCase } from "@/lib/format";
 import { Button, Card, Empty, Field, Loading, Modal, PageHeader, Pill, StatusPill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/blocks";
 import { useIsPhone } from "@/components/Shell";
 import { useToast } from "@/components/Toast";
@@ -175,11 +176,11 @@ function ProvisionModal({ onClose, onDone }: { onClose: () => void; onDone: (slu
           <input placeholder="Acme Logistics SARL" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Plan">
-          <select value={plan} onChange={(e) => setPlan(e.target.value)}>
+          <Select value={plan} onChange={(e) => setPlan(e.target.value)}>
             {(plans && plans.length ? plans.map((p) => p.code) : ["full"]).map((code) => (
               <option key={code} value={code}>{code}</option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Subdomain (optional)">
           <input placeholder="acme.praxisls.com" value={subdomain} onChange={(e) => setSubdomain(e.target.value)} />

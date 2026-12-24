@@ -396,8 +396,9 @@ the value alone, and an `options` array is for a choice that shows more than wor
 - **Tests choose the way a person does:** `choose(control, "High")` and `optionsOf(control)` from
   `@/test/choose`, not `userEvent.selectOptions`.
 
-`praxis/no-native-select` is an **error** in `client/`; `platform-console/` and `public-web/` follow as each
-moves over. No file is exempt: `<Select>` itself holds no native select.
+`praxis/no-native-select` is an **error** in `client/` and `platform-console/`; `public-web/` follows. No file
+is exempt: `<Select>` itself holds no native select. The console has its own copy, with its own tokens and no
+library behind it: `components/ui/select.tsx` is the control and `select-list.tsx` the open list.
 
 **Every drawer starts under the title bar.** A drawer, sheet or side panel starts at `top-[var(--titlebar-h)]`,
 never at `top-0`: in the installed app the window's own buttons (extensions, minimise, maximise, close) sit over

@@ -6,6 +6,7 @@ import type { AuditRow, DomainDnsRow, FeatureRow, Plan, TenantDatabase, TenantDe
 import { useAsync, type AsyncState } from "@/lib/useAsync";
 import { fmtDateTime, humanizeAction, initials, titleCase } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, Pill, SourcePill, StatusPill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/Toast";
 import { PasswordField } from "@/components/PasswordField";
 import { passwordNeeds } from "@/lib/password";
@@ -266,9 +267,9 @@ function PlanCard({ slug, t, plans, onSaved }: { slug: string; t: TDetail; plans
         <dt>Current</dt><dd>{current ? <Pill tone="mute">{current}</Pill> : "—"}</dd>
         <dt>Change to</dt>
         <dd className="row wrap" style={{ gap: 8 }}>
-          <select value={plan} onChange={(e) => setPlan(e.target.value)} style={{ width: "auto" }}>
+          <Select aria-label="New Plan" value={plan} onChange={(e) => setPlan(e.target.value)} style={{ width: "auto" }}>
             {options.map((code) => <option key={code} value={code}>{code}</option>)}
-          </select>
+          </Select>
           <Button size="sm" onClick={save} loading={busy} disabled={!plan || plan === current}>Change</Button>
         </dd>
       </dl>
@@ -295,9 +296,9 @@ function CapacityCard({ slug, db, onSaved }: { slug: string; db: TenantDatabase;
         <dt>Owned by</dt><dd>{db.tenant_owned ? "Organisation" : "Praxis"}</dd>
         <dt>Capacity tier</dt>
         <dd className="row wrap" style={{ gap: 8 }}>
-          <select value={tier} onChange={(e) => setTier(e.target.value)} style={{ width: "auto" }}>
+          <Select aria-label="Capacity Tier" value={tier} onChange={(e) => setTier(e.target.value)} style={{ width: "auto" }}>
             {CAP_TIERS.map((x) => <option key={x}>{x}</option>)}
-          </select>
+          </Select>
           <Button size="sm" onClick={save} loading={busy}>Set</Button>
         </dd>
       </dl>
@@ -557,14 +558,15 @@ function DomainsCard({ slug, t, onSaved }: { slug: string; t: TDetail; onSaved: 
           {/* `width: auto` like every other select on this screen. Without it the
               flex row stretches it across the whole card, next to a 220px host
               box, and the eye reads the widest control as the important one. */}
-          <select
+          <Select
+            aria-label="What This Host Serves"
             value={surface}
             onChange={(e) => setSurface(e.target.value as "public" | "erp")}
             style={{ width: "auto" }}
           >
             <option value="public">serves the public site</option>
             <option value="erp">serves the workspace</option>
-          </select>
+          </Select>
           <Button size="sm" onClick={add} loading={busy === "add"}>Add</Button>
         </dd>
         <dt>Site lives at</dt>

@@ -13,6 +13,7 @@
 import { useMemo, useState } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button, Field, Loading, Modal } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { DateField } from "@/components/DateField";
 import { useToast } from "@/components/Toast";
 import { useAsync } from "@/lib/useAsync";
@@ -94,7 +95,6 @@ export function SurveyEditor({
         }
       : emptyDraft(),
   );
-  const [find, setFind] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,11 +106,6 @@ export function SurveyEditor({
 
   const list = useMemo(() => features.data || [], [features.data]);
   const picked = list.find((f) => f.route === d.feature_route) || null;
-  const shown = useMemo(() => {
-    const t = find.trim().toLowerCase();
-    if (!t) return list;
-    return list.filter((f) => [f.title, f.title_fr, f.route, f.purpose].some((x) => (x || "").toLowerCase().includes(t)));
-  }, [list, find]);
 
   const draftWithAi = async () => {
     if (!d.feature_route) return setError("Pick the feature first.");
@@ -196,25 +191,13 @@ export function SurveyEditor({
               <div className="empty">Couldn’t load the features: {features.error.message}</div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <input
-                  className="search"
-                  placeholder="Find a screen, for example Mail"
-                  aria-label="Find a feature"
-                  value={find}
-                  onChange={(e) => setFind(e.target.value)}
-                />
-                <select
+                <Select
                   aria-label="Feature"
+                  placeholder="Choose a screen"
                   value={d.feature_route}
                   onChange={(e) => set("feature_route", e.target.value)}
-                  size={Math.min(8, Math.max(3, shown.length))}
-                >
-                  {shown.map((f) => (
-                    <option key={f.route} value={f.route}>
-                      {f.title} · {f.title_fr} ({f.route})
-                    </option>
-                  ))}
-                </select>
+                  options={list.map((f) => ({ value: f.route, label: `${f.title} · ${f.title_fr}`, hint: [f.purpose, f.route].filter(Boolean).join(" · ") }))}
+                />
                 {picked && <div className="muted" style={{ fontSize: 12.5 }}>{picked.purpose}</div>}
               </div>
             )}
@@ -321,11 +304,11 @@ function QuestionEditor({
       <div className="between" style={{ marginBottom: 8 }}>
         <div className="row" style={{ gap: 8 }}>
           <b>Question {n}</b>
-          <select aria-label={`Question ${n} answer type`} value={q.type} onChange={(e) => setType(e.target.value as QuestionType)} style={{ width: "auto" }}>
+          <Select aria-label={`Question ${n} answer type`} value={q.type} onChange={(e) => setType(e.target.value as QuestionType)} style={{ width: "auto" }}>
             {QUESTION_TYPES.map((t) => (
               <option key={t.value} value={t.value}>{t.label}</option>
             ))}
-          </select>
+          </Select>
           <label className="row" style={{ gap: 6, fontSize: 13 }}>
             <input type="checkbox" checked={q.required} onChange={(e) => onChange({ required: e.target.checked })} />
             Required
