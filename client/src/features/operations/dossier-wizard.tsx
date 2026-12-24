@@ -115,9 +115,10 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
     setValues((s) => ({ ...s, [key]: v }));
     setRefused(({ [key]: _answered, ...rest }) => rest);
   };
+  const setName = (key: string, name: string) => setDisplays((d) => ({ ...d, [key]: name }));
   const [askCarrier, carrierWindow] = useNewCarrier((key, id, name) => {
     setValue(key, id);
-    setDisplays((d) => ({ ...d, [key]: name }));
+    setName(key, name);
   });
   // A service type can say its carrier is not needed to open a file. Hinterland
   // Transit does: a road-only transit has no shipping line (live QA 08/12/2026).
@@ -343,6 +344,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
                       values={values}
                       displays={displays}
                       onChange={setValue}
+                      onNamed={setName}
                       onCreateCarrier={askCarrier}
                       errors={{ ...refused, ...(tried && startNeeds.carrier ? { [carrier.key]: [startNeeds.carrier] } : {}) }}
                       disabled={busy}
@@ -377,6 +379,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
                       values={values}
                       displays={displays}
                       onChange={setValue}
+                      onNamed={setName}
                       onCreateCarrier={askCarrier}
                       errors={tried ? { ...refused, ...problems } : refused}
                       disabled={busy}
