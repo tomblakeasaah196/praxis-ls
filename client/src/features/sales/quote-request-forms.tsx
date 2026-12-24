@@ -54,7 +54,10 @@ import {
   type QuoteServiceOption,
 } from "@/lib/quote-request-api";
 import { withClears } from "@/lib/clear-on-edit";
-import { useCan } from "@/lib/route-access";
+import { useCan, useCanUseModule } from "@/lib/route-access";
+import { PlacePicker } from "@/components/operations/place-picker";
+import type { GeoPlace } from "@/lib/operations-api";
+import { endLabel, portKindOf, type PortKind, type RouteEnd } from "./request-port-labels";
 import { dateFmt } from "@/lib/format";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { typeLabel } from "@/lib/container-types";
@@ -119,6 +122,65 @@ function serviceOptions(services: QuoteServiceOption[]): SelectOption[] {
     }));
 }
 
+/** The pick one end sends: the place's id when it is not the one already linked. */
+function placePick(end: RouteEnd, place: GeoPlace | null, editing: Row | null): Record<string, unknown> {
+  const linked = editing?.[`${end}_place_id`] || null;
+  // A row read without its places cannot say whether the link changed.
+  if (editing && !(`${end}_place` in editing)) return {};
+  if (place) return place.geo_place_id === linked ? {} : { [`${end}_place`]: { geo_place_id: place.geo_place_id } };
+  return linked ? { [`${end}_place`]: null } : {};
+}
+
+const PORTS_AND_AIRPORTS: PortKind[] = ["SEAPORT", "AIRPORT"];
+
+/**
+ * One end of the route. On a sea or air service it is a port, searched in the
+ * library, and may be kept as typed until somebody confirms it (PRT-05). While no
+ * service is chosen it searches the ports and the airports together. On any other
+ * service it is a town, written in.
+ */
+function RouteEndField({
+  kind,
+  noService,
+  end,
+  text,
+  place,
+  onChange,
+  error,
+}: {
+  kind: PortKind | null;
+  noService: boolean;
+  end: RouteEnd;
+  text: string;
+  place: GeoPlace | null;
+  onChange: (text: string, place: GeoPlace | null) => void;
+  error?: string;
+}) {
+  const canCreate = useCanUseModule("MOD-29");
+  const label = endLabel(kind, end);
+  if (!kind && !noService) {
+    return (
+      <Field label={label} error={error} data-field={`${end}_place`}>
+        <Input value={text} onChange={(e) => onChange(e.target.value, null)} placeholder={tr("City, Country")} />
+      </Field>
+    );
+  }
+  return (
+    <Field label={label} error={error} data-field={`${end}_place`}>
+      <PlacePicker
+        label={label}
+        placeholder={!kind ? tr("Search a port or an airport") : kind === "AIRPORT" ? tr("Search the airport") : tr("Search the port")}
+        value={text || null}
+        place={place}
+        kinds={kind ? [kind] : PORTS_AND_AIRPORTS}
+        canCreate={canCreate}
+        onSelect={({ name, place: picked }) => onChange(name, picked)}
+        onTyped={(typed) => onChange(typed, null)}
+      />
+    </Field>
+  );
+}
+
 const fieldError = (errors: Record<string, string[] | undefined>, k: string) =>
   errors[k] && errors[k]!.length ? errors[k]![0] : undefined;
 
@@ -153,6 +215,9 @@ export function QuoteRequestForm({
   const [collection, setCollection] = React.useState("");
   const [delivery, setDelivery] = React.useState("");
   const [destination, setDestination] = React.useState("");
+  // The verified places behind the two ends, when they are ports (PRT-05).
+  const [originPlace, setOriginPlace] = React.useState<GeoPlace | null>(null);
+  const [destinationPlace, setDestinationPlace] = React.useState<GeoPlace | null>(null);
   const [warehouseLocation, setWarehouseLocation] = React.useState("");
   const [warehouseDuration, setWarehouseDuration] = React.useState("");
   const [weight, setWeight] = React.useState("");
@@ -206,6 +271,8 @@ export function QuoteRequestForm({
     setCollection(editing?.collection_location ? String(editing.collection_location) : "");
     setDelivery(editing?.delivery_location ? String(editing.delivery_location) : "");
     setDestination(editing?.destination_location ? String(editing.destination_location) : "");
+    setOriginPlace((editing?.origin_place as GeoPlace | null) || null);
+    setDestinationPlace((editing?.destination_place as GeoPlace | null) || null);
     setWarehouseLocation(editing?.warehouse_location ? String(editing.warehouse_location) : "");
     setWarehouseDuration(editing?.warehouse_duration ? String(editing.warehouse_duration) : "");
     setWeight(editing?.estimated_weight != null ? String(editing.estimated_weight) : "");
@@ -227,6 +294,7 @@ export function QuoteRequestForm({
 
   const list = services.data || [];
   const service = list.find((x) => x.service_type_id === serviceTypeId) || null;
+  const portKind = portKindOf(service?.card);
   // Containers are asked on a sea service, or on any request that already has some.
   const asksContainers = service?.card === "SEA" || containers.length > 0;
   const boxTypes = useResource(
@@ -273,6 +341,11 @@ export function QuoteRequestForm({
     setServiceTypeId(id);
     const next = list.find((x) => x.service_type_id === id);
     if (!next || next.flow !== "HINTERLAND") setHinterland("");
+    // A seaport is no answer once the service is an air one: its name stays in
+    // the box, to be confirmed as an airport.
+    const nextKind = portKindOf(next?.card);
+    if (nextKind && originPlace && originPlace.kind !== nextKind) setOriginPlace(null);
+    if (nextKind && destinationPlace && destinationPlace.kind !== nextKind) setDestinationPlace(null);
     // A term the new service does not offer goes back to "to be determined".
     if (next && incoterm !== "TBD" && !next.incoterms.some((i) => i.code === incoterm)) setIncoterm(next.enquiry_shape === "ROUTE" ? "TBD" : "N/A");
   }
@@ -292,6 +365,9 @@ export function QuoteRequestForm({
       hinterland_direction: service?.flow === "HINTERLAND" ? hinterland || null : null,
       origin_location: origin || undefined,
       destination_location: destination || undefined,
+      // Only a place that names what the box reads, and only when it changed.
+      ...placePick("origin", originPlace, editing),
+      ...placePick("destination", destinationPlace, editing),
       collection_location: collection || undefined,
       delivery_location: delivery || undefined,
       warehouse_location: warehouseLocation || undefined,
@@ -510,12 +586,8 @@ export function QuoteRequestForm({
             ))}
           </Select>
         </Field>
-        <Field label={tr("Origin")}>
-          <Input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder={tr("City, Country")} />
-        </Field>
-        <Field label={tr("Destination")}>
-          <Input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={tr("City, Country")} />
-        </Field>
+        <RouteEndField kind={portKind} noService={!serviceTypeId} end="origin" text={origin} place={originPlace} onChange={(t, p) => { setOrigin(t); setOriginPlace(p); }} error={fieldError(errors, "origin_place")} />
+        <RouteEndField kind={portKind} noService={!serviceTypeId} end="destination" text={destination} place={destinationPlace} onChange={(t, p) => { setDestination(t); setDestinationPlace(p); }} error={fieldError(errors, "destination_place")} />
         <Field label={tr("Place of Collection")} about={tr("Door to door: where we collect before the main leg.")}>
           <Input value={collection} onChange={(e) => setCollection(e.target.value)} placeholder={tr("Address, town or warehouse")} />
         </Field>

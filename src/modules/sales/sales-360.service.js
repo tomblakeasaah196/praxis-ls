@@ -40,7 +40,7 @@
 const { AppError } = require("../../utils/errors");
 const mailVisibility = require("../mail/triage/visibility");
 const costingRequests = () => require("../costing/costing_request/costing_request.service");
-const quotePorts = require("./quote_request/quote_request.port-rules");
+const { quotePorts } = require("@praxis/shared");
 
 /** Collections are capped so one pathological record cannot make the page slow. */
 const LIMIT = 25;

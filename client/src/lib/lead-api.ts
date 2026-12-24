@@ -141,6 +141,10 @@ export type RequestCard = {
   incoterm?: string | null;
   origin_location?: string | null;
   destination_location?: string | null;
+  /** The card of its service: SEA, AIR… */
+  service_mode?: string | null;
+  /** The ends whose port is typed text, with no place behind it yet (PRT-05). */
+  ports_to_confirm?: ("origin" | "destination")[];
   estimated_weight?: number | string | null;
   estimated_value?: number | string | null;
   currency?: string | null;

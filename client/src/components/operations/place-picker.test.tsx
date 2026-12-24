@@ -204,6 +204,18 @@ describe("a port or airport field answers before the server does (PRT-02)", () =
   });
 });
 
+describe("a quote request may keep a port nobody has confirmed (PRT-05)", () => {
+  it("offers what was typed only where the form asked for it, once the search has found nothing", async () => {
+    const user = userEvent.setup();
+    const onTyped = vi.fn();
+    renderPicker({ kinds: ["SEAPORT"], onTyped });
+    await user.type(await open(user), "Port of Nowhere");
+    await user.click(await screen.findByRole("button", { name: "Keep “Port of Nowhere” and confirm it later" }));
+    expect(onTyped).toHaveBeenCalledWith("Port of Nowhere");
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
 describe("picking from the catalogue", () => {
   it("commits the place and its name", async () => {
     const user = userEvent.setup();
