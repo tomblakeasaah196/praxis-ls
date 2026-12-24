@@ -36,9 +36,11 @@
  * writes "the company" in their place. tests/unit/ai-knowledge-documents.test.js
  * holds every collected document to it.
  *
- * WHERE THIS RUNS. From a checkout: `doc/` is not in the production image
- * (.dockerignore), so `collect` finds nothing there and the re-index refuses
- * to touch what is stored (scripts/ai/reindex.js).
+ * WHERE THIS RUNS. Where the documents are. The production image carries the
+ * Help chapters (doc/manual) and none of the named documents (.dockerignore),
+ * so `collect` finds the chapters alone there; the deploy runs the re-index
+ * with the server checkout's `doc/` mounted over the image's (scripts/
+ * deploy.sh). A re-index stores what it finds and keeps what is listed.
  */
 "use strict";
 
@@ -140,16 +142,30 @@ function unnamed(text, names = []) {
   return out;
 }
 
-/** The files the knowledge base is made of, as repository paths: the two lists and the Help chapters found. */
-function listed() {
-  const refs = namedRefs();
-  let chapters = [];
+/**
+ * The Help chapters found here. `read` is false where their folder is not
+ * there or holds none: then nothing is known about which chapters exist, and
+ * a caller must not take "none found" for "none left".
+ */
+function chapters() {
+  let names = [];
   try {
-    chapters = fs.readdirSync(path.join(ROOT, HELP_DIR)).filter((n) => n.endsWith(".md") && !NOT_A_CHAPTER.has(n)).sort();
+    names = fs.readdirSync(path.join(ROOT, HELP_DIR)).filter((n) => n.endsWith(".md") && !NOT_A_CHAPTER.has(n)).sort();
   } catch {
-    /* @silent:storage no doc/manual here (the production image): the caller sees that nothing was found and stops */
+    /* @silent:storage no doc/manual here: reported as `read: false`, and the caller keeps every stored chapter */
   }
-  return refs.concat(chapters.map((n) => `${HELP_DIR}/${n}`));
+  return { read: names.length > 0, refs: names.map((n) => `${HELP_DIR}/${n}`) };
+}
+
+/**
+ * The files the knowledge base is made of, as repository paths: the two lists
+ * (every name on them, whether or not its file is here) and the Help chapters
+ * found. The production image holds the chapters and none of the named
+ * documents, so "listed" and "found here" are different things: a re-index
+ * stores what it finds and keeps what is listed.
+ */
+function listed() {
+  return namedRefs().concat(chapters().refs);
 }
 
 /**
@@ -185,4 +201,4 @@ function collect({ names = [] } = {}) {
   return { items, missing, skipped };
 }
 
-module.exports = { collect, listed, unnamed, isListed, namedRefs, notChapterRefs, CHAPTER_REF, PRODUCT, DEVELOPER, HELP_DIR, MAX_BYTES, ROOT };
+module.exports = { collect, listed, chapters, unnamed, isListed, namedRefs, notChapterRefs, CHAPTER_REF, PRODUCT, DEVELOPER, HELP_DIR, MAX_BYTES, ROOT };

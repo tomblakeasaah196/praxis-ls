@@ -1140,6 +1140,37 @@ else
   echo "   skipped: ${PREVIOUS_SHA:0:8} is not an ancestor of ${BUILD_SHA:0:8} (first deploy, or a rollback)"
 fi
 
+# ---------------------------------------------------------------------------
+# Praxis AI's shared knowledge follows the release (owner, 24 Dec 2026).
+#
+# The knowledge base is a list of documents (src/services/ai/knowledge/
+# documents.js). The image carries the Help chapters and none of the others,
+# and nothing else on this server ever filled it: it was whatever someone last
+# stored by hand. This checkout has every one of them at the commit just
+# released, so its doc/ is mounted read-only over the image's and the listed
+# documents are stored from there.
+#
+# Only a document whose text changed is embedded, so a release that touches
+# none costs nothing; the first run stores them all (about 830,000 tokens). It
+# also removes what an older run stored that is not on the list, and keeps the
+# stored copy of any listed document it cannot read.
+#
+# Best effort, like `announce`: the build is already live and recorded above,
+# so a failure or the ten-minute limit prints a line and the deploy is still a
+# success. A run cut short carries on at the next deploy.
+# ---------------------------------------------------------------------------
+echo "── refreshing Praxis AI's shared knowledge (changed documents only)"
+if [ -d doc ]; then
+  if timeout 600 docker compose run --rm --no-deps -T -v "$PWD/doc:/app/doc:ro" api \
+      node scripts/ai/reindex.js --global </dev/null; then
+    echo "   the knowledge base is current"
+  else
+    echo "   ! the knowledge base was not fully refreshed; the next deploy tries again"
+  fi
+else
+  echo "   skipped: this checkout has no doc/"
+fi
+
 # TC-R3 — close the record. The EXIT trap only fires on a non-zero status, so a
 # success needs saying explicitly; then disarm it so the trap cannot append a
 # second, contradictory line during normal shutdown.

@@ -82,7 +82,8 @@ never stored as knowledge:
 The shared knowledge base is **documents only** (`knowledge/documents.js`, a
 list). Until 24/12/2026 the re-index also walked `client/src` and stored a card
 per screen; nothing read them, and the database refused their kind.
-`scripts/ai/reindex.js --global` rebuilds the knowledge base from a checkout.
+`scripts/ai/reindex.js --global` rebuilds the knowledge base; the deploy runs
+it after each release, with the server checkout's `doc/` mounted.
 
 ## Why now
 

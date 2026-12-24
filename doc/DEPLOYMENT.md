@@ -254,7 +254,9 @@ to the server and runs `scripts/deploy.sh`: pre-deploy dump (the images
 download meanwhile) → check each image's commit label → browser preflight →
 validate `.env` → migrate → roll the standby api → roll the primary (nginx
 serves from the standby during the gap) → worker → readiness and tenant smoke
-gates. **The server builds nothing**: no `docker compose build`, no BuildKit
+gates. Once the build is live and recorded, it refreshes Praxis AI's shared
+knowledge from the checkout's `doc/` (changed documents only, best effort,
+ten minutes at most: doc/AI_KNOWLEDGE.md §4). **The server builds nothing**: no `docker compose build`, no BuildKit
 cache. Each download is tagged with every name compose uses
 (`praxis-ls-<service>:latest` and `:<sha>`), so any `docker compose` command
 finds its image already there.

@@ -14,12 +14,15 @@
  * ALL of them even when one fails, and then exits 1 if any did. The global
  * corpus is the same: a source that cannot be stored is named and skipped.
  *
- * `--global` is run FROM A CHECKOUT, with the platform database of the place
- * it is for: the documents are `doc/` files, and the production image does not
- * carry `doc/`. Run where there are none, it stores and removes nothing. It
- * stores the listed documents only (knowledge/documents.js) and removes every
- * other source an older run left: the source code, the screen sources and the
- * table structure, which nothing ever read.
+ * `--global` needs the documents themselves, which are `doc/` files. The
+ * production image carries the Help chapters (doc/manual) and NONE of the
+ * other listed documents, so on the server it is run with the checkout's
+ * `doc/` mounted over the image's (scripts/deploy.sh does that after each
+ * release). It stores the listed documents it finds (knowledge/documents.js),
+ * KEEPS the stored copy of a listed document whose file is not here, and
+ * removes every source that is not on the list: the source code, the screen
+ * sources and the table structure an older run left, which nothing ever read.
+ * Run where there is no document at all, it stores and removes nothing.
  */
 "use strict";
 
@@ -54,14 +57,25 @@ async function reindexGlobal() {
   const { items, missing, skipped } = documents.collect({ names: tenantNames() });
   if (!items.length) {
     console.warn("[praxis-ai] global: no document found here, so nothing was stored and nothing was removed.");
-    console.warn("            The documents are the doc/ files of a checkout; the production image does not carry them.");
+    console.warn("            The documents are the doc/ files of a checkout.");
     lookupFailures += 1;
     return;
   }
-  for (const ref of missing) console.warn(`  ✗ listed in knowledge/documents.js but not found: ${ref}`);
+  if (missing.length) {
+    console.warn(`  ✗ ${missing.length} listed document(s) are not here; what is stored of them is kept as it is:`);
+    console.warn(`      ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? `, and ${missing.length - 5} more` : ""}`);
+    console.warn("      The production image carries the Help chapters only: run from a checkout, or with its doc/ mounted.");
+  }
   for (const s of skipped) console.warn(`  ✗ not taken: ${s.ref} (${s.reason})`);
   lookupFailures += missing.length + skipped.length;
-  const r = await ingest.ingestGlobal(items, { prune: true });
+  // What belongs is every LISTED document, found here or not (ingest.ingestGlobal):
+  // a place that holds part of doc/ must not empty the corpus of the rest.
+  const chapters = documents.chapters();
+  const r = await ingest.ingestGlobal(items, {
+    prune: true,
+    keep: documents.listed().map((ref) => `doc:${ref}`),
+    keepPattern: chapters.read ? null : documents.CHAPTER_REF,
+  });
   console.warn(`[praxis-ai] global: ${r.changed}/${r.total} documents (re)indexed`
     + `${r.removed ? `, ${r.removed} stored sources removed that are not part of the knowledge base` : ""}`
     + `${r.notEmbedded ? `, ${r.notEmbedded} not embedded (the embeddings service returned no vector)` : ""}`);
