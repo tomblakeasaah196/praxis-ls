@@ -62,7 +62,7 @@ const guardrails = require("./assist.guardrails");
 const prompts = require("./assist.prompts");
 const { resolveLanguage } = require("../signature/language");
 const {
-  detectLanguage, conversationLanguage, resolveDraftLanguage, resolveRewriteLanguage,
+  detectLanguage, conversationLanguage, instructionLanguage, resolveDraftLanguage, resolveRewriteLanguage,
 } = require("./assist.language");
 const governance = require("../../ai/governance/governance.service");
 const llm = require("../../../services/ai/llm.service");
@@ -456,7 +456,8 @@ const TRANSLATE_TO = Object.freeze({ to_fr: "fr", to_en: "en" });
  *     "Translate to French" whenever the client was recorded as English.
  *   · a draft the operator already wrote ("Rewrite in this tone", or an action
  *     on their text): their text keeps its language, as in `rewrite`.
- *   · a fresh composition: the conversation's language, as in `draft`.
+ *   · a fresh composition: the conversation's language, as in `draft`; with no
+ *     conversation, the client's, else that of the instruction.
  *
  * The composer's explicit choice wins in the last two. In the first, the
  * target IS the explicit choice.
@@ -465,9 +466,13 @@ function composeLanguage(input, ctx, msgs) {
   if (TRANSLATE_TO[input.action]) return { language: TRANSLATE_TO[input.action], source: "action" };
   const conversation = conversationLanguage(msgs);
   const ownLanguage = input.draft ? detectLanguage(input.draft) : null;
+  const said = instructionLanguage(input.instruction);
   return ownLanguage
     ? resolveRewriteLanguage({ explicit: input.language, text: ownLanguage, conversation, party: ctx.client_language })
-    : resolveDraftLanguage({ explicit: input.language, conversation, party: ctx.client_language });
+    : resolveDraftLanguage({
+      explicit: input.language || said.asked, conversation, party: ctx.client_language,
+      instruction: said.written || instructionLanguage(input.subject).written,
+    });
 }
 
 /* ── The endpoints ─────────────────────────────────────────────────────────── */

@@ -157,6 +157,24 @@ function conversationLanguage(msgs = []) {
   return anyDirection;
 }
 
+/**
+ * What the operator's own instruction says about the language. `asked` when it
+ * names one ("en anglais", "in French"): that is their choice. `written` is
+ * the language it is in, on the smallest signal, because the only rung left
+ * under it is a flat "en": "Relancer le client" is French enough.
+ * @returns {{ asked: 'en'|'fr'|null, written: 'en'|'fr'|null }}
+ */
+function instructionLanguage(value) {
+  const text = String(value || "");
+  const en = /\b(?:en anglais|in english)\b/i.test(text);
+  const fr = /\b(?:en fran[cç]ais|in french)\b/i.test(text);
+  const s = scoreLanguage(text);
+  return {
+    asked: en === fr ? null : en ? "en" : "fr",
+    written: s.fr === s.en ? null : s.fr > s.en ? "fr" : "en",
+  };
+}
+
 /* ── Resolution order for mail assist ─────────────────────────────────────── */
 
 function firstOf(rungs) {
@@ -173,12 +191,15 @@ function firstOf(rungs) {
  *   1. explicit choice in the composer
  *   2. the language the conversation is being conducted in
  *   3. the bound party's preferred_language
- *   4. 'en'
+ *   4. the language the operator wrote their instruction in: on a brand new
+ *      email nothing else is known, and "Demander la liste de colisage" came
+ *      back in English (Smart LS, 24 Dec 2026)
+ *   5. 'en'
  *
- * @returns {{ language: 'en'|'fr', source: 'explicit'|'conversation'|'party'|'default' }}
+ * @returns {{ language: 'en'|'fr', source: 'explicit'|'conversation'|'party'|'instruction'|'default' }}
  */
-function resolveDraftLanguage({ explicit, conversation, party } = {}) {
-  return firstOf([["explicit", explicit], ["conversation", conversation], ["party", party]]);
+function resolveDraftLanguage({ explicit, conversation, party, instruction } = {}) {
+  return firstOf([["explicit", explicit], ["conversation", conversation], ["party", party], ["instruction", instruction]]);
 }
 
 /**
@@ -201,7 +222,7 @@ function resolveRewriteLanguage({ explicit, text, conversation, party } = {}) {
 }
 
 module.exports = {
-  detectLanguage, conversationLanguage, authoredText, score,
+  detectLanguage, conversationLanguage, instructionLanguage, authoredText, score,
   resolveDraftLanguage, resolveRewriteLanguage,
   MIN_SIGNAL, MARGIN,
 };
