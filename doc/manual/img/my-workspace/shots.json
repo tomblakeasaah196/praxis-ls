@@ -224,7 +224,7 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "6a00b7023a39e44f",
+    "source": "f842cb580866cf8d",
     "devices": [
       "desktop",
       "phone"
@@ -296,7 +296,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "db2894da4fe64bcf",
+    "source": "f6e1e626ee263f38",
     "devices": [
       "desktop",
       "phone"
