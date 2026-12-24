@@ -1,6 +1,6 @@
 /** Sales & CRM — governed staff workflow for public success stories. */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { pageShell } from "@/lib/layout";
 import { tenant, tenantWithProgress } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
@@ -381,7 +381,7 @@ function StoryForm({
             <span>{selected.length} selected · {eligible?.total ?? 0} eligible</span>
             <span className="flex items-center gap-2">
               <Button size="sm" variant="outline" disabled={!eligible || offset === 0} onClick={() => setOffset(Math.max(0, offset - 25))}>{tr("Previous")}</Button>
-              <span>{pageStart}–{pageEnd}</span>
+              <span>{tv("{{from}} to {{to}}", { from: pageStart, to: pageEnd })}</span>
               <Button size="sm" variant="outline" disabled={!eligible || pageEnd >= eligible.total} onClick={() => setOffset(offset + 25)}>{tr("Next")}</Button>
             </span>
           </div>
@@ -566,7 +566,7 @@ export function SuccessStoriesPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
-        title="Success Stories"
+        title={tr("Success Stories")}
         description="Build from completed operations files, sign off, then publish to the portfolio."
         action={can("create") && <Button onClick={() => { setEditing(null); setFormOpen(true); }}>New story</Button>}
       />

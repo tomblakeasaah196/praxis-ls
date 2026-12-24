@@ -169,7 +169,7 @@ export function MyAppearancePage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
-        title="My Appearance"
+        title={tr("My Appearance")}
         description="Your own typography. Applies to you across every device you sign in on, and to nobody else."
       />
       <HubTabs />

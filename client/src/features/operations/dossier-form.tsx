@@ -83,9 +83,10 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
     setValues((s) => ({ ...s, [key]: v }));
     setRefused(({ [key]: _answered, ...rest }) => rest);
   };
+  const setName = (key: string, name: string) => setDisplays((d) => ({ ...d, [key]: name }));
   const [askCarrier, carrierWindow] = useNewCarrier((key, id, name) => {
     setValue(key, id);
-    setDisplays((d) => ({ ...d, [key]: name }));
+    setName(key, name);
   });
 
   const now = JSON.stringify([entityId, client?.id ?? "", serviceTypeId, title, person?.id ?? "", values]);
@@ -194,6 +195,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
               values={values}
               displays={displays}
               onChange={setValue}
+              onNamed={setName}
               onCreateCarrier={askCarrier}
               errors={tried ? { ...refused, ...problems } : refused}
               disabled={busy}

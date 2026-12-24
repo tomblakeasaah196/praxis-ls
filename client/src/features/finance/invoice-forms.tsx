@@ -6,6 +6,7 @@
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr, tv } from "@/lib/i18n";
+import { boxName } from "@/lib/container-types";
 import { amount, money } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
@@ -552,11 +553,7 @@ export function InvoiceEditForm({
           container_type_ref_id: l.container_type_ref_id
             ? String(l.container_type_ref_id)
             : undefined,
-          container_type_label:
-            l.container_type_en ||
-            l.container_type_fr ||
-            l.container_type_code ||
-            undefined,
+          container_type_label: boxName(l) || undefined,
           client_heading: l.client_heading ? String(l.client_heading) : null,
           tax_code_id: l.tax_code_id ? String(l.tax_code_id) : null,
         }));

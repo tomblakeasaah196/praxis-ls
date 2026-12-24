@@ -55,7 +55,9 @@ export type MeterTone = "neutral" | "accent" | "ok" | "bad" | "warn";
  *  brand, and `Stat` already learned that: --primary-ink for ink, --primary
  *  for fills). */
 const FILL: Record<MeterTone, string> = {
-  neutral: "bg-muted-foreground/45",
+  // Solid on purpose: a plain-variable colour takes no "/45", so the class was
+  // never generated and the bar was not there at all (E2E-50).
+  neutral: "bg-muted-foreground",
   accent: "bg-primary",
   ok: "bg-[rgb(var(--ok))]",
   bad: "bg-[rgb(var(--bad))]",
@@ -101,20 +103,22 @@ export function MeterGroup({
         // nothing reads as "no cost at all", which is a different claim.
         const pct = magnitude === 0 ? 0 : Math.max(2, Math.min(100, (magnitude / denominator) * 100));
         return (
-          <div key={r.label} className="flex items-center gap-3">
-            <div className="w-28 shrink-0">
+          // On a phone the bar takes the line under its label and figure: between
+          // them it had twenty pixels.
+          <div key={r.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[7rem_minmax(0,1fr)_9rem]">
+            <div className="min-w-0">
               <div className="text-micro uppercase text-muted-foreground">{r.label}</div>
               {r.hint && <div className="text-micro text-muted-foreground/70">{r.hint}</div>}
             </div>
             {/* h-2 keeps the mark thin; rounded-full gives the 4px data-end.
                 The track is a surface, not a series colour. */}
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+            <div className="order-last col-span-2 h-2 overflow-hidden rounded-full bg-muted sm:order-none sm:col-span-1">
               <div
                 className={cn("h-full rounded-full transition-[width] duration-300", FILL[r.tone || "neutral"])}
                 style={{ width: `${pct}%` }}
               />
             </div>
-            <div className="num w-36 shrink-0 text-right text-sm font-medium tabular-nums">
+            <div className="num whitespace-nowrap text-right text-sm font-medium tabular-nums">
               {r.display}
             </div>
           </div>

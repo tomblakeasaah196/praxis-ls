@@ -65,6 +65,7 @@ import { OpportunityLinkPage, RequestLinkPage } from "./old-links";
 import { leadDoneUrl } from "@/features/workspace/lead-step";
 import { seedBody } from "./new-quotation";
 import type { LeadDossier, LeadRecord } from "@/lib/lead-api";
+import type { CostingRequest } from "@/lib/costing-request-api";
 
 const LEAD: LeadRecord = {
   lead_id: "l1",
@@ -171,6 +172,57 @@ describe("Capture Lead checks for the company as you type", () => {
     expect(save().disabled).toBe(false);
     // More Details stays shut until asked for.
     expect(screen.queryByLabelText("RCCM")).toBeNull();
+  });
+});
+
+/* ═══════════════════ the request and its costing ════════════════════════ */
+
+describe("a request leads to the quotation Operations priced", () => {
+  const ASK = { costing_request_id: "cr1", quote_request_id: "q1", status: "PRICED", costing_id: "k1", created_at: "2026-12-11T09:00:00Z", due_at: "2026-12-12T16:00:00Z" } as CostingRequest;
+  const mount = (over: Partial<React.ComponentProps<typeof RequestSheet>> = {}) => {
+    routes.current = { "/quote-requests/q1": REQUEST };
+    const onCreateQuotation = vi.fn();
+    const onRequestCosting = vi.fn();
+    renderScreen(
+      <RequestSheet
+        requestId="q1"
+        leadId="l1"
+        quotations={[]}
+        onClose={() => {}}
+        onChanged={() => {}}
+        onCreateQuotation={onCreateQuotation}
+        onRequestCosting={onRequestCosting}
+        {...over}
+      />,
+    );
+    return { onCreateQuotation, onRequestCosting };
+  };
+
+  it("costing ready: Create Quotation, from that costing, and no blank one beside it", async () => {
+    const { onCreateQuotation } = mount({ asks: [ASK] });
+    fireEvent.click(await screen.findByRole("button", { name: "Create Quotation" }));
+    expect(onCreateQuotation).toHaveBeenCalledWith("k1");
+    expect(screen.queryByRole("button", { name: "New Quotation" })).toBeNull();
+    expect(screen.getByText("Priced")).toBeTruthy();
+  });
+
+  it("nothing asked yet: Request Costing, for this request", async () => {
+    const { onRequestCosting } = mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Request Costing" }));
+    expect(onRequestCosting).toHaveBeenCalledWith("q1");
+  });
+
+  it("being priced: says so and when it is due, and asks for nothing twice", async () => {
+    mount({ asks: [{ ...ASK, status: "IN_PROGRESS" }] });
+    expect(await screen.findByText("Being Priced")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Create Quotation|Request Costing/ })).toBeNull();
+  });
+
+  it("quoted: the quotation is one click away, by its number and where it stands", async () => {
+    mount({ asks: [ASK], quotations: [{ quotation_id: "qt1", doc_number: "QTE-2026-0007", status: "SENT", total_ttc: 1, quote_request_id: "q1" }] });
+    const link = await screen.findByRole("link", { name: "QTE-2026-0007 (Sent)" });
+    expect(link.getAttribute("href")).toBe("/sales/quotations/qt1");
+    expect(screen.queryByRole("button", { name: "Create Quotation" })).toBeNull();
   });
 });
 
@@ -441,6 +493,42 @@ describe("the record's header", () => {
     // No initials circle: a company has no picture.
     expect(container.querySelector("[data-avatar]")).toBeNull();
     expect(screen.queryByText("C", { selector: "span" })).toBeNull();
+  });
+
+  describe("a costing on the timeline (LED-07)", () => {
+    const line = (over: Record<string, unknown> = {}) => ({
+      type: "costing", kind: "REQUESTED", at: "2026-12-10T09:00:00Z", author_name: "Ama", quote_request_id: "q1",
+      ref: { type: "costing_request", id: "cr1" },
+      notice: { at: "2026-12-10T09:00:00Z", told: ["Ben", "Carla", "Didi", "Eva", "Fred"], missed: [] },
+      remind: { last_at: null, last_by: null, from: null },
+      ...over,
+    });
+    const show = (item: Record<string, unknown>) => {
+      routes.current = { "/leads/l1/360": { ...DOSSIER, activity: [item] }, "/costing-requests/for-lead/l1": [] };
+      renderScreen(<LeadRecordView leadId="l1" />);
+    };
+
+    it("one line says who asked, who was told and when, and Remind chases whoever has it", async () => {
+      show(line());
+      expect(await screen.findByText(/^Asked by Ama · Told Ben, Carla, Didi and 2 more on 10 Dec 2026, \d\d:\d\d · SQ-2026-0042$/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Remind" }));
+      await waitFor(() => expect(writes("/costing-requests/cr1/remind")).toHaveLength(1));
+      expect(await screen.findByText("Reminder sent")).toBeInTheDocument();
+    });
+
+    it("says when it was last used and from when it works again", async () => {
+      const soon = new Date(Date.now() + 3600000).toISOString();
+      show(line({ remind: { last_at: "2026-12-10T11:00:00Z", last_by: "Ben", from: soon } }));
+      expect(await screen.findByText(/^Last reminded 10 Dec 2026, \d\d:\d\d by Ben · Again from /)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Remind" })).toBeDisabled();
+    });
+
+    it("names anyone nobody could reach, and a priced costing has no Remind", async () => {
+      show(line({ kind: "PRICED", author_name: "Ben", notice: { at: "2026-12-10T09:00:00Z", told: ["Ama"], missed: ["Carla"] }, remind: null }));
+      expect(await screen.findByText(/^Priced by Ben · Told Ama on /)).toBeInTheDocument();
+      expect(screen.getByText("Not reached: Carla")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Remind" })).toBeNull();
+    });
   });
 
   it("a priced costing makes the move Create Quotation", async () => {

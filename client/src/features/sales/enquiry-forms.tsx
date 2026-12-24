@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { StatusPill } from "@/components/ui/pill";
-import { cell, dateFmt } from "@/lib/format";
+import { cell, dateFmt, num } from "@/lib/format";
 import { errMsg, type Row } from "@/lib/use-resource";
 import { useCan, useCanMove } from "@/lib/route-access";
 import { transitionActions } from "@praxis/shared";
@@ -46,7 +46,7 @@ import { useDuplicateCheck } from "./lead-capture";
 const ENQUIRY_TYPES = ["GENERAL_ENQUIRY", "PARTNERSHIP", "CAREERS", "MEDIA"];
 
 const TYPE_LABEL: Record<string, string> = {
-  GENERAL_ENQUIRY: "General enquiry",
+  GENERAL_ENQUIRY: "General Enquiry",
   PARTNERSHIP: "Partnership",
   CAREERS: "Careers",
   MEDIA: "Media",
@@ -82,7 +82,7 @@ function ReplyBody({ text }: { text: string }) {
           className="mt-1 text-xs font-medium text-primary-ink underline underline-offset-2"
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? "Show less" : "Show full reply"}
+          {open ? tr("Show less") : tr("Show full reply")}
         </button>
       )}
     </div>
@@ -242,8 +242,8 @@ export function ManageEnquiryModal({
       open={open}
       onClose={onClose}
       size="xl"
-      title="Manage Enquiry"
-      description="Classify it, answer it, route it into the funnel, or close it."
+      title={tr("Manage Enquiry")}
+      description={tr("Classify it, answer it, route it into the funnel, or close it.")}
       headerRight={<StatusPill status={status} />}
       footer={
         <div className="flex w-full items-center justify-between gap-2">
@@ -251,17 +251,17 @@ export function ManageEnquiryModal({
             {closed
               ? mayMove("READ") && (
                   <Button variant="outline" loading={busy === "move"} onClick={() => move("READ", "Reopened.")}>
-                    Reopen
+                    {tr("Reopen")}
                   </Button>
                 )
               : mayMove("CLOSED") && (
                   <Button variant="ghost" loading={busy === "move"} onClick={() => move("CLOSED", "Closed.")}>
-                    Close enquiry
+                    {tr("Close Enquiry")}
                   </Button>
                 )}
           </div>
           <Button variant="outline" onClick={onClose}>
-            Done
+            {tr("Done")}
           </Button>
         </div>
       }
@@ -276,17 +276,17 @@ export function ManageEnquiryModal({
             wrote, and an editable copy of it is evidence nobody can trust. */}
         <div className="rounded-lg border bg-muted/30 p-3">
           <p className="text-sm font-semibold text-foreground">
-            {cell(detail?.subject) === "—" ? "(no subject)" : cell(detail?.subject)}
+            {String(detail?.subject || "") || tr("(no subject)")}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {[cell(detail?.name), cell(detail?.company_name), cell(detail?.email), cell(detail?.phone)]
-              .filter((x) => x !== "—")
-              .join(" · ") || "Anonymous"}
+            {[detail?.name, detail?.company_name, detail?.email, detail?.phone]
+              .filter(Boolean)
+              .join(" · ") || tr("Anonymous")}
             {" · "}
             {dateFmt(detail?.created_at as string)}
           </p>
           <p className="mt-3 whitespace-pre-wrap text-sm text-foreground">
-            {cell(detail?.message) === "—" ? "(no message body)" : String(detail?.message)}
+            {String(detail?.message || "") || tr("(no message body)")}
           </p>
           {/* Website v2, PR 2: the reference the visitor was given, where they
               wrote from, and whether the two emails left. */}
@@ -325,11 +325,11 @@ export function ManageEnquiryModal({
 
         {/* Classification + notes. One PATCH, and it cannot move the status. */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Enquiry Type">
+          <Field label={tr("Enquiry Type")}>
             <Select value={type} onChange={(e) => setType(e.target.value)} disabled={closed}>
               {ENQUIRY_TYPES.map((t) => (
                 <option key={t} value={t}>
-                  {TYPE_LABEL[t]}
+                  {tr(TYPE_LABEL[t])}
                 </option>
               ))}
             </Select>
@@ -337,30 +337,29 @@ export function ManageEnquiryModal({
           <div className="flex items-end">
             {mayEdit && (
               <Button variant="outline" loading={busy === "save"} disabled={closed} onClick={saveDetails}>
-                Save details
+                {tr("Save Details")}
               </Button>
             )}
           </div>
         </div>
 
-        <Field label="Internal Notes" hint={`Not sent to anyone. ${notes.length}/${NOTES_MAX}.`}>
+        <Field label={tr("Internal Notes")} about={tr("For your team only. These notes are never sent to anyone.")} hint={`${num(notes.length)} / ${num(NOTES_MAX)}`}>
           <Textarea
             rows={3}
             value={notes}
             maxLength={NOTES_MAX}
             disabled={closed}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="What was decided, who is handling it…"
+            placeholder={tr("What was decided, who is handling it…")}
           />
         </Field>
 
         {/* Reply. The only thing that can make this enquiry RESPONDED. */}
         <div className="rounded-lg border p-3">
-          <p className="mb-3 text-sm font-semibold text-foreground">Reply by email</p>
+          <p className="mb-3 text-sm font-semibold text-foreground">{tr("Reply by email")}</p>
           {!detail?.email ? (
             <p className="text-sm text-muted-foreground">
-              This enquiry was submitted without an email address, so there is nowhere to reply to. Record
-              the outcome in the notes and close it.
+              {tr("This enquiry was submitted without an email address, so there is nowhere to reply to. Record the outcome in the notes and close it.")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -370,14 +369,14 @@ export function ManageEnquiryModal({
               <Field label={tr("Subject")}>
                 <Input value={subject} disabled={closed} onChange={(e) => setSubject(e.target.value)} />
               </Field>
-              <Field label="Message" hint={`${reply.length}/${BODY_MAX}. Sent from the tenant's support address.`}>
+              <Field label={tr("Message")} about={tr("Sent from your company's support address.")} hint={`${num(reply.length)} / ${num(BODY_MAX)}`}>
                 <Textarea
                   rows={6}
                   value={reply}
                   maxLength={BODY_MAX}
                   disabled={closed}
                   onChange={(e) => setReply(e.target.value)}
-                  placeholder="Write the reply that will be emailed to this person…"
+                  placeholder={tr("Write the reply that will be emailed to this person…")}
                 />
               </Field>
               {mayEdit && !closed && (
@@ -393,7 +392,7 @@ export function ManageEnquiryModal({
               )}
               {mayEdit && (
                 <Button loading={busy === "reply" || upload.busy} disabled={closed || !reply.trim() || upload.busy} onClick={sendReply}>
-                  Send reply
+                  {tr("Send Reply")}
                 </Button>
               )}
             </div>
@@ -402,7 +401,7 @@ export function ManageEnquiryModal({
           {responses.length > 0 && (
             <div className="mt-4 space-y-2 border-t pt-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Reply history
+                {tr("Reply history")}
               </p>
               {responses.map((r) => {
                 const st = String(r.send_status);
@@ -424,7 +423,7 @@ export function ManageEnquiryModal({
                         words, because "it didn't send" is not actionable. */}
                     {st === "PENDING" && (
                       <p className="mt-1 text-xs text-[rgb(var(--warn))]">
-                        Sent, but the mail server never confirmed. Check the mail log before resending.
+                        {tr("Sent, but the mail server never confirmed. Check the mail log before resending.")}
                       </p>
                     )}
                     {st === "FAILED" && errText && (
@@ -546,7 +545,7 @@ export function EnquiryCreateForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={tr("Log an enquiry")}
+      title={tr("Log an Enquiry")}
       description={tr("Record an enquiry that arrived by another channel.")}
       size="lg"
     >
@@ -579,7 +578,7 @@ export function EnquiryCreateForm({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>{tr("Cancel")}</Button>
-          {can("create") && <Button loading={busy} disabled={busy} onClick={submit}>{tr("Log enquiry")}</Button>}
+          {can("create") && <Button loading={busy} disabled={busy} onClick={submit}>{tr("Log Enquiry")}</Button>}
         </div>
       </div>
     </Modal>

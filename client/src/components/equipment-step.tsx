@@ -140,12 +140,12 @@ export function EquipmentStep({
     <div className="flex max-h-[26rem] flex-col">
       <div className="border-b p-2">
         <p className="text-sm font-medium text-foreground">
-          {itemLabel ? tv("{{item}}: which containers?", { item: itemLabel }) : tr("Which containers?")}
+          {itemLabel ? tv("{{charge}}: which containers?", { charge: itemLabel }) : tr("Which containers?")}
         </p>
         <p className="micro text-muted-foreground">
           {dossierId
             ? tr("Pre-filled from the file's equipment. One cost line per type.")
-            : tr("No operations file on this document: pick the types this charge covers.")}
+            : tr("No operations file on this document. Pick the types this charge covers.")}
         </p>
       </div>
 
@@ -189,7 +189,7 @@ export function EquipmentStep({
                     <Input
                       className="num w-16 text-right"
                       inputMode="numeric"
-                      aria-label={tv("Quantity, {{type}}", { type: typeLabel(t) })}
+                      aria-label={tv("Quantity of {{type}}", { type: typeLabel(t) })}
                       disabled={!on}
                       value={on ? String(picked.get(t.ref_id) ?? "") : ""}
                       onChange={(e) => setQty(t.ref_id, e.target.value)}
@@ -206,14 +206,17 @@ export function EquipmentStep({
         <p className="micro text-muted-foreground" aria-live="polite">
           {value.length === 0
             ? tr("Nothing selected")
-            : `${tn(value.length, "{{n}} line", "{{n}} lines")}${totalTeu ? ` · ${num(Math.round(totalTeu * 100) / 100)} TEU` : ""}`}
+            : [
+                tn(value.length, "{{n}} line", "{{n}} lines"),
+                totalTeu ? tv("{{n}} TEU", { n: num(Math.round(totalTeu * 100) / 100) }) : null,
+              ].filter(Boolean).join(" · ")}
         </p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={onBack}>
             {tr("Back")}
           </Button>
           <Button type="button" size="sm" disabled={!valid} onClick={onConfirm}>
-            {tr("Add lines")}
+            {tr("Add Lines")}
           </Button>
         </div>
       </div>

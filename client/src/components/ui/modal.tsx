@@ -209,12 +209,18 @@ export function Field({
     : null;
 
   return (
-    <div className={cn("space-y-1.5", className)} data-field={dataField}>
+    // `data-invalid` is what useRevealInvalid looks for: a refused save brings
+    // the first marked field into view, whatever control it holds.
+    <div
+      className={cn("space-y-1.5", className)}
+      data-field={dataField}
+      data-invalid={error ? "" : undefined}
+    >
       {/* The ⓘ sits BESIDE the <label>, never inside it. A button nested in a
           label is activated by clicks meant for the label, and its text would
           be absorbed into the control's accessible name, so the field would
           announce as "Reference code, about reference code". */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5" data-field-label="">
         <label
           id={labelId}
           htmlFor={controlId}

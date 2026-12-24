@@ -13,7 +13,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { quotation as quotationShape } from "@shared";
 import { pageShell } from "@/lib/layout";
-import { tr, currentLocale } from "@/lib/i18n";
+import { tr, trc, tv, currentLocale } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -27,23 +27,31 @@ import { RowActions } from "@/components/ui/row-actions";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useDebounced } from "@/lib/use-debounced";
-import { dateTimeFmt } from "@/lib/format";
+import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
 import { useCan } from "@/lib/route-access";
 import { dueTone } from "@/lib/lead-api";
+import { documentKindLabel } from "@/lib/quote-request-api";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { COSTING_BASE } from "./costing-model";
-import { incotermText, withUnit } from "../sales/request-facts";
+import { incotermText, packagesText, withUnit } from "../sales/request-facts";
 import {
   VIEW_LABEL,
   assignCostingRequest,
   costingOfficers,
+  costingRequestDocumentBase,
+  getCostingRequest,
   isLive,
   listCostingRequests,
   sendCostingToSales,
   startCostingRequest,
   statusLabel,
   statusTone,
+  type CostingCovered,
+  type CostingFileFact,
   type CostingRequest,
+  type CostingRequestDocument,
   type CostingRequestView,
 } from "@/lib/costing-request-api";
 
@@ -156,7 +164,7 @@ export function CostingRequestsPage() {
     },
     {
       key: "costing",
-      label: tr("Costing"),
+      label: trc("Costing", "sheet"),
       render: (r) => <span className="num">{r.costing_doc_number || (r.costing_id ? tr("Draft") : "")}</span>,
     },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
@@ -181,7 +189,7 @@ export function CostingRequestsPage() {
       <HubTabs />
 
       <KpiRow>
-        <KpiTile label={tr("New")} value={tiles?.new ?? 0} hint={tr("Nobody assigned yet")} tone="info" />
+        <KpiTile label={trc("New", "requests")} value={tiles?.new ?? 0} hint={tr("Nobody assigned yet")} tone="info" />
         <KpiTile label={tr("Due Today")} value={tiles?.due_today ?? 0} tone="warn" />
         <KpiTile label={tr("Overdue")} value={tiles?.overdue ?? 0} tone="bad" />
         <KpiTile label={tr("Priced This Week")} value={tiles?.priced_this_week ?? 0} tone="ok" />
@@ -195,7 +203,7 @@ export function CostingRequestsPage() {
           label={tr("View")}
           value={view}
           onChange={setView}
-          options={VIEWS.map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }))}
+          options={VIEWS.map((v) => ({ value: v, label: trc(VIEW_LABEL[v], "requests") }))}
         />
       </div>
 
@@ -276,7 +284,64 @@ function QueueActions({
   return null;
 }
 
-/** One ask, in full: what Sales wrote, who watches, and who prices it. */
+/** A file detail as a person reads it: a date day first, anything else as the form showed it. */
+const factValue = (f: CostingFileFact) =>
+  f.data_type === "DATE" ? dateFmt(f.value) : f.data_type === "DATETIME" ? dateTimeFmt(f.value) : f.value;
+
+type Fact = [string, React.ReactNode];
+
+function Facts({ facts }: { facts: Fact[] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      {facts
+        .filter(([, v]) => v !== "" && v !== null)
+        .map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{k}</dt>
+            <dd className="break-words text-sm text-foreground">{v}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+/** The papers on the client's request (CST-04), opened on the queue's own right to read it. */
+function RequestDocuments({ requestId, documents }: { requestId: string; documents: CostingRequestDocument[] }) {
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  return (
+    <section className="mt-4">
+      <h3 className="text-xs text-muted-foreground">{tr("Documents")}</h3>
+      {documents.length === 0 ? (
+        <p className="text-sm text-foreground">{tr("No document on the client's request.")}</p>
+      ) : (
+        <ul className="divide-y">
+          {documents.map((d) => (
+            <li key={d.doc_id} className="flex items-center gap-2 py-2">
+              <button
+                type="button"
+                className="min-w-0 truncate text-left text-sm text-foreground hover:text-primary-ink hover:underline"
+                onClick={() =>
+                  setPreview({
+                    doc_id: d.doc_id,
+                    title: d.name || tr("Document"),
+                    filename: d.name,
+                    base: costingRequestDocumentBase(requestId, d.doc_id),
+                  })
+                }
+              >
+                {d.name || tr("Document")}
+              </button>
+              {d.document_kind ? <Pill tone="mute">{documentKindLabel(d.document_kind)}</Pill> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
+    </section>
+  );
+}
+
+/** One ask, in full: what Sales wrote and chose, the papers, who was told, and who prices it. */
 function CostingRequestSheet({
   r,
   lang,
@@ -299,6 +364,7 @@ function CostingRequestSheet({
   onChanged: () => void;
 }) {
   const officers = useResource(() => costingOfficers(), []);
+  const full = useResource(() => getCostingRequest(r.costing_request_id, lang), [r.costing_request_id, lang]);
   const [assigning, setAssigning] = React.useState(false);
 
   async function assign(userId: string) {
@@ -313,32 +379,41 @@ function CostingRequestSheet({
     }
   }
 
-  const route = [r.origin_location, r.destination_location].filter(Boolean).join(" to ");
   // What the request carries since 15610 (E2E-17, E2E-18): the cargo in
   // numbers and the containers, so Operations price what was asked.
   const cargo = r as CostingRequest & {
     estimated_weight?: number | string | null;
     package_count?: number | null;
+    package_sizes?: unknown;
     volume_cbm?: number | string | null;
     containers_en?: string | null;
     containers_fr?: string | null;
     collection_location?: string | null;
     delivery_location?: string | null;
   };
-  const facts: [string, React.ReactNode][] = [
+  const about: Fact[] = [
     [tr("Service"), serviceOf(r, lang)],
-    [tr("Route"), route],
-    [tr("Place of Collection"), cargo.collection_location || ""],
-    [tr("Place of Delivery"), cargo.delivery_location || ""],
-    [tr("Incoterm"), incotermText(r.incoterm)],
-    [tr("Cargo"), r.cargo_description || ""],
-    [tr("Weight"), withUnit(cargo.estimated_weight, "kg")],
-    [tr("Packages"), cargo.package_count != null ? withUnit(cargo.package_count, "").trim() : ""],
-    [tr("Volume"), withUnit(cargo.volume_cbm, "m³")],
-    [tr("Containers"), (lang === "fr" ? cargo.containers_fr : cargo.containers_en) || cargo.containers_en || ""],
     [tr("Due"), <DueCell key="due" r={r} />],
     [tr("Requested By"), r.requested_by_name || ""],
-    [tr("Watchers"), (r.watchers || []).map((w) => w.name).filter(Boolean).join(", ")],
+    [tr("Also Told"), (r.watchers || []).map((w) => w.name).filter(Boolean).join(", ")],
+  ];
+  // What Sales chose in the form, then whatever only the client's request says
+  // (CST-05): a fact the form answers is never shown twice, with two answers.
+  const covered = new Set<CostingCovered>(full.data?.file.covers || []);
+  const own = (fact: CostingCovered, value: string) => (covered.has(fact) ? "" : value);
+  const from = own("origin", r.origin_location || "");
+  const to = own("destination", r.destination_location || "");
+  const cargoFacts: Fact[] = [
+    ...(full.data?.file.facts || []).map((f): Fact => [f.label, factValue(f)]),
+    ...(from && to ? ([[tr("Route"), tv("{{origin}} to {{destination}}", { origin: from, destination: to })]] as Fact[]) : ([[tr("Origin"), from], [tr("Destination"), to]] as Fact[])),
+    [tr("Place of Collection"), own("collection", cargo.collection_location || "")],
+    [tr("Place of Delivery"), own("delivery", cargo.delivery_location || "")],
+    [tr("Incoterm"), own("incoterm", incotermText(r.incoterm))],
+    [tr("Cargo"), own("cargo", r.cargo_description || "")],
+    [tr("Weight"), own("weight", withUnit(cargo.estimated_weight, "kg"))],
+    [tr("Packages"), own("packages", packagesText(cargo.package_count, cargo.package_sizes))],
+    [tr("Volume"), own("volume", withUnit(cargo.volume_cbm, "m³"))],
+    [tr("Containers"), (lang === "fr" ? cargo.containers_fr : cargo.containers_en) || cargo.containers_en || ""],
   ];
 
   return (
@@ -346,6 +421,7 @@ function CostingRequestSheet({
       open
       onClose={onClose}
       title={requestName(r)}
+      wrapTitle
       headerRight={<Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill>}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
@@ -353,22 +429,32 @@ function CostingRequestSheet({
         </div>
       }
     >
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        {facts
-          .filter(([, v]) => v !== "" && v !== null)
-          .map(([k, v]) => (
-            <div key={k}>
-              <dt className="text-xs text-muted-foreground">{k}</dt>
-              <dd className="text-sm text-foreground">{v}</dd>
-            </div>
-          ))}
-      </dl>
+      <Facts facts={about} />
       {r.note && (
         <div className="mt-4">
           <div className="text-xs text-muted-foreground">{tr("Note From Sales")}</div>
           <p className="whitespace-pre-wrap text-sm text-foreground">{r.note}</p>
         </div>
       )}
+      <div className="mt-4 border-t pt-4">
+        {full.error ? (
+          <ErrorState
+            message={errMsg(full.error)}
+            action={
+              <Button size="sm" variant="outline" onClick={full.reload}>
+                {tr("Try Again")}
+              </Button>
+            }
+          />
+        ) : !full.data ? (
+          <LoadingRow label={tr("Loading…")} />
+        ) : (
+          <>
+            <Facts facts={cargoFacts} />
+            <RequestDocuments requestId={r.costing_request_id} documents={full.data.documents} />
+          </>
+        )}
+      </div>
       {isLive(r) && can("edit") && (
         <div className="mt-4 max-w-sm">
           <Field
@@ -381,6 +467,10 @@ function CostingRequestSheet({
               onChange={(e) => assign(e.target.value)}
             >
               <option value="">{tr("Operations")}</option>
+              {/* Who holds it is always named, even once their right to price has gone. */}
+              {r.assigned_to && !(officers.data || []).some((o) => o.user_id === r.assigned_to) ? (
+                <option value={r.assigned_to}>{r.assigned_to_name || tr("Someone Else")}</option>
+              ) : null}
               {(officers.data || []).map((o) => (
                 <option key={o.user_id} value={o.user_id}>
                   {o.name}

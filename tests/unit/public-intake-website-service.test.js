@@ -31,7 +31,7 @@ function fakeClient({ published = true } = {}) {
       if (/FROM service_type_web_profile p\s+JOIN service_type st/.test(sql) && /is_published = true AND st.is_active/.test(sql)) {
         return {
           rows: published
-            ? [{ service_type_id: SEA, web_name_en: "Sea Freight", name_en: "Sea Freight Import", service_key: "SEA_FREIGHT_IMPORT", transport_mode: "SEA" }]
+            ? [{ service_type_id: SEA, web_name_en: "Sea Freight", web_name_fr: "Fret maritime", name_en: "Sea Freight Import", service_key: "SEA_FREIGHT_IMPORT", transport_mode: "SEA" }]
             : [],
         };
       }
@@ -76,7 +76,7 @@ describe("the engine decides the type, the term and the scope", () => {
       incoterm_source: "PICKED",
     });
     expect(data.service_scope).toMatchObject({ origin_pickup: true, duties_taxes: true, final_delivery: true });
-    expect(data.quote_routing).toMatchObject({ engine: 1, outcome: "RESOLVED", span: "OMD", website_service_name: "Sea Freight" });
+    expect(data.quote_routing).toMatchObject({ engine: 1, outcome: "RESOLVED", span: "OMD", website_service_name: "Sea Freight", website_service_name_fr: "Fret maritime" });
     expect(data.quote_routing.explanation.en).toMatch(/^This is DDP:/);
     expect(data.quote_answers).toBeUndefined();
     // A member need not be published itself; the website service is.

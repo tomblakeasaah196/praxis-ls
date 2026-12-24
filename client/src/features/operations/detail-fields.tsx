@@ -80,6 +80,7 @@ function RateProviderControl({
   value,
   display,
   onChange,
+  onNamed,
   onCreate,
   id,
   "aria-invalid": invalid,
@@ -89,6 +90,7 @@ function RateProviderControl({
   value: unknown;
   display?: string;
   onChange: (v: unknown) => void;
+  onNamed?: (name: string) => void;
   onCreate?: (term: string, kinds: string[]) => void;
 } & React.AriaAttributes & { id?: string }) {
   const [picked, setPicked] = React.useState<{ id: string; name: string } | null>(null);
@@ -106,6 +108,7 @@ function RateProviderControl({
       placeholder={field.placeholder || undefined}
       onSelect={(r) => {
         setPicked({ id: String(r.rate_provider_id), name: String(r.name) });
+        onNamed?.(String(r.name));
         onChange(String(r.rate_provider_id));
       }}
       onClear={field.is_required ? undefined : () => onChange(null)}
@@ -239,6 +242,7 @@ function Control({
   value,
   display,
   onChange,
+  onNamed,
   onCreateCarrier,
   canCreatePlace = false,
   generated = "",
@@ -249,6 +253,7 @@ function Control({
   value: unknown;
   display?: string;
   onChange: (v: unknown) => void;
+  onNamed?: (key: string, name: string) => void;
   onCreateCarrier?: (fieldKey: string, term: string, kinds: string[]) => void;
   /** May this user add a place by hand? Resolved once by the group renderer. */
   canCreatePlace?: boolean;
@@ -378,6 +383,7 @@ function Control({
           value={value}
           display={display}
           onChange={onChange}
+          onNamed={onNamed && ((name) => onNamed(field.key, name))}
           onCreate={
             onCreateCarrier &&
             ((term, kinds) => onCreateCarrier(field.key, term, kinds))
@@ -437,6 +443,7 @@ export function DetailFieldGroups({
   values,
   displays,
   onChange,
+  onNamed,
   onCreateCarrier,
   errors,
   disabled,
@@ -447,6 +454,10 @@ export function DetailFieldGroups({
   values: DetailValues;
   displays?: DetailDisplays;
   onChange: (key: string, value: unknown) => void;
+  /** The name of the carrier just chosen, for a form that takes this field off
+   *  the screen and brings it back: kept in `displays`, it still reads as a name
+   *  and not as an id. */
+  onNamed?: (key: string, name: string) => void;
   /** Offered on carrier fields as "+ Add carrier" when the search finds none.
    *  Omit for users without MOD-10 create — an affordance that always 403s is
    *  worse than no affordance. */
@@ -485,6 +496,7 @@ export function DetailFieldGroups({
                   value={values[f.key]}
                   display={displays?.[f.key]}
                   onChange={(v) => onChange(f.key, v)}
+                  onNamed={onNamed}
                   onCreateCarrier={onCreateCarrier}
                   canCreatePlace={canCreatePlace}
                   generated={isMarks(f) ? marksNow : asString(values[f.key])}

@@ -132,8 +132,8 @@ export function LeadForm({
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? "Edit Lead" : "Capture lead"}
-      description="Top of the sales funnel — qualify, then convert into a client."
+      title={editing ? tr("Edit Lead") : tr("Capture Lead")}
+      description={tr("The start of a sale. Qualify it, then convert it into a client.")}
       size="lg"
     >
       <div className="space-y-4">
@@ -142,12 +142,12 @@ export function LeadForm({
             label={tr("Company")}
             required
             className="sm:col-span-2"
-            hint="Search existing clients, or type a new company"
+            hint={tr("Search existing clients, or type a new company")}
           >
             <SearchSelect
               path="/clients"
               value={company || null}
-              placeholder="Search clients or type a new company…"
+              placeholder={tr("Search clients or type a new company…")}
               getLabel={(r) => String(r.name ?? "")}
               getKey={(r) => String(r.client_id ?? r.name)}
               onSelect={(r) => setCompany(String(r.name ?? ""))}
@@ -155,18 +155,18 @@ export function LeadForm({
               onFreeText={(t) => setCompany(t)}
             />
           </Field>
-          <Field label="Contact Name">
+          <Field label={tr("Contact Name")}>
             <Input
               value={contact}
               onChange={(e) => setContact(e.target.value)}
               placeholder={tr("Jane Doe")}
             />
           </Field>
-          <Field label="Service Interest" hint="What they're after">
+          <Field label={tr("Service Interest")} hint={tr("What they're after")}>
             <Input
               value={interest}
               onChange={(e) => setInterest(e.target.value)}
-              placeholder="Freight forwarding"
+              placeholder={tr("Freight forwarding")}
             />
           </Field>
           <Field label={tr("Email")}>
@@ -197,10 +197,10 @@ export function LeadForm({
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            {editing ? "Save changes" : "Capture lead"}
+            {editing ? tr("Save Changes") : tr("Capture Lead")}
           </Button>
         </div>
       </div>

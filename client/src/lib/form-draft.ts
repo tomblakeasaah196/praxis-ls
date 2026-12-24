@@ -310,40 +310,59 @@ export function useFormDraft<T>({
   values,
   label,
   enabled = true,
+  changed,
   maxBytes,
 }: {
   key: string;
   values: T;
   label?: string;
   enabled?: boolean;
+  /**
+   * Whether the screen differs from what is stored, on a screen that knows.
+   * Without it, reloading the record after a save looks like typing, and the
+   * next visit offers back "unsaved changes" that were saved.
+   */
+  changed?: boolean;
   /** Raise the per-draft cap for a screen that is genuinely document-sized. */
   maxBytes?: number;
 }): FormDraftApi<T> {
-  // Snapshotted on mount: the autosave below starts writing within the second,
+  // Snapshotted once: the autosave below starts writing within the second,
   // and reading lazily would race it and offer the user their own empty form.
   const [pending, setPending] = React.useState<Draft<T> | null>(() =>
     enabled ? readDraft<T>(key) : null,
   );
+  // …once per record, the moment it can be edited: a screen that loads its
+  // record first is not enabled on mount, and looking only then is how a
+  // costing's draft was kept for a week and never offered back (E2E-51).
+  const [lookedFor, setLookedFor] = React.useState(enabled ? key : null);
+  if (enabled && lookedFor !== key) {
+    setLookedFor(key);
+    setPending(readDraft<T>(key));
+  }
   const [savedAt, setSavedAt] = React.useState<number | null>(null);
   const [tooLarge, setTooLarge] = React.useState(false);
-  const first = React.useRef(true);
+  const seeded = React.useRef<string | null>(null);
+  const typed = React.useRef(false);
 
   React.useEffect(() => {
     if (!enabled) return;
-    // Skip the mount pass. Without this, opening a form and closing it again
+    // Skip the first pass. Without this, opening a form and closing it again
     // writes a draft of the DEFAULT values — which then offers to restore
     // nothing, on every subsequent visit.
-    if (first.current) {
-      first.current = false;
+    if (seeded.current !== key) {
+      seeded.current = key;
+      typed.current = false;
       return;
     }
+    if (changed === false) return;
+    typed.current = true;
     const t = setTimeout(() => {
       const ok = saveDraft(key, values, { label, maxBytes });
       setTooLarge(!ok);
       if (ok) setSavedAt(Date.now());
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [key, values, label, enabled, maxBytes]);
+  }, [key, values, label, enabled, changed, maxBytes]);
 
   // A tab being closed or hidden is the last chance to write, and it can happen
   // inside the debounce window — which is exactly the crash case this exists
@@ -352,12 +371,19 @@ export function useFormDraft<T>({
   React.useEffect(() => {
     if (!enabled || typeof document === "undefined") return;
     const flush = () => {
-      if (document.visibilityState === "hidden")
+      if (document.visibilityState === "hidden" && typed.current && changed !== false)
         saveDraft(key, values, { label, maxBytes });
     };
     document.addEventListener("visibilitychange", flush);
     return () => document.removeEventListener("visibilitychange", flush);
-  }, [key, values, label, enabled, maxBytes]);
+  }, [key, values, label, enabled, changed, maxBytes]);
+
+  const clear = React.useCallback(() => {
+    clearDraft(key);
+    typed.current = false;
+    setPending(null);
+    setSavedAt(null);
+  }, [key]);
 
   return {
     pending,
@@ -372,10 +398,6 @@ export function useFormDraft<T>({
       clearDraft(key);
       setPending(null);
     },
-    clear: () => {
-      clearDraft(key);
-      setPending(null);
-      setSavedAt(null);
-    },
+    clear,
   };
 }

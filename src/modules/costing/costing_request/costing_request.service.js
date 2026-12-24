@@ -19,6 +19,10 @@
  * holds it yet: everyone who may price costings is told, and the task is made
  * when an officer is assigned or starts.
  *
+ * EVERYONE CONCERNED IS TOLD TWICE, by bell and by chat: when it is asked and
+ * when it comes back (costing_request.notices.js, CST-02). Sales see who was
+ * told on the lead, and can remind whoever has it to price (LED-07).
+ *
  * NOTHING IS TYPED TWICE. The request carries the service type's file fields
  * (`quote_request.file_details`), the required ones demanded here, when the
  * price is asked for, because that is when Operations need them. When the
@@ -33,6 +37,8 @@
 
 const repo = require("./costing_request.repo");
 const events = require("./costing_request.events");
+const notices = require("./costing_request.notices");
+const { factsOf } = require("./costing_request.facts");
 const tasksRepo = require("../../dashboard/workspace/tasks.repo");
 const tasksService = require("../../dashboard/workspace/tasks.service");
 const workspaceEvents = require("../../dashboard/workspace/workspace.events");
@@ -43,50 +49,86 @@ const { atomically } = require("../../../shared/db/tx");
 const { quotation } = require("@praxis/shared");
 const { isSystemFilled } = require("../../operations/shipment_details/shipment_details.rules");
 const { AppError } = require("../../../utils/errors");
-const { logger } = require("../../../config/logger");
 
 const costings = () => require("../costing/costing.service");
 const leads = () => require("../../sales/lead/lead.service");
+const requests = () => require("../../sales/quote_request/quote_request.service");
 const shipmentRepo = () => require("../../operations/shipment_details/shipment_details.repo");
 const shipmentDetails = () => require("../../operations/shipment_details/shipment_details.service");
 
 const ref = (id) => "costing_request:" + id;
 const LIVE = new Set(["OPEN", "IN_PROGRESS"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SETTLED_STAGES = new Set(["WON", "LOST"]);
 /** Minutes before the deadline that its reminder fires: half a working morning. */
 const REMINDER_MINUTES = 120;
+/** Hours before Sales can send another reminder on the same request: half a working day. */
+const REMIND_EVERY_HOURS = 4;
 
 /* ── who may price ─────────────────────────────────────────────────────────── */
 
-/** Everyone who may price a costing (MOD-46 `create`): the officers the queue can assign. */
+/** The Operations team: everyone whose access lets them price a costing (MOD-46 `create`). */
 async function officerIds(client) {
   const { recipientsWithPermission } = require("../../notification/notification.repo");
   return recipientsWithPermission(client, events.COSTING_MODULE, "create");
 }
 
-/** The officers, by name, for the pickers. */
-async function officers(client) {
-  const ids = await officerIds(client);
-  if (!ids.length) return [];
+/** The CEO passes every permission check without a grant (middleware/rbac.js). */
+async function ceoIds(client) {
+  const { roleCodeRecipients } = require("../../notification/notification.repo");
+  return roleCodeRecipients(client, ["CEO"]);
+}
+
+async function people(client, ids) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return [];
   const { identityPrefix } = require("../../../shared/db/identity-schema");
   const id = await identityPrefix(client);
   const { rows } = await client.query(
     `SELECT user_id, full_name, email FROM ${id}app_user WHERE user_id = ANY($1::uuid[]) ORDER BY full_name NULLS LAST, email`,
-    [ids],
+    [unique],
   );
   return rows.map((u) => ({ user_id: u.user_id, name: u.full_name || u.email }));
 }
 
+/**
+ * Who a request can be given to, by name: the Operations team. When nobody is
+ * on it the CEO is offered instead, because somebody must be (CST-03).
+ */
+async function officers(client) {
+  const team = await officerIds(client);
+  return people(client, team.length ? team : await ceoIds(client));
+}
+
+/**
+ * Who can price, for the Request Costing form (CST-03). When nobody is on the
+ * team, a request sent to it would reach no one, so the form asks for a person
+ * instead, and names who can give someone the right.
+ */
+async function whoCanPrice(client) {
+  const team = await officerIds(client);
+  if (team.length) return { officers: await people(client, team), team_empty: false, can_grant: [] };
+  const { recipientsWithPermission } = require("../../notification/notification.repo");
+  const ceo = await ceoIds(client);
+  const admins = await recipientsWithPermission(client, events.ACCESS_MODULE, "approve");
+  return { officers: await people(client, ceo), team_empty: true, can_grant: await people(client, [...ceo, ...admins]) };
+}
+
 async function assertOfficer(client, userId) {
-  if (!userId) return;
-  if (!(await officerIds(client)).includes(userId)) {
-    throw new AppError(
-      "NOT_AN_OFFICER",
-      "This person cannot price costings. Pick someone who can, or send it to Operations as a team.",
-      422,
-      { assigned_to: ["cannot price costings"] },
-    );
-  }
+  if ((await officerIds(client)).includes(userId) || (await ceoIds(client)).includes(userId)) return;
+  throw new AppError(
+    "NOT_AN_OFFICER",
+    "This person cannot price costings. Pick someone who can, or send it to Operations as a team.",
+    422,
+    { assigned_to: ["cannot price costings"] },
+  );
+}
+
+/** A request nobody holds must be one somebody can take (CST-03). */
+async function assertTeamCanTakeIt(client) {
+  if ((await officerIds(client)).length) return;
+  const message = "Nobody on the Operations team can price costings yet. Pick a person.";
+  throw new AppError("NOBODY_CAN_PRICE", message, 422, { assigned_to: [message] });
 }
 
 /* ── the deadline task ─────────────────────────────────────────────────────── */
@@ -123,39 +165,10 @@ async function handOver(client, { row, request, userId, actorId }) {
   return task ? task.task_id : null;
 }
 
-/* ── telling people ────────────────────────────────────────────────────────── */
+/* ── who is concerned (CST-02) ─────────────────────────────────────────────── */
 
-async function tell(client, userIds, { title, body, id, eventTypeKey, key, priority = "NORMAL", actorId = null }) {
-  const { notify } = require("../../notification/notification.service");
-  for (const userId of [...new Set(userIds.filter(Boolean))]) {
-    try {
-      await notify(client, {
-        userId, eventTypeKey, title, body, entityRef: ref(id), priority, about: { actorUserId: actorId },
-        url: `/costing/requests?focus=${id}`, dedupeKey: `${key}:${id}:${userId}`,
-      });
-    } catch (err) {
-      logger.warn({ err, costing_request_id: id }, "[costing-request] notice not sent");
-    }
-  }
-}
-
-/** Where Sales reads the answer: the request, on its lead. */
-const salesUrl = (request) => `/sales/leads/${request.lead_id}?request=${request.quote_request_id}`;
-
-async function tellSales(client, userIds, { request, title, body, id, eventTypeKey, key, actorId = null }) {
-  const { notify } = require("../../notification/notification.service");
-  for (const userId of [...new Set(userIds.filter(Boolean))]) {
-    try {
-      await notify(client, {
-        userId, eventTypeKey, title, body, entityRef: "quote_request:" + request.quote_request_id,
-        about: { actorUserId: actorId },
-        url: salesUrl(request), dedupeKey: `${key}:${id}:${userId}`,
-      });
-    } catch (err) {
-      logger.warn({ err, costing_request_id: id }, "[costing-request] notice to sales not sent");
-    }
-  }
-}
+/** Whoever has it to price: the officer it was given to, else the whole team. */
+const pricers = async (client, row) => (row.assigned_to ? [row.assigned_to] : officerIds(client));
 
 /* ── the file fields a request carries ─────────────────────────────────────── */
 
@@ -331,6 +344,13 @@ async function cleanFileDetails(client, { serviceTypeId, values }) {
   return out;
 }
 
+/**
+ * A request somebody is pricing is no longer New (LED-08). The next stage is
+ * Contacted, which the client reads as Under review. `auto` only moves forward,
+ * so a request already at a meeting, quoted or settled stays where it is.
+ */
+const underWay = (client, { id, actor }) => requests().moveStage(client, { id, stage: "CONTACTED", actor, auto: true });
+
 /* ── Sales: ask, withdraw ──────────────────────────────────────────────────── */
 
 /** The tenant's moment for a typed deadline: a bare day reads as the end of that working day. */
@@ -359,7 +379,8 @@ async function create(client, { data, actor = {} }) {
   if (live) {
     throw new AppError("COSTING_REQUEST_EXISTS", "A costing is already asked for on this request.", 409, { costing_request_id: live.costing_request_id });
   }
-  await assertOfficer(client, data.assigned_to || null);
+  if (data.assigned_to) await assertOfficer(client, data.assigned_to);
+  else await assertTeamCanTakeIt(client);
 
   const fileDetails = await cleanFileDetails(client, {
     serviceTypeId: request.service_type_id,
@@ -396,6 +417,7 @@ async function create(client, { data, actor = {} }) {
       actorUserId: actorId, action: events.REQUESTED, moduleKey: events.MODULE, entityRef: ref(r.costing_request_id),
       after: { quote_request_id: r.quote_request_id, assigned_to: r.assigned_to, due_at: r.due_at, watcher_ids: r.watcher_ids },
     });
+    await underWay(client, { id: request.quote_request_id, actor });
     // E2E-21: the company's next step moves on: follow the costing up by its deadline.
     await leads().advanceStep(client, {
       leadId: request.lead_id, stage: "COSTING_REQUESTED", requestRef: request.public_ref, dueAt: r.due_at, actor,
@@ -403,12 +425,7 @@ async function create(client, { data, actor = {} }) {
     return r;
   });
 
-  const who = row.assigned_to ? [row.assigned_to] : await officerIds(client);
-  await tell(client, who.filter((u) => u !== actorId), {
-    id: row.costing_request_id, actorId, eventTypeKey: events.REQUESTED, key: "costing-request-new",
-    title: `Costing requested: ${request.public_ref || ""}${request.company_name ? ` · ${request.company_name}` : ""}`.trim(),
-    body: data.note || null,
-  });
+  await notices.tell(client, { row, request, kind: "REQUESTED", actorId, userIds: await pricers(client, row), alsoTell: watchers });
   return repo.get(client, row.costing_request_id);
 }
 
@@ -426,11 +443,10 @@ async function cancel(client, { id, actor = {} }) {
     });
     return { before, row };
   });
-  if (out.before.assigned_to && out.before.assigned_to !== actorId) {
-    await tell(client, [out.before.assigned_to], {
-      id, actorId, eventTypeKey: events.CANCELLED, key: "costing-request-cancelled", title: "A costing request was withdrawn",
-    });
-  }
+  // Whoever was told to price it is told to stop. The bell is enough: there is nothing left to do.
+  const told = (await repo.noticesFor(client, [id])).map((n) => n.user_id);
+  const request = await repo.requestFor(client, out.before.quote_request_id);
+  await notices.tell(client, { row: out.row, request, kind: "WITHDRAWN", actorId, chat: false, userIds: [out.before.assigned_to, ...told] });
   return repo.get(client, id);
 }
 
@@ -459,10 +475,96 @@ async function settleForRequest(client, { quoteRequestId, actor = {} }) {
   return row;
 }
 
+/** The moment Remind may be used again on a request, or null when it may be now. */
+function nextReminderAt(last, now = new Date()) {
+  if (!last) return null;
+  const at = new Date(new Date(last).getTime() + REMIND_EVERY_HOURS * 3600000);
+  return at > now ? at : null;
+}
+
+/**
+ * Remind (LED-07): whoever has the request to price hears about it again, by
+ * bell and by chat, from the person who pressed it. Once in REMIND_EVERY_HOURS
+ * for the request, whoever presses: five colleagues each reminding once is five
+ * messages about one costing.
+ */
+async function remind(client, { id, actor = {} }) {
+  const actorId = await resolveActorId(client, actor.user_id);
+  const out = await atomically(client, async () => {
+    const row = await repo.lock(client, id);
+    if (!row) throw new AppError("NOT_FOUND", "Costing request not found", 404);
+    if (!LIVE.has(row.status)) throw new AppError("LOCKED", "This costing request is already settled.", 422, { status: row.status });
+    const last = await repo.lastReminder(client, id);
+    const next = nextReminderAt(last);
+    if (next) {
+      const timeZone = await timezoneOf(client);
+      throw new AppError(
+        "REMINDED_RECENTLY",
+        `A reminder was sent on ${notices.momentText(last, timeZone)}. You can send another from ${notices.momentText(next, timeZone)}.`,
+        409,
+      );
+    }
+    const opened = await notices.open(client, { row, kind: "REMINDER", actorId, userIds: await pricers(client, row) });
+    if (!opened.length) {
+      throw new AppError(
+        "NOBODY_TO_REMIND",
+        row.assigned_to && row.assigned_to === actorId
+          ? "You are the one pricing this request, so there is nobody to remind."
+          : "Nobody can price this request yet, so there is nobody to remind. Give it to someone in Costing Requests.",
+        422,
+      );
+    }
+    await emitEvent(client, {
+      eventTypeKey: events.REMINDED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actorId,
+      payload: { quote_request_id: row.quote_request_id, user_ids: opened.map((n) => n.user_id) },
+    });
+    await audit(client, {
+      actorUserId: actorId, action: events.REMINDED, moduleKey: events.MODULE, entityRef: ref(id),
+      after: { user_ids: opened.map((n) => n.user_id) },
+    });
+    return { row, opened };
+  });
+  const request = await repo.requestFor(client, out.row.quote_request_id);
+  const sent = await notices.send(client, { row: out.row, request, kind: "REMINDER", notices: out.opened, actorId });
+  return { costing_request_id: id, reminded: sent.filter((n) => n.bell || n.chat).length, ...(await tellings(client, [id])).get(id) };
+}
+
+/**
+ * Who was told on each request, and whether Remind may be used now: what the
+ * lead's Activity reads. `asked` and `priced` each hold the people reached, the
+ * people nobody could reach, and when.
+ */
+async function tellings(client, ids) {
+  const rows = await repo.noticesFor(client, ids);
+  const out = new Map(ids.map((id) => [id, { asked: null, priced: null, reminded_at: null, reminded_by: null, remind_from: null }]));
+  const add = (t, side, n) => {
+    const s = t[side] || (t[side] = { at: n.created_at, told: [], missed: [] });
+    const name = n.user_name || null;
+    if (!name) return;
+    if (n.bell || n.chat) {
+      if (!s.told.includes(name)) s.told.push(name);
+      s.missed = s.missed.filter((m) => m !== name);
+    } else if (!s.told.includes(name) && !s.missed.includes(name)) s.missed.push(name);
+  };
+  for (const n of rows) {
+    const t = out.get(n.costing_request_id);
+    if (!t) continue;
+    if (n.kind === "REQUESTED" || n.kind === "ASSIGNED") add(t, "asked", n);
+    if (n.kind === "PRICED") add(t, "priced", n);
+    if (n.kind === "REMINDER") {
+      t.reminded_at = n.created_at;
+      t.reminded_by = n.sent_by_name || null;
+    }
+  }
+  for (const t of out.values()) t.remind_from = nextReminderAt(t.reminded_at);
+  return out;
+}
+
 /* ── Operations: assign, start, send back ──────────────────────────────────── */
 
 async function assign(client, { id, assignedTo, actor = {} }) {
-  await assertOfficer(client, assignedTo || null);
+  if (assignedTo) await assertOfficer(client, assignedTo);
+  else await assertTeamCanTakeIt(client);
   const actorId = await resolveActorId(client, actor.user_id);
   const out = await atomically(client, async () => {
     const before = await repo.lock(client, id);
@@ -478,11 +580,8 @@ async function assign(client, { id, assignedTo, actor = {} }) {
     });
     return { before, row, changed: true, request };
   });
-  if (out.changed && assignedTo && assignedTo !== actorId) {
-    await tell(client, [assignedTo], {
-      id, actorId, eventTypeKey: events.ASSIGNED, key: "costing-request-assigned",
-      title: `Costing to price: ${out.request.public_ref || ""}${out.request.company_name ? ` · ${out.request.company_name}` : ""}`.trim(),
-    });
+  if (out.changed && assignedTo) {
+    await notices.tell(client, { row: out.row, request: out.request, kind: "ASSIGNED", actorId, userIds: [assignedTo] });
   }
   return repo.get(client, id);
 }
@@ -523,7 +622,8 @@ async function start(client, { id, actor = {} }) {
 /**
  * Send to Sales: the price is ready. A costing with no line is not a price, so
  * it is refused. The deadline task is done; the person who asked, the
- * request's owner and the watchers are told, and the lead's Activity shows it.
+ * request's owner, whoever had it to price and the watchers are told by bell
+ * and by chat, and the lead's Activity shows it.
  */
 async function markPriced(client, { id, actor = {} }) {
   const actorId = await resolveActorId(client, actor.user_id);
@@ -559,16 +659,19 @@ async function markPriced(client, { id, actor = {} }) {
     // E2E-21: the costing is ready, so the company's next step is the quotation.
     const priced = await repo.requestFor(client, row.quote_request_id);
     if (priced) {
+      await underWay(client, { id: priced.quote_request_id, actor });
       await leads().advanceStep(client, { leadId: priced.lead_id, stage: "COSTING_READY", requestRef: priced.public_ref, actor });
     }
     return { before, row, already: false };
   });
   if (!out.already) {
     const request = await repo.requestFor(client, out.row.quote_request_id);
-    await tellSales(client, [out.row.requested_by, request.owner_user_id || request.lead_owner_user_id, ...(out.row.watcher_ids || [])].filter((u) => u !== actorId), {
-      request, id, actorId, eventTypeKey: events.PRICED, key: "costing-request-priced",
-      title: `Costing ready: ${request.public_ref || ""}${request.company_name ? ` · ${request.company_name}` : ""}`.trim(),
-      body: "Operations priced it. Create the quotation from the request.",
+    await notices.tell(client, {
+      row: out.row, request, kind: "PRICED", actorId,
+      userIds: [
+        out.row.requested_by, request.owner_user_id || request.lead_owner_user_id,
+        ...(await pricers(client, out.row)), ...(out.row.watcher_ids || []),
+      ],
     });
   }
   return repo.get(client, id);
@@ -601,9 +704,46 @@ const kpis = async (client) => repo.kpis(client, await windows(client));
 const get = (client, id) => repo.get(client, id);
 const forLead = (client, leadId) => repo.forLead(client, leadId);
 
+/** What Sales chose in the form, for one ask (costing_request.facts.js). */
+async function fileFacts(client, row, lang) {
+  const values = row.file_details || {};
+  const set = row.service_type_id ? await shipmentRepo().activeFieldSet(client, row.service_type_id) : null;
+  if (!set || !Object.keys(values).length) return { facts: [], covers: [] };
+  const fields = await shipmentRepo().fieldsOf(client, set.service_type_field_set_id, { activeOnly: true });
+  const ids = fields.filter((f) => f.data_type === "RATE_PROVIDER").map((f) => String(values[f.key] || "")).filter((v) => UUID.test(v));
+  const carriers = ids.length
+    ? (await client.query("SELECT rate_provider_id, name FROM rate_provider WHERE rate_provider_id = ANY($1::uuid[])", [ids])).rows
+    : [];
+  return factsOf(fields, values, {
+    lang, carriers: new Map(carriers.map((c) => [String(c.rate_provider_id), c.name])),
+    display: require("../../operations/shipment_details/shipment_details.rules").displayValue, readable: readableOption,
+  });
+}
+
+/**
+ * One ask in full, as Operations open it: the row, what Sales chose in the
+ * form (CST-05) and the documents on the client's request (CST-04).
+ */
+async function detail(client, id, { lang = "en" } = {}) {
+  const row = await repo.get(client, id);
+  if (!row) return null;
+  return { ...row, file: await fileFacts(client, row, lang), documents: await repo.documentsOf(client, id) };
+}
+
+/**
+ * A document of the request, for someone who works the queue. Operations do
+ * not have Leads, and a request's papers are Sales' in the vault, so the queue
+ * opens them on its own grant (MOD-46): these papers, on this request, and
+ * nothing else in the vault.
+ */
+async function assertDocument(client, { id, docId }) {
+  if (UUID.test(String(id)) && UUID.test(String(docId)) && (await repo.hasDocument(client, id, docId))) return;
+  throw new AppError("NOT_FOUND", "That document is not on this request", 404);
+}
+
 module.exports = {
-  create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, forLead, officers, fileForm,
-  missingFileFields, deadlineOf, REMINDER_MINUTES,
+  create, cancel, settleForRequest, assign, start, markPriced, list, kpis, get, detail, assertDocument, forLead, officers, whoCanPrice, fileForm,
+  remind, tellings, nextReminderAt, missingFileFields, deadlineOf, REMINDER_MINUTES, REMIND_EVERY_HOURS,
   // Exposed for the unit tests (E2E-17, E2E-22, E2E-31).
   routeValues, quoteStageForm, readableOption, commodityOf,
 };

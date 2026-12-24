@@ -427,7 +427,7 @@ const PAYSLIP = {
     const ccy = d.currency || "XAF";
     const cfa = ["XAF", "XOF"].includes(String(ccy).toUpperCase());
     const unit = cfa ? (lang === "fr" ? "FRANCS CFA" : "CFA FRANCS") : String(ccy);
-    const words = `${k.words(s.net_pay, lang, 0)} ${unit}`;
+    const words = k.wordsWithUnit(k.words(s.net_pay, lang, 0), unit, lang);
 
     const ytd = s.ytd || null;
     const leave = d.leave || null;

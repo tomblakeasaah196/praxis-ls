@@ -403,7 +403,10 @@ async function resolveCfg(client, docType, entityId, override, { language = null
   // default_language, then 'en'. The entity is then resolved IN that language,
   // so address_lines and identifiers come out matching the sheet they print on.
   const entityDefault = await peekEntityDefaultLanguage(client, entityId);
-  const picked = resolveDocLanguage(language, saved, entityDefault, docType, recordLanguage, readerLanguage);
+  // The Studio previews what it has not saved yet: its language choice ranks
+  // where the saved one will, so a record's own language still wins (E2E-71).
+  const studio = { ...saved, ...(asLang(override && override.language) ? { language: override.language } : {}) };
+  const picked = resolveDocLanguage(language, studio, entityDefault, docType, recordLanguage, readerLanguage);
   const { entity, brand } = await resolveEntity(client, entityId, { language: sheetLanguage || picked });
   const fromEntity = entityLetterheadCfg(entity);
   // `language` is forced onto the merged cfg (rather than spread conditionally
@@ -591,7 +594,7 @@ function costingClientBlock(r) {
   const street = r.ca_line1 || r.client_address || null;
   const city = r.ca_city || r.client_city || null;
   const country = r.ca_country || r.client_country || null;
-  const place = [street, city, country].filter(Boolean).join(", ");
+  const place = [street, city].filter(Boolean).join(", ");
   const phone = r.client_phone || r.attn_phone || null;
   const email = r.client_email || r.attn_email || null;
   return {
@@ -599,10 +602,21 @@ function costingClientBlock(r) {
     niu: r.client_niu || null,
     rccm: r.client_rccm || null,
     address: place || null,
+    // A pair, so the sheet names the country in its own language: never "CM".
+    country: country ? { en: countryName(country, "en") || country, fr: countryName(country, "fr") || country } : null,
     po_box: r.ca_po_box || null,
     phone,
     email,
     attn: r.attn_name ? [r.attn_name, r.attn_title].filter(Boolean).join(" · ") : null,
+  };
+}
+/** The same block for a costing priced on a request: who asked, and how to reach them (E2E-24). */
+function costingRequestClient(r) {
+  return {
+    name: r.company_name || null,
+    phone: r.requester_phone || null,
+    email: r.requester_email || null,
+    attn: r.requester_name && r.requester_name !== r.company_name ? r.requester_name : null,
   };
 }
 const RECEIPT_METHOD = { BANK: "Virement / Bank transfer", CASH: "Espèces / Cash", MOBILE_MONEY: "Mobile money", CHEQUE: "Chèque / Cheque" };
@@ -637,6 +651,13 @@ async function records(client, docType) {
   }
   return [];
 }
+
+/** The container a charge was priced for, in words, in both languages. For the
+ *  page only: no signature hashes it. */
+const boxOf = (l) => {
+  const any = l.container_type_en || l.container_type_fr || l.container_type_code;
+  return any ? { en: l.container_type_en || any, fr: l.container_type_fr || any } : null;
+};
 
 /**
  * What a client document needs to print a line under its family (14130): the
@@ -741,9 +762,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     const q = rows[0];
     if (!q) return null;
     const lr = await client.query(
-      `SELECT ql.*, tc.rate_percent AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr, ${CLIENT_HEADING_COLUMNS}
+      `SELECT ql.*, tc.rate_percent AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr,
+              dr.code AS container_type_code, dr.name_en AS container_type_en, dr.name_fr AS container_type_fr, ${CLIENT_HEADING_COLUMNS}
          FROM quotation_line ql
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = ql.dictionary_item_id
+         LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id
          LEFT JOIN tax_code tc ON tc.tax_code_id = ql.tax_code_id
          ${clientHeadingJoin("di")}
         WHERE ql.quotation_id = $1 ORDER BY ql.line_no`,
@@ -762,7 +785,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         party,
         // The dictionary's names travel beside the stored label, which is what a
         // signature hashes: the sheet prints the client-facing one (E2E-49).
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, ...headingFields(l) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: this quotation's own family order. Render only, like the grouping.
         family_order: Array.isArray(q.family_order) ? q.family_order : null,
@@ -1383,12 +1406,20 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // Frozen for an approved sheet, live for one still being worked on — the
     // rule the transit order follows above, for the same reason.
     let details = c.shipment_details_snapshot || null;
+    // E2E-24: a costing priced for a request has no file yet, so its client and
+    // its shipment are the request's. They ride beside `party`, never inside
+    // it: `party` is what a seal covers, and a sheet sealed without a client
+    // must go on verifying.
+    let request = null;
+    if (!c.dossier_id && c.quote_request_id) {
+      const requestFacts = require("../../sales/quote_request/quote_request.facts");
+      request = await requestFacts.load(client, c.quote_request_id);
+      if (request && !details) details = requestFacts.shipment(request);
+    }
     if (!details && c.dossier_id) {
       try {
         const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
-        details = await shipmentDetails.forDossier(client, c.dossier_id);
-        const fr = await shipmentDetails.forDossier(client, c.dossier_id, { lang: "fr" }).catch(() => null);
-        if (details && fr) details = { ...details, facets_fr: fr.facets };
+        details = await shipmentDetails.forDossier(client, c.dossier_id, { bothLanguages: true });
       } catch (err) {
         // A file whose service type has lost its field set must still PRINT.
         logger.warn({ err, costing_id: recordId }, "[documents] costing printed without shipment details");
@@ -1444,6 +1475,9 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       entity_id: c.entity_id || null,
       data: {
         number: c.doc_number || String(c.costing_id).slice(0, 8),
+        // `number` is what a seal covers. Before a costing is numbered that is a
+        // piece of its id, which no reader should see: the page says Draft.
+        draft: !c.doc_number,
         date: c.created_at,
         status: c.status,
         prepared_by: preparedBy,
@@ -1453,7 +1487,9 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // nothing to decide.
         status_words: rules.statusWords(c.status),
         dossier_ref: c.dossier_ref,
-        service: { fr: c.service_name_fr || c.service_name_en || "", en: c.service_name_en || c.service_name_fr || "" },
+        service: request
+          ? { fr: request.service_fr || "", en: request.service_en || "" }
+          : { fr: c.service_name_fr || c.service_name_en || "", en: c.service_name_en || c.service_name_fr || "" },
         carrier: c.rate_provider_name || null,
         incoterm: c.incoterm || null,
         bl_mawb: c.bl_mawb || null,
@@ -1469,8 +1505,9 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         // 2026): code, identifiers, address, how to reach them, and who to.
         // Kept OFF `party` — that is the shape canonical.js hashes, and adding
         // to it would change the content hash of every sheet already sealed.
-        client_block: costingClientBlock(c),
-        client: c.client_name || "—",
+        client_block: request ? costingRequestClient(request) : costingClientBlock(c),
+        client: c.client_name || (request && request.company_name) || "",
+        request_ref: (request && request.public_ref) || null,
         shipment: details || null,
         validator: c.validator_name,
         validator_title: c.validator_title || null,
@@ -1501,7 +1538,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
           // D10: the equipment a per-container charge was priced FOR. A sheet
           // with "Demurrage" twice and no box named is unreadable — and
           // demurrage IS one line per container type.
+          // The code is what a seal hashes, so it stays the code; the name a
+          // reader knows rides beside it.
           container_type: l.container_type_code || null,
+          container: boxOf(l),
           qty: Number(l.qty),
           unit: Number(l.unit_cost),
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),

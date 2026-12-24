@@ -39,6 +39,7 @@
 
 const { AppError } = require("../../utils/errors");
 const mailVisibility = require("../mail/triage/visibility");
+const costingRequests = () => require("../costing/costing_request/costing_request.service");
 const quotePorts = require("./quote_request/quote_request.port-rules");
 
 /** Collections are capped so one pathological record cannot make the page slow. */
@@ -300,23 +301,36 @@ async function leadActivity(c, lead, { user = null, quotations = [] } = {}) {
     });
   }
 
-  // ENG-04: what Operations were asked to price, and when it came back.
+  // ENG-04: what Operations were asked to price, and when it came back; with
+  // who asked, who was told and when, and when they were last reminded (LED-07).
   const asks = await rowsOf(
     c,
-    `SELECT cr.costing_request_id, cr.status, cr.created_at, cr.priced_at, cr.quote_request_id,
-            q.public_ref, k.doc_number
+    `SELECT cr.costing_request_id, cr.status, cr.created_at, cr.priced_at, cr.quote_request_id, cr.assigned_to,
+            q.public_ref, k.doc_number, ask.full_name AS requested_by_name, pr.full_name AS priced_by_name
        FROM costing_request cr
        JOIN quote_request q ON q.quote_request_id = cr.quote_request_id
        LEFT JOIN costing k ON k.costing_id = cr.costing_id
+       LEFT JOIN app_user ask ON ask.user_id = cr.requested_by
+       LEFT JOIN app_user pr ON pr.user_id = cr.priced_by
       WHERE COALESCE(cr.lead_id, q.lead_id) = $1
       ORDER BY cr.created_at DESC
       LIMIT $2`,
     [leadId, LIMIT],
   );
+  const told = asks.length ? await costingRequests().tellings(c, asks.map((a) => a.costing_request_id)) : new Map();
   for (const a of asks) {
+    const t = told.get(a.costing_request_id) || {};
+    const open = a.status === "OPEN" || a.status === "IN_PROGRESS";
     const head = { type: "costing", quote_request_id: a.quote_request_id, ref: { type: "costing_request", id: a.costing_request_id }, title: a.doc_number || a.public_ref || null };
-    items.push({ ...head, at: a.created_at, recorded: a.created_at, kind: "REQUESTED" });
-    if (a.priced_at) items.push({ ...head, at: a.priced_at, recorded: a.priced_at, kind: "PRICED" });
+    items.push({
+      ...head, at: a.created_at, recorded: a.created_at, kind: "REQUESTED", author_name: a.requested_by_name || null, notice: t.asked || null,
+      // Nobody reminds themselves: the person holding it has no button.
+      remind: open && !(user && user.user_id && a.assigned_to === user.user_id)
+        ? { last_at: t.reminded_at || null, last_by: t.reminded_by || null, from: t.remind_from || null } : null,
+    });
+    if (a.priced_at) {
+      items.push({ ...head, at: a.priced_at, recorded: a.priced_at, kind: "PRICED", author_name: a.priced_by_name || null, notice: t.priced || null });
+    }
   }
 
   return items

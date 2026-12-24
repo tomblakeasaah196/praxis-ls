@@ -139,6 +139,14 @@ function useSheetStep(open: boolean, onClose: () => void, enabled: boolean) {
   }, [enabled, marked, navigate]);
 }
 
+/**
+ * The record's actions, held at the sheet's bottom edge while its content
+ * scrolls. The body pads its end, and a bar stuck at `bottom: 0` stands on that
+ * padding with the page running underneath it, so the bar takes the padding back.
+ */
+export const SHEET_ACTIONS =
+  "sticky bottom-[calc(-1.5rem-env(safe-area-inset-bottom))] z-10 -mx-4 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] mt-4 border-t bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 [&_button]:min-h-11";
+
 export function RecordSheet({
   open,
   onClose,

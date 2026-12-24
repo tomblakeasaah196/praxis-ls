@@ -359,8 +359,16 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * the same time (1.6 kB, now a chunk of its own), so that page went from 17.0 kB
  * to 16.4 kB. The portal's picker shares the ranking and gained 0.3 kB. First
  * paint is where it was. Measured 271.4; two tenths over it.
+ *
+ * ── 271.6 → 274.9, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
+ *
+ * How many packages and how big, on the website's form and the portal's
+ * (E2E-19): `package-sizes`, 2.5 kB with its arithmetic and its words in two
+ * languages, loaded only by somebody sending goods by air. The rest is the two
+ * forms' wiring and the portal showing the packages back. Measured 274.7; two
+ * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 271.6;
+const DEFERRED_BUDGET_KB = 274.9;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
@@ -412,8 +420,16 @@ const DEFERRED_BUDGET_KB = 271.6;
  * what its visitor sees. A copy of each module would have kept the number and
  * cost the codebase two places to fix every bug. Half a kilobyte again, so the
  * next route that grows is still refused by its own cost.
+ *
+ * ── RAISED AGAIN, 17 → 17.5, FOR THE QUESTION AIR FREIGHT IS PRICED ON ───
+ *
+ * An air request now asks how many packages and how big (E2E-19): the desk had
+ * to telephone for both before it could price anything. The question, its
+ * arithmetic and its words load when an air request reaches the step; what
+ * stays in `quote-page` (at 16.96 kB before) is the wiring and the two hints
+ * that stop speaking of containers to somebody shipping by air, 0.35 kB.
  */
-const ROUTE_OWN_BUDGET_KB = 17;
+const ROUTE_OWN_BUDGET_KB = 17.5;
 
 /**
  * Static `import`/`export ... from` specifiers only. A DYNAMIC import() is not an

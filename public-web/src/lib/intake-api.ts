@@ -44,6 +44,7 @@ import { publicApi, PublicApiError, type FieldErrors } from "./api";
 import { getLang } from "./i18n";
 import type { PlacePick } from "./places-api";
 import type { DocumentKind, HinterlandDirection } from "./quote-scope";
+import type { PackageSize } from "@praxis/shared/rules/packages";
 
 export type IntakeReceipt = { received: boolean; reference: string };
 
@@ -77,6 +78,10 @@ export type QuoteRequest = Trap & {
   incoterm?: string;
   /* ── WS2 (migration 12756 + the grown public schema) ───────────────────── */
   estimated_weight?: number;
+  /** What the cargo is packed as (E2E-19): the server adds the rows up. */
+  package_sizes?: PackageSize[];
+  /** Typed only when the sizes do not give it. */
+  volume_cbm?: number;
   project_cargo_flag?: boolean;
   warehouse_location?: string;
   warehouse_duration?:

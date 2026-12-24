@@ -80,7 +80,7 @@ Les cinq onglets :
 |---|---|
 | **Activity** (« Activité ») | Chaque appel, note, réunion, e-mail, chiffrage et devis, du plus récent au plus ancien. |
 | **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes mail. |
-| **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Coûts »). |
+| **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Chiffrage »). |
 | **Quotations** (« Devis ») | Les devis envoyés à la société, si votre rôle peut les voir. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
 
@@ -144,7 +144,8 @@ Depuis la demande :
 Ajoutez ce que vous savez déjà de la marchandise : **Package Count** (« Nombre de colis »), **Volume (m³)**
 et, pour le fret maritime, les **Containers** (« Conteneurs », une ligne par type de conteneur, par exemple
 2 × 40' High Cube). Les opérations les voient, et **Suggest Charges** (« Suggérer des frais ») s'en sert pour
-les frais comptés par conteneur.
+les frais comptés par conteneur. Une demande envoyée depuis votre site web ou le portail client apporte ses
+colis : leur nombre, leurs dimensions et le volume qu'ils font.
 
 ### Demander un chiffrage {#sales-lead-costing needs="MOD-20 edit"}
 
@@ -156,39 +157,66 @@ d'opérations n'est ouvert pour la chiffrer.
 3. Choisissez la **Request** (« Demande ») si la société en a plusieurs en cours.
 4. Vérifiez **Needed By** (« Pour le ») : deux jours ouvrés à partir d'aujourd'hui sont choisis pour vous.
 5. Laissez **Send To** (« Envoyer à ») sur **Operations** (« Opérations ») pour que toute personne qui chiffre
-   puisse la prendre, ou choisissez une personne.
-6. Ajoutez des collègues dans **Also Tell** (« Informer aussi ») : ils sont avertis quand le chiffrage est
-   prêt.
+   puisse la prendre, ou choisissez une personne. Quand personne dans l'équipe des opérations ne peut encore
+   chiffrer, le formulaire le dit en haut et vous choisissez la personne.
+6. Ajoutez des collègues dans **Also Tell** (« Informer aussi ») : ils sont avertis maintenant, puis quand
+   le chiffrage est prêt.
 7. Vérifiez les **File Details** (« Détails du dossier »). Ils s'ouvrent remplis depuis la demande : le
    poids, les colis, le volume, la marchandise et les lieux. Complétez ce qui est encore vide ; les champs
    obligatoires sont marqués. Rien de ce qui n'existe qu'une fois l'expédition en cours (les dates
    d'arrivée, le connaissement, le navire) n'est demandé ici.
-8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Coûts »)
+8. Appuyez sur **Send to Operations** (« Envoyer aux opérations »). La demande affiche **Costing** (« Chiffrage »)
    avec sa date limite, et l'**Activity** (« Activité ») de la société affiche **Costing requested**
    (« Chiffrage demandé »).
+
+Ceux qui doivent la chiffrer et tous les collègues sous **Also Tell** reçoivent une notification et un
+message de votre part dans Smart Comms, avec la demande, la société, la date attendue, votre note et un
+lien. En TEST, seule la notification part : les messages sont toujours réels.
 
 La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les
 opérations chiffrent, envoyer le devis quand il est prêt, puis relancer le devis une fois envoyé. Vous
 pouvez toujours la changer à la main.
 
-Quand les opérations la renvoient, l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton
-principal devient **Create Quotation** (« Créer le devis »).
+L'étape de la demande suit aussi le travail : **Contacted** (« Contacté ») dès qu'un chiffrage est demandé,
+**Quoted** (« Chiffrée ») dès que le devis est envoyé, **Won** (« Gagné ») dès que le client l'accepte. Elle
+ne recule jamais seule.
+
+Quand les opérations la renvoient, toutes les personnes concernées sont averties de la même façon,
+l'**Activity** affiche **Costing ready** (« Chiffrage prêt ») et le bouton principal devient
+**Create Quotation** (« Créer le devis »).
+
+### Relancer ceux qui chiffrent {#sales-lead-remind needs="MOD-20 edit"}
+
+1. Ouvrez la fiche de la société, sur son onglet **Activity** (« Activité »).
+2. Sous **Costing requested** (« Chiffrage demandé »), lisez qui a demandé, qui a été averti et quand.
+   **Not reached** (« Non joints ») nomme les personnes que ni la notification ni le message n'ont atteintes.
+3. Appuyez sur **Remind** (« Relancer »). Ceux qui doivent la chiffrer reçoivent une nouvelle notification et
+   un message de votre part. Si personne ne l'a prise, toute l'équipe des opérations les reçoit.
+
+La ligne indique ensuite quand la relance a servi et par qui. Une seule relance part toutes les quatre
+heures pour une demande, qui que ce soit qui l'envoie : **Remind** attend jusque-là. Le bouton disparaît
+quand le chiffrage est prêt ou retiré.
 
 #### Messages You May See
 
 | Message | Ce que cela signifie | Que faire |
 |---|---|---|
-| Fill in the required file fields | Un champ dont les opérations ont besoin est vide. | Remplissez les champs marqués sous **File Details**. |
+| Fill in the marked fields. | Un élément dont les opérations ont besoin est vide. Le formulaire vous amène au premier, et chacun dit ce qu'il attend. | Remplissez-les, puis appuyez de nouveau sur **Send to Operations**. |
+| Nobody on the Operations team can price costings yet. | Aucun rôle ne permet de chiffrer, donc une demande envoyée à l'équipe n'arriverait à personne. | Choisissez une personne sous **Send To**, ou demandez à l'une des personnes citées de donner ce droit à quelqu'un. |
 | Choose the service on the request first: Operations price a service. | La demande n'a pas de service. | Ouvrez la demande, choisissez le service, puis redemandez. |
 | A costing is already asked for on this request. | Les opérations ont déjà cette demande. | Attendez-la, ou ouvrez-la depuis le **Costing** de la demande. |
 | This person cannot price costings. Pick someone who can, or send it to Operations as a team. | La personne choisie ne peut pas chiffrer. | Choisissez quelqu'un d'autre, ou laissez-la aux **Operations**. |
+| A reminder was sent on 23/12/2026 10:00. You can send another from 23/12/2026 14:00. | Quelqu'un les a déjà relancés dans les quatre dernières heures. | Attendez l'heure indiquée, ou appelez-les. |
+| Nobody can price this request yet, so there is nobody to remind. | Personne ne l'a prise, et personne dans l'équipe des opérations ne peut chiffrer. | Demandez aux opérations de la confier à quelqu'un dans **Costing Requests**. |
 
 ### Créer le devis {#sales-lead-quote needs="MOD-27 create"}
 
 1. Ouvrez la fiche de la société. Le bouton principal indique **Create Quotation** (« Créer le devis ») dès que
    le chiffrage est approuvé.
 2. Appuyez dessus. Le devis s'ouvre sur sa feuille de calcul avec les lignes du chiffrage, chacune à son
-   coût, adressé à la société d'où vient la demande.
+   coût, adressé à la société d'où vient la demande. Si le client vous écrit en français, le brouillon le
+   signale : appuyez sur **Switch to French** (« Passer au français »), et ses lignes, ses conditions et sa
+   page changent de langue.
 3. Saisissez vos prix, faites-le approuver, puis envoyez-le : voir [Devis](#sales-quotations).
 
 Sans chiffrage, **New Quotation** (« Nouveau devis ») dans **Company Actions** (« Actions sur la société »)
@@ -376,6 +404,15 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 | **To Price** (« À chiffrer »), **Mine** (« Les miens »), **Priced** (« Chiffrée »), **All** (« Tous ») | Les vues : ce qui attend, les vôtres, celles qui sont faites, ou tout. |
 | **Requested** (« Demandé »), **Being Priced** (« En chiffrage »), **Priced**, **Withdrawn** (« Retirée ») | Où en est chacune. **Withdrawn** signifie que les ventes l'ont retirée, ou que la demande a été gagnée ou perdue avant. |
 
+### Lire une demande {#sales-costing-read needs="MOD-46 view"}
+
+1. Ouvrez [Costing · Costing Requests](/costing/requests) et appuyez sur une ligne.
+2. Lisez le service, la date limite, qui a demandé et qui d'autre a été averti, puis la note des ventes.
+3. Plus bas, lisez l'expédition : les détails que les ventes ont choisis dans le formulaire, puis ce que
+   seule la demande du client indique, comme ses conteneurs.
+4. Sous **Documents**, appuyez sur un document pour l'ouvrir. Ce sont ceux de la demande du client ; vous
+   n'avez pas besoin des Leads pour les lire.
+
 ### Chiffrer une demande {#sales-costing-price needs="MOD-46 create"}
 
 1. Ouvrez [Costing · Costing Requests](/costing/requests).
@@ -392,8 +429,9 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 ### L'envoyer aux ventes {#sales-costing-send needs="MOD-46 edit"}
 
 1. Ouvrez le chiffrage, ou trouvez sa ligne dans **Costing Requests** (« Demandes de chiffrage »).
-2. Une fois le chiffrage approuvé, appuyez sur **Send to Sales** (« Envoyer aux ventes »). Le commercial, le responsable de la demande et les
-   personnes qu'ils ont ajoutées sont avertis. La ligne indique **Priced** (« Chiffrée »).
+2. Une fois le chiffrage approuvé, appuyez sur **Send to Sales** (« Envoyer aux ventes »). Le commercial, le
+   responsable de la demande, ceux qui devaient la chiffrer et les personnes ajoutées reçoivent une
+   notification et un message. La ligne indique **Priced** (« Chiffrée »).
 
 #### Messages You May See
 

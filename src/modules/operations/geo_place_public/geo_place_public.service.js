@@ -93,6 +93,21 @@ async function search(q, { country = null, limit = 6 } = {}) {
   return { status, results: found.results.map(publicCandidate) };
 }
 
+/**
+ * A port or an airport in one line, as a visitor's request keeps it (E2E-56):
+ * "Shanghai Pudong Airport (PVG)", with the city only where the name does not
+ * say it. The places held before the library (15741) carry the line ready made
+ * ("PVG · Shanghai Pudong Airport"); the others are read from their columns.
+ */
+function publicLine(r) {
+  const held = String(r.formatted || "").match(/^([A-Z]{3}) · (.+)$/);
+  if (held) return `${held[2]} (${held[1]})`;
+  if (r.kind !== "AIRPORT" || !r.iata) return r.formatted || r.name;
+  const name = /\bairport\b/i.test(r.name) ? r.name : `${r.name} Airport`;
+  const city = r.city && !geoRepo.normalise(r.name).includes(geoRepo.normalise(r.city)) ? `, ${r.city}` : "";
+  return `${name}${city} (${r.iata})`;
+}
+
 /** What a port or airport field shows: name, code, city, country. Nothing about how the desk came to hold the row. */
 function publicPort(r) {
   return {
@@ -123,7 +138,7 @@ async function searchCatalogue(client, q, { kind, country = null, limit = 6 } = 
   const term = String(q || "").trim();
   if (term.length < 2) return { status: "TOO_SHORT", results: [] };
   const rows = await geoRepo.search(client, { q: term, kinds: [kind], country, limit, confirmedOnly: true });
-  return { status: "OK", results: rows.map((r) => ({ ...publicPort(r), formatted: r.formatted || r.name, latitude: Number(r.latitude), longitude: Number(r.longitude) })) };
+  return { status: "OK", results: rows.map((r) => ({ ...publicPort(r), formatted: publicLine(r), latitude: Number(r.latitude), longitude: Number(r.longitude) })) };
 }
 
 /** The busiest of a kind, so the field answers at once on a slow connection (geo_place.repo.busiest). */

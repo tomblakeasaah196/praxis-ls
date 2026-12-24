@@ -321,7 +321,7 @@ export function DictionaryFinder({
               )}
               {term.length < 2 ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                  {tr("Type at least two characters. Local names work too: “surestaries”, “gasoil”, “THC”.")}
+                  {tr("Type at least two characters. Local names work too, such as “surestaries”, “gasoil” or “THC”.")}
                 </div>
               ) : loading ? (
                 <div className="px-2 py-6 text-center text-sm text-muted-foreground">
@@ -380,7 +380,7 @@ export function DictionaryFinder({
                           {/* Flagged before the click, not after: the second step is
                         less of a surprise when the row said it was coming. */}
                           {onPickMulti && h.varies_by_equipment && (
-                            <Pill tone="blue">{tr("Varies by container type")}</Pill>
+                            <Pill tone="blue">{tr("Varies by Container Type")}</Pill>
                           )}
                           {grouped ? (
                             <Pill tone="warn">{tr("Billed or own cost")}</Pill>
@@ -401,7 +401,7 @@ export function DictionaryFinder({
                           title={tr("Price this charge per container type")}
                           className="shrink-0 self-center rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {tr("+ Equipment")}
+                          + {tr("Equipment")}
                         </button>
                       )}
                     </div>

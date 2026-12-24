@@ -3,7 +3,7 @@
  * (decision D3, 15/12/2026).
  *
  * Not the no-access page: nobody in the company can grant this, so there is no
- * "Request access", and the screen behind it never mounts, so there is no
+ * "Request Access", and the screen behind it never mounts, so there is no
  * "New vehicle" over a refusal. Only Praxis switches a module, in its console,
  * which is the one thing the reader can act on.
  */

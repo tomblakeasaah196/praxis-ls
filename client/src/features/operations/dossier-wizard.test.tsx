@@ -455,6 +455,17 @@ describe("the creation wizard", () => {
     expect(screen.queryByRole("button", { name: "Shipping line" })).toBeNull();
   });
 
+  it("still names the carrier when somebody comes back to step 1", async () => {
+    // Found in TEST on 24/12/2026: the field forgot the name when the step
+    // changed, and showed the carrier's id.
+    const user = userEvent.setup();
+    view();
+    await completeStep1(user);
+    await screen.findByRole("textbox", { name: /Bill of Lading/ });
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("button", { name: "Shipping line" })).toHaveTextContent("Maersk");
+  });
+
   it("holds step 2 on the service type's own required fields, and marks them", async () => {
     const user = userEvent.setup();
     view();

@@ -141,7 +141,7 @@ export function SendDialog({
 
   if (done) {
     return (
-      <Dialog open={open} onClose={onClose} title={tr("Quotation Sent")} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
+      <Dialog open={open} onClose={onClose} title={done.mail.delivered ? tr("Quotation Sent") : tr("Marked as Sent")} footer={<Button onClick={onClose}>{tr("Done")}</Button>}>
         <div className="space-y-3">
           {done.mail.delivered ? (
             <Callout tone="ok" title={tv("Sent to {{to}}.", { to: done.mail.to })}>

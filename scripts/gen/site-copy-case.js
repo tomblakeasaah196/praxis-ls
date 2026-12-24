@@ -260,6 +260,7 @@ const CASES = {
   },
   "portal.quote": {
     LABEL: [
+      "unnamed",
       "request", "new", "none", "step1", "step2", "step3", "from", "to",
       "sameAsLast", "likeShipment", "describe", "fill", "filledPill", "route.pol", "route.pod", "route.aol", "route.aod",
       "route.collection", "route.collectionAdd", "route.delivery",
@@ -268,7 +269,7 @@ const CASES = {
       "stage.NEW", "stage.CONTACTED", "stage.MEETING", "stage.QUOTED", "stage.WON",
       "stage.LOST",
       "stepStorage", "stepDocs", "detail.title", "detail.loading", "detail.scope",
-      "detail.weight", "detail.documents", "detail.document", "detail.progress",
+      "detail.weight", "detail.packages", "detail.volume", "detail.documents", "detail.document", "detail.progress",
       "detail.answer",
     ],
     PROSE: [
@@ -776,7 +777,7 @@ const CASES = {
       "errHinterland", "docsWhy", "docsRequired", "docsOptional", "docsWas",
       "docsPreparing", "docsSending", "docsComplete", "docsRemove", "docsTooBig",
       "docsTooMany", "docsTotalTooBig", "docsUnreadable", "errDocs",
-      "stepHintTerms",
+      "stepHintTerms", "cargoHintAIR", "cargoHintOther",
       "engineDirectionIMPORTHint",
       "engineDirectionEXPORTHint",
       "engineKnowsNOHint",
@@ -792,6 +793,10 @@ const CASES = {
       "questionInsuredSELLER",
       "questionMember",
     ],
+  },
+  "site.packageSizes": {
+    LABEL: ["title", "qty", "length", "width", "height", "add", "remove", "volume"],
+    PROSE: ["hint", "volumeHint", "volumeIs", "incomplete"],
   },
   // The port field's lines under and inside the box, every one a statement; the
   // list's name is read by a screen reader only.

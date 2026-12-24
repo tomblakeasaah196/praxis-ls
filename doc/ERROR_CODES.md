@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1046)
+## All codes (1050)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -383,6 +383,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `HELP_VIDEO_NO_FILE` | 404, 409 | 2× | — |
 | `HELP_VIDEO_STALE` | 409 | 1× | — |
 | `HINTERLAND_DIRECTION_REQUIRED` | 422 | 1× | — |
+| `HOLDER_IS_THE_COMPANY` | 422 | 1× | — |
 | `HOST_TAKEN` | 409 | 1× | — |
 | `HUMAN_CHECK_FAILED` | 422 | 1× | — |
 | `HUMAN_CHECK_REQUIRED` | — | 1× | — |
@@ -469,7 +470,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `LINE_REQUIRED` | 422 | 1× | — |
 | `LINK_UNAVAILABLE` | — | 1× | — |
 | `LOCATION_REQUIRED` | 422 | 1× | — |
-| `LOCKED` | 422 | 38× | — |
+| `LOCKED` | 422 | 39× | — |
 | `LOCKED_NOT_DEFAULT` | — | 1× | — |
 | `LOGIN_THROTTLED` | 429 | 1× | — |
 | `LOSS_REASON_REQUIRED` | — | 1× | — |
@@ -506,6 +507,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NEEDS_MAPPING` | 409 | 1× | — |
 | `NEGATIVE_STOCK` | 422 | 1× | — |
 | `NEXT_STEP_REQUIRED` | — | 1× | — |
+| `NOBODY_CAN_PRICE` | 422 | 1× | — |
+| `NOBODY_TO_REMIND` | — | 1× | — |
 | `NOTHING_DUE` | 422 | 1× | — |
 | `NOTHING_LEFT_TO_REQUEST` | — | 1× | — |
 | `NOTHING_OUTSTANDING` | 409 | 1× | — |
@@ -552,7 +555,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 993× | — |
+| `NOT_FOUND` | 404, 422 | 995× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -866,6 +869,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `REGISTRATION_NUMBER_REQUIRED` | 422 | 1× | — |
 | `REJECTION_REASON_REQUIRED` | 422 | 2× | — |
 | `RELATED_IS_SELF` | 422 | 1× | — |
+| `REMINDED_RECENTLY` | — | 1× | — |
 | `RENUMBER_CHANGED` | — | 1× | — |
 | `REPORTING_CYCLE` | 422 | 2× | — |
 | `REQUEST_CLOSED` | 409 | 5× | — |

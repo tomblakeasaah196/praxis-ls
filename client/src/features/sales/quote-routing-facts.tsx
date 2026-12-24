@@ -12,11 +12,14 @@
 import * as React from "react";
 import { quoteEngine } from "@shared";
 import { tr, currentLocale } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 
 type Routing = {
   website_service_name?: string;
+  /** Kept since 22/12/2026; an older request has the English name only. */
+  website_service_name_fr?: string | null;
   outcome?: "RESOLVED" | "DESK";
   reason?: string | null;
   span?: string | null;
@@ -98,7 +101,7 @@ export function QuoteRoutingFacts({ request }: { request: Record<string, unknown
         </Callout>
       ) : null}
       <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-        {routing.website_service_name ? <Fact label={tr("Website Service")}>{routing.website_service_name}</Fact> : null}
+        {routing.website_service_name ? <Fact label={tr("Website Service")}>{readerName(routing.website_service_name, routing.website_service_name_fr)}</Fact> : null}
         {direction ? <Fact label={tr("Direction")}>{tr(DIRECTION_LABEL[direction] || direction)}</Fact> : null}
         {source ? <Fact label={tr("Incoterm Reached")}>{tr(SOURCE_LABEL[source] || source)}</Fact> : null}
         {answers.party ? <Fact label={tr("Buying or Selling")}>{tr(PARTY_LABEL[answers.party] || answers.party)}</Fact> : null}

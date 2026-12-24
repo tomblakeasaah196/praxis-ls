@@ -24,7 +24,7 @@
  * </Field>
  */
 import * as React from "react";
-import { tr, trc, tv } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { currencyName } from "@/lib/names";
 import { Select } from "@/components/ui/modal";
 import { useResource } from "@/lib/use-resource";
@@ -88,9 +88,8 @@ export function CurrencySelect({
       )}
       {rows.map((c) => (
         <option key={c.code} value={c.code}>
-          {c.code}
-          {c.name ? ` · ${currencyName(c.code, c.name)}` : ""}
-          {c.code === base ? ` (${trc("base", "currency")})` : ""}
+          {/* "XAF (CFA Franc BEAC)"; the base currency says so after a comma. */}
+          {[c.name ? `${c.code} (${currencyName(c.code, c.name)})` : c.code, c.code === base ? tr("base currency") : null].filter(Boolean).join(", ")}
         </option>
       ))}
     </Select>

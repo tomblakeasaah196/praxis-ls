@@ -11,16 +11,16 @@
  * operations files. The website is MOD-80 now (D1), and a permission with a
  * name of its own is named.
  */
-import { afterAll, beforeAll, describe, it, expect, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import i18n from "@/lib/i18n";
 
 vi.mock("@/lib/api-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api-client")>("@/lib/api-client");
   return { ...actual, tenant: vi.fn() };
 });
 
-import i18n from "@/lib/i18n";
 import { NoAccessPage } from "./no-access-page";
 
 const mount = (moduleKey: string, pathname: string) =>
@@ -71,8 +71,8 @@ describe("in French, a page is called by its own French name", () => {
 
   it("lists every page the permission covers as the registry names it", () => {
     mount("MOD-80", "/settings/website/copy");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Vous n'avez pas accès à\s*«\s*Site web\s*»/);
-    const covers = screen.getByText(/^Cette partie comprend/).textContent;
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/«\s*Site web\s*» ne fait pas partie de vos accès/);
+    const covers = screen.getByText(/^Cela couvre/).textContent;
     expect(covers).toContain("Textes du site web");
     expect(covers).not.toMatch(/Website|Insights|Trust Documents/);
   });
@@ -84,6 +84,26 @@ describe("in French, a page is called by its own French name", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Marges");
+  });
+});
+
+describe("the refusal page speaks to the person refused", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  it("says what the module is for in plain words, never by its code", () => {
+    mount("MOD-46", "/costing/costing");
+    expect(document.body.textContent).toContain("Cost sheets for a file before it is billed.");
+    expect(document.body.textContent).not.toMatch(/MOD-\d+|dossier/);
+  });
+
+  it("reads in French for a French reader, its pages included", async () => {
+    await i18n.changeLanguage("fr");
+    mount("MOD-46", "/costing/costing");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ne fait pas partie de vos accès");
+    expect(screen.getByRole("button", { name: "Demander l'accès" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Your role|It covers|Costing Requests/);
   });
 });
 

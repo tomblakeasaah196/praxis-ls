@@ -30,7 +30,7 @@ import { SkeletonTable } from "@/components/ui/skeleton";
 import { useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
 import { amount, dateFmt } from "@/lib/format";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { defaultVat, type CompanyVat } from "@/lib/vat";
 import * as api from "@/lib/costing-api";
@@ -42,7 +42,8 @@ import {
   withVatDefault,
   type VatCode,
 } from "./costing-model";
-import { dictLabel } from "@/lib/dict-label";
+import { boxName } from "@/lib/container-types";
+import { dictLabel, readerName } from "@/lib/dict-label";
 import { Segmented } from "@/components/ui/segmented";
 import { answerLabel } from "@/lib/dictionary-sibling";
 
@@ -74,7 +75,7 @@ function priceNote(
   // XAF rate card is never a mystery to the approver.
   const from =
     l.source_unit_cost != null && l.source_currency
-      ? ` · ${amount(l.source_unit_cost)} ${l.source_currency}`
+      ? ` · ${amount(l.source_unit_cost, l.source_currency)} ${l.source_currency}`
       : "";
   return withFrom(scopeNote(l, carrier), from);
 }
@@ -93,9 +94,9 @@ function scopeNote(
     ? `, ${tr("from")} ${dateFmt(l.effective_from)}`
     : "";
   if (l.rate_scope === "CARRIER_AND_TYPE")
-    return `${carrier || tr("Carrier")} · ${l.container_type_code}${eff}`;
+    return `${carrier || tr("Carrier")} · ${boxName(l)}${eff}`;
   if (l.rate_scope === "CARRIER") return `${carrier || tr("Carrier")}${eff}`;
-  if (l.rate_scope === "TYPE") return `${l.container_type_code}${eff}`;
+  if (l.rate_scope === "TYPE") return `${boxName(l)}${eff}`;
   return tr("Default rate") + eff;
 }
 
@@ -107,6 +108,7 @@ function LineRow({
   onSwitch,
   vatCodes,
   companyVat,
+  currency,
 }: {
   line: api.SuggestedLine;
   checked: boolean;
@@ -116,6 +118,7 @@ function LineRow({
   onSwitch?: (siblingId: string) => void;
   /** The sheet's tax codes: the VAT shown is what the line WILL carry. */
   vatCodes: VatCode[];
+  currency: string;
   companyVat?: CompanyVat | null;
 }) {
   const note = priceNote(line, carrier);
@@ -143,7 +146,7 @@ function LineRow({
         label={
           <span className="sr-only">
             {labelOf(line)}
-            {line.container_type_label ? `, ${line.container_type_label}` : ""}
+            {line.container_type_label ? `, ${boxName(line)}` : ""}
           </span>
         }
       />
@@ -156,7 +159,7 @@ function LineRow({
             {labelOf(line)}
           </span>
           {line.container_type_label && (
-            <Pill tone="blue">{line.container_type_label}</Pill>
+            <Pill tone="blue">{boxName(line)}</Pill>
           )}
           {line.is_disbursement && <Pill tone="mute">{tr("Débours")}</Pill>}
           {/* A span, so the Pill keeps the words as written ("VAT 19.25%"). */}
@@ -173,7 +176,7 @@ function LineRow({
         {siblings.length > 1 && onSwitch && (
           <div className="mt-1.5">
             <Segmented
-              label={`${tr("How is this charged on this file?")} — ${labelOf(line)}`}
+              label={tv("How is {{line}} charged on this file?", { line: labelOf(line) })}
               value={line.dictionary_item_id}
               onChange={(id) => onSwitch(id)}
               options={siblings.map((s) => ({
@@ -190,7 +193,7 @@ function LineRow({
         ) : (
           // No currency on the line: the dialog's heading names the sheet's.
           <span className="num text-sm text-foreground">
-            {amount(line.unit_cost)}
+            {amount(line.unit_cost, currency)}
           </span>
         )}
       </div>
@@ -309,7 +312,7 @@ export function SuggestDialog({
       ...l,
       dictionary_item_id: sib.dictionary_item_id,
       item_code: sib.code,
-      label: sib.label_en || sib.label_fr,
+      label: dictLabel(sib),
       label_en: sib.label_en,
       label_fr: sib.label_fr,
       direction: sib.direction,
@@ -403,6 +406,7 @@ export function SuggestDialog({
           l.label_en,
           l.item_code,
           l.container_type_label,
+          l.container_type_fr,
         ]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(needle)),
@@ -433,7 +437,7 @@ export function SuggestDialog({
           />
           {about && <InfoHint label={`${tr("About")} ${title}`}>{about}</InfoHint>}
           <span className="micro ml-auto">
-            {on}/{selectable.length} {tr("selected")}
+            {on}/{selectable.length} {trc("selected", "charges")}
           </span>
         </div>
         <div className="space-y-1.5">
@@ -446,7 +450,7 @@ export function SuggestDialog({
               >
                 <span className="text-sm text-muted-foreground">
                   {labelOf(l)}
-                  {l.container_type_label ? ` · ${l.container_type_label}` : ""}
+                  {l.container_type_label ? ` · ${boxName(l)}` : ""}
                 </span>
                 <Pill tone="ok">{tr("Already on the sheet")}</Pill>
               </div>
@@ -460,6 +464,7 @@ export function SuggestDialog({
                 onSwitch={(id) => switchLine(l, id)}
                 vatCodes={vatCodes}
                 companyVat={companyVat}
+                currency={currency}
               />
             );
           })}
@@ -477,11 +482,11 @@ export function SuggestDialog({
       title={`${tr("Suggest Charges")} · ${currency}`}
       description={
         d
-          ? `${d.file.service_name_en || d.file.service_type_key || ""}${
+          ? `${readerName(d.file.service_name_en, d.file.service_name_fr, d.file.service_type_key)}${
               d.file.rate_provider_name ? ` · ${d.file.rate_provider_name}` : ""
             }${
               d.file.containers.length
-                ? ` · ${d.file.containers.map((c) => `${c.qty}×${c.code}`).join(", ")}`
+                ? ` · ${d.file.containers.map((c) => `${c.qty} × ${readerName(c.container_type_en, c.container_type_fr, c.label || c.code)}`).join(", ")}`
                 : ""
             }`
           : tr("The standard charge set for this file's service.")
@@ -500,13 +505,13 @@ export function SuggestDialog({
         {d && !allLines.length && (
           <EmptyState
             title={tr("No charges mapped to this service yet")}
-            hint="Map charges to this service type in Configure → Master Data → Financial Dictionary, and they will be offered here."
+            hint={tr("Map charges to this service type in Configure, Master Data, Financial Dictionary, and they will be offered here.")}
           />
         )}
 
         {d && core.length > 0 &&
           group(
-            tr("Core charges"),
+            tr("Core Charges"),
             core,
             "suggest-core",
             tr("The core charges for this service are ticked. Untick what this file does not need."),
@@ -522,7 +527,7 @@ export function SuggestDialog({
               aria-controls="suggest-more"
               onClick={() => setMoreOpen((o) => !o)}
             >
-              {showMore ? "▾" : "▸"} {tr("More charges for this service")} (
+              {showMore ? "▾" : "▸"} {tr("More Charges for This Service")} (
               {extras.length})
             </Button>
             {showMore && (
@@ -534,7 +539,7 @@ export function SuggestDialog({
                   onChange={(e) => setQ(e.target.value)}
                 />
                 {shownExtras.length ? (
-                  group(tr("More charges"), shownExtras, "suggest-more-title")
+                  group(tr("More Charges"), shownExtras, "suggest-more-title")
                 ) : (
                   <p className="micro">
                     {tr("No charge matches that search.")}
@@ -550,14 +555,16 @@ export function SuggestDialog({
             <div className="micro space-y-0.5">
               {d.counts.needs_price > 0 && (
                 <p>
-                  {d.counts.needs_price}{" "}
-                  {tr("line(s) have no rate on file — you will price them.")}
+                  {d.counts.needs_price === 1
+                    ? tr("1 line has no rate on file. You will price it.")
+                    : tv("{{n}} lines have no rate on file. You will price them.", { n: d.counts.needs_price })}
                 </p>
               )}
               {d.counts.needs_quantity > 0 && (
                 <p>
-                  {d.counts.needs_quantity}{" "}
-                  {tr("line(s) need a quantity only you can know.")}
+                  {d.counts.needs_quantity === 1
+                    ? tr("1 line needs a quantity only you can know.")
+                    : tv("{{n}} lines need a quantity only you can know.", { n: d.counts.needs_quantity })}
                 </p>
               )}
               {/* E2E-07: said only when it is TRUE of the lines. Each line
@@ -565,8 +572,8 @@ export function SuggestDialog({
               {!defaultVat(vatCodes, companyVat) && (
                 <p>
                   {d.defaults.vat_regime
-                    ? tv("No VAT: this entity is on the {{regime}} regime.", { regime: d.defaults.vat_regime })
-                    : tr("No VAT: no sales tax code is effective for this entity.")}
+                    ? tv("No VAT: this company is on the {{regime}} regime.", { regime: d.defaults.vat_regime })
+                    : tr("No VAT: no sales VAT is in force for this company.")}
                 </p>
               )}
             </div>

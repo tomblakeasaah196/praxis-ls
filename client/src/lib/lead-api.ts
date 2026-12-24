@@ -10,7 +10,7 @@
  */
 import { lead as leadShape, quoteRequest } from "@shared";
 import { tenant, tenantDownload, tenantPaged } from "@/lib/api-client";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 
 /* ── shapes (src/modules/sales/lead, sales-360.service.js) ─────────────────── */
 
@@ -122,6 +122,10 @@ export type ActivityItem = {
   quote_request_id?: string | null;
   count?: number;
   revoked?: boolean;
+  /** A costing line: who was told, who could not be reached, and when (LED-07). */
+  notice?: { at: string; told: string[]; missed: string[] } | null;
+  /** Set while the costing is still to price: when it was last chased, and from when it can be again. */
+  remind?: { last_at: string | null; last_by: string | null; from: string | null } | null;
   ref: { type: string; id: string };
 };
 
@@ -335,7 +339,7 @@ const STAGE: Record<string, string> = {
   WON: "Won",
   LOST: "Lost",
 };
-export const stageLabel = (s: string | null | undefined) => (s ? tr(STAGE[s] || s) : "");
+export const stageLabel = (s: string | null | undefined) => (s ? trc(STAGE[s] || s, "stage") : "");
 
 const LOST: Record<string, string> = {
   PRICE: "Price",

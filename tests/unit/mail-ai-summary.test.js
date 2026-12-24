@@ -112,6 +112,11 @@ describe("summaries start at five messages and follow the conversation", () => {
     expect(llm.chat).not.toHaveBeenCalled();
   });
 
+  test("and in French, to somebody reading in French", async () => {
+    const out = await assist.summary(fakeClient([ON, THREAD, COUNT(2)]), { threadId: "t-1", language: "fr" }, ME);
+    expect(out.note).toBe("Un résumé se fait à partir de 5 messages. Cette conversation en compte 2.");
+  });
+
   test("a long thread with no summary generates one", async () => {
     const c = fakeClient([ON, THREAD, COUNT(12), MSGS, SAVED]);
     const out = await assist.summary(c, { threadId: "t-1" }, ME);
@@ -150,6 +155,21 @@ describe("summaries start at five messages and follow the conversation", () => {
     const fr = await assist.summary(fakeClient([ON, THREAD, COUNT(6), both]), { threadId: "t-1", language: "fr" }, ME);
     expect([en.summary, en.next_action, fr.summary, fr.next_action]).toEqual(["They wait.", "Answer.", "Ils attendent.", "Répondre."]);
     expect(llm.chat).not.toHaveBeenCalled();
+  });
+
+  test("a summary is never signed like a letter, saved ones included", async () => {
+    for (const end of ["Cordialement,", "Bien cordialement.", "Best regards,", "Kind regards", "Regards,"]) {
+      const kept = CACHED({ language: "fr", by_language: { fr: { summary: `Ils attendent un devis.\n\n${end}\nNEXT: Répondre.`, messages: 6 } } });
+      const out = await assist.summary(fakeClient([ON, THREAD, COUNT(6), kept]), { threadId: "t-1", language: "fr" }, ME);
+      expect([out.summary, out.next_action]).toEqual(["Ils attendent un devis.", "Répondre."]);
+    }
+  });
+
+  test("and the assistant is told so, while an email still ends on its closing line", async () => {
+    await assist.summary(fakeClient([ON, THREAD, COUNT(12), MSGS, SAVED]), { threadId: "t-1" }, ME);
+    const sent = JSON.stringify(llm.chat.mock.calls[0]);
+    expect(sent).toContain("No greeting, no closing formula, no signature.");
+    expect(sent).not.toContain("End on the closing formula");
   });
 
   test("a summary in the wrong language is written again, not translated, and the other is kept", async () => {

@@ -126,10 +126,12 @@ const round4 = (n) => Math.round(n * 1e4) / 1e4;
 /**
  * Reconcile a cap table. ADVISORY — returns findings, never throws.
  *
- * Three things can be wrong and they are genuinely different:
+ * Four things can be wrong and they are genuinely different:
  *   - holdings do not sum to 100% (incomplete, or double-counted);
  *   - share counts and stated percentages disagree (someone edited one);
- *   - the sum of share_count × nominal_value does not match share_capital.
+ *   - the sum of share_count × nominal_value does not match share_capital;
+ *   - the capital is in another currency than the company's: right for a few
+ *     companies, and for the rest a slip that prices every share wrongly.
  *
  * Only CURRENT holdings count — a row with `effective_to` in the past is a
  * historical position and including it would make every past transfer look like
@@ -205,6 +207,14 @@ function reconcileCapTable(people, entity, asOf = null) {
     findings.push({
       code: "CAPITAL_MISMATCH", severity: "WARN",
       message: `Issued shares are worth ${round4(issued)} but share capital is recorded as ${capital}.`,
+    });
+  }
+
+  const priced = e.share_capital_currency;
+  if (priced && e.default_currency && priced !== e.default_currency) {
+    findings.push({
+      code: "CAPITAL_CURRENCY", severity: "WARN",
+      message: `The share capital is in ${priced} and this company works in ${e.default_currency}. If that is a slip, correct its Capital Currency.`,
     });
   }
 

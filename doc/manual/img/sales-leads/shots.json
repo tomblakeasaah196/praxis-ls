@@ -1,7 +1,7 @@
 {
   "sales-lead-costing": {
     "spec": "4308809325149cb5",
-    "source": "ed057ee9f5dd4ea3",
+    "source": "1c90aeb52e7570fb",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "sales-lead-documents": {
     "spec": "f7e3588cd2ee7095",
-    "source": "ed057ee9f5dd4ea3",
+    "source": "1c90aeb52e7570fb",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "sales-lead-record": {
     "spec": "40f3ee180c58403b",
-    "source": "ed057ee9f5dd4ea3",
+    "source": "1c90aeb52e7570fb",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "sales-leads": {
     "spec": "3794160fb2ef1a6d",
-    "source": "ed057ee9f5dd4ea3",
+    "source": "1c90aeb52e7570fb",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "sales-quotation-worksheet": {
     "spec": "3e4d792d3584ad9f",
-    "source": "e67c75a37f27ae8a",
+    "source": "974343a23115d6b5",
     "devices": [
       "desktop"
     ]

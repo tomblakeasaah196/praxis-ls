@@ -96,6 +96,7 @@ async function evaluateFor(client, websiteServiceId, answers) {
   return {
     service,
     name: row.web_name_en || row.name_en || row.web_name_fr || row.name_fr || "",
+    name_fr: row.web_name_fr || row.name_fr || null,
     result,
   };
 }

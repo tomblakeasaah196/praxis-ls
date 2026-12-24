@@ -231,7 +231,7 @@ export function CalendarPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
-        title="Calendar"
+        title={tr("Calendar")}
         description="Appointments, deadlines and meetings: the dated half of your workspace."
         action={can("create") && <Button onClick={() => openNew()}>New Event</Button>}
       />

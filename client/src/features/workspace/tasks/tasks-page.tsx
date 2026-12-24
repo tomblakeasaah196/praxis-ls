@@ -264,7 +264,7 @@ export function TasksPage() {
     <section className={pageShell.wide}>
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
-        title="Tasks"
+        title={tr("Tasks")}
         description="What has to happen, in the order it has to happen in. Drag a card to move it, or use the Move menu."
         action={can("create") && <Button onClick={() => setCreateOpen(true)}>New Task</Button>}
       />

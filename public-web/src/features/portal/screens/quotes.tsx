@@ -61,6 +61,8 @@ import {
 import { useQuoteDocuments } from "@/lib/use-quote-documents";
 import { EMPTY_PICK, QuoteServiceStep, pickedService, pickProblems, type ServicePick } from "@/components/quote/quote-service-step";
 import { IncotermChoice } from "@/components/quote/incoterm-choice";
+import { PackageSizes } from "@/components/quote/package-sizes";
+import { packagesFrom, type PackageAnswer } from "@/lib/package-draft";
 import { QuoteDocumentsStep } from "@/components/quote/quote-documents";
 import { usePortal } from "../lib/portal-context";
 import { usePageChrome, PageHeader, useSummary } from "../shell/portal-shell";
@@ -207,7 +209,7 @@ function RequestsList({ list, onNew, onOpen }: { list: Load<PortalQuoteRequest[]
                 </IconDisc>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.95rem] font-semibold text-foreground">
-                    {q.service ? serviceName(q.service, lang) : q.service_category || t("portal.quote.request")}
+                    {q.service ? serviceName(q.service, lang) : q.service_category || t("portal.quote.unnamed")}
                   </span>
                   {q.origin_location || q.destination_location ? (
                     <RouteLine from={q.origin_location} to={q.destination_location} className="mt-0.5 text-sm text-muted-foreground" />
@@ -294,6 +296,7 @@ function QuoteSheet({
   const [incoterm, setIncoterm] = React.useState("");
   const [cargo, setCargo] = React.useState("");
   const [weight, setWeight] = React.useState("");
+  const [packages, setPackages] = React.useState<PackageAnswer>();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [showErrors, setShowErrors] = React.useState(false);
@@ -328,6 +331,7 @@ function QuoteSheet({
     setIncoterm("");
     setCargo("");
     setWeight("");
+    setPackages(undefined);
     setError(null);
     setShowErrors(false);
     setDescribing(false);
@@ -341,6 +345,8 @@ function QuoteSheet({
   const card = pick.card;
   const spec = routeSpec(card);
   const kg = parseAmount(weight);
+  // Air freight is priced on weight and volume, so it asks for the packages (E2E-19).
+  const byAir = card === "AIR" && shape === "ROUTE";
 
   /** The steps this request actually has: a service with no movement has no route to ask for. */
   const steps: StepKey[] = shape === "NONE" ? ["service", "cargo", "documents"] : ["service", "route", "cargo", "documents"];
@@ -356,7 +362,12 @@ function QuoteSheet({
       if (destination.text.trim().length < 2) out.destination = t("site.quote.errDestination");
       return out;
     }
-    if (k === "cargo") return cargo.trim().length > 2 && (!weight || kg >= 0) ? {} : { cargo: t("portal.quote.errCargo") };
+    if (k === "cargo") {
+      return {
+        ...(cargo.trim().length > 2 && (!weight || kg >= 0) ? {} : { cargo: t("portal.quote.errCargo") }),
+        ...(byAir && packages?.ok === false ? { packages: "incomplete" } : {}),
+      };
+    }
     if (!docs.count) return { documents: t("site.quoteSteps.errDocs") };
     if (!docs.settled) return { documents: t("site.quoteSteps.docsPreparing") };
     return {};
@@ -410,6 +421,7 @@ function QuoteSheet({
     if (last.incoterm && last.incoterm !== "TBD" && last.incoterm !== "N/A") setIncoterm(last.incoterm);
     if (last.cargo_description) setCargo(last.cargo_description);
     if (last.estimated_weight) setWeight(String(last.estimated_weight));
+    setPackages(packagesFrom(last.package_sizes, last.volume_cbm));
     setFilled(true);
   }
 
@@ -496,6 +508,7 @@ function QuoteSheet({
         ...route,
         cargo_description: cargo.trim(),
         ...(weight && Number.isFinite(kg) ? { estimated_weight: kg } : {}),
+        ...(byAir ? packages?.send : {}),
         incoterm: incotermToSend(service, incoterm),
         documents: docs.items.filter((d) => d.state === "done" && d.docId).map((d) => ({ doc_id: d.docId as string, document_kind: d.kind })),
       });
@@ -674,6 +687,7 @@ function QuoteSheet({
               {shown.cargo}
             </p>
           ) : null}
+          {byAir ? <PackageSizes value={packages} onChange={setPackages} variant="portal" idPrefix="pt-quote" wrong={Boolean(shown.packages)} /> : null}
         </div>
       ) : null}
 

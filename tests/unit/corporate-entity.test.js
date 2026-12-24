@@ -241,6 +241,13 @@ describe("cap table reconciliation", () => {
     expect(r.findings.some((f) => f.code === "PERCENT_MISMATCH")).toBe(false);
   });
 
+  it("says when the capital is in another currency than the company's, and blocks nothing (E2E-64)", () => {
+    const codes = (entity) => rules.reconcileCapTable([], entity).findings.map((f) => [f.code, f.severity]);
+    expect(codes({ share_capital_currency: "EUR", default_currency: "XAF" })).toEqual([["CAPITAL_CURRENCY", "WARN"]]);
+    expect(codes({ share_capital_currency: "XAF", default_currency: "XAF" })).toEqual([]);
+    expect(codes({ share_capital_currency: null, default_currency: "XAF" })).toEqual([]);
+  });
+
   it("reconciles issued shares against stated share capital", () => {
     const r = rules.reconcileCapTable(
       [

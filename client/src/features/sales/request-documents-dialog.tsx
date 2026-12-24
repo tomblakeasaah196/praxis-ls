@@ -142,8 +142,8 @@ export function RequestDocumentsDialog({
             value={lang}
             onChange={setLang}
             options={[
-              { value: "en", label: "English" },
-              { value: "fr", label: "Français" },
+              { value: "en", label: tr("English") },
+              { value: "fr", label: tr("Français") },
             ]}
           />
           {!lead.email ? <p className="text-sm text-muted-foreground">{tr("This company has no email yet: add the address in the email.")}</p> : null}

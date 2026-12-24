@@ -179,10 +179,10 @@ describe("E2E-25: the signing code email", () => {
 
 describe("E2E-19: airports from the catalogue", () => {
   test("an airport search returns catalogue rows by id, confirmed ones only", async () => {
-    geoRepo.search.mockResolvedValue([{ geo_place_id: "A1", name: "Shanghai Pudong", formatted: "PVG · Shanghai Pudong airport, Shanghai", country: "CN", latitude: "31.14", longitude: "121.8", kind: "AIRPORT" }]);
+    geoRepo.search.mockResolvedValue([{ geo_place_id: "A1", name: "Shanghai Pudong", formatted: "PVG · Shanghai Pudong Airport", country: "CN", latitude: "31.14", longitude: "121.8", kind: "AIRPORT" }]);
     const out = await geoPublic.searchCatalogue({}, "PVG", { kind: "AIRPORT", limit: 5 });
     expect(geoRepo.search).toHaveBeenCalledWith({}, expect.objectContaining({ q: "PVG", kinds: ["AIRPORT"], confirmedOnly: true }));
-    expect(out).toMatchObject({ status: "OK", results: [{ geo_place_id: "A1", provider_place_id: null, latitude: 31.14 }] });
+    expect(out).toMatchObject({ status: "OK", results: [{ geo_place_id: "A1", provider_place_id: null, latitude: 31.14, formatted: "Shanghai Pudong Airport (PVG)" }] });
     expect(await geoPublic.searchCatalogue({}, "P", { kind: "AIRPORT" })).toMatchObject({ status: "TOO_SHORT", results: [] });
   });
 

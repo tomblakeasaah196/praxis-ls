@@ -390,3 +390,38 @@ describe("renewals labels respect the same redaction", () => {
     expect(withGrant.items[0].label).toBe("MOD-01-DOC-000041");
   });
 });
+
+describe("a company does not hold its own shares (E2E-66)", () => {
+  const people = () => {
+    const r = specFor("people");
+    return buildResource({
+      table: r.table, pk: r.pk, parentCol: "entity_id", parentTable: "corporate_entity", parentPk: "entity_id",
+      moduleKey: "MOD-01", label: r.table, writable: r.writable, touch: r.touch, rowRules: r.rowRules,
+    }).service;
+  };
+  const row = (over = {}) => ({ person_id: "p1", entity_id: "e1", full_name: "Holding SA", ...over });
+  const refused = { code: "HOLDER_IS_THE_COMPANY", status: 422 };
+
+  it("refuses it on a new row and on an edit, in words the reader can act on", async () => {
+    await expect(people().create(fakeClient(), { parentId: "e1", data: { full_name: "Holding SA", holder_entity_id: "e1" }, actor: {} })).rejects.toMatchObject(refused);
+    const c = fakeClient({ existing: row({ holder_entity_id: "e2" }) });
+    await expect(people().update(c, { parentId: "e1", id: "p1", patch: { holder_entity_id: "e1" }, actor: {} })).rejects.toMatchObject({
+      ...refused, message: "A company cannot be recorded as holding its own shares. Choose another company, or leave the field empty.",
+    });
+    expect(c.sql().some((q) => /^UPDATE/.test(q))).toBe(false);
+  });
+
+  it("another of our companies is accepted", async () => {
+    const c = fakeClient({ returning: row({ holder_entity_id: "e2" }) });
+    await expect(people().create(c, { parentId: "e1", data: { full_name: "Holding SA", holder_entity_id: "e2" }, actor: {} })).resolves.toMatchObject({ holder_entity_id: "e2" });
+  });
+
+  it("a row that already says so still saves its other fields, and can be corrected", async () => {
+    const saved = (patch) => {
+      const c = fakeClient({ existing: row({ holder_entity_id: "e1" }), returning: row(patch) });
+      return people().update(c, { parentId: "e1", id: "p1", patch, actor: {} });
+    };
+    await expect(saved({ full_name: "Renamed", holder_entity_id: "e1" })).resolves.toMatchObject({ full_name: "Renamed" });
+    await expect(saved({ holder_entity_id: null })).resolves.toBeTruthy();
+  });
+});

@@ -45,6 +45,8 @@ export type CostingLine = {
   upstream_vat_tax_code_id?: string | null;
   /** Joined for display: what the catalogue says about this charge. */
   item_code?: string | null;
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
   unit_of_measure?: string | null;
   subcategory?: string | null;
   tax_code?: string | null;
@@ -293,6 +295,8 @@ export type SuggestedLine = {
   container_type_ref_id: string | null;
   container_type_code: string | null;
   container_type_label: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
   /** null = nothing on the file can tell us (a per-day charge); the person types it. */
   qty: number | null;
   qty_basis:
@@ -363,7 +367,14 @@ export type CostingSuggestion = {
     rate_provider_name: string | null;
     /** What the sibling question was preset from: a client's file is billed. */
     fulfilment?: "billed" | "own";
-    containers: { container_type_ref_id: string; code: string; label: string; qty: number }[];
+    containers: {
+      container_type_ref_id: string;
+      code: string;
+      label: string;
+      container_type_en?: string | null;
+      container_type_fr?: string | null;
+      qty: number;
+    }[];
   };
   tier: "BASIC" | "ADVANCED" | "FULL";
   bands: { tier: "BASIC" | "ADVANCED" | "FULL"; lines: SuggestedLine[] }[];
@@ -1032,6 +1043,8 @@ export type BudgetLine = {
   item_code?: string | null;
   dictionary_item_id?: string | null;
   container_type_code?: string | null;
+  container_type_en?: string | null;
+  container_type_fr?: string | null;
   is_disbursement?: boolean;
   qty: number;
   unit_cost: number;

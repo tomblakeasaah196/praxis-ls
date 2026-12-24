@@ -85,6 +85,11 @@ const FEATURE_DICTS = [
     mount: "site.quoteSteps",
   },
   {
+    // The packages question, an air request's chunk (E2E-19).
+    file: path.join(SRC, "components/quote/package-sizes-copy.ts"),
+    mount: "site.packageSizes",
+  },
+  {
     // The port and airport field (PRT-02), its own chunk.
     file: path.join(SRC, "components/ui/port-copy.ts"),
     mount: "site.port",

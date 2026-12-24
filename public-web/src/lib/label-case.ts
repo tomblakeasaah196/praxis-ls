@@ -106,6 +106,9 @@ export function setLabelCase(next: unknown, i18n?: I18n): void {
 
 const langOf = (lng: unknown): "en" | "fr" => (String(lng || "").startsWith("fr") ? "fr" : "en");
 
+/** A unit in brackets is a symbol, not a word: "(kg)", never "(Kg)". */
+const UNIT = /\((Kg|Cm|M³)\)/g;
+
 /**
  * Title-case one label (when the standard is on). `continues` is for the
  * second half of a split headline: its first word is the middle of a phrase,
@@ -115,7 +118,8 @@ export function caseLabel(text: string, lang: string, { continues = false } = {}
   if (mode !== "TITLE" || !text) return text;
   const l = langOf(lang);
   // A throwaway first word makes the real first word a mid-phrase word.
-  return continues ? titleCase(`x ${text}`, l).slice(2) : titleCase(text, l);
+  const cased = continues ? titleCase(`x ${text}`, l).slice(2) : titleCase(text, l);
+  return cased.replace(UNIT, (u) => u.toLowerCase());
 }
 
 const TOKEN = /\{\{[^}]*\}\}/g;
