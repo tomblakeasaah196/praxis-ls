@@ -49,15 +49,12 @@ export type PlaceSearchResult = {
   results: PlaceCandidate[];
 };
 
-/**
- * An airport field (`kind: "AIRPORT"`) searches the app's own airport list,
- * by name or code (PVG, DLA), and never offers a town (E2E-19).
- */
-export type PlaceKind = "AIRPORT" | "SEAPORT";
-
-export const searchPlaces = (q: string, opts: { country?: string; kind?: PlaceKind; signal?: AbortSignal } = {}) =>
+export const searchPlaces = (
+  q: string,
+  opts: { country?: string; signal?: AbortSignal } = {},
+) =>
   publicGet<PlaceSearchResult>("/public/places", {
-    query: { q: q.trim(), country: opts.country, kind: opts.kind },
+    query: { q: q.trim(), country: opts.country },
     signal: opts.signal,
   });
 
@@ -67,7 +64,8 @@ export type PlacePick =
   | { geo_place_id: string; query?: string };
 
 /** The key a candidate is known by in the list: its catalogue id or the provider's. */
-export const candidateKey = (c: PlaceCandidate): string => c.geo_place_id || c.provider_place_id || "";
+export const candidateKey = (c: PlaceCandidate): string =>
+  c.geo_place_id || c.provider_place_id || "";
 
 /** The line a person reads in the list, and the one that goes in the input. */
 export const placeLabel = (c: PlaceCandidate): string =>

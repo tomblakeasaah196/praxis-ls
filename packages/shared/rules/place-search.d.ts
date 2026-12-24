@@ -34,11 +34,11 @@ export declare function score(
   place: SearchablePlace,
   loose?: boolean,
 ): number;
-/** The places that answer `text`, best first. */
+/** The places that answer `text`, best first. `loose: false` corrects no spelling. */
 export declare function rank<T extends SearchablePlace>(
   text: string,
   places: T[],
-  options?: { limit?: number },
+  options?: { limit?: number; loose?: boolean },
 ): T[];
 /** The text is this place's code, its name or another of its names. */
 export declare function isExact(text: string, place: SearchablePlace): boolean;

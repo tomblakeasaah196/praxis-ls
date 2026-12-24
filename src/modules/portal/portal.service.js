@@ -19,7 +19,9 @@ const vault = require("../vault/document_vault/document_vault.service");
 const pdf = require("../../services/pdf.service");
 const quoteRequest = require("../sales/quote_request/quote_request.service");
 const quoteRequestRepo = require("../sales/quote_request/quote_request.repo");
+const requestPorts = require("../sales/quote_request/quote_request.ports");
 const { serviceScope, incoterms } = require("@praxis/shared");
+const quotePorts = require("../sales/quote_request/quote_request.port-rules");
 const portalPlaces = require("./portal_places.service");
 const geoPlaceRepo = require("../operations/geo_place/geo_place.repo");
 const receivables = require("../finance/smart_receivables/smart_receivables.service");
@@ -347,6 +349,7 @@ async function createClientQuote(client, { clientId, data, user = {} }) {
   if (shape === "STORAGE" && !String(data.warehouse_location || "").trim()) missing.warehouse_location = ["where it is stored"];
   if (Object.keys(missing).length) throw new AppError("VALIDATION_ERROR", "Say where the goods go", 422, missing);
 
+  if (shape === "ROUTE") await requestPorts.assertPicked(client, { kind: quotePorts.kindOfCard(st.transport_mode), data });
   const places = shape === "ROUTE" ? await portalPlaces.resolveQuotePlaces(client, { clientId, data }) : {};
   const row = await quoteRequest.create(client, {
     data: {

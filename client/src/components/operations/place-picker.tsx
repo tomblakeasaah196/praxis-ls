@@ -19,8 +19,9 @@
  * equally-weighted options on screen — that would be a wall of choices in front
  * of a task that is usually one keystroke and one click:
  *
- *   1. THE CATALOGUE. Type, pick. 322 seeded ports, airports and terminals, so
- *      this is the answer almost every time, and it costs nothing.
+ *   1. THE CATALOGUE. Type, pick. The world's cargo ports and airports, and every
+ *      place the company has added, so this is the answer almost every time, and
+ *      it costs nothing.
  *   2. WORLDWIDE SEARCH. One button, and it appears only when the catalogue came
  *      back thin. Opt-in because it spends provider quota and because the
  *      decision to search the whole world should be one a person made.
@@ -60,6 +61,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
 import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
+import { placeSearch } from "@shared";
 import * as api from "@/lib/operations-api";
 import { LocationVerificationBadge } from "./location-verification-badge";
 import { ManualPlaceDialog } from "./manual-place-dialog";
@@ -77,7 +79,9 @@ import { PlaceResultRow } from "./place-result";
 
 /** Long enough that the catalogue query is not issued per keystroke, short
  *  enough that the list feels like it is tracking the typing. */
-const DEBOUNCE_MS = 220;
+const DEBOUNCE_MS = 120;
+/** How many rows a search shows. */
+const LIMIT = 12;
 /** The provider's own floor. Below this, "search worldwide" is not offered. */
 const MIN_PROVIDER_CHARS = 3;
 /** At or below this many catalogue hits, offer the worldwide search. Above it,
@@ -188,6 +192,33 @@ export function PlacePicker({
     api.GeoPlace | null | undefined
   >(undefined);
 
+  /** The busiest ports of the field's kind (PRT-02), and this browser's own answer
+   *  from them while the server is asked. Strict: no spelling corrections, because
+   *  the nearest of 200 is often the wrong port. */
+  const [starter, setStarter] = React.useState<api.GeoPlace[]>([]);
+  // By value: a form that writes `kinds={["SEAPORT"]}` makes a new list on every
+  // render, and must not start the search again each time.
+  const kindsKey = (kinds ?? []).join(",");
+  const only = React.useMemo(
+    () => (kindsKey ? (kindsKey.split(",") as api.PlaceKind[]) : undefined),
+    [kindsKey],
+  );
+  React.useEffect(() => {
+    if (!open) return;
+    let live = true;
+    void api.starterPlaces(only).then((list) => live && setStarter(list));
+    return () => {
+      live = false;
+    };
+  }, [open, only]);
+  const early = React.useMemo(
+    () =>
+      term.trim()
+        ? askedForFirst(placeSearch.rank(term, starter, { limit: LIMIT, loose: false }), term, kindsAskedFor(label || ""))
+        : [],
+    [term, starter, label],
+  );
+
   const boxRef = React.useRef<HTMLDivElement>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -208,7 +239,7 @@ export function PlacePicker({
    * how that stops happening in practice.
    */
   const { places, suggestions, rows } = React.useMemo(() => {
-    const p = result?.places ?? [];
+    const p = result?.places ?? early;
     const s = result?.provider?.results ?? [];
     return {
       places: p,
@@ -218,7 +249,7 @@ export function PlacePicker({
         ...s.map((item) => ({ type: "suggestion" as const, suggestion: item })),
       ],
     };
-  }, [result]);
+  }, [result, early]);
 
   /* ── the catalogue query ─────────────────────────────────────────────────── */
 
@@ -231,9 +262,9 @@ export function PlacePicker({
       try {
         const next = await api.searchGeoPlaces({
           q: text.trim() || undefined,
-          kind: kinds && kinds.length ? kinds : undefined,
+          kind: only,
           country: country || undefined,
-          limit: 12,
+          limit: LIMIT,
           provider,
         });
         if (seq !== requestSeq.current) return; // a newer search has taken over
@@ -266,7 +297,7 @@ export function PlacePicker({
         }
       }
     },
-    [kinds, country, label],
+    [only, country, label],
   );
 
   React.useEffect(() => {
@@ -579,6 +610,10 @@ export function PlacePicker({
           placeholder={placeholder || tr("Type a port, airport, city or address…")}
           onChange={(e) => {
             setTerm(e.target.value);
+            // The last answer was to other words. Rows still on screen come from
+            // the starter list until this search answers.
+            setResult(null);
+            setActive(0);
             setStage({ kind: "browsing" });
             setNotice(null);
           }}
@@ -608,7 +643,7 @@ export function PlacePicker({
             />
           ) : (
             <>
-              {(loading || searchingWorld) && (
+              {((loading && !rows.length) || searchingWorld) && (
                 <p className="px-2.5 py-2 text-sm text-muted-foreground">
                   {status}
                 </p>
@@ -620,7 +655,7 @@ export function PlacePicker({
                 aria-label={label ? tv("{{label}}: results", { label }) : tr("Places")}
                 className="m-0 list-none p-0"
               >
-                {!loading &&
+                {(!result || !loading) &&
                   rows.map((row, i) =>
                     row.type === "place" ? (
                       <li key={`p-${row.place.geo_place_id}`} role="none">

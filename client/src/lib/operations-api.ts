@@ -1282,6 +1282,35 @@ export const searchGeoPlaces = (params: {
   );
 };
 
+/** The kinds the port and airport library holds, and so the ones with a starter list. */
+const LIBRARY_KINDS: PlaceKind[] = ["SEAPORT", "AIRPORT"];
+const starters = new Map<string, Promise<GeoPlace[]>>();
+
+/**
+ * The 200 busiest ports of these kinds, held for the visit so a port field
+ * answers before the server does (PRT-02). Empty for any other field. The app
+ * reloads when LIVE and TEST are switched, which is what keeps one's ids out of
+ * the other's forms.
+ */
+export function starterPlaces(kinds: PlaceKind[] | undefined): Promise<GeoPlace[]> {
+  if (!kinds?.length || !kinds.every((k) => LIBRARY_KINDS.includes(k))) return Promise.resolve([]);
+  const key = [...kinds].sort().join(",");
+  const held = starters.get(key);
+  if (held) return held;
+  const asked = tenant<GeoPlace[]>(`/geo-places/starter?${kinds.map((k) => `kind=${k}`).join("&")}`)
+    .then((rows) => (Array.isArray(rows) ? rows : []))
+    .catch(() => {
+      // class D, best-effort: without the starter list the search still answers.
+      starters.delete(key);
+      return [];
+    });
+  starters.set(key, asked);
+  return asked;
+}
+
+/** Tests only: forget the starter lists. */
+export const forgetStarterPlaces = () => starters.clear();
+
 /**
  * Cache a suggestion the operator confirmed, and get back the real place.
  *

@@ -37,6 +37,10 @@ export const SHARED_DEEP_MODULES = [
   // the same rules. It requires nothing, and only the quote's lazy Terms step
   // imports it, so no first paint carries it.
   "@praxis/shared/rules/quote-engine",
+  // How a typed port or airport is matched (PRT-02): the API ranks with the same
+  // file. Only the port field imports it, which loads on the quote's route step
+  // and in the portal.
+  "@praxis/shared/rules/place-search",
 ];
 
 export function sharedDeep(appDir: string) {
