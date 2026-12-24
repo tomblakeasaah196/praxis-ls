@@ -414,6 +414,16 @@ ESLint rule is an **error** in all three frontends and flags a `fixed` panel pin
 `fixed inset-0` column, without `--titlebar-h`; the escape hatch is `eslint-disable-next-line
 praxis/panel-below-titlebar` with a written reason.
 
+**A panel's window controls are one set, in one order: minimise, full page, close.** `MinimizeIcon`, `ExpandIcon`
+and `PanelCloseIcon` in `components/ui/icons.tsx` (the tenant's CEO chose them, 24/12/2026): a dash, a rounded
+square and a cross in a finer line than the other icons. Chat and Mail, Praxis AI, Help and a call all use them;
+a new panel does too, and shows only the ones it has. `XIcon` stays the cross of a dialog, a chip or a field.
+
+**A click on the page shrinks the Chat and Mail drawer**, and still does what it was for. A control outside the
+drawer that opens or shrinks it carries `data-comms-toggle`, or its own click would shrink the drawer first and
+then open it again. A screen drawn inside the drawer calls `useKeepDrawerOpen(active)`
+(`features/comms/drawer/comms-surface.ts`) while it holds something a saved draft would not bring back.
+
 **The browser never translates the staff app or the admin console** (owner's decision, 22/12/2026). `client/index.html`
 and `platform-console/index.html` carry `translate="no"` and `class="notranslate"` on `<html>`, and
 `<meta name="google" content="notranslate">`; `tests/unit/no-browser-translation.test.js` fails without them. The tag
