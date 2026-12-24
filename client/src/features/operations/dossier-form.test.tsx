@@ -103,6 +103,36 @@ describe("Edit Operations File", () => {
     });
   });
 
+  describe("the person in charge", () => {
+    const held = async () => {
+      renderScreen(<DossierForm row={{ ...ROW, owner_ops_id: "u-1", in_charge_name: "Ama Koffi" }} onClose={() => {}} onSaved={onSaved} />, {
+        routes: { ...ROUTES, "/operations/in-charge-candidates": [{ user_id: "u-9", name: "Brice Mbarga", job_title: "Transit Officer" }] },
+      });
+      const box = await screen.findByRole("button", { name: "Person in Charge" });
+      expect(box).toHaveTextContent("Ama Koffi");
+      return box;
+    };
+    const saved = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: "Save Changes" }));
+      await waitFor(() => expect(h.calls).toHaveLength(1));
+      return h.calls[0].body.owner_ops_id;
+    };
+
+    it("is given to somebody else", async () => {
+      const user = userEvent.setup();
+      await user.click(await held());
+      await user.click(await screen.findByRole("option", { name: /Brice Mbarga/ }, { timeout: 3000 }));
+      expect(await saved(user)).toBe("u-9");
+    });
+
+    it("is taken off the file, as nothing rather than not at all", async () => {
+      const user = userEvent.setup();
+      await held();
+      await user.click(screen.getByRole("button", { name: "Clear Person in Charge" }));
+      expect(await saved(user)).toBeNull();
+    });
+  });
+
   it("does not save without a required answer, and says which", async () => {
     const user = userEvent.setup();
     open();

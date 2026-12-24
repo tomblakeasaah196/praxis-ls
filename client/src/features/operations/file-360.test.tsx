@@ -24,7 +24,7 @@
  *    reads on its first render, exactly as a real phone's does.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router-dom";
 
@@ -38,6 +38,7 @@ import {
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
 
+import * as operationsApi from "@/lib/operations-api";
 import { OperationFile360Page } from "./file-360";
 import { OperationsFilesPage } from "./operation-files";
 
@@ -292,6 +293,55 @@ describe("Operations File 360 · the page", () => {
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel the File" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Start the File|Complete the File/ })).toBeNull();
+  });
+
+  /** Owner, 24/12/2026: who follows the file, shown on it and handed over from it. */
+  describe("the person in charge", () => {
+    const page = (dossier: Record<string, unknown>, tab = "") =>
+      renderScreen(<OperationFile360Page />, {
+        routes: {
+          ...routes,
+          [`/operations/${ID}/360`]: { ...OVERVIEW, dossier: { ...OVERVIEW.dossier, ...dossier } },
+          "/operations/in-charge-candidates": [{ user_id: "u-9", name: "Brice Mbarga", job_title: "Transit Officer" }],
+        },
+        path: `/operations/files/${ID}${tab}`,
+        pattern: "/operations/files/:fileId",
+      });
+    const HELD = { owner_ops_id: "u-1", in_charge_name: "Ama Koffi", in_charge_active: true };
+
+    it("is named on the file, and gives it to a colleague from there", async () => {
+      const save = vi.spyOn(operationsApi, "updateDossier").mockResolvedValue({} as never);
+      const user = userEvent.setup();
+      page(HELD);
+      await user.click(await screen.findByRole("button", { name: /Person in Charge.*Ama Koffi/ }));
+      const box = await screen.findByRole("dialog", { name: "Who Is in Charge of This File?" });
+      await user.click(within(box).getByRole("button", { name: "Person in Charge" }));
+      await user.click(await screen.findByRole("option", { name: /Brice Mbarga/ }, { timeout: 3000 }));
+      await user.click(within(box).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(save).toHaveBeenCalledWith(ID, { owner_ops_id: "u-9" }));
+    });
+
+    it("suggests the reader where the file has nobody", async () => {
+      const save = vi.spyOn(operationsApi, "updateDossier").mockResolvedValue({} as never);
+      const user = userEvent.setup();
+      page({ owner_ops_id: null, in_charge_name: null }, "?tab=people");
+      expect(await screen.findByText("Nobody is in charge of this file.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Choose" }));
+      await user.click(within(await screen.findByRole("dialog", { name: "Who Is in Charge of This File?" })).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(save).toHaveBeenCalledWith(ID, { owner_ops_id: "u-test" }));
+    });
+
+    it("says when nobody can be told any more", async () => {
+      page({ ...HELD, in_charge_active: false }, "?tab=people");
+      expect(await screen.findByText("Ama Koffi")).toBeInTheDocument();
+      expect(screen.getByText("Their login is no longer active: nobody is told about this file.")).toBeInTheDocument();
+    });
+
+    it("only says who, on a closed file", async () => {
+      page({ ...HELD, status: "COMPLETED" }, "?tab=people");
+      expect(await screen.findByText("Ama Koffi")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    });
   });
 
   /** Owner, 23/12/2026: a file says how it was closed, and what was left. */

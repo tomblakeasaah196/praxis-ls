@@ -44,6 +44,11 @@ const CATEGORIES = [
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
+  // A file given to you, a milestone that is late, a promised date that cannot be
+  // met (owner, 24/12/2026). Out of "operations" because email defaults ON here:
+  // it reaches the person in charge of the file and the roles the company ticked
+  // to hear of it, twice a day at most, and late work waits on them.
+  { key: "files", label: "Files & Deadlines", security: false },
   // My Workspace tasks — pings, assignments, status moves, reminders. Its own
   // bucket rather than a corner of "operations": the people a task notifies
   // are the people already on it (assignee, author, watchers), a set that only

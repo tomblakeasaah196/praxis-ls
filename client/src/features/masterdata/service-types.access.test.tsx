@@ -18,7 +18,8 @@
  */
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import {
   apiClientMock,
@@ -29,6 +30,7 @@ import {
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import { tokenStore } from "@/lib/token-store";
+import i18n from "@/lib/i18n";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
@@ -251,6 +253,43 @@ describe("Service Types list · New service type", () => {
     expect(await screen.findByRole("button", { name: /^Edit$/ })).toBeInTheDocument();
     expect(button(/^Archive$/)).not.toBeInTheDocument();
     expect(button(/New service type/i)).not.toBeInTheDocument();
+  });
+});
+
+// The company's own policy had no way in: only a service's could be opened, so
+// nobody could say who is told that work is late (owner, 24/12/2026).
+describe("Service Types · the policy every service follows", () => {
+  const page = (actions: Record<string, string[]>) =>
+    renderScreen(shell(actions, <ServiceTypesPage />), {
+      routes: { ...ROUTES, "/settings/operations/milestone_policy": { value: {} }, "/milestones/alert-roles": [{ code: "SALES", name: "Sales", people: 2 }] },
+      path: `/?focus=${ST_ID}`,
+    });
+
+  it("opens from the top of the page, for every service, with who else is told", async () => {
+    page(EDITOR);
+    await screen.findByRole("heading", { name: "Sea freight" });
+    await userEvent.click(button("Scheduling Policy")!);
+    expect(await screen.findByRole("dialog", { name: "Scheduling Policy: Every Service" })).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: /^Sales/ })).toBeChecked();
+  });
+
+  it("is a setting: not drawn for a role that keeps the services and not the settings", async () => {
+    page({ ...EDITOR, "MOD-70": ["view"] });
+    await screen.findByRole("button", { name: /New service type/i });
+    expect(button("Scheduling Policy")).not.toBeInTheDocument();
+  });
+});
+
+describe("Service Types · in French", () => {
+  afterEach(() => act(async () => void (await i18n.changeLanguage("en"))));
+
+  it("calls a service by its French name, in the list and on its page", async () => {
+    await act(async () => void (await i18n.changeLanguage("fr")));
+    renderScreen(shell(EDITOR, <ServiceTypesPage />), { routes: ROUTES, path: `/?focus=${ST_ID}` });
+    expect(await screen.findByRole("heading", { name: "Fret maritime" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sea freight" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Fret maritime").length).toBeGreaterThan(1);
+    expect(screen.getByRole("button", { name: "Politique de planification" })).toBeInTheDocument();
   });
 });
 

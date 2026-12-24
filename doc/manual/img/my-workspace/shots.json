@@ -87,7 +87,7 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "45d34ff709356932",
+    "source": "15f996b8734a5ade",
     "devices": [
       "desktop"
     ]
@@ -155,7 +155,7 @@
   },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "2560384a66dac125",
+    "source": "5d45fea1a892fe87",
     "devices": [
       "desktop",
       "phone"
@@ -171,21 +171,21 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "7ae63abce9477cdb",
+    "source": "13f6eec02decf711",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "4d2f2b70304aba6e",
+    "source": "832ca73bf685cdc2",
     "devices": [
       "phone"
     ]
   },
   "ws-notifications-preferences": {
     "spec": "84ae33cdb64cd1dd",
-    "source": "566ef81d26488e76",
+    "source": "cb3605b17830a96e",
     "devices": [
       "desktop"
     ]
@@ -208,7 +208,7 @@
   },
   "ws-security-authenticator": {
     "spec": "043e783fb468384b",
-    "source": "2f246084f879c18f",
+    "source": "e3b3ee90be2e7b92",
     "devices": [
       "desktop",
       "phone"
@@ -216,7 +216,7 @@
   },
   "ws-security-password": {
     "spec": "3222beb0980a3604",
-    "source": "277c20fcc2e7de81",
+    "source": "dc32b083cdad3836",
     "devices": [
       "desktop",
       "phone"
@@ -224,7 +224,7 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "6a00b7023a39e44f",
+    "source": "2ba329010e6a2488",
     "devices": [
       "desktop",
       "phone"
@@ -232,7 +232,7 @@
   },
   "ws-security-sessions": {
     "spec": "3b8d7edb6d6876ce",
-    "source": "b20e0be0c3eeb8dd",
+    "source": "29c17cd9273927d2",
     "devices": [
       "desktop",
       "phone"
@@ -342,7 +342,7 @@
   },
   "ws-today": {
     "spec": "b359c523b21cb0ab",
-    "source": "8a873f760336b842",
+    "source": "a6c36afb439abdb8",
     "devices": [
       "desktop"
     ]

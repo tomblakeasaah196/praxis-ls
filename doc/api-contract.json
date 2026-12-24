@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 143,
-  "route_count": 2331,
+  "route_count": 2335,
   "tiers": {
     "public": 113,
     "self-scoped": 210,
     "pick-list": 15,
-    "gated": 1993
+    "gated": 1997
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -4201,6 +4201,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/milestones/alert-roles": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/milestones/assumptions/:serviceTypeId": {
       "auth": true,
       "rbac": true,
@@ -4315,6 +4321,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/numbering-schemes/:moduleKey/renumber": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/office-expenses/": {
       "auth": true,
       "rbac": true,
@@ -4406,6 +4418,12 @@
       "tier": "gated"
     },
     "GET /api/tenant/operations/:id/shipment-details": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "GET /api/tenant/operations/in-charge-candidates": {
       "auth": true,
       "rbac": true,
       "validated": false,
@@ -10908,6 +10926,12 @@
       "rbac": false,
       "validated": false,
       "tier": "self-scoped"
+    },
+    "POST /api/tenant/numbering-schemes/:moduleKey/renumber": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
     },
     "POST /api/tenant/onboarding/": {
       "auth": true,

@@ -1105,7 +1105,11 @@ async function changeCommittedDate(client, { dossierId, date, reason, source = "
   });
 }
 
+/** The roles a company can tick to hear of late milestones (milestone.late). */
+const alertRoles = (client) => repo.rolesWithPeople(client);
+
 module.exports = {
+  alertRoles,
   publishTemplate, activateTemplate, instantiate, dropUnstartedChain, applyToOpenFiles, advance, completeWithFile, addDocument, reopen, addStage, renameStage, recalculate, updatePublicDetails,
   commitment, changeCommittedDate, moveCommitment,
   getTemplate, listTemplates, listByDossier, chain, listDocuments, listAssumptions, listSystemDefault, saveAssumptions, attribution,

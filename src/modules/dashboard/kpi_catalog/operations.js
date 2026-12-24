@@ -156,7 +156,8 @@ async function values(client, { count, num, ratio }) {
   const out = {};
   out.sla_on_time = await ratio(
     client,
-    "SELECT round(100.0 * count(*) FILTER (WHERE ata <= eta)) AS value, " +
+    // The value is the percentage itself: undivided, twelve files on time read "1200%".
+    "SELECT round(100.0 * count(*) FILTER (WHERE ata <= eta) / NULLIF(count(*) FILTER (WHERE ata IS NOT NULL AND eta IS NOT NULL), 0)) AS value, " +
       "count(*) FILTER (WHERE ata IS NOT NULL AND eta IS NOT NULL) AS denominator " +
       "FROM dossier_visible",
   );

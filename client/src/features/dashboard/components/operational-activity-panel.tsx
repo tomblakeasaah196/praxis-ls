@@ -19,7 +19,7 @@
  * because one is a thing to fix and the other is a thing to note.
  */
 import { AccessLink } from "@/components/ui/access-link";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import { Pill } from "@/components/ui/pill";
@@ -70,7 +70,7 @@ function ActivityRow({
               {record.ref}
             </span>
             <Pill tone={needs ? "warn" : record.tone}>
-              {needs ? "Needs a Location" : record.status}
+              {needs ? tr("Needs a Location") : record.status}
             </Pill>
           </span>
           <span className="mt-0.5 block truncate text-micro normal-case text-muted-foreground">
@@ -122,10 +122,10 @@ export function OperationalActivityPanel({
             {tr("Not on the Map")}
           </h2>
           <p className="mt-1 text-micro normal-case text-muted-foreground">
-            Facility work, and files whose location is not verified yet.
+            {tr("Facility work, and files whose location is not verified yet.")}
           </p>
         </div>
-        {needsCount > 0 && <Pill tone="warn">{`${needsCount} to fix`}</Pill>}
+        {needsCount > 0 && <Pill tone="warn">{tv("{{n}} to fix", { n: needsCount })}</Pill>}
       </div>
 
       {ordered.length ? (
@@ -146,7 +146,7 @@ export function OperationalActivityPanel({
                 to="/operations/files"
                 className="flex w-full items-center justify-center rounded-[11px] border px-3 py-2 text-[13px] font-semibold text-primary-ink transition-colors hover:bg-accent/60"
               >
-                Fix locations in Operations
+                {tr("Fix locations in Operations")}
               </AccessLink>
             </div>
           )}
@@ -154,8 +154,8 @@ export function OperationalActivityPanel({
       ) : (
         <div className="p-4">
           <EmptyState
-            title="Everything is on the map"
-            hint="Every open file's origin and destination is verified."
+            title={tr("Everything is on the map")}
+            hint={tr("Every open file's origin and destination is verified.")}
             className="border-0 p-6"
           />
         </div>

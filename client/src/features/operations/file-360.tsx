@@ -73,6 +73,7 @@ import { ContainerEditor } from "./container-editor";
 import { DossierForm } from "./dossier-form";
 import { FileDocumentsTab } from "./file-documents-tab";
 import { FileTasksTab } from "./file-tasks";
+import { InChargeDialog } from "./in-charge-dialog";
 import { ItineraryEditor } from "./itinerary-editor";
 import { MilestoneChain } from "./milestone-chain";
 import { QTickets } from "./q-tickets";
@@ -145,10 +146,12 @@ function DetailsTab({
   fileId,
   header,
   onJump,
+  onChanged,
 }: {
   fileId: string;
   header: FileHeader;
   onJump: (tab: File360Tab) => void;
+  onChanged: () => void;
 }) {
   // The containers are saved with PUT /operations/:id/containers, MOD-29 `edit`.
   const can = useCan("MOD-29");
@@ -173,7 +176,7 @@ function DetailsTab({
           }
         />
       )}
-      <RelatedRail header={header} onJump={onJump} />
+      <RelatedRail header={header} onJump={onJump} onChanged={onChanged} />
       {editing && block && (
         <ContainerEditor
           dossierId={fileId}
@@ -249,9 +252,11 @@ function ContainersTab({ fileId, status }: { fileId: string; status: string }) {
 function RelatedRail({
   header,
   onJump,
+  onChanged,
 }: {
   header: FileHeader;
   onJump: (tab: File360Tab) => void;
+  onChanged: () => void;
 }) {
   const done = header.milestone_done || 0;
   const total = header.milestone_total || 0;
@@ -264,6 +269,7 @@ function RelatedRail({
           to={header.client_id ? `/master/clients?focus=${encodeURIComponent(header.client_id)}` : undefined}
         />
       )}
+      <InChargeCard header={header} onChanged={onChanged} />
       <Record360Card
         label={tr("Milestones")}
         value={total ? tv("{{done}} of {{total}} stages complete", { done: num(done), total: num(total) }) : tr("None yet")}
@@ -287,6 +293,31 @@ function RelatedRail({
       />
       <ShipmentStartCard header={header} />
     </Record360Rail>
+  );
+}
+
+/** What is worth saying under the name: they left, or nobody follows the file. */
+const inChargeNote = (header: FileHeader) =>
+  header.in_charge_active === false ? tr("Their login is no longer active: nobody is told about this file.") : undefined;
+
+/**
+ * Who follows the file. Whoever may edit it hands it to somebody else from here;
+ * for anybody else, and on a closed file, it only says who.
+ */
+function InChargeCard({ header, onChanged }: { header: FileHeader; onChanged: () => void }) {
+  const can = useCan("MOD-29");
+  const mayGive = can("edit") && !isClosed(header.status);
+  const [giving, setGiving] = React.useState(false);
+  return (
+    <>
+      <Record360Card
+        label={tr("Person in Charge")}
+        value={header.in_charge_name || tr("Nobody for now")}
+        hint={inChargeNote(header) || (mayGive ? (header.owner_ops_id ? tr("Give it to somebody else") : tr("Choose somebody")) : undefined)}
+        onClick={mayGive ? () => setGiving(true) : undefined}
+      />
+      {giving && <InChargeDialog file={header} onClose={() => setGiving(false)} onSaved={onChanged} />}
+    </>
   );
 }
 
@@ -421,13 +452,44 @@ function MoneyTab({ m }: { m: api.DossierOverview["money"] | undefined }) {
   );
 }
 
-/** Who prepared, checked and approved the money documents of the file. */
-function PeopleTab({ people }: { people: api.DossierOverview["people"] | undefined }) {
+/** Who follows the file, and who prepared, checked and approved its money documents. */
+function PeopleTab({
+  header,
+  people,
+  onChanged,
+}: {
+  header: FileHeader;
+  people: api.DossierOverview["people"] | undefined;
+  onChanged: () => void;
+}) {
+  const can = useCan("MOD-29");
   const held = useFileMoneyAccess();
+  const [giving, setGiving] = React.useState(false);
   const costing = people?.costing;
   const invoice = people?.invoice;
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Panel
+        title={tr("Operations")}
+        action={
+          can("edit") && !isClosed(header.status) ? (
+            <Button size="sm" variant="outline" onClick={() => setGiving(true)}>
+              {header.owner_ops_id ? tr("Change") : tr("Choose")}
+            </Button>
+          ) : undefined
+        }
+        bodyClassName="space-y-1.5"
+      >
+        {header.owner_ops_id ? (
+          <>
+            <PersonRow role={tr("Person in Charge")} p={{ user_id: header.owner_ops_id, name: header.in_charge_name || null }} />
+            {inChargeNote(header) && <p className="text-sm text-muted-foreground">{inChargeNote(header)}</p>}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">{tr("Nobody is in charge of this file.")}</p>
+        )}
+      </Panel>
+      {giving && <InChargeDialog file={header} onClose={() => setGiving(false)} onSaved={onChanged} />}
       {held.costing && (
         <Panel
           title={tr("Costing")}
@@ -512,8 +574,8 @@ function FileActions({
     setOpening(true);
     setOpenError(null);
     try {
-      const { client_name, service_key, service_name_en, service_name_fr } = header;
-      setEditing({ client_name, service_key, service_name_en, service_name_fr, ...(await api.getDossier(header.dossier_id)) });
+      const { client_name, service_key, service_name_en, service_name_fr, in_charge_name } = header;
+      setEditing({ client_name, service_key, service_name_en, service_name_fr, in_charge_name, ...(await api.getDossier(header.dossier_id)) });
     } catch (e) {
       setOpenError(errMsg(e));
     } finally {
@@ -645,7 +707,6 @@ export function OperationFile360({
   const hidden: Partial<Record<File360Tab, boolean>> = {
     containers: header.captures_containers !== true,
     money: !(held.invoices || held.costing || held.tracking),
-    people: !(held.invoices || held.costing),
   };
   // A link to a tab this reader does not have lands on Details.
   const activeTab: File360Tab = hidden[tab] ? "details" : tab;
@@ -753,7 +814,7 @@ export function OperationFile360({
         tabs={tabs}
       />
 
-      {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} />}
+      {activeTab === "details" && <DetailsTab key={stamp} fileId={fileId} header={header} onJump={setTab} onChanged={reload} />}
       {activeTab === "containers" && <ContainersTab fileId={fileId} status={header.status} />}
       {activeTab === "itinerary" && <ItineraryEditor dossierId={fileId} closed={closed} />}
       {/* The chain, its dates and its actions are one component shared with the
@@ -764,7 +825,7 @@ export function OperationFile360({
       {activeTab === "tasks" && <FileTasksTab fileId={fileId} closed={closed} />}
       {activeTab === "queries" && <QTickets dossierId={fileId} />}
       {activeTab === "money" && <MoneyTab m={d.money} />}
-      {activeTab === "people" && <PeopleTab people={d.people} />}
+      {activeTab === "people" && <PeopleTab header={header} people={d.people} onChanged={reload} />}
       {activeTab === "documents" && <FileDocumentsTab d={d} onChanged={reload} />}
     </div>
   );

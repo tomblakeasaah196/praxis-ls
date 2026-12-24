@@ -3,7 +3,7 @@
  *
  * WHAT THESE PIN
  *
- *   - Step 1 never grows past five controls, whatever the service type defines.
+ *   - Step 1 never grows past six controls, whatever the service type defines.
  *     That is the whole reason the wizard exists: the old form put twenty-five
  *     fields on one screen and people abandoned it.
  *   - The carrier is HOISTED by role, not by name. Step 1 renders whichever
@@ -27,7 +27,7 @@ import {
 } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
-vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock({ display_name: "Ama Koffi" }));
 
 const createDossierDraft = vi.fn();
 const saveDossierDraft = vi.fn();
@@ -255,18 +255,19 @@ beforeEach(() => {
 });
 
 describe("the creation wizard", () => {
-  it("shows five controls on step 1 and not the rest of the form", async () => {
+  it("shows six controls on step 1 and not the rest of the form", async () => {
     const user = userEvent.setup();
     view();
     await pick(user, /Service Type/, "st1");
     await screen.findByRole("button", { name: "Shipping line" });
 
-    // Entity, client, service type, carrier, title.
+    // Entity, client, service type, carrier, title, person in charge.
     expect(screen.getByRole("combobox", { name: /Entity/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Client" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /Service Type/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Shipping line" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /Title/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Person in Charge" })).toBeTruthy();
     // The service type defines five more. None of them belong here.
     expect(screen.queryByLabelText(/Bill of Lading/)).toBeNull();
     expect(screen.queryByLabelText(/Vessel/)).toBeNull();
@@ -298,6 +299,45 @@ describe("the creation wizard", () => {
     await pickCarrier(user);
     await goOn(user);
     await waitFor(() => expect(createDossierDraft).toHaveBeenCalledTimes(1));
+  });
+
+  describe("who is in charge of the file", () => {
+    // The owner, 24/12/2026: "Suggest my name not forcing."
+    const ROSTER = { ...ROUTES, "/operations/in-charge-candidates": [{ user_id: "u-9", name: "Brice Mbarga", job_title: "Transit Officer" }] };
+    const start = async (user: ReturnType<typeof userEvent.setup>) => {
+      renderScreen(<DossierWizard onClose={vi.fn()} onCreated={vi.fn()} />, { routes: ROSTER });
+      await pick(user, /Entity/, "e1");
+      await pickClient(user);
+      await pick(user, /Service Type/, "st1");
+      await pickCarrier(user);
+    };
+    const sent = async (user: ReturnType<typeof userEvent.setup>) => {
+      await goOn(user);
+      await waitFor(() => expect(createDossierDraft).toHaveBeenCalled());
+      return (createDossierDraft.mock.calls[0][0] as { owner_ops_id: string | null }).owner_ops_id;
+    };
+
+    it("suggests whoever is opening it", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      expect(screen.getByRole("button", { name: "Person in Charge" })).toHaveTextContent("Ama Koffi");
+      expect(await sent(user)).toBe("u-test");
+    });
+
+    it("takes somebody else", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      await find(user, "Person in Charge", /Brice Mbarga/);
+      expect(await sent(user)).toBe("u-9");
+    });
+
+    it("opens the file with nobody, when the name is taken off", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      await user.click(screen.getByRole("button", { name: "Clear Person in Charge" }));
+      expect(screen.getByRole("button", { name: "Person in Charge" })).toHaveTextContent("Nobody for now");
+      expect(await sent(user)).toBeNull();
+    });
   });
 
   it("asks nothing where there is one company to open files for", async () => {

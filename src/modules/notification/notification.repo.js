@@ -203,7 +203,8 @@ async function roleRecipients(client, roleId) {
  * the product itself defines (CEO), never for a department. A tenant names its
  * own Finance and Sales roles (ACCT and FINCON at one company), so a list of codes
  * for those finds nobody; ask `recipientsWithPermission` who may do the work
- * (E2E-44). Read in the live schema, as `roleRecipients` above.
+ * (E2E-44). A list the company ticked itself, from its own roles, is safe too
+ * (`lateMilestones.alsoTold`). Read in the live schema, as `roleRecipients` above.
  */
 async function roleCodeRecipients(client, codes) {
   const wanted = (codes || []).map((c) => String(c).toUpperCase());

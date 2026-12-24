@@ -99,14 +99,14 @@ export function Briefing({
                   <span className="num font-semibold text-foreground">
                     {f.n}
                   </span>{" "}
-                  {f.n === 1 ? f.one : f.many}
+                  {tr(f.n === 1 ? f.one : f.many)}
                 </AccessLink>
               </li>
             ))}
           </ul>
         ) : (
           <p className="mt-1.5 text-sm text-muted-foreground">
-            Nothing is waiting on you.
+            {tr("Nothing is waiting on you.")}
           </p>
         )}
         <p className="mt-1.5 text-label text-muted-foreground">

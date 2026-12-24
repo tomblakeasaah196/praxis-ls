@@ -20,6 +20,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { tenant } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { errMsg, useList, useListPaged } from "@/lib/use-resource";
+import { screenLang } from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
 import {
   buildApprovalsDrill,
@@ -235,6 +236,9 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
     enabled: canOpen("/billing/invoices?view=ageing"),
   });
 
+  // Statuses, stages, services and dates below are words: they are written again
+  // when the reader changes language.
+  const lang = screenLang();
   const data = React.useMemo<ControlTowerData | null>(() => {
     if (!tower.data) return null;
     const ct = tower.data;
@@ -297,7 +301,8 @@ export function useControlTower(filters: ControlTowerFilters = EMPTY_FILTERS): {
       },
       band: parseBand(k.band),
     };
-  }, [tower.data, tower.isPlaceholderData, kpis.data, overdue.data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tower.data, tower.isPlaceholderData, kpis.data, overdue.data, lang]);
 
   const refresh = React.useCallback(() => {
     // Invalidate rather than refetch by key: the tower path changes with every

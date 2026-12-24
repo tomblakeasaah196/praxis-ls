@@ -14,7 +14,7 @@
  * them to another screen mid-sentence.
  */
 import { AccessLink } from "@/components/ui/access-link";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
@@ -58,9 +58,9 @@ function Endpoint({
           name ? "text-foreground" : "italic text-muted-foreground",
         )}
       >
-        {name || "not set"}
+        {name || tr("not set")}
       </span>
-      {note && <Pill tone={note.tone}>{note.label}</Pill>}
+      {note && <Pill tone={note.tone}>{tr(note.label)}</Pill>}
     </span>
   );
 }
@@ -69,14 +69,14 @@ function LegRow({ leg }: { leg: ItineraryLeg }) {
   const Icon = MODE_ICON[leg.mode];
   const dates = [
     leg.actualDeparture
-      ? `Left ${dateFmt(leg.actualDeparture)}`
+      ? tv("Left {{date}}", { date: dateFmt(leg.actualDeparture) })
       : leg.plannedDeparture
-        ? `Due out ${dateFmt(leg.plannedDeparture)}`
+        ? tv("Due out {{date}}", { date: dateFmt(leg.plannedDeparture) })
         : null,
     leg.actualArrival
-      ? `Arrived ${dateFmt(leg.actualArrival)}`
+      ? tv("Arrived {{date}}", { date: dateFmt(leg.actualArrival) })
       : leg.plannedArrival
-        ? `Due in ${dateFmt(leg.plannedArrival)}`
+        ? tv("Due in {{date}}", { date: dateFmt(leg.plannedArrival) })
         : null,
   ].filter(Boolean);
 
@@ -88,15 +88,15 @@ function LegRow({ leg }: { leg: ItineraryLeg }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-label font-semibold text-foreground">
-            {LEG_TYPE_LABEL[leg.legType] || leg.legType}
+            {tr(LEG_TYPE_LABEL[leg.legType] || leg.legType)}
           </span>
           <span className="text-micro font-medium normal-case text-muted-foreground">
-            {MODE_LABEL[leg.mode]}
+            {tr(MODE_LABEL[leg.mode])}
           </span>
           {leg.isOptional && <Pill tone="mute">{tr("Optional")}</Pill>}
           {leg.status !== "PLANNED" && (
             <Pill tone="blue">
-              {LEG_STATUS_LABEL[leg.status] || leg.status}
+              {tr(LEG_STATUS_LABEL[leg.status] || leg.status)}
             </Pill>
           )}
         </div>
@@ -138,7 +138,7 @@ export function ItineraryPanel({
     // change with the selection, and "itinerary" alone would not say which.
     <Card
       role="region"
-      aria-label={`Itinerary for ${shipment.ref}`}
+      aria-label={tv("Itinerary for {{ref}}", { ref: shipment.ref })}
       className="flex min-w-0 flex-col"
     >
       <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
@@ -147,9 +147,9 @@ export function ItineraryPanel({
             {shipment.ref}
           </h2>
           <p className="mt-0.5 truncate text-label text-muted-foreground">
-            {[shipment.stage, shipment.eta && `due ${shipment.eta}`]
+            {[shipment.stage, shipment.eta && trc("due {{date}}", "arrival", { date: shipment.eta })]
               .filter(Boolean)
-              .join(" · ") || "No milestone yet"}
+              .join(" · ") || tr("No milestone yet")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -161,18 +161,20 @@ export function ItineraryPanel({
             size="sm"
             variant="ghost"
             onClick={onClose}
-            aria-label="Close itinerary"
+            aria-label={tr("Close itinerary")}
           >
-            Close
+            {tr("Close")}
           </Button>
         </div>
       </div>
 
       {unresolved > 0 && (
         <p className="border-b bg-[rgb(var(--warn)_/_0.08)] px-4 py-2 text-micro font-medium normal-case text-foreground">
-          {unresolved === 1 ? "One leg has" : `${unresolved} legs have`} no
-          verified location, so {unresolved === 1 ? "it is" : "they are"} not
-          drawn on the map.
+          {tn(
+            unresolved,
+            "One leg has no verified location, so it is not drawn on the map.",
+            "{{n}} legs have no verified location, so they are not drawn on the map.",
+          )}
         </p>
       )}
 
@@ -185,8 +187,8 @@ export function ItineraryPanel({
       ) : (
         <div className="p-4">
           <EmptyState
-            title="No structured itinerary"
-            hint="Open the file to add pickup, customs or delivery legs."
+            title={tr("No structured itinerary")}
+            hint={tr("Open the file to add pickup, customs or delivery legs.")}
             className="border-0 p-6"
           />
         </div>
@@ -205,7 +207,7 @@ export function ItineraryPanel({
           to={`/operations/files?ref=${encodeURIComponent(shipment.ref)}&focus=${encodeURIComponent(shipment.dossierId)}`}
           className="flex w-full items-center justify-center rounded-[11px] border px-3 py-2 text-[13px] font-semibold text-primary-ink transition-colors hover:bg-accent/60"
         >
-          Open the operations file
+          {tr("Open the operations file")}
         </AccessLink>
       </div>
     </Card>

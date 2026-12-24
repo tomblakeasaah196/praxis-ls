@@ -17,7 +17,7 @@ import userEvent from "@testing-library/user-event";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 const server = vi.hoisted(() => ({
-  files: [] as { dossier_id: string; ref: string; status: string }[],
+  files: [] as { dossier_id: string; ref: string; status: string; owner_ops_id?: string; in_charge_name?: string; late?: boolean }[],
 }));
 
 vi.mock("@/lib/api-client", async () => {
@@ -30,7 +30,12 @@ vi.mock("@/lib/api-client", async () => {
     const params = new URLSearchParams(qs || "");
     if (bare !== "/operations") return { data: [], total: 0 };
     const status = params.get("status");
-    const rows = server.files.filter((f) => !status || f.status === status);
+    const rows = server.files.filter(
+      (f) =>
+        (!status || f.status === status) &&
+        (!params.get("in_charge") || f.owner_ops_id === params.get("in_charge")) &&
+        (params.get("late") !== "true" || f.late),
+    );
     return { data: rows, total: rows.length };
   };
   return {
@@ -77,5 +82,39 @@ describe("Operations Files status chips", () => {
     await waitFor(() => expect(within(chip(/^Open/)).getByText("0")).toBeTruthy());
     expect(within(chip(/^In progress/i)).getByText("2")).toBeTruthy();
     expect(within(chip(/^All/)).getByText("2")).toBeTruthy();
+  });
+});
+
+/** Owner, 24/12/2026: my files and the late ones, each beside the status. */
+describe("Operations Files: Mine and Late", () => {
+  beforeEach(() => {
+    server.files = [
+      { dossier_id: "d-1", ref: "SBX-2026-0001", status: "OPEN", owner_ops_id: "u-test", in_charge_name: "Ama Koffi", late: true },
+      { dossier_id: "d-2", ref: "SBX-2026-0002", status: "IN_PROGRESS", owner_ops_id: "u-test", in_charge_name: "Ama Koffi" },
+      { dossier_id: "d-3", ref: "SBX-2026-0003", status: "IN_PROGRESS", owner_ops_id: "u-9", in_charge_name: "Brice Mbarga", late: true },
+    ];
+  });
+  const refs = async (...want: string[]) =>
+    waitFor(() => expect([...new Set(screen.queryAllByText(/^SBX-/).map((e) => e.textContent))].sort()).toEqual(want));
+
+  it("narrows to either or both, and each says how many it would leave", async () => {
+    const user = userEvent.setup();
+    renderScreen(<OperationsFilesPage />, { path: "/operations/files" });
+    await refs("SBX-2026-0001", "SBX-2026-0002", "SBX-2026-0003");
+    expect(screen.getAllByText("Brice Mbarga").length).toBeGreaterThan(0);
+    await waitFor(() => expect(within(chip(/^Mine/)).getByText("2")).toBeTruthy());
+    expect(within(chip(/^Late/)).getByText("2")).toBeTruthy();
+
+    await user.click(chip(/^Mine/));
+    await refs("SBX-2026-0001", "SBX-2026-0002");
+    await waitFor(() => expect(within(chip(/^Late/)).getByText("1")).toBeTruthy());
+    await user.click(chip(/^Late/));
+    await refs("SBX-2026-0001");
+    expect(chip(/^Mine/)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens on what the link asks for", async () => {
+    renderScreen(<OperationsFilesPage />, { path: "/operations/files?mine=1&late=1" });
+    await refs("SBX-2026-0001");
   });
 });

@@ -26,6 +26,9 @@ router.post("/instantiate", requirePermission(MODULE, "create"), validator.insta
 // opened before the service had a chain. `create`, the grant that publishes one.
 router.post("/apply-to-open-files", requirePermission(MODULE, "create"), validator.applyToOpenFiles, controller.applyToOpenFiles);
 router.get("/dossier/:dossierId", requirePermission(MODULE, "view"), controller.byDossier);
+// The roles a company can tick under Also Tell, for whoever may save the
+// scheduling policy (a Settings value, MOD-70 edit).
+router.get("/alert-roles", requirePermission("MOD-70", "edit"), controller.alertRoles);
 // The file's documents, to give one to a milestone (15758).
 router.get("/dossier/:dossierId/documents", requirePermission(MODULE, "view"), controller.documents);
 // Insert a stage into a LIVE chain (between two existing ones) and re-forecast

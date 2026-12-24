@@ -1,7 +1,7 @@
 {
   "gs-account-menu": {
     "spec": "8c3bee5d8912f612",
-    "source": "3c569018293901ef",
+    "source": "3ec327691572966a",
     "devices": [
       "desktop",
       "phone"
@@ -9,21 +9,21 @@
   },
   "gs-find-your-way": {
     "spec": "9f4deb4ecf912c95",
-    "source": "756cfb58e81f1f5a",
+    "source": "1eba1849d38baa6c",
     "devices": [
       "desktop"
     ]
   },
   "gs-find-your-way-phone": {
     "spec": "42b74d15a7184662",
-    "source": "828da3c31da93b3c",
+    "source": "6bff162d074486de",
     "devices": [
       "phone"
     ]
   },
   "gs-forgotten-password": {
     "spec": "9407f724f43cba70",
-    "source": "2dea4aa95b6e675e",
+    "source": "9a0b01d37a8ba3a1",
     "devices": [
       "desktop",
       "phone"
@@ -31,7 +31,7 @@
   },
   "gs-help": {
     "spec": "ee880e36814e00b7",
-    "source": "d8a1063f5ff77ab7",
+    "source": "629274e477657cee",
     "devices": [
       "desktop",
       "phone"
@@ -55,7 +55,7 @@
   },
   "gs-live-test": {
     "spec": "4bd0598ea08ea749",
-    "source": "100db1634c9520c5",
+    "source": "673d9d1a725e107c",
     "devices": [
       "desktop",
       "phone"
@@ -63,7 +63,7 @@
   },
   "gs-lock-screen": {
     "spec": "2ab6d8a2ed7b4368",
-    "source": "056b06a82c71db1f",
+    "source": "49603cbf37f89355",
     "devices": [
       "desktop",
       "phone"
@@ -71,7 +71,7 @@
   },
   "gs-notifications": {
     "spec": "1c60ac89d78ba30f",
-    "source": "eeb78b2d3f2699f8",
+    "source": "0488fa3c64575e6e",
     "devices": [
       "desktop",
       "phone"
@@ -79,7 +79,7 @@
   },
   "gs-search": {
     "spec": "6e0181e732c986f4",
-    "source": "d319a43239cc6b36",
+    "source": "74566c15492d95ee",
     "devices": [
       "desktop",
       "phone"
@@ -87,7 +87,7 @@
   },
   "gs-sign-in": {
     "spec": "516cfb0c5bd9ea69",
-    "source": "2dea4aa95b6e675e",
+    "source": "9a0b01d37a8ba3a1",
     "devices": [
       "desktop",
       "phone"
@@ -95,7 +95,7 @@
   },
   "gs-two-step": {
     "spec": "adc9915de1964621",
-    "source": "2dea4aa95b6e675e",
+    "source": "9a0b01d37a8ba3a1",
     "devices": [
       "desktop",
       "phone"

@@ -156,8 +156,8 @@ describe("buildPayrollDrill", () => {
     expect(d.meta.find((m) => m.label === "Payslips (in Flight)")?.value).toBe("2");
     // `grouped` formats with a locale narrow space — assert the significant
     // digits, not the separator (same discipline as the revenue drill tests).
-    expect(d.meta.find((m) => m.label === "Net (in flight), XAF")?.value).toContain("550");
-    expect(d.meta.find((m) => m.label === "Net (in flight), XAF")?.value).toContain("XAF");
+    expect(d.meta.find((m) => m.label === "Net (In Flight), XAF")?.value).toContain("550");
+    expect(d.meta.find((m) => m.label === "Net (In Flight), XAF")?.value).toContain("XAF");
   });
 
   it("BLANKS salary figures that arrive null (employee.salary masked) — never zeroes them", () => {
@@ -165,7 +165,7 @@ describe("buildPayrollDrill", () => {
     // here would assert an empty payroll over data they may not read.
     const detail = { items: [{ employee_name: "A", net_pay: null, gross: null }] };
     const d = buildPayrollDrill(runs, detail, "XAF");
-    const net = d.meta.find((m) => m.label === "Net (in flight), XAF")?.value;
+    const net = d.meta.find((m) => m.label === "Net (In Flight), XAF")?.value;
     expect(net).toBe("—");
     expect(net).not.toContain("XAF"); // no figure was invented from the mask
   });
@@ -173,7 +173,7 @@ describe("buildPayrollDrill", () => {
   it("degrades to em-dash figures when the run detail is unreadable or uncomputed", () => {
     const d = buildPayrollDrill(runs, null, "XAF");
     expect(d.meta.find((m) => m.label === "Payslips (in Flight)")?.value).toBe("—");
-    expect(d.meta.find((m) => m.label === "Net (in flight), XAF")?.value).toBe("—");
+    expect(d.meta.find((m) => m.label === "Net (In Flight), XAF")?.value).toBe("—");
   });
 
   it("says all settled when nothing is in flight — 0 is the truth then", () => {
@@ -199,7 +199,7 @@ describe("buildAttritionDrill", () => {
     expect(d.meta.find((m) => m.label === "Left Within 90 Days")?.value).toBe("1");
     expect(d.meta.find((m) => m.label === "Off the Active Register")?.value).toBe("3");
     // The tile counts EVENTS; the table is the register — the note says so.
-    expect(d.note).toMatch(/employee\.deactivated events/);
+    expect(d.note).toMatch(/counts the employees deactivated over the last 90 days/);
     expect(d.note).toMatch(/register/);
   });
 

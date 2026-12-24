@@ -2,7 +2,7 @@
 "use strict";
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
-const { requirePermission } = require("../../../middleware/rbac");
+const { requirePermission, requireAnyPermission } = require("../../../middleware/rbac");
 const { requireTransitionPermission, requireLifecyclePermissionOnPatch } = require("../../../shared/http/transition-permission");
 // The maps below live in @praxis/shared so the screens offer exactly the buttons
 // these routes accept (rules/transition-actions.js).
@@ -35,6 +35,9 @@ const TRANSITION_ACTION = transitionActions.operationsFileTransition;
 const router = express.Router();
 router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
+/** Who a file can be given to: read by whoever opens a file or changes one.
+ *  Static, so before `/:id`. */
+router.get("/in-charge-candidates", requireAnyPermission([[MODULE, "create"], [MODULE, "edit"]]), controller.inChargeCandidates);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
 /** What is still open on the file, before it is completed or cancelled (15758).

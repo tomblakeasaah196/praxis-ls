@@ -19,7 +19,7 @@
  * deliberately so typing does not issue a request per keystroke.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { localName, tn, tr, tv } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +70,29 @@ const DATE_FIELDS = [
   { value: "arrival", label: "Planned Arrival" },
   { value: "delivery", label: "Planned Delivery" },
 ] as const;
+
+/** The words of a choice, in the reader's language; an unknown one as it came. */
+const said = (options: readonly { value: string; label: string }[], value: unknown): string => {
+  const hit = options.find((o) => o.value === value);
+  return hit ? tr(hit.label) : String(value);
+};
+
+/** A filter in force, in words, for the chips and the window's summary. */
+function chipsOf(f: ControlTowerFilters, serviceTypes: ServiceType[] | null | undefined): string[] {
+  const chips: string[] = [];
+  if (f.mode) chips.push(said(MODES, f.mode));
+  if (f.territory) chips.push(tv("Territory {{name}}", { name: f.territory }));
+  if (f.service_type_id) {
+    const svc = (serviceTypes ?? []).find((s) => s.service_type_id === f.service_type_id);
+    chips.push(localName(svc?.name_en, svc?.name_fr) || tr("Service type"));
+  }
+  if (f.layer) chips.push(said(LAYERS, f.layer));
+  if (f.verified) chips.push(said(VERIFICATION, f.verified));
+  if (f.from || f.to)
+    chips.push([f.from ? dateDmy(f.from) : "…", f.to ? dateDmy(f.to) : "…"].join(" → "));
+  if (f.include_completed) chips.push(tr("Including Completed"));
+  return chips;
+}
 
 function Field({
   label,
@@ -165,63 +188,15 @@ export function TowerFilters({ value, page, onChange }: Props) {
     return n;
   }, [value, page.limit]);
 
-  // Chips for APPLIED (value) — shown in the compact capsule so the bar is useful even closed.
-  const appliedChips = React.useMemo(() => {
-    const chips: string[] = [];
-    const v = value as Record<string, unknown> & ControlTowerFilters;
-    if (v.mode)
-      chips.push(MODES.find((m) => m.value === v.mode)?.label ?? String(v.mode));
-    if (v.territory) chips.push(`Territory ${v.territory}`);
-    if (v.service_type_id) {
-      const svc = (serviceTypes ?? []).find(
-        (s) => s.service_type_id === v.service_type_id,
-      );
-      chips.push(svc?.name_en || svc?.name_fr || "Service type");
-    }
-    if (v.layer)
-      chips.push(LAYERS.find((l) => l.value === v.layer)?.label ?? String(v.layer));
-    if (v.verified)
-      chips.push(
-        VERIFICATION.find((vv) => vv.value === v.verified)?.label ??
-          String(v.verified),
-      );
-    if (v.from || v.to)
-      chips.push([v.from ? dateDmy(v.from) : "…", v.to ? dateDmy(v.to) : "…"].join(" → "));
-    if (v.include_completed) chips.push(tr("Including Completed"));
-    return chips;
-  }, [value, serviceTypes]);
-
-  // Draft summary (for preview inside sheet header, optional)
-  const draftActive = React.useMemo(() => {
-    const chips: string[] = [];
-    if (draft.mode)
-      chips.push(
-        MODES.find((m) => m.value === draft.mode)?.label ?? String(draft.mode),
-      );
-    if (draft.territory) chips.push(`Territory ${draft.territory}`);
-    if (draft.service_type_id) {
-      const svc = (serviceTypes ?? []).find(
-        (s) => s.service_type_id === draft.service_type_id,
-      );
-      chips.push(svc?.name_en || svc?.name_fr || "Service type");
-    }
-    if (draft.layer)
-      chips.push(LAYERS.find((l) => l.value === draft.layer)?.label ?? String(draft.layer));
-    if (draft.verified)
-      chips.push(
-        VERIFICATION.find((v) => v.value === draft.verified)?.label ??
-          String(draft.verified),
-      );
-    if (draft.from || draft.to)
-      chips.push([draft.from ? dateDmy(draft.from) : "…", draft.to ? dateDmy(draft.to) : "…"].join(" → "));
-    if (draft.include_completed) chips.push(tr("Including Completed"));
-    return chips;
-  }, [draft, serviceTypes]);
+  // The filters in force, shown on the bar so it is useful even closed; and the
+  // ones still being chosen, counted on the window's button.
+  const appliedChips = chipsOf(value, serviceTypes);
+  const draftActive = chipsOf(draft, serviceTypes);
 
   const pager =
     page.has_more || value.cursor ? (
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        <span className="micro">Showing up to {page.limit} operations.</span>
+        <span className="micro">{tv("Showing up to {{n}} operations.", { n: page.limit })}</span>
         <div className="flex gap-2">
           {value.cursor && (
             <Button
@@ -249,7 +224,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
 
   const desktopGrid = (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-      <Field label="Transport Mode">
+      <Field label={tr("Transport Mode")}>
         <Select
           value={draft.mode ?? ""}
           onChange={(event) =>
@@ -261,7 +236,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
         >
           {MODES.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {tr(option.label)}
             </option>
           ))}
         </Select>
@@ -270,7 +245,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
       <Field label={tr("Territory")}>
         <Input
           value={draft.territory ?? ""}
-          placeholder="e.g. CM"
+          placeholder={tr("e.g. CM")}
           onChange={(event) => set("territory", event.target.value)}
         />
       </Field>
@@ -288,13 +263,13 @@ export function TowerFilters({ value, page, onChange }: Props) {
               key={service.service_type_id}
               value={service.service_type_id}
             >
-              {service.name_en || service.name_fr || service.key}
+              {localName(service.name_en, service.name_fr) || service.key}
             </option>
           ))}
         </Select>
       </Field>
 
-      <Field label="Date Field">
+      <Field label={tr("Date Field")}>
         <Select
           value={draft.date_field ?? "created"}
           onChange={(event) =>
@@ -307,7 +282,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
         >
           {DATE_FIELDS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {tr(option.label)}
             </option>
           ))}
         </Select>
@@ -340,7 +315,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
         >
           {LAYERS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {tr(option.label)}
             </option>
           ))}
         </Select>
@@ -359,7 +334,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
         >
           {VERIFICATION.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {tr(option.label)}
             </option>
           ))}
         </Select>
@@ -382,14 +357,14 @@ export function TowerFilters({ value, page, onChange }: Props) {
         </Select>
       </Field>
 
-      <Field label="Page Size">
+      <Field label={tr("Page Size")}>
         <Select
           value={String(draft.limit ?? page.limit ?? 50)}
           onChange={(event) => set("limit", Number(event.target.value))}
         >
           {[25, 50, 100].map((size) => (
             <option key={size} value={size}>
-              {size} rows
+              {tv("{{n}} rows", { n: size })}
             </option>
           ))}
         </Select>
@@ -402,12 +377,12 @@ export function TowerFilters({ value, page, onChange }: Props) {
       {/* ── MOBILE CAPSULE: ~56px tall, never wraps words vertically ── */}
       <section
         className="mb-4 flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-3 lg:hidden"
-        aria-label="Control Tower filters summary"
+        aria-label={tr("Control Tower filters summary")}
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold leading-none text-foreground">
-              Filters
+              {tr("Filters")}
             </h2>
             {appliedCount > 0 && (
               <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold leading-none text-primary-foreground">
@@ -419,7 +394,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
             {appliedChips.length
               ? appliedChips.slice(0, 2).join(" • ") +
                 (appliedChips.length > 2 ? ` • +${appliedChips.length - 2}` : "")
-              : "No filters: showing everything"}
+              : tr("No filters: showing everything")}
           </p>
         </div>
 
@@ -431,9 +406,9 @@ export function TowerFilters({ value, page, onChange }: Props) {
               variant="ghost"
               onClick={resetAndApply}
               className="h-9 px-2.5 text-xs"
-              aria-label="Clear all filters"
+              aria-label={tr("Clear all filters")}
             >
-              Reset
+              {tr("Reset")}
             </Button>
           )}
           <Button
@@ -445,7 +420,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
             className="h-9 gap-1.5 px-3.5 text-xs font-semibold"
           >
             <FilterIcon width={14} height={14} aria-hidden />
-            <span>{appliedCount ? `Filters · ${appliedCount}` : "Filters"}</span>
+            <span>{tr("Filters")}{appliedCount ? ` · ${appliedCount}` : ""}</span>
           </Button>
         </div>
       </section>
@@ -454,7 +429,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
       {appliedChips.length > 0 && (
         <div
           className="mb-4 flex flex-wrap gap-1.5 lg:hidden"
-          aria-label="Active filters"
+          aria-label={tr("Active filters")}
         >
           {appliedChips.slice(0, 3).map((label) => (
             <span
@@ -466,7 +441,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
           ))}
           {appliedChips.length > 3 && (
             <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-1 text-xs text-muted-foreground">
-              +{appliedChips.length - 3} more
+              {tn(appliedChips.length - 3, "+1 more", "+{{n}} more")}
             </span>
           )}
         </div>
@@ -476,7 +451,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
       {(page.has_more || value.cursor) && (
         <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5 lg:hidden">
           <span className="text-xs text-muted-foreground">
-            Up to {page.limit}
+            {tv("Up to {{n}}", { n: page.limit })}
           </span>
           <div className="flex gap-1.5">
             {value.cursor && (
@@ -487,7 +462,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 className="h-8 px-2.5 text-xs"
                 onClick={() => onChange({ ...value, cursor: null })}
               >
-                First
+                {tr("First")}
               </Button>
             )}
             {page.has_more && page.next_cursor && (
@@ -498,7 +473,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 className="h-8 px-2.5 text-xs"
                 onClick={() => onChange({ ...value, cursor: page.next_cursor })}
               >
-                Next
+                {tr("Next")}
               </Button>
             )}
           </div>
@@ -508,7 +483,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
       {/* ── DESKTOP CARD: unchanged information, fixed header flex so it never squeezes ── */}
       <section
         className="mb-5 hidden rounded-xl border bg-card p-4 lg:block"
-        aria-label="Control Tower filters"
+        aria-label={tr("Control Tower filters")}
       >
         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
@@ -527,7 +502,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 ))}
                 {appliedChips.length > 4 && (
                   <span className="inline-flex items-center rounded-full bg-accent px-2.5 py-1 text-xs text-muted-foreground">
-                    +{appliedChips.length - 4} more
+                    {tn(appliedChips.length - 4, "+1 more", "+{{n}} more")}
                   </span>
                 )}
               </div>
@@ -535,7 +510,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button type="button" size="sm" variant="ghost" onClick={resetAndApply}>
-              Reset
+              {tr("Reset")}
             </Button>
             <Button type="button" size="sm" onClick={apply}>
               {tr("Apply Filters")}
@@ -552,11 +527,11 @@ export function TowerFilters({ value, page, onChange }: Props) {
       <Dialog
         open={sheetOpen}
         onClose={closeSheet}
-        title="Filters"
+        title={tr("Filters")}
         description={
           appliedCount
-            ? `${appliedCount} active: ${appliedChips.slice(0, 3).join(" • ")}`
-            : "Refine the operations shown in the Control Tower."
+            ? `${tn(appliedCount, "1 active", "{{n}} active")}: ${appliedChips.slice(0, 3).join(" • ")}`
+            : tr("Refine the operations shown in the Control Tower.")
         }
         size="lg"
         footer={
@@ -567,10 +542,10 @@ export function TowerFilters({ value, page, onChange }: Props) {
               onClick={closeSheet}
               className="mr-auto hidden sm:inline-flex"
             >
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button type="button" variant="outline" onClick={resetDraft}>
-              Clear
+              {tr("Clear")}
             </Button>
             <Button type="button" onClick={applyFromSheet}>
               {tr("Apply Filters")}
@@ -584,11 +559,11 @@ export function TowerFilters({ value, page, onChange }: Props) {
 
           <div className="rounded-xl border bg-card">
             <div className="border-b px-4 py-2.5">
-              <h3 className="text-sm font-semibold text-foreground">Transport</h3>
-              <p className="text-xs text-muted-foreground">How the file moves.</p>
+              <h3 className="text-sm font-semibold text-foreground">{tr("Transport")}</h3>
+              <p className="text-xs text-muted-foreground">{tr("How the file moves.")}</p>
             </div>
             <div className="grid gap-4 p-4 sm:grid-cols-2">
-              <Field label="Transport Mode">
+              <Field label={tr("Transport Mode")}>
                 <Select
                   value={draft.mode ?? ""}
                   onChange={(e) =>
@@ -600,7 +575,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 >
                   {MODES.map((o) => (
                     <option key={o.value} value={o.value}>
-                      {o.label}
+                      {tr(o.label)}
                     </option>
                   ))}
                 </Select>
@@ -617,7 +592,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 >
                   {LAYERS.map((o) => (
                     <option key={o.value} value={o.value}>
-                      {o.label}
+                      {tr(o.label)}
                     </option>
                   ))}
                 </Select>
@@ -628,13 +603,13 @@ export function TowerFilters({ value, page, onChange }: Props) {
           <div className="rounded-xl border bg-card">
             <div className="border-b px-4 py-2.5">
               <h3 className="text-sm font-semibold text-foreground">{tr("Place & Status")}</h3>
-              <p className="text-xs text-muted-foreground">Where and in what state.</p>
+              <p className="text-xs text-muted-foreground">{tr("Where and in what state.")}</p>
             </div>
             <div className="grid gap-4 p-4 sm:grid-cols-2">
               <Field label={tr("Territory")}>
                 <Input
                   value={draft.territory ?? ""}
-                  placeholder="e.g. CM"
+                  placeholder={tr("e.g. CM")}
                   onChange={(e) => set("territory", e.target.value)}
                 />
               </Field>
@@ -648,7 +623,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                   <option value="">{tr("All Service Types")}</option>
                   {(serviceTypes ?? []).map((s) => (
                     <option key={s.service_type_id} value={s.service_type_id}>
-                      {s.name_en || s.name_fr || s.key}
+                      {localName(s.name_en, s.name_fr) || s.key}
                     </option>
                   ))}
                 </Select>
@@ -665,7 +640,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 >
                   {VERIFICATION.map((o) => (
                     <option key={o.value} value={o.value}>
-                      {o.label}
+                      {tr(o.label)}
                     </option>
                   ))}
                 </Select>
@@ -691,11 +666,11 @@ export function TowerFilters({ value, page, onChange }: Props) {
 
           <div className="rounded-xl border bg-card">
             <div className="border-b px-4 py-2.5">
-              <h3 className="text-sm font-semibold text-foreground">Dates</h3>
-              <p className="text-xs text-muted-foreground">Window to filter by.</p>
+              <h3 className="text-sm font-semibold text-foreground">{tr("Dates")}</h3>
+              <p className="text-xs text-muted-foreground">{tr("Window to filter by.")}</p>
             </div>
             <div className="grid gap-4 p-4 sm:grid-cols-3">
-              <Field label="Date Field">
+              <Field label={tr("Date Field")}>
                 <Select
                   value={draft.date_field ?? "created"}
                   onChange={(e) =>
@@ -707,7 +682,7 @@ export function TowerFilters({ value, page, onChange }: Props) {
                 >
                   {DATE_FIELDS.map((o) => (
                     <option key={o.value} value={o.value}>
-                      {o.label}
+                      {tr(o.label)}
                     </option>
                   ))}
                 </Select>
@@ -729,17 +704,17 @@ export function TowerFilters({ value, page, onChange }: Props) {
 
           <div className="rounded-xl border bg-card">
             <div className="border-b px-4 py-2.5">
-              <h3 className="text-sm font-semibold text-foreground">Results</h3>
+              <h3 className="text-sm font-semibold text-foreground">{tr("Results")}</h3>
             </div>
             <div className="p-4">
-              <Field label="Page Size">
+              <Field label={tr("Page Size")}>
                 <Select
                   value={String(draft.limit ?? page.limit ?? 50)}
                   onChange={(e) => set("limit", Number(e.target.value))}
                 >
                   {[25, 50, 100].map((n) => (
                     <option key={n} value={n}>
-                      {n} rows
+                      {tv("{{n}} rows", { n })}
                     </option>
                   ))}
                 </Select>

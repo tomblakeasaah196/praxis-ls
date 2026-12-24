@@ -12,7 +12,7 @@
  */
 import { useCanOpenRoute } from "@/lib/route-access";
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { screenLang, tn, tr, trc, tv } from "@/lib/i18n";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -34,9 +34,12 @@ export function TowerHero({
   // Computed once per mount: an operator who leaves the tower open across noon
   // does not need the greeting to change under them, and re-rendering on a timer
   // would be motion for its own sake.
+  const lang = screenLang();
   const hello = React.useMemo(
     () => greeting(new Date(), firstName),
-    [firstName],
+    // `lang`, because the words follow the reader's language.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [firstName, lang],
   );
 
   // Each figure only for someone who can open the screen it counts (owner
@@ -46,10 +49,10 @@ export function TowerHero({
   const showApprovals = !!approvals && canOpen("/control/approvals");
   const subline = [
     showFiles &&
-      `${activeFiles} operations file${activeFiles === 1 ? "" : "s"} in motion.`,
+      tn(activeFiles, "1 operations file in motion.", "{{n}} operations files in motion."),
     // The reader's own approvals since 09/12/2026 (the server counts only
     // tasks for their roles, themselves and their modules).
-    showApprovals && `${approvals} awaiting your approval.`,
+    showApprovals && tv("{{n}} awaiting your approval.", { n: approvals }),
   ]
     .filter(Boolean)
     .join(" ");
@@ -65,14 +68,14 @@ export function TowerHero({
           is one call site, not the nineteen ad-hoc sizes F14 counted.
         */}
         <h1 className="font-display mt-1 text-[clamp(1.75rem,3.2vw,2.75rem)] font-semibold leading-[1.05] tracking-[-0.02em]">
-          Your network,{" "}
+          {tr("Your network,")}{" "}
           <span
             className={cn(
               "not-italic",
               isTest ? "text-[rgb(var(--warn))]" : "text-primary-ink",
             )}
           >
-            {isTest ? "test" : "live"}
+            {isTest ? trc("test", "network") : trc("live", "network")}
           </span>
           .
         </h1>

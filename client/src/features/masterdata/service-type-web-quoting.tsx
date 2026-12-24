@@ -17,7 +17,7 @@
  */
 import * as React from "react";
 import { quoteEngine } from "@shared";
-import { tr } from "@/lib/i18n";
+import { localName, tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Callout } from "@/components/ui/callout";
@@ -56,7 +56,7 @@ const cellKey = (direction: string, span: string) => `${direction}|${span}`;
 function nameOf(rows: ServiceTypeRow[], id: string | null | undefined): string {
   if (!id) return "";
   const r = rows.find((x) => x.service_type_id === id);
-  return (r && (r.name_en || r.name_fr || r.key)) || id;
+  return (r && (localName(r.name_en, r.name_fr) || r.key)) || id;
 }
 
 /** The outcomes a cell may take: its direction's own flow only, never the other. */
@@ -212,7 +212,8 @@ export function ServiceTypeWebQuoting({
     setOwn(next);
   }, [ownKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const allTypes = [...types].sort((a, b) => String(a.name_en || a.key).localeCompare(String(b.name_en || b.key)));
+  const label = (t: ServiceTypeRow) => localName(t.name_en, t.name_fr) || t.key || t.service_type_id;
+  const allTypes = [...types].sort((a, b) => label(a).localeCompare(label(b)));
   const quoted = [serviceTypeId, ...members.map((m) => m.service_type_id)];
   const membersDirty = picked.slice().sort().join(",") !== members.map((m) => m.service_type_id).sort().join(",");
   const generic = new Map((routing?.generic || []).map((r) => [cellKey(r.direction, r.span), r.outcome]));
@@ -287,7 +288,7 @@ export function ServiceTypeWebQuoting({
         )}
       >
         <div className="grid gap-1 sm:grid-cols-2" data-testid="web-members">
-          <Checkbox checked disabled label={`${nameOf(allTypes, serviceTypeId) || tab.service_type.name_en || ""} (${tr("this service")})`} onCheckedChange={() => {}} />
+          <Checkbox checked disabled label={`${nameOf(allTypes, serviceTypeId) || localName(tab.service_type.name_en, tab.service_type.name_fr)} (${tr("this service")})`} onCheckedChange={() => {}} />
           {allTypes
             .filter((t) => t.service_type_id !== serviceTypeId)
             .map((t) => (
@@ -295,7 +296,7 @@ export function ServiceTypeWebQuoting({
                 key={t.service_type_id}
                 checked={picked.includes(t.service_type_id)}
                 disabled={!canWrite}
-                label={t.name_en || t.name_fr || t.key || t.service_type_id}
+                label={label(t)}
                 onCheckedChange={(on) =>
                   setPicked((ids) => (on ? [...ids, t.service_type_id] : ids.filter((x) => x !== t.service_type_id)))
                 }

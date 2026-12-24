@@ -13,6 +13,7 @@
  * survive the rehousing.
  */
 import { dateFmt, enumLabel } from "@/lib/format";
+import { currentLocale, localName, tr, trc } from "@/lib/i18n";
 import { stageLabel } from "@/lib/stage-name";
 import type { Tone } from "@/components/ui/pill";
 import { routeLabel } from "@/features/operations/shared";
@@ -25,6 +26,15 @@ export const numOrNull = (v: unknown): number | null =>
   v === null || v === undefined ? null : Number(v);
 
 const place = (v: unknown): string | null => str(v).trim() || null;
+
+/** A file's or a leg's status as its reader says it: "In progress", "En cours". */
+const statusWord = (code: string): string => trc(enumLabel(code), "state");
+
+/** The service by its name in the reader's language. */
+const serviceNameOf = (s: Row): string =>
+  localName(str(s.service_name), str(s.service_name_fr)) ||
+  enumLabel(str(s.service_key)) ||
+  tr("Operations file");
 
 /**
  * Where a file goes, as the files list draws it: every stop in order, a road
@@ -184,8 +194,7 @@ export function toLiveShipment(s: Row): LiveShipment {
     dossierId: str(s.dossier_id) || str(s.ref) || "",
     ref: str(s.ref ?? s.dossier_ref ?? s.reference) || "—",
     clientName: str(s.client_name),
-    serviceName:
-      str(s.service_name) || enumLabel(str(s.service_key)) || "Operations file",
+    serviceName: serviceNameOf(s),
     isMovement: s.is_movement !== false,
     needsLocation: s.needs_location === true,
     mode: shipmentMode(s, vessel, lane),
@@ -194,7 +203,7 @@ export function toLiveShipment(s: Row): LiveShipment {
     route: fileRoute(s) || [from, to].filter(Boolean).join(" → "),
     // "IN_PROGRESS" → "In progress". The pill sat next to a formatted date while
     // still showing a raw enum token.
-    status: enumLabel(rawStatus),
+    status: statusWord(rawStatus),
     tone: shipmentTone(rawStatus),
     // The reader's language (OUT-3): French name, or the English beside it.
     stage: stageLabel(str(s.current_milestone), str(s.current_milestone_en)) || vessel,
@@ -325,7 +334,7 @@ export function toLanes(rawShipments: Row[]): Lane[] {
           dossierId,
           ref: mapped.ref,
           mode: MODE_FROM_SERVER[str(leg.mode).toUpperCase()] || "other",
-          status: enumLabel(str(leg.status) || mapped.status),
+          status: str(leg.status) ? statusWord(str(leg.status)) : mapped.status,
           legType: str(leg.leg_type) || "OTHER",
           seq,
           from,
@@ -508,8 +517,7 @@ function activityOf(
   return {
     dossierId: str(s.dossier_id) || str(s.ref) || `row-${i}`,
     ref: mapped.ref,
-    serviceName:
-      str(s.service_name) || enumLabel(str(s.service_key)) || "Operations file",
+    serviceName: serviceNameOf(s),
     status: mapped.status,
     tone: mapped.tone,
     stage: mapped.stage,
@@ -528,8 +536,8 @@ function activityOf(
  */
 export function greeting(now: Date, firstName?: string | null): string {
   const h = now.getHours();
-  const part = h < 12 ? "morning" : h < 17 ? "afternoon" : "evening";
-  return `Good ${part}${firstName ? `, ${firstName}` : ""}`;
+  const hello = h < 12 ? tr("Good morning") : h < 17 ? tr("Good afternoon") : tr("Good evening");
+  return firstName ? `${hello}, ${firstName}` : hello;
 }
 
 /** First name from the display name, falling back to the email local part.
@@ -547,8 +555,9 @@ export function firstNameOf(
 export const grouped = (n: number): string =>
   new Intl.NumberFormat("fr-FR").format(Math.round(n));
 
-/** Compact millions for the KPI headline: 84 600 000 → "84.6". */
-export const millions = (n: number): string => (n / 1e6).toFixed(1);
+/** Compact millions for the KPI headline: 84 600 000 → "84.6", or "84,6" in French. */
+export const millions = (n: number): string =>
+  (n / 1e6).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export const LOCKED_FINAL_STATUSES = [
   "ISSUED_LOCKED",

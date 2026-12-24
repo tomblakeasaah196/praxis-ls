@@ -48,6 +48,7 @@ const CATALOG = [
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
+  { key: "files", label: "Files & Deadlines", security: false },
   { key: "tasks", label: "Tasks", security: false },
   { key: "sales", label: "Sales & CRM", security: false },
   { key: "compliance", label: "Compliance", security: false },

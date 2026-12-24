@@ -14,22 +14,22 @@ panneau qui concerne un module que vous ne pouvez pas ouvrir n'est pas affiché.
 
 ## Votre réseau {#ct-overview screen=/}
 
-Le haut de l'écran vous salue et indique quelles données vous regardez : **live** dans LIVE, **test** dans
-TEST ([LIVE et TEST](#gs-live-test)).
+Le haut de l'écran vous salue et indique quelles données vous regardez : **live** (« en direct ») dans LIVE,
+**test** dans TEST ([LIVE et TEST](#gs-live-test)).
 
 ![Le haut de la tour de contrôle](shot:ct-overview)
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Le message d'accueil | Good morning, good afternoon ou good evening, avec votre prénom |
-| Your network, live ou test | Les données affichées par l'écran. Dans TEST, le mot est orange |
+| Le message d'accueil | Good morning, good afternoon ou good evening (« Bonjour » ou « Bonsoir »), avec votre prénom |
+| Your network, live ou test (« Votre réseau, en direct » ou « test ») | Les données affichées par l'écran. Dans TEST, le mot est orange |
 | La ligne en dessous | Le nombre de dossiers d'opérations en cours et le nombre de tâches qui attendent votre approbation. Chaque nombre ne s'affiche que si vous pouvez ouvrir ce qu'il compte. Les approbations sont les vôtres : celles qui attendent votre rôle, vous nommément, ou un module que vous approuvez |
 | **Operations Files** (« Dossiers d'opérations ») | Ouvre [Operations · Files](/operations/files), la liste complète |
 | **Invoices** (« Factures ») | Ouvre [Billing · Invoices](/billing/invoices) |
 | **Meeting View** (« Vue réunion ») | La tour en plein écran, pour une réunion ([Vue réunion](#ct-meeting-view)) |
 
 Une carte peut vous proposer d'ajouter une clé d'accès, un moyen plus rapide de vous connecter. Appuyez sur
-**Dismiss** pour la masquer, ou suivez-la ([Se connecter plus vite](#gs-quicker-ways)).
+**Dismiss** (« Fermer ») pour la masquer, ou suivez-la ([Se connecter plus vite](#gs-quicker-ways)).
 
 Sur un téléphone, le haut de l'écran est le même, et les filtres se replient sur une seule ligne en dessous.
 
@@ -46,15 +46,15 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 
 | Filtre | Ce qu'il fait |
 |---|---|
-| **Transport Mode** | **All Modes**, **Air**, **Sea**, **Land**, **Rail**, ou **No Transport** pour un travail qui ne déplace rien, par exemple l'entreposage ou le dédouanement |
+| **Transport Mode** (« Mode de transport ») | **All Modes** (« Tous les modes »), **Air** (« Aérien »), **Sea** (« Maritime »), **Land** (« Route »), **Rail** (« Ferroviaire »), ou **No Transport** (« Sans transport ») pour un travail qui ne déplace rien, par exemple l'entreposage ou le dédouanement |
 | **Territory** (« Territoire ») | Un code de pays, par exemple `CM` |
-| **Service Type** | L'un des types de service de votre entreprise, ou **All Service Types** (« Tous les types de service ») |
-| **Date Field** | La date sur laquelle portent **From** (« De ») et **To** (« À ») : **Created Date**, **Updated Date**, **Planned Arrival** ou **Planned Delivery** |
+| **Service Type** (« Type de service ») | L'un des types de service de votre entreprise, ou **All Service Types** (« Tous les types de service ») |
+| **Date Field** (« Date utilisée ») | La date sur laquelle portent **From** (« De ») et **To** (« À ») : **Created Date** (« Date de création »), **Updated Date** (« Date de modification »), **Planned Arrival** (« Arrivée prévue ») ou **Planned Delivery** (« Livraison prévue ») |
 | **From** et **To** | La période, le jour en premier, par exemple `01/12/2026` |
-| **Layer** (« Couche ») | **Everything**, **On the Move** (les dossiers qui ont un trajet à tracer) ou **At a Facility** (un travail fait en un seul lieu) |
-| **Location** (« Localisation ») | **Any Location**, **Verified Only**, ou **Needs a Location** pour les dossiers dont le lieu n'est pas encore vérifié |
+| **Layer** (« Couche ») | **Everything** (« Tout »), **On the Move** (« En mouvement ») (les dossiers qui ont un trajet à tracer) ou **At a Facility** (« Dans une installation ») (un travail fait en un seul lieu) |
+| **Location** (« Localisation ») | **Any Location** (« Toutes les localisations »), **Verified Only** (« Vérifiées uniquement »), ou **Needs a Location** (« À localiser ») pour les dossiers dont le lieu n'est pas encore vérifié |
 | **Completion** (« Achèvement ») | **Open Only** (« Ouverts uniquement »), ou **Include Completed** (« Inclure les terminés ») pour faire revenir les dossiers terminés |
-| **Page Size** | Le nombre de dossiers par page : 25, 50 ou 100 lignes |
+| **Page Size** (« Lignes par page ») | Le nombre de dossiers par page : 25, 50 ou 100 lignes |
 
 ### Filtrer la tour {#ct-filter}
 
@@ -62,15 +62,15 @@ affichent. Ils ne changent pas le nombre en haut de l'écran, qui compte toujour
 2. Appuyez sur **Apply Filters** (« Appliquer les filtres »). La carte et la liste changent. Les filtres
    choisis s'affichent en petites étiquettes à côté de **Filter Operations** (« Filtrer les opérations »),
    par exemple **Sea** ou **Including Completed** (« Terminés inclus »).
-3. Pour tout afficher à nouveau, appuyez sur **Reset**.
+3. Pour tout afficher à nouveau, appuyez sur **Reset** (« Réinitialiser »).
 
 Quand il y a plus de dossiers qu'une page n'en contient, une ligne sous les filtres indique combien une page
-en affiche, par exemple : Showing up to 50 operations. Appuyez sur **Next Page** (« Page suivante ») pour les
+en affiche, par exemple : Showing up to 50 operations (« Jusqu'à 50 dossiers affichés »). Appuyez sur **Next Page** (« Page suivante ») pour les
 dossiers suivants, et sur **First Page** (« Première page ») pour revenir au début.
 
-Sur un téléphone, appuyez sur **Filters**. Les filtres s'ouvrent par-dessus l'écran, en quatre groupes :
-**Transport**, **Place & Status** (« Lieu et statut »), **Dates** et **Results**. Appuyez sur
-**Apply Filters**. **Clear** les vide, et **Next** et **First** changent de page.
+Sur un téléphone, appuyez sur **Filters** (« Filtres »). Les filtres s'ouvrent par-dessus l'écran, en quatre groupes :
+**Transport**, **Place & Status** (« Lieu et statut »), **Dates** et **Results** (« Résultats »). Appuyez sur
+**Apply Filters**. **Clear** (« Effacer ») les vide, et **Next** (« Suivant ») et **First** (« Début ») changent de page.
 
 ![Les filtres sur un téléphone](shot:ct-filters-phone)
 
@@ -92,9 +92,9 @@ départ à sa destination, colorée selon le mode de transport. **Live Shipments
 | Les lignes | Une par tronçon. Le maritime, le routier, l'aérien et le ferroviaire ont chacun leur couleur et leur icône dans la légende sous la carte |
 | Un repère | Un lieu. Sa forme indique le type de lieu : un navire pour un port maritime, un avion pour un aéroport, des toits pour une ville, un entrepôt pour un terminal ou un dépôt |
 | Un repère creux | Un point proche de l'adresse réelle, qui la remplace sur la carte. Le dossier garde l'adresse exacte |
-| **Updated** | L'heure de la dernière actualisation de la carte. Elle s'actualise d'elle-même |
+| **Updated** (« Mis à jour ») | L'heure de la dernière actualisation de la carte. Elle s'actualise d'elle-même |
 | **Full Screen** (« Plein écran ») | La carte seule, sur tout l'écran. Appuyez sur **Exit Full Screen** (« Quitter le plein écran ») ou sur `Esc` pour revenir |
-| **Live Shipments** | Les dossiers ouverts de cette page, avec leur nombre à côté du titre, par exemple 12 shown |
+| **Live Shipments** | Les dossiers ouverts de cette page, avec leur nombre à côté du titre, par exemple 12 shown (« 12 affichées ») |
 
 Chaque ligne de **Live Shipments** montre la référence et le statut du dossier, le client, son trajet avec
 chaque arrêt, l'étape où il en est et son échéance, ainsi qu'une barre des jalons franchis.
@@ -105,16 +105,17 @@ chaque arrêt, l'étape où il en est et son échéance, ainsi qu'une barre des 
 ### Suivre un dossier {#ct-itinerary}
 
 1. Appuyez sur un dossier dans **Live Shipments** (« Expéditions en cours »), ou sur sa ligne sur la carte.
-   La carte zoome sur lui et les autres lignes s'estompent. **1 selected** s'affiche sous le titre de la
+   La carte zoome sur lui et les autres lignes s'estompent. **1 selected** (« 1 sélectionné ») s'affiche sous le titre de la
    carte.
 2. Son itinéraire s'affiche à la place de la liste : chaque tronçon, d'où à où, avec ses dates, son
    transporteur et ses notes. ![L'itinéraire d'un dossier](shot:ct-itinerary)
-3. Pour voir le dossier complet, appuyez sur **Open the operations file**.
-4. Pour revenir à la liste, appuyez sur **Close**, sur **Clear Selection** (« Effacer la sélection ») ou sur
+3. Pour voir le dossier complet, appuyez sur **Open the operations file** (« Ouvrir le dossier d'opérations »).
+4. Pour revenir à la liste, appuyez sur **Close** (« Fermer »), sur **Clear Selection** (« Effacer la sélection ») ou sur
    `Esc`.
 
 Quand un tronçon n'a pas de lieu vérifié, l'itinéraire le signale : One leg has no verified location, so it
-is not drawn on the map. Corrigez le lieu dans le dossier.
+is not drawn on the map (« Un tronçon n'a pas de lieu vérifié : il n'est pas tracé sur la carte »). Corrigez
+le lieu dans le dossier.
 
 [Vidéo : la carte et l'itinéraire d'un dossier](video:mt1-control-tower@01:38)
 
@@ -129,9 +130,9 @@ encore vérifié. Ils sont listés sous la carte à la place, pour qu'aucun doss
 | Élément | Ce qu'il montre |
 |---|---|
 | Un dossier | Sa référence, son service, l'installation et l'étape où il en est |
-| **Needs a Location** | Le dossier indique un lieu qui n'est pas vérifié, il ne peut donc pas être tracé. Ces dossiers viennent en premier |
-| Un nombre, par exemple 3 to fix | Le nombre de dossiers qui attendent un lieu |
-| **Fix locations in Operations** | Ouvre [Operations · Files](/operations/files) pour les vérifier |
+| **Needs a Location** (« À localiser ») | Le dossier indique un lieu qui n'est pas vérifié, il ne peut donc pas être tracé. Ces dossiers viennent en premier |
+| Un nombre, par exemple 3 to fix (« 3 à corriger ») | Le nombre de dossiers qui attendent un lieu |
+| **Fix locations in Operations** (« Corriger les localisations dans Opérations ») | Ouvre [Operations · Files](/operations/files) pour les vérifier |
 
 Appuyez sur un dossier pour le sélectionner sur la carte, comme dans [Suivre un dossier](#ct-itinerary).
 Quand tous les dossiers ouverts peuvent être tracés, ce panneau n'est pas affiché.
@@ -171,15 +172,15 @@ proposés.
 **Briefing** (« Synthèse »), sous vos indicateurs, montre ce qui attend : les dossiers d'opérations actifs,
 ce qui attend une approbation, les alertes de conformité ouvertes et les écritures non comptabilisées.
 Chacun est un lien vers sa liste, et ne s'affiche que s'il y a quelque chose à compter et que vous pouvez
-ouvrir la liste. **Nothing is waiting on you.** s'affiche quand il n'y a rien.
+ouvrir la liste. **Nothing is waiting on you.** (« Rien ne vous attend. ») s'affiche quand il n'y a rien.
 
 [Vidéo : la synthèse et l'activité](video:mt1-control-tower@03:12)
 
 ## Applications {#ct-applications screen=/}
 
 **Applications** contient une carte pour chaque domaine que vous pouvez ouvrir. Appuyez sur une carte pour
-ouvrir le domaine, ou sur une page qui y figure pour y aller directement. **More** affiche les autres, et
-**Less** les masque à nouveau. **Browse everything** ouvre la recherche
+ouvrir le domaine, ou sur une page qui y figure pour y aller directement. **More** (« Plus ») affiche les autres, et
+**Less** (« Moins ») les masque à nouveau. **Browse everything** (« Tout parcourir ») ouvre la recherche
 ([Rechercher avec ⌘K](#gs-search)).
 
 ![La synthèse et les applications](shot:ct-briefing)
@@ -188,7 +189,7 @@ ouvrir le domaine, ou sur une page qui y figure pour y aller directement. **More
 
 **Recent Activity** (« Activité récente ») montre vos propres dernières actions dans Praxis : ce que vous avez
 créé, modifié, approuvé ou exporté. Utilisez les flèches en dessous pour voir les plus anciennes.
-**No activity yet** s'affiche tant que vous n'avez rien fait.
+**No activity yet** (« Aucune activité pour l'instant ») s'affiche tant que vous n'avez rien fait.
 
 ## Vue réunion {#ct-meeting-view screen=/}
 

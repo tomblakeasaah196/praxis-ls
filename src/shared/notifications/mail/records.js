@@ -282,7 +282,7 @@ const REGISTRY = {
           [["Goods", "Marchandise"], [r.goods, r.weight ? `${k.number(r.weight)} ${String(r.unit || "kg").toLowerCase()}` : ""].filter(has).join(", ")],
           [["Vessel or flight", "Navire ou vol"], r.vessel],
           [["Arrives", "Arrivée"], k.day(r.eta)],
-          [["Handled by", "Suivi par"], r.owner],
+          [["In charge", "Responsable"], r.owner],
         ],
       };
     },
