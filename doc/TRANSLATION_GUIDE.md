@@ -40,7 +40,7 @@ and why a text that was never wrapped looks finished to everybody who reads Engl
 | The name of a role | `roleName(role.name)` in `lib/names.ts`: French for the ones Praxis ships, as typed for the others (§7) |
 | A name the company typed itself | As it is. A role called "Finance" by its owner stays "Finance" |
 | A date, an amount, a number, a file size | The formatters in `lib/format.ts`. They write `12 500,50` for a French reader |
-| The name of a screen in a menu | `navT(t, label)`, its line in the `nav` part of the dictionary, and `title_fr` in `app/screen-registry.json` |
+| The name of a screen in a menu | `navT(t, label)`, its line in the `nav` part of the dictionary, and `title_fr` in `app/screen-registry.json`. `tr()` finds it there too, so the page's own title needs no second line |
 | Something that failed | `errMsg(e)`. For one rule's message, `serverWords(issue.message)` (§6) |
 
 Three things read their text in French by themselves: `<Field error>`, `<ErrorState message>` and every
@@ -182,7 +182,7 @@ somebody gave arrives in the middle of the line, so five gaps have a meaning:
 | Gap | What stands there | Shown as |
 | --- | --- | --- |
 | `{{record}}` | a record: "Invoice FA-2026-0012, Acme" | its kind in French, then the rest as it is. The kind is a line of its own, in small letters: `"Invoice_record": "facture"` |
-| `{{typed}}` | what somebody typed: a reason, a company's name | as it is |
+| `{{typed}}` | what somebody typed or chose: a reason, a company's name, the job they named | as it is, even when the app has the word |
 | `{{list}}` | the app's words one after the other: "Legal Name, NIU and 2 more" | each in French |
 | `{{field}}`, `{{event}}` | one of the app's words: "Legal name", "Role changed" | in French |
 | `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
@@ -193,6 +193,10 @@ somebody gave arrives in the middle of the line, so five gaps have a meaning:
 
 Parts kept apart by " · " are looked up one by one. When something in a line has no French, the whole line
 stays in English: never half of each.
+
+**An alert that only passes on what somebody wrote** (a chat message, the name of a task) is shown exactly as
+they wrote it. Add its event to `TYPED` in `server-words.ts`, or to `MESSAGE` when its title is a person's
+name: otherwise a message that says "Approved" reaches a French reader as « Approuvé ».
 
 The email of the same alert has its own words in both languages (`src/shared/notifications/mail/words.js`),
 printed documents have their own templates, and Help has a French file beside each chapter

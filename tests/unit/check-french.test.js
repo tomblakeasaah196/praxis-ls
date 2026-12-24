@@ -66,6 +66,8 @@ describe("the screens: a text that is asked for", () => {
   it("knows the menus' own list and the dotted keys", () => {
     expect(inside(`<b>{navT(t, "Approvals")}{t("hr.title")}</b>`)).toEqual([]);
     expect(inside(`<b>{navT(t, "Audit Trail")}{t("hr.subtitle")}</b>`)).toEqual(["missing Audit Trail", "missing hr.subtitle"]);
+    // A page's title is its name in the menu: tr() finds it there.
+    expect(inside(`<b>{tr("Approvals")}</b>`)).toEqual([]);
   });
 
   it("refuses a sentence built before it is looked up", () => {

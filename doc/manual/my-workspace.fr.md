@@ -109,7 +109,7 @@ pour que le titre reste lisible.
    cette approbation, avec ses boutons d'approbation et de refus à côté. Une demande qui vous attend en tant
    que responsable hiérarchique du demandeur porte ses propres boutons **Approve** (« Approuver ») et
    **Reject** (« Rejeter ») sur la ligne. Un refus demande toujours la raison, que le demandeur lit. Une
-   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage retenu, ouvre
+   demande qui se décide sur son propre écran, par exemple une avance sur salaire ou un pointage en attente, ouvre
    cet écran, où se trouvent ses propres boutons.
 3. Quand un panneau en contient plus de huit, appuyez sur la ligne en dessous, par exemple and 4 more, pour
    voir le reste.
