@@ -1,0 +1,238 @@
+/**
+ * Clean Up and Send (owner decisions, 24 Dec 2026), through the REAL editor:
+ * the button is there only while there are words, asks before it acts, allows
+ * one press per message, and sends nothing when the correction fails.
+ */
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
+import { ApiError } from "@/lib/api-client";
+import type { CommMessage } from "@/lib/smartcomm-api";
+import { Composer } from "./composer";
+
+const mocks = vi.hoisted(() => ({
+  cleanUpMessage: vi.fn(),
+  editMessage: vi.fn(),
+  saveChannelDraft: vi.fn(),
+  clearChannelDraft: vi.fn(),
+  toastError: vi.fn(),
+  upload: { busy: false, items: [] as unknown[] },
+}));
+
+vi.mock("@/lib/use-upload", () => ({
+  useUpload: () => ({ ...mocks.upload, pick: vi.fn(), reset: vi.fn(), remove: vi.fn(), retry: vi.fn() }),
+}));
+vi.mock("@/lib/fab-floor", () => ({ useFabFloor: vi.fn() }));
+vi.mock("@/lib/fault-capture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/fault-capture")>()),
+  reportFailure: vi.fn(),
+}));
+vi.mock("@/lib/smartcomm-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/smartcomm-api")>()),
+  getChannelDraft: vi.fn().mockResolvedValue(null),
+  clearChannelDraft: mocks.clearChannelDraft,
+  saveChannelDraft: mocks.saveChannelDraft,
+  previewLink: vi.fn().mockResolvedValue({ card: null }),
+  cleanUpMessage: mocks.cleanUpMessage,
+  editMessage: mocks.editMessage,
+}));
+vi.mock("@/components/ui/toast", () => ({
+  useToast: () => ({ success: vi.fn(), error: mocks.toastError, info: vi.fn() }),
+}));
+vi.mock("./composer-actions", () => ({ ComposerActions: () => null }));
+vi.mock("./voice-recorder", () => ({ VoiceRecorder: () => null }));
+
+const editorOf = () =>
+  (screen.getByRole("textbox", { name: "Write a message" }) as unknown as { editor: Editor }).editor;
+/* Not `.focus()` as well: the editor takes focus a frame later, which would
+ * close a question opened in between. A person's caret is already in the box. */
+const type = (text: string) =>
+  act(() => {
+    editorOf().commands.setContent(text ? `<p>${text}</p>` : "", true);
+  });
+const pencil = (name = "Clean Up and Send") => screen.queryByRole("button", { name });
+/** Press the pencil, then the button of the question it asks. */
+async function confirmCleanUp(name = "Clean Up and Send") {
+  fireEvent.click(pencil(name) as HTMLElement);
+  const question = await screen.findByRole("dialog", { name: "Finished writing?" });
+  fireEvent.click(within(question).getByRole("button", { name }));
+}
+
+let queue: ReturnType<typeof vi.fn>;
+function open(props: Partial<React.ComponentProps<typeof Composer>> = {}) {
+  queue = vi.fn();
+  return render(<Composer channelId="g-1" cleanUp onSent={vi.fn()} onQueue={queue} {...props} />);
+}
+
+beforeEach(() => {
+  mocks.cleanUpMessage.mockReset().mockResolvedValue({ text: "Je vous envoie le document demain après-midi.", changed: true });
+  mocks.editMessage.mockReset().mockResolvedValue({});
+  mocks.saveChannelDraft.mockReset().mockResolvedValue(undefined);
+  mocks.clearChannelDraft.mockReset().mockResolvedValue(undefined);
+  mocks.toastError.mockReset();
+  mocks.upload = { busy: false, items: [] };
+});
+afterEach(() => vi.useRealTimers());
+
+describe("when the button is there", () => {
+  it("only while there are words in the box", async () => {
+    open();
+    await act(async () => {});
+    expect(pencil()).toBeNull();
+    type("bonjour");
+    expect(pencil()).not.toBeNull();
+    type("👍");
+    expect(pencil()).toBeNull();
+    type("");
+    expect(pencil()).toBeNull();
+  });
+
+  it("never when Praxis AI is off for the company", async () => {
+    open({ cleanUp: false });
+    await act(async () => {});
+    type("bonjour");
+    expect(pencil()).toBeNull();
+  });
+
+  it("not while a file is still uploading: the message cannot go yet", async () => {
+    mocks.upload = { busy: true, items: [] };
+    open();
+    await act(async () => {});
+    type("bonjour");
+    expect(pencil()).toBeNull();
+  });
+});
+
+describe("it asks first", () => {
+  it("Keep Typing changes nothing, and the button stays", async () => {
+    open();
+    type("je vous envoi");
+    fireEvent.click(pencil() as HTMLElement);
+    fireEvent.click(await screen.findByRole("button", { name: "Keep Typing" }));
+    await waitFor(() => expect(screen.queryByText("Finished writing?")).toBeNull());
+    expect(mocks.cleanUpMessage).not.toHaveBeenCalled();
+    expect(queue).not.toHaveBeenCalled();
+    expect(pencil()).not.toBeNull();
+    await waitFor(() => expect(editorOf().view.dom).toHaveFocus());
+  });
+
+  it("typing on is an answer too: the question goes away and the caret stays in the box", async () => {
+    open();
+    type("je vous envoi");
+    act(() => editorOf().view.dom.focus());
+    // By touch, the caret never left the box, so the phone's keyboard is still up.
+    // (jsdom has no PointerEvent, so the finger is put on the event by hand.)
+    const down = createEvent.pointerDown(pencil() as HTMLElement);
+    Object.defineProperty(down, "pointerType", { value: "touch" });
+    fireEvent(pencil() as HTMLElement, down);
+    fireEvent.click(pencil() as HTMLElement);
+    await screen.findByText("Finished writing?");
+    expect(editorOf().view.dom).toHaveFocus();
+    type("je vous envoi le document");
+    await waitFor(() => expect(screen.queryByText("Finished writing?")).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(editorOf().view.dom).toHaveFocus();
+    expect(mocks.cleanUpMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("one press corrects the message and sends it", () => {
+  it("sends the corrected words through the ordinary send, reply included, and empties the box", async () => {
+    const onCancelReply = vi.fn();
+    open({ replyTo: { message_id: "m-9", body: "Quand ?" }, onCancelReply });
+    type("je vous envoi le document demain apres midi");
+    await confirmCleanUp();
+    await waitFor(() => expect(queue).toHaveBeenCalledTimes(1));
+    expect(mocks.cleanUpMessage).toHaveBeenCalledWith("g-1", "je vous envoi le document demain apres midi");
+    expect(queue.mock.calls[0][0]).toMatchObject({
+      body: "Je vous envoie le document demain après-midi.",
+      reply_to: "m-9",
+    });
+    expect(editorOf().getText()).toBe("");
+    expect(onCancelReply).toHaveBeenCalled();
+    // The next message has its own.
+    type("merci bcp");
+    expect(pencil()).not.toBeNull();
+  });
+
+  it("is gone the moment it is confirmed, and the box is closed until the answer", async () => {
+    let answer: (v: { text: string; changed: boolean }) => void = () => {};
+    mocks.cleanUpMessage.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    open();
+    type("je vous envoi");
+    await confirmCleanUp();
+    expect(pencil()).toBeNull();
+    expect(await screen.findByText("Cleaning up your message…")).toBeInTheDocument();
+    expect(editorOf().isEditable).toBe(false);
+    // Kept, in case the person leaves before the answer comes.
+    await waitFor(() => expect(mocks.saveChannelDraft).toHaveBeenCalledWith("g-1", "je vous envoi"));
+    await act(async () => answer({ text: "Je vous envoie", changed: true }));
+    expect(queue).toHaveBeenCalledTimes(1);
+    expect(editorOf().isEditable).toBe(true);
+  });
+
+  it("is still sent when the person opens another conversation meanwhile", async () => {
+    let answer: (v: { text: string; changed: boolean }) => void = () => {};
+    mocks.cleanUpMessage.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { unmount } = open();
+    type("je vous envoi");
+    await confirmCleanUp();
+    unmount();
+    await act(async () => answer({ text: "Je vous envoie", changed: true }));
+    expect(queue).toHaveBeenCalledTimes(1);
+    expect(queue.mock.calls[0][0].body).toBe("Je vous envoie");
+  });
+
+  it("saves an edit instead of sending it again", async () => {
+    const onCancelEdit = vi.fn();
+    open({ editingMessage: { message_id: "m-1", body: "je vous envoi" } as CommMessage, onCancelEdit });
+    await act(async () => {});
+    await confirmCleanUp("Clean Up and Save");
+    await waitFor(() =>
+      expect(mocks.editMessage).toHaveBeenCalledWith("m-1", "Je vous envoie le document demain après-midi."),
+    );
+    expect(queue).not.toHaveBeenCalled();
+    expect(onCancelEdit).toHaveBeenCalled();
+  });
+});
+
+describe("when the clean-up fails", () => {
+  it.each([
+    ["CLEAN_UP_UNSAFE", 422, /would have changed what your message says/],
+    ["AI_BUDGET_USED_UP", 403, /AI budget is used up/],
+    ["RATE_LIMITED", 429, /many messages in the last minute/],
+    ["AI_UNAVAILABLE", 503, /did not work/],
+  ])("%s: nothing is sent, the words stay, and it is not offered again", async (code, status, said) => {
+    mocks.cleanUpMessage.mockRejectedValue(new ApiError(code, "no", status));
+    open();
+    type("je vous envoi 15000");
+    await confirmCleanUp();
+    const note = await screen.findByRole("alert");
+    expect(note).toHaveTextContent(said);
+    expect(note).toHaveTextContent(/Nothing was sent/);
+    // Beside Send, not a toast drawn over it.
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(queue).not.toHaveBeenCalled();
+    expect(editorOf().getText()).toBe("je vous envoi 15000");
+    expect(pencil()).toBeNull();
+    // Send still works, with the words as typed.
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(queue.mock.calls[0][0].body).toBe("je vous envoi 15000");
+    // And the next message has its own clean-up, with nothing left of this one.
+    type("merci");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(pencil()).not.toBeNull();
+  });
+
+  it("is said in a toast when the person has opened another conversation", async () => {
+    let fail: (e: unknown) => void = () => {};
+    mocks.cleanUpMessage.mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
+    const { unmount } = open();
+    type("je vous envoi");
+    await confirmCleanUp();
+    unmount();
+    await act(async () => fail(new ApiError("AI_UNAVAILABLE", "no", 503)));
+    expect(mocks.toastError).toHaveBeenCalledTimes(1);
+    expect(queue).not.toHaveBeenCalled();
+  });
+});

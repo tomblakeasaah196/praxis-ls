@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2341 |
+| Routes | 2342 |
 | Modules mounted | 143 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2341 mounted routes, grouped by path prefix.
+All 2342 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -2610,6 +2610,7 @@ All 2341 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/smartcomm/channels/:id` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/archive` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/certify` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/clean-up` | — |
 | DELETE | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | PUT | `/api/tenant/smartcomm/channels/:id/draft` | — |

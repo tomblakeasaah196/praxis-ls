@@ -16,7 +16,13 @@
  * length of a send, which blurs it, and nothing gave focus back, so every
  * message cost a click into the composer before the next. The Send button
  * also refuses focus on press (`onMouseDown` preventDefault), so on a phone
- * tapping it does not drop the keyboard just to raise it again. */
+ * tapping it does not drop the keyboard just to raise it again.
+ *
+ * ── CLEAN UP AND SEND (owner decisions, 24 Dec 2026) ────────────────────────
+ *
+ * With `cleanUp`, a finished message can be corrected by Praxis AI and sent in
+ * one press (clean-up-button.tsx). The corrected words go through the SAME
+ * send as typed ones, so the bubble, the order and the retry are the thread's. */
 import * as React from "react";
 import type { Editor } from "@tiptap/react";
 import { Button } from "@/components/ui/button";
@@ -27,7 +33,7 @@ import { useUpload } from "@/lib/use-upload";
 import { useFabFloor } from "@/lib/fab-floor";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
-import { linkDetect } from "@praxis/shared";
+import { chatCleanUp, linkDetect } from "@praxis/shared";
 import * as api from "@/lib/smartcomm-api";
 import type {
   CommMessage,
@@ -39,6 +45,8 @@ import type {
 import { VoiceRecorder, type Recording } from "./voice-recorder";
 import { ErpCardView } from "./erp-card";
 import { ComposerActions } from "./composer-actions";
+import { CleanUpButton } from "./clean-up-button";
+import { cleanUpFailure } from "./clean-up-failure";
 import { MessageEditor, type MentionQuery, type MentionWiring } from "./message-editor";
 import { MentionPicker } from "./mentions";
 import { mentionOptions, mentionOptionText, type MentionOption, type MentionPerson } from "./mention-model";
@@ -80,6 +88,7 @@ export function Composer({
   onBusyChange,
   onQueue,
   noRecords = false,
+  cleanUp = false,
   mentionPeople,
   allowMentionAll = false,
 }: {
@@ -92,6 +101,8 @@ export function Composer({
   /** No record cards: an auditor's conversation takes words, files and voice
    *  notes only, and the server refuses the rest (SET-19). */
   noRecords?: boolean;
+  /** Offer Clean Up and Send: Praxis AI is on for this company. */
+  cleanUp?: boolean;
   replyTo?: {
     message_id: string;
     body?: string | null;
@@ -161,6 +172,28 @@ export function Composer({
   const draftWrites = React.useRef<Promise<unknown>>(Promise.resolve());
   const [draftReady, setDraftReady] = React.useState(false);
   const [pasteMessage, setPasteMessage] = React.useState<string | null>(null);
+  /* One clean-up per message: spent when it is confirmed, whatever comes of it,
+   * and given back with the next message (an empty box, or another message
+   * opened for editing). */
+  const [cleanUpSpent, setCleanUpSpent] = React.useState(false);
+  const [cleaning, setCleaning] = React.useState(false);
+  /* Why the clean-up sent nothing: under the box, because a toast lands on Send,
+   * the very button it says still works. Gone with the next letter typed. */
+  const [cleanUpNote, setCleanUpNote] = React.useState<string | null>(null);
+  React.useEffect(() => setCleanUpNote(null), [text]);
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const boxEmpty = !text.trim();
+  const editingId = editingMessage?.message_id ?? null;
+  React.useEffect(() => {
+    if (boxEmpty) setCleanUpSpent(false);
+  }, [boxEmpty]);
+  React.useEffect(() => setCleanUpSpent(false), [editingId]);
 
   /* ── @MENTIONS ────────────────────────────────────────────────────────────
    * The editor reports the name being typed after `@`; the list of who it
@@ -385,12 +418,14 @@ export function Composer({
   function refocus() {
     requestAnimationFrame(() => editorRef.current?.commands.focus("end"));
   }
-  async function submit(): Promise<boolean> {
+  /** Send what is in the box, or `words` in its place (a clean-up's). */
+  async function submit(words: string = text): Promise<boolean> {
     if (!canSend || busyRef.current) return false;
+    const body = words.trim();
     if (!editingMessage && onQueue) {
       const send: QueuedSend = {
         client_ref: newClientRef(),
-        body: text.trim(),
+        body,
         attachments: attachments(),
         reply_to: replyTo?.message_id || null,
       };
@@ -416,11 +451,11 @@ export function Composer({
     if (!editingMessage) untouched.current = false;
     try {
       if (editingMessage) {
-        if (text.trim() !== editingMessage.body)
-          await api.editMessage(editingMessage.message_id, text.trim());
+        if (body !== editingMessage.body)
+          await api.editMessage(editingMessage.message_id, body);
         onCancelEdit?.();
       } else {
-          await api.postMessage(channelId, text.trim(), {
+          await api.postMessage(channelId, body, {
             attachments: attachments(),
             reply_to: replyTo?.message_id || null,
           });
@@ -447,6 +482,50 @@ export function Composer({
       // The editor was disabled for the send, which blurred it.
       refocus();
     }
+  }
+  /**
+   * Correct the message, then send it. The box is closed while the model
+   * writes, so what is corrected is what is on screen, and everything read
+   * below (the reply, the files, the conversation) is as it was at the press.
+   * A person who opens another conversation meanwhile still has it sent: they
+   * asked for that. A clean-up that fails sends nothing.
+   */
+  async function cleanUpAndSend() {
+    if (!canSend || busyRef.current || cleanUpSpent) return;
+    setCleanUpSpent(true);
+    setCleanUpNote(null);
+    busyRef.current = true;
+    setBusy(true);
+    setCleaning(true);
+    // The box may be gone before the answer comes: the words are kept first.
+    if (!editingMessage) {
+      stopDraftTimer();
+      draftWrites.current = draftWrites.current
+        .then(() => api.saveChannelDraft(channelId, text))
+        .catch(() => {
+          /* @silent:storage — the words are still in the box */
+        });
+    }
+    let corrected: string | null = null;
+    try {
+      corrected = (await api.cleanUpMessage(channelId, text.trim())).text;
+    } catch (e) {
+      const why = cleanUpFailure(e, !!editingMessage);
+      // Said where they are now, if they have opened another conversation.
+      if (mounted.current) setCleanUpNote(why);
+      else toast.error(why);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      setCleaning(false);
+    }
+    if (!corrected) {
+      refocus();
+      return;
+    }
+    // An edit that then fails to save keeps the corrected words in the box.
+    if (editingMessage) replaceText(corrected);
+    await submit(corrected);
   }
   async function sendVoiceNote(rec: Recording) {
     if (busyRef.current) return;
@@ -620,7 +699,9 @@ export function Composer({
           />
         </div>
         <div
-          className="min-w-0 flex-1"
+          // Room for the clean-up button at the end of the box, kept from the
+          // first letter so the words never move when it appears.
+          className={`relative min-w-0 flex-1 ${cleanUp ? "[&_.ProseMirror]:pr-12" : ""}`}
           onPaste={(e) => {
             if (busy || editingMessage) return;
             const result = pasteFileFromEvent(e, ACCEPT);
@@ -657,6 +738,32 @@ export function Composer({
             editorRef={editorRef}
             mention={mention}
           />
+          {cleaning ? (
+            <span
+              role="status"
+              className="absolute bottom-1 right-2 grid h-8 w-8 place-items-center text-primary-ink"
+            >
+              <span
+                aria-hidden
+                className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+              />
+              <span className="sr-only">{tr("Cleaning up your message…")}</span>
+            </span>
+          ) : (
+            cleanUp &&
+            canSend &&
+            !cleanUpSpent &&
+            chatCleanUp.canCleanUp(text) && (
+              <CleanUpButton
+                editing={!!editingMessage}
+                text={text}
+                onConfirm={() => {
+                  void cleanUpAndSend();
+                }}
+                onKeepTyping={refocus}
+              />
+            )
+          )}
         </div>
         {editingMessage ||
         text.trim() ||
@@ -671,7 +778,8 @@ export function Composer({
             onClick={() => {
               void submit();
             }}
-            loading={busy}
+            // While it is being cleaned up, the spinner is in the box, on the words.
+            loading={busy && !cleaning}
             disabled={!canSend}
             size="sm"
             icon={null}
@@ -690,6 +798,11 @@ export function Composer({
       {pasteMessage && (
         <p className="px-14 pb-2 text-[10px] text-destructive" role="status">
           {pasteMessage}
+        </p>
+      )}
+      {cleanUpNote && (
+        <p className="px-14 pb-2 text-xs text-bad" role="alert">
+          {cleanUpNote}
         </p>
       )}
     </div>

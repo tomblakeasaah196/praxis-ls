@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1052)
+## All codes (1054)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -44,7 +44,8 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `ADVANCE_REQUEST_OPEN` | 409 | 1× | — |
 | `ADVANCE_REQUEST_STALE` | 409 | 1× | — |
 | `AI_ACTION_FORBIDDEN` | 403 | 2× | — |
-| `AI_UNAVAILABLE` | 403, 503 | 8× | — |
+| `AI_BUDGET_USED_UP` | 403 | 1× | — |
+| `AI_UNAVAILABLE` | 403, 503 | 10× | — |
 | `ALLOCATION_EXCEEDS` | 422 | 1× | — |
 | `ALREADY_ACKNOWLEDGED` | 409 | 2× | — |
 | `ALREADY_ACTED` | 422 | 1× | — |
@@ -213,6 +214,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLAIM_DECIDED` | 409 | 1× | — |
 | `CLASH_DETECTED` | 409 | 1× | — |
 | `CLASS_MISMATCH` | 422 | 1× | — |
+| `CLEAN_UP_UNSAFE` | 422 | 1× | — |
 | `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
 | `CLIENT_HAS_HISTORY` | — | 1× | — |
 | `CLIENT_HEADING_RETIRED` | — | 1× | — |

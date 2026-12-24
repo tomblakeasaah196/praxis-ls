@@ -19,6 +19,7 @@ const { deprecate } = require("../../middleware/api-version");
 const c = require("./smartcomm.controller");
 const v = require("./smartcomm.validator");
 const { singleFile } = require("../../shared/http/upload.middleware");
+const { makeLimiter } = require("../../shared/http/rate-limit");
 
 const M = "MOD-64T";
 const view = requirePermission(M, "view");
@@ -28,6 +29,11 @@ const setupView = requirePermission(SETUP, "view");
 const setupCreate = requirePermission(SETUP, "create");
 const router = express.Router();
 router.use(authMiddleware);
+
+/** Rate limits here are per person, in their company. */
+const byUser = (name) => (req) => `${name}:${(req.tenant && req.tenant.slug) || "-"}:${(req.user && req.user.user_id) || req.ip}`;
+const MINUTE = 60 * 1000;
+const cleanUpLimiter = makeLimiter({ name: "chat-clean-up", max: 12, windowMs: MINUTE, keyGenerator: byUser("cleanup") });
 
 // outbound provider config (WhatsApp / email) — set + live test. Writes/tests
 // decrypt + call out, so they are gated on create; the read is redacted.
@@ -190,6 +196,11 @@ router.delete("/scheduled/:id", view, c.cancelScheduled);
 // messages
 router.get("/channels/:id/messages", view, c.thread);
 router.post("/channels/:id/messages", create, v.message, c.post);
+// Clean Up and Send (24/12/2026): the message corrected by Praxis AI, for the
+// composer to send. `create`, the right the message itself needs, and not the
+// Praxis AI line in the role: the owner gave it to everyone who writes in chat.
+// The composer allows one per message; the limit is what stops a script.
+router.post("/channels/:id/clean-up", create, cleanUpLimiter, v.cleanUp, c.cleanUp);
 // Editing and deleting a message is a write to shared content. Sender-ownership
 // is still asserted in the service on top of this.
 router.patch("/messages/:messageId", edit, v.editMessage, c.edit);
@@ -232,9 +243,6 @@ const recordOn = requireFeature("call_recording");
  * re-runs (each is a transcription). The service adds a per-callee dial
  * limit, since only it knows who is being rung.
  */
-const { makeLimiter } = require("../../shared/http/rate-limit");
-const byUser = (name) => (req) => `${name}:${(req.tenant && req.tenant.slug) || "-"}:${(req.user && req.user.user_id) || req.ip}`;
-const MINUTE = 60 * 1000;
 const dialLimiter = makeLimiter({ name: "call-dial", max: 8, windowMs: MINUTE, keyGenerator: byUser("dial") });
 const turnLimiter = makeLimiter({ name: "call-turn", max: 30, windowMs: 10 * MINUTE, keyGenerator: byUser("turn") });
 const rerunLimiter = makeLimiter({ name: "call-part-rerun", max: 10, windowMs: 10 * MINUTE, keyGenerator: byUser("rerun") });

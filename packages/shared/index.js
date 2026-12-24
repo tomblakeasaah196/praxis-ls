@@ -18,6 +18,7 @@ const entityCommon = require("./schemas/entity-common");
 const siteSettings = require("./schemas/site-settings");
 const siteBrand = require("./schemas/site-brand");
 const callSummary = require("./schemas/call-summary");
+const chatCleanUp = require("./schemas/chat-clean-up");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
 const carrier = require("./schemas/carrier");
@@ -107,6 +108,9 @@ exports.siteBrand = siteBrand;
 // Shared because the draft is EDITED before it is sent — a shape the client
 // believes legal and the API refuses is a draft nobody can send.
 exports.callSummary = callSummary;
+// "Clean Up and Send" in a chat: which messages it is offered on, and what the
+// API accepts. Shared so the button never appears on a message it would refuse.
+exports.chatCleanUp = chatCleanUp;
 // The AI-suggested OHADA posting of a dictionary line (meeting 6, F3): the API
 // parses the model's answer and the wizard's request with it, the wizard sends
 // the provenance it saves with. One shape, so a suggestion the screen shows is

@@ -8,6 +8,7 @@ const cfg = require("./smartcomm.config.service");
 const erp = require("./smartcomm.erp.service");
 const links = require("./smartcomm.links.service");
 const people = require("./smartcomm.people");
+const cleanup = require("./smartcomm.cleanup.service");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { readPermissions } = require("../../middleware/rbac");
@@ -98,6 +99,20 @@ module.exports = {
       // `tenantDb` puts the shared connection back on live when it returns.
       erpDb: (fn) => req.tenantDb(fn),
     }));
+    res.json({ data });
+  }),
+  /**
+   * Clean Up and Send: the message corrected, for the composer to send. The
+   * request's connection is given back while the model writes (see the service).
+   */
+  cleanUp: asyncHandler(async (req, res) => {
+    const data = await cleanup.cleanUp({
+      groupId: req.params.id,
+      text: req.body.text,
+      actor: actor(req),
+      db: (fn) => commsDb(req, fn),
+      release: () => req.releaseDb && req.releaseDb(),
+    });
     res.json({ data });
   }),
   /**
