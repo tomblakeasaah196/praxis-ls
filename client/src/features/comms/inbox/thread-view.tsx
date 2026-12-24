@@ -945,6 +945,9 @@ export function ThreadView({
    * owner's choice of 23/12/2026); on a short one it is a button. `null` is
    * "nobody has said": pressing Summarise or Hide decides for this one. */
   const [summaryChoice, setSummaryChoice] = React.useState<boolean | null>(null);
+  // Is it on screen? Summarise is greyed only then: one that opened by itself and
+  // had nothing to say used to grey the button that would have said why (MAI-16).
+  const [summaryShown, setSummaryShown] = React.useState(false);
   React.useEffect(() => {
     setLinking(false);
     setConverting(false);
@@ -1172,7 +1175,7 @@ export function ThreadView({
           {mailAi && (
             <StripIcon
               label={tr("Summarise")}
-              disabled={summarising}
+              disabled={summarising && (summaryChoice === true || summaryShown)}
               onClick={() => setSummaryChoice(true)}
             >
               <SparklesIcon width={18} height={18} />
@@ -1247,6 +1250,7 @@ export function ThreadView({
             key={thread.email_thread_id}
             threadId={thread.email_thread_id}
             auto={summaryChoice === null}
+            onShown={setSummaryShown}
             onClose={() => setSummaryChoice(false)}
           />
         )}

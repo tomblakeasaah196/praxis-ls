@@ -111,9 +111,11 @@ function MailLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
 function AppLink({ link, mine }: { link: DetectedLink; mine: boolean }) {
   const label = link.label ? tr(link.label) : null;
   const canOpen = useCanOpenRoute();
-  // Denied: what the sender typed, with no chip, arrow or "opens in the app"
-  // (which AccessLink's own text fallback would keep, being our children).
-  if (!canOpen(link.href)) return <span className="break-all">{link.raw}</span>;
+  // Denied: the name of the page as plain words, with no chip, arrow or "opens in
+  // the app" (which AccessLink's own text fallback would keep, being our
+  // children). An address is shown only for a page that has no name here: it told
+  // a colleague "/costing/requests?focus=…" and nothing else (MAI-19).
+  if (!canOpen(link.href)) return <span className={label ? undefined : "break-all"}>{label || link.raw}</span>;
   return (
     <AccessLink
       to={link.href}

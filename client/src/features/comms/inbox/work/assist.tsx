@@ -444,6 +444,7 @@ export function AssistToolbar({
 export function ThreadSummary({
   threadId,
   auto = false,
+  onShown,
   onClose,
 }: {
   threadId: string;
@@ -454,6 +455,8 @@ export function ThreadSummary({
    * reader sees the emails and nothing else. The button still says why.
    */
   auto?: boolean;
+  /** Whether there is anything of it on screen, for the button that asks for it. */
+  onShown?: (shown: boolean) => void;
   /** Put the summary away again. */
   onClose: () => void;
 }) {
@@ -463,6 +466,7 @@ export function ThreadSummary({
   const closeRef = React.useRef(onClose);
   closeRef.current = onClose;
   const autoRef = React.useRef(auto);
+  autoRef.current = auto;
 
   const load = React.useCallback(async (force: boolean) => {
     setBusy(true);
@@ -486,8 +490,14 @@ export function ThreadSummary({
     void load(false);
   }, [load]);
 
+  const shown = data !== null && !(auto && data.not_needed);
+  React.useEffect(() => {
+    onShown?.(shown);
+    return () => onShown?.(false);
+  }, [shown, onShown]);
+
   if (busy && !data) return auto ? null : <LoadingRow label={tr("Reading the thread…")} />;
-  if (!data || (auto && data.not_needed)) return null;
+  if (!data || !shown) return null;
 
   return (
     <div className="space-y-1.5 rounded-lg border border-border bg-card/40 px-3 py-2">
