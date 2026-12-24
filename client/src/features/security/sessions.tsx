@@ -9,7 +9,7 @@
  * revoked, and 4xx/5xx — right. See doc/ERROR_HANDLING.md.
  */
 
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
 import { type Column } from "@/components/data-list";
@@ -19,6 +19,7 @@ import { tenant } from "@/lib/api-client";
 import { useAction } from "@/lib/use-action";
 import { RowActions } from "@/components/ui/row-actions";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { deviceInWords } from "./device-words";
 import { type Session } from "./shared";
 import { SessionHistory } from "./session-history";
 import { useSessionHistory } from "./use-session-history";
@@ -48,8 +49,8 @@ export function MySessions() {
   const killAllMine = useAction(
     () => tenant("/sessions/mine/revoke-all", { method: "POST" }),
     {
-      success: "All other sessions revoked",
-      idle: "No other sessions to revoke.",
+      success: tr("All other sessions revoked"),
+      idle: tr("No other sessions to revoke."),
       onSuccess: () => mine.reload(),
     },
   );
@@ -57,8 +58,8 @@ export function MySessions() {
   const kill = useAction(
     (id: string) => tenant(`/sessions/${id}/kill`, { method: "POST" }),
     {
-      success: "Session revoked",
-      idle: "That session was already revoked.",
+      success: tr("Session revoked"),
+      idle: tr("That session was already revoked."),
       onSuccess: () => mine.reload(),
     },
   );
@@ -74,37 +75,37 @@ export function MySessions() {
     // asking "was that me at 14:10", and a bare day cannot answer it.
     {
       key: "created_at",
-      label: "Started",
+      label: trc("Started", "session"),
       render: (r) => <span className="num">{dateTimeFmt(r.created_at)}</span>,
     },
     {
       key: "last_seen_at",
-      label: "Last Seen",
+      label: tr("Last Seen"),
       render: (r) => <span className="num">{dateTimeFmt(r.last_seen_at)}</span>,
     },
     {
       key: "ip",
-      label: "IP",
+      label: tr("IP"),
       render: (r) => (
         <span className="num text-muted-foreground">{r.ip || "—"}</span>
       ),
     },
     {
       key: "user_agent",
-      label: "Device",
+      label: tr("Device"),
       // The name given to the device, else the server's reading of the user
       // agent ("Chrome on Windows"). The raw string is the last resort, and it
       // stays on hover for whoever needs it.
       render: (r) => (
         <span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground" title={r.user_agent || undefined}>
-          <span>{r.device_label || r.device || (r.user_agent || "—").slice(0, 48)}</span>
+          <span>{deviceInWords(r.device_label || r.device || "") || (r.user_agent || "—").slice(0, 48)}</span>
           {r.current && <Pill tone="blue">{tr("This Device")}</Pill>}
         </span>
       ),
     },
     {
       key: "state",
-      label: "State",
+      label: tr("State"),
       render: (r) =>
         r.killed_at ? (
           <Pill tone="bad">{tr("Revoked")}</Pill>
@@ -133,15 +134,15 @@ export function MySessions() {
             disabled={!!r.killed_at || !!r.expired || kill.busy}
             onClick={async () => {
               const ok = await confirm({
-                title: "Revoke this session?",
-                body: "That sign-in stops working at once, and the next attempt to refresh it is rejected. Whoever is using it has to sign in again.",
-                confirmLabel: "Revoke Session",
+                title: tr("Revoke this session?"),
+                body: tr("That sign-in stops working at once, and the next attempt to refresh it is rejected. Whoever is using it has to sign in again."),
+                confirmLabel: tr("Revoke Session"),
                 destructive: true,
               });
               if (ok) kill.run(r.session_id);
             }}
           >
-            Revoke
+            {tr("Revoke")}
           </Button>
         </RowActions>
       ),
@@ -158,9 +159,9 @@ export function MySessions() {
           size="sm"
           onClick={async () => {
             const ok = await confirm({
-              title: "Revoke all other sessions?",
-              body: "Every other sign-in on your account stops working at once, on every device. This session stays.",
-              confirmLabel: "Revoke All Others",
+              title: tr("Revoke all other sessions?"),
+              body: tr("Every other sign-in on your account stops working at once, on every device. This session stays."),
+              confirmLabel: tr("Revoke All Others"),
               destructive: true,
             });
             if (ok) killAllMine.run();
