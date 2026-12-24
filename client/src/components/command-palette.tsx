@@ -31,7 +31,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { tr, trIn, trWords, tv, navT, screenLang } from "@/lib/i18n";
+import { tr, trc, trIn, trWords, tv, navT, screenLang } from "@/lib/i18n";
 import { useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import { money, dateFmt, enumLabel } from "@/lib/format";
 import { conceptsTyped, score, fold } from "@/lib/search-match";
@@ -555,7 +555,7 @@ function pageRow(p: PageEntry, run: () => void, fr: boolean, t: (k: string, o?: 
   return {
     key: p.key,
     label: fr ? p.titleFr : p.title,
-    sub: p.kind === "hub" ? tr("Area") : navT(t, p.area),
+    sub: p.kind === "hub" ? trc("Area", "document") : navT(t, p.area),
     Icon: FolderIcon,
     run,
   };

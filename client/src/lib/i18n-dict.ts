@@ -15103,6 +15103,8 @@ export const en = {
     "Person_holder": "Person",
     "Withholding Agent_feminine": "Withholding Agent",
     "day 1": "day 1",
+    "Treasury account": "Treasury account",
+    "The body is over 102 KB: Gmail will clip it.": "The body is over 102 KB: Gmail will clip it.",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -30238,6 +30240,8 @@ export const fr: Dict = {
     "Person_holder": "Personne physique",
     "Withholding Agent_feminine": "Habilitée à la retenue à la source",
     "day 1": "le 1er du mois",
+    "Treasury account": "Compte de trésorerie",
+    "The body is over 102 KB: Gmail will clip it.": "Le message dépasse 102 Ko : Gmail n'en affichera qu'une partie.",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

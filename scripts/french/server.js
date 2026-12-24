@@ -12,16 +12,19 @@
  *
  * What counts as said to a person: the message of an AppError and the notes on
  * its fields, the message of a plain Error given a 4xx status, the message of a
- * form rule (Zod), and a `message` a rule puts in its answer. A helper that
- * passes its own parameter on is followed to its calls, and a table of sentences
- * to its cells (`const [status, code, message] = PG[err.code]`).
+ * form rule (Zod), a `message` in an answer, a `reason` or `hint` that is a whole
+ * sentence, and what is put in a list of warnings, errors, reasons, notes or
+ * missing things. A helper that passes its own parameter on is followed to its
+ * calls, and a table of sentences to its cells (`const [status, code, message] =
+ * PG[err.code]`). A title, a label or a note in an answer is not read: nothing
+ * tells the app's words from the record's there.
  */
 "use strict";
 
 const fs = require("fs");
 const path = require("path");
 const { parse } = require("@babel/parser");
-const { children, unwrap, nameOf, clean, keptLines } = require("./ast");
+const { children, unwrap, nameOf, clean, keptLines, parsed } = require("./ast");
 
 /** Nobody reads these in French: the platform console is English, and the others never reach a screen. */
 const SKIP =
@@ -32,8 +35,19 @@ const CHECKS = new Set(
   `min max length nonempty regex refine superRefine email url uuid int positive nonnegative negative nonpositive gt gte lt lte multipleOf
    datetime date startsWith endsWith includes string number boolean enum literal object array coerce custom`.split(/\s+/),
 );
-const MESSAGE_PROPS = new Set(["message", "error", "required_error", "invalid_type_error"]);
+const MESSAGE_PROPS = new Set(["message", "error", "required_error", "invalid_type_error", "user_message"]);
+/** In an answer these say why, or in a log: only a whole sentence is for a person ("The requester has no line manager."). */
+const WHY_PROPS = new Set(["reason", "hint"]);
+const isSentence = (text) => /^\p{Lu}/u.test(text) && /\s\S+\s/.test(text);
+/** `warnings.push("Row 4 has no name")`: a list a screen shows line by line. */
+const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.push$/;
 const LOGS = /(^|\.)(logger|log|console|report)(\.|$)|^(report|reportFailure|log)$/;
+
+/** A 4xx: the screen shows what comes with it (middleware/error-handler.js). */
+const isRefusal = (n) => unwrap(n).value >= 400 && unwrap(n).value < 500;
+/** `{ status: 413 }`, beside the error it is given to. */
+const refused = (n) =>
+  unwrap(n)?.type === "ObjectExpression" && unwrap(n).properties.some((p) => p.type === "ObjectProperty" && /^status(Code)?$/.test(p.key.name) && isRefusal(p.value));
 
 /** At most this many ways to say one sentence; past it, the choices are left as gaps. */
 const MOST_WAYS = 16;
@@ -92,7 +106,7 @@ const cell = (list, index) => ({ type: "MemberExpression", object: list, compute
 
 /** One file, with what its names stand for. */
 function readFile(file, source) {
-  const ast = parse(source, { sourceType: "unambiguous", errorRecovery: true });
+  const ast = parsed(file, () => parse(source, { sourceType: "unambiguous", errorRecovery: true }));
   const functions = new Map();
   const values = new Map();
   const required = new Map();
@@ -263,7 +277,7 @@ function serverSentences({ root, sources = null }) {
   const visited = new Set();
 
   /** `n` is said to a person. */
-  const say = (n, at, names, fn) => {
+  const say = (n, at, names, fn, like = reads) => {
     const node = unwrap(n);
     if (!node || visited.has(node)) return false;
     visited.add(node);
@@ -287,7 +301,7 @@ function serverSentences({ root, sources = null }) {
     };
     given(node, true);
     for (const text of waysOf(node, at, names) || []) {
-      if (reads(text) && !at.kept.has(node.loc.start.line)) out.push({ file: at.file, line: node.loc.start.line, text: numbered(clean(text)) });
+      if (reads(text) && like(text) && !at.kept.has(node.loc.start.line)) out.push({ file: at.file, line: node.loc.start.line, text: numbered(clean(text)) });
     }
     return grew;
   };
@@ -309,6 +323,11 @@ function serverSentences({ root, sources = null }) {
             const v = p.type === "ObjectProperty" ? unwrap(p.value) : null;
             if (v && v.type === "ArrayExpression") for (const e of v.elements) grew = say(e, at, around, inside) || grew;
           }
+        } else if (SAID_LISTS.test(name) && !silent) {
+          for (const arg of node.arguments) grew = say(arg, at, around, inside) || grew;
+        } else if (name === "Object.assign" && refused(node.arguments[1])) {
+          const made = unwrap(node.arguments[0]);
+          if (made.type === "NewExpression" && nameOf(made.callee) === "Error") grew = say(made.arguments[0], at, around, inside) || grew;
         } else if (shared && name.includes(".") && CHECKS.has(name.split(".").pop())) {
           // z.string({ error }), .min(1, "…"), .refine(fn, "…"); `{ message }` is found below.
           const last = unwrap(node.arguments[node.arguments.length - 1]);
@@ -324,7 +343,7 @@ function serverSentences({ root, sources = null }) {
         }
       }
       // const e = new Error("…"); e.status = 413: an error the screen shows as it is (middleware/error-handler.js).
-      if (node.type === "AssignmentExpression" && /\.status$/.test(nameOf(node.left)) && unwrap(node.right).value >= 400 && unwrap(node.right).value < 500) {
+      if (node.type === "AssignmentExpression" && /\.status(Code)?$/.test(nameOf(node.left)) && isRefusal(node.right)) {
         const made = [...around, at.values].find((map) => map.has(node.left.object.name))?.get(node.left.object.name) ?? [];
         for (const e of made) if (e.type === "NewExpression" && nameOf(e.callee) === "Error") grew = say(e.arguments[0], at, around, inside) || grew;
       }
@@ -332,9 +351,10 @@ function serverSentences({ root, sources = null }) {
         const keys = new Set(node.properties.map((p) => p.key && (p.key.name || p.key.value)));
         for (const p of node.properties) {
           const key = p.type === "ObjectProperty" && (p.key.name || p.key.value);
-          if (!key || !(MESSAGE_PROPS.has(key) || key === "user_message") || keys.has(`${key}_fr`) || keys.has("message_fr")) continue;
+          const why = WHY_PROPS.has(key);
+          if (!key || !(why || MESSAGE_PROPS.has(key)) || keys.has(`${key}_fr`) || keys.has("message_fr")) continue;
           if (key === "error" && !shared) continue;
-          grew = say(p.value, at, around, inside) || grew;
+          grew = say(p.value, at, around, inside, why ? isSentence : reads) || grew;
         }
       }
       for (const [child] of children(node)) visit(child, around, inside, silent);

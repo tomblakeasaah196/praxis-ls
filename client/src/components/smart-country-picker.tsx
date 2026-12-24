@@ -7,8 +7,7 @@
  * the seed use), priority-ordered so CEMAC/OHADA and the main trade lanes lead,
  * and filters as you type. Reused anywhere a country is chosen.
  *
- * It also exports `flagOf` and `dialCodeOf` so a phone field can compose an E.164
- * number from the selected country's calling code.
+ * It also exports `flagOf`, for the pickers that show a flag beside their own names.
  */
 import * as React from "react";
 import { countries } from "@shared";
@@ -26,10 +25,6 @@ export function flagOf(code?: string | null): string {
   if (!/^[A-Z]{2}$/.test(c)) return "";
   return String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)));
 }
-
-/** The E.164 calling code (bare digits) for a country, or "". */
-export const dialCodeOf = (code?: string | null): string =>
-  countries.phoneCodeFor(code || "");
 
 export function SmartCountryPicker({
   value,

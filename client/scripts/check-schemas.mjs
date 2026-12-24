@@ -383,14 +383,7 @@ const CHILD_BUILDERS = {
   registrations: ["const registrationFields = ", "\n];"],
   "tax-registrations": ["const taxRegistrationFields = ", "\n];"],
   establishments: ["const establishmentFields = ", "\n];"],
-  // The array's closing bracket followed by the useMemo dependency array —
-  // whether the formatter leaves them on one line (`], [typeList]`) or splits
-  // them (`],\n    [typeList],`). The indent bound keeps it from matching a
-  // nested array inside a field spec.
-  documents: [
-    "const fields = React.useMemo<FieldSpec[]>",
-    /\n {2,6}\],\s*\n? *\[/,
-  ],
+  documents: ["const fields: FieldSpec[] = ", "\n  ];"],
 };
 
 /** Nested fields written by something other than a `FieldSpec`, and by what. */

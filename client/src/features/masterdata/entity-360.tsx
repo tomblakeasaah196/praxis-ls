@@ -1425,37 +1425,30 @@ function useChildFields(
     needs("tax-registrations") ? "/tax-jurisdictions" : null,
   );
 
-  return React.useMemo(() => {
-    const lk: Lookups = {
-      ...EMPTY_LOOKUPS,
-      users: users.rows || [],
-      jurisdictions: jurisdictions.rows || [],
-      establishments,
-    };
-    switch (seg) {
-      case "people":
-        return personFields();
-      case "contacts":
-        return contactFields();
-      case "addresses":
-        return addressFields();
-      case "registrations":
-        return registrationFields();
-      case "tax-registrations":
-        return taxRegistrationFields(lk);
-      case "establishments":
-        return establishmentFields();
-      // Documents build their own list: it depends on the chosen document TYPE,
-      // which has to be loaded before the modal can be assembled. See DocumentsTab.
-      default:
-        return [];
-    }
-  }, [
-    seg,
-    establishments,
-    users.rows,
-    jurisdictions.rows,
-  ]);
+  // Not a memo: the labels are the reader's, who may press EN or FR with the window open.
+  switch (seg) {
+    case "people":
+      return personFields();
+    case "contacts":
+      return contactFields();
+    case "addresses":
+      return addressFields();
+    case "registrations":
+      return registrationFields();
+    case "tax-registrations":
+      return taxRegistrationFields({
+        ...EMPTY_LOOKUPS,
+        users: users.rows || [],
+        jurisdictions: jurisdictions.rows || [],
+        establishments,
+      });
+    case "establishments":
+      return establishmentFields();
+    // Documents build their own list: it depends on the chosen document TYPE,
+    // which has to be loaded before the modal can be assembled. See DocumentsTab.
+    default:
+      return [];
+  }
 }
 
 /** A nested add/edit modal that has loaded whatever pickers its collection needs. */
@@ -4081,71 +4074,71 @@ function DocumentsTab({
 
   // Not a memo: the words are the reader's, who may press EN or FR with this tab open.
   const fields: FieldSpec[] = [
-      {
-        key: "document_type_id",
-        label: tr("Document Type"),
-        type: "select",
-        options: typeList.map((t) => ({
-          value: t.document_type_id,
-          label: documentTypeName(t.name),
-        })),
-      },
-      { key: "title", label: tr("Title"), placeholder: tr("Customs bond 2026") },
-      {
-        key: "document_number",
-        label: tr("Reference Number"),
-        systemGenerated: true,
-      },
-      {
-        key: "issuing_authority",
-        label: tr("Issuing Authority"),
-        placeholder: "Direction Générale des Douanes", // @french:keep the authority's own name
-      },
-      { key: "country_code", label: tr("Country"), type: "country" },
-      {
-        key: "establishment_id",
-        label: tr("Belongs to Establishment"),
-        type: "select",
-        options: establishments.map((s) => ({
-          value: s.establishment_id,
-          label: s.name,
-        })),
-        about: tr("For a licence issued to one branch rather than the company as a whole."),
-      },
-      { key: "issued_on", label: tr("Issued On"), type: "date" },
-      {
-        key: "expires_on",
-        label: tr("Expires On"),
-        type: "date",
-        about: tr("Drives the renewals list."),
-      },
-      {
-        key: "renewal_lead_days",
-        label: tr("Warn This Many Days Ahead"),
-        type: "number",
-        about: tr("Blank uses the document type's own lead time."),
-      },
-      {
-        key: "physical_ref",
-        label: tr("Paper Original Filed At"),
-        placeholder: tr("Box A-12"),
-        about: tr("Only for paper originals: where the hard copy is filed."),
-      },
-      {
-        key: "scan_file",
-        label: tr("Document File"),
-        type: "file",
-        hint: tr("PDF, PNG, JPEG or WebP, up to 25 MB."),
-        about: tr("Optional: a document can be recorded paper-only and its file attached from the row later."),
-      },
-      {
-        key: "is_active",
-        label: tr("Active"),
-        type: "checkbox",
-        defaultValue: true,
-        about: tr("A superseded certificate stays on file rather than being deleted."),
-      },
-      { key: "notes", label: tr("Notes"), type: "textarea" },
+    {
+      key: "document_type_id",
+      label: tr("Document Type"),
+      type: "select",
+      options: typeList.map((t) => ({
+        value: t.document_type_id,
+        label: documentTypeName(t.name),
+      })),
+    },
+    { key: "title", label: tr("Title"), placeholder: tr("Customs bond 2026") },
+    {
+      key: "document_number",
+      label: tr("Reference Number"),
+      systemGenerated: true,
+    },
+    {
+      key: "issuing_authority",
+      label: tr("Issuing Authority"),
+      placeholder: "Direction Générale des Douanes", // @french:keep the authority's own name
+    },
+    { key: "country_code", label: tr("Country"), type: "country" },
+    {
+      key: "establishment_id",
+      label: tr("Belongs to Establishment"),
+      type: "select",
+      options: establishments.map((s) => ({
+        value: s.establishment_id,
+        label: s.name,
+      })),
+      about: tr("For a licence issued to one branch rather than the company as a whole."),
+    },
+    { key: "issued_on", label: tr("Issued On"), type: "date" },
+    {
+      key: "expires_on",
+      label: tr("Expires On"),
+      type: "date",
+      about: tr("Drives the renewals list."),
+    },
+    {
+      key: "renewal_lead_days",
+      label: tr("Warn This Many Days Ahead"),
+      type: "number",
+      about: tr("Blank uses the document type's own lead time."),
+    },
+    {
+      key: "physical_ref",
+      label: tr("Paper Original Filed At"),
+      placeholder: tr("Box A-12"),
+      about: tr("Only for paper originals: where the hard copy is filed."),
+    },
+    {
+      key: "scan_file",
+      label: tr("Document File"),
+      type: "file",
+      hint: tr("PDF, PNG, JPEG or WebP, up to 25 MB."),
+      about: tr("Optional: a document can be recorded paper-only and its file attached from the row later."),
+    },
+    {
+      key: "is_active",
+      label: tr("Active"),
+      type: "checkbox",
+      defaultValue: true,
+      about: tr("A superseded certificate stays on file rather than being deleted."),
+    },
+    { key: "notes", label: tr("Notes"), type: "textarea" },
   ];
   // The file field is an upload to the vault: a reader who may not upload is
   // not offered it.

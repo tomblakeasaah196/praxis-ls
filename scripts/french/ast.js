@@ -35,6 +35,16 @@ const nameOf = (n) => {
   return "";
 };
 
+/** What `parse` answers; when the file cannot be read, the error says which file it is. */
+function parsed(file, parse) {
+  try {
+    return parse();
+  } catch (e) {
+    e.message = `${file}: ${e.message}`;
+    throw e;
+  }
+}
+
 const clean = (text) => text.replace(/\s+/g, " ").trim();
 
 /**
@@ -52,4 +62,4 @@ function keptLines(ast) {
   return kept;
 }
 
-module.exports = { children, unwrap, nameOf, clean, keptLines };
+module.exports = { children, unwrap, nameOf, clean, keptLines, parsed };

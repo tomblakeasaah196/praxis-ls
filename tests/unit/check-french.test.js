@@ -241,6 +241,19 @@ describe("what the server says", () => {
     expect(shared(`ctx.addIssue({ message: "The end is before the start." });`)).toEqual(["The end is before the start."]);
   });
 
+  it("reads the lines of a list of warnings, a reason that is a sentence, and an error given its status in one go", () => {
+    expect(server("const warnings = []; warnings.push(`Row ${row.n} has no name`);")).toEqual(["Row {{n}} has no name"]);
+    expect(server(`const a = { ok: false, reason: "The requester has no line manager." };`)).toEqual(["The requester has no line manager."]);
+    expect(server(`const a = { ok: false, reason: "no realm" }; seen.push("Not said to anybody");`)).toEqual([]);
+    expect(server(`throw Object.assign(new Error("The file is empty."), { status: 422 });`)).toEqual(["The file is empty."]);
+    expect(server(`const e = new Error("The file is too big."); e.statusCode = 413; throw e;`)).toEqual(["The file is too big."]);
+    expect(server(`throw Object.assign(new Error("The database is away."), { status: 503 });`)).toEqual([]);
+  });
+
+  it("names the file it cannot read", () => {
+    expect(() => server("const = 1;")).toThrow(/x\.service\.js/);
+  });
+
   it("leaves alone what is written in both languages, logged, or meant for a developer", () => {
     expect(server(`const a = { message: "It is late", message_fr: "C'est en retard" };`)).toEqual([]);
     expect(server(`logger.warn({ message: "It went wrong again" });`)).toEqual([]);

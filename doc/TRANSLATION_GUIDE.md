@@ -187,8 +187,12 @@ shown as they typed it, in both languages.
 npm run check:french
 ```
 
-It reads every screen, every sentence the server can say and the dictionary, in about six seconds, and
-runs before each push and on each pull request. It says which text, on which line, and what to do.
+It reads the dictionary, every screen, and what the server says: its refusals, the notes on a form's fields,
+its messages, warnings and reasons. It takes about six seconds, and runs before each push and on each pull
+request. It says which text, on which line, and what to do.
+
+A `title`, a `label` or a `note` that the server puts in an answer is not read: the check cannot tell the
+app's words from the ones a company typed. Give those their French yourself, as in §6.
 
 **The list.** Texts that had no French when the gate arrived are in `scripts/french-baseline.json`. They
 block nobody, and the list only gets shorter. When you translate some of them, take them off with

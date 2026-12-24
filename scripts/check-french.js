@@ -141,6 +141,7 @@ function grown(now, before, exists) {
   });
 }
 
+const say = (line) => process.stdout.write(`${line}\n`);
 const count = (texts) => Object.values(texts).reduce((n, here) => n + here.length, 0);
 
 function readIfPresent(file) {
@@ -176,11 +177,11 @@ function list(findings, under) {
   const here = findings.filter((f) => f.file === want || f.file.startsWith(`${want}/`));
   let file = "";
   for (const f of here) {
-    if (f.file !== file) console.log(`\n${(file = f.file)}`);
-    console.log(`  ${String(f.line).padStart(5)}  ${f.rule.padEnd(8)} ${f.text}`);
+    if (f.file !== file) say(`\n${(file = f.file)}`);
+    say(`  ${String(f.line).padStart(5)}  ${f.rule.padEnd(8)} ${f.text}`);
   }
-  console.log(`\n${here.length} texts under ${want} are not French yet.`);
-  for (const rule of new Set(here.map((f) => f.rule))) console.log(`  ${rule.padEnd(8)} ${FIX[rule]}`);
+  say(`\n${here.length} texts under ${want} are not French yet.`);
+  for (const rule of new Set(here.map((f) => f.rule))) say(`  ${rule.padEnd(8)} ${FIX[rule]}`);
 }
 
 function add(file) {
@@ -192,7 +193,7 @@ function add(file) {
     process.exit(1);
   }
   const done = addPairs(pairs);
-  console.log(`${done.added.length} added, ${done.changed.length} changed, ${done.same} already there.`);
+  say(`${done.added.length} added, ${done.changed.length} changed, ${done.same} already there.`);
 }
 
 function main(argv) {
@@ -210,7 +211,7 @@ function main(argv) {
     // The first list is everything there is; after that, only what is left of it.
     const next = source === null ? asList(findings) : shorter(findings, baseline, exists);
     fs.writeFileSync(path.join(ROOT, BASELINE), `${JSON.stringify(next, null, 1)}\n`);
-    console.log(`${BASELINE}: ${count(next)} texts in ${Object.keys(next).length} files${source === null ? "" : `, ${count(baseline) - count(next)} fewer than before`}.`);
+    say(`${BASELINE}: ${count(next)} texts in ${Object.keys(next).length} files${source === null ? "" : `, ${count(baseline) - count(next)} fewer than before`}.`);
     return undefined;
   }
 
@@ -228,7 +229,7 @@ function main(argv) {
   }
   const left = count(shorter(findings, baseline, exists));
   const closed = count(baseline) - left;
-  console.log(`check:french clean: ${left} older texts still have no French, none added.${closed ? ` ${closed} are done: take them off with \`npm run check:french -- --update-baseline\`.` : ""}`);
+  say(`check:french clean: ${left} older texts still have no French, none added.${closed ? ` ${closed} are done: take them off with \`npm run check:french -- --update-baseline\`.` : ""}`);
   return undefined;
 }
 

@@ -23,7 +23,7 @@
 const fs = require("fs");
 const path = require("path");
 const { parse } = require("@babel/parser");
-const { children, unwrap, nameOf, clean, keptLines } = require("./ast");
+const { children, unwrap, nameOf, clean, keptLines, parsed } = require("./ast");
 
 /** The functions that look a text up, and which argument holds it. */
 const TRANSLATORS = new Map(Object.entries({ tr: [0], tv: [0], trc: [0], trx: [0], tn: [1, 2], navT: [1], trIn: [1] }));
@@ -36,7 +36,10 @@ const SPEAKS = new Set([
 ]);
 
 /** What is said in the reader's language without being told which: inside a useMemo that is the first one, for good. */
-const SAID_ONCE = new Set(["tr", "tv", "trc", "trx", "tn", "navT", "enumLabel", "labelOf", "friendlyModule", "fieldLabel", "localName", "trWords", "countryName", "currencyName", "roleName"]);
+const SAID_ONCE = new Set(
+  `tr tv trc trx tn navT enumLabel labelOf friendlyModule fieldLabel localName trWords countryName currencyName roleName documentTypeName
+   monthName monthFmt monthYear fmtRelative`.split(/\s+/),
+);
 const LANGUAGE_DEP = /^(t|i18n|lang|language|locale|fr|isFr|french)$/;
 
 /** Attributes and properties that hold a code, an address or a style, never words. */
@@ -172,7 +175,7 @@ const keysOf = (object) =>
 const hasTwin = (name, names) => names.has(`${name}Fr`) || names.has(`${name}_fr`);
 
 const parseFile = (source, file) =>
-  parse(source, { sourceType: "module", errorRecovery: true, plugins: file.endsWith("x") ? ["typescript", "jsx"] : ["typescript"] });
+  parsed(file, () => parse(source, { sourceType: "module", errorRecovery: true, plugins: file.endsWith("x") ? ["typescript", "jsx"] : ["typescript"] }));
 
 /**
  * The words a literal holds: `{ OPEN: "Open" }` has them as its values,
