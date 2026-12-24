@@ -126,6 +126,11 @@ export const FilterIcon = (p: P) => (
     <path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" />
   </svg>
 );
+export const FlagIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 21V4c3-2 6 1.5 9 .5 2-.7 3.5-.9 5-.5v9c-1.5-.4-3-.2-5 .5-3 1-6-2.5-9-.5" />
+  </svg>
+);
 export const DownloadIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16" />

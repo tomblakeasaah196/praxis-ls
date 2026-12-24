@@ -39,7 +39,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingRow } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { reportActionError } from "@/lib/action-error";
-import { humanizeRef } from "@/lib/format";
+import { recordKind } from "../arrange";
 import { tr } from "@/lib/i18n";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import * as api from "@/lib/mail-api";
@@ -132,7 +132,7 @@ export function BindingChip({
             title={entityRef}
             className="rounded-md border border-border bg-card px-2 py-1 text-xs font-medium"
           >
-            {entityLabel || humanizeRef(entityRef)}
+            {entityLabel || tr(recordKind(entityRef))}
           </span>
           {mayEdit && (
             <Button
@@ -164,7 +164,7 @@ export function BindingChip({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">
-                    {s.entity_label || humanizeRef(s.entity_ref)}
+                    {s.entity_label || tr(recordKind(s.entity_ref))}
                   </span>
                   <Pill tone={band.tone}>{band.label}</Pill>
                 </div>

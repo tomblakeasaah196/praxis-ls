@@ -54,6 +54,7 @@ function queryFrom(q = {}) {
     mentioned: bool(q.mentioned) ?? f.mentioned ?? undefined,
     sort: q.sort ? String(q.sort).toLowerCase() : undefined,
     dir: q.dir ? String(q.dir).toLowerCase() : undefined,
+    startsAt: q.starts_at ? String(q.starts_at).toLowerCase() : undefined,
     hasAttachment: bool(q.has_attachment) ?? f.hasAttachment ?? undefined,
     from: f.from && f.from.length ? f.from : undefined,
     to: f.to && f.to.length ? f.to : undefined,
@@ -87,6 +88,7 @@ async function attachLabels(client, actor, rows) {
 const list = async (client, actor, q = {}) => {
   const query = queryFrom(q);
   if (query.tsquery && query.words) query.about = await records.named(client, query.words);
+  if (query.mentioned) query.myNames = await repo.namesOf(client, actor.user_id);
   return attachLabels(client, actor, await repo.listThreads(client, actor.user_id, query));
 };
 

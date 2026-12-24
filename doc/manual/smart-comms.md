@@ -323,13 +323,14 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | Part | What it does |
 |---|---|
 | **Compose** | Writes a new email ([Write an Email](#sc-mail-compose)) |
-| **Search mail** | Finds mail by words, a sender or a subject, such as `from:maersk has:attachment demurrage` |
+| **Search mail** | Finds mail by words, a sender or a subject, such as `from:maersk has:attachment demurrage`. A client's name, a request, quotation or file number, or a container number finds the mail about it too |
 | **Mailbox** | Which mailbox you are reading: your own, or a team mailbox such as operations@ |
-| The folders | **Inbox**, **Notices**, **Drafts**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail |
+| The folders | **Inbox**, **Notices**, **Drafts**, **Outbox**, **Sent**, **Archive**, **Spam** and **Trash**, as your mail server has them, with a count of unread mail. **Outbox** holds what is on its way out |
 | **Notices** | Automatic mail, such as arrival notices and system messages, kept out of your **Inbox** |
-| **Filter** | Shows **All Mail**, or only **Unread**, **Starred** or **With Attachments** |
+| **Filter** | Shows **All Mail**, or only **Unread**, **Flagged**, **Mentioned** (somebody wrote your name with an @, in the email or in a note) or **With Attachments** |
+| **Arrange By** | Puts the whole folder in order by **Date**, **From**, **To**, **Subject** or **Attachments**. Each folder keeps the order you gave it. Arranged by a name or a subject, press a letter to go to it |
 | **Select all conversations** | Ticks every conversation on the page, to act on them together |
-| A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a star. Someone whose mail carries no name is shown by the name Praxis has for their address, such as a client contact, or else by the whole address. **Unknown sender** means the mail server did not say who sent it. Point at the name to see everyone in it. Bold is unread |
+| A conversation | Who wrote last (**You** when it was you), how long ago, the subject, its first words, and a flag. Someone whose mail carries no name is shown by the name Praxis has for their address, such as a client contact, or else by the whole address. **Unknown sender** means the mail server did not say who sent it. Point at the name to see everyone in it. Bold is unread |
 
 [Watch: choosing a mailbox and its folders](video:sc2-mail-and-setup@00:27)
 
@@ -341,7 +342,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
    pictures are held back until you press **Show Images**.
 3. The newest email is on top and open. Older ones are folded underneath, one line each: press one to
    open it.
-4. A reply whose subject was changed is a new conversation, as in Outlook. Mail about a new subject
+4. Under the sender, **To** and **Cc** say who else received it. On an email you sent, **Bcc** shows too.
+5. A reply whose subject was changed is a new conversation, as in Outlook. Mail about a new subject
    written inside an old exchange gets its own place in the list, and so do the answers to it.
 
 | Button | What it does |
@@ -352,19 +354,35 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task), and **Delete for ever** in **Trash** |
 | **Message actions** | On one message: **Message Source** and **Download Original** |
 
-**Summarise** appears only when your administrator has turned on Mail's AI.
+When your administrator has turned on Mail's AI, a long conversation opens on its **Summary** and its
+**Next Step**, in the language you use Praxis in. **Summarise** makes one for a shorter conversation.
+
+An email from a client, a lead or about an operations file attaches itself to that record when Praxis is
+certain whose it is. When several are possible, it asks you which one.
+
+#### When Nobody Answers
+
+After 48 hours without an answer, Praxis reminds the person who should act, in office hours:
+
+- the client has not answered you: the reminder opens your email with a follow-up ready to check and send;
+- you have not answered the client: the reminder opens their email.
+
+Answering stops the reminder. Nothing is ever sent without you.
 
 [Watch: reading and answering an email](video:sc2-mail-and-setup@00:39)
 
 ### Write an Email {#sc-mail-compose needs="MOD-72 create"}
 
 1. Open [Smart Comms · Mail](/comms/mail) and press **Compose**, or **Reply** in a conversation.
-2. Choose **Send From** when you can send from more than one mailbox.
+2. Choose **Send From** when you can send from more than one mailbox. From a team mailbox, the
+   signature shows the team and you; change it before you send if you need to.
 3. Fill in **To**, the subject and your message. Your signature is added for you. In a reply, keep
    the subject to stay in the conversation; a new subject starts a new one, for you and for the
    people you write to.
-4. Attach files if you need to.
-5. Send. For a few seconds you can still undo it; after that it leaves.
+4. To let the AI write it, type or dictate what you want to say, then press **Write With AI**: it
+   turns your words into the email. Read it before you send.
+5. Attach files if you need to.
+6. Send. For a few seconds you can still undo it; after that it leaves.
 
 [Watch: writing a new email and searching](video:sc2-mail-and-setup@01:39)
 

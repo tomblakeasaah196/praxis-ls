@@ -74,11 +74,12 @@ Le bouton principal propose toujours l'étape qui fait avancer la société :
 
 Une étape que votre rôle ne peut pas faire est sautée : le bouton ne propose jamais ce qui vous est interdit.
 
-Les quatre onglets :
+Les cinq onglets :
 
 | Onglet | Ce qu'il contient |
 |---|---|
 | **Activity** (« Activité ») | Chaque appel, note, réunion, e-mail, chiffrage et devis, du plus récent au plus ancien. |
+| **Emails** (« E-mails ») | Tous les e-mails avec la société, dans n'importe laquelle de nos boîtes mail. |
 | **Requests** (« Demandes ») | Chaque demande, son étape, sa valeur et, une fois demandé, son **Costing** (« Chiffrage »). |
 | **Quotations** (« Devis ») | Les devis envoyés à la société, si votre rôle peut les voir. |
 | **Details** (« Détails ») | Le contact, l'adresse et le responsable de la société. |
@@ -87,7 +88,19 @@ Les quatre onglets :
 
 1. Ouvrez la fiche de la société.
 2. Appuyez sur l'enveloppe à côté du bouton principal, ou sur l'adresse e-mail de la société.
-3. Rédigez et envoyez. L'e-mail et la réponse sont gardés dans l'**Activity** (« Activité ») de la société.
+3. L'objet commence par le numéro de la demande ouverte la plus récente de la société. Écrivez la suite, ou
+   changez-le.
+4. Rédigez et envoyez. L'e-mail et la réponse sont gardés dans les onglets **Emails** (« E-mails ») et
+   **Activity** (« Activité ») de la société.
+
+### Lire les e-mails de la société {#sales-lead-emails needs="MOD-20 view"}
+
+1. Ouvrez la fiche de la société, puis son onglet **Emails** (« E-mails »).
+2. Appuyez sur une conversation : qui a écrit, à qui, le texte et les fichiers, du plus récent au plus
+   ancien. Vous pouvez la lire même si elle est dans une boîte mail que vous n'avez pas.
+3. Pour répondre, appuyez sur **Open in Mail** (« Ouvrir dans la messagerie »). Sans cette boîte mail,
+   l'onglet indique laquelle c'est, pour savoir à qui demander une réponse.
+4. Pour ajouter un fichier à une demande, appuyez sur **File on** (« Classer sur ») à côté de lui. S'il y a plusieurs demandes, choisissez la bonne.
 
 ### Demander des documents {#sales-lead-documents needs="MOD-72 create"}
 
@@ -111,6 +124,9 @@ Quand la société répond, ses pièces jointes attendent sur la demande : voir
 | This company has no email yet: add the address in the email. | La fiche de la société n'a pas d'adresse e-mail. | Saisissez l'adresse dans l'e-mail avant de l'envoyer. |
 
 ### Classer la pièce jointe d'une réponse {#sales-lead-file-mail needs="MOD-20 edit"}
+
+Le plus rapide est à côté du fichier lui-même, dans l'onglet [Emails](#sales-lead-emails) de la société.
+Depuis la demande :
 
 1. Ouvrez la fiche de la société, puis la demande dans son onglet **Requests** (« Demandes »).
 2. Sous **From the Company's Mail** (« Depuis les e-mails de la société »), trouvez le fichier envoyé par la
