@@ -3,7 +3,7 @@ const { z } = require("zod");
 // The summary's limits come from the shared contract (§4.10) rather than being
 // restated here: the caller's screen validates an edit with the same schema, and
 // two copies of "1200 characters" is how a draft the client accepts gets a 422.
-const { callSummary, systemEmail } = require("@praxis/shared");
+const { callSummary, chatCleanUp, systemEmail } = require("@praxis/shared");
 const { AppError } = require("../../utils/errors");
 /**
  * A posted attachment descriptor.
@@ -78,6 +78,8 @@ const schemas = {
   message: z.object({ body: z.string().optional(), media_vault_id: z.string().guid().optional().nullable(), reply_to: z.string().guid().optional().nullable(), attachments: z.array(postedAttachment).optional(), client_ref: z.string().guid().optional().nullable() }),
   scheduled: z.object({ request_id: z.string().guid(), body: z.string().max(10000).default(""), attachments: z.array(scheduledAttachment).max(20).default([]), reply_to: z.string().guid().nullable().optional(), send_at: z.string().datetime({ offset: true }), timezone: z.string().min(1).max(100) }).strict(),
   reschedule: z.object({ send_at: z.string().datetime({ offset: true }), timezone: z.string().min(1).max(100) }).strict(),
+  // Clean Up and Send: the composer offers the button on what this accepts.
+  cleanUp: chatCleanUp.schema,
   // An edit changes the words only; attachments are never edited (C4).
   editMessage: z.object({ body: z.string().min(1) }).strict(),
   react: z.object({ emoji: z.string().min(1).max(16) }),
@@ -252,4 +254,4 @@ const schemas = {
   callSummaryRegenerate: z.object({ language: z.enum(["en", "fr"]) }).strict(),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Some of the details are not valid.", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
-module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };
+module.exports = { transcribe: mw("transcribe"), callRecording: mw("callRecording"), callRecordingComplete: mw("callRecordingComplete"), callSummarySend: mw("callSummarySend"), callSummaryRegenerate: mw("callSummaryRegenerate"), linkPreview: mw("linkPreview"), scheduled: mw("scheduled"), reschedule: mw("reschedule"), mediaUpload: mw("mediaUpload"), promote: mw("promote"), channel: mw("channel"), member: mw("member"), memberRole: mw("memberRole"), rename: mw("rename"), message: mw("message"), cleanUp: mw("cleanUp"), editMessage: mw("editMessage"), react: mw("react"), draft: mw("draft"), quickReply: mw("quickReply"), flag: mw("flag"), emailTest: mw("emailTest"), emailDnsCheck: mw("emailDnsCheck"), emailTestSend: mw("emailTestSend"), quickReplyPatch: mw("quickReplyPatch"), whatsappConfig: mw("whatsappConfig"), emailConfig: mw("emailConfig"), callCreate: mw("callCreate"), callHangup: mw("callHangup"), callFailed: mw("callFailed"), callAccept: mw("callAccept"), callEraseUser: mw("callEraseUser"), callTestRing: mw("callTestRing"), diagStart: mw("diagStart"), diagSignal: mw("diagSignal"), diagRing: mw("diagRing"), diagStep: mw("diagStep"), diagPart: mw("diagPart"), schemas };

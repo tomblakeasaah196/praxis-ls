@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 143,
-  "route_count": 2343,
+  "route_count": 2344,
   "tiers": {
     "public": 113,
     "self-scoped": 212,
     "pick-list": 15,
-    "gated": 2003
+    "gated": 2004
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -12518,6 +12518,12 @@
       "tier": "gated"
     },
     "POST /api/tenant/smartcomm/channels/:id/certify": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "POST /api/tenant/smartcomm/channels/:id/clean-up": {
       "auth": true,
       "rbac": true,
       "validated": false,

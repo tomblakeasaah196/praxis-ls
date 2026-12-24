@@ -296,7 +296,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "dce46f701e9dbfde",
+    "source": "d5160cb60801c658",
     "devices": [
       "desktop",
       "phone"

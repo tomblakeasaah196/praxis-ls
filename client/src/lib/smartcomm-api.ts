@@ -506,6 +506,16 @@ export const postMessage = (
     },
   });
 
+/**
+ * The message corrected, for the composer to send: accents, spelling, grammar
+ * and clumsy words, in the language it was written in. It sends nothing.
+ */
+export const cleanUpMessage = (channelId: string, text: string) =>
+  tenant<{ text: string; changed: boolean }>(`/smartcomm/channels/${channelId}/clean-up`, {
+    method: "POST",
+    body: { text },
+  });
+
 /** Message Info: who has a message the reader sent, and who has read it. */
 export const getMessageInfo = (messageId: string) =>
   tenant<{ message_id: string; created_at: string; members: MessageReceipt[] }>(

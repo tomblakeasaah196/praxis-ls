@@ -1223,6 +1223,18 @@ export declare namespace siteLanguages {
 }
 
 /**
+ * "Clean Up and Send" in a chat: what the composer sends to be corrected, and
+ * which messages the button is offered on.
+ */
+export declare namespace chatCleanUp {
+  /** The longest message the API corrects. */
+  const MAX_TEXT: number;
+  const schema: z.ZodObject<{ text: z.ZodString }>;
+  /** Is there something to correct here, and will the API take it? */
+  function canCleanUp(value: unknown): boolean;
+}
+
+/**
  * The call summary contract (SMART_COMMS_CALLS_ENGINEERING_GUIDE §4.10).
  *
  * `schema` is the strict shape — the caller's own edit is validated with it,

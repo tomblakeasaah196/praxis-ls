@@ -82,6 +82,26 @@ latest**; press it to go to the bottom.
 
 [Watch: answering a conversation](video:sc1-chat-and-calls@01:04)
 
+### Correct a Message Before It Is Sent {#sc-chat-clean-up needs="MOD-64T create"}
+
+Praxis AI can correct your message and send it in one press, in French or in English. It is made for a
+keyboard with no accents: type *je vous envoi le document demain apres midi*, and your colleague reads
+*Je vous envoie le document demain après-midi.*
+
+1. Write your message to the end. A pencil with a tick appears at the end of the box.
+2. Press **Clean Up and Send**. A question asks **Finished writing?**
+   ![The question, above the box](shot:sc-chat-clean-up)
+3. Press **Clean Up and Send** again. The message is corrected and sent. To go on writing, press
+   **Keep Typing**.
+
+It puts back accents, corrects spelling, grammar and punctuation, and replaces a clumsy word, in the
+language you wrote in. Numbers, names, references and links stay as you typed them.
+
+You do not see the corrected message before it leaves. If it is not what you meant, edit it. When you
+edit a message, the button is **Clean Up and Save**. Each message can be corrected once: the button goes
+away when you use it, and comes back with your next message. If your company does not use Praxis AI,
+there is no button.
+
 ### Mention Someone in a Group {#sc-chat-mention needs="MOD-64T create"}
 
 In a group, you can name a colleague so the message reaches them even in a busy conversation.
@@ -258,6 +278,9 @@ When the auditor's access ends, the conversation stays in your list, read only.
 | You can read this conversation but not write in it. | Your role lets you read Chat but not send. | Ask your administrator if you need to write. |
 | Couldn't send that message. Your draft is still here. | The message did not reach Praxis. | Check your connection and send again. |
 | Couldn't save your edit. Your words are still here. | Your change did not reach Praxis. | Try again. |
+| The clean-up would have changed what your message says. | Praxis AI returned a different number, name or meaning, so its correction was refused. Nothing was sent. | Send your message as it is, or correct it yourself. |
+| The clean-up did not work. | Praxis AI did not answer. Nothing was sent. | Send your message as it is. |
+| This month's AI budget is used up. | Your company has spent what it set aside for Praxis AI this month. Nothing was sent. | Send your message as it is. |
 | Couldn't delete that message. | The deletion did not go through. | Try again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted or dropped is not a file Chat takes. | Use **Attach File**. |
 | You left the group. | You are out of the group. | Nothing. Ask its owner or an admin to add you back if you need it. |
@@ -617,6 +640,23 @@ marks:
   3: button "Add to Message" | Files, records and emoji
   4: textbox "Write a message" | Your message
   5: button "Record a voice note" | A voice note
+```
+
+```shot sc-chat-clean-up
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Kribi Imports"
+  - wait: textbox "Write a message"
+  - fill: textbox "Write a message" = je vous envoi le document demain apres midi
+  - click: button "Clean Up and Send"
+  - wait: button "Keep Typing"
+crop: viewport
+marks:
+  1: button "Clean Up and Send" | Appears once there are words in the box
+  2: [role="dialog"] button:has-text("Clean Up and Send") | Corrects it and sends it
+  3: button "Keep Typing" | Goes back to your message
 ```
 
 ```shot sc-chat-task

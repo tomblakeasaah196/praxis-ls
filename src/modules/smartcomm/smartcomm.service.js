@@ -1198,6 +1198,7 @@ async function certifiedExport(client, { groupId, actor = {} }) {
 const findDossierChannel = (client, { dossierId }) => repo.findDossierChannel(client, dossierId);
 
 module.exports = {
+  assertMember,
   listChannels, getChannel, createChannel, setArchived, findDossierChannel,
   addMember, removeMember, leaveChannel, renameChannel, updateGroupInfo, listMembers, setPinned,
   setMemberRole, setGroupPhoto, removeGroupPhoto, sharedMedia,
