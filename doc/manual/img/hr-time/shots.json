@@ -1,77 +1,77 @@
 {
   "time-attendance": {
     "spec": "a410bd2bd83d85c6",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
   },
   "time-case": {
     "spec": "bbe428209113040e",
-    "source": "068f980b2ab1267a",
+    "source": "ce9398debb2334b1",
     "devices": [
       "desktop"
     ]
   },
   "time-charge": {
     "spec": "8e15f586228cf812",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
   },
   "time-clock-rules": {
     "spec": "6f10d2f4199965f3",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
   },
   "time-day-change": {
     "spec": "0e55ce8d2b755cee",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
   },
   "time-discipline": {
     "spec": "b2e0b938c6583e3c",
-    "source": "068f980b2ab1267a",
+    "source": "ce9398debb2334b1",
     "devices": [
       "desktop"
     ]
   },
   "time-history": {
     "spec": "11c927479e7e5615",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
   },
   "time-leave": {
     "spec": "bb0d1bc85f3f6350",
-    "source": "826f806f92261611",
+    "source": "25c92252f362fa70",
     "devices": [
       "desktop"
     ]
   },
   "time-leave-cancel": {
     "spec": "1db37dc4499ff7ea",
-    "source": "826f806f92261611",
+    "source": "25c92252f362fa70",
     "devices": [
       "desktop"
     ]
   },
   "time-leave-decide": {
     "spec": "19d9409cdd5f18c1",
-    "source": "826f806f92261611",
+    "source": "25c92252f362fa70",
     "devices": [
       "desktop"
     ]
   },
   "time-leave-new": {
     "spec": "d107ca402225a4a0",
-    "source": "826f806f92261611",
+    "source": "25c92252f362fa70",
     "devices": [
       "desktop"
     ]
@@ -85,56 +85,56 @@
   },
   "time-prepared": {
     "spec": "9bbd739e3c105e7c",
-    "source": "068f980b2ab1267a",
+    "source": "ce9398debb2334b1",
     "devices": [
       "desktop"
     ]
   },
   "time-query-new": {
     "spec": "f1496af1fb873c47",
-    "source": "068f980b2ab1267a",
+    "source": "ce9398debb2334b1",
     "devices": [
       "desktop"
     ]
   },
   "time-rule-edit": {
     "spec": "7846a97c570ad182",
-    "source": "7234475c0a6377a4",
+    "source": "53bd341147ec0924",
     "devices": [
       "desktop"
     ]
   },
   "time-rules": {
     "spec": "55602f0bc97d066c",
-    "source": "7234475c0a6377a4",
+    "source": "53bd341147ec0924",
     "devices": [
       "desktop"
     ]
   },
   "time-sanction": {
     "spec": "a516399472259a2d",
-    "source": "068f980b2ab1267a",
+    "source": "ce9398debb2334b1",
     "devices": [
       "desktop"
     ]
   },
   "time-sanction-approve": {
     "spec": "9aa1bbf55a40442f",
-    "source": "068f980b2ab1267a",
+    "source": "ce9398debb2334b1",
     "devices": [
       "desktop"
     ]
   },
   "time-shift": {
     "spec": "d21317d24f43700e",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
   },
   "time-worksite": {
     "spec": "bab4b088b292af21",
-    "source": "95d16eae87e27765",
+    "source": "9a13af0fc41aa25f",
     "devices": [
       "desktop"
     ]
