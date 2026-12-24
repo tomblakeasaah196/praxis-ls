@@ -16,6 +16,7 @@
 const { asyncHandler } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const service = require("./tasks.service");
+const settings = require("./task-settings.service");
 const { readPermissions } = require("../../../middleware/rbac");
 
 /**
@@ -174,7 +175,7 @@ const updateTask = asyncHandler(async (req, res) => {
 const changeStatus = asyncHandler(async (req, res) => {
   res.json({
     data: await req.tenantDb((c) =>
-      service.changeStatus(c, ctxOf(req), req.params.id, req.body.status, req.body.audience),
+      service.changeStatus(c, ctxOf(req), req.params.id, req.body.status, req.body.audience, { note: req.body.note }),
     ),
   });
 });
@@ -190,6 +191,23 @@ const deleteTask = asyncHandler(async (req, res) => {
     service.deleteTask(c, { ...ctxOf(req), can_delete: canDelete }, req.params.id),
   );
   res.status(204).end();
+});
+
+/** Add a note. Answers with the whole task, as every other write on it does. */
+const addNote = asyncHandler(async (req, res) => {
+  res.status(201).json({
+    data: await req.tenantDb((c) => service.addNote(c, ctxOf(req), req.params.id, req.body, req.query.audience)),
+  });
+});
+
+/* ── Task Settings (LED-09) ─────────────────────────────────────────────── */
+
+const readSettings = asyncHandler(async (req, res) => {
+  res.json({ data: await req.tenantDb((c) => settings.read(c)) });
+});
+
+const saveSettings = asyncHandler(async (req, res) => {
+  res.json({ data: await req.tenantDb((c) => settings.save(c, { data: req.body, actor: req.user })) });
 });
 
 /* ── subtasks ───────────────────────────────────────────────────────────── */
@@ -455,7 +473,8 @@ async function tenantMonthWindow(client) {
 }
 
 module.exports = {
-  listTasks, getBoard, getDay, getDeadlines, getTask, createTask, updateTask, changeStatus, deleteTask,
+  listTasks, getBoard, getDay, getDeadlines, getTask, createTask, updateTask, changeStatus, addNote, deleteTask,
+  readSettings, saveSettings,
   listAssignees,
   addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher,
   addChildTask, addDependency, removeDependency, overrideDependency, pingTask,

@@ -1223,6 +1223,18 @@ export declare namespace siteLanguages {
 }
 
 /**
+ * "Clean Up and Send" in a chat: what the composer sends to be corrected, and
+ * which messages the button is offered on.
+ */
+export declare namespace chatCleanUp {
+  /** The longest message the API corrects. */
+  const MAX_TEXT: number;
+  const schema: z.ZodObject<{ text: z.ZodString }>;
+  /** Is there something to correct here, and will the API take it? */
+  function canCleanUp(value: unknown): boolean;
+}
+
+/**
  * The call summary contract (SMART_COMMS_CALLS_ENGINEERING_GUIDE §4.10).
  *
  * `schema` is the strict shape — the caller's own edit is validated with it,
@@ -1818,6 +1830,29 @@ export declare namespace mailCopy {
   const LANGUAGES: ReadonlyArray<"en" | "fr">;
   const issue: z.ZodType<{ message_ids: string[]; language: "en" | "fr" }, unknown>;
   const withdraw: z.ZodType<{ reason: string }, unknown>;
+}
+
+/** Task Settings, a task's notes and its moves (LED-09). See schemas/workspace-task.js. */
+export type TaskSettingsInput = { senders: string[] };
+export type TaskStatusChange = {
+  status: "TO_DO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "CANCELLED";
+  audience?: "mine" | "team" | "all";
+  note?: string | null;
+};
+export declare namespace workspaceTask {
+  /** The most people an automatic task can come from. */
+  const SENDERS_MAX: number;
+  /** The longest note, in characters. */
+  const NOTE_MAX: number;
+  const settings: z.ZodType<TaskSettingsInput, unknown>;
+  const note: z.ZodType<{ body: string }, unknown>;
+  const statusChange: z.ZodType<TaskStatusChange, unknown>;
+  // Read by the API only.
+  const STATUSES: readonly string[];
+  const AUDIENCES: readonly string[];
+  const settingsStored: z.ZodTypeAny;
+  const aiStatusChange: z.ZodTypeAny;
+  const aiNote: z.ZodTypeAny;
 }
 
 /**

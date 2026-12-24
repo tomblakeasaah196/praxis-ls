@@ -8,6 +8,7 @@ const cfg = require("./smartcomm.config.service");
 const erp = require("./smartcomm.erp.service");
 const links = require("./smartcomm.links.service");
 const people = require("./smartcomm.people");
+const cleanup = require("./smartcomm.cleanup.service");
 const { asyncHandler, AppError } = require("../../utils/errors");
 const { readUpload } = require("../../shared/http/upload.middleware");
 const { readPermissions } = require("../../middleware/rbac");
@@ -88,9 +89,15 @@ module.exports = {
    * chat as slow as the slowest link inside it.
    */
   thread: asyncHandler(async (req, res) => {
-    const allow = await erpAllow(req);
+    const [allow, [workspace]] = await Promise.all([erpAllow(req), readPermissions(req, [["MOD-00A", "view"]])]);
     const data = await commsDb(req, (c) => service.thread(c, {
-      groupId: req.params.id, actor: actor(req), limit: req.query.limit, before: req.query.before,
+      groupId: req.params.id, actor: actor(req),
+      // How far this reader sees tasks, for the task cards (LED-09): the reach
+      // My Workspace gives them, or their own tasks alone without that page.
+      taskReach: workspace
+        ? { permission_scope: req.permission_scope || "all", scope_ids: req.scope_ids || null }
+        : {},
+      limit: req.query.limit, before: req.query.before,
       beforeId: req.query.before_id, throughId: req.query.through_id, erpAllow: allow,
       tenantMeta: req.tenant, env: COMMS_ENV,
       // The thread is live; the records its cards name are business data, so
@@ -98,6 +105,20 @@ module.exports = {
       // `tenantDb` puts the shared connection back on live when it returns.
       erpDb: (fn) => req.tenantDb(fn),
     }));
+    res.json({ data });
+  }),
+  /**
+   * Clean Up and Send: the message corrected, for the composer to send. The
+   * request's connection is given back while the model writes (see the service).
+   */
+  cleanUp: asyncHandler(async (req, res) => {
+    const data = await cleanup.cleanUp({
+      groupId: req.params.id,
+      text: req.body.text,
+      actor: actor(req),
+      db: (fn) => commsDb(req, fn),
+      release: () => req.releaseDb && req.releaseDb(),
+    });
     res.json({ data });
   }),
   /**

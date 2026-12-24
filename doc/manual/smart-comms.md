@@ -82,6 +82,26 @@ latest**; press it to go to the bottom.
 
 [Watch: answering a conversation](video:sc1-chat-and-calls@01:04)
 
+### Correct a Message Before It Is Sent {#sc-chat-clean-up needs="MOD-64T create"}
+
+Praxis AI can correct your message and send it in one press, in French or in English. It is made for a
+keyboard with no accents: type *je vous envoi le document demain apres midi*, and your colleague reads
+*Je vous envoie le document demain après-midi.*
+
+1. Write your message to the end. A pencil with a tick appears at the end of the box.
+2. Press **Clean Up and Send**. A question asks **Finished writing?**
+   ![The question, above the box](shot:sc-chat-clean-up)
+3. Press **Clean Up and Send** again. The message is corrected and sent. To go on writing, press
+   **Keep Typing**.
+
+It puts back accents, corrects spelling, grammar and punctuation, and replaces a clumsy word, in the
+language you wrote in. Numbers, names, references and links stay as you typed them.
+
+You do not see the corrected message before it leaves. If it is not what you meant, edit it. When you
+edit a message, the button is **Clean Up and Save**. Each message can be corrected once: the button goes
+away when you use it, and comes back with your next message. If your company does not use Praxis AI,
+there is no button.
+
 ### Mention Someone in a Group {#sc-chat-mention needs="MOD-64T create"}
 
 In a group, you can name a colleague so the message reaches them even in a busy conversation.
@@ -139,6 +159,27 @@ Point at a message and press **Message actions** (on a phone, press and hold it)
 A file in a message can also be saved to the Vault from its own menu.
 
 [Watch: replying to one message and reacting](video:sc1-chat-and-calls@01:32)
+
+### Tasks That Arrive in Chat {#sc-chat-task}
+
+When somebody gives you a task, it reaches you at once as a direct message from them, with the task under
+it. The message says **Automatic message**, because Praxis writes it in that person's name.
+
+![A task given in Chat](shot:sc-chat-task)
+
+The card is live: it always shows the task as it is now, with its priority, its status, its due date when
+it has one, and who has it. Press **Open Task** to open it in [My Workspace · Tasks](/workspace/tasks).
+
+| You get a message when | From |
+|---|---|
+| A task is given to you | The person who gave it |
+| The due date or the priority of your task changes | The person who changed it |
+| Your task is given to somebody else. The message says to whom | The person who moved it |
+| Your task passes its due date, once | The person who gave it |
+| A task you gave is done, with what was done | The person who finished it |
+
+Everyone reads these messages in the language they use Praxis in. Answer one like any other message: your
+answer goes to the person.
 
 ### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -226,6 +267,9 @@ When the auditor's access ends, the conversation stays in your list, read only.
 | You can read this conversation but not write in it. | Your role lets you read Chat but not send. | Ask your administrator if you need to write. |
 | Couldn't send that message. Your draft is still here. | The message did not reach Praxis. | Check your connection and send again. |
 | Couldn't save your edit. Your words are still here. | Your change did not reach Praxis. | Try again. |
+| The clean-up would have changed what your message says. | Praxis AI returned a different number, name or meaning, so its correction was refused. Nothing was sent. | Send your message as it is, or correct it yourself. |
+| The clean-up did not work. | Praxis AI did not answer. Nothing was sent. | Send your message as it is. |
+| This month's AI budget is used up. | Your company has spent what it set aside for Praxis AI this month. Nothing was sent. | Send your message as it is. |
 | Couldn't delete that message. | The deletion did not go through. | Try again. |
 | That file type isn't accepted here: choose a file instead. | What you pasted or dropped is not a file Chat takes. | Use **Attach File**. |
 | You left the group. | You are out of the group. | Nothing. Ask its owner or an admin to add you back if you need it. |
@@ -598,7 +642,7 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
 
 - [New Task From an Email](#ws-task-from-mail): a task made from a conversation in Mail.
 - [Notifications](#ws-notifications): where a missed call or a new message is announced.
-- [Tasks](#ws-tasks): where that task is worked.
+- [Tasks](#ws-tasks): where a task is worked.
 
 ```shot sc-chat
 open: /comms
@@ -643,6 +687,36 @@ marks:
   3: button "Add to Message" | Files, records and emoji
   4: textbox "Write a message" | Your message
   5: button "Record a voice note" | A voice note
+```
+
+```shot sc-chat-clean-up
+open: /comms
+as: brice
+device: desktop
+do:
+  - click: text "Kribi Imports"
+  - wait: textbox "Write a message"
+  - fill: textbox "Write a message" = je vous envoi le document demain apres midi
+  - click: button "Clean Up and Send"
+  - wait: button "Keep Typing"
+crop: viewport
+marks:
+  1: button "Clean Up and Send" | Appears once there are words in the box
+  2: [role="dialog"] button:has-text("Clean Up and Send") | Corrects it and sends it
+  3: button "Keep Typing" | Goes back to your message
+```
+
+```shot sc-chat-task
+open: /comms
+as: serge
+do:
+  - click: text "Patrick Etoundi"
+  - wait: button "Open Task"
+crop: viewport
+marks:
+  1: text "Pay the terminal charges for the Kribi container" | The task as it is now
+  2: button "Open Task" | Opens it
+  3: text "Automatic message" | Praxis wrote it for that person
 ```
 
 ```shot sc-chat-mention

@@ -90,6 +90,27 @@ descendre en bas de la conversation.
 
 [Vidéo : répondre dans une conversation](video:sc1-chat-and-calls@01:04)
 
+### Corriger un message avant son envoi {#sc-chat-clean-up needs="MOD-64T create"}
+
+Praxis AI peut corriger votre message et l'envoyer en une seule fois, en français ou en anglais. C'est fait
+pour un clavier sans accents : tapez *je vous envoi le document demain apres midi*, et votre collègue lit
+*Je vous envoie le document demain après-midi.*
+
+1. Écrivez votre message jusqu'au bout. Un crayon avec une coche apparaît au bout de la zone de saisie.
+2. Appuyez sur **Clean Up and Send** (« Corriger et envoyer »). Une question s'affiche : **Finished writing?**
+   (« Avez-vous fini d'écrire ? »). ![La question, au-dessus de la zone de saisie](shot:sc-chat-clean-up)
+3. Appuyez de nouveau sur **Clean Up and Send**. Le message est corrigé et envoyé. Pour continuer à écrire,
+   appuyez sur **Keep Typing** (« Continuer à écrire »).
+
+Praxis AI remet les accents, corrige l'orthographe, la grammaire et la ponctuation, et remplace un mot
+maladroit, dans la langue où vous avez écrit. Les nombres, les noms, les références et les liens restent tels
+que vous les avez saisis.
+
+Vous ne voyez pas le message corrigé avant son départ. S'il ne dit pas ce que vous vouliez, modifiez-le. Quand
+vous modifiez un message, le bouton est **Clean Up and Save** (« Corriger et enregistrer »). Chaque message
+peut être corrigé une fois : le bouton disparaît quand vous l'utilisez, et revient avec votre message suivant.
+Si votre entreprise n'utilise pas Praxis AI, il n'y a pas de bouton.
+
 ### Mentionner quelqu'un dans un groupe {#sc-chat-mention needs="MOD-64T create"}
 
 Dans un groupe, vous pouvez nommer un collègue pour que le message lui parvienne même dans une conversation
@@ -152,6 +173,29 @@ appuyez longuement sur le message :
 Un fichier joint à un message peut aussi être enregistré dans le Vault depuis son propre menu.
 
 [Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
+
+### Les tâches qui arrivent dans Chat {#sc-chat-task}
+
+Quand quelqu'un vous confie une tâche, elle vous parvient aussitôt comme un message direct de cette personne,
+avec la tâche en dessous. Le message porte la mention **Automatic message** (« Message automatique »), car
+Praxis l'écrit au nom de cette personne.
+
+![Une tâche confiée dans Chat](shot:sc-chat-task)
+
+La carte est vivante : elle montre toujours la tâche telle qu'elle est maintenant, avec sa priorité, son
+statut, son échéance quand elle en a une, et la personne qui s'en occupe. Appuyez sur **Open Task** (« Ouvrir
+la tâche ») pour l'ouvrir dans [My Workspace · Tasks](/workspace/tasks).
+
+| Vous recevez un message quand | De la part de |
+|---|---|
+| Une tâche vous est confiée | La personne qui l'a confiée |
+| L'échéance ou la priorité de votre tâche change | La personne qui l'a changée |
+| Votre tâche est confiée à quelqu'un d'autre. Le message dit à qui | La personne qui l'a transférée |
+| Votre tâche dépasse son échéance, une seule fois | La personne qui l'a confiée |
+| Une tâche que vous avez confiée est terminée, avec ce qui a été fait | La personne qui l'a terminée |
+
+Chacun lit ces messages dans la langue où il utilise Praxis. Répondez-y comme à tout autre message : votre
+réponse va à la personne.
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -247,6 +291,9 @@ conversation reste dans votre liste, en lecture seule.
 | You can read this conversation but not write in it. | Votre rôle vous permet de lire Chat, mais pas d'envoyer des messages. | Adressez-vous à votre administrateur si vous devez écrire. |
 | Couldn't send that message. Your draft is still here. | Le message n'est pas parvenu à Praxis. | Vérifiez votre connexion et envoyez-le à nouveau. |
 | Couldn't save your edit. Your words are still here. | Votre modification n'est pas parvenue à Praxis. | Réessayez. |
+| The clean-up would have changed what your message says. | Praxis AI a rendu un autre nombre, un autre nom ou un autre sens : sa correction a été refusée. Rien n'a été envoyé. | Envoyez votre message tel quel, ou corrigez-le vous-même. |
+| The clean-up did not work. | Praxis AI n'a pas répondu. Rien n'a été envoyé. | Envoyez votre message tel quel. |
+| This month's AI budget is used up. | Votre entreprise a dépensé ce qu'elle avait prévu pour Praxis AI ce mois-ci. Rien n'a été envoyé. | Envoyez votre message tel quel. |
 | Couldn't delete that message. | La suppression n'a pas abouti. | Réessayez. |
 | That file type isn't accepted here: choose a file instead. | Ce que vous avez collé ou déposé n'est pas un fichier que Chat accepte. | Utilisez **Attach File** (« Joindre un fichier »). |
 | You left the group. | Vous ne faites plus partie du groupe. | Rien. Demandez à son propriétaire ou à un admin de vous ajouter à nouveau si besoin. |
@@ -696,6 +743,18 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 3: Fichiers, fiches et émojis
 4: Votre message
 5: Un message vocal
+```
+
+```legend sc-chat-clean-up
+1: Apparaît dès qu'il y a des mots dans la zone de saisie
+2: Corrige le message et l'envoie
+3: Revient à votre message
+```
+
+```legend sc-chat-task
+1: La tâche telle qu'elle est maintenant
+2: L'ouvre
+3: Praxis l'a écrit pour cette personne
 ```
 
 ```legend sc-chat-mention

@@ -2,12 +2,12 @@
   "generated_by": "scripts/check-api-contract.js",
   "api_version": "v1",
   "modules_mounted": 143,
-  "route_count": 2341,
+  "route_count": 2345,
   "tiers": {
     "public": 113,
     "self-scoped": 212,
     "pick-list": 15,
-    "gated": 2001
+    "gated": 2005
   },
   "routes": {
     "DELETE /api/platform/escalation/rules/:id": {
@@ -7087,6 +7087,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "GET /api/tenant/workspace/task-settings": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "GET /api/tenant/workspace/tasks/": {
       "auth": true,
       "rbac": true,
@@ -12523,6 +12529,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/smartcomm/channels/:id/clean-up": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/smartcomm/channels/:id/leave": {
       "auth": true,
       "rbac": true,
@@ -13471,6 +13483,12 @@
       "validated": false,
       "tier": "gated"
     },
+    "POST /api/tenant/workspace/tasks/:id/notes": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
     "POST /api/tenant/workspace/tasks/:id/ping": {
       "auth": true,
       "rbac": true,
@@ -14066,6 +14084,12 @@
       "tier": "gated"
     },
     "PUT /api/tenant/workflows/:id/steps": {
+      "auth": true,
+      "rbac": true,
+      "validated": false,
+      "tier": "gated"
+    },
+    "PUT /api/tenant/workspace/task-settings": {
       "auth": true,
       "rbac": true,
       "validated": false,

@@ -18,6 +18,7 @@ const entityCommon = require("./schemas/entity-common");
 const siteSettings = require("./schemas/site-settings");
 const siteBrand = require("./schemas/site-brand");
 const callSummary = require("./schemas/call-summary");
+const chatCleanUp = require("./schemas/chat-clean-up");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
 const carrier = require("./schemas/carrier");
@@ -57,6 +58,7 @@ const quoteRequest = require("./schemas/quote-request");
 const lead = require("./schemas/lead");
 const costingRequest = require("./schemas/costing-request");
 const mailCopy = require("./schemas/mail-copy");
+const workspaceTask = require("./schemas/workspace-task");
 const clientApplication = require("./schemas/client-application");
 const treasuryTransfer = require("./schemas/treasury-transfer");
 const quotation = require("./schemas/quotation");
@@ -108,6 +110,9 @@ exports.siteBrand = siteBrand;
 // Shared because the draft is EDITED before it is sent — a shape the client
 // believes legal and the API refuses is a draft nobody can send.
 exports.callSummary = callSummary;
+// "Clean Up and Send" in a chat: which messages it is offered on, and what the
+// API accepts. Shared so the button never appears on a message it would refuse.
+exports.chatCleanUp = chatCleanUp;
 // The AI-suggested OHADA posting of a dictionary line (meeting 6, F3): the API
 // parses the model's answer and the wizard's request with it, the wizard sends
 // the provenance it saves with. One shape, so a suggestion the screen shows is
@@ -268,6 +273,7 @@ exports.lead = lead;
 exports.costingRequest = costingRequest;
 // Certified copies of emails: what the window sends and the API accepts.
 exports.mailCopy = mailCopy;
+exports.workspaceTask = workspaceTask;
 // The Account Opening Form B2B (owner, 18/12/2026): the answers a company signs
 // to become a client, the register and tax rules by country, and the staff
 // settings. The API parses with it and serves the rules to the website, which
