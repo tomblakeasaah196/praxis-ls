@@ -14,6 +14,7 @@ const { registerType } = require("pgvector/pg");
 require("../../shared/db/pg-date-types");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const { guardPool, kindOf } = require("../../shared/db/db-outage");
 const dbCredentials = require("./db-credential.service");
 
 const HOST_TTL_MS = 60_000;
@@ -172,6 +173,14 @@ function platform() {
       ssl: config.DB_SSL ? { rejectUnauthorized: false } : false,
       max: config.DB_POOL_MAX,
     });
+    // It had no `error` listener at all, so a database restart ended the
+    // process (faults 5, 9, 10 and 12 of 24/12/2026).
+    guardPool(platformPool, {
+      onDrop: (err) => {
+        logger.error({ err }, "registry pool error");
+        require("../../shared/observability/capture").capture(err, { severity: "notice", route: "db/platform-pool/registry" });
+      },
+    });
   }
   return platformPool;
 }
@@ -182,12 +191,26 @@ const normHost = (h) =>
     .split(":")[0]
     .trim();
 
-/** Resolve a Host header to tenant metadata (cached). Returns null if unknown. */
+/**
+ * Resolve a Host header to tenant metadata (cached). Returns null if unknown.
+ *
+ * While the database is away, the last answer stands, however old: reloading
+ * the page must still bring the app, which then shows its connection screen,
+ * and a tenant's own domain must not turn into the staff sign-in.
+ */
 async function resolveByHost(hostHeader) {
   const host = normHost(hostHeader);
   const hit = hostCache.get(host);
   if (hit && hit.expires > Date.now()) return hit.meta;
+  try {
+    return await lookUpHost(host);
+  } catch (err) {
+    if (hit && hit.meta && kindOf(err)) return hit.meta;
+    throw err;
+  }
+}
 
+async function lookUpHost(host) {
   const { rows } = await platform().query(
     // `s.surface` is the only column this query takes from the subdomain row,
     // and it rides along here rather than in a second lookup because the answer
@@ -437,13 +460,16 @@ async function createPool(meta) {
       }
     },
   });
-  pool.on("error", (err) => {
-    logger.error({ err, db: meta.db_name }, "tenant pool error");
-    // Counted on Faults at notice (audit 08/12: log only), on the tenant's own
-    // row, so a database that keeps dropping connections shows a rising count.
-    require("../../shared/observability/capture").capture(err, {
-      severity: "notice", route: "db/tenant-pool", tenant: meta.slug || null,
-    });
+  guardPool(pool, {
+    onDrop: (err) => {
+      logger.error({ err, db: meta.db_name }, "tenant pool error");
+      // Counted on Faults at notice (audit 08/12: log only), on the tenant's own
+      // row, so a database that keeps dropping connections shows a rising count.
+      // A restart is not that, and the reporter leaves it out (db-outage.js).
+      require("../../shared/observability/capture").capture(err, {
+        severity: "notice", route: "db/tenant-pool", tenant: meta.slug || null,
+      });
+    },
   });
   // Self-healing (noteTimeout, resetPool): every client this pool opened,
   // checked out or not, and when one last came back.

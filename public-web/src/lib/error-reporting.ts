@@ -117,8 +117,11 @@ export function reportClientError(r: ClientErrorReport): void {
 
 /** The answer we could not read, a timeout: always ours. */
 const OURS = new Set(["BAD_RESPONSE", "TIMEOUT"]);
-/** A decision, a cancel, the device offline, or a paused paid service. */
-const NEVER = new Set(["NETWORK_ERROR", "OFFLINE", "SERVICE_PAUSED", "UPLOAD_ABORTED"]);
+/**
+ * A decision, a cancel, the device offline, a paused paid service, or the
+ * server's database restarting (an outage that lasts is its own to report).
+ */
+const NEVER = new Set(["NETWORK_ERROR", "OFFLINE", "SERVICE_PAUSED", "UPLOAD_ABORTED", "DATABASE_UNAVAILABLE"]);
 
 /**
  * `null` when the failure is not ours; otherwise how loud. Duck-typed on

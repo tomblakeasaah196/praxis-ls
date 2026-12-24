@@ -48,6 +48,7 @@ const registry = require("../tenant/registry.service");
 const m = require("./migrator");
 const { config } = require("../../config/env");
 const { logger } = require("../../config/logger");
+const { guardClient } = require("../../shared/db/db-outage");
 
 /** Tables whose row counts are compared source-vs-restored. */
 const CORE_TABLES = [
@@ -73,14 +74,14 @@ const CORE_TABLES = [
  *   had proved something.
  */
 const superuserClient = (database, at = {}) =>
-  new Client({
+  guardClient(new Client({
     host: at.host || config.TENANT_DB_HOST_DEFAULT,
     port: at.port || config.TENANT_DB_PORT_DEFAULT,
     database,
     user: config.TENANT_DB_SUPERUSER,
     password: config.TENANT_DB_SUPERUSER_PASSWORD,
     ssl: config.DB_SSL ? { rejectUnauthorized: false } : false,
-  });
+  }));
 
 /** The most recent OK dump for a tenant, or the newest at/before `at`. */
 async function latestBackup(slug, at = null) {

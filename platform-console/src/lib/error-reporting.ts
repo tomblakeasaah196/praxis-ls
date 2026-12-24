@@ -188,7 +188,8 @@ export function reportCaught(e: unknown, where: string): void {
     let severity: ReportSeverity | null = "error";
     if (err.name === "ApiError") {
       if (err.code === "BAD_RESPONSE") severity = "error";
-      else if (err.code === "MAIN_UNREACHABLE" || err.code === "SERVICE_PAUSED" || err.reauth) severity = null;
+      // DATABASE_UNAVAILABLE: a restart, or an outage the server files itself, once.
+      else if (err.code === "MAIN_UNREACHABLE" || err.code === "SERVICE_PAUSED" || err.code === "DATABASE_UNAVAILABLE" || err.reauth) severity = null;
       else if (typeof err.status === "number" && err.status >= 500) severity = "notice";
       else severity = null;
     }

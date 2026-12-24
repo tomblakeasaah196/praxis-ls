@@ -35,6 +35,7 @@ const { config } = require("../config/env");
 const { logger } = require("../config/logger");
 const { report } = require("../shared/observability/error-reporter");
 const { wasTheirConnection } = require("../services/platform/unreachable-spell.service");
+const { crawlerSkippedIt, isCrawler } = require("../services/platform/crawler-asset.service");
 const { makeLimiter } = require("../shared/http/rate-limit");
 
 const router = express.Router();
@@ -247,6 +248,18 @@ router.post("/client-errors", clientErrorLimiter, express.json({ limit: "64kb", 
       detail,
     },
   });
+
+  // A robot that skipped a file of ours is not a fault; a file that is missing
+  // is, whoever noticed (crawler-asset.service.js). Real visitors go straight on.
+  const userAgent = req.headers["user-agent"];
+  if (b.kind === "chunk" && isCrawler(userAgent)) {
+    void crawlerSkippedIt({ kind: b.kind, detail, userAgent, host: req.headers.host }).then((skipped) => {
+      if (!skipped) return send();
+      logger.info({ route: str(b.route, 300), detail, user_agent: str(userAgent, 300) }, "a robot skipped a file this server delivers: not a fault");
+      return undefined;
+    });
+    return;
+  }
 
   // "No answer" from a browser is a guess about our server, and our own record
   // can settle it (unreachable-spell.service.js). Everything else is filed as

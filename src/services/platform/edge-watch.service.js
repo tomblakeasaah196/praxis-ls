@@ -14,6 +14,12 @@
  * All Clear when it stops. A minute that repeats it adds an occurrence to the
  * SAME fault: the message carries no count.
  *
+ * The database being away (24/12/2026) is not the app failing to answer: the
+ * app answers 504 for it (error-handler.js), and an outage that lasts is one
+ * fault of its own (db-outage.js). So a minute's 504s are left out when the
+ * database was away or has just restarted. 502 and 503 always count: they are
+ * the app not being there, which a database restart must never cause again.
+ *
  * Planned work is announced by writing data/monitoring/planned-work.json
  * ({ from, to?, what }): scripts/deploy.sh around its roll, the post-deploy
  * watch around its restart. A window with no `to` counts for PLANNED_MAX_MS at
@@ -26,6 +32,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const { config } = require("../../config/env");
+const { kindOf, wasAwayWithin } = require("../../shared/db/db-outage");
 
 /** 502/503/504 in one unplanned minute that make a fault. 500s are the app's own and already reported by it. */
 const EDGE_MIN = 3;
@@ -33,6 +40,8 @@ const EDGE_MIN = 3;
 const LOOP_MIN = 3;
 const PLANNED_MAX_MS = 20 * 60_000;
 const PLANNED_GRACE_MS = 60_000;
+/** A reading covers the minute before it and is judged up to a minute later. */
+const DB_AWAY_MS = 3 * 60_000;
 
 function plannedFile() {
   return path.resolve(path.dirname(config.MONITOR_HOST_STATS_FILE || "./data/monitoring/host-stats.json"), "planned-work.json");
@@ -73,17 +82,18 @@ function fault(name, message) {
 /**
  * Judge one reading. Returns what it reported, for the job's log and the tests.
  * @param {{ doc: object|null, fresh: boolean }} reading  readHostStats()
- * @param {{ report: Function, planned: { planned: boolean, what: string|null } }} deps
+ * @param {{ report: Function, planned: { planned: boolean, what: string|null }, databaseAway?: () => Promise<boolean> }} deps
  */
-async function judge(reading, { report, planned }) {
+async function judge(reading, { report, planned, databaseAway = async () => false }) {
   const out = [];
   const doc = reading && reading.fresh ? reading.doc : null;
   if (!doc) return out;
 
   const edge = doc.edge;
   if (edge) {
-    const gateway = (edge.s502 || 0) + (edge.s503 || 0) + (edge.s504 || 0);
-    if (gateway >= EDGE_MIN && !planned.planned) {
+    const notThere = (edge.s502 || 0) + (edge.s503 || 0);
+    const gateway = notThere + (edge.s504 || 0);
+    if (gateway >= EDGE_MIN && !planned.planned && (notThere >= EDGE_MIN || !(await databaseAway()))) {
       out.push("edge");
       await report(fault("EdgeGatewayErrors", "nginx answered 502/503/504 because the app did not"), {
         origin: "server",
@@ -138,15 +148,30 @@ function plannedNow() {
   return isPlanned(Date.now(), { query: db.opsQuery || db.query });
 }
 
+/** Was the database away, or did it restart, in the last few minutes? Never throws. */
+async function databaseWasAway({ query = null } = {}) {
+  if (wasAwayWithin(DB_AWAY_MS)) return true;
+  try {
+    const db = query ? null : require("./db");
+    const { rows } = await (query || db.opsQuery || db.query)(
+      "SELECT pg_postmaster_start_time() > now() - $1::int * interval '1 millisecond' AS restarted",
+      [DB_AWAY_MS],
+    );
+    return !!(rows[0] && rows[0].restarted);
+  } catch (err) {
+    return !!kindOf(err);
+  }
+}
+
 /** The monitoring job's entry point. Never throws. */
 async function check(reading, planned) {
   try {
     const { report } = require("../../shared/observability/error-reporter");
-    return await judge(reading, { report, planned: planned || (await plannedNow()) });
+    return await judge(reading, { report, planned: planned || (await plannedNow()), databaseAway: databaseWasAway });
   } catch (err) {
     require("../../shared/observability/capture").capture(err, { route: "job/monitoring/edge", origin: "worker" });
     return [];
   }
 }
 
-module.exports = { check, judge, isPlanned, plannedNow, plannedFile, EDGE_MIN, LOOP_MIN, PLANNED_MAX_MS };
+module.exports = { check, judge, databaseWasAway, isPlanned, plannedNow, plannedFile, EDGE_MIN, LOOP_MIN, PLANNED_MAX_MS };

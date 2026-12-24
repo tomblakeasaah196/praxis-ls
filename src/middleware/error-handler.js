@@ -11,6 +11,7 @@ const { logger } = require("../config/logger");
 const { AppError } = require("../utils/errors");
 const { report } = require("../shared/observability/error-reporter");
 const constraintMessages = require("../shared/errors/constraint-messages");
+const { kindOf } = require("../shared/db/db-outage");
 // A typed search keeps its words out of every report, as out of the access log.
 const { loggableUrl } = require("./access-log");
 
@@ -124,8 +125,54 @@ function reportConstraint(req, err, status, code) {
   }
 }
 
+/**
+ * The database is away (restarting, usually, and back in seconds).
+ *
+ * 504 when nothing can have been saved: a read, or a request that was never
+ * given a connection. Every app treats 504 as "the server cannot be reached",
+ * so the person sees the connection screen at once, it clears by itself, and
+ * what they were saving is sent again.
+ *
+ * NOT 503. nginx counts an app's 503 as that server having failed, tries the
+ * standby, which has the same database, and then has nobody left: it answers
+ * 502 to everybody, pages that need no database included (tested on nginx 1.24
+ * with ops/nginx/praxis-proxy-retry.conf, 24/12/2026).
+ *
+ * 500, and never sent again by itself, when it may have been saved: only the
+ * person can look.
+ */
+const READS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function nothingSaved(req) {
+  if (READS.has(req.method)) return true;
+  if (req.dbUse) return !req.dbUse.held;
+  // Refused before the organisation was even looked up (host-tenent-resolver).
+  return !req.tenant && !req.isPlatform;
+}
+
+function answerDatabaseAway(err, req, res) {
+  const request_id = req.request_id;
+  const untouched = nothingSaved(req);
+  logger.warn({ err, request_id, untouched }, "the database is away");
+  // The reporter decides whether this is a fault: a restart is not (error-reporter.js).
+  report(err, { origin: "server", route: `${req.method} ${loggableUrl(req.originalUrl || req.path)}`, request_id });
+  res.set("Retry-After", "2");
+  return res.status(untouched ? 504 : 500).json({
+    error: {
+      code: "DATABASE_UNAVAILABLE",
+      message: untouched
+        ? "We cannot reach your data right now. Please try again in a moment."
+        : "We lost the connection to your data while saving. Check whether your change was saved before you try again.",
+      reference: request_id,
+    },
+    request_id,
+  });
+}
+
 function errorHandler(err, req, res, _next) {
   const request_id = req.request_id;
+
+  if (kindOf(err)) return answerDatabaseAway(err, req, res);
 
   if (err instanceof AppError) {
     const status = err.status || 500;
