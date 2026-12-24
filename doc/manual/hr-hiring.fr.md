@@ -307,7 +307,7 @@ Pour le modifier, ouvrez l'onglet **Interviews** :
 |---|---|
 | **Reschedule** (« Reprogrammer ») | Les calendriers et le rappel suivent, et le jury est prévenu. Le candidat ne l'est pas : appuyez sur **Email Invite** (« Envoyer l'invitation ») pour lui donner la nouvelle heure, ou demandez à un collègue qui peut envoyer des e-mails |
 | **Cancel Interview** (« Annuler l'entretien ») | Il quitte les calendriers du jury, qui est prévenu. Écrivez vous-même au candidat |
-| **Mark Held** (« Marquer comme tenu ») | L'entretien a eu lieu. Le candidat passe de lui-même à **Interviewed** (« Entretien passé ») |
+| **Mark Held** (« Marquer comme effectué ») | L'entretien a eu lieu. Le candidat passe de lui-même à **Interviewed** (« Entretien passé ») |
 
 [Vidéo : planifier un entretien](video:emp2-hiring-and-training@02:35)
 
