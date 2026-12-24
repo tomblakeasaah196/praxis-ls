@@ -92,6 +92,33 @@ describe("how long it lasted decides", () => {
   });
 });
 
+describe("following an outage never adds a failure of its own", () => {
+  test("whoever lost the connection still gets the reason they lost it", async () => {
+    const run = jest.spyOn(requestContext, "run").mockImplementationOnce(() => {
+      throw new TypeError("could not follow it");
+    });
+    const p = pool();
+    p.fail = refused();
+    await expect(p.connect()).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    run.mockRestore();
+    // And the next one to notice starts it properly.
+    await goesAway(p);
+    expect(outage.isMainAway()).toBe(true);
+  });
+
+  test("an outage that cannot be recorded goes on being followed", async () => {
+    mockCapture.mockImplementationOnce(() => {
+      throw new Error("the recorder is broken");
+    });
+    await goesAway();
+    await jest.advanceTimersByTimeAsync(90_000);
+    expect(outage.isMainAway()).toBe(true);
+    up = true;
+    await jest.advanceTimersByTimeAsync(outage.PROBE_EVERY_MS);
+    expect(outage.isMainAway()).toBe(false);
+  });
+});
+
 describe("while it is known to be away", () => {
   test("a request is refused at once, without waiting for a connection", async () => {
     const p = await goesAway();

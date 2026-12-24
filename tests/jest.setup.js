@@ -155,6 +155,23 @@ afterAll(() => {
 });
 
 /**
+ * Stop following a database that is away, for the same reason and in the same
+ * place. Unit tests have no Postgres, so a suite that reaches a real pool finds
+ * it "away", and db-outage.js asks again every 2 seconds until it is back: here,
+ * never. A minute later it records the outage, by then inside another suite's
+ * run, which was failed for it. Only where it was loaded: loading `pg` to put
+ * down a timer that was never set would cost every suite.
+ */
+afterAll(() => {
+  try {
+    const outage = require.cache[require.resolve("../src/shared/db/db-outage")];
+    if (outage) outage.exports.__reset();
+  } catch {
+    /* @silent:teardown — as above: a failure to tidy up must not fail a passing suite. */
+  }
+});
+
+/**
  * Zod 3's default error wording, on the Zod 4 the code runs on. A validator required directly by a
  * test never touches `src/config/env.js` or the shared package, so the wording is installed here too
  * (packages/shared/zod-messages.js says why it must not change).

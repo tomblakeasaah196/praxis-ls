@@ -129,8 +129,14 @@ function suspect(key, options) {
   if (open) return open.first;
   const o = { since: Date.now(), confirmed: false, filedAt: 0, first: null };
   outages.set(key, o);
-  // Outside the request that noticed it: an outage belongs to no organisation.
-  o.first = requestContext.run({}, () => follow(key, o, options));
+  try {
+    // Outside the request that noticed it: an outage belongs to no organisation.
+    o.first = requestContext.run({}, () => follow(key, o, options));
+  } catch (err) {
+    // Whoever lost the connection still gets their own error, not this one.
+    outages.delete(key);
+    logger.warn({ err }, "could not follow the database being away");
+  }
   return o.first;
 }
 
@@ -162,14 +168,22 @@ async function follow(key, o, options) {
   if (timer.unref) timer.unref();
 }
 
-/** Fixed words, a fixed frame and no organisation, so whichever process says it, it is one fault. */
+/**
+ * Fixed words, a fixed frame and no organisation, so whichever process says it,
+ * it is one fault. Called from a timer and from a connection's own events, where
+ * anything thrown would be an uncaught exception: it never throws.
+ */
 function file(name, message, extra) {
   const err = new Error(message);
   err.name = name;
   err.stack = `${name}: ${message}\n    at database outage`;
-  requestContext.run({}, () =>
-    require("../observability/capture").capture(err, { severity: "error", route: "db/outage", extra }),
-  );
+  try {
+    requestContext.run({}, () =>
+      require("../observability/capture").capture(err, { severity: "error", route: "db/outage", extra }),
+    );
+  } catch (cause) {
+    logger.error({ err, cause }, "could not record a database outage");
+  }
 }
 
 let crashedAt = 0;
