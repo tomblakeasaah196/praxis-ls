@@ -176,8 +176,8 @@ throw new AppError("ON_HOLD", `Client ${row.code} is on hold`, 409);
 
 **An alert in the bell is English on the server too**, and the bell says it in French (`alertWords` in the
 same file). Its title and its line need their French like any other sentence, wherever they are written
-(`notify({ title, body })`, `src/shared/notifications/notify-events.js`). The name of a record or the reason
-somebody gave arrives in the middle of the line, so five gaps have a meaning:
+(`notify({ title, body })`, a helper that answers `{ title, body }`, `src/shared/notifications/notify-events.js`).
+The name of a record or the reason somebody gave arrives in the middle of the line, so these gaps have a meaning:
 
 | Gap | What stands there | Shown as |
 | --- | --- | --- |
@@ -185,14 +185,17 @@ somebody gave arrives in the middle of the line, so five gaps have a meaning:
 | `{{typed}}` | what somebody typed or chose: a reason, a company's name, the job they named | as it is, even when the app has the word |
 | `{{list}}` | the app's words one after the other: "Legal Name, NIU and 2 more" | each in French |
 | `{{field}}`, `{{event}}` | one of the app's words: "Legal name", "Role changed" | in French |
+| `{{named}}` | a name Praxis ships or the company chose: a milestone, a type of document | in French when the app has it, otherwise as the company wrote it |
+| `{{fields}}` | several of those: "Commodity, Our Own Field and 2 more" | each like `{{named}}` |
+| `{{paper}}` | a paper and whose it is: "Driving licence 1234 · Paul Ndongo" | its type like `{{named}}`, the rest as it is |
 | `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
 
 ```json
 { "Your {{record}} was rejected. Reason: {{typed}}": "Votre demande est rejetée : {{record}}. Motif : {{typed}}" }
 ```
 
-Parts kept apart by " · " are looked up one by one. When something in a line has no French, the whole line
-stays in English: never half of each.
+Parts kept apart by " · " are looked up one by one, and one of a word or two is taken for a name. When
+something in a line has no French, the whole line stays in English: never half of each.
 
 **An alert that only passes on what somebody wrote** (a chat message, the name of a task) is shown exactly as
 they wrote it. Add its event to `TYPED` in `server-words.ts`, or to `MESSAGE` when its title is a person's

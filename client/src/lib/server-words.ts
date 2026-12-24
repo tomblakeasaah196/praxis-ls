@@ -12,7 +12,7 @@
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
 import { currentLocale, tr, trWords, tv } from "./i18n";
-import { roleName } from "./names";
+import { documentTypeName, roleName } from "./names";
 
 const inFrench = () => currentLocale().startsWith("fr");
 const french = fr.strings as Record<string, string>;
@@ -28,8 +28,8 @@ type Pattern = { key: string; names: string[]; words: number; text: RegExp };
  */
 let patterns: Pattern[] | null = null;
 const MIN_LETTERS = 7;
-/** The short ones that are looked for all the same: who sent it, one that starts with its label, and one whose gap takes only what the dictionary has. */
-const SHORT = /^From \{\{who\}\}$|^[^{:]+: |\{\{(record|event)\}\}/;
+/** The short ones that are looked for all the same: who sent it, one that starts with its label or with a name in quotes, and one whose gap takes only what the dictionary has. */
+const SHORT = /^From \{\{who\}\}$|^[^{:]+: |^“\{\{typed\}\}” |\{\{(record|event)\}\}/;
 /** Below this, only a name written with a capital goes in the gap: "Missing Taxpayer Card", and never "Missing attestation". */
 const SURE = 8;
 
@@ -45,7 +45,8 @@ function allPatterns(): Pattern[] {
       text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}$`),
     }))
     .filter((p) => p.words >= MIN_LETTERS || SHORT.test(p.key))
-    .sort((a, b) => b.words - a.words);
+    // Of two that say as much, the one that cuts the sentence finer: "back with {{person}}: {{typed}}" before "back with {{person}}".
+    .sort((a, b) => b.words - a.words || b.names.length - a.names.length);
   return patterns;
 }
 
@@ -119,6 +120,9 @@ function figure(text: string): string | null {
   return Number(digits.replace(/,/g, "")).toLocaleString(currentLocale(), { minimumFractionDigits: decimals }) + currency;
 }
 
+/** What keeps the parts of one line of an alert apart. */
+const PARTS = " · ";
+
 /** As inside a sentence: « Rôle modifié » → « rôle modifié », and « IBAN » as it is. */
 const small = (text: string): string => text.replace(/^\p{Lu}(?!\p{Lu})/u, (letter) => letter.toLowerCase());
 
@@ -127,14 +131,14 @@ const JOINTS: Record<string, string> = { ", ": ", ", " and ": " et ", " or ": " 
 /**
  * "Draft, Active or Archived", "Pick-up Address (Douala) and 2 more": the app's own words, one after the other, each
  * with what a person typed for it. A number or an acronym is the same in both languages: "NIU", "SLS-2027-0012".
- * Null when one of them has no French.
+ * Null when one of them has no French, unless it can be a name the company chose (`named`).
  */
-function listWords(text: string): string | null {
+function listWords(text: string, named = false): string | null {
   const said = text.split(/(, | and | or )(?![^(]*\))/).map((part, i) => {
     if (i % 2) return JOINTS[part];
     const [, words = part, typed = ""] = /^([^(]+)( \([^]*\))$/.exec(part) ?? [];
     const [, more] = /^(\d+) more$/.exec(words) ?? [];
-    const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? (/\p{Ll}/u.test(words) ? null : words);
+    const name = more ? tv("{{n}} more", { n: more }) : nameInFrench(words) ?? (!named && /\p{Ll}/u.test(words) ? null : words);
     return name === null ? null : name + typed;
   });
   return said.every((s) => s !== null) ? said.join("") : null;
@@ -155,6 +159,16 @@ function named(text: string): string {
  * The kind is one Praxis ships, said as the Leave screens say it, or one the company named.
  */
 const leave = (text: string): string => text.replace(/(^|, )([^,]+)(?=, [a-z_]+$)/, (_, before: string, kind: string) => before + tr(kind));
+
+/** "Driving licence 1234 · Paul Ndongo": the type of document is one Praxis ships, or one the company named. Its number and whose it is stay as they are. */
+function paperWords(text: string): string {
+  const [what, ...whose] = text.split(PARTS);
+  if (!whose.length) return text;
+  const words = what.split(" ");
+  const types = words.map((_, i) => words.slice(0, words.length - i).join(" "));
+  const type = types.find((name) => documentTypeName(name) !== name);
+  return type ? [documentTypeName(type) + what.slice(type.length), ...whose].join(PARTS) : text;
+}
 
 /** "Client · Cimencam · Credit limit: 0 to 5,000,000": a change waiting for its approval (change-request.service.js). */
 function changeWords(kind: string, name: string, change: string): string | null {
@@ -192,7 +206,11 @@ const PEOPLE = /^(name|who|company|client|party|person|moved)\d*$/;
 function filling(text: string, gap: string, first: boolean, alert: boolean): string | null {
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
+  if (gap === "fields") return listWords(text, true);
   if (gap === "field") return nameInFrench(text);
+  // A name Praxis ships or the company chose: a milestone, a type of document. Never two sentences.
+  if (gap === "named") return nameInFrench(text) ?? (/\p{Ll}{2}[.!?] \p{Lu}/u.test(text) ? null : text);
+  if (gap === "paper") return paperWords(text);
   // A reason, a name: the words of whoever typed them, in the language they typed them in.
   if (/^typed\d*$/.test(gap)) return text;
   if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
@@ -205,9 +223,6 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   }
   return figure(text) ?? (isValue(text, gap, first) ? trWords(text) : null);
 }
-
-/** What keeps the parts of one line of an alert apart. */
-const PARTS = " · ";
 
 /** Few sentences are ever shown, and each is asked for again on every render. */
 const known = new Map<string, string>();
@@ -223,7 +238,8 @@ function inDictionary(text: string, alert = false): string | null {
     const found = pattern.text.exec(text) ?? pattern.text.exec(capital);
     if (!found || (words < SURE && !SHORT.test(key) && !found.slice(1).every((v) => /^[\p{Lu}\d]/u.test(v)))) continue;
     const said = names.map((gap, i) => (french[key].includes(`{{${gap}}}`) ? filling(found[i + 1], gap, i === 0 && key.startsWith("{{"), alert) : ""));
-    if (said.every((v) => v !== null)) return tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""])));
+    // « 24 déc. » ends with a full stop of its own.
+    if (said.every((v) => v !== null)) return tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""]))).replace(/(?<!\.)\.\.(?!\.)/g, ".");
   }
   return null;
 }
@@ -277,14 +293,27 @@ const STATED = /^(Leave request|Contract): /;
 const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;
 /** Its line is only what somebody typed: the name of a task, a reason, a comment. */
 const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|status_changed)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+/** It starts with the reason somebody gave, in their own language, and goes on with who it is from. */
+const REASONED = /^quotation\.declined_by_client$/;
 /** What such an alert says by itself, when there was nothing to read or too much to list. */
 const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the /;
 
+/** A word or two with no full stop is somebody's name, or what they typed: "Kribi Foods", and never « Aucun » for a company called "None". */
+const isSomebodys = (text: string): boolean => !/[.!?]$|^From \S/.test(text) && text.split(/\s+/).length < 3;
+
+/** The parts of a line, each said by itself. One that is a sentence nobody translated leaves them all in English, unless a person wrote it. */
+function partByPart(line: string, by: string, reasoned: boolean): string {
+  const parts = line.split(by);
+  const said = parts.map((part) => figure(part) ?? (isSomebodys(part) ? part : inWords(part, true)));
+  const untold = said.some((s, i) => s === parts[i] && !(reasoned && i === 0) && !isSomebodys(s) && !isValue(s, "part", true));
+  return untold ? line : said.join(by);
+}
+
 /**
  * An alert of the bell. The server puts its line together in English (src/shared/notifications/notify-events.js):
- * a sentence, its title again with the record it is about, or parts kept apart by " · ". A part nobody
- * translated is a name, or what a client typed. So is a line of a word or two, and every line of an `event`
- * that passes on what a person wrote: "Please try again" is said in French by a form, and never by a colleague.
+ * a sentence, its title again with the record it is about, or parts kept apart by " · " or on lines of their own.
+ * A part nobody translated is a name, or what a client typed. So is a line of a word or two, and every line of an
+ * `event` that passes on what a person wrote: "Please try again" is said in French by a form, and never by a colleague.
  */
 export function alertWords(title: string, body?: string | null, event?: string | null): { title: string; body: string | undefined } {
   const message = MESSAGE.test(event ?? "");
@@ -297,11 +326,10 @@ export function alertWords(title: string, body?: string | null, event?: string |
     const record = line.replace(/\.$/, "");
     return { title: heading, body: stopped(named(stated === "Leave request" ? leave(record) : record)) };
   }
-  if (!/[.!?]$/.test(line) && !line.includes(PARTS) && line.split(/\s+/).length < 3) return { title: heading, body: line };
+  if (!line.includes(PARTS) && isSomebodys(line)) return { title: heading, body: line };
   const said = inWords(line, true);
   if (said !== line) return { title: heading, body: said };
-  const parts = () => line.split(PARTS).map((part) => figure(part) ?? inWords(part, true)).join(PARTS);
-  return { title: heading, body: standardLine(title, heading, line) ?? parts() };
+  return { title: heading, body: standardLine(title, heading, line) ?? partByPart(line, line.includes("\n") ? "\n" : PARTS, REASONED.test(event ?? "")) };
 }
 
 /** "must be positive" → "Must be positive." */

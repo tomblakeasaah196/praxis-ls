@@ -444,7 +444,7 @@ const REGISTRY = {
         [["Asked by", "Demandé par"], r.by],
         [["Paid so far", "Déjà payé"], k.money(r.paid, r.currency)],
         [["Over budget because", "Hors budget parce que"], r.over],
-        [["Settled short because", "Soldée en moins parce que"], r.settled],
+        [["Settled short because", "Soldée à moindre montant parce que"], r.settled],
       ],
     }),
   },

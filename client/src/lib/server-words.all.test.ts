@@ -35,6 +35,8 @@ const OURS: Record<string, string> = {
   event: "Role changed",
   field: "Legal name",
   list: "Legal Name, NIU and 2 more",
+  fields: "Commodity, Our own field and 2 more",
+  paper: "Driving licence 1234 · Paul Ndongo",
   holder: "the CEO / Executive",
   typed: "The price is wrong. Ask Paul.",
 };

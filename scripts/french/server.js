@@ -31,7 +31,7 @@ const { children, unwrap, nameOf, clean, keptLines, parsed } = require("./ast");
 
 /** Nobody reads these in French: the platform console is English, and the others never reach a screen. */
 const SKIP =
-  /^src\/(modules\/platform|services\/platform\/(?!entitlement|service-health|ai-vendor)|services\/documents\/templates|config|jobs)|\.test\.js$|^packages\/shared\/(guide|index)/;
+  /^src\/(modules\/platform|services\/platform\/(?!entitlement|service-health|ai-vendor)|services\/documents\/templates|config)|\.test\.js$|^packages\/shared\/(guide|index)/;
 
 /** The checks of a Zod schema that take a message. */
 const CHECKS = new Set(
@@ -45,11 +45,13 @@ const isSentence = (text) => /^\p{Lu}/u.test(text) && /\s\S+\s/.test(text);
 /** `warnings.push("Row 4 has no name")`: a list a screen shows line by line. */
 const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.push$/;
 /**
- * `{ eventTypeKey, title, body }`, however the producer calls the event, and an
- * entry of the catalogue in shared/notifications/notify-events.js.
+ * `{ eventTypeKey, title, body }`, however the producer calls the event; what is handed to a function that sends it
+ * (`notify({ userId, title, body })`, `{ title, body, about, url }`); the two words a helper answers with (`{ title, body }`);
+ * and an entry of the catalogue in shared/notifications/notify-events.js.
  */
 const ALERT = ["title", "body"];
-const isAlert = (keys) => keys.has("title") && !keys.has("title_fr") && ["eventTypeKey", "event", "conversation"].some((k) => keys.has(k));
+const SENT = ["eventTypeKey", "event", "conversation", "userId", "dedupe", "dedupeKey", "about"];
+const isAlert = (keys) => keys.has("title") && !keys.has("title_fr") && (SENT.some((k) => keys.has(k)) || (keys.has("body") && keys.size === 2));
 const inCatalogue = (file) => /shared[/\\]notifications[/\\]notify-events\.js$/.test(file);
 /**
  * What an alert calls a record (record-label.js), what is decided about it (`decisions.open({ entityRef, moduleKey, label })`)
@@ -440,9 +442,9 @@ function serverSentences({ root, sources = null }) {
   return out.map((s) => ({ ...s, file: path.relative(root, s.file).split(path.sep).join("/") }));
 }
 
-/** The keys server-words.ts looks for a sentence with: enough letters around the gaps, or one of its short ones. */
+/** The keys server-words.ts looks for a sentence with: enough letters around the gaps, or one of its short ones. The same as there. */
 const letters = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length;
-const SHORT = /^From \{\{who\}\}$|^[^{:]+: |\{\{(record|event)\}\}/;
+const SHORT = /^From \{\{who\}\}$|^[^{:]+: |^“\{\{typed\}\}” |\{\{(record|event)\}\}/;
 const LOOKED_FOR = (key) => letters(key) >= 7 || SHORT.test(key);
 /** Below this, only a name written with a capital goes in the gap there: "Missing Taxpayer Card", and never "Holiday not found". */
 const SURE = 8;
@@ -454,8 +456,8 @@ const GAP = /^\{\{(\w+)\}\}$/;
  */
 function readerOf(french) {
   const withCapital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-  /** A name or a word of the app, whichever way a screen writes it (nameInFrench). */
-  const isWord = (text) => french.hasWords(text) || french.hasWords(withCapital(text));
+  /** A name or a word of the app, whichever way a screen writes it (nameInFrench). With a gap in it, it is neither. */
+  const isWord = (text) => !text.includes("{{") && (french.hasWords(text) || french.hasWords(withCapital(text)));
   /** "Invoice {{label}}", "{{label}}: {{noun}} {{number}}" (recordWords). */
   const isRecord = (text) => {
     const [, kind, rest] = /^([^{}]*?) ?((?:\{\{\w+\}\}[ :,]*)*)$/.exec(text) ?? [];
@@ -464,7 +466,7 @@ function readerOf(french) {
   /** What a gap of the dictionary's sentence takes (filling): a gap of the server's own, or words that have French. */
   const takes = (gap, text) => {
     if (gap === "record") return isRecord(text);
-    if (gap === "list") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
+    if (gap === "list" || gap === "fields") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];

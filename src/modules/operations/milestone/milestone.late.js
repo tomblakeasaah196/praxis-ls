@@ -103,6 +103,15 @@ function line(item, en, fr) {
     : [`${who}: promised for ${from[0]}`, `${who}\u00a0: promis pour le ${from[1]}`];
 }
 
+/** The same news as a sentence, for the bell: it says it in the reader's language (client/src/lib/server-words.ts). */
+function sentence(item, en) {
+  const file = [item.file.ref, item.file.client].filter(Boolean).join(", ");
+  const from = en.day(item.from);
+  if (item.kind === "late") return `${nameOf(item.stage)[0]} is late on file ${file}${from ? `, due on ${from}` : ""}.`;
+  if (item.kind === "moved") return `The promised date of file ${file} moved from ${from} to ${en.day(item.to)}.`;
+  return `File ${file} was promised for ${from}${item.to ? ` and is now expected on ${en.day(item.to)}` : ""}.`;
+}
+
 const files = (n) => (n === 1 ? "1 file" : `${n} files`);
 const milestones = (n) => (n === 1 ? "1 milestone is late" : `${n} milestones are late`);
 /** Beside promises, in the email: its heading counts those. */
@@ -142,7 +151,7 @@ function telling(items, { userId, opens, en, fr }) {
   const more = lines.length - LISTED;
   return {
     title: !promises ? milestones(late) : `${files(promises)} will miss the promised date${late ? `, and ${milestones(late)}` : ""}`,
-    body: `${lines.slice(0, 3).map(([l]) => l).join(". ")}.${lines.length > 3 ? ` And ${lines.length - 3} more.` : ""}`,
+    body: [...items.slice(0, 3).map((i) => sentence(i, en)), lines.length > 3 ? `And ${lines.length - 3} more.` : null].filter(Boolean).join(" "),
     entityRef: null,
     url: opens ? "/operations/files?late=1" : null,
     about: {

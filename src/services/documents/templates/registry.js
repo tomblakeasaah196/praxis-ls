@@ -612,7 +612,7 @@ const TEMPLATES = {
         notes.push(`${k.t({ fr: "Dépassement de budget", en: "Over budget" }, lang)}: ${k.esc(data.over_budget_reason)}`);
       }
       if (data.settlement_reason) {
-        notes.push(`${k.t({ fr: "Soldée partiellement", en: "Settled short" }, lang)}: ${k.esc(data.settlement_reason)}`);
+        notes.push(`${k.t({ fr: "Soldée à moindre montant", en: "Settled short" }, lang)}: ${k.esc(data.settlement_reason)}`);
       }
       if (data.rejection_reason) {
         notes.push(`${k.t({ fr: "Motif du rejet", en: "Rejected because" }, lang)}: ${k.esc(data.rejection_reason)}`);

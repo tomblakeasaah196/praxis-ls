@@ -692,7 +692,9 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
     } finally {
       delete global.window;
     }
-    expect(kept).toEqual({ [SIGN_IN_LANGUAGE_KEY]: "en" });
+    // With the time of the press: one with none is taken for somebody else's, and the company's language came back.
+    const at = SIGN_IN_LANGUAGE_KEY + /SIGN_IN_AT_KEY = `\$\{SIGN_IN_KEY\}([^`]+)`/.exec(i18n)[1];
+    expect(kept).toEqual({ [SIGN_IN_LANGUAGE_KEY]: "en", [at]: expect.stringMatching(/^\d{13}$/) });
 
     for (const file of ["scripts/guide/shoot.js", "scripts/video/film.js"]) {
       const src = fs.readFileSync(path.join(root, file), "utf8");
@@ -765,6 +767,10 @@ describe("a filming browser never reaches the deployed tenant (15/12/2026)", () 
     expect(args).toContain("--host-resolver-rules=MAP smartls.praxisls.com 127.0.0.1:8080");
     expect(args.join(" ")).not.toMatch(/MAP smartls\.praxisls\.com:\d/);
     expect(args.some((a) => a.startsWith("--proxy"))).toBe(false);
+  });
+
+  it("refuses to open a browser without the port, which would find the deployed site", () => {
+    expect(() => localArgs("http://smartls.praxisls.com", undefined, {})).toThrow(/port/);
   });
 
   it("keeps the tenant's host off a machine's outbound proxy", () => {

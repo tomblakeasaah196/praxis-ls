@@ -308,7 +308,7 @@ const STATUS_WORDS = {
   APPROVED: { fr: "À décaisser", en: "To disburse" },
   PARTIALLY_DISBURSED: { fr: "Partiellement payée", en: "Part paid" },
   DISBURSED: { fr: "Décaissée", en: "Disbursed" },
-  CLOSED_SHORT: { fr: "Soldée partiellement", en: "Settled short" },
+  CLOSED_SHORT: { fr: "Soldée à moindre montant", en: "Settled short" },
   JUSTIFIED: { fr: "Justifiée", en: "Justified" },
   REJECTED: { fr: "Rejetée", en: "Rejected" },
 };

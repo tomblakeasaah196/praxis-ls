@@ -75,12 +75,42 @@ const DAYS: Line[] = [
 /** Several parts on one line: ours are said in French, a name or what the client typed is left alone. */
 const CLIENTS: Line[] = [
   ["Acme sent a document", "An answer to a request · From Paul Ndongo (paul@acme.cm)", "Acme a envoyé un document", "Une réponse à une demande · De Paul Ndongo (paul@acme.cm)"],
-  ["Acme declined quotation SLS-QT-0003", "Too expensive for us this year · From Paul Ndongo", "Acme a refusé le devis SLS-QT-0003", "Too expensive for us this year · De Paul Ndongo"],
   ["Acme reported a payment", "1,250,000 XAF · From Paul Ndongo", "Acme a déclaré un paiement", "1 250 000 XAF · De Paul Ndongo"],
   ["A client asked for a quote", "SLS-RQ-0012 · from the client portal", "Un client a demandé un devis", "SLS-RQ-0012 · depuis le portail client"],
 ];
 
+/** A paper that expires: the type is one Praxis ships or one the company named, and whose it is stays as it is. */
+const PAPERS: Line[] = [
+  ["Document expiring", "Driving licence 1234 · Paul Ndongo expires in 30 days, on 24/01/2027.", "Un document expire bientôt", "Permis de conduire 1234 · Paul Ndongo expire dans 30 jours, le 24/01/2027."],
+  ["Document expiring", "Forklift pass · Paul Ndongo expires tomorrow, 25/12/2026.", "Un document expire bientôt", "Forklift pass · Paul Ndongo expire demain, le 25/12/2026."],
+  ["Document expires today", "Insurance Certificate · Transit Express expires today, 24/12/2026.", "Un document expire aujourd'hui", "Certificat d'assurance · Transit Express expire aujourd'hui, le 24/12/2026."],
+  ["Document expired", "Driving licence 1234 · Paul Ndongo expired on 23/12/2026.", "Document expiré", "Permis de conduire 1234 · Paul Ndongo a expiré le 23/12/2026."],
+  // A file of the library has the title somebody gave it.
+  ["Document expired", "Insurance expired on 23/12/2026.", "Document expiré", "Insurance a expiré le 23/12/2026."],
+  ["Document received", "Paul Ndongo sent Driving licence. It is waiting for your check.", "Document reçu", "Paul Ndongo a envoyé un document : Permis de conduire. Il attend votre vérification."],
+  ["Document sent back", "HR sent back your Forklift pass: The stamp is missing", "Document renvoyé", "Les RH ont renvoyé votre document (Forklift pass) : The stamp is missing"],
+];
+
+const REMINDERS: Line[] = [
+  ["Coming up", "“Weekly ops meeting” starts Thu 24 Dec, 14:00 · Warehouse.", "À venir", "« Weekly ops meeting » commence le jeu. 24 déc., 14:00 · Warehouse."],
+  ["Coming up", "“Stock count” is on Thu 24 Dec.", "À venir", "« Stock count » a lieu le jeu. 24 déc."],
+  ["Task reminder", "“Call the port” is due Thu 24 Dec, 14:00.", "Rappel de tâche", "« Call the port » est attendue le jeu. 24 déc., 14:00."],
+  ["An interview was cancelled", "“Interview: Paul Ndongo”, Tue 5 Jan, 09:00. It is no longer in your calendar.", "Un entretien a été annulé", "« Interview: Paul Ndongo », mar. 5 janv., 09:00. Il n'est plus dans votre calendrier."],
+  ["Kribi Foods has not answered for 48 hours", "Your email «Offer 1» has no answer yet. Open it to send a follow-up.", "Kribi Foods n'a pas répondu depuis 48 heures", "Votre e-mail « Offer 1 » est toujours sans réponse. Ouvrez-le pour envoyer une relance."],
+  ["3 client conversations are waiting", "2 emails of yours have no answer. 1 client email waits for your answer. Clients: Acme, Kribi Foods.", "3 conversations avec des clients attendent une réponse", "2 de vos e-mails sont sans réponse. 1 e-mail de client attend votre réponse. Clients : Acme, Kribi Foods."],
+  ["Costing to price: SQ-2026-0012 · Acme", "Needed by 24/12/2026 17:00\nNote: Please try again", "Chiffrage à établir : SQ-2026-0012 · Acme", "Attendu pour le 24/12/2026 17:00\nNote : Please try again"],
+];
+
+const LATE: Line[] = [
+  ["Vessel arrived is late on file SM-1", "It was due on 22 December. In charge: Paul Ndi.", "Jalon en retard : Vessel arrived, dossier SM-1", "Il était prévu le 22 décembre. Responsable du dossier : Paul Ndi."],
+  ["File SM-1 will miss the promised date", "It was promised for 28 December and is now expected on 4 January 2027. Nobody is in charge of the file.", "Le dossier SM-1 ne tiendra pas la date promise", "Il était promis pour le 28 décembre et est maintenant attendu le 4 janvier 2027. Personne n'est responsable du dossier."],
+  ["1 file will miss the promised date, and 3 milestones are late", "File SM-1, Acme was promised for 28 December. Vessel arrived is late on file SM-2, Acme, due on 22 December. And 2 more.", "1 dossier ne tiendra pas la date promise, et 3 jalons sont en retard", "Le dossier SM-1, Acme était promis pour le 28 décembre. Jalon en retard : Vessel arrived, dossier SM-2, Acme, prévu le 22 décembre. Et 2 de plus."],
+  // The company's own field is said as the company named it.
+  ["File to complete: IMP-2026-0007, Sahel Traders", "Opened from a won request. Still to fill in: Commodity, Our own field and 2 more.", "Dossier à compléter : IMP-2026-0007, Sahel Traders", "Ouvert à partir d'une demande gagnée. Reste à renseigner : Marchandise, Our own field et 2 de plus."],
+];
+
 const SECURITY: Line[] = [
+  ["Your Quick PIN was switched off after too many wrong attempts", "Your Quick PIN was entered wrongly 10 times in 7 days, so it was switched off on every device. If this wasn't you, change your password, then set a new PIN.", "Votre code PIN rapide a été désactivé après trop de tentatives incorrectes", "Votre code PIN rapide a été mal saisi 10 fois en 7 jours : il est désactivé sur tous les appareils. Si ce n'était pas vous, changez votre mot de passe, puis définissez un nouveau code PIN."],
   ["Security-critical change: Role changed", "Role changed on role f64ba62b by Paul Ndongo", "Alerte de sécurité : rôle modifié", "Rôle modifié : rôle f64ba62b, par Paul Ndongo"],
   ["Security-critical change: Mailbox handover", "Mailbox handover on email connection f64ba62b", "Alerte de sécurité : boîte aux lettres transmise", "Boîte aux lettres transmise : boîte aux lettres f64ba62b"],
   ["Your password was changed", "Your password was changed and your other 3 sessions were signed out. If this wasn't you, contact your administrator immediately.", "Votre mot de passe a été modifié", "Votre mot de passe a été modifié et vos 3 autres sessions ont été fermées. Si ce n'était pas vous, contactez immédiatement votre administrateur."],
@@ -96,7 +126,7 @@ describe("an alert, in French", () => {
   beforeAll(async () => { await i18n.changeLanguage("fr"); });
   afterAll(async () => { await i18n.changeLanguage("en"); });
 
-  it.each([...APPROVALS, ...CHANGES, ...CATALOGUE, ...DAYS, ...CLIENTS, ...SECURITY])("%s | %s", (title, body, title_fr, body_fr) => {
+  it.each([...APPROVALS, ...CHANGES, ...CATALOGUE, ...DAYS, ...CLIENTS, ...PAPERS, ...REMINDERS, ...LATE, ...SECURITY])("%s | %s", (title, body, title_fr, body_fr) => {
     expect(seen(title, body)).toEqual([title_fr, body_fr]);
   });
 
@@ -127,6 +157,24 @@ describe("an alert, in French", () => {
   it("takes the title of a message for its writer's name, and never for a day or a word", () => {
     expect(seen("Sunday", "Hello", "comms.message_posted")[0]).toBe("Sunday");
     expect(seen("Express · SLS-2027-0012", "Hello", "client_message.received")[0]).toBe("Express · SLS-2027-0012");
+  });
+
+  it("leaves what a client typed, and says the rest: a reason, a company called like a word of the app", () => {
+    expect(seen("Acme declined quotation SLS-QT-0003", "Too expensive for us this year · From Paul Ndongo", "quotation.declined_by_client")).toEqual([
+      "Acme a refusé le devis SLS-QT-0003", "Too expensive for us this year · De Paul Ndongo",
+    ]);
+    expect(seen("New quote request from the website", "SLS-RQ-0012 · None")[1]).toBe("SLS-RQ-0012 · None");
+    expect(seen("New quote request from the website", "SLS-RQ-0012 · A website visitor")[1]).toBe("SLS-RQ-0012 · Un visiteur du site web");
+  });
+
+  it("keeps the whole line in English when one part of it is a sentence with no French", () => {
+    const body = "The crane is broken again · From Paul Ndongo";
+    expect(seen("Acme sent a document", body)[1]).toBe(body);
+  });
+
+  it("puts the reason after its colon, in whatever language it is", () => {
+    const back = (note: string) => seen("Approval needed", `Account opening SLS-OA-0003 is back with Paul Ndongo: ${note}`)[1];
+    for (const note of ["Cachet manquant", "The stamp is missing"]) expect(back(note)).toMatch(new RegExp(` : ${note}$`));
   });
 
   it("still says what the app put there itself", () => {
