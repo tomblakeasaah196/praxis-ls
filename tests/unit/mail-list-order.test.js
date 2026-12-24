@@ -45,6 +45,24 @@ describe("the order is the database's, so it covers the whole folder", () => {
   });
 });
 
+describe("a draft never has the last word (MAI-17)", () => {
+  // The preview, the address and the name of a row are three lookups: one of
+  // them left behind and the row names one person and quotes another.
+  const picks = async (q) => (await listed(q)).text.match(/ORDER BY [^\n]*?received_at DESC(?= LIMIT 1\) (AS preview|AS last_from,|last ON))/g);
+
+  test("an unfinished draft, or a deleted one with no sender, comes after every real email", async () => {
+    const orders = await picks({});
+    expect(orders).toHaveLength(3);
+    for (const o of orders) expect(o).toMatch(/^ORDER BY \((\w+)\.folder IS NOT DISTINCT FROM 'DRAFTS' OR \1\.from_address = 'unknown@unknown'\), \1\.received_at DESC$/);
+  });
+
+  test("in Drafts, the row speaks for the draft", async () => {
+    const orders = await picks({ folder: "DRAFTS" });
+    expect(orders).toHaveLength(3);
+    for (const o of orders) expect(o).toMatch(/^ORDER BY \w+\.received_at DESC$/);
+  });
+});
+
 describe("PRESS B AND IT GOES TO B, over the whole folder", () => {
   const start = async (q) => { const { text, params } = await listed(q); return { where: text.slice(text.lastIndexOf("WHERE"), text.lastIndexOf("ORDER BY")), params }; };
 
