@@ -118,6 +118,14 @@ describe("a search that names a record finds the mail about it", () => {
 });
 
 describe("our own mailboxes have names", () => {
+  test("in Sent too: mail we sent from another program names nobody, so its address is looked up like any other", async () => {
+    const client = { query: jest.fn().mockResolvedValue({ rows: [] }) };
+    await repo.listThreads(client, "u", {});
+    const sql = client.query.mock.calls[0][0];
+    expect(sql).toContain(`${repo.partyNameOf("ml.from_address")}) AS last_sender_name`);
+    expect(sql).not.toMatch(/ml\.direction = 'IN' THEN/);
+  });
+
   test("a shared one by its name, a colleague's by the colleague, and only after the people we know", () => {
     const sql = repo.partyNameOf("m.from_address");
     expect(sql).toMatch(/mb\.kind = 'PERSONAL' THEN COALESCE\(ow\.full_name, mb\.display_name\) ELSE mb\.display_name END, 8/);
