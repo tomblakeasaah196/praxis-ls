@@ -336,8 +336,18 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * stage in the visitor's own language. No library came with it: a few
  * sentences in two languages and the rule that picks one, a tenth of a kilobyte
  * on each of the two. Measured 259.5; two tenths over it.
+ *
+ * ── 259.7 → 264.1, FOR LISTS IN THE TENANT'S COLOURS (24/12/2026) ──
+ *
+ * A form's choices opened the browser's own list, and on a phone the system's:
+ * a black panel in another typeface over a branded page. The site now draws the
+ * list itself (components/ui/select-list.tsx), with a search box when it is
+ * long. No library came with it. It is fetched after the page has painted, and
+ * the contact form's bot check now is too, so that page adds 16.8 kB to the
+ * first paint where it would have added 17.5, and the quote page adds what it
+ * did. Measured 263.9; two tenths over it.
  */
-const DEFERRED_BUDGET_KB = 259.7;
+const DEFERRED_BUDGET_KB = 264.1;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

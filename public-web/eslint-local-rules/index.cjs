@@ -20,6 +20,7 @@
 module.exports = {
   rules: {
     "no-native-dialogs": require("../../client/eslint-local-rules/no-native-dialogs.cjs"),
+    "no-native-select": require("../../client/eslint-local-rules/no-native-select.cjs"),
     "no-raw-upload": require("../../client/eslint-local-rules/no-raw-upload.cjs"),
     "no-hand-rolled-switch": require("../../client/eslint-local-rules/no-hand-rolled-switch.cjs"),
     "panel-below-titlebar": require("../../client/eslint-local-rules/panel-below-titlebar.cjs"),
