@@ -265,7 +265,7 @@ export function CycleCountsPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title="Cycle Counts"
+        title={tr("Cycle Counts")}
         description="Count stock against the system by location; variances raise reconciliation."
         action={can("create") && <Button onClick={() => setOpen(true)}>New count</Button>}
       />

@@ -378,7 +378,7 @@ export function WorkOrdersPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
-        title="Work Orders"
+        title={tr("Work Orders")}
         description="Log maintenance jobs, parts and labour; cost rolls up from the parts."
         action={
           can("create") && <Button onClick={() => setCreating(true)}>New work order</Button>

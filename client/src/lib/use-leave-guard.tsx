@@ -50,7 +50,7 @@ export function useLeaveGuard(dirty: boolean): React.ReactNode {
       void confirm({
         title: tr("Leave without saving?"),
         body: tr("Your changes on this screen are not saved yet. Leaving drops them, uploaded pictures included."),
-        confirmLabel: tr("Leave"),
+        confirmLabel: tr("Leave Without Saving"),
         cancelLabel: tr("Keep Editing"),
         destructive: true,
       }).then((leave) => {

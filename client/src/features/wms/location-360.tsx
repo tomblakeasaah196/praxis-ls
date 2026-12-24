@@ -650,7 +650,7 @@ export function LocationsPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title="Locations"
+        title={tr("Locations")}
         description="Warehouse slotting with a per-location 360 — stock, equipment, counts and capacity."
         action={
           can("create") && (

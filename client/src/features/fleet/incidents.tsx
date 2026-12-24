@@ -251,7 +251,7 @@ export function IncidentsPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
-        title="Incidents"
+        title={tr("Incidents")}
         description="Report fleet incidents and work them through review to closure."
         action={
           can("create") && <Button onClick={() => setCreating(true)}>Report incident</Button>

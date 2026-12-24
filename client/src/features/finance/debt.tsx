@@ -517,7 +517,7 @@ export function DebtPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Treasury" to="/treasury" />}
-        title="Financing"
+        title={tr("Financing")}
         description={tr("Loans the company has taken: what it owes, what is due next, and repayments asked for.")}
         action={can("create") && <Button onClick={() => setEditing("new")}>New facility</Button>}
       />

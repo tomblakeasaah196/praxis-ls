@@ -130,7 +130,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
     {
       title: tr("Leave without creating this file?"),
       body: tr("What you have entered so far is not kept."),
-      confirmLabel: tr("Leave"),
+      confirmLabel: tr("Leave Without Saving"),
     },
   );
 
