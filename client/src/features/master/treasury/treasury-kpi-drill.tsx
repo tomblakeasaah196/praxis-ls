@@ -22,6 +22,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
+import { sourceDocument } from "@/lib/record-label";
 import { useListPaged } from "@/lib/use-resource";
 import { cell, dateFmt, money } from "@/lib/format";
 import * as api from "@/lib/treasury-api";
@@ -123,7 +124,7 @@ export function TreasuryKpiDrill({
         {cell(l.description)}
         {l.source_doc_ref ? (
           <span className="block text-xs text-muted-foreground">
-            {l.source_doc_ref}
+            {sourceDocument(l.source_doc_ref)}
           </span>
         ) : null}
       </span>,

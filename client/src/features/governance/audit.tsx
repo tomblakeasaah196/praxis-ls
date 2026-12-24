@@ -10,7 +10,7 @@
  */
 
 import * as React from "react";
-import i18n, { tr, tv, useLang } from "@/lib/i18n";
+import i18n, { tr, trc, tv, useLang } from "@/lib/i18n";
 import { roleName } from "@/lib/names";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
@@ -320,7 +320,7 @@ function ReviewDetail({
                           // check mark, which reads as already done.
                           icon={null}
                         >
-                          {tr(label)}
+                          {trc(label, "access")}
                         </Button>
                       ))}
                     </div>

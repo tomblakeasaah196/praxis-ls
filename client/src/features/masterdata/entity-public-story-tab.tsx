@@ -35,7 +35,7 @@
  * administrator would reasonably conclude the site publishes one.
  */
 import * as React from "react";
-import { localName, tn, tr, tv } from "@/lib/i18n";
+import { localName, tn, tr, trc, tv } from "@/lib/i18n";
 import { serverWords } from "@/lib/server-words";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,7 +209,7 @@ export function EntityPublicStoryTab({
               checked={d.public_enabled}
               disabled={busy || !canEdit}
               onCheckedChange={(next: boolean) => save({ public_enabled: next })}
-              label={tr("Published")}
+              label={trc("Published", "feminine")}
             />
           </div>
         </div>

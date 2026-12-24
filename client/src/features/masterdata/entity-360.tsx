@@ -2420,7 +2420,7 @@ export function EntityDossier({
             title={tr("Tax Registrations")}
             description={tr("One row per jurisdiction this entity is registered in. Rate cards stay in the Tax module and are shared across entities: what lives here is this entity's own number, regime and filing rhythm.")}
             action={
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {canOpen("/master/tax-jurisdictions") && (
                   <Button
                     size="sm"
@@ -2442,7 +2442,7 @@ export function EntityDossier({
                       })
                     }
                   >
-                    {tr("Add Tax Registration")}
+                    {trc("Add Tax Registration", "button")}
                   </Button>
                 )}
               </div>
@@ -2693,7 +2693,7 @@ export function EntityDossier({
                 meta={[
                   [tr("Country"), i.country_code ? countryName(i.country_code) : "—"],
                   [tr("Expires"), dateDmy(i.expires_on)],
-                  [tr("Days"), i.days_remaining != null ? num(i.days_remaining) : "—"],
+                  [trc("Days", "left"), i.days_remaining != null ? num(i.days_remaining) : "—"],
                 ]}
               />
             )}
@@ -2703,7 +2703,7 @@ export function EntityDossier({
                 <Th>{tr("Kind")}</Th>
                 <Th>{tr("Country")}</Th>
                 <Th>{tr("Expires")}</Th>
-                <Th r>{tr("Days")}</Th>
+                <Th r>{trc("Days", "left")}</Th>
                 <Th>{tr("State")}</Th>
               </>
             }
@@ -3321,7 +3321,7 @@ export function EntityDossier({
                   </AccessLink>
                 ) : null}
               </Detail>
-              <Detail label={tr("Relationship")}>
+              <Detail label={trc("Relationship", "group")}>
                 {structure.relationship_type
                   ? enumLabel(structure.relationship_type, "group")
                   : null}
@@ -3365,7 +3365,7 @@ export function EntityDossier({
                   }
                   subtitle={c.country_code ? countryName(c.country_code) : undefined}
                   meta={[
-                    [tr("Relationship"), c.relationship_type ? enumLabel(c.relationship_type, "group") : "—"],
+                    [trc("Relationship", "group"), c.relationship_type ? enumLabel(c.relationship_type, "group") : "—"],
                     [tr("Owned"), percentFmt(c.ownership_percent)],
                     [tr("Framework"), c.accounting_framework ? frameworkLabel(c.accounting_framework) : "—"],
                   ]}
@@ -3376,7 +3376,7 @@ export function EntityDossier({
                   <Th>{tr("Code")}</Th>
                   <Th>{tr("Legal Name")}</Th>
                   <Th>{tr("Country")}</Th>
-                  <Th>{tr("Relationship")}</Th>
+                  <Th>{trc("Relationship", "group")}</Th>
                   <Th r>{tr("Owned")}</Th>
                   <Th>{tr("Framework")}</Th>
                 </>
@@ -3807,8 +3807,9 @@ function EntityDocumentCard({
       subtitle={doc.establishment_name || undefined}
       pills={
         <>
+          {/* Side by side, two statuses that both read "Pending" say nothing. */}
           <Pill tone={SCAN_TONE[doc.scan_status] || "mute"}>
-            {enumLabel(doc.scan_status)}
+            {doc.scan_status === "PENDING" ? tr("Scan Pending") : enumLabel(doc.scan_status)}
           </Pill>
           {!doc.vault_id && doc.physical_ref ? (
             <Pill tone="mute">{tr("Paper")}</Pill>
@@ -3822,7 +3823,7 @@ function EntityDocumentCard({
                   : "warn"
             }
           >
-            {enumLabel(doc.verification_status)}
+            {doc.verification_status === "PENDING" ? tr("Verification Pending") : enumLabel(doc.verification_status)}
           </Pill>
         </>
       }

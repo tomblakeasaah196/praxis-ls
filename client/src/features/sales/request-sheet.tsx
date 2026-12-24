@@ -176,8 +176,8 @@ export function LostDialog({
       return;
     }
     const ok = await confirm({
-      title: `${tr("Mark")} ${label} ${tr("Lost")}?`,
-      body: `${lostReasonLabel(code)}${reason.trim() ? `: ${reason.trim()}` : ""}. ${tr("A lost request cannot be reopened.")}`,
+      title: tv("Mark {{ref}} Lost?", { ref: label }),
+      body: `${reason.trim() ? tv("{{label}}: {{value}}", { label: lostReasonLabel(code), value: reason.trim() }) : lostReasonLabel(code)}. ${tr("A lost request cannot be reopened.")}`,
       confirmLabel: tr("Mark Lost"),
       destructive: true,
     });
@@ -417,7 +417,7 @@ export function RequestSheet({
   async function won() {
     if (!r) return;
     const ok = await confirm({
-      title: `${tr("Mark")} ${ref} ${tr("Won")}?`,
+      title: tv("Mark {{ref}} Won?", { ref }),
       body: [
         tv("Opens an operations file for {{company}}.", { company: company?.company_name || ref }),
         clientId || !company?.company_name ? "" : tv("Makes {{company}} a client.", { company: company.company_name }),

@@ -270,7 +270,7 @@ export function WorkingCalendarTab({
       checked={!!h.is_recurring}
       disabled={!canEdit}
       onCheckedChange={(v) => setHoliday(i, { is_recurring: v })}
-      label={h.is_recurring ? tr("Fixed date") : tr("Moves each year")}
+      label={tr("Fixed date")}
     />
   );
   const holidayRemove = (h: Holiday, i: number) =>

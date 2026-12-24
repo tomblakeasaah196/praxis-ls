@@ -1,5 +1,5 @@
 ---
-title: Praxis AI
+title: IA Praxis
 summary: Interrogez Praxis AI sur votre travail depuis n'importe quel écran, faites rédiger lettres et notes, et laissez-le préparer des modifications que vous vérifiez et confirmez.
 ---
 

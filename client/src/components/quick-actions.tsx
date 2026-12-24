@@ -135,7 +135,7 @@ export function useQuickActions(onDone?: () => void): QuickAction[] {
     if (aiEnabled && canOpen("/ai")) {
       list.push({
         key: "ai",
-        label: "Praxis AI",
+        label: trIn(lang, "Praxis AI"),
         Icon: AiIcon,
         // A window event rather than a prop or a context: the copilot owns its
         // own panel and lives in a different subtree.

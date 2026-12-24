@@ -1,5 +1,5 @@
 ---
-title: Control
+title: Contrôle
 summary: Qui travaille dans Praxis et ce que chacun peut faire, qui approuve quoi et dans quel ordre, les alertes de conformité, les personnes extérieures à votre entreprise qui se connectent, la trace de tout ce qui a été fait et ce que coûte Praxis AI.
 ---
 

@@ -233,6 +233,9 @@ function hardest(a, b) {
   return RANK[x] >= RANK[y] ? x : y;
 }
 
+/** An ISO day as a person reads it: 2026-12-31 is 31/12/2026. */
+const dayFirst = (iso) => String(iso).split("-").reverse().join("/");
+
 /**
  * Compliance flags for the shared engine, one per item needing attention.
  *
@@ -248,8 +251,8 @@ function toComplianceFlags(entityId, result) {
       severity: i.severity,
       message:
         i.state === "EXPIRED"
-          ? `${i.label} expired on ${i.expires_on}.`
-          : `${i.label} expires on ${i.expires_on} (${i.days_remaining} days).`,
+          ? `${i.label} expired on ${dayFirst(i.expires_on)}.`
+          : `${i.label} expires on ${dayFirst(i.expires_on)} (${i.days_remaining} days).`,
     }));
 }
 

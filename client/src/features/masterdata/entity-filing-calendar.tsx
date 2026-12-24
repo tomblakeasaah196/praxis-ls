@@ -20,7 +20,7 @@
  * `onChanged`, so the KPI band and this table cannot disagree.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { tenant } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Modal, Field, Select } from "@/components/ui/modal";
@@ -231,7 +231,7 @@ export function FilingCalendar({
             tr("Filing marked done."),
           ),
       });
-      out.push({ key: "waive", label: tr("Waive"), run: () => void waive(o) });
+      out.push({ key: "waive", label: trc("Waive", "filing"), run: () => void waive(o) });
     } else {
       out.push({
         key: "reopen",

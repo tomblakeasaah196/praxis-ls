@@ -53,6 +53,7 @@ import {
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
 import { tr, trc, tv } from "@/lib/i18n";
+import { sourceDocument } from "@/lib/record-label";
 import { lifecycleLabel, RENEWAL_STATE, renewalLabel } from "./entity-labels";
 
 /** The four tiles that open something. "Ownership recorded" is deliberately
@@ -120,7 +121,7 @@ function localRows(
     headers: [
       { label: tr("Code") },
       { label: tr("Legal name") },
-      { label: tr("Relationship") },
+      { label: trc("Relationship", "group") },
       { label: tr("Ownership"), right: true },
       { label: tr("State") },
     ],
@@ -218,7 +219,7 @@ function JournalDrill({
     cells: [
       // E-08: the entry NUMBER a person reads off the ledger, never the first
       // eight characters of a UUID, which nobody can look up anywhere.
-      j.source_doc_ref || (j.entry_no != null ? `#${j.entry_no}` : "—"),
+      sourceDocument(j.source_doc_ref) || (j.entry_no != null ? `#${j.entry_no}` : "—"),
       j.entry_date ? dateDmy(j.entry_date) : "—",
       j.description || "—",
       <Pill key="status" tone={String(j.status).toUpperCase() === "VALIDATED" ? "ok" : "mute"}>
@@ -356,7 +357,7 @@ export function RenewalsDrill({
         { label: tr("Kind") },
         { label: tr("Country") },
         { label: tr("Expires") },
-        { label: tr("Days"), right: true },
+        { label: trc("Days", "left"), right: true },
         { label: tr("State") },
       ]}
       rows={items.map((i) => ({

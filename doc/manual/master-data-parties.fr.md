@@ -750,7 +750,7 @@ chaque document qu'elles émettent.
 
 ### Ajouter une entité juridique {#mdp-entity-new needs="MOD-01 create"}
 
-1. Ouvrez [Master Data · Corporate Entities](/master/corporate-entities).
+1. Ouvrez [Master Data · Corporate Entities](/master/corporate-entities) (« Données de base · Entités juridiques »).
 2. Appuyez sur **New Entity** (« Nouvelle entité »).
 3. Remplissez au moins le **Code**, une clé courte placée en tête de ses références (elle ne peut pas être modifiée
    plus tard), et la **Legal Name** (« Raison sociale »). Le reste peut suivre : son pays et sa **Legal

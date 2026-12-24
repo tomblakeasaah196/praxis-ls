@@ -137,8 +137,10 @@ export type AiMode = (typeof AI_MODES)[number]["value"];
 
 export type ScreenContext = {
   route: string;
-  /** Screen title from the registry, e.g. "Receivables". */
+  /** Screen title from the registry, e.g. "Receivables": what the assistant is told. */
   label: string;
+  /** Its French, for the reader (localName). */
+  title_fr?: string;
   purpose?: string;
   /** Action keys the registry says are reachable from this screen. */
   actions: string[];
@@ -173,6 +175,7 @@ export function useScreenContext(): ScreenContext | null {
     return {
       route: screen.route,
       label: screen.title,
+      title_fr: screen.title_fr,
       purpose: screen.purpose,
       actions: screen.actions ?? [],
       area: screen.area,

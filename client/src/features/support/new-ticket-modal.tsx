@@ -27,7 +27,8 @@
  * pastes too, not only for picks.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { fileSizeFmt } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -164,14 +165,14 @@ export function NewTicketModal({
       open
       onClose={onClose}
       title={tr("Report a Problem")}
-      description="Reach the Praxis team directly: report something that is not working, ask for help, or suggest an improvement. The screen you were on is sent with it."
+      description={tr("Reach the Praxis team directly: report something that is not working, ask for help, or suggest an improvement. The screen you were on is sent with it.")}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Type")} required>
           <Select value={kind} onChange={(e) => setKind(e.target.value as TicketKind)}>
             {KIND_OPTIONS.map((k) => (
               <option key={k.value} value={k.value}>
-                {k.label}
+                {tr(k.label)}
               </option>
             ))}
           </Select>
@@ -180,19 +181,19 @@ export function NewTicketModal({
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="One line describing it"
+            placeholder={tr("One line describing it")}
             maxLength={200}
           />
         </Field>
         <Field
           label={tr("Details")}
-          hint="What happened, what you expected, where in the app (optional)."
+          hint={tr("What happened, what you expected, where in the app (optional).")}
         >
           <Textarea
             className="min-h-[110px]"
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Add any detail that would help us…"
+            placeholder={tr("Add any detail that would help us…")}
             maxLength={5000}
           />
         </Field>
@@ -200,7 +201,7 @@ export function NewTicketModal({
           onPick={cappedPick}
           accept="image/png,image/jpeg,image/webp,image/gif"
           label={tr("Screenshots")}
-          hint={`Up to ${MAX_SCREENSHOTS} images, 10 MB each.`}
+          hint={tv("Up to {{n}} images, {{size}} each.", { n: MAX_SCREENSHOTS, size: fileSizeFmt(MAX_SCREENSHOT_BYTES) })}
           multiple
           disabled={upload.items.length >= MAX_SCREENSHOTS}
           onPaste
@@ -218,7 +219,7 @@ export function NewTicketModal({
             onClick={onClose}
             disabled={busy}
           >
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             type="submit"

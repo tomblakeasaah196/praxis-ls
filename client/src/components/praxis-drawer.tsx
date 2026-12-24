@@ -59,7 +59,7 @@ import {
   NewChatIcon,
   PraxisMark,
 } from "@/components/ai/icons";
-import { tr, trx } from "@/lib/i18n";
+import { localName, tr, trx } from "@/lib/i18n";
 
 const WIDTH_KEY = "praxis.ai.drawer.width";
 const MIN_W = 360;
@@ -487,7 +487,7 @@ function DrawerEmptyState({
   suggestions,
   onPick,
 }: {
-  screen: { label: string } | null;
+  screen: { label: string; title_fr?: string } | null;
   suggestions: { label: string; prompt: string }[];
   onPick: (prompt: string) => void;
 }) {
@@ -504,7 +504,7 @@ function DrawerEmptyState({
           {screen ? (
             <>
               {trx("Ask about {{screen}}, or anything else on your desk.", {
-                screen: <span className="font-semibold">{screen.label}</span>,
+                screen: <span className="font-semibold">{localName(screen.label, screen.title_fr)}</span>,
               })}
             </>
           ) : (
