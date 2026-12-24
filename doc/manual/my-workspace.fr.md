@@ -855,7 +855,7 @@ si vous le demandez.
 4. Quand l'événement se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every
    occurrence** (« Chaque fois ») pour le rappel.
 5. Pour en ajouter un autre, appuyez sur **Add another reminder** (« Ajouter un autre rappel »). Pour en
-   retirer un, appuyez sur **Remove** (« Supprimer ») sur sa ligne.
+   retirer un, appuyez sur **Remove** (« Retirer ») sur sa ligne.
 6. Enregistrez l'événement.
 
 Un rappel déjà arrivé affiche **Already sent for this date** (« Déjà envoyé pour cette date »). Quand
@@ -871,7 +871,7 @@ enregistrez n'arrive pas.
    semaine sur deux.
 3. Pour un événement hebdomadaire, choisissez le jour dans **On** (« Le »). Pour un événement mensuel, tapez
    le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.
-4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu’au »). Laissez-le vide pour continuer à
+4. Pour arrêter la série à une date, remplissez **Until** (« Jusqu'au »). Laissez-le vide pour continuer à
    répéter.
 5. Enregistrez l'événement. L'occurrence suivante apparaît dans le calendrier au fur et à mesure.
 
