@@ -34,9 +34,11 @@ import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
 import { errMsg } from "@/lib/use-resource";
+import { tr, trc, tv } from "@/lib/i18n";
 import type { CalendarEvent, ParticipantResponse } from "../api";
 import { AssigneePicker } from "../assignee-picker";
 import { assigneeLabel } from "../assignees";
+import { RESPONSE_LABEL } from "../labels";
 import {
   useAddParticipant,
   useRemoveParticipant,
@@ -44,13 +46,6 @@ import {
 } from "../hooks";
 
 const EXTERNAL_NAME_MAX = 160;
-
-const RESPONSE_BADGE: Record<ParticipantResponse, string> = {
-  INVITED: "Invited",
-  ACCEPTED: "Accepted",
-  DECLINED: "Declined",
-  TENTATIVE: "Maybe",
-};
 
 /** Who is on the list, what they answered, and the controls each reader gets. */
 export function ParticipantsSection({
@@ -84,7 +79,7 @@ export function ParticipantsSection({
   async function addInternal(userId: string, name: string | null) {
     try {
       await addP.mutateAsync({ eventId, input: { user_id: userId } });
-      toast.success(name ? `${name} invited` : "Guest invited");
+      toast.success(name ? tv("{{name}} invited", { name }) : tr("Guest invited"));
     } catch (err) {
       toast.error(errMsg(err));
     }
@@ -96,7 +91,7 @@ export function ParticipantsSection({
     try {
       await addP.mutateAsync({ eventId, input: { external_name: name } });
       setExternalName("");
-      toast.success(`${name} added`);
+      toast.success(trc("{{name}} added", "guest", { name }));
     } catch (err) {
       toast.error(errMsg(err));
     }
@@ -105,7 +100,7 @@ export function ParticipantsSection({
   async function remove(participantId: string) {
     try {
       await removeP.mutateAsync({ eventId, participantId });
-      toast.success("Removed from the list");
+      toast.success(trc("Removed from the list", "guest"));
     } catch (err) {
       toast.error(errMsg(err));
     }
@@ -114,7 +109,7 @@ export function ParticipantsSection({
   async function respond(participantId: string, status: ParticipantResponse) {
     try {
       await respondP.mutateAsync({ eventId, participantId, status });
-      toast.success(status === "ACCEPTED" ? "You're in" : status === "DECLINED" ? "Marked declined" : "Marked maybe");
+      toast.success(status === "ACCEPTED" ? tr("You're in") : status === "DECLINED" ? tr("Marked declined") : tr("Marked maybe"));
     } catch (err) {
       toast.error(errMsg(err));
     }
@@ -128,13 +123,13 @@ export function ParticipantsSection({
   return (
     <div role="group" aria-labelledby={labelId} className="space-y-1.5">
       <p id={labelId} className="text-sm font-medium text-foreground">
-        Who&apos;s Coming
+        {tr("Who's Coming")}
       </p>
       <div className="space-y-2">
         {participants.length > 0 && (
           <ul className="divide-y divide-border/60 rounded-md border border-border/60">
             {participants.map((p) => {
-              const name = p.user_name ?? p.external_name ?? "Guest";
+              const name = p.user_name ?? p.external_name ?? tr("Guest");
               const isMe = p.user_id === me && !p.is_organiser;
               return (
                 <li
@@ -144,11 +139,11 @@ export function ParticipantsSection({
                   <span className="min-w-0 flex-1 truncate">
                     {name}
                     {p.external_name && (
-                      <span className="text-muted-foreground"> (outside the company)</span>
+                      <span className="text-muted-foreground"> {tr("(outside the company)")}</span>
                     )}
                   </span>
-                  {p.is_organiser && <Pill tone="mute">Organiser</Pill>}
-                  <span className="micro">{RESPONSE_BADGE[p.response_status]}</span>
+                  {p.is_organiser && <Pill tone="mute">{tr("Organiser")}</Pill>}
+                  <span className="micro">{tr(RESPONSE_LABEL[p.response_status])}</span>
                   {isMe && (
                     <span className="flex gap-1">
                       {(["ACCEPTED", "DECLINED", "TENTATIVE"] as const).map((s) =>
@@ -161,7 +156,7 @@ export function ParticipantsSection({
                             disabled={busy}
                             onClick={() => void respond(p.calendar_participant_id, s)}
                           >
-                            {s === "ACCEPTED" ? "Accept" : s === "DECLINED" ? "Decline" : "Maybe"}
+                            {s === "ACCEPTED" ? tr("Accept") : s === "DECLINED" ? tr("Decline") : tr("Maybe")}
                           </Button>
                         ),
                       )}
@@ -174,10 +169,10 @@ export function ParticipantsSection({
                       size="sm"
                       className="text-muted-foreground"
                       disabled={busy}
-                      aria-label={`Remove ${name}`}
+                      aria-label={tv("Remove {{name}}", { name })}
                       onClick={() => void remove(p.calendar_participant_id)}
                     >
-                      Remove
+                      {trc("Remove", "list")}
                     </Button>
                   )}
                 </li>
@@ -194,18 +189,18 @@ export function ParticipantsSection({
                 guest is a login, which is what this lookup returns. */}
             <AssigneePicker
               id="event-invitee"
-              label="Invite"
-              placeholder="Search by name…"
+              label={tr("Invite")}
+              placeholder={tr("Search by name…")}
               exclude={chosen}
               onPick={(a) => void addInternal(a.user_id, assigneeLabel(a))}
             />
             <div className="flex gap-2">
               <Input
                 id="event-external-name"
-                aria-label="Guest from outside the company"
+                aria-label={tr("Guest from outside the company")}
                 value={externalName}
                 maxLength={EXTERNAL_NAME_MAX}
-                placeholder="Someone outside the company: a name is enough"
+                placeholder={tr("Someone outside the company: a name is enough")}
                 onChange={(e) => setExternalName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -221,7 +216,7 @@ export function ParticipantsSection({
                 disabled={busy || !externalName.trim()}
                 onClick={() => void addExternal()}
               >
-                Add
+                {tr("Add")}
               </Button>
             </div>
           </>

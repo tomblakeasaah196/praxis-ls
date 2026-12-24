@@ -13,17 +13,18 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import * as React from "react";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("./api", async () => {
   const actual = await vi.importActual<typeof import("./api")>("./api");
-  return { ...actual, moveTask: vi.fn() };
+  return { ...actual, moveTask: vi.fn(), getBoard: vi.fn(), listEvents: vi.fn() };
 });
 
-import { moveTask } from "./api";
-import type { Task, TaskBoard } from "./api";
-import { useMoveTask } from "./hooks";
+import { TENANT_KEY } from "@/lib/query-client";
+import { getBoard, listEvents, moveTask } from "./api";
+import type { BoardResponse, Task, TaskBoard } from "./api";
+import { useEvents, useMoveTask, useTaskBoard } from "./hooks";
 
 const TASK: Task = {
   task_id: "t-1",
@@ -59,8 +60,8 @@ const TASK: Task = {
   watchers: [],
 };
 
-const BOARD_KEY = ["workspace", "board", { audience: "mine" }];
-const DETAIL_KEY = ["workspace", "task", "t-1"];
+const BOARD_KEY = [TENANT_KEY, "workspace", "board", { audience: "mine" }];
+const DETAIL_KEY = [TENANT_KEY, "workspace", "task", "t-1"];
 
 function boardOf(client: QueryClient): TaskBoard {
   return (client.getQueryData(BOARD_KEY) as { board: TaskBoard }).board;
@@ -85,6 +86,25 @@ function setup() {
   );
   return { client, wrapper };
 }
+
+describe("what is on screen", () => {
+  it("is read again when the app renews what it shows: Refresh, back online, EN or FR pressed", async () => {
+    vi.mocked(getBoard).mockResolvedValue({ board: { TO_DO: [], IN_PROGRESS: [], IN_REVIEW: [], DONE: [] }, audience: "mine", audiences: ["mine"] } as unknown as BoardResponse);
+    vi.mocked(listEvents).mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    renderHook(() => [useTaskBoard({}), useEvents({})], { wrapper });
+    await waitFor(() => expect(listEvents).toHaveBeenCalledTimes(1));
+    expect(getBoard).toHaveBeenCalledTimes(1);
+
+    // The one root nav-refresh, connection-watcher and language-sync renew.
+    await act(() => client.invalidateQueries({ queryKey: [TENANT_KEY] }));
+    expect(getBoard).toHaveBeenCalledTimes(2);
+    expect(listEvents).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe("useMoveTask", () => {
   it("moves the card while the POST is still in flight, and keeps it on success", async () => {
@@ -223,9 +243,9 @@ describe("useMoveTask — the audience it was read at", () => {
     const { client, wrapper } = setup();
     // The same task, read at two reaches — exactly what happens when a Team
     // board hands its own reach to the detail pane it opens.
-    const teamKey = ["workspace", "task", "t-1", "team"];
+    const teamKey = [TENANT_KEY, "workspace", "task", "t-1", "team"];
     client.setQueryData(teamKey, TASK);
-    client.setQueryData(["workspace", "task", "t-1", "mine"], TASK);
+    client.setQueryData([TENANT_KEY, "workspace", "task", "t-1", "mine"], TASK);
 
     let resolvePost!: (task: Task) => void;
     vi.mocked(moveTask).mockReturnValueOnce(
@@ -244,7 +264,7 @@ describe("useMoveTask — the audience it was read at", () => {
     // the old status until the settle — and the stale one is the copy the open
     // pane is most likely rendering.
     expect((client.getQueryData(teamKey) as Task).status).toBe("IN_REVIEW");
-    expect((client.getQueryData(["workspace", "task", "t-1", "mine"]) as Task).status).toBe(
+    expect((client.getQueryData([TENANT_KEY, "workspace", "task", "t-1", "mine"]) as Task).status).toBe(
       "IN_REVIEW",
     );
 
@@ -254,7 +274,7 @@ describe("useMoveTask — the audience it was read at", () => {
 
   it("rolls every cached copy back when the server refuses", async () => {
     const { client, wrapper } = setup();
-    const teamKey = ["workspace", "task", "t-1", "team"];
+    const teamKey = [TENANT_KEY, "workspace", "task", "t-1", "team"];
     client.setQueryData(teamKey, TASK);
     vi.mocked(moveTask).mockRejectedValueOnce(new Error("That task is blocked."));
 

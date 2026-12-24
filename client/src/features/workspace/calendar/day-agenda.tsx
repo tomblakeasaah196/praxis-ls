@@ -36,12 +36,13 @@ import { Pill } from "@/components/ui/pill";
 import { EmptyState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import type { CalendarEvent, Deadline } from "../api";
 import { useCreateEvent } from "../hooks";
 import { eventTypeTone, humanizeType } from "../labels";
 import { tenantDateTimeFmt, tenantTimeFmt } from "../time";
-import { indexDeadlinesByDay, indexEventsByDay } from "./dates";
+import { asHeading, inWords, indexDeadlinesByDay, indexEventsByDay } from "./dates";
 
 const TITLE_MAX = 200;
 
@@ -94,9 +95,7 @@ export function DayAgenda({
   function dayLabel(): string {
     if (!day) return "";
     const d = new Date(`${day}T12:00:00Z`);
-    return new Intl.DateTimeFormat("en-GB", {
-      weekday: "long", day: "numeric", month: "long", timeZone: "UTC",
-    }).format(d);
+    return asHeading(inWords(d, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }));
   }
 
   async function quickAdd() {
@@ -111,7 +110,7 @@ export function DayAgenda({
         all_day: true,
       });
       setQuickTitle("");
-      toast.success("Added: all day. Open it to set a time.");
+      toast.success(tr("Added: all day. Open it to set a time."));
     } catch (err) {
       toast.error(errMsg(err));
     }
@@ -126,7 +125,7 @@ export function DayAgenda({
       footer={
         canCreate ? (
           <Button onClick={() => day && onNewEvent(day)} disabled={create.isPending}>
-            New Event on This Day
+            {tr("New Event on This Day")}
           </Button>
         ) : undefined
       }
@@ -141,20 +140,20 @@ export function DayAgenda({
           }}
         >
           <Input
-            aria-label="Quick add: an all-day event"
-            placeholder="Quick add: title only, lands as an all-day event"
+            aria-label={tr("Quick add: an all-day event")}
+            placeholder={tr("Quick add: title only, lands as an all-day event")}
             value={quickTitle}
             maxLength={TITLE_MAX}
             onChange={(e) => setQuickTitle(e.target.value)}
           />
           <Button type="submit" variant="outline" disabled={create.isPending || !quickTitle.trim()}>
-            Add
+            {tr("Add")}
           </Button>
         </form>
         )}
 
         {dayEvents.length === 0 && dayDue.length === 0 ? (
-          <EmptyState title="Nothing on this day yet" />
+          <EmptyState title={tr("Nothing on this day yet")} />
         ) : (
           <ul className="divide-y divide-border/60">
             {dayEvents.map((e) => (
@@ -165,7 +164,7 @@ export function DayAgenda({
                   className="flex w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-accent"
                 >
                   <span className="num w-16 shrink-0 text-sm">
-                    {e.all_day ? "All day" : tenantTimeFmt(e.start_at, timeZone)}
+                    {e.all_day ? tr("All day") : tenantTimeFmt(e.start_at, timeZone)}
                   </span>
                   <Pill tone={eventTypeTone(e.event_type)}>{humanizeType(e.event_type)}</Pill>
                   <span className="min-w-0 flex-1 truncate text-sm">{e.title}</span>
@@ -180,11 +179,11 @@ export function DayAgenda({
                 <button
                   type="button"
                   onClick={() => onOpenDeadline(d)}
-                  title={`Due: ${dueTitle(d)}, ${tenantDateTimeFmt(d.at, timeZone)}`}
+                  title={tv("Due: {{what}}", { what: `${dueTitle(d)}, ${tenantDateTimeFmt(d.at, timeZone)}` })}
                   className="flex w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-accent"
                 >
                   <span className="num w-16 shrink-0 text-sm">{tenantTimeFmt(d.at, timeZone)}</span>
-                  <Pill tone={d.is_overdue ? "bad" : "warn"}>Due</Pill>
+                  <Pill tone={d.is_overdue ? "bad" : "warn"}>{tr("Due")}</Pill>
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate text-sm",
