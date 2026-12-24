@@ -124,6 +124,12 @@ export function num(value: number | string | null | undefined): string {
   return Number.isFinite(n) ? n.toLocaleString(currentLocale()) : "—";
 }
 
+/** A share out of a hundred: "60%", and "60 %" in French, which sets the sign apart. */
+export function percentFmt(value: number | string | null | undefined): string {
+  const n = num(value);
+  return n === "—" ? n : `${n}${currentLocale() === "fr-FR" ? "\u202f" : ""}%`;
+}
+
 /**
  * Short unambiguous date, e.g. "21 Jul 2026".
  *

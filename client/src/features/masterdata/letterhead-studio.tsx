@@ -48,10 +48,11 @@ import { Segmented } from "@/components/ui/segmented";
 import { Pill } from "@/components/ui/pill";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { tr } from "@/lib/i18n";
+import { num } from "@/lib/format";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import * as api from "@/lib/masterdata-api";
 import { errMsg } from "@/lib/use-resource";
-import { addressTypeLabel, entityTabLabel } from "./entity-labels";
+import { addressTypeLabel, entityTabLabel, poBoxLine } from "./entity-labels";
 import { layoutOf, moveBlock, nudge, patchBlock, type Layout, type Zone } from "./letterhead-layout";
 
 type Lang = "fr" | "en";
@@ -142,7 +143,6 @@ const PRINT = {
  * ──────────────────────────────────────────────────────────────────────────── */
 function CanvasBlock({
   block,
-  lang,
   selected,
   onSelect,
   onDragStart,
@@ -151,7 +151,6 @@ function CanvasBlock({
   readOnly,
 }: {
   block: api.LetterheadBlock;
-  lang: Lang;
   selected: boolean;
   onSelect: () => void;
   onDragStart: () => void;
@@ -159,7 +158,7 @@ function CanvasBlock({
   accent: string;
   readOnly: boolean;
 }) {
-  const label = block.label[lang] || block.label.en || block.id;
+  const label = localName(block.label.en, block.label.fr) || block.id;
 
   const body = (() => {
     if (block.kind === "rule") {
@@ -172,7 +171,7 @@ function CanvasBlock({
     if (block.empty) {
       return (
         <span className="micro italic" style={{ color: PRINT.muted }}>
-          {label}: {tr("nothing to print")}
+          {tv("{{label}}: {{value}}", { label, value: tr("nothing to print") })}
         </span>
       );
     }
@@ -216,7 +215,7 @@ function CanvasBlock({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${label}${block.empty ? `: ${tr("nothing to print")}` : ""}`}
+      aria-label={block.empty ? tv("{{label}}: {{value}}", { label, value: tr("nothing to print") }) : label}
       draggable={!readOnly}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -265,7 +264,6 @@ function CanvasBlock({
 function CanvasZone({
   zone,
   blocks,
-  lang,
   selectedId,
   onSelect,
   onDragStart,
@@ -277,7 +275,6 @@ function CanvasZone({
 }: {
   zone: Zone;
   blocks: api.LetterheadBlock[];
-  lang: Lang;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onDragStart: (id: string) => void;
@@ -326,7 +323,7 @@ function CanvasZone({
                   <button
                     key={key}
                     type="button"
-                    aria-label={`${tr("Move here")}: ${tr("row")} ${row + 1}, ${tr("column")} ${col + 1}`}
+                    aria-label={tv("Move here: row {{row}}, column {{column}}", { row: row + 1, column: col + 1 })}
                     onDragOver={(e) => {
                       e.preventDefault();
                       e.dataTransfer.dropEffect = "move";
@@ -370,7 +367,6 @@ function CanvasZone({
                     <CanvasBlock
                       key={b.id}
                       block={b}
-                      lang={lang}
                       accent={accent}
                       selected={selectedId === b.id}
                       onSelect={() => onSelect(b.id)}
@@ -418,7 +414,7 @@ function Inspector({
   block: api.LetterheadBlock;
   lang: Lang;
   line: api.LetterheadLine | null;
-  tokens: { token: string; label: string }[];
+  tokens: { token: string; label_en: string; label_fr: string }[];
   busy: boolean;
   readOnly: boolean;
   logoHeightMm: number | null;
@@ -430,8 +426,8 @@ function Inspector({
   onJump: () => void;
   onLogoHeight: (mm: number | null) => void;
 }) {
-  const label = block.label[lang] || block.label.en || block.id;
-  const hint = block.hint[lang] || block.hint.en;
+  const label = localName(block.label.en, block.label.fr) || block.id;
+  const hint = localName(block.hint.en, block.hint.fr);
   const textKey = lang === "fr" ? "text_fr" : "text_en";
   const [draft, setDraft] = React.useState("");
   const textRef = React.useRef<HTMLInputElement>(null);
@@ -461,7 +457,7 @@ function Inspector({
         <Button size="sm" variant="outline" onClick={onJump}>
           {block.source.tab === "Letterhead"
             ? tr("Go to this setting")
-            : `${tr("Edit in")} ${entityTabLabel(block.source.tab)}`}
+            : tv("Edit in {{tab}}", { tab: entityTabLabel(block.source.tab) })}
         </Button>
       )}
 
@@ -536,7 +532,7 @@ function Inspector({
                   }}
                   className="rounded border border-border px-1.5 py-0.5 micro text-muted-foreground hover:bg-muted"
                 >
-                  {t.label}
+                  {localName(t.label_en, t.label_fr)}
                 </button>
               ))}
             </div>
@@ -583,9 +579,9 @@ function Inspector({
             disabled={busy || readOnly}
             onChange={(e) => onPlace({ align: e.target.value as api.LetterheadPlacement["align"] })}
           >
-            <option value="left">{tr("Left")}</option>
-            <option value="center">{tr("Centre")}</option>
-            <option value="right">{tr("Right")}</option>
+            <option value="left">{trc("Left", "alignment")}</option>
+            <option value="center">{trc("Centre", "alignment")}</option>
+            <option value="right">{trc("Right", "alignment")}</option>
           </Select>
         </Field>
         <Field label={tr("Width (Columns)")} about={tr("Of twelve.")}>
@@ -708,16 +704,16 @@ function AddressPanel({
   const cfg = bundle.config;
   const describe = (id: string | null | undefined) => {
     const r = rows.find((a) => a.address_id === id);
-    if (!r) return tr("none");
+    if (!r) return trc("none", "address");
     // E-14: the type's label, never the raw code ("BRANCH"), and a colon
     // where an em dash used to join the two halves (E-12).
-    const where = r.po_box ? `${tr("PO Box")} ${r.po_box}` : r.line || "";
-    return where ? `${addressTypeLabel(r.type)}: ${where}` : addressTypeLabel(r.type);
+    const where = poBoxLine(r.po_box) || r.line || "";
+    return where ? tv("{{label}}: {{value}}", { label: addressTypeLabel(r.type), value: where }) : addressTypeLabel(r.type);
   };
   const option = (r: (typeof rows)[number]) => (
     <option key={r.address_id} value={r.address_id}>
       {describe(r.address_id)}
-      {r.is_primary ? ` · ${tr("primary")}` : ""}
+      {r.is_primary ? ` · ${trc("primary", "address")}` : ""}
     </option>
   );
 
@@ -953,7 +949,6 @@ export function LetterheadStudio({
     <CanvasZone
       zone={zone}
       blocks={blocks}
-      lang={lang}
       accent={accent}
       dragging={dragging}
       readOnly={readOnly}
@@ -993,9 +988,9 @@ export function LetterheadStudio({
           {/* The millimetres are on screen because on an instrument sheet they
               are the difference between one page and two. */}
           <p className="micro text-muted-foreground">
-            {tr("Header")} {comp.height.header_mm}
-            {tr("mm")} · {tr("Footer")} {comp.height.footer_mm}
-            {tr("mm")} · {cfg.paper_size === "LETTER" ? tr("US Letter") : "A4"}
+            {tv("Header {{header}} mm · Footer {{footer}} mm", { header: num(comp.height.header_mm), footer: num(comp.height.footer_mm) })}
+            {" · "}
+            {cfg.paper_size === "LETTER" ? tr("US Letter") : "A4"}
           </p>
         </div>
 
@@ -1119,12 +1114,12 @@ export function LetterheadStudio({
                   }}
                   className="rounded border border-border px-1.5 py-0.5 micro text-muted-foreground hover:bg-muted"
                 >
-                  + {b.label[lang] || b.label.en || b.id}
+                  + {localName(b.label.en, b.label.fr) || b.id}
                 </button>
               ))}
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(["header", "footer"] as Zone[]).map((zone) => (
               <Button
                 key={zone}
@@ -1135,7 +1130,7 @@ export function LetterheadStudio({
                   saveLine(null, {
                     zone,
                     [lang === "fr" ? "text_fr" : "text_en"]:
-                      lang === "fr" ? "Nouvelle ligne" : "New line",
+                      lang === "fr" ? "Nouvelle ligne" : "New line", // the document's language, not the reader's
                   })
                 }
               >
@@ -1170,7 +1165,7 @@ export function LetterheadStudio({
                 return (
                   <li key={id}>
                     <button type="button" onClick={() => setSelected(id)}>
-                      <Pill tone="warn">{(b && (b.label[lang] || b.label.en)) || id}</Pill>
+                      <Pill tone="warn">{(b && localName(b.label.en, b.label.fr)) || id}</Pill>
                     </button>
                   </li>
                 );

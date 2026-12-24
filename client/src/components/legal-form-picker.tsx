@@ -15,7 +15,7 @@ import { Popover } from "@/components/ui/popover";
 import { flagOf } from "@/components/smart-country-picker";
 import { cn } from "@/lib/cn";
 import { tr, tv, tn } from "@/lib/i18n";
-import { countryName } from "@/lib/names";
+import { countryName, countryTerms } from "@/lib/names";
 
 const normalize = (value: string) =>
   value
@@ -35,6 +35,11 @@ const KIND_NOTE: Partial<Record<LegalForm["kind"], string>> = {
   ESTABLISHMENT: "Establishment of another legal person",
 };
 
+const isCountry = (code: string) => /^[A-Z]{2}$/.test(code);
+/** Where a form is used: a country in the reader's language, a state or a province as the register names it. */
+const placeName = (form: LegalForm): string =>
+  isCountry(form.jurisdiction_code) ? countryName(form.jurisdiction_code) : form.jurisdiction_name;
+
 function searchIndex(form: LegalForm): string {
   return normalize(
     [
@@ -44,6 +49,7 @@ function searchIndex(form: LegalForm): string {
       form.country_name,
       form.jurisdiction_code,
       form.jurisdiction_name,
+      isCountry(form.jurisdiction_code) ? countryTerms(form.jurisdiction_code) : "",
       ...form.aliases,
     ].join(" "),
   );
@@ -296,7 +302,7 @@ export function LegalFormPicker({
                     role="presentation"
                     className="sticky top-0 z-10 flex items-center justify-between bg-popover px-2 pb-1 pt-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted-foreground"
                   >
-                    <span>{form.jurisdiction_name}</span>
+                    <span>{placeName(form)}</span>
                     <span className="normal-case tracking-normal">
                       {form.jurisdiction_code}
                     </span>
@@ -313,7 +319,7 @@ export function LegalFormPicker({
                     aria-selected={isSelected}
                     aria-label={
                       form
-                        ? `${form.abbreviation}, ${form.name}, ${form.jurisdiction_name}, ${form.code}`
+                        ? `${form.abbreviation}, ${form.name}, ${placeName(form)}, ${form.code}`
                         : tr("No legal form")
                     }
                     onMouseEnter={() => setActive(index)}

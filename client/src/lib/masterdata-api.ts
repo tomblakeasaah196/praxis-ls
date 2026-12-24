@@ -732,7 +732,7 @@ export type LetterheadBundle = {
   resolved_address_id?: string | null;
   resolved_postal_address_id?: string | null;
   catalogue: LetterheadCatalogueItem[];
-  tokens: { token: string; label: string }[];
+  tokens: { token: string; label_en: string; label_fr: string }[];
   language: string;
 };
 

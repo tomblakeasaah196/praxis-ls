@@ -71,3 +71,66 @@ export const SHIPPED_ROLES: ReadonlySet<string> = new Set([
 /** A role Praxis ships in the reader's language; one the company named, as typed. */
 export const roleName = (name?: string | null): string =>
   name && SHIPPED_ROLES.has(name) ? tr(name) : name || "";
+
+/**
+ * The document types every company starts with, for a client, a supplier, an
+ * employee or a corporate entity (`party_document_type`, in the migrations).
+ */
+export const SHIPPED_DOCUMENT_TYPES: ReadonlySet<string> = new Set([
+  "Bank RIB",
+  "Business Licence / RCCM",
+  "Contract / Agreement",
+  "Identification (ID / Passport)",
+  "Insurance Certificate",
+  "Other",
+  "Power of Attorney",
+  "Tax Residency Certificate",
+  "Taxpayer Card (NIU)",
+  "Attestation of Fiscal Compliance (Attestation de conformité fiscale)",
+  "Bank RIB / account proof",
+  "Birth certificate",
+  "CNPS registration",
+  "Criminal record extract",
+  "Curriculum vitae",
+  "Diploma / certificate",
+  "Driving licence",
+  "Medical certificate of fitness",
+  "National ID card (CNI) / Passport",
+  "Other staff document",
+  "Passport photograph",
+  "Signed employment contract",
+  "Work / residence permit",
+  "AEO / Trusted Trader Certificate",
+  "Articles of Association / Statuts",
+  "Audited Financial Statements",
+  "Bank Attestation / RIB",
+  "Beneficial Ownership Declaration",
+  "Board Resolution / Signatory Mandate",
+  "Bonded Warehouse Licence",
+  "Business Licence (Patente)",
+  "Certificate of Incorporation",
+  "Customs Bond / Caution en douane",
+  "Customs Broker / Transitaire Licence",
+  "Dangerous Goods Handling Certificate",
+  "EORI Certificate",
+  "FIATA Membership",
+  "Freight Forwarder Licence",
+  "IATA Cargo Agent Accreditation",
+  "Insurance Policy (liability, cargo, fleet)",
+  "Intra-community VAT Certificate",
+  "Register of Shareholders",
+  "Registered Office Lease or Title Deed",
+  "Shipping Agency Licence",
+  "Social Security Registration (CNPS / URSSAF)",
+  "Tax Clearance (Attestation de non-redevance)",
+  "Tax Registration Certificate (NIU / VAT)",
+  "Trade Register Extract (RCCM / K-bis)",
+  "Transport Operating Licence",
+  "Customs Authorisation",
+  "Partnership application profile",
+  "Withholding-Tax Certificate",
+]);
+
+/** A document type Praxis ships in the reader's language; one the company added, as typed. */
+export const documentTypeName = (name?: string | null): string =>
+  name && SHIPPED_DOCUMENT_TYPES.has(name) ? tr(name) : name || "";

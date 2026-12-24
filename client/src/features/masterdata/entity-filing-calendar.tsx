@@ -254,7 +254,7 @@ export function FilingCalendar({
 
   const statusCell = (o: api.TaxObligation) => (
     <Pill tone={statusTone(o.status)}>
-      {labelOf(STATUS_LABEL, o.status)}
+      {labelOf(STATUS_LABEL, o.status, "filing")}
     </Pill>
   );
   const obligationName = (o: api.TaxObligation) =>

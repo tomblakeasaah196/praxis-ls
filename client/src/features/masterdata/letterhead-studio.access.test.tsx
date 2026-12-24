@@ -77,7 +77,7 @@ const BUNDLE = {
   blocks: { fr: COMPOSITION, en: { ...COMPOSITION, language: "en" } },
   custom_lines: [{ line_id: "l1", zone: "footer", text_fr: "Agréé", text_en: "Licensed forwarder" }],
   catalogue: [],
-  tokens: [{ token: "{{entity.rccm}}", label: "RCCM" }],
+  tokens: [{ token: "{{entity.rccm}}", label_en: "RCCM", label_fr: "RCCM" }],
   language: "fr",
 } as unknown as api.LetterheadBundle;
 
@@ -96,7 +96,7 @@ async function open(readOnly: boolean) {
     { routes: {} },
   );
   // Select the own line on the canvas so the inspector draws.
-  await user.click(await screen.findByRole("button", { name: /Licensed forwarder|Agréé|Ligne propre/ }));
+  await user.click(await screen.findByRole("button", { name: "Own line" }));
   await screen.findByText(/show on documents/i);
 }
 

@@ -5,7 +5,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import i18n from "./i18n";
 import { fr } from "./i18n-dict";
-import { SHIPPED_ROLES, countryName, countryTerms, currencyName, currencyTerms, roleName } from "./names";
+import {
+  SHIPPED_DOCUMENT_TYPES,
+  SHIPPED_ROLES,
+  countryName,
+  countryTerms,
+  currencyName,
+  currencyTerms,
+  documentTypeName,
+  roleName,
+} from "./names";
 
 afterEach(() => void i18n.changeLanguage("en"));
 
@@ -43,6 +52,17 @@ describe("in French", () => {
     }
     expect(roleName("Driver")).toBe("Driver");
     expect(roleName(undefined)).toBe("");
+  });
+});
+
+describe("a document type in French", () => {
+  beforeEach(() => void i18n.changeLanguage("fr"));
+
+  it("translates every type Praxis ships, and none a company added", () => {
+    for (const type of SHIPPED_DOCUMENT_TYPES) expect(type in fr.strings, `"${type}" has no French`).toBe(true);
+    expect(documentTypeName("Trade Register Extract (RCCM / K-bis)")).toBe("Extrait du registre du commerce (RCCM / Kbis)");
+    expect(documentTypeName("Port gate pass")).toBe("Port gate pass");
+    expect(documentTypeName(null)).toBe("");
   });
 });
 

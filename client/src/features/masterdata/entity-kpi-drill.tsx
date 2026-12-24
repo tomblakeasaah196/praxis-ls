@@ -41,7 +41,7 @@ import { useCanOpenRoute } from "@/lib/route-access";
 import { Avatar } from "@/components/ui/avatar";
 import { Pill } from "@/components/ui/pill";
 import { useResource } from "@/lib/use-resource";
-import { dateDmy, enumLabel, num } from "@/lib/format";
+import { dateDmy, enumLabel, labelOf, num, percentFmt } from "@/lib/format";
 import { countryName } from "@/lib/names";
 import { entityCommon } from "@shared";
 import * as api from "@/lib/masterdata-api";
@@ -52,6 +52,8 @@ import {
   type KpiDetailHeader,
   type KpiDetailRow,
 } from "@/components/kpi-details-modal";
+import { tr, trc, tv } from "@/lib/i18n";
+import { lifecycleLabel, RENEWAL_STATE, renewalLabel } from "./entity-labels";
 
 /** The four tiles that open something. "Ownership recorded" is deliberately
  *  absent — see the file header. */
@@ -63,10 +65,10 @@ const JOURNALS_ROUTE = "/accounting/journals";
 
 /** The roster is read in one page; the module's own list takes it from there. */
 const DRILL_LIMIT = 200;
-const TRUNCATED_HINT = `Showing the first ${DRILL_LIMIT}. Open the module for the rest.`;
+const truncatedHint = () => tv("Showing the first {{n}}. Open the module for the rest.", { n: DRILL_LIMIT });
 
 const ROLE_LABEL = (r: string) =>
-  r === "LEGAL_REPRESENTATIVE" ? "Legal rep." : enumLabel(r);
+  r === "LEGAL_REPRESENTATIVE" ? tr("Legal rep.") : enumLabel(r, "role");
 
 /** The person's whole role set (13850) as one readable cell. */
 const rolesText = (p: api.EntityPerson) =>
@@ -93,10 +95,10 @@ function localRows(
     );
     return {
       headers: [
-        { label: "Holder" },
-        { label: "All roles" },
-        { label: "Shares", right: true },
-        { label: "Ownership", right: true },
+        { label: trc("Holder", "shares") },
+        { label: tr("All roles") },
+        { label: tr("Shares"), right: true },
+        { label: tr("Ownership"), right: true },
       ],
       rows: holders.map((p) => ({
         id: p.person_id,
@@ -108,7 +110,7 @@ function localRows(
           p.full_name || "—",
           rolesText(p) || "—",
           p.share_count == null ? "—" : num(p.share_count),
-          p.ownership_percent == null ? "—" : `${num(p.ownership_percent)}%`,
+          percentFmt(p.ownership_percent),
         ],
       })),
     };
@@ -116,11 +118,11 @@ function localRows(
   const children = data.structure.children || [];
   return {
     headers: [
-      { label: "Code" },
-      { label: "Legal name" },
-      { label: "Relationship" },
-      { label: "Ownership", right: true },
-      { label: "State" },
+      { label: tr("Code") },
+      { label: tr("Legal name") },
+      { label: tr("Relationship") },
+      { label: tr("Ownership"), right: true },
+      { label: tr("State") },
     ],
     rows: children.map((c) => ({
       id: c.entity_id,
@@ -128,10 +130,10 @@ function localRows(
       cells: [
         c.code || "—",
         c.legal_name || "—",
-        c.relationship_type ? enumLabel(c.relationship_type) : "—",
-        c.ownership_percent == null ? "—" : `${num(c.ownership_percent)}%`,
+        c.relationship_type ? enumLabel(c.relationship_type, "group") : "—",
+        percentFmt(c.ownership_percent),
         <Pill key="state" tone={ENTITY_STATE_TONE(c)}>
-          {enumLabel(c.registration_status || (c.is_active === false ? "DEACTIVATED" : "ACTIVE"))}
+          {lifecycleLabel(c.registration_status || (c.is_active === false ? "DEACTIVATED" : "ACTIVE"))}
         </Pill>,
       ],
     })),
@@ -180,12 +182,12 @@ function EmployeesDrill({
     <KpiDetailsModal
       open
       onClose={onClose}
-      title={`Employees · ${entityName}`}
-      description="This entity's roster, in the HR master. Including former staff. Click a row to open the person."
-      headers={[{ label: "Name" }, { label: "Matricule" }, { label: "Job title" }]}
+      title={tv("Employees · {{entityName}}", { entityName })}
+      description={tr("This entity's roster, in the HR master. Including former staff. Click a row to open the person.")}
+      headers={[{ label: tr("Name") }, { label: tr("Matricule") }, { label: tr("Job title") }]}
       rows={rows}
-      emptyLabel="No employees are attached to this entity yet."
-      moreHint={rows.length >= DRILL_LIMIT ? TRUNCATED_HINT : undefined}
+      emptyLabel={tr("No employees are attached to this entity yet.")}
+      moreHint={rows.length >= DRILL_LIMIT ? truncatedHint() : undefined}
       loading={loading}
       error={error}
     />
@@ -220,7 +222,7 @@ function JournalDrill({
       j.entry_date ? dateDmy(j.entry_date) : "—",
       j.description || "—",
       <Pill key="status" tone={String(j.status).toUpperCase() === "VALIDATED" ? "ok" : "mute"}>
-        {enumLabel(j.status)}
+        {enumLabel(String(j.status).toUpperCase(), "entry")}
       </Pill>,
     ],
   }));
@@ -228,17 +230,17 @@ function JournalDrill({
     <KpiDetailsModal
       open
       onClose={onClose}
-      title={`Journal entries · ${entityName}`}
-      description="Ledger entries posted against this entity. Click a row to open the Journals screen."
+      title={tv("Journal entries · {{entityName}}", { entityName })}
+      description={tr("Ledger entries posted against this entity. Click a row to open the Journals screen.")}
       headers={[
-        { label: "Reference" },
-        { label: "Date" },
-        { label: "Description" },
-        { label: "Status" },
+        { label: tr("Reference") },
+        { label: tr("Date") },
+        { label: tr("Description") },
+        { label: tr("Status") },
       ]}
       rows={rows}
-      emptyLabel="Nothing has been posted against this entity yet."
-      moreHint={entries.length >= DRILL_LIMIT ? TRUNCATED_HINT : undefined}
+      emptyLabel={tr("Nothing has been posted against this entity yet.")}
+      moreHint={entries.length >= DRILL_LIMIT ? truncatedHint() : undefined}
       loading={loading}
       error={error}
     />
@@ -257,7 +259,7 @@ export function EntityKpiDrill({
   onClose: () => void;
 }) {
   const entityId = data.entity.entity_id;
-  const entityName = data.entity.legal_name || data.entity.code || "Entity";
+  const entityName = data.entity.legal_name || data.entity.code || tr("Entity");
 
   if (kind === "employees") {
     return <EmployeesDrill entityId={entityId} entityName={entityName} onClose={onClose} />;
@@ -272,18 +274,18 @@ export function EntityKpiDrill({
     <KpiDetailsModal
       open
       onClose={onClose}
-      title={`${isHolders ? "Shareholders" : "Subsidiaries"} · ${entityName}`}
+      title={`${isHolders ? tr("Shareholders") : tr("Subsidiaries")} · ${entityName}`}
       description={
         isHolders
-          ? "Everyone recorded on the cap table, with every role they hold. Click a holding company to open its dossier."
-          : "Companies whose parent is this entity. Click a row to open its dossier."
+          ? tr("Everyone recorded on the cap table, with every role they hold. Click a holding company to open its dossier.")
+          : tr("Companies whose parent is this entity. Click a row to open its dossier.")
       }
       headers={headers}
       rows={rows}
       emptyLabel={
         isHolders
-          ? "No shareholders recorded yet: the Shareholding section on the People & shareholding tab is where they are added."
-          : "This entity has no subsidiaries recorded. Set a parent on another entity's Structure tab to add one."
+          ? tr("No shareholders recorded yet: the Shareholding section on the People & shareholding tab is where they are added.")
+          : tr("This entity has no subsidiaries recorded. Set a parent on another entity's Structure tab to add one.")
       }
     />
   );
@@ -291,15 +293,15 @@ export function EntityKpiDrill({
 
 /* ── Renewals ─────────────────────────────────────────────────────────────── */
 
-const RENEWAL_TITLE: Record<api.RenewalItem["state"], string> = {
-  EXPIRED: "Expired",
-  DUE: "Due Now",
-  APPROACHING: "Approaching",
-};
 const RENEWAL_DESCRIPTION: Record<api.RenewalItem["state"], string> = {
   EXPIRED: "Registrations and documents whose expiry date has passed.",
   DUE: "Registrations and documents inside their renewal window.",
   APPROACHING: "Registrations and documents whose renewal window opens soon.",
+};
+const RENEWAL_EMPTY: Record<api.RenewalItem["state"], string> = {
+  EXPIRED: "Nothing has expired on this entity.",
+  DUE: "Nothing is due for renewal on this entity.",
+  APPROACHING: "Nothing is approaching its renewal on this entity.",
 };
 const RENEWAL_PILL: Record<
   api.RenewalItem["state"],
@@ -310,6 +312,7 @@ const RENEWAL_PILL: Record<
   APPROACHING: "warn",
 };
 /** The dossier tab that holds each kind — where it is renewed. */
+// @french:keep the tabs' addresses (?tab=)
 const RENEWAL_TAB: Record<api.RenewalItem["kind"], string> = {
   DOCUMENT: "Documents",
   REGISTRATION: "Identity & registrations",
@@ -346,31 +349,31 @@ export function RenewalsDrill({
     <KpiDetailsModal
       open
       onClose={onClose}
-      title={`${RENEWAL_TITLE[state]} · ${entityName}`}
-      description={`${RENEWAL_DESCRIPTION[state]} As of ${dateDmy(renewals.as_of)}. Click a row to open the tab where it is renewed.`}
+      title={`${labelOf(RENEWAL_STATE, state)} · ${entityName}`}
+      description={`${tr(RENEWAL_DESCRIPTION[state])} ${tv("As of {{date}}. Click a row to open the tab where it is renewed.", { date: dateDmy(renewals.as_of) })}`}
       headers={[
-        { label: "Item" },
-        { label: "Kind" },
-        { label: "Country" },
-        { label: "Expires" },
-        { label: "Days", right: true },
-        { label: "State" },
+        { label: trc("Item", "renewal") },
+        { label: tr("Kind") },
+        { label: tr("Country") },
+        { label: tr("Expires") },
+        { label: tr("Days"), right: true },
+        { label: tr("State") },
       ]}
       rows={items.map((i) => ({
         id: `${i.kind}-${i.id}`,
         href: tabHref(i.kind),
         cells: [
-          i.label,
-          enumLabel(i.kind),
+          renewalLabel(i),
+          enumLabel(i.kind, "renewal"),
           i.country_code ? countryName(i.country_code) : "—",
           dateDmy(i.expires_on),
           i.days_remaining != null ? num(i.days_remaining) : "—",
           <Pill key="s" tone={RENEWAL_PILL[i.state] || "mute"}>
-            {enumLabel(i.state)}
+            {labelOf(RENEWAL_STATE, i.state)}
           </Pill>,
         ],
       }))}
-      emptyLabel={`Nothing is ${RENEWAL_TITLE[state].toLowerCase()} on this entity.`}
+      emptyLabel={tr(RENEWAL_EMPTY[state])}
     />
   );
 }

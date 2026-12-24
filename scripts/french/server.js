@@ -160,12 +160,26 @@ function serverSentences({ root, sources = null }) {
       const found = parts.map(again).filter(Boolean).flat();
       return found.length ? [...new Set(found)] : null;
     };
+    /** `status || "(nothing)"`: besides the words written here, it can be something only the running server knows. */
+    const open = (inner, deep = 0) => {
+      const v = unwrap(inner);
+      const parts =
+        v.type === "ConditionalExpression" ? [v.consequent, v.alternate]
+        : v.type === "LogicalExpression" && v.operator !== "&&" ? [v.left, v.right]
+        : v.type === "Identifier" && deep < 3 ? ([...names, at.values].find((map) => map.has(v.name))?.get(v.name) ?? []).filter((x) => x !== v)
+        : [];
+      return parts.some((x) => !again(x) || open(x, deep + 1));
+    };
     const joined = (parts) => {
       let ways = [""];
       for (const part of parts) {
         const found = typeof part === "string" ? [part] : again(part);
-        const more = !found || (typeof part !== "string" && found.every((way) => way && isGap(way))) ? [`{{${gapName(part)}}}`] : found;
-        const kept = ways.length * more.length > MOST_WAYS ? [`{{${gapName(part)}}}`] : more;
+        const gap = `{{${gapName(part)}}}`;
+        const more =
+          !found || (typeof part !== "string" && found.every((way) => way && isGap(way))) ? [gap]
+          : typeof part !== "string" && open(part) ? [...new Set([...found, gap])]
+          : found;
+        const kept = ways.length * more.length > MOST_WAYS ? [gap] : more;
         ways = ways.flatMap((way) => kept.map((m) => way + m));
       }
       return ways;

@@ -402,6 +402,13 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     }
   };
 
+  /** Only what goes through a translator, wherever it is in `n`. */
+  const translations = (n) => {
+    const name = /CallExpression$/.test(n.type) ? nameOf(n.callee) : "";
+    if (TRANSLATORS.has(name)) translate(n, name);
+    for (const [child] of children(n)) translations(child);
+  };
+
   const visit = (node, key, parent, scope) => {
     // `auditActionFr()` and `frenchDate()` hold one language on purpose.
     if (/Function/.test(node.type) && isOneLanguage(node.id?.name || (parent?.type === "VariableDeclarator" && parent.id.name) || "")) return;
@@ -562,7 +569,12 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         return;
       }
       case "ConditionalExpression":
-        if (picksLanguage(node.test)) return;
+        // Both languages written right there need nothing; a tr() in one of the two still needs its French.
+        if (picksLanguage(node.test)) {
+          translations(node.consequent);
+          translations(node.alternate);
+          return;
+        }
         visit(node.test, "code", node, scope);
         visit(node.consequent, key, node, scope);
         visit(node.alternate, key, node, scope);

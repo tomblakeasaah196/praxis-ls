@@ -4,6 +4,13 @@
  */
 import { tr, tv } from "@/lib/i18n";
 
+/** An account's kind in words (T-03). */
+export const ACCOUNT_KIND: Record<string, string> = {
+  BANK: "Bank",
+  CASH: "Cash",
+  MOMO: "Mobile Money",
+};
+
 /** Effective To before Effective From, both ISO days. */
 export function datesOutOfOrder(from: string, to: string): boolean {
   return !!from && !!to && to < from;

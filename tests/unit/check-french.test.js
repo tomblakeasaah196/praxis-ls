@@ -145,6 +145,10 @@ describe("the screens: what is not a text to translate", () => {
     expect(inside(jsx)).toEqual([]);
   });
 
+  it("still asks for the French of a tr() that depends on a language", () => {
+    expect(inside(`<p>{props.language === "fr" ? tr("Save") : tr("The site is in English only")}</p>`)).toEqual(["missing The site is in English only"]);
+  });
+
   it("leaves a request, a log and a comparison alone", () => {
     expect(inside(`<b />`, `fetch("/x", { headers: { Authorization: "Bearer " + props.token } }); console.warn("No such row"); if (props.tab === "Bank Details") return null;`)).toEqual([]);
   });
@@ -183,6 +187,13 @@ describe("what the server says", () => {
   it("reads a choice inside a sentence as two sentences", () => {
     expect(fails("`${rows.length} file${rows.length === 1 ? \"\" : \"s\"}`")).toEqual([]);
     expect(fails("`${rows.length} line${rows.length === 1 ? \"\" : \"s\"} left`")).toEqual(["{{n}} line left", "{{n}} lines left"]);
+  });
+
+  it("reads what a sentence says when a value is missing, and what it says when it is there", () => {
+    expect(fails("`A filing cannot be set to ${status || \"(nothing)\"} by hand.`")).toEqual([
+      "A filing cannot be set to (nothing) by hand.",
+      "A filing cannot be set to {{status}} by hand.",
+    ]);
   });
 
   it("follows a helper to the words its callers give it", () => {

@@ -38,7 +38,8 @@ import { MoreMenu } from "@/components/ui/more-menu";
 import { DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useToast } from "@/components/ui/toast";
-import { cell } from "@/lib/format";
+import { cell, labelOf } from "@/lib/format";
+import { ACCOUNT_KIND } from "./treasury-helpers";
 import * as api from "@/lib/treasury-api";
 import { TreasuryDossier } from "./dossier";
 import { AccountModal } from "./account-modal";
@@ -50,13 +51,6 @@ const KIND_TONE: Record<string, Tone> = {
   BANK: "blue",
   CASH: "ok",
   MOMO: "orange",
-};
-
-/** The account's kind in words (T-03). */
-const KIND_LABEL: Record<string, string> = {
-  BANK: "Bank",
-  CASH: "Cash",
-  MOMO: "Mobile Money",
 };
 
 export function TreasuryMasterPage() {
@@ -325,7 +319,7 @@ export function TreasuryMasterPage() {
                           )}
                           {!a.category_label && (
                             <Pill tone={KIND_TONE[a.kind] || "mute"}>
-                              {tr(KIND_LABEL[a.kind] || "Other")}
+                              {labelOf(ACCOUNT_KIND, a.kind)}
                             </Pill>
                           )}
                         </div>

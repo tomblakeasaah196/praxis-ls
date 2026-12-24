@@ -35,7 +35,8 @@
  * administrator would reasonably conclude the site publishes one.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { localName, tn, tr, tv } from "@/lib/i18n";
+import { serverWords } from "@/lib/server-words";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Callout } from "@/components/ui/callout";
@@ -46,12 +47,13 @@ import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateDmy } from "@/lib/format";
 import { countryName } from "@/lib/names";
+import { cardLabel } from "@/lib/quote-request-api";
 import { AssetSlotField } from "@/features/settings/website-assets";
 import * as site from "@/lib/site-settings-api";
 import type { Entity } from "@/lib/masterdata-api";
 import { CountrySelect } from "@/components/country-select";
 import { coverage as coverageRule } from "@shared";
-import { letterheadAddress } from "./entity-labels";
+import { letterheadAddress, poBoxLine } from "./entity-labels";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 
 /** One fact the system already holds. Read-only by design — see the header. */
@@ -60,6 +62,9 @@ type CoverageRow = site.EntityStory["public_coverage"][number] & { _id: number }
 
 let rowSeq = 0;
 const nextRowId = () => ++rowSeq;
+
+/** "sea", as the catalogue answers it, in words. */
+const modeName = (mode: string) => cardLabel(mode.toUpperCase());
 
 function Fact({ label, value }: { label: string; value?: string | null }) {
   return (
@@ -189,7 +194,7 @@ export function EntityPublicStoryTab({
             </H>
             <p className="mt-1 max-w-prose text-sm text-muted-foreground">
               {tr(
-                "Off by default. When it is on, the About page shows this company's trading name, country, summary, coverage and service focus. And never its registration or tax numbers.",
+                "Off by default. When it is on, the About page shows this company's trading name, country, summary, coverage and service focus, and never its registration or tax numbers.",
               )}
             </p>
           </div>
@@ -219,7 +224,7 @@ export function EntityPublicStoryTab({
       {d.public_enabled && d.registration_status !== "ACTIVE" ? (
         <Callout tone="warn" title={tr("Not on the website")}>
           {tr(
-            "Publishing is on, but this company's lifecycle status is not ACTIVE, so the public website excludes it. And serves 404s for its cover. Set the status back to ACTIVE in Master data to publish it.",
+            "Publishing is on, but this company's status is not Active, so the public website leaves it out, with its cover. Set the status back to Active to publish it.",
           )}
         </Callout>
       ) : null}
@@ -248,7 +253,7 @@ export function EntityPublicStoryTab({
               // stopped printing the day a registered office was added.
               const reg = letterheadAddress(addresses || []);
               if (!reg) return entity.address || null;
-              const parts = [reg.line1, reg.line2, reg.po_box ? `${tr("PO Box")} ${reg.po_box}` : null, [reg.postal_code, reg.city].filter(Boolean).join(" "), reg.region, reg.country_code ? countryName(reg.country_code) : null].filter(Boolean);
+              const parts = [reg.line1, reg.line2, poBoxLine(reg.po_box), [reg.postal_code, reg.city].filter(Boolean).join(" "), reg.region, reg.country_code ? countryName(reg.country_code) : null].filter(Boolean);
               return parts.join(", ") || entity.address || null;
             })()}
           />
@@ -314,7 +319,7 @@ export function EntityPublicStoryTab({
           >
             <ul className="space-y-1">
               {flags.map((f) => (
-                <li key={`${f.index}-${f.kind}`}>{f.message}</li>
+                <li key={`${f.index}-${f.kind}`}>{serverWords(f.message)}</li>
               ))}
             </ul>
           </Callout>
@@ -338,7 +343,7 @@ export function EntityPublicStoryTab({
               />
               <Input
                 aria-label={tr("Label (FR)")}
-                placeholder="Douala et le littoral"
+                placeholder="Douala et le littoral" // @french:keep one sample in each language
                 value={c.label_fr ?? ""}
                 disabled={busy || !canEdit}
                 onChange={(e) =>
@@ -351,7 +356,7 @@ export function EntityPublicStoryTab({
               />
               <Input
                 aria-label={tr("Label (EN)")}
-                placeholder="Douala and the coast"
+                placeholder="Douala and the coast" // @french:keep one sample in each language
                 value={c.label_en ?? ""}
                 disabled={busy || !canEdit}
                 onChange={(e) =>
@@ -382,9 +387,7 @@ export function EntityPublicStoryTab({
         </ul>
         {tried && incomplete > 0 && (
           <p role="alert" className="mt-2 text-sm text-destructive">
-            {incomplete === 1
-              ? tr("One place is incomplete: finish it or remove it before saving.")
-              : `${incomplete} ${tr("places are incomplete. Finish them or remove them before saving.")}`}
+            {tn(incomplete, "{{n}} place is incomplete: finish it or remove it before saving.", "{{n}} places are incomplete: finish them or remove them before saving.")}
           </p>
         )}
         {canEdit && (
@@ -477,13 +480,13 @@ export function EntityPublicStoryTab({
                 <option value="">{tr("No service type")}</option>
                 {(catalogue.data || []).map((st) => (
                   <option key={st.key} value={st.key}>
-                    {`${st.label.fr || st.label.en || st.key}${st.mode ? ` · ${st.mode}` : ""}`}
+                    {[localName(st.label.en, st.label.fr) || st.key, st.mode && modeName(st.mode)].filter(Boolean).join(" · ")}
                   </option>
                 ))}
               </select>
               <div className="flex items-center gap-2">
                 <span className="text-micro uppercase tracking-[0.06em] text-muted-foreground">
-                  {f.mode ?? tr("No mode")}
+                  {f.mode ? modeName(f.mode) : tr("No mode")}
                 </span>
                 {canEdit && (
                   <Button
@@ -553,11 +556,10 @@ export function EntityPublicStoryTab({
           <Callout tone="warn" title={tr("The last cover upload did not take")}>
             {d.cover_attachment.state === "FAILED" ? (
               <>
-                {tr("It failed on")}{" "}
-                {d.cover_attachment.updated_at
-                  ? dateDmy(d.cover_attachment.updated_at)
-                  : ""}
-                : {d.cover_attachment.last_error || tr("the server did not say why")}.{" "}
+                {tv("It failed on {{date}}: {{reason}}.", {
+                  date: dateDmy(d.cover_attachment.updated_at),
+                  reason: serverWords(d.cover_attachment.last_error || "").replace(/\.$/, "") || tr("the server did not say why"),
+                })}{" "}
                 {d.cover_attachment.vault_doc_id
                   ? tr(
                       "The file reached storage but was never published, so the cover shown above is still the previous one. Try again: the stored copy is cleaned up automatically.",
