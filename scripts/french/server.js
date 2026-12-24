@@ -15,7 +15,8 @@
  * form rule (Zod), a `message` in an answer, a `reason` or `hint` that is a whole
  * sentence, what is put in a list of warnings, errors, reasons, notes or missing
  * things, and the title and the line of an alert, which the bell shows
- * (client/src/lib/server-words.ts, alertWords). A helper that passes its own
+ * (client/src/lib/server-words.ts, alertWords), with the name an alert gives a
+ * record or a decision ("Invoice" is looked for as "Invoice_record"). A helper that passes its own
  * parameter on is followed to its calls, and a table of sentences to its cells
  * (`const [status, code, message] = PG[err.code]`). A title, a label or a note in
  * any other answer is not read: nothing tells the app's words from the record's
@@ -50,6 +51,15 @@ const SAID_LISTS = /(^|\.)(warnings|errors|reasons|notes|missing)\.push$/;
 const ALERT = ["title", "body"];
 const isAlert = (keys) => keys.has("title") && !keys.has("title_fr") && ["eventTypeKey", "event", "conversation"].some((k) => keys.has(k));
 const inCatalogue = (file) => /shared[/\\]notifications[/\\]notify-events\.js$/.test(file);
+/**
+ * What an alert calls a record (record-label.js), what is decided about it (`decisions.open({ entityRef, moduleKey, label })`)
+ * and whose change it is (change-request.service.js): `[the property, the ending of its key in the dictionary]`.
+ */
+const NAMES = [
+  ["noun", "record", (keys) => keys.has("from") && keys.has("pk")],
+  ["noun", "change", (keys) => keys.has("table") && keys.has("pk")],
+  ["label", "record", (keys) => keys.has("moduleKey") && !keys.has("pk") && !keys.has("module")],
+];
 /** The bell says each side of a " · " by itself. */
 const PARTS = " · ";
 const LOGS = /(^|\.)(logger|log|console|report)(\.|$)|^(report|reportFailure|log)$/;
@@ -75,6 +85,8 @@ const reads = (text) => {
 };
 /** A part with no word in it, a date put together or a number with its sign, is one gap. */
 const isGap = (way) => !/\p{L}/u.test(way.replace(/\{\{\w+\}\}/g, ""));
+/** `${why ? `: ${why}` : "."}`: a sentence that ends there, or goes on with what somebody typed. */
+const endsOrGoesOn = (ways) => ways.includes(".") && ways.some((way) => /^: /.test(way));
 
 /** What to call the gap an expression leaves: `row.client.code` → "code", `rows.length` → "n". */
 function gapName(n) {
@@ -95,8 +107,6 @@ function gapName(n) {
   return "value";
 }
 
-/** The same sentence whatever its gaps are called. */
-const shape = (text) => clean(text).replace(/\{\{\w+\}\}/g, "{{}}");
 const gapsOf = (text) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
 /** A gap the screens fill with a number is never filled with a name: the same list as COUNTED in client/src/lib/server-words.ts. */
 const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
@@ -251,7 +261,7 @@ function serverSentences({ root, sources = null }) {
         // `${dmy(day)}` is one gap, though the helper answers "" for no day; `${why ? `: ${why}` : ""}` makes two sentences.
         const helper = typeof part !== "string" && /CallExpression$/.test(unwrap(part).type);
         const more =
-          !found || (typeof part !== "string" && (found.every((way) => !way) || found.every((way) => (way || helper) && isGap(way)))) ? [gap]
+          !found || (typeof part !== "string" && !endsOrGoesOn(found) && (found.every((way) => !way) || found.every((way) => (way || helper) && isGap(way)))) ? [gap]
           : typeof part !== "string" && open(part) ? [...new Set([...found, gap])]
           : found;
         const kept = ways.length * more.length > MOST_WAYS ? [gap] : more;
@@ -321,8 +331,8 @@ function serverSentences({ root, sources = null }) {
   const out = [];
   const visited = new Set();
 
-  /** `n` is said to a person. `by` is what cuts it into parts said one by one. */
-  const say = (n, at, names, fn, like = reads, by = null) => {
+  /** `n` is said to a person. `by` is what cuts it into parts said one by one, `as` what its key ends with. */
+  const say = (n, at, names, fn, { like = reads, by = null, as = null } = {}) => {
     const node = unwrap(n);
     if (!node || visited.has(node)) return false;
     visited.add(node);
@@ -347,7 +357,7 @@ function serverSentences({ root, sources = null }) {
     given(node, true);
     const texts = (waysOf(node, at, names) || []).flatMap((text) => (by ? text.split(by) : [text]));
     for (const text of new Set(texts)) {
-      if (reads(text) && like(text) && !at.kept.has(node.loc.start.line)) out.push({ file: at.file, line: node.loc.start.line, text: numbered(clean(text)) });
+      if (reads(text) && like(text) && !at.kept.has(node.loc.start.line)) out.push({ file: at.file, line: node.loc.start.line, text: numbered(clean(text)) + (as ? `_${as}` : "") });
     }
     return grew;
   };
@@ -400,14 +410,19 @@ function serverSentences({ root, sources = null }) {
           if (p.type !== "ObjectProperty" || !ALERT.includes(p.key.name)) continue;
           const v = unwrap(p.value);
           const names = /Function/.test(v.type) ? [at.own.get(v), ...around] : around;
-          for (const said of /Function/.test(v.type) ? answersOf(v) : [v]) grew = say(said, at, names, inside, reads, PARTS) || grew;
+          for (const said of /Function/.test(v.type) ? answersOf(v) : [v]) grew = say(said, at, names, inside, { by: PARTS }) || grew;
+        }
+        for (const [name, as, holds] of NAMES) {
+          const p = keys.has(name) && holds(keys) && node.properties.find((x) => x.type === "ObjectProperty" && x.key.name === name);
+          // One a helper is given is named where the helper is called.
+          if (p && unwrap(p.value).type !== "Identifier") grew = say(p.value, at, around, inside, { like: (text) => !text.includes("{{"), as }) || grew;
         }
         for (const p of node.properties) {
           const key = p.type === "ObjectProperty" && (p.key.name || p.key.value);
           const why = WHY_PROPS.has(key);
           if (!key || !(why || MESSAGE_PROPS.has(key)) || keys.has(`${key}_fr`) || keys.has("message_fr")) continue;
           if (key === "error" && !shared) continue;
-          grew = say(p.value, at, around, inside, why ? isSentence : reads) || grew;
+          grew = say(p.value, at, around, inside, { like: why ? isSentence : reads }) || grew;
         }
       }
       for (const [child] of children(node)) visit(child, around, inside, silent);
@@ -425,20 +440,56 @@ function serverSentences({ root, sources = null }) {
   return out.map((s) => ({ ...s, file: path.relative(root, s.file).split(path.sep).join("/") }));
 }
 
+/** The keys server-words.ts looks for a sentence with: enough letters around the gaps, or one of its short ones. */
+const LOOKED_FOR = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length >= 7 || /^From \{\{who\}\}$|^[^{:]+: |\{\{(record|event)\}\}/.test(key);
+const GAP = /^\{\{(\w+)\}\}$/;
+
+/**
+ * Whether the dictionary has a sentence. The same tries as server-words.ts: the text itself, with and without its
+ * full stop and with a capital, then one with gaps, then sentence by sentence.
+ */
+function readerOf(french) {
+  const withCapital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  const inTitleCase = (text) => withCapital(text).replace(/(?<= )\p{Ll}/gu, (letter) => letter.toUpperCase());
+  /** A name or a word of the app, whichever way a screen writes it (nameInFrench). */
+  const isWord = (text) => [text, withCapital(text), inTitleCase(text)].some((t) => french.has(t));
+  /** "Invoice {{label}}", "{{label}}: {{noun}} {{number}}" (recordWords). */
+  const isRecord = (text) => {
+    const [, kind, rest] = /^([^{}]*?) ?((?:\{\{\w+\}\}[ :,]*)*)$/.exec(text) ?? [];
+    return kind ? french.has(`${withCapital(kind)}_record`) : !!rest;
+  };
+  /** What a gap of the dictionary's sentence takes (filling): a gap of the server's own, or words that have French. */
+  const takes = (gap, text) => {
+    if (gap === "record") return isRecord(text);
+    if (gap === "list") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
+    if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
+    const [, mine] = GAP.exec(text) ?? [];
+    return mine ? !(COUNTED.test(gap) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || isWord(text);
+  };
+  const patterns = french.texts().filter((key) => key.includes("{{") && LOOKED_FOR(key)).map((key) => ({
+    start: key.slice(0, key.indexOf("{{")),
+    gaps: gapsOf(key),
+    text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}$`),
+  }));
+  const withGaps = (text) => patterns.some(({ start, gaps, text: pattern }) => {
+    const found = text.startsWith(start) && pattern.exec(text);
+    return !!found && gaps.every((gap, i) => takes(gap, found[i + 1]));
+  });
+  const has = (text) => {
+    const capital = withCapital(text);
+    if ([text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].some((t) => french.has(t))) return true;
+    if (withGaps(text) || withGaps(capital)) return true;
+    // A gap before a sentence of its own was said by another one: "{{described}} It is awaiting your approval."
+    const parts = text.split(/(?<=[.!?]|^\{\{\w+\}\}) (?=[\p{Lu}\d"“{])/u);
+    return parts.length > 1 && parts.every((part) => GAP.test(part) || has(part));
+  };
+  return has;
+}
+
 /** The sentences with no French, as `[{ file, rule: "server", line, text }]`. */
 function scanServer({ root, french, sources = null, sentences = serverSentences({ root, sources }) }) {
-  const filled = new Map();
-  for (const key of french.texts()) if (key.includes("{{")) filled.set(shape(key), [...(filled.get(shape(key)) ?? []), gapsOf(key)]);
-  const withGaps = (text) => {
-    const mine = gapsOf(text);
-    return (filled.get(shape(text)) ?? []).some((theirs) => !theirs.some((gap, i) => COUNTED.test(gap) && NAMED.test(mine[i])));
-  };
-  const known = (text) => {
-    const capital = text.charAt(0).toUpperCase() + text.slice(1);
-    // The same tries as server-words.ts: with and without its full stop, and with a capital.
-    return [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].some((t) => (t.includes("{{") ? withGaps(t) : french.has(t)));
-  };
-  return sentences.filter((s) => !known(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
+  const has = readerOf(french);
+  return sentences.filter((s) => !has(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
 }
 
 module.exports = { scanServer, serverSentences };

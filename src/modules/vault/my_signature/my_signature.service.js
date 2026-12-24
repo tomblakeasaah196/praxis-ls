@@ -430,7 +430,8 @@ async function afterDisown(client, { user, signature, ip, origin }) {
       },
       body: [
         `Document: ${(signature.content_payload && signature.content_payload.number) || signature.entity_ref} (${signature.doc_type}).`,
-        `Signed on ${signature.signed_at ? kit("en", await timezoneOf(client), new Date()).moment(new Date(signature.signed_at).toISOString()) : "an unknown day"}`,
+        // Figures only, so that the bell can put the sentence in French around them.
+        `Signed on ${signature.signed_at ? new Intl.DateTimeFormat("en-GB", { timeZone: await timezoneOf(client), dateStyle: "short", timeStyle: "short" }).format(new Date(signature.signed_at)) : "an unknown day"}`,
         `from IP ${signature.ip || "unknown"}, device: ${signature.user_agent || "unknown"}.`,
         "The signature is revoked, the person is signed out everywhere and must set a new password.",
       ].join(" "),

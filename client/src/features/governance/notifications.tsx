@@ -6,7 +6,7 @@
 
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
-import { serverWords } from "@/lib/server-words";
+import { alertWords } from "@/lib/server-words";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -448,6 +448,7 @@ export function NotificationsPage() {
        */
       label: "Notification",
       render: (r) => {
+        const said = alertWords(r.title, r.body);
         const linked = notificationLink(r);
         const target = linked && canOpen(linked.url) ? linked : null;
         const heading = (
@@ -458,7 +459,7 @@ export function NotificationsPage() {
                 : "font-semibold text-foreground"
             }
           >
-            {serverWords(r.title)}
+            {said.title}
           </span>
         );
         return (
@@ -478,9 +479,9 @@ export function NotificationsPage() {
                 heading
               )}
             </div>
-            {r.body && (
+            {said.body && (
               <div className="truncate text-xs text-muted-foreground">
-                {serverWords(r.body)}
+                {said.body}
               </div>
             )}
             {/* Naming the weaker promise rather than letting the row imply the
