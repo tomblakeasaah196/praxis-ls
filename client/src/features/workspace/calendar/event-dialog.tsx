@@ -323,7 +323,7 @@ export function EventDialog({
           else rest.push(text);
         }
         setFieldErrors(next);
-        setError(rest.length ? rest.join(" ") : asSentence(err.message || "Check the fields below."));
+        setError(rest.length ? rest.join(" ") : asSentence(err.message || tr("Check the fields below.")));
         return;
       }
       const message = errMsg(err);

@@ -194,7 +194,7 @@ Appuyez sur le ⓘ à côté de **Tasks** (« Tâches ») pour lire à quoi sert
 | **Board** (« Tableau ») et **List** (« Liste ») | La disposition des tâches. **Board** est la disposition par défaut |
 | **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Les tâches de qui vous voyez ([Voir le travail de qui](#ws-tasks-audience)). Affiché seulement quand vous avez plus d'un choix |
 | Recherche, **Search title, notes, file or client…** (« Rechercher dans le titre, les notes, le dossier ou le client… ») | Trouve des tâches par un mot de leur titre, de leurs notes, de la référence du dossier d'opérations, de son client ou du titre d'une étape. Fonctionne dans les deux dispositions. Appuyez sur la croix, ou sur `Esc`, pour l'effacer |
-| Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** (« Dossier d'opérations ») et sa référence, ou **Assigned To** (« Attribué à ») et un nom. Appuyez sur **Clear** (« Effacer ») sur une pastille pour la retirer |
+| Les pastilles sous la barre | Un filtre avec lequel la page s'est ouverte, par exemple **Operations File** (« Dossier d'opérations ») et sa référence, ou **Assigned To** (« Responsable ») et un nom. Appuyez sur **Clear** (« Effacer ») sur une pastille pour la retirer |
 
 ### Voir le travail de qui {#ws-tasks-audience}
 
@@ -295,7 +295,7 @@ d'opérations, ainsi que la répétition, la priorité et le statut. Avec la per
 (« Déplacer ») sur une ligne fonctionne comme sur le tableau.
 
 Quand vous arrivez depuis [My Workspace · Analytics](/workspace/analytics), la liste est déjà filtrée sur ce
-que le chiffre comptait, et elle l'indique : **Assigned To** (« Attribué à »), **Milestone** (« Jalon ») ou
+que le chiffre comptait, et elle l'indique : **Assigned To** (« Responsable »), **Milestone** (« Jalon ») ou
 **Showing** (« Affichage ») (par exemple *Overdue*, ou *Completed* entre deux jours), chacun avec **Clear**
 (« Effacer »).
 
@@ -344,7 +344,7 @@ changer. Sur un téléphone ou un écran plus petit, elle s'ouvre en feuille par
 | **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail, son client et les jalons cochés pour lui. **Open the file** (« Ouvrir le dossier ») ouvre l'onglet Tasks du dossier |
 | **Status** (« Statut ») | Le statut, que vous pouvez changer ici ([Changer le statut d'une tâche](#ws-task-status)) |
 | **Due** (« Échéance ») | Le moment où elle est due, avec l'heure, ou **No deadline** (« Sans échéance »). En rouge quand elle est en retard |
-| **Assigned** (« Attribuée à ») | La personne à qui elle est attribuée, ou **Nobody yet** (« Personne pour l'instant ») |
+| **Assigned** (« Responsable ») | La personne à qui elle est attribuée, ou **Nobody yet** (« Personne pour l'instant ») |
 | **Reminder** (« Rappel ») | Le moment où son rappel doit partir, quand elle en a un |
 | Les notes | Ce qui a été écrit dans **Notes** |
 | **Steps** (« Étapes ») | La liste de contrôle, avec un décompte, par exemple `1/3` ([Avancer étape par étape](#ws-task-steps)) |
@@ -372,10 +372,10 @@ affichés.
    | **Priority** (« Priorité ») | **Low** (« Basse »), **Normal** (« Normale »), **High** (« Haute ») ou **Urgent** (« Urgente »). **Normal** au départ | Non |
    | **Due** (« Échéance ») | Le jour et l'heure d'échéance, par exemple `01/12/2026 11:30`. Laissez-le vide pour ne fixer aucune échéance | Non |
    | **Operations File** (« Dossier d'opérations ») | Le dossier sur lequel porte le travail : tapez une référence, un client ou un B/L et choisissez-le. Le lier affiche la tâche sur le dossier ; cela ne la confie à personne. Affiché si vous pouvez ouvrir Operations | Non |
-   | **Milestones** (« Jalons ») | Une fois un dossier choisi : cochez chaque jalon du dossier auquel ce travail appartient, ou aucune quand il concerne tout le dossier. **Clear milestones** (« Retirer les jalons ») les décoche | Non |
+   | **Milestones** (« Jalons ») | Une fois un dossier choisi : cochez chaque jalon du dossier auquel ce travail appartient, ou aucun quand il concerne tout le dossier. **Clear milestones** (« Décocher les jalons ») les décoche | Non |
    | **Reminders** (« Rappels ») | Jusqu'à trois ([Programmer des rappels](#ws-task-reminders)) | Non |
    | **Repeats** (« Se répète ») | **Does Not Repeat** (« Ne se répète pas »), ou la fréquence à laquelle elle revient ([Répéter une tâche](#ws-task-repeat)) | Non |
-   | **Assigned To** (« Attribué à ») | Tapez un nom et choisissez la personne. Appuyez sur **Change** (« Modifier ») pour choisir quelqu'un d'autre. Laissez-le vide et la tâche reste sur votre propre liste | Non |
+   | **Assigned To** (« Responsable ») | Tapez un nom et choisissez la personne. Appuyez sur **Change** (« Modifier ») pour choisir quelqu'un d'autre. Laissez-le vide et la tâche reste sur votre propre liste | Non |
    | **Personal Task** (« Tâche personnelle ») | Cochez-la pour tenir la tâche à l'écart de la vue de votre équipe. Une tâche personnelle n'est attribuée à personne d'autre | Non |
 
 4. Appuyez sur **Add Task** (« Ajouter la tâche »). **Task added** (« Tâche ajoutée ») s'affiche, et la carte
@@ -392,7 +392,7 @@ Une tâche due aujourd'hui apparaît aussi sur sa page [Aujourd'hui](#ws-today).
 2. Appuyez sur **Edit** (« Modifier »). **Edit Task** (« Modifier la tâche ») s'ouvre avec les champs de la
    tâche, comme dans [Ajouter une tâche](#ws-task-new).
 3. Changez ce qu'il faut. Pour confier la tâche à quelqu'un d'autre, appuyez sur **Change** (« Modifier ») à
-   côté de **Assigned To** (« Attribué à ») et choisissez la personne ; laissez-le vide pour ne l'attribuer à
+   côté de **Assigned To** (« Responsable ») et choisissez la personne ; laissez-le vide pour ne l'attribuer à
    personne. Pour la retirer du dossier d'opérations, appuyez sur **Change** et laissez le dossier vide.
 4. Pour une tâche qui se répète, choisissez dans **Apply Changes To** (« Appliquer les modifications à ») :
    **Just this one** (« Cette fois seulement »), ou **This and future occurrences** (« Cette fois et les
@@ -447,7 +447,7 @@ l'ajoutez ou la modifiez.
    rappel »). Une ligne apparaît, réglée sur **1 Day Before** (« 1 jour avant »).
 2. Choisissez quand il part : **At the Time** (« À l'heure prévue »), **15 Minutes Before** (« 15 minutes
    avant »), **1 Hour Before** (« 1 heure avant »), **3 Hours Before** (« 3 heures avant »), **1 Day Before**
-   ou **1 Week Before** (« 1 semaine avant ») l'heure d'échéance, ou **At a Time I Pick…** (« À l'heure de mon
+   ou **1 Week Before** (« 1 semaine avant ») l'heure d'échéance, ou **At a Time I Pick…** (« Au moment de mon
    choix… ») et réglez le jour et l'heure.
 3. Cochez **Also send by email** (« Envoyer aussi par e-mail ») pour l'envoyer aussi par e-mail.
 4. Pour une tâche qui se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every occurrence**
@@ -468,9 +468,9 @@ Une tâche qui se répète revient d'elle-même, par exemple un rapport chaque l
 échéance à partir de laquelle se répéter.
 
 1. Dans le formulaire, réglez **Due** (« Échéance »).
-2. Choisissez **Daily** (« Quotidien »), **Weekly** (« Hebdomadaire »), **Monthly** (« Mensuel ») ou
+2. Choisissez **Daily** (« Chaque jour »), **Weekly** (« Chaque semaine »), **Monthly** (« Chaque mois ») ou
    **Yearly** (« Chaque année ») dans **Repeats** (« Se répète »).
-3. Dans **Every** (« Tous les »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour
+3. Dans **Every** (« Intervalle »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour
    toutes les deux semaines.
 4. Pour **Weekly**, choisissez le jour dans **On** (« Le »). Pour **Monthly**, tapez le jour du mois dans **On
    Day** (« Le jour ») : les mois sans ce jour sont sautés.
@@ -599,7 +599,7 @@ d'opérations que sa tâche parente, sauf si vous le changez.
    une tâche enfant »).
 3. S'il a une échéance, réglez le jour à côté de **Due (optional)** (« Échéance (facultatif) »). Il est dû à
    la fin de cette journée de travail.
-4. Tapez un nom dans **Assigned To** (« Attribué à ») et choisissez la personne. Appuyez sur **Clear**
+4. Tapez un nom dans **Assigned To** (« Responsable ») et choisissez la personne. Appuyez sur **Clear**
    (« Effacer ») pour choisir quelqu'un d'autre.
 5. Appuyez sur **Add** (« Ajouter »), ou sur `Enter`. La tâche enfant rejoint la liste et le champ se vide
    pour la suivante ; la personne reste choisie.
@@ -809,7 +809,7 @@ si vous le demandez.
    (« Ajouter un rappel »). Une ligne apparaît, réglée sur **1 Day Before** (« 1 jour avant »).
 2. Choisissez quand il arrive : **At the Time** (« À l'heure prévue »), **15 Minutes Before** (« 15 minutes
    avant »), **1 Hour Before** (« 1 heure avant »), **3 Hours Before** (« 3 heures avant »), **1 Day Before**
-   ou **1 Week Before** (« 1 semaine avant »). Ou choisissez **At a Time I Pick…** (« À l'heure de mon
+   ou **1 Week Before** (« 1 semaine avant »). Ou choisissez **At a Time I Pick…** (« Au moment de mon
    choix… ») et tapez le jour et l'heure.
 3. Cochez **Also send by email** (« Envoyer aussi par e-mail ») pour le recevoir aussi par e-mail.
 4. Quand l'événement se répète, choisissez **Just this one** (« Cette fois seulement ») ou **Every
@@ -826,8 +826,8 @@ enregistrez n'arrive pas.
 ### Répéter un événement {#ws-calendar-repeat needs="MOD-00A create"}
 
 1. Dans le formulaire de l'événement, choisissez la fréquence dans **Repeats** (« Se répète ») : **Daily**
-   (« Quotidien »), **Weekly** (« Hebdomadaire »), **Monthly** (« Mensuel ») ou **Yearly** (« Chaque année »).
-2. Dans **Every** (« Tous les »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour une
+   (« Chaque jour »), **Weekly** (« Chaque semaine »), **Monthly** (« Chaque mois ») ou **Yearly** (« Chaque année »).
+2. Dans **Every** (« Intervalle »), tapez l'écart en jours, semaines, mois ou années, par exemple `2` pour une
    semaine sur deux.
 3. Pour un événement hebdomadaire, choisissez le jour dans **On** (« Le »). Pour un événement mensuel, tapez
    le jour du mois dans **On Day** (« Le jour »). Un mois sans ce jour est sauté.

@@ -41,7 +41,7 @@ import {
   type AiFieldMeta,
   type AiOption,
 } from "@/lib/ai-api";
-import { tr, tn } from "@/lib/i18n";
+import { tr, trc, tn } from "@/lib/i18n";
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === "";
 // Compact: these sit in a chat card, not on a form.
@@ -105,7 +105,7 @@ function RepeatSelect({
     >
       {rules.map((r) => (
         <option key={r.value} value={r.value}>
-          {tr(r.label)}
+          {trc(r.label, "repeat")}
         </option>
       ))}
       {selected === "custom" && (

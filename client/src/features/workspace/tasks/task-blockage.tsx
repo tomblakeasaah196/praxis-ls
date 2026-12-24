@@ -58,9 +58,9 @@ const explainer = (onFile: boolean) =>
 
 /** "2 days 4 hours", "3 hours", "20 minutes": how long a hold moved the due date. */
 function humanDuration(seconds: number): string {
-  const inDays = (n: number) => tn(n, "1 day", "{{n}} days");
-  const inHours = (n: number) => tn(n, "1 hour", "{{n}} hours");
-  const inMinutes = (n: number) => tn(n, "1 minute", "{{n}} minutes");
+  const inDays = (n: number) => tn(n, "{{n}} day", "{{n}} days");
+  const inHours = (n: number) => tn(n, "{{n}} hour", "{{n}} hours");
+  const inMinutes = (n: number) => tn(n, "{{n}} minute", "{{n}} minutes");
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.round((seconds % 3600) / 60);

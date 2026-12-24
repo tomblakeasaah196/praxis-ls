@@ -192,7 +192,7 @@ export function TaskPanel({
   if (q.error || !task) {
     // `message` is required and a hook's `error` is null while loading, so the
     // fallback is the thing that is actually true: the task could not be read.
-    return <ScreenError message={q.error?.message ?? "This task could not be loaded."} what={tr("This task")} onRetry={() => void q.refetch()} />;
+    return <ScreenError message={q.error?.message ?? tr("This task could not be loaded.")} what={tr("This task")} onRetry={() => void q.refetch()} />;
   }
 
   const overdue =
@@ -654,7 +654,7 @@ function ChildTasksSection({
           {children.length > 0
             ? tn(
                 hidden,
-                "1 more, counted above but not yours to view.",
+                "{{n}} more, counted above but not yours to view.",
                 "{{n}} more, counted above but not yours to view.",
               )
             : tn(
@@ -706,7 +706,7 @@ function ChildTasksSection({
             <div className="min-w-[12rem] flex-1">
               <AssigneePicker
                 id="child-task-assignee"
-                label={tr("Assigned To")}
+                label={trc("Assigned To", "task")}
                 placeholder={tr("Search staff…")}
                 onPick={(a) => {
                   setAssignedTo(a.user_id);

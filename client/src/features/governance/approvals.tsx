@@ -9,6 +9,7 @@
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
 import { recordKind, recordLabel } from "@/lib/record-label";
+import { subjectWords } from "@/lib/server-words";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/states";
@@ -73,7 +74,7 @@ function entityLabel(r: ApprovalTask): { title: string; sub?: string } {
     return { title: `${kind} · ${r.leave_employee}`, sub: [dates, days].filter(Boolean).join(", ") || undefined };
   }
   // A master-data change names the record and the change (audit A-05).
-  if (r.subject) return { title: r.subject, sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
+  if (r.subject) return { title: subjectWords(r.subject), sub: r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined };
   const raised = r.raised_by_name ? tv("Raised by {{name}}", { name: r.raised_by_name }) : undefined;
   if (r.entity_label) return { title: recordLabel(r.entity_label), sub: raised };
   return { title: refTitle(r.entity_ref), sub: raised };

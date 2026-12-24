@@ -71,7 +71,7 @@ import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
-import { alertWords } from "@/lib/server-words";
+import { alertWords, subjectWords } from "@/lib/server-words";
 import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
@@ -111,7 +111,7 @@ function approvalLabel(a: WorkspaceApproval): string {
     return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
-  if (a.subject) return a.subject;
+  if (a.subject) return subjectWords(a.subject);
   if (a.entity_label) {
     const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
     return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
@@ -374,8 +374,9 @@ export function TodayPage() {
                             key={id}
                             className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
                           >
-                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">{row}</span>
-                            <span className="flex shrink-0 gap-1.5">
+                            {/* A line of its own on a phone: whose leave it is must be readable before deciding. */}
+                            <span className="flex min-w-0 flex-1 items-center justify-between gap-3 max-sm:basis-full">{row}</span>
+                            <span className="ml-auto flex shrink-0 gap-1.5">
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -441,9 +442,9 @@ export function TodayPage() {
                       deadlines: q.data.deadlines ?? 0,
                     };
                     return [
-                      tn(counts.tasks, "1 task deadline", "{{n}} task deadlines"),
-                      tn(counts.deadlines, "1 step deadline", "{{n}} step deadlines"),
-                      tn(counts.events, "1 event", "{{n}} events"),
+                      tn(counts.tasks, "{{n}} task deadline", "{{n}} task deadlines"),
+                      tn(counts.deadlines, "{{n}} step deadline", "{{n}} step deadlines"),
+                      tn(counts.events, "{{n}} event", "{{n}} events"),
                     ].join(" · ");
                   })()
                 : undefined

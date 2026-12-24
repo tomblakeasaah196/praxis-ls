@@ -393,6 +393,9 @@ export function alertWords(title: string, body?: string | null, event?: string |
   return { title: heading, body: standardLine(title, heading, line) ?? (parts === line ? factsLine(line) : parts) };
 }
 
+/** What an approval is about, as the server puts it: "Client · Kribi Imports · Credit limit: 50,000,000 to 75,000,000". */
+export const subjectWords = (subject: string): string => alertWords("", subject).body ?? subject;
+
 /** "must be positive" → "Must be positive." */
 function asSentence(message: string): string {
   const text = message.trim();

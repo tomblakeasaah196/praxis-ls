@@ -493,7 +493,7 @@ function Column({
       ref={setNodeRef}
       aria-label={tv("{{column}}: {{tasks}}", {
         column: tr(COLUMN_LABEL[column]),
-        tasks: tn(tasks.length, "1 task", "{{n}} tasks"),
+        tasks: tn(tasks.length, "{{n}} task", "{{n}} tasks"),
       })}
       className={cn(
         "flex min-h-[12rem] flex-col rounded-lg border bg-card/40 p-3 transition-colors",

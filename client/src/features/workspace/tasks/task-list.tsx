@@ -345,7 +345,7 @@ export function TaskList({
         {assignedTo && onAssigneeClear && (
           <div className="min-w-[12rem]">
             <label className="micro mb-1 block" htmlFor="task-list-assignee">
-              {tr("Assigned To")}
+              {trc("Assigned To", "task")}
             </label>
             <div
               id="task-list-assignee"
