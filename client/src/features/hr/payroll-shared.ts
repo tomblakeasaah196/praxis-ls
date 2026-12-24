@@ -7,7 +7,7 @@
  * components and fast refresh keeps working on it.
  */
 import type { Tone } from "@/components/ui/pill";
-import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { currentLocale, trc, tv } from "@/lib/i18n";
 import { countryName } from "@/lib/names";
 import { ApiError } from "@/lib/api-client";
 import { addMonths, monthYear } from "@/lib/months";
