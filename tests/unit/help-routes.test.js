@@ -377,9 +377,20 @@ describe("⌘K's Help group (help.search.js)", () => {
   });
 
   it("gives a reader in French the chapter's French name in the second line too", async () => {
-    const serge = await provider.gate({}, { user_id: "serge" });
-    const [hit] = await provider.search(null, { term: "save", limit: 5, context: serge });
-    expect(hit.sub_fr).toBe("Finances · Étape 3 · Press Save.");
+    const twin = path.join(dir, "finance.fr.md");
+    // A French file gives its title and summary, and leaves the area and the pictures to the English one.
+    const french = FINANCE.replace(/^title: .*\narea: .*$/m, "title: Finances").replace("4. Press **Save**.", "4. Appuyez sur **Save**.").replace(/\n```shot[\s\S]*?```\n/g, "");
+    fs.writeFileSync(twin, french);
+    service.reset({ dir });
+    try {
+      const serge = await provider.gate({}, { user_id: "serge" });
+      const [hit] = await provider.search(null, { term: "save", limit: 5, context: serge });
+      expect(hit.sub).toBe("Finance · Step 3 · Press Save.");
+      expect(hit.sub_fr).toBe("Finances · Étape 3 · Appuyez sur Save.");
+    } finally {
+      fs.rmSync(twin);
+      service.reset({ dir });
+    }
   });
 
   it("answers nothing without a reader", async () => {

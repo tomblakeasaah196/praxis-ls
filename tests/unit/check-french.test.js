@@ -246,7 +246,7 @@ describe("what is wrong with one French text", () => {
 
   it("accepts a right one", () => {
     expect(says("Expires on {{date}}: renew it.", "Expire le {{date}} : renouvelez-le.")).toBeNull();
-    expect(says("Praxis AI", "Praxis AI")).toBeNull();
+    expect(says("Praxis LS", "Praxis LS")).toBeNull();
     expect(says("Go to https://praxisls.com/help", "Allez sur https://praxisls.com/help")).toBeNull();
     // How a program calls the value tells the reader nothing.
     expect(says("Expected string, received {{got}}", "Un texte est attendu")).toBeNull();
@@ -260,6 +260,7 @@ describe("what is wrong with one French text", () => {
     ["no space before a question mark", "Sure?", "Sûr?", /space before/],
     ["a no-break space typed by hand", "Total: 3", "Total\u202f: 3", /ordinary space/],
     ["a word settled otherwise", "Operations file", "Dossier d'exploitation", /dossier d'opérations/],
+    ["the English name of something that has a French one", "Praxis AI", "Praxis AI", /IA Praxis/],
     ["a person called tu", "Your files", "Toi et tes dossiers", /never says tu/],
   ])("%s", (_, english, french, why) => {
     expect(says(english, french)).toMatch(why);

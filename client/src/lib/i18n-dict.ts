@@ -22864,7 +22864,7 @@ export const fr: Dict = {
     "{{n}} people in it have no Praxis account and will not be told.":
       "{{n}} personnes concernées n'ont pas de compte Praxis et ne seront pas averties.",
     "No template was added: the role library has none for {{roles}} and Praxis AI could not draft them. Add them with New Template.":
-      "Aucun modèle n'a été ajouté : la bibliothèque n'en a pas pour {{roles}} et l'IA Praxis n'a pas pu les rédiger. Ajoutez-les avec Nouveau modèle.",
+      "Aucun modèle n'a été ajouté : la bibliothèque n'en a pas pour {{roles}} et l'IA Praxis n'a pas pu les rédiger. Ajoutez-les avec « Nouveau modèle ».",
     "Close without your comment?": "Fermer sans votre commentaire ?",
     "It could not be saved, so what you typed is lost.":
       "Il n'a pas pu être enregistré : ce que vous avez écrit sera perdu.",
@@ -23149,7 +23149,7 @@ export const fr: Dict = {
     "The Pay List is ready once the payroll is validated. Until then the figures can change.":
       "La liste de paie est prête une fois la paie validée. D'ici là, les chiffres peuvent changer.",
     "A payroll is paid by its payment request. Use Request Payment on the run, then disburse the request.":
-      "Une paie est payée par sa demande de décaissement. Utilisez Demander le paiement sur la paie, puis décaissez la demande.",
+      "Une paie est payée par sa demande de décaissement. Utilisez « Demander le paiement » sur la paie, puis décaissez la demande.",
     "This payroll is already paid. Correct it on the employee's next payslip instead.":
       "Cette paie est déjà payée. Corrigez-la plutôt sur le prochain bulletin de l'employé.",
     "Only a validated payroll is cancelled. Before that, reject it or recompute it.":
@@ -24752,7 +24752,7 @@ export const fr: Dict = {
     "By Month": "Par mois",
     "Cash Requests": "Demandes de fonds",
     "Change Direction": "Changer de sens",
-    "Changed from the pencil on the overview or from Expense Rates, so the price has one home and a history.": "Se modifie depuis le crayon de l'aperçu ou depuis « Expense Rates », pour que le prix ait un seul emplacement et un historique.",
+    "Changed from the pencil on the overview or from Expense Rates, so the price has one home and a history.": "Se modifie depuis le crayon de l'aperçu ou depuis « Taux de frais », pour que le prix ait un seul emplacement et un historique.",
     "Changes saved": "Modifications enregistrées",
     "Changing the direction to {{direction}} moves {{code}} to the next free #{{letter}} code.": "Passer au sens {{direction}} donne à {{code}} le prochain code #{{letter}} libre.",
     "Client Heading": "Rubrique client",
@@ -24861,7 +24861,7 @@ export const fr: Dict = {
     "{{n}} item(s) created.": "{{n}} ligne(s) créée(s).",
     "{{n}} ledger entries": "{{n}} écritures",
     "{{n}} more row(s) were left out. Import them from a second sheet.": "{{n}} ligne(s) de plus ont été laissées de côté. Importez-les depuis une seconde feuille.",
-    "{{n}} row(s) carry a standard rate, which needs Expense Rates access. They are imported without it.": "{{n}} ligne(s) portent un tarif standard, ce qui demande l'accès à « Expense Rates ». Elles sont importées sans lui.",
+    "{{n}} row(s) carry a standard rate, which needs Expense Rates access. They are imported without it.": "{{n}} ligne(s) portent un tarif standard, ce qui demande l'accès à « Taux de frais ». Elles sont importées sans lui.",
     "{{n}} service(s)": "{{n}} service(s)",
     "Every posting rule needs a debit and a credit account.": "Chaque règle de comptabilisation demande un compte au débit et un compte au crédit.",
     "A billable line needs a Sale rule, or no invoice can carry it. Add a Sale rule, or untick Billable.": "Une ligne facturable demande une règle Vente, sinon aucune facture ne peut la porter. Ajoutez une règle Vente, ou décochez « Billable ».",
@@ -27504,7 +27504,7 @@ export const fr: Dict = {
     "Account Opening Form": "Fiche d'ouverture de compte",
     "Send the link to a company that wants to open an account. What they sign arrives in To Review.": "Envoyez le lien à une entreprise qui souhaite ouvrir un compte. Ce qu'elle signe arrive dans À vérifier.",
     "No company to open accounts for": "Aucune société pour ouvrir des comptes",
-    "Add your company under Corporate Entities first.": "Ajoutez d'abord votre entreprise dans Entités juridiques.",
+    "Add your company under Corporate Entities first.": "Ajoutez d'abord votre entreprise dans « Entités juridiques ».",
     "Replace this link?": "Remplacer ce lien ?",
     "The current link stops working at once. Anyone you sent it to needs the new one. Applications already started are not affected.": "Le lien actuel cesse de fonctionner immédiatement. Les personnes à qui vous l'avez envoyé auront besoin du nouveau. Les demandes déjà commencées ne sont pas concernées.",
     "Replace Link": "Remplacer le lien",

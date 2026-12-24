@@ -6,10 +6,11 @@
  * chapter in French words: the same sections and tasks with the same ids,
  * screens and grants, the same steps, bullets, notes, table rows and pictures
  * in the same places, the same links, the same video moments. Only the words
- * change, and of the words, NOT the names on the screen: the application stays
- * in English, so a button is **Save** in both files, as the training videos say
- * it (« Save ») over a French voice. The pictures are the English chapter's,
- * taken once; their captions are given in French in ```legend <id>``` blocks.
+ * change, and of the words, NOT the names in bold: a button is **Save** in both
+ * files, as the training videos say it over a French voice, followed by the
+ * name the French screen shows in « » (doc/manual/README.md §8.2). The pictures
+ * are the English chapter's, taken once; their captions are given in French in
+ * ```legend <id>``` blocks.
  *
  *   translateChapter(en, source)  → { chapter, problems }
  *

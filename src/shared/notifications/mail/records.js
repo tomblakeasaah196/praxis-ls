@@ -258,7 +258,7 @@ const REGISTRY = {
 
   /* ── operations ─────────────────────────────────────────────────────────── */
   dossier: {
-    a: ["an operations file", "un dossier d'exploitation", "le dossier d'exploitation"],
+    a: ["an operations file", "un dossier d'opérations", "le dossier d'opérations"],
     from:
       "dossier_visible t LEFT JOIN client_master c ON c.client_id = t.client_id LEFT JOIN service_type st ON st.service_type_id = t.service_type_id " +
       "LEFT JOIN app_user u ON u.user_id = t.owner_ops_id",
