@@ -562,19 +562,21 @@ export function PlacePicker({
             }}
             className="flex min-w-0 flex-1 items-center min-h-10 justify-between gap-2 rounded-[10px] border border-input bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span
-              className={cn(
-                "min-w-0 truncate",
-                value ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {value || placeholder || tr("Search a place…")}
-            </span>
-            <span className="flex shrink-0 items-center gap-1.5">
-              {value && knownYet && <LocationVerificationBadge state={state} />}
-              <span aria-hidden className="text-muted-foreground">
-                ▾
+            {/* The badge goes under the text where both do not fit: beside "No
+                Place Record" a narrow field left one letter of what was typed. */}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span
+                className={cn(
+                  "min-w-0",
+                  value ? "break-words text-foreground" : "truncate text-muted-foreground",
+                )}
+              >
+                {value || placeholder || tr("Search a place…")}
               </span>
+              {value && knownYet && <LocationVerificationBadge state={state} />}
+            </span>
+            <span aria-hidden className="shrink-0 text-muted-foreground">
+              ▾
             </span>
           </button>
           {value && onClear && !disabled ? <ClearButton label={label} onClear={onClear} /> : null}

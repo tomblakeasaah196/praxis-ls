@@ -195,7 +195,8 @@ lien. En TEST, seule la notification part : les messages sont toujours réels.
 
 La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les
 opérations chiffrent, envoyer le devis quand il est prêt, puis relancer le devis une fois envoyé. Vous
-pouvez toujours la changer à la main.
+pouvez toujours la changer à la main. Les étapes que Praxis écrit lui-même se lisent dans votre langue de
+travail. Une étape saisie par une personne reste telle qu'elle a été saisie.
 
 L'étape de la demande suit aussi le travail : **Contacted** (« Contacté ») dès qu'un chiffrage est demandé,
 **Quoted** (« Chiffrée ») dès que le devis est envoyé, **Won** (« Gagné ») dès que le client l'accepte. Elle
@@ -259,7 +260,9 @@ lui, avec **Record Decline** (« Enregistrer le refus ») sur le devis. Dans les
 - La demande reste à **Quoted** (« Chiffrée »), car un prix refusé est souvent le début du suivant.
 
 Envoyez un nouveau devis pour la demande, et la prochaine étape redevient la relance du devis. Quand
-l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi.
+l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi. Si la
+prochaine étape de la société portait sur cette demande, elle disparaît aussi : la suivante est de
+traiter une autre demande ouverte ou, pour un prospect qui n'a plus rien d'ouvert, de décider de la suite.
 
 ### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
 

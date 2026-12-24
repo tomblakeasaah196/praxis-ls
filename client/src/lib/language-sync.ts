@@ -16,6 +16,7 @@
  */
 import { chosenLang, LANG_KEY, setLang } from "./i18n";
 import { fetchLanguagePref, saveLanguagePref } from "./preferences";
+import { queryClient, TENANT_KEY } from "./query-client";
 
 type Lang = "en" | "fr";
 const unsavedKey = (userId: string) => `${LANG_KEY}.${userId}.unsaved`;
@@ -43,6 +44,9 @@ async function save(userId: string, lang: Lang) {
   await saveLanguagePref(lang);
   // A second choice made while the first was being saved is still to be saved.
   if (chosenLang(userId) === lang) markUnsaved(userId, false);
+  // The server says some words in the account's language (a lead's next step,
+  // LED-10), so what is on screen was answered in the one just left.
+  void queryClient.invalidateQueries({ queryKey: [TENANT_KEY] });
 }
 
 /** The top-bar switch: the app at once, the account behind it. */

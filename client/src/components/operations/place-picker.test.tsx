@@ -729,6 +729,17 @@ describe("a value that is already on the file", () => {
     expect(screen.getByText(/Open the search to fix it/i)).toBeInTheDocument();
   });
 
+  it("never cuts what was typed to make room for its badge", async () => {
+    withCatalogue([]);
+    renderPicker({ value: "Port of Nowhere in Particular" });
+    const badge = await screen.findByText("No Place Record");
+    const text = screen.getByText("Port of Nowhere in Particular");
+    expect(text).not.toHaveClass("truncate");
+    // One row that may wrap, so the badge moves down before the text is squeezed.
+    expect(text.parentElement).toHaveClass("flex-wrap");
+    expect(text.parentElement).toContainElement(badge);
+  });
+
   it("shows the verified badge when the value IS a catalogue place", async () => {
     withCatalogue([DOUALA]);
     renderPicker({ value: "Douala" });
