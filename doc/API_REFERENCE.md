@@ -6,7 +6,7 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2341 |
+| Routes | 2345 |
 | Modules mounted | 143 |
 | API version | v1 |
 
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2341 mounted routes, grouped by path prefix.
+All 2345 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -2610,6 +2610,7 @@ All 2341 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/smartcomm/channels/:id` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/archive` | — |
 | POST | `/api/tenant/smartcomm/channels/:id/certify` | — |
+| POST | `/api/tenant/smartcomm/channels/:id/clean-up` | — |
 | DELETE | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | GET | `/api/tenant/smartcomm/channels/:id/draft` | — |
 | PUT | `/api/tenant/smartcomm/channels/:id/draft` | — |
@@ -3115,6 +3116,8 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/workspace/events/:id/participants` | — |
 | DELETE | `/api/tenant/workspace/events/:id/participants/:participantId` | — |
 | PATCH | `/api/tenant/workspace/events/:id/participants/:participantId/response` | — |
+| GET | `/api/tenant/workspace/task-settings` | — |
+| PUT | `/api/tenant/workspace/task-settings` | — |
 | GET | `/api/tenant/workspace/tasks/` | — |
 | POST | `/api/tenant/workspace/tasks/` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id` | — |
@@ -3126,6 +3129,7 @@ All 2341 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/workspace/tasks/:id/dependencies` | — |
 | DELETE | `/api/tenant/workspace/tasks/:id/dependencies/:dependencyId` | — |
 | PATCH | `/api/tenant/workspace/tasks/:id/dependencies/:dependencyId/override` | — |
+| POST | `/api/tenant/workspace/tasks/:id/notes` | — |
 | POST | `/api/tenant/workspace/tasks/:id/ping` | — |
 | POST | `/api/tenant/workspace/tasks/:id/status` | — |
 | POST | `/api/tenant/workspace/tasks/:id/subtasks` | — |
