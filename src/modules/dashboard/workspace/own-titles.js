@@ -93,4 +93,15 @@ function titlesOn(entityType, { event = false } = {}) {
   return { read, say };
 }
 
-module.exports = { TITLES, write, titlesOn };
+/** The same for a title whose record is not at hand (an alert's email): any of them, in `lang`. */
+function sayAny(title, lang) {
+  for (const on of new Set(READERS.map((r) => r.on))) {
+    for (const event of [false, true]) {
+      const words = titlesOn(on, { event });
+      if (words && words.read(title)) return words.say(title, lang);
+    }
+  }
+  return title;
+}
+
+module.exports = { TITLES, write, titlesOn, sayAny };

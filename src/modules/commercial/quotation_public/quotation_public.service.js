@@ -137,7 +137,7 @@ async function tellOwnerOfFirstView(c, row) {
     await notify(c, {
       userId: who.user_id,
       eventTypeKey: events.VIEWED,
-      title: `${who.company || "A client"} opened ${row.doc_number || "a quotation"}`,
+      title: row.doc_number ? `${who.company || "A client"} opened quotation ${row.doc_number}` : `${who.company || "A client"} opened a quotation`,
       body: null,
       about: { client: who.company },
       entityRef: entityRef(row.quotation_id),

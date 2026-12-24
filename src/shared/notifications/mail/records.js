@@ -324,7 +324,7 @@ const REGISTRY = {
     }),
   },
   costing: {
-    a: ["a costing", "un calcul des coûts", "le calcul des coûts"],
+    a: ["a costing", "un chiffrage", "le chiffrage"],
     from: `costing t ${FILE} LEFT JOIN quote_request q ON q.quote_request_id = t.quote_request_id`, pk: "t.costing_id",
     cols: { ref: "t.doc_number", ...FILE_COLS, total: "t.total_ttc", currency: "t.currency", quote: "q.public_ref", company: "NULLIF(q.requester_company, '')", unlock: short("NULLIF(t.unlock_reason, '')") },
     card: (r, k, about) => ({
@@ -783,7 +783,7 @@ const NAMED = {
 /** A decision named by its module (decisions.js `label`) where the record's own noun would mislead. */
 const DECISIONS = {
   "Held punch": { a: ["a held clock-in", "un pointage en attente", "le pointage"] },
-  "Costing unlock request": { a: ["a request to unlock a costing", "une demande de déverrouillage d'un calcul des coûts", "le calcul des coûts"], f: true, go: ["Open the Costing", "Ouvrir le calcul des coûts"] },
+  "Costing unlock request": { a: ["a request to unlock a costing", "une demande de déverrouillage d'un chiffrage", "le chiffrage"], f: true, go: ["Open the Costing", "Ouvrir le chiffrage"] },
   "Purchase order unlock request": { a: ["a request to unlock a purchase order", "une demande de déverrouillage d'un bon de commande", "le bon de commande"], f: true, go: ["Open the Purchase Order", "Ouvrir le bon de commande"] },
 };
 

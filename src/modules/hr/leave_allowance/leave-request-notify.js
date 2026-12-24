@@ -43,6 +43,13 @@ function dmy(value) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
+/** "08/12/2026 to 10/12/2026", "on 08/12/2026" for one day. A request always has both dates. */
+function datesText(startsOn, endsOn) {
+  const from = dmy(startsOn);
+  const to = dmy(endsOn);
+  return from === to ? `on ${from}` : `${from} to ${to}`;
+}
+
 /** "1 day", "3 days", "2.5 days". */
 function daysText(days) {
   const n = Number(days);
@@ -56,11 +63,8 @@ function describe({ employeeName, days, typeName, startsOn, endsOn, mission = fa
   const who = employeeName || "An employee";
   const span = daysText(days);
   const what = mission ? "a mission" : typeName || "leave";
-  const amount = span ? `${span} of ${what}` : what;
-  const from = dmy(startsOn);
-  const to = dmy(endsOn);
-  const when = from && to ? (from === to ? `, on ${from}` : `, ${from} to ${to}`) : "";
-  return `${who} asked for ${amount}${when}.`;
+  const dates = datesText(startsOn, endsOn);
+  return span ? `${who} asked for ${span} of ${what}, ${dates}.` : `${who} asked for ${what}, ${dates}.`;
 }
 
 /**
@@ -126,17 +130,19 @@ async function tellHr(client, { row, typeName = null, actor = {} }) {
  * The line the employee reads when approved leave is cancelled. Pure.
  * "Your Annual leave, 07/12/2026 to 08/12/2026, was cancelled. 2 days returned,
  * balance 6 days. Note: Plans changed."
+ * Leave stopped part-way keeps the days taken, so it "ends", it is not cancelled.
  */
-function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note, byName, endedOn = null }) {
-  const from = dmy(startsOn);
-  const to = dmy(endsOn);
-  const when = from && to ? (from === to ? ` on ${from}` : `, ${from} to ${to},`) : "";
-  // Leave stopped part-way keeps the days taken, so it "ends", it is not cancelled.
-  const head = `Your ${typeName || "leave"}${when} ${endedOn ? `now ends on ${dmy(endedOn)}` : `was cancelled${byName ? ` by ${byName}` : ""}`}.`;
+function describeCancelled({ typeName, startsOn, endsOn, returned, balance, note, endedOn = null }) {
+  const leave = typeName || "leave";
+  const dates = datesText(startsOn, endsOn);
   const back = daysText(returned);
   const left = balance === null || balance === undefined ? null : daysText(balance) || "0 days";
-  const money = back ? ` ${back} returned${left ? `, balance ${left}` : ""}.` : "";
-  return `${head}${money}${note ? ` Note: ${note}` : ""}`;
+  const money = back && left ? `${back} returned, balance ${left}.` : back ? `${back} returned.` : null;
+  return [
+    endedOn ? `Your ${leave}, ${dates}, now ends on ${dmy(endedOn)}.` : `Your ${leave}, ${dates}, was cancelled.`,
+    money,
+    note ? `Note: ${note}` : null,
+  ].filter(Boolean).join(" ");
 }
 
 /**
@@ -197,13 +203,13 @@ async function tellCancelled(client, { row, typeName = null, returned = 0, balan
     if (targets.length) {
       const span = daysText(returned);
       const who = name || "An employee";
-      const from = dmy(row.starts_on);
-      const to = dmy(row.ends_on);
-      const when = from && to ? (from === to ? ` on ${from}` : `, ${from} to ${to}`) : "";
+      const leave = typeName || "leave";
+      const dates = datesText(row.starts_on, row.ends_on);
+      const happened = endedOn ? `${who}'s ${leave}, ${dates}, now ends on ${dmy(endedOn)}.` : `${who}'s ${leave}, ${dates}, was cancelled.`;
       told += await notifService.notifyMany(client, targets, {
         eventTypeKey: EVENT_CANCELLED,
         title: endedOn ? "Leave ended early" : "Leave cancelled",
-        body: `${who}'s ${typeName || "leave"}${when} ${endedOn ? `now ends on ${dmy(endedOn)}` : "was cancelled"}.${span ? ` ${span} returned.` : ""} Note: ${note}`,
+        body: [happened, span ? `${span} returned.` : null, `Note: ${note}`].filter(Boolean).join(" "),
         entityRef,
         about: { ...about, variant: endedOn ? "early" : null, person: name },
         category: categoryFor(EVENT_CANCELLED),

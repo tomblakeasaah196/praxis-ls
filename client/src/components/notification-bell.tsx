@@ -30,6 +30,7 @@ type Notif = {
   link_url?: string | null;
   /** The fallback `link_url` is resolved from when it is null. */
   entity_ref?: string | null;
+  event_type_key?: string | null;
 };
 
 const BellGlyph = () => (
@@ -103,7 +104,7 @@ function NotificationRow({
       }`}
     />
   );
-  const said = alertWords(n.title, n.body);
+  const said = alertWords(n.title, n.body, n.event_type_key);
   const text = (
     <span className="min-w-0 flex-1">
       {/* The unread state was conveyed by a coloured dot and bold weight only —

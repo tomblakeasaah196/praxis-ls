@@ -71,6 +71,7 @@ import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
 import { tn, tr, trc, tv } from "@/lib/i18n";
 import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
+import { alertWords } from "@/lib/server-words";
 import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
@@ -619,6 +620,7 @@ function AlertRow({
   const id = n.notification_id || n.id || "";
   const linked = notificationLink(n);
   const target = linked && canOpen(linked.url) ? linked : null;
+  const title = n.title ? alertWords(n.title).title : tr("Notification");
   const shell =
     "flex w-full items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const content = (
@@ -632,9 +634,7 @@ function AlertRow({
             ellipsis never appears, and the text is laid out past the panel's
             right edge and clipped by the shell. A long subject line is the
             normal case here, not an edge case. */}
-        <span className="min-w-0 truncate">
-          {n.title || n.event_type_key || tr("Notification")}
-        </span>
+        <span className="min-w-0 truncate">{title}</span>
       </span>
       <span className="micro num shrink-0">{dateFmt(n.created_at)}</span>
     </>
@@ -650,7 +650,7 @@ function AlertRow({
     <button
       type="button"
       onClick={() => id && onRead(id)}
-      aria-label={tv("Mark read: {{title}}", { title: n.title || tr("Notification") })}
+      aria-label={tv("Mark read: {{title}}", { title })}
       className={shell}
     >
       {content}

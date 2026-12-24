@@ -51,7 +51,8 @@ function applyBadge(count) {
 
 /*
  * The call ring's own words (calls audit A14, PR-4). The server sends English
- * and `data.kind`; the words are the device's, keyed by `navigator.language`,
+ * and `data.kind`; the words are in the language the person uses the app in
+ * (`lang` in the payload), else in the device's (`navigator.language`),
  * and the caller's NAME (the title) needs no translation.
  *
  *   kind "call_ring"    a call is ringing for this person ("call" = older server)
@@ -234,7 +235,7 @@ async function handleCallTest(data, words) {
 /*
  * The call-summary push (calls audit A11). The server sends English plus
  * `data.kind = "call_summary"` and the facts; the sentence is rebuilt here in
- * the device's language, with a day-first date in the device's own timezone.
+ * the reader's language, with a day-first date in the device's own timezone.
  */
 const CALL_SUMMARY_STRINGS = {
   en: { title: "Call summary ready", with: "Your call with {name}", plain: "Your call", when: " on {date} at {time}", tail: ". Review and send the summary." },
@@ -264,7 +265,7 @@ self.addEventListener("push", (event) => {
   } catch (_e) {
     data = { title: "Notification", body: event.data ? event.data.text() : "" };
   }
-  const lang = String((self.navigator && self.navigator.language) || "en").slice(0, 2);
+  const lang = String(data.lang || (self.navigator && self.navigator.language) || "en").slice(0, 2);
   const kind = data.data && data.data.kind;
   const callWords = CALL_STRINGS[lang] || CALL_STRINGS.en;
 

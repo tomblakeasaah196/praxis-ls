@@ -180,11 +180,11 @@ async function deliverEmail(client, { userId, person, notification, why = "prefe
  * from "three devices, all failed" — the email fallback turns on that
  * distinction.
  */
-async function deliverPush(client, { userId, title, body, url = "/notifications", tag, renotify, requireInteraction, urgency, badgeCount, data, actions, vibrate = null }) {
+async function deliverPush(client, { userId, title, body, fr = null, url = "/notifications", tag, renotify, requireInteraction, urgency, badgeCount, data, actions, vibrate = null }) {
   try {
     return await pushService.sendToUser(client, {
       user_id: userId,
-      title, body, url, vibrate,
+      title, body, fr, url, vibrate,
       // The old code sent `tag: userId` here, which told the OS that every
       // notification for a user REPLACED the previous one — five urgent mails
       // arrived and the phone showed one. Undefined unless a caller asks for
@@ -295,6 +295,8 @@ async function deliverOutbound(client, { recipients, notification }) {
     : new Map();
 
   const on = onceFor(client);
+  // What a phone shows somebody who reads French. Asked for only when there is a phone.
+  const fr = async () => alertMail.pushInFrench({ notification, tz: (await on()).tz });
 
   let pushed = 0;
   let emailed = 0;
@@ -312,7 +314,7 @@ async function deliverOutbound(client, { recipients, notification }) {
       ? { sent: 0, reason: "suppressed by preference" }
        
       : await deliverPush(client, {
-        userId, title, body, url, tag, renotify, urgency,
+        userId, title, body, fr, url, tag, renotify, urgency,
         // The recipient's own answer wins over the notification's blanket one.
         // `requireInteraction` used to be "HIGH priority" for everybody; it is
         // now "this person asked to be interrupted by this category", which is

@@ -392,7 +392,7 @@ function attachmentSummary(attachments) {
 function attachmentWords(attachments) {
   const list = attachments || [];
   const n = list.length;
-  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Un message vocal"];
+  if (list.some((a) => a && a.is_voice_note)) return ["A voice note", "Une note vocale"];
   if (list.some((a) => a && a.attachment_kind === "ERP")) return ["A record", "Une fiche"];
   if (list.some((a) => a && a.attachment_kind === "CALL")) return ["A call summary", "Un résumé d'appel"];
   const first = list[0] || {};

@@ -36,6 +36,11 @@ const OURS: Record<string, string> = {
   list: "Legal Name, NIU and 2 more",
   holder: "the CEO / Executive",
   typed: "The price is wrong. Ask Paul.",
+  called: "Annual leave",
+  task: "Price SQ-0042 for Acme",
+  elapsed: "2d 3h",
+  onday: "Tue 1 Dec, 14:00",
+  named: "SLS-2027-0012, Kribi Wood Exports",
 };
 const filled = (text: string, values: string[], ours: Record<string, string> = {}) => {
   let at = 0;

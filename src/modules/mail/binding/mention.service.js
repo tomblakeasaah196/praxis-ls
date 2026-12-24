@@ -30,6 +30,7 @@ const notify = require("../../notification/notification.service");
 const chat = require("../../smartcomm/smartcomm.service");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
+const { personLanguage } = require("../../../shared/notifications/mail/language");
 
 /**
  * Resolve the mentioned user, refusing an employee with no account.
@@ -56,9 +57,14 @@ async function resolveMentionable(client, userId) {
 /** «Re: BL for SLAS-2026-0042» — 'can we hold the demurrage?' */
 function cardText({ authorName, subject, excerpt }) {
   const who = authorName || "Someone";
-  const where = subject ? `«${subject}»` : "a mail thread";
-  const what = excerpt ? ` — “${excerpt}”` : "";
-  return `${who} mentioned you on ${where}${what}`;
+  if (subject) return excerpt ? `${who} mentioned you on «${subject}»: “${excerpt}”` : `${who} mentioned you on «${subject}»`;
+  return excerpt ? `${who} mentioned you on a mail thread: “${excerpt}”` : `${who} mentioned you on a mail thread`;
+}
+
+/** The same card in French: a chat message is stored once, in the language of the person who wrote the note. */
+function cardTextFr({ authorName, subject, excerpt }) {
+  const where = subject ? `dans « ${subject} »` : "dans une conversation e-mail";
+  return `${authorName || "Quelqu'un"} vous mentionne ${where}${excerpt ? ` : « ${excerpt} »` : ""}`;
 }
 
 /**
@@ -126,9 +132,10 @@ async function fanOut(client, {
   });
 
   // (2) chat.
-  const card = await postCard(client, { author, target, text, threadId });
+  const inFrench = (await personLanguage(client, author.user_id)) === "fr";
+  const card = await postCard(client, { author, target, threadId, text: inFrench ? cardTextFr({ authorName: author.full_name, subject, excerpt }) : text });
 
   return { userId: target.user_id, inApp: Boolean(inApp), chat: Boolean(card) };
 }
 
-module.exports = { fanOut, resolveMentionable, cardText, postCard };
+module.exports = { fanOut, resolveMentionable, cardText, cardTextFr, postCard };

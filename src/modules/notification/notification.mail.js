@@ -88,4 +88,25 @@ function draw({ notification, person, why, on }) {
   };
 }
 
-module.exports = { gather, setting, draw, companyOf, PREFERENCES_PATH };
+/** Whose headline is a person's name and whose line is what they wrote: neither is translated. */
+const FROM_SOMEBODY = new Set(["comms.message_posted", "client_message.received", "email.thread.created", "email.thread.replied"]);
+
+/**
+ * The same alert on a phone, in French: the headline and the first words of its
+ * email. The bell translates the stored English by itself (client
+ * lib/server-words.ts); a phone shows what it is sent.
+ * @returns {{ title: string, body: string|null }}
+ */
+function pushInFrench({ notification, tz }) {
+  const { title, body = null, eventTypeKey, about: said } = notification;
+  const about = said || {};
+  if (FROM_SOMEBODY.has(eventTypeKey) && about.variant !== "many") {
+    // A photo or a voice note has no words of its own; the producer names it in both languages.
+    const sent = about.text ? null : (about.facts || []).find(([label, value]) => label[0] === "Sent" && value && value.say);
+    return { title, body: sent ? [about.textBy, sent[1].say[1]].filter(Boolean).join(" : ") : body };
+  }
+  const spec = compose({ alert: notification, lang: "fr", tz });
+  return { title: spec.heading, body: (about.text && spec.hero && spec.hero.text) || spec.preheader || null };
+}
+
+module.exports = { gather, setting, draw, pushInFrench, companyOf, PREFERENCES_PATH };

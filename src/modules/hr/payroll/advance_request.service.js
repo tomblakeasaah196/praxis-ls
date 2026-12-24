@@ -464,10 +464,7 @@ async function decline(client, { id, reason, actor = {} }) {
       before: { status: r.status }, after: { status: "DECLINED", decline_reason: why },
     });
   });
-  const lang = (await doc.readerLanguage(client, r.employee_id)) || "en";
-  await tellEmployee(client, r, {
-    eventTypeKey: EVENTS.DECLINED, title: lang === "fr" ? "Votre avance sur salaire est refusée" : "Your salary advance was declined", body: why,
-  });
+  await tellEmployee(client, r, { eventTypeKey: EVENTS.DECLINED, title: "Your salary advance was declined", body: why });
   return present(await repo.get(client, id));
 }
 

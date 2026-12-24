@@ -180,8 +180,8 @@ describe("together", () => {
     expect(told().ama.title).toBe("1 file will miss the promised date, and 2 milestones are late");
     expect(told().ama.about.items.map(([en]) => en)).toEqual([
       "SM-2, Acme: promised for 28 December, now expected on 4 January 2027",
-      "SM-1, Acme: Vessel arrived, due 22 December",
-      "SM-3, Acme: Vessel arrived, due 18 December",
+      "SM-1, Acme: Vessel arrived was due on 22 December",
+      "SM-3, Acme: Vessel arrived was due on 18 December",
     ]);
     expect(told().ama.about.items[1][1]).toBe("SM-1, Acme\u00a0: Navire arrivé, prévu le 22 décembre");
     // The CEO's list holds the promise and nothing else.

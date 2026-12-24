@@ -31,7 +31,7 @@ const { children, unwrap, nameOf, clean, keptLines, parsed } = require("./ast");
 
 /** Nobody reads these in French: the platform console is English, and the others never reach a screen. */
 const SKIP =
-  /^src\/(modules\/platform|services\/platform\/(?!entitlement|service-health|ai-vendor)|services\/documents\/templates|config|jobs)|\.test\.js$|^packages\/shared\/(guide|index)/;
+  /^src\/(modules\/platform|services\/platform\/(?!entitlement|service-health|ai-vendor|support\.)|services\/documents\/templates|config|jobs\/(?!handlers\/workspace-reminder))|\.test\.js$|^packages\/shared\/(guide|index)/;
 
 /** The checks of a Zod schema that take a message. */
 const CHECKS = new Set(
@@ -441,7 +441,7 @@ function serverSentences({ root, sources = null }) {
 }
 
 /** The keys server-words.ts looks for a sentence with: enough letters around the gaps, or one of its short ones. */
-const LOOKED_FOR = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length >= 7 || /^From \{\{who\}\}$|^[^{:]+: |\{\{(record|event)\}\}/.test(key);
+const LOOKED_FOR = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length >= 7 || /^From \{\{who\}\}$|^[^{:]+: |^“\{\{task\}\}” |\{\{(record|event|field2)\}\}/.test(key);
 const GAP = /^\{\{(\w+)\}\}$/;
 
 /**
@@ -462,6 +462,8 @@ function readerOf(french) {
     if (gap === "record") return isRecord(text);
     if (gap === "list") return text.split(/, | and | or /).every((part) => GAP.test(part.replace(/ more$/, "")) || isWord(part));
     if (gap === "holder" && GAP.test(text.replace(/^the /, ""))) return true;
+    // "{{days}}d {{hours}}h": how long something lasted.
+    if (gap === "elapsed") return /^\{\{\w+\}\}[dhm]?( \{\{\w+\}\}[hm])*$/.test(text);
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];
     return mine ? !(COUNTED.test(gap) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || /^\p{Lu}{2,}$/u.test(bare) || isWord(bare);
@@ -481,9 +483,19 @@ function readerOf(french) {
     const entry = [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].find((t) => french.has(t)) ?? withGaps(text) ?? withGaps(capital);
     if (entry) return [entry];
     // A gap before a sentence of its own was said by another one: "{{described}} It is awaiting your approval."
-    const parts = text.split(/(?<=[.!?]|^\{\{\w+\}\}) (?=[\p{Lu}\d"“{])/u);
-    const found = parts.length > 1 ? parts.map((part) => (GAP.test(part) ? [] : find(part))) : [null];
-    return found.every(Boolean) ? found.flat() : null;
+    const parts = text.split(/(?<=[.!?]|^\{\{\w+\}\}) (?=[\p{Lu}\d"“«{])/u);
+    if (parts.length < 2) return null;
+    const from = (i) => {
+      if (i === parts.length) return [];
+      for (let end = i + 1; end <= parts.length; end += 1) {
+        // A sentence by itself, or a piece that somebody typed several into: "Note: {{note}}".
+        const one = end > i + 1 ? [withGaps(parts.slice(i, end).join(" "))].filter(Boolean) : GAP.test(parts[i]) ? [] : find(parts[i]);
+        const rest = one && (one.length || end === i + 1) ? from(end) : null;
+        if (rest) return [...one, ...rest];
+      }
+      return null;
+    };
+    return from(0);
   };
   return find;
 }

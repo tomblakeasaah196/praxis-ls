@@ -192,17 +192,16 @@ async function settle(client, { file, to, reason, mayApprove, actor = {} }) {
 async function tell(client, { file, to, people, reason, actor = {} }) {
   const who = new Map([[file.owner_ops_id, null], [file.owner_sales_id, null], ...people].filter(([id]) => id));
   const cancelled = to === "CANCELLED";
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   for (const [userId, mine] of who) {
     const parts = mine
-      ? [mine.tasks && plural(mine.tasks, "task", "tasks"), mine.events && plural(mine.events, "event", "events")].filter(Boolean)
+      ? [mine.tasks && `Tasks closed with it: ${mine.tasks}.`, mine.events && `Events closed with it: ${mine.events}.`].filter(Boolean)
       : [];
     await linkedEvents.tell(client, {
       userIds: [userId],
       actorId: actor.user_id || null,
       eventTypeKey: events.CLOSED,
       title: cancelled ? `File ${file.ref} was cancelled` : `File ${file.ref} was completed`,
-      body: parts.length ? `${parts.join(" and ")} closed with it.` : "Nothing more can be changed on it.",
+      body: parts.length ? parts.join(" ") : "Nothing more can be changed on it.",
       entityRef: `dossier:${file.dossier_id}`,
       dedupe: `dossier.closed:${file.dossier_id}`,
       about: {

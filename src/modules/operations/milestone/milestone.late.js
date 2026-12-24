@@ -95,7 +95,7 @@ function line(item, en, fr) {
   const [from, to] = [day(item.from), day(item.to)];
   if (item.kind === "late") {
     const [name, nom] = nameOf(item.stage);
-    return from[0] ? [`${who}: ${name}, due ${from[0]}`, `${who}\u00a0: ${nom}, prévu le ${from[1]}`] : [`${who}: ${name}`, `${who}\u00a0: ${nom}`];
+    return from[0] ? [`${who}: ${name} was due on ${from[0]}`, `${who}\u00a0: ${nom}, prévu le ${from[1]}`] : [`${who}: ${name} is late`, `${who}\u00a0: ${nom} en retard`];
   }
   if (item.kind === "moved") return [`${who}: the promised date moved from ${from[0]} to ${to[0]}`, `${who}\u00a0: la date promise passe du ${from[1]} au ${to[1]}`];
   return item.to

@@ -448,7 +448,7 @@ export function NotificationsPage() {
        */
       label: "Notification",
       render: (r) => {
-        const said = alertWords(r.title, r.body);
+        const said = alertWords(r.title, r.body, r.event_type_key);
         const linked = notificationLink(r);
         const target = linked && canOpen(linked.url) ? linked : null;
         const heading = (

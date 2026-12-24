@@ -75,11 +75,11 @@ const WORDS = {
     lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["{actor} decided. Open it to read why.", "Décision {de actor}. Ouvrez la demande pour en lire la raison."], ["Open it to read why.", "Ouvrez la demande pour en lire la raison."]],
   },
   "costing.nudged": {
-    head: [["A costing is waiting for your approval", "Un calcul des coûts attend votre accord"]],
+    head: [["A costing is waiting for your approval", "Un chiffrage attend votre accord"]],
     lead: [["{actor} is asking for your decision. No cash request on this file can be paid until it is approved.", "{actor} vous relance. Aucune demande de fonds de ce dossier ne peut être payée avant votre accord."], ["No cash request on this file can be paid until it is approved.", "Aucune demande de fonds de ce dossier ne peut être payée avant votre accord."]],
-    go: ["Review the Costing", "Examiner le calcul des coûts"],
+    go: ["Review the Costing", "Examiner le chiffrage"],
     variants: {
-      VALIDATION: { head: [["A costing is waiting for your validation", "Un calcul des coûts attend votre validation"]] },
+      VALIDATION: { head: [["A costing is waiting for your validation", "Un chiffrage attend votre validation"]] },
     },
   },
 
@@ -324,23 +324,23 @@ const WORDS = {
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "costing_request.requested": {
-    head: [["Sales needs a costing for {client}", "Les ventes attendent les coûts pour {client}"], ["Sales needs a costing", "Les ventes attendent un calcul des coûts"]],
+    head: [["Sales needs a costing for {client}", "Les ventes attendent un chiffrage pour {client}"], ["Sales needs a costing", "Les ventes attendent un chiffrage"]],
     lead: [["{by} needs it by {due}.", "{by} en a besoin avant le {due}."], ["Take it, or give it to the person who will price it.", "Prenez-la, ou confiez-la à la personne qui fera le calcul."]],
     go: ["Open the Request", "Ouvrir la demande"],
     variants: {
       told: {
-        head: [["A costing was asked for {client}", "Un calcul des coûts est demandé pour {client}"], ["A costing was asked", "Un calcul des coûts est demandé"]],
+        head: [["A costing was asked for {client}", "Un chiffrage est demandé pour {client}"], ["A costing was asked", "Un chiffrage est demandé"]],
         lead: [["{by} needs it by {due} and wanted you to know.", "{by} en a besoin avant le {due} et tenait à vous informer."], ["You are told because Sales added you. Operations will price it.", "Pour votre information, à la demande des ventes. Les opérations feront le calcul."]],
       },
     },
   },
   "costing_request.assigned": {
-    head: [["Please price {client}", "À vous de calculer les coûts pour {client}"], ["A costing is yours to price", "Un calcul des coûts vous est confié"]],
+    head: [["Please price {client}", "À vous de chiffrer pour {client}"], ["A costing is yours to price", "Un chiffrage vous est confié"]],
     lead: [["It is needed by {due}.", "Il est attendu avant le {due}."], ["Sales is waiting for it.", "Les ventes l'attendent."]],
     go: ["Start the Costing", "Commencer le calcul"],
   },
   "costing_request.priced": {
-    head: [["The costing for {client} is ready", "Les coûts pour {client} sont prêts"], ["A costing is ready", "Un calcul des coûts est prêt"]],
+    head: [["The costing for {client} is ready", "Le chiffrage pour {client} est prêt"], ["A costing is ready", "Un chiffrage est prêt"]],
     lead: [["{actor} priced it. You can create the quotation from the request.", "Calcul fait par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
     go: ["Create the Quotation", "Créer le devis"],
     variants: {
@@ -351,12 +351,12 @@ const WORDS = {
     },
   },
   "costing_request.reminded": {
-    head: [["{actor} is waiting for the costing for {client}", "{actor} attend les coûts pour {client}"], ["A costing is still waiting for you", "Un calcul des coûts vous attend toujours"]],
+    head: [["{actor} is waiting for the costing for {client}", "{actor} attend le chiffrage pour {client}"], ["A costing is still waiting for you", "Un chiffrage vous attend toujours"]],
     lead: [["It is needed by {due}.", "Il est attendu avant le {due}."], ["Sales is waiting for it.", "Les ventes l'attendent."]],
     go: ["Open the Request", "Ouvrir la demande"],
   },
   "costing_request.cancelled": {
-    head: [["No costing needed any more for {client}", "Plus besoin des coûts pour {client}"], ["A costing request was withdrawn", "Une demande de coûts est retirée"]],
+    head: [["No costing needed any more for {client}", "Plus besoin du chiffrage pour {client}"], ["A costing request was withdrawn", "Une demande de chiffrage est retirée"]],
     lead: [["{actor} withdrew the request. You have nothing to do.", "Demande retirée par {actor}. Vous n'avez rien à faire."], ["The request was withdrawn. You have nothing to do.", "La demande est retirée. Vous n'avez rien à faire."]],
     go: ["Open the Request", "Ouvrir la demande"],
   },
@@ -386,7 +386,7 @@ const WORDS = {
 
   /* ── money: news, not decisions ─────────────────────────────────────────── */
   "costing.approved": {
-    head: [["The costing of file {file} is approved", "Le calcul des coûts du dossier {file} est approuvé"], ["A costing is approved", "Un calcul des coûts est approuvé"]],
+    head: [["The costing of file {file} is approved", "Le chiffrage du dossier {file} est approuvé"], ["A costing is approved", "Un chiffrage est approuvé"]],
     lead: [["{actor} approved it. Cash can now be asked for on this file.", "Décision {de actor}. Des fonds peuvent maintenant être demandés sur ce dossier."], ["Cash can now be asked for on this file.", "Des fonds peuvent maintenant être demandés sur ce dossier."]],
   },
   "cash_request.approved": {
@@ -844,12 +844,12 @@ const WORDS = {
   },
   "comms.message_posted": {
     head: [["{actor} wrote to you", "{actor} vous a écrit"], ["You have a new message", "Vous avez un nouveau message"]],
-    lead: [["In Smart Comms, in {group}.", "Dans Smart Comms, dans {group}."], ["In Smart Comms.", "Dans Smart Comms."]],
+    lead: [["In Smart Comms, in {group}.", "Dans Communications, dans {group}."], ["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
   "comms.mentioned": {
     head: [["{actor} mentioned you in {group}", "{actor} vous mentionne dans {group}"], ["{actor} mentioned you", "{actor} vous mentionne"], ["You were mentioned", "On vous mentionne"]],
-    lead: [["In Smart Comms.", "Dans Smart Comms."]],
+    lead: [["In Smart Comms.", "Dans Communications."]],
     go: ["Read and Answer", "Lire et répondre"],
   },
   "comms.call_summary_ready": {

@@ -625,7 +625,7 @@ async function updateInterview(client, { id, interviewId, patch, actor = {}, sco
       applicant, interview: row, actor, dedupe: `interview-moved:${interviewId}:${new Date(row.starts_at).getTime()}:${row.format}:${where || ""}`,
       variant: changedTime ? "moved" : null, where,
       title: changedTime ? "An interview was rescheduled" : "An interview's details changed",
-      body: `${row.title}: ${[await linked.whenOf(client, row.starts_at), where].filter(Boolean).join(", ")}.`,
+      body: `${[row.title, await linked.whenOf(client, row.starts_at), where].filter(Boolean).join(", ")}.`,
     });
   }
   if (patch.status && patch.status !== before.status) {
