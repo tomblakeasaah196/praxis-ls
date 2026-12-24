@@ -6819,7 +6819,7 @@ export const en = {
     /* "Answer" is a VERB on a call and on an HR query ("Répondre"), and a NOUN
        over the Help answer and an FAQ entry ("Réponse"). */
     "Answer_noun": "Answer",
-    /* "Waive" excuses a filing or a compliance flag ("Dispenser"), but on an
+    /* "Waive" excuses a filing or a compliance flag ("Accorder une dispense"), but on an
        attendance day it cancels the pay deduction. */
     "Waive_deduction": "Waive",
     "Waived_deduction": "Waived",
@@ -14986,8 +14986,6 @@ export const en = {
     "document expires in {{days}}d": "document expires in {{days}}d",
     "or": "or",
     "Every Sign-In": "Every Sign-In",
-    "Every Day": "Every Day",
-    "Every Month": "Every Month",
     "Saved. Your fonts are applied across the app.": "Saved. Your fonts are applied across the app.",
     "Profile picture updated.": "Profile picture updated.",
     "Password changed. You're still signed in here; your other session was signed out.": "Password changed. You're still signed in here; your other session was signed out.",
@@ -15087,6 +15085,9 @@ export const en = {
     "Your calendar": "Your calendar",
     "Calendar deadlines": "Calendar deadlines",
     "entity": "entity",
+    "Daily_code": "Daily",
+    "Monthly_code": "Monthly",
+    "Set Up {{bio}}": "Set Up {{bio}}",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -21935,7 +21936,7 @@ export const fr: Dict = {
     /* "Answer" is a VERB on a call and on an HR query ("Répondre"), and a NOUN
        over the Help answer and an FAQ entry ("Réponse"). */
     "Answer_noun": "Réponse",
-    /* "Waive" excuses a filing or a compliance flag ("Dispenser"), but on an
+    /* "Waive" excuses a filing or a compliance flag ("Accorder une dispense"), but on an
        attendance day it cancels the pay deduction. */
     "Waive_deduction": "Annuler la retenue",
     "Waived_deduction": "Retenue annulée",
@@ -30105,8 +30106,6 @@ export const fr: Dict = {
     "document expires in {{days}}d": "Document : expire dans {{days}} j",
     "or": "ou",
     "Every Sign-In": "À chaque connexion",
-    "Every Day": "Chaque jour",
-    "Every Month": "Chaque mois",
     "Saved. Your fonts are applied across the app.": "Enregistré. Vos polices sont appliquées dans toute l'application.",
     "Profile picture updated.": "Photo de profil mise à jour.",
     "Password changed. You're still signed in here; your other session was signed out.": "Mot de passe modifié. Votre session reste ouverte ici ; votre autre session a été fermée.",
@@ -30206,6 +30205,9 @@ export const fr: Dict = {
     "Your calendar": "votre calendrier",
     "Calendar deadlines": "échéances du calendrier",
     "entity": "entité",
+    "Daily_code": "Chaque jour",
+    "Monthly_code": "Chaque mois",
+    "Set Up {{bio}}": "Configurer {{bio}}",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",

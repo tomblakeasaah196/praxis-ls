@@ -38,6 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { ScreenError } from "@/components/connection/screen-error";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { tr } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/app/auth/auth-context";
 import { errMsg } from "@/lib/use-resource";

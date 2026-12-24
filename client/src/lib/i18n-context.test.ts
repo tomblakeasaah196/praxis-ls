@@ -63,7 +63,7 @@ describe("French labels the Help Center quotes", () => {
     expect(tr("Answer")).toBe("Répondre");
     expect(trc("Answer", "noun")).toBe("Réponse");
     // Excusing a filing, and cancelling an attendance deduction.
-    expect(tr("Waive")).toBe("Dispenser");
+    expect(tr("Waive")).toBe("Accorder une dispense");
     expect(trc("Waive", "deduction")).toBe("Annuler la retenue");
     expect(trc("Waived", "deduction")).toBe("Retenue annulée");
     // The logistics file, and the uploaded file.

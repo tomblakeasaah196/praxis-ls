@@ -376,6 +376,12 @@ describe("⌘K's Help group (help.search.js)", () => {
     expect((await provider.search(null, { term: "save", limit: 5, context: brice })).map((i) => i.url)).toEqual(["/help?id=operations-open-file&step=2"]);
   });
 
+  it("gives a reader in French the chapter's French name in the second line too", async () => {
+    const serge = await provider.gate({}, { user_id: "serge" });
+    const [hit] = await provider.search(null, { term: "save", limit: 5, context: serge });
+    expect(hit.sub_fr).toBe("Finances · Étape 3 · Press Save.");
+  });
+
   it("answers nothing without a reader", async () => {
     expect(await provider.search(null, { term: "save", limit: 5, context: null })).toEqual([]);
   });

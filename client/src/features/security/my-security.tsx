@@ -95,8 +95,8 @@ import { MySessions } from "./sessions";
  */
 const mfaEvery = (): SegmentedOption<MfaFrequency>[] => [
   { value: "always", label: tr("Every Sign-In") },
-  { value: "daily", label: tr("Every Day") },
-  { value: "monthly", label: tr("Every Month") },
+  { value: "daily", label: trc("Daily", "code") },
+  { value: "monthly", label: trc("Monthly", "code") },
 ];
 
 type Msg = { kind: "ok" | "err"; text: string } | null;
@@ -766,7 +766,7 @@ export function MySecurityPage() {
                   </p>
                 </div>
                 <Button onClick={() => void onRegisterPasskey()} loading={pkBusy}>
-                  {readerHasNoName() ? tr("Set Up a Passkey") : tv("Set up {{bio}}", { bio })}
+                  {readerHasNoName() ? tr("Set Up a Passkey") : tv("Set Up {{bio}}", { bio })}
                 </Button>
               </div>
             )}
