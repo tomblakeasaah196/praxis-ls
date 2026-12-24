@@ -577,6 +577,42 @@ const insertMessage = (client, row) =>
      row.thread_index || null, row.thread_index_guid || null],
   ).then((r) => r.rows[0] || null);
 
+/**
+ * A sent message copied into a conversation of ANOTHER mailbox, files included
+ * (MAI-14). The copy has no server id: it exists only here, so moving or
+ * deleting that conversation never looks for it on a mail server, and its
+ * sender stays the mailbox it really left from. One copy per conversation.
+ */
+async function copyMessageInto(client, messageId, thread) {
+  const { rows } = await client.query(
+    `INSERT INTO email_message
+       (email_thread_id, email_connection_id, email_identity_id, message_id_header, direction, folder,
+        from_address, from_name, to_address, cc_address, bcc_address, subject, body_html, body_html_original,
+        body_policy, body_text, body_preview, in_reply_to, references_header, size_bytes, has_attachment,
+        sent_via, origin_user_id, origin_send_point, received_at, thread_index, thread_index_guid)
+     SELECT $2, $3, $4, m.message_id_header, m.direction, m.folder,
+            m.from_address, m.from_name, m.to_address, m.cc_address, m.bcc_address, m.subject, m.body_html, m.body_html_original,
+            m.body_policy, m.body_text, m.body_preview, m.in_reply_to, m.references_header, m.size_bytes,
+            EXISTS (SELECT 1 FROM email_attachment a WHERE a.email_message_id = m.email_message_id AND a.disposition = 'attachment'),
+            m.sent_via, m.origin_user_id, m.origin_send_point, m.received_at, m.thread_index, m.thread_index_guid
+       FROM email_message m
+      WHERE m.email_message_id = $1
+        AND NOT EXISTS (SELECT 1 FROM email_message o
+                         WHERE o.email_thread_id = $2 AND o.message_id_header = m.message_id_header)
+     RETURNING email_message_id, origin_user_id`,
+    [messageId, thread.email_thread_id, thread.email_connection_id, thread.email_identity_id || null],
+  );
+  if (!rows[0]) return null;
+  await client.query(
+    `INSERT INTO email_attachment
+       (email_message_id, vault_id, filename, content_type, size_bytes, direction, disposition, content_id, checksum_sha256, created_by)
+     SELECT $2, vault_id, filename, content_type, size_bytes, direction, disposition, content_id, checksum_sha256, created_by
+       FROM email_attachment WHERE email_message_id = $1 ORDER BY created_at`,
+    [messageId, rows[0].email_message_id],
+  );
+  return rows[0];
+}
+
 const getMessage = (client, userId, id) =>
   client.query(
     `SELECT m.*, m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address,
@@ -748,6 +784,9 @@ const relocateMessage = (client, messageId, { folder, providerPath = null, direc
  * The row Praxis wrote when it SENT this message, if the server's Sent copy is
  * arriving under an id that row does not carry.
  *
+ * A copy of an answer sent from another mailbox (`copyMessageInto`) has no server
+ * copy here to wait for, so it is never the one adopted.
+ *
  * Matched on what both copies are guaranteed to share: the Message-ID when the
  * provider kept ours, otherwise the subject, a recipient, and a send time
  * within ten minutes. Only rows Praxis wrote itself (no `provider_folder`) and
@@ -762,6 +801,8 @@ const adoptLocalSend = (client, connectionId, { externalMessageId, messageIdHead
         SELECT m.email_message_id FROM email_message m
          WHERE m.email_connection_id = $1 AND m.direction = 'OUT' AND m.provider_folder IS NULL
            AND m.external_message_id IS DISTINCT FROM $2
+           AND NOT (m.external_message_id IS NULL AND m.from_address IS DISTINCT FROM
+                    (SELECT c.email_address FROM email_connection c WHERE c.email_connection_id = $1))
            AND (
              ($3::text IS NOT NULL AND m.message_id_header = $3)
              OR (lower(COALESCE(m.subject, '')) = lower(COALESCE($4, ''))
@@ -1636,7 +1677,7 @@ const messagesInFolder = (client, userId, folder, connectionId) =>
 module.exports = {
   accessible,
   listThreads, namesOf, getThread, getThreadUnrestricted, getThreadById, updateThread, upsertThread, refreshThreadCounts,
-  insertMessage, getMessage, moveThread,
+  insertMessage, copyMessageInto, getMessage, moveThread,
   setThreadRead, setThreadStarred, seedStateForMembers,
   listFolders, defaultConnectionFor, streamUnread, upsertFolder, foldersByPath, ensureCanonicalFolder, syncableFolders, setFolderCursor, setFolderError,
   markReadForOwner, messagesForServer, setMessageLocation, findMessageByExternal, setSentMessageId, relocateMessage,

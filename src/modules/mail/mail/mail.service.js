@@ -2109,6 +2109,7 @@ async function recordOutbound(client, conn, m) {
     folder: "SENT",
     from_address: conn.email_address,
     to_address: to,
+    cc_address: Array.isArray(m.cc) ? m.cc : [],
     subject: m.subject,
     // Our own serializer wrote this, but its quoted history is another party's
     // HTML, so it takes the same road as inbound: cleaned for the pane, kept
@@ -2153,6 +2154,36 @@ async function recordOutbound(client, conn, m) {
     }
   }
   return row;
+}
+
+/**
+ * Keep a copy of an answer in the conversation it answers, when it left from
+ * another mailbox (MAI-14).
+ *
+ * The message itself is in the Sent of the mailbox it left from, as in Outlook.
+ * Without the copy, colleagues who read info@ would see a question nobody
+ * answered, answer it again, and be reminded of it after 48 hours. A changed
+ * subject is a new conversation, here as everywhere (MBX-01), so no copy.
+ *
+ * The message has already left: a copy that fails is reported and never fails
+ * the send, or the queue would deliver it a second time.
+ */
+async function keepInConversation(client, conn, { threadId, messageId, subject }) {
+  try {
+    const thread = await threadRepo.getThreadById(client, threadId);
+    if (!thread || thread.email_connection_id === conn.email_connection_id) return null;
+    if (!threading.sameSubject(thread.subject, subject)) return null;
+    const copy = await threadRepo.copyMessageInto(client, messageId, thread);
+    if (!copy) return null;
+    await threadRepo.refreshThreadCounts(client, thread.email_thread_id);
+    await threadRepo.seedStateForMembers(client, copy.email_message_id, thread.email_connection_id);
+    if (copy.origin_user_id) await threadRepo.setThreadRead(client, copy.origin_user_id, thread.email_thread_id, true);
+    return copy;
+  } catch (err) {
+    captureIfOurs(err, { route: "mail/outbox/copy", extra: { thread_id: threadId } });
+    logger.warn({ err, threadId }, "[mail] answer from another mailbox not copied into its conversation");
+    return null;
+  }
 }
 
 // ── OAuth providers (Microsoft 365 + Google Gmail) ──
@@ -2642,7 +2673,7 @@ module.exports = {
   // Exported for the send-queue flusher, which injects them rather than
   // importing this module — outbox.service must stay loadable, and testable,
   // without dragging in every provider adapter.
-  resolveAdapter, recordOutbound, explainSendError,
+  resolveAdapter, recordOutbound, keepInConversation, explainSendError,
   // The one-time re-sort (MBX-03), for its test and the read-only plan script.
   resortConversations,
   repairUnknownSenders,

@@ -27,6 +27,7 @@ module.exports = async function mailSendFlush(job) {
     outbox.flush(c, {
       resolveAdapter: mail.resolveAdapter,
       recordOutbound: mail.recordOutbound,
+      keepInConversation: mail.keepInConversation,
       explainSendError: mail.explainSendError,
       slug: tenantMeta.slug,
     }));

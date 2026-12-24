@@ -543,6 +543,7 @@ export function InboxPage() {
       onLinked={reload}
       followUp={followUp !== null && followUp === openId}
       onFollowUpStarted={() => setFollowUp(null)}
+      mailboxes={boxes}
     />
   );
 
