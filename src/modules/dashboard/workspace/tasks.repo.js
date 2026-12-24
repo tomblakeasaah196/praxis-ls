@@ -499,15 +499,15 @@ async function insertTask(client, t) {
     `INSERT INTO task (
        title, description, status, priority, assigned_to, created_by, due_at,
        parent_task_id, entity_type, entity_id, is_personal, scope_id,
-       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id, assigned_by
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
      RETURNING *`,
     [
       t.title, t.description ?? null, t.status || "TO_DO", t.priority || "NORMAL",
       t.assigned_to ?? null, t.created_by, t.due_at ?? null, t.parent_task_id ?? null,
       t.entity_type ?? null, t.entity_id ?? null, t.is_personal === true, t.scope_id ?? null,
       t.recurrence_rule ?? null, t.recurrence_series_id ?? null,
-      t.dossier_id ?? null, t.milestone_instance_id ?? null,
+      t.dossier_id ?? null, t.milestone_instance_id ?? null, t.assigned_by ?? null,
     ],
   );
   return rows[0];
@@ -522,6 +522,18 @@ async function insertTask(client, t) {
 async function findTask(client, id) {
   const { rows } = await client.query(`${TASK_SELECT} WHERE t.task_id = $1 AND t.is_deleted = false`, [id]);
   return rows[0] || null;
+}
+
+/** The same, for several tasks at once: the cards on a page of chat messages. */
+async function findTasks(client, ids) {
+  const { rows } = await client.query(`${TASK_SELECT} WHERE t.task_id = ANY($1::uuid[]) AND t.is_deleted = false`, [ids]);
+  return rows;
+}
+
+/** Which of these tasks this person follows. */
+async function watchedAmong(client, ids, userId) {
+  const { rows } = await client.query("SELECT task_id FROM task_watcher WHERE task_id = ANY($1::uuid[]) AND user_id = $2", [ids, userId]);
+  return rows.map((r) => r.task_id);
 }
 
 /**
@@ -539,7 +551,7 @@ async function updateTask(client, id, patch) {
   const params = [];
   for (const key of ["title", "description", "status", "priority", "assigned_to", "due_at",
     "entity_type", "entity_id", "dossier_id", "milestone_instance_id", "is_personal",
-    "recurrence_rule", "recurrence_series_id"]) {
+    "recurrence_rule", "recurrence_series_id", "assigned_by"]) {
     if (!(key in patch)) continue;
     params.push(patch[key] ?? null);
     sets.push(`${key} = $${params.length}`);
@@ -1640,7 +1652,7 @@ async function listSpawnDueTasks(client, nowIso, limit) {
   const { rows } = await client.query(
     `SELECT task_id, title, description, priority, assigned_to, created_by, due_at,
             parent_task_id, entity_type, entity_id, is_personal, scope_id,
-            dossier_id, milestone_instance_id,
+            dossier_id, milestone_instance_id, assigned_by,
             recurrence_rule, recurrence_series_id
        FROM task
       WHERE recurrence_rule IS NOT NULL AND is_deleted = false
@@ -1702,8 +1714,8 @@ async function insertSpawnedTask(client, t) {
     `INSERT INTO task (
        title, description, status, priority, assigned_to, created_by, due_at,
        parent_task_id, entity_type, entity_id, is_personal, scope_id,
-       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id
-     ) VALUES ($1,$2,'TO_DO',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       recurrence_rule, recurrence_series_id, dossier_id, milestone_instance_id, assigned_by
+     ) VALUES ($1,$2,'TO_DO',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
      ON CONFLICT (recurrence_series_id, due_at)
        WHERE recurrence_series_id IS NOT NULL AND due_at IS NOT NULL
        DO NOTHING
@@ -1713,7 +1725,7 @@ async function insertSpawnedTask(client, t) {
       t.created_by, t.due_at, t.parent_task_id ?? null, t.entity_type ?? null,
       t.entity_id ?? null, t.is_personal === true, t.scope_id ?? null,
       t.recurrence_rule ?? null, t.recurrence_series_id ?? null,
-      t.dossier_id ?? null, t.milestone_instance_id ?? null,
+      t.dossier_id ?? null, t.milestone_instance_id ?? null, t.assigned_by ?? null,
     ],
   );
   return rows[0] || null;
@@ -1860,7 +1872,7 @@ async function updateSeriesTasks(client, seriesId, patch, { exclude } = {}) {
   const sets = [];
   const params = [];
   for (const key of ["title", "description", "priority", "assigned_to", "due_at",
-    "entity_type", "entity_id", "is_personal", "recurrence_rule"]) {
+    "entity_type", "entity_id", "is_personal", "recurrence_rule", "assigned_by"]) {
     if (!(key in patch)) continue;
     params.push(patch[key] ?? null);
     sets.push(`${key} = $${params.length}`);
@@ -2469,7 +2481,7 @@ async function analyticsComposition(client, { visibility, filters }) {
 
 module.exports = {
   visibleWhere,
-  listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, updateTask, softDeleteTask, detachChildren,
+  listTasks, boardTasks, tasksInRange, subtasksInRange, dayTasks, daySubtasks, insertTask, findTask, findTasks, watchedAmong, updateTask, softDeleteTask, detachChildren,
   listAssignees,
   listSubtasks, insertSubtask, updateSubtask, deleteSubtask,
   listWatchers, addWatcher, removeWatcher,

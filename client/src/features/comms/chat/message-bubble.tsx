@@ -191,6 +191,9 @@ export function MessageBubble({
   // list, search and notifications. The card above already shows it, so the
   // bubble printed it twice (met while filming Smart Comms, 09/12/2026).
   const cardSaysIt = attachments.some((a) => a.attachment_kind === "CALL" && !!a.call_card);
+  // A message about a task reads as its words, then the task under them.
+  const wordsFirst = attachments.some((a) => a.attachment_kind === "TASK");
+  const words = message.body && !cardSaysIt ? <MessageText body={message.body} mine={false} /> : null;
   const deleted = !!message.deleted_at;
   const tick: TickState | null = pending
     ? pending.state
@@ -452,8 +455,9 @@ export function MessageBubble({
             <span className="italic">{tr("This message was deleted")}</span>
           ) : (
             <>
+              {wordsFirst && words}
               {attachments.length > 0 && (
-                <div className={cn(message.body && !cardSaysIt && "mb-1.5")}>
+                <div className={cn(words && (wordsFirst ? "mt-2" : "mb-1.5"))}>
                   <Attachments
                     attachments={attachments}
                     // Save to Vault files the photo as a document everyone with
@@ -468,9 +472,10 @@ export function MessageBubble({
                   />
                 </div>
               )}
-              {/* mine={false}: the ground is a tinted surface, not a solid accent
-                  fill, so text and links take the surface (primary-ink) styling. */}
-              {message.body && !cardSaysIt && <MessageText body={message.body} mine={false} />}
+              {/* mine={false} on the words: the ground is a tinted surface, not a
+                  solid accent fill, so text and links take the surface
+                  (primary-ink) styling. */}
+              {!wordsFirst && words}
               {message.link_urls?.length ? (
                 <LinkCards urls={message.link_urls} links={links} tone="surface" />
               ) : null}
@@ -483,6 +488,7 @@ export function MessageBubble({
                 "mt-1 flex items-center justify-end gap-1 text-[10px] text-muted-foreground",
               )}
             >
+              {message.auto && <span className="mr-auto pr-2">{tr("Automatic message")}</span>}
               {message.starred_by_me && <span aria-label={tr("Starred")} title={tr("Starred")}>★</span>}
               {message.edited_at && <span>{tr("(edited)")}</span>}
               <span>{timeShort(message.created_at)}</span>

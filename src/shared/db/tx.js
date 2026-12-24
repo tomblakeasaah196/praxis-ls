@@ -28,8 +28,12 @@
 
 "use strict";
 
+const { logger } = require("../../config/logger");
+
 /** Symbol rather than a string key: pooled clients are long-lived and shared. */
 const DEPTH = Symbol.for("praxis.tx.depth");
+/** Work waiting for the open transaction to commit (`afterCommit`). */
+const AFTER = Symbol.for("praxis.tx.after");
 
 /**
  * Run `fn` atomically on `client`.
@@ -94,16 +98,18 @@ async function atomically(client, fn) {
 
   await client.query("BEGIN");
   client[DEPTH] = 1;
+  let out;
   try {
-    const out = await fn();
+    out = await fn();
     await client.query("COMMIT");
-    return out;
   } catch (err) {
+    // Nothing was saved, so nothing that was waiting for it may happen.
+    client[AFTER] = null;
     // A failed ROLLBACK must never mask the error that caused it.
     try {
       await client.query("ROLLBACK");
     } catch {
-      /* connection already gone; the original error is the useful one */
+      /* @silent:teardown connection already gone; the original error is the useful one */
     }
     throw err;
   } finally {
@@ -111,6 +117,51 @@ async function atomically(client, fn) {
     // depth would make that request silently skip its own BEGIN.
     client[DEPTH] = 0;
   }
+  await runAfterCommit(client);
+  return out;
+}
+
+/**
+ * Do `fn` once what this connection is writing has committed: at once when no
+ * transaction is open, else right after the outermost COMMIT.
+ *
+ * For what cannot sit inside the transaction: a chat message (it opens a
+ * transaction of its own), a bell that reaches Redis and a phone. Such work
+ * must read its facts back from the database by id, never act on what it was
+ * handed: when the open transaction is somebody else's (a raw BEGIN), this
+ * file cannot see it roll back. It is then run by whoever gives the connection
+ * back (`runAfterCommit` in tenant-context and in the tenant registry).
+ *
+ * A failure in `fn` is logged and never thrown: the write it follows is saved.
+ */
+async function afterCommit(client, fn) {
+  if ((client[DEPTH] || 0) > 0 || (await inForeignTransaction(client))) {
+    (client[AFTER] ||= []).push(fn);
+    return;
+  }
+  await runOne(fn);
+}
+
+async function runOne(fn) {
+  try {
+    await fn();
+  } catch (err) {
+    logger.error({ err }, "[tx] work after the commit failed; what was saved stays saved");
+  }
+}
+
+/** Run what is waiting on this connection, unless a transaction is still open on it. */
+async function runAfterCommit(client) {
+  if (!client || !client[AFTER] || !client[AFTER].length || client[DEPTH] > 0) return;
+  if (await inForeignTransaction(client)) return;
+  const waiting = client[AFTER];
+  client[AFTER] = null;
+  for (const fn of waiting) await runOne(fn);
+}
+
+/** Drop what is waiting: the connection is going back to the pool. */
+function dropAfterCommit(client) {
+  if (client) client[AFTER] = null;
 }
 
 /** True when `client` is inside a transaction opened through this helper. */
@@ -118,4 +169,4 @@ function inTransaction(client) {
   return (client && client[DEPTH] > 0) || false;
 }
 
-module.exports = { atomically, inTransaction, DEPTH };
+module.exports = { atomically, inTransaction, afterCommit, runAfterCommit, dropAfterCommit, DEPTH };

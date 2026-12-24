@@ -140,6 +140,27 @@ A file in a message can also be saved to the Vault from its own menu.
 
 [Watch: replying to one message and reacting](video:sc1-chat-and-calls@01:32)
 
+### Tasks That Arrive in Chat {#sc-chat-task}
+
+When somebody gives you a task, it reaches you at once as a direct message from them, with the task under
+it. The message says **Automatic message**, because Praxis writes it in that person's name.
+
+![A task given in Chat](shot:sc-chat-task)
+
+The card is live: it always shows the task as it is now, with its priority, its status, its due date when
+it has one, and who has it. Press **Open Task** to open it in [My Workspace · Tasks](/workspace/tasks).
+
+| You get a message when | From |
+|---|---|
+| A task is given to you | The person who gave it |
+| The due date or the priority of your task changes | The person who changed it |
+| Your task is given to somebody else. The message says to whom | The person who moved it |
+| Your task passes its due date, once | The person who gave it |
+| A task you gave is done, with what was done | The person who finished it |
+
+Everyone reads these messages in the language they use Praxis in. Answer one like any other message: your
+answer goes to the person.
+
 ### Start a Conversation {#sc-chat-new needs="MOD-64T create"}
 
 1. Open [Smart Comms · Chat](/comms) and press **New**.
@@ -540,7 +561,7 @@ large mailbox is collected in batches: the rest keeps arriving by itself, every 
 
 - [New Task From an Email](#ws-task-from-mail): a task made from a conversation in Mail.
 - [Notifications](#ws-notifications): where a missed call or a new message is announced.
-- [Tasks](#ws-tasks): where that task is worked.
+- [Tasks](#ws-tasks): where a task is worked.
 
 ```shot sc-chat
 open: /comms
@@ -585,6 +606,19 @@ marks:
   3: button "Add to Message" | Files, records and emoji
   4: textbox "Write a message" | Your message
   5: button "Record a voice note" | A voice note
+```
+
+```shot sc-chat-task
+open: /comms
+as: serge
+do:
+  - click: text "Patrick Etoundi"
+  - wait: button "Open Task"
+crop: viewport
+marks:
+  1: text "Pay the terminal charges for the Kribi container" | The task as it is now
+  2: button "Open Task" | Opens it
+  3: text "Automatic message" | Praxis wrote it for that person
 ```
 
 ```shot sc-chat-mention
