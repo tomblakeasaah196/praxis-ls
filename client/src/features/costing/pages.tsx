@@ -491,7 +491,7 @@ export function CostTrackingPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Costing" to="/costing" />}
-        title="Cost Tracking"
+        title={tr("Cost Tracking")}
         description="Actual costs booked against each file, vs the plan — and the advances funding them."
       />
       <HubTabs />

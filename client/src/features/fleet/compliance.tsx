@@ -261,7 +261,7 @@ export function VehicleCompliancePage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
-        title="Vehicle Compliance"
+        title={tr("Vehicle Compliance")}
         description="Insurance and visite-technique expiry — renew before they lapse."
         action={can("create") && <Button onClick={() => setCreating(true)}>New record</Button>}
       />
