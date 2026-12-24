@@ -22,6 +22,7 @@
 const { getSetting, getSection, putSetting } = require("../../../shared/config/settings");
 const numbering = require("../../../services/documents/numbering.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const renumber = require("./numbering_setting.renumber");
 
@@ -145,8 +146,8 @@ async function assertCodeFree(client, key, scheme) {
 async function put(client, { moduleKey, scheme = {}, actor = {}, ip = null }) {
   const key = keyOf(moduleKey);
   assertConfigurable(key);
-  await client.query("BEGIN");
-  try {
+  // Joins the caller's transaction when there is one: a COMMIT of its own would end that one early.
+  await atomically(client, async () => {
     // Two saves at once must not both pass the code check.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('numbering_scheme'))");
     const stored = await getSetting(client, SECTION, key, null);
@@ -165,11 +166,7 @@ async function put(client, { moduleKey, scheme = {}, actor = {}, ip = null }) {
       after: { stored: row ? row.value : value, effective },
       ip,
     });
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+  });
   return get(client, key);
 }
 

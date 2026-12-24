@@ -32,6 +32,8 @@ function fakeDb({ settings = {}, sequences = [] } = {}) {
   const query = jest.fn(async (sql, p = []) => {
     const s = String(sql);
     state.calls.push(s);
+    // As Postgres does outside a transaction (25P01): it is how `atomically` knows it must open one.
+    if (/^SAVEPOINT /.test(s)) throw Object.assign(new Error("SAVEPOINT can only be used in transaction blocks"), { code: "25P01" });
     if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(s) || /pg_advisory_xact_lock/.test(s)) return { rows: [] };
     if (/SELECT key, value FROM setting WHERE section = \$1/.test(s)) {
       return { rows: Object.entries(state.settings).map(([key, value]) => ({ key, value })) };
