@@ -194,7 +194,8 @@ lien. En TEST, seule la notification part : les messages sont toujours réels.
 
 La **Next Step** (« Prochaine étape ») de la société avance seule : relancer le chiffrage pendant que les
 opérations chiffrent, envoyer le devis quand il est prêt, puis relancer le devis une fois envoyé. Vous
-pouvez toujours la changer à la main.
+pouvez toujours la changer à la main. Les étapes que Praxis écrit lui-même se lisent dans votre langue de
+travail. Une étape saisie par une personne reste telle qu'elle a été saisie.
 
 L'étape de la demande suit aussi le travail : **Contacted** (« Contacté ») dès qu'un chiffrage est demandé,
 **Quoted** (« Chiffrée ») dès que le devis est envoyé, **Won** (« Gagné ») dès que le client l'accepte. Elle

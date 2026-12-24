@@ -26,6 +26,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../../middleware/auth");
 const { requirePermission } = require("../../../middleware/rbac");
+const { readerSteps } = require("../../../middleware/reader-steps");
 const c = require("./workspace.controller");
 const t = require("./tasks.controller");
 const v = require("./tasks.validator");
@@ -110,6 +111,8 @@ events.delete("/:id/participants/:participantId", can("edit"), t.removeParticipa
 /* ── /workspace ─────────────────────────────────────────────────────────── */
 const router = express.Router();
 router.use(authMiddleware);
+// A lead's next step is a task: the ones Praxis writes itself are said in the reader's language.
+router.use(readerSteps);
 router.get("/", c.mine);
 // Focused reads keep Today panels independently retryable and make a database
 // failure visible instead of turning it into an empty queue.

@@ -91,6 +91,52 @@ describe("advanceStep (E2E-21)", () => {
     expect(mockSteps.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "Make the client from QR-0007" }));
   });
 
+  describe("lost", () => {
+    const lose = (title, { open = 0, lead = OPEN_PROSPECT } = {}) => {
+      mockRepo.get.mockResolvedValue(lead);
+      mockRepo.openRequestCount.mockResolvedValue(open);
+      mockSteps.current.mockResolvedValue(title && { task_id: "t-old", title, assigned_to: "U-owner", status: "TO_DO" });
+      return leads.advanceStep(client(), { leadId: "L1", stage: "LOST", requestRef: "QR-0007" });
+    };
+    const created = () => mockSteps.create.mock.calls.map(([, step]) => step.action);
+
+    test("a prospect with nothing else open: the step about it is dropped, and what is next is to be decided", async () => {
+      await lose("Follow up the costing for QR-0007");
+      expect(mockSteps.close).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ taskId: "t-old", status: "CANCELLED" }));
+      expect(created()).toEqual(["Decide what is next after losing QR-0007"]);
+    });
+
+    test("the same step saved back from a French screen is dropped too", async () => {
+      await lose("Relancer le chiffrage de QR-0007");
+      expect(created()).toEqual(["Decide what is next after losing QR-0007"]);
+    });
+
+    test("another request is open: work that one", async () => {
+      await lose("Follow up the quotation for QR-0007", { open: 2 });
+      expect(created()).toEqual(["Work the next open request"]);
+    });
+
+    test("a client with nothing else open owes no step", async () => {
+      await lose("Follow up the quotation for QR-0007", { lead: { ...OPEN_PROSPECT, client_id: "C1" } });
+      expect(mockSteps.close).toHaveBeenCalled();
+      expect(created()).toEqual([]);
+      expect(mockRepo.update).toHaveBeenCalledWith(expect.anything(), "L1", { next_step_task_id: null });
+    });
+
+    test.each([
+      ["a person's own words", "Visit their warehouse on Friday", 0],
+      ["Call back, which a person kept", "Call back", 0],
+      ["the answer to an enquiry", "Follow up enquiry", 0],
+      ["a step for another request", "Send the quotation for QR-0009", 1],
+      ["an answer owed while another request is open", "Answer website request", 1],
+    ])("%s stays", async (_name, title, open) => {
+      await lose(title, { open });
+      expect(mockSteps.close).not.toHaveBeenCalled();
+      expect(mockSteps.create).not.toHaveBeenCalled();
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
   test("a closed row, or no row, is left alone", async () => {
     mockRepo.get.mockResolvedValue({ ...OPEN_PROSPECT, status: "ARCHIVED" });
     await leads.advanceStep(client(), { leadId: "L1", stage: "QUOTED" });

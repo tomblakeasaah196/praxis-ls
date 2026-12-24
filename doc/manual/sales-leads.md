@@ -182,7 +182,8 @@ the notification goes: chat is always real.
 
 The company's **Next Step** moves on by itself: to following up the costing while Operations price it,
 to sending the quotation once it is ready, and to following up the quotation once it is sent. You can
-still change it by hand.
+still change it by hand. The steps Praxis writes itself read in the language you work in. A step
+somebody typed stays as it was typed.
 
 The request's stage follows the work too: **Contacted** once a costing is asked for, **Quoted** once the
 quotation is sent, **Won** once the client accepts it. It never goes back by itself.

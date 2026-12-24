@@ -26,6 +26,7 @@ const repo = require("./lead.repo");
 const events = require("./lead.events");
 const rules = require("./lead.rules");
 const nextSteps = require("./lead.next-step");
+const stepWords = require("./lead.step-words");
 const clientMaster = require("../../master/client_master/client_master.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
@@ -46,7 +47,7 @@ const COMPANY_FIELDS = [
 ];
 
 /** What the next step on a website or portal request says (§3.2). */
-const ANSWER_REQUEST = { WEBSITE: "Answer website request", PORTAL: "Answer portal request" };
+const ANSWER_REQUEST = { WEBSITE: stepWords.write("ANSWER_WEBSITE"), PORTAL: stepWords.write("ANSWER_PORTAL") };
 const ANSWER_WITHIN_WORKING_HOURS = 4;
 
 /* ─── owners ──────────────────────────────────────────────────────────────── */
@@ -443,7 +444,7 @@ async function ensureStepBy(client, { leadId, action, dueAt, assignedTo = null, 
  */
 async function stepForArrival(client, { leadId, channel, actor = {} }) {
   return ensureStepBy(client, {
-    leadId, action: ANSWER_REQUEST[channel] || "Answer request", dueAt: await answerBy(client), actor,
+    leadId, action: ANSWER_REQUEST[channel] || stepWords.write("ANSWER"), dueAt: await answerBy(client), actor,
   });
 }
 
@@ -466,15 +467,31 @@ async function stepForArrival(client, { leadId, channel, actor = {} }) {
  *                      prospect the win could not make a client gets
  *                      Make the client; anything else open, Work the next
  *                      request
+ *   LOST               a step about the lost request is dropped: Work the
+ *                      next request, or Decide what is next when a prospect
+ *                      has nothing else open. Any other step stays
  *
+ * The sentences are in lead.step-words.js, in both languages.
  * A person can still change any of them from the record, as any next step.
  */
 const STAGE_STEPS = {
-  COSTING_REQUESTED: { action: (what) => `Follow up the costing for ${what}`, hours: 18 },
-  COSTING_READY: { action: (what) => `Send the quotation for ${what}`, hours: 4 },
-  QUOTED: { action: (what) => `Follow up the quotation for ${what}`, hours: 18 },
-  REFUSED: { action: (what, reason) => `Follow up the refusal of ${what}${reason ? `: ${reason}` : ""}`, hours: 9 },
+  COSTING_REQUESTED: { hours: 18 },
+  COSTING_READY: { hours: 4 },
+  QUOTED: { hours: 18 },
+  REFUSED: { hours: 9 },
 };
+
+/**
+ * Is this step about the request that was just lost? One that names it is, and
+ * so is one that names no request ("Answer website request") once nothing is
+ * open. A person's own words never are, nor is a step for another request or
+ * for an enquiry.
+ */
+function aboutLost(title, requestRef, open) {
+  const step = stepWords.read(title);
+  if (!step || step.key === "CALL_BACK" || step.key === "ENQUIRY") return false;
+  return step.what ? step.what === requestRef : open === 0;
+}
 
 /** Run `fn` under a savepoint: the next step is a courtesy that must never undo the deal's write. */
 async function quietly(client, name, fn) {
@@ -495,7 +512,7 @@ async function quietly(client, name, fn) {
  * caller's transaction (which must be open) and never throws: the costing
  * request, the quotation or the win it follows has already happened.
  *
- *   stage       COSTING_REQUESTED | COSTING_READY | QUOTED | REFUSED | WON
+ *   stage       COSTING_REQUESTED | COSTING_READY | QUOTED | REFUSED | WON | LOST
  *   requestRef  the request's reference, named in the step
  *   reason      why the client refused, in their words, on a refusal's step
  *   dueAt       when the step is due, when the stage says (a costing's deadline)
@@ -507,27 +524,33 @@ async function advanceStep(client, { leadId, stage, requestRef = null, reason = 
     if (!row || row.status !== "OPEN") return null;
     const actorId = await resolveActorId(client, actor.user_id);
     const live = await nextSteps.current(client, row.next_step_task_id);
-    if (live) await nextSteps.close(client, { taskId: live.task_id, status: "DONE", actorId });
+    const open = stage === "WON" || stage === "LOST" ? await repo.openRequestCount(client, leadId) : null;
+    if (stage === "LOST" && live && !aboutLost(live.title, requestRef, open)) return live;
+    if (live) await nextSteps.close(client, { taskId: live.task_id, status: stage === "LOST" ? "CANCELLED" : "DONE", actorId });
     const assignedTo = (live && live.assigned_to) || row.owner_user_id || null;
-    const what = requestRef || "the request";
     const clock = clockOf(await timezoneOf(client));
     const within = (hours) => rules.addWorkingHours(new Date(), hours, clock).toISOString();
 
-    if (stage === "WON") {
-      const open = await repo.openRequestCount(client, leadId);
+    if (stage === "WON" || stage === "LOST") {
       if (!rules.owesNextStep(row, open)) {
         await repo.update(client, leadId, { next_step_task_id: null });
         return null;
       }
-      const action = !row.client_id ? `Make the client from ${what}` : "Work the next open request";
-      return pointAt(client, { lead: row, step: { action, due_at: within(4), assigned_to: assignedTo }, actor: { user_id: actorId } });
+      let key = "NEXT_REQUEST";
+      if (stage === "WON" && !row.client_id) key = "MAKE_CLIENT";
+      else if (stage === "LOST" && open === 0) key = "LOST";
+      return pointAt(client, {
+        lead: row,
+        step: { action: stepWords.write(key, { what: requestRef }), due_at: within(key === "LOST" ? 9 : 4), assigned_to: assignedTo },
+        actor: { user_id: actorId },
+      });
     }
     const plan = STAGE_STEPS[stage];
     if (!plan) return null;
     const due = dueAt ? new Date(dueAt).toISOString() : within(plan.hours);
     return pointAt(client, {
       lead: row,
-      step: { action: plan.action(what, reason), due_at: due, assigned_to: assignedTo },
+      step: { action: stepWords.write(stage, { what: requestRef, reason }), due_at: due, assigned_to: assignedTo },
       actor: { user_id: actorId },
     });
   });

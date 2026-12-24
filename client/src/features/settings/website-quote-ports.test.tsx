@@ -17,11 +17,17 @@ vi.mock("@/lib/api-client", async () => {
   };
 });
 vi.mock("@/app/auth/auth-context", async () => authContextMock());
+const grants = vi.hoisted(() => ({ edit: true }));
+vi.mock("@/lib/route-access", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
+  return { ...actual, useCan: () => (action: string) => (action === "edit" ? grants.edit : true) };
+});
 
 import { WebsiteQuotePortsCard } from "./website-quote-ports";
 
 const NAME = "Ports Must Be Chosen From the List";
 beforeEach(() => {
+  grants.edit = true;
   sent.length = 0;
 });
 
@@ -41,6 +47,19 @@ describe("ports on the quote form", () => {
   it("shows what was saved", async () => {
     renderScreen(<WebsiteQuotePortsCard />, { routes: { "/settings/website_messages": [{ key: "quote_ports", value: { must_pick: true } }] } });
     await waitFor(() => expect(screen.getByRole("switch", { name: NAME })).toBeChecked());
+  });
+
+  it("shows its value, greyed, to somebody who may look and not change it", async () => {
+    grants.edit = false;
+    const user = userEvent.setup();
+    renderScreen(<WebsiteQuotePortsCard />, { routes: { "/settings/website_messages": [{ key: "quote_ports", value: { must_pick: true } }] } });
+    const toggle = await screen.findByRole("switch", { name: NAME });
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(toggle).toBeDisabled();
+    await user.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(sent).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("goes back, and says why, when the save is refused", async () => {

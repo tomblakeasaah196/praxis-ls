@@ -10,6 +10,7 @@ vi.mock("./preferences", () => ({ fetchLanguagePref: vi.fn(), saveLanguagePref: 
 import i18n, { LANG_KEY, bindLanguageOwner, chosenLang, setLang } from "./i18n";
 import { chooseLanguage, syncLanguage } from "./language-sync";
 import { fetchLanguagePref, saveLanguagePref } from "./preferences";
+import { queryClient, TENANT_KEY } from "./query-client";
 
 const USER = "u-1";
 const fetchPref = vi.mocked(fetchLanguagePref);
@@ -31,6 +32,19 @@ describe("the top-bar switch", () => {
     await settle();
     expect(savePref).toHaveBeenCalledWith("fr");
     expect(window.localStorage.getItem(`${LANG_KEY}.${USER}.unsaved`)).toBeNull();
+  });
+
+  it("reads what is on screen again once the account has the choice, and not before", async () => {
+    const again = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue(undefined);
+    let saved: () => void = () => undefined;
+    savePref.mockReturnValueOnce(new Promise<never>((r) => { saved = r as () => void; }));
+    chooseLanguage(USER, "fr");
+    await settle();
+    expect(again).not.toHaveBeenCalled();
+    saved();
+    await settle();
+    expect(again).toHaveBeenCalledWith({ queryKey: [TENANT_KEY] });
+    again.mockRestore();
   });
 
   it("keeps a choice made offline and saves it at the next sign-in, over the account's older one", async () => {
