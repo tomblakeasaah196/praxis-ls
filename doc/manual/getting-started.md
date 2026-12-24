@@ -18,7 +18,8 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
 ### Accept Your Invitation {#gs-accept-invitation}
 
 1. Open the email inviting you to activate your account, and press its Set my password button. The link
-   works once, and only until a newer invitation is sent.
+   works once, and only until a newer invitation is sent. The page it opens is in your company's language:
+   press **FR** or **EN** at its top right to read it in the other one.
 2. Type a password in **New password**.
 3. Type it again in **Confirm password**. The list under the two boxes marks each rule as you meet it:
    at least 8 characters, an uppercase and a lowercase letter, a number, a symbol, and the two boxes

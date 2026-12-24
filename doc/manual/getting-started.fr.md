@@ -19,8 +19,10 @@ choisissez votre propre mot de passe.
 
 ### Accepter votre invitation {#gs-accept-invitation}
 
-1. Ouvrez l'e-mail qui vous invite à activer votre compte et appuyez sur le bouton Set my password qu'il contient. Le
-   lien ne sert qu'une fois, et seulement tant qu'aucune invitation plus récente n'a été envoyée.
+1. Ouvrez l'e-mail qui vous invite à activer votre compte et appuyez sur son bouton Set My Password (« Choisir mon mot de passe »). Le
+   lien ne sert qu'une fois, et seulement tant qu'aucune invitation plus récente n'a été envoyée. La page qu'il
+   ouvre est dans la langue de votre entreprise : appuyez sur **FR** ou **EN** en haut à droite pour la lire dans
+   l'autre langue.
 2. Saisissez un mot de passe dans **New password** (« Nouveau mot de passe »).
 3. Saisissez-le à nouveau dans **Confirm password** (« Confirmer le mot de passe »). La liste sous les deux champs coche chaque règle dès
    qu'elle est respectée : au moins 8 caractères, une majuscule et une minuscule, un chiffre, un symbole, et
