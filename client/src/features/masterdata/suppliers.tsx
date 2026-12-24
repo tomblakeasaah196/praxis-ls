@@ -16,6 +16,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { usePrompt } from "@/components/ui/use-prompt";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { useRecordParam, useTrailTitle } from "@/app/layout/nav-trail-context";
 import { PageHeader } from "@/components/data-list";
@@ -667,11 +668,12 @@ export function SuppliersPage() {
           max={480}
           activeKind={tr("Supplier")}
           active={!!selected}
+          recordKey={selId}
           onClose={close}
           sheetTitle={selected?.name}
           selectionInUrl
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               type="search"
               aria-label={tr("Search Suppliers")}
@@ -679,7 +681,7 @@ export function SuppliersPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {suppliers.loading ? (
                 <LoadingRow label="Loading suppliers…" />
               ) : rows.length === 0 ? (
@@ -718,14 +720,14 @@ export function SuppliersPage() {
                   );
                 })
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={suppliers.page}
               pageSize={REGISTER_PAGE_SIZE}
               total={suppliers.total}
               onPageChange={suppliers.setPage}
             />
-          </div>
+          </IndexPane>
           {selected ? (
             <PartyDossier
               kind="supplier"

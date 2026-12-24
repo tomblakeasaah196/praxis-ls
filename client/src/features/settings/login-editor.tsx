@@ -154,7 +154,7 @@ export function LoginEditor() {
     // Full desktop width (SET-15): the two cards sit side by side from `lg`.
     <section className={pageShell.wide}>
       {leaveEl}
-      <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
+      <div className="sticky top-[calc(var(--strip-top,0px)-1px)] z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
         <PageHeader
           eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
           title={tr("Login Screen")}

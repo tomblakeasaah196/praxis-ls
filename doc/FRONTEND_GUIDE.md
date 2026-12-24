@@ -365,6 +365,7 @@ return `{ rows | data, error, loading, reload }`.
 | Edit one field                   | `<InlineEdit>`                                                                            | Descriptive master data only — **never** a field on a posted document (§7.3).                                                                                   |
 | Master-detail                    | `<SplitPane>`                                                                             | Keyboard-resizable. Replaces `lg:grid-cols-[260px_1fr]`. Pass `onClose` and a phone opens the record in a `<RecordSheet>` (§3.14).                              |
 | A list's open record on a phone  | `<RecordSheet>`                                                                           | Full screen, ✕ top right, Back closes it, the list untouched underneath. `<SplitPane onClose>` renders it for you (§3.14).                                      |
+| The list half of a `<SplitPane>` | `<IndexPane>` + `<IndexList>`                                                             | The search box and pager stay, the list scrolls between them, the open row is brought into sight (§3.14).                                                       |
 | Row in a master-detail index     | `<IndexRow>`                                                                              | The open record's ground + accent rail + `aria-current`. Pair with `<SplitPane activeKind>` (§3.14).                                                            |
 | Bulk actions                     | `<BulkBar>` + `useRowSelection`                                                           | Announces the count; scoped to visible rows (§7.2).                                                                                                             |
 | Column control                   | `<ColumnsMenu>` + `useColumnVisibility`                                                   | Persists the HIDDEN set, per screen (§7.2).                                                                                                                     |
@@ -1032,20 +1033,24 @@ on every list-with-360 screen.**
   label="Service type list width"
   activeKind={tr("Service type")}   // the KIND, already translated
   active={!!selected}
+  recordKey={selId}                 // another record starts at its top
 >
-  <div className="space-y-2">
-    {rows.map((r) => (
-      <IndexRow
-        key={r.service_type_id}
-        selected={r.service_type_id === selId}
-        onClick={() => setSelId(r.service_type_id)}
-        className="flex-col gap-0.5"   // LAYOUT only
-      >
-        <span className="truncate font-medium">{r.name_en}</span>
-        <span className="micro">{r.key}</span>
-      </IndexRow>
-    ))}
-  </div>
+  <IndexPane>
+    <Input placeholder={tr("Search service…")} … />
+    <IndexList>
+      {rows.map((r) => (
+        <IndexRow
+          key={r.service_type_id}
+          selected={r.service_type_id === selId}
+          onClick={() => setSelId(r.service_type_id)}
+          className="flex-col gap-0.5"   // LAYOUT only
+        >
+          <span className="truncate font-medium">{r.name_en}</span>
+          <span className="micro">{r.key}</span>
+        </IndexRow>
+      ))}
+    </IndexList>
+  </IndexPane>
   {selected ? <ServiceTypeDossier … /> : <EmptyState … />}
 </SplitPane>
 ```
@@ -1073,8 +1078,8 @@ open.
 > and `.st-orange` do. Repairing the config is its own change: it would alter rendering in
 > 334 places at once.
 
-**The treatment is a pair, and the pair is the point.** The row gets a solid `--accent`
-ground and a 3px `--primary` rail; the detail pane gets the same rail down its leading edge
+**The treatment is a pair, and the pair is the point.** The row gets a tinted
+ground, a 2px `--primary` outline and a 3px `--primary` rail; the detail pane gets the same rail down its leading edge
 and an eyebrow naming the kind. Two rails of one colour and one width read as ONE object, so
 "this row opened that pane" is seen rather than deduced. A marked row next to an unmarked
 pane leaves the reader knowing which row is highlighted and still not knowing what the right
@@ -1087,14 +1092,40 @@ eye resolves at a glance rather than colour, and what keeps the state legible to
 with a colour-vision deficiency. The ground is what makes the whole row feel selected rather
 than merely ticked in the margin.
 
-**The ground is two layers, and it has to be.** `.index-row-open` (index.css) is `--accent`
-with the tenant's `--primary` at 15% over it, via `color-mix`. No SINGLE token steps clearly
-from `--background` in both themes, because `--background` sits between `--card` and
-`--accent` in one of them: `--accent` alone measures 1.281:1 dark but **1.021:1 light**,
-flatter than the state it replaces. Layered, it is 1.619:1 dark and 1.161:1 light. It is
-hand-written CSS rather than a `bg-*` utility precisely because the utility form *cannot*
-express it — see the alpha note above — and `color-mix` in a stylesheet lets it track tenant
-re-branding the way `.st-orange` does.
+**The ground is a tint, and the outline makes it obvious.** `.index-row-open` (index.css) is
+the tenant's `--primary` at 16% over `--card`, via `color-mix`, inside a 2px inset outline of
+`--primary` at full strength. The tint alone was still missed by a reader who had scrolled
+the list; an outline is a shape, and holds whatever colour a tenant brings, in either theme.
+It is hand-written CSS rather than a `bg-*` utility because the utility form *cannot* express
+it (see the alpha note above), and it is an inset shadow so the list that scrolls the row
+cannot clip it.
+
+**On a desktop nothing moves but the record.** `<SplitPane>` measures the room under the
+title and holds both halves at it: the title, its buttons and the list stay, and the record
+scrolls in its own half. Before, the page scrolled as one, so reading down a long 360 took
+the list away and with it the row saying which record was open. You write nothing for it
+beyond the two pieces that fill the left half:
+
+- `<IndexPane>` around everything in it, `<IndexList>` around the rows. The search box and
+  the pager keep their place; the list takes what is left and brings the open row into sight
+  when it changes. Do not write a `max-h-[70vh]` list by hand.
+- `recordKey`, the open record's id, so the next record does not open halfway down.
+- Where the title and filters leave under 280px, they scroll away first and the halves take
+  the whole screen, so the list is still never lost.
+- A screen that gives its panes their own height and scroll passes `ownHeight` (the inbox).
+
+Rows with a positioned child (a tick box's hidden input) are held by the list's `relative`.
+Drop it and they are placed against the page, which then scrolls by the length of the list.
+
+**A pinned strip touches what is above it.** `<SectionTabs sticky>` and `<Tabs>` pin at
+`--strip-top`, which every padded scroller sets to the padding it puts above its content:
+Chrome takes that padding off where a sticky child stops, and without it the record's rows
+come out ABOVE the tabs through the gap. So a new scroller with top padding sets
+`--strip-top`, and anything `sticky` you write by hand uses
+`top-[var(--strip-top,0px)]`, never `top-0`. Pinned, the strip takes the card colour and a
+shadow, and on a desktop names the record: a split pane passes the name down
+(`pinned-record.ts`), and a record that is a page of its own passes `record`. An ⓘ beside the
+tabs goes in `aside`, never in a flex row around the strip, where it could not stick.
 
 **Pass layout in `className`, nothing else.** `flex-col`, `items-center justify-between`,
 a tighter `py-1.5` for a dense slot list. Ground, rail, padding and state belong to the
@@ -1149,9 +1180,9 @@ Four rules, each of which shipped broken at least once while this was built:
    Any other screen gets the step from the sheet itself (`?sheet=1`), and its ✕ steps back
    over it rather than pushing a second entry — otherwise Forward reopens a sheet with nothing
    in it.
-3. **The list flows with the page on a phone.** An index pane written `max-h-[70vh]
-   overflow-auto` is a scroller inside the page's scroller once the detail pane is gone —
-   two thumbs' worth of scrolling for one list. Write it `lg:max-h-[70vh] lg:overflow-auto`.
+3. **The list flows with the page on a phone.** A list that scrolls inside the page is two
+   thumbs' worth of scrolling once the detail pane is gone. `<IndexList>` scrolls from `lg`
+   up only.
 4. **Nothing inside the record may offer "Open as a page ↗" on a phone.** The sheet is
    already full screen; that link is a way out of a split pane, so it renders on a desktop
    only.

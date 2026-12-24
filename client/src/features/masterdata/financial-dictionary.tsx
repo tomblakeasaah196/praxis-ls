@@ -30,6 +30,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { Pagination } from "@/components/ui/pagination";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -217,6 +218,7 @@ export function FinancialDictionaryPage() {
           max={520}
           activeKind={tr("Dictionary item")}
           active={!!selId}
+          recordKey={selId}
           onClose={() => {
             setDefaultId(null);
             closeSel();
@@ -227,10 +229,10 @@ export function FinancialDictionaryPage() {
               : null
           }
         >
-          <div className="space-y-2">
+          <IndexPane>
             {/* Its own scroller beside a desktop's detail pane; on a phone the
                 list IS the page, so it flows with the page's one scroll. */}
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {register.loading ? (
                 <LoadingRow label={tr("Loading dictionary…")} />
               ) : rows.length === 0 ? (
@@ -266,14 +268,14 @@ export function FinancialDictionaryPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={register.page}
               pageSize={DICTIONARY_PAGE_SIZE}
               total={register.total}
               onPageChange={register.setPage}
             />
-          </div>
+          </IndexPane>
           {selId ? (
             <DictDossier
               id={selId}

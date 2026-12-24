@@ -755,6 +755,7 @@ export function LeadRecordView({
         label={tr("Company Sections")}
         value={tab}
         onChange={setTab}
+        sticky
         tabs={[
           { value: "Activity", label: tr("Activity"), count: d.counts.activity },
           { value: "Requests", label: tr("Requests"), count: d.counts.requests },

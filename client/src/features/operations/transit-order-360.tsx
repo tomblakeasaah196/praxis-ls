@@ -362,6 +362,7 @@ export function TransitOrder360({
         value={tab}
         onChange={setTab}
         sticky
+        record={{ kind: tr("Transit order"), name: data.ref || paperWord("TRANSIT_ORDER", "draftTitle") }}
         tabs={TRANSIT_360_TABS.map((value) => ({ value, label: tr(TAB_LABEL[value]), count: count[value] }))}
       />
 

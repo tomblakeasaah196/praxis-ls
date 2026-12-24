@@ -49,6 +49,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
 import { StatusPill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
@@ -610,12 +611,13 @@ export function DocumentsPage() {
             max={560}
             activeKind={tr("Document")}
             active={!!selected}
+            recordKey={selected?.doc_id}
             onClose={() => setSelected(null)}
             sheetTitle={selected ? rowName(selected, tr("Document")) : null}
           >
             {activity ? (
-              <div className="space-y-2">
-                <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+              <IndexPane>
+                <IndexList>
                   {lines.rows === null ? (
                     <LoadingRow label={tr("Loading…")} />
                   ) : lines.rows.length === 0 ? (
@@ -630,11 +632,11 @@ export function DocumentsPage() {
                       />
                     ))
                   )}
-                </div>
+                </IndexList>
                 <Pagination page={page} pageSize={PAGE_SIZE} total={lines.total} onPageChange={setPage} />
-              </div>
+              </IndexPane>
             ) : (
-              <div className="space-y-2">
+              <IndexPane>
                 {tickable && pageRows.length > 0 ? (
                   <div className="flex min-h-9 items-center justify-between gap-2 px-1">
                     <Checkbox
@@ -655,7 +657,7 @@ export function DocumentsPage() {
                     ) : null}
                   </div>
                 ) : null}
-                <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+                <IndexList>
                   {rows === null ? (
                     <LoadingRow label={tr("Loading…")} />
                   ) : rows.length === 0 ? (
@@ -692,9 +694,9 @@ export function DocumentsPage() {
                       />
                     ))
                   )}
-                </div>
+                </IndexList>
                 <Pagination page={page} pageSize={PAGE_SIZE} total={list.total} onPageChange={setPage} />
-              </div>
+              </IndexPane>
             )}
             {selected ? (
               <DocumentPanel

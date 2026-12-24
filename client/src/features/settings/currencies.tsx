@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -1967,10 +1968,11 @@ export function CurrenciesPage() {
           max={520}
           activeKind={tr("Currency")}
           active={!!selId}
+          recordKey={selId}
           onClose={() => pick(null)}
           sheetTitle={openCurrency ? `${openCurrency.code} · ${openCurrency.name}` : selId}
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               type="search"
               aria-label={tr("Search Currencies")}
@@ -1978,7 +1980,7 @@ export function CurrenciesPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[72vh] lg:overflow-auto">
+            <IndexList>
               {filtered.length === 0 ? (
                 <div className="px-3 py-4 text-sm text-muted-foreground">
                   {tv("No currency matches “{{q}}”.", { q: q.trim() })}
@@ -2012,8 +2014,8 @@ export function CurrenciesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
-          </div>
+            </IndexList>
+          </IndexPane>
           {selId ? (
             <CurrencyDossier
               code={selId}

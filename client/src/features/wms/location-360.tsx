@@ -5,6 +5,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { tr } from "@/lib/i18n";
@@ -672,18 +673,19 @@ export function LocationsPage() {
           max={460}
           activeKind={tr("Location")}
           active={!!current}
+          recordKey={selId}
           onClose={close}
           sheetTitle={current ? api.locationLabel(current) : null}
           selectionInUrl
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               placeholder="Search slot…"
               aria-label="Search slots"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-2 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList className="space-y-2">
               {locs.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
               ) : groups.length === 0 ? (
@@ -709,7 +711,7 @@ export function LocationsPage() {
                   </div>
                 ))
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={locs.page}
               pageSize={locs.pageSize}
@@ -717,7 +719,7 @@ export function LocationsPage() {
               onPageChange={setPage}
               className="mt-2 flex-wrap gap-2"
             />
-          </div>
+          </IndexPane>
           {current ? (
             <LocationDetail location={current} />
           ) : (
