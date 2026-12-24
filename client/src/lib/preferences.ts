@@ -180,18 +180,8 @@ export const saveCallPrefs = async (patch: Partial<CallPrefs>): Promise<CallPref
 
 /**
  * The language this person picked in the app, kept on the server because the
- * emails Praxis writes to them are in it too. `language: null` means they never
- * picked one: their mail is in the company's Default Language, and the app is
- * in `start`, which is the same one except for whoever was using Praxis in
- * English before it followed the company (preference.service.js).
+ * emails Praxis writes to them are in it too. It comes back with the sign-in
+ * and with /auth/me (lib/language-sync.ts).
  */
-export type LanguagePref = { language: Lang | null; start: Lang | null };
-
-export const fetchLanguagePref = async (): Promise<LanguagePref> => {
-  const p = ((await tenant<unknown>("/me/preferences/language")) ?? {}) as Partial<LanguagePref>;
-  const known = (v: unknown): Lang | null => (v === "en" || v === "fr" ? v : null);
-  return { language: known(p.language), start: known(p.start) };
-};
-
 export const saveLanguagePref = (language: Lang) =>
-  tenant<LanguagePref>("/me/preferences/language", { method: "PUT", body: { language } });
+  tenant<unknown>("/me/preferences/language", { method: "PUT", body: { language } });

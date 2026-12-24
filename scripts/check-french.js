@@ -127,10 +127,13 @@ function shorter(findings, baseline, exists) {
   return asList(findings.filter((f) => !added.has(f)));
 }
 
-/** Lines of the list that were not on it before: `[file, text]`. */
-function grown(now, before) {
-  const had = new Set(Object.values(before).flat());
-  return Object.entries(now).flatMap(([file, texts]) => texts.filter((t) => !had.has(t)).map((t) => [file, t]));
+/** Lines of the list that were not on it before, for the same file or for one that is gone: `[file, text]`. */
+function grown(now, before, exists) {
+  const moved = new Set(Object.entries(before).filter(([file]) => !exists(file)).flatMap(([, texts]) => texts));
+  return Object.entries(now).flatMap(([file, texts]) => {
+    const had = new Set(before[file] ?? []);
+    return texts.filter((t) => !had.has(t) && !moved.has(t)).map((t) => [file, t]);
+  });
 }
 
 const count = (texts) => Object.values(texts).reduce((n, here) => n + here.length, 0);
@@ -209,7 +212,7 @@ function main(argv) {
   const wrong = checkDictionary(halves);
   const fresh = newOnes(findings, baseline, exists);
   const before = listOnMain();
-  const longer = before ? grown(baseline, before) : [];
+  const longer = before ? grown(baseline, before, exists) : [];
   for (const f of fresh.slice(0, 60)) console.error(`  ${f.file}:${f.line}  "${f.text}"\n      ${FIX[f.rule]}`);
   if (fresh.length > 60) console.error(`  … and ${fresh.length - 60} more`);
   for (const w of wrong.slice(0, 60)) console.error(`  ${w.file}:${w.line}  "${w.text}"\n      ${w.why}`);

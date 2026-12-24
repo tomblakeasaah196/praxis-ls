@@ -13,7 +13,9 @@
 -- which wins over both.
 --
 -- Once only: a second run finds the first one's marks and adds nothing, or it
--- would put into English whoever started in the company's language since.
+-- would put into English whoever started in the company's language since. (A
+-- company nobody had signed in to yet has no marks to find. The migrator's
+-- ledger is what keeps the file from running there twice.)
 -- ============================================================================
 INSERT INTO user_preference (user_id, section, key, value)
 SELECT u.user_id, 'language', 'before', '"en"'::jsonb

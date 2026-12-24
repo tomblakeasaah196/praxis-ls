@@ -321,6 +321,14 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   return <BrandingCtx.Provider value={value}>{children}</BrandingCtx.Provider>;
 }
 
+const nothing = () => undefined;
+
+/**
+ * Asks for the company's look again, for a screen that changed part of it somewhere else: its Default
+ * Language is saved with the corporate entity, and is what the sign-in page opens in.
+ */
+export const useReloadBranding = (): (() => unknown) => React.useContext(BrandingCtx)?.reload ?? nothing;
+
 export function useBranding() {
   const ctx = React.useContext(BrandingCtx);
   if (!ctx) throw new Error("useBranding must be used within BrandingProvider");

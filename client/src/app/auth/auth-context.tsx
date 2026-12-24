@@ -71,7 +71,8 @@ import { keepDeviceStorage } from "@/lib/device-memory";
 import { passkeyAssertion, signalPasskeyGone } from "@/lib/webauthn";
 import { queryClient } from "@/lib/query-client";
 import { onReconnect, probeNow, reportUnreachable } from "@/lib/connection";
-import { bindLanguageOwner, tr, tv } from "@/lib/i18n";
+import { bindLanguageOwner, tr, tv, type Lang } from "@/lib/i18n";
+import { followAccount, languagePresses } from "@/lib/language-sync";
 
 export type User = {
   user_id: string;
@@ -102,6 +103,10 @@ export type User = {
   hidden_fields?: string[];
   /** A Quick PIN is set — it signs this person in on ANY device (14230). */
   has_quick_pin?: boolean;
+  /** EN or FR as they last chose it, null when they never did, and what the app is in
+   *  for them until they do. Read by lib/language-sync.ts, fresh from the server only. */
+  language?: Lang | null;
+  language_start?: Lang | null;
 };
 
 export type LockReason = SessionEndReason | "manual";
@@ -215,6 +220,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   userRef.current = user;
 
   /**
+   * Who is signed in, as the server has them now: name, photo, role, switches
+   * and language. Null when the answer is no longer about the person here (they
+   * signed out, or somebody else signed in, while it was on its way).
+   */
+  const askWhoIsHere = React.useCallback(async (userId?: string): Promise<User | null> => {
+    const pressed = languagePresses();
+    const fresh = await tenant<User>("/auth/me");
+    if (statusRef.current === "anon" || (userId && userId !== fresh.user_id)) return null;
+    // EN or FR pressed meanwhile is newer than this answer, and saves itself.
+    if (languagePresses() === pressed) followAccount(fresh);
+    persistUser(fresh);
+    setUser(fresh);
+    return fresh;
+  }, []);
+
+  /**
    * Restore the session from the stored refresh token. Shared by boot and by the
    * reconnect handler, because the offline case needs to be RE-tried, not merely
    * survived.
@@ -239,12 +260,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Only AFTER the server accepted the activity this tab reported: a
         // reload must never be a way past an idle lock.
         activity.reset();
-        setUser(readUser()); // instant restore from cache (no flicker)
+        const cached = readUser();
+        setUser(cached); // instant restore from cache (no flicker)
+        statusRef.current = "authed";
         setStatus("authed");
         try {
-          const fresh = await tenant<User>("/auth/me");
-          persistUser(fresh);
-          setUser(fresh);
+          await askWhoIsHere(cached?.user_id);
         } catch {
           /* @silent:storage */
         }
@@ -264,7 +285,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStatus("anon");
       }
     });
-  }, []);
+  }, [askWhoIsHere]);
 
   // Boot restore, once.
   React.useEffect(() => {
@@ -365,6 +386,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (wasLocked && lockedUser && lockedUser.user_id !== r.user.user_id) {
         persistUser(r.user);
         lastSessionStore.fromUser(r.user);
+        followAccount(r.user);
         window.location.replace("/");
         return false;
       }
@@ -375,24 +397,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lockedUser && lockedUser.user_id === r.user.user_id ? { ...lockedUser, ...r.user } : r.user;
       persistUser(merged);
       lastSessionStore.fromUser(merged);
+      // Before the first signed-in page is drawn, so it is already in theirs.
+      followAccount(r.user);
       setUser(merged);
       if (wasLocked) finishUnlock();
       else {
         statusRef.current = "authed";
         setStatus("authed");
       }
-      tenant<User>("/auth/me")
+      askWhoIsHere(merged.user_id)
         .then((fresh) => {
-          persistUser(fresh);
-          lastSessionStore.fromUser(fresh);
-          setUser(fresh);
+          if (fresh) lastSessionStore.fromUser(fresh);
         })
         .catch(() => {
           /* @silent:storage */
         });
       return true;
     },
-    [finishUnlock],
+    [askWhoIsHere, finishUnlock],
   );
 
   /**

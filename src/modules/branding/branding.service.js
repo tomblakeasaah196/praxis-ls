@@ -14,7 +14,7 @@ const storage = require("../../services/storage.service");
 const imagePipeline = require("../../services/image-pipeline.service");
 const repo = require("./branding.repo");
 const { atomically } = require("../../shared/db/tx");
-const { organisationLanguage } = require("../../shared/notifications/mail/language");
+const { readOrganisationLanguage } = require("../../shared/notifications/mail/language");
 const { branding: brandingSchemas } = require("@praxis/shared");
 
 const LOGO_EXT = {
@@ -101,7 +101,8 @@ async function getBrandingWithin(client, ms = PUBLIC_READ_TIMEOUT_MS) {
       await client.query("SELECT set_config('statement_timeout', $1, true)", [String(ms)]);
       // The sign-in page is in the company's language until EN or FR is pressed on it.
       const look = await getBranding(client);
-      return { ...look, defaultLanguage: await organisationLanguage(client) };
+      const defaultLanguage = await readOrganisationLanguage(client);
+      return defaultLanguage ? { ...look, defaultLanguage } : look;
     });
   } catch (err) {
     // 57014: Postgres cancelled the statement at the limit.

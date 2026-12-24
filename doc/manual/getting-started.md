@@ -42,8 +42,9 @@ You do not sign up for Praxis. Someone at your company invites you, and you choo
 Open your company's Praxis address in your browser. On a phone you can add it to your home screen from
 the browser's menu, and it opens like an app.
 
-The page is in your company's language. Press **FR** or **EN** at the top right to read it in the other one:
-Praxis is then in that language once you are signed in.
+The page is in your company's language. Press **FR** or **EN** at the top right to read it in the other one.
+Once you are signed in, Praxis is in the language you last chose, on every device. If you never chose one,
+the one you press here becomes yours.
 
 ![The sign-in window](shot:gs-sign-in)
 

@@ -46,7 +46,8 @@ Ouvrez l'adresse Praxis de votre entreprise dans votre navigateur. Sur un télé
 votre écran d'accueil depuis le menu du navigateur : Praxis s'ouvre alors comme une application.
 
 La page est dans la langue de votre entreprise. Appuyez sur **FR** ou **EN** en haut à droite pour la lire
-dans l'autre langue : une fois connecté, vous retrouvez Praxis dans cette langue.
+dans l'autre langue. Une fois connecté, vous retrouvez Praxis dans la dernière langue que vous avez choisie,
+sur tous vos appareils. Si vous n'en avez jamais choisi, celle sur laquelle vous appuyez ici devient la vôtre.
 
 ![La fenêtre de connexion](shot:gs-sign-in)
 

@@ -154,6 +154,18 @@ describe("the sign-in page opens in the company's language", () => {
     expect(await answer(undefined)).toMatchObject({ defaultLanguage: "fr" });
   });
 
+  test("a read that failed is not a French company: the page keeps the language it is in", async () => {
+    const c = db("en");
+    const plain = c.query;
+    c.query = jest.fn(async (text, params) => {
+      if (/FROM corporate_entity/.test(text)) throw new Error("down");
+      return plain(text, params);
+    });
+    const body = await run(controller.get, { identityDb: (fn) => fn(c), tenant: { slug: "acme" } });
+    expect(body.data).toMatchObject({ name: "Acme" });
+    expect(body.data).not.toHaveProperty("defaultLanguage");
+  });
+
   test("migration 15765 marks whoever has signed in and never picked, and never writes a choice", () => {
     const sql = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/15765_people_keep_the_language_they_have.sql"), "utf8");
     expect(sql).toMatch(/SELECT u\.user_id, 'language', 'before', '"en"'::jsonb/);

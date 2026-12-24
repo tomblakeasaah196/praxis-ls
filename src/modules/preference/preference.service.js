@@ -40,7 +40,8 @@
 "use strict";
 
 const { AppError } = require("../../utils/errors");
-const { known, organisationLanguage } = require("../../shared/notifications/mail/language");
+const { known, readOrganisationLanguage } = require("../../shared/notifications/mail/language");
+const { guarded } = require("../../shared/notifications/record-label");
 const repo = require("./preference.repo");
 
 const SECTION = "appearance";
@@ -265,14 +266,25 @@ const LANGUAGE_BEFORE_KEY = "before";
  * Default Language (owner, 24/12/2026), except for whoever was already using
  * Praxis that day: the app was in English for them and stays so, until they
  * press FR. Their emails were in the company's language, and stay so too.
+ * Null when the company's language could not be read.
  */
 async function getLanguage(client, userId) {
   const rows = await repo.getSection(client, userId, LANGUAGE_SECTION);
   const saved = (key) => known(rows.find((r) => r.key === key)?.value);
   return {
     language: saved(LANGUAGE_KEY),
-    start: saved(LANGUAGE_BEFORE_KEY) || (await organisationLanguage(client)),
+    start: saved(LANGUAGE_BEFORE_KEY) || (await readOrganisationLanguage(client)),
   };
+}
+
+/**
+ * The same, as the sign-in and /auth/me answer it, so the first page a person
+ * sees is already in their language (client/src/lib/language-sync.ts). Nothing
+ * when it cannot be read: nobody is kept out over the language of a page.
+ */
+async function languageForSignIn(client, userId) {
+  const found = await guarded(client, () => getLanguage(client, userId));
+  return found ? { language: found.language, language_start: found.start } : {};
 }
 
 /** Absent = untouched, null = back to the company's default. The validator holds the list. */
@@ -301,5 +313,6 @@ module.exports = {
   LANGUAGE_KEY,
   LANGUAGE_BEFORE_KEY,
   getLanguage,
+  languageForSignIn,
   setLanguage,
 };

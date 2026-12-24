@@ -36,6 +36,7 @@ import { tr, tv } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { useSearchParams } from "react-router-dom";
 import { useFieldHighlight } from "@/lib/use-url-tab";
+import { useReloadBranding } from "@/app/branding/branding-context";
 import { Button } from "@/components/ui/button";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Input } from "@/components/ui/input";
@@ -232,6 +233,7 @@ function EntityForm({
   const [queued, setQueued] = React.useState(false);
   const { rows: jurisdictions } =
     useList<api.TaxJurisdiction>("/tax-jurisdictions");
+  const reloadBranding = useReloadBranding();
 
   /**
    * Autosave. Keyed by entity id (or "new") so the draft for a NEW entity and
@@ -362,6 +364,7 @@ function EntityForm({
         setQueued(true);
         return;
       }
+      if ((row?.default_language ?? "") !== v.default_language) void reloadBranding();
       onSaved(result.data);
       onClose();
     } catch (err) {

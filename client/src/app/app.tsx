@@ -16,7 +16,6 @@ import { BootGate } from "@/app/boot-gate";
 import { PwaLayer } from "@/components/pwa/pwa-layer";
 import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { UserAppearanceSync } from "@/app/branding/user-appearance-sync";
-import { UserLanguageSync } from "@/app/user-language-sync";
 import { Spinner } from "@/components/ui/states";
 import { ConnectionLost } from "@/components/connection/connection-lost";
 import { useConnection } from "@/lib/connection";
@@ -573,8 +572,6 @@ export function App() {
           and branding (to paint) — BrandingProvider is above AuthProvider in
           main.tsx, so this is the highest point where both are readable. */}
       <UserAppearanceSync />
-      {/* The same, for the language: the account's choice, on every device. */}
-      <UserLanguageSync />
       {/* The lock screen. Here, above the routes, because it covers whatever
           route is showing and must outlive it: the app underneath stays
           mounted, blurred and inert, until the right person signs back in. */}

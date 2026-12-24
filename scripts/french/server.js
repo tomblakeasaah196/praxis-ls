@@ -11,8 +11,10 @@
  * `${n} file${n === 1 ? "" : "s"} left` needs "{{n}} file left" and "{{n}} files left".
  *
  * What counts as said to a person: the message of an AppError and the notes on
- * its fields, the message of a form rule (Zod), and a `message` a rule puts in
- * its answer. A helper that passes its own parameter on is followed to its calls.
+ * its fields, the message of a plain Error given a 4xx status, the message of a
+ * form rule (Zod), and a `message` a rule puts in its answer. A helper that
+ * passes its own parameter on is followed to its calls, and a table of sentences
+ * to its cells (`const [status, code, message] = PG[err.code]`).
  */
 "use strict";
 
@@ -70,6 +72,10 @@ function gapName(n) {
 
 /** The same sentence whatever its gaps are called. */
 const shape = (text) => clean(text).replace(/\{\{\w+\}\}/g, "{{}}");
+const gapsOf = (text) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+/** A gap the screens fill with a number is never filled with a name: the same list as COUNTED in client/src/lib/server-words.ts. */
+const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
+const NAMED = /(name|label|code|title|type|status|reason)\d*$/i;
 
 /** Names a sentence's gaps so that no two are alike. */
 function numbered(text) {
@@ -80,6 +86,9 @@ function numbered(text) {
     return `{{${n === 1 ? name : name + n}}}`;
   });
 }
+
+/** `list[index]`, for a name that was taken out of a list. */
+const cell = (list, index) => ({ type: "MemberExpression", object: list, computed: true, property: { type: "NumericLiteral", value: index }, loc: list.loc });
 
 /** One file, with what its names stand for. */
 function readFile(file, source) {
@@ -99,6 +108,8 @@ function readFile(file, source) {
       if (call && node.id.type === "Identifier") required.set(node.id.name, [call, null]);
       else if (call && node.id.type === "ObjectPattern")
         for (const p of node.id.properties) { if (p.type === "ObjectProperty" && p.value.type === "Identifier") required.set(p.value.name, [call, p.key.name]); }
+      else if (node.id.type === "ArrayPattern")
+        node.id.elements.forEach((e, i) => { if (e?.type === "Identifier") add(inner, e.name, cell(init, i)); });
       else if (node.id.type === "Identifier") {
         if (/Function/.test(init.type)) functions.set(node.id.name, init);
         add(inner, node.id.name, init);
@@ -146,6 +157,25 @@ function serverSentences({ root, sources = null }) {
     const from = known && home(at.file, known[0]);
     const fn = from && from.functions.get(known[1] || second);
     return fn ? [from, fn] : null;
+  };
+
+  /** What a cell of a table written in this file can hold: `MESSAGES[err.constraint]`, `hit[0]`, `WORDS.late`. */
+  const cellsOf = (n, at, names, depth = 0) => {
+    const node = unwrap(n);
+    if (!node || depth > 6) return [];
+    const inside = (inner) => cellsOf(inner, at, names, depth + 1);
+    if (node.type === "ObjectExpression" || node.type === "ArrayExpression") return [node];
+    if (node.type === "Identifier") return ([...names, at.values].find((map) => map.has(node.name))?.get(node.name) ?? []).filter((v) => v !== node).flatMap(inside);
+    if (node.type === "ConditionalExpression") return [node.consequent, node.alternate].flatMap(inside);
+    if (node.type === "LogicalExpression") return (node.operator === "&&" ? [node.right] : [node.left, node.right]).flatMap(inside);
+    if (!/MemberExpression$/.test(node.type)) return depth ? [node] : [];
+    const literal = /^(Numeric|String)Literal$/.test(node.property.type) ? node.property.value : null;
+    return inside(node.object).flatMap((table) => {
+      if (table.type === "ArrayExpression") return literal === null ? table.elements : [table.elements[literal]];
+      if (table.type !== "ObjectExpression") return [];
+      const wanted = node.computed ? literal : node.property.name;
+      return table.properties.filter((p) => p.type === "ObjectProperty" && (wanted === null || (p.key.name ?? p.key.value) === wanted)).map((p) => p.value);
+    }).filter(Boolean).flatMap((v) => (depth ? inside(v) : [v]));
   };
 
   /**
@@ -203,10 +233,8 @@ function serverSentences({ root, sources = null }) {
       }
       case "MemberExpression":
       case "OptionalMemberExpression": {
-        const list = at.values.get(nameOf(node.object))?.[0];
-        if (!list || list.type !== "ObjectExpression") return null;
-        const props = list.properties.filter((p) => p.type === "ObjectProperty" && (node.computed || (p.key.name || p.key.value) === node.property.name));
-        return props.length ? either(...props.map((p) => p.value)) : null;
+        const found = cellsOf(node, at, names);
+        return found.length ? either(...found) : null;
       }
       case "CallExpression":
       case "OptionalCallExpression": {
@@ -295,6 +323,11 @@ function serverSentences({ root, sources = null }) {
           if (whole || /StringLiteral|ConditionalExpression/.test(unwrap(arg).type)) grew = say(arg, at, around, inside) || grew;
         }
       }
+      // const e = new Error("…"); e.status = 413: an error the screen shows as it is (middleware/error-handler.js).
+      if (node.type === "AssignmentExpression" && /\.status$/.test(nameOf(node.left)) && unwrap(node.right).value >= 400 && unwrap(node.right).value < 500) {
+        const made = [...around, at.values].find((map) => map.has(node.left.object.name))?.get(node.left.object.name) ?? [];
+        for (const e of made) if (e.type === "NewExpression" && nameOf(e.callee) === "Error") grew = say(e.arguments[0], at, around, inside) || grew;
+      }
       if (node.type === "ObjectExpression" && !silent && !/\.ai\.js$/.test(at.file)) {
         const keys = new Set(node.properties.map((p) => p.key && (p.key.name || p.key.value)));
         for (const p of node.properties) {
@@ -320,14 +353,19 @@ function serverSentences({ root, sources = null }) {
 }
 
 /** The sentences with no French, as `[{ file, rule: "server", line, text }]`. */
-function scanServer({ root, french, sources = null }) {
-  const gaps = new Set(french.texts().filter((t) => t.includes("{{")).map(shape));
+function scanServer({ root, french, sources = null, sentences = serverSentences({ root, sources }) }) {
+  const filled = new Map();
+  for (const key of french.texts()) if (key.includes("{{")) filled.set(shape(key), [...(filled.get(shape(key)) ?? []), gapsOf(key)]);
+  const withGaps = (text) => {
+    const mine = gapsOf(text);
+    return (filled.get(shape(text)) ?? []).some((theirs) => !theirs.some((gap, i) => COUNTED.test(gap) && NAMED.test(mine[i])));
+  };
   const known = (text) => {
     const capital = text.charAt(0).toUpperCase() + text.slice(1);
     // The same tries as server-words.ts: with and without its full stop, and with a capital.
-    return [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].some((t) => (t.includes("{{") ? gaps.has(shape(t)) : french.has(t)));
+    return [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`].some((t) => (t.includes("{{") ? withGaps(t) : french.has(t)));
   };
-  return serverSentences({ root, sources }).filter((s) => !known(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
+  return sentences.filter((s) => !known(s.text)).map((s) => ({ file: s.file, rule: "server", line: s.line, text: s.text }));
 }
 
 module.exports = { scanServer, serverSentences };

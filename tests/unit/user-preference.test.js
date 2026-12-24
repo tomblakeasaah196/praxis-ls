@@ -557,6 +557,22 @@ describe("the language a person picked", () => {
     await expect(service.getLanguage(c, USER)).resolves.toMatchObject({ language: "fr" });
   });
 
+  it("comes with the sign-in, so the first page is already in it, and keeps nobody out when it cannot be read", async () => {
+    const c = fakeClient("fr");
+    await service.setLanguage(c, { userId: USER, language: "en" });
+    await expect(service.languageForSignIn(c, USER)).resolves.toEqual({ language: "en", language_start: "fr" });
+    const down = { query: jest.fn(async () => { throw new Error("down"); }) };
+    await expect(service.languageForSignIn(down, USER)).resolves.toEqual({});
+    // The company's alone could not be read: nothing is said about it, and the page stays as it is.
+    const half = fakeClient("fr");
+    const plain = half.query;
+    half.query = jest.fn(async (sql, params) => {
+      if (/FROM corporate_entity/.test(sql)) throw new Error("down");
+      return plain(sql, params);
+    });
+    await expect(service.languageForSignIn(half, USER)).resolves.toEqual({ language: null, language_start: null });
+  });
+
   it("accepts English, French and null, and refuses the rest", () => {
     for (const language of ["en", "fr", null]) expect(refused({ language })).toBeNull();
     for (const language of ["de", "", 1]) expect(refused({ language })).toBe(422);

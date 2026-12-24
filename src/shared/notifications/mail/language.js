@@ -13,15 +13,17 @@ const known = (v) => {
   return lang === "en" || lang === "fr" ? lang : null;
 };
 
-async function organisationLanguage(client) {
-  const found = await guarded(client, async () => {
+/** The company's language, or null when it could not be read: a screen then keeps the one it is in. */
+const readOrganisationLanguage = (client) =>
+  guarded(client, async () => {
     const { rows } = await client.query(
       "SELECT default_language FROM corporate_entity ORDER BY is_active DESC, created_at LIMIT 1",
     );
-    return known(rows[0] && rows[0].default_language);
+    return known(rows[0] && rows[0].default_language) || "fr";
   });
-  return found || "fr";
-}
+
+/** The same for a mail, which has to be written in one of the two. */
+const organisationLanguage = async (client) => (await readOrganisationLanguage(client)) || "fr";
 
 /** One member of staff's language: the EN/FR switch they pressed, else the company's. */
 async function personLanguage(client, userId) {
@@ -35,4 +37,4 @@ async function personLanguage(client, userId) {
   return own || organisationLanguage(client);
 }
 
-module.exports = { organisationLanguage, personLanguage, known };
+module.exports = { organisationLanguage, readOrganisationLanguage, personLanguage, known };

@@ -9,11 +9,13 @@
  * (`<Field error>`, `<ErrorState>`), and a screen passes it on as it is.
  * See doc/TRANSLATION_GUIDE.md, "What the server says".
  */
-import { fr } from "./i18n-dict";
+import { en, fr } from "./i18n-dict";
 import { currentLocale, tr, trWords, tv } from "./i18n";
 
 const inFrench = () => currentLocale().startsWith("fr");
+const french = fr.strings as Record<string, string>;
 
+/** `names` are its gaps in order; one the French does not repeat ("Expected number, received {{what}}") is not looked at. */
 type Pattern = { key: string; names: string[]; words: number; text: RegExp };
 
 /**
@@ -23,11 +25,11 @@ type Pattern = { key: string; names: string[]; words: number; text: RegExp };
  * two around its gaps ("{{name}} at {{time}}") would fit anything, so it is left out.
  */
 let patterns: Pattern[] | null = null;
-const MIN_LETTERS = 8;
+const MIN_LETTERS = 7;
 
 function allPatterns(): Pattern[] {
   if (patterns) return patterns;
-  patterns = Object.keys(fr.strings)
+  patterns = Object.keys(french)
     .filter((key) => key.includes("{{"))
     .map((key) => ({
       key,
@@ -40,8 +42,42 @@ function allPatterns(): Pattern[] {
   return patterns;
 }
 
-/** Part of an English sentence rather than a name or a number: the pattern swallowed words it does not translate. */
-const ENGLISH = /\p{Ll}{2}[.!?] \p{Lu}|\b(the|this|that|these|is|are|was|were|has|have|your|you|it|cannot|must|not)\b|^(The|This|That|These|Your|You|It|No) /u;
+/** The words of the English half that the French half never writes: "reason", "request", and not "transport". */
+let onlyEnglish: Set<string> | null = null;
+function englishWords(): Set<string> {
+  if (onlyEnglish) return onlyEnglish;
+  const wordsIn = (texts: string[]) => new Set(texts.flatMap((t) => t.replace(/\{\{\w+\}\}/g, " ").toLowerCase().match(/\p{L}+/gu) ?? []));
+  const inFrenchToo = wordsIn(Object.values(french));
+  onlyEnglish = new Set([...wordsIn(Object.values(en.strings))].filter((w) => !inFrenchToo.has(w)));
+  return onlyEnglish;
+}
+/** Words that hold an English sentence together. The ones that also stand inside a name: "Bank of Africa". */
+const VERBS = new Set("a an this that these those is are was were be been has have had can cannot could must should will would may not no if than then when your you it its only still already".split(" "));
+const LINKS = new Set("and or of the for to in on at by with from".split(" "));
+
+/** Gaps the screens fill with a number: "{{n}} rejected" is a count, and never "Submission rejected".
+ *  The same list as in scripts/french/server.js, which looks for the French of what the server says. */
+const COUNTED = /^(n|count|total|days|hours|minutes|pct|percent)\d*$/;
+const NUMBER = /^[+-]?\d[\d\s.,]*%?$/;
+
+/**
+ * Whether `text` is a name, a number or something a person typed. Otherwise it is
+ * part of an English sentence, and the pattern swallowed words it does not
+ * translate: "{{name}} is required" would answer "An override reason est requis".
+ */
+function isValue(text: string, gap: string, first: boolean): boolean {
+  if (COUNTED.test(gap)) return NUMBER.test(text);
+  if (/\p{Ll}{2}[.!?] \p{Lu}/u.test(text)) return false;
+  if (trWords(text) !== text) return true;
+  const words = text.split(/\s+/).map((w) => w.replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, ""));
+  const isName = (w?: string) => !!w && /^[\p{Lu}\d]/u.test(w);
+  // A sentence starts with a capital, so its only word says nothing by having one: "Submission rejected".
+  if (first && words.length === 1) return !englishWords().has(words[0].toLowerCase());
+  return words.every((w, i) => {
+    if (LINKS.has(w)) return isName(words[i - 1]) && isName(words[i + 1]);
+    return !/^\p{Ll}/u.test(w) || (!VERBS.has(w) && !englishWords().has(w));
+  });
+}
 
 /** "1,234,567.50" → "1 234 567,50". Anything else is a name, a code or a date, and is read as it is. */
 function value(text: string): string {
@@ -59,12 +95,12 @@ const known = new Map<string, string>();
 function inDictionary(text: string): string | null {
   const capital = text.charAt(0).toUpperCase() + text.slice(1);
   for (const form of [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`]) {
-    const words = tr(form);
-    if (words !== form) return words;
+    if (Object.prototype.hasOwnProperty.call(french, form)) return tr(form);
   }
-  for (const { key, names, text: pattern } of allPatterns()) {
-    const found = pattern.exec(text) ?? pattern.exec(capital);
-    if (found && !found.slice(1).some((v) => ENGLISH.test(v)))
+  for (const pattern of allPatterns()) {
+    const { key, names } = pattern;
+    const found = pattern.text.exec(text) ?? pattern.text.exec(capital);
+    if (found && names.every((gap, i) => !french[key].includes(`{{${gap}}}`) || isValue(found[i + 1], gap, i === 0 && key.startsWith("{{"))))
       return tv(key, Object.fromEntries(names.map((name, i) => [name, value(found[i + 1])])));
   }
   return null;

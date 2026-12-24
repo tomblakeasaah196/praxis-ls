@@ -6,32 +6,34 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./preferences", () => ({ fetchLanguagePref: vi.fn(), saveLanguagePref: vi.fn() }));
+vi.mock("./preferences", () => ({ saveLanguagePref: vi.fn() }));
 
 import i18n, { LANG_KEY, bindLanguageOwner, chosenLang, detectLang, pickSignInLang, setCompanyLang, setLang, type Lang } from "./i18n";
-import { chooseLanguage, syncLanguage } from "./language-sync";
-import { fetchLanguagePref, saveLanguagePref } from "./preferences";
+import { chooseLanguage, followAccount, languagePresses } from "./language-sync";
+import { saveLanguagePref } from "./preferences";
 
 const USER = "u-1";
-const fetchPref = vi.mocked(fetchLanguagePref);
 const savePref = vi.mocked(saveLanguagePref);
 const settle = () => new Promise((r) => setTimeout(r, 0));
-/** What the server answers: what they picked, and where they start. */
-const account = (language: Lang | null, start: Lang = "en") => ({ language, start });
+/** What the server answers with a sign-in and with /auth/me: what they picked, and where they start. */
+const account = (language: Lang | null, language_start: Lang = "en", user_id = USER) => ({ user_id, language, language_start });
 
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
   vi.clearAllMocks();
-  fetchPref.mockResolvedValue(account(null));
   savePref.mockResolvedValue(undefined as never);
   bindLanguageOwner(USER);
+  setCompanyLang("en");
 });
 
 describe("the top-bar switch", () => {
   it("changes the app at once and saves the choice to the account", async () => {
+    const before = languagePresses();
     chooseLanguage(USER, "fr");
     expect(i18n.language).toBe("fr");
+    // An answer about the account asked for before this press is out of date.
+    expect(languagePresses()).toBe(before + 1);
     await settle();
     expect(savePref).toHaveBeenCalledWith("fr");
     expect(window.localStorage.getItem(`${LANG_KEY}.${USER}.unsaved`)).toBeNull();
@@ -42,30 +44,55 @@ describe("the top-bar switch", () => {
     chooseLanguage(USER, "fr");
     await settle();
     expect(chosenLang(USER)).toBe("fr");
-    fetchPref.mockResolvedValue(account("en"));
-    await syncLanguage(USER);
+    followAccount(account("en"));
     expect(i18n.language).toBe("fr");
     expect(savePref).toHaveBeenLastCalledWith("fr");
+  });
+
+  it("saves two quick presses one after the other, so the account ends on the last", async () => {
+    let first: () => void = () => undefined;
+    savePref.mockReturnValueOnce(new Promise((done) => { first = () => done(undefined as never); }) as never);
+    chooseLanguage(USER, "en");
+    chooseLanguage(USER, "fr");
+    await settle();
+    expect(savePref.mock.calls).toEqual([["en"]]);
+    first();
+    await settle();
+    expect(savePref.mock.calls).toEqual([["en"], ["fr"]]);
+    expect(window.localStorage.getItem(`${LANG_KEY}.${USER}.unsaved`)).toBeNull();
+  });
+
+  it("never saves one person's choice under the next person's name", async () => {
+    let first: () => void = () => undefined;
+    savePref.mockReturnValueOnce(new Promise((done) => { first = () => done(undefined as never); }) as never);
+    chooseLanguage(USER, "en");
+    chooseLanguage(USER, "fr");
+    bindLanguageOwner("u-2");
+    first();
+    await settle();
+    expect(savePref).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("on sign-in", () => {
-  it("follows the account on a new device", async () => {
-    fetchPref.mockResolvedValue(account("fr"));
-    await syncLanguage(USER);
+  beforeEach(() => bindLanguageOwner(null));
+
+  it("follows the account on a new device", () => {
+    followAccount(account("fr"));
     expect(i18n.language).toBe("fr");
     expect(savePref).not.toHaveBeenCalled();
   });
 
-  it("carries over a choice this browser made before choices were saved", async () => {
+  it("carries over a choice this browser made before choices were saved", () => {
+    bindLanguageOwner(USER);
     setLang("fr");
-    await syncLanguage(USER);
+    followAccount(account(null));
+    expect(i18n.language).toBe("fr");
     expect(savePref).toHaveBeenCalledWith("fr");
   });
 
-  it("puts somebody who never chose in the company's language, without calling it their choice", async () => {
-    fetchPref.mockResolvedValue(account(null, "fr"));
-    await syncLanguage(USER);
+  it("puts somebody who never chose in the company's language, without calling it their choice", () => {
+    followAccount(account(null, "fr"));
     expect(i18n.language).toBe("fr");
     expect(chosenLang(USER)).toBeNull();
     expect(savePref).not.toHaveBeenCalled();
@@ -75,22 +102,24 @@ describe("on sign-in", () => {
     expect(i18n.language).toBe("fr");
   });
 
-  it("leaves in English whoever was already using Praxis in a French company", async () => {
+  it("leaves in English whoever was already using Praxis in a French company", () => {
     setCompanyLang("fr");
-    fetchPref.mockResolvedValue(account(null, "en"));
-    await syncLanguage(USER);
+    followAccount(account(null, "en"));
     expect(i18n.language).toBe("en");
     expect(savePref).not.toHaveBeenCalled();
   });
 
-  it("never undoes a switch made while the account was being asked", async () => {
-    let answer: (v: ReturnType<typeof account>) => void = () => undefined;
-    fetchPref.mockReturnValue(new Promise((r) => { answer = r; }));
-    const syncing = syncLanguage(USER);
-    chooseLanguage(USER, "fr");
-    answer(account("en"));
-    await syncing;
+  it("keeps them in English while the account has not answered yet, and when it never does", () => {
+    setCompanyLang("fr");
+    bindLanguageOwner(USER);
+    expect(i18n.language).toBe("en");
+  });
+
+  it("does not guess when the server is from before it said the language", () => {
+    pickSignInLang("fr");
+    followAccount({ user_id: USER });
     expect(i18n.language).toBe("fr");
+    expect(savePref).not.toHaveBeenCalled();
   });
 });
 
@@ -106,15 +135,10 @@ describe("the sign-in page", () => {
     expect(detectLang()).toBe("fr");
   });
 
-  it("hands EN or FR pressed on it to whoever signs in, once, over the account's older choice", async () => {
-    setCompanyLang("en");
+  it("makes EN or FR pressed on it the choice of whoever signs in and never made one", () => {
     pickSignInLang("fr");
     expect(i18n.language).toBe("fr");
-    fetchPref.mockResolvedValue(account("en"));
-    // The app asks the account before the session is bound to it (child effects run first).
-    const syncing = syncLanguage(USER);
-    bindLanguageOwner(USER);
-    await syncing;
+    followAccount(account(null, "en"));
     expect(i18n.language).toBe("fr");
     expect(savePref).toHaveBeenCalledWith("fr");
     // The next person on this device starts from the company's language again.
@@ -122,8 +146,18 @@ describe("the sign-in page", () => {
     expect(i18n.language).toBe("en");
   });
 
+  it("never changes the language an account already has, and does not wait there for the next person", () => {
+    pickSignInLang("fr");
+    followAccount(account("en"));
+    expect(i18n.language).toBe("en");
+    expect(chosenLang(USER)).toBe("en");
+    expect(savePref).not.toHaveBeenCalled();
+    bindLanguageOwner(null);
+    followAccount(account(null, "en", "u-2"));
+    expect(i18n.language).toBe("en");
+  });
+
   it("does not inherit the language of the person before", () => {
-    setCompanyLang("en");
     bindLanguageOwner(USER);
     setLang("fr");
     bindLanguageOwner(null);

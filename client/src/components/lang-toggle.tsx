@@ -43,7 +43,8 @@ export function LangToggle() {
 
 /**
  * The switch before anybody has signed in. The page opens in the company's
- * language; what is pressed here goes with whoever signs in (lib/language-sync.ts).
+ * language; what is pressed here becomes the choice of whoever signs in and never
+ * made one (lib/language-sync.ts).
  */
 export const SignInLangToggle = ({ className }: { className: string }) => (
   <SwitchButton onPick={pickSignInLang} className={className} />

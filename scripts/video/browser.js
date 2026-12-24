@@ -59,6 +59,7 @@ function localArgs(origin, port, env = process.env) {
  * The videos and the Help pictures show Praxis in English. Since 24/12/2026 the sign-in page opens in the
  * company's Default Language, and so does Praxis for somebody who never picked one, so a filming browser
  * comes with EN pressed on it, as a person would press it (`pickSignInLang` in client/src/lib/i18n.ts).
+ * The account keeps a language it already has: the cast's are put to English by `ensureCast` (ground.js).
  * Call it before the context's first page.
  */
 const SIGN_IN_LANGUAGE_KEY = "praxis.lang.signin";

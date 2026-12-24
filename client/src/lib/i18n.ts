@@ -3,7 +3,8 @@
  * built-in dictionaries (en / fr). Which language the app is in:
  *
  *   signed in     1. what this person picked (`praxis.lang.<user_id>`), which
- *                    lib/language-sync.ts keeps the same as on their account;
+ *                    lib/language-sync.ts keeps the same as on their account:
+ *                    the account answers it with the sign-in itself;
  *                 2. where their account starts: the company's Default Language,
  *                    or English for whoever was here before 24/12/2026.
  *   signed out    1. EN or FR pressed on the sign-in page, in this tab;
@@ -61,13 +62,20 @@ export const detectLang = (): Lang => read("localStorage", HERE_KEY) ?? signedOu
 
 function show(lang: Lang) {
   keep("localStorage", HERE_KEY, languageOwner ? lang : null);
-  void i18n.changeLanguage(lang);
+  if (i18n.language !== lang) void i18n.changeLanguage(lang);
 }
 
-/** Bind browser persistence to the authenticated account, not the device. Null: nobody is signed in. */
+/** Who the language on screen belongs to, or null when nobody is signed in. */
+export const boundLanguageOwner = (): string | null => languageOwner;
+
+/**
+ * Bind browser persistence to the authenticated account, not the device. Null: nobody is signed in.
+ * Somebody this browser knows nothing about has been signed in here since before the app followed the
+ * company's language: it was in English for them, and stays so until their account answers.
+ */
 export function bindLanguageOwner(userId: string | null | undefined) {
   languageOwner = userId || null;
-  show((languageOwner && (chosenLang(languageOwner) ?? read("localStorage", startKeyFor(languageOwner)))) || signedOutLang());
+  show(languageOwner ? (chosenLang(languageOwner) ?? read("localStorage", startKeyFor(languageOwner)) ?? "en") : signedOutLang());
 }
 
 /** The company's Default Language arrived with its branding: whoever is not signed in reads it. */
@@ -77,25 +85,27 @@ export function setCompanyLang(lang: unknown) {
   if (!languageOwner) void i18n.changeLanguage(detectLang());
 }
 
-/** Where an account that never picked starts, as the server says. It is not a choice, and is not saved as one. */
-export function setStartLang(userId: string, lang: Lang) {
-  keep("localStorage", startKeyFor(userId), lang);
-  if (languageOwner === userId && !chosenLang(userId)) show(lang);
+/**
+ * What the account of whoever is signing in said (lib/language-sync.ts decides it):
+ * `chosen`, the language they picked, and `start`, the one the app is in for somebody
+ * who never did. A start is not a choice, and is not kept as one.
+ */
+export function openInLanguageOf(userId: string, { chosen, start }: { chosen?: Lang | null; start?: Lang | null }) {
+  if (chosen) keep("localStorage", keyFor(userId), chosen);
+  if (start) keep("localStorage", startKeyFor(userId), start);
+  bindLanguageOwner(userId);
 }
 
-/** EN or FR on the sign-in page: this tab's, until somebody signs in with it. */
+/** EN or FR on the sign-in page: this tab's, until somebody signs in. */
 export function pickSignInLang(lang: Lang) {
   keep("sessionStorage", SIGN_IN_KEY, lang);
   void i18n.changeLanguage(lang);
 }
 
-/** The same, handed over once to whoever signs in: they picked it on the way in. */
-export function takeSignInLang(userId: string): Lang | null {
+/** The same, taken away from the page by whoever signs in, so it never waits for the next person. */
+export function takeSignInLang(): Lang | null {
   const lang = read("sessionStorage", SIGN_IN_KEY);
-  if (!lang) return null;
-  keep("sessionStorage", SIGN_IN_KEY, null);
-  keep("localStorage", keyFor(userId), lang);
-  if (languageOwner === userId) show(lang);
+  if (lang) keep("sessionStorage", SIGN_IN_KEY, null);
   return lang;
 }
 

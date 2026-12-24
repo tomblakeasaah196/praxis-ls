@@ -72,8 +72,8 @@ const THEMES = ["dark", "light"]; // dark first — it is the primary expression
 const LANGS = ["en", "fr"];
 
 /* Keys owned by the app. praxis.theme is written by client/src/lib/theme-mode.ts;
- * praxis.lang.signin is EN or FR pressed on the sign-in page, which the account
- * then opens in (client/src/lib/i18n.ts, pickSignInLang).
+ * praxis.lang.signin is EN or FR pressed on the sign-in page (client/src/lib/i18n.ts,
+ * pickSignInLang); once signed in, `readIn` below switches the account's own.
  * Setting them before the app boots is what makes a capture deterministic —
  * flipping the UI toggle after load races the first paint and produces the
  * occasional mixed-theme frame. */
@@ -181,6 +181,19 @@ async function signIn(page) {
   }
 }
 
+/**
+ * An account opens in the language it last chose, whatever was pressed on the
+ * sign-in page, and one account is captured in both: so the switch in the top bar
+ * is pressed, as a person would.
+ */
+/* global document */
+async function readIn(page, lang) {
+  if ((await page.evaluate(() => document.documentElement.lang)) === lang) return;
+  const name = lang === "fr" ? "Passer en français" : "Switch to English";
+  await page.getByRole("button", { name, exact: true }).first().click();
+  await page.waitForFunction((want) => document.documentElement.lang === want, lang, { timeout: TIMEOUT });
+}
+
 async function capture(browser, screen, theme, lang) {
   // The viewport and the device scale belong to the context in Playwright (there is no
   // `page.setViewport`), so each capture gets its own context sized for it.
@@ -194,6 +207,7 @@ async function capture(browser, screen, theme, lang) {
   try {
     await seedPreferences(page, theme, lang);
     await signIn(page);
+    await readIn(page, lang);
 
     await page.goto(`${BASE}${screen.route}`, {
       waitUntil: "networkidle",
