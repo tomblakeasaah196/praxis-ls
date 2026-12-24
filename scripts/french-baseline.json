@@ -141,7 +141,6 @@
  "client/src/features/ai-control/pages.tsx": [
   "${…} to ${…}",
   ", or raise the budget in Settings.",
-  "AI Control",
   "AI Features",
   "Administrators are told when this month's spend reaches 80%… #813165c9",
   "At 100% Praxis AI stops for everyone until next month or unt… #e3bea678",
@@ -230,7 +229,6 @@
   "” leaves your history and stops opening, including from a li… #8a140a22"
  ],
  "client/src/features/ai/right-pane.tsx": [
-  "${…}: nothing here yet",
   "A long draft opens here for room to read it: a proforma, a m… #afcac8c2",
   "About these references",
   "Answer views",
@@ -372,9 +370,6 @@
  "client/src/features/commercial/quotation-dialogs.tsx": [
   "name@example.com, …"
  ],
- "client/src/features/commercial/quotation-worksheet.tsx": [
-  "num px-2 py-1.5 text-right ${…}"
- ],
  "client/src/features/comms/call/test-calls-runner.ts": [
   "A test call through the relay did not connect within {{s}} s… #1edbc975",
   "Tell support the relay (TURN) is refusing calls; this report… #11b92e95",
@@ -493,9 +488,6 @@
  "client/src/features/control/hub.tsx": [
   "Control"
  ],
- "client/src/features/control/overview.tsx": [
-  "PENDING"
- ],
  "client/src/features/costing/cash-request-360.tsx": [
   "Acknowledge receipt",
   "Available to this request",
@@ -518,13 +510,11 @@
   "Nothing has been paid out yet.",
   "Paid on",
   "Press Load from budget to bring in this file's approved cost… #2d618927",
-  "Print / preview",
   "Raised over budget",
   "Receipt acknowledged",
   "Reject this request",
   "Remaining after this",
   "Reopen and correct",
-  "Reopened",
   "Say why below — it can be submitted, but it cannot be approv… #85612246",
   "Say why. It can be submitted with a reason, but it cannot be… #82848bab",
   "Settle",
@@ -579,15 +569,12 @@
   "Operations",
   "Overhead",
   "Reading this file's budget…",
-  "Remarks",
-  "Reminder sent",
   "Request an advance against an operations file budget.",
   "Required before the request can be submitted",
   "The costing has been submitted and is waiting to be validated.",
   "The costing is still a draft",
   "This file has no costing yet",
   "This file's costing is approved for",
-  "Waiting on",
   "Who is paid",
   "You can raise the request now; it is paid once the costing is approved.",
   "left today",
@@ -613,179 +600,8 @@
  "client/src/features/costing/cash-request-model.ts": [
   "Line"
  ],
- "client/src/features/costing/costing-lines.tsx": [
-  "Could not look up a price for this line — enter the unit cost.",
-  "Needs a price",
-  "Subtotal (HT)",
-  "Total estimate",
-  "VAT amount",
-  "VAT code",
-  "VAT entry",
-  "VAT rate"
- ],
- "client/src/features/costing/costing-model.ts": [
-  "Catalogue default",
-  "From the rate card",
-  "No exchange rate on file for",
-  "Unlock requested"
- ],
- "client/src/features/costing/costing-sheet-360.tsx": [
-  "By family (as the client sees it)",
-  "Change it to convert every line at once.",
-  "Changed Since It Was Approved",
-  "Charges view",
-  "Costing approved",
-  "Costing currency",
-  "Costing rejected",
-  "Costing saved",
-  "Detailed",
-  "Enter the exchange rate before saving.",
-  "It goes back to the author, who can correct and resubmit it.",
-  "No charges yet",
-  "Not yet submitted.",
-  "One rate for the whole costing. Change it to convert every line at once.",
-  "Press Suggest Charges to load the standard set for this file… #1097736b",
-  "Print / preview",
-  "Refuse",
-  "Reject this costing?",
-  "Remarks",
-  "Reopen this costing?",
-  "Reopened",
-  "Reopened for editing",
-  "Revision",
-  "Save and preview",
-  "Save your changes before previewing?",
-  "Sheet",
-  "Shipment as approved",
-  "The preview is printed from the saved costing, so the lines… #6643d1a3",
-  "This costing could not be loaded.",
-  "This costing has no lines.",
-  "Trail",
-  "Unlock requested",
-  "Why Does It Need Reopening?",
-  "approved",
-  "charge added",
-  "charges added",
-  "costing",
-  "line converted",
-  "line(s) unchanged",
-  "lines converted"
- ],
- "client/src/features/costing/costing-suggest.tsx": [
-  "Already on the sheet",
-  "Catalogue default",
-  "Core charges",
-  "Default rate",
-  "Map charges to this service type in Configure → Master Data… #70b63a3c",
-  "More charges",
-  "More charges for this service",
-  "Needs a price",
-  "No charge matches that search.",
-  "No charges mapped to this service yet",
-  "No exchange rate on file to convert this rate",
-  "Search more charges",
-  "The standard charge set for this file's service.",
-  "line(s) have no rate on file — you will price them.",
-  "line(s) need a quantity only you can know."
- ],
- "client/src/features/costing/create-quotation.tsx": [
-  "Answers the Quote Request",
-  "Create quotation",
-  "Nature"
- ],
  "client/src/features/costing/pages.tsx": [
-  "${…} received — ${…} already earmarked. The advance itself s… #e432f9b9",
-  "A cash advance is paid out by disbursing a payment request m… #644456d9",
-  "A client advances money against the file; earmarking part of… #10bb3650",
-  "A file has one costing. Open that one; if it is approved, re… #00736134",
-  "Actual",
-  "Actual costs",
-  "Actual costs are recorded against one file at a time.",
-  "Actual costs booked against each file, vs the plan — and the… #bbd8c6e5",
-  "Add line",
-  "Advance",
-  "Advance received",
-  "Advanced",
-  "Advances received",
-  "Ageing Watchlist",
-  "Amount",
-  "Approved total",
-  "Balance, retirement ledger, and the actions this advance's state allows.",
-  "Beneficiary",
-  "Budget",
-  "Build a costing for an operations file.",
-  "CST-2026-0043, SLAS-2026-0001, FMA…",
-  "Cash paid out by a payment request marked as a cash advance,… #57cfbbab",
-  "Cash request ${…}",
-  "Category",
-  "Clear the filters to see the rest.",
-  "Client",
-  "Client advances are recorded in Finance; they appear here ag… #07b55cc1",
-  "Cost Tracking",
-  "Cost item",
-  "Cost tracking tabs",
-  "Coverage",
-  "Date",
-  "Earmark",
-  "Earmark advance to a cost item",
-  "Earmark to item",
-  "Earmarked to items",
-  "Every line posts to the ledger in ONE transaction — all or n… #f21a645c",
-  "File",
-  "Files appear here once they have an approved costing or a booked actual.",
-  "Files tracked",
-  "Files × cost items — columns grow with the dictionary, not a fixed list",
-  "Filter by operations file",
-  "Import Budget Lines from the Approved Costing",
-  "Import costing",
-  "Issued",
-  "Item",
-  "Master Ledger",
-  "Money asked for against an operations file budget or the off… #399dd79a",
-  "New Costing",
-  "New costing",
-  "New request",
-  "No actuals booked to this file yet.",
-  "No advances",
-  "No advances on this file",
-  "No cash requests",
-  "No cost entries",
-  "No costings match",
-  "No costings yet",
-  "Nothing tracked yet",
-  "Open",
-  "Open advances at or near their own policy window — chase the… #57e03859",
-  "Optional — an advance funds the file either way",
-  "Over budget",
-  "Pick an operations file",
-  "Post sheet",
-  "Record an actual cost against a file and the grid grows.",
-  "Record costs (sheet)",
-  "Record costs — sheet",
-  "Ref",
-  "Reference, file or client",
-  "Request an advance for an operations file.",
-  "Régie ${…}",
-  "Régie advance",
-  "Select an operations file…",
-  "Sheet total",
-  "Source Doc Ref",
-  "Status",
-  "Summary & balance",
-  "TOTAL BALANCE",
-  "TOTAL SPEND",
-  "This file already has a costing",
-  "Total actual",
-  "Type",
-  "Unallocated",
-  "Unlock requested",
-  "Variance",
-  "Window",
-  "XAF, at each sheet's own rate",
-  "applied to invoices",
-  "cols.label in <DataList>",
-  "columns.label in <DataList>",
-  "watchColumns.label in <DataList>"
+  "Cash request ${…}"
  ],
  "client/src/features/costing/reconciliation-full-view.tsx": [
   "Budget against disbursed against actual — every line says its own three.",
@@ -829,7 +645,6 @@
   "Before this can go to Finance",
   "Budget",
   "Budget less actual",
-  "Budget vs actual",
   "Cash actually paid out",
   "Cash out, not yet spent or returned",
   "Confirmed as spent",
@@ -839,7 +654,6 @@
   "Every franc disbursed on this file is accounted for. Nothing to return.",
   "Every line on the approved costing, débours included. Type w… #12fe8669",
   "Excel (audit)",
-  "File reconciled",
   "Full view",
   "Goes to Smart Comm, in-house — the vault attachment resolves… #cfdeb324",
   "Lines This Explains",
@@ -859,7 +673,6 @@
   "PDF, image, Word or Excel — up to 15 MB. Evidence arrives in… #89b7f89d",
   "Pick a budget line…",
   "Pick a person…",
-  "Pick an operations file",
   "Posted to the file's channel",
   "Prepared by Operations, settled by Finance.",
   "Proof attached",
@@ -880,7 +693,6 @@
   "Statement…",
   "Still out",
   "Submit to Finance",
-  "Supporting document",
   "The closed conversation, rendered for who reads it. Both sha… #dd7c986f",
   "The document stays in the file's vault — this only unlinks i… #686eda06",
   "The dossier conversation is found or created.",
@@ -952,6 +764,9 @@
   "entries",
   "entry",
   "to justify"
+ ],
+ "client/src/features/dashboard/use-control-tower.ts": [
+  "buildRevenueDrill(…)"
  ],
  "client/src/features/finance/asset-forms.tsx": [
   "Accumulated depr.",
@@ -1048,45 +863,6 @@
   "The statutory chart seeds on tenant bootstrap; add sub-accounts here.",
   "Third parties"
  ],
- "client/src/features/finance/credit-note-forms.tsx": [
-  "+ Add line",
-  "Amount, line ${…}",
-  "Cancel",
-  "Create draft",
-  "Edit Credit Note",
-  "Finalised invoice this note credits",
-  "Label (required)",
-  "Label, line ${…}",
-  "Loading credit note…",
-  "New Credit Note",
-  "Post credit note",
-  "Posting Date",
-  "Posts the linked contra entry to the ledger and reverses the invoice.",
-  "Reverses Invoice",
-  "Reverses a finalised invoice; create a draft, then post to the ledger.",
-  "Save changes",
-  "Search finalised invoices…",
-  "Source Document Ref",
-  "Update the client, reversed invoice and lines. Only drafts c… #5c371762",
-  "débours"
- ],
- "client/src/features/finance/credit-notes.tsx": [
-  "Create one to reverse a finalised invoice.",
-  "Created",
-  "Credit note",
-  "Credit notes",
-  "Edit",
-  "Failed to load.",
-  "New credit note",
-  "No credit notes yet",
-  "Number",
-  "Post",
-  "Reverse a finalised invoice — draft, then post the contra entry.",
-  "Status",
-  "Total TTC",
-  "You don't have permission to view this.",
-  "columns.label in <DataList>"
- ],
  "client/src/features/finance/debt.tsx": [
   "A loan or credit facility the business draws down and repays.",
   "Create facility",
@@ -1115,9 +891,6 @@
   "columns.label in <DataList>",
   "int"
  ],
- "client/src/features/finance/invoice-forms.tsx": [
-  "Source Document Ref"
- ],
  "client/src/features/finance/journals.tsx": [
   "Account, line ${…}",
   "Account…",
@@ -1133,7 +906,6 @@
   "Dr",
   "Draft saved",
   "Entries",
-  "Entry Date",
   "Entry validated and posted",
   "Failed to load.",
   "General ledger journal entries — balanced-or-rejected, rever… #7b42f7e6",
@@ -1153,7 +925,6 @@
   "Reverse entry",
   "Reversing",
   "Save draft",
-  "Source Document Ref",
   "Source Ref",
   "Validate & post",
   "Validate immediately",
@@ -1175,76 +946,6 @@
   "Outflow",
   "Request",
   "columns.label in <DataList>"
- ],
- "client/src/features/finance/proformas.tsx": [
-  "Advance payments received against a proforma — posts to 4191… #5a73c095",
-  "Amount",
-  "Applied",
-  "Bank / cash / mobile-money account that received the funds.",
-  "Cancel",
-  "Client",
-  "Default treasury account",
-  "Entry Date",
-  "Failed to load.",
-  "File",
-  "Links this to an operations file — sets service type and mat… #397c7c55",
-  "No advances yet",
-  "Open",
-  "Open (unapplied)",
-  "Posts the advance to 4191 (customer advances), not revenue.",
-  "Proforma ${…}",
-  "Received",
-  "Record a customer advance to get started.",
-  "Record advance",
-  "Record customer advance",
-  "Select client…",
-  "Source Document Ref",
-  "Treasury Account",
-  "View quotations →",
-  "You don't have permission to view this.",
-  "columns.label in <DataList>"
- ],
- "client/src/features/finance/receivables.tsx": [
-  "1–30 days",
-  "31–60 days",
-  "61–90 days",
-  "90+ days",
-  "Ageing, receipts and dunning — the collections side of the money loop.",
-  "Allocate ${…} FIFO to open invoices and book the cash entry.",
-  "Allocations (FIFO)",
-  "Amount",
-  "Attach the bank slip, transfer confirmation or cheque image (optional).",
-  "Bank / mobile-money account the funds landed in.",
-  "Bank slip / transfer ref",
-  "Client",
-  "Create receipt",
-  "Current",
-  "Dunning reminders due",
-  "Entry Date",
-  "Image or PDF · optional",
-  "Invoice ${…}",
-  "Log a customer payment to start allocating against invoices.",
-  "Log a customer payment; post it to allocate FIFO against open invoices.",
-  "Method",
-  "New receipt",
-  "No receipts yet",
-  "Not yet allocated — post the receipt to allocate it against… #488b56af",
-  "Post",
-  "Post & allocate",
-  "Post receipt",
-  "Receipt ${…}",
-  "Receipt · ${…}",
-  "Received",
-  "Received On",
-  "Receiving Account",
-  "Reference / Slip",
-  "Select account…",
-  "Source Doc Ref",
-  "Status",
-  "The receipt was saved, but its slip did not upload. Attach i… #13aee923",
-  "columns.label in <DataList>",
-  "d overdue",
-  "overdue"
  ],
  "client/src/features/finance/report-view.tsx": [
   "All entities",
@@ -1498,7 +1199,6 @@
   "Action",
   "Actor",
   "Append-only trail of every create, lock, post, reverse, perm… #469f5131",
-  "Audit Log",
   "Audit section",
   "Deleted",
   "Deleted By",
@@ -1810,7 +1510,6 @@
   "Expires in",
   "Issue Date",
   "Items needing reconciliation",
-  "Journal entry reversed",
   "Last Credit",
   "Last Debit",
   "Last Movements",
@@ -1823,7 +1522,6 @@
   "Recent Journal Lines",
   "Reversal",
   "Reversal of #",
-  "Reverse",
   "Reverse Journal Entry",
   "Reversed by #",
   "Routing Code",
@@ -1844,7 +1542,6 @@
   "No accounts in this category yet.",
   "Pick an account from the list to see its 360.",
   "Treasury list width",
-  "rounded-full px-3 py-1 text-xs ${…}",
   "to renew"
  ],
  "client/src/features/master/treasury/new-category-modal.tsx": [
@@ -1889,7 +1586,6 @@
   "This statement adds up",
   "This statement does not add up",
   "Unexplained difference",
-  "Unmatched",
   "Unpresented payments",
   "Upload your first export above. The layout is reused after that.",
   "Usually a dropped row, a debit column read as a credit, or a… #108688c8",
@@ -1956,7 +1652,6 @@
  "client/src/features/masterdata/expense-rates.tsx": [
   "Air carriers",
   "Cost & evolution",
-  "Default rate",
   "Expense Rates",
   "Rates per shipping line, airline and authority. Feeds costin… #5a4ef9d6",
   "Sea carriers"
@@ -2042,7 +1737,6 @@
   "What the rate card calls it: 20, 40, 40HC.",
   "but stay editable.",
   "line(s) could not be compared this run (no web search answer… #719ce121",
-  "no TEU",
   "to look at",
   "· prints ${…}"
  ],
@@ -2209,7 +1903,6 @@
   "Records merged",
   "Reference",
   "Scan attached: the document is now marked scanned.",
-  "Showing the 25 most recent: open the module for the full list.",
   "Status",
   "Supplier invoices from this calendar year (recent list).",
   "Supplier invoices past their due date.",
@@ -2288,7 +1981,6 @@
   "Only the languages listed below were drafted. Nothing else changed.",
   "Operational / technical",
   "Plain language",
-  "Proposed",
   "Read each field before accepting it: the wording is no longe… #48f7e013",
   "Read full & edit",
   "Reads the copy you have written and gives it a shape: headin… #d478c37a",
@@ -2350,18 +2042,15 @@
   "A visitor asks for this service; the quote lands on one of t… #1ba285be",
   "Check the routing",
   "Could not save the routing",
-  "Desk Review",
   "Destination Only",
   "Door to Door",
   "End to End Type",
   "Export Type",
-  "Exporting",
   "Generic",
   "Generic Quote Routing",
   "Generic Routing",
   "Generic routing saved",
   "Import Type",
-  "Importing",
   "Leave a cell on Generic to follow the generic routing. Chang… #3084321c",
   "Main Carriage Only",
   "Main Carriage and Destination",
@@ -2553,7 +2242,6 @@
   "Lines",
   "New GRN",
   "No goods received",
-  "Ordered",
   "Partial delivery? Shortage? Damage?",
   "Pending",
   "Purchase Order",
@@ -2610,7 +2298,6 @@
   "Raise a PO to a supplier.",
   "Record payment",
   "Ref",
-  "Remarks",
   "Request unlock",
   "Save changes",
   "Spend",
@@ -2632,7 +2319,6 @@
   "New Purchase Request",
   "New request",
   "No purchase requests",
-  "Purchase Requests",
   "Raise a request to start procurement.",
   "Ref",
   "Request ${…}",
@@ -2643,35 +2329,6 @@
   "Submitted",
   "Unit (XAF)",
   "Why this is needed",
-  "columns.label in <DataList>"
- ],
- "client/src/features/procurement/supplier-invoices.tsx": [
-  "+ Add line",
-  "Add at least one line with an expense account.",
-  "Amount",
-  "Capture a vendor invoice for matching and posting.",
-  "Capture a vendor invoice to pay.",
-  "Create invoice",
-  "Due",
-  "Duplicate entry / supplier credit / wrong period…",
-  "Expense Acct",
-  "Invoice ${…}",
-  "Kept on the invoice as the audit trail.",
-  "New Supplier Invoice",
-  "New invoice",
-  "No supplier invoices",
-  "Paid",
-  "Payable",
-  "Post",
-  "Ref",
-  "Reverse",
-  "Reverse invoice",
-  "Reverses ${…} — contra entries for the posting${…}, status REVERSED.",
-  "Status",
-  "Supplier",
-  "Supplier Ref",
-  "Vendor invoices: capture, match, post to the GL, then request payment.",
-  "and its payments",
   "columns.label in <DataList>"
  ],
  "client/src/features/public/secure-link-page.tsx": [
@@ -2686,77 +2343,12 @@
  "client/src/features/public/signature-pad.tsx": [
   "Signature"
  ],
- "client/src/features/sales/client-quote-requests.tsx": [
-  "New quote request"
- ],
- "client/src/features/sales/enquiries.tsx": [
-  "(no subject)",
-  "All types",
-  "Anonymous",
-  "Careers",
-  "Export CSV",
-  "Filter by enquiry type",
-  "Find a message — name, company, email, subject, body…",
-  "General enquiry",
-  "Manage",
-  "Messages from the website contact form land here to be class… #15f66bc1",
-  "Messages from the website contact form. One tile per state,… #5bf03f4a",
-  "New (unread)",
-  "No enquiries",
-  "Partnership",
-  "Responded",
-  "STATUS_FILTERS.label in <Chips>",
-  "TYPE_FILTERS.label in <Chips>",
-  "TYPE_LABEL[…]",
-  "Total messages",
-  "Unrecognised",
-  "lead raised",
-  "t.label",
-  "· answered ${…}"
- ],
  "client/src/features/sales/enquiry-forms.tsx": [
-  "${…}/${…}. Sent from the tenant's support address.",
-  "(no message body)",
-  "(no subject)",
-  "A file did not upload. Remove it or try again before sending.",
-  "Anonymous",
-  "Attach Files",
-  "Careers",
-  "Classify it, answer it, route it into the funnel, or close it.",
-  "Close enquiry",
   "Closed.",
-  "Done",
-  "Emailed to the website inbox",
-  "Enquiry Type",
-  "General enquiry",
-  "Internal Notes",
-  "Log an enquiry",
-  "Log enquiry",
-  "Manage Enquiry",
-  "Message",
-  "Not emailed to the website inbox",
-  "Not sent to anyone. ${…}/${…}.",
-  "Partnership",
   "Re: ${…}",
-  "Record an enquiry that arrived by another channel.",
-  "Reopen",
   "Reopened.",
-  "Reply by email",
-  "Reply history",
   "Reply sent. The enquiry is now marked responded.",
-  "Save details",
-  "Send reply",
-  "Sent, but the mail server never confirmed. Check the mail lo… #a0d7a660",
-  "Show full reply",
-  "Show less",
-  "TYPE_LABEL[…]",
-  "This enquiry was submitted without an email address, so ther… #c3b8a67c",
-  "What was decided, who is handling it…",
-  "Write the reply that will be emailed to this person…",
   "your enquiry"
- ],
- "client/src/features/sales/file-on-quote-request.tsx": [
-  "What It Is"
  ],
  "client/src/features/sales/hub.tsx": [
   "Sales & CRM"
@@ -2768,89 +2360,10 @@
   "EDIT_LABEL[…]"
  ],
  "client/src/features/sales/lead-forms.tsx": [
-  "+237 6XX XXX XXX",
-  "Cancel",
-  "Capture lead",
-  "Contact Name",
-  "Edit Lead",
-  "Freight forwarding",
-  "Save changes",
-  "Search clients or type a new company…",
-  "Search existing clients, or type a new company",
-  "Service Interest",
-  "Top of the sales funnel — qualify, then convert into a client.",
-  "What they're after"
+  "+237 6XX XXX XXX"
  ],
  "client/src/features/sales/lead-next-move.ts": [
   "LABEL[…]"
- ],
- "client/src/features/sales/meeting-discovery.tsx": [
-  "${…} notes",
-  "Capture the client's operational reality.",
-  "Capture the cost of inaction — where it hurts, and what it costs.",
-  "Consultative probing questions",
-  "Dictate ${…} by voice",
-  "Dictate this section",
-  "Dictated",
-  "Dictation adds to what is already here; it never replaces it.",
-  "Dictation failed",
-  "Dictation failed — ${…}. Record it again, or type it below.",
-  "Dismiss",
-  "HINT[…]",
-  "Loading the discovery framework…",
-  "Location saved.",
-  "Not captured",
-  "Note how we solve these issues, in their language.",
-  "Recording — press stop when you are done.",
-  "Save location",
-  "Save section",
-  "Section saved.",
-  "Stop dictating ${…}",
-  "Stop recording",
-  "This meeting's discovery capture",
-  "Transcribing. The text will appear here when it lands.",
-  "Transcribing…",
-  "the recording did not come back as text"
- ],
- "client/src/features/sales/quote-request-forms.tsx": [
-  "Estimated Weight (Kg)",
-  "Hinterland Direction",
-  "Intake Channel",
-  "Project Cargo",
-  "Requester Company",
-  "Requester Name",
-  "Warehouse Duration",
-  "Warehouse Location"
- ],
- "client/src/features/sales/quote-routing-facts.tsx": [
-  "Buyer's Premises",
-  "Buyer's Premises, Duties Paid",
-  "Buying",
-  "Buying or Selling",
-  "Desk Review",
-  "Exporting",
-  "Importing",
-  "Incoterm Reached",
-  "No routing rule covers this work.",
-  "Not Applicable",
-  "Not Sure",
-  "Picked by the Visitor",
-  "Port or Airport of Arrival",
-  "Port or Airport of Loading",
-  "Selling",
-  "Supplier's Premises",
-  "The Incoterm is not one the matching service quotes.",
-  "The answers did not decide the service.",
-  "The answers did not match the questions.",
-  "The routing rules send this work to the desk.",
-  "The visitor was not sure of an answer the service depends on.",
-  "The website service has no service type for this work.",
-  "To Be Confirmed",
-  "Website Service",
-  "Why This Service",
-  "Work Begins",
-  "Work Ends",
-  "Worked Out From Their Answers"
  ],
  "client/src/features/sales/success-stories.tsx": [
   "1. Operations files",
@@ -2919,9 +2432,7 @@
   "selected ·"
  ],
  "client/src/features/sales/use-dictation.ts": [
-  "Microphone access was refused. Allow it in your browser sett… #82b796a4",
-  "The transcription is taking longer than expected. It will ap… #c5d45b92",
-  "This browser cannot record audio — type the section instead."
+  "Microphone access was refused. Allow it in your browser sett… #82b796a4"
  ],
  "client/src/features/scaffold/screen-scaffold.tsx": [
   "${…} sections",
@@ -2955,7 +2466,6 @@
   "Budget (HT)",
   "Business setup",
   "Business term → account/mapping lookups that drive account d… #76a9d4e5",
-  "Capture lead",
   "Carrier / authority",
   "Cash requests",
   "Cash-advance register — issue advances to holders, age unjus… #2d377497",
@@ -3047,7 +2557,6 @@
   "Record costs (sheet)",
   "Record engagement",
   "Recruitment kanban — applicant pipeline across stages, with… #78a020d7",
-  "Ref",
   "Request queue — leave / advance / mission requests come in R… #1f8e168f",
   "Request signature",
   "Requested by",
@@ -3070,8 +2579,6 @@
   "Supplier POs raised from approved requests — the commitment… #ba119e6f",
   "Supplier invoices",
   "Supplier master — the vendor registry referenced across proc… #268c7c13",
-  "TOTAL BALANCE",
-  "TOTAL SPEND",
   "The freight-forwarding file is the operational hub — milesto… #2667de48",
   "The legacy's three tabs on OUR data model (§3.4): Summary &… #7738f4d4",
   "The legal entities the tenant operates — used by treasury, t… #f4d63e07",
@@ -3209,7 +2716,6 @@
   "Active",
   "Add a bank, cash or mobile-money account.",
   "Afriland: Main XAF",
-  "Bank Accounts",
   "Cancel",
   "Chart-of-accounts account (class 5)",
   "CoA",
@@ -3281,7 +2787,6 @@
   "INV-2026-0142 · 12,000,000 XAF · 0O1lI",
   "Largest",
   "Makes everything larger or smaller for you: text, rows and b… #7164a0e3",
-  "My Appearance",
   "Reset to workspace fonts",
   "Typography",
   "Workspace default:",
@@ -3290,9 +2795,7 @@
   "the app default (Inter)"
  ],
  "client/src/features/settings/numbering.tsx": [
-  "Document Numbering",
-  "How each document type is numbered: the company's Document P… #2beb0ee1",
-  "Treasury Transfer"
+  "How each document type is numbered: the company's Document P… #2beb0ee1"
  ],
  "client/src/features/settings/pwa-page.tsx": [
   "A brand-coloured arc orbits the mark.",
@@ -3710,7 +3213,6 @@
   "SMTP Server",
   "Saved, type to replace",
   "Saved. New website messages use these settings.",
-  "Saved. The website forms pick this up within five minutes.",
   "Secret Key",
   "Send Test",
   "Sending Mailbox",
@@ -3782,7 +3284,6 @@
   "Written clearance by email, 12 March 2026"
  ],
  "client/src/features/settings/website-registry.ts": [
-  "Careers",
   "Insights",
   "Track"
  ],
@@ -3831,29 +3332,10 @@
   "to keep its label legible.",
   "your accent"
  ],
- "client/src/features/support/new-ticket-modal.tsx": [
-  "Add any detail that would help us…",
-  "Cancel",
-  "One line describing it",
-  "Reach the Praxis team directly: report something that is not… #92f28234",
-  "Screenshots",
-  "Send to Praxis",
-  "Up to ${…} images, 10 MB each.",
-  "What happened, what you expected, where in the app (optional).",
-  "k.label"
- ],
  "client/src/features/support/support-api.ts": [
-  "Billing & Account",
   "Bug",
-  "Bug: something's broken",
-  "Communication & Notifications",
   "Data",
-  "Data & Import",
-  "Feature",
-  "Feature: I'd like an improvement",
-  "Something Else",
-  "Support: I need help",
-  "Urgent: this is blocking us now"
+  "Feature"
  ],
  "client/src/features/support/support-page.tsx": [
   "${…} star${…}",
@@ -3893,8 +3375,7 @@
   "Compliance Flags",
   "Compliance section",
   "Everything the compliance checks found, one card per client,… #b18286bd",
-  "Filter by area",
-  "SEVERITY_LABEL[…]"
+  "Filter by area"
  ],
  "client/src/features/vault/my-signature/my-signature-page.tsx": [
   "As Uploaded",
@@ -3948,7 +3429,6 @@
   "New Equipment",
   "New equipment",
   "Operator",
-  "Out of service",
   "Register handling equipment.",
   "Restore",
   "Retire",
@@ -4115,7 +3595,6 @@
   "Due: ${…}",
   "Open ${…}: ${…} event${…}${…}",
   "due",
-  "humanizeType(…)",
   "more"
  ],
  "client/src/features/workspace/calendar/calendar-page.tsx": [
@@ -4127,7 +3606,6 @@
   "Appointments, deadlines and meetings: the dated half of your workspace.",
   "April",
   "August",
-  "Calendar",
   "Calendar view",
   "Clear Filter",
   "December",
@@ -4158,7 +3636,6 @@
   "Your events could not be loaded, so this list may be missing some.",
   "deadline",
   "event",
-  "humanizeType(…)",
   "invited",
   "match",
   "options.label in <Segmented>"
@@ -4175,8 +3652,7 @@
   "New Event on This Day",
   "Nothing on this day yet",
   "Quick add: an all-day event",
-  "Quick add: title only, lands as an all-day event",
-  "humanizeType(…)"
+  "Quick add: title only, lands as an all-day event"
  ],
  "client/src/features/workspace/calendar/event-dialog.tsx": [
   "${…} to ${…}",
@@ -4224,7 +3700,6 @@
   "Type",
   "Where",
   "description",
-  "humanizeType(…)",
   "title",
   "to"
  ],
@@ -4239,7 +3714,6 @@
   "Guest from outside the company",
   "Guest invited",
   "Invite",
-  "Invited",
   "Marked declined",
   "Marked maybe",
   "Maybe",
@@ -4255,290 +3729,32 @@
  ],
  "client/src/features/workspace/calendar/week-view.tsx": [
   "Africa/Douala",
-  "All day",
   "Due",
   "Due: ${…}${…}",
   "From ${…}",
   "Nothing yet: open the day",
   "Open the agenda for ${…}",
   "Until ${…}",
-  "humanizeType(…)"
+  "eventTimeOnDay(…)"
  ],
  "client/src/features/workspace/hub.tsx": [
   "My Workspace"
- ],
- "client/src/features/workspace/labels.ts": [
-  "Invited",
-  "Maybe"
- ],
- "client/src/features/workspace/my-requests.tsx": [
-  "Ordered"
- ],
- "client/src/features/workspace/reminder-drafts.ts": [
-  "Reminder ${…} has no time chosen.",
-  "Reminder ${…} needs a date and a time."
  ],
  "client/src/features/workspace/repeat.ts": [
   "${…} on the ${…}",
   "Repeats ${…}"
  ],
- "client/src/features/workspace/tasks/task-blockage.tsx": [
-  "(forecast passed)",
-  ", ${…} ${…} posted",
-  "About blockages",
-  "Add Blockage",
-  "Add Person",
-  "Are you blocked in the execution of ${…}? Register the",
-  "Blockage note",
-  "Blockage registered. ${…} ${…} told by notification and SmartComm${…}.",
-  "Blockage registered. In TEST, people are told by notificatio… #c2584343",
-  "Blockage registered. The task now carries the hold.",
-  "Blockage resolved. The due date moved to ${…} by the blocked time.",
-  "Blockage resolved. The task is unblocked.",
-  "Blockages",
-  "Blocked",
-  "Cancel",
-  "Collapse",
-  "Could not register the blockage",
-  "Could not resolve the blockage",
-  "Expand · since ${…}",
-  "Expected to clear by (optional)",
-  "Held at customs, network down since Tuesday",
-  "Optional: network restored at Douala customs",
-  "Past blockages (",
-  "Post to a SmartComm channel:",
-  "Raised by",
-  "Register Blockage",
-  "Remove ${…}",
-  "Resolution note",
-  "Resolve Blockage",
-  "Resolving moves the due date forward by the time you were blocked (since",
-  "Say what is blocking the work. A blockage with no note is a… #c558dc60",
-  "Tell someone (they get a forced notification and a SmartComm message):",
-  "resolving it moves the due date by the time you were blocked.",
-  "someone",
-  "this file",
-  "this task",
-  "· due date moved by ${…}",
-  "· expected to clear",
-  "· resolved by ${…}"
- ],
  "client/src/features/workspace/tasks/task-board.tsx": [
-  "${…}: ${…} task${…}",
-  "About the Done column",
-  "Add a Task",
-  "Add the First Task",
-  "Blocked",
-  "Blocked by ${…}",
-  "COLUMN_LABEL[…]",
-  "Drag “${…}”",
-  "Drop here",
-  "Drop here, or add a task",
-  "Loading tasks…",
-  "Move",
-  "Move “${…}” to another column",
-  "Nothing here",
-  "Nothing on the board",
-  "Open the List view",
-  "Overdue ·",
-  "PRIORITY_LABEL[…]",
-  "STATUS_LABEL[…]",
-  "Tasks finished in the last ${…} days. The List view has ever… #adcc31d2",
-  "Tasks you write or are assigned land here.",
-  "Use the List view",
-  "child",
-  "describeRule(…)",
-  "done",
-  "of",
-  "task",
-  "tasks",
-  "tasks fit on the board.",
-  "to page through all of them."
+  "describeRule(…)"
  ],
  "client/src/features/workspace/tasks/task-list.tsx": [
   "describeRule(…)"
  ],
  "client/src/features/workspace/tasks/task-panel.tsx": [
-  "${…} ${…}, counted above but not yours to view.",
-  "${…} child tasks stay",
-  "${…} more, counted above but not yours to view.",
-  ", ${…} cancelled",
-  "About who gets the ping",
-  "Add",
-  "Add With Notes or Priority",
-  "Add a Watcher",
-  "Add a child task",
-  "Add a dependency",
-  "Add a step",
-  "Added ${…}${…}",
-  "Any news on this? (optional)",
-  "Assign the task or add a watcher first.",
-  "Assigned",
-  "Assigned To",
-  "Blocked",
-  "Blocked by a registered hold: “",
-  "Cancel",
-  "Cancelled, still blocking",
-  "Child Tasks",
-  "Child tasks",
-  "Clear",
-  "Close",
-  "Close task",
-  "Creator",
-  "Deadline for “${…}”",
-  "Delete Task",
-  "Delete task",
-  "Delete this task for ever?",
-  "Done",
-  "Due",
-  "Due (optional)",
-  "Edit",
-  "Goes to the assignee, the author and anyone watching. Never to you.",
-  "Its ${…} and ${…}.",
-  "Keep it",
-  "Keep waiting",
-  "Let this task proceed anyway?",
-  "Linked file",
-  "Loading task…",
-  "Milestones",
-  "New child task",
-  "New child task deadline",
-  "New step",
-  "New step deadline",
-  "No child tasks yet.",
-  "No deadline",
-  "No steps yet.",
-  "No task matches that.",
-  "Nobody else is following this task.",
-  "Nobody else is on this task yet: assign it or add a watcher.",
-  "Nobody yet",
-  "Not finished",
-  "Nothing is holding this task up.",
-  "Open",
-  "Open the file",
-  "Operations File",
-  "Overdue",
-  "Overridden",
-  "Override",
-  "Override it",
-  "PRIORITY_LABEL[…]",
-  "Part of",
-  "Personal",
-  "Ping everyone on this task",
-  "Pinged ${…} people",
-  "Pinged 1 person",
-  "Reminder",
-  "Remove",
-  "Remove ${…}",
-  "STATUS_LABEL[…]",
-  "Search a task this one must wait for…",
-  "Search a task to wait for",
-  "Search staff…",
-  "Selected employee",
-  "Send the ping",
-  "Status",
-  "Steps",
-  "Stop Watching",
-  "Task",
-  "Task deleted",
-  "The ping goes to",
-  "This task could not be loaded.",
-  "Waiting On",
-  "Waiting on",
-  "Watcher",
-  "Watching",
-  "What to say",
-  "Who the ping will reach",
-  "Withdraw override",
-  "are",
-  "become standalone tasks",
-  "becomes a standalone task",
-  "by ${…}",
-  "child task",
-  "child task stays",
-  "child tasks",
-  "is",
-  "it is, or the dependency is overridden below.",
-  "not finished. It cannot be marked done until",
-  "task",
-  "tasks",
-  "that",
-  "the record",
-  "they are, or the dependency is overridden below.",
-  "unresolved",
-  "“${…}” has not finished. Overriding records that you decided… #9d25fa41",
-  "“${…}” will be removed from your workspace. Its steps go with it.",
-  "”. It cannot be marked done until the hold is resolved under… #f962f59d"
- ],
- "client/src/features/workspace/tasks/tasks-page.tsx": [
-  "AUDIENCE_LABEL[…]",
-  "Assigned To",
-  "Board",
-  "Board narrowed to",
-  "Clear",
-  "List",
-  "Me",
-  "New Task",
-  "Operations File",
-  "Selected employee",
-  "Selected file",
-  "Showing",
-  "Task",
-  "Tasks",
-  "Tasks layout",
-  "What has to happen, in the order it has to happen in. Drag a… #61c6472f",
-  "Whose work to show",
-  "options.label in <Segmented>"
+  "This task could not be loaded."
  ],
  "client/src/features/workspace/today.tsx": [
-  "${…} for ${…}",
-  "${…} task deadline${…} · ${…} step deadline${…} · ${…} event${…}",
-  "About cash to account for",
-  "Add a task with a date, or an event in the Calendar.",
-  "Africa/Douala",
-  "All Notifications →",
-  "All day",
-  "Awaiting Me",
-  "Budget line",
-  "Calendar",
-  "Cash to Account For",
-  "Everything that wants you today, in the order it wants you:… #ca4fb92f",
-  "File",
-  "Loading what you owe…",
-  "Loading your alerts…",
-  "Loading your day…",
-  "Loading your queue…",
-  "Mark read: ${…}",
-  "Money you've received that still needs a receipt.",
-  "New Event",
-  "New Task",
-  "No deadline",
-  "No receipts owed.",
-  "Nothing awaiting your validation or approval.",
-  "Nothing due today",
-  "Notification",
-  "Open",
-  "Open ${…}",
-  "Open Queue →",
-  "Open Sheets →",
-  "Open the linked ${…}: ${…}",
-  "Overdue",
-  "PRIORITY_LABEL[…]",
-  "Record",
-  "Retry",
-  "STATUS_LABEL[…]",
-  "Step",
-  "Tasks",
-  "The Day",
-  "Today",
-  "Unread Alerts",
-  "Upload →",
-  "You're all caught up.",
-  "and ${…} more",
-  "for the complete set.",
-  "humanizeType(…)",
-  "invited",
-  "or"
+  "Africa/Douala"
  ],
  "client/src/lib/ai-api.ts": [
   "PROVIDER_ADVICE",
@@ -4552,7 +3768,6 @@
   "A client accepted a quotation from its link",
   "A client accepted a quotation in the portal",
   "A client answered the shipment questions on a quotation",
-  "A client declined a quotation",
   "A client started accepting a quotation",
   "A corporate entity's document is about to expire",
   "A delivery note email could not be sent",
@@ -4766,7 +3981,6 @@
   "a cash count",
   "a cash request",
   "a channel",
-  "a client",
   "a client document",
   "a client message",
   "a client query",
@@ -4823,7 +4037,6 @@
   "a salary advance",
   "a scanned document",
   "a send point",
-  "a service type",
   "a service type field",
   "a session",
   "a setting",
@@ -5241,7 +4454,6 @@
   "\"{{name}}\" is in {{there}}, but this row says {{here}} ({{code}})."
  ],
  "packages/shared/rules/ledger.js": [
-  "A journal entry needs at least two lines.",
   "Account {{acc}} is both debited and credited — post the net… #c1a55336",
   "Line {{at}}: amounts cannot be negative.",
   "Line {{at}}: at most 2 decimal places.",
@@ -5270,27 +4482,9 @@
   "Use a time in the form HH:MM"
  ],
  "packages/shared/schemas/access.js": [
-  "expected a module key like MOD-67",
   "give exactly one of modules, family or all"
  ],
- "packages/shared/schemas/branding.js": [
-  "image is too large (8 MB of encoded data)"
- ],
- "packages/shared/schemas/call-summary.js": [
-  "That date doesn't exist.",
-  "Use the format YYYY-MM-DD."
- ],
- "packages/shared/schemas/carrier.js": [
-  "A carrier code has at most 20 characters.",
-  "A code has at most 64 characters.",
-  "Type a code.",
-  "Type a name.",
-  "must be a 2-letter country code"
- ],
  "packages/shared/schemas/client-application.js": [
-  "A BIC has 8 or 11 characters, like DEUTDEFFXXX",
-  "A SEPA creditor ID looks like DE98ZZZ09999999999",
-  "A direct debit needs the IBAN",
   "Accept how your data is used to continue",
   "Accept the terms to continue",
   "At most {{MAX_DOCUMENTS}} documents of your own",
@@ -5302,52 +4496,18 @@
   "Choose how you would like to pay",
   "Confirm the information is accurate",
   "Enter a name",
-  "Enter a phone number with its country code, like +49 179 1234567.",
-  "Enter the address",
   "Enter the city",
   "Enter the company's legal name",
   "Enter the first name",
   "Enter the last name",
   "Enter the place of signature",
   "Enter the postal code",
-  "Enter the six-digit code",
   "Enter the street and number",
   "Enter their position",
-  "Enter your full name",
-  "Enter your position",
-  "Say how you would like to pay",
-  "This IBAN does not check out. Look for a mistyped character.",
-  "Too many answers"
+  "Enter your position"
  ],
  "packages/shared/schemas/client-master.js": [
-  "Cannot be negative.",
-  "Client name",
-  "Enter a percentage between 0 and 100.",
-  "Enter a whole number of days.",
-  "Pick at most 25 people.",
-  "Use a 3-letter currency code."
- ],
- "packages/shared/schemas/client-portal.js": [
-  "Ask for at most 20 documents at once.",
-  "Describe the document you need.",
-  "Not an email address."
- ],
- "packages/shared/schemas/common.js": [
-  "Choose a timezone from the list.",
-  "Enter a percentage between 0 and 100.",
-  "Enter a phone number in international format, e.g. +237690000000.",
-  "Must be greater than zero.",
-  "That date doesn't exist.",
-  "Use a 3-letter currency code.",
-  "Use the format YYYY-MM-DD."
- ],
- "packages/shared/schemas/compliance.js": [
-  "Not an email address.",
-  "Say why this is being waived.",
-  "Tell them what is wrong so they can fix it."
- ],
- "packages/shared/schemas/costing-request.js": [
-  "expected a date, or a date and time"
+  "Client name"
  ],
  "packages/shared/schemas/dictionary-posting.js": [
   "a DISBURSEMENT line is a débours",
@@ -5355,146 +4515,43 @@
   "a débours carries no VAT of ours"
  ],
  "packages/shared/schemas/feature-survey.js": [
-  "A choice needs at least two options.",
-  "Ask at least one question.",
   "At most {{questions}} questions.",
   "Not a day.",
-  "Not a question id.",
-  "Not a screen address.",
-  "Not an email address.",
-  "Not an organisation.",
-  "Nothing to change.",
-  "Only a choice has options.",
-  "Pick at least one colleague.",
-  "Pick at least one organisation.",
-  "This person is listed twice.",
-  "Two questions share an id."
- ],
- "packages/shared/schemas/file-closing.js": [
-  "At most 1,000 characters."
+  "Not an organisation."
  ],
  "packages/shared/schemas/final-invoice.js": [
   "A disbursement line may not carry a tax code — pass-through… #eaf67ef9",
   "Document reference",
   "Say why this is being billed off-quotation — the approver reads it"
  ],
- "packages/shared/schemas/help.js": [
-  "A route starts with /.",
-  "Not a help address.",
-  "Not a help picture.",
-  "Shorten the question to 120 characters.",
-  "Shorten the search to 120 characters.",
-  "Type at least two letters."
- ],
- "packages/shared/schemas/hr-discipline.js": [
-  "A suspension needs an end date",
-  "Say why it is dropped",
-  "Say why this person gets no lateness queries",
-  "The end date is before the start date"
- ],
- "packages/shared/schemas/journal-entry.js": [
-  "A journal entry needs at least two lines.",
-  "Choose a journal.",
-  "Enter an amount of zero or more.",
-  "Rate must be greater than zero."
- ],
- "packages/shared/schemas/lead.js": [
-  "Give a phone number or an email",
-  "Type a company, an email or a phone",
-  "expected a date, or a date and time"
- ],
  "packages/shared/schemas/numbering.js": [
   "At most {{CODE_MAX}} characters.",
   "At most {{SEPARATOR_MAX}} characters.",
-  "Choose a company.",
-  "Enter the padding as a whole number.",
-  "Enter the starting number as a whole number.",
   "From {{PADDING_MIN}} to {{PADDING_MAX}} digits.",
-  "Look at the list again.",
-  "No spaces in a code.",
-  "Reset is every year or never.",
-  "That starting number is too large.",
   "The prefix comes from each company's Document Prefix in Corp… #d09f9abc",
-  "The starting number is 1 or more.",
   "The year is joined to the code, or it is not.",
-  "The year prints in four digits or in two.",
-  "Use punctuation, like - or /."
+  "The year prints in four digits or in two."
  ],
  "packages/shared/schemas/outflow.js": [
-  "At most 500 characters.",
-  "Pick a family.",
-  "Pick a sub-family of this family.",
-  "Say why this line belongs elsewhere.",
   "Use a date."
  ],
  "packages/shared/schemas/party-common.js": [
   "A block reason",
-  "Choose at least one section to copy",
   "Full legal name",
-  "Registration kind",
-  "Too many decisions",
-  "Type the full number: a hidden value cannot be saved."
- ],
- "packages/shared/schemas/quotation.js": [
-  "A family needs a name.",
-  "At most 1,000 characters.",
-  "At most 120 characters.",
-  "At most 20,000 characters.",
-  "At most 365 days.",
-  "At most 60 families.",
-  "At most 8,000 characters.",
-  "At most three case stories.",
-  "Each section appears once.",
-  "Enter the six-digit code.",
-  "Enter your full name.",
-  "Payment days cannot be negative.",
-  "Pricing is always printed.",
-  "The margin cannot be negative.",
-  "The margin must be below 100 %."
+  "Registration kind"
  ],
  "packages/shared/schemas/quote-request.js": [
   "Add at least one document — a commercial invoice is best.",
   "expected a base64 data URL"
  ],
  "packages/shared/schemas/search.js": [
-  "Record types are comma-separated keys.",
-  "Shorten the search to 80 characters.",
-  "Type at least two letters."
- ],
- "packages/shared/schemas/shipment-start.js": [
-  "At least 2 letters",
-  "Use a valid date",
-  "Use digits, spaces and a leading +"
- ],
- "packages/shared/schemas/site-brand.js": [
-  "Lowercase letters, digits and single hyphens, as it appears… #638d1790",
-  "Not a photograph slot on this website.",
-  "Use a full date."
+  "Record types are comma-separated keys."
  ],
  "packages/shared/schemas/site-settings.js": [
-  "A credential cannot expire before it was issued.",
-  "A service type key is SCREAMING_SNAKE_CASE, e.g. SEA_FREIGHT… #852ca305",
-  "Must be a full URL.",
-  "Must be an https link on the {{platform}} domain.",
-  "Must start with http:// or https://",
-  "Pick the country from the list — this is not an ISO country code.",
-  "Record who cleared this mark, and when, before showing it. T… #579a582a",
-  "Use a full date.",
-  "Use a full email address.",
-  "Use a six-digit hex colour, including the #."
+  "Must be an https link on the {{platform}} domain."
  ],
  "packages/shared/schemas/supplier-master.js": [
-  "Cannot be negative.",
-  "Rating is 1 to 5.",
-  "Supplier name",
-  "Use a 3-letter currency code."
- ],
- "packages/shared/schemas/treasury-transfer.js": [
-  "Pick two different accounts",
-  "expected a date"
- ],
- "packages/shared/schemas/website-messages.js": [
-  "Enter the address messages are sent from."
+  "Supplier name"
  ],
  "src/middleware/auth.js": [
   "Access token expired",
@@ -5634,7 +4691,6 @@
  "src/modules/commercial/quotation/quotation.sections.js": [
   "'{{key}}' takes no text",
   "A case story must be a published Success Story",
-  "Pricing is always printed",
   "This section is written automatically",
   "Unknown section",
   "no section '{{key}}'",
@@ -5668,6 +4724,7 @@
   "That request is from another company, and this quotation is… #e6e4c2ff",
   "That request is from {{company_name}}, and this quotation is… #10782828",
   "That request is from {{company_name}}, and this quotation is… #4dbf6fde",
+  "The quotation is accepted. Only the invoice draft was not cr… #811e7e48",
   "There is no client to invoice yet. Make this company a clien… #8ba2d0ac",
   "There is no client to invoice yet. {{message}} Make this com… #5b0c44f5",
   "This quotation has already been answered",
@@ -5697,12 +4754,16 @@
   "one of {{WINDOWS}}"
  ],
  "src/modules/commercial/quotation_public/quotation_public.service.js": [
+  "A client opened a quotation",
+  "A client opened {{doc_number}}",
   "Accept the quotation first",
   "This link is not valid",
   "This quotation cannot be accepted online. Reply to the email… #82194621",
   "This quotation has already been answered",
   "This quotation is accepted by signing it",
-  "This quotation is no longer valid. Ask for an updated one."
+  "This quotation is no longer valid. Ask for an updated one.",
+  "{{company}} opened a quotation",
+  "{{company}} opened {{doc_number}}"
  ],
  "src/modules/content/insight/insight.service.js": [
   "A cover must be PNG, JPEG or WebP",
@@ -5771,6 +4832,9 @@
   "Cash request not found",
   "Choose the receipt to attach",
   "Cost centre is required for an overhead cash request",
+  "Costing {{doc_number}} is {{status}}. No cash can be raised… #416de364",
+  "Costing {{doc_number}} is {{status}}. Only an approved costi… #86d3ee87",
+  "Every line of costing {{doc_number}} is fully claimed. Reque… #d7a0279f",
   "Finance already has this justification. Wait for them to con… #256b4c6c",
   "Further cash disbursed against the file",
   "Justification is required for an overhead cash request",
@@ -5795,6 +4859,8 @@
   "The lines add up to {{spent}}, more than the {{open}} left o… #2d9bdfff",
   "This cash request has no linked costing",
   "This instalment has already been acknowledged",
+  "This request claims more than costing {{doc_number}} has lef… #0375f104",
+  "This request claims more than costing {{doc_number}} has lef… #7ea483bb",
   "This request draws on a régie advance for an operations file… #31f29d9d",
   "This request has already been disbursed in full",
   "This request has no costing, so a line cannot draw on a budget line",
@@ -5810,6 +4876,7 @@
   "{{label}} is already paid, or a payment request already asks… #aad62321",
   "{{label}} is closed",
   "{{left}} of this advance is not accounted for. Return the un… #1b91b2fb",
+  "{{n}} line(s) are not drawn from the costing. Every spend on… #d5aa73b2",
   "{{open}} of this advance is still open. Record the unspent c… #51b02367"
  ],
  "src/modules/costing/cash_request/cash_request.sources.js": [
@@ -5844,10 +4911,14 @@
   "Costing not found"
  ],
  "src/modules/costing/costing/costing.service.js": [
+  "A cash request for this file cannot be funded until it is approved.",
   "Cash has already been requested against {{named}}. Set the l… #715d1031",
   "Costing amended and re-approved",
   "Costing is {{status}}",
   "Costing not found",
+  "Costing {{doc_number}} is {{status}}. There is nobody waitin… #3d71bbd2",
+  "Costing {{label}} is waiting for your approval",
+  "Costing {{label}} is waiting for your validation",
   "Must hold a line-manager role",
   "Nobody is named to act on this costing yet, so there is no o… #5d5ce48a",
   "Only a DRAFT costing can be edited",
@@ -5862,7 +4933,9 @@
   "unknown transition",
   "unknown unlock action",
   "{{action}} needs a costing in APPROVED_LOCKED; this one is {{status}}",
-  "{{action}} needs a costing in UNLOCK_REQUESTED; this one is {{status}}"
+  "{{action}} needs a costing in UNLOCK_REQUESTED; this one is {{status}}",
+  "{{total_ttc}} XAF. A cash request for this file cannot be fu… #3126b375",
+  "{{total_ttc}} {{currency}}. A cash request for this file can… #22f69fc2"
  ],
  "src/modules/costing/costing/costing.suggest.js": [
   "Dictionary item not found",
@@ -5878,17 +4951,21 @@
  ],
  "src/modules/costing/costing_request/costing_request.service.js": [
   "A costing is already asked for on this request.",
+  "A reminder was sent on {{last}}. You can send another from {{next}}.",
   "Choose the service on the request first: Operations price a service.",
   "Costing request not found",
+  "Nobody can price this request yet, so there is nobody to rem… #9f6e79ea",
   "Operations need these to price it: {{m}}.",
   "Price at least one line on the costing before sending it to Sales.",
   "Request not found",
+  "That document is not on this request",
   "The costing must be approved before it goes to Sales. Sales… #54190f29",
   "The costing request needs a deadline",
   "This costing request is already settled.",
   "This person cannot price costings. Pick someone who can, or… #1ea50e5e",
   "This request is lost: it needs no costing now.",
   "This request is won: it needs no costing now.",
+  "You are the one pricing this request, so there is nobody to remind.",
   "cannot price costings",
   "choose the service on the request",
   "not a readable date"
@@ -5909,7 +4986,6 @@
   "No expense account maps to \"{{label}}\". Map a purchase rule… #3a6bc1cd",
   "Nothing has been recorded on this file yet",
   "Nothing is attached to that line",
-  "Nothing to change",
   "One of those budget lines is not on this file's approved costing",
   "Period {{code}} ({{status}}) covers {{spentOn}} on line \"{{l… #a837bea6",
   "Pick at least one line",
@@ -6017,63 +5093,82 @@
   "Invalid request body"
  ],
  "src/modules/dashboard/workspace/tasks.service.js": [
+  "A blockage on a task was resolved",
+  "A colleague cleared \"{{note}}\" after {{days}}d {{hours}}h.",
+  "A colleague cleared \"{{note}}\" after {{days}}d {{hours}}h. T… #2dd45859",
+  "A colleague cleared \"{{note}}\" after {{days}}d.",
+  "A colleague cleared \"{{note}}\" after {{days}}d. The due date… #9cf56bc1",
+  "A colleague cleared \"{{note}}\" after {{hours}}h {{minutes}}m.",
+  "A colleague cleared \"{{note}}\" after {{hours}}h {{minutes}}m… #5bdf74f0",
+  "A colleague cleared \"{{note}}\" after {{hours}}h.",
+  "A colleague cleared \"{{note}}\" after {{hours}}h. The due dat… #9438ecef",
+  "A colleague cleared \"{{note}}\" after {{minutes}}m.",
+  "A colleague cleared \"{{note}}\" after {{minutes}}m. The due d… #bb827c17",
+  "A colleague pinged you about a task",
+  "A colleague registered a blockage on a task",
   "A finished task cannot be blocked. Reopen it first if the hold is real.",
   "A reminder is relative OR at a time, never both.",
   "A reminder needs minutes-before or a time; an empty one is not armed.",
   "A repeating task needs a due date to repeat from. Set one, o… #a96a06ad",
   "A task cannot wait for itself.",
-  "At most three reminders per record.",
-  "Blockage not found on this task, or already resolved",
-  "Dependency not found",
+  "A task was assigned to you",
+  "A task you follow moved",
+  "An invitee accepted “{{title}}”",
+  "An invitee answered maybe to “{{title}}”",
+  "An invitee declined “{{title}}”",
+  "Blockage on \"{{title}}\": {{note}}",
+  "Blockage on \"{{title}}\": {{note}} (expected to clear by {{etaDay}})",
   "Event not found",
   "Minutes-before must be a whole number, zero or more.",
   "No permission for {{MODULE}}.delete",
   "Only the organiser or a manager allowed to delete events can… #e10a059f",
   "Only the organiser or an authorised manager can change this event",
   "Participant not found",
-  "Pick the operations file before its milestone: a milestone b… #d1d4854e",
   "Repeat rule: {{message}}",
-  "Subtask not found",
-  "Task not found",
-  "That dependency is already recorded.",
-  "That milestone no longer exists on this file.",
-  "That operations file no longer exists.",
   "That person is already on this event",
-  "That personal task is not yours to break down.",
   "That task is already a child task. Work breaks down one leve… #9ab2c167",
   "That would make the two tasks wait for each other, so neithe… #b4b39dc5",
   "The event must end after it starts",
-  "The record needs a date for a relative reminder to hang off.",
   "The reminder's exact time is not a readable moment.",
   "There is nobody to ping. Assign the task or add a watcher first.",
   "This task already has an active blockage. Resolve it before… #b98b308f",
   "This task has an active blockage: \"{{note}}\". Resolve the bl… #6c7f311c",
   "This task is still waiting on another task. Finish it, or ov… #29db1601",
   "This task is still waiting on {{blocking_count}} other tasks… #d766b666",
-  "Watcher not found",
   "You can respond only to your own invitation",
   "You cannot place this event in that scope",
-  "a child task cannot itself have children",
-  "a recurring task must have a due date",
-  "a task cannot depend on itself",
-  "closed tasks cannot carry a blockage",
+  "You're invited",
+  "You're invited to “{{title}}”.",
   "must be at or after the start",
-  "no eligible recipient on this task",
-  "one active blockage per task",
   "this dependency already exists",
-  "this dependency would create a cycle",
-  "this task has an active blockage",
-  "this task is blocked by an unresolved dependency",
+  "{{from}} cleared \"{{note}}\" after {{days}}d {{hours}}h.",
+  "{{from}} cleared \"{{note}}\" after {{days}}d {{hours}}h. The… #26cad999",
+  "{{from}} cleared \"{{note}}\" after {{days}}d.",
+  "{{from}} cleared \"{{note}}\" after {{days}}d. The due date mo… #2e799d55",
+  "{{from}} cleared \"{{note}}\" after {{hours}}h {{minutes}}m.",
+  "{{from}} cleared \"{{note}}\" after {{hours}}h {{minutes}}m. T… #ad0c4b87",
+  "{{from}} cleared \"{{note}}\" after {{hours}}h.",
+  "{{from}} cleared \"{{note}}\" after {{hours}}h. The due date m… #72ca23ed",
+  "{{from}} cleared \"{{note}}\" after {{minutes}}m.",
+  "{{from}} cleared \"{{note}}\" after {{minutes}}m. The due date… #d8497bd6",
+  "{{from}} pinged you about a task",
+  "{{from}} registered a blockage on a task",
   "{{n}} event is already booked at {{location}} during this ti… #b27bbe5c",
   "{{n}} events are already booked at {{location}} during this… #92c30d7d",
+  "{{title}}: Cancelled → {{to}}",
+  "{{title}}: Done → {{to}}",
+  "{{title}}: In Progress → {{to}}",
+  "{{title}}: In Review → {{to}}",
+  "{{title}}: To Do → {{to}}",
+  "{{whoName}} accepted “{{title}}”",
+  "{{whoName}} answered maybe to “{{title}}”",
+  "{{whoName}} declined “{{title}}”",
   "“{{label}}” is a milestone of another operations file. Pick… #5022541b"
  ],
  "src/modules/dashboard/workspace/tasks.validator.js": [
   "a blockage needs an explanation",
   "a reminder is minutes-before OR at a time, not both and not neither",
-  "a step needs a title",
   "an event needs a title",
-  "at most three reminders per record",
   "expected YYYY-MM-DD, YYYY-MM-DDTHH:mm, or an ISO 8601 instant",
   "invite a user OR name an external attendee, not both and not neither",
   "nothing to update"
@@ -6150,20 +5245,14 @@
   "\"line {{i}}\" was quoted as a pass-through disbursement and i… #b376d51a",
   "\"line {{i}}\" was quoted as a service and is being billed as a service",
   "\"line {{i}}\" was quoted as a service and is being billed as… #dab3d983",
-  "\"line {{i}}\" was quoted at and is being billed at",
-  "\"line {{i}}\" was quoted at and is being billed at {{value}} {{ccy}}",
-  "\"line {{i}}\" was quoted at {{value}} {{ccy}} and is being billed at",
-  "\"line {{i}}\" was quoted at {{value}} {{ccy}} and is being bi… #8c1025c8",
+  "\"line {{i}}\" was quoted at {{agreed}} and is being billed at {{billed}}",
   "\"{{at}}\" is not on the accepted quotation",
   "\"{{at}}\" states no price",
   "\"{{at}}\" was quoted as a pass-through disbursement and is be… #58635934",
   "\"{{at}}\" was quoted as a pass-through disbursement and is be… #7d27fbcd",
   "\"{{at}}\" was quoted as a service and is being billed as a pa… #d04d0fc7",
   "\"{{at}}\" was quoted as a service and is being billed as a service",
-  "\"{{at}}\" was quoted at and is being billed at",
-  "\"{{at}}\" was quoted at and is being billed at {{value}} {{ccy}}",
-  "\"{{at}}\" was quoted at {{value}} {{ccy}} and is being billed at",
-  "\"{{at}}\" was quoted at {{value}} {{ccy}} and is being billed… #480b0f2c"
+  "\"{{at}}\" was quoted at {{agreed}} and is being billed at {{billed}}"
  ],
  "src/modules/finance/final_invoice/final_invoice.service.js": [
   "Billing off-quotation needs a written reason of at least 10… #d578c3ae",
@@ -6175,7 +5264,10 @@
   "This invoice has already been posted as a numbered invoice{{value}}",
   "This invoice has already been posted as {{doc_number}}{{value}}",
   "This invoice has already been submitted.",
-  "This operations file has no accepted quotation, and your com… #92c178c2"
+  "This operations file has no accepted quotation, and your com… #92c178c2",
+  "This {{what}} has no client and no operations file. Edit the… #21ad49ad",
+  "This {{what}} has no client. Edit the draft, choose the clie… #b489a833",
+  "This {{what}} has no operations file. Every {{what2}} is rec… #851c3fc9"
  ],
  "src/modules/finance/financial_statement/financial_statement.service.js": [
   "Accounting period not found",
@@ -6306,6 +5398,41 @@
  "src/modules/help/help.controller.js": [
   "Help page not found"
  ],
+ "src/modules/hr/appraisal/appraisal-notify.js": [
+  "1 person in your team is waiting for your ratings for this round.",
+  "1 person in your team is waiting for your ratings for {{round}}.",
+  "An employee acknowledged their review for this round.",
+  "An employee acknowledged their review for {{round}}.",
+  "An employee disputed their review for this round.",
+  "An employee disputed their review for this round. They said: {{why}}",
+  "An employee disputed their review for {{round}}.",
+  "An employee disputed their review for {{round}}. They said: {{why}}",
+  "Rate your team",
+  "Rate yourself on your KPIs for this round. Your manager rate… #15698930",
+  "Rate yourself on your KPIs for {{cycleName}}. Your manager r… #b7631174",
+  "Review acknowledged",
+  "Review disputed",
+  "Reviews released",
+  "Self-assessment is open",
+  "Your disagreement about your review for this round was answe… #1a998cb4",
+  "Your disagreement about your review for this round was answe… #c4b3b3fb",
+  "Your disagreement about your review for {{cycleName}} was an… #a99444ec",
+  "Your disagreement about your review for {{cycleName}} was an… #bd8b7c67",
+  "Your disagreement was answered",
+  "Your review for this round is ready. Read it, then acknowled… #540dffaf",
+  "Your review for {{cycleName}} is ready. Read it, then acknow… #9720cf4d",
+  "Your review is ready",
+  "{{count}} people in your team are waiting for your ratings f… #2f31e3ed",
+  "{{count}} people in your team are waiting for your ratings f… #364b5f90",
+  "{{n}} review was released for {{name}}.",
+  "{{n}} reviews were released for {{name}}.",
+  "{{who}} acknowledged their review for this round.",
+  "{{who}} acknowledged their review for {{round}}.",
+  "{{who}} disputed their review for this round.",
+  "{{who}} disputed their review for this round. They said: {{why}}",
+  "{{who}} disputed their review for {{round}}.",
+  "{{who}} disputed their review for {{round}}. They said: {{why}}"
+ ],
  "src/modules/hr/appraisal/appraisal.controller.js": [
   "Cycle not found",
   "Review not found",
@@ -6323,6 +5450,7 @@
   "Review not found",
   "Submit every review before releasing the cycle.",
   "The KPI weights must add up to 100 before scoring starts. Co… #410ef292",
+  "The KPI weights must add up to 100 before scoring starts. Co… #622a17a3",
   "The KPI weights must add up to 100 before scoring starts. Co… #bd1953bc",
   "This review is already {{status}}",
   "This round is Closed and cannot move to {{word}}",
@@ -6384,6 +5512,14 @@
   "Choose a day that is over.",
   "Today is not over yet. Praxis settles it tonight."
  ],
+ "src/modules/hr/attendance/attendance.reminders.js": [
+  "They were still clocked in. It was closed at {{time}}, the e… #c522071b",
+  "They were still clocked in. It was closed at {{time}}, their… #d4421e61",
+  "You were still clocked in, so it was closed at {{time}}, the… #21114af3",
+  "You were still clocked in, so it was closed at {{time}}, you… #147d6dec",
+  "Your shift was closed automatically",
+  "{{full_name}}'s shift was closed automatically"
+ ],
  "src/modules/hr/attendance/attendance.service.js": [
   "A shift cannot last more than 24 hours.",
   "Approve or reject the punch",
@@ -6406,9 +5542,7 @@
   "This is your own shift, so someone else must correct it.",
   "This punch is not waiting for a decision",
   "This shift is still running",
-  "This shift was on . Give the time it ended.",
-  "This shift was on {{getDate}}/{{getMonth}}/{{getFullYear}}.… #46fd90ba",
-  "This shift was on {{m}}/{{m2}}/{{m3}}. Give the time it ended.",
+  "This shift was on {{date}}. Give the time it ended.",
   "Worksite not found",
   "You already have an open shift. Clock out first",
   "You are already on the clock",
@@ -6421,7 +5555,6 @@
   "Compare at most {{MAX_EMPLOYEE_IDS}} employees at a time.",
   "Give the end of the week too, or neither.",
   "Invalid query",
-  "Nothing to change",
   "Say which punch this reading belongs to.",
   "Say why this day is being changed.",
   "Say why this day is being waived.",
@@ -6468,8 +5601,7 @@
  ],
  "src/modules/hr/candidate/candidate.validator.js": [
   "Invalid query",
-  "expected YYYY-MM-DD",
-  "nothing to change"
+  "expected YYYY-MM-DD"
  ],
  "src/modules/hr/careers/careers.service.js": [
   "Some answers are still needed",
@@ -6540,7 +5672,6 @@
   "No classification. Notice and leave are both read off it.",
   "No employer CNPS number. Add it to the company's Registratio… #3e93a9bb",
   "No identity document for the employee. The parties block wil… #cf52cc1e",
-  "The end date is before the start date.",
   "The probationary period exceeds 6 months, renewal included.",
   "This agreement names working hours or a probation, which sug… #850c9e7f",
   "This fixed term runs about {{months}} months. A fixed-term c… #e79a910a",
@@ -6561,31 +5692,115 @@
   "Query not found",
   "Query not found, not yours, or already answered",
   "The day they answered cannot be in the future.",
-  "The query was sent on . They cannot have answered before.",
-  "The query was sent on {{getDate}}/{{getMonth}}/{{getFullYear… #2113bd2f",
-  "The query was sent on {{m}}/{{m2}}/{{m3}}. They cannot have… #810d643f",
+  "The query was sent on {{asked}}. They cannot have answered before.",
   "This query already has an answer.",
   "This query is already closed, or does not exist",
   "This query is already closed.",
+  "You have a query to answer",
   "Your account isn't linked to an employee record"
  ],
  "src/modules/hr/hr_query/hr_query.validator.js": [
   "Invalid query"
  ],
+ "src/modules/hr/hr_sanction/hr_sanction.prepared.js": [
+  "A formal warning is ready for an employee",
+  "A formal warning is ready for {{rows}}",
+  "{{count}} lateness queries in {{REPEAT_MONTHS}} months. Issu… #547fa5a3"
+ ],
  "src/modules/hr/hr_sanction/hr_sanction.service.js": [
+  "A demotion for An employee needs your approval",
+  "A demotion for {{who}} needs your approval",
+  "A demotion was recorded on your file",
+  "A dismissal for An employee needs your approval",
+  "A dismissal for {{who}} needs your approval",
+  "A dismissal was recorded on your file",
+  "A fine for An employee needs your approval",
+  "A fine for {{who}} needs your approval",
+  "A fine was recorded on your file",
+  "A reprimand for An employee needs your approval",
+  "A reprimand for {{who}} needs your approval",
+  "A reprimand was recorded on your file",
   "A sanction already follows this query",
+  "A sanction was recorded on your file",
+  "A suspension for An employee needs your approval",
+  "A suspension for {{who}} needs your approval",
+  "A suspension was recorded on your file",
+  "A warning for An employee needs your approval",
+  "A warning for {{who}} needs your approval",
+  "A warning was recorded on your file",
+  "It ended on {{end_date}}. It stays on your file as lifted.",
+  "Its last day was {{end_date}}. You are expected back at work.",
   "Sanction not found",
   "Sanction not found or already lifted",
-  "The employee can still answer until at {{minutes}}:{{minutes… #ad4c2793",
-  "The employee can still answer until {{getDate}}/{{getMonth}}… #5af674a1",
-  "The employee can still answer until {{m}}/{{m2}}/{{m3}} at {… #bc2a1f8b",
+  "The demotion you recorded was approved",
+  "The demotion you recorded was declined",
+  "The dismissal you recorded was approved",
+  "The dismissal you recorded was declined",
+  "The employee can still answer until {{at}} at {{minutes}}:{{… #91f2b3a0",
+  "The fine you recorded was approved",
+  "The fine you recorded was declined",
   "The query this sanction follows was not found",
+  "The reprimand you recorded was approved",
+  "The reprimand you recorded was declined",
+  "The suspension you recorded was approved",
+  "The suspension you recorded was declined",
+  "The warning you recorded was approved",
+  "The warning you recorded was declined",
   "This query was raised to a different employee",
   "This sanction is not waiting for approval",
-  "This warning has already been issued or dropped."
+  "This warning has already been issued or dropped.",
+  "Your demotion was lifted",
+  "Your dismissal was lifted",
+  "Your fine was lifted",
+  "Your reprimand was lifted",
+  "Your sanction was lifted",
+  "Your suspension has ended",
+  "Your suspension was lifted",
+  "Your warning was lifted"
+ ],
+ "src/modules/hr/leave_allowance/leave-request-notify.js": [
+  "An employee asked for {{amount}}, on {{from}}.",
+  "An employee asked for {{amount}}, {{from}} to {{to}}.",
+  "An employee asked for {{amount}}.",
+  "An employee asked for {{span}} of {{what}}, on {{from}}.",
+  "An employee asked for {{span}} of {{what}}, {{from}} to {{to}}.",
+  "An employee asked for {{span}} of {{what}}.",
+  "An employee's leave on {{from}} {{endedOn}}.{{span}} Note: {{note}}",
+  "An employee's leave {{endedOn}}.{{span}} Note: {{note}}",
+  "An employee's leave, {{from}} to {{to}} {{endedOn}}.{{span}}… #e6f93b2d",
+  "An employee's {{typeName}} on {{from}} {{endedOn}}.{{span}}… #2d4e8ef3",
+  "An employee's {{typeName}} {{endedOn}}.{{span}} Note: {{note}}",
+  "An employee's {{typeName}}, {{from}} to {{to}} {{endedOn}}.{… #721a9005",
+  "New leave request",
+  "New mission request",
+  "Your leave ends early",
+  "Your leave was cancelled",
+  "Your leave{{when}} now ends on {{endedOn}}. {{back}} returned.{{note}}",
+  "Your leave{{when}} now ends on {{endedOn}}. {{back}} returne… #63c7827f",
+  "Your leave{{when}} now ends on {{endedOn}}.{{note}}",
+  "Your leave{{when}} was cancelled{{byName}}. {{back}} returned.{{note}}",
+  "Your leave{{when}} was cancelled{{byName}}. {{back}} returne… #e0ac7845",
+  "Your leave{{when}} was cancelled{{byName}}.{{note}}",
+  "Your {{typeName}}{{when}} now ends on {{endedOn}}. {{back}}… #076a14a5",
+  "Your {{typeName}}{{when}} now ends on {{endedOn}}. {{back}}… #8cf28f41",
+  "Your {{typeName}}{{when}} now ends on {{endedOn}}.{{note}}",
+  "Your {{typeName}}{{when}} was cancelled{{byName}}. {{back}}… #7f403b54",
+  "Your {{typeName}}{{when}} was cancelled{{byName}}. {{back}}… #9c7e3455",
+  "Your {{typeName}}{{when}} was cancelled{{byName}}.{{note}}",
+  "{{who}} asked for {{amount}}, on {{from}}.",
+  "{{who}} asked for {{amount}}, {{from}} to {{to}}.",
+  "{{who}} asked for {{amount}}.",
+  "{{who}} asked for {{span}} of {{what}}, on {{from}}.",
+  "{{who}} asked for {{span}} of {{what}}, {{from}} to {{to}}.",
+  "{{who}} asked for {{span}} of {{what}}.",
+  "{{who}}'s leave on {{from}} {{endedOn}}.{{span}} Note: {{note}}",
+  "{{who}}'s leave {{endedOn}}.{{span}} Note: {{note}}",
+  "{{who}}'s leave, {{from}} to {{to}} {{endedOn}}.{{span}} Note: {{note}}",
+  "{{who}}'s {{typeName}} on {{from}} {{endedOn}}.{{span}} Note: {{note}}",
+  "{{who}}'s {{typeName}} {{endedOn}}.{{span}} Note: {{note}}",
+  "{{who}}'s {{typeName}}, {{from}} to {{to}} {{endedOn}}.{{spa… #fa253850"
  ],
  "src/modules/hr/leave_allowance/leave_allowance.controller.js": [
-  "Holiday not found",
   "Leave request not found",
   "Leave type not found",
   "Personal allowance not found"
@@ -6680,12 +5895,17 @@
   "Advance request not found",
   "No such advance request for you",
   "Say why the advance is declined. The employee will read this.",
-  "The first deduction cannot be in a month that has passed. Ch… #990633d8",
   "This amount is too small to spread over that many months. Ch… #9e6dcf2c",
-  "Withdrawn by the employee",
+  "Votre avance sur salaire est refusée",
   "You already have an advance request waiting for HR. Withdraw… #7bca0f49",
   "You already have an advance request waiting for your signatu… #a938ad13",
-  "You cannot approve your own advance. Ask somebody else who a… #ddadc6cd"
+  "You cannot approve your own advance. Ask somebody else who a… #ddadc6cd",
+  "Your salary advance was declined",
+  "{{amount}} XAF over {{instalments}} month, signed. It needs… #acb51af1",
+  "{{amount}} XAF over {{instalments}} months, signed. It needs… #1b6728b7",
+  "{{amount}} {{currency}} over {{instalments}} month, signed.… #cd34e15f",
+  "{{amount}} {{currency}} over {{instalments}} months, signed.… #469aa854",
+  "{{employee_name}} asked for a salary advance"
  ],
  "src/modules/hr/payroll/payroll.controller.js": [
   "Advance not found",
@@ -6719,7 +5939,6 @@
   "No such payslip for you",
   "Payroll run not found",
   "Payroll {{month}} cancelled: {{why}}",
-  "Say why. It stays on the payroll.",
   "Something changed since this payroll was computed: . Recompu… #bb297437",
   "Something changed since this payroll was computed: {{value}}… #bab04546",
   "The payroll could not be posted to the ledger. Your administ… #e2d85375",
@@ -6789,6 +6008,14 @@
  "src/modules/hr/training/training.controller.js": [
   "Attendee not found",
   "Training not found"
+ ],
+ "src/modules/hr/training/training.diary.js": [
+  "A training session has changed",
+  "A training session has moved",
+  "A training session was cancelled",
+  "You are booked on a training session",
+  "You are leading a training session",
+  "You are no longer booked on a training session"
  ],
  "src/modules/hr/training/training.rules.js": [
   "A hybrid session needs a join link.",
@@ -6879,7 +6106,6 @@
   "More than 10 recipients on this send.",
   "The body says something is attached, but nothing is.",
   "This looks like a bank-detail change from an unverified sender.",
-  "This message has no subject.",
   "Unresolved placeholder in the draft."
  ],
  "src/modules/mail/assist/assist.service.js": [
@@ -6924,7 +6150,16 @@
   "supplier not found"
  ],
  "src/modules/mail/binding/mention.service.js": [
-  "That employee has no user account, so they cannot be mentioned."
+  "Someone mentioned you on a mail thread",
+  "Someone mentioned you on a mail thread — “{{excerpt}}”",
+  "Someone mentioned you on «{{subject}}»",
+  "Someone mentioned you on «{{subject}}» — “{{excerpt}}”",
+  "That employee has no user account, so they cannot be mentioned.",
+  "You were mentioned on a mail thread",
+  "{{who}} mentioned you on a mail thread",
+  "{{who}} mentioned you on a mail thread — “{{excerpt}}”",
+  "{{who}} mentioned you on «{{subject}}»",
+  "{{who}} mentioned you on «{{subject}}» — “{{excerpt}}”"
  ],
  "src/modules/mail/binding/notes.service.js": [
   "a note needs an author"
@@ -6972,9 +6207,6 @@
   "A full email address is needed to check whether its mail is on Zoho.",
   "A full email address is needed to work out the cPanel settings.",
   "a full email address is required"
- ],
- "src/modules/mail/mail/body.service.js": [
-  "message not found"
  ],
  "src/modules/mail/mail/commands.service.js": [
   "Introuvable.",
@@ -7025,6 +6257,17 @@
   "Syncing is switched off for this mailbox.",
   "This mailbox was retired."
  ],
+ "src/modules/mail/mail/mail-notify.service.js": [
+  "An email was assigned to you",
+  "Open the conversation to review and treat it.",
+  "Open the mailbox to read them.",
+  "Review and treat: {{subject}}",
+  "{{assignedBy}} assigned you an email",
+  "{{n}} more new message",
+  "{{n}} more new message in {{label}}",
+  "{{n}} more new messages",
+  "{{n}} more new messages in {{label}}"
+ ],
  "src/modules/mail/mail/mail.commands.js": [
   "Signatures are not enabled yet."
  ],
@@ -7060,7 +6303,6 @@
   "corrupt token bundle",
   "could not read mailbox",
   "invalid or expired OAuth state",
-  "message not found",
   "no OAuth token bundle for this mailbox",
   "this mailbox's mail server rejected the message. This came f… #fa81dead",
   "this mailbox's mail server rejected the message: {{raw}}. Th… #0fd5f013",
@@ -7111,36 +6353,26 @@
  "src/modules/mail/mail/providers/googleOAuth.js": [
   "Google no longer accepts this sign-in. Sign in again to reco… #342a12c4",
   "Google no longer accepts this sign-in. Sign in again to reco… #7f29fb87",
-  "Google no longer accepts this sign-in. Sign in again to reco… #a2a35128",
   "Google refused the sign-in",
   "Google refused the sign-in ({{e}})",
-  "Google refused the sign-in ({{e}}):",
   "Google refused the sign-in ({{e}}): {{short}}",
-  "Google refused the sign-in:",
   "Google refused the sign-in: {{short}}",
   "Google rejected the platform's OAuth client credentials (HTT… #c1f3f421",
-  "Google rejected the platform's OAuth client credentials: (HT… #f15c0a54",
   "Google rejected the platform's OAuth client credentials: {{s… #6da99adc",
   "Google rejected the redirect URI",
-  "Google rejected the redirect URI:",
   "Google rejected the redirect URI: {{short}}",
   "The connection was cancelled at Google's sign-in screen."
  ],
  "src/modules/mail/mail/providers/microsoftOAuth.js": [
   "Microsoft refused the sign-in",
   "Microsoft refused the sign-in ({{e}})",
-  "Microsoft refused the sign-in ({{e}}):",
   "Microsoft refused the sign-in ({{e}}): {{short}}",
-  "Microsoft refused the sign-in:",
   "Microsoft refused the sign-in: {{short}}",
   "Microsoft rejected the platform's app credentials (HTTP {{httpStatus}})",
-  "Microsoft rejected the platform's app credentials: (HTTP {{httpStatus}})",
   "Microsoft rejected the platform's app credentials: {{short}}… #51d3b1f0",
   "Microsoft rejected the redirect URI",
-  "Microsoft rejected the redirect URI:",
   "Microsoft rejected the redirect URI: {{short}}",
   "Microsoft requires an administrator's consent for this organisation",
-  "Microsoft requires an administrator's consent for this organisation:",
   "Microsoft requires an administrator's consent for this organ… #19aa3752",
   "The connection was cancelled at Microsoft's sign-in screen."
  ],
@@ -7223,10 +6455,17 @@
   "Provide a notice or a confidentiality text",
   "scale must be 1, 2 or 3"
  ],
+ "src/modules/mail/triage/followup.service.js": [
+  "Snoozed conversation is back",
+  "Still no reply"
+ ],
  "src/modules/mail/triage/secure-link.service.js": [
   "This link has expired or been revoked.",
   "document not found",
   "link not found"
+ ],
+ "src/modules/mail/triage/sla.service.js": [
+  "Conversations waiting for a reply"
  ],
  "src/modules/mail/triage/triage.routes.js": [
   "Conversation not found",
@@ -7421,7 +6660,6 @@
  ],
  "src/modules/master/compliance/compliance.service.js": [
   "An override reason is required.",
-  "GL Integrity Mismatch — possible unposted document or manual… #d3c97ee6",
   "Party is hard-blocked",
   "This {{kind}} has open compliance issues. Give a reason to g… #832452ff",
   "This {{kind}} is blocked. Unblock it before going on.",
@@ -7508,6 +6746,7 @@
   "Pending until the start date, No, then Active by itself",
   "Pending until the start date, Yes, then Active by itself",
   "Pending until the start date, {{m}}/{{m2}}/{{m3}}, then Active by itself",
+  "Pending until the start date, {{type}}, then Active by itself",
   "Pending, with no pay, leave or attendance, until a Start dat… #d00db3c9",
   "Rows {{rowsList}} carry the same {{label}}. Check they are d… #0e4af511",
   "Same {{labels}} as {{c}}, already on file",
@@ -7519,6 +6758,7 @@
   "{{full_name}} left on No. Loading this row changes their rec… #25dcd96f",
   "{{full_name}} left on Yes. Loading this row changes their re… #6e74cc70",
   "{{full_name}} left on {{m}}/{{m2}}/{{m3}}. Loading this row… #57c2cfd4",
+  "{{full_name}} left on {{on}}. Loading this row changes their… #813cfa17",
   "{{full_name}} left. Loading this row changes their record an… #aa597b29",
   "{{n}} employees on file are called {{full_name}}. Add the Ma… #6609d94b"
  ],
@@ -7526,6 +6766,7 @@
   "Could not be saved",
   "Left out during the review",
   "No employees found. Fill the Employees sheet from row 2 and… #43a6a419",
+  "Nobody was picked for this row. {{warnings}}",
   "Saved, but the leave balance was not loaded: {{message}}",
   "This file has {{n}} rows. Split it into files of {{MAX_ROWS}} or fewer"
  ],
@@ -7534,8 +6775,7 @@
   "Only a CEO can close a CEO's login. Untick the login, and as… #339611f0",
   "They have already left. Bring them back first, then record a… #21dbb758",
   "They have already left. Use Bring Back",
-  "They started on , so the last working day cannot be earlier",
-  "They started on {{value}}/{{value2}}/{{value3}}, so the last… #c58cb91f",
+  "They started on {{hired}}, so the last working day cannot be earlier",
   "This is the last CEO who can sign in. Give the CEO role to s… #3a5ce793",
   "You cannot end your own employment. Ask a colleague in HR"
  ],
@@ -7598,7 +6838,6 @@
  ],
  "src/modules/master/employees/employees.validator.js": [
   "That file is too large — 6 MB is the limit",
-  "Too many decisions",
   "Use a date",
   "Use a date in the form YYYY-MM-DD"
  ],
@@ -7607,14 +6846,10 @@
   "Expense rate not found"
  ],
  "src/modules/master/expense_rate/expense_rate.rules.js": [
-  "Currency is required.",
   "Currency must be a 3-letter code.",
-  "Dictionary item is required.",
   "Effective from is not a date: type it as dd/mm/yyyy.",
-  "Effective from is required.",
   "Effective to is before effective from.",
   "Effective to is not a date: type it as dd/mm/yyyy.",
-  "Rate is required.",
   "Rate must be a number, zero or more.",
   "Unknown container type \"{{typeName}}\".",
   "Unknown dictionary item \"{{itemName}}\".",
@@ -7656,13 +6891,10 @@
   "Applicability \"{{applic}}\" is not one of {{APPLICABILITIES}}",
   "Billable is Y but there is no Sale rule. Add the Sale accoun… #664b383d",
   "Category \"{{category}}\" is not one of {{CATEGORIES}}",
-  "Category is required",
   "Currency \"{{currency}}\" must be a 3-letter code",
-  "Default price \"\" is not a number",
+  "Default price \"{{default_price}}\" is not a number",
   "Default price cannot be negative",
   "Direction \"{{direction}}\" is not one of {{DIRECTIONS}}",
-  "Direction is required",
-  "Name (FR) is required",
   "No posting: a row needs at least one context (sale, purchase… #ed236973",
   "Provider kind \"{{provider}}\" is not in your list ({{kinds}})",
   "Receipt requirement \"{{receipt}}\" is not one of {{RECEIPTS}}",
@@ -7673,10 +6905,10 @@
   "{{ctxName}}: both a debit and a credit account are required… #c4b7895c",
   "{{ctxName}}: both a debit and a credit account are required… #e924d4d2",
   "{{ctxName}}: both a debit and a credit account are required… #f3eee5e4",
-  "{{ctxName}}: tax code \"\" does not exist",
+  "{{ctxName}}: tax code \"{{taxRaw}}\" does not exist",
   "{{ctxName}}: {{side}} account \"{{code}}\" is not a postable account",
   "{{label}} \"{{v}}\" is not in your list. Add it in Dictionary… #e35f78c7",
-  "{{value}} must be Y or N (got \"\")"
+  "{{value}} must be Y or N (got \"{{raw}}\")"
  ],
  "src/modules/master/financial_dictionary/financial_dictionary.service.js": [
   "A container type needs a TEU greater than 0.",
@@ -7716,7 +6948,6 @@
   "Unknown legal form"
  ],
  "src/modules/master/master_config/master_config.service.js": [
-  "Still required: {{labels}}.",
   "fields must be an array"
  ],
  "src/modules/master/party-360.service.js": [
@@ -7725,8 +6956,6 @@
   "bucket must be one of {{AGING_BUCKET_KEYS}}"
  ],
  "src/modules/master/party-accounting.service.js": [
-  "control account {{mirrorParent}} is missing",
-  "control account {{parent}} is missing",
   "unknown party kind \"{{kind}}\"",
   "{{kind}} has no {{mirror}} mirror account",
   "{{kind}} not found"
@@ -7870,9 +7099,6 @@
   "This jurisdiction has {{n}} tax codes, so it stays active.",
   "This version has been in force since {{from}}, so it cannot… #7e63063b"
  ],
- "src/modules/master/timezone/timezone.controller.js": [
-  "Unknown timezone"
- ],
  "src/modules/master/treasury-360.service.js": [
   "Attach the bank's letter or RIB in Documents",
   "Check the details against the bank's letter, then Verify",
@@ -7956,7 +7182,9 @@
   "A valid PushSubscription (endpoint + keys) is required",
   "Not a real date",
   "Notification not found or not yours",
+  "Open the app once to turn them back on.",
   "That rotation token is not valid",
+  "Your phone or browser no longer gets notifications",
   "{{field}} is not a real date",
   "{{field}} must be a date (YYYY-MM-DD)"
  ],
@@ -8055,13 +7283,19 @@
   "say why the date is moving"
  ],
  "src/modules/operations/operations_file/operations_file.closing.js": [
+  "File {{ref}} was cancelled",
+  "File {{ref}} was completed",
+  "Nothing more can be changed on it.",
   "Only the CEO, or somebody given that right, can cancel a file.",
   "Say why this file is being cancelled.",
   "Some milestones are not done. Only the CEO, or somebody give… #23b4dad2",
-  "This file still has something open. Say why it is being completed."
+  "This file still has something open. Say why it is being completed.",
+  "{{parts}} closed with it."
  ],
  "src/modules/operations/operations_file/operations_file.in_charge.js": [
   "Choose somebody with an active login to be in charge of this… #07248b6d",
+  "Its late milestones and its client's messages now reach you.",
+  "You are in charge of file {{ref}}",
   "not an active login"
  ],
  "src/modules/operations/operations_file/operations_file.service.js": [
@@ -8114,13 +7348,11 @@
   "Field set not found on this service type",
   "Service type not found",
   "This version is live and cannot be edited. Create a new vers… #637c024b",
-  "already used by \"{{key}}\"",
   "already used on this version"
  ],
  "src/modules/operations/service_type_field/service_type_field.validator.js": [
   "a REF field must name the registry it reads (e.g. CONTAINER_TYPE)",
   "a SELECT field needs at least one option",
-  "nothing to change",
   "that key is reserved"
  ],
  "src/modules/operations/service_type_web/service_type_web.ai_copy.js": [
@@ -8255,11 +7487,16 @@
   "That person was not found."
  ],
  "src/modules/portal/portal_chat.service.js": [
+  "A client",
   "A stage belongs to a shipment's conversation",
   "Attachment not found",
   "No such file for this client",
   "No such shipment",
   "Send a photo, a PDF or a voice note",
+  "Sent a file",
+  "Sent a photo",
+  "Sent a voice note",
+  "Shared a location",
   "That document is not one of yours",
   "That reference is not one a message can carry",
   "That step is not on this shipment",
@@ -8267,7 +7504,8 @@
   "This voice note is too long",
   "Voice notes can be up to five minutes",
   "Write something, or attach a photo, a file or a location",
-  "Your access does not include shipments"
+  "Your access does not include shipments",
+  "{{who}}: New message"
  ],
  "src/modules/portal/portal_client.controller.js": [
   "A CLIENT portal grant with a client scope is required",
@@ -8365,7 +7603,6 @@
   "That person has no sign-in yet",
   "This link is invalid or has expired. Ask for a new one.",
   "Your session has ended. Sign in again.",
-  "email is required",
   "status must be ACTIVE/DISABLED"
  ],
  "src/modules/portal_auth/portal_auth.validator.js": [
@@ -8374,8 +7611,7 @@
   "Invalid query",
   "Invalid request",
   "Not a browser push service",
-  "Not a reference a message can carry",
-  "Nothing to change"
+  "Not a reference a message can carry"
  ],
  "src/modules/portal_auth/portal_passkey.service.js": [
   "Missing assertion",
@@ -8476,6 +7712,7 @@
   "Reversed supplier invoice {{doc_number}}",
   "Supplier invoice must be MATCHED to post",
   "Supplier invoice not found",
+  "This bill needs its operations file: account {{code}} ({{lab… #8cd36f25",
   "payment amount must be > 0"
  ],
  "src/modules/sales/inbound_intake/inbound_intake.rules.js": [
@@ -8650,10 +7887,13 @@
   "Invalid query"
  ],
  "src/modules/sales/quote_request/quote_request.win.js": [
+  "A client: request won",
   "Only a won request has an operations file. Mark it won first.",
   "Quote request not found",
+  "Request won.",
   "Say which corporate entity the file belongs to.",
-  "This request is already lost"
+  "This request is already lost",
+  "{{company}}: request won"
  ],
  "src/modules/sales/sales-360.service.js": [
   "Lead not found",
@@ -8801,9 +8041,7 @@
  ],
  "src/modules/security/numbering_setting/numbering_setting.service.js": [
   "Another document type already has no code, so their numbers… #d6112445",
-  "Choose a company.",
   "Company not found",
-  "In use by {{other}}",
   "Operations files take a random reference, so they have no nu… #a1cdff93",
   "The code {{want}} is already used by another document type,… #144a75e2",
   "There is no numbered document type {{moduleKey}}{{value}}",
@@ -8826,9 +8064,6 @@
  ],
  "src/modules/security/permission/permission.service.js": [
   "This is one person's own access. Change it on that person."
- ],
- "src/modules/security/permission/permission.validator.js": [
-  "expected a module key like MOD-67"
  ],
  "src/modules/security/role_kpi/role_kpi.service.js": [
   "A band is four tiles: the layout promise. Got {{n}}.",
@@ -8949,7 +8184,7 @@
   "A recording part exceeds {{MAX_PART_BYTES}} MB",
   "Call not found",
   "Call recording is switched off for this company",
-  "Call recording is switched off for your company.",
+  "Call summary ready",
   "No audio in this upload",
   "Only a draft that has not been sent can be regenerated",
   "Only a part that failed can be re-run",
@@ -8977,7 +8212,9 @@
   "This side already declared a different number of parts",
   "This side declared {{declared}} parts",
   "You can only complete your own side of a call",
-  "You can only upload your own side of a call"
+  "You can only upload your own side of a call",
+  "Your call on {{date}} at {{time}} ({{minutes}} min). Review… #eef43c54",
+  "Your call with {{peer}} on {{date}} at {{time}} ({{minutes}}… #39f250a5"
  ],
  "src/modules/smartcomm/smartcomm.call.service.js": [
   "Call not found",
@@ -9048,13 +8285,21 @@
   "An auditor's conversation cannot be left.",
   "Choose a PNG, JPG, WEBP or GIF picture.",
   "Message info is for messages you sent",
-  "Message not found",
   "Message was deleted",
+  "New message in Smart Comms",
   "No file in this upload",
   "Only the group's admins can change it.",
   "Only the person who owns this group can make or remove admins.",
   "Only the person who owns this group can remove an admin.",
   "Quick phrase not found",
+  "Sent a file",
+  "Sent a photo",
+  "Sent a video",
+  "Sent a voice note",
+  "Sent an attachment",
+  "Sent {{n}} files",
+  "Sent {{n}} photos",
+  "Shared a call summary",
   "That message is not in this conversation",
   "That person is not in this group.",
   "The group's owner cannot be removed.",
@@ -9070,7 +8315,6 @@
  "src/modules/smartcomm/smartcomm.validator.js": [
   "Call summaries are shared from the call, not attached",
   "Keep the description under 500 characters.",
-  "Nothing to change.",
   "at most 20 details",
   "not a domain name",
   "send exactly one of archived, pinned"
@@ -9094,7 +8338,6 @@
   "Money cannot arrive before it was sent",
   "Only a draft transfer can be edited",
   "Only the custodian of {{label}} can confirm what arrived in it",
-  "Pick two different accounts",
   "Rejected in the approval chain",
   "Say why this transfer is rejected",
   "The {{end}} account was not found",
@@ -9121,21 +8364,20 @@
   "This line requires a written justification, but the {{docLab… #ccdc7cf5",
   "This line requires a written justification, but the {{docLab… #e4d98ff3",
   "This line requires a written justification, but the {{docLab… #ef821f86",
-  "{{name}} always requires a receipt, but the {{docLabel}} ({{… #01aa0598",
-  "{{name}} always requires a receipt, but the {{docLabel}} ({{… #e8e7fc1d",
-  "{{name}} always requires a receipt, but the {{docLabel}} has… #36374757",
-  "{{name}} always requires a receipt, but the {{docLabel}} has… #94553139",
-  "{{name}} requires a written justification, but the {{docLabe… #09cf6f7d",
-  "{{name}} requires a written justification, but the {{docLabe… #1505a32d",
-  "{{name}} requires a written justification, but the {{docLabe… #d39eccc7",
-  "{{name}} requires a written justification, but the {{docLabe… #f9798490"
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #375d1536",
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #9e100da0",
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #aac49205",
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #f897db49",
+  "{{code}} {{label_en}} requires a written justification, but… #7aa42706",
+  "{{code}} {{label_en}} requires a written justification, but… #82afb279",
+  "{{code}} {{label_en}} requires a written justification, but… #b0ca5c3c",
+  "{{code}} {{label_en}} requires a written justification, but… #f97bb0f6"
  ],
  "src/modules/vault/compliance_flag/compliance_flag.routes.js": [
   "Resolve is now Waive, and a reason is required."
  ],
  "src/modules/vault/compliance_flag/compliance_flag.service.js": [
   "Flag not found",
-  "Say why this is being waived",
   "This flag is already closed",
   "Waiver not found",
   "kind must be client or supplier"
@@ -9243,6 +8485,7 @@
   "This file says it is {{contentType}} but its contents are image/jpeg",
   "This file says it is {{contentType}} but its contents are image/png",
   "This file says it is {{contentType}} but its contents are image/webp",
+  "This file says it is {{contentType}} but its contents are {{actual}}",
   "an uploaded document starts VERIFIED or PENDING",
   "document status must be one of {{VALID_STATUS}}"
  ],
@@ -9416,8 +8659,7 @@
   "The upper amount is below the lower one."
  ],
  "src/server.js": [
-  "Bad origin",
-  "Not allowed by CORS"
+  "Bad origin"
  ],
  "src/services/accounting/determination.js": [
   "A line on this document has no Disbursement rule, so it cann… #0ecc5eb9",
@@ -9428,10 +8670,10 @@
   "Line A line on this document has no Purchase rule, so it can… #8587f734",
   "Line A line on this document has no Sale rule, so it cannot… #302c465e",
   "Line A line on this document has no {{ctx}} rule, so it cann… #9a152ddb",
-  "Line {{name}} has no Disbursement rule, so it cannot be post… #69d4f56e",
-  "Line {{name}} has no Purchase rule, so it cannot be posted o… #4beede30",
-  "Line {{name}} has no Sale rule, so it cannot be posted on th… #f134b82f",
-  "Line {{name}} has no {{ctx}} rule, so it cannot be posted on… #1177e234",
+  "Line {{code}} {{label}} has no Disbursement rule, so it cann… #516b4599",
+  "Line {{code}} {{label}} has no Purchase rule, so it cannot b… #c464d8cf",
+  "Line {{code}} {{label}} has no Sale rule, so it cannot be po… #8c35a800",
+  "Line {{code}} {{label}} has no {{ctx}} rule, so it cannot be… #c40622db",
   "a line amount must be > 0",
   "amount may have at most 2 decimals",
   "amount must be a non-negative number",
@@ -9442,10 +8684,10 @@
   "service line needs a revenue account (706/707)",
   "taxed line needs an output-VAT account (4432)",
   "taxed purchase line needs an input-VAT account (4452)",
-  "{{name}} has no Disbursement rule, so it cannot be posted on… #28ffd772",
-  "{{name}} has no Purchase rule, so it cannot be posted on thi… #3d23b442",
-  "{{name}} has no Sale rule, so it cannot be posted on this do… #b290dbb0",
-  "{{name}} has no {{ctx}} rule, so it cannot be posted on this… #58ce3b27"
+  "{{code}} {{label}} has no Disbursement rule, so it cannot be… #6cc1b8eb",
+  "{{code}} {{label}} has no Purchase rule, so it cannot be pos… #8efbabc9",
+  "{{code}} {{label}} has no Sale rule, so it cannot be posted… #38754e30",
+  "{{code}} {{label}} has no {{ctx}} rule, so it cannot be post… #2bcd2443"
  ],
  "src/services/accounting/invoicing.rules.js": [
   "amount may have at most 2 decimals",
@@ -9476,6 +8718,8 @@
   "invalid payload: {{pr}}"
  ],
  "src/services/compliance/proof-obligation.service.js": [
+  "Supporting document needed: dictionary line",
+  "Supporting document needed: {{code}}",
   "This line always requires a receipt, but the {{docLabel}} ({… #7dfdf51f",
   "This line always requires a receipt, but the {{docLabel}} ({… #952a5fa4",
   "This line always requires a receipt, but the {{docLabel}} ha… #5d7ad970",
@@ -9484,14 +8728,14 @@
   "This line requires a written justification, but the {{docLab… #ccdc7cf5",
   "This line requires a written justification, but the {{docLab… #e4d98ff3",
   "This line requires a written justification, but the {{docLab… #ef821f86",
-  "{{name}} always requires a receipt, but the {{docLabel}} ({{… #01aa0598",
-  "{{name}} always requires a receipt, but the {{docLabel}} ({{… #e8e7fc1d",
-  "{{name}} always requires a receipt, but the {{docLabel}} has… #36374757",
-  "{{name}} always requires a receipt, but the {{docLabel}} has… #94553139",
-  "{{name}} requires a written justification, but the {{docLabe… #09cf6f7d",
-  "{{name}} requires a written justification, but the {{docLabe… #1505a32d",
-  "{{name}} requires a written justification, but the {{docLabe… #d39eccc7",
-  "{{name}} requires a written justification, but the {{docLabe… #f9798490"
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #375d1536",
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #9e100da0",
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #aac49205",
+  "{{code}} {{label_en}} always requires a receipt, but the {{d… #f897db49",
+  "{{code}} {{label_en}} requires a written justification, but… #7aa42706",
+  "{{code}} {{label_en}} requires a written justification, but… #82afb279",
+  "{{code}} {{label_en}} requires a written justification, but… #b0ca5c3c",
+  "{{code}} {{label_en}} requires a written justification, but… #f97bb0f6"
  ],
  "src/services/documents/lock-document.js": [
   "Document not found",
@@ -9638,9 +8882,6 @@
   "This list returned more than {{ceiling}} rows. This endpoint… #141a9e98",
   "unrecognised field \"{{value}}\"",
   "{{label}} returned more than {{ceiling}} rows. This endpoint… #f8b4c874"
- ],
- "src/shared/errors/constraint-messages.js": [
-  "The value given for \"\" is not accepted. Check it and try again."
  ],
  "src/shared/http/drain.js": [
   "The server is restarting. Please try again in a moment."
