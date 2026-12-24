@@ -50,7 +50,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { ScreenError } from "@/components/connection/screen-error";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { useTaskBoard } from "../hooks";
 import { SearchField } from "../search-field";
 import type { Audience } from "../api";
@@ -265,34 +265,34 @@ export function TasksPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Tasks")}
-        description="What has to happen, in the order it has to happen in. Drag a card to move it, or use the Move menu."
-        action={can("create") && <Button onClick={() => setCreateOpen(true)}>New Task</Button>}
+        description={tr("What has to happen, in the order it has to happen in. Drag a card to move it, or use the Move menu.")}
+        action={can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Task")}</Button>}
       />
       <HubTabs />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented
-          label="Tasks layout"
+          label={tr("Tasks layout")}
           value={view}
           onChange={(v) => chooseView(v as "board" | "list")}
           options={[
-            { value: "board", label: "Board" },
-            { value: "list", label: "List" },
+            { value: "board", label: tr("Board") },
+            { value: "list", label: tr("List") },
           ]}
         />
         {offered.length > 1 && (
           <Segmented
-            label="Whose work to show"
+            label={tr("Whose work to show")}
             value={effective}
             onChange={(v) => chooseAudience(v as Audience)}
-            options={offered.map((a) => ({ value: a, label: AUDIENCE_LABEL[a] }))}
+            options={offered.map((a) => ({ value: a, label: tr(AUDIENCE_LABEL[a]) }))}
           />
         )}
         {/* A status fragment beside a control, not a sentence — so no full
             stop (17 Sep review, M4-B2: "Showing everyone." read as a typo). */}
         {effective !== "mine" && (
           <span className="micro text-muted-foreground">
-            Showing {AUDIENCE_LABEL[effective].toLowerCase()}
+            {tv("Showing {{whose}}", { whose: tr(AUDIENCE_LABEL[effective]).toLowerCase() })}
           </span>
         )}
         {/* One search for both views. The server matches the title, the
@@ -312,22 +312,22 @@ export function TasksPage() {
           it says so (audit item 22): a narrowing the reader cannot see is a
           board that looks wrong. The List view draws its own. */}
       {view === "board" && (dossierId || assignedTo) && (
-        <ul className="mb-4 flex flex-wrap items-center gap-2" aria-label="Board narrowed to">
+        <ul className="mb-4 flex flex-wrap items-center gap-2" aria-label={tr("Board narrowed to")}>
           {dossierId && (
             <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
-              <span className="micro">Operations File</span>
-              <span className="num">{boardFileRef ?? "Selected file"}</span>
+              <span className="micro">{tr("Operations File")}</span>
+              <span className="num">{boardFileRef ?? tr("Selected file")}</span>
               <Button type="button" variant="ghost" size="sm" onClick={() => chooseFile(null)}>
-                Clear
+                {tr("Clear")}
               </Button>
             </li>
           )}
           {assignedTo && (
             <li className="flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm">
-              <span className="micro">Assigned To</span>
-              <span>{assignedTo === "me" ? "Me" : assigneeName || "Selected employee"}</span>
+              <span className="micro">{tr("Assigned To")}</span>
+              <span>{assignedTo === "me" ? tr("Me") : assigneeName || tr("Selected employee")}</span>
               <Button type="button" variant="ghost" size="sm" onClick={clearAssignee}>
-                Clear
+                {tr("Clear")}
               </Button>
             </li>
           )}
@@ -335,7 +335,7 @@ export function TasksPage() {
       )}
 
       {q.error ? (
-        <ScreenError message={q.error.message} what="Your tasks" onRetry={() => void q.refetch()} />
+        <ScreenError message={tr(q.error.message)} what={tr("Your tasks")} onRetry={() => void q.refetch()} />
       ) : (
         /*
           `items-start` so the detail column is its natural height and can stick
@@ -396,7 +396,7 @@ export function TasksPage() {
           */}
           {isWide && selectedId && (
             <aside
-              aria-label="Task"
+              aria-label={tr("Task")}
               className="min-w-0 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto"
             >
               <TaskPanel
@@ -421,7 +421,7 @@ export function TasksPage() {
         <Dialog
           open={!!selectedId}
           onClose={closeTask}
-          title="Task"
+          title={tr("Task")}
           placement="right"
           bodyClassName="p-0"
         >

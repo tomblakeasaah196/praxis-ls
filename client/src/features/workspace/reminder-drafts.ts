@@ -12,6 +12,7 @@
  * shape is importable without mounting a single node.
  */
 import type { Reminder, ReminderInput, RepeatScope } from "./api";
+import { tv } from "@/lib/i18n";
 import { REMINDER_PRESETS } from "./labels";
 import { tenantWallInput } from "./time";
 
@@ -76,9 +77,9 @@ export function draftsToInput(rows: ReminderDraft[]): { input: ReminderInput[] }
   const labelFor = (when: string) =>
     REMINDER_PRESETS.find((p) => p.value === when)?.label ?? null;
   for (const [i, row] of rows.entries()) {
-    if (row.when === "") return { error: `Reminder ${i + 1} has no time chosen.` };
+    if (row.when === "") return { error: tv("Reminder {{n}} has no time chosen.", { n: i + 1 }) };
     if (row.when === CUSTOM && !row.at) {
-      return { error: `Reminder ${i + 1} needs a date and a time.` };
+      return { error: tv("Reminder {{n}} needs a date and a time.", { n: i + 1 }) };
     }
     out.push(
       row.when === CUSTOM

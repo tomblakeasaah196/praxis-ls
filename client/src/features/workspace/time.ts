@@ -7,6 +7,8 @@
  * passing through the browser's local Date getters.
  */
 
+import { screenLang } from "@/lib/i18n";
+
 type Parts = {
   year: number;
   month: number;
@@ -117,6 +119,9 @@ export function tenantWallInput(
     : "";
 }
 
+/** Day first in both languages: "05 Dec 2026", "05 déc. 2026" (as lib/format.ts). */
+export const dateLocale = (): string => (screenLang() === "fr" ? "fr-FR" : "en-GB");
+
 /** Just the clock, on the tenant's zone — a chip's worth of "17:30". */
 export function tenantTimeFmt(
   value: string | Date | null | undefined,
@@ -125,7 +130,7 @@ export function tenantTimeFmt(
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -140,7 +145,7 @@ export function tenantDateFmt(
   if (!value) return "";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     timeZone,
     day: "2-digit",
     month: "short",
@@ -155,7 +160,7 @@ export function tenantDateTimeFmt(
   if (!value) return "—";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     timeZone,
     day: "2-digit",
     month: "short",
