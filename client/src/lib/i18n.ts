@@ -32,6 +32,10 @@ const HERE_KEY = `${LANG_KEY}.here`;
 /** The company's Default Language, kept through a sign-out (lib/device-keys.ts). */
 export const COMPANY_LANG_KEY = `${LANG_KEY}.company`;
 const SIGN_IN_KEY = `${LANG_KEY}.signin`;
+/** When it was pressed. */
+const SIGN_IN_AT_KEY = `${SIGN_IN_KEY}.at`;
+/** After ten minutes on the sign-in page, a press is somebody else's: they left without signing in. */
+const PRESS_LASTS = 10 * 60_000;
 
 function read(where: "localStorage" | "sessionStorage", key: string): Lang | null {
   try {
@@ -119,14 +123,22 @@ export function openInLanguageOf(userId: string, { chosen, start }: { chosen?: L
 /** EN or FR on the sign-in page: this tab's, until somebody signs in. */
 export function pickSignInLang(lang: Lang) {
   keep("sessionStorage", SIGN_IN_KEY, lang);
+  try {
+    window.sessionStorage.setItem(SIGN_IN_AT_KEY, String(Date.now()));
+  } catch {
+    /* @silent:storage unavailable: the page is in it, and nobody inherits it */
+  }
   void i18n.changeLanguage(lang);
 }
 
-/** The same, taken away from the page by whoever signs in, so it never waits for the next person. */
+/** The same, taken away from the page by whoever signs in, so it never waits for the next person. Null when it was pressed long before. */
 export function takeSignInLang(): Lang | null {
   const lang = read("sessionStorage", SIGN_IN_KEY);
-  if (lang) keep("sessionStorage", SIGN_IN_KEY, null);
-  return lang;
+  if (!lang) return null;
+  const at = Number(window.sessionStorage.getItem(SIGN_IN_AT_KEY));
+  window.sessionStorage.removeItem(SIGN_IN_AT_KEY);
+  keep("sessionStorage", SIGN_IN_KEY, null);
+  return Date.now() - at < PRESS_LASTS ? lang : null;
 }
 
 /**

@@ -78,7 +78,7 @@ describe("the answers", () => {
     const app = express();
     app.use((req, _res, next) => {
       req.user = { user_id: "u-1" };
-      req.identityDb = (fn) => fn({ query: async () => ({ rows: [{ language }] }) });
+      req.identityDb = (fn) => fn({ query: async () => ({ rows: [{ key: "code", value: language }] }) });
       next();
     });
     app.use(readerSteps);

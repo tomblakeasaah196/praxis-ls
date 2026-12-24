@@ -191,6 +191,7 @@ async function openTab(
   tab: string,
   caps: Caps,
   actions: Record<string, string[]>,
+  link = "",
 ) {
   renderScreen(
     shell(<EntityDossier entityId="e1" onEdit={() => {}} />, actions),
@@ -214,7 +215,7 @@ async function openTab(
         "/site-settings/service-types": [],
         "/document-types": [],
       },
-      path: `/?tab=${encodeURIComponent(tab)}`,
+      path: `/?tab=${encodeURIComponent(tab)}${link}`,
     },
   );
   // The header card is on every tab; the tab's own content is the second wait.
@@ -392,5 +393,22 @@ describe("Corporate entities 360 · documents follow create, delete, approve and
     expect(screen.getAllByRole("button", { name: /^verify$/i })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /^(edit|remove)$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /add document/i })).toBeNull();
+  });
+});
+
+/** A new row is a live one. The box opened unticked wherever the form was not told so. */
+describe("Corporate entities 360 · a new address starts as Active", () => {
+  const active = async () => within(await screen.findByRole("dialog")).findByRole("checkbox", { name: "Active" });
+  const EDITS = { "MOD-01": ["create", "edit"], ...WITH_STORY };
+
+  it("from the Add Address button", async () => {
+    await openTab("Contacts & addresses", EDITOR, EDITS);
+    await userEvent.setup().click((await screen.findAllByRole("button", { name: /add address/i }))[0]);
+    expect(await active()).toBeChecked();
+  });
+
+  it("from the signature check's link to a missing street address", async () => {
+    await openTab("Contacts & addresses", EDITOR, EDITS, "&edit=addresses&row=new&field=line1");
+    expect(await active()).toBeChecked();
   });
 });

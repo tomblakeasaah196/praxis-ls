@@ -365,6 +365,14 @@ describe("the statuses a migration adds", () => {
     expect(statuses("CREATE TABLE x (\n  -- DRIVING was one once\n  pay_state text CHECK (pay_state = ANY (ARRAY['PAID',\n    'ON_THE_ROAD']))\n);")).toEqual([`${FILE}:4 On the road`]);
   });
 
+  it("are read wherever they stand in the check, and however the column is written", () => {
+    expect(statuses("ALTER TABLE x ADD CHECK (avl_status IS NULL OR avl_status IN\n  ('PAID','LOST'));")).toEqual([`${FILE}:2 Lost`]);
+    expect(statuses("ALTER TABLE x ADD CHECK (((\"status\")::text = ANY (ARRAY['PAID'::text,'LOST'::text])));")).toEqual([`${FILE}:1 Lost`]);
+    expect(statuses("ALTER TABLE x ADD CHECK (length(code) > 2 AND stage IN ('LOST'));")).toEqual([`${FILE}:1 Lost`]);
+    // A rule about a status is not the list of them, and neither is one outside a CHECK.
+    expect(statuses("ALTER TABLE x ADD CHECK (status NOT IN ('LOST'));\nUPDATE x SET y = 1 WHERE status IN ('LOST');")).toEqual([]);
+  });
+
   it("are named once, where they first appear", () => {
     const again = { "migrations/tenant/0002_x.sql": "ALTER TABLE x ADD CHECK (status IN ('PAID','LOST','FOUND'));" };
     expect(statuses("ALTER TABLE x ADD CHECK (status IN ('PAID','LOST'));", again)).toEqual([`${FILE}:1 Lost`, "migrations/tenant/0002_x.sql:1 Found"]);

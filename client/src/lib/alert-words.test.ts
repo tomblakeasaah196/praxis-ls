@@ -3,14 +3,14 @@
  * the person and the amount already in it, so each line here is one it really sends.
  */
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
-import i18n from "./i18n";
+import i18n, { tr } from "./i18n";
 import { alertWords } from "./server-words";
 
 vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
 
 /** What a reader sees, with ordinary spaces where French writes narrow ones. */
-const seen = (title: string, body?: string | null) => {
-  const said = alertWords(title, body);
+const seen = (title: string, body?: string | null, event?: string) => {
+  const said = alertWords(title, body, event);
   return [said.title, said.body].map((t) => t?.replace(/[\u00a0\u202f]/g, " "));
 };
 
@@ -50,6 +50,11 @@ const CATALOGUE: Line[] = [
   ["New enquiry", "New enquiry: Contact enquiry 87817c1a.", "Nouvelle demande de contact", "Nouvelle demande de contact : demande de contact 87817c1a."],
   ["New enquiry", "New enquiry: Paul Ndongo, I need a price for a container. Call me.", "Nouvelle demande de contact", "Nouvelle demande de contact : Paul Ndongo, I need a price for a container. Call me."],
   ["Contract: Estelle Manga", "SLS-CTR-2027-0001, issued.", "Contrat : Estelle Manga", "SLS-CTR-2027-0001, émis."],
+  // The kind of leave as the Leave screens say it, and one the company added as it named it.
+  ["Leave request: Estelle Manga", "Annual leave, approved.", "Demande de congé : Estelle Manga", "Congé annuel, approuvé."],
+  ["Leave request: Estelle Manga", "Hajj pilgrimage, approved.", "Demande de congé : Estelle Manga", "Hajj pilgrimage, approuvé."],
+  // Sunday is a colleague here.
+  ["Sunday answered a query", "Hired in Douala", "Sunday a répondu à une demande d'explication", "Hired in Douala"],
   ["New application", "Estelle Manga applied for Magasinier.", "Nouvelle candidature", "Estelle Manga postule comme Magasinier."],
   ["Acme: complete before the first invoice", "Still required: Legal Name, Tax Residency. Operations file SLS-2027-0012 is open.", "Acme : à compléter avant la première facture", "Il manque encore : Raison sociale, Résidence fiscale. Le dossier d'opérations SLS-2027-0012 est ouvert."],
 ];
@@ -58,7 +63,7 @@ const CATALOGUE: Line[] = [
 const DAYS: Line[] = [
   ["You're invited", "“Weekly operations meeting” takes place on Tue 1 Dec, 14:00, Douala office, meeting room.", "Vous avez une invitation", "« Weekly operations meeting » aura lieu le mar. 1 déc., 14:00, Douala office, meeting room."],
   ["You're invited", "“Budget 2027” takes place on Mon 4 Jan, 09:30.", "Vous avez une invitation", "« Budget 2027 » aura lieu le lun. 4 janv., 09:30."],
-  ["You're invited", "You're invited to “Budget 2027”.", "Vous avez une invitation", "Invitation : « Budget 2027 »."],
+  ["You're invited", "You're invited to “Weekly operations meeting”.", "Vous avez une invitation", "Invitation : « Weekly operations meeting »."],
 ];
 
 /** Several parts on one line: ours are said in French, a name or what the client typed is left alone. */
@@ -97,6 +102,32 @@ describe("an alert, in French", () => {
     ["Paul Ndongo", "please call me back when the goods are at the port"],
   ])("leaves what a person typed as it is: %s | %s", (title, body) => {
     expect(seen(title, body)).toEqual([title, body]);
+  });
+
+  /** The event says that the line is somebody's: these are all texts a screen shows in French. */
+  it.each([
+    ["A task was assigned to you", "From Douala to Yaounde", "task.assigned"],
+    ["You have a query to answer", "Please try again", "hr_query.created"],
+    ["Paul Ndongo", "Please try again", "comms.message_posted"],
+    ["Paul Ndongo", "Check the form", "comms.message_posted"],
+    ["Sunday", "Invoice posted", "email.thread.created"],
+    ["Express · SLS-2027-0012", "Sunday: No containers yet", "client_message.received"],
+  ])("leaves the line of a message or a task alone: %s | %s", (title, body, event) => {
+    expect(seen(title, body, event)[1]).toBe(body);
+  });
+
+  it("takes the title of a message for its writer's name, and never for a day or a word", () => {
+    expect(seen("Sunday", "Hello", "comms.message_posted")[0]).toBe("Sunday");
+    expect(seen("Express · SLS-2027-0012", "Hello", "client_message.received")[0]).toBe("Express · SLS-2027-0012");
+  });
+
+  it("still says what the app put there itself", () => {
+    expect(seen("New message in Smart Comms", null, "comms.message_posted")[0]).toBe(tr("New message in Smart Comms"));
+    expect(seen("Approved", "Your request was approved.", "approval.decided")).toEqual(["Approuvé", "Votre demande est approuvée."]);
+  });
+
+  it("never takes a journey for a sender", () => {
+    expect(seen("Acme sent a document", "From Douala to Yaounde · From Paul Ndongo")[1]).toBe("From Douala to Yaounde · De Paul Ndongo");
   });
 
   it("says the whole line in English when it does not know the record's kind", () => {

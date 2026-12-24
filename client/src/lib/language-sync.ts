@@ -16,9 +16,12 @@
  *                                        whatever was pressed on the sign-in page.
  *                                        Nobody is signed in there: on a shared
  *                                        computer it may be somebody else's press
- *   EN or FR pressed on the sign-in page this one, and it becomes their choice
  *   only a choice in this browser        this one, and it is saved: everybody who
  *                                        picked before 23/12/2026 is carried over
+ *   EN or FR pressed on the sign-in page this one, and it becomes their choice,
+ *                                        when it was pressed in the last ten
+ *                                        minutes: somebody who then left without
+ *                                        signing in chose for nobody else
  *   no choice at all                     the company's Default Language, and
  *                                        English for whoever was already using
  *                                        Praxis (the server knows: `language_start`)
@@ -48,6 +51,8 @@ function isUnsaved(userId: string): boolean {
 
 /** Whose choice is on its way to the server. */
 const saving = new Set<string>();
+/** What each of them chose last. A browser that stores nothing, or has no room left, would send the one before. */
+const picked = new Map<string, Lang>();
 
 /**
  * One save at a time, and the last choice last. Two quick presses used to leave
@@ -61,11 +66,11 @@ async function sendChoice(userId: string) {
   saving.add(userId);
   try {
     for (;;) {
-      const lang = chosenLang(userId);
+      const lang = picked.get(userId);
       // Signed out meanwhile: the request would go out under the next person's name.
       if (!lang || boundLanguageOwner() !== userId) return;
       await saveLanguagePref(lang);
-      if (chosenLang(userId) === lang) break;
+      if (picked.get(userId) === lang) break;
     }
     markUnsaved(userId, false);
   } finally {
@@ -76,7 +81,8 @@ async function sendChoice(userId: string) {
   void queryClient.invalidateQueries({ queryKey: [TENANT_KEY] });
 }
 
-function save(userId: string) {
+function save(userId: string, lang: Lang) {
+  picked.set(userId, lang);
   void sendChoice(userId).catch(() => {
     /* @silent:storage offline or refused: the app is already in the chosen
        language, this browser keeps it as unsaved, and the next sign-in saves
@@ -92,7 +98,7 @@ export const languagePresses = () => presses;
 export function chooseLanguage(userId: string | null | undefined, lang: Lang) {
   presses += 1;
   setLang(lang);
-  if (userId) save(userId);
+  if (userId) save(userId, lang);
 }
 
 /** How the server names it, with the sign-in and with /auth/me. Absent: a server from before it did. */
@@ -102,7 +108,7 @@ export type AccountLanguage = { user_id: string; language?: Lang | null; languag
 export function followAccount({ user_id: userId, language, language_start: start }: AccountLanguage) {
   const pressed = takeSignInLang();
   const here = chosenLang(userId);
-  const chosen = here && isUnsaved(userId) ? here : (language ?? pressed ?? here);
+  const chosen = here && isUnsaved(userId) ? here : (language ?? here ?? pressed);
   openInLanguageOf(userId, { chosen, start });
-  if (chosen && language !== undefined && chosen !== language) save(userId);
+  if (chosen && language !== undefined && chosen !== language) save(userId, chosen);
 }

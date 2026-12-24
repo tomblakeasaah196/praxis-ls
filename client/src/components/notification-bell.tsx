@@ -20,6 +20,7 @@ import { LoadingRow } from "@/components/ui/states";
 
 type Notif = {
   notification_id: string;
+  event_type_key?: string | null;
   title: string;
   body?: string | null;
   priority?: string | null;
@@ -103,7 +104,7 @@ function NotificationRow({
       }`}
     />
   );
-  const said = alertWords(n.title, n.body);
+  const said = alertWords(n.title, n.body, n.event_type_key);
   const text = (
     <span className="min-w-0 flex-1">
       {/* The unread state was conveyed by a coloured dot and bold weight only —
