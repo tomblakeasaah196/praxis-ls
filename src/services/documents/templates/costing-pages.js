@@ -4,7 +4,7 @@
  * ── THE RULE (owner decision, 28 Sep 2026) ─────────────────────────────────
  *
  *   · Up to ONE_PAGE_MAX lines (17): everything on one page — header, client,
- *     shipment, lines, totals, remark, the three seals. Tenants reject a
+ *     shipment, lines, totals, remark, the approval boxes. Tenants reject a
  *     costing that spills with fewer lines than that.
  *   · Above it: page 1 carries FIRST_PAGE lines (12) under the full header;
  *     the rest continue on page 2 under the repeated table header, with the

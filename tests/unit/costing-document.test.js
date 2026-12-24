@@ -128,9 +128,9 @@ describe("the status is said out loud", () => {
   });
 });
 
-/* ── 3. VAT is an amount; a débours says supplier VAT in words ────────────────────── */
+/* ── 3. VAT is an amount, with no word beside it ─────────────────────────── */
 
-describe("the VAT column is an amount, and a débours says it is the supplier's, never (PT)", () => {
+describe("the VAT column is an amount and nothing else", () => {
   test("a taxed line shows the VAT amount, not the rate", () => {
     // 2 × 500,000 at 19.25% = 192,500. 12768: just the figure — the "(19.25%)"
     // in brackets was noise on a document (the reader has the amount).
@@ -139,10 +139,11 @@ describe("the VAT column is an amount, and a débours says it is the supplier's,
     expect(html).not.toContain("192 500 (19.25%)");
   });
 
-  test("a débours shows its supplier VAT in words (owner, 17/12/2026: no PT)", () => {
+  test.each(["en", "fr"])("a débours shows its supplier VAT as a figure, no word in brackets (CST-07, %s)", (language) => {
     // 45'HC surestaries: 100,000 net, 19,250 supplier VAT, re-billed at cost.
-    expect(render()).toContain("19 250 (supplier)");
-    expect(render()).not.toContain("(PT)");
+    const html = render({}, language);
+    expect(html).toContain(">19 250<");
+    for (const word of ["(supplier)", "(fournisseur)", "(PT)"]) expect(html).not.toContain(word);
   });
 
   test("a débours with no VAT shows 0, an amount like every other line (owner, 23/12/2026)", () => {
@@ -265,22 +266,71 @@ describe("the seals", () => {
     qrSvg: '<svg id="seal-qr"></svg>',
   });
 
-  test("all three print, each naming the decision it records", () => {
+  const boxes = (html) => html.match(/class="cst-sb( sealed)?"/g) || [];
+
+  test("one approver, one box: the approval's seal, and not the submission's (CST-08)", () => {
     const html = render({
-      seals: [SEAL("Accusé de réception"), SEAL("Examiné et accepté"), SEAL("Approuvé pour expédition")],
+      seals: [{ ...SEAL("Accusé de réception"), reasonCode: "ACKNOWLEDGED", signerName: "Awa Preparer" }, { ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }],
     });
-    expect(html).toContain("Accusé de réception");
-    expect(html).toContain("Examiné et accepté");
+    expect(boxes(html)).toHaveLength(1);
     expect(html).toContain("Approuvé pour expédition");
+    expect(html).not.toContain("Accusé de réception");
+    // Whoever submitted it is named at the top instead.
+    expect(html).toContain('<div class="cst-mk">Prepared by</div><div class="cst-mv">Awa Preparer</div>');
   });
 
-  test("an unsealed sheet still offers somewhere to sign", () => {
+  test("a seal with no reason code (an older row) fills the last box, never one more", () => {
+    const html = render({ seals: [SEAL("Approuvé pour expédition")] });
+    expect(boxes(html)).toHaveLength(1);
+    expect(html).toContain("Jean Mbarga");
+  });
+
+  test("a validator's seal from before that step was retired still prints", () => {
+    const html = render({
+      seals: [{ ...SEAL("Examiné et accepté"), reasonCode: "REVIEWED_ACCEPTED" }, { ...SEAL("Approuvé pour expédition"), reasonCode: "APPROVED_DISPATCH" }],
+    });
+    expect(boxes(html)).toHaveLength(2);
+    expect(html.indexOf("Examiné et accepté")).toBeLessThan(html.indexOf("Approuvé pour expédition"));
+  });
+
+  test("an unsealed sheet still offers somewhere to sign, and says whose it is", () => {
     // A DRAFT printed for a desk review has nobody to seal it yet, and a page
     // with neither seals nor signature lines cannot be signed at all.
     const html = render({ seals: [] }, "fr");
-    // Three titled boxes, one per step, each with a line to sign on.
-    expect(html.match(/class="cst-sbd empty"/g)).toHaveLength(3);
+    expect(html.match(/class="cst-sbd empty"/g)).toHaveLength(1);
     expect(html).toContain("Approuvé pour expédition");
+    expect(html).toContain("Operations Manager");
+    expect(html).toContain('<div class="cst-mk">Préparée par</div><div class="cst-mv">Jean Mballa</div>');
+  });
+
+  test("a line manager's box is named in the sheet's language", () => {
+    const approvals = [{ kind: "VALIDATE", by_line_manager: true }, { kind: "APPROVE", role: "Operations Manager" }];
+    expect(render({ approvals })).toContain("Line manager");
+    const fr = render({ approvals }, "fr");
+    expect(fr).toContain("Responsable hiérarchique");
+    expect(fr).toContain("Validé");
+  });
+
+  test("a sheet whose projection says nothing of a chain still prints one box, and no empty preparer", () => {
+    const html = render({ approvals: undefined, prepared_by: null, seals: [] });
+    expect(boxes(html)).toHaveLength(1);
+    expect(html).not.toContain("Prepared by");
+  });
+
+  test("names off the record are escaped", () => {
+    const html = render({ prepared_by: "<b>x</b>", approvals: [{ kind: "APPROVE", name: "<i>y</i>", title: "<u>z</u>", at: { en: "03 Sep 2026", fr: "03 sept. 2026" } }] });
+    for (const raw of ["<b>x</b>", "<i>y</i>", "<u>z</u>"]) expect(html).not.toContain(raw);
+  });
+
+  test("one QR a page: the approval's seal, else the sheet's own while it waits", () => {
+    const own = { url: "https://co.example/v/A4B7K92MXQ1P", code: "A4B7K92MXQ1P", qrSvg: '<svg id="own-qr"></svg>' };
+    const page = (seals) => body(TPL.build(dataWith({ seals }), cfgFor("en"), ENTITY, own));
+    const waiting = page([{ ...SEAL("Acknowledged"), reasonCode: "ACKNOWLEDGED" }]);
+    expect(waiting).toContain("own-qr");
+    expect(waiting).not.toContain("seal-qr");
+    const approved = page([{ ...SEAL("Approved for dispatch"), reasonCode: "APPROVED_DISPATCH" }]);
+    expect(approved).toContain("seal-qr");
+    expect(approved).not.toContain("own-qr");
   });
 });
 
