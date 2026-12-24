@@ -2,9 +2,17 @@
 /**
  * Self-learn backfill — build the AI knowledge corpora from scratch (or refresh).
  *   node scripts/ai/reindex.js --global                 # codebase + docs + platform schema
- *   node scripts/ai/reindex.js --tenant=smartls         # tenant schema cards + entity cards (live)
- *   node scripts/ai/reindex.js --all                    # global + every tenant
- * Idempotent: unchanged content is skipped (content_hash).
+ *   node scripts/ai/reindex.js --tenant=acme            # one company's memory, LIVE and TEST
+ *   node scripts/ai/reindex.js --tenant=acme --env=live # one environment only (live | sandbox)
+ *   node scripts/ai/reindex.js --all                    # global + every company
+ * Idempotent: unchanged content is not embedded again.
+ *
+ * A company's memory is the same pass the worker runs every fifteen minutes
+ * (`ingest.refreshTenantMemory`), so running this by hand is never needed to
+ * keep it current: it is for a first fill you do not want to wait for, or for
+ * looking at what a pass does. It prints every lookup with what it found, does
+ * ALL of them even when one fails, and then exits 1 if any did. The global
+ * corpus is the same: a source that cannot be stored is named and skipped.
  */
 "use strict";
 
@@ -12,7 +20,6 @@ const { config } = require("../../src/config/env");
 const m = require("../../src/services/platform/migrator");
 const codebase = require("../../src/services/ai/knowledge/codebase");
 const { buildSchemaCards } = require("../../src/services/ai/knowledge/schema-introspect");
-const { buildEntityCards } = require("../../src/services/ai/knowledge/entity-cards");
 const ingest = require("../../src/services/ai/ingest.service");
 const provisioning = require("../../src/services/platform/provisioning.service");
 
@@ -22,6 +29,19 @@ const a = Object.fromEntries(
     return mm ? [mm[1], mm[2]] : [s.replace(/^--/, ""), true];
   }),
 );
+
+// Everything that could not be done, of any kind: the run finishes the rest, then exits 1.
+let lookupFailures = 0;
+
+/** What could not be stored, grouped by why: one reason, how many, and the first few by name. */
+function reportFailed(failed) {
+  const byReason = new Map();
+  for (const f of failed) byReason.set(f.reason, [...(byReason.get(f.reason) || []), f.ref]);
+  for (const [reason, refs] of byReason) {
+    console.warn(`  ✗ ${refs.length} not stored: ${reason}`);
+    console.warn(`      ${refs.slice(0, 5).join(", ")}${refs.length > 5 ? `, and ${refs.length - 5} more` : ""}`);
+  }
+}
 
 async function reindexGlobal() {
   const items = codebase.collect();
@@ -34,23 +54,44 @@ async function reindexGlobal() {
     await pf.end();
   }
   const r = await ingest.ingestGlobal(items);
-  console.warn(`[praxis-ai] global: ${r.changed}/${r.total} sources (re)indexed`);
+  console.warn(`[praxis-ai] global: ${r.changed}/${r.total} sources (re)indexed`
+    + `${r.notEmbedded ? `, ${r.notEmbedded} not embedded (the embeddings service returned no vector)` : ""}`);
+  reportFailed(r.failed);
+  lookupFailures += r.failed.length + r.notEmbedded;
 }
 
+const ENVS = a.env === "live" || a.env === "sandbox" ? [a.env] : ["live", "sandbox"];
+
+/**
+ * One company: its memory in each environment, from that environment's own
+ * records. The company's copy of the table structure is no longer written
+ * here: it was database language in an operator's answer (audit A4), the same
+ * for every company, and the refresh removes what an earlier run left.
+ */
 async function reindexTenant(slug) {
-  const cli = m.client(m.tenantDbName(slug), { superuser: true });
-  await cli.connect();
-  try {
-    await cli.query("SET search_path = live, public");
-    const cards = [
-      ...(await buildSchemaCards(cli, "live")).map((c) => ({ ref: c.ref, title: c.title, text: c.text, confidentiality: "normal" })),
-      ...(await buildEntityCards(cli)),
-    ];
-    const r = await ingest.ingestTenantCards(cli, cards);
-    if (r.skipped) console.warn(`[praxis-ai] tenant ${slug}: skipped (${r.skipped})`);
-    else console.warn(`[praxis-ai] tenant ${slug}: ${r.cards} cards indexed`);
-  } finally {
-    await cli.end();
+  for (const env of ENVS) {
+    const cli = m.client(m.tenantDbName(slug), { superuser: true });
+    await cli.connect();
+    try {
+      await cli.query(`SET search_path = ${env}, public`);
+      const r = await ingest.refreshTenantMemory(cli);
+      if (r.skipped) {
+        console.warn(`[praxis-ai] ${slug} (${env}): skipped (${r.skipped})`);
+        continue;
+      }
+      console.warn(`[praxis-ai] ${slug} (${env}): ${r.cards} cards, ${r.written} written (about ${r.tokens} tokens embedded), ${r.unchanged} unchanged, ${r.removed} removed`);
+      for (const l of r.lookups) {
+        const note = l.status === "failed" ? `FAILED: ${l.error}`
+          : l.status === "skipped" ? "skipped: no such table here"
+            : `${l.cards} cards${l.capped ? " (the newest only: the limit was reached)" : ""}${l.duplicates ? `, ${l.duplicates} with a ref already used` : ""}`;
+        console.warn(`  ${l.status === "failed" ? "✗" : "·"} ${l.key}: ${note}`);
+        if (l.status === "failed") lookupFailures += 1;
+      }
+      reportFailed(r.failed);
+      lookupFailures += r.failed.length;
+    } finally {
+      await cli.end();
+    }
   }
 }
 
@@ -61,8 +102,9 @@ async function reindexTenant(slug) {
     for (const slug of await provisioning.listTenantSlugs()) await reindexTenant(slug);
   }
   if (!a.global && !a.tenant && !a.all) {
-    console.warn("usage: reindex.js --global | --tenant=<slug> | --all");
+    console.warn("usage: reindex.js --global | --tenant=<slug> [--env=live|sandbox] | --all");
   }
+  if (lookupFailures) throw new Error(`${lookupFailures} lookup(s), card(s) or source(s) failed; the others were done (see above)`);
 })()
   .then(() => process.exit(0))
   .catch((e) => {

@@ -1,7 +1,24 @@
 /**
- * Retrieval — embed a query and vector-search BOTH corpora (tenant ∪ global),
- * then apply the caller's field-confidentiality to the tenant hits. Cosine
- * distance via pgvector's <=> operator. See doc/AI_KNOWLEDGE.md §3.
+ * Retrieval — embed a query and vector-search BOTH corpora (tenant ∪ global).
+ * Tenant hits are cut to what THIS reader may see before they are ranked.
+ * Cosine distance via pgvector's <=> operator, scored exactly (see
+ * TENANT_SEARCH below for why not through the index). See doc/AI_KNOWLEDGE.md §3.
+ *
+ * ── WHO IS HANDED WHAT FROM THE COMPANY MEMORY ──────────────────────────────
+ *
+ * Three conditions, all in the query, so a card that fails one is never read:
+ *
+ *   the switch   `ai.vectorization` off for the company: its memory is not
+ *                read at all (it used to be read whatever the switch said).
+ *   the kind     only kinds the reader's own rights reach. `opts.user` is the
+ *                caller; `memory-access.readableKinds` asks the same rule the
+ *                tools ask. No user, no company cards. A caller that owns a
+ *                kind and proves each hit itself (the mailbox's search by
+ *                meaning) names it in `opts.kinds` instead.
+ *   the tag      `confidentiality` among `opts.allowed`, as before.
+ *
+ * The tag alone used to be the whole check, and every caller had the same
+ * one: "normal" (see memory-access.js for what that let through).
  *
  * ── THREE POOLS WITH SEPARATE BUDGETS (audit A3, A4) ────────────────────────
  *
@@ -40,6 +57,7 @@
 
 const platformDb = require("../platform/db");
 const embeddings = require("./embeddings.service");
+const memoryAccess = require("./memory-access");
 const { config } = require("../../config/env");
 
 const toVec = (arr) => `[${arr.join(",")}]`;
@@ -65,6 +83,8 @@ const fetchWidth = (k) => Math.min(60, Math.max(k, 12) * 2);
  * @param {string}   opts.query              natural-language query
  * @param {object}   [opts.tenantClient]     connection bound to the tenant schema
  * @param {string[]} [opts.allowed]          confidentiality tags the caller may see
+ * @param {object}   [opts.user]             the reader ({ user_id, role_ids, is_ceo }); decides the card kinds
+ * @param {string[]} [opts.kinds]            card kinds to search INSTEAD of the reader's (the caller proves each hit)
  * @param {number}   [opts.k]                total chunks returned (default AI_RETRIEVAL_K)
  * @param {number}   [opts.kbBudget]         slots reserved for domain knowledge
  * @param {boolean}  [opts.includeCodebase]  include source/schema chunks (default false)
@@ -93,52 +113,97 @@ async function retrieve(opts) {
   // Global corpus — domain knowledge (docs). Filtered in SQL rather than after
   // the fact, so a corpus dominated by source files cannot starve the KB out of
   // its own budget before the budget is ever applied.
-  const g = await platformDb.query(
-    `SELECT d.kind, d.ref, d.title, c.content, 1 - (c.embedding <=> $1::vector) AS sim
-       FROM platform.ai_chunk c
-       JOIN platform.ai_document d ON d.ai_document_id = c.ai_document_id
-      WHERE c.embedding IS NOT NULL
-        AND d.kind = ANY($3)
-      ORDER BY c.embedding <=> $1::vector
-      LIMIT $2`,
-    [qvec, width, KNOWLEDGE_KINDS],
-  );
+  const g = await platformDb.query(GLOBAL_SEARCH("d.kind = ANY($3)"), [qvec, width, KNOWLEDGE_KINDS]);
   for (const r of g.rows) hits.push({ scope: "global", pool: "knowledge", ...r });
 
   // Global corpus — this repository. Only when the caller asked for it (A4), and
   // only ever a couple of chunks.
   if (codeBudget > 0) {
-    const c = await platformDb.query(
-      `SELECT d.kind, d.ref, d.title, c.content, 1 - (c.embedding <=> $1::vector) AS sim
-         FROM platform.ai_chunk c
-         JOIN platform.ai_document d ON d.ai_document_id = c.ai_document_id
-        WHERE c.embedding IS NOT NULL
-          AND NOT (d.kind = ANY($3))
-        ORDER BY c.embedding <=> $1::vector
-        LIMIT $2`,
-      [qvec, width, KNOWLEDGE_KINDS],
-    );
+    const c = await platformDb.query(GLOBAL_SEARCH("NOT (d.kind = ANY($3))"), [qvec, width, KNOWLEDGE_KINDS]);
     for (const r of c.rows) hits.push({ scope: "global", pool: "codebase", ...r });
   }
 
-  // Tenant corpus — filtered by confidentiality the caller may see.
-  if (opts.tenantClient) {
-    const t = await opts.tenantClient.query(
-      `SELECT d.source_kind AS kind, d.source_ref AS ref, d.title, c.content,
-              1 - (c.embedding <=> $1::vector) AS sim
-         FROM ai_chunk c
-         JOIN ai_document d ON d.ai_document_id = c.ai_document_id
-        WHERE c.embedding IS NOT NULL
-          AND d.confidentiality = ANY($3)
-        ORDER BY c.embedding <=> $1::vector
-        LIMIT $2`,
-      [qvec, width, allowed],
-    );
+  // Tenant corpus: the company memory, cut to this reader (see the header).
+  const kinds = opts.tenantClient ? await tenantKinds(opts) : [];
+  if (kinds.length) {
+    const t = await opts.tenantClient.query(TENANT_SEARCH, [qvec, width, allowed, kinds]);
     for (const r of t.rows) hits.push({ scope: "tenant", pool: "tenant", ...r });
   }
 
   const ranked = boostDomainHits(hits, opts.query || "").filter((h) => Number(h.sim) >= minSim);
   return compose(ranked, { k, kbBudget, codeBudget });
+}
+
+/**
+ * ── EVERY SEARCH HERE IS EXACT, ON PURPOSE ──────────────────────────────────
+ *
+ * Each statement below scores EVERY row the caller may be handed and returns
+ * the nearest. It used to be `ORDER BY c.embedding <=> $1 LIMIT $2` straight
+ * over the join, which lets Postgres answer from the vector index, and the
+ * index is the wrong thing to ask twice over:
+ *
+ *   · Both indexes (0400 for a company, platform 0040 for the shared corpus)
+ *     are ivfflat with 100 lists, created on an EMPTY table. Their lists were
+ *     therefore drawn from no data at all, and a query reads one list in the
+ *     hundred. Measured on 24/12/2026, on a local copy:
+ *       a company of 391 cards, once Postgres had statistics for the table:
+ *         none of the five nearest cards, for six questions out of six;
+ *       the knowledge base (3,348 passages among 13,700 of source code):
+ *         none or one of the eight nearest passages, and for one question no
+ *         row at all.
+ *     Before the statistics were gathered the company's table was scanned and
+ *     the answer was right, which is why a memory that had just been filled
+ *     looked fine and then quietly stopped finding anything.
+ *
+ *   · An approximate index picks its candidates BEFORE the WHERE clause is
+ *     applied. These searches are all cut down afterwards (to the reader's
+ *     kinds and tags, or to the knowledge kinds), so the caller was handed
+ *     whatever was left of the candidates: often nothing.
+ *
+ * The exact answer is cheap at these sizes: 2 to 5 ms for a company's memory,
+ * about 30 ms for the knowledge base. The filter runs first, the scores are
+ * taken in a MATERIALIZED step with no ORDER BY (which is what keeps the index
+ * out of it), and only the winners' words are fetched.
+ */
+const TENANT_SEARCH = `
+  WITH scored AS MATERIALIZED (
+    SELECT c.ai_chunk_id, c.embedding <=> $1::vector AS dist
+      FROM ai_document d
+      JOIN ai_chunk c ON c.ai_document_id = d.ai_document_id
+     WHERE c.embedding IS NOT NULL
+       AND d.confidentiality = ANY($3)
+       AND d.source_kind = ANY($4)
+  )
+  SELECT d.source_kind AS kind, d.source_ref AS ref, d.title, c.content, 1 - s.dist AS sim
+    FROM (SELECT ai_chunk_id, dist FROM scored ORDER BY dist LIMIT $2) s
+    JOIN ai_chunk c ON c.ai_chunk_id = s.ai_chunk_id
+    JOIN ai_document d ON d.ai_document_id = c.ai_document_id
+   ORDER BY s.dist`;
+
+/** The shared corpus, for the kinds `kindFilter` lets through ($3 = the knowledge kinds). */
+const GLOBAL_SEARCH = (kindFilter) => `
+  WITH scored AS MATERIALIZED (
+    SELECT c.ai_chunk_id, c.embedding <=> $1::vector AS dist
+      FROM platform.ai_document d
+      JOIN platform.ai_chunk c ON c.ai_document_id = d.ai_document_id
+     WHERE c.embedding IS NOT NULL
+       AND ${kindFilter}
+  )
+  SELECT d.kind, d.ref, d.title, c.content, 1 - s.dist AS sim
+    FROM (SELECT ai_chunk_id, dist FROM scored ORDER BY dist LIMIT $2) s
+    JOIN platform.ai_chunk c ON c.ai_chunk_id = s.ai_chunk_id
+    JOIN platform.ai_document d ON d.ai_document_id = c.ai_document_id
+   ORDER BY s.dist`;
+
+/**
+ * The card kinds to search in the company memory for this call: none when the
+ * memory is switched off, the caller's named kinds when it names them, and
+ * otherwise what the reader's rights reach.
+ */
+async function tenantKinds(opts) {
+  if (!(await memoryAccess.isVectorizationOn(opts.tenantClient))) return [];
+  if (Array.isArray(opts.kinds)) return opts.kinds;
+  return memoryAccess.readableKinds(opts.tenantClient, opts.user);
 }
 
 /**

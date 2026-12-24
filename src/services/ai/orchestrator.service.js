@@ -1002,8 +1002,9 @@ function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsB
     screenDirective(screen) +
     "\n\nCONTEXT:\n" +
     // REASONING-class redaction (audit A1): the CONTEXT is the caller's own
-    // authorised data — retrieval already filtered it by the confidentiality
-    // tags their RBAC allows — and it goes into this one prompt and nowhere
+    // authorised data — retrieval hands over only the kinds of card this
+    // caller's rights reach (memory-access.js; `user` is passed to it for
+    // that) — and it goes into this one prompt and nowhere
     // else, so amounts and ERP references reach the model intact while payment
     // instruments and government IDs stay masked. The strict `redactExternal`
     // is used only where output is persisted (the summariser).
@@ -1028,7 +1029,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // follow-up is driven by the conversation and the tools, not by fresh
   // knowledge-base recall, so it skips the embed + vector search here (and the
   // condense below) — the expensive parts — rather than paying for them twice.
-  const hits = skipRetrieval ? [] : await retrieve({ query: message, tenantClient: client, allowed, includeCodebase: false });
+  const hits = skipRetrieval ? [] : await retrieve({ query: message, tenantClient: client, allowed, user, includeCodebase: false });
   const tools = await loadTools(client);
   // Self-learning: recent successful execution patterns for the model to reference.
   const patterns = await recentPatterns(client, user.user_id);
@@ -1966,7 +1967,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // with the knowledge base holding its own reserved slots, and NO codebase chunks
   // — an operator asking about their receivables should not be grounded on this
   // repository's source, which is where the snake_case/UUID drift came from.
-  const hits = await retrieve({ query: message, tenantClient: client, allowed, includeCodebase: false });
+  const hits = await retrieve({ query: message, tenantClient: client, allowed, user, includeCodebase: false });
   const tools = await loadTools(client);
   // Self-learning: recent successful execution patterns.
   const patterns = await recentPatterns(client, user.user_id);
