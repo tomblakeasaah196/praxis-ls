@@ -55,6 +55,8 @@ const SPECIALS_FR: Record<string, string> = {
   "delivery_note.mail_failed": "Échec de l'envoi d'un bon de livraison",
   "delivery_note.delivered": "Livraison des marchandises d'un bon de livraison",
   "client.account_opening": "Envoi d'une demande d'ouverture de compte en approbation",
+  "client.renumbered": "Nouveau code donné à un client",
+  "numbering.codes.renumbered": "Renumérotation des anciens codes clients",
   "client.application_started": "Demande d'ouverture de compte commencée",
   "client.application_sign_started": "Code de signature envoyé pour une ouverture de compte",
   "client.application_submitted": "Demande d'ouverture de compte signée",

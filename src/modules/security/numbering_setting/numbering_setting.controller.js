@@ -17,4 +17,12 @@ module.exports = {
     }));
     res.json({ data });
   }),
+  renumberPreview: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.renumberPreview(c, req.params.moduleKey)) })),
+  renumberApply: asyncHandler(async (req, res) => {
+    const data = await req.tenantDb((c) => service.renumberApply(c, {
+      moduleKey: req.params.moduleKey, plan: req.body.plan,
+      actor: req.user || { user_id: null }, ip: req.ip,
+    }));
+    res.json({ data });
+  }),
 };

@@ -287,6 +287,11 @@ const SPECIALS: Record<string, SpecialText> = {
   // so it never had a shot at the verb table.
   employee_provisioned: { text: "You hired an applicant", kind: "create" },
 
+  // Client codes given again in a new shape (numbering_setting.renumber.js).
+  // One entry on each client, and one for the act on the numbering scheme.
+  "client.renumbered": { text: "You gave a client a new code", kind: "update" },
+  "numbering.codes.renumbered": { text: "You renumbered the client codes", kind: "update" },
+
   // ── client/supplier Smart Copy conversion (party-lifecycle.service.js) ──
   // Action key is `${toKind}.converted_from_${fromKind}` — "converted_from_
   // client" isn't a verb VERBS recognises, so this read as "You did

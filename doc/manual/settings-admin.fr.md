@@ -250,6 +250,7 @@ côté : deux sociétés de votre groupe n'impriment jamais le même numéro.
 |---|---|
 | **Document Type** (« Type de document ») | Le document dont vous voyez la numérotation, regroupé en **Documents**, **People** (« Personnes »), **Client and Supplier Codes** (« Codes clients et fournisseurs ») et **Company and Party Documents** (« Documents des sociétés et des tiers ») |
 | **Code** | Imprimé après le préfixe de document de la société, par exemple `INV`. Laissez-le vide pour l'omettre |
+| **Year** (« Année ») | La forme de l'année après le code. Chaque choix se présente tel qu'il s'imprime : `CL-2026`, `CL-26`, `CL2026` ou `CL26` |
 | **Padding** (« Nombre de chiffres ») | Le nombre de chiffres du compteur : `4` imprime `0042` |
 | **Reset** (« Réinitialiser ») | **Every Year** (« Chaque année »), le compteur repart de 1 chaque année, ou **Never** (« Jamais ») |
 | **Separator** (« Séparateur ») | Le caractère entre les parties, par exemple `-` ou `/` |
@@ -266,15 +267,40 @@ change ensuite. TEST et LIVE ont chacun leurs propres compteurs : vous pouvez vo
 
 1. Ouvrez [Settings & Admin · Document Numbering](/settings/numbering).
 2. Choisissez le **Document Type** (« Type de document »).
-3. Modifiez le **Code**, le **Padding** (« Nombre de chiffres »), le **Reset** (« Réinitialiser ») ou le
-   **Separator** (« Séparateur »). Le tableau des sociétés montre le prochain numéro tel qu'il se lira.
+3. Modifiez le **Code**, le **Year** (« Année »), le **Padding** (« Nombre de chiffres »), le **Reset**
+   (« Réinitialiser ») ou le **Separator** (« Séparateur »). Le tableau des sociétés montre le prochain
+   numéro tel qu'il se lira.
 4. Appuyez sur **Save Scheme** (« Enregistrer le schéma »). Si des numéros ont déjà été émis, Praxis liste
    le prochain numéro de chaque société avant et après. Appuyez sur **Change Numbering** (« Modifier la
    numérotation »), ou sur **Keep As Is** (« Ne rien changer »).
 
 Les numéros déjà émis gardent le leur. Un nouveau **Reset** a son propre compteur : il repart donc de 1.
 
+> **Tip:** Pour des codes clients de la forme `SLS-CL26-001`, choisissez **Client Code** (« Code
+> client »), saisissez `CL` dans **Code**, choisissez `CL26` dans **Year**, saisissez `3` dans **Padding** et
+> choisissez **Every Year** (« Chaque année ») dans **Reset**. Le premier client de 2027 sera alors
+> `SLS-CL27-001`.
+
 [Vidéo : la forme des numéros](video:set1-settings-admin@04:30)
+
+### Renuméroter les codes clients déjà attribués {#set-numbering-renumber needs="MOD-70 edit"}
+
+Une nouvelle forme ne vaut que pour les prochains clients. Vous pouvez aussi donner à vos anciens clients des
+codes de cette forme.
+
+1. Ouvrez [Settings & Admin · Document Numbering](/settings/numbering) et choisissez **Client Code**
+   (« Code client »). Appuyez d'abord sur **Save Scheme** (« Enregistrer le schéma ») si vous venez de le
+   modifier.
+2. Appuyez sur **More Options** (« Plus d'options »), puis sur **Renumber Past Codes** (« Renuméroter les
+   anciens codes »).
+3. Lisez la liste : chaque client avec son **Old Code** (« Ancien code ») à côté de son **New Code**
+   (« Nouveau code »), dans l'ordre de création des clients. Rien n'a encore changé.
+4. Appuyez sur **Renumber** (« Renuméroter ») suivi du nombre de clients, ou sur **Keep As Is** (« Ne rien
+   changer »).
+
+Un client dont le code est imprimé sur une fiche de coût émise le garde, et la liste indique laquelle.
+L'ancien code permet toujours de retrouver le client dans la recherche et dans la liste des clients. Chaque
+changement est inscrit au journal d'audit.
 
 ### Poursuivre une série commencée ailleurs {#set-numbering-start needs="MOD-70 edit"}
 
@@ -300,6 +326,8 @@ numéro émis auparavant.
 | No spaces in a code. | Le code contient une espace | Retirez-la |
 | Use punctuation, like - or /. | Le séparateur est une lettre ou un chiffre | Saisissez un signe de ponctuation, ou laissez-le vide |
 | Enter a whole number from 1. | Le numéro de départ n'est pas un nombre entier | Saisissez `1` ou plus |
+| Save the scheme first: past codes follow the saved one. | Vous avez modifié le schéma sans l'enregistrer | Appuyez sur **Close** (« Fermer »), puis sur **Save Scheme** |
+| Every client code already reads this way. | Il n'y a rien à renuméroter | Rien |
 | This series has already issued a number this year, so its starting number can no longer change. | La série a commencé | Rien : le compteur reprend à partir du dernier numéro |
 
 [Vidéo : poursuivre une série](video:set1-settings-admin@05:04)

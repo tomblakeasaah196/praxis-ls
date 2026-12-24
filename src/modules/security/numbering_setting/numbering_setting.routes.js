@@ -14,5 +14,9 @@ router.put("/:moduleKey", requirePermission(MODULE, "edit"), validator.put, cont
 // A series' starting number (D5): MOD-70 edit, which only Super Admin holds by
 // default, and only while the series has issued nothing this year.
 router.put("/:moduleKey/start", requirePermission(MODULE, "edit"), validator.start, controller.setStart);
+// Renumbering codes already given (NUM-02) rewrites client records, so it asks
+// for the right to edit those too. Reading the list changes nothing.
+router.get("/:moduleKey/renumber", requirePermission(MODULE, "edit"), requirePermission("MOD-03", "edit"), controller.renumberPreview);
+router.post("/:moduleKey/renumber", requirePermission(MODULE, "edit"), requirePermission("MOD-03", "edit"), validator.renumber, controller.renumberApply);
 
 module.exports = { basePath: "/numbering-schemes", feature: null, router };

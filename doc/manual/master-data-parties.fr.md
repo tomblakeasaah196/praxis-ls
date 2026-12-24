@@ -48,7 +48,7 @@ liste.
 
 | Élément | Ce qu'il montre |
 |---|---|
-| Le champ de recherche | Trouve un client par son nom, sa raison sociale, son nom commercial, sa référence, son NIU ou son adresse e-mail. Il cherche parmi tous les clients, pas seulement ceux qui sont affichés |
+| Le champ de recherche | Trouve un client par son nom, sa raison sociale, son nom commercial, sa référence, son NIU ou son adresse e-mail, et par un code qu'il avait avant une renumérotation. Il cherche parmi tous les clients, pas seulement ceux qui sont affichés |
 | La liste | Tous les clients, par nom, avec leur statut : Draft, Active, Suspended, Deactivated ou Archived. Au-delà d'une page de clients, la pagination se trouve en bas |
 | **New Client** (« Nouveau client ») | Ouvre le formulaire pour ajouter un client ([Ajouter un client](#mdp-client-new)) |
 | La roue dentée | Ouvre **Master Data Settings** (« Paramètres des données de référence ») ([Paramètres de Master Data](#mdp-settings)) |

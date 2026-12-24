@@ -14,9 +14,16 @@ module.exports = [
     module: "MOD-03",
     label: { en: "Clients", fr: "Clients" },
     route: "/master/clients",
-    from: "client_master c",
-    columns: ["c.name", "c.legal_name", "c.ref"],
-    select: "c.client_id AS id, c.ref AS ref, c.name AS title, NULLIF(concat_ws(' · ', c.legal_name, c.city), '') AS sub",
+    // A client whose code was renumbered is still found by the old one (NUM-02),
+    // which is shown under the name so the reader sees why it answers.
+    from: `client_master c
+      LEFT JOIN LATERAL (
+        SELECT string_agg(pa.alias, ' · ' ORDER BY pa.created_at DESC) AS codes
+          FROM party_alias pa
+         WHERE pa.party_kind = 'client' AND pa.party_id = c.client_id AND pa.kind = 'FORMER_CODE'
+      ) former ON true`,
+    columns: ["c.name", "c.legal_name", "c.ref", "former.codes"],
+    select: "c.client_id AS id, c.ref AS ref, c.name AS title, NULLIF(concat_ws(' · ', c.legal_name, c.city, former.codes), '') AS sub",
     // A merged duplicate is not a client any more; its survivor is.
     where: "c.merged_into_id IS NULL",
     order: "c.name",

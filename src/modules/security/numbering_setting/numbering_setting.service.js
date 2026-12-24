@@ -5,9 +5,10 @@
  * services/documents/numbering.service at allocation time.
  *
  * Settings & Admin audit, 15/12/2026:
- *   - D4: the scheme is Code, Padding, Reset and Separator. Each company's
- *     Document Prefix leads its numbers and a scheme cannot replace it, so
- *     the read is per company (DN-02, DN-03).
+ *   - D4: the scheme is Code, Padding, Reset, Separator and how the year
+ *     prints (NUM-01, 22/12/2026). Each company's Document Prefix leads its
+ *     numbers and a scheme cannot replace it, so the read is per company
+ *     (DN-02, DN-03).
  *   - D5: the read shows each company's next number (DN-09), and a series
  *     may be given a starting number while it has issued nothing that year.
  *   - A save MERGES into what is stored (DN-14): "set padding to 5" from the
@@ -15,12 +16,15 @@
  *   - Two series may not share a code (DN-08): with the company's prefix in
  *     front, the code is all that tells SLAS-INV-2026-0001 from another
  *     series' SLAS-INV-2026-0001.
+ * Renumbering codes already given (NUM-02) is in numbering_setting.renumber.js.
  */
 "use strict";
 const { getSetting, getSection, putSetting } = require("../../../shared/config/settings");
 const numbering = require("../../../services/documents/numbering.service");
 const { emitEvent, audit } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
+const renumber = require("./numbering_setting.renumber");
 
 const SECTION = "numbering";
 const RESETS = ["yearly", "never"];
@@ -93,6 +97,8 @@ async function get(client, moduleKey) {
     scheme,
     default_code: numbering.tokenFor(key),
     is_default: stored === null,
+    // Codes already given in this series may be renumbered (NUM-02).
+    can_renumber: renumber.isRenumberable(key),
     preview: out[0]
       ? out[0].next_number
       : numbering.formatNumber({ ...scheme, prefix: numbering.fallbackPrefix(key) }, { year: new Date().getUTCFullYear(), seq: 1 }),
@@ -100,15 +106,30 @@ async function get(client, moduleKey) {
   };
 }
 
+/**
+ * Could two series print the same number? Their codes are the same, or one
+ * joins its year to its code and then reads like the other's: code CL with a
+ * two-digit year prints CL26, which is another series' whole code.
+ */
+function printAlike(a, b) {
+  const codeOf = (s) => String(s.code || "").trim().toUpperCase();
+  const joinsInto = (s, other) => {
+    const [mine, theirs] = [codeOf(s), codeOf(other)];
+    if (!s.year_joined || s.reset === "never" || !mine || !theirs.startsWith(mine)) return false;
+    const rest = theirs.slice(mine.length);
+    return rest.length === Number(s.year_digits) && /^\d+$/.test(rest);
+  };
+  return codeOf(a) === codeOf(b) || joinsInto(a, b) || joinsInto(b, a);
+}
+
 /** Refuse a code another series already prints (DN-08). */
-async function assertCodeFree(client, key, code) {
+async function assertCodeFree(client, key, scheme) {
   const all = await getSection(client, SECTION);
   const keys = new Set([...Object.keys(numbering.MODULE_TOKENS), ...Object.keys(all)].map(keyOf));
   keys.delete(key);
-  const want = String(code || "").trim().toUpperCase();
+  const want = String(scheme.code || "").trim().toUpperCase();
   for (const other of keys) {
-    const theirs = String(numbering.tenantScheme(other, all[other] || null).code || "").trim().toUpperCase();
-    if (theirs === want) {
+    if (printAlike(scheme, numbering.tenantScheme(other, all[other] || null))) {
       throw new AppError(
         "CODE_IN_USE",
         want
@@ -125,18 +146,18 @@ async function assertCodeFree(client, key, code) {
 async function put(client, { moduleKey, scheme = {}, actor = {}, ip = null }) {
   const key = keyOf(moduleKey);
   assertConfigurable(key);
-  await client.query("BEGIN");
-  try {
+  // Joins the caller's transaction when there is one: a COMMIT of its own would end that one early.
+  await atomically(client, async () => {
     // Two saves at once must not both pass the code check.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('numbering_scheme'))");
     const stored = await getSetting(client, SECTION, key, null);
     const before = numbering.foldStored(key, stored);
     const value = { ...before };
-    for (const k of ["code", "padding", "reset", "separator"]) {
+    for (const k of numbering.SCHEME_KEYS) {
       if (scheme[k] !== undefined) value[k] = scheme[k];
     }
     const effective = numbering.tenantScheme(key, value);
-    await assertCodeFree(client, key, effective.code);
+    await assertCodeFree(client, key, effective);
     const row = await putSetting(client, { section: SECTION, key, value, actor });
     await emitEvent(client, { eventTypeKey: "numbering.scheme.updated", moduleKey: "MOD-70", entityRef: "numbering:" + key, actorUserId: actor.user_id || null });
     await audit(client, {
@@ -145,11 +166,7 @@ async function put(client, { moduleKey, scheme = {}, actor = {}, ip = null }) {
       after: { stored: row ? row.value : value, effective },
       ip,
     });
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  }
+  });
   return get(client, key);
 }
 
@@ -205,4 +222,19 @@ async function setStart(client, { moduleKey, entityId, start, actor = {}, ip = n
   return get(client, key);
 }
 
-module.exports = { get, put, setStart, hasIssued };
+/** The list a person reads before any code changes (NUM-02). */
+async function renumberPreview(client, moduleKey) {
+  const key = keyOf(moduleKey);
+  assertConfigurable(key);
+  return renumber.preview(client, key);
+}
+
+/** Renumber the codes of the list the person read, and answer the new state. */
+async function renumberApply(client, { moduleKey, plan, actor = {}, ip = null }) {
+  const key = keyOf(moduleKey);
+  assertConfigurable(key);
+  const done = await renumber.apply(client, { key, plan, actor, ip });
+  return { ...(await get(client, key)), renumbered: done.renumbered };
+}
+
+module.exports = { get, put, setStart, renumberPreview, renumberApply, hasIssued, printAlike };
