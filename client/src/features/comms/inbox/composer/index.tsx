@@ -1205,7 +1205,7 @@ export function Composer({
           disabled={!canSend}
           loading={busy}
           menuLabel={tr("More send options")}
-          className="min-w-0 flex-1 sm:flex-none"
+          className="min-w-fit flex-1 sm:flex-none"
           mainClassName="flex-1"
         >
           <DropdownItem onSelect={() => setScheduling(true)}>
