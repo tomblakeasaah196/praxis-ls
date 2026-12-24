@@ -120,7 +120,8 @@ describe("seals: one box per step", () => {
     const html = TPL.build(data, kit.mergeCfg({}, { language: "en" }), fixture.ENTITY, null);
     // The checker's (a sheet of September 2026) and the approver's; the
     // person who prepared it is a line at the top (CST-08).
-    expect(html.match(/class="cst-sb"/g)).toHaveLength(2);
+    // Every box counts, signed ("cst-sb sealed") or still to sign.
+    expect(html.match(/class="cst-sb( sealed)?"/g)).toHaveLength(2);
   });
 
   test("who prepared it is said at the top, then the boxes in step order", () => {
