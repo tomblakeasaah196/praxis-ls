@@ -30,6 +30,7 @@ const { readerSteps } = require("../../../middleware/reader-steps");
 const c = require("./workspace.controller");
 const t = require("./tasks.controller");
 const v = require("./tasks.validator");
+const validator = require("./task-messages.validator");
 
 const MODULE = "MOD-00A";
 const can = (action) => requirePermission(MODULE, action);
@@ -52,7 +53,7 @@ tasks.patch("/:id", can("edit"), v.taskUpdate, t.updateTask);
 // Its own verb rather than a field on PATCH: a status change carries
 // consequences (completed_at, an event, the assignee's notification) that a
 // generic update should not have to reason about.
-tasks.post("/:id/status", can("edit"), v.statusChange, t.changeStatus);
+tasks.post("/:id/status", can("edit"), validator.statusChange, t.changeStatus);
 // `edit`, not `delete` (D1, 08/12/2026): the creator of a task may delete it
 // without the delete grant, and anyone else needs it. The route cannot know
 // who wrote the task, so the controller reads the real `delete` grant and the
@@ -63,6 +64,9 @@ tasks.post("/:id/subtasks", can("edit"), v.subtaskAdd, t.addSubtask);
 // One PATCH for both a step's edits — tick it done and/or move its deadline.
 tasks.patch("/:id/subtasks/:subtaskId", can("edit"), v.subtaskPatch, t.patchSubtask);
 tasks.delete("/:id/subtasks/:subtaskId", can("edit"), t.deleteSubtask);
+
+// A note on the task (15780), read by everyone who can open it.
+tasks.post("/:id/notes", can("edit"), validator.note, t.addNote);
 
 tasks.post("/:id/watchers", can("edit"), v.watcherAdd, t.addWatcher);
 tasks.delete("/:id/watchers/:userId", can("edit"), t.removeWatcher);
@@ -132,6 +136,10 @@ router.get("/deadlines", can("view"), v.deadlineQuery, t.getDeadlines);
 // deliberately NOT under /tasks: it reports on tasks but it is its own screen,
 // its own registry entry and its own permission line.
 router.get("/analytics", can("view"), v.analyticsQuery, t.getAnalytics);
+// Task Settings (LED-09): whose name the tasks Praxis gives out by itself carry.
+// Anyone who reads the workspace may see it; changing it is an approver's.
+router.get("/task-settings", can("view"), t.readSettings);
+router.put("/task-settings", can("approve"), validator.settings, t.saveSettings);
 router.use("/tasks", tasks);
 router.use("/events", events);
 

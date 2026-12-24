@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1052)
+## All codes (1053)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -178,7 +178,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_TOTALS` | 422 | 1× | — |
 | `BAD_TRAINING_MODE` | — | 1× | — |
 | `BAD_TRANSITION` | 409, 422 | 3× | — |
-| `BAD_VALUE` | 400, 422 | 15× | — |
+| `BAD_VALUE` | 400, 422 | 16× | — |
 | `BAD_WINDOW` | 422 | 2× | — |
 | `BASE_CURRENCY` | 409, 422 | 2× | — |
 | `BASE_CURRENCY_CORRUPT` | — | 1× | — |
@@ -929,6 +929,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `SELF_REMOVE` | 403, 409 | 2× | — |
 | `SELF_ROLE_CHANGE` | 403 | 1× | — |
 | `SELF_SCOPE` | 409 | 1× | — |
+| `SENDER_NOT_ACTIVE` | — | 1× | — |
 | `SENDER_NOT_AUTHORIZED` | 422 | 2× | — |
 | `SEND_RATE_LIMIT` | — | 2× | — |
 | `SERIES_STARTED` | — | 1× | — |

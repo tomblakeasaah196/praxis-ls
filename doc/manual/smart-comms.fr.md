@@ -153,6 +153,29 @@ Un fichier joint à un message peut aussi être enregistré dans le Vault depuis
 
 [Vidéo : répondre à un message précis et réagir](video:sc1-chat-and-calls@01:32)
 
+### Les tâches qui arrivent dans Chat {#sc-chat-task}
+
+Quand quelqu'un vous confie une tâche, elle vous parvient aussitôt comme un message direct de cette personne,
+avec la tâche en dessous. Le message porte la mention **Automatic message** (« Message automatique »), car
+Praxis l'écrit au nom de cette personne.
+
+![Une tâche confiée dans Chat](shot:sc-chat-task)
+
+La carte est vivante : elle montre toujours la tâche telle qu'elle est maintenant, avec sa priorité, son
+statut, son échéance quand elle en a une, et la personne qui s'en occupe. Appuyez sur **Open Task** (« Ouvrir
+la tâche ») pour l'ouvrir dans [My Workspace · Tasks](/workspace/tasks).
+
+| Vous recevez un message quand | De la part de |
+|---|---|
+| Une tâche vous est confiée | La personne qui l'a confiée |
+| L'échéance ou la priorité de votre tâche change | La personne qui l'a changée |
+| Votre tâche est confiée à quelqu'un d'autre. Le message dit à qui | La personne qui l'a transférée |
+| Votre tâche dépasse son échéance, une seule fois | La personne qui l'a confiée |
+| Une tâche que vous avez confiée est terminée, avec ce qui a été fait | La personne qui l'a terminée |
+
+Chacun lit ces messages dans la langue où il utilise Praxis. Répondez-y comme à tout autre message : votre
+réponse va à la personne.
+
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
 1. Ouvrez [Smart Comms · Chat](/comms) et appuyez sur **New** (« Nouveau »).
@@ -632,6 +655,12 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 3: Fichiers, fiches et émojis
 4: Votre message
 5: Un message vocal
+```
+
+```legend sc-chat-task
+1: La tâche telle qu'elle est maintenant
+2: L'ouvre
+3: Praxis l'a écrit pour cette personne
 ```
 
 ```legend sc-chat-mention

@@ -59,6 +59,8 @@ const { z } = require("zod");
 const { EVENT_TYPES } = require("@praxis/shared/rules/calendar-event-types");
 const service = require("./tasks.service");
 const validator = require("./tasks.validator");
+const messages = require("./task-messages.validator");
+const taskSettings = require("./task-settings.service");
 const identityCache = require("../../../shared/cache/identity-cache");
 
 const MOD = "MOD-00A";
@@ -134,6 +136,7 @@ module.exports = {
     { key: "get_my_task", service: (c, p, caller) => service.getTask(c, ctx(caller), p.task_id || p.id || p), permission: { module: MOD, action: "view" }, describe: "One of the caller's tasks by id, with its subtasks, watchers and dependencies." },
     { key: "my_task_board", service: (c, p, caller) => service.getBoard(c, ctx(caller), p || {}), permission: { module: MOD, action: "view" }, describe: "The caller's tasks grouped into board columns by status. Accepts the same free-text q and dossier_id narrowing as the list." },
     { key: "my_day_timeline", service: (c, p, caller) => service.dayTimeline(c, ctx(caller), { from: p.from, to: p.to }), permission: { module: MOD, action: "view" }, describe: "Tasks and calendar events merged into one chronological timeline between two datetimes." },
+    { key: "task_settings", service: (c) => taskSettings.read(c), permission: { module: MOD, action: "view" }, describe: "Task Settings: whose name the tasks Praxis gives out by itself carry. `senders` is who was chosen; when it is empty, `default_senders` (the active accounts with the CEO role) are used." },
     { key: "my_deadlines", service: (c, p, caller) => service.deadlinesInRange(c, ctx(caller), { from: p.from, to: p.to }), permission: { module: MOD, action: "view" }, describe: "The caller's task deadlines falling in a window — what is due, and when." },
     { key: "list_my_events", service: (c, p, caller) => service.listEvents(c, ctx(caller), p || {}), permission: { module: MOD, action: "view" }, describe: "The caller's calendar events in a window, optionally filtered by event_type." },
     { key: "get_my_event", service: async (c, p, caller) => service.getEvent(c, await deleteCtx(c, caller), p.event_id || p.id || p), permission: { module: MOD, action: "view" }, describe: "One calendar event by id, with its participants." },
@@ -159,11 +162,27 @@ module.exports = {
     },
     {
       key: "change_task_status",
-      service: (c, p, actor) => service.changeStatus(c, ctx(actor), p.task_id, p.status),
-      schema: validator.schemas.aiStatusChange,
+      service: (c, p, actor) => service.changeStatus(c, ctx(actor), p.task_id, p.status, undefined, { note: p.note }),
+      schema: messages.schemas.aiStatusChange,
       permission: { module: MOD, action: "edit" },
       confirm: true,
-      describe: "Move a task by id to another status — this is how it is marked done.",
+      describe: "Move a task by id to another status: this is how it is marked done. A note says what was done; whoever gave the task reads it in the message that tells them.",
+    },
+    {
+      key: "add_task_note",
+      service: (c, p, actor) => service.addNote(c, ctx(actor), p.task_id, { body: p.body }),
+      schema: messages.schemas.aiNote,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Add a note to a task by id. Everyone who can open the task reads it.",
+    },
+    {
+      key: "set_task_settings",
+      service: (c, p, actor) => taskSettings.save(c, { data: p, actor }),
+      schema: messages.schemas.settings,
+      permission: { module: MOD, action: "approve" },
+      confirm: true,
+      describe: "Choose the one to three people whose name automatic tasks carry (`senders`, user ids from find_assignees, in order). An empty list goes back to the active accounts with the CEO role.",
     },
     {
       key: "create_calendar_event",
