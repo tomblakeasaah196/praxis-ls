@@ -150,3 +150,24 @@ describe("dictation writes a subject too, when asked", () => {
     expect(systemOf()).toMatch(/No subject line/);
   });
 });
+
+describe("the envelope is not the letter (24 Dec 2026)", () => {
+  const clean = assist.withoutAddressLines;
+
+  test("an address line at the top of the body is dropped, in both languages", () => {
+    expect(clean("Destinataire : ada@client.example\n\nMadame, Monsieur,\n\nVotre conteneur arrive.")).toBe("Madame, Monsieur,\n\nVotre conteneur arrive.");
+    expect(clean("**To:** ada@client.example\nCc: bo@client.example\n\nDear Sir or Madam,")).toBe("Dear Sir or Madam,");
+    expect(clean("À : ada@client.example\nMadame,")).toBe("Madame,");
+  });
+
+  test("nothing else is touched: a sentence, a line further down, or the operator's own opening", () => {
+    for (const body of [
+      "Madame, Monsieur,\n\nDestinataire : ada@client.example",
+      "To: be confirmed with the line.\nRegards",
+      "\n\nDear Sir or Madam,",
+      "",
+    ]) expect(clean(body)).toBe(body);
+    const own = "To: ada@client.example\nPlease forward this.";
+    expect(clean(own, own)).toBe(own);
+  });
+});

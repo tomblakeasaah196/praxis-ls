@@ -295,6 +295,7 @@ function systemFor({ lang, facts, styleInstruction, extra = "", withSubject = fa
     "Do NOT state any reference number, amount, date or percentage that does not appear verbatim above.",
     "If you need a fact you do not have, write the sentence without it rather than estimating.",
     "Preserve Incoterms, container types, currency codes and document references exactly as written.",
+    "End on the closing formula. Do not make up a name, a team or a company under it: the signature is added when the email is sent.",
     withSubject
       ? subjectInstruction(lang)
       : "Return only the body of the email. No subject line, no commentary.",
@@ -370,6 +371,26 @@ function withSubjectFence(done, subject, factStrings) {
 }
 
 /**
+ * Told who the email is for, a model sometimes opens the body with it:
+ * "Destinataire : ada@client.example". That is the envelope, not the letter,
+ * and the client would read it. Only at the very top, and only when the
+ * operator's own text does not start that way.
+ */
+const ADDRESS_LINE = /^[\s*_]*(?:(?:destinataires?|recipients?)[\s*_]*:.*|(?:to|cc|from|à|de|pour|expéditeur|sender)[\s*_]*:[^\n]*@[^\n]*)$/i;
+function withoutAddressLines(text, original = null) {
+  const raw = String(text || "");
+  if (original && ADDRESS_LINE.test(String(original).trimStart().split(/\r?\n/)[0])) return raw;
+  const lines = raw.split(/\r?\n/);
+  let at = 0;
+  let found = false;
+  while (at < lines.length && (lines[at].trim() === "" || ADDRESS_LINE.test(lines[at]))) {
+    if (lines[at].trim() !== "") found = true;
+    at += 1;
+  }
+  return found ? lines.slice(at).join("\n") : raw;
+}
+
+/**
  * Fence + glossary, applied to real generated text, in that order.
  *
  * Fence first because the glossary APPENDS protected terms the model dropped,
@@ -395,7 +416,8 @@ function withSubjectFence(done, subject, factStrings) {
  * So: `rewrite` and `translate` pass the operator's text. Everything that
  * GENERATES — compose, draft, voice, summary — passes nothing.
  */
-function finish(generated, factStrings, preserveFrom = null) {
+function finish(written, factStrings, preserveFrom = null) {
+  const generated = withoutAddressLines(written, preserveFrom);
   const verdict = fence.fence(generated, factStrings);
   const restored = preserveFrom
     ? glossary.restore(preserveFrom, generated)
@@ -490,7 +512,7 @@ async function compose(client, input = {}, user = null) {
    * and the domain is the only signal available before a thread exists. */
   const brief = [
     input.subject ? `The subject line the operator has already written: "${String(input.subject).trim()}". Write a body that belongs under it, and do not repeat it as a heading.` : "",
-    input.to && input.to.length ? `It is addressed to: ${input.to.slice(0, 10).join(", ")}.` : "",
+    input.to && input.to.length ? `It is addressed to: ${input.to.slice(0, 10).join(", ")}. That is the envelope: never write an address or a "To" line in the body.` : "",
     input.instruction ? `The operator asks specifically: ${String(input.instruction).trim()}` : "",
   ].filter(Boolean).join("\n");
 
@@ -1003,7 +1025,7 @@ const runGuardrails = (message, ctx) => guardrails.check(message, ctx);
 module.exports = {
   compose, draft, rewrite, translate, summary, voice, transcribe,
   runFence, runGlossary, runGuardrails,
-  splitSubject, wantsSubject, splitNext,
+  splitSubject, wantsSubject, splitNext, withoutAddressLines,
   assertAiOn, threadContext, threadMessages,
   FEATURE, SUMMARY_TRIGGER, MAIL_VENDOR,
 };

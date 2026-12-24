@@ -29,7 +29,7 @@ function check(message = {}, ctx = {}) {
     warnings.push({ code: "LANGUAGE_MISMATCH", message: `Drafting in ${ctx.draftLanguage} to a party whose preferred language is ${ctx.preferredLanguage}.` });
   }
   if (Number(message.htmlBytes || 0) > 102 * 1024) {
-    warnings.push({ code: "OVERSIZED_HTML", message: "Body is over 102 KB — Gmail will clip it." });
+    warnings.push({ code: "OVERSIZED_HTML", message: "The body is over 102 KB: Gmail will clip it." });
   }
 
   const verdict = ctx.authVerdict || "VERIFIED";
