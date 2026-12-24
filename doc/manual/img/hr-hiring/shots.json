@@ -1,77 +1,77 @@
 {
   "hiring-board": {
     "spec": "1aa3bc651ba0e1ce",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-candidate": {
     "spec": "6a3e5ead3f464de7",
-    "source": "5c101916910d2bf9",
+    "source": "d05478360fa78336",
     "devices": [
       "desktop"
     ]
   },
   "hiring-candidates": {
     "spec": "2ab02ff94c740535",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-checklist": {
     "spec": "355d241f5c5bf1b6",
-    "source": "1ec7f1ff114ea66d",
+    "source": "7234475c0a6377a4",
     "devices": [
       "desktop"
     ]
   },
   "hiring-current": {
     "spec": "79e355ac4bf0f8f5",
-    "source": "1ec7f1ff114ea66d",
+    "source": "7234475c0a6377a4",
     "devices": [
       "desktop"
     ]
   },
   "hiring-documents": {
     "spec": "01846ce5aa6bc2e1",
-    "source": "5c101916910d2bf9",
+    "source": "d05478360fa78336",
     "devices": [
       "desktop"
     ]
   },
   "hiring-hire": {
     "spec": "d3f938053cab38a6",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-interview": {
     "spec": "fd079963e05afb73",
-    "source": "5c101916910d2bf9",
+    "source": "d05478360fa78336",
     "devices": [
       "desktop"
     ]
   },
   "hiring-onboarding-template": {
     "spec": "f3e04c6cc7d4e272",
-    "source": "1ec7f1ff114ea66d",
+    "source": "7234475c0a6377a4",
     "devices": [
       "desktop"
     ]
   },
   "hiring-pool": {
     "spec": "5492a82f0a199197",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-procedure": {
     "spec": "b62a1262c5b9f277",
-    "source": "1ec7f1ff114ea66d",
+    "source": "7234475c0a6377a4",
     "devices": [
       "desktop"
     ]
@@ -85,49 +85,49 @@
   },
   "hiring-succession": {
     "spec": "b21f89637a4ab55b",
-    "source": "74979beebf25878e",
+    "source": "c463bc4887371ac6",
     "devices": [
       "desktop"
     ]
   },
   "hiring-templates": {
     "spec": "07cd46639bdde465",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-training-new": {
     "spec": "fc66e53b36294595",
-    "source": "1ec7f1ff114ea66d",
+    "source": "7234475c0a6377a4",
     "devices": [
       "desktop"
     ]
   },
   "hiring-trainings": {
     "spec": "f6b0d6db2e0917cf",
-    "source": "1ec7f1ff114ea66d",
+    "source": "7234475c0a6377a4",
     "devices": [
       "desktop"
     ]
   },
   "hiring-vacancy-edit": {
     "spec": "75a6a47915f66379",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-vacancy-new": {
     "spec": "53db5db8eb1a217a",
-    "source": "ffea4ce7e24694e2",
+    "source": "00313d9052462d95",
     "devices": [
       "desktop"
     ]
   },
   "hiring-verdict": {
     "spec": "51487e8bb4189186",
-    "source": "5c101916910d2bf9",
+    "source": "d05478360fa78336",
     "devices": [
       "desktop"
     ]

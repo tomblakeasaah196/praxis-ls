@@ -2,7 +2,6 @@
  * Mail in the Chat and Mail drawer keeps its place: one click on the page
  * shrinks the drawer, so the email being read has to be there on the way back.
  */
-import * as React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -25,6 +24,7 @@ const inbox: Folder = { email_folder_id: "f1", email_connection_id: "c1", canoni
 const thread = {
   email_thread_id: "t1", email_connection_id: "c1", subject: "Kribi to Douala", participants: ["buyer@kribi.cm"], last_message_at: "2026-12-22T10:00:00Z",
   message_count: 1, folder: "INBOX", stream: "HUMAN", unread_count: 0, is_starred: false, preview: "Please quote.", last_from: "buyer@kribi.cm",
+  thread_key: "k1", has_attachment: false, is_vip: false,
 } as Thread;
 
 const SURFACE = { compact: true, inDrawer: true };
