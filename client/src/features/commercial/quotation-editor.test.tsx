@@ -93,6 +93,7 @@ function quotation(over: Record<string, unknown> = {}) {
     total_ttc: 1_192_500,
     margin_percent: null,
     own_cost_total: null,
+    own_costs: null,
     valid_until: "2026-12-31",
     lines: [
       { quotation_line_id: "ql1", dictionary_item_id: null, label: "Road haulage", qty: 1, unit_cost: 800_000, unit_price: 1_000_000, is_disbursement: false, tax_code_id: null, client_heading: "Transport" },
@@ -166,12 +167,14 @@ describe("the worksheet: cost, price and margin as you type", () => {
     // 1,650,000 less 200,000 of port dues = 1,450,000 over the services by cost (800k : 100k).
     // The boxes read in the house format (E2E-33): grouped, never "1288888.89".
     await waitFor(() => expect((screen.getByLabelText("Unit price of Road haulage") as HTMLInputElement).value).toBe("1,288,888.89"));
-    expect((screen.getByLabelText("Unit price of Port dues") as HTMLInputElement).value).toBe("200,000");
+    // Paid for the client: it stays at its cost, and there is no price to type.
+    expect(screen.queryByLabelText("Unit price of Port dues")).toBeNull();
     routes.current[`PATCH /quotations/${ID}`] = quotation();
     fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
     await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
-    const body = writes(`/quotations/${ID}`)[0].body as { lines: { unit_cost: number | null }[]; family_billing: Record<string, string> };
+    const body = writes(`/quotations/${ID}`)[0].body as { lines: { unit_cost: number | null; unit_price: number }[]; family_billing: Record<string, string> };
     expect(body.lines.map((l) => l.unit_cost)).toEqual([800_000, 50_000, 200_000]);
+    expect(body.lines[2].unit_price).toBe(200_000);
     expect(Object.values(body.family_billing)).toEqual(["PRICE"]);
   });
 
@@ -189,10 +192,52 @@ describe("the worksheet: cost, price and margin as you type", () => {
       },
     );
     await untilOffered(await screen.findByLabelText("VAT on Handling"), "VAT 0% (Exports)");
-    const row = (name: string) => screen.getByLabelText(`VAT on ${name}`).closest("tr")!;
-    expect(within(row("Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
-    expect(within(row("Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();
-    expect(within(row("Port dues")).getByText(amount(0, "XAF"))).toBeInTheDocument();
+    const row = (label: string) => screen.getByLabelText(label).closest("tr")!;
+    expect(within(row("VAT on Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
+    expect(within(row("VAT on Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();
+    // Paid for the client, it carries its supplier's VAT and never ours.
+    expect(screen.queryByLabelText("VAT on Port dues")).toBeNull();
+    expect(within(row("Supplier VAT on Port dues")).getByText(amount(0, "XAF"))).toBeInTheDocument();
+  });
+
+  it("a charge paid for the client is billed at its cost, supplier VAT included: the cost is the one figure typed", async () => {
+    const q = quotation();
+    editorAt({ ...q, lines: q.lines.map((l) => (l.is_disbursement ? { ...l, supplier_vat_amount: "38500.00" } : l)) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    const dues = () => screen.getByLabelText("Unit cost of Port dues").closest("tr")!;
+    expect(within(dues()).getByText(amount(238_500, "XAF"))).toBeInTheDocument();
+    expect(within(dues()).getByText("At Cost")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Unit cost of Port dues"), { target: { value: "300000" } });
+    // The price is the cost, and the VAT follows it at the rate it was charged: 19.25%.
+    expect(within(dues()).getByText(amount(357_750, "XAF"))).toBeInTheDocument();
+    routes.current[`PATCH /quotations/${ID}`] = quotation();
+    fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
+    await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
+    const body = writes(`/quotations/${ID}`)[0].body as { lines: Record<string, unknown>[] };
+    expect(body.lines[2]).toMatchObject({ unit_cost: 300_000, unit_price: 300_000, supplier_vat_amount: 57_750, tax_code_id: null });
+  });
+
+  it("a draft that priced such a charge otherwise is put back at its cost, says so, and saves it", async () => {
+    const q = quotation();
+    editorAt({ ...q, approval_state: "APPROVED", lines: q.lines.map((l) => (l.is_disbursement ? { ...l, unit_price: 260_000 } : l)) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.getByText("Set back to cost.")).toBeInTheDocument();
+    expect(screen.getByText(/billed at what it cost us: Port dues\. Save the worksheet to keep it\./)).toBeInTheDocument();
+    // What is on screen is not what is stored yet, so it cannot go to the client.
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    routes.current[`PATCH /quotations/${ID}`] = quotation({ approval_state: "APPROVED" });
+    fireEvent.click(screen.getByRole("button", { name: "Save Worksheet" }));
+    await waitFor(() => expect(writes(`/quotations/${ID}`)).toHaveLength(1));
+    expect((writes(`/quotations/${ID}`)[0].body as { lines: Record<string, unknown>[] }).lines[2]).toMatchObject({ unit_cost: 200_000, unit_price: 200_000 });
+    await waitFor(() => expect(screen.queryByText("Set back to cost.")).toBeNull());
+  });
+
+  it("a sent quotation keeps the price it was sent with, whatever the rule says today", async () => {
+    const q = quotation({ status: "SENT", sent_at: "2026-11-10T09:00:00Z" });
+    editorAt({ ...q, lines: q.lines.map((l) => (l.is_disbursement ? { ...l, unit_price: 260_000 } : l)) });
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    expect(screen.queryByText("Set back to cost.")).toBeNull();
+    expect(screen.getAllByText(amount(260_000, "XAF")).length).toBeGreaterThan(0);
   });
 
   it("the Margin tab shows the margin by family", async () => {
@@ -201,6 +246,17 @@ describe("the worksheet: cost, price and margin as you type", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Margin" }));
     expect(await screen.findByRole("heading", { name: "Margin by Family" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Cost, price and margin of this quotation" })).toBeInTheDocument();
+  });
+
+  it("what the client is never billed comes off the margin, and is named", async () => {
+    editorAt(quotation({ own_cost_total: "25000.00", own_costs: [{ label: "Staff Transport Fees", label_en: "Staff Transport Fees", label_fr: "Frais de transport du personnel", amount: 25_000 }] }));
+    await screen.findByRole("heading", { name: /QT-2026-001/ });
+    await userEvent.click(screen.getByRole("tab", { name: "Margin" }));
+    const table = (await screen.findByRole("heading", { name: "Margin by Family" })).closest("section")!;
+    // 1,300,000 billed, 1,100,000 of charges and 25,000 of our own: 175,000.
+    expect(within(within(table).getByRole("row", { name: /^Total/ })).getByText(amount(175_000, "XAF"))).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /^Our Own Costs, Not Billed/ })).toBeInTheDocument();
+    expect(within(table).getByText(/Left out, not billed to clients: Staff Transport Fees, 25,000/)).toBeInTheDocument();
   });
 
   it("offers no Full Proposal, no sections and no template", async () => {

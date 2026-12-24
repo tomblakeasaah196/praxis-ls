@@ -45,12 +45,12 @@ import { priceCostingLine } from "@/lib/costing-api";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useSelectOnEntry } from "@/lib/use-select-on-entry";
 import { Checkbox } from "@/components/ui/checkbox";
+import { STD_RATE } from "@/lib/supplier-vat";
 import { defaultVat, vatChoices, vatOfCharge, type CompanyVat } from "@/lib/vat";
 import type { LineSelection } from "@/lib/client-families-state";
 import {
   BLANK_LINE,
   NO_VAT,
-  STD_RATE,
   computeTotals,
   deboursVatChoice,
   deboursVatFromRate,

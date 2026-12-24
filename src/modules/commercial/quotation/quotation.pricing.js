@@ -12,6 +12,7 @@
  */
 "use strict";
 
+const { lineMoney } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -32,7 +33,9 @@ const round2 = (n) => Math.round(n * 100) / 100;
  * refuse to construct it here, where the pricer can still see why, rather than
  * letting it surface later as a trigger exception on someone else's screen.
  *
- * Returns { is_disbursement, vat_applicable, nature, source }.
+ * Returns { is_disbursement, vat_applicable, own_cost, nature, source }.
+ *   own_cost           — never billed to a client (`lineMoney.neverBilled`):
+ *                        an own cost, a deposit, or a charge with Billable off
  *   source 'catalogue' — the dictionary classified it (authoritative)
  *   source 'line'      — no dictionary item; the stored flag is all we have
  *
@@ -47,6 +50,7 @@ function classifyLine(ln = {}, dict = null) {
     return {
       is_disbursement: stored,
       vat_applicable: stored ? false : ln.vat_applicable === true,
+      own_cost: false,
       nature: null,
       source: "line",
     };
@@ -59,6 +63,7 @@ function classifyLine(ln = {}, dict = null) {
     is_disbursement: isDisbursement,
     // Pass-through never carries VAT — the invariant above.
     vat_applicable: isDisbursement ? false : ln.vat_applicable === true,
+    own_cost: lineMoney.neverBilled({ ...dict, is_disbursement: isDisbursement }),
     nature: dict.direction || null,
     source: "catalogue",
   };
@@ -84,28 +89,30 @@ function priceForMargin(cost, marginPercent) {
  * re-billed at cost, EXPENSE ("— Own Cost") is what we pay a supplier to
  * deliver it — and ASSET ("— Deposit") is our own money lodged as a guarantee.
  * The last two never reach a client ("Own Cost only ever appears on a purchase
- * order or an internal costing sheet", 9082), so a quotation priced from a
- * costing leaves them off the client's lines and keeps them as the FLOOR the
- * services must cover.
+ * order or an internal costing sheet", 9082), and neither does a service or a
+ * disbursement whose Billable is off (owner, 23/12/2026, E2E-75). A quotation
+ * priced from a costing leaves them off the client's lines and keeps them as
+ * the FLOOR the services must cover.
  *
- * Read off the catalogue only (`nature`, the dictionary direction classifyLine
- * returns): an ad-hoc line with no catalogue entry is priced as a service and
- * reported as unclassified, never silently dropped from the bill.
+ * Read off the catalogue only (`own_cost`, from classifyLine): an ad-hoc line
+ * with no catalogue entry is priced as a service and reported as unclassified,
+ * never silently dropped from the bill.
  */
-const OWN_NATURES = new Set(["EXPENSE", "ASSET"]);
-const isOwnCost = (l) => l.is_disbursement !== true && OWN_NATURES.has(String(l.cost_nature || "").toUpperCase());
+const isOwnCost = (l) => l.own_cost === true;
 
 /**
  * A QUOTATION PRICED STRAIGHT FROM A COSTING (meeting 6, G1).
  *
  * Each line arrives as `quotation.service.readCosting` maps it (classified against
- * the catalogue: `is_disbursement`, `vat_applicable`, `cost_nature`), and leaves as one of:
+ * the catalogue: `is_disbursement`, `vat_applicable`, `own_cost`), and leaves as one of:
  *
- *   débours   billed AT COST — unit_price = unit_cost, no margin, never VAT.
+ *   débours   billed AT COST — unit_price = unit_cost, and the supplier's VAT
+ *             beside it: what we really pay, no margin, never VAT of our own.
  *             The pass-through rule the ledger already applies.
  *   service   billed at the target margin — unit_price = priceForMargin(unit
  *             cost, targetMarginPercent): margin on PRICE.
- *   own cost  NOT billed, and summed into the floor.
+ *   own cost  NOT billed, and summed into the floor with what its supplier
+ *             charges in VAT when it was to be passed on.
  *
  * Returns:
  *   billed      the client's lines, in costing order (the quotation's lines)
@@ -134,18 +141,23 @@ function priceCostingLines(lines = [], { targetMarginPercent = 0 } = {}) {
     const qty = Number(l.qty) || 1;
     const unitCost = round2(Number(l.unit_cost) || 0);
     if (isOwnCost(l)) {
-      own.push({ ...l, qty, unit_cost: unitCost });
-      ownC += Math.round(unitCost * 100 * qty);
+      const amount = lineMoney.lineCost({ ...l, qty, unit_cost: unitCost });
+      own.push({ ...l, qty, unit_cost: unitCost, amount });
+      ownC += Math.round(amount * 100);
       continue;
     }
     const debours = l.is_disbursement === true;
     const unitPrice = debours ? unitCost : priceForMargin(unitCost, m);
-    const line = { ...l, qty, unit_cost: unitCost, unit_price: unitPrice, vat_applicable: debours ? false : l.vat_applicable === true };
+    const line = {
+      ...l, qty, unit_cost: unitCost, unit_price: unitPrice,
+      supplier_vat_amount: debours ? l.supplier_vat_amount ?? null : null,
+      vat_applicable: debours ? false : l.vat_applicable === true,
+    };
     if (!debours) serviceC += Math.round(unitPrice * 100 * qty);
     billed.push(line);
   }
   if (!billed.length) {
-    throw new AppError("NOTHING_TO_BILL", "Every line on this costing is our own cost, so there is nothing to bill the client", 422);
+    throw new AppError("NOTHING_TO_BILL", "Nothing on this costing is billed to a client: every line is a cost of our own. Add the service you sell, then create the quotation.", 422);
   }
   return {
     billed,

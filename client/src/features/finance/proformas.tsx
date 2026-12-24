@@ -1,5 +1,7 @@
 /**
- * Proforma advances — record a customer advance against a client or dossier.
+ * Proforma advances: money a client paid before being invoiced, recorded on the
+ * operations file it is for. An invoice deducts the advances of its own file, so
+ * one that names no file would never be deducted from anything (E2E-79).
  *
  * Split out of `features/finance/pages.tsx` in Phase 3 (audit F7).
  */
@@ -26,6 +28,17 @@ import * as fin from "@/lib/finance-api";
 import { useOptions, optionLabel, withChosen } from "./shared";
 import { useCan } from "@/lib/route-access";
 
+const NO_FILE = { id: "", clientId: "", entityId: "" };
+
+/** The files that can be chosen: the client's and the company's, once they are. */
+const filesOf = (clientId: string, entityId: string) => {
+  const of = new URLSearchParams();
+  if (clientId) of.set("client_id", clientId);
+  if (entityId) of.set("entity_id", entityId);
+  const query = of.toString();
+  return `/operations${query ? `?${query}` : ""}`;
+};
+
 function AdvancePaymentForm({
   open,
   onClose,
@@ -44,7 +57,8 @@ function AdvancePaymentForm({
   const [clientId, setClientId] = React.useState("");
   /** The chosen file's client, named even when the list does not reach it. */
   const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
-  const [dossierId, setDossierId] = React.useState("");
+  /** The file, with whose it is: choosing another client or company lets go of it. */
+  const [file, setFile] = React.useState(NO_FILE);
   const [amount, setAmount] = React.useState("");
   const [treasuryCoa, setTreasuryCoa] = React.useState("");
   const [entryDate, setEntryDate] = React.useState(fin.today());
@@ -57,7 +71,7 @@ function AdvancePaymentForm({
     setEntityId("");
     setClientId("");
     setFileClient(null);
-    setDossierId("");
+    setFile(NO_FILE);
     setAmount("");
     setTreasuryCoa("");
     setEntryDate(fin.today());
@@ -67,7 +81,7 @@ function AdvancePaymentForm({
 
   const amt = amount.trim() === "" ? 0 : Number(amount);
   const canSubmit =
-    !!entityId && !!clientId && amt > 0 && !!entryDate && !!sourceRef && !busy;
+    !!entityId && !!clientId && !!file.id && amt > 0 && !!entryDate && !!sourceRef && !busy;
 
   async function submit() {
     setBusy(true);
@@ -76,7 +90,7 @@ function AdvancePaymentForm({
       await fin.payAdvance({
         entity_id: entityId,
         client_id: clientId,
-        dossier_id: dossierId || undefined,
+        dossier_id: file.id,
         amount: amt,
         treasury_coa: treasuryCoa || undefined,
         entry_date: entryDate,
@@ -106,7 +120,10 @@ function AdvancePaymentForm({
           <Field label={tr("Entity")} required>
             <Select
               value={entityId}
-              onChange={(e) => setEntityId(e.target.value)}
+              onChange={(e) => {
+                setEntityId(e.target.value);
+                if (file.entityId && file.entityId !== e.target.value) setFile(NO_FILE);
+              }}
             >
               <option value="">{tr("Select entity…")}</option>
               {entities.map((o) => (
@@ -119,7 +136,10 @@ function AdvancePaymentForm({
           <Field label={tr("Client")} required>
             <Select
               value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
+              onChange={(e) => {
+                setClientId(e.target.value);
+                if (file.clientId !== e.target.value) setFile(NO_FILE);
+              }}
             >
               <option value="">{tr("Select client…")}</option>
               {withChosen(clients, fileClient).map((o) => (
@@ -130,17 +150,21 @@ function AdvancePaymentForm({
             </Select>
           </Field>
           <OperationsFilePicker
+            required
             about={tr("An invoice deducts the advances recorded on its own file.")}
-            value={dossierId || null}
-            onSelect={(picked, file) => {
-              setDossierId(picked.dossier_id);
-              if (!entityId && file.entity_id) setEntityId(String(file.entity_id));
-              if (!clientId && file.client_id) {
-                setFileClient({ id: String(file.client_id), label: String(picked.client_name || "") });
-                setClientId(String(file.client_id));
+            hint={clientId && !file.id ? tr("Choose the client's file. If there is none yet, open it first.") : undefined}
+            path={filesOf(clientId, entityId)}
+            value={file.id || null}
+            onSelect={(picked, row) => {
+              const its = { id: picked.dossier_id, clientId: String(row.client_id || ""), entityId: String(row.entity_id || "") };
+              setFile(its);
+              if (its.entityId) setEntityId(its.entityId);
+              if (its.clientId) {
+                setFileClient({ id: its.clientId, label: String(picked.client_name || "") });
+                setClientId(its.clientId);
               }
             }}
-            onClear={() => setDossierId("")}
+            onClear={() => setFile(NO_FILE)}
           />
           <Field label={tr("Amount")} required>
             <Input

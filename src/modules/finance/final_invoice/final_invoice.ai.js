@@ -11,7 +11,7 @@ module.exports = {
     { key: "get_final_invoice", service: service.get, permission: { module: "MOD-51", action: "view" }, describe: "Get a final invoice by id, with its lines." },
   ],
   writes: [
-    { key: "draft_final_invoice", service: service.createDraft, schema: validator.schemas.createDraft, permission: { module: "MOD-51", action: "create" }, confirm: true, describe: "Create a DRAFT final invoice (no GL yet)." },
+    { key: "draft_final_invoice", service: service.createDraft, schema: validator.schemas.createDraft, permission: { module: "MOD-51", action: "create" }, confirm: true, describe: "Create a DRAFT final invoice (no GL yet). Whether a charge is a disbursement comes from the Financial Dictionary, not from the line; on one that is, supplier_vat_amount is the VAT its supplier charges for the whole line. Own costs and charges whose Billable is off are refused." },
     // §2.7 — the assistant may edit an invoice; it may NOT release the
     // pricing guard. `pricing_override` is refused rather than forwarded.
     //
@@ -47,7 +47,7 @@ module.exports = {
       permission: { module: "MOD-51", action: "edit" },
       confirm: true,
       describe:
-        "Edit a DRAFT final invoice by id. Lines must match the operations file's accepted quotation. Billing something unquoted is not available here — it needs an approver on the invoice screen.",
+        "Edit a DRAFT final invoice by id. Lines must match the operations file's accepted quotation, the supplier's VAT on a disbursement (supplier_vat_amount) included. Billing something unquoted is not available here — it needs an approver on the invoice screen.",
     },
     { key: "submit_final_invoice", service: (c, p, actor) => service.submit(c, { invoiceId: p.invoice_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.aiSubmit, permission: { module: "MOD-51", action: "approve" }, confirm: true, describe: "Submit a final invoice by id; auto-posts (revenue+débours+VAT, clears advance, numbers + captures the doc) when no workflow is bound. KB §8.3." },
   ],

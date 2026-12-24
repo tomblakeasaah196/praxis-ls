@@ -20,7 +20,7 @@ const pdf = require("../../services/pdf.service");
 const quoteRequest = require("../sales/quote_request/quote_request.service");
 const quoteRequestRepo = require("../sales/quote_request/quote_request.repo");
 const requestPorts = require("../sales/quote_request/quote_request.ports");
-const { serviceScope, incoterms, quotePorts } = require("@praxis/shared");
+const { serviceScope, incoterms, quotePorts, lineMoney } = require("@praxis/shared");
 const portalPlaces = require("./portal_places.service");
 const geoPlaceRepo = require("../operations/geo_place/geo_place.repo");
 const receivables = require("../finance/smart_receivables/smart_receivables.service");
@@ -28,8 +28,6 @@ const milestone = require("../operations/milestone/milestone.service");
 const qTicket = require("../operations/q_ticket/q_ticket.service");
 const { emitEvent, audit } = require("../../shared/events/emit");
 const { AppError } = require("../../utils/errors");
-
-const round = (n) => Math.round(Number(n) * 100) / 100;
 
 // ── Access grants ──
 /** The two portals (SET-19). The database no longer checks this: see the header. */
@@ -435,7 +433,7 @@ async function clientInvoice(client, { clientId, invoiceId, lang = "fr" }) {
   const lines = out.lines.map((l) => ({
     label: l.label,
     qty: Number(l.qty),
-    unit: Number(l.unit_price),
+    unit: lineMoney.unitBilled(l),
     amount: Number(l.line_ht),
     tax: l.is_disbursement || l.tax_rate_percent === null || l.tax_rate_percent === undefined ? null : Number(l.tax_rate_percent),
     is_disbursement: l.is_disbursement === true,

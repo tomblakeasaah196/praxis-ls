@@ -5,7 +5,7 @@
 "use strict";
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("../../../shared/db/query-helpers");
-const { POSTED_SQL, owedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
+const { POSTED_SQL, owedSql, creditedSql, invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -28,6 +28,8 @@ function insertLine(client, data) { return insertOne(client, "invoice_line", dat
 const LINE_SELECT =
   "SELECT il.*, dr.code AS container_type_code, dr.name_en AS container_type_en, " +
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
+  // The charge's names in both languages: a screen shows the reader's.
+  "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM invoice_line il LEFT JOIN dictionary_ref dr ON dr.ref_id = il.container_type_ref_id " +
@@ -71,6 +73,7 @@ async function listInvoices(client, q = {}) {
     "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN " +
       "(SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
       `${invoiceDateSql("i")} AS invoice_date, CASE WHEN i.status IN ${POSTED_SQL} THEN ${owedSql("i")} END AS owed, ` +
+      `CASE WHEN i.status IN ${POSTED_SQL} THEN ${creditedSql("i")} END AS credited, ` +
       "c.name AS client_name, d.ref AS dossier_ref, " +
       `${TOTAL_COL} FROM invoice i ` +
       "LEFT JOIN client_master c ON c.client_id = i.client_id " +
@@ -83,20 +86,25 @@ async function listInvoices(client, q = {}) {
 }
 
 /**
- * This client's advances not used up yet, oldest first, with the entry that
- * recorded each: its account is the one the advance leaves (E2E-77). An invoice
- * with no client has none; it used to be offered everybody's.
+ * The advances an invoice may deduct, oldest first: money this client paid this
+ * company of the group for this very file, not used up yet. Another company's
+ * would settle a debt with money it never received; one with no client or no
+ * file is nobody's to deduct (E2E-79). Each comes with the entry that recorded
+ * it: its account is the one the advance leaves (E2E-77), and its company the
+ * one that holds the money.
  *
  * `forUpdate` holds the rows while an invoice is posted, so two invoices posted
  * at the same moment cannot both spend the same advance.
  */
-async function openAdvances(client, { clientId, dossierId, forUpdate = false }) {
-  if (!clientId) return [];
+async function openAdvances(client, { clientId, dossierId, entityId, forUpdate = false }) {
+  if (!clientId || !dossierId || !entityId) return [];
   const { rows } = await client.query(
-    "SELECT advance_id, amount, applied_amount, entry_id FROM advance " +
-      "WHERE amount > applied_amount AND client_id = $1 AND ($2::uuid IS NULL OR dossier_id = $2) " +
-      "ORDER BY received_on ASC, created_at ASC" + (forUpdate ? " FOR UPDATE" : ""),
-    [clientId, dossierId || null],
+    "SELECT a.advance_id, a.amount, a.applied_amount, a.entry_id FROM advance a " +
+      "WHERE a.amount > a.applied_amount AND a.client_id = $1 AND a.dossier_id = $2 " +
+      "AND COALESCE((SELECT je.entity_id FROM journal_entry je WHERE je.entry_id = a.entry_id), " +
+      "(SELECT d.entity_id FROM dossier_visible d WHERE d.dossier_id = a.dossier_id)) = $3 " +
+      "ORDER BY a.received_on ASC, a.created_at ASC" + (forUpdate ? " FOR UPDATE" : ""),
+    [clientId, dossierId, entityId],
   );
   return rows;
 }
@@ -146,7 +154,7 @@ async function acceptedQuotationFor(client, dossierId) {
 
 async function quotationLinesFor(client, quotationId) {
   const { rows } = await client.query(
-    `SELECT dictionary_item_id, label, qty, unit_price, is_disbursement,
+    `SELECT dictionary_item_id, label, qty, unit_price, supplier_vat_amount, is_disbursement,
             tax_code_id, container_type_ref_id
        FROM quotation_line WHERE quotation_id = $1 ORDER BY line_no`,
     [quotationId],

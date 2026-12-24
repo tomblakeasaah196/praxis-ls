@@ -3,11 +3,10 @@
  * the screen file exports components only (fast refresh). The figures match
  * what the server computes (quotation.service.js).
  */
-import * as React from "react";
 import { quotation as shared, type QuotationFamilyMode } from "@shared";
 import { familyKeysInOrder, resolveHeading, type Heading } from "@/lib/client-headings";
 import { useFamilyRegistry } from "@/lib/client-families-state";
-import { listSalesTaxCodes, type TaxCode } from "@/lib/masterdata-api";
+import type { TaxCode } from "@/lib/masterdata-api";
 import { rateText } from "@/lib/vat";
 import type { QLine } from "./quotation-model";
 
@@ -23,8 +22,10 @@ export const hasCost = (l: QLine) => String(l.unit_cost ?? "").trim() !== "";
 export type Figures = ReturnType<typeof shared.figuresOf>;
 
 /** Cost, price, margin and margin on the price, of some lines. A line nobody
- *  costed counts at 0 and is counted. The server's own function. */
-export const figuresOf = (lines: QLine[]): Figures => shared.figuresOf(lines);
+ *  costed counts at 0 and is counted. `ownCost` is what the costing counted and
+ *  nobody is billed: on the whole quotation it comes off the margin. The
+ *  server's own function. */
+export const figuresOf = (lines: QLine[], ownCost = 0): Figures => shared.figuresOf(lines, { ownCost });
 
 /** VAT as the server computes it: each taxed, non-disbursement line at its tax code's rate. */
 export function vatOf(lines: QLine[], taxCodes: TaxCode[]): number {
@@ -35,32 +36,6 @@ export function vatOf(lines: QLine[], taxCodes: TaxCode[]): number {
 }
 
 export const pct = (p: number | null) => rateText(p, 1);
-
-/** The sales tax codes, once per page. A partial list says so (class E). */
-export function useSalesTaxCodes(enabled = true) {
-  const [codes, setCodes] = React.useState<TaxCode[]>([]);
-  const [degraded, setDegraded] = React.useState(false);
-  React.useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    listSalesTaxCodes()
-      .then((r) => {
-        if (!live) return;
-        setCodes(r.codes);
-        setDegraded(r.degraded);
-      })
-      .catch(() => {
-        // Degraded read (class E): the note under the lines says the picker is partial.
-        if (!live) return;
-        setCodes([]);
-        setDegraded(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [enabled]);
-  return { codes, degraded };
-}
 
 /* ── the families ─────────────────────────────────────────────────────────── */
 

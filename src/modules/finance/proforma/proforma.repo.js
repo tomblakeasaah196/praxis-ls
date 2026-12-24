@@ -7,6 +7,12 @@ const { insertOne, getById, page, TOTAL_COL, splitTotal } = require("../../../sh
 const insertAdvance = (client, data) => insertOne(client, "advance", data);
 const getAdvance = (client, id) => getById(client, "advance", "advance_id", id);
 
+/** The operations file an advance is for: whose it is, and which company of the group runs it. */
+async function fileFor(client, dossierId) {
+  const { rows } = await client.query("SELECT dossier_id, ref, client_id, entity_id FROM dossier_visible WHERE dossier_id = $1", [dossierId]);
+  return rows[0] || null;
+}
+
 /**
  * One page of advances, plus how many match the filter in total.
  *
@@ -33,4 +39,4 @@ async function listAdvances(client, q = {}) {
   return splitTotal(rows);
 }
 
-module.exports = { insertAdvance, getAdvance, listAdvances };
+module.exports = { insertAdvance, getAdvance, fileFor, listAdvances };

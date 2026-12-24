@@ -284,11 +284,47 @@ describe("a passed-on charge says why it has no VAT", () => {
     expect(h).not.toContain('class="tag"');
   });
 
+  /* QUO-05: the client is billed what we really pay, and the paper says so. */
+  test.each([
+    ["en", "They are billed at cost, the VAT they charge us included, with no VAT added."],
+    ["fr", "Elles sont facturées à leur coût réel, TVA de ces tiers comprise, sans TVA ajoutée."],
+  ])("with the supplier's VAT in the amount, the sentence says it is included (%s)", (language, sentence) => {
+    const lines = record().lines.map((l) => (l.is_disbursement ? { ...l, supplier_vat: 51681.42 } : l));
+    const text = visible(html({ lines }, language));
+    expect(text).toContain(sentence);
+    expect(text).not.toContain(why[language]);
+  });
+
   test("nothing of it on a quotation with only our own services", () => {
     const lines = record().lines.filter((l) => !l.is_disbursement);
     const text = visible(html({ lines, terms: null }));
     expect(text).not.toContain("At cost");
     expect(text).not.toContain(why.en);
+  });
+});
+
+/**
+ * Our services are our revenue and carry VAT; what we pay for the client is
+ * neither. A quotation with both says each beside its total (QUO-02).
+ */
+describe("what the total is made of", () => {
+  const made = (over = {}, language = "en") => doc.totalRows(record(over), cfg(language)).map((r) => [r.label[language], r.amount]);
+
+  test("services, their VAT, and what is paid on the client's behalf, adding up to the total", () => {
+    expect(made()).toEqual([["Services, taxed", 1185500], ["VAT 19.25%", 228233.75], ["Paid on your behalf, no VAT", 320000]]);
+    expect(made({}, "fr").map(([label]) => label)).toEqual(["Prestations taxées", expect.stringMatching(/^TVA 19,25\s%$/), "Débours, sans TVA"]);
+  });
+
+  test("one kind alone needs no split: a subtotal, and its VAT when it has any", () => {
+    const { lines } = record();
+    const ours = lines.filter((l) => !l.is_disbursement);
+    expect(made({ lines: ours, totals: { service_ht: 1185500, vat_total: 228208.75, total_ttc: 1413708.75 } })).toEqual([["Subtotal", 1185500], ["VAT 19.25%", 228208.75]]);
+    expect(made({ lines: [lines[3]], totals: { service_ht: 320000, vat_total: 0, total_ttc: 320000 } })[0]).toEqual(["Subtotal", 320000]);
+  });
+
+  test("a service sold with no VAT is not called taxed", () => {
+    const lines = record().lines.map((l, i) => (i === 0 ? { ...l, tax: null, tax_rate: 0 } : l));
+    expect(made({ lines, totals: { service_ht: 1505500, vat_total: 54958.75, total_ttc: 1560458.75 } })[0]).toEqual(["Services", 1185500]);
   });
 });
 

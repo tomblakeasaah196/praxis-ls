@@ -276,7 +276,8 @@ function submissionBlockers(lines = []) {
  * so the legs add up to `amount` exactly. Each share lands on the line's own
  * account (`accountOf(line)`): 4731 for a débours, which carries the file and
  * no VAT, else the purchase rule's expense, with the line's own VAT split to
- * `vatAccount` by the same net/TTC ratio the grid uses.
+ * `vatAccountOf(line)`, the account its charge names, by the same net/TTC ratio
+ * the grid uses.
  *
  * This replaced a 4731 debit for the whole receipt AND a separate
  * Dr expense / Cr bank per line, which posted every operations cost twice:
@@ -284,7 +285,7 @@ function submissionBlockers(lines = []) {
  *
  * Pure, so the arithmetic is pinned by a test without a database.
  */
-function receiptSplit({ lines = [], amount, accountOf, vatAccount = null, dossierId = null }) {
+function receiptSplit({ lines = [], amount, accountOf, vatAccountOf = () => null, dossierId = null }) {
   const total = round2(amount);
   const spent = lines.filter((l) => Number(l.actual_ttc) > 0);
   if (!(total > 0) || !spent.length) return [];
@@ -302,6 +303,7 @@ function receiptSplit({ lines = [], amount, accountOf, vatAccount = null, dossie
     };
     const gross = Number(l.budget_ttc) || 0;
     const net = Number(l.net) || 0;
+    const vatAccount = vatAccountOf(l);
     const ratio = !l.is_disbursement && vatAccount && gross > 0 && net > 0 && net < gross ? net / gross : 1;
     if (ratio < 1) {
       const ht = round2(share * ratio);

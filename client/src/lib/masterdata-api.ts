@@ -1593,6 +1593,9 @@ export const searchDict = (opts: {
   include_inactive?: boolean;
   /** false lists every fulfilment mode as its own row (service-type mapping). */
   group?: boolean;
+  /** "billed": only what a client may be billed (no own cost, no deposit, nothing whose
+   *  Billable is off). "bought": only what a supplier may bill us (no service of ours). */
+  only?: "billed" | "bought";
 }) => {
   const p = new URLSearchParams({ q: opts.q });
   if (opts.limit) p.set("limit", String(opts.limit));
@@ -1600,6 +1603,7 @@ export const searchDict = (opts: {
   if (opts.service_type_id) p.set("service_type_id", opts.service_type_id);
   if (opts.include_inactive) p.set("include_inactive", "true");
   if (opts.group === false) p.set("group", "false");
+  if (opts.only) p.set(opts.only, "true");
   return tenant<DictSearchHit[]>(
     `/financial-dictionary/search?${p.toString()}`,
   );

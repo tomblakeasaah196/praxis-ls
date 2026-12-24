@@ -4,12 +4,15 @@
  * The costs a forwarder buys go to accounts followed file by file, which the
  * ledger refuses without a file: the form never asked for one, and the bill was
  * refused at posting, for good. Nor could it carry its VAT or the tax withheld.
+ *
+ * Picking the charge now says the rest: the account it is booked on, whether it
+ * needs a file, and the VAT it deducts, which each charge has an account for.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { choose, untilOffered } from "@/test/choose";
-import { renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { apiError, fixtures, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { NavAccess } from "@/lib/nav-access";
@@ -33,7 +36,29 @@ const ACCOUNTS = [
   { code: "6131", label_en: "Third-party road transport", label_fr: "Transport routier tiers", class: 6, requires_analytic: true },
   { code: "6051", label_en: "Office supplies", label_fr: "Fournitures de bureau", class: 6, requires_analytic: false },
 ];
+const HAULAGE = "11111111-1111-4111-8111-111111111111";
+const PORT = "22222222-2222-4222-8222-222222222222";
+const CHARGES = [
+  { dictionary_item_id: HAULAGE, code: "#E023", label_en: "Road Haulage", label_fr: "Transport routier", direction: "EXPENSE", is_disbursement: false, is_active: true, siblings: [] },
+  { dictionary_item_id: PORT, code: "#D096", label_en: "Port Charges", label_fr: "Frais portuaires", direction: "DISBURSEMENT", is_disbursement: true, is_active: true, siblings: [] },
+];
+const searches: string[] = [];
 const ROUTES: Record<string, RouteFixture> = {
+  "/financial-dictionary/search": (path: string) => {
+    searches.push(path);
+    const typed = (new URLSearchParams(path.split("?")[1]).get("q") || "").toLowerCase();
+    return CHARGES.filter((c) => c.label_en.toLowerCase().includes(typed));
+  },
+  [`/supplier-invoices/charges/${HAULAGE}`]: {
+    dictionary_item_id: HAULAGE, expense_account: "6131", account_label_en: "Third-party road transport", account_label_fr: "Transport routier tiers",
+    requires_analytic: true, vat_rate_percent: "19.2500",
+  },
+  [`/supplier-invoices/charges/${PORT}`]: {
+    dictionary_item_id: PORT, expense_account: "4731", account_label_en: "Paid for clients", account_label_fr: "Débours clients",
+    requires_analytic: true, vat_rate_percent: null,
+  },
+  "/tax-jurisdictions": [{ jurisdiction_id: "cm", country_code: "CM" }],
+  "/tax-jurisdictions/cm/codes": [{ tax_code_id: "std", code: "TVA_STD", kind: "VAT", rate_percent: "19.25", applies_to: "sales" }],
   "/entities": [{ entity_id: "ent-1", legal_name: "Demo Freight SARL", code: "DEMO" }],
   "/suppliers": [
     { supplier_id: "sup-1", name: "Example Haulage", registration_status: "ACTIVE", verification_status: "VERIFIED", avl_status: "APPROVED" },
@@ -60,6 +85,7 @@ const show = () =>
   );
 
 beforeEach(() => {
+  searches.length = 0;
   h.create.mockReset().mockResolvedValue({ supplier_invoice_id: "new" });
 });
 
@@ -85,13 +111,67 @@ describe("entering a bill", () => {
     show();
     await user.click(await screen.findByRole("button", { name: "New Invoice" }));
     const form = within(await screen.findByRole("dialog"));
-    const supplier = form.getByRole("combobox", { name: /^Supplier/ });
+    const supplier = form.getByRole("combobox", { name: /^Supplier(?! VAT)/ });
     await untilOffered(supplier, "Example Haulage");
     expect(() => choose(supplier, "Not Checked Yet")).toThrow();
     choose(supplier, "Example Haulage");
     return form;
   }
-  async function charge(user: ReturnType<typeof userEvent.setup>, form: ReturnType<typeof within>, typed: string, amount: string) {
+  type User = ReturnType<typeof userEvent.setup>;
+  type Form = ReturnType<typeof within>;
+  const pick = async (user: User, form: Form, line: number, typed: string) => {
+    await user.click(form.getByRole("button", { name: `Charge, line ${line}` }));
+    await user.type(await screen.findByRole("textbox", { name: `Charge, line ${line}` }), typed);
+    await user.click(await screen.findByRole("option", { name: new RegExp(typed, "i") }));
+  };
+  const beforeVat = (form: Form, line: number) => form.getAllByRole("spinbutton", { name: "Before VAT" })[line - 1];
+
+  it("a charge brings its account, its VAT and its need of a file", async () => {
+    const user = userEvent.setup();
+    const form = await start(user);
+    await pick(user, form, 1, "haulage");
+    expect(await form.findByRole("button", { name: "Account" })).toHaveTextContent("6131 · Third-party road transport");
+    // No supplier bills us a service of ours.
+    expect(searches.every((path) => path.includes("bought=true"))).toBe(true);
+    await user.type(beforeVat(form, 1), "300000");
+    await waitFor(() => expect(form.getByRole("combobox", { name: "Supplier VAT on Road Haulage" })).toHaveTextContent(/19.25/));
+
+    await user.click(form.getByRole("button", { name: "Add Line" }));
+    await pick(user, form, 2, "port");
+    await user.type(beforeVat(form, 2), "200000");
+    // What the bill shows on a charge paid for the client is chosen, never assumed.
+    const vat = form.getByRole("combobox", { name: "Supplier VAT on Port Charges" });
+    expect(vat).toHaveTextContent("No VAT");
+    await untilOffered(vat, /19.25/);
+    choose(vat, /19.25/);
+
+    const total = form.getByText("To Pay the Supplier").closest("dl") as HTMLElement;
+    expect(total).toHaveTextContent(/Before VAT500,000VAT96,250To Pay the Supplier596,250/);
+    expect(form.getByText("This cost is followed file by file: choose the file.")).toBeInTheDocument();
+    await user.type(form.getByRole("combobox", { name: /^Operations File/ }), "SFI");
+    await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+    await waitFor(() => expect(form.getByRole("button", { name: "Create Draft" })).toBeEnabled());
+    await user.click(form.getByRole("button", { name: "Create Draft" }));
+    await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
+    expect(h.create.mock.calls[0][0]).toMatchObject({
+      dossier_id: "file-1",
+      lines: [
+        { dictionary_item_id: HAULAGE, label: "Road Haulage", unit_price: 300000, vat_amount: 57750, expense_account: "6131" },
+        { dictionary_item_id: PORT, label: "Port Charges", unit_price: 200000, vat_amount: 38500, expense_account: "4731" },
+      ],
+    });
+  });
+
+  it("says why when a charge's account cannot be read, and still lets it be chosen by hand", async () => {
+    const user = userEvent.setup();
+    const form = await start(user);
+    fixtures.current.routes![`/supplier-invoices/charges/${HAULAGE}`] = apiError(500, "The books cannot be read at the moment.");
+    await pick(user, form, 1, "haulage");
+    expect(await form.findByText("The books cannot be read at the moment.")).toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Account" })).toHaveTextContent("Search account…");
+  });
+
+  async function charge(user: User, form: Form, typed: string, amount: string) {
     await user.click(form.getByRole("button", { name: "Account" }));
     await user.type(await screen.findByRole("combobox", { name: "Account" }), typed);
     await user.click(await screen.findByRole("option", { name: new RegExp(typed, "i") }));
@@ -101,11 +181,15 @@ describe("entering a bill", () => {
   it("asks for the operations file when the account is followed file by file, and sends the VAT and the tax withheld", async () => {
     const user = userEvent.setup();
     const form = await start(user);
+    // Something the dictionary does not have is written, and booked by hand.
+    await user.click(form.getByRole("button", { name: "Not in the list: write it" }));
+    await user.type(form.getByRole("textbox", { name: "What is billed, line 1" }), "Night delivery");
     await charge(user, form, "road", "300000");
-    await user.type(form.getByRole("spinbutton", { name: /^VAT/ }), "57750");
+    choose(form.getByRole("combobox", { name: "Supplier VAT on Night delivery" }), "Type the Amount");
+    await user.type(form.getByRole("textbox", { name: "Supplier VAT amount of Night delivery" }), "57750");
     await user.type(form.getByRole("spinbutton", { name: /^Tax Withheld/ }), "16500");
 
-    expect(form.getByText("The account chosen is followed file by file: choose the file.")).toBeInTheDocument();
+    expect(form.getByText("This cost is followed file by file: choose the file.")).toBeInTheDocument();
     expect(form.getByRole("button", { name: "Create Draft" })).toBeDisabled();
     expect(form.getByText("To Pay the Supplier").parentElement).toHaveTextContent("341,250");
 
@@ -116,8 +200,8 @@ describe("entering a bill", () => {
 
     await waitFor(() => expect(h.create).toHaveBeenCalledTimes(1));
     expect(h.create.mock.calls[0][0]).toMatchObject({
-      entity_id: "ent-1", supplier_id: "sup-1", dossier_id: "file-1", vat_total: 57750, wht_total: 16500,
-      lines: [{ unit_price: 300000, expense_account: "6131" }],
+      entity_id: "ent-1", supplier_id: "sup-1", dossier_id: "file-1", wht_total: 16500,
+      lines: [{ label: "Night delivery", unit_price: 300000, vat_amount: 57750, expense_account: "6131" }],
     });
   });
 

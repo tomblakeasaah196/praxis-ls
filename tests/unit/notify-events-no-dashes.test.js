@@ -26,7 +26,7 @@ describe("event notification bodies", () => {
       entityRef: "final_invoice:abc",
       payload: { amount_xaf: 1250000, by: { name: "Paul Atiock", email: "paul@goum.cm" } },
     });
-    expect(body).toBe("Invoice paid: Final invoice abc (1,250,000 XAF). From Paul Atiock (paul@goum.cm).");
+    expect(body).toBe("Invoice paid: Final invoice abc (1,250,000\u00a0XAF). From Paul Atiock (paul@goum.cm).");
   });
 
   it.each(Object.entries(NOTIFIABLE))("%s carries no em dash, title or body", (_key, cfg) => {

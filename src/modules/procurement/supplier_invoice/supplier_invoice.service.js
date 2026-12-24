@@ -2,14 +2,15 @@
  * Supplier invoice (MOD-61, KB §8.5) — the finance end of procurement.
  * Lifecycle: createDraft → match (three-way PR/PO/GRN/invoice) → post
  * (Dr expense + input-VAT, Cr the supplier's own account net of WHT + Cr WHT
- * payable) → capture.
+ * payable) → capture. Each line's VAT goes where its charge says
+ * (shared/finance/input-vat), and stays with a charge paid for the client.
  * Match tolerance is a tenant business rule (settings). All SQL is in the repo.
  */
 "use strict";
 
 const repo = require("./supplier_invoice.repo");
 const events = require("./supplier_invoice.events");
-const { matchThreeWay, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
+const { matchThreeWay, billVat, buildPostingLines, payState, netPayable } = require("./supplier_invoice.rules");
 const grnService = require("../goods_received/goods_received.service");
 const journalEntry = require("../../finance/journal_entry/journal_entry.service");
 const partyAccounting = require("../../master/party-accounting.service");
@@ -22,6 +23,8 @@ const POST_ACTION = "approve";
 const onApproved = require("../../../services/workflow/on-approved");
 const { assertNoPendingChain } = require("../../../services/workflow/pending-guard");
 const { getRule } = require("../../../shared/config/settings");
+const { financeAccounts } = require("../../../shared/config/finance-accounts");
+const { inputVatAccounts } = require("../../../shared/finance/input-vat");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { assertSupplierUsable } = require("../supplier-eligibility");
@@ -34,8 +37,29 @@ async function replaceLines(client, id, lines) {
      
     // container_type_ref_id (0663) is what makes a carrier invoice reconcilable
     // line-by-line against the rate card it was priced from.
-    await repo.insertLine(client, { supplier_invoice_id: id, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
+    await repo.insertLine(client, { supplier_invoice_id: id, dictionary_item_id: ln.dictionary_item_id || null, label: ln.label || "Line", qty: ln.qty || 1, unit_price: ln.unit_price || 0, vat_amount: ln.vat_amount ?? null, tax_code_id: ln.tax_code_id || null, container_type_ref_id: ln.container_type_ref_id || null, expense_account: ln.expense_account || null });
   }
+}
+
+/** How a charge is booked on a supplier's bill (its account, its VAT), for the form that enters one. */
+async function chargeBooking(client, dictionaryItemId) {
+  const booking = await repo.chargeBooking(client, dictionaryItemId);
+  if (!booking) throw new AppError("NOT_FOUND", "Charge not found", 404);
+  return booking;
+}
+
+/** A line that names its charge and no account takes the account of that charge's purchase rule. */
+async function withAccounts(client, lines) {
+  const out = [];
+  for (const ln of lines) {
+    if (ln.expense_account || !ln.dictionary_item_id) { out.push(ln); continue; }
+    const { expense_account: account, label_en: en, label_fr: fr } = await chargeBooking(client, ln.dictionary_item_id);
+    if (!account) {
+      throw new AppError("NO_EXPENSE_ACCOUNT", `"${ln.label || en || fr}" names no account to record it on. Choose the account, or map a purchase rule for it in the Financial Dictionary.`, 422);
+    }
+    out.push({ ...ln, expense_account: account });
+  }
+  return out;
 }
 
 /**
@@ -56,12 +80,13 @@ async function assertFileNamed(client, { dossierId, lines, then }) {
   );
 }
 
-async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = 0, whtTotal = 0, dueOn = null, lines = [], actor = {} }) {
+async function createDraft(client, { entityId, supplierId = null, poId = null, grnId = null, dossierId = null, supplierRef = null, currency = "XAF", vatTotal = null, whtTotal = 0, dueOn = null, lines: asked = [], actor = {} }) {
   await client.query("BEGIN");
   try {
     await assertSupplierUsable(client, supplierId, { required: true, lock: true, notBlocked: true });
+    const lines = await withAccounts(client, asked);
     await assertFileNamed(client, { dossierId, lines, then: "Choose the file, then save again." });
-    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: vatTotal, wht_total: whtTotal, due_on: dueOn, status: "DRAFT" });
+    const si = await repo.insertSI(client, { entity_id: entityId, supplier_id: supplierId, po_id: poId, grn_id: grnId, dossier_id: dossierId, supplier_ref: supplierRef, currency, vat_total: billVat(lines, vatTotal), wht_total: whtTotal, due_on: dueOn, status: "DRAFT" });
     if (lines.length) await replaceLines(client, si.supplier_invoice_id, lines);
     await audit(client, { actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE, entityRef: ref(si.supplier_invoice_id), after: si });
     await client.query("COMMIT");
@@ -141,7 +166,12 @@ async function post(client, { supplierInvoiceId, entryDate, sourceDocRef, actor 
     await assertSupplierUsable(client, si.supplier_id, { required: true, lock: true });
     await assertFileNamed(client, { dossierId: si.dossier_id, lines: lineRows, then: "Enter the bill again with its file." });
     const supplierAccount = await partyAccounting.ownAccount(client, { kind: "supplier", partyId: si.supplier_id });
-    const built = buildPostingLines({ lines: lineRows, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount });
+    const accounts = await financeAccounts(client);
+    const built = buildPostingLines({
+      lines: lineRows, vatTotal: si.vat_total, whtTotal: si.wht_total, dossierId: si.dossier_id, supplierAccount,
+      vatAccounts: await inputVatAccounts(client, lineRows, { onDate: entryDate }),
+      whtAccount: accounts.tax_withheld, disbursementAccount: accounts.disbursement,
+    });
     const { entry } = await journalEntry.buildAndInsert(client, {
       journalCode: "AC", entityId: si.entity_id, entryDate,
       description: "Supplier invoice " + (si.supplier_ref || si.supplier_invoice_id), sourceDocRef: sourceDocRef || ref(supplierInvoiceId), source: "SYSTEM_RULE",
@@ -277,4 +307,4 @@ const list = (client, q) => repo.listSI(client, q);
 onApproved.register("supplier_invoice", (client, { id, actor }) =>
   post(client, { supplierInvoiceId: id, entryDate: new Date().toISOString().slice(0, 10), sourceDocRef: "approval:" + id, actor: actor || {}, viaChain: true }));
 
-module.exports = { createDraft, match, post, recordPayment, reverse, get, list };
+module.exports = { createDraft, match, post, recordPayment, reverse, get, list, chargeBooking };

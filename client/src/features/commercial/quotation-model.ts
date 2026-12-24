@@ -4,13 +4,15 @@
  * is for as the confirms name it. Kept out of the component files so each of
  * those exports components only.
  */
+import { lineMoney } from "@shared";
 import { boxName } from "@/lib/container-types";
 import { lineName } from "@/lib/dict-label";
 import { tr } from "@/lib/i18n";
+import { NO_SUPPLIER_VAT, followSupplierVat, storedSupplierVat, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
 import { useToast } from "@/components/ui/toast";
 import type { Quotation, QuotationLine } from "@/lib/quotation-api";
 
-export type QLine = {
+export type QLine = Partial<SupplierVat> & {
   dictionary_item_id: string | null;
   label: string;
   qty: string;
@@ -27,8 +29,6 @@ export type QLine = {
   client_heading_fr?: string | null;
   client_heading_en?: string | null;
 };
-
-export const qLineTotal = (l: { qty?: unknown; unit_price?: unknown }) => (Number(l.qty) || 0) * (Number(l.unit_price) || 0);
 
 /** A line added by hand; it starts with the company's own VAT (lib/vat `defaultVat`). */
 export const blankLine = (taxCodeId: string | null = null): QLine => ({
@@ -52,10 +52,33 @@ export function plainNumber(v: unknown): string {
   return text !== "" && Number.isFinite(n) ? String(n) : text;
 }
 
+const blank = (v: string) => v.trim() === "";
+
+/**
+ * A line once something on it has changed. A charge paid for the client is
+ * priced at its cost (QUO-04), so its cost is the one figure typed, and the
+ * supplier's VAT follows it. `vatRate` is what that VAT starts at, in percent,
+ * when a line becomes such a charge.
+ */
+export function editLine(l: QLine, patch: Partial<QLine>, vatRate: number): QLine {
+  const next = { ...l, ...patch };
+  if (!next.is_disbursement) return { ...next, ...NO_SUPPLIER_VAT };
+  if (!l.is_disbursement) {
+    if (blank(next.unit_cost) && Number(next.unit_price) > 0) next.unit_cost = next.unit_price;
+    return { ...next, unit_price: next.unit_cost, ...supplierVatOn(next, vatRate) };
+  }
+  return { ...next, unit_price: next.unit_cost, ...followSupplierVat(next, next) };
+}
+
+/** The charges paid for the client whose price a draft states other than at cost, back at their cost. */
+export const linesAtCost = (lines: QLine[]): QLine[] =>
+  lines.map((l) => (lineMoney.pricedOffCost(l) ? { ...l, unit_price: l.unit_cost } : l));
+
 /** A stored (or costing-priced) line as the editor holds it. */
 export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): QLine {
   const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
   return {
+    ...(l.is_disbursement === true ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty, unit_cost: l.unit_cost ?? l.unit_price }) : NO_SUPPLIER_VAT),
     dictionary_item_id: str(l.dictionary_item_id),
     // In the reader's language, as the costing sheet shows it.
     label: lineName(l),
@@ -73,7 +96,8 @@ export function toQLine(l: Partial<QuotationLine> & { label?: string | null }): 
   };
 }
 
-/** What PATCH /quotations/:id takes: blank lines dropped, débours never taxed. */
+/** What PATCH /quotations/:id takes: blank lines dropped, a charge paid for the
+ *  client with its supplier's VAT and never with ours. */
 export function cleanLines(lines: QLine[]) {
   return lines
     .filter((l) => l.label.trim())
@@ -84,6 +108,7 @@ export function cleanLines(lines: QLine[]) {
       unit_price: Number(l.unit_price) || 0,
       unit_cost: l.unit_cost.trim() === "" ? null : Number(l.unit_cost) || 0,
       is_disbursement: l.is_disbursement,
+      supplier_vat_amount: l.is_disbursement ? supplierVatToSave(l) : null,
       tax_code_id: l.is_disbursement ? null : l.tax_code_id || null,
       container_type_ref_id: l.container_type_ref_id || null,
       client_heading: l.client_heading || null,

@@ -437,7 +437,7 @@ async function clientInvoiceWithLines(client, { clientId, invoiceId }) {
   // The rate as the printed invoice reads it (template.service): the line's
   // own code, else the charge's sale rule, so both group the same rows.
   const { rows: lines } = await client.query(
-    `SELECT il.label, il.qty, il.unit_price, il.line_ht, il.is_disbursement, il.client_heading,
+    `SELECT il.label, il.qty, il.unit_price, il.supplier_vat_amount, il.line_ht, il.is_disbursement, il.client_heading,
             COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
        FROM invoice_line il
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id

@@ -62,17 +62,25 @@ describe("directPaymentLines: money straight to the settled account (§2.2)", ()
   test("a line with VAT splits the deductible VAT to its own account", () => {
     const lines = cr.directPaymentLines({
       lines: [{ label: "Stationery", budget_amount: 100000, vat_percent: 19.25 }],
-      accounts: ["6051"], pay: 119250, creditAccount: "571101", vatAccount: "4452",
+      accounts: ["6051"], pay: 119250, creditAccount: "571101", vatAccounts: ["4452"],
     });
     expect(lines.map((l) => [l.account_code, l.debit])).toEqual([["6051", 100000], ["4452", 19250], ["571101", 0]]);
     expect(sum(lines, "debit")).toBe(sum(lines, "credit"));
+  });
+
+  test("two taxed lines each put their VAT where their own charge says", () => {
+    const lines = cr.directPaymentLines({
+      lines: [{ label: "Haulage", budget_amount: 100000, vat_percent: 19.25 }, { label: "Stationery", budget_amount: 100000, vat_percent: 19.25 }],
+      accounts: ["6131", "6051"], pay: 238500, creditAccount: "521001", vatAccounts: ["4453", "4452"],
+    });
+    expect(lines.map((l) => [l.account_code, l.debit])).toEqual([["6131", 100000], ["4453", 19250], ["6051", 100000], ["4452", 19250], ["521001", 0]]);
   });
 
   test("a débours line carries no VAT split and keeps the file tag", () => {
     const dossier = "00000000-0000-4000-8000-000000000001";
     const lines = cr.directPaymentLines({
       lines: [{ label: "Port dues", budget_amount: 50000, vat_percent: 19.25, is_disbursement: true }],
-      accounts: ["4731"], pay: 59625, creditAccount: "521001", vatAccount: "4452", dossierId: dossier,
+      accounts: ["4731"], pay: 59625, creditAccount: "521001", vatAccounts: ["4452"], dossierId: dossier,
     });
     expect(lines[0]).toEqual(expect.objectContaining({ account_code: "4731", debit: 59625, dossier_id: dossier, is_disbursement: true }));
     expect(lines).toHaveLength(2);
@@ -152,10 +160,23 @@ describe("dossier reconciliation receiptSplit", () => {
         { actual_ttc: 0, budget_ttc: 1000, net: 1000 },
       ],
       accountOf: (l) => (l.is_disbursement ? "4731" : "6221"),
-      vatAccount: "4452", dossierId: "d1",
+      vatAccountOf: () => "4452", dossierId: "d1",
     });
     expect(lines.map((l) => [l.account_code, l.amount])).toEqual([["6221", 100000], ["4452", 19250], ["4731", 50000]]);
     expect(lines.find((l) => l.account_code === "4452").dossier_id).toBeNull();
+  });
+
+  test("each line's VAT goes to the account its own charge names", () => {
+    const lines = recon.receiptSplit({
+      amount: 238500,
+      lines: [
+        { actual_ttc: 119250, budget_ttc: 119250, net: 100000, dictionary_item_id: "haulage" },
+        { actual_ttc: 119250, budget_ttc: 119250, net: 100000, dictionary_item_id: "stationery" },
+      ],
+      accountOf: () => "6131",
+      vatAccountOf: (l) => (l.dictionary_item_id === "haulage" ? "4453" : "4452"),
+    });
+    expect(lines.map((l) => [l.account_code, l.amount])).toEqual([["6131", 100000], ["4453", 19250], ["6131", 100000], ["4452", 19250]]);
   });
 
   test("nothing spent, nothing split", () => {

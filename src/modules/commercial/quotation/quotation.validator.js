@@ -3,7 +3,7 @@ const { z } = require("zod");
 const { quotation: shared } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const { WINDOWS, DEFAULT_WINDOW, STATUSES } = require("./quotation.margins");
-const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative().optional(), unit_cost: z.number().nonnegative().nullish(), is_disbursement: z.boolean().optional(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), client_heading: z.string().trim().max(120).nullish() });
+const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative().optional(), unit_cost: z.number().nonnegative().nullish(), supplier_vat_amount: z.number().nonnegative().nullish(), is_disbursement: z.boolean().optional(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), client_heading: z.string().trim().max(120).nullish() });
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // Meeting 6, PR 4: the request a quotation answers, and the order its families
 // print in — `familyOrder` is the shared definition the staff screens use too.

@@ -6,7 +6,9 @@
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { tr, tv } from "@/lib/i18n";
+import { lineMoney } from "@shared";
 import { boxName } from "@/lib/container-types";
+import { lineName } from "@/lib/dict-label";
 import { amount, money } from "@/lib/format";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
@@ -17,13 +19,19 @@ import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Modal, Field, Select } from "@/components/ui/modal";
+import { SupplierVatField } from "@/components/supplier-vat";
+import { chargeRefusal } from "@/lib/charge-refusal";
 import * as fin from "@/lib/finance-api";
 import type { InvoiceLineInput } from "@/lib/finance-api";
+import { NO_SUPPLIER_VAT, storedSupplierVat, supplierVatToSave } from "@/lib/supplier-vat";
+import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import {
   useOptions,
   withChosen,
   optionLabel,
+  editInvLine,
   expandInvLines,
+  netOf,
   type InvLine,
   blankInvLine,
 } from "./shared";
@@ -39,7 +47,7 @@ const payloadOf = (l: InvLine): InvoiceLineInput => ({
   dictionary_item_id: l.dictionary_item_id,
   qty: Number(l.qty) > 0 ? Number(l.qty) : 1,
   unit_price: Number(l.amount),
-  is_disbursement: l.is_disbursement || undefined,
+  ...(l.is_disbursement ? { is_disbursement: true, supplier_vat_amount: supplierVatToSave(l) } : {}),
   label: l.label || undefined,
   container_type_ref_id: l.container_type_ref_id || null,
   client_heading: l.client_heading || null,
@@ -63,7 +71,7 @@ function lineWithoutCharge(lines: InvLine[]): string | null {
 }
 
 /** One line the accepted quotation does not cover, as the server reports it. */
-type Difference = { line_no?: number; label?: string; code?: string; quoted?: number | string; billed?: number | string };
+type Difference = { line_no?: number; label?: string; code?: string; quoted?: number | string; billed?: number | string; vat_included?: boolean };
 type Refusal = { number: string | null; differences: Difference[] };
 
 const REASON_MIN = 10;
@@ -97,7 +105,10 @@ function useQuotationCheck() {
 function differenceText(d: Difference): string {
   const line = d.label || tv("Line {{n}}", { n: d.line_no ?? "" });
   if (d.code === "PRICE_MISMATCH") {
-    return tv("{{line}}: quoted at {{quoted}}, billed at {{billed}}", { line, quoted: money(d.quoted), billed: money(d.billed) });
+    const figures = { line, quoted: money(d.quoted), billed: money(d.billed) };
+    return d.vat_included
+      ? tv("{{line}}: quoted at {{quoted}}, billed at {{billed}}, supplier VAT included", figures)
+      : tv("{{line}}: quoted at {{quoted}}, billed at {{billed}}", figures);
   }
   if (d.code === "NATURE_MISMATCH") {
     return d.quoted === "disbursement"
@@ -153,7 +164,8 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
   dossierId: string | null;
 }) {
   const setLine = (i: number, patch: Partial<InvLine>) =>
-    setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+    setLines((ls) => ls.map((l, idx) => (idx === i ? editInvLine(l, patch) : l)));
+  const tax = useSalesTaxCodes(lines.some((l) => l.is_disbursement));
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
@@ -166,24 +178,27 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
       {lines.map((l, i) => (
         <div
           key={i}
-          className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto_auto] sm:border-t-0 sm:pt-0"
+          className="grid grid-cols-[5rem_minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_5rem_8rem_auto] sm:border-t-0 sm:pt-0"
         >
           <div className="order-1 col-span-2 min-w-0 sm:order-none sm:col-span-1">
             <DictLineCell
               line={l}
               index={i}
               dossierId={dossierId}
-              // Another charge brings its own box, and its own VAT.
-              onPick={(id, label) =>
+              // Another charge brings its own box, its own VAT and its own nature.
+              onPick={(id, label, hit) =>
                 setLine(i, {
                   dictionary_item_id: id,
                   label,
+                  is_disbursement: hit?.is_disbursement ?? false,
                   container_type_ref_id: undefined,
                   container_type_label: undefined,
                   tax_code_id: null,
+                  // Nothing is added that nobody typed: an invoice bills what was paid.
+                  ...NO_SUPPLIER_VAT,
                 })
               }
-              onPickMulti={(id, label, _hit, picks) => setLines((ls) => expandInvLines(ls, i, id, label, picks))}
+              onPickMulti={(id, label, hit, picks) => setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true))}
             />
           </div>
           <Input
@@ -200,20 +215,12 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
             type="number"
             min="0"
             step="0.01"
-            className="num order-3 text-right sm:order-none"
+            className="num order-3 col-span-2 text-right sm:order-none sm:col-span-1"
             placeholder={tr("Unit price")}
             aria-label={tv("Unit price, line {{n}}", { n: i + 1 })}
             value={l.amount}
             onChange={(e) => setLine(i, { amount: e.target.value })}
           />
-          <label className="order-3 flex h-10 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground sm:order-none">
-            <input
-              type="checkbox"
-              checked={l.is_disbursement}
-              onChange={(e) => setLine(i, { is_disbursement: e.target.checked })}
-            />
-            {tr("Disbursement")}
-          </label>
           <Button
             type="button"
             size="icon"
@@ -225,6 +232,24 @@ function InvoiceLineRows({ lines, setLines, dossierId }: {
           >
             ✕
           </Button>
+          {l.is_disbursement && (
+            <div className="order-4 col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:order-none">
+              <span>{tr("Supplier VAT")}</span>
+              <SupplierVatField
+                name={l.label || tv("line {{n}}", { n: i + 1 })}
+                vat={l}
+                net={netOf(l)}
+                codes={tax.codes}
+                currency="XAF"
+                onChange={(vat) => setLine(i, vat)}
+                compact
+              />
+              <span className="ml-auto whitespace-nowrap">
+                {tr("Amount")}{" "}
+                <span className="num font-medium text-foreground">{amount(lineMoney.lineAmount({ ...l, qty: l.qty ?? "1", unit_price: l.amount }), "XAF")}</span>
+              </span>
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -284,7 +309,7 @@ export function InvoiceDraftForm({
       onCreated();
       onClose();
     } catch (e) {
-      if (!check.takes(e)) setError(errMsg(e));
+      if (!check.takes(e)) setError(chargeRefusal(e));
     } finally {
       setBusy(false);
     }
@@ -494,13 +519,17 @@ export function InvoiceSubmitForm({
               <span className="num text-right font-medium text-primary-ink">
                 {amount(totals.totals.total, "XAF")}
               </span>
-              {totals.advance_open > 0 && (
+              {totals.advance_applied > 0 && (
                 <>
                   <span className="text-muted-foreground">
                     {tr("Advance to deduct")}
                   </span>
                   <span className="num text-right">
-                    −{amount(totals.advance_open, "XAF")}
+                    −{amount(totals.advance_applied, "XAF")}
+                  </span>
+                  <span className="font-medium text-foreground">{tr("Still to Pay")}</span>
+                  <span className="num text-right font-medium text-primary-ink">
+                    {amount(totals.net_due, "XAF")}
                   </span>
                 </>
               )}
@@ -581,7 +610,9 @@ export function InvoiceEditForm({
                 ? String(l.line_ht)
                 : "",
           is_disbursement: !!l.is_disbursement,
-          label: l.label ? String(l.label) : "",
+          ...(l.is_disbursement ? storedSupplierVat(l.supplier_vat_amount, { qty: l.qty ?? 1, unit_cost: l.unit_price }) : NO_SUPPLIER_VAT),
+          // In the reader's language, as the quotation shows it.
+          label: lineName(l),
           // Read back so a re-save does not silently strip the equipment tag
           // off every line on the draft.
           container_type_ref_id: l.container_type_ref_id
@@ -616,7 +647,7 @@ export function InvoiceEditForm({
       onSaved();
       onClose();
     } catch (e) {
-      if (!check.takes(e)) setError(errMsg(e));
+      if (!check.takes(e)) setError(chargeRefusal(e));
     } finally {
       setBusy(false);
     }

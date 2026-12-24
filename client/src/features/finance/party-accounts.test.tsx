@@ -82,7 +82,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fixtures.current = { routes: ROUTES };
   for (const fn of [h.createCreditNote, h.postCreditNote, h.submitInvoice, h.payAdvance, h.createReceipt, h.postReceipt]) fn.mockResolvedValue({});
-  h.totals = { totals: { subtotal_ht: 100000, disbursement_total: 0, tax_total: 19250, total: 119250 }, advance_open: 0, line_count: 1, missing: [] };
+  h.totals = { totals: { subtotal_ht: 100000, disbursement_total: 0, tax_total: 19250, total: 119250 }, advance_applied: 0, net_due: 119250, line_count: 1, missing: [] };
 });
 
 describe("a credit note", () => {
@@ -110,6 +110,27 @@ describe("a credit note", () => {
       reverses_invoice_id: INVOICE,
       lines: [expect.objectContaining({ label: "File Opening", amount: 20000, dictionary_item_id: id("1") })],
     });
+  });
+
+  it("says what is left to credit once something was, on a new note and on a saved one", async () => {
+    const { CreditNoteCreateForm, CreditNoteEditForm } = await import("./credit-note-forms");
+    const user = userEvent.setup();
+    const routes = {
+      ...ROUTES,
+      "/final-invoices": [{ ...ROUTES["/final-invoices"][0], credited: "71550.00" }],
+      [`/credit-notes/${NOTE}`]: {
+        invoice_id: NOTE, entity_id: ENTITY, status: "DRAFT", reverses_invoice_id: INVOICE, original_number: "DEMO-INV-2026-0012",
+        original_total: "159250.00", original_credited: "71550.00", client_name: "Example Trading", dossier_ref: "DEMO-SFI-2026-0007", lines: [],
+      },
+    };
+    const first = show(<CreditNoteCreateForm open onClose={() => {}} onCreated={() => {}} />, routes);
+    await user.click(screen.getByRole("button", { name: "Invoice to Credit" }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-INV-2026-0012/ }));
+    expect((await screen.findByText("Left to Credit")).closest("div")).toHaveTextContent(/87[,\s]700/);
+    first.unmount();
+
+    show(<CreditNoteEditForm creditNoteId={NOTE} onClose={() => {}} onSaved={() => {}} />, routes);
+    expect((await screen.findByText("Left to Credit")).closest("div")).toHaveTextContent(/87[,\s]700/);
   });
 
   it("keeps lines somebody typed before choosing the invoice", async () => {
@@ -156,16 +177,34 @@ describe("an invoice to submit", () => {
     const { user, submit } = await open([]);
     await screen.findByText(/119[,\s]250/);
     expect(screen.queryByText("This invoice is not ready to submit")).toBeNull();
+    expect(screen.queryByText("Advance to deduct")).toBeNull();
     await user.click(submit);
     await waitFor(() => expect(h.submitInvoice).toHaveBeenCalledWith(INVOICE, { entry_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }));
   });
 });
 
+describe("an invoice whose client paid in advance", () => {
+  it("shows what will be deducted, and what is then left to pay", async () => {
+    h.totals = { ...h.totals, advance_applied: 100000, net_due: 19250 };
+    const { InvoiceSubmitForm } = await import("./invoice-forms");
+    show(<InvoiceSubmitForm invoice={{ invoice_id: INVOICE, status: "DRAFT" }} onClose={() => {}} onSubmitted={() => {}} onEdit={() => {}} />);
+    expect((await screen.findByText("Advance to deduct")).nextElementSibling).toHaveTextContent(/−100[,\s]000/);
+    expect(screen.getByText("Still to Pay").nextElementSibling).toHaveTextContent(/19[,\s]250/);
+  });
+});
+
 describe("money received", () => {
-  it("an advance is not recorded until the client is chosen", async () => {
+  it("an advance is not recorded until its client and that client's own file are chosen", async () => {
     const { ProformasPage } = await import("./proformas");
     const user = userEvent.setup();
-    show(<ProformasPage />);
+    const asked: string[] = [];
+    show(<ProformasPage />, {
+      ...ROUTES,
+      "/operations": (path: string) => {
+        asked.push(path);
+        return [{ dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY }];
+      },
+    });
     await user.click(await screen.findByRole("button", { name: "Record Advance" }));
     const form = within(await screen.findByRole("dialog"));
     await untilOffered(form.getByRole("combobox", { name: /entity/i }), ENTITY);
@@ -176,8 +215,37 @@ describe("money received", () => {
     expect(save).toBeDisabled();
     await untilOffered(form.getByRole("combobox", { name: /client/i }), CLIENT);
     choose(form.getByRole("combobox", { name: /client/i }), CLIENT);
+    // The owner's rule of 24/12/2026 (E2E-79), said where the file is chosen.
+    expect(await form.findByText("Choose the client's file. If there is none yet, open it first.")).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    await user.click(form.getByRole("combobox", { name: /operations file/i }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+    // Only this client's files, in the company that received the money.
+    expect(asked.some((path) => path.includes(`client_id=${CLIENT}`) && path.includes(`entity_id=${ENTITY}`))).toBe(true);
+    expect(form.queryByText("Choose the client's file. If there is none yet, open it first.")).toBeNull();
     await user.click(save);
-    await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, amount: 60000 })));
+    await waitFor(() => expect(h.payAdvance).toHaveBeenCalledWith(expect.objectContaining({ client_id: CLIENT, dossier_id: FILE, amount: 60000 })));
+  });
+
+  it("choosing another client lets go of the first one's file", async () => {
+    const { ProformasPage } = await import("./proformas");
+    const user = userEvent.setup();
+    const second = id("9");
+    show(<ProformasPage />, {
+      ...ROUTES,
+      "/clients": [{ client_id: CLIENT, name: "Example Trading" }, { client_id: second, name: "Second Trading" }],
+      "/operations": [{ dossier_id: FILE, ref: "DEMO-SFI-2026-0007", client_id: CLIENT, client_name: "Example Trading", entity_id: ENTITY }],
+    });
+    await user.click(await screen.findByRole("button", { name: "Record Advance" }));
+    const form = within(await screen.findByRole("dialog"));
+    // The file first: it says whose it is and which company runs it.
+    await user.click(form.getByRole("combobox", { name: /operations file/i }));
+    await user.click(await screen.findByRole("option", { name: /DEMO-SFI-2026-0007/ }));
+    expect(await form.findByRole("button", { name: "Change" })).toBeInTheDocument();
+    await untilOffered(form.getByRole("combobox", { name: /client/i }), second);
+    choose(form.getByRole("combobox", { name: /client/i }), second);
+    expect(form.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(form.getByRole("combobox", { name: /operations file/i })).toBeInTheDocument();
   });
 
   it("a receipt names who paid, and is posted for the only company there is", async () => {
