@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { axe } from "jest-axe";
 import * as React from "react";
+import { choose, untilOffered } from "@/test/choose";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
 type Call = { path: string; method: string; body: Record<string, unknown> };
@@ -75,6 +76,8 @@ function Parent({ onSaved = () => {}, requestId = Q1 }: { onSaved?: () => void; 
   );
 }
 const sent = () => calls.filter((c) => c.method === "POST" && c.path === "/costing-requests");
+/** Who prices it. The team's people arrive after the form is drawn. */
+const sendTo = () => screen.getByRole("combobox", { name: /Send To/ });
 const send = () => fireEvent.click(screen.getByRole("button", { name: "Send to Operations" }));
 
 beforeEach(() => {
@@ -90,7 +93,8 @@ beforeEach(() => {
 async function fillIn() {
   fireEvent.change(await screen.findByLabelText(/^Commodity/), { target: { value: "Cement" } });
   fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Client needs it Friday" } });
-  fireEvent.change(await screen.findByRole("combobox", { name: /Send To/ }), { target: { value: BEN } });
+  await untilOffered(sendTo(), "Ben Ops");
+  choose(sendTo(), "Ben Ops");
   fireEvent.change(screen.getByLabelText(/^Needed By/), { target: { value: "05/01/2027 10:30" } });
   fireEvent.click(screen.getByRole("button", { name: "Also Tell" }));
   fireEvent.mouseDown(await screen.findByRole("option", { name: "Ama Sales" }));
@@ -109,7 +113,7 @@ describe("what was typed stays (CST-01)", () => {
     expect(screen.getByLabelText("Note")).toHaveValue("Client needs it Friday");
     expect(screen.getByLabelText(/^Commodity/)).toHaveValue("Cement");
     expect(screen.getByLabelText(/^Needed By/)).toHaveValue("05/01/2027 10:30");
-    expect(screen.getByRole("combobox", { name: /Send To/ })).toHaveValue(BEN);
+    expect(sendTo()).toHaveTextContent("Ben Ops");
     expect(screen.getByRole("button", { name: "Remove Ama Sales" })).toBeInTheDocument();
 
     send();
@@ -157,10 +161,10 @@ describe("it never goes to nobody (CST-03)", () => {
 
     send();
     expect(await screen.findByText("Pick the person who prices it.")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /Send To/ })).toHaveFocus();
+    expect(sendTo()).toHaveFocus();
     expect(sent()).toHaveLength(0);
 
-    fireEvent.change(screen.getByRole("combobox", { name: /Send To/ }), { target: { value: BEN } });
+    choose(sendTo(), BEN);
     expect(screen.queryByText("Pick the person who prices it.")).toBeNull();
     send();
     await waitFor(() => expect(sent()).toHaveLength(1));
@@ -181,9 +185,9 @@ describe("it never goes to nobody (CST-03)", () => {
 
   it("says nothing of it when the team can price", async () => {
     renderScreen(<Parent />);
-    expect(await screen.findByRole("option", { name: "Ben Ops" })).toBeInTheDocument();
+    await untilOffered(sendTo(), "Ben Ops");
     expect(screen.queryByText("Nobody on the Operations team can price costings yet.")).toBeNull();
-    expect(screen.getByRole("combobox", { name: /Send To/ })).toHaveDisplayValue("Operations");
+    expect(sendTo()).toHaveTextContent("Operations");
   });
 });
 
@@ -211,7 +215,7 @@ describe("a required field left empty (CST-06)", () => {
 
   it("asks which request when the company has more than one", async () => {
     renderScreen(<Parent requestId="" />);
-    await screen.findByRole("option", { name: "Ben Ops" });
+    await untilOffered(sendTo(), "Ben Ops");
     send();
     expect(await screen.findByText("Pick the request to price.")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /^Request/ })).toHaveFocus();
