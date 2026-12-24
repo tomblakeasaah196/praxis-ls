@@ -11,6 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { renderScreen } from "@/test/screen-harness";
+import { choose } from "@/test/choose";
 import type { Folder, Mailbox, Message, Thread, ThreadDetail } from "@/lib/mail-api";
 
 const { asked, sent } = vi.hoisted(() => ({
@@ -101,7 +102,7 @@ describe("the conversation list, arranged", () => {
     await userEvent.keyboard("b");
     await waitFor(() => expect(listQuery().get("starts_at")).toBe("B"));
     expect(letters).toHaveValue("B");
-    await userEvent.selectOptions(letters, "M");
+    choose(letters, "M");
     await waitFor(() => expect(listQuery().get("starts_at")).toBe("M"));
   });
 
