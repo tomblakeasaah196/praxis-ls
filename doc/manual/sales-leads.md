@@ -153,8 +153,8 @@ on the **Requests** tab reads **Port to Confirm** (**Airport to Confirm** on an 
 
 1. Open the company's record, then the request on its **Requests** tab.
 2. Under **Port to Confirm**, read what the request says.
-3. Search the port and pick it. If the list does not have it, press **Search Worldwide**, or add it by
-   hand when your role may add places.
+3. Search the port and pick it. If the list does not have it, press **Search worldwide for** and its name, or add it
+   by hand when your role may add places.
 
 The request, its quotation and its operations file then use that port, and the notice goes away.
 

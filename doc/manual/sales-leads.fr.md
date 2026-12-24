@@ -161,8 +161,8 @@ Confirm** (« Aéroport à confirmer ») pour un service aérien.
 
 1. Ouvrez la fiche de la société, puis la demande dans l'onglet **Requests**.
 2. Sous **Port to Confirm**, lisez ce qu'indique la demande.
-3. Cherchez le port et choisissez-le. S'il n'est pas dans la liste, appuyez sur **Search Worldwide**
-   (« Rechercher dans le monde entier »), ou ajoutez-le à la main si votre rôle permet d'ajouter des lieux.
+3. Cherchez le port et choisissez-le. S'il n'est pas dans la liste, appuyez sur **Search worldwide for** suivi
+   de son nom (« Chercher … dans le monde entier »), ou ajoutez-le à la main si votre rôle permet d'ajouter des lieux.
 
 La demande, son devis et son dossier d'opérations utilisent alors ce port, et l'avis disparaît.
 
