@@ -31,6 +31,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import type { Folder, Mailbox } from "@/lib/mail-api";
 
@@ -151,12 +152,11 @@ describe("the inbox is always pointed at a mailbox", () => {
     ]);
     await waitFor(() => expect(askedFor("/mail/folders")).toBe("c2"));
     const picker = await screen.findByLabelText("Mailbox");
-    expect(picker).toHaveValue("c2");
+    expect(picker).toHaveAttribute("value", "c2");
     // Every option is a mailbox. The old "All my mailboxes" entry resolved to
     // an empty rail under a message about syncing — a choice with nothing
     // behind it.
-    const options = within(picker as HTMLSelectElement).getAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual(["ops@company.cm", "me@company.cm"]);
+    expect(optionsOf(picker)).toEqual(["ops@company.cm", "me@company.cm"]);
   });
 
   it("says nothing about folders while it is still finding out which mailbox", async () => {
@@ -176,7 +176,7 @@ describe("the inbox is always pointed at a mailbox", () => {
       mailbox({ email_connection_id: "c2", email_address: "billing@company.cm", kind: "SHARED" }),
     ]);
     const picker = await screen.findByLabelText("Mailbox");
-    await userEvent.selectOptions(picker, "c2");
+    choose(picker, "c2");
     await waitFor(() => expect(askedFor("/mail/folders")).toBe("c2"));
   });
 
@@ -211,11 +211,11 @@ describe("Empty Trash", () => {
         "/mail/folders/empty": { folder: "TRASH", connection_id: "c2", threads: 1, threads_deleted: 1, deleted: 1, retained_archived: 0, failed: [] },
       },
     });
-    await userEvent.selectOptions(await screen.findByLabelText("Mailbox"), "c2");
+    choose(await screen.findByLabelText("Mailbox"), "c2");
     // The rail is a dropdown below `lg` and a list of buttons above it.
     await screen.findByRole("navigation", { name: "Mail folders" });
     const folderPicker = screen.queryByLabelText("Folder");
-    if (folderPicker) await userEvent.selectOptions(folderPicker, "f9");
+    if (folderPicker) choose(folderPicker, "f9");
     else await userEvent.click(await screen.findByRole("button", { name: /^Trash/ }));
     await userEvent.click(await screen.findByRole("button", { name: "Empty Trash" }));
     const dialog = await screen.findByRole("dialog");

@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { Modal, Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
@@ -196,7 +196,7 @@ function OutflowDetail({
                   "A label on this report only. The ledger and the cash-flow statement keep the account the money was paid to.",
                 )}
               >
-                <NativeSelect
+                <Select
                   value={family}
                   onChange={(e) => {
                     setFamily(e.target.value);
@@ -208,16 +208,16 @@ function OutflowDetail({
                       {familyName(f)}
                     </option>
                   ))}
-                </NativeSelect>
+                </Select>
               </Field>
               <Field label={tr("Sub-Family")}>
-                <NativeSelect value={subFamily} onChange={(e) => setSubFamily(e.target.value)}>
+                <Select value={subFamily} onChange={(e) => setSubFamily(e.target.value)}>
                   {subFamiliesOf(family).map((s) => (
                     <option key={s} value={s}>
                       {subFamilyName(s)}
                     </option>
                   ))}
-                </NativeSelect>
+                </Select>
               </Field>
               <Field label={tr("Reason")} required error={reasonError ?? undefined} className="sm:col-span-2">
                 <Textarea
@@ -465,7 +465,7 @@ export function OutflowsPage() {
           <DateField value={to} min={from || undefined} onChange={(v) => setTo(v)} />
         </Field>
         <Field label={tr("Family")}>
-          <NativeSelect
+          <Select
             value={family}
             onChange={(e) => {
               setFamily(e.target.value as "" | api.OutflowFamily);
@@ -478,17 +478,17 @@ export function OutflowsPage() {
                 {familyName(f)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Sub-Family")}>
-          <NativeSelect value={subFamily} disabled={!family} onChange={(e) => setSubFamily(e.target.value)}>
+          <Select value={subFamily} disabled={!family} onChange={(e) => setSubFamily(e.target.value)}>
             <option value="">{tr("All Sub-Families")}</option>
             {subFamiliesOf(family).map((s) => (
               <option key={s} value={s}>
                 {subFamilyName(s)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <SearchField value={q} onChange={setQ} label={tr("Search Outflows")} className="self-end" />
       </div>

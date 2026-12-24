@@ -2,7 +2,7 @@
  * The several-reminders editor — the write form's side of 13890.
  *
  * The pure shaper is where most of the contract lives: which string the
- * NativeSelect holds becomes which field of the API row, and "relative OR
+ * Select holds becomes which field of the API row, and "relative OR
  * absolute, never both, never neither" is enforced here so the server's 400
  * is a belt, not the lesson. The component part pins the cap and the
  * per-row optionality (email is asked, not assumed).

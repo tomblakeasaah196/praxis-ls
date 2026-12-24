@@ -15,7 +15,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring, dialog } = require("../helpers");
+const { soft, choose, bring, dialog } = require("../helpers");
 
 const PEOPLE = ["josiane"].map(emailOf);
 const fresh = () => ground.resetMasterDataTakes(() => {});
@@ -185,10 +185,7 @@ module.exports = {
               do: async (s) => {
                 await s.click(btn(s, "Assign", filing(s, "Nov 2026")));
                 await s.wait(0.8);
-                const who = dialog(s, "Assign Filing").getByRole("combobox", { name: "Responsible" });
-                await s.hover(who);
-                await who.selectOption({ label: "Serge Ndzana" });
-                await s.wait(0.4);
+                await choose(s, dialog(s, "Assign Filing").getByRole("combobox", { name: "Responsible" }), "Serge Ndzana");
                 await s.click(btn(s, "Assign", dialog(s, "Assign Filing")));
                 await s.wait(1);
               } },

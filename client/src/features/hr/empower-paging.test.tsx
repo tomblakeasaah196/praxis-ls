@@ -20,6 +20,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -126,7 +127,7 @@ describe("Deductions", () => {
     open();
 
     await screen.findAllByText("Awa Nde");
-    await userEvent.selectOptions(screen.getByLabelText("Kind"), "LOAN");
+    choose(screen.getByLabelText("Kind"), "LOAN");
     await vi.waitFor(() => expect(askedFor(/kind=LOAN/).length).toBeGreaterThan(0));
   });
 });

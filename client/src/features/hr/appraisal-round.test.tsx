@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, untilOffered } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -182,13 +183,13 @@ describe("TemplatesDialog", () => {
     expect(save).toBeDisabled();
     // The job title comes from the roles staff hold.
     const role = await within(form).findByRole("combobox", { name: "Role" });
-    await vi.waitFor(() => expect(within(role).getByRole("option", { name: "Clerk" })).toBeInTheDocument());
-    await user.selectOptions(role, "Clerk");
+    await untilOffered(role, "Clerk");
+    choose(role, "Clerk");
     expect(save).toBeDisabled();
     expect(within(form).getByText("Weights total 60%, not 100%")).toBeInTheDocument();
     await user.clear(within(form).getByLabelText("Weight 1"));
     await user.type(within(form).getByLabelText("Weight 1"), "100");
-    await user.selectOptions(within(form).getByLabelText("Unit 1"), "percent");
+    choose(within(form).getByLabelText("Unit 1"), "percent");
     await user.type(within(form).getByLabelText("Target 1"), "98");
     expect(save).toBeEnabled();
     await user.click(save);
@@ -228,8 +229,8 @@ describe("TemplatesDialog", () => {
     const draft = within(form).getByRole("button", { name: "Draft with AI" });
     expect(draft).toBeDisabled();
     const role = await within(form).findByRole("combobox", { name: "Role" });
-    await vi.waitFor(() => expect(within(role).getByRole("option", { name: "Accountant" })).toBeInTheDocument());
-    await user.selectOptions(role, "Accountant");
+    await untilOffered(role, "Accountant");
+    choose(role, "Accountant");
     await user.click(draft);
     await vi.waitFor(() => expect(draftKpiTemplate).toHaveBeenCalledWith("Accountant"));
     expect(await within(form).findByText(/Nothing is saved until you do/)).toBeInTheDocument();

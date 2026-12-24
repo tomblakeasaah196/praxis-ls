@@ -16,6 +16,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { axe } from "jest-axe";
 
 import {
@@ -248,7 +249,7 @@ describe("an added leg", () => {
     const user = userEvent.setup();
     renderEditor([leg(), added()]);
     await user.click(await screen.findByRole("button", { name: /^Edit Final delivery/ }));
-    await user.selectOptions(screen.getByLabelText("Status"), "IN_PROGRESS");
+    choose(screen.getByLabelText("Status"), "IN_PROGRESS");
     fixtures.current.routes!["/operations/d-1/itinerary/legs"] = [
       leg(),
       added({ status: "IN_PROGRESS" }),
@@ -292,7 +293,7 @@ describe("an added leg", () => {
     await user.type(screen.getByRole("combobox", { name: "Carrier" }), "Transports du Sahel");
     await user.click(await screen.findByRole("button", { name: /Add carrier/ }, { timeout: 3000 }));
     const box = await screen.findByRole("dialog", { name: "New Carrier" });
-    await user.selectOptions(within(box).getByLabelText(/^Kind/), "TRUCKING");
+    choose(within(box).getByLabelText(/^Kind/), "TRUCKING");
     await user.click(within(box).getByRole("button", { name: "Add Carrier" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Carrier" })).toHaveTextContent("Transports du Sahel"));
     await user.click(screen.getByRole("button", { name: "Save Leg" }));

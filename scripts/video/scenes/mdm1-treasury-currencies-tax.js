@@ -18,7 +18,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring, dialog } = require("../helpers");
+const { soft, choose, bring, dialog } = require("../helpers");
 
 const PEOPLE = ["serge", "patrick"].map(emailOf);
 const fresh = () => ground.resetMasterDataMoneyTakes(() => {});
@@ -168,9 +168,7 @@ module.exports = {
           { fr: "La catégorie décide de ce que le formulaire demande. Pour «Orange Money», il demande le réseau et le numéro.",
             en: "The category decides what the form asks for. For Orange Money, it asks for the network and the number.",
             do: async (s) => {
-              const select = dialog(s, "New Treasury Account").getByRole("combobox", { name: "Category" });
-              await s.hover(select);
-              await select.selectOption({ label: "Orange Money" });
+              await choose(s, dialog(s, "New Treasury Account").getByRole("combobox", { name: "Category" }), "Orange Money");
               await s.settle(600);
               await soft(s, dialog(s, "New Treasury Account").getByText("MoMo Number").first());
             } },

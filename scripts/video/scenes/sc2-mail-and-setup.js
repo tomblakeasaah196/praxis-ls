@@ -23,7 +23,7 @@
 /* global window */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring } = require("../helpers");
+const { soft, choose, bring } = require("../helpers");
 
 const PEOPLE = ["brice", "nadege", "carine", "serge", "patrick", "josiane"].map(emailOf);
 
@@ -156,11 +156,8 @@ module.exports = {
           { fr: "Elle passe à la boîte de l'équipe, operations@. Toutes les personnes de l'équipe y lisent le même courrier.",
             en: "She switches to the team's mailbox, operations@. Everyone on the team reads the same mail there.",
             do: async (s) => {
-              const box = s.page.getByRole("combobox", { name: "Mailbox" });
-              const value = await box.locator("option", { hasText: "operations@" }).first().getAttribute("value");
-              await s.hover(box);
-              await box.selectOption(value);
-              await s.wait(1.2);
+              await choose(s, s.page.getByRole("combobox", { name: "Mailbox" }), /operations@/);
+              await s.wait(0.8);
             } },
           { fr: "Une demande de devis est arrivée. Ce qu'elle lit reste non lu pour ses collègues.",
             en: "A quote request has arrived. What she reads stays unread for her colleagues.",

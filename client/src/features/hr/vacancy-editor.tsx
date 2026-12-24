@@ -45,7 +45,6 @@ import {
 } from "@/components/department-select";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { useConfirm } from "@/components/ui/use-confirm";
-import { NativeSelect } from "@/components/ui/select";
 import { fetchObjectUrl } from "@/lib/api-client";
 import { fileToDataUrl } from "@/lib/image-compress";
 import { errMsg, useResource } from "@/lib/use-resource";
@@ -193,7 +192,7 @@ function CoverPhoto({
             htmlFor={provId}
             about={tr("Shown behind the role's title on the careers page, on the role's own page and when its link is shared. Nothing is public until the role is open and published.")}
           >
-            <NativeSelect
+            <Select
               id={provId}
               value={provenance}
               disabled={busy}
@@ -202,7 +201,7 @@ function CoverPhoto({
               <option value="owned">{tr("Ours: we took it")}</option>
               <option value="licensed">{tr("Licensed: we have the right to use it")}</option>
               <option value="generated">{tr("Generated: an illustration of the scene")}</option>
-            </NativeSelect>
+            </Select>
           </Field>
           <ImageUpload<{ cover_vault_id: string }>
             profile="photo"

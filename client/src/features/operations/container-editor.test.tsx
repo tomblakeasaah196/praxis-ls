@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 const putDossierContainers = vi.fn();
@@ -112,7 +113,7 @@ describe("what a save sends", () => {
 describe("adding containers", () => {
   it("starts a file that has none with one line to fill in", async () => {
     const { user } = await open({ enabled: true, mode: "GROUPED", lines: [] }, "GROUPED");
-    await user.selectOptions(screen.getByRole("combobox", { name: /Container Type/ }), DRY);
+    choose(screen.getByRole("combobox", { name: /Container Type/ }), DRY);
     await save(user);
     await waitFor(() => expect(putDossierContainers).toHaveBeenCalled());
     expect(sent()).toMatchObject([{ container_type_ref_id: DRY, qty: 1, units: [] }]);

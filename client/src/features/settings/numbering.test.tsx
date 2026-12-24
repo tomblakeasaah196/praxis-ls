@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import { choose, optionsOf } from "@/test/choose";
 
 /**
  * Settings › Document Numbering (Settings & Admin audit, 15/12/2026).
@@ -118,7 +119,7 @@ describe("Reset: Never", () => {
   it("previews the never-reset counter with no year", async () => {
     render(<NumberingEditor moduleKey="MOD-51" label="Final Invoice" />);
     const reset = await screen.findByLabelText(/^Reset/);
-    fireEvent.change(reset, { target: { value: "never" } });
+    choose(reset, "never");
     expect(screen.getByTestId("next-SLAS")).toHaveTextContent("SLAS-INV-00001");
   });
 });
@@ -132,7 +133,6 @@ describe("the year (NUM-01)", () => {
     can_renumber: true,
     entities: [{ ...READ.entities[1], next: { yearly: 1, never: 1 } }],
   };
-  const words = (el: HTMLElement) => within(el).getAllByRole("option").map((o) => o.textContent);
 
   beforeEach(() => {
     tenant.mockImplementation(async (_path: string, init?: { method?: string; body?: { scheme?: object } }) =>
@@ -143,29 +143,29 @@ describe("the year (NUM-01)", () => {
   it("names each choice by how it reads, and the example follows at once", async () => {
     render(<NumberingEditor moduleKey="MOD-03" label="Client Code" />);
     const year = await screen.findByLabelText(/^Year/);
-    expect(words(year)).toEqual(["CL-2026", "CL-26", "CL2026", "CL26"]);
+    expect(optionsOf(year)).toEqual(["CL-2026", "CL-26", "CL2026", "CL26"]);
     expect(screen.getByTestId("next-SLTR")).toHaveTextContent("SLTR-CL-2026-001");
-    fireEvent.change(year, { target: { value: "2+" } });
+    choose(year, "2+");
     expect(screen.getByTestId("next-SLTR")).toHaveTextContent("SLTR-CL26-001");
   });
 
   it("saves the two digits joined to the code", async () => {
     render(<NumberingEditor moduleKey="MOD-03" label="Client Code" />);
-    fireEvent.change(await screen.findByLabelText(/^Year/), { target: { value: "2+" } });
+    choose(await screen.findByLabelText(/^Year/), "2+");
     fireEvent.click(screen.getByRole("button", { name: /Save Scheme/ }));
     await screen.findByText("Saved.");
     const put = tenant.mock.calls.find((c) => c[1]?.method === "PUT");
     expect(put?.[1].body.scheme).toMatchObject({ year_digits: 2, year_joined: true });
-    expect(screen.getByLabelText(/^Year/)).toHaveValue("2+");
+    expect(screen.getByLabelText(/^Year/)).toHaveAttribute("value", "2+");
   });
 
   it("offers only what reads differently: no code to join, no year printed", async () => {
     render(<NumberingEditor moduleKey="MOD-03" label="Client Code" />);
     fireEvent.change(await screen.findByLabelText(/^Code/), { target: { value: "" } });
-    expect(words(screen.getByLabelText(/^Year/))).toEqual(["2026", "26"]);
-    fireEvent.change(screen.getByLabelText(/^Reset/), { target: { value: "never" } });
+    expect(optionsOf(screen.getByLabelText(/^Year/))).toEqual(["2026", "26"]);
+    choose(screen.getByLabelText(/^Reset/), "never");
     expect(screen.getByLabelText(/^Year/)).toBeDisabled();
-    expect(words(screen.getByLabelText(/^Year/))).toEqual(["Not Printed"]);
+    expect(screen.getByLabelText(/^Year/)).toHaveTextContent("Not Printed");
   });
 });
 

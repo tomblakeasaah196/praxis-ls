@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
+import { optionsOf, untilOffered } from "@/test/choose";
 
 import { apiClientMock, authContextMock, fixtures, renderScreen } from "@/test/screen-harness";
 
@@ -57,22 +58,25 @@ describe("the operations currency field", () => {
       { code: "XAF", name: "CFA Franc BEAC", is_active: true },
       { code: "GBP", name: "Pound", is_active: false },
     ]);
-    expect(await screen.findByRole("option", { name: "XAF · CFA Franc BEAC" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /GBP/ })).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Declared currency" })).not.toHaveAttribute("aria-invalid");
+    const select = screen.getByRole("combobox", { name: "Declared currency" });
+    await untilOffered(select, "XAF · CFA Franc BEAC");
+    expect(optionsOf(select).join(" ")).not.toMatch(/GBP/);
+    expect(select).not.toHaveAttribute("aria-invalid");
   });
 
   it("says it could not load the currencies instead of offering an empty list", async () => {
     renderField(REFUSED);
-    expect(await screen.findByRole("option", { name: "Couldn't load currencies" })).toBeInTheDocument();
     const select = screen.getByRole("combobox", { name: "Declared currency" });
+    await untilOffered(select, "Couldn't load currencies");
     expect(select).toHaveAttribute("aria-invalid", "true");
     expect(select).toHaveAttribute("title", "No permission for MOD-08.view");
   });
 
   it("keeps a saved currency on screen when the list could not be read", async () => {
     renderField(REFUSED, { declared_currency: "USD" });
-    await screen.findByRole("option", { name: "Couldn't load currencies" });
-    expect(screen.getByRole("combobox", { name: "Declared currency" })).toHaveValue("USD");
+    const select = screen.getByRole("combobox", { name: "Declared currency" });
+    await untilOffered(select, "Couldn't load currencies");
+    expect(select).toHaveAttribute("value", "USD");
+    expect(select).toHaveTextContent("USD");
   });
 });

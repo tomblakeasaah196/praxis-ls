@@ -13,7 +13,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Select as NativeSelect } from "@/components/ui/modal";
+import { Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { MiniTable, Th, Td } from "@/features/masterdata/mini-table";
@@ -81,13 +81,13 @@ export function ClientQuoteRequestsTab({
             {people.length ? (
               <label className="grid gap-1 text-xs text-muted-foreground">
                 {tr("Requester")}
-                <NativeSelect value={contactId} onChange={(e) => setContactId(e.target.value)} className="h-9 min-w-[12rem]">
+                <Select value={contactId} onChange={(e) => setContactId(e.target.value)} className="h-9 min-w-[12rem]">
                   {people.map((c) => (
                     <option key={c.contact_id} value={c.contact_id}>
                       {c.name}
                     </option>
                   ))}
-                </NativeSelect>
+                </Select>
               </label>
             ) : null}
             <Button size="sm" onClick={() => setCreating(true)}>

@@ -11,7 +11,7 @@
  */
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
-import { Modal, Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Modal, Field, Select } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
@@ -109,7 +109,7 @@ export function FileOnQuoteRequestDialog({
             <p className="truncate text-sm text-foreground">{file?.name || tr("Document")}</p>
           </Field>
           <Field label={tr("Quote Request")} required>
-            <NativeSelect value={requestId} onChange={(e) => setRequestId(e.target.value)}>
+            <Select value={requestId} onChange={(e) => setRequestId(e.target.value)}>
               {rows.map((r) => {
                 const service = serviceNameOf({ name_en: r.service_name_en as string | null, name_fr: r.service_name_fr as string | null });
                 return (
@@ -119,17 +119,17 @@ export function FileOnQuoteRequestDialog({
                   </option>
                 );
               })}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label={tr("What It Is")}>
-            <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as QuoteDocumentKind | "")}>
+            <Select value={kind} onChange={(e) => setKind(e.target.value as QuoteDocumentKind | "")}>
               <option value="">{tr("Not specified")}</option>
               {DOCUMENT_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {documentKindLabel(k)}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
         </div>
       )}

@@ -42,7 +42,7 @@
 import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DateTimeField } from "@/components/ui/datetime-field";
@@ -474,7 +474,7 @@ export function EventDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Type" htmlFor="event-type" error={fieldErrors.type}>
-            <NativeSelect
+            <Select
               id="event-type"
               value={eventType}
               onChange={(e) => {
@@ -492,7 +492,7 @@ export function EventDialog({
                   {humanizeType(t)}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
 
           <Field
@@ -593,14 +593,14 @@ export function EventDialog({
 
         {editing && source?.recurrence_series_id && (
           <Field label="Apply Changes To" htmlFor="event-series-scope">
-            <NativeSelect
+            <Select
               id="event-series-scope"
               value={seriesScope}
               onChange={(e) => setSeriesScope(e.target.value as RepeatScope)}
             >
               <option value="this">Just this one</option>
               <option value="series">This and future occurrences</option>
-            </NativeSelect>
+            </Select>
           </Field>
         )}
 

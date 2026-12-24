@@ -18,7 +18,7 @@ import { tr, tv } from "@/lib/i18n";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { Button } from "@/components/ui/button";
-import { Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { TrashIcon } from "@/components/ui/icons";
@@ -311,7 +311,7 @@ export function CallSummaryEditor({
                       maxLength={callSummary.LIMITS.textMax}
                       onChange={(e) => update({ text: e.target.value })}
                     />
-                    <NativeSelect
+                    <Select
                       className="w-auto"
                       aria-label={tv("Who does follow-up {{n}}", { n: i + 1 })}
                       value={f.owner}
@@ -319,7 +319,7 @@ export function CallSummaryEditor({
                     >
                       <option value="caller">{tr("You")}</option>
                       <option value="callee">{tr("Them")}</option>
-                    </NativeSelect>
+                    </Select>
                     <DateField
                       className="w-[9.5rem]"
                       aria-label={tv("Due date of follow-up {{n}}", { n: i + 1 })}

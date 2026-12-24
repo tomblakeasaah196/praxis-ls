@@ -123,7 +123,7 @@ const MULTI = {
   entity: null,
 };
 
-/** Pick from the Radix select — click the trigger, then the option. */
+/** Pick from the `<Select>`: open it, then press the option. */
 async function pickCompany(
   user: ReturnType<typeof userEvent.setup>,
   label: string,

@@ -11,6 +11,7 @@ const ground = require("./ground");
 const { emailOf } = require("./cast");
 const { keepRecords, putRecordsBack } = require("./takes");
 const { localTarget } = require("./quiet-reminder");
+const { choose } = require("./helpers");
 
 const CLOCK = "2026-12-01T10:00:00+01:00";
 const PEOPLE = ["clarisse", "patrick"].map(emailOf);
@@ -89,18 +90,6 @@ const pick = (within, name) => within.getByRole("combobox", { name, exact: true 
 const words = (s, text) => s.page.getByText(text, { exact: true }).first();
 /** A screen's name in the row of People & HR screens. */
 const screen = (s, name) => s.page.getByRole("navigation", { name: "People & HR sections" }).getByRole("link", { name, exact: true });
-
-/** Choose in a list: a browser's own list takes the choice when the pointer reaches it, the app's own is opened and pressed. */
-async function choose(s, list, label) {
-  await s.hover(list);
-  if (await list.evaluate((el) => el.tagName === "SELECT")) await list.selectOption({ label });
-  else {
-    await s.click(list);
-    // An option may carry a second line ("Salaries in XAF"), which is part of its name.
-    await s.click(s.page.getByRole("option").filter({ has: s.page.getByText(label, { exact: true }) }).first());
-  }
-  await s.wait(0.4);
-}
 
 /** Press a file drop's own button and answer the picker with `file` (doc/TRAINING_VIDEOS.md §6.29). */
 async function pickFile(s, trigger, file) {

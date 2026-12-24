@@ -27,6 +27,7 @@ async function names(): Promise<string[]> {
     .map((r) => (r.textContent || "").match(/Marie Nguema|Paul Ekane|Awa Bello/)?.[0] || "");
 }
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf, untilOffered } from "@/test/choose";
 import { Routes, Route } from "react-router-dom";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
@@ -144,8 +145,9 @@ describe("CandidatesList", () => {
   it("shows the stage counts of the role in view, from the server", async () => {
     renderList();
     await screen.findAllByText(/Paul Ekane/);
-    expect(await screen.findByRole("option", { name: "Every Stage (3)" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Shortlisted (1)" })).toBeInTheDocument();
+    const stage = screen.getByRole("combobox", { name: "Stage" });
+    await untilOffered(stage, "Every Stage (3)");
+    expect(optionsOf(stage)).toContain("Shortlisted (1)");
   });
 
   it("narrows to one role, or to open applications", async () => {
@@ -188,7 +190,7 @@ describe("CandidatesList", () => {
   it("sorts on the server", async () => {
     renderList();
     await screen.findAllByText(/Marie Nguema/);
-    await userEvent.selectOptions(screen.getByLabelText("Sort"), "name");
+    choose(screen.getByLabelText("Sort"), "name");
     await vi.waitFor(() => expect(asked().some((u) => /sort=name/.test(u))).toBe(true));
     await vi.waitFor(async () => expect(await names()).toEqual(["Awa Bello", "Marie Nguema", "Paul Ekane"]));
   });

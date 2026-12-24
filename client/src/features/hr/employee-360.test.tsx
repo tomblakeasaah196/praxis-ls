@@ -26,6 +26,7 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { useLocation } from "react-router-dom";
 
 import {
@@ -451,12 +452,11 @@ describe("Edit employee: mobile money payout", () => {
   });
 
   it("draws the inputs when the method is switched to mobile money", async () => {
-    const user = userEvent.setup();
     openForm({ ...EMPLOYEE, payment_method: "BANK_TRANSFER" } as api.Employee);
     await screen.findByRole("textbox", { name: /Full Name/ });
     expect(screen.queryByRole("textbox", { name: /Mobile Money Number/ })).toBeNull();
 
-    await user.selectOptions(screen.getByRole("combobox", { name: /Paid By/ }), "MOBILE_MONEY");
+    choose(screen.getByRole("combobox", { name: /Paid By/ }), "MOBILE_MONEY");
     expect(await screen.findByRole("textbox", { name: /Mobile Money Number/ })).toBeInTheDocument();
   });
 

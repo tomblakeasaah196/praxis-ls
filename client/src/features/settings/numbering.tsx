@@ -547,18 +547,14 @@ export function NumberingPage() {
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
           >
-            {/* Disabled header rows group the list while staying direct <option>
-                children, so the Select's option-colour styling still applies
-                (an <optgroup> would nest them and lose it in dark mode). */}
             {DOC_NUMBER_MODULES.map((g) => (
-              <React.Fragment key={g.group}>
-                <option disabled>{tr(g.group)}</option>
+              <optgroup key={g.group} label={tr(g.group)}>
                 {g.items.map((it) => (
                   <option key={it.key} value={it.key}>
                     {tr(it.label)}
                   </option>
                 ))}
-              </React.Fragment>
+              </optgroup>
             ))}
           </Select>
         </Field>

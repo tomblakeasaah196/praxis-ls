@@ -10,6 +10,7 @@ import type * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { axe } from "jest-axe";
 import { IncomingRing } from "./incoming-ring";
 import { CallOverlay } from "./call-overlay";
@@ -309,11 +310,11 @@ describe("where the call's sound plays", () => {
     const onAudioOutput = vi.fn();
     render(overlay({ audio: OUTPUT, onAudioOutput }));
     const select = screen.getByRole("combobox", { name: "Sound Output" });
-    expect(select).toHaveValue("");
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+    expect(select).toHaveAttribute("value", "");
+    expect(optionsOf(select)).toEqual([
       "System Default", "Speakers (Realtek)", "Output 2",
     ]);
-    await userEvent.selectOptions(select, "out1");
+    choose(select, "out1");
     expect(onAudioOutput).toHaveBeenCalledWith("out1");
   });
 
@@ -344,8 +345,7 @@ describe("where the call's sound plays", () => {
       expect(screen.getByRole("radio", { name: "Écouteur" })).toBeInTheDocument();
       expect(screen.getByText("Le son n'a pas pu être changé. Il est toujours diffusé au même endroit.")).toBeInTheDocument();
       view.rerender(overlay({ audio: OUTPUT }));
-      expect(screen.getByRole("combobox", { name: "Sortie audio" })).toBeInTheDocument();
-      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      expect(optionsOf(screen.getByRole("combobox", { name: "Sortie audio" }))).toEqual([
         "Par défaut du système", "Speakers (Realtek)", "Sortie 2",
       ]);
     } finally {

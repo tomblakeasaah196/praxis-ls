@@ -53,6 +53,7 @@ import { num, dateFmt, dateDmy } from "@/lib/format";
 import * as api from "@/lib/hr-api";
 import type { SigningProof } from "@/lib/signing-proof";
 import { useCan } from "@/lib/route-access";
+import { isEditing } from "@/lib/is-editing";
 import { testNoEmailDone, testNoEmailTitle, testSendsNoEmail } from "@/lib/test-mail";
 import { transitionActions } from "@praxis/shared";
 import { PayrollLeftOff } from "./payroll-left-off";
@@ -582,8 +583,7 @@ function PayslipPanel({
   // Arrow keys step through the run, the way a payroll officer reads it.
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      if (isEditing(e.target)) return;
       if (e.key === "ArrowLeft" && prev) onOpen(prev.employee_id);
       if (e.key === "ArrowRight" && next) onOpen(next.employee_id);
     };

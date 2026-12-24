@@ -6,6 +6,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,8 +88,7 @@ describe("Discipline", () => {
     expect(within(form).getByDisplayValue("Ngo Marie")).toBeDisabled();
     expect(within(form).getByDisplayValue("Late arrivals")).toBeInTheDocument();
     // Five types, no fine.
-    const options = within(form).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Warning", "Reprimand", "Suspension", "Demotion", "Dismissal"]);
+    expect(optionsOf(within(form).getByRole("combobox", { name: /Sanction/ }))).toEqual(["Warning", "Reprimand", "Suspension", "Demotion", "Dismissal"]);
   });
 
   it("shows the decision in the case as soon as the sanction is recorded", async () => {

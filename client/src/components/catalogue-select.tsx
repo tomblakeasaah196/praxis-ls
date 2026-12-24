@@ -56,7 +56,7 @@ function OptSelect({
  * Financial-dictionary item (purchase requests, purchase orders, invoices).
  *
  * Delegates to the shared <DictionaryFinder> rather than listing the catalogue
- * in a native select: 176 lines in a dropdown is not something a buyer can read,
+ * in a plain select: 176 lines in a dropdown is not something a buyer can read,
  * and the names they know are rarely the names the catalogue uses. `valueLabel`
  * is the denormalised label every caller already stores on the line, so the
  * control reads correctly before any search runs.

@@ -195,7 +195,7 @@ module.exports = {
         lines: [
           { fr: "Hortense a convaincu tout le monde. En haut de sa page, Clarisse choisit l'étape «Hired».",
             en: "Hortense has convinced everyone. At the top of her page, Clarisse chooses the Hired stage.",
-            do: async (s) => { await s.wait(0.6); const st = pick(s.page, "Stage"); await s.hover(st); await s.wait(0.6); await st.selectOption({ label: "Hired" }); await s.wait(1); } },
+            do: async (s) => { await s.wait(0.6); await choose(s, pick(s.page, "Stage"), "Hired"); await s.wait(0.6); } },
           { fr: "La date de début est obligatoire : ses congés, sa paie et son accueil se comptent à partir de là.",
             en: "The start date is required: her leave, her pay and her onboarding are counted from it.",
             do: async (s) => { await s.type(box(top(s), "Start Date"), "18/01/2027", { delay: 70 }); } },

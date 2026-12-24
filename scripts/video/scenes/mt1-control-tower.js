@@ -20,7 +20,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring } = require("../helpers");
+const { soft, choose, bring } = require("../helpers");
 
 const PEOPLE = ["nadege"].map(emailOf);
 
@@ -118,7 +118,7 @@ module.exports = {
             do: async (s) => { await soft(s, s.page.getByRole("combobox", { name: "Transport Mode", exact: true }).first()); await s.wait(0.5); await soft(s, s.page.getByRole("combobox", { name: "Completion", exact: true }).first()); } },
           { fr: "Nadège choisit «Sea», pour ne voir que le maritime.",
             en: "Nadège picks Sea, to see only sea freight.",
-            do: async (s) => { await s.hover(s.page.getByRole("combobox", { name: "Transport Mode", exact: true }).first()); await s.page.getByRole("combobox", { name: "Transport Mode", exact: true }).first().selectOption({ label: "Sea" }); } },
+            do: async (s) => { await choose(s, s.page.getByRole("combobox", { name: "Transport Mode", exact: true }).first(), "Sea"); } },
           { fr: "Rien ne bouge encore. Elle appuie sur «Apply Filters».",
             en: "Nothing moves yet. She presses “Apply Filters”.",
             do: (s) => s.click(s.page.getByRole("button", { name: "Apply Filters", exact: true }).first()) },

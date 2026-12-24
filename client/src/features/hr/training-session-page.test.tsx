@@ -6,6 +6,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, untilOffered } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { TrainingSessionPage } from "./training-session-page";
 import { jobTitlesOf } from "@/lib/job-titles";
@@ -122,7 +123,7 @@ describe("TrainingSessionPage", () => {
   it("books a whole department in one go, within the places left", async () => {
     renderSession();
     await screen.findByRole("heading", { name: "Forklift Safety" });
-    await userEvent.selectOptions(await screen.findByLabelText("Department", { selector: "#book-department" }), "s-wh");
+    choose(await screen.findByLabelText("Department", { selector: "#book-department" }), "s-wh");
     // Warehouse has e3, e4, e5 unbooked and active; two places are left.
     const book = await screen.findByRole("button", { name: "Book 2" });
     await userEvent.click(book);
@@ -136,9 +137,10 @@ describe("TrainingSessionPage", () => {
   it("narrows a booking to one role, matched however it was typed", async () => {
     renderSession({ capacity: null, capacity_state: { capacity: null, booked: 2, is_full: false, is_over: false } });
     await screen.findByRole("heading", { name: "Forklift Safety" });
-    await screen.findByRole("option", { name: "Warehouse" });
-    await userEvent.selectOptions(screen.getByLabelText("Department", { selector: "#book-department" }), "s-wh");
-    await userEvent.selectOptions(await screen.findByLabelText("Role", { selector: "#book-role" }), "Forklift Operator");
+    const department = screen.getByLabelText("Department", { selector: "#book-department" });
+    await untilOffered(department, "Warehouse");
+    choose(department, "s-wh");
+    choose(await screen.findByLabelText("Role", { selector: "#book-role" }), "Forklift Operator");
     await userEvent.click(await screen.findByRole("button", { name: "Book 1" }));
     const dialog = await screen.findByRole("alertdialog").catch(() => screen.findByRole("dialog"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Book 1" }));

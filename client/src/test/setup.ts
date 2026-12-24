@@ -20,8 +20,8 @@ expect.extend(toHaveNoViolations);
  *
  * These are NOT workarounds for anything wrong in our components — jsdom simply
  * does not implement the Pointer Events capture API, element scrolling, or
- * ResizeObserver, and Radix's Select and popper layer call all three. Without
- * these, `Select` throws "target.hasPointerCapture is not a function" the moment
+ * ResizeObserver, and Radix's menus and popper layer call all three. Without
+ * these, a menu throws "target.hasPointerCapture is not a function" the moment
  * a test opens it. Real browsers have them; Playwright coverage would not need
  * this shim.
  */

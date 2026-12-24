@@ -5,7 +5,7 @@
  * ── WHY A MODULE OF ITS OWN ────────────────────────────────────────────────
  *
  * These functions are the contract the dialog and the tests share with the
- * server: which string the NativeSelect holds becomes which API field, and
+ * server: which string the Select holds becomes which API field, and
  * "relative OR absolute, never both, never neither" is enforced here so the
  * server's 400 is a belt, not the lesson. Pure modules carry no component,
  * so nothing here is subject to the fast-refresh one-export rule and the
@@ -23,7 +23,7 @@ export const MAX_REMINDERS = 3;
 export const CUSTOM = "custom";
 
 /** One row as the form holds it — a string because the presets ride a
- *  NativeSelect, which speaks strings. */
+ *  Select, which speaks strings. */
 export type ReminderDraft = {
   /** A preset's value ("60"), the escape hatch ("custom"), or "" for a row the
    *  user has not decided yet. */

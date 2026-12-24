@@ -10,8 +10,9 @@
  * lives in composer.test.tsx, and TipTap does not mount in jsdom anyway.
  */
 import { describe, it, expect, vi } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import type { Mailbox } from "@/lib/mail-api";
 
@@ -92,12 +93,11 @@ describe("NewMessageDialog", () => {
       },
     });
     const chooser = await screen.findByLabelText("From Mailbox");
-    const options = within(chooser as HTMLElement).getAllByRole("option");
-    expect(options.map((o) => o.textContent)).toEqual([
+    expect(optionsOf(chooser)).toEqual([
       "ops@company.cm",
       "ada@company.cm (default)",
     ]);
-    expect((chooser as HTMLSelectElement).value).toBe("c2");
+    expect(chooser).toHaveAttribute("value", "c2");
     // …and the composer opens on that default, not on an undecided state.
     const composer = await screen.findByTestId("composer");
     expect(composer).toHaveAttribute("data-connection-id", "c2");
@@ -120,7 +120,7 @@ describe("NewMessageDialog", () => {
     );
     const composer = await screen.findByTestId("composer");
     expect(composer).toHaveAttribute("data-connection-id", "c1");
-    expect((await screen.findByLabelText("From Mailbox") as HTMLSelectElement).value).toBe("c1");
+    expect((await screen.findByLabelText("From Mailbox") as HTMLButtonElement).value).toBe("c1");
   });
 
   it("a preference that is not connected falls back rather than seeding a dead mailbox", async () => {
@@ -172,9 +172,9 @@ describe("NewMessageDialog", () => {
       },
     });
     const picker = await screen.findByLabelText("From Mailbox");
-    const options = within(picker).getAllByRole("option").map((o) => o.textContent);
-    expect(options.some((t) => t?.startsWith("billing@company.cm"))).toBe(true);
-    expect(options.some((t) => t?.startsWith("board@company.cm"))).toBe(false);
+    const options = optionsOf(picker);
+    expect(options.some((t) => t.startsWith("billing@company.cm"))).toBe(true);
+    expect(options.some((t) => t.startsWith("board@company.cm"))).toBe(false);
   });
 
   it("A MAILBOX WHOSE SYNC FAILED still sends, and says why it did not sync", async () => {

@@ -26,7 +26,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring } = require("../helpers");
+const { soft, choose, bring } = require("../helpers");
 
 const PEOPLE = ["brice", "nadege", "patrick", "carine"].map(emailOf);
 
@@ -49,8 +49,6 @@ const friday = () => { let d = plus(today(), 1); while (weekday(d) !== "Friday")
 
 /** The task a card is about, by its title (the card's own button carries it). */
 const card = (s, title) => s.page.locator(`button[title="${title}"]`).first();
-/** Glide to a native list and choose in it: the list a browser draws is never in the picture, the choice is. */
-const choose = async (s, select, label) => { await s.hover(select); await select.selectOption({ label }); await s.settle(300); };
 /** A person picked in a name search: type part of the name, press the person. */
 const pickPerson = async (s, input, part, name) => {
   await s.type(input, part, { delay: 70 });

@@ -21,7 +21,7 @@ import { tenant, tenantPaged } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { SearchField } from "@/features/workspace/search-field";
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { DateField } from "@/components/ui/date-field";
 import { num, dateTimeFmt } from "@/lib/format";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -643,17 +643,17 @@ export function NotificationsPage() {
               />
             </Field>
             <Field label={tr("Priority")}>
-              <NativeSelect
+              <Select
                 value={filters.priority}
                 onChange={(e) => set("priority", e.target.value as Priority)}
               >
                 <option value="">{tr("All Priorities")}</option>
                 <option value="HIGH">{tr("High")}</option>
                 <option value="NORMAL">{tr("Normal")}</option>
-              </NativeSelect>
+              </Select>
             </Field>
             <Field label={tr("Category")}>
-              <NativeSelect
+              <Select
                 value={filters.category}
                 onChange={(e) => set("category", e.target.value)}
               >
@@ -663,7 +663,7 @@ export function NotificationsPage() {
                     {c.label}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             </Field>
             <Field label={tr("From")}>
               <DateField
