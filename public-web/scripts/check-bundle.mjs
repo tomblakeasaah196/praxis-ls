@@ -347,15 +347,15 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * first paint where it would have added 17.5, and the quote page adds what it
  * did. Measured 263.9; two tenths over it.
  *
- * ── 264.1 → BUDGET, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ───────────
+ * ── 264.1 → 267.3, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
  *
  * How many packages and how big, on the website's form and the portal's
  * (E2E-19): `package-sizes`, 2.5 kB with its arithmetic and its words in two
  * languages, loaded only by somebody sending goods by air. The rest is the two
- * forms' wiring and the portal showing the packages back. Measured MEASURE; two
+ * forms' wiring and the portal showing the packages back. Measured 267.1; two
  * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 270;
+const DEFERRED_BUDGET_KB = 267.3;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything
