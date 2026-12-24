@@ -29,7 +29,6 @@ const nextSteps = require("./lead.next-step");
 const stepWords = require("./lead.step-words");
 const clientMaster = require("../../master/client_master/client_master.service");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
-const { getSetting } = require("../../../shared/config/settings");
 const { timezoneOf, zonedWallClockToUtc } = require("../../dashboard/workspace/workspace.time");
 const { AppError } = require("../../../utils/errors");
 const { atomically } = require("../../../shared/db/tx");
@@ -40,61 +39,33 @@ const ref = (id) => "lead:" + id;
 
 /** The request service requires this one; reached lazily to keep the cycle out of load order. */
 const requests = () => require("../quote_request/quote_request.service");
+const teamTasks = () => require("../../dashboard/workspace/team-task.service");
 
 const COMPANY_FIELDS = [
   "entity_id", "company_name", "contact_name", "email", "phone", "country", "address",
   "niu", "rccm", "source", "service_interest", "client_type_hint", "payment_terms_days", "owner_user_id",
 ];
 
-/** What the next step on a website or portal request says (§3.2). */
-const ANSWER_REQUEST = { WEBSITE: stepWords.write("ANSWER_WEBSITE"), PORTAL: stepWords.write("ANSWER_PORTAL") };
+/** The task a request that arrives gives the team, and what it says (§3.2, LED-09). */
+const FIRST_ANSWER = "LEAD_NEW";
+const ANSWER_REQUEST = { WEBSITE: "ANSWER_WEBSITE_FROM", PORTAL: "ANSWER_PORTAL_FROM" };
+/** Two working days: when a company we answered is written to again. */
+const FOLLOW_UP_WORKING_HOURS = 18;
+/** What a logged activity counts as. A note to oneself is not an answer. */
+const ANSWERS = { CALL: "CALLED", EMAIL: "EMAILED", WHATSAPP: "WHATSAPP", VISIT: "VISITED" };
 const ANSWER_WITHIN_WORKING_HOURS = 4;
 
 /* ─── owners ──────────────────────────────────────────────────────────────── */
 
 /**
- * The Leads page's settings button (SET-09, owner decision 10/12/2026): the
- * default sales owner, setting `sales.default_owner`. Read with MOD-20 `view`,
- * changed with MOD-20 `approve`. The answer carries the person's name, since a
- * sales approver need not hold the user directory's grant to look it up, and
- * whether their login is still ACTIVE: an inactive one is skipped by
- * `defaultOwner` below. The write goes through the settings hub's own `put`
- * (validated by setting.rules, version-bumped and audited).
- */
-const OWNER_SECTION = "sales";
-const OWNER_KEY = "default_owner";
-
-async function readSettings(client) {
-  const configured = await getSetting(client, OWNER_SECTION, OWNER_KEY, null);
-  const id = (configured && configured.user_id) || null;
-  const card = id ? await repo.userCard(client, id) : null;
-  return {
-    user_id: id,
-    name: card ? card.full_name || card.email || null : null,
-    active: Boolean(card && card.status === "ACTIVE"),
-  };
-}
-
-async function saveSettings(client, { data, actor = {} }) {
-  const userId = data.user_id || null;
-  if (userId && !(await repo.activeUser(client, userId))) {
-    throw new AppError("OWNER_NOT_ACTIVE", "That person cannot sign in, so new website leads cannot go to them. Choose someone with an active login.", 422);
-  }
-  const settingService = require("../../security/setting/setting.service");
-  await settingService.put(client, { section: OWNER_SECTION, key: OWNER_KEY, value: { user_id: userId }, actor });
-  return readSettings(client);
-}
-
-/**
- * Who owns a row nobody named an owner for (§3.2): the default sales owner
- * (setting `sales.default_owner`, the Leads page's settings), else the first active
- * CEO-role user (for SMART, the MD), else the first person who may work leads.
- * Null only on a tenant with nobody at all who could.
+ * Who owns a row nobody named an owner for (§3.2): the first active CEO-role
+ * user (for SMART, the MD), else the first person who may work leads. Null only
+ * on a tenant with nobody at all who could.
+ *
+ * NOT a request that arrives from the website or the portal: nobody owns that
+ * until somebody takes it (LED-09, `stepForArrival` below).
  */
 async function defaultOwner(client) {
-  const configured = await getSetting(client, "sales", "default_owner", null);
-  const fromSetting = await repo.activeUser(client, configured && configured.user_id);
-  if (fromSetting) return fromSetting;
   const ceo = await repo.firstCeo(client);
   if (ceo) return ceo;
   try {
@@ -136,11 +107,13 @@ async function endOfToday(client, now = new Date()) {
   return new Date(instant({ ...p, hour: 0, minute: 0 }).getTime() + 24 * 3600 * 1000).toISOString();
 }
 
-/** Four working hours from now, for a website or portal request's first answer. */
-async function answerBy(client, now = new Date()) {
-  const clock = clockOf(await timezoneOf(client));
-  return rules.addWorkingHours(now, ANSWER_WITHIN_WORKING_HOURS, clock).toISOString();
+/** So many working hours from an instant, on the tenant's clock. */
+async function withinWorkingHours(client, hours, from = new Date()) {
+  return rules.addWorkingHours(from, hours, clockOf(await timezoneOf(client))).toISOString();
 }
+
+/** Four working hours from now, for a website or portal request's first answer. */
+const answerBy = (client, now = new Date()) => withinWorkingHours(client, ANSWER_WITHIN_WORKING_HOURS, now);
 
 /* ─── reads ───────────────────────────────────────────────────────────────── */
 
@@ -157,6 +130,8 @@ async function shapeRow(client, row) {
       ? {
           task_id: live.task_id, action: live.title, due_at: live.due_at, status: live.status,
           assigned_to: live.assigned_to, overdue: Boolean(live.due_at && new Date(live.due_at) < new Date()),
+          // Asked of a team and still nobody's: these people may take it, and the lead with it.
+          offered_to: live.auto_kind && !live.assigned_to ? live.offered_to || [] : [],
         }
       : null,
     next_step_required: rules.owesNextStep(row, open),
@@ -253,8 +228,13 @@ async function pointAt(client, { lead, step, actor, tell = true }) {
     leadId: lead.lead_id, action: step.action, dueAt: step.due_at,
     assignedTo: assignee, actorId: actor.user_id || null, tell,
   });
-  await repo.update(client, lead.lead_id, { next_step_task_id: task.task_id });
-  await emitEvent(client, { eventTypeKey: events.NEXT_STEP_SET, moduleKey: events.MODULE, entityRef: ref(lead.lead_id), actorUserId: actor.user_id || null, payload: { task_id: task.task_id, due_at: task.due_at } });
+  return pointTo(client, { leadId: lead.lead_id, task, actor });
+}
+
+/** This task is the row's next step now. */
+async function pointTo(client, { leadId, task, actor = {} }) {
+  await repo.update(client, leadId, { next_step_task_id: task.task_id });
+  await emitEvent(client, { eventTypeKey: events.NEXT_STEP_SET, moduleKey: events.MODULE, entityRef: ref(leadId), actorUserId: actor.user_id || null, payload: { task_id: task.task_id, due_at: task.due_at } });
   return task;
 }
 
@@ -316,14 +296,15 @@ async function capture(client, { data, actor = {} }) {
 /**
  * The company row of a client: found, or made from the client master's facts
  * (as a Client, its account manager the owner). Used by the portal, by
- * "Open It" on a client the duplicate check found, and by intake.
+ * "Open It" on a client the duplicate check found, and by intake. `offered`: a
+ * client with no account manager is nobody's until its request is taken.
  */
-async function clientRow(client, { clientId, actor = {} }) {
+async function clientRow(client, { clientId, actor = {}, offered = false }) {
   const existing = await repo.forClient(client, clientId);
   if (existing) return existing;
   const facts = await repo.clientFacts(client, clientId);
   if (!facts) throw new AppError("CLIENT_NOT_FOUND", "That client does not exist", 422, { client_id: ["no such client"] });
-  const owner = facts.account_manager_user_id || (await defaultOwner(client));
+  const owner = facts.account_manager_user_id || (offered ? null : await defaultOwner(client));
   return atomically(client, async () => {
     // Two requests from one client at once both find no row; the unique index
     // lets one insert, and the other reads what it made.
@@ -358,18 +339,19 @@ async function clientRow(client, { clientId, actor = {} }) {
  * is known (the portal), else the row whose email, then phone, then folded
  * company name matches, else a new prospect row. An archived row is reopened.
  *
- * Every arrival puts a next step on the row ("Answer website request", due
- * within four working hours) unless its current one is already sooner; the step
- * it had stays on its owner's desk either way.
+ * `offered` is an arrival from the website or the portal: a row nobody owns yet
+ * stays nobody's until somebody takes its first task (`stepForArrival`). Raised
+ * by a colleague, it is that colleague's.
  *
  * Runs on the caller's transaction (the website's submit, the portal's create).
  */
-async function findOrCreateForIntake(client, { requester = {}, clientId = null, channel = "WEBSITE", entityId = null, actor = {} }) {
+async function findOrCreateForIntake(client, { requester = {}, clientId = null, channel = "WEBSITE", entityId = null, actor = {}, offered = false }) {
+  const ownerNow = async () => (offered ? null : (await repo.activeUser(client, actor.user_id)) || (await defaultOwner(client)));
   return atomically(client, async () => {
     let row = null;
     let created = false;
     if (clientId) {
-      row = await clientRow(client, { clientId, actor });
+      row = await clientRow(client, { clientId, actor, offered });
     } else {
       // One arrival at a time per address: two submissions from one person in
       // the same second must land on one row, not race to make two.
@@ -383,7 +365,7 @@ async function findOrCreateForIntake(client, { requester = {}, clientId = null, 
         .map((key) => exact.find((d) => d.matched_on.includes(key)))
         .find(Boolean);
       if (pick && pick.lead_id) row = await repo.get(client, pick.lead_id);
-      else if (pick && pick.client_id) row = await clientRow(client, { clientId: pick.client_id, actor });
+      else if (pick && pick.client_id) row = await clientRow(client, { clientId: pick.client_id, actor, offered });
     }
     if (!row) {
       const source = shape.SOURCES.includes(channel) ? channel : "MANUAL";
@@ -397,7 +379,7 @@ async function findOrCreateForIntake(client, { requester = {}, clientId = null, 
         intake_channel: source,
         service_interest: requester.service || null,
         status: "OPEN",
-        owner_user_id: await defaultOwner(client),
+        owner_user_id: await ownerNow(),
         details_json: JSON.stringify(requester.details || {}),
       });
       created = true;
@@ -407,8 +389,8 @@ async function findOrCreateForIntake(client, { requester = {}, clientId = null, 
       row = await repo.update(client, row.lead_id, { status: "OPEN", archived_reason: null, archived_at: null });
       await emitEvent(client, { eventTypeKey: events.REOPENED, moduleKey: events.MODULE, entityRef: ref(row.lead_id), actorUserId: actor.user_id || null, payload: { by: channel } });
     }
-    if (!row.owner_user_id) {
-      row = await repo.update(client, row.lead_id, { owner_user_id: await defaultOwner(client) });
+    if (!row.owner_user_id && !offered) {
+      row = await repo.update(client, row.lead_id, { owner_user_id: await ownerNow() });
     }
     return { lead: row, created };
   });
@@ -416,8 +398,8 @@ async function findOrCreateForIntake(client, { requester = {}, clientId = null, 
 
 /**
  * Put a dated step on an open row unless the one it has is due sooner, which
- * stays (the step it had stays on its owner's desk either way). For a website
- * or portal arrival, and for an enquiry raised as a lead.
+ * stays (the step it had stays on its owner's desk either way). For an enquiry
+ * raised as a lead.
  */
 async function ensureStepBy(client, { leadId, action, dueAt, assignedTo = null, actor = {} }) {
   const row = await repo.get(client, leadId);
@@ -436,15 +418,117 @@ async function ensureStepBy(client, { leadId, action, dueAt, assignedTo = null, 
 }
 
 /**
- * The next step an arrival owes: "Answer website request" within four working
- * hours (§3.2). Called by the request service once the request exists, in the
- * same transaction.
+ * What an arrival owes: its first answer, within four working hours (§3.2,
+ * LED-09). ONE task, asked of everybody who may work on leads, for the first of
+ * them to take; a company somebody already looks after goes to them alone
+ * (workspace/team-task.service.js). It carries what was asked for, so whoever
+ * takes it can call without opening anything else.
+ *
+ * Called by the request service once the request exists, in the same
+ * transaction and before the request is announced. It becomes the row's next
+ * step unless the one it has is due sooner; the task is given either way. A
+ * request is never lost for want of its task.
  */
-async function stepForArrival(client, { leadId, channel, actor = {} }) {
-  return ensureStepBy(client, {
-    leadId, action: ANSWER_REQUEST[channel] || stepWords.write("ANSWER"), dueAt: await answerBy(client), actor,
+const stepForArrival = (client, arrival) => quietly(client, "lead_arrival_task", () => askForAnswer(client, arrival));
+
+async function askForAnswer(client, { leadId, quoteRequestId = null, channel }) {
+  const row = await repo.get(client, leadId);
+  if (!row || row.status !== "OPEN") return null;
+  const requestFacts = require("../quote_request/quote_request.facts");
+  const request = quoteRequestId ? await requestFacts.load(client, quoteRequestId) : null;
+  const company = (request && request.company_name) || row.company_name || row.contact_name || null;
+  const task = await teamTasks().open(client, {
+    kind: FIRST_ANSWER, entityType: "lead", entityId: leadId, owner: row.owner_user_id || null, again: true,
+    title: stepWords.write(ANSWER_REQUEST[channel] || "ANSWER_FROM", { company }),
+    facts: {
+      ...(request ? requestFacts.taskFacts(request) : { contact: row.contact_name, phone: row.phone, email: row.email }),
+      company, ref: quoteRequestId ? `quote_request:${quoteRequestId}` : ref(leadId),
+    },
+    belled: await belledFor(client, request || row, channel),
+  });
+  if (!task) return null;
+  // One person to ask is one person who has it, and the company with it.
+  if (task.assigned_to && !row.owner_user_id) await belongsTo(client, { leadId, userId: task.assigned_to });
+  const live = await nextSteps.current(client, row.next_step_task_id);
+  if (!live || !live.due_at || new Date(live.due_at) > new Date(task.due_at)) await pointTo(client, { leadId, task });
+  return task;
+}
+
+/** Whoever another alert is about to tell of this request (notify-client-team): the task rings no second bell for them. */
+async function belledFor(client, { client_id: clientId }, channel) {
+  if (clientId) return (await require("../../master/client_master/account_manager.service").audience(client, { clientId })).all;
+  return channel === "WEBSITE" ? require("../../notification/notification.repo").roleCodeRecipients(client, ["CEO"]) : [];
+}
+
+/** The company, and its open requests, become this person's when they were nobody's. */
+async function belongsTo(client, { leadId, userId, actor = {} }) {
+  const row = userId ? await repo.get(client, leadId) : null;
+  if (!row) return null;
+  if (!row.owner_user_id) {
+    const after = await repo.update(client, leadId, { owner_user_id: userId });
+    await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(leadId), actorUserId: actor.user_id || userId });
+    await audit(client, { actorUserId: actor.user_id || userId, action: events.UPDATED, moduleKey: events.MODULE, entityRef: ref(leadId), before: { owner_user_id: null }, after: { owner_user_id: after.owner_user_id } });
+  }
+  await repo.ownOpenRequests(client, leadId, userId);
+  return userId;
+}
+
+/**
+ * Somebody answered (LED-09): every first-answer task still open on this company
+ * closes, saying how, by whom and when, and "Follow up after answering X" is put
+ * on that person's desk two working days later, unless the row already has a
+ * next step. Null when nothing was waiting for an answer.
+ *
+ *   how     what they did (task-notice.words.js NOTES)
+ *   by      who, when it is a colleague with a login; `byName` when it is not
+ *   at      when they did it, which is not always now (an email found later)
+ *   before  only the tasks older than this instant: an email sent before a
+ *           request came in is not its answer
+ *   from    the two working days count from here when it is later (a meeting)
+ *   follow  false when the caller sets what is next itself
+ *
+ * Runs on the caller's transaction and never fails it: the call was logged, the
+ * meeting booked, whatever became of the task.
+ */
+const answered = (client, answer) => quietly(client, "lead_answered", () => closeWaiting(client, answer));
+
+async function closeWaiting(client, { leadId, how, by = null, byName = null, at = new Date(), before = null, from = null, follow = true }) {
+  const waiting = (await teamTasks().openOn(client, { kind: FIRST_ANSWER, entityType: "lead", entityId: leadId }))
+    .filter((t) => !before || new Date(t.created_at) < new Date(before));
+  if (!waiting.length) return null;
+  const actorId = await resolveActorId(client, by);
+  const auto = await teamTasks().doneBy(client, { how, actorId, byName, at });
+  const had = waiting.find((t) => t.assigned_to);
+  for (const t of waiting) await teamTasks().finish(client, { taskId: t.task_id, actorId, auto });
+  if (actorId) await belongsTo(client, { leadId, userId: actorId });
+  if (follow) await followAnswer(client, { leadId, userId: actorId || (had && had.assigned_to) || null, from });
+  return waiting;
+}
+
+/** Write to them again: two working days after they were answered, unless the row already says what is next. */
+const followAnswer = (client, what) => quietly(client, "lead_follow_answer", () => writeFollowUp(client, what));
+
+async function writeFollowUp(client, { leadId, userId = null, from = null }) {
+  const row = await repo.get(client, leadId);
+  if (!row || row.status !== "OPEN" || (await nextSteps.current(client, row.next_step_task_id))) return null;
+  const start = new Date(Math.max(Date.now(), from ? new Date(from).getTime() : 0));
+  return pointAt(client, {
+    lead: row,
+    step: {
+      action: stepWords.write("ANSWERED", { company: row.company_name || null }),
+      due_at: await withinWorkingHours(client, FOLLOW_UP_WORKING_HOURS, start),
+      assigned_to: userId || row.owner_user_id || (await defaultOwner(client)),
+    },
+    actor: {},
   });
 }
+
+/** Nobody has to answer any more: the company is archived, or the request (`requestRef`, every one when it is not said) is lost. */
+const nothingToAnswer = (client, { leadId, requestRef = null, actor = {} }) =>
+  teamTasks().closeFor(client, {
+    kind: FIRST_ANSWER, entityType: "lead", entityId: leadId, how: "CLOSED", status: "CANCELLED", actor,
+    only: requestRef ? (t) => Boolean(t.auto_facts && t.auto_facts.number === requestRef) : null,
+  });
 
 /* ─── the step moves on with the deal (E2E-21) ────────────────────────────── */
 
@@ -479,6 +563,9 @@ const STAGE_STEPS = {
   REFUSED: { hours: 9 },
 };
 
+/** What reaching a stage says about a first answer that was still owed. */
+const STAGE_ANSWERS = { COSTING_REQUESTED: "COSTED", QUOTED: "QUOTED" };
+
 /**
  * Is this step about the request that was just lost? One that names it is, and
  * so is one that names no request ("Answer website request") once nothing is
@@ -500,7 +587,7 @@ async function quietly(client, name, fn) {
     return out;
   } catch (err) {
     await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
-    logger.warn({ err }, "[lead] the next step could not move on with the deal; the step the row had stays");
+    logger.error({ err, at: name }, "[lead] what happened is saved; the task or next step that goes with it could not be written");
     return null;
   }
 }
@@ -521,11 +608,16 @@ async function advanceStep(client, { leadId, stage, requestRef = null, reason = 
     const row = await repo.get(client, leadId);
     if (!row || row.status !== "OPEN") return null;
     const actorId = await resolveActorId(client, actor.user_id);
-    const live = await nextSteps.current(client, row.next_step_task_id);
     const open = stage === "WON" || stage === "LOST" ? await repo.openRequestCount(client, leadId) : null;
+    const pointed = await nextSteps.current(client, row.next_step_task_id);
+    // A first answer still owed is answered by the deal moving, and its task
+    // says how. Lost, the request it was for needs none.
+    if (stage === "LOST") await nothingToAnswer(client, { leadId, requestRef: open === 0 ? null : requestRef, actor: { user_id: actorId } });
+    else await answered(client, { leadId, how: STAGE_ANSWERS[stage] || "MOVED_ON", by: actorId, follow: false });
+    const live = pointed && (await nextSteps.current(client, pointed.task_id));
     if (stage === "LOST" && live && !aboutLost(live.title, requestRef, open)) return live;
     if (live) await nextSteps.close(client, { taskId: live.task_id, status: stage === "LOST" ? "CANCELLED" : "DONE", actorId });
-    const assignedTo = (live && live.assigned_to) || row.owner_user_id || null;
+    const assignedTo = (pointed && pointed.assigned_to) || (await repo.get(client, leadId)).owner_user_id || null;
     const clock = clockOf(await timezoneOf(client));
     const within = (hours) => rules.addWorkingHours(new Date(), hours, clock).toISOString();
 
@@ -534,6 +626,9 @@ async function advanceStep(client, { leadId, stage, requestRef = null, reason = 
         await repo.update(client, leadId, { next_step_task_id: null });
         return null;
       }
+      // Another request of theirs still waits for its first answer: that is what is next.
+      const [waiting] = await teamTasks().openOn(client, { kind: FIRST_ANSWER, entityType: "lead", entityId: leadId });
+      if (waiting) return pointTo(client, { leadId, task: waiting, actor: { user_id: actorId } });
       let key = "NEXT_REQUEST";
       if (stage === "WON" && !row.client_id) key = "MAKE_CLIENT";
       else if (stage === "LOST" && open === 0) key = "LOST";
@@ -601,25 +696,34 @@ async function writeActivity(client, { lead, data, actor }) {
   return row;
 }
 
-/** Log Activity: a call, an email, a WhatsApp, a visit or a note. */
+/** Log Activity: a call, an email, a WhatsApp, a visit or a note. All but a note answer a request still waiting. */
 async function logActivity(client, { id, data, actor = {} }) {
   return atomically(client, async () => {
     const lead = await mustGet(client, id, { forUpdate: true });
-    return writeActivity(client, { lead, data, actor });
+    const row = await writeActivity(client, { lead, data, actor });
+    if (ANSWERS[data.kind]) await answered(client, { leadId: id, how: ANSWERS[data.kind], by: actor.user_id, at: row.occurred_at || new Date() });
+    return row;
   });
 }
 
 /**
  * Set or change the next step without logging anything (the card's edit, the
  * AI). A live step is rescheduled in place; a row without one gets a new one.
+ *
+ * A first answer still owed is not turned into something else: it stays open
+ * for the team until the company is answered, and what the person wrote becomes
+ * the next step beside it. Only its own date and person can be changed here.
  */
 async function setNextStep(client, { id, step, actor = {} }) {
   const out = await atomically(client, async () => {
     const lead = await mustGet(client, id, { forUpdate: true });
     if (lead.status !== "OPEN") throw new AppError("LEAD_ARCHIVED", "Reopen this company before giving it a next step", 409);
     const live = await nextSteps.current(client, lead.next_step_task_id);
-    if (live) {
-      await nextSteps.reschedule(client, { taskId: live.task_id, action: step.action, dueAt: step.due_at, assignedTo: step.assigned_to, actorId: await resolveActorId(client, actor.user_id) });
+    const owed = live && live.auto_kind === FIRST_ANSWER;
+    if (live && (!owed || !step.action || stepWords.say(step.action, "en") === live.title)) {
+      const actorId = await resolveActorId(client, actor.user_id);
+      const row = await nextSteps.reschedule(client, { taskId: live.task_id, action: owed ? null : step.action, dueAt: step.due_at, assignedTo: step.assigned_to, actorId });
+      if (owed && !live.assigned_to && row.assigned_to) await teamTasks().settled(client, row, { by: actorId });
       await emitEvent(client, { eventTypeKey: events.NEXT_STEP_SET, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { task_id: live.task_id } });
     } else {
       await pointAt(client, { lead, step, actor });
@@ -653,6 +757,10 @@ async function completeNextStep(client, { id, data, actor = {} }) {
     }
     if (lead.next_step_task_id) await nextSteps.close(client, { taskId: lead.next_step_task_id, status: "DONE", actorId, note: data.activity.body });
     const activity = await writeActivity(client, { lead, data: data.activity, actor });
+    // Another request of this company still waiting is answered by the same call.
+    if (ANSWERS[data.activity.kind]) {
+      await answered(client, { leadId: id, how: ANSWERS[data.activity.kind], by: actorId, at: activity.occurred_at || new Date(), follow: false });
+    }
     if (data.next_step) {
       await pointAt(client, { lead, step: data.next_step, actor });
     } else {
@@ -685,6 +793,7 @@ async function archive(client, { id, reason, reasonCode = "OTHER", actor = {} })
     if (lead.next_step_task_id) {
       await nextSteps.close(client, { taskId: lead.next_step_task_id, status: "CANCELLED", actorId: await resolveActorId(client, actor.user_id) });
     }
+    await nothingToAnswer(client, { leadId: id, actor });
     const row = await repo.update(client, id, {
       status: "ARCHIVED", archived_reason: reason, archived_at: new Date().toISOString(), next_step_task_id: null,
     });
@@ -808,7 +917,7 @@ async function makeClient(client, { id, clientData = {}, actor = {}, strict = tr
 
 module.exports = {
   capture, update, get, list, duplicates, clientRow, findOrCreateForIntake, stepForArrival, ensureStepBy,
-  logActivity, setNextStep, completeNextStep, archive, reopen, makeClient, defaultOwner, readSettings, saveSettings,
-  answerBy, endOfToday, COMPANY_FIELDS, ANSWER_REQUEST,
+  logActivity, setNextStep, completeNextStep, archive, reopen, makeClient, defaultOwner, belongsTo, answered, followAnswer,
+  answerBy, withinWorkingHours, endOfToday, COMPANY_FIELDS, ANSWER_REQUEST, FIRST_ANSWER,
   advanceStep, STAGE_STEPS,
 };

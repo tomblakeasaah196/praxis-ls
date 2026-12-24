@@ -3,7 +3,8 @@
  * leaves: a lead's next step (LED-10, sales/lead/lead.step-words.js), and the
  * tasks and calendar entries other modules make (WSP-02,
  * dashboard/workspace/own-titles.js), and the messages it writes for somebody
- * about a task (LED-09, dashboard/workspace/task-notice.words.js).
+ * about a task (LED-09, dashboard/workspace/task-notice.words.js), and what the
+ * tasks it gives a team say about their record (team-task.words.js).
  *
  * WHY HERE. A next step is one task row, and it shows on the lead's list, its
  * record and step window, and on every My Workspace screen that lists a task.
@@ -23,6 +24,7 @@
 const leadSteps = require("../modules/sales/lead/lead.step-words");
 const { TITLES, titlesOn } = require("../modules/dashboard/workspace/own-titles");
 const { autoWords } = require("../modules/dashboard/workspace/task-notice.words");
+const { wordsFor } = require("../modules/dashboard/workspace/team-task.words");
 const { logger } = require("../config/logger");
 
 const isRecord = (v) => v !== null && typeof v === "object" && !(v instanceof Date) && !Buffer.isBuffer(v);
@@ -43,6 +45,7 @@ const ON_EVENT = wordsBy(true);
  *   depends_on_title   of a task waiting for one that is
  *   body               of a chat message or a task's note the app wrote for
  *                      somebody (LED-09): kept as `auto`, its kind and facts
+ *   description        of a task Praxis gave a team, until somebody rewrites it
  */
 function ownTitles(record, name) {
   const fields = { next_step_action: leadSteps };
@@ -54,6 +57,7 @@ function ownTitles(record, name) {
     if (!isEvent) fields.task_title = words;
   }
   if (isRecord(record.auto) && record.auto.kind) fields.body = autoWords(record.auto);
+  if (record.auto_kind && isRecord(record.auto_facts)) fields.description = wordsFor(record.auto_kind, record.auto_facts);
   const awaited = ON_TASK.get(record.depends_on_entity_type);
   if (awaited) fields.depends_on_title = awaited;
   return fields;

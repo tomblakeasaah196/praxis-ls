@@ -35,7 +35,9 @@ import { pageShell } from "@/lib/layout";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { reportActionError } from "@/lib/action-error";
+import { useAuth } from "@/app/auth/auth-context";
 import { useCan, useCanOpenRoute, useCanUseModule } from "@/lib/route-access";
+import { takeRefused, useTakeTask } from "@/lib/task-take";
 import { cell, dateFmt, dateTimeFmt, money } from "@/lib/format";
 import { channelLabel, serviceNameOf } from "@/lib/quote-request-api";
 import { Button } from "@/components/ui/button";
@@ -154,14 +156,34 @@ function NextStepCard({
   d,
   onDone,
   onChange,
+  onTaken,
   canEdit,
 }: {
   d: LeadDossier;
   onDone: () => void;
   onChange: () => void;
+  /** The step, and the lead with it, have an owner now: read the page again. */
+  onTaken: () => void;
   canEdit: boolean;
 }) {
   const step = d.next_step;
+  const { user } = useAuth();
+  const canTask = useCan("MOD-00A");
+  const toast = useToast();
+  const take = useTakeTask();
+  const mayTake = Boolean(step && user?.user_id && step.offered_to?.includes(user.user_id) && canTask("edit"));
+
+  async function takeIt() {
+    if (!step) return;
+    try {
+      await take.mutateAsync({ id: step.task_id });
+      toast.success(tr("This lead is yours"));
+    } catch (err) {
+      toast.error(takeRefused(err));
+    }
+    onTaken();
+  }
+
   if (d.lead.status === "ARCHIVED") {
     return (
       <div className="rounded-lg border p-3">
@@ -183,13 +205,20 @@ function NextStepCard({
           <p className="text-sm text-muted-foreground">{d.next_step_required ? tr("None set") : tr("Nothing open")}</p>
         )}
       </div>
-      {canEdit ? (
-        <div className="flex gap-2">
+      {canEdit || mayTake ? (
+        <div className="flex flex-wrap gap-2">
+          {mayTake ? (
+            <Button size="sm" loading={take.isPending} onClick={() => void takeIt()}>
+              {tr("Take It")}
+            </Button>
+          ) : null}
+          {canEdit ? (
           <Button variant="ghost" size="sm" onClick={onChange}>
             {step ? tr("Change") : tr("Set Next Step")}
           </Button>
-          {step ? (
-            <Button size="sm" onClick={onDone}>
+          ) : null}
+          {canEdit && step ? (
+            <Button size="sm" variant={mayTake ? "outline" : undefined} onClick={onDone}>
               {tr("Done")}
             </Button>
           ) : null}
@@ -753,7 +782,7 @@ export function LeadRecordView({
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <Pill tone={l.client_id ? "ok" : "blue"}>{l.client_id ? tr("Client") : tr("Prospect")}</Pill>
               {archived ? <Pill tone="mute">{tr("Archived")}</Pill> : null}
-              {l.owner_name ? <span>{l.owner_name}</span> : null}
+              {l.owner_name ? <span>{l.owner_name}</span> : archived ? null : <Pill tone="warn">{tr("No Owner Yet")}</Pill>}
               {l.contact_name ? <span>{l.contact_name}</span> : null}
             </p>
             <ContactLine phone={l.phone} email={l.email} onEmail={canMail ? () => setDialog("mail") : undefined} />
@@ -823,7 +852,7 @@ export function LeadRecordView({
             </MoreMenu>
           </div>
         </div>
-        <NextStepCard d={d} canEdit={canEdit} onDone={() => setDialog("done")} onChange={() => setDialog("step")} />
+        <NextStepCard d={d} canEdit={canEdit} onDone={() => setDialog("done")} onChange={() => setDialog("step")} onTaken={reload} />
       </header>
 
       <SectionTabs

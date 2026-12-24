@@ -186,6 +186,42 @@ describe("one status path", () => {
   });
 });
 
+/* LED-09: a task Praxis asked of a whole team belongs to the first to take it. */
+describe("a task asked of a team", () => {
+  const offered = (over: Record<string, unknown> = {}) => task({
+    auto_kind: "PAYMENT_PROOF", status: "TO_DO", assigned_to: null, assigned_to_name: null, created_by_name: null,
+    asked: [{ user_id: "u-test", name: "Test Operator" }, { user_id: "u-2", name: "Bruno Next" }], ...over,
+  });
+
+  it("offers Take It to somebody it was sent to, and says who else has it on their list", async () => {
+    const user = userEvent.setup();
+    show(offered(), "team");
+    expect(await screen.findByText("Nobody has this task yet. The first to take it has it.")).toBeInTheDocument();
+    expect(screen.getByText("Test Operator, Bruno Next")).toBeInTheDocument();
+    expect(screen.getByText(/^Added automatically/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Take It" }));
+    await waitFor(() => expect(paths()).toContain("/workspace/tasks/t-1/take?audience=team"));
+  });
+
+  it("draws no Take It when somebody has it, or it was not sent to the reader", async () => {
+    const { unmount } = show(offered({ assigned_to: "u-2", assigned_to_name: "Bruno Next" }));
+    expect(await screen.findByText("Test Operator, Bruno Next")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+    unmount();
+    show(offered({ asked: [{ user_id: "u-2", name: "Bruno Next" }] }));
+    await screen.findByRole("combobox", { name: "Status" });
+    expect(screen.queryByRole("button", { name: "Take It" })).not.toBeInTheDocument();
+  });
+
+  it("asks what was done when it is finished without being taken first", async () => {
+    const user = userEvent.setup();
+    show(offered());
+    await pickStatus(user, "Done");
+    expect(await screen.findByLabelText("What Was Done")).toBeInTheDocument();
+    expect(screen.getByText(/It stays on the task, for your colleagues to read/)).toBeInTheDocument();
+  });
+});
+
 /*
  * LED-09. Whoever gave a task reads, in the message that says it is done, what
  * the person who did it wrote. So finishing one that somebody else gave you

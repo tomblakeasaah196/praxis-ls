@@ -4,8 +4,8 @@
  * that opens the page's own settings dialog.
  *
  * A setting that governs one page lives on that page, not in Settings: the
- * Quotations page keeps the default margin, the Leads page keeps who a website
- * lead goes to. The caller decides who sees it (`can("approve") && …`); this
+ * Quotations page keeps the default margin, the Tasks page keeps who automatic
+ * tasks go to. The caller decides who sees it (`can("approve") && …`); this
  * only draws it, named for a screen reader by the same words the tooltip
  * shows.
  */

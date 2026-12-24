@@ -405,6 +405,9 @@ const SPECIALS: Record<string, SpecialText> = {
   "employee.left": { text: "An employee left the company", kind: "update" },
   "training.attendee_left": { text: "An attendee left a training", kind: "update" },
   "reconciliation.statement_sent": { text: "You sent a reconciliation statement", kind: "send" },
+  "task.offered": { text: "A task was sent to a team", kind: "update" },
+  "task.taken": { text: "You took a task", kind: "update" },
+  "task.waiting": { text: "A task waited with nobody on it", kind: "update" },
   "task.dependency_overridden": { text: "You overrode a task's dependency", kind: "update" },
   "transit_order.lodged": { text: "You lodged a transit order", kind: "send" },
   // The two papers of an operations file: their approval and their email, in

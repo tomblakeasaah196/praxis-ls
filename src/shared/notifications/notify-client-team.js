@@ -166,7 +166,9 @@ async function quoteRequestCreated(client, { entityRef, actorUserId }) {
   // who can work the request see it in-app; the CEO-role users are emailed.
   const repo = require("../../modules/notification/notification.repo");
   const service = require("../../modules/notification/notification.service");
-  const editors = notMe(await repo.recipientsWithPermission(client, QUOTE_MODULE, "edit"));
+  // The editors its task was given to (LED-09) heard of it from the task.
+  const asked = await require("../../modules/dashboard/workspace/team-task.service").toldByTask(client, entityRef);
+  const editors = notMe(await repo.recipientsWithPermission(client, QUOTE_MODULE, "edit")).filter((u) => !asked.includes(u));
   const ceo = notMe(await repo.roleCodeRecipients(client, ["CEO"]));
   const from = q.requester_company || q.requester_name || "A website visitor";
   const title = `New quote request from the website`;

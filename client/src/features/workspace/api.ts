@@ -31,6 +31,7 @@
  *    "help" by converting to UTC in the browser — the browser's zone is the
  *    user's laptop, which is not necessarily where the business is.
  */
+import type { AutoTaskKind, AutoTaskSetting, TaskSettingsInput } from "@shared";
 import { tenant, tenantPaged } from "@/lib/api-client";
 
 /* ── vocabulary ───────────────────────────────────────────────────────────── */
@@ -113,6 +114,10 @@ export type TaskNote = {
 export type Task = {
   /** Only on the detail read. */
   notes?: TaskNote[];
+  /** A task Praxis gives out by itself, and which one; null when a person gave it. */
+  auto_kind?: string | null;
+  /** Whoever Praxis asked, by name. Only on the detail read; empty for a person's task. */
+  asked?: { user_id: string; name: string | null }[];
   /** Who gave it to its doer; null when nobody has it, or Praxis gave it. */
   assigned_by?: string | null;
   task_id: string;
@@ -694,9 +699,11 @@ export const addTaskNote = (id: string, body: string, audience?: Audience) =>
 export type TaskSender = { user_id: string; name: string | null; active: boolean };
 /** Whose name the tasks Praxis gives out by itself carry. `default_senders`
  *  is who is used while nobody is chosen: the active CEO-role accounts. */
-export type TaskSettings = { senders: TaskSender[]; default_senders: TaskSender[] };
+/** One automatic task: whether it is given, to whom, and how urgent it starts. */
+export type AutoTask = Omit<AutoTaskSetting, "user_ids"> & { people: TaskSender[] };
+export type TaskSettings = { senders: TaskSender[]; default_senders: TaskSender[]; kinds: Record<AutoTaskKind, AutoTask> };
 export const getTaskSettings = () => tenant<TaskSettings>("/workspace/task-settings");
-export const saveTaskSettings = (body: { senders: string[] }) =>
+export const saveTaskSettings = (body: TaskSettingsInput) =>
   tenant<TaskSettings>("/workspace/task-settings", { method: "PUT", body });
 
 export const deleteTask = (id: string, audience?: Audience) =>

@@ -1812,7 +1812,10 @@ export declare namespace costingRequest {
 }
 
 /** Task Settings, a task's notes and its moves (LED-09). See schemas/workspace-task.js. */
-export type TaskSettingsInput = { senders: string[] };
+/** The tasks the app gives out by itself. */
+export type AutoTaskKind = "LEAD_NEW" | "ENQUIRY" | "QUOTATION_ACCEPTED" | "PAYMENT_PROOF" | "CLIENT_DOCUMENT";
+export type AutoTaskSetting = { on: boolean; receivers: "TEAM" | "PEOPLE"; user_ids: string[]; priority: "LOW" | "NORMAL" | "HIGH" | "URGENT" };
+export type TaskSettingsInput = { senders: string[]; kinds?: Partial<Record<AutoTaskKind, AutoTaskSetting>> };
 export type TaskStatusChange = {
   status: "TO_DO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE" | "CANCELLED";
   audience?: "mine" | "team" | "all";
@@ -1823,15 +1826,26 @@ export declare namespace workspaceTask {
   const SENDERS_MAX: number;
   /** The longest note, in characters. */
   const NOTE_MAX: number;
+  const AUTO_KINDS: readonly AutoTaskKind[];
+  /** Those that cannot be switched off. */
+  const ALWAYS_ON: readonly AutoTaskKind[];
+  /** The most people one automatic task can be sent to by name. */
+  const RECEIVERS_MAX: number;
+  /** What an automatic task is before anybody changes it. */
+  const autoDefault: (kind: AutoTaskKind) => AutoTaskSetting;
   const settings: z.ZodType<TaskSettingsInput, unknown>;
   const note: z.ZodType<{ body: string }, unknown>;
   const statusChange: z.ZodType<TaskStatusChange, unknown>;
   // Read by the API only.
   const STATUSES: readonly string[];
   const AUDIENCES: readonly string[];
+  const PRIORITIES: readonly string[];
+  const RECEIVERS: readonly string[];
   const settingsStored: z.ZodTypeAny;
   const aiStatusChange: z.ZodTypeAny;
   const aiNote: z.ZodTypeAny;
+  const take: z.ZodTypeAny;
+  const aiTake: z.ZodTypeAny;
 }
 
 /**
@@ -2020,8 +2034,6 @@ export declare namespace lead {
   const done: z.ZodType<{ task_id?: string; activity: LeadActivity; next_step: LeadNextStep | null }, unknown>;
   const archive: z.ZodType<{ reason: string; reason_code?: LostReason }, unknown>;
   const reopen: z.ZodType<{ next_step: LeadNextStep }, unknown>;
-  /** The Leads page's settings: the default sales owner (`sales.default_owner`). */
-  const defaultOwnerSetting: z.ZodType<{ user_id: string | null }, unknown>;
   // Read by the API only; typed loosely so a form does not mistake them for its own.
   const listQuery: z.ZodTypeAny;
   const makeClient: z.ZodTypeAny;

@@ -172,9 +172,22 @@ la tâche ») pour l'ouvrir dans [My Workspace · Tasks](/workspace/tasks).
 | Votre tâche est confiée à quelqu'un d'autre. Le message dit à qui | La personne qui l'a transférée |
 | Votre tâche dépasse son échéance, une seule fois | La personne qui l'a confiée |
 | Une tâche que vous avez confiée est terminée, avec ce qui a été fait | La personne qui l'a terminée |
+| Une tâche ajoutée par Praxis est envoyée à votre équipe, puis une seconde fois si personne ne l'a prise à l'heure prévue | La tête de votre entreprise, ou la personne choisie dans **Task Settings** (« Réglages des tâches ») |
 
 Chacun lit ces messages dans la langue où il utilise Praxis. Répondez-y comme à tout autre message : votre
 réponse va à la personne.
+
+### Prendre une tâche depuis la carte {#sc-chat-take needs="MOD-00A edit"}
+
+Une nouvelle demande venue de votre site, un message, un paiement à vérifier : Praxis les envoie à toutes les
+personnes habilitées à ce travail. La carte dit ce que la personne souhaite, qui appeler, et combien de
+personnes l'ont reçue.
+
+![Une tâche envoyée à votre équipe dans Chat](shot:sc-chat-team-task)
+
+Appuyez sur **Take It** (« Je m'en occupe ») et la tâche est à vous. La carte de chacun affiche alors votre
+nom, et personne d'autre ne peut la prendre
+([Prendre une tâche envoyée à votre équipe](#ws-task-take)).
 
 ### Démarrer une conversation {#sc-chat-new needs="MOD-64T create"}
 
@@ -661,6 +674,11 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 1: La tâche telle qu'elle est maintenant
 2: L'ouvre
 3: Praxis l'a écrit pour cette personne
+```
+
+```legend sc-chat-team-task
+1: La société qui attend
+2: La tâche est à vous
 ```
 
 ```legend sc-chat-mention

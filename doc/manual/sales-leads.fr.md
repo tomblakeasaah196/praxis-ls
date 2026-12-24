@@ -26,10 +26,30 @@ cours quitte la liste mais reste dans Master Data ; une nouvelle demande le fait
 | **Due Today** (« Pour aujourd'hui ») et **Overdue** (« En retard ») | Les sociétés dont la prochaine étape est due aujourd'hui, ou en retard. |
 | **Open Value** (« Valeur en cours ») | Ce que valent les demandes en cours, si votre rôle peut voir les montants. |
 | **List** (« Liste ») et **Board** (« Tableau ») | Les mêmes sociétés en lignes, ou en colonnes selon leur avancement. |
+| Le bouton en forme de roue, **Task Settings** (« Réglages des tâches ») | À qui un nouveau prospect est envoyé, et son degré d'urgence ([Choisir de qui viennent les tâches automatiques](#ws-tasks-settings)). Affiché aux personnes qui peuvent approuver dans My Workspace. |
 
 Chaque ligne montre le nom de la société, s'il s'agit d'un **Prospect** ou d'un **Client**, et sa prochaine
 étape avec sa date. Une société marquée **No next step** (« Pas de prochaine étape ») en a besoin : ouvrez-la
 et fixez-en une.
+
+### Prendre un nouveau prospect {#sales-leads-take needs="MOD-20 edit"}
+
+Quand quelqu'un demande un devis sur votre site, dans le portail client ou par e-mail, la société rejoint la
+liste avec **No Owner Yet** (« Pas encore de responsable »), et toutes les personnes qui travaillent sur les
+prospects reçoivent aussitôt la tâche dans [Chat](#sc-chat-task). La première qui la prend devient responsable
+du prospect.
+
+1. Appuyez sur **Take It** (« Je m'en occupe ») sur le message dans Chat, ou ouvrez la société et appuyez sur
+   **Take It** dans **Next Step** (« Prochaine étape »). **This lead is yours** (« Ce prospect est à vous »)
+   s'affiche.
+2. Répondez-lui : [écrivez à la société](#sales-lead-email), ou appelez et [notez-le](#sales-lead-log).
+
+La tâche se ferme toute seule dès que vous avez répondu, avec une note qui dit comment et quand. Une relance
+est fixée deux jours ouvrés plus tard ; appuyez sur **Change** (« Modifier ») dans **Next Step** pour choisir
+un autre jour. Quand personne ne l'a prise dans les 4 heures ouvrées, tout le monde est prévenu une seconde
+fois, et la tête de votre entreprise aussi.
+
+Une demande d'une société qui a déjà un responsable va à ce responsable seulement.
 
 ### Trouver une société {#sales-leads-find}
 

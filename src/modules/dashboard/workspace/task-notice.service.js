@@ -8,6 +8,10 @@
  *   CHANGED   whoever moved its date or its priority, to the person who has it
  *   MOVED     whoever gave it to someone else, to the person who had it
  *   OVERDUE   whoever gave it, to the person who has it, once per due date
+ *   OFFERED   Praxis, to everyone who may take a task it gives a team
+ *   REMINDER  the same people, once, when its time has passed with nobody on it
+ *   WAITING   a bell to the head of the company about a lead still unanswered
+ *             (the last three: team-task.service.js)
  *
  * Each is a direct message in Smart Comms, in that person's own name because it
  * is their request, with the task under it as a live card, and one bell. Nobody
@@ -55,7 +59,17 @@ const EVENTS = {
   CHANGED: events.TASK_UPDATED,
   MOVED: events.TASK_MOVED,
   OVERDUE: events.TASK_OVERDUE,
+  OFFERED: events.TASK_OFFERED,
+  REMINDER: events.TASK_OFFERED,
+  WAITING: events.TASK_WAITING,
 };
+
+/** These always say when the task is due. The others only when that is what changed. */
+const DATED = new Set(["ASSIGNED", "OVERDUE", "OFFERED", "REMINDER", "WAITING"]);
+/** These are for whoever has it, and these for whoever could still take it. */
+const TO_HOLDER = new Set(["ASSIGNED", "OVERDUE"]);
+const TO_TEAM = new Set(["OFFERED", "REMINDER"]);
+const ALWAYS_HIGH = new Set(["OVERDUE", "REMINDER", "WAITING"]);
 
 /** After this many tries what is left of a telling is given up, and reported. */
 const TRIES_MAX = 6;
@@ -104,7 +118,7 @@ async function compose(client, { kind, task, from, to, facts, key, told }) {
   const said = {
     ...facts,
     name: firstNameOf(known.get(to).name),
-    ...(kind === "ASSIGNED" || kind === "OVERDUE" || facts.due === true ? { due: dueFacts(task.due_at, timeZone) } : {}),
+    ...(DATED.has(kind) || facts.due === true ? { due: dueFacts(task.due_at, timeZone) } : {}),
   };
   const out = [];
   for (const [i, sender] of (senders.length ? senders : [null]).entries()) {
@@ -145,11 +159,12 @@ async function writeChange(client, { before, after, actorId, change = {} }) {
 /**
  * The person who gave the task hears it is done, from whoever finished it, with
  * the note they left. Not for a task Praxis gave out: the people in whose name
- * it was given did not ask for it one by one.
+ * it was given did not ask for it one by one. One a colleague then gave to
+ * somebody is that colleague's.
  */
 async function writeDone(client, { task, actorId, note = null }) {
-  const giver = task.assigned_by || task.created_by;
-  if (!giver || !actorId || giver === actorId || task.auto_kind) return [];
+  const giver = task.assigned_by || (task.auto_kind ? null : task.created_by);
+  if (!giver || !actorId || giver === actorId) return [];
   const said = note || (await repo.lastNoteBy(client, task.task_id, actorId));
   return write(client, { kind: "DONE", task, from: actorId, to: giver, facts: said ? { note: said.slice(0, 1000) } : {} });
 }
@@ -175,9 +190,10 @@ async function ringBell(client, n, task) {
       actorUserId: n.from_user_id || null,
       person: n.facts.other || null,
       ...(n.kind === "DONE" ? { variant: "finished", text: n.facts.note || null, textBy: n.facts.from || null } : {}),
+      ...(n.kind === "REMINDER" ? { variant: "again" } : {}),
     },
     entityRef: `task:${n.task_id}`,
-    priority: task.priority === "URGENT" || task.priority === "HIGH" || n.kind === "OVERDUE" ? "HIGH" : "NORMAL",
+    priority: task.priority === "URGENT" || task.priority === "HIGH" || ALWAYS_HIGH.has(n.kind) ? "HIGH" : "NORMAL",
     // It is no longer theirs to open once it is with somebody else.
     url: n.kind === "MOVED" ? "/workspace/tasks" : urlOf(n.task_id),
     dedupeKey: `task-notice:${n.task_notice_id}`,
@@ -212,8 +228,12 @@ async function postDirect(client, n, task) {
 async function deliver(client, n) {
   const { isSandboxClient } = require("../../smartcomm/smartcomm.env");
   const task = await tasksRepo.findTask(client, n.task_id);
-  // Deleted, or already with somebody else, before anyone could be told.
-  if (!task || ((n.kind === "ASSIGNED" || n.kind === "OVERDUE") && task.assigned_to !== n.to_user_id)) {
+  // Deleted, finished, or already with somebody else, before anyone could be told.
+  const past = !task
+    || (TO_HOLDER.has(n.kind) && task.assigned_to !== n.to_user_id)
+    || (TO_TEAM.has(n.kind) && task.assigned_to)
+    || (DATED.has(n.kind) && CLOSED.has(task.status));
+  if (past) {
     await repo.markNotice(client, n.task_notice_id, { settled: true });
     return false;
   }
@@ -267,7 +287,7 @@ async function sweepOverdue(client, { now = new Date(), limit = 100 } = {}) {
   let told = 0;
   for (const task of await repo.justOverdue(client, { now: now.toISOString(), limit })) {
     const rows = await write(client, {
-      kind: "OVERDUE", task, from: task.assigned_by || task.created_by, to: task.assigned_to,
+      kind: "OVERDUE", task, from: task.assigned_by || (task.auto_kind ? SYSTEM : task.created_by), to: task.assigned_to,
       key: new Date(task.due_at).toISOString(),
     });
     // Stamped whatever came of it: a row that stays is one that comes back every minute.

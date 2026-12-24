@@ -17,6 +17,7 @@ const { asyncHandler } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const service = require("./tasks.service");
 const settings = require("./task-settings.service");
+const teamTasks = require("./team-task.service");
 const { readPermissions } = require("../../../middleware/rbac");
 
 /**
@@ -191,6 +192,11 @@ const deleteTask = asyncHandler(async (req, res) => {
     service.deleteTask(c, { ...ctxOf(req), can_delete: canDelete }, req.params.id),
   );
   res.status(204).end();
+});
+
+/** Take It. Answers with the whole task, now the caller's. */
+const takeTask = asyncHandler(async (req, res) => {
+  res.json({ data: await req.tenantDb((c) => teamTasks.take(c, ctxOf(req), req.params.id)) });
 });
 
 /** Add a note. Answers with the whole task, as every other write on it does. */
@@ -473,7 +479,7 @@ async function tenantMonthWindow(client) {
 }
 
 module.exports = {
-  listTasks, getBoard, getDay, getDeadlines, getTask, createTask, updateTask, changeStatus, addNote, deleteTask,
+  listTasks, getBoard, getDay, getDeadlines, getTask, createTask, updateTask, changeStatus, addNote, takeTask, deleteTask,
   readSettings, saveSettings,
   listAssignees,
   addSubtask, patchSubtask, deleteSubtask, addWatcher, removeWatcher,

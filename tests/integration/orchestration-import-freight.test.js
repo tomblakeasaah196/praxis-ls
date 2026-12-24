@@ -64,6 +64,9 @@ d("orchestration — import-freight lane (real Postgres)", () => {
     }
   };
 
+  // Whatever the suites before this one left waiting comes first, so the job's own 200 may not reach ours.
+  const ALL = { limit: 5000 };
+
   let requestId;
   let dossierId;
 
@@ -97,7 +100,7 @@ d("orchestration — import-freight lane (real Postgres)", () => {
     expect(row.rows[0].dossier_id).toBeFalsy();
 
     // Drain the outbox (what the scheduled orchestration-dispatch job does).
-    await withClient((c) => dispatcher.dispatchPending(c, {}));
+    await withClient((c) => dispatcher.dispatchPending(c, ALL));
 
     row = await withClient((c) =>
       c.query("SELECT dossier_id, stage FROM quote_request WHERE quote_request_id = $1", [requestId]),
@@ -113,7 +116,7 @@ d("orchestration — import-freight lane (real Postgres)", () => {
   });
 
   it("is idempotent — re-dispatch does not create a second dossier", async () => {
-    await withClient((c) => dispatcher.dispatchPending(c, {}));
+    await withClient((c) => dispatcher.dispatchPending(c, ALL));
     const row = await withClient((c) =>
       c.query("SELECT dossier_id FROM quote_request WHERE quote_request_id = $1", [requestId]),
     );
@@ -149,7 +152,7 @@ d("orchestration — import-freight lane (real Postgres)", () => {
     // the approval chain and any tenant workflow bind to it — it simply has no
     // handler that reaches into finance. An event with no subscriber is marked
     // done and skipped (dispatcher.js:146), so draining must be a no-op here.
-    await withClient((c) => dispatcher.dispatchPending(c, {}));
+    await withClient((c) => dispatcher.dispatchPending(c, ALL));
     expect(await invoiceCount()).toBe(0);
   });
 

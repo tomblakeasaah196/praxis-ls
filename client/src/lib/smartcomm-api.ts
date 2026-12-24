@@ -52,6 +52,12 @@ export type TaskCard = {
   time_zone?: string | null;
   assignee_id?: string | null;
   assignee_name?: string | null;
+  /** Asked of a team and nobody's yet: the reader may take it from here. */
+  can_take?: boolean;
+  /** How many people Praxis asked; 0 for a task a person gave. */
+  asked?: number;
+  /** What an automatic task says about its record, worth reading before opening it. */
+  facts?: { service: { en: string; fr: string } | null; route: string | null; contact: string | null; phone: string | null } | null;
   /** The operations file it is on, and its client. */
   file?: string | null;
   client?: string | null;

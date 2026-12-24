@@ -178,6 +178,8 @@ function boundedInt(value, { min, max, fallback }) {
  */
 function deriveLink(row) {
   if (!row || !row.entity_type || !row.entity_id) return null;
+  // A client's payment or document has no page of its own: the task says where it is dealt with.
+  if (row.auto_facts && row.auto_facts.link) return row.auto_facts.link;
   try {
     // The shared map speaks `type:id` refs, which is also the shape stamped on
     // the notification — so the bell and this panel cannot disagree.
@@ -476,7 +478,10 @@ async function writeReminders(client, { ownerType, ownerId, input, anchor, timeZ
 function canSeeTask(task, ctx, audience) {
   if (!task) return false;
   const me = ctx.user.user_id;
-  if (task.assigned_to === me || task.created_by === me) return true;
+  if (task.assigned_to === me || (task.created_by === me && !task.auto_kind)) return true;
+  // Asked of a team I am in: mine to take, and still mine to read once a
+  // colleague has it (the message I was sent opens it).
+  if ((task.offered_to || []).includes(me)) return true;
   // A personal task belongs to its creator alone, whatever else is true.
   if (task.is_personal && task.created_by !== me) return false;
   if (audience === "mine") return false;
@@ -783,6 +788,8 @@ async function getTask(client, ctx, id, audience) {
       ),
     ),
   );
+  // Whoever a task Praxis gives a team was asked of, by name (team-task.service.js).
+  const asked = task.auto_kind && (task.offered_to || []).length ? await noticeRepo.people(client, task.offered_to) : null;
   // Counted over the RAW edges: work blocked by something the reader cannot
   // see is still blocked, and a count that dropped hidden edges would tell a
   // manager their task is ready when it is not.
@@ -796,6 +803,7 @@ async function getTask(client, ctx, id, audience) {
     dependencies,
     reminders,
     notes,
+    asked: asked ? [...asked.values()].map((p) => ({ user_id: p.user_id, name: p.name })) : [],
     blocking_count: blocking,
     blockage: shapeBlockage(activeBlockage),
     // Newest first, live hold included: the panel renders this as the
@@ -1016,6 +1024,10 @@ async function updateTask(client, ctx, id, input) {
     if (!requestedStatus || !DONE_STATUSES.has(requestedStatus)) {
       await notices.writeChange(client, { before, after: row, actorId: ctx.user.user_id, change: patch });
     }
+    // A team's task given to somebody by hand is taken, like one they took themselves.
+    if (before.auto_kind && !before.assigned_to && row.assigned_to) {
+      await require("./team-task.service").settled(client, row, { by: ctx.user.user_id });
+    }
     await notices.cardChanged(client, id);
   });
   // Read back AFTER the commit, so the answer carries the reminder projection
@@ -1078,8 +1090,15 @@ async function changeStatus(client, ctx, id, status, audience, { note = null } =
   }
 
   // The move, its note, its audit line and what the giver is told land together.
+  // Somebody starting or finishing a team's task without taking it first has it.
+  const takes = before.auto_kind && !before.assigned_to && status !== "CANCELLED" && status !== "TO_DO";
   const told = await atomically(client, async () => {
-    await repo.updateTask(client, id, { status });
+    const row = await repo.updateTask(client, id, { status, ...(takes ? { assigned_to: ctx.user.user_id, assigned_by: null } : {}) });
+    if (takes) await require("./team-task.service").settled(client, row);
+    // Ticked off from here, a first answer still gets its follow-up (LED-09).
+    if (status === "DONE" && before.auto_kind === "LEAD_NEW") {
+      await require("../../sales/lead/lead.service").followAnswer(client, { leadId: before.entity_id, userId: row.assigned_to });
+    }
     // A finished task does not owe another alert. Sealed reminders are stamped
     // (not disarmed into silence) so the record of what was armed reflects what
     // happened: DONE ended them. The sweep skips DONE regardless; this just
@@ -1140,7 +1159,7 @@ async function addNote(client, ctx, id, { body }, audience) {
  * client that offers the button wrongly is told exactly what it is missing.
  */
 function assertCanDeleteTask(task, ctx) {
-  if (ctx.user && task.created_by === ctx.user.user_id) return;
+  if (ctx.user && task.created_by === ctx.user.user_id && !task.auto_kind) return;
   if (ctx.can_delete === true || (ctx.user && ctx.user.is_ceo === true)) return;
   throw new AppError("PERMISSION_DENIED", `No permission for ${events.MODULE}.delete`, 403);
 }
@@ -1636,7 +1655,8 @@ async function childrenFor(client, ctx, parentTaskId, audience) {
  */
 function recipientsOf(task, watchers = [], { exclude } = {}) {
   const ids = new Set();
-  if (task.created_by) ids.add(task.created_by);
+  // A task Praxis gave out has nobody who wrote it.
+  if (task.created_by && !task.auto_kind) ids.add(task.created_by);
   if (task.assigned_to) ids.add(task.assigned_to);
   for (const w of watchers) if (w.user_id) ids.add(w.user_id);
   if (exclude) ids.delete(exclude);

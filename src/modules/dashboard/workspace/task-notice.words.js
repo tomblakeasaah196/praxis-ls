@@ -63,6 +63,49 @@ const KINDS = {
     ring: [["Your task is overdue", "Votre tâche est en retard"]],
     under: [["It was due {due}", "Elle était à terminer pour le {due}"]],
   },
+  // A task a whole team may take (team-task.service.js): to each of them.
+  OFFERED: {
+    say: [["Hello {name}, please take care of this task. It goes to the first person who presses Take It. Thank you.", "Bonjour {name}, merci de vous occuper de cette tâche. Elle revient à la première personne qui appuie sur «\u00a0Je m'en occupe ». Merci."]],
+    ring: [["{from} is asking your team to take a task", "{from} demande à votre équipe de prendre une tâche"], ["A task is waiting for your team", "Une tâche attend votre équipe"]],
+    under: [["Due {due}. The first to take it has it", "Échéance {due}. Elle est au premier qui la prend"], ["The first to take it has it", "Elle est au premier qui la prend"]],
+  },
+  // The same people, once, when the time to answer has passed and nobody has it.
+  REMINDER: {
+    say: [["Hello {name}, nobody has taken this task yet and it was due {due}. Please take it now. Thank you.", "Bonjour {name}, personne n'a encore pris cette tâche, qui était à terminer pour le {due}. Merci de la prendre maintenant."], ["Hello {name}, nobody has taken this task yet. Please take it now. Thank you.", "Bonjour {name}, personne n'a encore pris cette tâche. Merci de la prendre maintenant."]],
+    ring: [["Nobody has taken this task yet", "Personne n'a encore pris cette tâche"]],
+    under: [["It was due {due}", "Elle était à terminer pour le {due}"]],
+  },
+  // The head of the company, once, about a lead: a bell, with no message.
+  WAITING: {
+    say: [],
+    ring: [["{company} is still waiting for an answer", "{company} attend toujours une réponse"], ["A new lead is still waiting for an answer", "Un nouveau prospect attend toujours une réponse"]],
+    under: [["It was due {due} and {other} has it", "C'était à faire pour le {due} et {other} s'en occupe"], ["It was due {due} and nobody has taken it yet", "C'était à faire pour le {due} et personne ne l'a encore prise"]],
+  },
+};
+
+/**
+ * The line Praxis leaves on a task it closes itself, by what happened. {by} is
+ * who did it and {at} when, on the tenant's clock.
+ */
+const did = (en, fr) => ({
+  say: [[`${en} by {by} on {at}.`, `${fr} par {by} le {at}.`], [`${en} on {at}.`, `${fr} le {at}.`], [`${en}.`, `${fr}.`]],
+});
+const NOTES = {
+  EMAILED: did("Answered by email", "Réponse envoyée par e-mail"),
+  CALLED: did("Answered by phone", "Réponse donnée par téléphone"),
+  WHATSAPP: did("Answered on WhatsApp", "Réponse donnée sur WhatsApp"),
+  VISITED: did("Answered with a visit", "Réponse donnée lors d'une visite"),
+  MEETING: did("Meeting booked", "Rendez-vous pris"),
+  QUOTED: did("Quotation sent", "Devis envoyé"),
+  COSTED: did("Costing requested", "Chiffrage demandé"),
+  MOVED_ON: did("The request moved forward. Closed", "La demande a avancé. Tâche close"),
+  LEAD_MADE: did("Turned into a lead", "Transformé en prospect"),
+  CLOSED: did("Closed", "Tâche close"),
+  PAYMENT_CONFIRMED: did("Payment confirmed", "Paiement confirmé"),
+  PAYMENT_REFUSED: did("Payment not found. The client was answered", "Paiement introuvable. Réponse donnée au client"),
+  DOCUMENT_ACCEPTED: did("Document accepted", "Document accepté"),
+  DOCUMENT_RETURNED: did("Document sent back to the client", "Document renvoyé au client"),
+  FILE_COMPLETE: did("The file has everything it needs. Completed", "Il ne manque plus rien au dossier. Complété"),
 };
 
 const langOf = (lang) => (lang === "fr" ? "fr" : "en");
@@ -76,6 +119,7 @@ function valuesOf(facts, lang) {
   return {
     ...f,
     due: moment(f.due, lang),
+    at: moment(f.at, lang),
     priority: (f.priority && PRIORITY[lang][f.priority]) || "",
   };
 }
@@ -101,7 +145,7 @@ function choose(lines, facts, lang) {
 
 /** The message in this language, or null for a kind this version does not know. */
 const say = (auto, lang) => {
-  const kind = auto && KINDS[auto.kind];
+  const kind = auto && (KINDS[auto.kind] || NOTES[auto.kind]);
   return kind ? choose(kind.say, auto.facts, langOf(lang)) : null;
 };
 
@@ -118,7 +162,7 @@ function ring(auto, lang) {
  * says there is something to say; `say` never loses the stored words.
  */
 const autoWords = (auto) => ({
-  read: () => Boolean(auto && KINDS[auto.kind]),
+  read: () => Boolean(auto && (KINDS[auto.kind] || NOTES[auto.kind])),
   say: (stored, lang) => say(auto, lang) || stored,
 });
 
@@ -129,4 +173,4 @@ function titleIn(task, lang) {
   return words ? words.say(task.title, langOf(lang)) : task.title;
 }
 
-module.exports = { KINDS, PRIORITY, say, ring, autoWords, titleIn, moment };
+module.exports = { KINDS, NOTES, PRIORITY, say, ring, autoWords, titleIn, moment };

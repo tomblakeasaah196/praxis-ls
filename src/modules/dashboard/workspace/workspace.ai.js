@@ -61,6 +61,7 @@ const service = require("./tasks.service");
 const validator = require("./tasks.validator");
 const messages = require("./task-messages.validator");
 const taskSettings = require("./task-settings.service");
+const teamTasks = require("./team-task.service");
 const identityCache = require("../../../shared/cache/identity-cache");
 
 const MOD = "MOD-00A";
@@ -169,6 +170,14 @@ module.exports = {
       describe: "Move a task by id to another status: this is how it is marked done. A note says what was done; whoever gave the task reads it in the message that tells them.",
     },
     {
+      key: "take_task",
+      service: (c, p, actor) => teamTasks.take(c, ctx(actor), p.task_id),
+      schema: messages.schemas.aiTake,
+      permission: { module: MOD, action: "edit" },
+      confirm: true,
+      describe: "Take a task Praxis gave to the caller's team and nobody has yet (a new lead, a website message, a won file, a client's payment or document). It becomes theirs; refused with the name when a colleague already took it. Taking a new lead makes the lead theirs too.",
+    },
+    {
       key: "add_task_note",
       service: (c, p, actor) => service.addNote(c, ctx(actor), p.task_id, { body: p.body }),
       schema: messages.schemas.aiNote,
@@ -182,7 +191,7 @@ module.exports = {
       schema: messages.schemas.settings,
       permission: { module: MOD, action: "approve" },
       confirm: true,
-      describe: "Choose the one to three people whose name automatic tasks carry (`senders`, user ids from find_assignees, in order). An empty list goes back to the active accounts with the CEO role.",
+      describe: "Task Settings. `senders`: the one to three people whose name automatic tasks carry (user ids from find_assignees, in order); an empty list goes back to the active accounts with the CEO role. `kinds`, by automatic task (LEAD_NEW a new lead, ENQUIRY a website message, QUOTATION_ACCEPTED a won file to complete, PAYMENT_PROOF a payment to confirm, CLIENT_DOCUMENT a document to check): { on, receivers: TEAM (everyone who may do it) or PEOPLE (user_ids), user_ids, priority: LOW, NORMAL, HIGH or URGENT }. Only the ones named change. LEAD_NEW cannot be switched off.",
     },
     {
       key: "create_calendar_event",
