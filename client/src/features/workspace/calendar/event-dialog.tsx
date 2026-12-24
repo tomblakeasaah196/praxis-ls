@@ -53,6 +53,7 @@ import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
+import { tr, trc, tv } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useAuth } from "@/app/auth/auth-context";
 import { useCan } from "@/lib/route-access";
@@ -66,6 +67,7 @@ import {
 } from "../hooks";
 import {
   addWallMinutes,
+  dateLocale,
   tenantDateTimeFmt,
   tenantDay,
   tenantTimeFmt,
@@ -111,7 +113,7 @@ const SERVER_FIELD: Record<string, FieldKey> = {
 
 /** "must be at or after the start" reads as a sentence under a field. */
 function asSentence(message: string): string {
-  const text = message.trim();
+  const text = tr(message.trim());
   if (!text) return text;
   const first = text.charAt(0).toUpperCase() + text.slice(1);
   return /[.!?]$/.test(first) ? first : `${first}.`;
@@ -259,17 +261,17 @@ export function EventDialog({
   async function submit(force = false) {
     setError(null);
     if (!title.trim()) {
-      setFieldErrors({ title: "An event needs a title." });
+      setFieldErrors({ title: tr("An event needs a title.") });
       return;
     }
     if (!startAt || !endAt) {
       setFieldErrors(
-        !startAt ? { start: "Choose when it starts." } : { end: "Choose when it ends." },
+        !startAt ? { start: tr("Choose when it starts.") } : { end: tr("Choose when it ends.") },
       );
       return;
     }
     if (endAt < startAt) {
-      setFieldErrors({ end: "The event has to end after it starts." });
+      setFieldErrors({ end: tr("The event has to end after it starts.") });
       return;
     }
     setFieldErrors({});
@@ -283,7 +285,7 @@ export function EventDialog({
       if (editing && eventId)
         await update.mutateAsync({ id: eventId, input });
       else await create.mutateAsync(input);
-      toast.success(editing ? "Event updated" : "Event added");
+      toast.success(editing ? tr("Event updated") : tr("Event added"));
       onClose();
     } catch (err) {
       if (err instanceof ApiError && err.code === "CLASH_DETECTED") {
@@ -291,10 +293,20 @@ export function EventDialog({
         // The server puts `AppError.details` on the wire as `fields`, so the
         // rows are at `fields.clashes` and not at `fields` itself.
         const payload = err.fields as { clashes?: Clash[] } | undefined;
-        setClashes(
-          Array.isArray(payload?.clashes) ? (payload?.clashes as Clash[]) : [],
+        const found = Array.isArray(payload?.clashes) ? payload.clashes : [];
+        setClashes(found);
+        // The server's sentence, said from its facts so that it reads in the
+        // reader's language.
+        setError(
+          found.length
+            ? tv(
+                found.length === 1
+                  ? "1 event is already booked at {{place}} during this time. Choose “Book it anyway” to keep both."
+                  : "{{n}} events are already booked at {{place}} during this time. Choose “Book it anyway” to keep both.",
+                { n: found.length, place: input.location ?? "" },
+              )
+            : tr(err.message),
         );
-        setError(err.message);
         return;
       }
       // A 422 names the fields it refused. Each lands under its own field as
@@ -327,20 +339,20 @@ export function EventDialog({
     // trust that the dialog behind the confirm is still the one they meant.
     // The SAVED title, not the form's: an unsaved edit is not what is deleted.
     const name = (source?.title || title).trim();
-    const what = name ? `“${name}”` : "This event";
+    const what = name ? tv("“{{title}}”", { title: name }) : tr("This event");
     const ok = await confirm({
-      title: "Delete this event?",
+      title: tr("Delete this event?"),
       body: source?.recurrence_series_id
-        ? `${what} will be removed from the calendar. Occurrences already spawned stay in the history of their series.`
-        : `${what} will be removed from the calendar. This cannot be undone from here.`,
-      confirmLabel: "Delete Event",
-      cancelLabel: "Keep it",
+        ? tv("{{what}} will be removed from the calendar. Occurrences already spawned stay in the history of their series.", { what })
+        : tv("{{what}} will be removed from the calendar. This cannot be undone from here.", { what }),
+      confirmLabel: tr("Delete Event"),
+      cancelLabel: tr("Keep it"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await del.mutateAsync(eventId);
-      toast.success("Event deleted");
+      toast.success(tr("Event deleted"));
       onClose();
     } catch (err) {
       toast.error(errMsg(err));
@@ -356,7 +368,7 @@ export function EventDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={!editing ? "New Event" : readOnly || !source ? "Event" : "Edit Event"}
+      title={!editing ? tr("New Event") : readOnly || !source ? tr("Event") : tr("Edit Event")}
       size="lg"
       footer={
         <>
@@ -367,46 +379,46 @@ export function EventDialog({
               disabled={busy}
               className="mr-auto text-destructive"
             >
-              Delete
+              {tr("Delete")}
             </Button>
           )}
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            {readOnly ? "Close" : "Cancel"}
+            {readOnly ? tr("Close") : tr("Cancel")}
           </Button>
           {mayManage && (
             <Button
               onClick={() => void submit(false)}
               disabled={busy || !timeZone || !ready}
             >
-              {editing ? "Save Changes" : "Add Event"}
+              {editing ? tr("Save Changes") : tr("Add Event")}
             </Button>
           )}
         </>
       }
     >
       <div className="space-y-4">
-        {contextQ.isLoading && <LoadingRow label="Loading the tenant clock…" />}
-        {editing && detailQ.isLoading && <LoadingRow label="Loading the event…" />}
+        {contextQ.isLoading && <LoadingRow label={tr("Loading the tenant clock…")} />}
+        {editing && detailQ.isLoading && <LoadingRow label={tr("Loading the event…")} />}
         {editing && detailQ.error && (
           <ErrorState
             message={errMsg(detailQ.error)}
             action={
               <Button variant="outline" size="sm" onClick={() => void detailQ.refetch()}>
-                Retry
+                {tr("Retry")}
               </Button>
             }
           />
         )}
         {contextQ.error && (
           <ErrorState
-            message={contextQ.error.message}
+            message={tr(contextQ.error.message)}
             action={
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => void contextQ.refetch()}
               >
-                Retry
+                {tr("Retry")}
               </Button>
             }
           />
@@ -415,7 +427,7 @@ export function EventDialog({
         {error && (
           <Callout
             tone={clashes.length ? "warn" : "bad"}
-            title={clashes.length ? "Something is already booked" : undefined}
+            title={clashes.length ? tr("Something is already booked") : undefined}
           >
             {error}
           </Callout>
@@ -430,10 +442,12 @@ export function EventDialog({
                   className="flex flex-wrap gap-x-2"
                 >
                   <span className="num">
-                    {tenantDateTimeFmt(c.start_at, timeZone ?? "Africa/Douala")} to{" "}
-                    {tenantTimeFmt(c.end_at, timeZone ?? "Africa/Douala")}
+                    {tv("{{start}} to {{end}}", {
+                      start: tenantDateTimeFmt(c.start_at, timeZone ?? "Africa/Douala"),
+                      end: tenantTimeFmt(c.end_at, timeZone ?? "Africa/Douala"),
+                    })}
                   </span>
-                  <span className="font-medium">{c.busy || !c.title ? "Busy" : c.title}</span>
+                  <span className="font-medium">{c.busy || !c.title ? tr("Busy") : c.title}</span>
                   {c.location && (
                     <span className="text-muted-foreground">{c.location}</span>
                   )}
@@ -445,7 +459,7 @@ export function EventDialog({
               onClick={() => void submit(true)}
               disabled={busy}
             >
-              Book it anyway
+              {tr("Book it anyway")}
             </Button>
           </div>
         )}
@@ -459,7 +473,7 @@ export function EventDialog({
 
         {ready && !readOnly && (
         <>
-        <Field label="Title" required htmlFor="event-title" error={fieldErrors.title}>
+        <Field label={tr("Title")} required htmlFor="event-title" error={fieldErrors.title}>
           <Input
             id="event-title"
             value={title}
@@ -473,7 +487,7 @@ export function EventDialog({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Type" htmlFor="event-type" error={fieldErrors.type}>
+          <Field label={tr("Type")} htmlFor="event-type" error={fieldErrors.type}>
             <Select
               id="event-type"
               value={eventType}
@@ -496,9 +510,9 @@ export function EventDialog({
           </Field>
 
           <Field
-            label="Where"
+            label={tr("Where")}
             htmlFor="event-location"
-            about="Booking a place that is already taken at that time shows what is there before it saves."
+            about={tr("Booking a place that is already taken at that time shows what is there before it saves.")}
             error={fieldErrors.location}
           >
             <Input
@@ -514,7 +528,7 @@ export function EventDialog({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Starts" required htmlFor="event-start" error={fieldErrors.start}>
+          <Field label={trc("Starts", "event")} required htmlFor="event-start" error={fieldErrors.start}>
             <DateTimeField
               id="event-start"
               value={startAt}
@@ -528,7 +542,7 @@ export function EventDialog({
             />
           </Field>
 
-          <Field label="Ends" required htmlFor="event-end" error={fieldErrors.end}>
+          <Field label={tr("Ends")} required htmlFor="event-end" error={fieldErrors.end}>
             <DateTimeField
               id="event-end"
               value={endAt}
@@ -571,7 +585,7 @@ export function EventDialog({
                 clearField("start");
                 clearField("end");
               }}
-              label="All day"
+              label={tr("All day")}
             />
           </div>
         </div>
@@ -592,19 +606,19 @@ export function EventDialog({
         />
 
         {editing && source?.recurrence_series_id && (
-          <Field label="Apply Changes To" htmlFor="event-series-scope">
+          <Field label={tr("Apply Changes To")} htmlFor="event-series-scope">
             <Select
               id="event-series-scope"
               value={seriesScope}
               onChange={(e) => setSeriesScope(e.target.value as RepeatScope)}
             >
-              <option value="this">Just this one</option>
-              <option value="series">This and future occurrences</option>
+              <option value="this">{tr("Just this one")}</option>
+              <option value="series">{tr("This and future occurrences")}</option>
             </Select>
           </Field>
         )}
 
-        <Field label="Notes" htmlFor="event-description" error={fieldErrors.description}>
+        <Field label={tr("Notes")} htmlFor="event-description" error={fieldErrors.description}>
           <Textarea
             id="event-description"
             value={description}
@@ -630,23 +644,26 @@ export function EventDialog({
  */
 function EventSummary({ event, timeZone }: { event: CalendarEvent; timeZone: string }) {
   const sameDay = tenantDay(event.start_at, timeZone) === tenantDay(event.end_at, timeZone);
+  const days = (start: string, end: string) => trc("{{start}} to {{end}}", "days", { start, end });
   const when = event.all_day
-    ? sameDay
-      ? `${dayFmt(event.start_at, timeZone)}, all day`
-      : `${dayFmt(event.start_at, timeZone)} to ${dayFmt(event.end_at, timeZone)}, all day`
+    ? tv("{{when}}, all day", {
+        when: sameDay
+          ? dayFmt(event.start_at, timeZone)
+          : days(dayFmt(event.start_at, timeZone), dayFmt(event.end_at, timeZone)),
+      })
     : sameDay
-      ? `${tenantDateTimeFmt(event.start_at, timeZone)} to ${tenantTimeFmt(event.end_at, timeZone)}`
-      : `${tenantDateTimeFmt(event.start_at, timeZone)} to ${tenantDateTimeFmt(event.end_at, timeZone)}`;
+      ? tv("{{start}} to {{end}}", { start: tenantDateTimeFmt(event.start_at, timeZone), end: tenantTimeFmt(event.end_at, timeZone) })
+      : days(tenantDateTimeFmt(event.start_at, timeZone), tenantDateTimeFmt(event.end_at, timeZone));
   const repeats = describeRule(event.recurrence_rule);
   const rows: [string, React.ReactNode][] = [
-    ["Title", <span className="font-medium">{event.title}</span>],
-    ["Type", humanizeType(event.event_type)],
-    ["When", <span className="num">{when}</span>],
+    [tr("Title"), <span className="font-medium">{event.title}</span>],
+    [tr("Type"), humanizeType(event.event_type)],
+    [tr("When"), <span className="num">{when}</span>],
   ];
-  if (repeats) rows.push(["Repeats", repeats]);
-  if (event.location) rows.push(["Where", event.location]);
-  if (event.created_by_name) rows.push(["Organiser", event.created_by_name]);
-  if (event.description) rows.push(["Notes", <span className="whitespace-pre-line">{event.description}</span>]);
+  if (repeats) rows.push([tr("Repeats"), repeats]);
+  if (event.location) rows.push([tr("Where"), event.location]);
+  if (event.created_by_name) rows.push([tr("Organiser"), event.created_by_name]);
+  if (event.description) rows.push([tr("Notes"), <span className="whitespace-pre-line">{event.description}</span>]);
   return (
     <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[7rem_1fr]">
       {rows.map(([label, value]) => (
@@ -661,7 +678,7 @@ function EventSummary({ event, timeZone }: { event: CalendarEvent; timeZone: str
 
 /** "Tue 15 Sep 2026" on the tenant's clock, day first. */
 function dayFmt(value: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     timeZone,
     weekday: "short",
     day: "numeric",
