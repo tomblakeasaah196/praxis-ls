@@ -26,6 +26,8 @@ type Pattern = { key: string; names: string[]; words: number; text: RegExp };
  */
 let patterns: Pattern[] | null = null;
 const MIN_LETTERS = 7;
+/** Below this, only a name written with a capital goes in the gap: "Missing Taxpayer Card", and never "Missing attestation". */
+const SURE = 8;
 
 function allPatterns(): Pattern[] {
   if (patterns) return patterns;
@@ -98,8 +100,9 @@ function inDictionary(text: string): string | null {
     if (Object.prototype.hasOwnProperty.call(french, form)) return tr(form);
   }
   for (const pattern of allPatterns()) {
-    const { key, names } = pattern;
+    const { key, names, words } = pattern;
     const found = pattern.text.exec(text) ?? pattern.text.exec(capital);
+    if (words < SURE && !found?.slice(1).every((v) => /^[\p{Lu}\d]/u.test(v))) continue;
     if (found && names.every((gap, i) => !french[key].includes(`{{${gap}}}`) || isValue(found[i + 1], gap, i === 0 && key.startsWith("{{"))))
       return tv(key, Object.fromEntries(names.map((name, i) => [name, value(found[i + 1])])));
   }

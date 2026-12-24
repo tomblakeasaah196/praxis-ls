@@ -14952,6 +14952,10 @@ export const en = {
     "document rejected": "document rejected",
     "document digital scan overdue": "document digital scan overdue",
     "document awaiting digital scan": "document awaiting digital scan",
+    "Missing document": "Missing document",
+    "Missing field": "Missing field",
+    "document expired": "document expired",
+    "document expires in {{days}}d": "document expires in {{days}}d",
   },
   dataRoom: {
     staffDesc: "Document requests from external auditors — share vault documents in answer.",
@@ -29936,6 +29940,10 @@ export const fr: Dict = {
     "document rejected": "Document rejeté",
     "document digital scan overdue": "Document : scan en retard",
     "document awaiting digital scan": "Document : scan attendu",
+    "Missing document": "Document manquant",
+    "Missing field": "Champ manquant",
+    "document expired": "Document : date d'expiration dépassée",
+    "document expires in {{days}}d": "Document : expire dans {{days}} j",
   },
   dataRoom: {
     staffDesc: "Demandes de documents des auditeurs externes — partagez les documents du coffre en réponse.",
