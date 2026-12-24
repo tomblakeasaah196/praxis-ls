@@ -20,6 +20,7 @@ import { LoadingRow } from "@/components/ui/states";
 
 type Notif = {
   notification_id: string;
+  event_type_key?: string | null;
   title: string;
   body?: string | null;
   priority?: string | null;
@@ -30,7 +31,6 @@ type Notif = {
   link_url?: string | null;
   /** The fallback `link_url` is resolved from when it is null. */
   entity_ref?: string | null;
-  event_type_key?: string | null;
 };
 
 const BellGlyph = () => (

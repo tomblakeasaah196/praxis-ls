@@ -1155,7 +1155,7 @@ export function LetterheadStudio({
         />
 
         {comp.empty_blocks.length > 0 && (
-          <Callout tone="warn" title={tr("Switched on, but empty")}>
+          <Callout tone="warn" title={trc("Switched on, but empty", "blocks")}>
             <p className="text-muted-foreground">
               {tr("These blocks are on the page and would print nothing.")}
             </p>

@@ -294,8 +294,8 @@ export function TrendChart({
   data,
   height = 240,
   formatValue,
-  valueLabel = "Cumulative",
-  benchmarkLabel = "Budget",
+  valueLabel = tr("Cumulative"),
+  benchmarkLabel = tr("Budget"),
 }: {
   data: TrendPoint[];
   height?: number;

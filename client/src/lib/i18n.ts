@@ -32,6 +32,10 @@ const HERE_KEY = `${LANG_KEY}.here`;
 /** The company's Default Language, kept through a sign-out (lib/device-keys.ts). */
 export const COMPANY_LANG_KEY = `${LANG_KEY}.company`;
 const SIGN_IN_KEY = `${LANG_KEY}.signin`;
+/** When it was pressed. */
+const SIGN_IN_AT_KEY = `${SIGN_IN_KEY}.at`;
+/** After ten minutes on the sign-in page, a press is somebody else's: they left without signing in. */
+const PRESS_LASTS = 10 * 60_000;
 
 function read(where: "localStorage" | "sessionStorage", key: string): Lang | null {
   try {
@@ -119,14 +123,22 @@ export function openInLanguageOf(userId: string, { chosen, start }: { chosen?: L
 /** EN or FR on the sign-in page: this tab's, until somebody signs in. */
 export function pickSignInLang(lang: Lang) {
   keep("sessionStorage", SIGN_IN_KEY, lang);
+  try {
+    window.sessionStorage.setItem(SIGN_IN_AT_KEY, String(Date.now()));
+  } catch {
+    /* @silent:storage unavailable: the page is in it, and nobody inherits it */
+  }
   void i18n.changeLanguage(lang);
 }
 
-/** The same, taken away from the page by whoever signs in, so it never waits for the next person. */
+/** The same, taken away from the page by whoever signs in, so it never waits for the next person. Null when it was pressed long before. */
 export function takeSignInLang(): Lang | null {
   const lang = read("sessionStorage", SIGN_IN_KEY);
-  if (lang) keep("sessionStorage", SIGN_IN_KEY, null);
-  return lang;
+  if (!lang) return null;
+  const at = Number(window.sessionStorage.getItem(SIGN_IN_AT_KEY));
+  window.sessionStorage.removeItem(SIGN_IN_AT_KEY);
+  keep("sessionStorage", SIGN_IN_KEY, null);
+  return Date.now() - at < PRESS_LASTS ? lang : null;
 }
 
 /**
@@ -201,6 +213,14 @@ export function navT(t: (k: string, o?: { defaultValue?: string }) => string, la
 }
 
 /**
+ * Where a text's French is: with the texts, or with the menu's names when it is
+ * only there. The title of "Expense Rates" is then French the day its name in
+ * the menu is, and is the same name.
+ */
+const keysOf = (label: string, lang: string = i18n.language): string | string[] =>
+  lang === "fr" ? [`strings.${label}`, `nav.${label}`] : `strings.${label}`;
+
+/**
  * Translate a UI string by its exact English text (fallback: English).
  *
  * Bulk-conversion path for the remaining screens: the `strings` dictionary in
@@ -210,7 +230,7 @@ export function navT(t: (k: string, o?: { defaultValue?: string }) => string, la
  * when the toggle flips.
  */
 export function tr(label: string): string {
-  const out = i18n.t(`strings.${label}`, { defaultValue: label });
+  const out = i18n.t(keysOf(label), { defaultValue: label });
   return typeof out === "string" ? out : label;
 }
 
@@ -220,7 +240,7 @@ export function tr(label: string): string {
  * so a French "Vu le {{date}} à {{time}}" keeps its word order.
  */
 export function tv(label: string, vars: Record<string, string | number>): string {
-  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars });
+  const out = i18n.t(keysOf(label), { defaultValue: label, ...vars });
   return typeof out === "string" ? out : label;
 }
 
@@ -261,7 +281,7 @@ export function trx(label: string, pieces: Record<string, React.ReactNode>): Rea
  * Everything else follows the app's language through tr() and tv().
  */
 export function trIn(lang: "en" | "fr", label: string, vars: Record<string, string | number> = {}): string {
-  const out = i18n.t(`strings.${label}`, { defaultValue: label, ...vars, lng: lang });
+  const out = i18n.t(keysOf(label, lang), { defaultValue: label, ...vars, lng: lang });
   return typeof out === "string" ? out : label;
 }
 

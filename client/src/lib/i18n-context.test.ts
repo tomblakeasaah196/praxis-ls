@@ -9,7 +9,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it, expect, afterEach } from "vitest";
-import i18n, { tn, tr, trc, trWords, trx, setLang } from "./i18n";
+import i18n, { tn, tr, trc, trIn, trWords, trx, tv, setLang } from "./i18n";
 import { fr } from "./i18n-dict";
 
 describe("trc", () => {
@@ -127,6 +127,28 @@ describe("trx, a sentence with an element in it", () => {
     setLang("fr");
     expect(sentence()).toBe("<p>Posez une question sur <b>Clients</b>, ou sur tout autre sujet de votre travail.</p>");
     void i18n.changeLanguage("en");
+  });
+});
+
+describe("tr and tv, a name that only the menu has in French", () => {
+  afterEach(() => {
+    void i18n.changeLanguage("en");
+  });
+
+  it("say it as the menu does, so a page's title is never left in English", () => {
+    expect(fr.nav["Expense Rates"]).toBe("Taux de frais");
+    expect(fr.strings).not.toHaveProperty(["Expense Rates"]);
+    setLang("fr");
+    expect(tr("Expense Rates")).toBe("Taux de frais");
+    expect(tv("Expense Rates", {})).toBe("Taux de frais");
+    setLang("en");
+    expect(tr("Expense Rates")).toBe("Expense Rates");
+    expect(trIn("fr", "Expense Rates")).toBe("Taux de frais");
+  });
+
+  it("take the screens' own words first: the menu's « Fiscalité » is not the tax on a line", () => {
+    setLang("fr");
+    expect([fr.nav.Tax, tr("Tax")]).toEqual(["Fiscalité", "Taxe"]);
   });
 });
 

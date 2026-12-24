@@ -441,7 +441,11 @@ function serverSentences({ root, sources = null }) {
 }
 
 /** The keys server-words.ts looks for a sentence with: enough letters around the gaps, or one of its short ones. */
-const LOOKED_FOR = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length >= 7 || /^From \{\{who\}\}$|^[^{:]+: |^“\{\{task\}\}” |\{\{(record|event|field2)\}\}/.test(key);
+const letters = (key) => key.replace(/\{\{\w+\}\}/g, "").replace(/[^\p{L}]/gu, "").length;
+const SHORT = /^From \{\{who\}\}$|^[^{:]+: |^“\{\{task\}\}” |\{\{(record|event|field2)\}\}/;
+const LOOKED_FOR = (key) => letters(key) >= 7 || SHORT.test(key);
+/** Below this, only a name written with a capital goes in the gap there: "Missing Taxpayer Card", and never "Holiday not found". */
+const SURE = 8;
 const GAP = /^\{\{(\w+)\}\}$/;
 
 /**
@@ -466,17 +470,19 @@ function readerOf(french) {
     if (gap === "elapsed") return /^\{\{\w+\}\}[dhm]?( \{\{\w+\}\}[hm])*$/.test(text);
     const [, bare = text] = /^["(]([^]*)[")]$/.exec(text) ?? [];
     const [, mine] = GAP.exec(bare) ?? [];
+    if (!mine && COUNTED.test(gap)) return /^[+-]?\d[\d\s.,]*%?$/.test(bare);
     return mine ? !(COUNTED.test(gap) && NAMED.test(mine)) : /^typed\d*$/.test(gap) || /^\p{Lu}{2,}$/u.test(bare) || isWord(bare);
   };
   const patterns = french.texts().filter((key) => key.includes("{{") && LOOKED_FOR(key)).map((key) => ({
     key,
     start: key.slice(0, key.indexOf("{{")),
     gaps: gapsOf(key),
+    sure: letters(key) >= SURE || SHORT.test(key),
     text: new RegExp(`^${key.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\{\w+\}\}/g, "([^]+?)").replace(/(\\\.|(?<=[^)?]))$/, "\\.?")}$`),
   }));
-  const withGaps = (text) => patterns.find(({ start, gaps, text: pattern }) => {
+  const withGaps = (text) => patterns.find(({ start, gaps, sure, text: pattern }) => {
     const found = text.startsWith(start) && pattern.exec(text);
-    return !!found && gaps.every((gap, i) => takes(gap, found[i + 1]));
+    return !!found && gaps.every((gap, i) => (sure || /^[\p{Lu}\d{]/u.test(found[i + 1])) && takes(gap, found[i + 1]));
   })?.key;
   const find = (text) => {
     const capital = withCapital(text);

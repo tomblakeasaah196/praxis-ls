@@ -1865,7 +1865,7 @@ export function EntityDossier({
       editTitle: tr("Edit Address"),
       row: found
         ? (found as unknown as Record<string, unknown>)
-        : { type: "REGISTERED" },
+        : { type: "REGISTERED", is_active: true },
     });
     deepEdit.clear();
   }, [deepEdit, loadedAddresses, loadedCapabilities]);
@@ -2648,7 +2648,7 @@ export function EntityDossier({
           )}
           <KpiRow stack>
             <KpiTile
-              label={tr("Expired")}
+              label={trc("Expired", "count")}
               value={num(renewalsView.counts.expired)}
               onClick={() => setRenewalDrill("EXPIRED")}
             />

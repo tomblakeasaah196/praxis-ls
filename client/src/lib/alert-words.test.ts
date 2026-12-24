@@ -3,7 +3,7 @@
  * the person and the amount already in it, so each line here is one it really sends.
  */
 import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
-import i18n from "./i18n";
+import i18n, { tr } from "./i18n";
 import { alertWords } from "./server-words";
 
 vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
@@ -25,6 +25,11 @@ const APPROVALS: Line[] = [
   ["Approval still waiting", "Purchase order 1a2b3c4d is still awaiting your approval: 250,000 XAF.", "Approbation toujours en attente", "Toujours à approuver : commande fournisseur 1a2b3c4d. Montant : 250 000 XAF."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the CEO / Executive.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : DG / Direction générale."],
   ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with Paul Ndongo.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Paul Ndongo."],
+  // A leave request goes by its person, the kind of leave and its state.
+  ["Approval still waiting", "Leave request Estelle Manga, Annual leave, requested is still awaiting your approval.", "Approbation toujours en attente", "Toujours à approuver : demande de congé Estelle Manga, Congé annuel, demandé."],
+  ["Approval needed", "Leave request Estelle Manga, requested is awaiting your approval.", "Approbation requise", "À approuver : demande de congé Estelle Manga, demandé."],
+  // A role the company named itself stays as it named it, even when the app has the word.
+  ["Approval step done", "Your costing SLS-CST-0001 passed a step and is now with the Driver.", "Étape d'approbation validée", "Une étape de votre demande est validée : chiffrage SLS-CST-0001. Prochain approbateur : Driver."],
   ["Approved", "Your quotation SLS-QT-0001 was approved.", "Approuvé", "Votre demande est approuvée : devis SLS-QT-0001."],
   ["Approved", "Your request was approved.", "Approuvé", "Votre demande est approuvée."],
   // The reason is somebody's own words, whatever language they are in and however many sentences they make.
@@ -50,8 +55,21 @@ const CATALOGUE: Line[] = [
   ["New enquiry", "New enquiry: Contact enquiry 87817c1a.", "Nouvelle demande de contact", "Nouvelle demande de contact : demande de contact 87817c1a."],
   ["New enquiry", "New enquiry: Paul Ndongo, I need a price for a container. Call me.", "Nouvelle demande de contact", "Nouvelle demande de contact : Paul Ndongo, I need a price for a container. Call me."],
   ["Contract: Estelle Manga", "SLS-CTR-2027-0001, issued.", "Contrat : Estelle Manga", "SLS-CTR-2027-0001, émis."],
+  // The kind of leave as the Leave screens say it, and one the company added as it named it.
+  ["Leave request: Estelle Manga", "Annual leave, approved.", "Demande de congé : Estelle Manga", "Congé annuel, approuvé."],
+  ["Leave request: Estelle Manga", "Hajj pilgrimage, approved.", "Demande de congé : Estelle Manga", "Hajj pilgrimage, approuvé."],
+  // Sunday is a colleague here.
+  ["Sunday answered a query", "Hired in Douala", "Sunday a répondu à une demande d'explication", "Hired in Douala"],
   ["New application", "Estelle Manga applied for Magasinier.", "Nouvelle candidature", "Estelle Manga postule comme Magasinier."],
-  ["Acme: complete before the first invoice", "Still required: Legal Name, Tax Residency. Operations file SLS-2027-0012 is open.", "Acme : à compléter avant la première facture", "Encore obligatoire : Raison sociale, Résidence fiscale. Le dossier d'opérations SLS-2027-0012 est ouvert."],
+  ["New application", "Estelle Manga applied for Driver.", "Nouvelle candidature", "Estelle Manga postule comme Driver."],
+  ["Acme: complete before the first invoice", "Still required: Legal Name, Tax Residency. Operations file SLS-2027-0012 is open.", "Acme : à compléter avant la première facture", "Il manque encore : Raison sociale, Résidence fiscale. Le dossier d'opérations SLS-2027-0012 est ouvert."],
+];
+
+/** A day is written as French writes it; the event and its place are as they were typed. */
+const DAYS: Line[] = [
+  ["You're invited", "“Weekly operations meeting” takes place on Tue 1 Dec, 14:00, Douala office, meeting room.", "Vous avez une invitation", "« Weekly operations meeting » aura lieu le mar. 1er déc., 14:00, Douala office, meeting room."],
+  ["You're invited", "“Budget 2027” takes place on Mon 4 Jan, 09:30.", "Vous avez une invitation", "« Budget 2027 » aura lieu le lun. 4 janv., 09:30."],
+  ["You're invited", "You're invited to “Weekly operations meeting”.", "Vous avez une invitation", "Invitation : « Weekly operations meeting »."],
 ];
 
 /** Several parts on one line: ours are said in French, a name or what the client typed is left alone. */
@@ -90,16 +108,16 @@ const PEOPLE: Line[] = [
   ["A suspension for Serge Mbida needs your approval", "Left the yard open.", "Votre approbation est attendue pour Serge Mbida : suspension", "Left the yard open."],
   ["Your warning was lifted", "It ended on 24/12/2026. It stays on your file as lifted.", "Votre sanction est levée : avertissement", "Elle a pris fin le 24/12/2026. Elle reste dans votre dossier avec la mention « levée »."],
   ["Serge Mbida asked for a salary advance", "150 000 XAF over 3 months, signed. It needs your approval.", "Serge Mbida demande une avance sur salaire", "150 000 XAF sur 3 mois, demande signée. Votre approbation est attendue."],
-  ["You are booked on a training session", "Fire safety, Tue 5 Jan, 09:00, Meeting room.", "Une séance de formation vous attend", "Fire safety, mardi 5 janvier à 09:00, Meeting room."],
-  ["An interview was cancelled", "Interview: Estelle Manga for Magasinier, Tue 1 Dec, 14:00. It is no longer in your calendar.", "Un entretien est annulé", "Entretien : Estelle Manga pour Magasinier, mardi 1er décembre à 14:00. Il n'est plus dans votre agenda."],
+  ["You are booked on a training session", "Fire safety, Tue 5 Jan, 09:00, Meeting room.", "Une séance de formation vous attend", "Fire safety, mar. 5 janv., 09:00, Meeting room."],
+  ["An interview was cancelled", "Interview: Estelle Manga for Magasinier, Tue 1 Dec, 14:00. It is no longer in your calendar.", "Un entretien est annulé", "Entretien : Estelle Manga pour Magasinier, mar. 1er déc., 14:00. Il n'est plus dans votre agenda."],
 ];
 
 const WORK: Line[] = [
-  ["Task reminder", "“Call the port. Ask for Paul” is due Tue 1 Dec, 14:00.", "Rappel de tâche", "« Call the port. Ask for Paul » : échéance le mardi 1er décembre à 14:00."],
+  ["Task reminder", "“Call the port. Ask for Paul” is due Tue 1 Dec, 14:00.", "Rappel de tâche", "« Call the port. Ask for Paul » : échéance mar. 1er déc., 14:00."],
   // A task Praxis named itself has its name in both languages (own-titles.js).
-  ["Task reminder", "“Price SQ-0042 for Acme” is due Tue 1 Dec, 14:00.", "Rappel de tâche", "« Chiffrer SQ-0042 pour Acme » : échéance le mardi 1er décembre à 14:00."],
-  ["Coming up", "“Weekly meeting” starts Mon 28 Dec, 09:00 · Douala office.", "À venir", "« Weekly meeting » commence le lundi 28 décembre à 09:00 · Douala office."],
-  ["Coming up", "“Stock count” is on Mon 28 Dec.", "À venir", "« Stock count » a lieu le lundi 28 décembre."],
+  ["Task reminder", "“Price SQ-0042 for Acme” is due Tue 1 Dec, 14:00.", "Rappel de tâche", "« Chiffrer SQ-0042 pour Acme » : échéance mar. 1er déc., 14:00."],
+  ["Coming up", "“Weekly meeting” starts Mon 28 Dec, 09:00 · Douala office.", "À venir", "« Weekly meeting » commence lun. 28 déc., 09:00 · Douala office."],
+  ["Coming up", "“Stock count” is on Mon 28 Dec.", "À venir", "« Stock count » : lun. 28 déc."],
   ["Paul Ndongo registered a blockage on a task", "Blockage on \"Clear the container\": the scanner is broken (expected to clear by 28/12/2026)", "Paul Ndongo signale un blocage sur une tâche", "Blocage sur « Clear the container » : the scanner is broken (levée prévue le 28/12/2026)"],
   ["A blockage on a task was resolved", "Paul Ndongo cleared \"the scanner is broken\" after 2d 3h. The due date moved to 28/12/2026.", "Le blocage d'une tâche est levé", "Paul Ndongo a levé « the scanner is broken » après 2 j 3 h. L'échéance passe au 28/12/2026."],
   ["A task you follow moved", "Clear the container: To Do → In Progress", "Une tâche que vous suivez avance", "Clear the container : À faire → En cours"],
@@ -128,7 +146,7 @@ describe("an alert, in French", () => {
   beforeAll(async () => { await i18n.changeLanguage("fr"); });
   afterAll(async () => { await i18n.changeLanguage("en"); });
 
-  it.each([...APPROVALS, ...CHANGES, ...CATALOGUE, ...CLIENTS, ...SECURITY, ...PEOPLE, ...WORK, ...MAIL])("%s | %s", (title, body, title_fr, body_fr) => {
+  it.each([...APPROVALS, ...CHANGES, ...CATALOGUE, ...DAYS, ...CLIENTS, ...SECURITY, ...PEOPLE, ...WORK, ...MAIL])("%s | %s", (title, body, title_fr, body_fr) => {
     expect(seen(title, body)).toEqual([title_fr, body_fr]);
   });
 
@@ -148,6 +166,32 @@ describe("an alert, in French", () => {
     expect(seen("A task was assigned to you", "Follow up with Estelle Manga", "task.assigned")).toEqual(["Une tâche vous est confiée", "Relancer Estelle Manga"]);
     expect(seen("Paul Ndongo", "Sent 3 photos", "comms.message_posted")).toEqual(["Paul Ndongo", "A envoyé 3 photos"]);
     expect(seen("Acme · SM-1", "Paul Ndongo: Sent a voice note", "client_message.received")).toEqual(["Acme · SM-1", "Paul Ndongo a envoyé une note vocale"]);
+  });
+
+  /** The event says that the line is somebody's: these are all texts a screen shows in French. */
+  it.each([
+    ["A task was assigned to you", "From Douala to Yaounde", "task.assigned"],
+    ["You have a query to answer", "Please try again", "hr_query.created"],
+    ["Paul Ndongo", "Please try again", "comms.message_posted"],
+    ["Paul Ndongo", "Check the form", "comms.message_posted"],
+    ["Sunday", "Invoice posted", "email.thread.created"],
+    ["Express · SLS-2027-0012", "Sunday: No containers yet", "client_message.received"],
+  ])("leaves the line of a message or a task alone: %s | %s", (title, body, event) => {
+    expect(seen(title, body, event)[1]).toBe(body);
+  });
+
+  it("takes the title of a message for its writer's name, and never for a day or a word", () => {
+    expect(seen("Sunday", "Hello", "comms.message_posted")[0]).toBe("Sunday");
+    expect(seen("Express · SLS-2027-0012", "Hello", "client_message.received")[0]).toBe("Express · SLS-2027-0012");
+  });
+
+  it("still says what the app put there itself", () => {
+    expect(seen("New message in Smart Comms", null, "comms.message_posted")[0]).toBe(tr("New message in Smart Comms"));
+    expect(seen("Approved", "Your request was approved.", "approval.decided")).toEqual(["Approuvé", "Votre demande est approuvée."]);
+  });
+
+  it("never takes a journey for a sender", () => {
+    expect(seen("Acme sent a document", "From Douala to Yaounde · From Paul Ndongo")[1]).toBe("From Douala to Yaounde · De Paul Ndongo");
   });
 
   it("says the whole line in English when it does not know the record's kind", () => {

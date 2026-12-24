@@ -383,7 +383,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     if (node.type === "Identifier") return scope.has(node.name) ? (scope.get(node.name).said ?? null) : constant(node.name)?.text ? node.name : null;
     if (/CallExpression$/.test(node.type)) {
       const name = nameOf(node.callee);
-      return constant(name)?.answers ? `${name}(…)` : null;
+      return (scope.get(name) || constant(name))?.answers ? `${name}(…)` : null;
     }
     if (node.type !== "MemberExpression" && node.type !== "OptionalMemberExpression") return null;
     if (node.computed) {
@@ -578,7 +578,9 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (!node.init || (node.id.type === "Identifier" && isOneLanguage(node.id.name))) return;
         // `const cfg = STATUS[x]`: from here on, `cfg` is one of STATUS. `const tabs = [{…}]` is a list of its own.
         if (node.id.type === "Identifier" && scope.component) {
-          const known = elementOf(node.init, scope) || wordsOf(node.init);
+          // `const label = (x) => (x ? "Paid" : "Open")`, made where it is used.
+          const answers = /Function/.test(unwrap(node.init).type) && /^[a-z]/.test(node.id.name) && answersWords(unwrap(node.init), kept);
+          const known = answers ? { answers, props: new Set() } : elementOf(node.init, scope) || wordsOf(node.init);
           const said = drawnConstant(node.init, scope);
           const text = !known && textsOf(node.init).some((t) => readsAsWords(t.text));
           let template = false;
@@ -684,8 +686,12 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
           const props = node.params[0] && unwrap(node.params[0]);
           if (props && props.type === "ObjectPattern") {
             for (const p of props.properties) {
-              const local = p.type === "ObjectProperty" ? unwrap(p.value.type === "AssignmentPattern" ? p.value.left : p.value) : null;
-              if (local && local.type === "Identifier") inner.set(local.name, { component: name, prop: p.key.name, props: new Set() });
+              const preset = p.type === "ObjectProperty" && p.value.type === "AssignmentPattern" ? p.value : null;
+              const local = p.type === "ObjectProperty" ? unwrap(preset ? preset.left : p.value) : null;
+              if (!local || local.type !== "Identifier") continue;
+              // `({ label = "Save" })`: what is drawn when nobody hands one over.
+              const typed = preset && textsOf(preset.right).some((t) => readsAsWords(t.text)) ? { typed: preset.right } : {};
+              inner.set(local.name, { component: name, prop: p.key.name, props: new Set(), ...typed });
             }
           }
         }

@@ -66,14 +66,14 @@ function readDictionary(source = fs.readFileSync(DICTIONARY, "utf8")) {
 /** Words English titles leave small: the same list as in client/src/lib/i18n.ts. */
 const SMALL = new Set("a an the and but or nor for so yet as at by in of off on per to up via with from into over vs".split(" "));
 
-/** What `tr()` finds: the `strings` section, plus the dotted keys `t()` takes ("hr.title"). */
+/** What `tr()` finds: the `strings` section, then the menu's names in `nav`, plus the dotted keys `t()` takes ("hr.title"). */
 function frenchOf(halves) {
   const strings = halves.fr.strings.entries;
   const nav = halves.fr.nav.entries;
   return {
     strings,
     nav,
-    has: (text) => strings.has(text),
+    has: (text) => strings.has(text) || nav.has(text),
     hasNav: (text) => nav.has(text),
     /** The words of a code: "Open_state", "In progress", or the label a screen gives them (trWords in i18n.ts). */
     hasWords: (words) => {
@@ -127,8 +127,8 @@ function addPairs(pairs, { file = DICTIONARY, section = "strings" } = {}) {
     } else done.same += 1;
   }
   if (fresh.length) {
-    // "Open_state" is "Open" to an English reader: the part after the _ is for tr's French only.
-    const english = (key) => key.replace(/_[a-z]+$/, "");
+    // "Open_state" is "Open" to an English reader: the part after the _ is for tr's French only. "client_id" is a column.
+    const english = (key) => key.replace(/_(?!(?:id|ids|at|by|key|ref|url)$)[a-z]+$/, "");
     const inOrder = fresh.sort(([a], [b]) => (a < b ? -1 : 1));
     for (const [half, value] of [["en", (p) => english(p[0])], ["fr", (p) => p[1]]]) {
       const places = new Map();

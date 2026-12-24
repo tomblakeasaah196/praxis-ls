@@ -76,6 +76,19 @@ describe("the top-bar switch", () => {
     expect(window.localStorage.getItem(`${LANG_KEY}.${USER}.unsaved`)).toBeNull();
   });
 
+  it("saves what was pressed when the browser has no room to keep it", async () => {
+    window.localStorage.setItem(`${LANG_KEY}.${USER}`, "en");
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
+    try {
+      chooseLanguage(USER, "fr");
+      await settle();
+      expect(i18n.language).toBe("fr");
+      expect(savePref.mock.calls).toEqual([["fr"]]);
+    } finally {
+      full.mockRestore();
+    }
+  });
+
   it("never saves one person's choice under the next person's name", async () => {
     let first: () => void = () => undefined;
     savePref.mockReturnValueOnce(new Promise((done) => { first = () => done(undefined as never); }) as never);
@@ -169,6 +182,30 @@ describe("the sign-in page", () => {
     bindLanguageOwner(null);
     followAccount(account(null, "en", "u-2"));
     expect(i18n.language).toBe("en");
+  });
+
+  it("forgets a press nobody signed in after: whoever comes next made no choice", () => {
+    const now = vi.spyOn(Date, "now");
+    pickSignInLang("fr");
+    now.mockReturnValue(Date.now() + 11 * 60_000);
+    try {
+      followAccount(account(null, "en"));
+      expect(i18n.language).toBe("en");
+      expect(chosenLang(USER)).toBeNull();
+      expect(savePref).not.toHaveBeenCalled();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("never wins over what they had picked in this browser themselves", () => {
+    bindLanguageOwner(USER);
+    setLang("en");
+    bindLanguageOwner(null);
+    pickSignInLang("fr");
+    followAccount(account(null, "en"));
+    expect(i18n.language).toBe("en");
+    expect(savePref).toHaveBeenCalledWith("en");
   });
 
   it("does not inherit the language of the person before", () => {

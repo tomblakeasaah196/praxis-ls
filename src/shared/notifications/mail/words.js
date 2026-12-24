@@ -144,7 +144,7 @@ const WORDS = {
     go: ["Open the Conversation", "Ouvrir la conversation"],
   },
   "client.also_notify_added": {
-    head: [["You will hear about {client}", "Vous suivez aussi {client}"], ["You will hear about a client", "Vous suivez aussi un client"]],
+    head: [["You will hear about {client}", "Vous recevez aussi les alertes sur {client}"], ["You will hear about a client", "Vous recevez aussi les alertes sur un client"]],
     lead: [["Their messages, documents, payments and quote requests now reach you too.", "Leurs messages, documents, paiements et demandes de devis vous parviennent aussi."]],
     go: ["Open the Client", "Ouvrir la fiche client"],
   },
@@ -324,28 +324,28 @@ const WORDS = {
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "costing_request.requested": {
-    head: [["Sales needs a costing for {client}", "Les ventes attendent un chiffrage pour {client}"], ["Sales needs a costing", "Les ventes attendent un chiffrage"]],
-    lead: [["{by} needs it by {due}.", "{by} en a besoin avant le {due}."], ["Take it, or give it to the person who will price it.", "Prenez-la, ou confiez-la à la personne qui fera le calcul."]],
+    head: [["Sales needs a costing for {client}", "Les ventes attendent le chiffrage pour {client}"], ["Sales needs a costing", "Les ventes attendent un chiffrage"]],
+    lead: [["{by} needs it by {due}.", "{by} en a besoin avant le {due}."], ["Take it, or give it to the person who will price it.", "Prenez-la, ou confiez-la à la personne qui fera le chiffrage."]],
     go: ["Open the Request", "Ouvrir la demande"],
     variants: {
       told: {
         head: [["A costing was asked for {client}", "Un chiffrage est demandé pour {client}"], ["A costing was asked", "Un chiffrage est demandé"]],
-        lead: [["{by} needs it by {due} and wanted you to know.", "{by} en a besoin avant le {due} et tenait à vous informer."], ["You are told because Sales added you. Operations will price it.", "Pour votre information, à la demande des ventes. Les opérations feront le calcul."]],
+        lead: [["{by} needs it by {due} and wanted you to know.", "{by} en a besoin avant le {due} et tenait à vous informer."], ["You are told because Sales added you. Operations will price it.", "Pour votre information, à la demande des ventes. Les opérations feront le chiffrage."]],
       },
     },
   },
   "costing_request.assigned": {
-    head: [["Please price {client}", "À vous de chiffrer pour {client}"], ["A costing is yours to price", "Un chiffrage vous est confié"]],
+    head: [["Please price {client}", "À vous de faire le chiffrage pour {client}"], ["A costing is yours to price", "Un chiffrage vous est confié"]],
     lead: [["It is needed by {due}.", "Il est attendu avant le {due}."], ["Sales is waiting for it.", "Les ventes l'attendent."]],
-    go: ["Start the Costing", "Commencer le calcul"],
+    go: ["Start the Costing", "Commencer le chiffrage"],
   },
   "costing_request.priced": {
     head: [["The costing for {client} is ready", "Le chiffrage pour {client} est prêt"], ["A costing is ready", "Un chiffrage est prêt"]],
-    lead: [["{actor} priced it. You can create the quotation from the request.", "Calcul fait par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
+    lead: [["{actor} priced it. You can create the quotation from the request.", "Chiffrage fait par {actor}. Vous pouvez créer le devis depuis la demande."], ["You can create the quotation from the request.", "Vous pouvez créer le devis depuis la demande."]],
     go: ["Create the Quotation", "Créer le devis"],
     variants: {
       told: {
-        lead: [["{actor} priced it. Sales can now send the quotation.", "Calcul fait par {actor}. Les ventes peuvent envoyer le devis."], ["Sales can now send the quotation.", "Les ventes peuvent envoyer le devis."]],
+        lead: [["{actor} priced it. Sales can now send the quotation.", "Chiffrage fait par {actor}. Les ventes peuvent envoyer le devis."], ["Sales can now send the quotation.", "Les ventes peuvent envoyer le devis."]],
         go: ["Open the Request", "Ouvrir la demande"],
       },
     },
@@ -402,7 +402,7 @@ const WORDS = {
     lead: [["Paid by {actor}. The receipts are now expected.", "Payé par {actor}. Les justificatifs sont maintenant attendus."], ["The receipts are now expected.", "Les justificatifs sont maintenant attendus."]],
   },
   "cash_request.closed_short": {
-    head: [["A cash request was settled for less", "Une demande de fonds est soldée pour moins"]],
+    head: [["A cash request was settled for less", "Une demande de fonds est soldée à moindre montant"]],
     lead: [["{actor} closed it below the amount asked for.", "Soldée par {actor} en dessous du montant demandé."], ["It was closed below the amount asked for.", "Elle est soldée en dessous du montant demandé."]],
   },
   "cash_request.justified": {

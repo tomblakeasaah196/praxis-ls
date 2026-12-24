@@ -12,6 +12,7 @@
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
 import { currentLocale, tr, trWords, tv } from "./i18n";
+import { roleName } from "./names";
 
 const inFrench = () => currentLocale().startsWith("fr");
 const french = fr.strings as Record<string, string>;
@@ -97,13 +98,27 @@ function isValue(text: string, gap: string, first: boolean): boolean {
   });
 }
 
+// @french:keep the server's own abbreviations, looked for and never shown
+const DAYS = "Mon Tue Wed Thu Fri Sat Sun".split(" ");
+// @french:keep the server's own abbreviations, looked for and never shown
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-const WEEKDAYS = "Sun Mon Tue Wed Thu Fri Sat".split(" ");
-/** "Tue, 1 Dec, 14:00", "25 November 2026": how the server writes a day in the line of an alert. */
-const DAY = `(?:(${WEEKDAYS.join("|")})[a-z]*,? )?(\\d{1,2}) (${MONTHS.join("|")})[a-z]*(?: (\\d{4}))?(?:,? (\\d{2}:\\d{2}))?`;
-const ONE_DAY = new RegExp(`^${DAY}$`);
+const WHEN = `(?:(${DAYS.join("|")})[a-z]*,? )?(\\d{1,2}) (${MONTHS.join("|")})([a-z]*)(?: (\\d{4}))?(,? \\d{2}:\\d{2})?`;
+const MOMENT = new RegExp(`^${WHEN}$`);
 /** A day that stands by itself in a line of facts: "Fire safety, Tue 5 Jan, 09:00, Meeting room." */
-const A_DAY = new RegExp(`(?<=, )${DAY}(?=, |\\.?$)`, "g");
+const A_MOMENT = new RegExp(`(?<=, )${WHEN}(?=, |\\.?$)`, "g");
+
+/** "Tue 1 Dec, 14:00" → « mar. 1 déc., 14:00 », as the server writes a day in a sentence, or null. */
+function moment(text: string): string | null {
+  const [, weekday, day, month, rest = "", year, time = ""] = MOMENT.exec(text) ?? [];
+  if (!day) return null;
+  // The first of January 2024 was a Monday, and 2024 has a 29 February.
+  const said = (at: Date, how: Intl.DateTimeFormatOptions) => at.toLocaleDateString(currentLocale(), { ...how, timeZone: "UTC" });
+  const name = weekday ? `${said(new Date(Date.UTC(2024, 0, 1 + DAYS.indexOf(weekday))), { weekday: "short" })} ` : "";
+  const date = new Date(Date.UTC(Number(year ?? 2024), MONTHS.indexOf(month), Number(day)));
+  // « 1er décembre », and never « 1 décembre ».
+  const first = (words: string) => (day === "1" && currentLocale().startsWith("fr") ? words.replace(/^1 /, "1er ") : words);
+  return name + first(said(date, { day: "numeric", month: rest.length > 1 ? "long" : "short", ...(year ? { year: "numeric" } : {}) })) + time;
+}
 
 /** "2.5 days" → « 2,5 jours ». */
 function wholeDays(text: string): string | null {
@@ -117,21 +132,6 @@ function dates(text: string): string | null {
   const [, on, from, to] = new RegExp(`^(?:on (${DATE})|(${DATE}) to (${DATE}))$`).exec(text) ?? [];
   if (on) return tv("on {{date}}", { date: on });
   return from ? tv("{{from}} to {{to}}", { from, to }) : null;
-}
-
-/** « mardi 1er décembre à 14:00 » */
-function dayInFrench(found: (string | undefined)[]): string {
-  const [, weekday, day, month, year, time] = found;
-  // 2023 started on a Sunday, so its first days are the week in order.
-  const name = (options: Intl.DateTimeFormatOptions, m: number, d: number) => new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "UTC" }).format(Date.UTC(2023, m, d));
-  return [
-    weekday && name({ weekday: "long" }, 0, WEEKDAYS.indexOf(weekday) + 1),
-    // @french:keep already French
-    day === "1" || day === "01" ? "1er" : String(Number(day)),
-    name({ month: "long" }, MONTHS.indexOf(month ?? ""), 1),
-    year,
-    time && `à ${time}`,
-  ].filter(Boolean).join(" ");
 }
 
 /** "3 days", "2d 3h", "45m": how long something lasted → « 3 jours », « 2 j 3 h ». */
@@ -156,11 +156,9 @@ function titleWords(text: string): string {
   return text;
 }
 
-/** "1,234,567.50 XAF" → "1 234 567,50 XAF", "ending 5521" → « se terminant par 5521 », a day or a number of days, or null when it is none. */
+/** "1,234,567.50 XAF" → "1 234 567,50 XAF", a day, "ending 5521" → « se terminant par 5521 », or null when it is none of them. */
 function figure(text: string): string | null {
-  const day = ONE_DAY.exec(text);
-  if (day) return dayInFrench(day);
-  const said = wholeDays(text) ?? dates(text);
+  const said = moment(text) ?? wholeDays(text) ?? dates(text);
   if (said) return said;
   const [, hidden] = /^ending (\w{1,4})$/.exec(text) ?? [];
   if (hidden) return tv("ending {{digits}}", { digits: hidden });
@@ -197,14 +195,20 @@ function listWords(text: string): string | null {
  */
 function named(text: string): string {
   const [, name = text, state] = /^([^]+), ([a-z][a-z_]+)$/.exec(text) ?? [];
-  const known = name.startsWith("for ") ? tv("for {{name}}", { name: name.slice(4) }) : trWords(name);
+  const known = name.startsWith("for ") ? tv("for {{name}}", { name: name.slice(4) }) : name;
   return state ? `${known}, ${small(enumLabel(state.toUpperCase()))}` : known;
 }
+
+/**
+ * A leave request goes by its person, the kind of leave and its state: "Estelle Manga, Annual leave, requested".
+ * The kind is one Praxis ships, said as the Leave screens say it, or one the company named.
+ */
+const leave = (text: string): string => text.replace(/(^|, )([^,]+)(?=, [a-z_]+$)/, (_, before: string, kind: string) => before + tr(kind));
 
 /** "Client · Cimencam · Credit limit: 0 to 5,000,000": a change waiting for its approval (change-request.service.js). */
 function changeWords(kind: string, name: string, change: string): string | null {
   const whose = french[`${kind}_change`];
-  const said = change.split(/; (?=\p{Lu})/u).map(inDictionary);
+  const said = change.split(/; (?=\p{Lu})/u).map((part) => inDictionary(part));
   return whose && said.every((s) => s !== null) ? `${whose} ${name} (${said.map((s) => small(s ?? "")).join(" ; ")})` : null;
 }
 
@@ -224,13 +228,19 @@ function recordWords(text: string): string | null {
   for (let n = Math.min(words.length, 5); n > 0; n -= 1) {
     const kind = words.slice(0, n).join(" ");
     const said = french[`${kind.charAt(0).toUpperCase()}${kind.slice(1)}_record`];
-    if (said) return n === words.length ? said : `${said} ${named(words.slice(n).join(" "))}`;
+    const name = words.slice(n).join(" ");
+    if (said) return name ? `${said} ${named(kind === "Leave request" ? leave(name) : name)}` : said;
   }
   return null;
 }
 
+/** In an alert, whoever did it and whoever it is about. "Sunday answered a query" is a colleague, not a day. */
+const PEOPLE = /^(name|who|company|client|party|person|moved)\d*$/;
+/** What stands there when the server has no name to give. */
+const NOBODY = /^an? (employee|client|colleague|invitee)$/i;
+
 /** What goes in a gap of the French sentence, or null when the words found there are not what the gap stands for. */
-function filling(text: string, gap: string, first: boolean): string | null {
+function filling(text: string, gap: string, first: boolean, alert: boolean): string | null {
   if (gap === "record") return recordWords(text);
   if (gap === "list") return listWords(text);
   if (/^field\d*$/.test(gap)) return nameInFrench(text);
@@ -239,13 +249,14 @@ function filling(text: string, gap: string, first: boolean): string | null {
   if (gap === "task") return titleWords(text);
   if (gap === "elapsed") return elapsed(text);
   // A day and nothing else: "Tue 1 Dec, 14:00", never "Tue 1 Dec, 14:00 · Douala office".
-  if (gap === "onday") return ONE_DAY.test(text) ? figure(text) : null;
+  if (gap === "onday") return moment(text);
   // A name as somebody typed it, before a colon, so never two sentences in one: "SLS-2026-0042, Kribi Wood Exports: …"
   if (gap === "named") return text.includes(": ") ? null : text;
   // A reason, a name: the words of whoever typed them, in the language they typed them in.
   if (/^typed\d*$/.test(gap)) return text;
+  if (alert && PEOPLE.test(gap) && !NOBODY.test(text)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
   // Who has it now: a person, or whoever holds a role ("the CEO / Executive").
-  if (gap === "holder" && text.startsWith("the ")) return tr(text.slice(4));
+  if (gap === "holder" && text.startsWith("the ")) return roleName(text.slice(4));
   // What happened to a record: "Role changed".
   if (gap === "event") {
     const said = nameInFrench(text);
@@ -260,8 +271,11 @@ const PARTS = " · ";
 /** Few sentences are ever shown, and each is asked for again on every render. */
 const known = new Map<string, string>();
 
+/** « lun. 28 déc.. »: a shortened month brings its own full stop to the end of a sentence. */
+const oneStop = (text: string): string => text.replace(/([^.])\.\.$/, "$1.");
+
 /** The sentence in French, or null when the dictionary does not have it. */
-function inDictionary(text: string): string | null {
+function inDictionary(text: string, alert = false): string | null {
   const capital = text.charAt(0).toUpperCase() + text.slice(1);
   for (const form of [text, `${text}.`, text.replace(/\.$/, ""), capital, `${capital}.`]) {
     if (Object.prototype.hasOwnProperty.call(french, form)) return tr(form);
@@ -271,8 +285,8 @@ function inDictionary(text: string): string | null {
     if (!text.includes(piece)) continue;
     const found = pattern.text.exec(text) ?? pattern.text.exec(capital);
     if (!found || (words < SURE && !SHORT.test(key) && !found.slice(1).every((v) => /^[\p{Lu}\d]/u.test(v)))) continue;
-    const said = names.map((gap, i) => (french[key].includes(`{{${gap}}}`) ? filling(found[i + 1], gap, i === 0 && key.startsWith("{{")) : ""));
-    if (said.every((v) => v !== null)) return tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""])));
+    const said = names.map((gap, i) => (french[key].includes(`{{${gap}}}`) ? filling(found[i + 1], gap, i === 0 && key.startsWith("{{"), alert) : ""));
+    if (said.every((v) => v !== null)) return oneStop(tv(key, Object.fromEntries(names.map((name, i) => [name, said[i] ?? ""]))));
   }
   return null;
 }
@@ -281,12 +295,12 @@ function inDictionary(text: string): string | null {
  * Several sentences, each found by itself. One that is not leaves them all in English. What somebody typed may
  * be several sentences too, so a piece takes in as many as it needs: "Note: Plans changed. See you Monday."
  */
-function sentenceBySentence(text: string): string | null {
+function sentenceBySentence(text: string, alert: boolean): string | null {
   const parts = text.split(/(?<=[.!?]) (?=[\p{Lu}\d"“«])/u);
   const found = new Map<string, string | null>();
   const pieceOf = (i: number, end: number): string | null => {
     const at = `${i}-${end}`;
-    if (!found.has(at)) found.set(at, inDictionary(parts.slice(i, end).join(" ")));
+    if (!found.has(at)) found.set(at, inDictionary(parts.slice(i, end).join(" "), alert));
     return found.get(at) ?? null;
   };
   const from = (i: number): string | null => {
@@ -307,13 +321,17 @@ const stopped = (text: string | null): string => (/[.!?…]$/.test(text ?? "") ?
 export function serverWords(message: string): string;
 export function serverWords(message: string | null | undefined): string | undefined;
 export function serverWords(message: string | null | undefined): string | undefined {
-  if (!message?.trim()) return message ?? undefined;
+  return message?.trim() ? inWords(message, false) : message ?? undefined;
+}
+
+function inWords(message: string, alert: boolean): string {
   if (!inFrench()) return message;
-  let words = known.get(message);
+  const asked = alert ? `alert ${message}` : message;
+  let words = known.get(asked);
   if (words === undefined) {
     if (known.size > 500) known.clear();
-    words = inDictionary(message.trim()) ?? sentenceBySentence(message.trim()) ?? message;
-    known.set(message, words);
+    words = inDictionary(message.trim(), alert) ?? sentenceBySentence(message.trim(), alert) ?? message;
+    known.set(asked, words);
   }
   return words;
 }
@@ -332,37 +350,46 @@ function standardLine(title: string, heading: string, body: string): string | nu
   return who ? `${all} ${stopped(tv("From {{who}}", { who }))}` : all;
 }
 
-/** The alerts whose line is what somebody wrote, a message or the name of a task, and what the app says there when a message has no words. */
-const TYPED = /^(comms\.(message_posted|mentioned)|client_message\.received|task\.assigned)$/;
-const OURS = /^(?:[^:]+: )?(?:Sent|Shared) (?:a|an|\d+) [a-z ]+$/;
+/** Their line is the kind of leave or the contract's number, then its state: "Annual leave, approved." */
+const STATED = /^(Leave request|Contract): /;
 
 /** A line of names and days, with no sentence in it: "“Weekly meeting”, Tue 1 Dec, 14:00, Douala office." */
 function factsLine(line: string): string {
-  const [, name] = new RegExp(`^([^]+?), ${DAY}(?=, |\\.?$)`).exec(line) ?? [];
+  const [, name] = new RegExp(`^([^]+?), ${WHEN}(?=, |\\.?$)`).exec(line) ?? [];
   if (!name) return line;
   const [, quoted] = /^“([^”]+)”$/.exec(name) ?? [];
   const said = quoted ? `« ${titleWords(quoted)} »` : titleWords(name);
-  return said + line.slice(name.length).replace(A_DAY, (...found) => dayInFrench(found));
+  return said + line.slice(name.length).replace(A_MOMENT, (day) => moment(day) ?? day);
 }
 
-/** Their line is the kind of leave or the contract's number, then its state: "Annual leave, approved." */
-const STATED = /^(Leave request|Contract): /;
+/** A message: its title is whoever wrote it, and its line what they wrote. */
+const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;
+/** Its line is only what somebody typed: the name of a task, a reason, a comment. */
+const TYPED = /^(comms\.mentioned|candidate\.mentioned|support\.replied|task\.(assigned|pinged)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+/** What such an alert says by itself, when there was nothing to read, or too much to list. */
+const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the |^(We have started on it|Open it to (see the fix|read why))\b/;
 
 /**
  * An alert of the bell. The server puts its line together in English (src/shared/notifications/notify-events.js):
  * a sentence, its title again with the record it is about, or parts kept apart by " · ". A part nobody
- * translated is a name, or what a client typed. So is a line of a word or two: a message, the name of a task.
+ * translated is a name, or what a client typed. So is a line of a word or two, and every line of an `event`
+ * that passes on what a person wrote: "Please try again" is said in French by a form, and never by a colleague.
  */
 export function alertWords(title: string, body?: string | null, event?: string | null): { title: string; body: string | undefined } {
-  const heading = serverWords(title);
+  const message = MESSAGE.test(event ?? "");
+  const heading = message && !BY_ITSELF.test(title) ? title : inWords(title, true);
   const line = body?.trim();
   if (!line || !inFrench()) return { title: heading, body: line };
-  if (TYPED.test(event ?? "")) return { title: heading, body: OURS.test(line) ? serverWords(line) : titleWords(line) };
-  if (STATED.test(title)) return { title: heading, body: stopped(named(line.replace(/\.$/, ""))) };
+  if ((message || TYPED.test(event ?? "")) && !BY_ITSELF.test(line)) return { title: heading, body: message ? line : titleWords(line) };
+  const [, stated] = STATED.exec(title) ?? [];
+  if (stated) {
+    const record = line.replace(/\.$/, "");
+    return { title: heading, body: stopped(named(stated === "Leave request" ? leave(record) : record)) };
+  }
   if (!/[.!?]$/.test(line) && !line.includes(PARTS) && line.split(/\s+/).length < 3) return { title: heading, body: line };
-  const said = serverWords(line);
+  const said = inWords(line, true);
   if (said !== line) return { title: heading, body: said };
-  const parts = line.split(PARTS).map((part) => figure(part) ?? serverWords(part)).join(PARTS);
+  const parts = line.split(PARTS).map((part) => figure(part) ?? inWords(part, true)).join(PARTS);
   return { title: heading, body: standardLine(title, heading, line) ?? (parts === line ? factsLine(line) : parts) };
 }
 

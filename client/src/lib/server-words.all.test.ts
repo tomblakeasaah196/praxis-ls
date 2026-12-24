@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "./i18n";
+import { fr } from "./i18n-dict";
 import { serverWords } from "./server-words";
 
 vi.mock("./i18n-dict", async (original) => (await import("@/test/lean-dictionary")).lean(await original()));
@@ -50,6 +51,7 @@ const filled = (text: string, values: string[], ours: Record<string, string> = {
 describe("what the server can say, in French", () => {
   /** The dictionary's entries that say one of them. */
   let translated: string[] = [];
+  let whole: string[] = [];
   let left: string[] = [];
 
   beforeAll(() => {
@@ -59,6 +61,7 @@ describe("what the server can say, in French", () => {
     const said = [...new Set((serverSentences({ root: ROOT }) as Sentence[]).map((s) => s.text))];
     left = said.filter((text) => !find(text));
     translated = [...new Set(said.flatMap((text) => find(text) ?? []))];
+    whole = said.filter((text) => !text.includes("{{") && find(text));
     void i18n.changeLanguage("fr");
   }, 60_000);
   afterAll(() => void i18n.changeLanguage("en"));
@@ -66,6 +69,12 @@ describe("what the server can say, in French", () => {
   it("shows one that has no French as it came, never half of it", () => {
     const mixed = left.flatMap((text) => VALUES.map((v) => filled(text, v))).filter((english) => serverWords(english) !== english);
     expect(mixed).toEqual([]);
+  });
+
+  it("says in French every one the check takes for translated", () => {
+    expect(whole.length).toBeGreaterThan(400);
+    const same = new Set(Object.values(fr.strings) as string[]);
+    expect(whole.filter((text) => serverWords(text) === text && !same.has(text))).toEqual([]);
   });
 
   it("recognises one that has, whatever the names in it are", () => {

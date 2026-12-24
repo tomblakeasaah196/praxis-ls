@@ -65,10 +65,12 @@ describe("the answers", () => {
   const FR = "Relancer le chiffrage de SQ-2026-0042";
   const due = new Date("2026-12-28T16:00:00.000Z");
 
-  const appFor = (body, { language, fail = false, status = 200 } = {}) => {
-    const asked = jest.fn(async () => {
+  /** `language`: what they picked. `before`: they used Praxis before it followed the company's language. */
+  const appFor = (body, { language, before, company = "en", fail = false, status = 200 } = {}) => {
+    const asked = jest.fn(async (sql) => {
       if (fail) throw new Error("no database");
-      return { rows: language ? [{ language }] : [] };
+      if (/corporate_entity/.test(sql)) return { rows: [{ default_language: company }] };
+      return { rows: [["code", language], ["before", before]].filter(([, value]) => value).map(([key, value]) => ({ key, value })) };
     });
     const app = express();
     app.use((req, _res, next) => {
@@ -110,6 +112,16 @@ describe("the answers", () => {
       const { body } = await request(app).get("/");
       expect(body.data.next_step.action).toBe(EN);
     }
+  });
+
+  test("somebody who never chose reads it in the language their screen is in", async () => {
+    const said = async (person) => {
+      const { app } = appFor({ data: { next_step: { action: EN } } }, person);
+      return (await request(app).get("/")).body.data.next_step.action;
+    };
+    expect(await said({ company: "fr" })).toBe(FR);
+    expect(await said({ company: "fr", before: "en" })).toBe(EN);
+    expect(await said({ company: "fr", before: "en", language: "fr" })).toBe(FR);
   });
 
   test("the status is kept, and an answer with no automatic step asks nothing", async () => {

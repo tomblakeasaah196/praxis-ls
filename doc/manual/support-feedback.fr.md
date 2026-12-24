@@ -99,7 +99,7 @@ Feedback** (« Support & retours »).
 | **Rating** | La note que votre entreprise a donnée à la résolution, en étoiles, ou **Rate the Fix** (« Noter la résolution ») une fois le ticket résolu |
 
 Les quatre chiffres au-dessus de la liste comptent les tickets : **Total Tickets** (« Total des tickets »),
-**Open** (tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolu ») et **Declined**
+**Open** (« Ouvert », tout ce qui n'est pas encore résolu ni refusé), **Resolved** (« Résolu ») et **Declined**
 (« Refusé »). Appuyez sur un chiffre pour n'afficher que ces tickets, et appuyez à nouveau dessus pour les
 afficher tous. **Search tickets** (« Rechercher un ticket ») trouve un ticket par son résumé, ses détails,
 son type ou la personne qui l'a ouvert.
