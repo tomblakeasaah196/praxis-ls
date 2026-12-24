@@ -131,7 +131,8 @@ one is correct word for word:
 - A space before `: ; ! ? »` and after `«`. Type an ordinary space: the app makes it a no-break one.
 - `vous`, never `tu`.
 - Every `{{value}}` of the English is in the French.
-- The settled words (glossary): `dossier d'opérations`, `circuit d'approbation`, `chiffrage`.
+- The settled words (glossary): `dossier d'opérations`, `circuit d'approbation`, `chiffrage`, `journal d'audit`,
+  `demande de décaissement`, `IA Praxis`; never `locataire`, `sandbox` or `bac à sable`.
 
 **Rules nobody can check for you**
 

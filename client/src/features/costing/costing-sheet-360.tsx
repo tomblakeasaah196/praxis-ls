@@ -472,7 +472,7 @@ export function CostingSheet360({
     return (
       <ScreenError
         message={res.error}
-        what="Costing sheet"
+        what={tr("Costing sheet")}
         onRetry={res.reload}
       />
     );
@@ -680,7 +680,7 @@ export function CostingSheet360({
         />
       )}
 
-      {error && <ScreenError message={error} what="This action" />}
+      {error && <ScreenError message={error} what={tr("This action")} />}
 
       {/* E2E-02: whom it waits on, and where that decision is taken. */}
       {c.status === "SUBMITTED_FOR_APPROVAL" && (
@@ -1185,7 +1185,7 @@ function UnlockDialog({
             )}
           />
         </Field>
-        {error && <ScreenError message={error} what="The unlock request" />}
+        {error && <ScreenError message={error} what={tr("The unlock request")} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             {tr("Cancel")}

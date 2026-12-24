@@ -19,7 +19,8 @@ French, and the gate that checks it. This file is only the words.
 > different words, the app's words stay, because people already work with them:
 > _dossier d'opérations_, _circuit d'approbation_, _permissions_, _chiffrage_,
 > _Test_ and _Live_. The lines below were corrected to match, and
-> `npm run check:french` refuses the old ones.
+> `npm run check:french` refuses the old ones it can tell apart (the list is
+> `SETTLED` in `scripts/check-french.js`).
 
 ---
 
@@ -76,11 +77,11 @@ _dossier_ and should use it **more** than it currently does.
 | Port of discharge (POD)    | Port de déchargement             |                                               |
 | Delivery note              | Bon de livraison (BL)            |                                               |
 | Warehouse                  | Entrepôt                         |                                               |
-| Inbound / receiving        | Réception                        |                                               |
+| Inbound / receiving        | Entrées en entrepôt              | _Entrées_ on the menu; the paper is a _bon de réception_ |
 | Goods received note (GRN)  | Bon de réception                 |                                               |
-| Outbound / dispatch        | Expédition                       |                                               |
+| Outbound / dispatch        | Sorties d'entrepôt               | _Sorties_ on the menu; _expédier_ for sending the goods |
 | Stock / inventory          | Stock · inventaire               | _inventaire_ = the count; _stock_ = the goods |
-| Cycle counting             | Inventaire tournant              |                                               |
+| Cycle counting             | Comptages                        |                                               |
 | Fleet                      | Flotte · parc automobile         | _parc_ for the asset register                 |
 | Dispatch (vehicles)        | Affectation des véhicules        |                                               |
 | Driver                     | Chauffeur                        |                                               |
@@ -117,14 +118,14 @@ _dossier_ and should use it **more** than it currently does.
 | Purchase order                     | Commande fournisseur · bon de commande | _commande_ on a menu or a title, _bon_ for the paper |
 | Purchase request                   | Demande d'achat                        |                                                   |
 | Immutable ledger                   | Journal inaltérable                    |                                                   |
-| Audit trail                        | **Piste d'audit**                      |                                                   |
+| Audit trail                        | **Journal d'audit**                    | never _piste d'audit_                             |
 | Segregation of duties              | Séparation des tâches                  |                                                   |
 | Approval chain / workflow          | **Circuit d'approbation**              | its parts are _étapes_                            |
-| Rate                               | **Tarif** · **taux**                   | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate |
+| Rate                               | **Tarif** · **taux**                   | _tarif_ for a price in francs, _taux_ for a percentage or an exchange rate; the screen Expense Rates keeps its name, _Taux de frais_ |
 | Charge                             | Frais · ligne de frais                 | _frais_ has no singular: never _un frais_         |
 | Signing or validation authority    | Habilitation                           | what a person may sign or approve; not a screen permission |
 | Cash request                       | Demande de fonds                       |                                                   |
-| Payment request                    | Demande de paiement                    |                                                   |
+| Payment request                    | Demande de décaissement                | never _demande de paiement_                       |
 | Treasury account                   | Compte de trésorerie                   |                                                   |
 | Petty cash · custodian             | Petite caisse · dépositaire            |                                                   |
 | Financial year                     | Exercice comptable                     |                                                   |
@@ -136,7 +137,7 @@ _dossier_ and should use it **more** than it currently does.
 | English                     | Français                          | Note                                                                    |
 | --------------------------- | --------------------------------- | ----------------------------------------------------------------------- |
 | Tenant                      | **Société** · organisation        | ❌ never _locataire_ — that is a landlord's tenant                      |
-| Your company                | Votre société                     |                                                                         |
+| Your company                | Votre entreprise                  | _société_ for a company in general, or one of the group                 |
 | Corporate entity            | Entité juridique · entité         | the full name on a menu or a title, _entité_ after                      |
 | User                        | Utilisateur                       |                                                                         |
 | Role                        | Rôle                              |                                                                         |
@@ -154,6 +155,7 @@ _dossier_ and should use it **more** than it currently does.
 | Dashboard                   | Tableau de bord                   |                                                                         |
 | Report                      | Rapport · état                    | _état_ for a standard accounting output                                 |
 | Settings                    | Paramètres                        |                                                                         |
+| Praxis AI                   | **IA Praxis**                     | _l'IA Praxis_ in a sentence                                             |
 | Test (the practice data)    | **Test**                          | _mode Test_, _données de test_; never _sandbox_ or _bac à sable_        |
 | Live (the real data)        | **Live**                          | _mode Live_, _données réelles_                                          |
 | Go-live                     | Mise en production                |                                                                         |

@@ -24,7 +24,7 @@
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -243,7 +243,7 @@ function MemberRow({
         <span className="block truncate text-sm font-medium">{me ? tv("{{name}} (You)", { name }) : name}</span>
         {member.email && <span className="block truncate text-xs text-muted-foreground">{member.email}</span>}
       </span>
-      {owner ? <Pill tone="orange">{tr("Owner")}</Pill> : admin ? <Pill tone="blue">{tr("Admin")}</Pill> : null}
+      {owner ? <Pill tone="orange">{trc("Owner", "group")}</Pill> : admin ? <Pill tone="blue">{tr("Admin")}</Pill> : null}
     </span>
   );
   if (me) return <li data-member={member.user_id}>{row}</li>;

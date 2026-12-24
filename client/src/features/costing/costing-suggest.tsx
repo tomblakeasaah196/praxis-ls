@@ -492,7 +492,7 @@ export function SuggestDialog({
         {res.error && (
           <ScreenError
             message={res.error}
-            what="Suggested charges"
+            what={tr("Suggested charges")}
             onRetry={res.reload}
           />
         )}
@@ -565,7 +565,7 @@ export function SuggestDialog({
               {!defaultVat(vatCodes, companyVat) && (
                 <p>
                   {d.defaults.vat_regime
-                    ? `${tr("No VAT: this entity is on the")} ${d.defaults.vat_regime} ${tr("regime.")}`
+                    ? tv("No VAT: this entity is on the {{regime}} regime.", { regime: d.defaults.vat_regime })
                     : tr("No VAT: no sales tax code is effective for this entity.")}
                 </p>
               )}

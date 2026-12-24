@@ -446,7 +446,7 @@ function DictDossier({
     const open = mods.length === 0 || mods.some((m) => holds(m));
     return (
       <KpiTile
-        label={tr(label)}
+        label={label}
         value={num(value)}
         onClick={open ? () => setDrill(kind) : undefined}
       />
@@ -534,11 +534,11 @@ function DictDossier({
           an answer. A tile whose module the reader lacks shows its count only
           (FD-11): it opened on a refusal before. */}
       <KpiRow stack>
-        {usageTile("costings", "Costings", u.costing_lines)}
-        {usageTile("cash_requests", "Cash Requests", u.cash_request_lines)}
-        {usageTile("invoices", "Invoices", u.invoice_lines)}
-        {usageTile("purchase_orders", "Purchase Orders", u.purchase_order_items)}
-        {usageTile("rates", "Rates", u.expense_rates)}
+        {usageTile("costings", tr("Costings"), u.costing_lines)}
+        {usageTile("cash_requests", tr("Cash Requests"), u.cash_request_lines)}
+        {usageTile("invoices", tr("Invoices"), u.invoice_lines)}
+        {usageTile("purchase_orders", tr("Purchase Orders"), u.purchase_order_items)}
+        {usageTile("rates", trc("Rates", "price"), u.expense_rates)}
       </KpiRow>
       {drill && (
         <DictUsageDrill

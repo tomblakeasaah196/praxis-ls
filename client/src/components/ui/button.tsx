@@ -27,6 +27,7 @@ const ACTION_ICONS: { re: RegExp; Icon: IconCmp }[] = [
   {
     re: verbs(
       "new|add|create|grant|register|invite|generate|issue|assign|record",
+      // @french:keep these are the French verbs
       "nouveau|nouvel|nouvelle|ajouter|créer|accorder|inviter|générer|émettre|attribuer|enregistrer une?",
     ),
     Icon: PlusIcon,

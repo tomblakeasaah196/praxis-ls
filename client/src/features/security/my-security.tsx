@@ -584,6 +584,7 @@ export function MySecurityPage() {
     setPkBusy(true);
     setPkMsg(null);
     try {
+      // @french:keep stored in English: passkeyLabel() says it in the reader's language
       const r = await withReauth((pw) => registerPasskey({ email, label: deviceLabel(), currentPassword: pw }));
       if (!r) return;
       setPkMsg({ kind: "ok", text: tv("Done. {{bio}} now signs you in on this device.", { bio: bioFirst }) });

@@ -585,7 +585,7 @@ export function SignInPanel({
     setOfferBusy(true);
     setOfferMsg(null);
     try {
-      await registerPasskey({ email: signedInEmail, label: deviceLabel() });
+      await registerPasskey({ email: signedInEmail, label: deviceLabel() }); // @french:keep stored in English: passkeyLabel() says it in the reader's language
       setOfferMsg({ kind: "ok", text: tv("Done. Next time, {{bio}} is all it takes.", { bio: biometricName() }) });
       window.setTimeout(onDone, 900);
     } catch (err) {

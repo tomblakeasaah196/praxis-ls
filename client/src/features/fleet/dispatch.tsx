@@ -4,7 +4,7 @@
  * ASSIGNED → OUT → RETURNED. Driver time on a dossier is costed on return.
  */
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { Button } from "@/components/ui/button";
@@ -324,7 +324,7 @@ export function DispatchPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
-        title={tr("Dispatch")}
+        title={trc("Dispatch", "fleet")}
         description="Assign vehicles and drivers; check out and in with odometer readings."
         action={can("create") && <Button onClick={() => setCreating(true)}>New dispatch</Button>}
       />

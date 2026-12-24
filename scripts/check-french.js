@@ -62,8 +62,13 @@ const word = (source) => new RegExp(`(?<!${LETTER})(${source})(?!${LETTER})`, "i
 /** Settled words (doc/BRAND_GLOSSARY_FR_EN.md §2). The French on the left is never written. */
 const SETTLED = [
   [word("dossiers? d['’]exploitation"), "dossier d'opérations"],
-  [word("circuits? de validation"), "circuit d'approbation"],
+  [word("circuits? de validation|chaînes? d['’]approbation"), "circuit d'approbation"],
   [word("(fiche|étude|calcul)s? de coûts?|costings?"), "chiffrage"],
+  [word("pistes? d['’]audit"), "journal d'audit"],
+  [word("demandes? de paiement"), "demande de décaissement"],
+  [word("Praxis AI"), "IA Praxis"],
+  [word("locataires?"), "entreprise: a locataire rents a flat"],
+  [word("sandbox|bacs? à sable"), "données de test"],
   [word("tu|toi|tes"), "vous: Praxis never says tu"],
 ];
 

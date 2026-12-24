@@ -32,7 +32,7 @@ import {
 } from "recharts";
 import { CHART_INK, SERIES, type AnswerChartData, type BarsPoint, type BarsSeries, type SeriesTone, type TrendPoint, type WaterfallPoint } from "@/components/ui/chart";
 import { useIsCompact } from "@/lib/use-media-query";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 
 /* ─── shared bits ───────────────────────────────────────────────────────── */
 
@@ -253,8 +253,8 @@ export function WaterfallChart({
       </ResponsiveContainer>
       <ChartLegend
         items={[
-          { label: legendLabels?.positive ?? tr("Up"), color: SERIES[tones.positive] },
-          { label: legendLabels?.negative ?? tr("Down"), color: SERIES[tones.negative] },
+          { label: legendLabels?.positive ?? trc("Up", "trend"), color: SERIES[tones.positive] },
+          { label: legendLabels?.negative ?? trc("Down", "trend"), color: SERIES[tones.negative] },
           { label: legendLabels?.total ?? tr("Totals"), color: SERIES[tones.total] },
         ]}
       />

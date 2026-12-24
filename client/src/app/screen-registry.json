@@ -499,7 +499,7 @@
         "update_dispatch",
         "set_dispatch_status"
       ],
-      "title_fr": "Expédition"
+      "title_fr": "Affectation des véhicules"
     },
     {
       "id": "fleet_fuel",
@@ -1632,7 +1632,7 @@
         "post_supplier_invoice",
         "reverse_supplier_invoice"
       ],
-      "title_fr": "Fournisseurs à payer",
+      "title_fr": "Dettes fournisseurs",
       "synonyms": ["supplier invoices", "factures fournisseurs", "accounts payable", "dettes fournisseurs"]
     },
     {

@@ -188,7 +188,7 @@ export function useSigningProof(): [
       const run = (pw: string | null) =>
         registerPasskey({
           email: user?.email,
-          label: phone.current ? "Phone" : deviceLabel(),
+          label: phone.current ? "Phone" : deviceLabel(), // @french:keep stored in English: passkeyLabel() says it in the reader's language
           currentPassword: pw,
           // No fingerprint here: the passkey is made ON the phone, by QR (F6).
           fromPhone: phone.current,

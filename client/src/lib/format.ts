@@ -513,6 +513,9 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-83": "Treasury Reconciliation",
 };
 
+/** Names whose English word has another French elsewhere: a tax is « taxe », the Tax screen « Fiscalité ». */
+const MODULE_CONTEXT: Record<string, string> = { "MOD-07": "screen", "MOD-42": "fleet" };
+
 /**
  * Domain (the leading segment of `action`, e.g. "auth" in
  * "auth.login_succeeded") → Area label, for the handful of module codes one
@@ -565,6 +568,7 @@ export function friendlyModule(
   if (domain && DOMAIN_LABEL[domain]) return tr(DOMAIN_LABEL[domain]);
 
   const upper = s.toUpperCase();
+  if (MODULE_CONTEXT[upper]) return trc(MODULE_LABEL[upper], MODULE_CONTEXT[upper]);
   if (MODULE_LABEL[upper]) return tr(MODULE_LABEL[upper]);
 
   // Legacy rows that stored a bare domain instead of a MOD-xx code — same

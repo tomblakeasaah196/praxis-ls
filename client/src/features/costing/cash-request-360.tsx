@@ -606,7 +606,7 @@ export function CashRequest360({
     return (
       <ScreenError
         message={res.error}
-        what="Cash request"
+        what={tr("Cash request")}
         onRetry={res.reload}
       />
     );
@@ -760,7 +760,7 @@ export function CashRequest360({
 
   const body = (
     <div className="space-y-4">
-      {error && <ScreenError message={error} what="This action" />}
+      {error && <ScreenError message={error} what={tr("This action")} />}
 
       {/* Why the request came back, and what to fix. */}
       {cr.rejection_reason && cr.status !== "REJECTED" && (

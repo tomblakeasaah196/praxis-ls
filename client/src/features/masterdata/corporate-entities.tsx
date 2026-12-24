@@ -403,7 +403,7 @@ function EntityForm({
         {draft.pending && (
           <DraftBanner
             savedAt={draft.pending.savedAt}
-            what="entity"
+            what={tr("entity")}
             onRestore={() => {
               const restored = draft.restore();
               if (restored) setV(restored);

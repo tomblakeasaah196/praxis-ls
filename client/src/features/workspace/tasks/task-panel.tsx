@@ -192,7 +192,7 @@ export function TaskPanel({
   if (q.error || !task) {
     // `message` is required and a hook's `error` is null while loading, so the
     // fallback is the thing that is actually true: the task could not be read.
-    return <ScreenError message={q.error?.message ?? "This task could not be loaded."} what="This task" onRetry={() => void q.refetch()} />;
+    return <ScreenError message={q.error?.message ?? "This task could not be loaded."} what={tr("This task")} onRetry={() => void q.refetch()} />;
   }
 
   const overdue =

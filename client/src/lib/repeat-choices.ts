@@ -100,7 +100,7 @@ export function ruleWords(rule: string): string {
   let s = tn(Number(p.INTERVAL || "1"), every[0], every[1]);
   const day = DAYS.indexOf(p.BYDAY || "");
   if (day >= 0) s += ` ${tv("on {{day}}", { day: tr(DAY_NAMES[day]) })}`;
-  if (p.BYMONTHDAY) s += ` ${tv("on day {{n}}", { n: p.BYMONTHDAY })}`;
+  if (p.BYMONTHDAY) s += ` ${p.BYMONTHDAY === "1" ? tr("on day 1") : tv("on day {{n}}", { n: p.BYMONTHDAY })}`;
   if (/^\d{8}/.test(p.UNTIL || "")) {
     const u = p.UNTIL;
     s += `, ${tv("until {{date}}", { date: dateFmt(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`) })}`;

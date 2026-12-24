@@ -432,7 +432,7 @@ export function TaskList({
            nobody knows yet. */
         <ScreenError
           message={errMsg(query.error)}
-          what="Tasks"
+          what={tr("Tasks")}
           onRetry={() => void query.refetch()}
         />
       ) : rows.length === 0 ? (
