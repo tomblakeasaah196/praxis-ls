@@ -40,6 +40,7 @@ const vacancyService = require("../vacancy/vacancy.service");
 const vacancyRepo = require("../vacancy/vacancy.repo");
 const vault = require("../../vault/document_vault/document_vault.service");
 const linked = require("../../dashboard/workspace/linked-events");
+const ownTitles = require("../../dashboard/workspace/own-titles");
 const careersLink = require("../careers/careers.link");
 const { contentTypeForPath } = require("../../vault/document_vault/document_vault.mime");
 
@@ -477,7 +478,7 @@ async function scheduleInterview(client, { id, input, panel = [], actor = {}, sc
   if (input.format === "VIDEO" && !input.meeting_url) {
     throw new AppError("VALIDATION_ERROR", "Add the meeting link for a video interview", 422, { meeting_url: ["required for a video interview"] });
   }
-  const title = input.title || `Interview: ${applicant.full_name}${applicant.vacancy_title ? ` for ${applicant.vacancy_title}` : ""}`;
+  const title = input.title || ownTitles.write(applicant.vacancy_title ? "INTERVIEW_FOR" : "INTERVIEW", { person: applicant.full_name, post: applicant.vacancy_title });
 
   let calendarEventId = null;
   if (typeof createEvent === "function") {

@@ -19,6 +19,7 @@ const SRC = path.resolve(__dirname, "..");
 const SCREENS = [
   "features/dashboard",
   "features/operations",
+  "features/workspace",
   "features/masterdata/service-type-dossier.tsx",
   "features/masterdata/service-types.tsx",
   "features/masterdata/milestone-policy-form.tsx",

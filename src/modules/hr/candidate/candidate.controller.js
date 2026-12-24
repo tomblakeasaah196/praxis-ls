@@ -17,6 +17,7 @@ const vaultController = require("../../vault/document_vault/document_vault.contr
 const notifications = require("../../notification/notification.service");
 const workspace = require("../../dashboard/workspace/tasks.service");
 const { timezoneOf } = require("../../dashboard/workspace/workspace.time");
+const ownTitles = require("../../dashboard/workspace/own-titles");
 const { logger } = require("../../../config/logger");
 
 const actor = (req) => req.user || { user_id: null };
@@ -256,7 +257,7 @@ module.exports = {
     const row = await req.tenantDb(async (c) => {
       const applicant = await service.must(c, req.params.id, { scopeIds: req.scope_ids || null });
       const task = await workspace.createTask(c, ctx, {
-        title: `Follow up with ${applicant.full_name}`.slice(0, 300),
+        title: ownTitles.write("FOLLOW_UP", { person: applicant.full_name }),
         description: req.body.note,
         due_at: req.body.due_on,
         entity_type: "applicant",

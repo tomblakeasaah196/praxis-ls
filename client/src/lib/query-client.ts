@@ -38,10 +38,10 @@ import { ApiError } from "./api-client";
 import { reportFailure } from "./fault-capture";
 import { tokenStore } from "./token-store";
 
-/** The path a query key names, for the report: `[tenant, env, path]` → path. */
+/** What a query key names, for the report: `[tenant, env, path]` → path, `[tenant, "workspace", …]` → workspace. */
 function keyLabel(key: readonly unknown[]): string {
-  const path = key.find((k) => typeof k === "string" && k.startsWith("/"));
-  return String(path ?? key[0] ?? "query").slice(0, 80);
+  const words = key.filter((k): k is string => typeof k === "string" && k !== TENANT_KEY);
+  return (words.find((k) => k.startsWith("/")) ?? words[0] ?? "query").slice(0, 80);
 }
 
 export function makeQueryClient(): QueryClient {

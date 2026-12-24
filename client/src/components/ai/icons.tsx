@@ -60,13 +60,6 @@ export const PraxisMarkLarge = (p: IP) => (
   </svg>
 );
 
-/** Expand the drawer into the full workspace. The drawer header's middle button. */
-export const ExpandIcon = (p: IP) => (
-  <svg {...s(p)}>
-    <path d="M14 4h6v6M20 4l-7.5 7.5M10 20H4v-6M4 20l7.5-7.5" />
-  </svg>
-);
-
 /** Start a fresh thread. A page with a pen, not a bare plus — a plus reads as
  *  "add" in a toolbar that also contains destructive controls. */
 export const NewChatIcon = (p: IP) => (

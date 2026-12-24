@@ -9,6 +9,7 @@
  * layout itself. On its own page nothing changes.
  */
 import * as React from "react";
+import { holdDrawerOpen } from "./drawer-store";
 
 export type CommsSurface = { compact: boolean; inDrawer: boolean };
 
@@ -18,6 +19,17 @@ export const CommsSurfaceProvider = Ctx.Provider;
 
 export function useCommsSurface(): CommsSurface {
   return React.useContext(Ctx);
+}
+
+/**
+ * While `active`, a click on the page does not shrink the drawer this screen is
+ * in. For what a draft does not bring back; words alone are saved and need no
+ * hold. On the screen's own full page it does nothing.
+ */
+export function useKeepDrawerOpen(active: boolean): void {
+  const { inDrawer } = useCommsSurface();
+  const hold = active && inDrawer;
+  React.useEffect(() => (hold ? holdDrawerOpen() : undefined), [hold]);
 }
 
 /** True inside the drawer: draw the phone's one-pane layout. */

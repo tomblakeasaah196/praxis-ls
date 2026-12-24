@@ -23,6 +23,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { openRaiseTicket } from "@/features/support/raise-ticket-bus";
+import { PanelCloseIcon } from "@/components/ui/icons";
 import { LoadingRow } from "@/components/ui/states";
 import { tr, tv } from "@/lib/i18n";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -48,21 +49,6 @@ import {
   useHelpContents,
   useHelpSearch,
 } from "./use-help";
-
-const CloseIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    width={16}
-    height={16}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={1.8}
-    strokeLinecap="round"
-    aria-hidden
-  >
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-);
 
 export function HelpPanel() {
   const [open, setOpen] = React.useState(false);
@@ -122,7 +108,7 @@ export function HelpPanel() {
                 aria-label={tr("Close Help")}
                 className="tap-24 grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                <CloseIcon />
+                <PanelCloseIcon width={17} height={17} />
               </button>
             </RadixDialog.Close>
           </header>

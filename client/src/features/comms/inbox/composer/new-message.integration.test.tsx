@@ -12,7 +12,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { optionsOf } from "@/test/choose";
+import { choose, optionsOf } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import type { Mailbox } from "@/lib/mail-api";
 
@@ -159,6 +159,30 @@ describe("NewMessageDialog", () => {
       },
     );
     expect(await screen.findByTestId("composer")).toHaveAttribute("data-connection-id", "c2");
+  });
+
+  it("a reopened draft SHOWS the mailbox it will leave from, and can change it", async () => {
+    // It opened on the right one and said nothing about it: a draft kept from
+    // hr@ looked the same as one from the person's own mailbox (24/12/2026).
+    renderScreen(
+      <NewMessageDialog
+        open
+        onClose={() => {}}
+        draft={{ email_draft_id: "d1", email_connection_id: "c2", kind: "REPLY" } as never}
+      />,
+      {
+        routes: {
+          [MINE]: [
+            conn("c1", "ada@company.cm", { is_default: true }),
+            conn("c2", "hr@company.cm", { kind: "SHARED", access_role: "AGENT" }),
+          ],
+        },
+      },
+    );
+    expect(await screen.findByTestId("composer")).toHaveAttribute("data-connection-id", "c2");
+    expect(screen.getByLabelText("From Mailbox")).toHaveTextContent("hr@company.cm");
+    await choose(screen.getByLabelText("From Mailbox"), /ada@company\.cm/);
+    expect(screen.getByTestId("composer")).toHaveAttribute("data-connection-id", "c1");
   });
 
   it("A SHARED MAILBOX the caller can send from is offered; a read-only one is not", async () => {

@@ -42,6 +42,7 @@ const { factsOf } = require("./costing_request.facts");
 const tasksRepo = require("../../dashboard/workspace/tasks.repo");
 const tasksService = require("../../dashboard/workspace/tasks.service");
 const workspaceEvents = require("../../dashboard/workspace/workspace.events");
+const ownTitles = require("../../dashboard/workspace/own-titles");
 const nextSteps = require("../../sales/lead/lead.next-step");
 const { timezoneOf, zonedWallClockToUtc, toInstant } = require("../../dashboard/workspace/workspace.time");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
@@ -139,7 +140,7 @@ async function deadlineTask(client, { request, row, userId, actorId }) {
   if (!assignee) return null;
   const creator = (await resolveActorId(client, actorId)) || assignee;
   const timeZone = await timezoneOf(client);
-  const title = `Price ${request.public_ref || "a request"}${request.company_name ? ` for ${request.company_name}` : ""}`.slice(0, 300);
+  const title = ownTitles.write(request.company_name ? "PRICE_FOR" : "PRICE", { request: request.public_ref, company: request.company_name });
   const task = await tasksRepo.insertTask(client, {
     title, status: "TO_DO", priority: "NORMAL",
     assigned_to: assignee, created_by: creator, due_at: row.due_at,
