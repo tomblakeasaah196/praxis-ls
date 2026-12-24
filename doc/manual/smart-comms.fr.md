@@ -414,7 +414,8 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
    e-mail ou dans une réponse. Vous pouvez répondre depuis une autre adresse que celle qui a reçu
    l'e-mail : la conversation garde une copie de votre réponse, et les collègues qui la lisent savent
    qu'elle a reçu une réponse. Depuis une boîte d'équipe, la signature montre l'équipe et vous ;
-   changez-la avant l'envoi si besoin.
+   changez-la avant l'envoi si besoin. Un brouillon que vous rouvrez garde l'adresse que vous aviez
+   choisie, et la montre.
 3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous. Dans
    une réponse, gardez l'objet pour rester dans la conversation ; un nouvel objet en ouvre une
    nouvelle, pour vous et pour vos destinataires.
