@@ -147,6 +147,8 @@ const AWAKE_GAP_MS = 45_000;
 type Spell = {
   lastStatus: number | null;
   deviceOffline: boolean;
+  /** The server was there and said its database was not. */
+  databaseAway: boolean;
   /** The app's own requests that failed (a probe is not one). */
   failures: number;
   /**
@@ -163,6 +165,7 @@ type Spell = {
 const freshSpell = (): Spell => ({
   lastStatus: null,
   deviceOffline: false,
+  databaseAway: false,
   failures: 0,
   firstFailureAt: null,
   lastFailureAt: null,
@@ -195,7 +198,9 @@ function reportSpell(): void {
     spell = freshSpell();
     if (s.deviceOffline || s.firstFailureAt === null || s.lastFailureAt === null) return;
     const ms = s.lastFailureAt - s.firstFailureAt;
-    if (ms < MIN_SPELL_MS) {
+    // The server follows its own database and files a lasting outage itself,
+    // once: a report from every open tab would only say it again.
+    if (ms < MIN_SPELL_MS || s.databaseAway) {
       console.info(`[connection] the server was out of reach for ${Math.round((Date.now() - s.firstFailureAt) / 1000)} s and came back`);
       return;
     }
@@ -399,9 +404,24 @@ async function healthCheck(): Promise<{ ok: boolean; status?: number }> {
     // A GATEWAY status proves the opposite: something in front of the app
     // answered because the app did not (see GATEWAY_DOWN).
     if (GATEWAY_DOWN.has(res.status)) return { ok: false, status: res.status };
+    // The server is there and knows its database is not (health.js). Nothing
+    // would load, so "back" would clear the screen only to show it again.
+    if (await databaseAway(res)) {
+      spell.databaseAway = true;
+      return { ok: false };
+    }
     return { ok: res.status > 0 };
   } catch {
     return { ok: false };
+  }
+}
+
+async function databaseAway(res: Response): Promise<boolean> {
+  try {
+    return ((await res.json()) as { database?: string } | null)?.database === "away";
+  } catch {
+    /* @silent:parse — an answer that is not our JSON says nothing about the database */
+    return false;
   }
 }
 

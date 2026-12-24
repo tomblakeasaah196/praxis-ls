@@ -16,7 +16,11 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: { "@": path.resolve(dirname, "src") },
+    alias: {
+      "@": path.resolve(dirname, "src"),
+      // Written by the PWA plugin at build time, so it needs a stand-in here.
+      "virtual:pwa-register": path.resolve(dirname, "src/test/stubs/pwa-register.ts"),
+    },
   },
   test: {
     environment: "jsdom",

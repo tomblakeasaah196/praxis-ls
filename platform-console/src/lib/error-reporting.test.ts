@@ -9,7 +9,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { currentRoute, reportCaught, reportClientError } from "./error-reporting";
 import { useAsync } from "./useAsync";
-import { ApiError } from "./api";
+import { ApiError, api, isMainUnreachable } from "./api";
+import { mainReachable } from "./reachability";
 
 const beacon = vi.fn((_url: string, _body?: BodyInit | null) => true);
 
@@ -88,5 +89,33 @@ describe("reportCaught", () => {
     await waitFor(() => expect(result.current.error).toBe(boom));
     const out = await sent();
     expect(out[0]).toMatchObject({ message: boom.message, detail: { where: "useAsync" } });
+  });
+});
+
+describe("the main server's database is away (24/12/2026)", () => {
+  const answer = (status: number) => ({
+    status,
+    ok: false,
+    headers: new Headers({ "content-type": "application/json" }),
+    text: async () => JSON.stringify({ error: { code: "DATABASE_UNAVAILABLE", message: "We cannot reach your data right now." } }),
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is shown like the main server being away, and not reported", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer(504)));
+    const err = await api("/auth/login", { method: "POST", body: {} }).then(() => null, (e) => e);
+    expect(isMainUnreachable(err)).toBe(true);
+    expect(mainReachable()).toBe(false);
+    reportCaught(err, "login");
+    expect(await sent()).toEqual([]);
+  });
+
+  it("keeps its own words when something may have been saved, and is not reported either", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer(500)));
+    const err = await api("/auth/login", { method: "POST", body: {} }).then(() => null, (e) => e);
+    expect(isMainUnreachable(err)).toBe(false);
+    expect(err.message).toBe("We cannot reach your data right now.");
+    reportCaught(err, "login");
+    expect(await sent()).toEqual([]);
   });
 });

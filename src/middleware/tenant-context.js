@@ -393,7 +393,13 @@ function tenantContext(req, res, next) {
     // background job all name the same request.
     requestId: req.request_id || null,
     env,
+    // Set by the pools (db-outage.js) once this request is given a connection.
+    // Until then it cannot have saved anything, which is what the error handler
+    // needs to know when the database goes away. An object, so that a copy of
+    // the context (smartcomm.env) shares it.
+    dbUse: { held: false },
   };
+  req.dbUse = ctx.dbUse;
   return requestContext.run(ctx, () => next());
 }
 
