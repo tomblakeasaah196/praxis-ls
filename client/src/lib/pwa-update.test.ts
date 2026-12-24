@@ -553,4 +553,66 @@ describe("a service worker whose file did not arrive", () => {
     expect(giveUp).toHaveBeenCalledTimes(1);
     expect(giveUp).toHaveBeenCalledWith(last);
   });
+
+  /*
+   * Fault 2c359231, back 24/12/2026. The browser inside a desktop app refuses
+   * every worker, so no number of tries could pass, and "the server answers"
+   * was taken as proof that the failure was ours. Nobody had asked whether the
+   * server delivers the file.
+   */
+  const delivery = (status: number, type: string) => (url: string) =>
+    Promise.resolve(
+      String(url).startsWith("/sw.js")
+        ? { status, ok: status === 200, headers: new Headers({ "content-type": type }) }
+        : { status: 200 },
+    );
+
+  it("is not reported when the page itself is given the file the browser says it could not fetch", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const register = vi.fn().mockRejectedValue(dropped());
+    container(register);
+    health.mockImplementation(delivery(200, "text/javascript; charset=utf-8"));
+    const giveUp = vi.fn();
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(register).toHaveBeenCalledTimes(3);
+    expect(health).toHaveBeenCalledWith("/sw.js", { cache: "no-store" });
+    expect(giveUp).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["is missing", 404, "text/html"],
+    ["is a page instead of a script", 200, "text/html"],
+  ])("is still reported when the file %s", async (_what, status, type) => {
+    container(vi.fn().mockRejectedValue(dropped()));
+    health.mockImplementation(delivery(status, type));
+    const giveUp = vi.fn();
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(giveUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("is still reported when the worker itself is broken, delivered or not", async () => {
+    container(vi.fn().mockRejectedValue(new TypeError("ServiceWorker script evaluation failed")));
+    health.mockImplementation(delivery(200, "text/javascript"));
+    const giveUp = vi.fn();
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(giveUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops, and reports nothing, in a browser with workers switched off (register gives nothing back)", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const register = vi.fn().mockResolvedValue(undefined);
+    container(register);
+    const giveUp = vi.fn();
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(register).toHaveBeenCalledTimes(1);
+    expect(giveUp).not.toHaveBeenCalled();
+  });
 });

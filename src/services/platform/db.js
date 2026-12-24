@@ -28,6 +28,7 @@ const { Pool } = require("pg");
 // as `YYYY-MM-DD` strings rather than timezone-shifted Dates. See the module.
 require("../../shared/db/pg-date-types");
 const { config } = require("../../config/env");
+const { guardPool } = require("../../shared/db/db-outage");
 
 function build(name, max) {
   const p = new Pool({
@@ -42,24 +43,24 @@ function build(name, max) {
     // a connection holds its job slot and hides the saturation it is part of.
     connectionTimeoutMillis: Number(config.DB_CONNECT_TIMEOUT_MS || 10_000),
   });
-  // An IDLE client that errors emits on the pool, and an unhandled 'error' event
-  // takes the process down — a dropped connection to a database nobody was using
-  // at that moment should not be fatal. `registry.service.js` has always done
-  // this for tenant pools; the platform pool never had it.
-  p.on("error", (err) => {
-    try {
-      // Required lazily: logger is cheap, but this module is required extremely
-      // early and a cycle here would be a boot failure, not a log line.
-      require("../../config/logger").logger.error({ err, pool: name }, "platform pool error");
-      // Counted on Faults at notice (audit 08/12): an idle connection dropping
-      // is often a database restart, and real request failures report on
-      // their own. A rising count is what says the database is unwell.
-      require("../../shared/observability/capture").capture(err, { severity: "notice", route: `db/platform-pool/${name}` });
-    } catch {
-      /* @silent:teardown logging must never be the thing that fails */
-    }
+  // A client that errors with nobody listening takes the process down, and
+  // pg-pool listens only while the client is idle. `guardPool` listens for its
+  // whole life: a dropped connection should never be fatal.
+  return guardPool(p, {
+    onDrop: (err) => {
+      try {
+        // Required lazily: logger is cheap, but this module is required extremely
+        // early and a cycle here would be a boot failure, not a log line.
+        require("../../config/logger").logger.error({ err, pool: name }, "platform pool error");
+        // Counted on Faults at notice (audit 08/12). A database restart is left
+        // out by the reporter (db-outage.js), and real request failures report
+        // on their own. A rising count is what says the database is unwell.
+        require("../../shared/observability/capture").capture(err, { severity: "notice", route: `db/platform-pool/${name}` });
+      } catch {
+        /* @silent:teardown logging must never be the thing that fails */
+      }
+    },
   });
-  return p;
 }
 
 let pool = null;

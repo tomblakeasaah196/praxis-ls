@@ -167,7 +167,8 @@ function run(bin, args, env = {}) {
  */
 async function dumpDatabase(conn, recipient, destFile) {
   const { Client } = require("pg");
-  const client = new Client({
+  const { guardClient } = require("../../shared/db/db-outage");
+  const client = guardClient(new Client({
     host: conn.host,
     port: conn.port,
     user: conn.user,
@@ -175,7 +176,7 @@ async function dumpDatabase(conn, recipient, destFile) {
     database: conn.database,
     ssl: config.DB_SSL ? { rejectUnauthorized: false } : false,
     application_name: "praxis-backup-set",
-  });
+  }));
   await client.connect();
   let open = false;
   try {

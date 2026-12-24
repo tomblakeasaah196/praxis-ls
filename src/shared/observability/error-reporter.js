@@ -43,6 +43,7 @@ const { logger } = require("../../config/logger");
 const requestContext = require("../../config/request-context");
 const store = require("./error-store");
 const { scrub, scrubObject } = require("./scrub");
+const { kindOf, isOutageNoise } = require("../db/db-outage");
 
 /**
  * Severities that reach the ALERT CHANNEL. Everything else is recorded and
@@ -207,6 +208,7 @@ function format(p) {
  * @param {string} [meta.request_id]
  */
 function report(err, meta = {}) {
+  if (!meta.outageChecked && kindOf(err)) return reportUnlessOutage(err, meta);
   try {
     // SCRUB FIRST — spec §11. Everything downstream of this line (the
     // fingerprint, the webhook, the log line, platform.error_event, and the AI
@@ -305,6 +307,22 @@ function report(err, meta = {}) {
     }
     return Promise.resolve({ reported: false, reason: "reporter_failed" });
   }
+}
+
+/**
+ * The database being away is ONE thing that happened, however many requests,
+ * jobs and connections noticed it. Eight faults were filed for one restart of a
+ * few seconds (24/12/2026). The outage is followed, and recorded once when it
+ * lasts, by shared/db/db-outage.js; what merely ran into it stays in the log.
+ */
+function reportUnlessOutage(err, meta) {
+  return isOutageNoise(err)
+    .catch(() => false) // @silent:teardown — when it cannot be told, the fault is filed.
+    .then((noise) => {
+      if (!noise) return report(err, { ...meta, outageChecked: true });
+      logger.warn({ err, route: meta.route }, "not a fault of its own: the database was away");
+      return { reported: false, reason: "database_away" };
+    });
 }
 
 /** Test seam: clear dedupe + rate-limit state. */

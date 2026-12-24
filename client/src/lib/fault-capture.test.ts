@@ -507,3 +507,30 @@ describe("boot", () => {
     });
   });
 });
+
+/*
+ * Fault 6189a3c4 (24/12/2026): "GET /tenant/maintenance failed: 500
+ * INTERNAL_ERROR", from every open tab, for a database restart of seconds.
+ */
+describe("the server's database is away", () => {
+  const away = (status: number) =>
+    response(status, JSON.stringify({ error: { code: "DATABASE_UNAVAILABLE", message: "We cannot reach your data right now." } }));
+
+  it("shows the connection screen and files nothing", async () => {
+    fetchMock.mockResolvedValue(away(504));
+    const err = await tenant("/maintenance").then(() => null, (e) => e);
+    expect(isNetworkError(err)).toBe(true);
+    expect(getConnection().status).toBe("unreachable");
+    errMsg(err);
+    expect(await sent()).toEqual([]);
+  });
+
+  it("tells the person to look before saving again when it may have been saved, and files nothing", async () => {
+    fetchMock.mockResolvedValue(away(500));
+    const err = await tenant("/things", { method: "POST", body: {} }).then(() => null, (e) => e);
+    // Not a lost connection: the outbox must never send this one again by itself.
+    expect(isNetworkError(err)).toBe(false);
+    expect(faultSeverity(err)).toBeNull();
+    expect(await sent()).toEqual([]);
+  });
+});

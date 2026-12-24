@@ -232,6 +232,20 @@ const REGISTER_RETRY_MS = [5_000, 15_000, 40_000];
 /** The wait before asking again whether the server is there at all. */
 const REGISTER_WAIT_MS = 30_000;
 
+/** Chrome and Edge say the first, Safari the second. */
+const COULD_NOT_FETCH = /fetching the script|load failed/i;
+
+/** Is the worker's file there, and a script, when the page asks for it itself? */
+async function workerIsServed(): Promise<boolean> {
+  try {
+    const res = await fetch(WORKER_URL, { cache: "no-store" });
+    return res.ok && /javascript/i.test(res.headers.get("content-type") || "");
+  } catch {
+    /* @silent:teardown — it did not arrive, which is the answer */
+    return false;
+  }
+}
+
 /**
  * The page's first registration of its service worker failed: try again.
  *
@@ -243,11 +257,20 @@ const REGISTER_WAIT_MS = 30_000;
  *
  * Every try is made right after the server has answered `/api/health`, so a
  * device with no network spends none of them, and `giveUp` is called only when
- * the worker's file fails three more times while the server is there: that is
- * ours, and it is still reported.
+ * the worker's file fails three more times while the server is there.
+ *
+ * THAT WAS NOT PROOF THAT IT WAS OURS (the same fault, back 24/12/2026). The
+ * browser was one built into a desktop app, which refuses every worker, so no
+ * number of tries could pass. So two more questions decide it:
+ *   · `register()` giving nothing back is a browser with workers switched off;
+ *   · when the browser says it could not fetch the file, the page fetches it.
+ *     It arrives: the browser refused it, nothing of ours is broken. It does
+ *     not: `giveUp`, as before.
+ * Any other reason (the worker threw, the wrong type of file) is always ours.
  */
 export function registerAgain(giveUp: (err: unknown) => void): void {
   let tries = 0;
+  const refused = () => console.info("[pwa] this browser does not allow a service worker: no offline copy and no notifications here");
   const later = (ms: number) => window.setTimeout(() => void attempt(), ms);
   const attempt = async () => {
     if (!(await probeNow())) {
@@ -255,11 +278,14 @@ export function registerAgain(giveUp: (err: unknown) => void): void {
       return;
     }
     try {
-      watchRegistration(await navigator.serviceWorker.register(WORKER_URL, { scope: "/" }));
+      const r = (await navigator.serviceWorker.register(WORKER_URL, { scope: "/" })) as ServiceWorkerRegistration | undefined;
+      if (!r) return refused();
+      watchRegistration(r);
       void checkForUpdate();
     } catch (err) {
       tries += 1;
       if (tries < REGISTER_RETRY_MS.length) later(REGISTER_RETRY_MS[tries]);
+      else if (COULD_NOT_FETCH.test(String((err as Error)?.message)) && (await workerIsServed())) refused();
       else giveUp(err);
     }
   };
