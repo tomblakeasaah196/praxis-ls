@@ -26,7 +26,6 @@ export const LABEL_KEYS: Readonly<Record<string, true | readonly string[]>> = {
   "site.message": ["another","attach","body","change","close","company","copied","copy","details","email","name","next","open","phone","send","sentRef","sentTitle","title"],
   "site.nav": ["about","careers","contact","insights","portfolio","services","servicesAll","servicesMore","track"],
   "site.notFound": ["home","kicker","title"],
-  "site.packageSizes": ["add","height","length","qty","remove","title","volume","width"],
   "site.partnersPage": ["contactsTitle","eyebrow","formTitle","membershipsTitle","officesTitle","title"],
   "site.portalBand": ["cta","eyebrow","title"],
   "site.portfolioPage": ["back","client","execution","results","summary","title","titleAccent","titleMain","unavailable"],

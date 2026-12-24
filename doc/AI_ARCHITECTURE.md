@@ -17,7 +17,7 @@
 | Modalities (v1)          | Text chat · per-module beck-&-call · chat-on-dashboards · **voice-to-text** · **document-vision** (last two via workers).                                                                   |
 | Voice/vision             | **Worker jobs** (`worker-ai`), feeding the same propose→confirm pipeline.                                                                                                                   |
 | Providers                | **Chat chain chosen in the Platform Console** (Integrations → AI providers → *Use as primary*; default DeepSeek → Gemini), Gemini vision, OpenAI-compatible **embeddings**, **Groq** voice. All API, one deploy-wide key set, swappable layer. |
-| Grounding freshness      | **Event-driven re-embed** — the event engine re-indexes the changed record's card on its `entity.action`. Full reindex only on migrate/deploy.                                              |
+| Grounding freshness      | **A refresh every fifteen minutes**, per company and environment: only new and changed cards are embedded, cards whose record is gone are removed (`doc/AI_KNOWLEDGE.md` §4). The event-driven re-embed first planned here was never wired and is gone. |
 | Isolation                | Tenant corpus in the tenant DB; global corpus (code/docs/schema) in the platform DB.                                                                                                        |
 
 ## 2. The action manifest (`<module>.ai.js`)
@@ -161,7 +161,7 @@ Owner decisions of 3 Dec 2026 (tracker B-13, F-01, A-08, I-09); the full list is
 
 ## 6. Governance & safety
 
-- **EMV toggle** per tenant: `feature_state` — `ai.assistant` (UI), `ai.assistant.backend` (server actions), `ai.vectorization` (recall). Off → nothing runs.
+- **EMV toggle** per tenant: `feature_state` — `ai.assistant` (UI), `ai.assistant.backend` (server actions), `ai.vectorization` (the company memory; follows the assistant, see `doc/AI_READINESS.md` Rule 4). Off → nothing runs.
 - **Who may use Praxis AI** (owner decision, 3 Dec 2026): the Praxis AI line in role permissions, `MOD-78` (group `monitor`, platform 0134). View = ask, and see answers, charts and tables; Create or Edit = the assistant may also prepare changes for the person to confirm. Every `/api/tenant/ai` route needs View; the two confirm routes also need Create or Edit; the controller passes `allowWrites` so the orchestrator prepares no change for a reader. In every area the assistant still sees and changes only what the role allows there. There is no per-person grant and no per-person limit.
 - **Spend cap**: one monthly budget per organisation in CFA (`ai_budget_period.hard_cap_xaf`, standing until changed; AI Control → Settings). Spend is the calendar month's `ai_usage_ledger` total, Test and Live together. From 80% of it the gate is `WARN` and the people holding MOD-70 are notified once that month; at 100% it is `BLOCK`, every AI feature stops until the 1st of next month or until the budget is raised, the refusal says so and names who can raise it, and they are notified once more. A stored `soft_cap_xaf` is ignored: the warning always follows the cap. The plan's `ai_spend_xaf` entitlement (platform) is a separate, Praxis-set limit; the admin console shows it per organisation under Integrations, AI providers.
 - **What a call costs**: `governance.recordUsage` prices every metered call as

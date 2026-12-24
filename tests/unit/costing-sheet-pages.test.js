@@ -7,7 +7,7 @@
  *   1. Never two languages on one sheet; English unless French is picked.
  *   2. Up to 17 lines on ONE page; above that 12 on page 1, the rest after it;
  *      a third page from 35 lines, balanced rather than orphaned.
- *   3. One box per approval step, and each signature once: never six.
+ *   3. One box per approver in the chain, and no other (CST-08, 22/12/2026).
  *   4. One line about pass-throughs, not one per line.
  *   5. A fuller client block, and the header's VALUES in bold.
  *   6. Each shipment fact once (the first render printed Carrier twice, and
@@ -113,23 +113,29 @@ describe("one language per sheet", () => {
   });
 });
 
-describe("seals: one box per step", () => {
-  test("six seals (the same three steps twice) print each step once", () => {
-    const data = fixture.costing(5, { qrSvg: "<svg></svg>" });
-    data.seals = data.seals.concat(data.seals.map((s) => ({ ...s, code: s.code + "X" })));
-    const html = TPL.build(data, kit.mergeCfg({}, { language: "en" }), fixture.ENTITY, null);
-    // The checker's (a sheet of September 2026) and the approver's; the
-    // person who prepared it is a line at the top (CST-08).
-    // Every box counts, signed ("cst-sb sealed") or still to sign.
-    expect(html.match(/class="cst-sb( sealed)?"/g)).toHaveLength(2);
+describe("approval boxes: one per approver", () => {
+  const boxes = (html) => (html.match(/class="cst-sb( sealed)?"/g) || []).length;
+
+  test.each([1, 2, 3, 5])("a chain of %i prints that many boxes, signed or not", (steps) => {
+    expect(boxes(render(5, "en", { steps }))).toBe(steps);
+    expect(boxes(render(5, "en", { steps, seals: false }))).toBe(steps);
   });
 
-  test("who prepared it is said at the top, then the boxes in step order", () => {
-    const t = text(render(5));
-    expect(t.indexOf("Prepared by")).toBeGreaterThan(-1);
-    expect(t.indexOf("Prepared by")).toBeLessThan(t.indexOf("Description"));
-    expect(t.indexOf("Checked by")).toBeGreaterThan(t.indexOf("Description"));
-    expect(t.indexOf("Checked by")).toBeLessThan(t.indexOf("Approved by"));
+  test("the seals twice over still print no box more", () => {
+    const data = fixture.costing(5, { qrSvg: "<svg></svg>" });
+    data.seals = data.seals.concat(data.seals.map((s) => ({ ...s, code: s.code + "X" })));
+    expect(boxes(TPL.build(data, kit.mergeCfg({}, { language: "en" }), fixture.ENTITY, null))).toBe(1);
+  });
+
+  test("three steps name three people in order, the QR in the last alone", () => {
+    const html = render(5, "en", { steps: 3 });
+    const t = text(html);
+    const at = ["Paul Ndjock Essomba", "Marthe Eyenga Fouda", "Jean-Baptiste Sandjong"].map((n) => t.indexOf(n));
+    expect(at.every((x) => x > 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(t).toContain("03 Sept 2026, 16:47 UTC+1");
+    expect(html.match(/class="cst-qr"/g)).toHaveLength(1);
+    expect(html.indexOf('class="cst-qr"')).toBeGreaterThan(html.indexOf("Marthe Eyenga Fouda"));
   });
 });
 

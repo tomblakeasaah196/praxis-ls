@@ -87,16 +87,19 @@ describe("ingest honours the ai.vectorization toggle", () => {
     const r = await ingest.ingestTenantCards(client, [
       { ref: "dossier:X", text: "hi" },
     ]);
-    expect(r).toEqual({ cards: 0, skipped: "ai.vectorization off" });
+    expect(r).toMatchObject({ cards: 0, skipped: "ai.vectorization off" });
     // Only the feature_state read happened — no INSERT into ai_document.
     expect(client.query).toHaveBeenCalledTimes(1);
   });
 
-  it("reembedEntity is a no-op when the flag is off", async () => {
-    const r = await ingest.reembedEntity(flag("off"), {
-      entityRef: "dossier:X",
-    });
-    expect(r.reembedded).toBe(0);
-    expect(r.skipped).toBe("ai.vectorization off");
+  // `reembedEntity` stood here: the function meant to refresh one card when its
+  // record changed. Nothing ever called it, so nothing ever did. The refresh
+  // pass replaces it (tests/unit/ai-memory-ingest.test.js).
+  it("refreshTenantMemory is a no-op when the flag is off", async () => {
+    const client = flag("off");
+    const r = await ingest.refreshTenantMemory(client);
+    expect(r).toEqual({ skipped: "ai.vectorization off" });
+    expect(client.query).toHaveBeenCalledTimes(1);
+    expect(ingest.reembedEntity).toBeUndefined();
   });
 });

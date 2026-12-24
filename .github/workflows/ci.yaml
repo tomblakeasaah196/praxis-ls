@@ -1079,6 +1079,24 @@ jobs:
             exit 1
           fi
 
+          # PRAXIS AI'S MEMORY BY NAME, for the same reason.
+          #
+          # On 23/12/2026 the lookups that fill the assistant's company memory
+          # were run against a real company for the first time: 26 of the 36
+          # named a table or a column that does not exist, and no company had a
+          # card. Nothing had run them. ai-memory-lookups is the suite that
+          # does, against the schema this job has just built from every
+          # migration: each lookup, a refresh, and the search. It self-skips
+          # without DATABASE_URL, and a skip here is how that went unseen.
+          memory=$(jq '[.testResults[]
+                        | select(.name | endswith("ai-memory-lookups.test.js"))
+                        | .assertionResults[] | select(.status=="passed")] | length' /tmp/integration.json)
+          echo "ai-memory-lookups: $memory assertion(s)"
+          if [ "$memory" -lt 15 ]; then
+            echo "::error::tests/integration/ai-memory-lookups.test.js did not run (or shrank). It self-skips without DATABASE_URL, and it is the only run the company memory's lookups get against a real schema."
+            exit 1
+          fi
+
   # The live copy on the ops server (doc/STANDBY.md) against EVERY real
   # migration. Logical replication carries rows, not schema: each schema change
   # reaches the copy only by being replayed from praxis_standby.ddl_log at its

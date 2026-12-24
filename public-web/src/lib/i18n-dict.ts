@@ -436,7 +436,7 @@ export const en = {
       incotermPick: "Choose an Incoterm",
       cargo: "Cargo description",
       cargoHint:
-        "What the goods are, how many containers and of which size, and anything dangerous about them.",
+        "The goods, the containers and their sizes, and anything dangerous.",
       /* ── WS2: the four-step wizard ─────────────────────────────────── */
       stepsLabel: "Quote steps",
       stepNeed: "What you need",
@@ -1175,7 +1175,7 @@ export const fr = {
       incotermPick: "Choisir un incoterm",
       cargo: "Description de la cargaison",
       cargoHint:
-        "La nature de la marchandise, le nombre et la taille des conteneurs, et tout ce qu’elle a de dangereux.",
+        "La marchandise, les conteneurs et leur taille, et tout ce qui est dangereux.",
       stepsLabel: "Étapes du devis",
       stepNeed: "Votre besoin",
       stepRoute: "Trajet",

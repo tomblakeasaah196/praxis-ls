@@ -660,6 +660,9 @@ module.exports = {
   // Whether a chain is bound to an event: lets a module prefer a specific
   // event over its generic one (cash_request's per-kind chains, TRX-36).
   workflowFor: getWorkflowForEvent,
+  // The live steps of a chain, in order: a printed costing draws a box for each
+  // (costing.service signatories, CST-08).
+  stepsOf: getSteps,
   // Exported for unit tests — the routing and eligibility rules are pure and are
   // the part worth pinning down, same rationale as stepApplies/nextStep above.
   assertEligible, KIND_ACTIONS,

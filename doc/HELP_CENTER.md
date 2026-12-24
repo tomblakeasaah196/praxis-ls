@@ -961,7 +961,7 @@ verified, CI driven to green, merged. Add the chapter to the table below.
 | Fleet | | | | |
 | Finance | | | | |
 | Costing | | | | |
-| People & HR | `hr.md` (the Empower workflow and the nine sections), and one chapter per group: `hr-people.md` (Employees, Staff Papers, Import, Contracts, Organisation), `hr-hiring.md` (Recruitment, Candidates, Talent Pool, Trainings, Procedures, Onboarding, Succession Plans), `hr-time.md` (Attendance, Attendance History, House Rules, Leave, Leave Settings, Discipline), `hr-pay.md` (Payroll, a run, a wrong payroll, Deductions, Appraisals, KPI Templates); each with its `.fr.md`. Pictured as Clarisse, the HR manager added to the cast, on the grounds of `scripts/video/people-ground.js`, `hiring-ground.js`, `pay-ground.js` and `time-ground.js` (the clock is read from LIVE, so its ground and its pictures are on the copy's LIVE) | 1, 11, 19, 19 and 17 pictures | `emp1-your-people` (Part 1, 7:01), `emp2-hiring-and-training` (Part 2, 5:57), `emp3-time-and-conduct` (Part 3, 6:17), `emp4-pay-and-performance` (Part 4, 5:30), filmed 23/12/2026, 68 moments | 22/12/2026 |
+| People & HR | `hr.md` (the Empower workflow and the nine sections), and one chapter per group: `hr-people.md` (Employees, Staff Papers, Import, Contracts, Organisation), `hr-hiring.md` (Recruitment, Candidates, Talent Pool, Trainings, Procedures, Onboarding, Succession Plans), `hr-time.md` (Attendance, Attendance History, House Rules, Leave, Leave Settings, Discipline), `hr-pay.md` (Payroll, a run, a wrong payroll, Deductions, Appraisals, KPI Templates); each with its `.fr.md`. Pictured as Clarisse, the HR manager added to the cast, on the grounds of `scripts/video/people-ground.js`, `hiring-ground.js`, `pay-ground.js` and `time-ground.js` (the clock is read from LIVE, so its ground and its pictures are on the copy's LIVE) | 1, 11, 19, 19 and 17 pictures | `emp1-your-people` (Part 1, 7:01), `emp2-hiring-and-training` (Part 2, 5:57), `emp3-time-and-conduct` (Part 3, 6:20), `emp4-pay-and-performance` (Part 4, 5:34), filmed 23/12/2026, 68 moments | 22/12/2026 |
 | Master Data | `master-data.md` (the Configure introduction and the nine sections), and one chapter per group: `master-data-parties.md` (Clients, Suppliers, Corporate Entities), `master-data-money.md` (Treasury, Currencies, Tax; amending a tax rate stays in `finance-law-rates.md`) and `master-data-services.md` (Service Types, Financial Dictionary, Expense Rates) | 1, 10, 11 and 10 pictures | group 1: `mdp1-clients-and-suppliers`, `mdp2-your-companies` (filmed 15/12/2026, 31 moments); group 2: `mdm1-treasury-currencies-tax` (filmed 16/12/2026, 14 moments, part 3 of the series); group 3: `mds1-services-costs-rates` (filmed 16/12/2026, 13 moments) | 16/12/2026 |
 | Library (Vault & Compliance until 10/12/2026) | `library.md` (Documents and Trash), with `library.fr.md`; audit and tracker `doc/LIBRARY_AUDIT_2026-12-15.md` | 12 pictures | `lib1-library` (5:11, 9 chapters), 14 moments | 15/12/2026 |
 | Control (Governance & Security and AI Control, merged with part of Vault & Compliance 10/12/2026) | `control.md` and `control.fr.md` (the nine tabs: Overview, Approvals, Approval Chains, Compliance Flags, Users, Roles, Portal Access, Audit Log, AI Control) | 15 pictures | `ctl1-people-and-access` (Part 1, 8:06), `ctl2-decisions-and-the-record` (Part 2, 7:35), filmed 16/12/2026, 29 moments | 16/12/2026 |
@@ -1242,10 +1242,11 @@ And while building PR 1, found and not fixed there (each belongs to another PR o
 - 23/12/2026 · JBS Praxis with the Empower video chat · People & HR filmed in four parts, one a chapter:
   `emp1-your-people` (7:01, 12 chapters),
   `emp2-hiring-and-training` (5:57, 11 chapters),
-  `emp3-time-and-conduct` (6:17, 11 chapters),
-  `emp4-pay-and-performance` (5:30, 11 chapters).
+  `emp3-time-and-conduct` (6:20, 11 chapters),
+  `emp4-pay-and-performance` (5:34, 11 chapters).
   Manifests in `doc/manual/videos/`, 68 `video:` moments in `hr-people.md`, `hr-hiring.md`, `hr-time.md`,
   `hr-pay.md` and their French. The steps to change somebody's manager now begin with **Manage**, as the screen does.
+  On 24/12/2026 one shot of part 3 and four of part 4 were filmed again, on the screens and the access rules of #990.
 
 ## 16 · Why the guide is a gate
 

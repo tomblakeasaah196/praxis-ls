@@ -305,7 +305,7 @@ On a phone, the list fills the screen: press a line to open its page, and press 
    | **Sub-Category** | A finer group, from your list in Dictionary Settings | No |
    | **Client Heading** | The heading it is printed under on an invoice | No |
    | **Applicability** | **Service-Scoped** (offered with its services), **Any Operation**, or **Overhead / Admin** (never on a file) | Yes |
-   | **Service Types**, or **Suggested On** for an **Any Operation** line | The services on which **Suggest Charges** offers it. Tick **Core** when almost every file of that service needs it | For a **Service-Scoped** line |
+   | **Service Types**, or **Suggested On** for an **Any Operation** line | The services on which **Suggest Charges** offers it. Tick **Core** when almost every file of that service needs it. **Apply as Core** adds many at once: **All Services**, **All Sea**, **All Air** or **All Land** (road and rail) | For a **Service-Scoped** line |
 
 4. Set its posting rules under **OHADA Posting** ([Posting Rules](#mds-dict-posting)).
 5. Press **Next** and fill in the details: its unit, whether it is **Billable**, whether
@@ -619,7 +619,7 @@ do:
 crop: modal
 marks:
   1: radio "Revenue" | The direction, which the code follows
-  2: button "+ Rule" | Add a posting rule
+  2: css=[role="group"][aria-label="Apply as Core"] | Its services, many at once
   3: button "Next →" | The details, then the review
 ```
 

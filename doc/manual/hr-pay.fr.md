@@ -205,7 +205,7 @@ Personne n'est payé depuis cette page. Vous demandez, et les Finances paient.
 
 La paie devient **Paid** d'elle-même quand les Finances ont payé toute la demande.
 
-[Vidéo : demander le paiement aux finances](video:emp4-pay-and-performance@02:04)
+[Vidéo : demander le paiement aux finances](video:emp4-pay-and-performance@02:03)
 
 ### La liste de paie {#pay-list needs="MOD-17 approve or MOD-49 approve or MOD-49 edit"}
 
@@ -339,7 +339,7 @@ Trois règles viennent de la loi, et Praxis les respecte :
 > **Tip:** La paie ne reprend rien pour une avance tant que l'argent n'a pas été versé. Si une avance
 > n'apparaît pas sur le bulletin, regardez **Money** (« Finances ») sur sa ligne.
 
-[Vidéo : les avances et les retenues](video:emp4-pay-and-performance@03:01)
+[Vidéo : les avances et les retenues](video:emp4-pay-and-performance@03:02)
 
 ### Répondre à une demande d'avance {#pay-advance-decide needs="MOD-17 approve"}
 
@@ -355,7 +355,7 @@ d'avance](#ws-my-hr-advance-requests)).
 L'approbation fait deux choses : la retenue est créée avec l'accord signé, et les Finances sont invitées à
 verser l'argent. Vous n'avez rien d'autre à faire.
 
-[Vidéo : accorder une avance sur un téléphone](video:emp4-pay-and-performance@03:18)
+[Vidéo : accorder une avance sur un téléphone](video:emp4-pay-and-performance@03:19)
 
 ### Enregistrer une avance vous-même {#pay-advance-new needs="MOD-17 approve"}
 
@@ -472,7 +472,7 @@ font avancer la campagne et publient les résultats.
 Les KPI de chaque personne sont copiés depuis le modèle de son intitulé de poste au lancement de la
 campagne. Modifier un modèle ensuite ne change pas une campagne déjà lancée.
 
-[Vidéo : une campagne et ses étapes](video:emp4-pay-and-performance@03:36)
+[Vidéo : une campagne et ses étapes](video:emp4-pay-and-performance@03:37)
 
 ### Modifier les KPI de quelqu'un {#pay-round-kpis needs="MOD-13 edit"}
 
@@ -510,7 +510,7 @@ Les chiffres vont sous **Evidence** (« Preuves ») dans chaque évaluation. C'e
 donnée par une personne n'est jamais remplacée, et une évaluation soumise n'est pas touchée : vous pouvez
 donc appuyer de nouveau sans risque.
 
-[Vidéo : noter à partir des données](video:emp4-pay-and-performance@03:49)
+[Vidéo : noter à partir des données](video:emp4-pay-and-performance@03:50)
 
 ### Noter l'évaluation d'une personne {#hr-appraisal-review needs="MOD-13 edit"}
 
@@ -538,7 +538,7 @@ La personne ne voit rien avant la publication de la campagne. D'ici là, quelqu'
 la corriger, ou sur **Take Out of the Round** (« Retirer de la campagne ») pour une personne qui ne devrait
 pas y être.
 
-[Vidéo : noter le travail de quelqu'un](video:emp4-pay-and-performance@04:09)
+[Vidéo : noter le travail de quelqu'un](video:emp4-pay-and-performance@04:10)
 
 ### Répondre à une personne en désaccord {#pay-dispute needs="MOD-13 edit"}
 
@@ -556,7 +556,7 @@ d'accord. Les RH et la personne qui a soumis l'évaluation sont informés aussit
 L'évaluation devient **Finalised** (« Finalisée »), et la personne lit votre réponse dans Mes RH. Vous
 répondez une seule fois : parlez-en avec elle avant d'écrire.
 
-[Vidéo : répondre à un désaccord](video:emp4-pay-and-performance@04:41)
+[Vidéo : répondre à un désaccord](video:emp4-pay-and-performance@04:42)
 
 ### Recommander une prime {#hr-appraisal-reward needs="MOD-13 approve"}
 
@@ -574,7 +574,7 @@ Pour la modifier avant son versement, appuyez sur **Adjust Reward** (« Ajuster 
 montant ou appuyez sur **Withdraw Reward** (« Retirer la prime »). Une fois versée par une paie validée,
 elle affiche **Locked** (« Verrouillé »).
 
-[Vidéo : recommander une prime](video:emp4-pay-and-performance@05:00)
+[Vidéo : recommander une prime](video:emp4-pay-and-performance@05:01)
 
 #### Messages que vous pouvez voir
 
@@ -607,7 +607,7 @@ modèle par poste. Appuyez sur **Templates** (« Modèles ») sur l'écran des �
 | Les KPI | Chaque KPI, et son objectif avec son unité, par exemple *Books closed after month end (5 days)* |
 | Le nombre de postes sans modèle | Les intitulés de poste de votre personnel qui n'ont pas encore de modèle, avec **Fill Now** (« Compléter maintenant ») |
 
-[Vidéo : les objectifs de chaque métier](video:emp4-pay-and-performance@03:56)
+[Vidéo : les objectifs de chaque métier](video:emp4-pay-and-performance@03:57)
 
 ### Ce qu'est un KPI {#hr-appraisal-kpi}
 

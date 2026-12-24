@@ -881,7 +881,7 @@ exports.SITE_COPY_ENTRIES = [
   ["site.quote.bandLead","quote","Band Lead","Four short steps: what you need, the route, the cargo, and where to send the answer. Most take under two minutes.","Quatre étapes courtes : votre besoin, le trajet, la marchandise, et où envoyer la réponse. Comptez moins de deux minutes."],
   ["site.quote.bandTrack","quote","Band Track","Track a shipment","Suivre un envoi"],
   ["site.quote.cargo","quote","Cargo","Cargo description","Description de la cargaison"],
-  ["site.quote.cargoHint","quote","Cargo Hint","What the goods are, how many containers and of which size, and anything dangerous about them.","La nature de la marchandise, le nombre et la taille des conteneurs, et tout ce qu’elle a de dangereux."],
+  ["site.quote.cargoHint","quote","Cargo Hint","The goods, the containers and their sizes, and anything dangerous.","La marchandise, les conteneurs et leur taille, et tout ce qui est dangereux."],
   ["site.quote.company","quote","Company","Company","Société"],
   ["site.quote.deliveryAddress","quote","Delivery Address","Delivery Address","Adresse de livraison"],
   ["site.quote.deliveryAddressPlaceholder","quote","Delivery Address Placeholder","Street, district, town","Rue, quartier, ville"],

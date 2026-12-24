@@ -58,29 +58,39 @@ function line(row, i) {
   };
 }
 
+/** What a costing carries now: whoever submitted it, then its approval. */
 function seals(qrSvg, language) {
   const fr = language === "fr";
-  const s = (code, reason, at, verify) => ({
+  const s = (code, reason, who, at, verify) => ({
     reasonCode: code, reason,
-    signerName: "Jean-Baptiste Sandjong", signerRole: fr ? "Directeur des opérations" : "Operations Manager",
+    signerName: who, signerRole: fr ? "Directeur des opérations" : "Operations Manager",
     signedAt: at, method: fr ? "Vérifié par passkey" : "Verified by passkey",
     code: verify, qrSvg, docRef: "SBX-CST-2026-0001",
   });
-  return fr
-    ? [
-      s("ACKNOWLEDGED", "Accusé de réception", "03 sept. 2026, 14:54 UTC+1", "TFQB5KV05XY2"),
-      s("REVIEWED_ACCEPTED", "Examiné et accepté", "03 sept. 2026, 16:48 UTC+1", "AWC6V53RZSTY"),
-      s("APPROVED_DISPATCH", "Approuvé pour expédition", "04 sept. 2026, 16:47 UTC+1", "SA9RWVC7VC5T"),
-    ]
-    : [
-      s("ACKNOWLEDGED", "Acknowledged", "03 Sep 2026, 14:54 UTC+1", "TFQB5KV05XY2"),
-      s("REVIEWED_ACCEPTED", "Reviewed and accepted", "03 Sep 2026, 16:48 UTC+1", "AWC6V53RZSTY"),
-      s("APPROVED_DISPATCH", "Approved for dispatch", "04 Sep 2026, 16:47 UTC+1", "SA9RWVC7VC5T"),
-    ];
+  return [
+    s("ACKNOWLEDGED", fr ? "Accusé de réception" : "Acknowledged", PREPARER, fr ? "03 sept. 2026, 14:54 UTC+1" : "03 Sep 2026, 14:54 UTC+1", "TFQB5KV05XY2"),
+    s("APPROVED_DISPATCH", fr ? "Approuvé pour expédition" : "Approved for dispatch", "Jean-Baptiste Sandjong", fr ? "04 sept. 2026, 16:47 UTC+1" : "04 Sep 2026, 16:47 UTC+1", "SA9RWVC7VC5T"),
+  ];
 }
 
-/** A costing with `n` lines. `long` = the worst case for every variable block. */
-function costing(n, { long = false, seals: withSeals = true, qrSvg = "", language = "en" } = {}) {
+const PREPARER = "Clarisse Ebongue Mandengue";
+const APPROVERS = ["Paul Ndjock Essomba", "Marthe Eyenga Fouda", "Jean-Baptiste Sandjong"];
+
+/** The boxes of a chain with `n` steps, as costing.rules `approvalBoxes` and
+ *  the projection make them: decided when the sheet is sealed, else blank. */
+function approvals(n, decided) {
+  return Array.from({ length: n }, (_, i) => ({
+    kind: "APPROVE",
+    by_line_manager: false,
+    role: `Approver Role ${i + 1}`,
+    name: decided ? APPROVERS[(APPROVERS.length - n + i + APPROVERS.length * n) % APPROVERS.length] : null,
+    title: decided ? `Approver Title ${i + 1}` : null,
+    at: decided ? { fr: `0${i + 3} sept. 2026, 16:47 UTC+1`, en: `0${i + 3} Sept 2026, 16:47 UTC+1` } : null,
+  }));
+}
+
+/** A costing with `n` lines and a chain of `steps`. `long` = the worst case for every variable block. */
+function costing(n, { long = false, seals: withSeals = true, steps = 1, qrSvg = "", language = "en" } = {}) {
   const rows = long ? LONG.concat(REAL) : REAL;
   const lines = Array.from({ length: n }, (_, i) => line(rows[i % rows.length], i));
   const ht = lines.reduce((a, l) => a + l.amount, 0);
@@ -90,8 +100,10 @@ function costing(n, { long = false, seals: withSeals = true, qrSvg = "", languag
   return {
     number: "SBX-CST-2026-0001",
     date: "2026-09-03",
-    status: "APPROVED_LOCKED",
-    status_words: { fr: "Approuvé", en: "Approved" },
+    status: withSeals ? "APPROVED_LOCKED" : "SUBMITTED_FOR_APPROVAL",
+    status_words: withSeals ? { fr: "Approuvé", en: "Approved" } : { fr: "À approuver", en: "To approve" },
+    prepared_by: PREPARER,
+    approvals: approvals(steps, withSeals),
     dossier_ref: "SL3213P44RG55ZSM",
     service: { fr: "Fret maritime import", en: "Sea freight import" },
     carrier: "Maersk",

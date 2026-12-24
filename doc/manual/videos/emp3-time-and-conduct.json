@@ -9,7 +9,7 @@
   "part": 3,
   "parts": 4,
   "voice": "fr",
-  "duration": 377.33,
+  "duration": 380.42,
   "file": "Praxis-LS-15-Temps-Discipline-FR-EN.mp4",
   "captions": {
     "en": "Praxis-LS-15-Temps-Discipline-FR-EN.en.vtt",
@@ -112,7 +112,7 @@
         "en": "Reading the answer and deciding"
       },
       "start": 295.63,
-      "end": 360.54
+      "end": 363.63
     },
     {
       "n": 11,
@@ -120,8 +120,8 @@
         "fr": "Pour conclure",
         "en": "Wrapping up"
       },
-      "start": 360.54,
-      "end": 377.33
+      "start": 363.63,
+      "end": 380.42
     }
   ],
   "cues": [
@@ -566,48 +566,48 @@
       "en": "Review and Issue sends it, once you have read it. Drop Warning gives it up, and the count starts again from zero."
     },
     {
-      "start": 346.83,
-      "end": 352.57,
+      "start": 346.82,
+      "end": 352.56,
       "chapter": 10,
       "route": "/hr/discipline",
       "fr": "Le directeur trouve ce qui attend son accord dans «Awaiting Approval» : une suspension de trois jours.",
       "en": "The director finds what waits for his yes in Awaiting Approval: a three-day suspension."
     },
     {
-      "start": 353.28,
-      "end": 360.09,
+      "start": 354.45,
+      "end": 361.26,
       "chapter": 10,
       "route": "/hr/discipline",
       "fr": "«Approve» l'accorde : elle s'applique à partir de son premier jour. «Decline» la refuse, et Francis n'en saurait rien.",
       "en": "Approve agrees to it: it applies from its first day. Decline refuses it, and Francis would never know."
     },
     {
-      "start": 360.89,
-      "end": 363.54,
+      "start": 363.98,
+      "end": 366.63,
       "chapter": 11,
       "route": null,
       "fr": "Voilà pour le temps de travail et la discipline.",
       "en": "That wraps up working time and conduct."
     },
     {
-      "start": 364.24,
-      "end": 371.03,
+      "start": 367.33,
+      "end": 374.12,
       "chapter": 11,
       "route": null,
       "fr": "Un pointage n'est jamais perdu, chaque demande de congé reçoit sa réponse, et la question vient avant la sanction.",
       "en": "A clock-in is never lost, every leave request gets its answer, and the question comes before the sanction."
     },
     {
-      "start": 371.73,
-      "end": 374.72,
+      "start": 374.82,
+      "end": 377.81,
       "chapter": 11,
       "route": null,
       "fr": "La dernière vidéo présente la paie et les évaluations.",
       "en": "The last video covers pay and appraisals."
     },
     {
-      "start": 375.42,
-      "end": 376.88,
+      "start": 378.51,
+      "end": 379.97,
       "chapter": 11,
       "route": null,
       "fr": "Merci d'avoir regardé.",

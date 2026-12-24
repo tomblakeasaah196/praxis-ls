@@ -21,6 +21,7 @@ const { systemMailHtml, systemMailText } = require("../../../services/mail-layou
 const { mailBrand } = require("../../../services/mail-brand");
 const verifyLink = require("../../../services/signatures/verify-link");
 const sealView = require("../../../services/signatures/seal-view");
+const { getSetting } = require("../../../shared/config/settings");
 // The one outbound-language helper (mail/signature/language.js). A second copy
 // of this rule is how a French client starts receiving English documents.
 const { asLang } = require("../../mail/signature/language");
@@ -1464,29 +1465,23 @@ async function loadRecord(client, docType, recordId, opts = {}) {
       logger.warn({ err, costing_id: recordId }, "[documents] costing printed without its amendment summary");
     }
 
-    // The boxes the sheet is signed in: the approval steps, as set or as walked.
-    let approvals = [];
-    try {
-      const { recordSteps } = require("../../../services/workflow/record-steps");
-      approvals = await recordSteps(client, {
-        entityRef: `costing:${recordId}`, eventTypeKey: "costing.submitted", amountXaf: c.total_ttc_xaf,
-        sent: c.status === "SUBMITTED_FOR_APPROVAL", decided: ["APPROVED_LOCKED", "UNLOCK_REQUESTED"].includes(c.status),
-      });
-    } catch (err) {
-      logger.warn({ err, costing_id: recordId }, "[documents] costing printed without its approval steps");
-    }
+    // Who prepared it and who approves it (CST-08). Read by the module that owns
+    // the chain; the moments are said in the company's time, as a seal says its own.
+    const { prepared_by: preparedBy, approvals } = await require("../../costing/costing/costing.service").signatories(client, c);
+    const timezone = await getSetting(client, "locale", "timezone", "Africa/Douala").catch(() => "Africa/Douala");
+    const moment = (at) => (at ? { fr: sealView.stampedAt(at, timezone, "fr"), en: sealView.stampedAt(at, timezone, "en") } : null);
 
     return {
       entity_id: c.entity_id || null,
       data: {
         number: c.doc_number || String(c.costing_id).slice(0, 8),
-        // Display only, like the seals themselves: never part of what a seal covers.
-        approvals,
         // `number` is what a seal covers. Before a costing is numbered that is a
         // piece of its id, which no reader should see: the page says Draft.
         draft: !c.doc_number,
         date: c.created_at,
         status: c.status,
+        prepared_by: preparedBy,
+        approvals: approvals.map((b) => ({ ...b, at: moment(b.at) })),
         // A PAIR, never a pre-joined bilingual string — the transit order's
         // lesson: a projection that joins the two halves leaves `cfg.language`
         // nothing to decide.
@@ -1552,8 +1547,8 @@ async function loadRecord(client, docType, recordId, opts = {}) {
           tax: l.is_disbursement ? null : (l.tax_rate_percent !== null && l.tax_rate_percent !== undefined ? Number(l.tax_rate_percent) : null),
           is_disbursement: l.is_disbursement === true,
           // 12768: the supplier's VAT on a débours, now budgeted into the sheet's
-          // VAT total (the stored total_vat already includes it). An amount on the
-          // line; the totals say how much of it is the suppliers'.
+          // VAT total (the stored total_vat already includes it). Shown on the
+          // line as an amount; a remarks line explains it.
           upstream_vat: l.is_disbursement && l.upstream_vat_amount !== null && l.upstream_vat_amount !== undefined
             ? Number(l.upstream_vat_amount)
             : null,
@@ -1828,11 +1823,12 @@ async function wetPrintBlockFor(client, { entityRef }) {
  * tenant with no signatures gets.
  */
 /**
- * A costing prints ONE seal per step — raised, validated, approved — and never
- * more (14190). The service supersedes on unlock and on re-sign, and a unique
- * index forbids a second live seal per step; this is the last line, so a row
- * that got past both still cannot put six boxes on the page. Newest wins —
- * `listByRef` returns newest first. Other documents are untouched: two parties
+ * A costing carries ONE seal per decision (submitted, approved) and never more
+ * (14190). The service supersedes on unlock and on re-sign, and a unique index
+ * forbids a second live seal per decision; this is the last line, so a row that
+ * got past both still cannot reach the page. How many boxes print is the
+ * approval chain's to say, not the seals' (costing-document, CST-08). Newest
+ * wins: `listByRef` returns newest first. Other documents are untouched: two parties
  * can sign one of them for the same reason.
  */
 function onePerStep(entityRef, rows) {

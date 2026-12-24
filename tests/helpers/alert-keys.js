@@ -58,12 +58,11 @@ function constants(file, src) {
 
 /**
  * Calls that carry an event key and never write to a person: the event log and
- * the audit, the approval chains (`start`, and `recordSteps`, which reads who
- * signed), a row that is bell only (`insertForUser`), and
+ * the audit, the approval chains, a row that is bell only (`insertForUser`), and
  * the alerts Praxis's own operators get (`raise`, src/services/platform).
  */
 const NOT_AN_ALERT = new Set([
-  "emitEvent", "emit", "audit", "query", "insertOne", "onEvent", "enqueue", "start", "recordSteps", "insertForUser", "insertForUsers", "push", "raise", "track",
+  "emitEvent", "emit", "audit", "query", "insertOne", "onEvent", "enqueue", "start", "insertForUser", "insertForUsers", "push", "raise", "track",
 ]);
 
 /** @returns {{ keys: Map<string, Set<string>>, unresolved: string[] }} */

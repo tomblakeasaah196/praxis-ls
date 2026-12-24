@@ -371,7 +371,85 @@ function summariseBudget(rows = []) {
   };
 }
 
+/* ── The boxes at the foot of the printed costing (CST-08) ────────────────── */
+
+/** The statuses in which a costing stands approved: a reopening that was only
+ *  asked for changes nothing until it is granted. */
+const APPROVED_STATUSES = new Set(["APPROVED_LOCKED", "UNLOCK_REQUESTED"]);
+const DECIDED = new Set(["APPROVED", "VALIDATED"]);
+
+/**
+ * The approval tasks of the run a costing is in, or was approved by.
+ *
+ * A costing can go round more than once: unlocked and submitted again, or its
+ * chain closed and reopened. Only the last round speaks for the sheet, so a
+ * round ends at the unlock, and at a task that was cancelled or refused before
+ * another was opened. A decision taken on the costing itself (no chain) carries
+ * no `workflow_id` and is not a step: an unlock request is one of those.
+ */
+function lastRun(tasks = [], unlockedAt = null) {
+  const since = unlockedAt ? new Date(unlockedAt).getTime() : null;
+  const run = [];
+  for (const t of tasks) {
+    if (!t.workflow_id) continue;
+    if (since !== null && new Date(t.created_at).getTime() < since) continue;
+    const last = run[run.length - 1];
+    if (last && last.status === "REJECTED") run.length = 0;
+    if (t.status === "CANCELLED") run.length = 0;
+    else run.push(t);
+  }
+  return run;
+}
+
+/**
+ * One box per approver (CST-08, review of 22/12/2026: "one approver means one
+ * box"), in the order they decide:
+ *
+ *   approved   the steps that approved THIS sheet, as they were taken. A chain
+ *              edited afterwards does not redraw a paper already approved;
+ *   waiting    the steps taken, the one it waits on, then the rest of the chain;
+ *   draft      the chain as it is set today, for this amount, unsigned.
+ *
+ * A step nobody decided (a line manager step with no manager) is no approver
+ * and has no box. A costing with no chain is approved by one person, on its own
+ * screen, so it has one box.
+ *
+ * Pure. `tasks` oldest first (repo.approvalTrail); `steps` the chain's live
+ * steps that apply to the amount, in order. Each box:
+ * `{ kind, by_line_manager, role, name, title, at }`, with `name`, `title` and
+ * `at` null until it is decided.
+ */
+function approvalBoxes({ status, unlocked_at: unlockedAt = null, tasks = [], steps = [], approver = null } = {}) {
+  const box = (s, t = null) => ({
+    kind: s.step_kind === "VALIDATE" ? "VALIDATE" : "APPROVE",
+    by_line_manager: s.approver_kind === "LINE_MANAGER",
+    role: s.role_name || null,
+    name: t ? t.acted_by_name || null : null,
+    title: t ? t.acted_by_title || null : null,
+    at: t ? t.acted_at || null : null,
+  });
+  const open = steps.map((s) => box(s));
+  const one = (who) => [{ kind: "APPROVE", by_line_manager: false, role: null, name: null, title: null, at: null, ...who }];
+
+  if (APPROVED_STATUSES.has(status)) {
+    const taken = lastRun(tasks, unlockedAt).filter((t) => DECIDED.has(t.status)).map((t) => box(t, t));
+    return taken.length ? taken : one(approver);
+  }
+  if (status === "SUBMITTED_FOR_APPROVAL" || status === "REJECTED") {
+    const run = lastRun(tasks, unlockedAt).filter((t) => t.status !== "SKIPPED");
+    if (run.length) {
+      const reached = Number(run[run.length - 1].step_seq);
+      return [
+        ...run.map((t) => box(t, DECIDED.has(t.status) ? t : null)),
+        ...steps.filter((s) => Number(s.step_seq) > reached).map((s) => box(s)),
+      ];
+    }
+  }
+  return open.length ? open : one(null);
+}
+
 module.exports = {
+  approvalBoxes, lastRun,
   computeCosting, lineTtc, summariseBudget, reconcile, toXaf,
   snapshotLines, diffLines, lineKey, planLineWrites, statusWords,
   NUDGE_STAGE, NUDGE_DAILY_LIMIT,

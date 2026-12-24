@@ -699,8 +699,6 @@ export const en = {
     "Item_approval": "Item",
     "Complete_state": "Complete",
     "history": "history",
-    "Draft quotation for {{name}}": "Draft quotation for {{name}}",
-    "Draft costing for {{name}}": "Draft costing for {{name}}",
     "Draft quotation": "Draft quotation",
     "Draft costing": "Draft costing",
     "In the currency of the company's share capital. To change it, press Edit on the company and set Capital Currency.": "In the currency of the company's share capital. To change it, press Edit on the company and set Capital Currency.",
@@ -762,6 +760,12 @@ export const en = {
     "Suggest Charges": "Suggest Charges",
     // The Financial Dictionary: where a line is offered, and the accounts a rule may name.
     "Suggested On": "Suggested On",
+    "Apply as Core": "Apply as Core",
+    "All Services": "All Services",
+    "All Sea": "All Sea",
+    "All Air": "All Air",
+    "All Land": "All Land",
+    "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.": "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.",
     "Dictionary item": "Dictionary item",
     // The Financial Dictionary, in the reader's language.
     "Financial Dictionary": "Financial Dictionary",
@@ -13514,6 +13518,11 @@ export const en = {
     "{{n}} countries: scroll for all": "{{n}} countries: scroll for all",
     "On_day": "On",
     "Draft costing for {{who}}": "Draft costing for {{who}}",
+    // Shared panels and refusal page
+    "About This Section": "About This Section",
+    "Your role does not see these figures. An administrator can change that.": "Your role does not see these figures. An administrator can change that.",
+    // A record with no number yet
+    "Draft quotation for {{who}}": "Draft quotation for {{who}}",
     "Draft transit order for {{who}}": "Draft transit order for {{who}}",
     "Draft delivery note for {{who}}": "Draft delivery note for {{who}}",
     "Draft transit order": "Draft transit order",
@@ -14370,8 +14379,6 @@ export const fr: Dict = {
     "Item_approval": "Élément",
     "Complete_state": "Complet",
     "history": "historique",
-    "Draft quotation for {{name}}": "Devis en brouillon pour {{name}}",
-    "Draft costing for {{name}}": "Chiffrage en brouillon pour {{name}}",
     "Draft quotation": "Devis en brouillon",
     "Draft costing": "Chiffrage en brouillon",
     "In the currency of the company's share capital. To change it, press Edit on the company and set Capital Currency.": "Dans la devise du capital social de l'entité. Pour la changer, appuyez sur Modifier sur la fiche de l'entité et choisissez Devise du capital.",
@@ -14433,6 +14440,12 @@ export const fr: Dict = {
     "Suggest Charges": "Suggérer des frais",
     // The Financial Dictionary: where a line is offered, and the accounts a rule may name.
     "Suggested On": "Proposée sur",
+    "Apply as Core": "Appliquer comme essentiel",
+    "All Services": "Tous les services",
+    "All Sea": "Tout le maritime",
+    "All Air": "Tout l'aérien",
+    "All Land": "Tout le terrestre",
+    "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.": "« Appliquer comme essentiel » la place sur plusieurs services d'un coup, cochée « Essentiel » : tous, ou seulement le maritime, l'aérien ou le terrestre (route et rail). Retirez ceux que vous ne voulez pas avant d'enregistrer.",
     "Dictionary item": "Ligne du dictionnaire",
     // The Financial Dictionary, in the reader's language.
     "Financial Dictionary": "Dictionnaire financier",
@@ -27181,6 +27194,11 @@ export const fr: Dict = {
     "{{n}} countries: scroll for all": "{{n}} pays : faites défiler pour tout voir",
     "On_day": "Le",
     "Draft costing for {{who}}": "Fiche de coûts en brouillon pour {{who}}",
+    // Shared panels and refusal page
+    "About This Section": "À propos de cette section",
+    "Your role does not see these figures. An administrator can change that.": "Votre rôle ne donne pas accès à ces chiffres. Un administrateur peut changer cela.",
+    // A record with no number yet
+    "Draft quotation for {{who}}": "Devis en brouillon pour {{who}}",
     "Draft transit order for {{who}}": "Ordre de transit en brouillon pour {{who}}",
     "Draft delivery note for {{who}}": "Bon de livraison en brouillon pour {{who}}",
     "Draft transit order": "Ordre de transit en brouillon",
