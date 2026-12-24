@@ -191,7 +191,7 @@ async function signIn(page, origin, email, password) {
   await page.getByRole("button", { name: /^sign in$/i }).last().click();
   // On a browser with a built-in reader, the sign-in window offers a passkey before the app opens: a person who
   // is not setting one up answers "Not now", as filming does here.
-  const account = page.getByRole("button", { name: /^Account:/ });
+  const account = page.getByRole("button", { name: /^(Account|Compte\s?):/ });
   const offer = page.getByRole("button", { name: /^not now$/i });
   const until = now() + 30;
   while (now() < until && !(await account.isVisible().catch(() => false))) {

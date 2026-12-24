@@ -21,7 +21,7 @@ vi.mock("@/lib/route-access", async () => {
   return { ...actual, useCan: () => () => true };
 });
 
-import { leftInEnglish, type TwoLanguageScreen } from "@/test/two-languages";
+import { leftInEnglish, leftInFrench, type TwoLanguageScreen } from "@/test/two-languages";
 import i18n from "@/lib/i18n";
 import type { CalendarEvent, Deadline, TaskBoard as Board } from "./api";
 import { CalendarPage } from "./calendar/calendar-page";
@@ -190,6 +190,10 @@ describe("the screens, in French", () => {
     const { read, left } = await leftInEnglish(SCREENS[name], SAME);
     expect(read).toBeGreaterThan(5);
     expect(left.join("\n")).toBe("");
+  });
+
+  it.each(Object.keys(SCREENS))("%s follows the language button", async (name) => {
+    expect((await leftInFrench(SCREENS[name], SAME)).join("\n")).toBe("");
   });
 });
 

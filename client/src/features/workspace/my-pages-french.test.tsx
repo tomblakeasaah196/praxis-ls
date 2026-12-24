@@ -16,20 +16,25 @@ vi.mock("@/app/auth/auth-context", async () => {
   const { authContextMock } = await import("@/test/screen-harness");
   return authContextMock({ full_name: "P1", display_name: "P1", email: "p1@example.test", has_own_avatar: true });
 });
-vi.mock("@/app/branding/branding-context", () => ({
-  useBranding: () => ({
+vi.mock("@/app/branding/branding-context", () => {
+  // One object for every draw, as the provider gives.
+  const value = {
     branding: { name: "C1", fontDisplay: null, fontBody: "'Unknown Face', serif", fontMono: null },
     userAppearance: { fontDisplay: "'Acme Grotesk', sans-serif", fontBody: null, fontMono: null, textSize: null },
     setUserAppearance: () => {},
-  }),
-}));
+  };
+  return { useBranding: () => value };
+});
 vi.mock("@/lib/route-access", async () => {
   const actual = await vi.importActual<typeof import("@/lib/route-access")>("@/lib/route-access");
-  return { ...actual, useCan: () => () => true, useCanOpenRoute: () => () => true };
+  // The same function at each draw, or a list kept by useMemo is made again anyway.
+  const yes = () => true;
+  return { ...actual, useCan: () => yes, useCanOpenRoute: () => yes };
 });
 
 import i18n, { tr } from "@/lib/i18n";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import { useQuickActions } from "@/components/quick-actions";
 import { ShellContext, type ShellContextValue } from "@/app/layout/shell-context";
 import { fontGroups } from "@/lib/fonts";
 import { quickPin } from "@praxis/shared";
@@ -37,7 +42,7 @@ import { NotificationsPage } from "@/features/governance/notifications";
 import { deviceInWords } from "@/features/security/device-words";
 import { MySecurityPage } from "@/features/security/my-security";
 import { MyAppearancePage } from "@/features/settings/my-appearance";
-import { leftInEnglish, type TwoLanguageScreen } from "@/test/two-languages";
+import { leftInEnglish, leftInFrench, type TwoLanguageScreen } from "@/test/two-languages";
 
 const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 const NOTE = { notification_id: "n-1", title: "A1", body: "B1", category: "approvals", priority: "HIGH", entity_ref: "client:9", link_url: "/clients", read_at: null, created_at: at(-1) };
@@ -70,6 +75,8 @@ const SHELL: ShellContextValue = {
   ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {},
 };
 
+const AppearanceWithShortcuts = () => <ShellContext.Provider value={SHELL}><MyAppearancePage /></ShellContext.Provider>;
+
 /** Presses the control, in whichever language it is drawn, then waits for its question. */
 const press = async (name: RegExp, nth = 0) => {
   const found = await screen.findAllByRole("button", { name });
@@ -101,7 +108,7 @@ const SCREENS: Record<string, TwoLanguageScreen> = {
     routes: INBOX,
     ready: () => screen.findByRole("table"),
   },
-  "my appearance": { ui: <ShellContext.Provider value={SHELL}><MyAppearancePage /></ShellContext.Provider>, ready: () => screen.findAllByRole("checkbox") },
+  "my appearance": { ui: <AppearanceWithShortcuts />, ready: () => screen.findAllByRole("checkbox") },
   "my appearance, with nothing to pin": { ui: <MyAppearancePage />, ready: () => screen.findByRole("banner") },
   "my security, with nothing set up": security(OFF),
   "my security, with everything set up": security(ON),
@@ -130,8 +137,14 @@ SCREENS["setting the authenticator up"].ready = async () => {
   await screen.findByRole("img", { name: /Scan this|Scannez ceci/ });
 };
 
+/** The rail and the floating button both draw this list. */
+function QuickActions() {
+  return <>{useQuickActions().map((a) => <button key={a.key}>{a.label}</button>)}</>;
+}
+SCREENS["the quick actions"] = { ui: <QuickActions />, ready: () => screen.findByText(/^(Help|Aide)$/) };
+
 /** Names, words both languages spell the same way, and the sample font value. */
-const SAME = new Set(["Notifications", "Notification", "Total", "Quick", "PIN", "Finance", "IP", "Hub", "XAF", "Inter", "CSS", "Windows", "Hello", "PNG", "JPG", "WEBP", "Service", "Message", "Messages", "Actions", "Date", "Type", "Session", "Acme", "Grotesk", "system", "ui", "sans", "serif"]);
+const SAME = new Set(["Notifications", "Notification", "Total", "Quick", "PIN", "Finance", "IP", "Hub", "XAF", "Inter", "CSS", "Windows", "Hello", "PNG", "JPG", "WEBP", "Service", "Message", "Messages", "Actions", "Date", "Type", "Session", "Praxis", "AI", "Acme", "Grotesk", "system", "ui", "sans", "serif"]);
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
@@ -144,8 +157,12 @@ afterEach(async () => {
 describe("my own pages, in French", () => {
   it.each(Object.keys(SCREENS))("%s", async (name) => {
     const { read, left } = await leftInEnglish(SCREENS[name], SAME);
-    expect(read).toBeGreaterThan(5);
+    expect(read).toBeGreaterThan(name === "the quick actions" ? 1 : 5);
     expect(left.join("\n")).toBe("");
+  });
+
+  it.each(["the inbox", "the preferences", "my appearance", "my security, with nothing set up", "my security, with everything set up", "the quick actions"])("%s follows the language button", async (name) => {
+    expect((await leftInFrench(SCREENS[name], SAME)).join("\n")).toBe("");
   });
 
   it("each font says what it is for, and each refused PIN says why", async () => {

@@ -11,7 +11,7 @@
  */
 import * as React from "react";
 import { act, cleanup } from "@testing-library/react";
-import i18n from "@/lib/i18n";
+import i18n, { useLang } from "@/lib/i18n";
 import { renderScreen, type ScreenFixtures } from "./screen-harness";
 
 export type TwoLanguageScreen = {
@@ -39,12 +39,23 @@ function said(same: ReadonlySet<string>): string[] {
   return [...new Set(out.map((s) => s.trim()))].filter((s) => words(s, same).length > 0);
 }
 
-async function drawn({ ui, routes, path, ready }: TwoLanguageScreen, language: string, same: ReadonlySet<string>) {
-  await act(async () => {
+const speak = (language: string) =>
+  act(async () => {
     await i18n.changeLanguage(language);
   });
-  renderScreen(ui, { routes, path });
+
+/** The app's root redraws everything below it when the language changes (`app.tsx`). */
+function Root({ screen }: { screen: React.ReactElement }) {
+  useLang();
+  return React.cloneElement(screen);
+}
+
+/** The screen in one language; `then` presses the language button while it stays open. */
+async function drawn({ ui, routes, path, ready }: TwoLanguageScreen, language: string, same: ReadonlySet<string>, then?: string) {
+  await speak(language);
+  renderScreen(<Root screen={ui} />, { routes, path });
   await ready();
+  if (then) await speak(then);
   const out = said(same);
   cleanup();
   return out;
@@ -55,4 +66,14 @@ export async function leftInEnglish(screen: TwoLanguageScreen, same: ReadonlySet
   const en = new Set(await drawn(screen, "en", same));
   const fr = await drawn(screen, "fr", same);
   return { read: en.size, left: fr.filter((s) => en.has(s)) };
+}
+
+/**
+ * The French still read after the reader presses EN with the screen open: a list
+ * kept by a `useMemo` that does not depend on `useLang()`. For the screen at
+ * rest: a question already asked keeps the language it was asked in.
+ */
+export async function leftInFrench(screen: TwoLanguageScreen, same: ReadonlySet<string>) {
+  const fr = new Set(await drawn(screen, "fr", same));
+  return (await drawn(screen, "fr", same, "en")).filter((s) => fr.has(s));
 }
