@@ -60,9 +60,11 @@ Cost: a first fill is about 12,000 tokens per environment for a company with the
 
 Mail threads are embedded by the mailbox as they sync (`mail/assist/semantic.service.js`), through the same `ingestTenantCards`, so an unchanged thread is not embedded again either.
 
-The global corpus is filled by hand, **from a checkout**: the documents are `doc/` files and the production image does not carry `doc/` (`.dockerignore`). Run where there are none, the re-index stores and removes nothing, and says so.
+The global corpus follows the release: **the deploy refreshes it** (`scripts/deploy.sh`, once the build is live and recorded). The documents are `doc/` files; the production image carries the Help chapters and none of the others (`.dockerignore`), so the deploy mounts the server checkout's `doc/` read-only over the image's and runs the re-index there. It is limited to ten minutes and can never fail a deploy: a failure prints a line, and a run cut short carries on at the next deploy (a source's fingerprint is written last, so a half-written document is never taken for done).
 
-- **`scripts/ai/reindex.js --global`** stores the listed documents and removes every other stored source (the code, screens and table structure of an older run; a document taken off the list). Content hash per source; only changed documents re-embed. A full first run is 86 documents, about 830,000 tokens: under two US cents. A document that cannot be stored is named and skipped, and the run exits 1 after doing the rest.
+A re-index **stores what it finds and keeps what is listed**. Run inside the image without the mount it finds the chapters alone, reports the others as not here and leaves their stored copies as they are; run where there is no document at all it stores and removes nothing.
+
+- **`scripts/ai/reindex.js --global`** stores the listed documents and removes every other stored source (the code, screens and table structure of an older run; a document taken off the list). Content hash per source; only changed documents re-embed, so a release that touches none costs nothing. A full first run is 86 documents, about 830,000 tokens: under two US cents. A document that cannot be stored is named and skipped, and the run exits 1 after doing the rest.
 - **`scripts/ai/reindex.js --tenant=<slug> [--env=live|sandbox]`** runs the same pass as the worker, at once, and prints every lookup with what it found. Never needed to keep a company current.
 
 ## 5. Governance (unchanged rules, enforced here)

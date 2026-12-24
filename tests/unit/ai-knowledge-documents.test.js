@@ -17,7 +17,10 @@
  *   · a re-index removes what is not on the list, and removes NOTHING when it
  *     found no document (the production image has no doc/);
  *   · the search hands out only what is on the list, so an old corpus is cut
- *     to it before any re-index.
+ *     to it before any re-index;
+ *   · a place that holds part of doc/ (the production image) keeps the stored
+ *     copy of every listed document it does not hold;
+ *   · a re-index cut short is carried on by the next, never taken for done.
  */
 
 const mockPoolQuery = jest.fn();
@@ -215,8 +218,12 @@ describe("ingestGlobal: the corpus becomes exactly the list", () => {
     expect(prune[0].sql).toMatch(
       /WHERE NOT \(\(kind \|\| ':' \|\| ref\) = ANY\(\$1::text\[\]\)\)/,
     );
+    expect(prune[0].sql).toMatch(
+      /AND NOT \(\$2::text IS NOT NULL AND kind = 'doc' AND ref ~ \$2::text\)/,
+    );
     expect(prune[0].params).toEqual([
       ["doc:doc/OHADA_KB.md", "doc:doc/manual/hr-pay.md"],
+      null,
     ]);
     // After the documents are in: a run that dies half way has removed nothing yet.
     expect(statements.indexOf(prune[0])).toBe(statements.length - 1);
@@ -253,6 +260,240 @@ describe("ingestGlobal: the corpus becomes exactly the list", () => {
       "doc:doc/OHADA_KB.md",
       "doc:doc/manual/hr-pay.md",
     ]);
+  });
+});
+
+describe("a place that holds part of doc/ does not empty the corpus of the rest", () => {
+  // Caught on a local copy on 24/12/2026, before any run on a server: the
+  // production image carries the Help chapters (doc/manual) and none of the
+  // other listed documents. A re-index inside it found forty of eighty-six,
+  // and pruning to what was FOUND removed the other forty-six, the accounting
+  // base among them.
+  const statements = [];
+  const CHAPTERS = [
+    {
+      kind: "doc",
+      ref: "doc/manual/hr-pay.md",
+      title: "doc/manual/hr-pay.md",
+      content: "How a payroll run is made.",
+    },
+  ];
+  const pruneOf = () =>
+    statements.find((x) => /^DELETE FROM platform\.ai_source/.test(x.sql));
+
+  beforeEach(() => {
+    statements.length = 0;
+    mockPoolQuery.mockReset();
+    mockEmbedBatch.mockReset();
+    mockEmbedBatch.mockImplementation(async (_c, texts) =>
+      texts.map(() => [0.1, 0.2, 0.3]),
+    );
+    mockPoolQuery.mockImplementation(async (sql, params) => {
+      statements.push({ sql: sql.replace(/\s+/g, " ").trim(), params });
+      if (/INSERT INTO platform\.ai_source/.test(sql))
+        return {
+          rows: [{ ai_source_id: `src-${params[1]}`, content_hash: null }],
+        };
+      if (/INSERT INTO platform\.ai_document/.test(sql))
+        return { rows: [{ ai_document_id: `doc-${params[2]}` }] };
+      if (/SELECT count\(\*\)/.test(sql)) return { rows: [{ n: 0 }] };
+      return { rows: [], rowCount: 0 };
+    });
+  });
+
+  it("a listed document that was not found here is kept", async () => {
+    const keep = documents.namedRefs().map((ref) => `doc:${ref}`);
+    await ingest.ingestGlobal(CHAPTERS, { prune: true, keep });
+    const kept = pruneOf().params[0];
+    expect(kept).toContain("doc:doc/OHADA_KB.md");
+    expect(kept).toContain("doc:doc/manual/hr-pay.md");
+    for (const ref of keep) expect(kept).toContain(ref);
+    // What is not listed still goes: it is in neither list.
+    expect(kept).not.toContain("codebase:src/server.js");
+  });
+
+  it("where the chapters' folder could not be read, every stored chapter is kept too", async () => {
+    await ingest.ingestGlobal(
+      [
+        {
+          kind: "doc",
+          ref: "doc/OHADA_KB.md",
+          title: "doc/OHADA_KB.md",
+          content: "Débours are not revenue.",
+        },
+      ],
+      { prune: true, keep: [], keepPattern: documents.CHAPTER_REF },
+    );
+    expect(pruneOf().params[1]).toBe(documents.CHAPTER_REF);
+  });
+
+  it("listed means every name on the lists, whether or not its file is here", () => {
+    const listed = documents.listed();
+    for (const ref of documents.namedRefs()) expect(listed).toContain(ref);
+    const chapters = documents.chapters();
+    expect(chapters.read).toBe(true); // this checkout has them
+    expect(chapters.refs.length).toBeGreaterThanOrEqual(20);
+    for (const ref of chapters.refs) expect(listed).toContain(ref);
+  });
+
+  it("the script keeps what is listed, and the chapters where their folder was not read", () => {
+    const src = fs
+      .readFileSync(path.join(ROOT, "scripts/ai/reindex.js"), "utf8")
+      .replace(/\s+/g, " ");
+    expect(src).toContain(
+      "keep: documents.listed().map((ref) => `doc:${ref}`),",
+    );
+    expect(src).toContain(
+      "keepPattern: chapters.read ? null : documents.CHAPTER_REF,",
+    );
+  });
+});
+
+describe("a re-index that is cut short carries on at the next one", () => {
+  // The deploy runs it under a time limit. A source's fingerprint used to be
+  // written with its row, before the first passage, so a NEW document cut
+  // while it was being written kept some of its passages under a fingerprint
+  // that matched, and every later run read it as unchanged.
+  /** The three tables, in memory, with a statement that can be made to fail. */
+  function corpus() {
+    const db = { sources: new Map(), documents: [], chunks: [], failOn: null };
+    let id = 0;
+    mockPoolQuery.mockImplementation(async (sql, params) => {
+      if (db.failOn && db.failOn(sql, params)) throw new Error("cut");
+      if (/INSERT INTO platform\.ai_source/.test(sql)) {
+        const key = `${params[0]}:${params[1]}`;
+        if (!db.sources.has(key))
+          db.sources.set(key, {
+            ai_source_id: `s${(id += 1)}`,
+            content_hash: /content_hash/.test(sql.split("VALUES")[0])
+              ? params[3]
+              : null,
+          });
+        return { rows: [db.sources.get(key)] };
+      }
+      const byId = (sid) =>
+        [...db.sources.values()].find((x) => x.ai_source_id === sid);
+      if (/UPDATE platform\.ai_source SET content_hash=NULL/.test(sql)) {
+        byId(params[0]).content_hash = null;
+        return { rowCount: 1 };
+      }
+      if (/UPDATE platform\.ai_source SET content_hash=\$2/.test(sql)) {
+        byId(params[0]).content_hash = params[1];
+        return { rowCount: 1 };
+      }
+      if (/SELECT count\(\*\)::int AS n FROM platform\.ai_document/.test(sql))
+        return {
+          rows: [
+            { n: db.documents.filter((d) => d.source === params[0]).length },
+          ],
+        };
+      if (/DELETE FROM platform\.ai_document/.test(sql)) {
+        const gone = db.documents
+          .filter((d) => d.source === params[0])
+          .map((d) => d.id);
+        db.documents = db.documents.filter((d) => d.source !== params[0]);
+        db.chunks = db.chunks.filter((c) => !gone.includes(c.doc));
+        return { rowCount: gone.length };
+      }
+      if (/INSERT INTO platform\.ai_document/.test(sql)) {
+        const doc = { id: `d${(id += 1)}`, source: params[0] };
+        db.documents.push(doc);
+        return { rows: [{ ai_document_id: doc.id }] };
+      }
+      if (/INSERT INTO platform\.ai_chunk/.test(sql)) {
+        db.chunks.push({ doc: params[0], no: params[1] });
+        return { rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+    return db;
+  }
+  // Long enough for several passages.
+  const LONG = Array.from(
+    { length: 400 },
+    (_, i) =>
+      `Paragraph ${i} of the guide, about the same thing as the others.`,
+  ).join("\n\n");
+  const ITEM = {
+    kind: "doc",
+    ref: "doc/OHADA_KB.md",
+    title: "t",
+    content: LONG,
+  };
+
+  beforeEach(() => {
+    mockPoolQuery.mockReset();
+    mockEmbedBatch.mockReset();
+    mockEmbedBatch.mockImplementation(async (_c, texts) =>
+      texts.map(() => [0.1, 0.2, 0.3]),
+    );
+  });
+
+  it("guards itself: the document is several passages long", async () => {
+    const db = corpus();
+    await ingest.ingestGlobal([ITEM]);
+    expect(db.chunks.length).toBeGreaterThan(2);
+  });
+
+  it("a new document cut while it is written is written again, whole", async () => {
+    const whole = corpus();
+    await ingest.ingestGlobal([ITEM]);
+    const passages = whole.chunks.length;
+
+    const db = corpus();
+    let written = 0;
+    db.failOn = (sql) =>
+      /INSERT INTO platform\.ai_chunk/.test(sql) && (written += 1) > 2;
+    const cut = await ingest.ingestGlobal([ITEM]);
+    expect(cut.failed).toHaveLength(1);
+    expect(db.chunks.length).toBe(2); // some of it is stored
+    // ...and nothing says it is whole.
+    expect(db.sources.get("doc:doc/OHADA_KB.md").content_hash).toBeNull();
+
+    db.failOn = null;
+    const next = await ingest.ingestGlobal([ITEM]);
+    expect(next).toMatchObject({ changed: 1, failed: [] });
+    expect(db.documents).toHaveLength(1);
+    expect(db.chunks.length).toBe(passages);
+    expect(db.sources.get("doc:doc/OHADA_KB.md").content_hash).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+    // And a third run has nothing to do.
+    expect(await ingest.ingestGlobal([ITEM])).toMatchObject({ changed: 0 });
+  });
+
+  it("a changed document cut while it is rewritten is not taken for either version", async () => {
+    const db = corpus();
+    await ingest.ingestGlobal([ITEM]);
+    const first = db.sources.get("doc:doc/OHADA_KB.md").content_hash;
+    let written = 0;
+    db.failOn = (sql) =>
+      /INSERT INTO platform\.ai_chunk/.test(sql) && (written += 1) > 1;
+    await ingest.ingestGlobal([{ ...ITEM, content: `${LONG}\n\nOne more.` }]);
+    expect(db.sources.get("doc:doc/OHADA_KB.md").content_hash).toBeNull();
+    // Even if the text goes back to what it was, the half-written copy is redone.
+    db.failOn = null;
+    const back = await ingest.ingestGlobal([ITEM]);
+    expect(back.changed).toBe(1);
+    expect(db.sources.get("doc:doc/OHADA_KB.md").content_hash).toBe(first);
+  });
+
+  it("with the embeddings service away, the stored copy and its fingerprint are left alone", async () => {
+    const db = corpus();
+    await ingest.ingestGlobal([ITEM]);
+    const before = {
+      hash: db.sources.get("doc:doc/OHADA_KB.md").content_hash,
+      chunks: db.chunks.length,
+    };
+    mockEmbedBatch.mockImplementation(async () => []);
+    const out = await ingest.ingestGlobal([
+      { ...ITEM, content: `${LONG}\n\nOne more.` },
+    ]);
+    expect(out.notEmbedded).toBe(1);
+    expect(db.sources.get("doc:doc/OHADA_KB.md").content_hash).toBe(
+      before.hash,
+    );
+    expect(db.chunks.length).toBe(before.chunks);
   });
 });
 
@@ -318,7 +559,7 @@ describe("the re-index script", () => {
 
   it("stores documents only, written without a company's name, and prunes the rest", () => {
     expect(src).toMatch(/documents\.collect\(\{ names: tenantNames\(\) \}\)/);
-    expect(src).toMatch(/ingest\.ingestGlobal\(items, \{ prune: true \}\)/);
+    expect(src).toMatch(/ingest\.ingestGlobal\(items, \{\s+prune: true,/);
     expect(src).not.toMatch(
       /codebase|buildSchemaCards|platform_schema|ui-screen/,
     );
