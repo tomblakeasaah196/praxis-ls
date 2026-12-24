@@ -337,15 +337,15 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * sentences in two languages and the rule that picks one, a tenth of a kilobyte
  * on each of the two. Measured 259.5; two tenths over it.
  *
- * ── 259.7 → 262.9, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
+ * ── 259.7 → 263.0, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
  *
  * How many packages and how big, on the website's form and the portal's
  * (E2E-19): `package-sizes`, 2.5 kB with its arithmetic and its words in two
  * languages, loaded only by somebody sending goods by air. The rest is the two
- * forms' wiring and the portal showing the packages back. Measured MEASURE; two
+ * forms' wiring and the portal showing the packages back. Measured 262.8; two
  * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 262.9;
+const DEFERRED_BUDGET_KB = 263.0;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

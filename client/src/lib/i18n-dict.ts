@@ -27235,7 +27235,7 @@ export const fr: Dict = {
     "1 country": "1 pays",
     "{{n}} countries: scroll for all": "{{n}} pays : faites défiler pour tout voir",
     "On_day": "Le",
-    "Draft costing for {{who}}": "Fiche de coûts en brouillon pour {{who}}",
+    "Draft costing for {{who}}": "Chiffrage en brouillon pour {{who}}",
     // Shared panels and refusal page
     "About This Section": "À propos de cette section",
     "Your role does not see these figures. An administrator can change that.": "Votre rôle ne donne pas accès à ces chiffres. Un administrateur peut changer cela.",
