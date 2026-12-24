@@ -212,6 +212,17 @@ describe("mail composer: the record it was written from (LED-01)", () => {
     expect(sentBody().entity_ref).toBe(LEAD);
   });
 
+  it("a reopened draft leaves from the mailbox the window chose, not the one it was kept with", async () => {
+    const draft = {
+      email_draft_id: "draft-1", user_id: "u1", kind: "NEW" as const, email_connection_id: "conn-hr",
+      to_address: ["client@acme.cm"], cc_address: [], bcc_address: [],
+    };
+    render(<Composer connectionId="conn-1" draft={draft} />);
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sentBody().connectionId).toBe("conn-1");
+  });
+
   it("a message started from the mailbox names no record", async () => {
     render(<Composer connectionId="conn-1" initialTo={["client@acme.cm"]} />);
     await userEvent.click(screen.getByRole("button", { name: "Send" }));

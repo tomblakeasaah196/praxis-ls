@@ -383,7 +383,8 @@ Answering stops the reminder. Nothing is ever sent without you.
 2. Choose **From** when you can send from more than one mailbox, in a new email or in a reply. You can
    answer an email sent to one address from another: the conversation keeps a copy of your answer, so
    the colleagues who read it know it was answered. From a team mailbox, the signature shows the team
-   and you; change it before you send if you need to.
+   and you; change it before you send if you need to. A draft you reopen keeps the address you had
+   chosen, and shows it.
 3. Fill in **To**, the subject and your message. Your signature is added for you. In a reply, keep
    the subject to stay in the conversation; a new subject starts a new one, for you and for the
    people you write to.

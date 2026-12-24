@@ -216,7 +216,9 @@ export function NewMessageDialog({
           </Callout>
         )}
 
-        {connected.length > 1 && !draft && (
+        {/* A reopened draft too: it opens on the mailbox it was kept with, and
+            nothing said which one until it had been sent from there. */}
+        {connected.length > 1 && (
           <Field label={tr("From Mailbox")}>
             <Select value={connId} onChange={(e) => setConnId(e.target.value)}>
               {connected.map((c) => (
