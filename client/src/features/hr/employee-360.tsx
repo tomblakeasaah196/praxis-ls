@@ -8,6 +8,7 @@
 import { useCanOpenRoute, useCan, useCanUseModule } from "@/lib/route-access";
 import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { SectionTabs } from "@/components/ui/section-tabs";
@@ -2419,11 +2420,12 @@ export function EmployeesPage() {
           max={480}
           activeKind={tr("Employee")}
           active={!!selected}
+          recordKey={selId}
           onClose={close}
           sheetTitle={selected?.full_name}
           selectionInUrl
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               placeholder={tr("Search name or matricule…")}
               value={q}
@@ -2455,7 +2457,7 @@ export function EmployeesPage() {
                 </button>
               ))}
             </div>
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {employees.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
               ) : filtered.length === 0 ? (
@@ -2496,9 +2498,9 @@ export function EmployeesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
+            </IndexList>
             <Pagination page={employees.page} pageSize={employees.pageSize} total={employees.total} onPageChange={setPage} />
-          </div>
+          </IndexPane>
           {selected ? (
             <EmployeeDetail employee={selected} onChanged={refresh} />
           ) : (

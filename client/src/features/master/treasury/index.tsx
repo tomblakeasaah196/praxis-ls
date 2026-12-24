@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -238,10 +239,11 @@ export function TreasuryMasterPage() {
           max={480}
           activeKind={tr("Treasury account")}
           active={!!selected}
+          recordKey={selId}
           onClose={() => setSelId(null)}
           sheetTitle={selected?.label}
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               type="search"
               aria-label={tr("Search treasury accounts")}
@@ -249,7 +251,7 @@ export function TreasuryMasterPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {paged.loading ? (
                 <LoadingRow label={tr("Loading accounts…")} />
               ) : accts.length === 0 ? (
@@ -339,14 +341,14 @@ export function TreasuryMasterPage() {
                   );
                 })
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={page}
               pageSize={pageSize}
               total={paged.total}
               onPageChange={setPage}
             />
-          </div>
+          </IndexPane>
           {selected ? (
             <TreasuryDossier
               id={selected.treasury_account_id}

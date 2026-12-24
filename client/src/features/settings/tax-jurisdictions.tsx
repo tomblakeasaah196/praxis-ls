@@ -67,7 +67,8 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import { SplitPane } from "@/components/ui/split-pane";
-import { isDesktopNow, useIsDesktop } from "@/lib/use-media-query";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
+import { isDesktopNow } from "@/lib/use-media-query";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -1165,7 +1166,6 @@ type JurisdictionDossierData = Record<string, unknown> & {
 function JurisdictionDossier({ id }: { id: string }) {
   const reloadList = useRefresh();
   const toast = useToast();
-  const isDesktop = useIsDesktop();
   const [confirm, confirmDialog] = useConfirm();
   const d = useResource<JurisdictionDossierData>(
     () => tenant<JurisdictionDossierData>(`/tax-jurisdictions/${id}`),
@@ -1396,16 +1396,14 @@ function JurisdictionDossier({ id }: { id: string }) {
       )}
 
       {/* One row on a phone — see `section-tabs.tsx`. The counts ride as the
-          badge. Sticky only beside a desktop's list: on a phone the dossier is
-          a sheet with its own sticky header, and a second sticky strip slid
-          under it with the rows showing above (TX-06). */}
-      <div className="flex items-center gap-2">
+          badge. The ⓘ is pinned with the strip, as its `aside`: beside it in a
+          flex row the strip could not stick at all. */}
         <SectionTabs
           label={tr("Tax Families")}
           value={tab}
           onChange={setTab}
-          sticky={isDesktop}
-          className="mb-4 min-w-0 flex-1"
+          sticky
+          className="mb-4"
           tabs={DOSSIER_TABS.map((t) => ({
             value: t,
             label: tabLabel(t),
@@ -1413,12 +1411,13 @@ function JurisdictionDossier({ id }: { id: string }) {
             count:
               t !== "Overview" && countByKind(t) > 0 ? countByKind(t) : undefined,
           }))}
+          // A sibling of the tabs, never inside one (§3.17).
+          aside={
+            <InfoHint label={tr("About tax rates")}>
+              {tr("Rates are versioned. To change one for a new Finance Law, open its family and use Amend Rate. Earlier months keep the old rate.")}
+            </InfoHint>
+          }
         />
-        {/* A sibling of the strip, never inside a tab (§3.17). */}
-        <InfoHint label={tr("About tax rates")} className="mb-4">
-          {tr("Rates are versioned. To change one for a new Finance Law, open its family and use Amend Rate. Earlier months keep the old rate.")}
-        </InfoHint>
-      </div>
 
       {tab === "Overview" ? (
         groups.size === 0 ? (
@@ -1580,18 +1579,19 @@ export function TaxJurisdictionsPage() {
           max={480}
           activeKind={tr("Tax jurisdiction")}
           active={!!selected}
+          recordKey={selId}
           onClose={close}
           selectionInUrl
           sheetTitle={selected ? String(selected.name ?? "") : null}
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               placeholder={tr("Search jurisdiction…")}
               aria-label={tr("Search jurisdictions")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {loading ? (
                 <LoadingRow label={tr("Loading jurisdictions…")} />
               ) : list.length === 0 ? (
@@ -1637,8 +1637,8 @@ export function TaxJurisdictionsPage() {
                   );
                 })
               )}
-            </div>
-          </div>
+            </IndexList>
+          </IndexPane>
           {selected ? (
             <JurisdictionDossier id={String(selected.jurisdiction_id)} />
           ) : (

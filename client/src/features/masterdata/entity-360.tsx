@@ -2062,6 +2062,8 @@ export function EntityDossier({
         value={tab}
         onChange={setTab}
         sticky
+        // Said here and not left to the split pane: the dossier is also a page.
+        record={{ kind: tr("Corporate entity"), name: e.legal_name || e.code }}
         className="mb-4"
         tabs={tabs.map((t) => ({ value: t, label: entityTabLabel(t), shortLabel: SHORT_LABEL[t] && trc(SHORT_LABEL[t], "tab") }))}
       />

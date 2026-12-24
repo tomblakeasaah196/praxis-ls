@@ -50,7 +50,9 @@ const { UNKNOWN_SENDER } = require("./sender");
  * then a client's or supplier's contact, then the client or supplier record,
  * then a lead, then the mailbox itself: mail from our own `operations@` reads
  * "Operations", and from a colleague's connected mailbox, the colleague
- * (MAI-05). Matched case-insensitively, as `knownParty` is, on the
+ * (MAI-05). Last, the address the app itself sends from, which is often no
+ * mailbox at all: its name is the one in Email Setup. Matched
+ * case-insensitively, as `knownParty` is, on the
  * `lower(email)` indexes of 10736 and 15630.
  */
 const partyNameOf = (expr) => `(
@@ -78,6 +80,10 @@ const partyNameOf = (expr) => `(
     SELECT CASE WHEN mb.kind = 'PERSONAL' THEN COALESCE(ow.full_name, mb.display_name) ELSE mb.display_name END, 8
       FROM email_connection mb LEFT JOIN app_user ow ON ow.user_id = mb.owner_user_id
      WHERE mb.email_address = ${expr}::citext
+    UNION ALL
+    SELECT st.value ->> 'from_name', CASE st.section WHEN 'email' THEN 9 ELSE 10 END FROM setting st
+     WHERE ((st.section = 'email' AND st.key = 'default') OR (st.section = 'website_messages' AND st.key = 'delivery'))
+       AND lower(COALESCE(st.value ->> 'from', st.value ->> 'from_address')) = lower(${expr}::text)
   ) k
   WHERE NULLIF(btrim(k.n), '') IS NOT NULL
   ORDER BY k.r LIMIT 1)`;
@@ -347,11 +353,12 @@ async function listThreads(client, userId, q = {}) {
          -- The name their mail carried, else the colleague who sent it from
          -- Praxis, else the name our records have for the address (owner,
          -- 21 Dec 2026). COALESCE stops at the first name, so the records are
-         -- only looked up for a sender who sent none.
+         -- only looked up for a sender who sent none. Ours too: mail sent from
+         -- operations@ in another program names nobody (MAI-05).
          SELECT ml.direction AS last_direction, ml.origin_user_id AS last_origin_user_id,
                 ml.from_address AS last_from_address, ml.to_address::text[] AS last_to_address,
                 COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name,
-                         CASE WHEN ml.direction = 'IN' THEN ${partyNameOf("ml.from_address")} END) AS last_sender_name
+                         ${partyNameOf("ml.from_address")}) AS last_sender_name
            FROM email_message ml
            LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
           WHERE ml.email_thread_id = t.email_thread_id

@@ -283,7 +283,7 @@ export function AccessEditor({
           {!readOnly && (
             <div
               className={cn(
-                "sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3",
+                "sticky top-[var(--strip-top,0px)] z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3",
                 !picked.size && "opacity-70",
               )}
             >

@@ -26,6 +26,7 @@ import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -182,13 +183,14 @@ export function ServiceTypesPage() {
           max={480}
           activeKind={tr("Service type")}
           active={!!selected}
+          recordKey={selId}
           onClose={() => {
             setDefaultId(null);
             closeSel();
           }}
           sheetTitle={selected ? localName(selected.name_en, selected.name_fr) : null}
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               placeholder={tr("Search service…")}
               value={q}
@@ -202,7 +204,7 @@ export function ServiceTypesPage() {
               />
               {tr("Show archived")}
             </label>
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {list.loading ? (
                 <LoadingRow label={tr("Loading service types…")} />
               ) : filtered.length === 0 ? (
@@ -241,8 +243,8 @@ export function ServiceTypesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
-          </div>
+            </IndexList>
+          </IndexPane>
           {selected ? (
             <ServiceTypeDossier
               serviceTypeId={selected.service_type_id}

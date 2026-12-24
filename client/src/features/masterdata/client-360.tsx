@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -164,11 +165,12 @@ export function ClientsPage() {
           max={480}
           activeKind={tr("Client")}
           active={!!selected}
+          recordKey={selId}
           onClose={close}
           sheetTitle={selected?.name}
           selectionInUrl
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               type="search"
               aria-label={tr("Search Clients")}
@@ -176,7 +178,7 @@ export function ClientsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {clients.loading ? (
                 <LoadingRow label="Loading clients…" />
               ) : rows.length === 0 ? (
@@ -215,14 +217,14 @@ export function ClientsPage() {
                   );
                 })
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={clients.page}
               pageSize={REGISTER_PAGE_SIZE}
               total={clients.total}
               onPageChange={clients.setPage}
             />
-          </div>
+          </IndexPane>
           {selected ? (
             <PartyDossier
               kind="client"

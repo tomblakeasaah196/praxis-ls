@@ -109,6 +109,8 @@ facts and its button opens their notifications.
 
 Preferences saves only the boxes a person changed, so the rest keep following the defaults above.
 
+**Which address.** An alert goes to the work address on the person's staff record, and to the sign-in address only when there is none (EML-05). A notice about the account itself (a new password, a new sign-in) goes to both when they differ. `notification.repo.activeEmailsFor` is the one place that decides.
+
 ## 6. The emails that are not alerts
 
 Some emails are not news about a record: a payslip, a sign-in code, an answer to a visitor. The module
