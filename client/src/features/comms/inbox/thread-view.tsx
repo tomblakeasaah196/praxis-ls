@@ -47,6 +47,7 @@ import { tr, tv } from "@/lib/i18n";
 import { recordKind } from "./arrange";
 import { canWriteFrom } from "./composer/can-write-from";
 import { useCan } from "@/lib/route-access";
+import { scrollWithinParent } from "@/lib/scroll-parent";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
@@ -927,11 +928,9 @@ export function ThreadView({
   const composerRef = React.useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   React.useEffect(() => {
-    if (!replying) return;
-    composerRef.current?.scrollIntoView({
-      block: "start",
-      behavior: reducedMotion ? "auto" : "smooth",
-    });
+    if (!replying || !composerRef.current) return;
+    // Only the pane that scrolls: scrollIntoView also moved the list beside it.
+    scrollWithinParent(composerRef.current, { gap: 12, behavior: reducedMotion ? "auto" : "smooth" });
   }, [replying, reducedMotion]);
 
   /* ── WHAT IS LEFT OF THE WORK PANEL (tenant review, 16 Nov 2026) ───────────
@@ -1276,7 +1275,7 @@ export function ThreadView({
             TipTap and ProseMirror are ~150 kB gzipped and most of the time
             somebody is reading, not writing (see vite.config.ts). */}
         {replying && can("create") && (
-          <div ref={composerRef} className="scroll-mt-3 pt-1">
+          <div ref={composerRef} className="pt-1">
             <React.Suspense fallback={<LoadingRow label={tr("Opening the composer…")} />}>
               <Composer
                 // Remounted when the mode changes, so switching from Reply to
