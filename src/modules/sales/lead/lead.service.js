@@ -485,11 +485,11 @@ const STAGE_STEPS = {
  * Is this step about the request that was just lost? One that names it is, and
  * so is one that names no request ("Answer website request") once nothing is
  * open. A person's own words never are, nor is a step for another request or
- * for an enquiry.
+ * one about the company itself ("Call back").
  */
 function aboutLost(title, requestRef, open) {
   const step = stepWords.read(title);
-  if (!step || step.key === "CALL_BACK" || step.key === "ENQUIRY") return false;
+  if (!step || stepWords.STEPS[step.key].general) return false;
   return step.what ? step.what === requestRef : open === 0;
 }
 

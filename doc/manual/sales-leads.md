@@ -240,7 +240,9 @@ with **Record Decline** on the quotation. Either way, at once:
 - The request stays **Quoted**, because a refused price is often the start of the next one.
 
 Send a new quotation for the request, and the next step goes back to following the quotation up. When the
-deal is really over, move the request to **Lost** and say why.
+deal is really over, move the request to **Lost** and say why. If the company's next step was about that
+request, it goes too: the next one is to work another open request, or, for a prospect with nothing else
+open, to decide what is next.
 
 ### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
 

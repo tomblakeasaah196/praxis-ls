@@ -26,7 +26,8 @@
  *      once more after.
  *
  * And the loop (§8): Done with a next step; Done without one refused on an open
- * prospect; Archive allowed, and it loses what was open.
+ * prospect; Archive allowed, and it loses what was open; a
+ * request marked Lost takes the company's step about it away (LED-10).
  *
  * Needs DATABASE_URL (search_path = the tenant schema) and TEST_ENTITY_ID, as
  * CI's `migrations` job sets them; skipped otherwise, per this directory.
@@ -366,6 +367,35 @@ d("Sales lean revamp PR 2 (real Postgres)", () => {
       expect(archived.lead).toMatchObject({ status: "ARCHIVED", archived_reason: "Went elsewhere", next_step: null });
       expect(archived.requests_lost).toBe(1);
       expect(await requests.get(c, request.quote_request_id)).toMatchObject({ stage: "LOST", lost_reason_code: "COMPETITOR" });
+    });
+
+    test("a request marked Lost no longer leaves its next step on the company", async () => {
+      const t = tag();
+      const row = await leads.capture(c, {
+        data: { company_name: `Lost ${t}`, email: `lost-${t}@lost.test`, entity_id: ENTITY, next_step: { action: "Call back", due_at: tomorrow() } },
+        actor,
+      });
+      const ask = (title) => requests.create(c, { data: { lead_id: row.lead_id, entity_id: ENTITY, title }, actor });
+      const [first, second] = [await ask("Two reefers"), await ask("One crane")];
+      const costingAsked = async (request) => {
+        await c.query("BEGIN");
+        await leads.advanceStep(c, { leadId: row.lead_id, stage: "COSTING_REQUESTED", requestRef: request.public_ref, actor });
+        await c.query("COMMIT");
+        return (await leads.get(c, row.lead_id)).next_step;
+      };
+      const lose = async (request) => {
+        await requests.markLost(c, { id: request.quote_request_id, reasonCode: "COMPETITOR", actor });
+        return (await leads.get(c, row.lead_id)).next_step;
+      };
+
+      const about = await costingAsked(first);
+      expect(about.action).toBe(`Follow up the costing for ${first.public_ref}`);
+      expect((await lose(first)).action).toBe("Work the next open request");
+      const { rows } = await c.query("SELECT status FROM task WHERE task_id = $1", [about.task_id]);
+      expect(rows[0].status).toBe("CANCELLED");
+
+      await costingAsked(second);
+      expect((await lose(second)).action).toBe(`Decide what is next after losing ${second.public_ref}`);
     });
 
     test("acceptance under retry opens ONE file, converts ONE client, wins ONE request", async () => {

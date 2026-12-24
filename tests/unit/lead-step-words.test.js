@@ -47,6 +47,7 @@ describe("the sentences", () => {
     "Follow up the costing for SQ-2026-0042 before noon",
     "please Call back",
     "Call back Marie",
+    "Follow up with Marie",
     "call back",
     "",
   ])("a person's own words come back as they are: %j", (title) => {
@@ -159,6 +160,12 @@ describe("no automatic step is written without its French", () => {
     // The scan sees something: the quotation's Send writes its step as a literal.
     expect(written).toContainEqual(["quotation.send.js", "Follow up quotation"]);
     expect(written.filter(([, s]) => !read(s))).toEqual([]);
+  });
+
+  test("the one a migration gave every older company is known too", () => {
+    const sql = fs.readFileSync(path.join(__dirname, "../../migrations/tenant/14515_lead_next_steps.sql"), "utf8");
+    const [, title] = /SELECT '([^']+)', 'TO_DO'/.exec(sql);
+    expect(say(title, "fr")).toBe("Relancer");
   });
 
   test("the scan catches a new one", () => {

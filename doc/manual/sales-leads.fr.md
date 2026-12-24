@@ -259,7 +259,9 @@ lui, avec **Record Decline** (« Enregistrer le refus ») sur le devis. Dans les
 - La demande reste à **Quoted** (« Chiffrée »), car un prix refusé est souvent le début du suivant.
 
 Envoyez un nouveau devis pour la demande, et la prochaine étape redevient la relance du devis. Quand
-l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi.
+l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi. Si la
+prochaine étape de la société portait sur cette demande, elle disparaît aussi : la suivante est de
+traiter une autre demande ouverte ou, pour un prospect qui n'a plus rien d'ouvert, de décider de la suite.
 
 ### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
 

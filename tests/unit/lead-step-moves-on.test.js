@@ -126,6 +126,7 @@ describe("advanceStep (E2E-21)", () => {
     test.each([
       ["a person's own words", "Visit their warehouse on Friday", 0],
       ["Call back, which a person kept", "Call back", 0],
+      ["the step an older company was given", "Follow up", 0],
       ["the answer to an enquiry", "Follow up enquiry", 0],
       ["a step for another request", "Send the quotation for QR-0009", 1],
       ["an answer owed while another request is open", "Answer website request", 1],

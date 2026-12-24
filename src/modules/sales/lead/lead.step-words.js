@@ -23,15 +23,20 @@
 "use strict";
 const { lead: shape } = require("@praxis/shared");
 
-/** `{what}` is the request; a sentence with `reason` may end with the client's own words. */
+/**
+ * `{what}` is the request; a sentence with `reason` may end with the client's
+ * own words; a `general` one is about the company, not about a request.
+ */
 const STEPS = {
   // Proposed by the forms (client: lib/lead-api.ts), kept or changed by the person.
-  CALL_BACK: { en: shape.DEFAULT_NEXT_STEP_ACTION, fr: "Rappeler" },
+  CALL_BACK: { en: shape.DEFAULT_NEXT_STEP_ACTION, fr: "Rappeler", general: true },
+  // Given to every company that had none by migration 14515.
+  FOLLOW_UP: { en: "Follow up", fr: "Relancer", general: true },
   ANSWER_WEBSITE: { en: "Answer website request", fr: "Répondre à la demande du site web" },
   ANSWER_PORTAL: { en: "Answer portal request", fr: "Répondre à la demande du portail" },
   ANSWER: { en: "Answer request", fr: "Répondre à la demande" },
   // An enquiry raised as a lead (sales/inbound_intake).
-  ENQUIRY: { en: "Follow up enquiry", fr: "Donner suite à la demande de renseignements" },
+  ENQUIRY: { en: "Follow up enquiry", fr: "Donner suite à la demande de renseignements", general: true },
   COSTING_REQUESTED: { en: "Follow up the costing for {what}", fr: "Relancer le chiffrage de {what}" },
   COSTING_READY: { en: "Send the quotation for {what}", fr: "Envoyer le devis de {what}" },
   QUOTED: { en: "Follow up the quotation for {what}", fr: "Relancer le devis de {what}" },

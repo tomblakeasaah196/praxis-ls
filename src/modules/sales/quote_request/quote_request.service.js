@@ -469,6 +469,8 @@ async function markLost(client, { id, reasonCode, reason = null, actor = {}, via
     });
     // ENG-04: a lost deal no longer needs pricing; its costing request is withdrawn.
     await require("../../costing/costing_request/costing_request.service").settleForRequest(client, { quoteRequestId: id, actor });
+    // The company's next step stops being about this request. Archiving closes the step itself.
+    if (!viaArchive) await leads().advanceStep(client, { leadId: before.lead_id, stage: "LOST", requestRef: before.public_ref, actor });
     await emitEvent(client, { eventTypeKey: events.LOST, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: actor.user_id || null, payload: { from: before.stage, reason_code: reasonCode, lead_id: before.lead_id, via_archive: viaArchive } });
     await audit(client, { actorUserId: actor.user_id || null, action: events.LOST, moduleKey: events.MODULE, entityRef: ref(id), before: { stage: before.stage }, after: { stage: "LOST", lost_reason_code: reasonCode, lost_reason: reason } });
     return row;
