@@ -293,7 +293,7 @@ affiche 0 : il est facturé à son coût réel, et une phrase sous le total le d
 Sous la feuille, **Notes** et **Terms** (« Conditions ») s'impriment sur le devis tels que vous les saisissez.
 Commencez une ligne par un tiret pour une puce, ou par 1. pour une liste numérotée ; décalez-la de deux
 espaces pour l'imbriquer. **Terms** reprend vos conditions standard dans la langue du devis. **Payment Days**
-(« Délai de paiement ») reprend les conditions du client.
+(« Délai de paiement (jours) ») reprend les conditions du client.
 
 ### Faire approuver {#sales-quotations-approve needs="MOD-27 edit"}
 

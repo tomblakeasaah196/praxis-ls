@@ -54,11 +54,11 @@ Vous y répondez sur la même page ([Questionnaires de Praxis](#sf-questionnaire
    proforma imprime une mauvaise date d'échéance`. Il faut au moins trois caractères.
 4. Dans **Details** (« Détails »), dites ce qui s'est passé, ce que vous attendiez, et la fiche concernée,
    par exemple un numéro de dossier.
-5. Ajoutez des **Screenshots** : faites glisser des images sur le cadre, appuyez sur **Choose a file**, ou
+5. Ajoutez des **Screenshots** : faites glisser des images sur le cadre, appuyez sur **Choose a file** (« Choisir un fichier »), ou
    copiez une image de votre écran et appuyez sur le bouton presse-papiers sous le cadre, **Paste an image**
    (« Coller une image »), puis sur `Ctrl+V` quand il affiche **Press Ctrl+V now** (« Appuyez sur Ctrl+V
    maintenant »). Jusqu'à 5 images, de 10 Mo chacune. Chacune affiche son pourcentage, puis **Upload
-   complete**.
+   complete** (« Envoi terminé »).
 6. Appuyez sur **Send to Praxis**. **Ticket sent. Praxis answers in the ticket and in your notifications.**
    (« Ticket envoyé. Praxis répond dans le ticket et dans vos notifications. ») s'affiche quelques secondes.
    Appuyez sur **Open** (« Ouvrir ») dans ce message pour aller directement à votre ticket.

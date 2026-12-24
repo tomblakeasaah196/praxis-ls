@@ -230,7 +230,7 @@ carte de contribuable, son attestation de conformité fiscale et les autres que 
 | **Expires** (« Expire le ») | Sa date d'expiration, s'il en a une. Il est signalé dans **Overview** (« Vue d'ensemble ») à l'approche de cette date |
 | **Scan** | Si un scan est enregistré |
 | **Verification** (« Vérification ») | Si quelqu'un a contrôlé le scan par rapport à l'original |
-| **File** (« Fichier ») | **View** (« Voir ») ouvre le scan ; **Replace** le remplace par un nouveau |
+| **File** (« Fichier ») | **View** (« Voir ») ouvre le scan ; **Replace** (« Remplacer ») le remplace par un nouveau |
 
 Un document ne compte pour l'activation qu'une fois son scan enregistré et vérifié. Vous pouvez enregistrer
 un document d'abord et joindre le scan plus tard.
@@ -345,7 +345,7 @@ Un brouillon ajouté par erreur et jamais utilisé peut être supprimé.
 
 1. Appuyez sur le ⋮ puis sur **Discard Draft** (« Supprimer le brouillon »).
 2. Lisez ce qui part avec lui : ses contacts, ses adresses, ses immatriculations, ses documents et ses accès
-   au portail. Une copie complète est conservée dans la piste d'audit.
+   au portail. Une copie complète est conservée dans le journal d'audit.
 3. Appuyez sur **Discard Draft Client** (« Supprimer le brouillon de client ») ou sur **Discard Draft
    Supplier** (« Supprimer le brouillon de fournisseur »).
 
@@ -429,7 +429,7 @@ successives.
 Vous n'approuvez jamais votre propre modification : la carte indique **You raised this, so someone else
 decides it.** (« Vous l'avez demandée : quelqu'un d'autre en décide. »). Le CEO peut trancher les siennes
 avec **Approve as CEO** (« Approuver en tant que DG ») ou **Reject as CEO** (« Rejeter en tant que DG »), et
-c'est enregistré comme tel dans la piste d'audit.
+c'est enregistré comme tel dans le journal d'audit.
 
 [Vidéo : une modification qui attend dans LIVE](video:mdp1-clients-and-suppliers@07:44)
 [Vidéo : où le circuit d'approbation est défini](video:mdp1-clients-and-suppliers@08:38)
@@ -766,7 +766,7 @@ chaque document qu'elles émettent.
 1. Ouvrez l'entité, appuyez sur le ⋮ puis sur **Change Status** (« Changer le statut »).
 2. Choisissez le **New Status** (« Nouveau statut »). Seuls les passages autorisés depuis son statut actuel
    sont proposés. **Archived** (« Archivée ») est marqué **Permanent**.
-3. Écrivez le **Reason** (« Motif »). Il est enregistré dans la piste d'audit.
+3. Écrivez le **Reason** (« Motif »). Il est enregistré dans le journal d'audit.
 4. Appuyez sur **Update Status** (« Mettre à jour le statut »). Dans LIVE, l'écran affiche **Sent for
    approval** (« Envoyé pour approbation ») et le changement attend votre approbateur.
 

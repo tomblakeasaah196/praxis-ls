@@ -164,7 +164,7 @@ simple.
 | No activity yet | Vous n'avez encore rien fait qui soit enregistré. | Rien. Vos actions apparaissent ici au fil de votre travail. |
 | Open Tasks or Calendar for the complete set. | Votre journée contient plus que cette liste ne peut afficher. | Appuyez sur **Tasks** ou **Calendar** dans cette phrase. |
 | Couldn't load recent activity. | Vos actions récentes n'ont pas pu être lues. | Appuyez sur **Retry**. |
-| Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Le panneau se recharge de lui-même quand vous êtes de retour. |
+| Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Le panneau se recharge de lui-même quand vous êtes de retour. |
 
 Quand un panneau ne peut pas être lu, il affiche la raison et un bouton **Retry** : appuyez dessus. Les autres
 panneaux continuent de fonctionner.
@@ -312,7 +312,7 @@ que le chiffre comptait, et elle l'indique : **Assigned To**, **Milestone** ou *
 | This task is still waiting on 2 other tasks. Finish them, or override the dependencies first. | Plusieurs tâches qu'elle attend ne sont pas terminées. | La même chose, pour chacune. |
 | Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Actualisez la page. |
 | No permission for MOD-00A.edit | Votre rôle ne peut pas modifier les tâches. | Adressez-vous à la personne qui gère les accès dans votre entreprise. |
-| Can't reach the server | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again**, ou attendez : la page se recharge d'elle-même. |
+| Can't reach the server (« Serveur injoignable ») | Votre appareil n'est pas connecté. | Vérifiez votre connexion. Appuyez sur **Try again** (« Réessayer »), ou attendez : la page se recharge d'elle-même. |
 
 #### Voir aussi
 
@@ -629,7 +629,7 @@ suppression. **Delete Task** ne s'affiche que pour les personnes qui peuvent l'u
 | Blockage resolved. The task is unblocked. | Le blocage est clos. Quand l'échéance a été repoussée, il indique à quand. | Rien. |
 | Blockage not found on this task, or already resolved | Quelqu'un l'a déjà levé. | Actualisez la page. |
 | No permission for MOD-00A.delete | La tâche n'est pas la vôtre, et votre rôle ne peut pas supprimer les tâches des autres. | Adressez-vous à la personne qui l'a écrite, ou à quelqu'un qui peut supprimer des tâches. |
-| This task could not be loaded. | La tâche n'a pas pu être lue. | Appuyez sur **Try again**. |
+| This task could not be loaded. | La tâche n'a pas pu être lue. | Appuyez sur **Try again** (« Réessayer »). |
 | Task not found | La tâche a été supprimée, ou vous ne pouvez plus la voir. | Fermez le panneau et actualisez la page. |
 
 #### Voir aussi
@@ -903,9 +903,9 @@ rend compte du travail qui avance. Ce n'est pas une note des personnes qui le fo
 | **My work** (« Mon travail »), **My team** (« Mon équipe »), **Everyone** (« Tout le monde ») | Le travail de qui est compté : le vôtre, celui de votre équipe, ou celui de toute l'entreprise. Seul ce que votre accès permet est proposé, et quand il ne permet que votre propre travail, le sélecteur n'est pas affiché |
 | **Charts** (« Graphiques ») / **Tables** (« Tableaux ») | Chaque chiffre sous forme de graphique, ou de tableau des nombres exacts |
 | **Employee** (« Employé ») | Ne compte que le travail d'une personne. Tapez un nom et choisissez-la. Affiché quand vous pouvez voir plus que votre propre travail. Appuyez sur **Clear** (« Effacer ») pour compter de nouveau tout le monde |
-| **Operations File** (« Dossier d’opérations ») | Ne compte que le travail sur un dossier d'opérations. Tapez une référence, un client, un B/L ou une AWB, et choisissez le dossier. Appuyez sur **Change** (« Modifier ») pour en choisir un autre ou compter de nouveau tous les dossiers |
+| **Operations File** (« Dossier d'opérations ») | Ne compte que le travail sur un dossier d'opérations. Tapez une référence, un client, un B/L ou une AWB, et choisissez le dossier. Appuyez sur **Change** (« Modifier ») pour en choisir un autre ou compter de nouveau tous les dossiers |
 | **Headline Figures** (« Chiffres clés ») | Quatre chiffres ; voir le tableau suivant. Appuyez sur l'un d'eux pour ouvrir les tâches qu'il a comptées |
-| Les panneaux | Sept chiffres : **Throughput** (« Débit »), **Overdue Aging** (« Ancienneté des retards »), **Workload** (« Charge de travail »), **Work by Operations File** (« Travail par dossier d’opérations »), **Cycle Time** (« Temps de cycle »), **Burn-down** (« Résorption ») et **Blocked Work** (« Travail bloqué »), plus **Work by Milestone** (« Travail par jalon ») quand un dossier est choisi |
+| Les panneaux | Sept chiffres : **Throughput** (« Débit »), **Overdue Aging** (« Ancienneté des retards »), **Workload** (« Charge de travail »), **Work by Operations File** (« Travail par dossier d'opérations »), **Cycle Time** (« Temps de cycle »), **Burn-down** (« Résorption ») et **Blocked Work** (« Travail bloqué »), plus **Work by Milestone** (« Travail par jalon ») quand un dossier est choisi |
 | ⓘ | À côté de chaque panneau : ce qu'il montre, pourquoi c'est important et comment s'en servir |
 | Le pied de page | Les jours comptés, et sur quelle horloge, par exemple `Counted on Douala time, 02/11/2026 to 01/12/2026.` |
 
@@ -922,9 +922,9 @@ personne qui le reçoit, comptés sur ce qu'elle peut voir.
 | Panneau | Ce qu'il montre |
 |---|---|
 | **Throughput** | **Completed per Day** (« Terminées par jour ») : le nombre de tâches terminées chaque jour de la période, les jours calmes à zéro |
-| **Overdue Aging** | **Overdue by Age** (« Retards par ancienneté ») : les tâches ouvertes en retard selon leur retard, **Under a Day** (« Moins d’un jour »), **1 to 2 Days** (« 1 à 2 jours »), **3 to 7 Days** (« 3 à 7 jours »), **8 to 30 Days** (« 8 à 30 jours ») et **Over 30 Days** (« Plus de 30 jours »). **Open the List** (« Ouvrir la liste ») les ouvre, l'échéance la plus ancienne en premier |
+| **Overdue Aging** | **Overdue by Age** (« Retards par ancienneté ») : les tâches ouvertes en retard selon leur retard, **Under a Day** (« Moins d'un jour »), **1 to 2 Days** (« 1 à 2 jours »), **3 to 7 Days** (« 3 à 7 jours »), **8 to 30 Days** (« 8 à 30 jours ») et **Over 30 Days** (« Plus de 30 jours »). **Open the List** (« Ouvrir la liste ») les ouvre, l'échéance la plus ancienne en premier |
 | **Workload** | **Open Work by Assignee** (« Travail ouvert par responsable ») : les tâches ouvertes, en retard et bloquées sur le bureau de chaque personne, la plus chargée en premier. Le travail que personne ne détient s'affiche comme *Unassigned*. Dans **Tables**, **Open** sur une ligne ouvre les tâches ouvertes de cette personne |
-| **Work by Operations File** | **Open Work by Operations File** (« Travail ouvert par dossier d’opérations ») : les tâches ouvertes, en retard et bloquées par dossier, les dossiers qui ont le plus de travail en retard en premier. Les tâches sans dossier ne sont pas comptées ici, les nombres sont donc plus petits que le chiffre clé. Dans **Tables**, aussi les colonnes **File** (« Dossier »), **Client** et **Done**, et **Open** sur une ligne ouvre les tâches ouvertes de ce dossier. Un dossier que vous ne pouvez plus ouvrir s'affiche comme *A file you cannot view* |
+| **Work by Operations File** | **Open Work by Operations File** (« Travail ouvert par dossier d'opérations ») : les tâches ouvertes, en retard et bloquées par dossier, les dossiers qui ont le plus de travail en retard en premier. Les tâches sans dossier ne sont pas comptées ici, les nombres sont donc plus petits que le chiffre clé. Dans **Tables**, aussi les colonnes **File** (« Dossier »), **Client** et **Done**, et **Open** sur une ligne ouvre les tâches ouvertes de ce dossier. Un dossier que vous ne pouvez plus ouvrir s'affiche comme *A file you cannot view* |
 | **Cycle Time** | **Time to Complete** (« Temps pour terminer ») : les tâches terminées pendant la période, selon le temps qu'elles ont pris depuis leur création, dans les mêmes tranches que **Overdue Aging**. Le temps habituel s'affiche sous le titre, par exemple `Median 2.5 days`. Dans **Tables**, aussi les **Average Days** (« Jours en moyenne ») de chaque tranche |
 | **Burn-down** | **Open Work over Time** (« Travail ouvert dans le temps ») : le nombre de tâches encore ouvertes à la fin de chaque jour. Dans **Tables**, ce qui a été **Created** (« Créé »), **Completed** et **Still Open** (« Encore ouvertes ») chaque jour |
 | **Blocked Work** | **Blocked by Assignee** (« Blocages par responsable ») : les tâches bloquées par personne, l'attente la plus longue en premier. Dans **Tables**, chaque **Task** (« Tâche »), son **Assignee** (« Responsable »), ce qu'elle attend et sa note de blocage, et **Since** (« Depuis ») quand |
@@ -1273,7 +1273,7 @@ mois, son PDF, et l'endroit où vous confirmez l'avoir reçue.
 |---|---|
 | **Search** (« Rechercher ») et **All Years** (« Toutes les années ») | Trouver un bulletin de paie, ou afficher une seule année |
 | Le mois | Le mois payé, par exemple *November 2026* |
-| Le statut | **Validated** (« Validée »), puis **Paid** (« Payé ») une fois que la finance a payé le mois par une demande de paiement. Un bulletin de paie s'affiche ici dès que la paie est validée |
+| Le statut | **Validated** (« Validée »), puis **Paid** (« Payé ») une fois que la finance a payé le mois par une demande de décaissement. Un bulletin de paie s'affiche ici dès que la paie est validée |
 | **Gross** (« Brut ») et **Net** | Votre paie avant et après retenues, par exemple *850,000 XAF* et *702,400 XAF* |
 | **Confirm Receipt** (« Confirmer la réception ») (l'icône de signature) | Signe votre bulletin de paie comme reçu, une fois qu'il est validé ou payé |
 | **Receipt Confirmed** (« Réception confirmée ») | Vous l'avez déjà confirmé |
@@ -1577,7 +1577,7 @@ Ce que les RH attendent vient en premier, puis chaque papier au dossier, du plus
 | **Sent Back** (« Renvoyé ») | Les RH n'ont pas pu accepter ce que vous avez envoyé. La raison s'affiche en dessous. Appuyez sur **Send Again** (« Renvoyer ») |
 | **To Check** (« À vérifier ») | Vous l'avez envoyé et les RH ne l'ont pas encore vérifié |
 | **Accepted** (« Accepté ») | Sur votre fiche et vérifié |
-| **Expiring** (« Expirant ») | Sur votre fiche, et il expire dans les 30 jours. Envoyez le nouveau quand vous l'avez |
+| **Expiring** (« Expire bientôt ») | Sur votre fiche, et il expire dans les 30 jours. Envoyez le nouveau quand vous l'avez |
 | **Expired** (« Expiré ») | Sa date d'expiration est passée. Envoyez le nouveau |
 | **No Longer Needed** (« Plus nécessaire ») | Les RH l'ont demandé, puis ont retiré la demande |
 | **Open** (« Ouvrir ») | Affiche le fichier, avec **Download** pour en garder une copie |
@@ -1594,7 +1594,7 @@ renvoient quelque chose, vous en êtes aussi prévenu dans vos notifications.
    (« Envoyer ») ou **Send Again** (« Renvoyer »).
    **Send Document** (« Envoyer le document ») s'ouvre. ![Envoyer un document demandé par les RH](shot:ws-send-document)
 3. Si le document a une date d'expiration, par exemple une carte d'identité ou un permis de conduire, tapez-la
-   sous **Expiry Date** (« Date d’expiration »), au format `31/05/2031`.
+   sous **Expiry Date** (« Date d'expiration »), au format `31/05/2031`.
 4. Appuyez sur **Choose a file** et choisissez une photo ou un scan net : un PDF, une image ou un fichier
    Word, jusqu'à 8 Mo. Un aperçu s'affiche.
 5. Appuyez sur **Send to HR** (« Envoyer aux RH »). La barre montre la part déjà envoyée. **Sent to HR. It is
@@ -1702,7 +1702,7 @@ La rangée d'onglets sous le titre contient **Payment** (« Paiement ») et **Pu
 | **Waiting for Finance** (« En attente des Finances ») | Vos demandes que les Finances doivent encore valider ou approuver |
 | **Approved, Not Paid** (« Approuvées, non payées ») | Vos demandes approuvées pas encore payées, ou payées en partie |
 | **Paid** (« Payé ») | Vos demandes payées en totalité |
-| **New Payment Request** (« Nouvelle demande de paiement ») | Demande aux Finances de payer quelque chose ([Demander un paiement](#ws-my-requests-new)) |
+| **New Payment Request** (« Nouvelle demande de décaissement ») | Demande aux Finances de payer quelque chose ([Demander un paiement](#ws-my-requests-new)) |
 | **Reference** (« Référence »), **For** (« Pour »), **Amount** (« Montant »), **Status** (« Statut ») et **Raised** (« Émise le ») | Une ligne par demande, la plus récente en premier. Une demande reçoit son numéro quand vous l'envoyez |
 
 Appuyez sur une ligne pour ouvrir la feuille de la demande : ses lignes, ce qui a été payé, et les étapes
@@ -1711,10 +1711,10 @@ que vous pouvez faire.
 ### Demander un paiement {#ws-my-requests-new}
 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests) et appuyez sur **New Payment Request**
-   (« Nouvelle demande de paiement »).
+   (« Nouvelle demande de décaissement »).
 2. Dans **Category** (« Catégorie »), choisissez **Overhead** pour une dépense de bureau, ou **Operations**
    pour de l'argent sur un dossier d'opérations.
-3. Pour **Operations**, choisissez le dossier dans **Operations File** (« Dossier d’opérations »). La liste
+3. Pour **Operations**, choisissez le dossier dans **Operations File** (« Dossier d'opérations »). La liste
    contient les dossiers dont vous êtes responsable et ceux où vous avez une tâche ouverte. Le budget du
    dossier s'affiche en dessous : l'argent d'un dossier est payé sur son budget approuvé.
 4. Remplissez **Beneficiary** (« Bénéficiaire »), et pour une demande de frais généraux **Cost Centre** et
@@ -1765,8 +1765,7 @@ justifier : sa **Reference** (« Référence »), la date où il a été **Issue
 ligne pour ouvrir l'avance : ce qui a été remis, justifié et rendu, et chaque reçu ou retour enregistré.
 
 Un reçu ou un retour que vous déclarez est vérifié par les Finances avant d'être enregistré. En attendant, il
-s'affiche sous **Declarations** (« Déclarations ») comme **Waiting for Finance** (« En attente de la
-Finance »), et vous ne pouvez déclarer que ce qui reste après lui. Les Finances le confirment, et il passe
+s'affiche sous **Declarations** (« Déclarations ») comme **Waiting for Finance** (« En attente des Finances »), et vous ne pouvez déclarer que ce qui reste après lui. Les Finances le confirment, et il passe
 dans le **Retirement Ledger**, ou le renvoient comme **Sent Back** (« Renvoyé ») avec leur motif.
 
 ### Enregistrer un reçu {#ws-my-requests-receipt}
@@ -1774,7 +1773,7 @@ dans le **Retirement Ledger**, ou le renvoient comme **Sent Back** (« Renvoyé 
 1. Ouvrez [My Workspace · My Requests](/workspace/my-requests), appuyez sur **Payment** (« Paiement »), puis
    sur **Cash Advances** (« Avances à justifier »), et appuyez sur l'avance.
 2. Appuyez sur **Justify** (« Justifier »). Saisissez le **Amount** (« Montant ») que couvre le reçu.
-3. Dans **Operations File** (« Dossier d’opérations »), choisissez le dossier sur lequel l'argent a été
+3. Dans **Operations File** (« Dossier d'opérations »), choisissez le dossier sur lequel l'argent a été
    dépensé. La liste contient les dossiers sur lesquels vous travaillez.
 4. Sous **Proof Document**, appuyez sur **Attach the receipt or invoice** et choisissez le fichier : un PDF,
    une image, un Word ou un Excel, jusqu'à 15 Mo.
@@ -1863,7 +1862,7 @@ Sur un téléphone, les cartes s'empilent les unes sous les autres.
 4. Appuyez sur **Save Signature** (« Enregistrer la signature »).
 5. Confirmez que c'est vous ([Confirmer que c'est vous](#ws-confirm-its-you)). Praxis le demande chaque fois
    que vous modifiez une marque.
-6. L'image montre l'envoi jusqu'à **Upload complete**, puis **Your signature is saved.** (« Votre signature est
+6. L'image montre l'envoi jusqu'à **Upload complete** (« Envoi terminé »), puis **Your signature is saved.** (« Votre signature est
    enregistrée. ») s'affiche. Un e-mail vous signale la modification.
 
 Appuyez sur **Cancel** (« Annuler ») pour quitter sans enregistrer.
@@ -1883,7 +1882,7 @@ la marque. Elle s'imprime exactement telle qu'elle apparaît.
 3. Vérifiez l'aperçu. Appuyez sur **Cancel** (« Annuler ») pour en choisir une autre.
 4. Appuyez sur **Save Signature** (« Enregistrer la signature ») ou **Save Name Stamp** (« Enregistrer le
    tampon »), et confirmez que c'est vous ([Confirmer que c'est vous](#ws-confirm-its-you)).
-5. L'envoi monte jusqu'à **Upload complete**, puis **Your signature is saved.** ou **Your name stamp is
+5. L'envoi monte jusqu'à **Upload complete** (« Envoi terminé »), puis **Your signature is saved.** ou **Your name stamp is
    saved.** s'affiche. Un e-mail vous signale la modification.
 
 [Vidéo : envoyer votre tampon nominatif](video:ws2-your-hr@05:25)
@@ -1891,7 +1890,7 @@ la marque. Elle s'imprime exactement telle qu'elle apparaît.
 ### Retirer votre signature ou votre tampon nominatif {#ws-remove-mark}
 
 1. Ouvrez [My Workspace · My Signature](/workspace/my-signature).
-2. Sur **Signature** ou **Name Stamp** (« Tampon nominatif »), appuyez sur **Remove** (« Supprimer »).
+2. Sur **Signature** ou **Name Stamp** (« Tampon nominatif »), appuyez sur **Remove** (« Retirer »).
 3. **Remove your signature?** (« Supprimer votre signature ? ») ou **Remove your name stamp?** (« Supprimer
    votre tampon nominatif ? ») vous demande de confirmer. Appuyez sur **Remove**.
 4. Confirmez que c'est vous ([Confirmer que c'est vous](#ws-confirm-its-you)).
@@ -1914,7 +1913,7 @@ que c'est vous. Sur un document, une confirmation couvre vos signatures suivante
 3. Si vous ne pouvez pas, appuyez sur **Use My Password** (« Utiliser mon mot de passe »). **Confirm With
    Your Password** (« Confirmez avec votre mot de passe ») s'ouvre. Tapez votre **Password** (« Mot de
    passe ») et appuyez sur **Confirm** (« Confirmer »).
-4. Sans votre mot de passe, appuyez sur **Email me a code** (« M'envoyer un code »). **Enter the code**
+4. Sans votre mot de passe, appuyez sur **Email me a code** (« Recevoir un code par e-mail »). **Enter the code**
    (« Saisissez le code ») s'ouvre. Tapez le code à six chiffres reçu par e-mail et appuyez sur **Sign**
    (« Signer »). Appuyez sur **Resend** (« Renvoyer ») pour recevoir un nouveau code.
 
@@ -2122,9 +2121,9 @@ d'autre.
 
 1. Ouvrez [My Workspace · Notifications](/workspace/notifications).
 2. Appuyez sur **Preferences**. ![Vos préférences de notification](shot:ws-notifications-preferences)
-3. Pour recevoir des alertes sur cet appareil même quand Praxis est fermé, appuyez sur **Enable** à côté de
-   **Push notifications on this device**, puis autorisez les notifications quand votre navigateur le demande.
-   Appuyez sur **Send a test** pour vérifier qu'une notification arrive. Sur un iPhone, ajoutez d'abord Praxis
+3. Pour recevoir des alertes sur cet appareil même quand Praxis est fermé, appuyez sur **Enable** (« Activer ») à côté de
+   **Push notifications on this device** (« Notifications push sur cet appareil »), puis autorisez les notifications quand votre navigateur le demande.
+   Appuyez sur **Send a test** (« Envoyer un test ») pour vérifier qu'une notification arrive. Sur un iPhone, ajoutez d'abord Praxis
    à votre écran d'accueil.
 4. Cochez ou décochez les cases. Une ligne par catégorie, une colonne par moyen :
 
@@ -2148,8 +2147,8 @@ demande d'explication ou une évaluation n'affiche jamais le montant ni la raiso
 une fois connecté. La dernière ligne d'un e-mail ouvre ces réglages, pour que vous puissiez choisir ce que
 vous recevez.
 
-Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off**. Si cet appareil a cessé de les
-recevoir de lui-même, appuyez sur **Reconnect**.
+Pour arrêter les alertes push sur cet appareil, appuyez sur **Turn off** (« Désactiver »). Si cet appareil a cessé de les
+recevoir de lui-même, appuyez sur **Reconnect** (« Reconnecter »).
 
 [Vidéo : choisir ce que vous recevez](video:ws2-your-hr@07:51)
 
@@ -2160,12 +2159,12 @@ recevoir de lui-même, appuyez sur **Reconnect**.
 | No notifications | Rien ne vous a encore été envoyé. Les alertes arrivent ici au fil des événements. | Rien. |
 | No matching notifications | Rien ne correspond à votre recherche ou à vos filtres. | Appuyez sur **Clear Filters**. |
 | Notification not found or not yours | La notification n'existe plus. | Rechargez la page. |
-| Notifications are blocked in your browser settings. | Votre navigateur refuse les notifications de Praxis. | Autorisez les notifications pour ce site dans les réglages de votre navigateur, puis appuyez de nouveau sur **Enable**. |
-| Permission wasn't granted. | Vous avez fermé la question du navigateur sans l'autoriser. | Appuyez sur **Enable** et autorisez les notifications. |
-| Couldn't register this device. Try again in a moment. | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
-| Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | Ce navigateur ne peut pas recevoir d'alertes push. | Ajoutez Praxis à votre écran d'accueil, ou utilisez un autre navigateur. |
-| This device was registered against an older signing key and has been reconnected. Send the test again. | Le test a réparé cet appareil. | Appuyez de nouveau sur **Send a test**. |
-| Nothing was sent. Turn notifications off and on again on this device. | Le test n'est pas arrivé jusqu'à cet appareil. | Appuyez sur **Turn off**, puis sur **Enable**. |
+| Notifications are blocked in your browser settings. (« Les notifications sont bloquées dans les réglages de votre navigateur. ») | Votre navigateur refuse les notifications de Praxis. | Autorisez les notifications pour ce site dans les réglages de votre navigateur, puis appuyez de nouveau sur **Enable**. |
+| Permission wasn't granted. (« L'autorisation n'a pas été accordée. ») | Vous avez fermé la question du navigateur sans l'autoriser. | Appuyez sur **Enable** et autorisez les notifications. |
+| Couldn't register this device. Try again in a moment. (« Impossible d'enregistrer cet appareil. Réessayez dans un instant. ») | Cet appareil n'a pas pu être configuré pour les alertes push. | Attendez un instant et appuyez de nouveau sur **Enable**. |
+| Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. (« Ce navigateur ne prend pas en charge les notifications push. Installez l'application ou utilisez un navigateur récent pour les activer. ») | Ce navigateur ne peut pas recevoir d'alertes push. | Ajoutez Praxis à votre écran d'accueil, ou utilisez un autre navigateur. |
+| This device was registered with an older key and has been reconnected. Send the test again. (« Cet appareil était enregistré avec une ancienne clé : il vient d'être reconnecté. Renvoyez le test. ») | Le test a réparé cet appareil. | Appuyez de nouveau sur **Send a test**. |
+| Nothing was sent. Turn notifications off and on again on this device. (« Rien n'a été envoyé. Désactivez puis réactivez les notifications sur cet appareil. ») | Le test n'est pas arrivé jusqu'à cet appareil. | Appuyez sur **Turn off**, puis sur **Enable**. |
 
 #### Voir aussi
 
@@ -2229,8 +2228,8 @@ autres.
 2. Dans **Profile Picture**, appuyez sur **Change Picture** et choisissez une image : PNG, JPG, WEBP ou GIF,
    jusqu'à 5 Mo. Pour utiliser une image que vous avez copiée, appuyez sur **Paste an image** (« Coller une
    image ») (le presse-papiers) et appuyez sur `Ctrl+V`.
-3. La nouvelle image s'affiche aussitôt, avec sa progression : **Optimising…**, **Uploading…**, puis **Upload
-   complete**. **Profile picture updated.** s'affiche en dessous, et le menu de votre compte affiche la
+3. La nouvelle image s'affiche aussitôt, avec sa progression : **Optimising…** (« Optimisation… »), **Uploading…** (« Envoi… »), puis **Upload
+   complete** (« Envoi terminé »). **Profile picture updated.** s'affiche en dessous, et le menu de votre compte affiche la
    nouvelle image.
 
 Votre image est recadrée en carré autour de votre visage.
@@ -2289,7 +2288,7 @@ ordinateur copie sur vos autres appareils.
 > **Important:** Un nouveau mot de passe déconnecte toutes les autres sessions de votre compte, sur tous vos
 > appareils. Celle-ci reste ouverte.
 
-Vous avez oublié votre mot de passe actuel ? Déconnectez-vous et appuyez sur **Forgot password?** dans la
+Vous avez oublié votre mot de passe actuel ? Déconnectez-vous et appuyez sur **Forgot password?** (« Mot de passe oublié ? ») dans la
 fenêtre de connexion ([Mot de passe oublié](#gs-forgotten-password)).
 
 ### Activer l'application d'authentification {#ws-security-authenticator}
@@ -2353,7 +2352,7 @@ demande toujours son code après le PIN.
    ![Configurer votre Quick PIN](shot:ws-security-quick-pin)
 3. Tapez-les de nouveau dans **Confirm PIN**.
 4. Appuyez sur **Set Up Quick PIN**. Le PIN fonctionne aussitôt sur tous vos appareils. Dans la fenêtre de
-   connexion, appuyez sur **Quick PIN** pour l'utiliser.
+   connexion, appuyez sur **Quick PIN** (« Code PIN rapide ») pour l'utiliser.
 
 Les PIN trop simples sont refusés pendant la saisie : un seul chiffre répété, une suite comme 1234, une paire
 répétée comme 1212, deux doublons comme 1122, et quelques-uns des PIN les plus courants.

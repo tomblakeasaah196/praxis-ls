@@ -201,7 +201,7 @@ admins. Le propriétaire et les admins gèrent le groupe ; les autres membres y 
 
 | Choix | Qui l'a | Ce qu'il fait |
 |---|---|---|
-| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Supprimer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
+| **Add Photo** (« Ajouter une photo ») / **Change Photo** (« Changer la photo ») / **Remove Photo** (« Retirer la photo ») | Le propriétaire et les admins | Définit l'image que tout le monde voit à côté du groupe |
 | Le nom du groupe | Le propriétaire et les admins | Appuyez dessus pour donner au groupe un nouveau **Group Name** (« Nom du groupe ») |
 | **Add Group Description** (« Ajouter une description du groupe ») | Le propriétaire et les admins | Quelques lignes sur l'objet du groupe. Appuyez sur **Save** (« Enregistrer ») |
 | **Add People** (« Ajouter des personnes ») | Le propriétaire et les admins | Ajoute des collègues. Ils voient la conversation et ses messages précédents |

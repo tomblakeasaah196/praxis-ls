@@ -165,7 +165,7 @@ statut se change avec les boutons de la fiche, pas ici.
    | **Paid in cash** (« Versé en espèces ») | Décochez-la pour un avantage en nature, par exemple une voiture : il est imposé mais pas versé |
 
 4. Appuyez sur **Add Allowance** (« Ajouter une indemnité »). Elle compte dès la prochaine paie.
-5. Pour en arrêter une, appuyez sur **Remove** (« Supprimer ») sur sa ligne, puis sur **Remove Allowance**
+5. Pour en arrêter une, appuyez sur **Remove** (« Retirer ») sur sa ligne, puis sur **Remove Allowance**
    (« Retirer l'indemnité »). Les bulletins passés ne changent pas.
 
 > **Important:** La paie verse ce que dit cet onglet, pas ce que dit un contrat. Quand un avenant signé
@@ -265,7 +265,7 @@ classé se trouve en dessous, avec sa copie.
 | Statut | Ce qu'il signifie |
 |---|---|
 | **On File** (« Enregistré ») | Il est là et valable |
-| **Expiring** (« Expirant ») | Il est là et expire bientôt |
+| **Expiring** (« Expire bientôt ») | Il est là et expire bientôt |
 | **To Check** (« À vérifier ») | La personne l'a envoyé. Les RH ne l'ont pas vérifié |
 | **Requested** (« Demandé ») | Les RH l'ont demandé. Il n'est pas arrivé |
 | **Sent Back** (« Renvoyé ») | Les RH ont refusé ce qui a été envoyé, et l'ont redemandé |
@@ -521,7 +521,7 @@ contrat, en anglais et en français.
 ### Rédiger les textes de votre entreprise {#people-contract-wording needs="MOD-12 approve"}
 
 1. Dans [Contrats](/hr/employees?view=contracts), appuyez sur **Configure**.
-2. Dans **Wording** (« Texte »), choisissez le type de contrat et la langue. Modifiez les clauses, leur ordre
+2. Dans **Wording** (« Textes »), choisissez le type de contrat et la langue. Modifiez les clauses, leur ordre
    et leurs mots, puis appuyez sur **Save Wording** (« Enregistrer le texte »). Les nouveaux contrats
    l'utilisent. Les contrats déjà faits gardent le leur.
 3. Pour revenir au texte livré avec Praxis, appuyez sur **Restore Standard** (« Rétablir le standard »).

@@ -355,8 +355,9 @@ use before this standard was written from that review.
    (« Configuration »).
 3. « » are used for nothing else. An English name that is not bold in the English chapter is written
    plain, without quotes (« appuyez sur le bouton Set my password qu'il contient »).
-4. Messages in a table's Message column stay in English, verbatim: that is what the screen prints. The
-   other columns are full French sentences.
+4. Messages in a table's Message column stay in English, verbatim, followed by the French in « » where the
+   French screen prints it (look the message up in `client/src/lib/i18n-dict.ts`). The other columns are
+   full French sentences.
 5. Titles are sentence case, always (« Premiers pas », never « Premiers Pas »). Task titles are
    infinitives (« Se connecter », « Ouvrir une page »); a section title may be a noun (« Notifications »).
 6. A step starts with an imperative: « Appuyez sur », « Saisissez », « Choisissez ». « Saisir » for a

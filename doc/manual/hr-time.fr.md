@@ -257,7 +257,7 @@ modification ») remet ce que disait l'horloge.
 
 La journée reste en retard ou absente, et ne coûte rien.
 
-1. Dans **History**, trouvez la journée. **Waive** (« Dispenser ») n'est là que si la journée a un coût.
+1. Dans **History**, trouvez la journée. **Waive** (« Annuler la retenue ») n'est là que si la journée a un coût.
 2. Appuyez sur **Waive**, dites pourquoi dans **Why**, puis appuyez sur **Waive Day** (« Annuler la
    retenue »).
 3. Pour la retenir finalement, appuyez sur **Uphold** (« Maintenir »).
@@ -525,7 +525,7 @@ Pour l'ancienneté, ou pour ce qui a été promis à l'embauche.
    ajoute les jours manquants pour les mois de cette année écoulés depuis.
 4. Dites pourquoi dans **Reason** (« Motif »), puis appuyez sur **Save**. Son solde change aussitôt.
 
-**Change** (« Modifier ») le corrige. **Remove** (« Supprimer ») remet la personne au même droit que tout le
+**Change** (« Modifier ») le corrige. **Remove** (« Retirer ») remet la personne au même droit que tout le
 monde.
 
 [Vidéo : le nombre de jours d'une personne](video:emp3-time-and-conduct@04:02)

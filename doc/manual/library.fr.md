@@ -30,7 +30,7 @@ dans [Control · Roles](/control/roles).
 | Finance, Management, Operations, Sales et les autres rôles | Oui | Non | Non | Non |
 | CEO | Oui | Tout document | Oui | Oui |
 
-**Remove** (« Supprimer ») n'est proposé sur un document qu'à une personne qui peut retirer ce genre de
+**Remove** (« Retirer ») n'est proposé sur un document qu'à une personne qui peut retirer ce genre de
 document : qui peut supprimer des clients retire les documents d'un client, des fournisseurs ceux d'un
 fournisseur, des entités juridiques ceux de vos propres sociétés, les RH ceux du personnel, et qui a un
 accès complet à la bibliothèque retire n'importe quoi. L'onglet **Trash** (« Corbeille ») n'apparaît qu'à
@@ -54,7 +54,7 @@ choisissez ouvert à côté de la liste.
 | **Documents**, **Recent** (« Récents »), **Mail Attachments** (« Pièces jointes »), **Activity** (« Activité ») | Ce que contient la liste : tous les documents, ceux que vous avez ouverts récemment, les pièces jointes des boîtes de réception que vous lisez, ou qui a fait quoi (administrateurs de la bibliothèque seulement, [La vue Activité](#lib-activity)) |
 | Le champ de recherche | Trouve un document par son nom, son numéro, ou le client, le fournisseur ou la personne à qui il appartient |
 | **More Filters** (« Plus de filtres ») | Affine encore la liste ([Trouver un document](#lib-find)) |
-| Les tuiles | **All** (« Tous »), **Added This Month** (« Ajoutés ce mois-ci »), **Pending Review** (« En attente de revue »), **Expiring Soon** (« Expire bientôt ») et **Signed** (« Signé »). Appuyez sur l'une pour n'afficher que ceux-là ; appuyez sur **All** pour retirer tous les filtres |
+| Les tuiles | **All** (« Tous »), **Added This Month** (« Ajoutés ce mois-ci »), **Pending Review** (« À vérifier »), **Expiring Soon** (« Expire bientôt ») et **Signed** (« Signé »). Appuyez sur l'une pour n'afficher que ceux-là ; appuyez sur **All** pour retirer tous les filtres |
 | Les domaines | **Finance**, **Sales** (« Ventes »), **Operations** (« Opérations »), **Procurement** (« Achats »), **HR** (« RH »), **Company** (« Société ») : la partie de l'entreprise à laquelle appartient un document |
 | La liste | Chaque document par son nom, avec son type, son domaine et le jour de son ajout. **Expiring Soon**, **Expired** (« Expiré ») ou **Pending** apparaît à côté d'un document qui demande votre attention |
 | **Upload Documents** (« Téléverser des documents ») | Classe de nouveaux documents ([Téléverser des documents](#lib-upload)) |
@@ -100,9 +100,9 @@ lui-même :
    | Filtre | Ce qu'il garde |
    |---|---|
    | **Document Type** (« Type de document ») | Un seul type |
-   | **Belongs To** (« Appartient à ») | Les documents d'une **Corporate Entity** (« Entité »), d'un **Client**, d'un **Supplier** (« Fournisseur »), d'un **Employee** (« Employé ») ou d'un **Operations File** (« Dossier d’opérations ») |
-   | **Added From** (« Ajouté depuis »), **Added To** (« Ajouté jusqu’au ») | Ajoutés entre deux jours |
-   | **Status** (« Statut ») | **Verified** (« Vérifié »), **Pending Review** (« En attente de revue ») ou **Archived** (« Archivé »). Les documents archivés n'apparaissent qu'ici |
+   | **Belongs To** (« Appartient à ») | Les documents d'une **Corporate Entity** (« Entité »), d'un **Client**, d'un **Supplier** (« Fournisseur »), d'un **Employee** (« Employé ») ou d'un **Operations File** (« Dossier d'opérations ») |
+   | **Added From** (« Ajouté depuis »), **Added To** (« Ajouté jusqu'au ») | Ajoutés entre deux jours |
+   | **Status** (« Statut ») | **Verified** (« Vérifié »), **Pending Review** (« À vérifier ») ou **Archived** (« Archivé »). Les documents archivés n'apparaissent qu'ici |
    | **Expiry** (« Expiration ») | **Expiring Soon** (« Expire bientôt », dans les 60 jours) ou **Expired** (« Expiré ») |
    | **Format** | PDF, **Image** ou **Office File** (« Fichier Office ») |
    | **Added By Me** (« Ajoutés par moi ») | Seulement ce que vous avez téléversé |
@@ -128,7 +128,7 @@ Sous l'aperçu :
 |---|---|
 | **Belongs To** (« Appartient à ») | La fiche, ou **Mail Subject** (« Objet du message ») pour la pièce jointe d'un e-mail |
 | **Number** (« Numéro »), **File Name** (« Nom du fichier »), **Added** (« Ajouté »), **Added By** (« Ajouté par ») | Ce qu'est le fichier et qui l'a classé |
-| **Expiry Date** (« Date d’expiration »), **Tags** (« Étiquettes ») | Quand il expire, et les mots avec lesquels il a été étiqueté |
+| **Expiry Date** (« Date d'expiration »), **Tags** (« Étiquettes ») | Quand il expire, et les mots avec lesquels il a été étiqueté |
 | **Version** | De quelle version il s'agit |
 | **Versions** | Toutes les versions, de la plus récente à la plus ancienne. Appuyez sur une version antérieure pour la voir |
 | **Signatures** | Qui l'a signé, pour un document signé. Un administrateur de la bibliothèque peut **Revoke** (« Révoquer ») une signature, en donnant la raison |
@@ -150,7 +150,7 @@ Sous l'aperçu :
    |---|---|
    | **No Record** (« Aucune fiche ») | Le classe dans la seule bibliothèque |
    | **Corporate Entity** (« Entité »), **Client**, **Supplier** (« Fournisseur »), **Employee** (« Employé ») | Le classe parmi les documents de cette fiche : il apparaît aussi dans l'onglet Documents de la fiche. Proposé seulement si vous pouvez modifier ce registre |
-   | **Operations File** (« Dossier d’opérations ») | Le classe sur un dossier d'opérations |
+   | **Operations File** (« Dossier d'opérations ») | Le classe sur un dossier d'opérations |
 
 4. Remplissez le reste :
 
@@ -160,7 +160,7 @@ Sous l'aperçu :
    | **Area** (« Domaine ») | La partie de l'entreprise à laquelle il appartient, pour un fichier de la seule bibliothèque ou d'un dossier d'opérations | Oui, dans ce cas |
    | **Title** (« Titre ») | Son nom, pour un seul fichier de la seule bibliothèque | Oui, dans ce cas |
    | **Document Number** (« Numéro du document ») | Le numéro du document lui-même, pour le document d'une fiche | Non |
-   | **Expiry Date** (« Date d’expiration ») | Quand il cesse d'être valable, par exemple `31/12/2027`. La bibliothèque prévient 60 jours avant | Non |
+   | **Expiry Date** (« Date d'expiration ») | Quand il cesse d'être valable, par exemple `31/12/2027`. La bibliothèque prévient 60 jours avant | Non |
    | **Tags** (« Étiquettes ») | Des mots pour le retrouver, séparés par des virgules | Non |
 
 5. Appuyez sur **Upload** (« Importer »). Chaque fichier affiche sa progression. Quand tous sont arrivés, la
@@ -185,7 +185,7 @@ Un document retiré va dans la [corbeille](#lib-trash), d'où il peut être rest
 
 1. Dans [Library · Documents](/library/documents), cochez les documents à retirer. **Select All** (« Tout
    sélectionner ») coche tous les documents de la page que vous pouvez retirer. Eux seuls ont une case.
-2. Appuyez sur **Remove** (« Supprimer », il indique combien). Pour retirer celui qui est ouvert, appuyez
+2. Appuyez sur **Remove** (« Retirer », il indique combien). Pour retirer celui qui est ouvert, appuyez
    sur **Remove** à côté de **Download** (« Télécharger »).
 3. Lisez la confirmation et appuyez sur **Remove**. ![La confirmation de Remove](shot:lib-remove)
 

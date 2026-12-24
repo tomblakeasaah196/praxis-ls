@@ -13,7 +13,7 @@ contient ce qu'une ligne vous coûte, par transporteur et par type de conteneur 
 de coût.
 
 Les trois s'alimentent mutuellement : un type de service liste les lignes du dictionnaire avec lesquelles il
-est vendu, un devis et une fiche de coût choisissent leurs lignes dans le dictionnaire, et le calcul des
+est vendu, un devis et un chiffrage choisissent leurs lignes dans le dictionnaire, et le calcul des
 coûts prend le prix de chaque ligne dans son tarif.
 
 ## Qui peut faire quoi {#mds-access}
@@ -113,7 +113,7 @@ du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Di
    et appuyez sur **Restore** (« Restaurer »).
 
 > **Important:** Un service archivé est masqué dans toutes les listes de choix : aucun nouveau dossier,
-> aucune fiche de coût ni aucun devis ne peut l'utiliser, et sa page sur votre site web est mise hors
+> aucun chiffrage ni aucun devis ne peut l'utiliser, et sa page sur votre site web est mise hors
 > ligne. Les dossiers déjà ouverts le conservent.
 
 Une nouvelle **Usual Duration** (« Durée habituelle ») donne leurs dates aux prochains dossiers. Les dossiers
@@ -196,7 +196,7 @@ Chaque personne choisit si ces messages lui parviennent aussi par e-mail : la li
    en vigueur.
    ![L'éditeur de chaîne de jalons](shot:mds-st-chain)
 3. Modifiez les étapes : leurs noms, leur poids, leur responsable, leur ordre (les flèches), ou retirez-en
-   une avec **Remove** (« Supprimer »). Appuyez sur **Show details for** (« Afficher le détail de ») une
+   une avec **Remove** (« Retirer »). Appuyez sur **Show details for** (« Afficher le détail de ») une
    étape pour voir sa durée minimale, son segment, le document qu'elle demande et ce qui la termine toute
    seule.
 4. Pour repartir de la chaîne livrée avec le produit, appuyez sur **Restore the Default** (« Restaurer la
@@ -273,7 +273,7 @@ supprimé tant qu'aucun dossier ne l'a utilisé. Les deux demandent d'abord conf
 ## L'onglet Dictionary {#mds-st-dictionary screen=/master/service-types?tab=Dictionary}
 
 L'onglet Dictionary liste les lignes du dictionnaire avec lesquelles ce service est vendu : ce sont les
-lignes qu'un devis ou une fiche de coût de ce service propose en premier.
+lignes qu'un devis ou un chiffrage de ce service propose en premier.
 
 ![Les lignes avec lesquelles un service est vendu](shot:mds-st-dictionary)
 
@@ -286,7 +286,7 @@ lignes qu'un devis ou une fiche de coût de ce service propose en premier.
 | **State** (« État ») | Si la ligne est active |
 
 {needs="MOD-79 edit"} Pour ajouter une ligne, cherchez-la sous **Add a Line to This Service** (« Ajouter une
-ligne à ce service ») et choisissez-la. Pour en retirer une, appuyez sur **Remove** (« Supprimer ») sur sa
+ligne à ce service ») et choisissez-la. Pour en retirer une, appuyez sur **Remove** (« Retirer ») sur sa
 rangée et confirmez : la ligne reste dans le dictionnaire, seul ce service cesse de la proposer.
 
 Les lignes qui s'appliquent à toute opération sont listées sous le tableau, derrière **Also Applicable to
@@ -304,7 +304,7 @@ ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun m
 **Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
 devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
 dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
-factures proforma, frais supplémentaires, factures finales, fiches de coûts et factures
+factures proforma, frais supplémentaires, factures finales, chiffrages et factures
 fournisseurs de ses dossiers, chacun ouvrant son propre écran.
 
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
@@ -321,7 +321,7 @@ dispose du site web, contient la page publique du service.
 ## Dictionnaire financier {#mds-dictionary screen=/master/financial-dictionary}
 
 Le dictionnaire financier liste chaque montant que vous facturez et chaque coût que vous supportez, avec la
-page de la ligne sélectionnée à côté de la liste. Chaque ligne de devis, de fiche de coût, de bon de
+page de la ligne sélectionnée à côté de la liste. Chaque ligne de devis, de chiffrage, de bon de
 commande, de demande de fonds et de facture en provient.
 
 ![Le dictionnaire financier et la page d'une ligne](shot:mds-dictionary)
@@ -341,7 +341,7 @@ Le code d'une ligne indique son sens : `#R` pour un produit, `#E` pour une dépe
 rendu.
 
 La page de la ligne montre ses noms, ses pastilles (sens, **Active** (« Actif ») ou **Inactive**), combien
-de fiches de coût, demandes de fonds, factures, bons de commande et tarifs l'utilisent (appuyez sur l'un
+de chiffrages, demandes de fonds, factures, bons de commande et tarifs l'utilisent (appuyez sur l'un
 d'eux pour les ouvrir, si votre rôle le permet), et ses onglets :
 
 | Onglet | Ce qu'il montre |
@@ -449,7 +449,7 @@ Account** n'est proposé qu'à la personne qui peut en ajouter un.
 ### L'onglet Spend {#mds-dict-spend}
 
 Spend montre ce qui a été dépensé sur une ligne au cours d'une période, dans votre devise de base : ce qui
-est **Estimated** (« Estimé ») sur les fiches de coût, ce qui est **Committed** (« Engagé ») sur les bons
+est **Estimated** (« Estimé ») sur les chiffrages, ce qui est **Committed** (« Engagé ») sur les bons
 de commande et les demandes de fonds pas encore comptabilisés, et ce qui est **Actual** (« Réel ») dans le
 grand livre.
 
@@ -459,7 +459,7 @@ grand livre.
 3. Appuyez sur un chiffre pour lister ses documents sous **Underlying Documents** (« Documents
    sous-jacents »).
 
-Vous ne voyez que les documents des écrans que vous pouvez ouvrir : les fiches de coût avec Costing, les
+Vous ne voyez que les documents des écrans que vous pouvez ouvrir : les chiffrages avec Costing, les
 bons de commande avec Procurement, les demandes de fonds avec Cash Requests, les chiffres du grand livre
 avec la visibilité financière. Quand quelque chose est laissé de côté, l'onglet le signale. Un document dans
 une devise sans taux de change à sa date est exclu des totaux et compté à part.
@@ -495,8 +495,8 @@ méritent un examen.
 ## Taux de frais {#mds-rates screen=/master/expense-rates}
 
 Expense Rates contient ce que vous coûte chaque ligne du dictionnaire, par transporteur et par type de
-conteneur. Une fiche de coût le lit : pour une ligne, un transporteur et un type de conteneur, elle prend
-le tarif le plus récent en vigueur à la date de la fiche, et à défaut le tarif standard de la ligne.
+conteneur. Un chiffrage le lit : pour une ligne, un transporteur et un type de conteneur, il prend
+le tarif le plus récent en vigueur à sa date, et à défaut le tarif standard de la ligne.
 
 ![La grille de tarifs d'une ligne](shot:mds-rates)
 
@@ -587,8 +587,8 @@ portuaires »), **Customs Authorities** (« Autorités douanières ») et **Othe
 2. {needs="MOD-10 edit"} Pour cesser d'en utiliser un, appuyez sur **Deactivate** (« Désactiver ») sur sa
    rangée et confirmez.
 
-> **Important:** Les nouvelles fiches de coût cessent d'utiliser les tarifs d'un transporteur désactivé.
-> Les fiches de coût déjà établies conservent leurs montants.
+> **Important:** Les nouveaux chiffrages cessent d'utiliser les tarifs d'un transporteur désactivé.
+> Les chiffrages déjà établis conservent leurs montants.
 
 | Message | Ce qu'il signifie | Que faire |
 |---|---|---|
@@ -645,7 +645,7 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 
 ```legend mds-st-commercial
 1: Ses devis et ses factures proforma
-2: Ses fiches de coûts, ses demandes de fonds et ses factures fournisseurs
+2: Ses chiffrages, ses demandes de fonds et ses factures fournisseurs
 ```
 
 ```legend mds-dictionary

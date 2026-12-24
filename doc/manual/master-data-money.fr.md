@@ -181,7 +181,7 @@ Ses sections :
 4. Indiquez **Effective From** (« En vigueur à partir du »), et **Effective To** (« En vigueur jusqu'au ») si
    son mandat prend fin, puis appuyez sur **Save Signatory** (« Enregistrer le signataire »).
 
-**Edit** (« Modifier ») sur une ligne la modifie, et **Remove** (« Supprimer ») la retire après confirmation.
+**Edit** (« Modifier ») sur une ligne la modifie, et **Remove** (« Retirer ») la retire après confirmation.
 **Authorisation Letter** (« Lettre d'habilitation ») prépare la lettre pour la banque qui liste les
 signataires actifs, et la range dans **Documents**.
 
@@ -196,7 +196,7 @@ signataires actifs, et la range dans **Documents**.
 3. Appuyez sur **Attach Document**. Un aperçu s'affiche pendant l'envoi, avec le pourcentage jusqu'à la fin.
 
 Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôlé par rapport à l'original.
-**Remove** (« Supprimer ») demande d'abord confirmation ; le fichier attend ensuite dans la
+**Remove** (« Retirer ») demande d'abord confirmation ; le fichier attend ensuite dans la
 [Corbeille de la bibliothèque](/library/trash), d'où il peut être restauré.
 
 [Vidéo : les papiers d'un compte](video:mdm1-treasury-currencies-tax@01:27)
@@ -207,7 +207,7 @@ Appuyez sur **Verify** (« Vérifier ») sur une ligne une fois le scan contrôl
 [Trésorerie · Rapprochement](/treasury/reconciliation), qui liste ce que chaque compte attend : des lignes
 de relevé à rapprocher, des comptages à attester ou à approuver, des rapprochements à signer. Appuyez sur un
 compte pour y travailler. Sur la page du compte, la section **Reconciliation** garde les mêmes relevés,
-rapprochements et comptages à consulter, et **Reconcile in Treasury** (« Rapprocher dans la trésorerie »)
+rapprochements et comptages à consulter, et **Reconcile in Treasury** (« Rapprocher dans Trésorerie »)
 ouvre le compte là-bas.
 
 - Pour un compte bancaire ou Mobile Money, **Import a Statement** (« Importer un relevé ») : déposez l'export
@@ -219,15 +219,15 @@ ouvre le compte là-bas.
 - Une ligne du relevé que rien n'explique en comptabilité est l'une de deux choses. Une entrée d'argent, comme
   des intérêts : **Propose Draft Entry** (« Proposer une écriture brouillon »). Une sortie d'argent, comme des
   frais bancaires ou un prélèvement : **Record as Payment** (« Enregistrer comme paiement »). L'argent ne sort
-  de la comptabilité que par une demande de paiement : celle-ci est créée déjà payée, datée du relevé, pour
+  de la comptabilité que par une demande de décaissement : celle-ci est créée déjà payée, datée du relevé, pour
   approbation par la finance.
 - Pour une caisse, personne n'émet de relevé : vous faites **Count the Cash** (« Compter la caisse ») en
   saisissant le nombre de billets et de pièces de chaque valeur, nommez un **Witness** (« Témoin ») si
   quelqu'un a assisté au comptage, expliquez un éventuel écart, puis appuyez sur **Record This Count**
   (« Enregistrer ce comptage »).
 - Quand un comptage est approuvé, l'écart est réglé en comptabilité. Une caisse inférieure aux livres sort
-  par une demande de paiement, déjà payée et datée du comptage, pour approbation par la finance, et
-  **Shortfall Payment Request** (« Demande de paiement du manquant ») sur le comptage l'ouvre. Une caisse
+  par une demande de décaissement, déjà payée et datée du comptage, pour approbation par la finance, et
+  **Shortfall Payment Request** (« Demande de décaissement du manquant ») sur le comptage l'ouvre. Une caisse
   supérieure aux livres est comptabilisée en produit sur la caisse.
 
 ## Les actions sur le compte {#mdm-account-actions screen=/master/treasury-accounts needs="MOD-09 edit"}

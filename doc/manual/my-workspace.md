@@ -2008,7 +2008,7 @@ press **Reconnect**.
 | Permission wasn't granted. | You closed the browser's question without allowing it. | Press **Enable** and allow notifications. |
 | Couldn't register this device. Try again in a moment. | This device could not be set up for push alerts. | Wait a moment and press **Enable** again. |
 | Push notifications aren't supported in this browser. Install the app or use a modern browser to enable them. | This browser cannot receive push alerts. | Add Praxis to your home screen, or use another browser. |
-| This device was registered against an older signing key and has been reconnected. Send the test again. | The test repaired this device. | Press **Send a test** again. |
+| This device was registered with an older key and has been reconnected. Send the test again. | The test repaired this device. | Press **Send a test** again. |
 | Nothing was sent. Turn notifications off and on again on this device. | The test did not reach this device. | Press **Turn off**, then **Enable**. |
 
 #### Related
