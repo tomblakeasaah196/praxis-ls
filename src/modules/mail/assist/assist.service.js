@@ -201,6 +201,10 @@ function cleanConversationBody(value) {
 /** An email whose own words, the quoted history aside, take more than a minute to read. */
 const LONG_EMAIL = 1800;
 
+/** A summary is not a letter: a closing line the model put under it is dropped, saved ones included. */
+const SIGN_OFF = /\n\s*(?:(?:bien )?cordialement|(?:meilleures )?salutations|sincères salutations|(?:best|kind|warm)?\s*regards|sincerely|yours (?:sincerely|faithfully))\s*[,.]?\s*$/i;
+const unsigned = (text) => String(text || "").trim().replace(SIGN_OFF, "").trim();
+
 /**
  * The summary as the model writes it, and the one thing left to do (MAI-11).
  * The last line starts with NEXT: in both languages; stored as one text, so a
@@ -208,10 +212,10 @@ const LONG_EMAIL = 1800;
  */
 function splitNext(text) {
   const m = /(?:^|\n)\s*\**NEXT\**\s*:\s*\**\s*(.*?)\s*$/is.exec(String(text || ""));
-  if (!m) return { summary: String(text || "").trim(), next_action: null };
+  if (!m) return { summary: unsigned(text), next_action: null };
   const next = m[1].trim();
   return {
-    summary: String(text).slice(0, m.index).trim(),
+    summary: unsigned(String(text).slice(0, m.index)),
     next_action: /^(none|nothing|aucune?|rien|n\/a)\b[.\s]*$/i.test(next) || !next ? null : next,
   };
 }
@@ -283,22 +287,26 @@ async function generate(client, { user, callType, system, prompt, temperature = 
  * that ships fabricated invoice numbers to clients on the tail of the
  * distribution.
  */
-function systemFor({ lang, facts, styleInstruction, extra = "", withSubject = false }) {
+function systemFor({ lang, facts, styleInstruction, extra = "", withSubject = false, summary: isSummary = false }) {
   const factBlock = facts.length
     ? `FACTS FROM THE RECORD — these are the only facts you may state:\n${facts.map((f) => `· ${f}`).join("\n")}`
     : "FACTS FROM THE RECORD: none are available for this thread.";
   return [
-    "You draft business email for a Central African freight forwarder.",
+    `You ${isSummary ? "summarise" : "draft"} business email for a Central African freight forwarder.`,
     styleInstruction,
     `Write in ${lang === "fr" ? "French" : "English"}.`,
     factBlock,
     "Do NOT state any reference number, amount, date or percentage that does not appear verbatim above.",
     "If you need a fact you do not have, write the sentence without it rather than estimating.",
     "Preserve Incoterms, container types, currency codes and document references exactly as written.",
-    "End on the closing formula. Do not make up a name, a team or a company under it: the signature is added when the email is sent.",
-    withSubject
-      ? subjectInstruction(lang)
-      : "Return only the body of the email. No subject line, no commentary.",
+    ...(isSummary
+      ? ["Return only the summary and its NEXT line. No greeting, no closing formula, no signature."]
+      : [
+        "End on the closing formula. Do not make up a name, a team or a company under it: the signature is added when the email is sent.",
+        withSubject
+          ? subjectInstruction(lang)
+          : "Return only the body of the email. No subject line, no commentary.",
+      ]),
     extra,
   ].filter(Boolean).join("\n\n");
 }
@@ -817,7 +825,9 @@ async function summary(client, { threadId, language, force = false } = {}, user 
     return {
       email_thread_id: threadId, summary: null, language: lang, cached: false,
       message_count: n, not_needed: true,
-      note: `Summaries start at ${SUMMARY_TRIGGER} messages. This thread has ${n}.`,
+      note: lang === "fr"
+        ? `Un résumé se fait à partir de ${SUMMARY_TRIGGER} messages. Cette conversation en compte ${n}.`
+        : `Summaries start at ${SUMMARY_TRIGGER} messages. This thread has ${n}.`,
     };
   }
 
@@ -829,6 +839,7 @@ async function summary(client, { threadId, language, force = false } = {}, user 
     user,
     callType: "summary.thread",
     system: systemFor({
+      summary: true,
       lang,
       facts: factStrings,
       styleInstruction: "Summarise this email thread for an executive who has not read it. " +
