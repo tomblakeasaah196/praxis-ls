@@ -14,7 +14,7 @@
  */
 import * as React from "react";
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import {
@@ -71,7 +71,7 @@ export function RepeatField({
     <div className="space-y-3">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tr("Repeats")} htmlFor={`${idPrefix}-repeat-kind`}>
-          <NativeSelect
+          <Select
             id={`${idPrefix}-repeat-kind`}
             value={state.kind}
             onChange={(e) => update({ kind: e.target.value as RepeatState["kind"] })}
@@ -81,7 +81,7 @@ export function RepeatField({
                 {tr(k.label)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
 
         {state.kind !== "none" && (
@@ -116,7 +116,7 @@ export function RepeatField({
 
       {state.kind === "weekly" && (
         <Field label={trc("On", "day")} htmlFor={`${idPrefix}-repeat-weekday`}>
-          <NativeSelect
+          <Select
             id={`${idPrefix}-repeat-weekday`}
             value={String(state.weekday ?? 1)}
             onChange={(e) => update({ weekday: Number(e.target.value) })}
@@ -126,7 +126,7 @@ export function RepeatField({
                 {tr(w.label)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
       )}
 

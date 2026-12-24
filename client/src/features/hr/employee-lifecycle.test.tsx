@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { useLocation } from "react-router-dom";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -84,7 +85,7 @@ describe("End Employment", () => {
     expect(await within(dialog).findByText("Choose why they are leaving.")).toBeInTheDocument();
     expect(endEmployment).not.toHaveBeenCalled();
 
-    await u.selectOptions(within(dialog).getByRole("combobox", { name: /Reason/ }), "RESIGNATION");
+    choose(within(dialog).getByRole("combobox", { name: /Reason/ }), "RESIGNATION");
     await u.click(login);
     await u.click(within(dialog).getByRole("button", { name: "End Employment" }));
     await waitFor(() =>

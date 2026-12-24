@@ -20,7 +20,7 @@
 import * as React from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DateTimeField } from "@/components/ui/datetime-field";
@@ -327,7 +327,7 @@ export function TaskDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Status")} htmlFor="task-status">
-            <NativeSelect
+            <Select
               id="task-status"
               value={status}
               onChange={(e) => setStatus(e.target.value as TaskStatus)}
@@ -337,11 +337,11 @@ export function TaskDialog({
                   {tr(STATUS_LABEL[s])}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
 
           <Field label={tr("Priority")} htmlFor="task-priority">
-            <NativeSelect
+            <Select
               id="task-priority"
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
@@ -351,7 +351,7 @@ export function TaskDialog({
                   {tr(PRIORITY_LABEL[p])}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
         </div>
 
@@ -400,14 +400,14 @@ export function TaskDialog({
 
         {editing && task?.recurrence_series_id && (
           <Field label={tr("Apply Changes To")} htmlFor="task-series-scope">
-            <NativeSelect
+            <Select
               id="task-series-scope"
               value={seriesScope}
               onChange={(e) => setSeriesScope(e.target.value as RepeatScope)}
             >
               <option value="this">{tr("Just this one")}</option>
               <option value="series">{tr("This and future occurrences")}</option>
-            </NativeSelect>
+            </Select>
           </Field>
         )}
 

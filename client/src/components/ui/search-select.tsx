@@ -53,7 +53,7 @@
  *
  * BEST PRACTICE. Always pass `label` — it is the control's accessible name and,
  * inside a `<Field>`, should match the field's visible label. Use this over a
- * native `<Select>` once a list can exceed ~20 rows or is tenant-scoped and
+ * plain `<Select>` once a list can exceed ~20 rows or is tenant-scoped and
  * unbounded (clients, operations, employees); below that a `<Select>` is faster
  * to operate and needs no round trip.
  */

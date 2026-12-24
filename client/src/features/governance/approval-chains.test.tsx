@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
@@ -169,11 +170,11 @@ describe("Approval Chains", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Add Step" }));
     const pickers = within(dialog).getAllByLabelText(/Who Decides/);
-    const last = pickers[pickers.length - 1] as HTMLSelectElement;
-    expect(within(last).getByRole("option", { name: "The requester's line manager" })).toBeInTheDocument();
+    const last = pickers[pickers.length - 1];
+    expect(optionsOf(last)).toContain("The requester's line manager");
     // A new step with nobody chosen cannot be saved.
     expect(within(dialog).getByRole("button", { name: "Save Changes" })).toBeDisabled();
-    await user.selectOptions(last, "Finance Manager");
+    choose(last, "Finance Manager");
     expect(within(dialog).getByRole("button", { name: "Save Changes" })).toBeEnabled();
   });
 
@@ -198,7 +199,7 @@ describe("Approval Chains", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(await within(dialog).findByRole("button", { name: "Add Step" }));
     const pickers = within(dialog).getAllByLabelText(/Who Decides/);
-    await user.selectOptions(pickers[pickers.length - 1] as HTMLSelectElement, "Finance Manager");
+    choose(pickers[pickers.length - 1] as HTMLButtonElement, "Finance Manager");
     expect(
       within(dialog).getByText(/Finance Manager cannot decide this step: the role has no Approve on this register/),
     ).toBeInTheDocument();
@@ -228,9 +229,9 @@ describe("Approval Chains", () => {
     await user.click((await screen.findAllByText("Cash request"))[0]);
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(/Nobody holds the Signing Authority this step requires/)).toBeInTheDocument();
-    const authority = within(dialog).getByRole("combobox", { name: "Authority Required" }) as HTMLSelectElement;
+    const authority = within(dialog).getByRole("combobox", { name: "Authority Required" }) as HTMLButtonElement;
     expect(authority.value).toBe("APPROVER");
-    await user.selectOptions(authority, "");
+    choose(authority, "");
     expect(within(dialog).queryByText(/Nobody holds the Signing Authority/)).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(tenant).toHaveBeenCalledWith("/workflows/w1/steps", expect.objectContaining({ method: "PUT" })));

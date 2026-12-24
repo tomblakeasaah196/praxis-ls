@@ -50,6 +50,7 @@ import { Callout } from "@/components/ui/callout";
 import { OtpInput } from "@/components/ui/otp-input";
 import { Spinner } from "@/components/ui/states";
 import { FilePicker } from "@/components/ui/image-upload";
+import { Select } from "@/components/ui/select";
 import { SignatureCardGrid, type SignatureMenu } from "@/features/vault/signature-cards";
 import { cn } from "@/lib/cn";
 import { errMsg } from "@/lib/use-resource";
@@ -576,8 +577,7 @@ export function SignPage() {
         <section className="mt-6 space-y-3 rounded-lg border border-border p-4">
           <h2 className="text-title font-semibold">{c.declineTitle}</h2>
           <Field label={c.declineReason}>
-            <select
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm"
+            <Select
               value={declineReason}
               onChange={(e) => setDeclineReason(e.target.value)}
             >
@@ -585,7 +585,7 @@ export function SignPage() {
               {data.decline_reasons.map((r) => (
                 <option key={r.reason_code} value={r.reason_code}>{r.label}</option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label={c.declineNote}>
             <Input value={declineNote} onChange={(e) => setDeclineNote(e.target.value)} maxLength={400} />

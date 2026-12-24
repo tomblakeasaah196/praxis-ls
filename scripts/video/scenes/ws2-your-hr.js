@@ -31,7 +31,7 @@
 const path = require("node:path");
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring } = require("../helpers");
+const { soft, choose, bring } = require("../helpers");
 
 const PEOPLE = ["brice", "nadege", "patrick", "carine"].map(emailOf);
 const STAMP = path.join(__dirname, "..", "assets", "brice-name-stamp.png");
@@ -477,10 +477,10 @@ module.exports = {
             do: async (s) => { await soft(s, s.page.getByRole("searchbox", { name: "Search notifications" }).or(s.page.getByLabel("Search notifications")).first()); await s.wait(0.5); await soft(s, s.page.getByLabel("Category").first()); await s.wait(0.5); await soft(s, s.page.getByRole("textbox", { name: "From" }).first()); } },
           { fr: "Il choisit la catégorie «Tasks» : seules les alertes sur ses tâches restent.",
             en: "He chooses the “Tasks” category: only the alerts about his tasks remain.",
-            do: async (s) => { const c = s.page.getByLabel("Category").first(); await s.hover(c); await c.selectOption({ label: "Tasks" }); await s.settle(600); } },
+            do: async (s) => { await choose(s, s.page.getByLabel("Category").first(), "Tasks"); await s.settle(600); } },
           { fr: "Il remet «All Categories» pour tout revoir.",
             en: "He sets “All Categories” back to see everything.",
-            do: async (s) => { const c = s.page.getByLabel("Category").first(); await s.hover(c); await c.selectOption({ label: "All Categories" }); await s.settle(600); } },
+            do: async (s) => { await choose(s, s.page.getByLabel("Category").first(), "All Categories"); await s.settle(600); } },
           { fr: "Une alerte non lue est en gras. «Mark Read» la marque comme lue, sans l'ouvrir.",
             en: "An unread alert is in bold. “Mark Read” marks it read, without opening it.",
             do: async (s) => { await s.wait(0.8); await s.click(s.page.getByRole("button", { name: "Mark Read" }).first()); } },

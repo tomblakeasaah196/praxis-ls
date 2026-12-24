@@ -123,7 +123,7 @@ function RateProviderControl({
  * Seeded on the CUSTOMS declaration form (`9092:313`) and, like RATE_PROVIDER,
  * rendered as a plain text box until now — so "Declared currency" accepted
  * "dollars", "USD " and "usd" as three different values. The list is short and
- * fixed, so a native select beats a typeahead.
+ * fixed, so a plain select beats a typeahead.
  */
 function CurrencyControl({
   field,

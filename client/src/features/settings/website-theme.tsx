@@ -52,6 +52,7 @@ import { Callout } from "@/components/ui/callout";
 import { Input } from "@/components/ui/input";
 import { SettingsCard, Field, Segmented, ColorRow } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
+import { Select } from "@/components/ui/select";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
@@ -351,8 +352,7 @@ export function WebsiteThemePage() {
             <div className="grid gap-4 sm:grid-cols-3">
               {(["display", "body", "mono"] as const).map((role) => (
                 <Field key={role} label={tr(ROLE_LABEL[role])}>
-                  <select
-                    className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+                  <Select
                     value={form[`font_${role}` as const] as string}
                     onChange={(e) => set(`font_${role}` as never, e.target.value as never)}
                     aria-label={tr(ROLE_LABEL[role])}
@@ -362,7 +362,7 @@ export function WebsiteThemePage() {
                         {FONT_NAME[id] ?? id}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
               ))}
             </div>

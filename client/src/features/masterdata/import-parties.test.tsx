@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { choose } from "@/test/choose";
 import { axe } from "jest-axe";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -76,7 +77,7 @@ describe("Import Clients", () => {
     await uploadFile();
     const pick = await screen.findByRole("combobox", { name: "Which record is row 4" });
     expect(screen.getByRole("button", { name: "Load 2 Rows" })).toBeInTheDocument();
-    fireEvent.change(pick, { target: { value: "c-2" } });
+    choose(pick, "c-2");
     await waitFor(() => expect(screen.getByRole("button", { name: "Load 3 Rows" })).toBeInTheDocument());
   });
 

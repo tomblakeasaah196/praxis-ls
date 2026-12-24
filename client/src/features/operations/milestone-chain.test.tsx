@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
@@ -206,7 +207,7 @@ describe("the document a milestone asks for", () => {
     expect(within(await row("Pre-alert")).getByText(/Document expected: Bill of Lading/)).toBeInTheDocument();
     await userEvent.click(await within(box).findByRole("radio", { name: "Already on the File" }));
     expect(within(box).getByRole("button", { name: "Complete" })).toBeDisabled();
-    await userEvent.selectOptions(within(box).getByLabelText(/Document on the File/), "v-9");
+    choose(within(box).getByLabelText(/Document on the File/), "v-9");
     await userEvent.click(within(box).getByRole("button", { name: "Complete" }));
     await waitFor(() => expect(advance).toHaveBeenCalledWith("m-2", { to: "DONE", evidence_vault_id: "v-9", start_next_id: "m-3" }));
   });
@@ -260,7 +261,7 @@ describe("the end of the chain", () => {
     expect(survey.getByText("Done without its document, Bill of Lading: Sent by courier.")).toBeInTheDocument();
     await userEvent.click(survey.getByRole("button", { name: "Add the Document" }));
     const box = await screen.findByRole("dialog", { name: "Add the Document of Survey" });
-    await userEvent.selectOptions(await within(box).findByLabelText(/Document on the File/), "v-9");
+    choose(await within(box).findByLabelText(/Document on the File/), "v-9");
     await userEvent.click(within(box).getByRole("button", { name: "Add the Document" }));
     await waitFor(() => expect(add).toHaveBeenCalledWith("m-5", "v-9"));
   });

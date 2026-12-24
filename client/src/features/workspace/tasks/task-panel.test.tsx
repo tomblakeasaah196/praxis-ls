@@ -124,8 +124,7 @@ type User = ReturnType<typeof userEvent.setup>;
 
 /**
  * Choose a status through the real control. The picker is the design system's
- * listbox (Radix `Select`), so the gesture is open-then-pick — `selectOptions`
- * belongs to the native `<select>` this control stopped being. Going through
+ * `<Select>`, so the gesture is open, then pick. Going through
  * the combobox is also what proves the picker is reachable and operable at
  * all: a listbox that cannot be opened fails here, not in production.
  */

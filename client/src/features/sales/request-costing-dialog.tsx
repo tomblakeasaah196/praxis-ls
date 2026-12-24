@@ -14,7 +14,7 @@ import * as React from "react";
 import { tr, currentLocale } from "@/lib/i18n";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Field, Select } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
@@ -134,27 +134,27 @@ export function RequestCostingDialog({
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={tr("Request")} required className="sm:col-span-2">
-          <NativeSelect value={requestId} onChange={(e) => setRequestId(e.target.value)}>
+          <Select value={requestId} onChange={(e) => setRequestId(e.target.value)}>
             {requests.length !== 1 ? <option value="">{tr("Pick a request")}</option> : null}
             {requests.map((r) => (
               <option key={r.quote_request_id} value={r.quote_request_id}>
                 {requestText(r)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Needed By")} required>
           <DateTimeField value={dueAt} onChange={setDueAt} required />
         </Field>
         <Field label={tr("Send To")} about={tr("Operations as a team: anyone who prices costings can take it.")}>
-          <NativeSelect value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} disabled={officers.loading}>
+          <Select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} disabled={officers.loading}>
             <option value="">{tr("Operations")}</option>
             {(officers.data || []).map((o) => (
               <option key={o.user_id} value={o.user_id}>
                 {o.name}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Also Tell")} className="sm:col-span-2" about={tr("They are told when the costing is ready.")}>
           <div className="space-y-2">

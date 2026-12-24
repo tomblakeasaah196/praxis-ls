@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf, valuesOf } from "@/test/choose";
 import { useLocation } from "react-router-dom";
 
 import {
@@ -214,12 +215,19 @@ describe("Tax · the audit rows", () => {
     expect(await screen.findAllByText("Sales")).not.toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Add Code" }));
     const dialog = await screen.findByRole("dialog", { name: /Add Tax Code/ });
-    const applies = within(dialog).getByLabelText("Applies To") as HTMLSelectElement;
-    expect(within(applies).getByRole("option", { name: "Sales" })).toHaveValue("sales");
-    expect(within(applies).getByRole("option", { name: "Non-Resident Suppliers" })).toHaveValue("nonresident");
-    const base = within(dialog).getByLabelText("Base Rule") as HTMLSelectElement;
-    expect(within(base).getByRole("option", { name: "Net Taxable Pay" })).toHaveValue("net_taxable");
-    expect(within(base).getByRole("option", { name: "Services Before Tax" })).toHaveValue("service_ht");
+    // Each plain name, against the key it stores.
+    const stored = (list: HTMLElement) => {
+      const keys = valuesOf(list);
+      return Object.fromEntries(optionsOf(list).map((name, i) => [name, keys[i]]));
+    };
+    expect(stored(within(dialog).getByLabelText("Applies To"))).toMatchObject({
+      Sales: "sales",
+      "Non-Resident Suppliers": "nonresident",
+    });
+    expect(stored(within(dialog).getByLabelText("Base Rule"))).toMatchObject({
+      "Net Taxable Pay": "net_taxable",
+      "Services Before Tax": "service_ht",
+    });
   });
 
   it("TX-04 / D6: a stored value that is not in the list is still shown, as itself", async () => {
@@ -229,7 +237,7 @@ describe("Tax · the audit rows", () => {
     expect(await screen.findByText("export_legacy")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: "Amend Rate" })[1]);
     const dialog = await screen.findByRole("dialog", { name: /Amend Rate: OLD_VAT/ });
-    expect((within(dialog).getByLabelText("Applies To") as HTMLSelectElement).value).toBe("export_legacy");
+    expect((within(dialog).getByLabelText("Applies To") as HTMLButtonElement).value).toBe("export_legacy");
   });
 
   it("TX-07: New Jurisdiction picks country and currency and creates, with a toast (A-04)", async () => {

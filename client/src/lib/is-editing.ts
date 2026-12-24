@@ -17,5 +17,7 @@ export function isEditing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || !el.tagName) return false;
   if (el.isContentEditable) return true;
-  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  // A `<Select>` is a button, and a letter typed on it chooses an option.
+  if (el.getAttribute("role") === "combobox") return true;
+  return /^(INPUT|TEXTAREA)$/.test(el.tagName);
 }

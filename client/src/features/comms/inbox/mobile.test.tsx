@@ -13,6 +13,7 @@ import * as React from "react";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { axe } from "jest-axe";
 import { FolderRail, type RailSelection } from "./folder-rail";
 import { ThreadList, LONG_PRESS_MS } from "./thread-list";
@@ -105,8 +106,8 @@ describe("the folders on a phone", () => {
     render(<CompactRail />);
     const nav = screen.getByRole("navigation", { name: "Mail folders" });
     expect(within(nav).queryAllByRole("button")).toHaveLength(0);
-    const picker = screen.getByLabelText("Folder") as HTMLSelectElement;
-    expect(within(picker).getAllByRole("option").map((o) => o.textContent)).toEqual([
+    const picker = screen.getByLabelText("Folder");
+    expect(optionsOf(picker)).toEqual([
       "Inbox · 109",
       "Notices · 677",
       "Drafts",
@@ -116,17 +117,17 @@ describe("the folders on a phone", () => {
       "Spam",
       "Trash",
     ]);
-    expect(picker.value).toBe("INBOX:HUMAN");
+    expect(picker).toHaveAttribute("value", "INBOX:HUMAN");
   });
 
   it("goes where the dropdown says, and drops the filter on the way", async () => {
     const onChange = vi.fn();
     render(<CompactRail onChange={onChange} />);
-    await userEvent.selectOptions(screen.getByLabelText("Folder"), "INBOX:SYSTEM");
+    choose(screen.getByLabelText("Folder"), "INBOX:SYSTEM");
     expect(onChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ folder: "INBOX", stream: "SYSTEM", view: undefined }),
     );
-    await userEvent.selectOptions(screen.getByLabelText("Folder"), "pending:DRAFTS");
+    choose(screen.getByLabelText("Folder"), "pending:DRAFTS");
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ pending: "DRAFTS" }));
   });
 

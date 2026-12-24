@@ -25,6 +25,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -175,26 +176,23 @@ describe("the maiden name only exists where one does", () => {
   });
 
   it("stays hidden for a married man", async () => {
-    const u = setup();
     render();
-    await u.selectOptions(await screen.findByLabelText(/^Gender/i), "MALE");
-    await u.selectOptions(screen.getByLabelText(/Marital status/i), "MARRIED");
+    choose(await screen.findByLabelText(/^Gender/i), "MALE");
+    choose(screen.getByLabelText(/Marital status/i), "MARRIED");
     expect(screen.queryByLabelText(/Maiden name/i)).not.toBeInTheDocument();
   });
 
   it("stays hidden for a single woman", async () => {
-    const u = setup();
     render();
-    await u.selectOptions(await screen.findByLabelText(/^Gender/i), "FEMALE");
-    await u.selectOptions(screen.getByLabelText(/Marital status/i), "SINGLE");
+    choose(await screen.findByLabelText(/^Gender/i), "FEMALE");
+    choose(screen.getByLabelText(/Marital status/i), "SINGLE");
     expect(screen.queryByLabelText(/Maiden name/i)).not.toBeInTheDocument();
   });
 
   it("appears for a married woman — the « Née … Epse … » case", async () => {
-    const u = setup();
     render();
-    await u.selectOptions(await screen.findByLabelText(/^Gender/i), "FEMALE");
-    await u.selectOptions(screen.getByLabelText(/Marital status/i), "MARRIED");
+    choose(await screen.findByLabelText(/^Gender/i), "FEMALE");
+    choose(screen.getByLabelText(/Marital status/i), "MARRIED");
     expect(screen.getByLabelText(/Maiden name/i)).toBeInTheDocument();
   });
 });
@@ -418,7 +416,7 @@ describe("the working week", () => {
     const u = setup();
     render();
     await toEmployment(u);
-    await u.selectOptions(
+    choose(
       screen.getByLabelText(/Friday, worked from/i),
       "REMOTE",
     );
@@ -567,7 +565,7 @@ describe("mobile money payout", () => {
     await u.click(screen.getByRole("button", { name: /Continue/i }));
     expect(screen.queryByLabelText(/Mobile Money Number/i)).toBeNull();
 
-    await u.selectOptions(screen.getByLabelText(/Paid By/i), "MOBILE_MONEY");
+    choose(screen.getByLabelText(/Paid By/i), "MOBILE_MONEY");
     await u.type(screen.getByLabelText(/Mobile Money Operator/i), "MTN");
     await u.type(screen.getByLabelText(/Mobile Money Number/i), "670000000");
     await u.type(screen.getByLabelText(/Mobile Money Holder/i), "SPECIMEN Marie");

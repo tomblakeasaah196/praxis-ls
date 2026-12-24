@@ -13,6 +13,7 @@ import { describe, it, expect, vi } from "vitest";
 import * as React from "react";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, untilOffered } from "@/test/choose";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { groupByFamily } from "@/lib/client-headings";
 
@@ -83,20 +84,19 @@ describe("ClientFamilies — G2", () => {
     await user.click(screen.getByRole("checkbox", { name: "Tick THC" }));
     expect(screen.getByText("2 lines ticked")).toBeInTheDocument();
     const bar = screen.getByRole("group", { name: "Move the ticked lines" });
-    await waitFor(() => expect(within(bar).getByRole("option", { name: "Transport" })).toBeInTheDocument());
-    await user.selectOptions(within(bar).getByRole("combobox"), "TRANSPORT");
+    await untilOffered(within(bar).getByRole("combobox"), "Transport");
+    choose(within(bar).getByRole("combobox"), "TRANSPORT");
     await user.click(within(bar).getByRole("button", { name: /^Move$/ }));
     expect(state()).toEqual([["Clearance fee", "TRANSPORT"], ["THC", "TRANSPORT"], ["Truck", null]]);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("2 lines moved to Transport."));
   });
 
   it("changes one line from its own picker — the keyboard path", async () => {
-    const user = userEvent.setup();
     renderHarness();
     const picker = screen.getByRole("combobox", { name: "Family — THC 2" });
     // The registry's headings arrive with the registry read.
-    await waitFor(() => expect(within(picker).getByRole("option", { name: "Customs Formalities" })).toBeInTheDocument());
-    await user.selectOptions(picker, "CUSTOMS");
+    await untilOffered(picker, "Customs Formalities");
+    choose(picker, "CUSTOMS");
     expect(state()[1]).toEqual(["THC", "CUSTOMS"]);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("“THC” moved to Customs Formalities."));
   });

@@ -34,10 +34,10 @@ describe("Field — label association (F4)", () => {
     expect(screen.getByRole("textbox", { name: "Payment due" })).toHaveFocus();
   });
 
-  it("associates a <select> too, not just text inputs", () => {
+  it("associates a <Select> too, not just text inputs", () => {
     render(
       <Field label="Currency">
-        <Select>
+        <Select value="XAF">
           <option value="XAF">XAF</option>
         </Select>
       </Field>,

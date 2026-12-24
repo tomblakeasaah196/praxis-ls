@@ -8,7 +8,7 @@ import { tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { MicOffIcon } from "@/components/ui/icons";
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import type { QualitySample } from "./call-engine";
 import type { AudioState, PhoneRoute } from "./audio-route";
@@ -119,7 +119,7 @@ export function SoundControl({
         />
       ) : (
         <Field label={tr("Sound Output")}>
-          <NativeSelect
+          <Select
             value={audio.current}
             disabled={audio.busy}
             onChange={(e) => onOutput?.(e.target.value)}
@@ -129,7 +129,7 @@ export function SoundControl({
                 {o.deviceId === "" ? tr("System Default") : o.label || tv("Output {{n}}", { n: i })}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
       )}
       <p role="status" className="text-xs text-warn">

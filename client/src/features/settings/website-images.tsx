@@ -20,6 +20,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ImageUpload } from "@/components/ui/image-upload";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/settings/controls";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
@@ -125,9 +126,9 @@ export function PhotoSlot({
               label={tr("Where This Photograph Came From")}
               about={tr("A generated scene is fine in these bands: none of them shows a named person or another company's mark. Portraits are uploaded on the person, in About, and must be real photographs.")}
             >
-              <select
+              <Select
                 id={`${id}-prov`}
-                className="h-9 w-full max-w-md rounded-md border border-input bg-card px-2 text-sm"
+                className="max-w-md"
                 value={provenance}
                 disabled={busy}
                 onChange={(e) => setProvenance(e.target.value as api.ImageProvenance)}
@@ -135,7 +136,7 @@ export function PhotoSlot({
                 <option value="owned">{tr("Ours: we took it")}</option>
                 <option value="licensed">{tr("Licensed: we have the right to use it")}</option>
                 <option value="generated">{tr("Generated: an illustration of the scene")}</option>
-              </select>
+              </Select>
             </Field>
             <ImageUpload<{ doc_id: string }>
               profile="photo"

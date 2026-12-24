@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 /**
@@ -39,18 +39,18 @@ const mount = (at: string) =>
 describe("the website's navigation", () => {
   it("is one Section picker on a phone, showing where you are", () => {
     mount("/settings/website/pages/home");
-    const picker = screen.getByLabelText("Section") as HTMLSelectElement;
-    expect(picker.value).toBe("/settings/website");
+    const picker = screen.getByLabelText("Section");
+    expect(picker).toHaveAttribute("value", "/settings/website");
     expect(picker.closest(".md\\:hidden")).not.toBeNull();
     // Seven, not eight: a section the reader cannot open is not offered.
-    expect(Array.from(picker.options).map((o) => o.textContent)).toEqual([
+    expect(optionsOf(picker)).toEqual([
       "Pages", "About", "Proof", "Insights", "Social", "Theme", "Wording",
     ]);
   });
 
   it("goes to the section picked", async () => {
     mount("/settings/website");
-    await userEvent.selectOptions(screen.getByLabelText("Section"), "/settings/website/theme");
+    choose(screen.getByLabelText("Section"), "/settings/website/theme");
     expect(screen.getByTestId("where").textContent).toBe("/settings/website/theme");
   });
 

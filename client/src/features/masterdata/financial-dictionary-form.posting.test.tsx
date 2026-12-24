@@ -11,8 +11,9 @@
  *   - With its switch off, nothing is asked and the form is as before.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf, untilOffered } from "@/test/choose";
 
 import { apiClientMock, fixtures, renderScreen } from "@/test/screen-harness";
 
@@ -271,7 +272,7 @@ describe("services audit: the form's own rules", () => {
         },
       },
     );
-    expect(await screen.findByRole("option", { name: "Old Heading (retired)" })).toBeInTheDocument();
+    await untilOffered(screen.getByRole("combobox", { name: /^Client Heading/ }), "Old Heading (retired)");
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(posts.some((p) => p.path === "/financial-dictionary/di1")).toBe(true));
     const body = posts.find((p) => p.path === "/financial-dictionary/di1")!.body as Record<string, unknown>;
@@ -301,8 +302,9 @@ describe("air freight end-to-end test (17 Dec 2026)", () => {
       { routes: TAX_ROUTES },
     );
     // The line's one rule is a Purchase rule: its Tax Code list is the only one on screen.
-    expect(await screen.findByRole("option", { name: /TVA_INPUT_TRANSPORT/ })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /TVA_STD/ })).not.toBeInTheDocument();
+    const taxCode = within(screen.getByRole("group", { name: /^Tax Code/ })).getByRole("combobox");
+    await untilOffered(taxCode, /TVA_INPUT_TRANSPORT/);
+    expect(optionsOf(taxCode).join(" ")).not.toMatch(/TVA_STD/);
   });
 
   it("a line that is not a disbursement never saves the hidden supplier VAT pass-through", async () => {

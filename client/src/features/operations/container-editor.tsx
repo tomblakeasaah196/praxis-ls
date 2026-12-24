@@ -115,7 +115,7 @@ function EditorWindow({
   React.useEffect(() => {
     const el = next.current && formRef.current?.querySelector<HTMLElement>(`[data-box="${next.current}"]`);
     next.current = null;
-    if (el) (el.matches("button") ? el : el.querySelector<HTMLElement>("input, select"))?.focus();
+    if (el) (el.matches("button") ? el : el.querySelector<HTMLElement>("input, button[role='combobox']"))?.focus();
   });
 
   const setLine = (key: string, change: (l: LineDraft) => LineDraft) =>

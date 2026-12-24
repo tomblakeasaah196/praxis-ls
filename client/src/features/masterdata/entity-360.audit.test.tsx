@@ -17,6 +17,7 @@ import * as React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -261,10 +262,7 @@ describe("E-03 · the status dialog offers only what the server allows", () => {
     const user = userEvent.setup();
     await open("Overview", dossier(EDITOR), { "MOD-01": ["edit"] });
     const dialog = await openStatusDialog(user);
-    const options = within(dialog)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(options).toEqual(["Suspended", "Deactivated"]);
+    expect(optionsOf(within(dialog).getByRole("combobox"))).toEqual(["Suspended", "Deactivated"]);
   });
 
   it("marks Archived Permanent and asks once more before sending it", async () => {
@@ -274,7 +272,7 @@ describe("E-03 · the status dialog offers only what the server allows", () => {
       "MOD-01": ["edit"],
     });
     const dialog = await openStatusDialog(user);
-    await user.selectOptions(within(dialog).getByRole("combobox"), "ARCHIVED");
+    choose(within(dialog).getByRole("combobox"), "ARCHIVED");
     expect(within(dialog).getByText("Permanent")).toBeInTheDocument();
     await user.type(within(dialog).getByRole("textbox"), "Merged into SLAS");
     await user.click(within(dialog).getByRole("button", { name: "Update Status" }));
@@ -290,9 +288,9 @@ describe("E-03 · the status dialog offers only what the server allows", () => {
       "MOD-01": ["edit"],
     });
     const dialog = await openStatusDialog(user);
-    await user.selectOptions(within(dialog).getByRole("combobox"), "ARCHIVED");
+    choose(within(dialog).getByRole("combobox"), "ARCHIVED");
     await user.type(within(dialog).getByRole("textbox"), "Dormant");
-    await user.selectOptions(within(dialog).getByRole("combobox"), "ACTIVE");
+    choose(within(dialog).getByRole("combobox"), "ACTIVE");
     await user.click(within(dialog).getByRole("button", { name: "Update Status" }));
     await waitFor(() =>
       expect(calls).toEqual([

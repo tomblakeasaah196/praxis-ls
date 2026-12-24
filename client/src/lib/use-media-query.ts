@@ -126,6 +126,21 @@ export const COMPACT_QUERY = "(min-width: 768px)";
 export const useIsCompact = (): boolean => !useMediaQuery(COMPACT_QUERY, true);
 
 /**
+ * True when the main pointer is a finger: a phone or a tablet, at any width.
+ *
+ * For what a finger needs rather than what a narrow screen needs: a row tall
+ * enough for a thumb, or not raising the on-screen keyboard before it is asked
+ * for. A desktop window dragged narrow is still a mouse, and a tablet is a
+ * finger however wide it is. When only the styling differs, write
+ * `[@media(pointer:coarse)]:` in the class instead.
+ *
+ * False where there is no `matchMedia`, so a jsdom test sees the mouse's branch.
+ */
+export const TOUCH_QUERY = "(pointer: coarse)";
+
+export const useIsTouch = (): boolean => useMediaQuery(TOUCH_QUERY, false);
+
+/**
  * `xl` and up — matching tailwind.config.ts `xl: "1280px"` exactly, and the
  * width at which the task board itself goes to four columns
  * (`xl:grid-cols-4`).

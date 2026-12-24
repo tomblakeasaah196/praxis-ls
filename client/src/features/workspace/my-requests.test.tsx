@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -220,7 +221,7 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     const spy = vi.spyOn(apiClient, "tenant");
     renderScreen(<RegieDetail advanceId="r-1" port={api.MY_ADVANCES} />, { routes });
     await user.click(await screen.findByRole("button", { name: "Return Unspent Cash" }));
-    await user.selectOptions(await screen.findByLabelText(/^cash box/i), "box-1");
+    choose(await screen.findByLabelText(/^cash box/i), "box-1");
     await user.type(screen.getByLabelText(/^amount/i), "30000");
     // The holder declares; the posting date is Finance's, on confirmation.
     expect(screen.queryByLabelText(/^date/i)).not.toBeInTheDocument();
@@ -244,7 +245,7 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     await user.click(await screen.findByRole("button", { name: "Justify" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
-    await user.selectOptions(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    choose(within(dialog).getByLabelText(/^operations file/i), "d-7");
     await user.upload(
       within(dialog).getByLabelText("Attach the receipt or invoice"),
       new File([new Uint8Array(512)], "taxi.pdf", { type: "application/pdf" }),
@@ -269,7 +270,7 @@ describe("a holder's own advance (RegieDetail with the My Requests port)", () =>
     await user.click(await screen.findByRole("button", { name: "Justify" }));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^amount/i), "20000");
-    await user.selectOptions(within(dialog).getByLabelText(/^operations file/i), "d-7");
+    choose(within(dialog).getByLabelText(/^operations file/i), "d-7");
     expect(within(dialog).getByRole("button", { name: "Submit for Checking" })).toBeDisabled();
   });
 

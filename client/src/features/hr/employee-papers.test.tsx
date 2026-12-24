@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -94,7 +95,7 @@ describe("Required Documents settings", () => {
 
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
-    await userEvent.selectOptions(cnps, "ALL");
+    choose(cnps, "ALL");
     await userEvent.click(save);
 
     await waitFor(() =>
@@ -107,7 +108,7 @@ describe("Required Documents settings", () => {
     papersSettings.mockResolvedValue(SETTINGS);
     savePapersSettings.mockResolvedValue({ items: SETTINGS, recomputed: { people: 1, changed: 0 } });
     renderScreen(<EmployeePapersSettingsDialog open onClose={() => {}} />);
-    await userEvent.selectOptions(await screen.findByLabelText("Driving licence"), "NONE");
+    choose(await screen.findByLabelText("Driving licence"), "NONE");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(savePapersSettings).toHaveBeenCalledWith([{ document_type_id: "t-dl", is_required: false, employee_scope: "DRIVERS" }]),

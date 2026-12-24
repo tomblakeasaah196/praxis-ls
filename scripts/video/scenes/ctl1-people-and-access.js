@@ -18,7 +18,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring, dialog } = require("../helpers");
+const { soft, choose, bring, dialog } = require("../helpers");
 
 const PEOPLE = ["josiane", "patrick", "nadege", "carine"].map(emailOf);
 const fresh = () => ground.resetControlTakes(() => {});
@@ -180,10 +180,7 @@ module.exports = {
             en: "In Status, she picks Suspended, then presses “Save Changes”.",
             do: async (s) => {
               const d = dialog(s, "Edit User");
-              const st = d.getByRole("combobox", { name: "Status", exact: true });
-              await s.hover(st);
-              await st.selectOption({ label: "Suspended" });
-              await s.wait(0.5);
+              await choose(s, d.getByRole("combobox", { name: "Status", exact: true }), "Suspended");
               await s.click(btn(s, "Save Changes", d));
               await s.wait(1.4);
             } },
@@ -233,7 +230,7 @@ module.exports = {
               do: async (s) => { await bring(s, s.page.getByRole("heading", { name: "Extra Access" }), "start"); await soft(s, s.page.getByRole("heading", { name: "Extra Access" })); } },
             { fr: "Elle doit suivre la facturation de ses dossiers. Dans «Transact», Patrick choisit «View».",
               en: "She needs to follow her files' billing. In Transact, Patrick picks View.",
-              do: async (s) => { const c = s.page.getByRole("combobox", { name: "Transact: Extra Access" }); await s.hover(c); await c.selectOption({ label: "View" }); await s.wait(1.2); } },
+              do: async (s) => { await choose(s, s.page.getByRole("combobox", { name: "Transact: Extra Access" }), "View"); await s.wait(0.8); } },
             { fr: "C'est enregistré aussitôt. «Modules» descend au niveau de chaque écran.",
               en: "It is saved at once. Modules goes down to each screen.",
               do: (s) => soft(s, s.page.getByRole("radio", { name: "Modules", exact: true })) },
@@ -327,10 +324,7 @@ module.exports = {
             { fr: "Un déclarant fait le même travail que les opérations sur les dossiers. Dans «Copy access from», Patrick choisit «Operations», puis «Copy».",
               en: "A declarant does the same work as operations on the files. In Copy access from, Patrick picks Operations, then Copy.",
               do: async (s) => {
-                const c = s.page.getByRole("combobox", { name: "Copy access from" });
-                await s.hover(c);
-                await c.selectOption({ label: "Operations" });
-                await s.wait(0.5);
+                await choose(s, s.page.getByRole("combobox", { name: "Copy access from" }), "Operations");
                 await s.click(btn(s, "Copy"));
                 await s.wait(0.9);
               } },

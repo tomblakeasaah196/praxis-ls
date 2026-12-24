@@ -6,6 +6,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -33,7 +34,7 @@ describe("Hidden Fields", () => {
     renderScreen(<RoleHiddenFields role={ROLE} />, { path: "/control/roles", routes: ROUTES });
     await user.click(await screen.findByRole("button", { name: "Hide a Field" }));
     const dialog = await screen.findByRole("dialog");
-    const options = within(dialog).getAllByRole("option").map((o) => o.textContent);
+    const options = within(dialog).getAllByRole("combobox").flatMap(optionsOf);
     expect(options).toEqual(expect.arrayContaining(Object.values(FIELD_LABEL)));
     expect(options.join(" ")).not.toMatch(/cost_price|quotation/);
   });

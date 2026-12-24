@@ -9,6 +9,7 @@ import { render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { AttendanceClockRules } from "./attendance-clock-rules";
 import * as api from "@/lib/hr-api";
 
@@ -31,8 +32,8 @@ const render = () =>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-const away = () => screen.findByRole("combobox", { name: /Clock-In Away From Every Worksite/ }) as Promise<HTMLSelectElement>;
-const device = () => screen.findByRole("combobox", { name: /Clock-In From a New Device/ }) as Promise<HTMLSelectElement>;
+const away = () => screen.findByRole("combobox", { name: /Clock-In Away From Every Worksite/ }) as Promise<HTMLButtonElement>;
+const device = () => screen.findByRole("combobox", { name: /Clock-In From a New Device/ }) as Promise<HTMLButtonElement>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,7 +51,7 @@ describe("AttendanceClockRules", () => {
 
   it("asks before holding clock-ins, and a no changes nothing", async () => {
     render();
-    await userEvent.selectOptions(await away(), "block");
+    choose(await away(), "block");
     expect(await screen.findByText("Hold clock-ins made away from a worksite?")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Not Yet" }));
     await waitFor(() => expect(screen.queryByText("Hold clock-ins made away from a worksite?")).toBeNull());
@@ -59,14 +60,14 @@ describe("AttendanceClockRules", () => {
 
   it("holds them once confirmed, and sends only that rule", async () => {
     render();
-    await userEvent.selectOptions(await device(), "block");
+    choose(await device(), "block");
     await userEvent.click(await screen.findByRole("button", { name: "Hold Them" }));
     await waitFor(() => expect(mocked.setClockRules).toHaveBeenCalledWith({ device: "block" }));
   });
 
   it("does not ask for a choice that holds nothing", async () => {
     render();
-    await userEvent.selectOptions(await away(), "off");
+    choose(await away(), "off");
     await waitFor(() => expect(mocked.setClockRules).toHaveBeenCalledWith({ away: "off" }));
     expect(screen.queryByRole("button", { name: "Hold Them" })).toBeNull();
   });

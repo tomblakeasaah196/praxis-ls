@@ -29,6 +29,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { axe } from "jest-axe";
 
 import { renderScreen, fixtures } from "@/test/screen-harness";
@@ -487,25 +488,23 @@ describe("Analytics — the window it actually answered", () => {
 
 describe("Analytics — filters and drill-downs", () => {
   it("keeps the chosen period in the URL, so the view can be shared", async () => {
-    const user = userEvent.setup();
     renderScreen(<AnalyticsPage />, at());
     await screen.findByText("17");
-    await user.selectOptions(screen.getByLabelText("Period"), "7");
+    choose(screen.getByLabelText("Period"), "7");
     await waitFor(() => expect(window.location.search + document.location.search).toBeDefined());
     // The select reflects the URL it wrote, which is the observable half of
     // "state lives in the address bar".
-    expect((screen.getByLabelText("Period") as HTMLSelectElement).value).toBe("7");
+    expect((screen.getByLabelText("Period") as HTMLButtonElement).value).toBe("7");
   });
 
   it("asks the server again when a filter changes rather than slicing locally", async () => {
-    const user = userEvent.setup();
     renderScreen(<AnalyticsPage />, at());
     await screen.findByText("17");
-    await user.selectOptions(screen.getByLabelText(/^status$/i), "DONE");
+    choose(screen.getByLabelText(/^status$/i), "DONE");
     // Slicing an aggregate in the browser can only ever filter the rows the
     // server already summarised, which silently answers a smaller question.
     await waitFor(() =>
-      expect((screen.getByLabelText(/^status$/i) as HTMLSelectElement).value).toBe("DONE"),
+      expect((screen.getByLabelText(/^status$/i) as HTMLButtonElement).value).toBe("DONE"),
     );
   });
 

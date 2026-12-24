@@ -9,6 +9,7 @@ import * as React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import type { Thread, ThreadDetail } from "@/lib/mail-api";
 
@@ -130,8 +131,7 @@ describe("Turn Into a Record lists only what the person may create (M5)", () => 
   it("offers a support ticket to anyone, and nothing they cannot create", async () => {
     granted.clear();
     renderScreen(<ConvertDialog threadId="t1" onClose={vi.fn()} onConverted={vi.fn()} />, { routes });
-    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(options).toEqual(["A Support Ticket"]);
+    expect(optionsOf(await screen.findByRole("combobox"))).toEqual(["A Support Ticket"]);
   });
 
   it("calls a purchase request a Purchase Request, under Procurement's grant", async () => {
@@ -139,8 +139,7 @@ describe("Turn Into a Record lists only what the person may create (M5)", () => 
     granted.add("MOD-62:create");
     granted.add("MOD-20:create");
     renderScreen(<ConvertDialog threadId="t1" onClose={vi.fn()} onConverted={vi.fn()} />, { routes });
-    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(options).toEqual(["A New Lead", "A Quote Request", "A Support Ticket", "A Purchase Request"]);
+    expect(optionsOf(await screen.findByRole("combobox"))).toEqual(["A New Lead", "A Quote Request", "A Support Ticket", "A Purchase Request"]);
     // The module's name, never its key, and no printed line about it.
     expect(screen.queryByText(/MOD-\d/)).toBeNull();
   });
