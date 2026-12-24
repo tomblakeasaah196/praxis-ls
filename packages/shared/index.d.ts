@@ -1811,6 +1811,15 @@ export declare namespace costingRequest {
   const aiById: z.ZodTypeAny;
 }
 
+/** Certified copies of emails. See schemas/mail-copy.js. */
+export declare namespace mailCopy {
+  /** The most emails one copy may hold. */
+  const MAX_EMAILS: number;
+  const LANGUAGES: ReadonlyArray<"en" | "fr">;
+  const issue: z.ZodType<{ message_ids: string[]; language: "en" | "fr" }, unknown>;
+  const withdraw: z.ZodType<{ reason: string }, unknown>;
+}
+
 /**
  * The Account Opening Form B2B (owner, 18/12/2026). See
  * schemas/client-application.js.

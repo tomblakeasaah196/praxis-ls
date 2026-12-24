@@ -115,6 +115,9 @@ const DOC_TYPES = {
   CASH_COUNT_SHEET:      { label: "Cash count sheet",          module: "master/reconciliation",         moduleKey: "MOD-09" },
   REGIE_ADVANCE:         { label: "Régie advance",            module: "costing/regie",                 moduleKey: "MOD-49" },
   COMMS_CERTIFIED_EXPORT:{ label: "Certified comms export",   module: "smartcomm",                     moduleKey: "MOD-64" },
+  // Emails taken out of a mailbox as evidence (15785). Read like the mail it
+  // copies: by whoever may read the conversation (document_vault.library.js).
+  MAIL_CERTIFIED_COPY:   { label: "Certified copy of emails", module: "mail/certified_copy",           moduleKey: "MOD-72" },
   /*
    * The Certificate of Completion (SIGNATURE_ENGINEERING_GUIDE §6.7).
    *

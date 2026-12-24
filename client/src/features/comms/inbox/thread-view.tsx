@@ -51,9 +51,10 @@ import { scrollWithinParent } from "@/lib/scroll-parent";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 import { Dialog } from "@/components/ui/dialog";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
-import type { AssistTone, Attachment, Mailbox, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
+import type { AssistTone, Attachment, CertifiedCopy, Mailbox, MailFolder, MailStream, Message, ThreadDetail } from "@/lib/mail-api";
 import {
   attachmentObjectUrl,
+  certifiedCopyFilename,
   downloadAttachment,
   downloadMessageSource,
   getMessageBody,
@@ -69,6 +70,7 @@ import { ThreadSummary } from "./work/assist";
 import { useMailAi } from "./use-mail-ai";
 import { BindingChip } from "./work/binding";
 import { ConvertDialog } from "./work/convert";
+import { CertifiedCopyDialog } from "./work/certified-copy";
 import { VerdictBanner, VerdictIcon } from "./work/guardrails";
 import {
   matchInlineParts,
@@ -675,6 +677,7 @@ function MessageBlock({
   trustedSenders,
   onTrust,
   onMailto,
+  onCertify,
   onRepaired,
 }: {
   message: Message;
@@ -687,6 +690,8 @@ function MessageBlock({
   trustedSenders: Set<string>;
   onTrust: (sender: string) => Promise<void>;
   onMailto?: (m: Mailto) => void;
+  /** Make a certified copy of this email. Absent without Export on Mail. */
+  onCertify?: (messageId: string) => void;
   onRepaired: (messageId: string, html: string) => void;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
@@ -771,6 +776,9 @@ function MessageBlock({
               >
                 {tr("Download Original")}
               </DropdownItem>
+              {onCertify && (
+                <DropdownItem onSelect={() => onCertify(message.email_message_id)}>{tr("Make a Certified Copy")}</DropdownItem>
+              )}
             </MoreMenu>
           </div>
 
@@ -944,6 +952,10 @@ export function ThreadView({
    * three are per-conversation, so they reset when the conversation changes. */
   const [linking, setLinking] = React.useState(false);
   const [converting, setConverting] = React.useState(false);
+  // A certified copy of the emails: of the whole conversation ("all"), or of
+  // the one whose menu it was asked from. `sending` is the copy being emailed.
+  const [certifying, setCertifying] = React.useState<string | null>(null);
+  const [sending, setSending] = React.useState<CertifiedCopy | null>(null);
   /* The summary of a long conversation is there when it opens (MAI-11, the
    * owner's choice of 23/12/2026); on a short one it is a button. `null` is
    * "nobody has said": pressing Summarise or Hide decides for this one. */
@@ -954,6 +966,8 @@ export function ThreadView({
   React.useEffect(() => {
     setLinking(false);
     setConverting(false);
+    setCertifying(null);
+    setSending(null);
     setSummaryChoice(null);
   }, [thread?.email_thread_id]);
 
@@ -1193,7 +1207,7 @@ export function ThreadView({
               rule. The two `<select>`s became real menu items: a placeholder
               option is not a label, and "Move to…" announced as the control's
               value rather than its purpose. */}
-          {(can("edit") || (!thread.entity_ref && can("create")) || (onDelete && can("delete"))) && (
+          {(can("edit") || can("export") || (!thread.entity_ref && can("create")) || (onDelete && can("delete"))) && (
           <MoreMenu label={tr("Conversation actions")} className="ml-auto" disabled={busy}>
             {can("edit") && (
               <>
@@ -1225,9 +1239,14 @@ export function ThreadView({
                 {tr("Turn Into a Record")}
               </DropdownItem>
             )}
+            {can("export") && (
+              <DropdownItem onSelect={() => setCertifying("all")}>
+                {tr("Make a Certified Copy")}
+              </DropdownItem>
+            )}
             {onDelete && can("delete") && (
               <>
-                {(can("edit") || (!thread.entity_ref && can("create"))) && <DropdownSeparator />}
+                {(can("edit") || can("export") || (!thread.entity_ref && can("create"))) && <DropdownSeparator />}
                 <DropdownItem destructive onSelect={onDelete}>
                   {tr("Delete for ever")}
                 </DropdownItem>
@@ -1320,6 +1339,7 @@ export function ThreadView({
             // A `mailto:` opens the composer, which is `create`. A reader
             // without it is not offered a composer they cannot send from (M12).
             onMailto={can("create") ? setMailto : undefined}
+            onCertify={can("export") ? setCertifying : undefined}
             onRepaired={onRepaired}
           />
         ))}
@@ -1346,6 +1366,28 @@ export function ThreadView({
           threadId={thread.email_thread_id}
           onClose={() => setConverting(false)}
           onConverted={onLinked || (() => {})}
+        />
+      )}
+
+      {certifying && can("export") && (
+        <CertifiedCopyDialog
+          threadId={thread.email_thread_id}
+          messages={messages}
+          startWith={certifying === "all" ? null : certifying}
+          onClose={() => setCertifying(null)}
+          onSend={can("create") ? (copy) => { setCertifying(null); setSending(copy); } : undefined}
+        />
+      )}
+      {sending?.document_vault_id && (
+        <NewMessageDialog
+          open
+          title={tr("Send by Email")}
+          onClose={() => setSending(null)}
+          onSent={() => setSending(null)}
+          subject={certifiedCopyFilename(sending).replace(/\.pdf$/, "")}
+          vaultAttachments={[{ vault_id: sending.document_vault_id, filename: certifiedCopyFilename(sending) }]}
+          entityRef={thread.entity_ref || null}
+          connectionId={thread.email_connection_id}
         />
       )}
 

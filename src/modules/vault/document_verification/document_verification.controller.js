@@ -3,7 +3,9 @@
 "use strict";
 
 const service = require("./document_verification.service");
-const { asyncHandler } = require("../../../utils/errors");
+const mailCopy = require("../../mail/certified_copy/public");
+const { readUpload } = require("../../../shared/http/upload.middleware");
+const { AppError, asyncHandler } = require("../../../utils/errors");
 
 module.exports = {
   /**
@@ -52,5 +54,31 @@ module.exports = {
     // revoked after it was printed, and a cached "valid" outlives both.
     res.set("Cache-Control", "no-store");
     res.json({ data });
+  }),
+
+  /** The code first, so a file is only taken in for a copy that exists. */
+  findCopy: asyncHandler(async (req, _res, next) => {
+    req.mailCopy = await req.tenantDbIn("live", (c) => service.findMailCopy(c, {
+      code: req.validatedParams.code, env: req.validatedQuery.e,
+    }));
+    next();
+  }),
+
+  /**
+   * Compare a file with the certified copy the code names. The file stays in
+   * memory for the comparison and nowhere after it. Pinned to live for the
+   * reason `resolve` gives, and mail exists nowhere else.
+   */
+  checkFile: asyncHandler(async (req, res) => {
+    const file = readUpload(req);
+    if (!file || !file.buffer.length) throw new AppError("NO_FILE", "Add the PDF file to check.", 400);
+    const copy = req.mailCopy;
+    const issued = await req.tenantDbIn("live", (c) => mailCopy.issuedBytes(c, copy));
+    const { found, answer } = await mailCopy.check(copy, {
+      issued, file: file.buffer, lang: service.langOf(req.validatedQuery.lang),
+    });
+    await req.tenantDbIn("live", (c) => mailCopy.recordCheck(c, copy, { found, ip: req.ip }));
+    res.set("Cache-Control", "no-store");
+    res.json({ data: answer });
   }),
 };

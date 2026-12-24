@@ -181,7 +181,7 @@ const PERSONAL_TYPES = [
 ];
 
 /** Mail: read by who may read the message, never by the vault administrator. */
-const MAIL_PREFIXES = ["email_message", "email_draft", "email_attachment", "email_thread"];
+const MAIL_PREFIXES = ["email_message", "email_draft", "email_attachment", "email_thread", "email_certified_copy"];
 
 /**
  * Files that are not documents anyone looks for: website pictures, chat media,
@@ -450,7 +450,8 @@ function columns() {
     client_ref: `COALESCE(dv.client_id, ${perPrefixBy(clientOf)})`,
     supplier_ref: `COALESCE(dv.supplier_id, ${perPrefixBy(supplierOf)})`,
     mail_subject: `CASE WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN (SELECT m.subject FROM email_message m WHERE m.email_message_id = r.rid)
-                        WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid) END`,
+                        WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_draft x WHERE x.email_draft_id = r.rid)
+                        WHEN r.p = 'email_certified_copy' AND r.rid IS NOT NULL THEN (SELECT x.subject FROM email_certified_copy x WHERE x.email_certified_copy_id = r.rid) END`,
   };
 }
 
@@ -471,25 +472,32 @@ function readable(reach, params, cols = columns()) {
   const allMail = bind(Boolean(reach.allMail), "boolean");
   // A message the reader may open: their mailbox (owned or shared with them,
   // not archived) and the thread's own visibility.
+  const inVisibleThread = `c.status <> 'ARCHIVED'
+           AND (c.owner_user_id = ${user}
+                OR EXISTS (SELECT 1 FROM email_connection_member cm
+                            WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
+           AND ${mailVisibility.clause(user)}`;
   const visibleMessage = (id) => `EXISTS (
         SELECT 1 FROM email_message m
           JOIN email_thread t ON t.email_thread_id = m.email_thread_id
           JOIN email_connection c ON c.email_connection_id = t.email_connection_id
          WHERE m.email_message_id = ${id}
-           AND c.status <> 'ARCHIVED'
-           AND (c.owner_user_id = ${user}
-                OR EXISTS (SELECT 1 FROM email_connection_member cm
-                            WHERE cm.email_connection_id = c.email_connection_id AND cm.user_id = ${user} AND cm.revoked_at IS NULL))
-           AND ${mailVisibility.clause(user)})`;
+           AND ${inVisibleThread})`;
   // One stored file can belong to many emails (owner decision 10/12/2026:
   // one copy of each file). It is read through ANY email that carries it and
   // that the reader may open, never through the vault row's own reference
   // alone: the second mailbox's member reaches the copy the first mailbox's
-  // email stored, and a stranger to both reaches nothing.
+  // email stored, and a stranger to both reaches nothing. A certified copy
+  // (15785) is read by whoever may read the conversation it was made from.
   const mail = `(CASE
       WHEN r.p = 'email_message' AND r.rid IS NOT NULL THEN ${visibleMessage("r.rid")}
       WHEN r.p = 'email_draft' AND r.rid IS NOT NULL THEN EXISTS (
         SELECT 1 FROM email_draft x WHERE x.email_draft_id = r.rid AND x.user_id = ${user})
+      WHEN r.p = 'email_certified_copy' AND r.rid IS NOT NULL THEN EXISTS (
+        SELECT 1 FROM email_certified_copy x
+          JOIN email_thread t ON t.email_thread_id = x.email_thread_id
+          JOIN email_connection c ON c.email_connection_id = t.email_connection_id
+         WHERE x.email_certified_copy_id = r.rid AND ${inVisibleThread})
       ELSE FALSE END
     OR EXISTS (SELECT 1 FROM email_attachment ea
                 WHERE ea.vault_id = dv.doc_id AND ea.email_message_id IS NOT NULL

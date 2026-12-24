@@ -45,6 +45,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Pill } from "@/components/ui/pill";
 import { Spinner } from "@/components/ui/states";
 import { SignatureCard } from "@/features/vault/signature-cards";
+import { MailCopyView, type MailCopyPayload } from "./mail-copy-view";
 /* The code rule, from `packages/shared` — the SAME module the server folds a
    typed code with (src/services/signatures/tokens.js). One definition: see the
    header of verify-code.js for what a second one costs. */
@@ -118,6 +119,9 @@ type Payload = {
     address: string | null;
   } | null;
 };
+
+/** A printed code opens a signature, or a certified copy of emails (`kind`). */
+type Answer = (Payload & { kind?: undefined }) | MailCopyPayload;
 
 /**
  * Every word this page says on its own behalf, in both languages.
@@ -432,7 +436,9 @@ export function VerifyPage() {
   const c = COPY[lang];
 
   const [code, setCode] = React.useState(routeCode || "");
-  const [data, setData] = React.useState<Payload | null>(null);
+  const [answer, setAnswer] = React.useState<Answer | null>(null);
+  const copy = answer?.kind === "mail_copy" ? answer : null;
+  const data = answer && answer.kind !== "mail_copy" ? answer : null;
   const [missing, setMissing] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [how, setHow] = React.useState(false);
@@ -444,7 +450,7 @@ export function VerifyPage() {
 
   React.useEffect(() => {
     if (!code) {
-      setData(null);
+      setAnswer(null);
       setMissing(false);
       return;
     }
@@ -461,13 +467,13 @@ export function VerifyPage() {
     // Forward the printed URL's env to the API so the read pins to sandbox
     // and the code resolves; a live URL has no `e` and reads live.
     if (envParam === "sandbox") params.set("e", "sandbox");
-    tenant<Payload>(`/v/${encodeURIComponent(code)}?${params}`, { auth: false })
+    tenant<Answer>(`/v/${encodeURIComponent(code)}?${params}`, { auth: false })
       .then((r) => {
-        if (!cancelled) setData(r);
+        if (!cancelled) setAnswer(r);
       })
       .catch(() => {
         if (!cancelled) {
-          setData(null);
+          setAnswer(null);
           setMissing(true);
         }
       })
@@ -507,7 +513,7 @@ export function VerifyPage() {
         </Button>
       </header>
 
-      {busy && !data && (
+      {busy && !answer && (
         <div className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
           <Spinner /> {c.checking}
         </div>
@@ -531,6 +537,8 @@ export function VerifyPage() {
           <CodeEntry c={c} initial={code} onSubmit={setCode} busy={busy} />
         </div>
       )}
+
+      {copy && <MailCopyView key={code} code={code} copy={copy} lang={lang} />}
 
       {data && headline && (
         <div className="mt-6 space-y-6">
@@ -702,13 +710,16 @@ export function VerifyPage() {
       )}
 
       <footer className="mt-10 border-t border-border pt-4 text-xs text-muted-foreground">
-        <button
-          type="button"
-          className="underline underline-offset-2"
-          onClick={() => setHow(true)}
-        >
-          {c.howLink}
-        </button>
+        {/* It explains signatures; a copy of emails says what was checked beside each email. */}
+        {!copy && (
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => setHow(true)}
+          >
+            {c.howLink}
+          </button>
+        )}
         {/* Q13 — one line, always, whether or not a document resolved. */}
         <p className="mt-2">{c.privacy}</p>
       </footer>

@@ -201,6 +201,13 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
         "INSERT INTO email_attachment (email_message_id, vault_id, filename) VALUES ($1, $2, 'rates.xlsx') RETURNING *",
         [message.email_message_id, mailFile.doc_id],
       );
+      // A certified copy of that email (15785): the same words, on paper.
+      const copyFile = await one("INSERT INTO document_vault (storage_path, original_name) VALUES ($1, 'copy.pdf') RETURNING *", [`pending://purge-party/${u}/copy.pdf`]);
+      const copy = await one(
+        `INSERT INTO email_certified_copy (verify_code, email_thread_id, message_ids, emails_total, language, issued_by_name, document_vault_id)
+         VALUES ($1, $2, ARRAY[$3]::uuid[], 1, 'en', 'Test Staff', $4) RETURNING *`,
+        [require("../../src/services/signatures/tokens").mintVerifyCode(), thread.email_thread_id, message.email_message_id, copyFile.doc_id],
+      );
       await ingestHooks.appendToArchive(c, { messageId: message.email_message_id, message });
       const { rows: [sealed] } = await c.query("SELECT * FROM email_archive WHERE email_message_id = $1", [message.email_message_id]);
 
@@ -210,7 +217,7 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
       await c.query("INSERT INTO portal_notify_setting (client_id, subject_email, language) VALUES ($1, $2, 'fr')", [id, portalEmail]);
       await c.query("INSERT INTO email_message_state (email_message_id, user_id, is_read) VALUES ($1, $2, true)", [message.email_message_id, staffId]);
       await c.query("INSERT INTO email_thread_label (email_thread_id, email_label_id) VALUES ($1, $2)", [thread.email_thread_id, labelId]);
-      return { cl, id, contact, alias, domain, access, portalUser, portalEmail, lead, activity, file, costing, quote, doc, note, thread, message, mailFile, attachment, sealed };
+      return { cl, id, contact, alias, domain, access, portalUser, portalEmail, lead, activity, file, costing, quote, doc, note, thread, message, mailFile, attachment, copy, copyFile, sealed };
     });
   }
 
@@ -261,6 +268,7 @@ d("purge test clients, suppliers and leads (real Postgres)", () => {
       ["notification", "notification_id", f.note.notification_id],
       ["email_thread", "email_thread_id", f.thread.email_thread_id], ["email_message", "email_message_id", f.message.email_message_id],
       ["email_attachment", "email_attachment_id", f.attachment.email_attachment_id], ["document_vault", "doc_id", f.mailFile.doc_id],
+      ["email_certified_copy", "email_certified_copy_id", f.copy.email_certified_copy_id], ["document_vault", "doc_id", f.copyFile.doc_id],
     ]) {
       expect([table, await exists(table, pk, id)]).toEqual([table, false]);
     }
