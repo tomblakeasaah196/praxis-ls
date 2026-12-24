@@ -45,13 +45,20 @@ vous faites.
 2. Appuyez sur **Chat** ou **Mail** en haut pour passer de l'un à l'autre. Chacun fonctionne comme sur sa
    propre page, un volet à la fois : appuyez sur une conversation pour l'ouvrir, et sur la flèche de retour
    pour revenir à la liste.
-3. Appuyez sur **Minimise** (« Réduire »), ou sur la touche Échap, pour le réduire à une petite barre en bas.
-   La barre indique combien de discussions et d'e-mails vous n'avez pas lus. Appuyez sur **Enlarge**
-   (« Agrandir ») pour le retrouver tel que vous l'avez laissé.
-4. Appuyez sur **Close** (« Fermer ») pour le ranger. Appuyez de nouveau sur **Messages** pour l'ouvrir.
+3. Cliquez n'importe où sur l'écran à côté : il se réduit à une petite barre en bas. Le même clic fait aussi
+   ce sur quoi vous avez cliqué, vous n'avez donc rien à refaire. **Minimise** (« Réduire ») et la touche Échap
+   le réduisent aussi. La barre indique combien de discussions et d'e-mails vous n'avez pas lus. Appuyez sur
+   **Enlarge** (« Agrandir ») pour le retrouver tel que vous l'avez laissé.
+4. Pour lire une conversation pendant que vous remplissez l'écran à côté, appuyez sur l'épingle, **Keep Open**
+   (« Garder ouvert »). Il reste alors ouvert quand vous cliquez ailleurs, jusqu'à ce que vous appuyiez de
+   nouveau sur l'épingle.
+5. Appuyez sur **Close** (« Fermer ») pour le ranger. Appuyez de nouveau sur **Messages** pour l'ouvrir.
+
+Ce que vous étiez en train d'écrire est gardé. Pendant que vous enregistrez un message vocal, qu'un fichier
+attend d'être envoyé ou que vous écrivez un e-mail, un clic ailleurs le laisse ouvert.
 
 Il reste tel que vous l'avez laissé quand vous passez à un autre écran. Un lien dans un message, par exemple
-une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit à sa barre. **Open Full Page**
+une fiche ou un appel, s'ouvre sur l'écran lui-même et le panneau se réduit à sa barre, sauf s'il est épinglé. **Open Full Page**
 (« Ouvrir en pleine page ») ouvre la page complète de Chat ou de Mail. Sur un téléphone, il occupe tout
 l'écran. Pendant un appel, l'appel garde sa propre barre et celle du panneau se place au-dessus.
 
@@ -613,9 +620,10 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 
 ```legend sc-drawer
 1: Chat et Mail, à une pression l'un de l'autre
-2: La page complète
+2: Le garde ouvert quand vous cliquez ailleurs
 3: Le réduit à une barre
-4: Le range
+4: La page complète
+5: Le range
 ```
 
 ```legend sc-chat-thread

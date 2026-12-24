@@ -8,8 +8,8 @@
     ]
   },
   "gs-find-your-way": {
-    "spec": "9f4deb4ecf912c95",
-    "source": "808b4e15ba4b2ec5",
+    "spec": "5ed181dca0bb6bf0",
+    "source": "975ada82a2d86b01",
     "devices": [
       "desktop"
     ]
@@ -31,7 +31,7 @@
   },
   "gs-help": {
     "spec": "ee880e36814e00b7",
-    "source": "7d5c5d9a5c1176a7",
+    "source": "acb572a6d2ec211e",
     "devices": [
       "desktop",
       "phone"
@@ -39,7 +39,7 @@
   },
   "gs-help-center": {
     "spec": "18c2d5f7952f6bfb",
-    "source": "9fc17d7297d1311c",
+    "source": "3ebefe263e3bfb53",
     "devices": [
       "desktop",
       "phone"

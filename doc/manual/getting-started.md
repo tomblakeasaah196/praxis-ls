@@ -120,7 +120,7 @@ company gave you access to: an area you cannot open is not shown.
 | **Search** | Finds any page, record or action ([Search With ⌘K](#gs-search)) |
 | **Clock In** | Records the start of your working day, when your company uses it |
 | **LIVE** and **TEST** | Which data you are working on ([LIVE and TEST](#gs-live-test)) |
-| **FR** | Shows Praxis in French, on every device you sign in on, and writes your emails in French. Press **EN** to come back to English |
+| **EN** or **FR**, with its flag | The language you are in now. Press it to change to the other one, or point at it to choose between **English** and **Français**. The change follows you on every device you sign in on, and your emails are written in that language |
 | **Notifications** | What happened that concerns you ([Notifications](#gs-notifications)) |
 | Your name | Your account: My security, **Report a Problem**, locking the screen and signing out |
 
@@ -374,14 +374,15 @@ open: /
 as: serge
 device: desktop
 crop: viewport
-sources: client/src/app/layout/app-shell.tsx, client/src/app/layout/ribbon.tsx, client/src/app/layout/icon-rail.tsx, client/src/app/layout/env-switcher.tsx
+sources: client/src/app/layout/app-shell.tsx, client/src/app/layout/ribbon.tsx, client/src/app/layout/icon-rail.tsx, client/src/app/layout/env-switcher.tsx, client/src/components/lang-toggle.tsx
 marks:
   1: navigation "Workflow" | The ribbon: your work, by workflow
   2: navigation "Monitor areas" | The areas of the workflow you picked
   3: navigation "Shortcuts" | The rail
   4: button "Search" | Search
   5: group "Data environment" | LIVE and TEST
-  6: [aria-label^="Account:"] | Your account
+  6: [data-lang-toggle] | Your language
+  7: [aria-label^="Account:"] | Your account
 ```
 
 ```shot gs-find-your-way-phone

@@ -10,7 +10,11 @@
  * moves.
  *
  *   Minimise  a small bar at the bottom with the unread counts, like the
- *             in-call bar. Esc minimises too.
+ *             in-call bar. Esc minimises too, and so does a click anywhere on
+ *             the page (the CEO, 24/12/2026): the same click also does what it
+ *             was for, so nothing is pressed twice.
+ *   Pin       a click on the page leaves the drawer open, for reading a
+ *             conversation while filling in a form beside it.
  *   Enlarge   from the bar, back as it was: same tab, same conversation.
  *   Close     gone until the shortcut is pressed again.
  *
@@ -45,7 +49,9 @@ import * as mailApi from "@/lib/mail-api";
 import { useResource } from "@/lib/use-resource";
 import { useCanOpenRoute } from "@/lib/route-access";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ExpandIcon, MinimizeIcon, XIcon } from "@/components/ui/icons";
+import { ExpandIcon, MinimizeIcon, PanelCloseIcon } from "@/components/ui/icons";
+import { PinIcon } from "@/components/ai/icons";
+import { fromNotice } from "@/lib/overlay";
 import { TeamChatPage } from "../team-chat";
 import { InboxPage } from "../inbox";
 import { useCall } from "../call/call-session";
@@ -54,9 +60,11 @@ import { IsolatedRouter } from "./isolated-router";
 import {
   TAB_BASE,
   closeCommsDrawer,
+  drawerIsHeld,
   minimiseCommsDrawer,
   openCommsDrawer,
   rememberDrawerEntry,
+  setDrawerPinned,
   setDrawerTab,
   tabOfEntry,
   useCommsDrawer,
@@ -103,14 +111,53 @@ function Count({ n }: { n: number }) {
   );
 }
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+/**
+ * Did the press land on the page itself? Not on the drawer, nor on anything the
+ * drawer opened: its menus, pickers and dialogs are drawn at the end of <body>,
+ * outside the app's root, which is how they are told apart. Notices and calls
+ * float above the page and are answered without putting the drawer away, and the
+ * Messages shortcut opens and shrinks the drawer itself.
+ */
+function onThePage(target: EventTarget | null, panel: HTMLElement | null): boolean {
+  if (!panel || !(target instanceof Element) || panel.contains(target)) return false;
+  if (fromNotice({ target }) || target.closest("[data-comms-toggle]")) return false;
+  let root = panel;
+  while (root.parentElement && root.parentElement !== document.body) root = root.parentElement;
+  return root.contains(target);
+}
+
+/** Further than this between press and release is a drag (text being selected, a
+ *  card being moved), not a click. */
+const DRAG_PX = 8;
+
+function IconButton({
+  label,
+  tip,
+  onClick,
+  pressed,
+  className,
+  children,
+}: {
+  label: string;
+  /** What the tooltip says when it is not the name: what a press would do now. */
+  tip?: string;
+  onClick: () => void;
+  /** For a button that stays on or off, such as the pin. */
+  pressed?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <Tooltip content={label} side="bottom">
+    <Tooltip content={tip || label} side="bottom">
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
-        className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-pressed={pressed}
+        className={cn(
+          "grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          className,
+        )}
       >
         {children}
       </button>
@@ -145,6 +192,8 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
      minimises or closes (FRONTEND_GUIDE keyboard rules). */
   const panelRef = React.useRef<HTMLElement | null>(null);
   const opener = React.useRef<HTMLElement | null>(null);
+  // Shrunk by a click on the page: focus is already where the person clicked.
+  const byPageClick = React.useRef(false);
   const isOpen = shown && drawer.mode === "open";
   React.useEffect(() => {
     if (!isOpen) return undefined;
@@ -152,17 +201,20 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
     opener.current = active instanceof HTMLElement && !panelRef.current?.contains(active) ? active : null;
     panelRef.current?.focus();
     return () => {
+      const clicked = byPageClick.current;
+      byPageClick.current = false;
       const back = opener.current;
-      if (back && document.contains(back)) back.focus();
+      if (!clicked && back && document.contains(back)) back.focus();
     };
   }, [isOpen]);
 
   const leaveTo = React.useCallback(
     (to: string) => {
-      minimiseCommsDrawer();
+      // Pinned, it stays beside the page it opened. On a phone it would cover it.
+      if (!drawer.pinned || !window.matchMedia?.("(min-width: 768px)").matches) minimiseCommsDrawer();
       navigate(to);
     },
-    [navigate],
+    [navigate, drawer.pinned],
   );
 
   const openFull = (to: string) => {
@@ -191,6 +243,34 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [panelOpen]);
 
+  // A click on the page minimises too. Heard on the way down (capture), before
+  // the page's own handlers, because a row's button often stops the click there.
+  // It is never swallowed: the button, link or row still gets it. Where the
+  // press STARTED decides, so selecting text out of the drawer does not count.
+  const pinned = drawer.pinned;
+  React.useEffect(() => {
+    if (!panelOpen || pinned) return undefined;
+    let press: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      press = e.button === 0 && onThePage(e.target, panelRef.current) ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const onClick = (e: MouseEvent) => {
+      const from = press;
+      press = null;
+      // detail 0 is a click made by the keyboard (Enter on a page's button).
+      if (!from || e.detail === 0 || drawerIsHeld()) return;
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_PX) return;
+      byPageClick.current = true;
+      minimiseCommsDrawer();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [panelOpen, pinned]);
+
   if (!shown || !tab) return null;
 
   if (drawer.mode === "minimised") {
@@ -218,10 +298,10 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
           ))}
         </button>
         <IconButton label={tr("Enlarge")} onClick={() => openCommsDrawer()}>
-          <ExpandIcon width={16} height={16} />
+          <ExpandIcon width={17} height={17} />
         </IconButton>
         <IconButton label={tr("Close")} onClick={closeCommsDrawer}>
-          <XIcon width={16} height={16} />
+          <PanelCloseIcon width={17} height={17} />
         </IconButton>
       </section>
     );
@@ -259,14 +339,25 @@ function OpenDrawer({ drawer }: { drawer: DrawerState }) {
             </button>
           ))}
         </div>
-        <IconButton label={tr("Open Full Page")} onClick={() => openFull(drawer.entries[tab])}>
-          <ExpandIcon width={16} height={16} />
+        {/* No pin on a phone: the drawer is the whole screen, with no page beside it. */}
+        <IconButton
+          label={tr("Keep Open")}
+          tip={pinned ? tr("Unpin") : undefined}
+          pressed={pinned}
+          onClick={() => setDrawerPinned(!pinned)}
+          className={cn("hidden md:grid", pinned && "text-primary-ink hover:text-primary-ink")}
+        >
+          <PinIcon fill={pinned ? "currentColor" : "none"} />
         </IconButton>
+        {/* The order a computer's own windows use: minimise, full, close. */}
         <IconButton label={tr("Minimise")} onClick={minimiseCommsDrawer}>
-          <MinimizeIcon width={16} height={16} />
+          <MinimizeIcon width={17} height={17} />
+        </IconButton>
+        <IconButton label={tr("Open Full Page")} onClick={() => openFull(drawer.entries[tab])}>
+          <ExpandIcon width={17} height={17} />
         </IconButton>
         <IconButton label={tr("Close")} onClick={closeCommsDrawer}>
-          <XIcon width={16} height={16} />
+          <PanelCloseIcon width={17} height={17} />
         </IconButton>
       </header>
       <div role="tabpanel" aria-label={tr(TAB_LABEL[tab])} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
