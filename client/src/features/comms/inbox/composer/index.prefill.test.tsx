@@ -162,4 +162,20 @@ describe("a prefilled email", () => {
     await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(2), { timeout: 3000 });
     expect(saveDraft.mock.calls[1][0]).not.toHaveProperty("to_address");
   });
+
+  it("closed before the pause that saves, it is saved all the same", async () => {
+    editors.current = editor(false);
+    const view = render(<Composer connectionId="conn-1" initialTo={["ada@client.example"]} />);
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Packing" } });
+    view.unmount();
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1), { timeout: 500 });
+    expect(saveDraft.mock.calls[0][0]).toMatchObject({ to_address: ["ada@client.example"], subject: "Packing" });
+  });
+
+  it("opened and closed untouched, it leaves no draft behind", async () => {
+    editors.current = editor(false);
+    render(<Composer connectionId="conn-1" />).unmount();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
 });

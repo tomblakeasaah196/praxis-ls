@@ -183,7 +183,9 @@ export function MessageEditor({
       editor.commands.setContent(parseMessage(reset.body), false);
   }, [editor, reset]);
   React.useEffect(() => {
-    editor?.setEditable(!disabled);
+    // `false`: without it tiptap reports an update, so opening a conversation
+    // counted as typing. The saved draft was then never put back, and wiped.
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
   // The members arrived or changed: redraw the highlight with them.
   const peopleVersion = mention?.version ?? "";
