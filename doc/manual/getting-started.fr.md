@@ -45,6 +45,9 @@ choisissez votre propre mot de passe.
 Ouvrez l'adresse Praxis de votre entreprise dans votre navigateur. Sur un téléphone, vous pouvez l'ajouter à
 votre écran d'accueil depuis le menu du navigateur : Praxis s'ouvre alors comme une application.
 
+La page est dans la langue de votre entreprise. Appuyez sur **FR** ou **EN** en haut à droite pour la lire
+dans l'autre langue : une fois connecté, vous retrouvez Praxis dans cette langue.
+
 ![La fenêtre de connexion](shot:gs-sign-in)
 
 ### Se connecter avec son mot de passe {#gs-sign-in-password}
@@ -122,7 +125,7 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 
 | Élément | À quoi il sert |
 |---|---|
-| Le ruban | Praxis regroupé par type de travail : **Monitor**, **Configure**, **Empower**, **Engage**, **Fulfil** et **Transact** |
+| Le ruban | Praxis regroupé par type de travail : **Monitor** (« Pilotage »), **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation ») et **Transact** (« Finances ») |
 | La ligne en dessous | Ce que contient le flux de travail choisi : ses domaines, par exemple **Control Tower** (« Tour de contrôle ») et **My Workspace** (« Mon espace de travail ») sous **Monitor**, ou les pages d'un domaine, par exemple **Invoices** (« Factures ») sous **Billing** (« Facturation ») |
 | Le rail | À gauche : précédent et suivant, les domaines que vous gardez à portée de main, **Report a Problem**, **Search** (« Rechercher »), **Messages** et **Help**. Appuyez sur **Edit shortcuts** (« Modifier les raccourcis ») pour choisir ce qu'il contient |
 | **Search** | Trouve n'importe quelle page, fiche ou action ([Rechercher avec ⌘K](#gs-search)) |
@@ -136,8 +139,8 @@ entreprise vous a donnés : un domaine que vous ne pouvez pas ouvrir n'est pas a
 
 ### Ouvrir une page {#gs-open-page}
 
-1. Appuyez sur un flux de travail dans le ruban, par exemple **Fulfil**. Son premier domaine s'ouvre, par
-   exemple **Operations** (« Opérations »).
+1. Appuyez sur un flux de travail dans le ruban, par exemple **Fulfil** (« Exploitation »). Son premier
+   domaine s'ouvre, par exemple **Operations** (« Opérations »).
 2. Dans la ligne sous le ruban, appuyez sur la page voulue, par exemple **Files** (« Dossiers »).
 3. Pour changer de domaine, appuyez sur le nom du domaine au début de cette ligne et choisissez-en un autre,
    par exemple **Costing** (« Coûts »).
@@ -148,7 +151,8 @@ Sur un téléphone, les six flux de travail sont en bas de l'écran et **Search*
 
 ![Votre espace de travail sur un téléphone](shot:gs-find-your-way-phone)
 
-1. Appuyez sur un flux de travail en bas, par exemple **Transact**. Ses domaines s'ouvrent par-dessus l'écran.
+1. Appuyez sur un flux de travail en bas, par exemple **Transact** (« Finances »). Ses domaines s'ouvrent
+   par-dessus l'écran.
 2. Appuyez sur le domaine voulu.
 3. Appuyez sur **Quick actions**, le bouton rond au-dessus de la barre, pour **Clock In**, **Messages** et
    **Help**. Faites-le glisser s'il cache quelque chose.
@@ -301,7 +305,7 @@ L'aide reste ouverte pendant que vous travaillez sur un ordinateur. Appuyez sur 
 
 Le [Help Center](/help) (« Centre d'aide ») a deux onglets : **Articles**, c'est-à-dire ce guide, et **Videos**
 (« Vidéos »), les vidéos de formation. Les deux sont rangés dans les mêmes dossiers : **Getting Started**
-(« Premiers pas ») d'abord, puis chaque famille de la barre du haut (Monitor, Configure et les autres), puis
+(« Premiers pas ») d'abord, puis chaque famille de la barre du haut (Pilotage, Configuration et les autres), puis
 ses modules. Vous ne voyez que les dossiers des modules que vous pouvez ouvrir, et les étapes que vous lisez
 sont numérotées pour vous.
 

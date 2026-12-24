@@ -659,6 +659,35 @@ describe("filming drops the clock reminder window (10/12/2026)", () => {
     }
   });
 
+  it("and so does the English sign-in page, under the app's own key", async () => {
+    // The sign-in page opens in the company's language (24/12/2026): a French company's would have
+    // stopped every picture and every scene at the first button.
+    const { inEnglish, SIGN_IN_LANGUAGE_KEY } = require("../../scripts/video/browser");
+    const root = path.join(__dirname, "..", "..");
+    const i18n = fs.readFileSync(path.join(root, "client/src/lib/i18n.ts"), "utf8");
+    const base = /LANG_KEY = "([^"]+)"/.exec(i18n)[1];
+    const tail = /SIGN_IN_KEY = `\$\{LANG_KEY\}([^`]+)`/.exec(i18n)[1];
+    expect(SIGN_IN_LANGUAGE_KEY).toBe(base + tail);
+
+    const scripts = [];
+    await inEnglish({ addInitScript: async (fn, key) => scripts.push([fn, key]) });
+    const kept = {};
+    global.window = { sessionStorage: { setItem: (k, v) => { kept[k] = v; } } };
+    try {
+      scripts[0][0](scripts[0][1]);
+    } finally {
+      delete global.window;
+    }
+    expect(kept).toEqual({ [SIGN_IN_LANGUAGE_KEY]: "en" });
+
+    for (const file of ["scripts/guide/shoot.js", "scripts/video/film.js"]) {
+      const src = fs.readFileSync(path.join(root, file), "utf8");
+      const call = src.indexOf("await inEnglish(context)");
+      expect(call).toBeGreaterThan(-1);
+      expect(src.indexOf("context.newPage()", call)).toBeGreaterThan(call);
+    }
+  });
+
   it("lives in the filming tooling only, never in the app or the server", () => {
     const { spawnSync } = require("node:child_process");
     const r = spawnSync("git", ["grep", "-l", "quiet-reminder", "--", "src", "client/src"], { cwd: path.join(__dirname, "..", ".."), encoding: "utf8" });

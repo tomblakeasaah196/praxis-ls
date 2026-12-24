@@ -10,7 +10,7 @@ imprimés, et que vous voyez les modules dont dispose votre entreprise. Chacun o
 ici pour ses propres préférences d'appel ; les autres onglets sont destinés aux personnes qui tiennent la
 configuration de l'entreprise.
 
-Ouvrez-le depuis le ruban : **Configure** (« Configurer »), puis **Settings & Admin** (« Paramètres &
+Ouvrez-le depuis le ruban : **Configure** (« Configuration »), puis **Settings & Admin** (« Paramètres &
 admin »). Ses onglets se suivent dans cet ordre : **Appearance** (« Apparence »), **Login Screen** (« Écran
 de connexion »), **App & PWA** (« Application et PWA »), **Website Pages** (« Pages du site »), **Document
 Numbering** (« Numérotation des documents »), **Document Templates**, **Calls** et **Module Catalogue**
@@ -432,7 +432,7 @@ active ou désactive un module.
 | Élément | Ce que c'est |
 |---|---|
 | Les compteurs | **Modules**, **On** (« Activé ») et **Off** (« Désactivé ») |
-| Les groupes | **All Groups** (« Tous les groupes »), ou un groupe du ruban : **Configure** (« Configurer »), **Empower**, **Engage**, **Fulfil**, **Monitor** (« Pilotage ») ou **Transact** |
+| Les groupes | **All Groups** (« Tous les groupes »), ou un groupe du ruban : **Configure** (« Configuration »), **Empower** (« Équipes »), **Engage** (« Commercial »), **Fulfil** (« Exploitation »), **Monitor** (« Pilotage ») ou **Transact** (« Finances ») |
 | Le champ de recherche | Trouve un module par son code, son nom ou son groupe |
 | Le tableau | **Module** (son code, par exemple `MOD-27`), **Name** (« Nom »), **Group** (« Groupe ») et **Status** (« Statut »), **On** ou **Off** |
 | **Roles** (« Rôles ») | Ouvre [Control · Roles](/control/roles), où les modules sont attribués aux rôles |

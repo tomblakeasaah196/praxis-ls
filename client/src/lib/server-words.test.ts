@@ -1,0 +1,71 @@
+/**
+ * The server and the shared rules write English; the screen says it in French
+ * (lib/server-words.ts). What is held here: a sentence is recognised with its
+ * value in it, one nobody translated is shown as it came, and what the forms'
+ * own library says about a real rule reads as a sentence.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+import i18n from "./i18n";
+import { fr } from "./i18n-dict";
+import { fieldSentence, serverWords } from "./server-words";
+
+/** French writes a thin space before « : »; a test types an ordinary one. */
+const plain = (text?: string | null) => (text ?? "").replace(/\u202f/g, " ");
+const said = (text: string) => plain(serverWords(text));
+
+afterEach(() => void i18n.changeLanguage("en"));
+
+describe("in English", () => {
+  it("passes a sentence on as it came, and names the field in front of a bare rule", () => {
+    expect(serverWords("Still offline.")).toBe("Still offline.");
+    expect(fieldSentence("lines.0.unit_price", "Expected number, received string")).toBe("Unit price: expected number, received string.");
+    expect(fieldSentence("client_id", "Required")).toBe("Client is required.");
+    expect(fieldSentence("amount", "must be positive")).toBe("Amount must be positive.");
+  });
+});
+
+describe("in French", () => {
+  beforeEach(() => void i18n.changeLanguage("fr"));
+
+  it("finds a sentence with or without its full stop, and with a small first letter", () => {
+    expect(said("Still offline.")).toBe("Toujours hors ligne.");
+    expect(said("Still offline")).toBe("Toujours hors ligne.");
+    expect(said("still offline")).toBe("Toujours hors ligne.");
+  });
+
+  it("finds one whose value was filled in before it was sent", () => {
+    expect(said("String must contain at least 8 character(s)")).toMatch(/8 caractères/);
+  });
+
+  it("writes an amount as a French reader does, and leaves a name alone", () => {
+    const key = "Number must be greater than {{n}}";
+    expect((fr.strings as Record<string, string>)[key]).toContain("{{n}}");
+    expect(said("Number must be greater than 1,234,567.50")).toMatch(/1\s234\s567,50/);
+  });
+
+  it("shows a sentence nobody translated as it came, never half of it", () => {
+    for (const english of ["The moon is in the wrong place today.", "Number must be greater than what the budget allows. Ask the owner."])
+      expect(serverWords(english)).toBe(english);
+    expect(serverWords(undefined)).toBeUndefined();
+    expect(serverWords("")).toBe("");
+  });
+
+  it("says in French everything the forms' library can say", () => {
+    const rules: [z.ZodType, unknown][] = [
+      [z.string(), 3], [z.string(), undefined], [z.number(), "x"], [z.number().int(), 1.5], [z.boolean(), "x"], [z.array(z.string()), "x"],
+      [z.object({ a: z.string() }), "x"], [z.string().min(1), ""], [z.string().min(3), "a"], [z.string().max(3), "abcdef"], [z.string().length(2), "a"],
+      [z.number().positive(), -1], [z.number().min(5), 1], [z.number().max(5), 9], [z.array(z.string()).min(1), []], [z.array(z.string()).max(1), ["a", "b"]],
+      [z.string().email(), "x"], [z.string().url(), "x"], [z.string().uuid(), "x"], [z.enum(["A", "B"]), "C"], [z.literal("A"), "B"],
+      [z.strictObject({ a: z.string() }), { a: "x", b: 1 }], [z.string().datetime(), "x"], [z.string().regex(/^a$/), "b"], [z.number().multipleOf(5), 3],
+    ];
+    const english = rules.map(([rule, value]) => rule.safeParse(value).error?.issues[0]?.message ?? "no error");
+    expect(english).not.toContain("no error");
+    expect(english.filter((message) => serverWords(message) === message)).toEqual([]);
+  });
+
+  it("names the field, then says what is wrong with it", () => {
+    expect(plain(fieldSentence("lines.0.unit_price", "Expected number, received string"))).toBe("Prix unitaire : un nombre est attendu.");
+    expect(plain(fieldSentence("currency", "Required"))).toBe("Devise : obligatoire.");
+  });
+});

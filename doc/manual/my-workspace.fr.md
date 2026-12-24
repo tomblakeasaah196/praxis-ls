@@ -10,8 +10,9 @@ lui est propre.
 
 ## Le flux de travail Monitor {#ws-monitor}
 
-**Monitor** est le premier flux de travail du ruban. Il regroupe les domaines que vous suivez et utilisez
-chaque jour, quel que soit votre métier, plutôt que le travail d'un service. My Workspace est l'un d'eux.
+**Monitor** (« Pilotage ») est le premier flux de travail du ruban. Il regroupe les domaines que vous suivez
+et utilisez chaque jour, quel que soit votre métier, plutôt que le travail d'un service. My Workspace est
+l'un d'eux.
 
 ![Le flux de travail Monitor et ses domaines](shot:ws-monitor)
 
@@ -30,7 +31,7 @@ appuyez sur **Monitor** dans la barre du bas, puis sur le domaine voulu
 
 ### Ouvrir My Workspace {#ws-open}
 
-1. Appuyez sur **Monitor** dans le ruban.
+1. Appuyez sur **Monitor** (« Pilotage ») dans le ruban.
 2. Appuyez sur **My Workspace** (« Mon espace de travail ») dans la ligne en dessous. Il s'ouvre sur
    [Aujourd'hui](#ws-today).
 3. Appuyez sur un onglet pour changer de section : **Today**, **Tasks**, **Calendar**, **Analytics**,
@@ -2187,8 +2188,8 @@ est écrit. Elle vous suit sur chaque appareil où vous vous connectez, et ne ch
 
 ### Changer l'apparence de Praxis pour vous {#ws-my-appearance-change}
 
-1. Appuyez sur **Monitor**, puis sur **My Workspace** (« Mon espace de travail »), puis sur **My Appearance**
-   (« Mon apparence »).
+1. Appuyez sur **Monitor** (« Pilotage »), puis sur **My Workspace** (« Mon espace de travail »), puis sur
+   **My Appearance** (« Mon apparence »).
 2. Choisissez une taille de texte, ou une police dans **Typography**.
 3. Vérifiez **Preview** (« Aperçu »), puis appuyez sur **Save Changes** (« Enregistrer les modifications »).
    La taille du texte est enregistrée dès que vous la choisissez.

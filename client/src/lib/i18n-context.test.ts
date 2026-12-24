@@ -76,7 +76,7 @@ describe("French labels the Help Center quotes", () => {
     expect(tr("My HR")).toBe("Mes RH");
     expect(tr("Effective From")).toBe("En vigueur à partir du");
     expect(tr("Query")).toBe("Demande d'explication");
-    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel : relire et envoyer");
+    expect(tr("Call Summary: Review & Send")).toBe("Résumé d'appel\u202f: relire et envoyer");
   });
 
   it("never says courriel", () => {

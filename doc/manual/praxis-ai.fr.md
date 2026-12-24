@@ -73,7 +73,8 @@ panneau est ouvert à la fois.
 
 La page Praxis AI conserve toutes vos conversations avec Praxis, classées par espace, avec la place de lire
 une longue réponse, ses tableaux et ses brouillons côte à côte. Ouvrez-la depuis **Praxis AI**
-(« IA Praxis ») sous **Monitor** dans la navigation, ou avec **Open full page** dans le panneau.
+(« IA Praxis ») sous **Monitor** (« Pilotage ») dans la navigation, ou avec **Open full page** dans le
+panneau.
 
 ![La page Praxis AI, avec une conversation ouverte](shot:ai-page)
 

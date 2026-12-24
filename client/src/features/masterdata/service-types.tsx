@@ -102,16 +102,11 @@ export function ServiceTypesPage() {
   // Two active services on one card AND one flow would read as ONE chip in a
   // quote request (meeting 6, PR 2) — the wizards fall back to their names, but
   // the tenant should know, and fix it by changing a card or a territory.
-  const clashes = React.useMemo(() => {
-    const byId = new Map(rows.map((r) => [r.service_type_id, r]));
-    return serviceScope.collisions(rows).map((c) => ({
-      ...c,
-      names: c.ids.map((id) => {
-        const r = byId.get(id);
-        return r ? localName(r.name_en, r.name_fr) || r.key : id;
-      }),
-    }));
-  }, [rows]);
+  const clashes = React.useMemo(() => serviceScope.collisions(rows), [rows]);
+  const nameOf = (id: string) => {
+    const r = rows.find((x) => x.service_type_id === id);
+    return r ? localName(r.name_en, r.name_fr) || r.key : id;
+  };
   React.useEffect(() => {
     // Auto-select the first row once the list arrives, so the split pane is
     // never empty on first paint (matches client-360's behaviour).
@@ -166,7 +161,7 @@ export function ServiceTypesPage() {
           <ul className="space-y-0.5">
             {clashes.map((c) => (
               <li key={`${c.mode}-${c.flow}`}>
-                <span className="font-medium">{placementLabel(c.mode, c.flow)}</span>: {c.names.join(", ")}
+                <span className="font-medium">{placementLabel(c.mode, c.flow)}</span>: {c.ids.map(nameOf).join(", ")}
               </li>
             ))}
           </ul>

@@ -348,8 +348,11 @@ use before this standard was written from that review.
    shows that control under another label, the label follows in « » at its first mention in each ##
    section (or task with its own heading): **Search Help** (« Rechercher dans l'aide »). Take the label
    from the French side of `client/src/lib/i18n-dict.ts`, and only where the screen really translates it
-   (the component passes the string through `tr()` or `navT()`): with **FR** on, the ribbon's
-   **Monitor** stays Monitor, so it gets no « ». No « » means the French screen shows the English name.
+   (the component passes the string through `tr()` or `navT()`): **LIVE** and **TEST** are never
+   translated, so they get no « ». No « » means the French screen shows the English name. The six families
+   of the top bar have theirs since 24/12/2026: **Monitor** (« Pilotage »), **Engage** (« Commercial »),
+   **Fulfil** (« Exploitation »), **Transact** (« Finances »), **Empower** (« Équipes ») and **Configure**
+   (« Configuration »).
 3. « » are used for nothing else. An English name that is not bold in the English chapter is written
    plain, without quotes (« appuyez sur le bouton Set my password qu'il contient »).
 4. Messages in a table's Message column stay in English, verbatim: that is what the screen prints. The

@@ -1,11 +1,13 @@
 /**
- * EN/FR dictionaries (PRD §605 — "full EN/FR — UI… per-user language; localised
- * number/date/XAF formatting"). The client UI is English-only today; this is
- * the dictionary every screen translates through. Organized by surface so a
- * screen can be converted incrementally without touching unrelated keys.
+ * EN/FR dictionaries (PRD §605: "full EN/FR: UI, per-user language; localised
+ * number/date/XAF formatting"): the dictionary every screen translates through.
+ *
+ * How to write for it, with examples, is in doc/TRANSLATION_GUIDE.md, and
+ * `npm run check:french -- --add <file>` writes both halves for you.
  *
  * `en` is the source of truth for the key shape (`typeof en`); `fr` must match
- * it exactly or TypeScript refuses to compile.
+ * it exactly or TypeScript refuses to compile. The build leaves out the English
+ * entries that only repeat their key (config/dictionary-size.ts).
  */
 export const en = {
   common: {
@@ -24224,7 +24226,7 @@ export const fr: Dict = {
     "Scheduling Policy": "Politique de planification",
     "Every move is recorded, and the person in charge and the CEO are told. But a date that moves whenever it is inconvenient stops being a promise. Prefer holding it and acting on the alert.": "Chaque changement est enregistré, et le responsable du dossier et le DG sont prévenus. Mais une date qui bouge dès qu'elle gêne cesse d'être une promesse. Préférez la garder et agir dès l'alerte.",
     "How every service schedules unless it has a policy of its own, what happens when a promised date can no longer be met, and who is told that work is late. Checked twice a day.": "Comment chaque service planifie s'il n'a pas sa propre politique, ce qui se passe quand une date promise ne peut plus être tenue, et qui est prévenu des retards. Vérifié deux fois par jour.",
-    "Scheduling Policy: Every Service": "Politique de planification : tous les services",
+    "Scheduling Policy: Every Service": "Politique de planification : tous les services",
     "The promised date stands, and the person in charge and the CEO are told it will be missed.": "La date promise est maintenue, et le responsable du dossier et le DG sont prévenus qu'elle ne sera pas tenue.",
     "The promised date moves with the work, and the person in charge and the CEO are told.": "La date promise suit le travail, et le responsable du dossier et le DG sont prévenus.",
     "The person in charge of a file is told of its late milestones, and the CEO of a promised date that will be missed. The roles ticked here are told too, for every file. Each person gets one message in the morning and one in the evening, at most, by the bell and by email.": "Le responsable d'un dossier est prévenu de ses jalons en retard, et le DG d'une date promise qui ne sera pas tenue. Les rôles cochés ici sont prévenus aussi, pour tous les dossiers. Chaque personne reçoit au plus un message le matin et un le soir, par la cloche et par e-mail.",

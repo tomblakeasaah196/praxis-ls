@@ -34,9 +34,10 @@ and why a text that was never wrapped looks finished to everybody who reads Engl
 | Words in a constant outside any function (tabs, columns, a map of labels) | Leave them in English there and wrap them **where they are drawn**: `tr(tab.label)`. A constant is read once, before the reader's language is known. The words still need their French in the dictionary |
 | Words inside a `useMemo` | `trIn(lang, "Paid")`, with `const lang = screenLang()` in its dependencies. `tr()` there keeps the first language when the reader presses EN/FR |
 | The words for a code the API sends (`OPEN`, `BANK_TRANSFER`) | `labelOf(STATUS_LABEL, row.status)` or `enumLabel(row.status)`. Both already answer in French: **never wrap them in `tr()`** |
-| One English word with two meanings | `trc("Left", "alignment")`, and a dictionary line `"Left_alignment"` beside `"Left"` (§4) |
+| One English word with two meanings | `trc("Left", "alignment")`, and a dictionary line `"Left_alignment"` beside `"Left"` (§4). For a count, the meaning goes last: `tn(n, "{{n}} day left", "{{n}} days left", "expiry")` |
 | A name kept in both languages in the database | `localName(row.name_en, row.name_fr)` |
 | A country, a currency | `countryName(code)`, `currencyName(code, row.name)` in `lib/names.ts`. The browser knows them in French |
+| The name of a role | `roleName(role.name)` in `lib/names.ts`: French for the ones Praxis ships, as typed for the others (§7) |
 | A name the company typed itself | As it is. A role called "Finance" by its owner stays "Finance" |
 | A date, an amount, a number, a file size | The formatters in `lib/format.ts`. They write `12 500,50` for a French reader |
 | The name of a screen in a menu | `navT(t, label)`, its line in the `nav` part of the dictionary, and `title_fr` in `app/screen-registry.json` |

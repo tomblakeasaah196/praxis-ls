@@ -1,4 +1,5 @@
 "use strict";
+/* global window */
 /**
  * Where a training video finds its browser (doc/TRAINING_VIDEOS.md §1).
  *
@@ -54,4 +55,21 @@ function localArgs(origin, port, env = process.env) {
   ];
 }
 
-module.exports = { playwright, launch, chromiumPath, localArgs };
+/**
+ * The videos and the Help pictures show Praxis in English. Since 24/12/2026 the sign-in page opens in the
+ * company's Default Language, and so does Praxis for somebody who never picked one, so a filming browser
+ * comes with EN pressed on it, as a person would press it (`pickSignInLang` in client/src/lib/i18n.ts).
+ * Call it before the context's first page.
+ */
+const SIGN_IN_LANGUAGE_KEY = "praxis.lang.signin";
+
+const inEnglish = (context) =>
+  context.addInitScript((key) => {
+    try {
+      window.sessionStorage.setItem(key, "en");
+    } catch {
+      /* storage unavailable: the page is then in the company's language, and the picture shows it */
+    }
+  }, SIGN_IN_LANGUAGE_KEY);
+
+module.exports = { playwright, launch, chromiumPath, localArgs, inEnglish, SIGN_IN_LANGUAGE_KEY };

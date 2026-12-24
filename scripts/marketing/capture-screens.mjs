@@ -71,13 +71,14 @@ const SCREENS = [
 const THEMES = ["dark", "light"]; // dark first — it is the primary expression
 const LANGS = ["en", "fr"];
 
-/* localStorage keys owned by the app. praxis.theme is written by
- * client/src/lib/theme-mode.ts; praxis.lang by client/src/lib/i18n.ts (LANG_KEY).
+/* Keys owned by the app. praxis.theme is written by client/src/lib/theme-mode.ts;
+ * praxis.lang.signin is EN or FR pressed on the sign-in page, which the account
+ * then opens in (client/src/lib/i18n.ts, pickSignInLang).
  * Setting them before the app boots is what makes a capture deterministic —
  * flipping the UI toggle after load races the first paint and produces the
  * occasional mixed-theme frame. */
 const THEME_KEY = "praxis.theme";
-const LANG_KEY = "praxis.lang";
+const LANG_KEY = "praxis.lang.signin";
 
 const env = (name, fallback) => {
   const v = process.env[name];
@@ -129,13 +130,13 @@ if (/\/\/(admin|console|api)\./.test(BASE)) {
  * module — every value it needs arrives as the one argument. That is why the
  * keys are passed in rather than read from the constants a few lines up.
  */
-/* global localStorage */
+/* global localStorage, sessionStorage */
 async function seedPreferences(page, theme, lang) {
   await page.addInitScript(
     ({ themeKey, themeValue, langKey, langValue }) => {
       try {
         localStorage.setItem(themeKey, themeValue);
-        localStorage.setItem(langKey, langValue);
+        sessionStorage.setItem(langKey, langValue);
       } catch {
         /* storage unavailable — the app falls back to its defaults and the
            capture is simply in the default theme, which is visible in the
@@ -156,8 +157,9 @@ async function seedPreferences(page, theme, lang) {
 async function signIn(page) {
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle", timeout: TIMEOUT });
 
-  const enter = await page.$("button[aria-label='Sign in']");
-  if (enter) await enter.click();
+  // The page is in the language being captured.
+  const enter = page.getByRole("button", { name: /enter workspace|entrer dans l'espace de travail/i });
+  if (await enter.isVisible()) await enter.click();
 
   await page.waitForSelector("input[type='email']", { timeout: TIMEOUT });
   await page.type("input[type='email']", EMAIL, { delay: 8 });
