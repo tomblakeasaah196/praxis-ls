@@ -32,6 +32,7 @@ import { EVENT_TYPE_OPTIONS, humanizeType, recordType } from "./labels";
 import { tenantDateFmt, tenantDateTimeFmt } from "./time";
 import { TaskBoard } from "./tasks/task-board";
 import { TaskDialog } from "./tasks/task-dialog";
+import { TaskSettingsDialog } from "./tasks/task-settings";
 import { TaskPanel } from "./tasks/task-panel";
 import { TodayPage } from "./today";
 
@@ -116,6 +117,26 @@ const SCREENS: Record<string, TwoLanguageScreen> = {
   "the new task window": {
     ui: <TaskDialog open onClose={() => {}} />,
     ready: () => screen.findByRole("dialog"),
+  },
+  "a task with notes": {
+    ui: <TaskPanel taskId="t-1" onClose={() => {}} />,
+    routes: { "/workspace/tasks/t-1": { ...TASK, notes: [{ task_note_id: "n-1", body: "N1", auto: false, created_at: at(-2), created_by_name: "P2" }, { task_note_id: "n-2", body: "N2", auto: true, created_at: at(-1), created_by_name: null }] } },
+    ready: () => screen.findByText("N2"),
+  },
+  "task settings, nobody chosen": {
+    ui: <TaskSettingsDialog open onClose={() => {}} />,
+    routes: { "/workspace/task-settings": { senders: [], default_senders: [{ user_id: "u-2", name: "P2", active: true }] } },
+    ready: () => screen.findByText(/P2/),
+  },
+  "task settings, nobody to fall back on": {
+    ui: <TaskSettingsDialog open onClose={() => {}} />,
+    routes: { "/workspace/task-settings": { senders: [], default_senders: [] } },
+    ready: () => screen.findByText(/Nobody here has|Personne n'a le rôle/),
+  },
+  "task settings, somebody who left": {
+    ui: <TaskSettingsDialog open onClose={() => {}} />,
+    routes: { "/workspace/task-settings": { senders: [{ user_id: "u-2", name: "P2", active: false }], default_senders: [] } },
+    ready: () => screen.findAllByText(/P2/),
   },
   "the calendar's month": {
     ui: <CalendarPage />,
