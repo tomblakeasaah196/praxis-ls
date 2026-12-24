@@ -409,8 +409,8 @@ function serverSentences({ root, sources = null }) {
         for (const p of alert ? node.properties : []) {
           if (p.type !== "ObjectProperty" || !ALERT.includes(p.key.name)) continue;
           const v = unwrap(p.value);
-          const names = /Function/.test(v.type) ? [at.own.get(v), ...around] : around;
-          for (const said of /Function/.test(v.type) ? answersOf(v) : [v]) grew = say(said, at, names, inside, { by: PARTS }) || grew;
+          const known = /Function/.test(v.type) ? [at.own.get(v), ...around] : around;
+          for (const said of /Function/.test(v.type) ? answersOf(v) : [v]) grew = say(said, at, known, inside, { by: PARTS }) || grew;
         }
         for (const [name, as, holds] of NAMES) {
           const p = keys.has(name) && holds(keys) && node.properties.find((x) => x.type === "ObjectProperty" && x.key.name === name);

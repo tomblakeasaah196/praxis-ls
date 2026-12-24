@@ -71,6 +71,7 @@ export function NoAccessPage({
         method: "POST",
         body: {
           kind: "SUPPORT",
+          // @prose:keep the ticket's summary, a line like any other in the support queue
           title: tv("Access request: {{title}} ({{moduleKey}})", { title, moduleKey }),
           body:
             tv("I tried to open {{pathname}} and do not have access to {{title}} ({{moduleKey}}).", { pathname, title, moduleKey }) +
