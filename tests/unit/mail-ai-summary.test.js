@@ -98,7 +98,7 @@ beforeEach(() => {
 
 /* ── The trigger ──────────────────────────────────────────────────────────── */
 
-describe("summaries start at five messages and refresh every five after", () => {
+describe("summaries start at five messages and follow the conversation", () => {
   test("the trigger is five, and it is stated once", () => {
     expect(assist.SUMMARY_TRIGGER).toBe(5);
   });
@@ -120,32 +120,43 @@ describe("summaries start at five messages and refresh every five after", () => 
     expect(c.written(/INSERT INTO email_thread_summary/)[0].params[3]).toBe(12);
   });
 
-  test("a fresh summary is served from the row, not regenerated", async () => {
-    const out = await assist.summary(
-      fakeClient([ON, THREAD, COUNT(8), CACHED({ message_count_at_generation: 6 })]), { threadId: "t-1" }, ME);
-    expect(out.cached).toBe(true);
-    expect(out.stale_by).toBe(2);
+  test("one long email is worth a summary by itself", async () => {
+    const c = fakeClient([ON, THREAD, COUNT(1), {
+      match: /FROM email_message\s+WHERE email_thread_id/,
+      rows: [{ direction: "IN", from_address: "t@camrail.cm", body_text: "Please release it. ".repeat(120) }],
+    }, SAVED]);
+    await assist.summary(c, { threadId: "t-1" }, ME);
+    expect(llm.chat).toHaveBeenCalled();
+  });
+
+  test("a summary nothing was said since is served from the row, not written again", async () => {
+    const out = await assist.summary(fakeClient([ON, THREAD, COUNT(6), CACHED()]), { threadId: "t-1" }, ME);
+    expect(out).toMatchObject({ cached: true, stale_by: 0, summary: "Old summary." });
     expect(llm.chat).not.toHaveBeenCalled();
     // Summarising on every open costs a model call per read of every long
     // thread in the mailbox.
   });
 
-  test("five more messages make it stale, and it regenerates", async () => {
-    const c = fakeClient([ON, THREAD, COUNT(11), CACHED({ message_count_at_generation: 6 }), MSGS, SAVED]);
-    await assist.summary(c, { threadId: "t-1" }, ME);
+  test("ONE more email and it is written again: it names the next step, and that may be done", async () => {
+    await assist.summary(fakeClient([ON, THREAD, COUNT(7), CACHED(), MSGS, SAVED]), { threadId: "t-1" }, ME);
     expect(llm.chat).toHaveBeenCalled();
   });
 
-  test("exactly four more is still fresh — the boundary is checked", async () => {
-    await assist.summary(
-      fakeClient([ON, THREAD, COUNT(10), CACHED({ message_count_at_generation: 6 })]), { threadId: "t-1" }, ME);
+  test("A FRENCH AND AN ENGLISH READER KEEP ONE EACH, and neither pays for the other's", async () => {
+    const both = CACHED({ language: "fr", by_language: {
+      fr: { summary: "Ils attendent.\nNEXT: Répondre.", messages: 6 }, en: { summary: "They wait.\nNEXT: Answer.", messages: 6 },
+    } });
+    const en = await assist.summary(fakeClient([ON, THREAD, COUNT(6), both]), { threadId: "t-1", language: "en" }, ME);
+    const fr = await assist.summary(fakeClient([ON, THREAD, COUNT(6), both]), { threadId: "t-1", language: "fr" }, ME);
+    expect([en.summary, en.next_action, fr.summary, fr.next_action]).toEqual(["They wait.", "Answer.", "Ils attendent.", "Répondre."]);
     expect(llm.chat).not.toHaveBeenCalled();
   });
 
-  test("a summary in the wrong language is regenerated, not translated", async () => {
-    const c = fakeClient([ON, THREAD, COUNT(7), CACHED({ language: "fr", message_count_at_generation: 6 }), MSGS, SAVED]);
+  test("a summary in the wrong language is written again, not translated, and the other is kept", async () => {
+    const c = fakeClient([ON, THREAD, COUNT(6), CACHED({ language: "fr" }), MSGS, SAVED]);
     await assist.summary(c, { threadId: "t-1", language: "en" }, ME);
     expect(llm.chat).toHaveBeenCalled();
+    expect(c.written(/INSERT INTO email_thread_summary/)[0].text).toMatch(/by_language = email_thread_summary\.by_language \|\| EXCLUDED\.by_language/);
     // A cache keyed on the thread alone would serve a French executive summary
     // to someone who asked for English, and look like it worked.
   });

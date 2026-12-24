@@ -28,6 +28,7 @@ import { StagedLines } from "@/components/ui/type";
 import { BadgePill } from "@/components/ui/badge-pill";
 import { Reveal } from "@/components/ui/reveal";
 import { PageHero } from "@/components/site/page-hero";
+import "./portfolio-i18n";
 
 /**
  * `/public/portfolio` and `/public/portfolio/:slug` — published case notes, from

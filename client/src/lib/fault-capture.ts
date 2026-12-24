@@ -56,9 +56,18 @@ export const TIMEOUT = "TIMEOUT";
 export const SERVICE_PAUSED = "SERVICE_PAUSED";
 export const SERVICE_PAUSED_MESSAGE = "Temporarily unavailable, we're on it.";
 
+/**
+ * The server could not reach its database, usually for the few seconds of a
+ * restart (24/12/2026). It answers 504, so the connection screen shows, or 500
+ * when a change may already have been saved. An outage that lasts is one fault
+ * the server files itself (src/shared/db/db-outage.js).
+ */
+export const DATABASE_UNAVAILABLE = "DATABASE_UNAVAILABLE";
+
 /** Codes that are a decision, a cancel or a lock, never a fault. */
 const NEVER_A_FAULT = new Set([
   "NETWORK_DOWN",
+  DATABASE_UNAVAILABLE,
   SERVICE_PAUSED,
   "UPLOAD_ABORTED",
   "SESSION_LOCKED",

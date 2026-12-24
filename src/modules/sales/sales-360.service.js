@@ -39,6 +39,7 @@
 
 const { AppError } = require("../../utils/errors");
 const mailVisibility = require("../mail/triage/visibility");
+const quotePorts = require("./quote_request/quote_request.port-rules");
 
 /** Collections are capped so one pathological record cannot make the page slow. */
 const LIMIT = 25;
@@ -154,6 +155,7 @@ async function leadRequests(c, leadId, canSee) {
     c,
     `SELECT q.quote_request_id, q.public_ref, q.title, q.stage, q.intake_channel,
             q.service_type_id, st.name_en AS service_name_en, st.name_fr AS service_name_fr,
+            st.transport_mode AS service_mode, q.quote_routing, q.origin_place_id, q.destination_place_id,
             q.service_category, q.incoterm, q.origin_location, q.destination_location,
             q.estimated_weight, q.estimated_value, q.currency, q.lost_reason_code, q.lost_reason,
             q.settled_at, q.dossier_id, d.ref AS dossier_ref, q.owner_user_id, q.created_at,
@@ -166,7 +168,13 @@ async function leadRequests(c, leadId, canSee) {
       LIMIT $2`,
     [leadId, LIMIT],
   );
-  return rows.map((r) => ({ ...r, estimated_value: r.estimated_value === null ? null : money(r.estimated_value, canSee) }));
+  // The card says which ports are still to confirm; the engine's answer that
+  // tells it which card a request came through stays on the request itself.
+  return rows.map(({ quote_routing, ...r }) => ({
+    ...r,
+    ports_to_confirm: quotePorts.toConfirm({ ...r, quote_routing }),
+    estimated_value: r.estimated_value === null ? null : money(r.estimated_value, canSee),
+  }));
 }
 
 /**

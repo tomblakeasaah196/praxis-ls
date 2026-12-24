@@ -16,6 +16,7 @@ import { serverWords } from "./server-words";
 import { GATEWAY_DOWN, reportReachable, reportUnreachable } from "./connection";
 import {
   BAD_RESPONSE,
+  DATABASE_UNAVAILABLE,
   SERVICE_PAUSED,
   TIMEOUT,
   reportFailure,
@@ -195,6 +196,12 @@ async function refreshOnce(): Promise<boolean> {
       /* @silent:parse — a body that is not JSON carries no reason; the status still decides. */
       return null;
     });
+    if (GATEWAY_DOWN.has(r.status) || j?.error?.code === DATABASE_UNAVAILABLE) {
+      // Nobody judged the session, so it has not ended: the connection screen,
+      // not the sign-in page (a database restart, 24/12/2026).
+      lastRefreshOffline = true;
+      return false;
+    }
     if (!r.ok) {
       lastEndReason = reasonFrom(j);
       return false;

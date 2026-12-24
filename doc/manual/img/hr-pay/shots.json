@@ -1,119 +1,119 @@
 {
   "hr-appraisal-new-round": {
     "spec": "1ddf10a9c63bd3d9",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "hr-appraisal-template-edit": {
     "spec": "95d240a379cfd29f",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "hr-appraisal-template-new": {
     "spec": "a96bf7bad7254fe5",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "hr-appraisal-templates": {
     "spec": "3948b2da9cd95075",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "hr-appraisals": {
     "spec": "b6aa2b3cddba74aa",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "pay-advance-approve": {
     "spec": "525d3c88fdc2c15e",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-advance-new": {
     "spec": "3f51ff57497aa879",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-cancel": {
     "spec": "8eec9dd055353043",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-correct": {
     "spec": "41c1b16efc26780f",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-deductions": {
     "spec": "e64297ce654d6e02",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-dispute": {
     "spec": "365ad541025013e5",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "pay-list": {
     "spec": "adde9b961afb7dfe",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-payroll": {
     "spec": "717d7f8d9080b3b4",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-payslip": {
     "spec": "e5c74686c25c03ea",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-review": {
     "spec": "7aee2a1e8adf4124",
-    "source": "5b74d27b8fb9b63f",
+    "source": "24e97fae668f4004",
     "devices": [
       "desktop"
     ]
   },
   "pay-run": {
     "spec": "62ca6ab9e054e10b",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]
   },
   "pay-validated": {
     "spec": "e1760ae5ae1a5f18",
-    "source": "108e11caacbed558",
+    "source": "ebee8cbac098a8eb",
     "devices": [
       "desktop"
     ]

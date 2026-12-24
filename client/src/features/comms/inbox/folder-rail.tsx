@@ -9,8 +9,8 @@
  * be the simplest thing ever", and the question that settled it was theirs:
  * "these are filters, right? The most important thing is just the folders."
  *
- * So the rail holds PLACES and only places. Unread, Starred and With
- * Attachments are filters: they live behind the one Filter control above the
+ * So the rail holds PLACES and only places. Unread, Flagged, Mentioned
+ * and With Attachments are filters: they live behind the one Filter control above the
  * conversation list (`thread-filter.tsx`) and narrow whatever folder is open.
  * Labels were removed from Mail altogether (owner, 09/12/2026, audit M7).
  *
@@ -29,11 +29,12 @@
  * we do no provider draft sync (Q11), so it is precisely where our drafts are
  * NOT, and offering both was two rows called Drafts with one of them empty.
  *
- * ── OUTBOX APPEARS ONLY WHILE SOMETHING IS IN IT ────────────────────────────
+ * ── OUTBOX IS ALWAYS THERE (MAI-04, 22/12/2026) ─────────────────────────────
  *
  * It is where a scheduled send waits and where a refused one sits until
- * somebody notices. Empty, it is a row about nothing; holding mail, it shows
- * with its count, which is the one moment it needs to be seen.
+ * somebody notices. It used to appear only while it held something, and the
+ * tenant's CEO went looking for it, did not find it, and could not tell "empty"
+ * from "missing". Empty, it says so when it is opened.
  *
  * ── EVERY COUNT HERE IS THE CALLER'S OWN ────────────────────────────────────
  *
@@ -44,11 +45,14 @@
  * the message.
  */
 import * as React from "react";
-import { cn } from "@/lib/cn";
+import { IndexRow } from "@/components/ui/index-row";
 import { Pill } from "@/components/ui/pill";
 import { Field, Select } from "@/components/ui/modal";
 import { tr } from "@/lib/i18n";
 import type { Folder, MailFolder, MailStream, Mailbox } from "@/lib/mail-api";
+
+/** What the Filter control narrows a folder to; its five choices are Outlook's. */
+export type ThreadView = "UNREAD" | "STARRED" | "MENTIONED" | "ATTACHMENT";
 
 export type RailSelection = {
   connectionId?: string;
@@ -59,7 +63,7 @@ export type RailSelection = {
    * and choosing a rail row clears it: a filter left on from the last folder
    * hides mail from somebody who has forgotten it is there.
    */
-  view?: "STARRED" | "UNREAD" | "ATTACHMENT";
+  view?: ThreadView;
   /**
    * The two lists that are not conversations: mail that has not gone anywhere.
    *
@@ -100,22 +104,16 @@ function RailButton({
   count?: number;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-current={active ? "true" : undefined}
-      className={cn(
-        "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors",
-        active
-          ? "bg-primary/10 font-medium text-foreground"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
-      )}
-    >
+    // The row every other list in the app marks its open record with: a tinted
+    // ground across the whole line and the rail at its edge (MAI-06). This one
+    // had `bg-primary/10`, which compiles to nothing (see index-row.tsx), so the
+    // open folder was only bold, and in dark mode barely that.
+    <IndexRow selected={active} onClick={onClick} className="items-center justify-between gap-2 py-1.5">
       <span className="truncate">{children}</span>
       {count !== undefined && count > 0 && (
         <span className="num shrink-0 text-xs tabular-nums">{count}</span>
       )}
-    </button>
+    </IndexRow>
   );
 }
 
@@ -194,15 +192,13 @@ export function FolderRail({
       active: selection.pending === "DRAFTS",
       patch: { pending: "DRAFTS" },
     },
-    ...(outboxWaiting > 0 || selection.pending === "OUTBOX"
-      ? [{
-          key: "pending:OUTBOX",
-          label: tr("Outbox"),
-          count: outboxWaiting,
-          active: selection.pending === "OUTBOX",
-          patch: { pending: "OUTBOX" } as Partial<RailSelection>,
-        }]
-      : []),
+    {
+      key: "pending:OUTBOX",
+      label: tr("Outbox"),
+      count: outboxWaiting,
+      active: selection.pending === "OUTBOX",
+      patch: { pending: "OUTBOX" },
+    },
     ...canonical.map((f) => ({
       key: f.email_folder_id,
       label: folderLabel(f),

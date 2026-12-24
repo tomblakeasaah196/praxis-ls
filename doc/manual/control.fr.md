@@ -457,9 +457,14 @@ tout accès en plus donné à elle seule.
 3. Cela s'applique aussitôt à toutes les personnes qui ont le rôle.
 
 **Copy access from…** (« Copier l'accès de… ») rend l'accès du rôle identique à celui d'un autre.
-**Hidden Fields** (« Champs masqués ») cache un champ au rôle, par exemple un salaire. **Control Tower Band**
-(« Bandeau de la tour de contrôle ») choisit les chiffres que voient en haut de leur Control Tower les
-personnes qui ont ce rôle.
+**Control Tower Band** (« Bandeau de la tour de contrôle ») choisit les chiffres que voient en haut de leur
+Control Tower les personnes qui ont ce rôle.
+
+**Hidden Fields** (« Champs masqués ») cache un champ au rôle. Un nouveau rôle commence avec **Salary**
+(« Salaire ») masqué : les personnes qui l'ont ne lisent aucun salaire, et aucun bulletin de paie sauf le
+leur. Pour un rôle qui travaille sur la paie, appuyez sur **Delete** (« Supprimer ») sur cette ligne : elles
+voient aussitôt les salaires. **Hide a Field** (« Masquer un champ ») cache un autre champ. Quand une
+personne a plusieurs rôles, le plus strict s'applique.
 
 Une personne qui ne peut pas modifier ce que font les rôles voit **Read Only** (« Lecture seule ») au-dessus
 des niveaux : elle peut toujours donner le rôle à des personnes dans Users. Le rôle CEO indique

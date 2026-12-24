@@ -294,7 +294,29 @@ async function setLanguage(client, { userId, language }) {
   return getLanguage(client, userId);
 }
 
+const MAIL_SECTION = "mail";
+
+/** The mail screen's choices: { arrange: { INBOX: { sort, dir }, … } | null }. */
+async function getMail(client, userId) {
+  const rows = await repo.getSection(client, userId, MAIL_SECTION);
+  const row = rows.find((r) => r.key === "arrange");
+  return { arrange: (row && row.value) || null };
+}
+
+/** Folders are merged, so arranging Sent never forgets how the Inbox was. Null clears them all. */
+async function setMail(client, { userId, arrange }) {
+  if (arrange === null) await repo.remove(client, userId, MAIL_SECTION, "arrange");
+  else if (arrange) {
+    const now = await getMail(client, userId);
+    await repo.upsert(client, userId, MAIL_SECTION, "arrange", { ...(now.arrange || {}), ...arrange });
+  }
+  return getMail(client, userId);
+}
+
 module.exports = {
+  MAIL_SECTION,
+  getMail,
+  setMail,
   SECTION,
   KEYS,
   TEXT_SIZES,

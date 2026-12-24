@@ -9,7 +9,7 @@
  * refuses.
  */
 import { lead as leadShape, quoteRequest } from "@shared";
-import { tenant, tenantPaged } from "@/lib/api-client";
+import { tenant, tenantDownload, tenantPaged } from "@/lib/api-client";
 import { tr } from "@/lib/i18n";
 
 /* ── shapes (src/modules/sales/lead, sales-360.service.js) ─────────────────── */
@@ -191,6 +191,51 @@ export type LeadDossier = {
 };
 
 export const fetchDossier = (leadId: string) => tenant<LeadDossier>(`/leads/${encodeURIComponent(leadId)}/360`);
+
+/** A conversation with the company, in whichever of our mailboxes it is (LED-03). */
+export type LeadMailThread = {
+  email_thread_id: string;
+  subject?: string | null;
+  mailbox_address: string;
+  message_count: number;
+  has_attachment: boolean;
+  last_direction: "IN" | "OUT";
+  last_from_address: string;
+  last_from_name?: string | null;
+  last_preview?: string | null;
+  last_message_at: string;
+  /** The reader has this mailbox: they can open it in Mail and answer. */
+  can_open: boolean;
+};
+export type LeadMailMessage = {
+  email_message_id: string;
+  direction: "IN" | "OUT";
+  from_address: string;
+  from_name?: string | null;
+  to_address: string[] | null;
+  cc_address: string[] | null;
+  subject?: string | null;
+  body_html?: string | null;
+  body_text?: string | null;
+  received_at: string;
+  attachments: { email_attachment_id: string; vault_id?: string | null; filename?: string | null; content_type?: string | null; size_bytes?: number | string | null }[];
+};
+export type LeadMailDetail = Pick<LeadMailThread, "email_thread_id" | "subject" | "mailbox_address" | "can_open"> & {
+  messages: LeadMailMessage[];
+  names?: Record<string, string>;
+};
+export const fetchLeadMails = (leadId: string) => tenant<LeadMailThread[]>(`/leads/${encodeURIComponent(leadId)}/mails`);
+export const fetchLeadMail = (leadId: string, threadId: string) =>
+  tenant<LeadMailDetail>(`/leads/${encodeURIComponent(leadId)}/mails/${encodeURIComponent(threadId)}`);
+/** A file out of one of those emails, for whoever may read the email. */
+export const downloadLeadMailFile = (leadId: string, attachmentId: string, filename: string) =>
+  tenantDownload(`/leads/${encodeURIComponent(leadId)}/mails/attachments/${encodeURIComponent(attachmentId)}`, filename);
+/** Put it on a request as one of its documents: the same file, not a copy. */
+export const fileMailOnRequest = (requestId: string, attachmentId: string) =>
+  tenant(`/quote-requests/${encodeURIComponent(requestId)}/attachments/from-mail`, {
+    method: "POST",
+    body: quoteRequest.fromMail.parse({ email_attachment_id: attachmentId }),
+  });
 
 const post = <T = unknown>(path: string, body?: unknown, method = "POST") => tenant<T>(path, { method, body });
 const at = (id: string) => `/leads/${encodeURIComponent(id)}`;

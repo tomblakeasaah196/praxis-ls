@@ -33,7 +33,7 @@ describe("the order is the database's, so it covers the whole folder", () => {
   test("each order the menu offers, and names go from A to Z", async () => {
     expect(await orderOf({ sort: "date", dir: "asc" })).toBe("ORDER BY t.last_message_at ASC");
     expect(await orderOf({ sort: "from" })).toMatch(/last_sender_name.* ASC NULLS LAST, t\.last_message_at DESC$/);
-    expect(await orderOf({ sort: "to", dir: "desc" })).toMatch(/last_to_address.* DESC NULLS LAST/);
+    expect(await orderOf({ sort: "to", dir: "desc" })).toMatch(/last_to\.name.* DESC NULLS LAST/);
     expect(await orderOf({ sort: "subject" })).toMatch(/regexp_replace.*subject.* ASC NULLS LAST/);
     expect(await orderOf({ sort: "attachment" })).toBe("ORDER BY t.has_attachment DESC, t.last_message_at DESC");
   });
@@ -45,10 +45,46 @@ describe("the order is the database's, so it covers the whole folder", () => {
   });
 });
 
+describe("PRESS B AND IT GOES TO B, over the whole folder", () => {
+  const start = async (q) => { const { text, params } = await listed(q); return { where: text.slice(text.lastIndexOf("WHERE"), text.lastIndexOf("ORDER BY")), params }; };
+
+  test("A to Z starts at the letter; Z to A starts at its last name", async () => {
+    const up = await start({ sort: "from", startsAt: "b" });
+    expect(up.where).toMatch(/last_sender_name.*, ''\) >= \$2/);
+    expect(up.params[1]).toBe("b");
+    const down = await start({ sort: "subject", dir: "desc", startsAt: "b" });
+    expect(down.where).toMatch(/subject.*, ''\) < \$2/);
+    expect(down.params[1]).toBe("c");
+    expect((await start({ sort: "to", dir: "desc", startsAt: "z" })).where).not.toMatch(/last_to\.name/);
+  });
+
+  test("a list arranged by date has no letters, and only a letter is one", async () => {
+    for (const q of [{ startsAt: "b" }, { sort: "attachment", startsAt: "b" }, { sort: "from", startsAt: "b'" }, { sort: "from", startsAt: "bc" }]) {
+      expect((await start(q)).where).not.toMatch(/, ''\) [<>]/);
+    }
+  });
+
+  test("the recipient's name is looked up only for a list arranged by it", async () => {
+    expect((await listed({ sort: "to" })).text).toMatch(/WHERE true\) last_to ON true/);
+    expect((await listed({ sort: "from" })).text).toMatch(/WHERE false\) last_to ON true/);
+  });
+});
+
 describe("filters", () => {
-  test("Mentioned is the reader's own mentions", async () => {
-    const { text, params } = await listed({ mentioned: true });
+  test("Mentioned is an email that writes @ and the reader's name, or a note that does", async () => {
+    const { text, params } = await listed({ mentioned: true, connectionId: "box-1", myNames: ["Désiré", "Mballa"] });
     expect(text).toMatch(/mn\.mentioned_user_id = \$1 AND mn\.context_ref = 'email_thread:'/);
+    expect(params).toEqual(expect.arrayContaining(["desire | mballa", "(^|[\\s(>,;:])@(Désiré|Mballa|Desire)\\M"]));
+    // What the writer typed, not a mention quoted from an older email.
+    expect(text).toMatch(/left\(mm\.body_text, 4000\) ~\*/);
+    const pattern = new RegExp("(^|[\\s(>,;:])@(Désiré|Mballa|Desire)\\b", "i");
+    expect(pattern.test("Bonjour @desire, merci")).toBe(true);
+    expect(pattern.test("write to info@mballa.cm")).toBe(false);
+  });
+
+  test("a name that could change the pattern never reaches it, and no name leaves the notes", async () => {
+    const { text, params } = await listed({ mentioned: true, myNames: [".*", "a|b"] });
+    expect(text).not.toMatch(/mm\.body_text/);
     expect(params[0]).toBe("user-1");
   });
 

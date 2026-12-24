@@ -181,6 +181,8 @@ goes unrecorded. The split:
 | A database constraint answered as 400/409 (23502, 22P02, 23503, 23505, 23514, 22001, 22003) | Faults, one per route | `notice` |
 | `VALIDATION_ERROR` (a person's bad input) | Faults, one per route and field set | `notice` |
 | A refusal: 401, 403, 404, 429, a business-rule 4xx, `CONFIG_MISSING` | nowhere | |
+| The database restarting, back within a minute | the app log | |
+| The database away for more than a minute (`DatabaseDown`), or crashed (`DatabaseCrashed`) | Faults, once, no organisation | `error` |
 
 `notice` is counted on the list and never emails. When unsure, record at
 `notice` and let the escalation rules decide: the 55-alert flood of 08/12 is
@@ -203,6 +205,27 @@ output, and every deploy writes one `platform.deploy_event` row
 `notice`. The api and the worker log to `logs/<name>.log` as well as stdout,
 so the log outlives the container (`src/shared/observability/log-file.js`).
 
+**The database restarting** (owner's decisions, 24/12/2026: one restart of
+seconds had filed eight faults and stopped the api). `src/shared/db/db-outage.js`
+is the one place that knows. Every `pg` pool goes through `guardPool` and every
+one-off `pg.Client` through `guardClient`: they keep an `error` listener on each
+connection for the whole of its life, because pg-pool takes its own off while a
+connection is in use, and a connection that drops with none ends the process.
+**A new pool or client must be guarded too.** When a connection is lost it asks
+the database (`SELECT 1`, then every 2 seconds) and, once it has not answered,
+refuses new work at once instead of making each person wait.
+
+- *What a person gets.* `DATABASE_UNAVAILABLE`, with 504 when nothing can have
+  been saved: every app shows its connection screen, which clears by itself
+  (`/api/health` says `database: "away"` until then). With 500 when a save was
+  cut off half way: it says to check first, and nothing sends it again by itself.
+- *Never 503 for this.* nginx takes a 503 to mean this server is not there
+  (`proxy_next_upstream`), marks both servers as failed and answers 502 for
+  everything, pages that need no database included. A 504 passes straight through.
+- *What is listed.* Nothing when it is back within a minute. `report()` checks
+  with `kindOf(err)`, so no caller has to. A connection lost while the database
+  goes on answering is still listed, and so is any other service refusing us.
+
 **One fault, every route.** The signature is the error, its message with ids
 folded, and the first frame of OUR code (a frame inside `pg` is not where the
 bug is). The routes it hit are counted per declared route in
@@ -213,7 +236,8 @@ minute from its access log (`scripts/ops/edge-log.js`) and reads each
 container's restarts, OOM kills and health (`scripts/ops/container-state.js`).
 The worker keeps them in `perf_sample` (`edge`, `containers`, `planned`) and
 `edge-watch.service.js` makes faults: `EdgeGatewayErrors` (3 or more
-502/503/504 in a minute), `ContainerRestarted`, `ContainerRestartLoop` (3 in 15
+502/503/504 in a minute; 504s are left out when the database was away or had
+just restarted), `ContainerRestarted`, `ContainerRestartLoop` (3 in 15
 minutes, fatal), `ContainerOutOfMemory`, `ContainerUnhealthy`. Planned work is
 announced with `scripts/ops/planned-work.sh` (deploy roll, rollback, the
 post-deploy watch's restart) or a fleet-wide maintenance window, and stays in
@@ -242,6 +266,19 @@ reload leaves the page standing: `withChunkReload(load)` puts a line and a Reloa
 button in its place, `withChunkReload(load, 2)` leaves out an extra the page is
 complete without, and only `withChunkReload(load, 1)`, the router's, ends in the
 crash screen. The crash screen is for a page with nothing to show.
+
+**A robot that skips a file** (owner's decision, 24/12/2026). A search robot
+reads a page and may leave out its styles or its code. Before such a report is
+filed, `crawler-asset.service.js` asks this server for the file, by the same
+address: delivered, and nothing is filed; missing, or something else sent in its
+place, and it is. A real visitor's report is always filed.
+
+**A browser that refuses the service worker.** Some do: workers switched off
+(`register()` gives nothing back), or a browser built into another app. The page
+then has no offline copy and no notifications, and works otherwise. It is
+reported only when the page, asking for `/sw.js` itself, is not given a script,
+or when the worker fails for any other reason (`registerAgain`, in the staff app
+and the admin console).
 
 **The ops server.** Faults are for the main server's code; the ops server's
 agents tell by email with the same rules (nothing for 3 minutes, one email, one

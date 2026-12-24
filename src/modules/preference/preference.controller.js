@@ -69,4 +69,14 @@ module.exports = {
     const data = await req.identityDb((c) => service.setLanguage(c, { userId: req.user.user_id, ...req.body }));
     res.json({ data });
   }),
+
+  getMail: asyncHandler(async (req, res) => {
+    const data = await req.identityDb((c) => service.getMail(c, req.user.user_id));
+    res.json({ data });
+  }),
+
+  putMail: asyncHandler(async (req, res) => {
+    const data = await req.identityDb((c) => service.setMail(c, { userId: req.user.user_id, arrange: req.body.arrange }));
+    res.json({ data });
+  }),
 };

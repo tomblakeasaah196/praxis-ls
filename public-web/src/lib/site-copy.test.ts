@@ -61,15 +61,15 @@ const overlay = (site: Record<string, unknown>): CopyOverlay => ({
 
 describe("applySiteCopy", () => {
   it("replaces a shipped string with the tenant's", () => {
-    expect(i18n.t("site.portfolioPage.titleMain")).toBe("Success");
-    applySiteCopy(overlay({ portfolioPage: { titleMain: "Reference" } }));
-    expect(i18n.t("site.portfolioPage.titleMain")).toBe("Reference");
+    expect(i18n.t("site.notFound.kicker")).toBe("Wrong turn");
+    applySiteCopy(overlay({ notFound: { kicker: "Reference" } }));
+    expect(i18n.t("site.notFound.kicker")).toBe("Reference");
   });
 
   it("leaves the strings the tenant did not override alone", () => {
-    const sub = i18n.t("site.portfolioPage.sub");
-    applySiteCopy(overlay({ portfolioPage: { titleMain: "Reference" } }));
-    expect(i18n.t("site.portfolioPage.sub")).toBe(sub);
+    const sub = i18n.t("site.notFound.hint");
+    applySiteCopy(overlay({ notFound: { kicker: "Reference" } }));
+    expect(i18n.t("site.notFound.hint")).toBe(sub);
   });
 
   it("keeps a list a list, and the untouched items intact", () => {
@@ -97,18 +97,37 @@ describe("applySiteCopy", () => {
 
   it("applies French to the French dictionary only", () => {
     applySiteCopy({
+      en: { site: { notFound: { kicker: "Reference" } } },
+      fr: { site: { notFound: { kicker: "Références" } } },
+    });
+    expect(i18n.t("site.notFound.kicker")).toBe("Reference");
+    setLang("fr");
+    expect(i18n.t("site.notFound.kicker")).toBe("Références");
+  });
+});
+
+describe("a page whose own words arrive with it", () => {
+  /* `site.portfolioPage` is not in the first download: its page registers it as it
+     loads, long after a tenant's wording was applied at boot. */
+  it("keeps the tenant's words, and brings the rest", async () => {
+    applySiteCopy({
       en: { site: { portfolioPage: { titleMain: "Reference" } } },
       fr: { site: { portfolioPage: { titleMain: "Références" } } },
     });
+
+    await import("@/features/portfolio/portfolio-i18n");
+
     expect(i18n.t("site.portfolioPage.titleMain")).toBe("Reference");
+    expect(i18n.t("site.portfolioPage.titleAccent")).toBe("stories");
     setLang("fr");
     expect(i18n.t("site.portfolioPage.titleMain")).toBe("Références");
+    expect(i18n.t("site.portfolioPage.titleAccent")).toBe("réalisations");
   });
 });
 
 describe("the cache", () => {
   it("round-trips a payload", () => {
-    const payload = overlay({ portfolioPage: { titleMain: "Reference" } });
+    const payload = overlay({ notFound: { kicker: "Reference" } });
     writeCachedSiteCopy(payload);
     expect(readCachedSiteCopy()).toEqual(payload);
   });
@@ -137,28 +156,28 @@ describe("initSiteCopy", () => {
     );
 
   it("applies the cache before the network answers", async () => {
-    writeCachedSiteCopy(overlay({ portfolioPage: { titleMain: "Cached" } }));
-    respond({ data: overlay({ portfolioPage: { titleMain: "Fresh" } }) });
+    writeCachedSiteCopy(overlay({ notFound: { kicker: "Cached" } }));
+    respond({ data: overlay({ notFound: { kicker: "Fresh" } }) });
 
     const pending = initSiteCopy();
     // Synchronously, before the fetch resolves — this is the whole reason the
     // cache exists: a returning visitor must not watch our heading flip to
     // theirs.
-    expect(i18n.t("site.portfolioPage.titleMain")).toBe("Cached");
+    expect(i18n.t("site.notFound.kicker")).toBe("Cached");
     await pending;
-    expect(i18n.t("site.portfolioPage.titleMain")).toBe("Fresh");
+    expect(i18n.t("site.notFound.kicker")).toBe("Fresh");
   });
 
   it("leaves the dictionary standing when the read fails", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     await expect(initSiteCopy()).resolves.toBeUndefined();
-    expect(i18n.t("site.portfolioPage.titleMain")).toBe("Success");
+    expect(i18n.t("site.notFound.kicker")).toBe("Wrong turn");
   });
 
   it("leaves the dictionary standing when the server answers nonsense", async () => {
     respond({ data: { not: "an overlay" } });
     await initSiteCopy();
-    expect(i18n.t("site.portfolioPage.titleMain")).toBe("Success");
+    expect(i18n.t("site.notFound.kicker")).toBe("Wrong turn");
     // …and does not cache it, so the next boot is not poisoned either.
     expect(readCachedSiteCopy()).toBeNull();
   });

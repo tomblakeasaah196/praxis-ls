@@ -37,6 +37,12 @@ export const en = {
     send: "Send",
     status: "Status",
     none: "None",
+    // The list a <Select> opens (components/ui/select.tsx).
+    select: {
+      search: "Search…",
+      none: "No matches.",
+      found: "Results: {{n}}",
+    },
     // Shown only when a link meant for a browser opened inside the staff app's
     // installed window (components/site/open-in-browser-bar.tsx).
     openInBrowser: {
@@ -713,19 +719,6 @@ export const en = {
       readMore: "Read the full detail",
       readLess: "Show less",
     },
-    portfolioPage: {
-      title: "Success stories",
-      titleMain: "Success",
-      titleAccent: "stories",
-      sub: "Operations we have run, in our own words.",
-      empty: "Nothing published yet.",
-      unavailable: "Story unavailable",
-      back: "All stories",
-      summary: "The brief",
-      execution: "How it ran",
-      results: "What it changed",
-      client: "Client",
-    },
     notFound: {
       kicker: "Wrong turn",
       title: "That page does not exist",
@@ -868,6 +861,11 @@ export const fr = {
     send: "Envoyer",
     status: "Statut",
     none: "Aucun",
+    select: {
+      search: "Rechercher…",
+      none: "Aucun résultat.",
+      found: "Résultats : {{n}}",
+    },
     openInBrowser: {
       label: "Ouvrir dans votre navigateur",
       message: "Cette page s’est ouverte dans une application installée. Elle fonctionne ici, mais sa place est dans votre navigateur.",
@@ -1414,19 +1412,6 @@ export const fr = {
       onThisPage: "Sur cette page",
       readMore: "Lire le détail complet",
       readLess: "Réduire",
-    },
-    portfolioPage: {
-      title: "Nos réalisations",
-      titleMain: "Nos",
-      titleAccent: "réalisations",
-      sub: "Des opérations que nous avons menées, dans nos propres mots.",
-      empty: "Rien de publié pour l’instant.",
-      unavailable: "Réalisation indisponible",
-      back: "Toutes les réalisations",
-      summary: "Le besoin",
-      execution: "Le déroulé",
-      results: "Ce que cela a changé",
-      client: "Client",
     },
     notFound: {
       kicker: "Mauvaise adresse",

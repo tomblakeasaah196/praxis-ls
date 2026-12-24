@@ -30,7 +30,7 @@
 const express = require("express");
 const { authMiddleware } = require("../../middleware/auth");
 const controller = require("./preference.controller");
-const { validateAppearance, validateShell, validateCalls, validateLanguage } = require("./preference.validator");
+const { validateAppearance, validateShell, validateCalls, validateLanguage, validateMail } = require("./preference.validator");
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -47,5 +47,8 @@ router.put("/preferences/calls", validateCalls, controller.putCalls);
 
 router.get("/preferences/language", controller.getLanguage);
 router.put("/preferences/language", validateLanguage, controller.putLanguage);
+
+router.get("/preferences/mail", controller.getMail);
+router.put("/preferences/mail", validateMail, controller.putMail);
 
 module.exports = { basePath: "/me", feature: null, router };

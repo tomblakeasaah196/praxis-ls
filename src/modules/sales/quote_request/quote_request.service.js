@@ -72,6 +72,7 @@
 const repo = require("./quote_request.repo");
 const events = require("./quote_request.events");
 const rules = require("./quote_request.rules");
+const ports = require("./quote_request.ports");
 const vault = require("../../vault/document_vault/document_vault.service");
 const leadMail = require("../lead/lead.mail");
 const storage = require("../../../services/storage.service");
@@ -302,6 +303,7 @@ async function create(client, { data, actor = {}, options = {} }) {
   if (data.containers !== undefined) data = { ...data, containers: await cleanContainers(client, data.containers) };
   // A direction with no hinterland service to belong to is dropped, not stored.
   const scope = st ? scopeOf(st, data, { requireDirection: options.requireDirection === true }) : { hinterland_direction: null };
+  Object.assign(scope, await ports.endFields(client, data));
   const link = data.client_id
     ? await clientLink(client, { clientId: data.client_id, ownerUserId: data.owner_user_id, requesterCompany: data.requester_company })
     : {};
@@ -372,6 +374,7 @@ async function update(client, { id, patch = {}, actor = {} }) {
     if (patch[k] !== undefined) fields[k] = patch[k];
   }
   if (fields.containers !== undefined) fields.containers = await cleanContainers(client, fields.containers);
+  Object.assign(fields, await ports.endFields(client, patch, before));
 
   // The service: a new one is resolved like a create's; the same one may be
   // archived since and is kept. Its name is the display copy, and a direction
@@ -423,7 +426,14 @@ async function moveStage(client, { id, stage, lostReasonCode = null, lostReason 
     const { rows } = await client.query("SELECT * FROM quote_request WHERE quote_request_id = $1 FOR UPDATE", [id]);
     const before = rows[0];
     if (!before) throw new AppError("NOT_FOUND", "Quote request not found", 404);
-    if (auto && (rules.isSettled(before.stage) || rules.STAGE_RANK[stage] <= rules.STAGE_RANK[before.stage])) return before;
+    if (auto && (rules.isSettled(before.stage) || rules.STAGE_RANK[stage] <= rules.STAGE_RANK[before.stage])) {
+      // Quoted again, after a refusal or with a new version: the stage stands,
+      // and the step is to follow up the quotation that has just gone out.
+      if (stage === "QUOTED" && before.stage === "QUOTED") {
+        await leads().advanceStep(client, { leadId: before.lead_id, stage, requestRef: before.public_ref, actor });
+      }
+      return before;
+    }
     if (stage === "LOST") return markLost(client, { id, reasonCode: lostReasonCode, reason: lostReason, actor });
     rules.assertMovable(before.stage, stage);
     if (stage === before.stage) return before;

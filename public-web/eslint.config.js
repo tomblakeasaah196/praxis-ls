@@ -48,6 +48,8 @@ export default tseslint.config(
        * `alert("Thanks!")`, rather than after a sweep has to remove it.
        */
       "praxis/no-native-dialogs": "error",
+      // No browser-drawn lists either: <Select> from components/ui/select-field.
+      "praxis/no-native-select": "error",
       // Shares the client's rule implementation — see the index.cjs note on why
       // a second copy of a gate is a gate that drifts.
       "praxis/no-raw-upload": "error",
@@ -117,7 +119,7 @@ export default tseslint.config(
             {
               // A regex, not `group` + "!…": ignore-style negation cannot
               // re-include a path under one it has already excluded.
-              regex: "^@praxis/shared(?!/text/[^/]+$|/rules/quote-engine$)(/.*)?$",
+              regex: "^@praxis/shared(?!/text/[^/]+$|/rules/(quote-engine|place-search)$)(/.*)?$",
               message:
                 "public-web does not depend on @praxis/shared (D-1) — it resolves locally via the root workspace and fails in CI, where this app installs only its own dependencies. Re-declare the value here, or put the cross-package assertion in tests/unit/ at the repo root.",
             },

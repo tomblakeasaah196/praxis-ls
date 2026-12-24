@@ -121,7 +121,11 @@ function RoleForm({
       open
       onClose={onClose}
       title={editing ? "Edit Role" : "New Role"}
-      description="A role is a job area. Everyone who holds it gets its access."
+      description={
+        editing
+          ? "A role is a job area. Everyone who holds it gets its access."
+          : "A role is a job area. Everyone who holds it gets its access. A new role does not see salaries: you can show them under Hidden Fields, on the role's page."
+      }
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field label={tr("Name")} required>
@@ -143,7 +147,7 @@ function RoleForm({
         {!editing && can("approve") && (
           <Field
             label={tr("Start From")}
-            about="Copies that role's access and hidden fields. Change anything afterwards."
+            about="Copies that role's access and hidden fields. Salaries start hidden, unless that role has a rule that shows them. Change anything afterwards."
           >
             <Select value={fromRoleId} onChange={(e) => setFromRoleId(e.target.value)}>
               <option value="">{tr("An empty role")}</option>

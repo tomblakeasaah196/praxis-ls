@@ -353,13 +353,14 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | Élément | Ce qu'il fait |
 |---|---|
 | **Compose** (« Rédiger ») | Rédige un nouvel e-mail ([Écrire un e-mail](#sc-mail-compose)) |
-| **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage` |
+| **Search mail** (« Rechercher dans le courrier ») | Trouve des e-mails par mots, par expéditeur ou par objet, par exemple `from:maersk has:attachment demurrage`. Le nom d'un client, un numéro de demande, de devis ou de dossier, ou un numéro de conteneur trouvent aussi le courrier qui les concerne |
 | **Mailbox** (« Boîte aux lettres ») | La boîte mail que vous lisez : la vôtre, ou une boîte d'équipe, par exemple operations@ |
-| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Sent** (« Envoyé »), **Archive** (« Archiver »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus |
+| Les dossiers | **Inbox** (« Boîte de réception »), **Notices** (« Avis »), **Drafts** (« Brouillons »), **Outbox** (« Boîte d'envoi »), **Sent** (« Envoyé »), **Archive** (« Archiver »), **Spam** et **Trash** (« Corbeille »), tels que votre serveur de messagerie les a, avec le nombre d'e-mails non lus. **Outbox** contient ce qui est en cours d'envoi |
 | **Notices** | Les e-mails automatiques, par exemple les avis d'arrivée et les messages système, tenus à l'écart de votre **Inbox** |
-| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Starred** (« Favori ») ou **With Attachments** |
+| **Filter** (« Filtrer ») | Affiche **All Mail** (« Tout le courrier »), ou seulement **Unread** (« Non lu »), **Flagged** (« Signalé »), **Mentioned** (« Je suis mentionné » : quelqu'un a écrit votre nom avec un @, dans l'e-mail ou dans une note) ou **With Attachments** (« Avec pièces jointes ») |
+| **Arrange By** (« Organiser par ») | Classe tout le dossier par **Date**, **From** (« De »), **To** (« À »), **Subject** (« Objet ») ou **Attachments** (« Pièces jointes »). Chaque dossier garde l'ordre que vous lui avez donné. Classé par nom ou par objet, appuyez sur une lettre pour y aller |
 | **Select all conversations** (« Tout sélectionner ») | Coche toutes les conversations de la page, pour agir sur elles en une seule fois |
-| Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et une étoile. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
+| Une conversation | Qui a écrit en dernier (**You**, « Vous », quand c'est vous), depuis combien de temps, l'objet, ses premiers mots, et un drapeau. Quelqu'un dont le courrier ne porte pas de nom est affiché sous le nom que Praxis a pour son adresse, par exemple un contact client, sinon sous l'adresse complète. **Unknown sender** (« Expéditeur inconnu ») signifie que le serveur de messagerie n'a pas dit qui l'a envoyé. Pointez le nom pour voir tous les participants. En gras : non lue |
 
 [Vidéo : choisir une boîte mail et ses dossiers](video:sc2-mail-and-setup@00:27)
 
@@ -373,7 +374,9 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
    appuyiez sur **Show Images** (« Afficher les images »).
 3. L'e-mail le plus récent est en haut et ouvert. Les plus anciens sont repliés en dessous, une ligne
    chacun : appuyez sur l'un d'eux pour l'ouvrir.
-4. Une réponse dont l'objet a été changé devient une nouvelle conversation, comme dans Outlook. Un
+4. Sous l'expéditeur, **To** (« À ») et **Cc** indiquent qui d'autre l'a reçu. Sur un e-mail que vous avez
+   envoyé, **Bcc** (« Cci ») apparaît aussi.
+5. Une réponse dont l'objet a été changé devient une nouvelle conversation, comme dans Outlook. Un
    e-mail sur un nouveau sujet écrit dans un ancien échange a sa propre place dans la liste, et ses
    réponses aussi.
 
@@ -385,7 +388,21 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
 | **Message actions** (« Actions sur le message ») | Sur un seul message : **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
 
-**Summarise** (« Résumer ») n'apparaît que si votre administrateur a activé l'IA de Mail.
+Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
+(« Résumé ») et sa **Next Step** (« Prochaine étape »), dans la langue que vous utilisez dans Praxis.
+**Summarise** (« Résumer ») en fait un pour une conversation plus courte.
+
+Un e-mail d'un client, d'un prospect ou sur un dossier d'opérations se rattache tout seul à cet
+enregistrement quand Praxis est certain de qui il s'agit. Quand plusieurs sont possibles, il vous demande lequel.
+
+#### Quand personne ne répond
+
+Après 48 heures sans réponse, Praxis le rappelle à la personne qui doit agir, aux heures de bureau :
+
+- le client ne vous a pas répondu : le rappel ouvre votre e-mail avec une relance prête à relire et à envoyer ;
+- vous n'avez pas répondu au client : le rappel ouvre son e-mail.
+
+Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
 
 [Vidéo : lire un e-mail et y répondre](video:sc2-mail-and-setup@00:39)
 
@@ -393,12 +410,15 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 
 1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur **Compose** (« Rédiger »), ou sur **Reply**
    (« Répondre ») dans une conversation.
-2. Choisissez **Send From** quand vous pouvez envoyer depuis plusieurs boîtes mail.
+2. Choisissez **Send From** quand vous pouvez envoyer depuis plusieurs boîtes mail. Depuis une boîte
+   d'équipe, la signature montre l'équipe et vous ; changez-la avant l'envoi si besoin.
 3. Remplissez **To** (« À »), l'objet et votre message. Votre signature est ajoutée pour vous. Dans
    une réponse, gardez l'objet pour rester dans la conversation ; un nouvel objet en ouvre une
    nouvelle, pour vous et pour vos destinataires.
-4. Joignez des fichiers si besoin.
-5. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
+4. Pour laisser l'IA l'écrire, saisissez ou dictez ce que vous voulez dire, puis appuyez sur **Write With
+   AI** (« Écrire avec l'IA ») : elle transforme vos mots en e-mail. Relisez-le avant l'envoi.
+5. Joignez des fichiers si besoin.
+6. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
 
 [Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
 

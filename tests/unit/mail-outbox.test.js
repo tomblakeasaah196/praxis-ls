@@ -171,9 +171,9 @@ describe("send() queues rather than sending", () => {
         .rejects.toMatchObject({ code: "VALIDATION_ERROR" });
     });
 
-    test("no choice means TEAM: an old client never names its sender on a shared mailbox", async () => {
+    test("no choice means the team AND the person (owner, 22/12/2026)", async () => {
       await outbox.send(on, ME, BASE);
-      expect(spy).toHaveBeenCalledWith(on, expect.objectContaining({ signAs: "TEAM" }));
+      expect(spy).toHaveBeenCalledWith(on, expect.objectContaining({ signAs: "TEAM_AND_ME" }));
     });
   });
 

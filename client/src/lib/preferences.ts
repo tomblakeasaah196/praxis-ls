@@ -175,6 +175,15 @@ export const fetchCallPrefs = async (): Promise<CallPrefs> =>
 
 /** Partial — omit to leave the preference alone, send null to follow the
  *  tenant default again. */
+/** How this person arranges the mail list, folder by folder (MAI-03). */
+export type MailArrange = { sort: "date" | "from" | "to" | "subject" | "attachment"; dir: "asc" | "desc" };
+export type MailPrefs = { arrange: Partial<Record<string, MailArrange>> | null };
+
+export const fetchMailPrefs = () => tenant<MailPrefs>("/me/preferences/mail");
+/** One folder's choice; the others are kept. */
+export const saveMailArrange = (folder: string, arrange: MailArrange) =>
+  tenant<MailPrefs>("/me/preferences/mail", { method: "PUT", body: { arrange: { [folder]: arrange } } });
+
 export const saveCallPrefs = async (patch: Partial<CallPrefs>): Promise<CallPrefs> =>
   parseCallPrefs(await tenant<unknown>("/me/preferences/calls", { method: "PUT", body: patch }));
 

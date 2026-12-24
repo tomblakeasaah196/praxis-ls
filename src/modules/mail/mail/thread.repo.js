@@ -181,7 +181,7 @@ const NEWEST = "t.last_message_at DESC";
 const ORDER = {
   date: { desc: `t.is_vip DESC, ${NEWEST}`, asc: "t.last_message_at ASC" },
   from: { key: "lower(COALESCE(last.last_sender_name, last.last_from_address::text))", first: "asc" },
-  to: { key: "lower(array_to_string(last.last_to_address, ' '))", first: "asc" },
+  to: { key: "lower(last_to.name)", first: "asc" },
   subject: { key: SUBJECT_KEY, first: "asc" },
   attachment: { desc: `t.has_attachment DESC, ${NEWEST}`, asc: `t.has_attachment ASC, ${NEWEST}` },
 };
@@ -192,6 +192,24 @@ function orderBy(sort, dir) {
   const way = dir === "asc" || dir === "desc" ? dir : o.first || "desc";
   return o.key ? `NULLIF(${o.key}, '') ${way.toUpperCase()} NULLS LAST, ${NEWEST}` : o[way];
 }
+
+/**
+ * Start a list arranged by name or subject at a letter: "press B and it goes to
+ * B" (the owner's CEO, 22/12/2026). The database compares by the same rule it
+ * sorts by, so É stands with E, and the letters after it follow.
+ */
+function startsAt(sort, dir, letter, add) {
+  const o = Object.prototype.hasOwnProperty.call(ORDER, String(sort)) ? ORDER[sort] : null;
+  if (!o || !o.key || !/^[a-z]$/.test(letter || "")) return null;
+  if ((dir || o.first) === "asc") return `NULLIF(${o.key}, '') >= ${add(letter)}`;
+  // Z to A: from the last name of that letter, which is before the next one.
+  return letter === "z" ? null : `NULLIF(${o.key}, '') < ${add(String.fromCharCode(letter.charCodeAt(0) + 1))}`;
+}
+
+/** The words of a person's own name, which is what somebody types after an @. */
+const namesOf = (client, userId) =>
+  client.query("SELECT full_name FROM app_user WHERE user_id = $1", [userId])
+    .then(({ rows }) => String((rows[0] && rows[0].full_name) || "").split(/[^\p{L}]+/u).filter((w) => w.length > 2));
 
 /**
  * The inbox list.
@@ -257,10 +275,24 @@ async function listThreads(client, userId, q = {}) {
     if (about.addresses && about.addresses.length) found.push(`t.participants && ${add(about.addresses)}::text[]::citext[]`);
     where.push(`(${found.join(" OR ")})`);
   }
-  // Somebody named this reader in a note on the conversation (mention.service).
+  // Somebody wrote "@Estelle" to this reader, in an email as Outlook does or in
+  // a note on the conversation. The word index finds the emails with the name
+  // in them; the pattern then asks for the @ in front of it, which an address
+  // (estelle@…, name@estelle.cm) never has. Only the start of the email is
+  // read: what its writer typed, not a mention quoted from an older one.
   if (q.mentioned) {
-    where.push("EXISTS (SELECT 1 FROM mention mn WHERE mn.mentioned_user_id = $1 AND mn.context_ref = 'email_thread:' || t.email_thread_id::text)");
+    const noted = "EXISTS (SELECT 1 FROM mention mn WHERE mn.mentioned_user_id = $1 AND mn.context_ref = 'email_thread:' || t.email_thread_id::text)";
+    const names = (q.myNames || []).filter((n) => /^\p{L}{3,}$/u.test(n));
+    const plain = names.map((n) => n.normalize("NFD").replace(/\p{M}/gu, ""));
+    where.push(names.length
+      ? `(${noted} OR t.email_thread_id IN (SELECT mm.email_thread_id FROM email_message mm
+                       WHERE mm.search_tsv @@ to_tsquery('simple', ${add([...new Set(plain)].join(" | ").toLowerCase())})
+                         ${q.connectionId ? `AND mm.email_connection_id = ${add(q.connectionId)}` : ""}
+                         AND left(mm.body_text, 4000) ~* ${add(`(^|[\\s(>,;:])@(${[...new Set([...names, ...plain])].join("|")})\\M`)}))`
+      : noted);
   }
+  const from = startsAt(q.sort, q.dir, q.startsAt, add);
+  if (from) where.push(from);
   // Unread and starred are per user, so they filter on the state rows, and
   // "unread" means NO state row at all as well as one saying false — a message
   // nobody has opened has no row.
@@ -305,7 +337,7 @@ async function listThreads(client, userId, q = {}) {
             -- the writer of the newest message, as Outlook does. Our side is
             -- "You" when the reader sent it (in Praxis, or with their own
             -- mailbox anywhere else), otherwise the colleague who sent it.
-            last.last_direction, last.last_sender_name,
+            last.last_direction, last.last_sender_name, last_to.name AS last_to_name,
             (last.last_direction = 'OUT' AND (last.last_origin_user_id = $1
               OR (last.last_origin_user_id IS NULL AND c.kind = 'PERSONAL' AND c.owner_user_id = $1))) AS last_sender_is_me,
             ${TRIAGE_COLUMNS.trim()}
@@ -324,6 +356,11 @@ async function listThreads(client, userId, q = {}) {
            LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
           WHERE ml.email_thread_id = t.email_thread_id
           ORDER BY ml.received_at DESC LIMIT 1) last ON true
+       -- Who the newest message was written to, by name, only for a list
+       -- arranged by it: no other list draws it, and it is a lookup per row.
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(${partyNameOf("last.last_to_address[1]")}, last.last_to_address[1]::text) AS name
+          WHERE ${q.sort === "to" ? "true" : "false"}) last_to ON true
        ${TRIAGE_JOINS.trim()}
       WHERE ${where.join(" AND ")}
       ORDER BY ${orderBy(q.sort, q.dir)}
@@ -353,6 +390,8 @@ async function getThread(client, userId, threadId) {
   const { rows: messages } = await client.query(
     `SELECT m.email_message_id, m.direction, m.folder, m.from_address, m.from_name,
             m.to_address::text[] AS to_address, m.cc_address::text[] AS cc_address,
+            -- Only on what this mailbox sent: nobody else ever receives a Bcc.
+            CASE WHEN m.direction = 'OUT' THEN m.bcc_address::text[] END AS bcc_address,
             m.subject, m.body_html, m.body_text, m.body_preview,
             m.received_at, m.has_attachment, m.sent_via, m.origin_send_point,
             -- body_policy tells the pane a stored body predates 14410 and can
@@ -370,7 +409,29 @@ async function getThread(client, userId, threadId) {
       ORDER BY m.received_at`,
     [userId, threadId],
   );
-  return { ...head[0], messages };
+  return { ...head[0], messages, names: await namesByAddress(client, messages) };
+}
+
+/**
+ * The name behind each address of a conversation, for its To, Cc and Bcc lines
+ * (MAI-01): what their own mail calls them in this conversation, else what our
+ * records do. An address nobody knows is left out, and shown as it is.
+ */
+async function namesByAddress(client, messages) {
+  const names = {};
+  for (const m of messages) {
+    const name = String(m.from_name || "").trim();
+    if (name && !name.includes("@")) names[String(m.from_address).toLowerCase()] = name;
+  }
+  const wanted = [...new Set(messages.flatMap((m) => [m.to_address, m.cc_address, m.bcc_address]).flatMap((l) => l || [])
+    .map((a) => String(a).toLowerCase()))].filter((a) => !names[a]).slice(0, 100);
+  if (!wanted.length) return names;
+  const { rows } = await client.query(
+    `SELECT a.address, ${partyNameOf("a.address")} AS name FROM unnest($1::text[]) AS a(address)`,
+    [wanted],
+  );
+  for (const r of rows) if (r.name) names[r.address] = r.name;
+  return names;
 }
 
 /**
@@ -1375,7 +1436,7 @@ async function linkedThread(client, scope, threadId, { userId }) {
       ORDER BY m.received_at`,
     [threadId],
   );
-  return { ...head[0], messages };
+  return { ...head[0], messages, names: await namesByAddress(client, messages) };
 }
 
 /** One attachment of a linked conversation, for the same readers. */
@@ -1559,7 +1620,7 @@ const messagesInFolder = (client, userId, folder, connectionId) =>
 
 module.exports = {
   accessible,
-  listThreads, getThread, getThreadUnrestricted, getThreadById, updateThread, upsertThread, refreshThreadCounts,
+  listThreads, namesOf, getThread, getThreadUnrestricted, getThreadById, updateThread, upsertThread, refreshThreadCounts,
   insertMessage, getMessage, moveThread,
   setThreadRead, setThreadStarred, seedStateForMembers,
   listFolders, defaultConnectionFor, streamUnread, upsertFolder, foldersByPath, ensureCanonicalFolder, syncableFolders, setFolderCursor, setFolderError,

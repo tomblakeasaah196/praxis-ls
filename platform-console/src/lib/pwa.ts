@@ -30,6 +30,46 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+const WORKER_URL = "/sw.js";
+const REGISTER_RETRY_MS = 15_000;
+const COULD_NOT_FETCH = /fetching the script|load failed/i;
+
+/** A console left open for days still learns about a deploy: check hourly. */
+function checkHourly(reg: ServiceWorkerRegistration) {
+  setInterval(() => void reg.update().catch(() => undefined), 60 * 60 * 1000);
+}
+
+async function workerIsServed(): Promise<boolean> {
+  try {
+    const res = await fetch(WORKER_URL, { cache: "no-store" });
+    return res.ok && /javascript/i.test(res.headers.get("content-type") || "");
+  } catch {
+    /* @silent:teardown — it did not arrive, which is the answer */
+    return false;
+  }
+}
+
+/**
+ * The worker did not register: once more, then decide whose problem it is.
+ *
+ * Fault e659612c (24/12/2026), "Cannot read properties of undefined (reading
+ * 'waiting')": a browser with workers switched off answers `register()` with
+ * nothing, and the library reads that nothing. Not a bug of ours. Nor is a
+ * browser that says it could not fetch a file the page itself can fetch. The
+ * tenant app has the same rule (client/src/lib/pwa-update.ts).
+ */
+async function registerAgain() {
+  const refused = () => console.info("[pwa] this browser does not allow a service worker: no notifications here");
+  try {
+    const reg = (await navigator.serviceWorker.register(WORKER_URL, { scope: "/" })) as ServiceWorkerRegistration | undefined;
+    if (reg) checkHourly(reg);
+    else refused();
+  } catch (err) {
+    if (COULD_NOT_FETCH.test(String((err as Error)?.message)) && (await workerIsServed())) refused();
+    else reportCaught(err instanceof Error ? err : new Error(String(err)), "service worker registration");
+  }
+}
+
 export function startPwa() {
   if (!("serviceWorker" in navigator)) return;
   applyUpdate = registerSW({
@@ -39,13 +79,12 @@ export function startPwa() {
       emit();
     },
     onRegisteredSW(_url, reg) {
-      // A console left open for days still learns about a deploy: check hourly.
-      if (reg) setInterval(() => void reg.update().catch(() => undefined), 60 * 60 * 1000);
+      if (reg) checkHourly(reg);
     },
     // Reported since 08/12/2026: no worker means no alerts on this device.
     onRegisterError(err) {
       if ((err as { name?: string } | null)?.name === "SecurityError") return;
-      reportCaught(err instanceof Error ? err : new Error(String(err)), "service worker registration");
+      window.setTimeout(() => void registerAgain(), REGISTER_RETRY_MS);
     },
   });
   window.addEventListener("beforeinstallprompt", (e) => {

@@ -165,19 +165,19 @@ describe("the conversation list", () => {
     );
     const marie = screen.getByText("Demurrage on MSKU1234567");
     expect(marie.className).not.toMatch(/font-medium/);
-    expect(screen.getByRole("button", { name: /^Star / })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Flag / })).toBeInTheDocument();
     unmount();
 
     render(<ListHarness threads={[thread({ unread_count: 2, is_starred: true })]} />);
     expect(screen.getByText("Demurrage on MSKU1234567").className).toMatch(/font-medium/);
-    // Paul starred it, so his control offers to UNstar.
-    expect(screen.getByRole("button", { name: /^Unstar / })).toBeInTheDocument();
+    // Paul flagged it, so his control offers to take the flag off.
+    expect(screen.getByRole("button", { name: /^Remove Flag / })).toBeInTheDocument();
   });
 
-  it("the star is a real toggle button, not a clickable glyph", async () => {
+  it("the flag is a real toggle button, not a clickable glyph", async () => {
     const onStar = vi.fn();
     render(<ListHarness threads={[thread()]} onStar={onStar} />);
-    const star = screen.getByRole("button", { name: /^Star / });
+    const star = screen.getByRole("button", { name: /^Flag / });
     expect(star).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(star);
     expect(onStar).toHaveBeenCalledWith(expect.objectContaining({ email_thread_id: "t1" }), true);
@@ -319,8 +319,8 @@ describe("the conversation list's keyboard", () => {
     // arrow keys, and the checkbox and star are reached with x and s.
     expect(buttons.filter((b) => b.tabIndex === 0)).toHaveLength(1);
     expect(buttons[0].tabIndex).toBe(0);
-    expect(screen.getAllByRole("button", { name: /^Star / })).toHaveLength(3);
-    for (const star of screen.getAllByRole("button", { name: /^Star / })) {
+    expect(screen.getAllByRole("button", { name: /^Flag / })).toHaveLength(3);
+    for (const star of screen.getAllByRole("button", { name: /^Flag / })) {
       expect(star.tabIndex).toBe(-1);
     }
     // The header's "Select all" is a genuine tab stop; a ROW's checkbox is not.
@@ -359,7 +359,7 @@ describe("the conversation list's keyboard", () => {
     );
   });
 
-  it("x SELECTS AND s STARS the row under the cursor", async () => {
+  it("x SELECTS AND s FLAGS the row under the cursor", async () => {
     // These are what the roving tabindex is paid for with. Drop either and the
     // checkbox and the star become mouse-only.
     const onStar = vi.fn();
@@ -951,7 +951,7 @@ describe("the folder rail", () => {
     // holding sixteen rows. It is the folders, in the order every mail client
     // uses, with no section to open and nothing to expand.
     render(<RailHarness folders={ALL} />);
-    expect(rows()).toEqual(["Inbox", "Notices", "Drafts", "Sent", "Archive", "Spam", "Trash"]);
+    expect(rows()).toEqual(["Inbox", "Notices", "Drafts", "Outbox", "Sent", "Archive", "Spam", "Trash"]);
     const nav = screen.getByRole("navigation", { name: "Mail folders" });
     expect(nav.querySelector("[aria-expanded]")).toBeNull();
   });
@@ -1029,17 +1029,19 @@ describe("the folder rail", () => {
     expect(screen.getByText(/SELECT failed/).closest("li")).toHaveTextContent("Spam: SELECT failed");
   });
 
-  it("shows the Outbox only while something is waiting in it, with its count", async () => {
+  it("ALWAYS SHOWS THE OUTBOX, with its count while something waits in it", () => {
+    // MAI-04, 22/12/2026: hidden while empty, it read as missing, and the
+    // tenant's CEO went looking for the row to find out which.
     const { rerender } = render(<RailHarness folders={[folder()]} />);
-    expect(screen.queryByRole("button", { name: /Outbox/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Outbox" })).toHaveTextContent(/^Outbox$/);
     rerender(<RailHarness folders={[folder()]} outboxWaiting={2} />);
-    expect(await screen.findByRole("button", { name: /Outbox/ })).toHaveTextContent("2");
-    // And it stays while it is the row being read, even once it has emptied:
-    // a row that vanishes from under the person reading it is a worse surprise
-    // than an empty list.
-    await userEvent.click(screen.getByRole("button", { name: /Outbox/ }));
-    rerender(<RailHarness folders={[folder()]} outboxWaiting={0} />);
-    expect(screen.getByRole("button", { name: /Outbox/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /Outbox/ })).toHaveTextContent("2");
+  });
+
+  it("the open folder wears the ground every open row in the app wears (MAI-06)", () => {
+    render(<RailHarness folders={ALL} />);
+    expect(screen.getByRole("button", { name: /Inbox/ })).toHaveClass("index-row-open");
+    expect(screen.getByRole("button", { name: "Drafts" })).not.toHaveClass("index-row-open");
   });
 
   it("marks the selected entry for assistive technology, not just visually", async () => {

@@ -325,6 +325,8 @@ export type ThreadSummary = {
   note?: string;
   generated_at?: string;
   needs_review?: boolean;
+  /** The one thing left to do, or null when nothing waits on us. */
+  next_action?: string | null;
 };
 export const assistSummary = (body: {
   thread_id: string;

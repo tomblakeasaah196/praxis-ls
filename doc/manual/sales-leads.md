@@ -2,7 +2,7 @@
 title: Sales & CRM · Leads
 area: sales
 summary: Work every company from its first request to the win: the open pipeline, the company's record, its one Next Move, emailing it, asking for its papers, having Operations price a request, pricing, approving and sending the quotation, and what your quotations earn.
-covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotations.tsx, client/src/features/commercial/margins.tsx, client/src/features/commercial/margin-totals.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
+covers: client/src/features/sales/leads.tsx, client/src/features/sales/lead-360.tsx, client/src/features/sales/lead-mails.tsx, client/src/features/sales/lead-next-move.ts, client/src/features/sales/request-costing-dialog.tsx, client/src/features/sales/request-documents-dialog.tsx, client/src/features/costing/costing-requests.tsx, client/src/features/commercial/quotations.tsx, client/src/features/commercial/margins.tsx, client/src/features/commercial/margin-totals.tsx, client/src/features/commercial/quotation-editor.tsx, client/src/features/commercial/quotation-worksheet.tsx, client/src/features/commercial/quotation-settings.tsx, src/modules/sales/lead, src/modules/costing/costing_request, src/modules/commercial/quotation
 ---
 
 **Leads** is where a sale starts and ends. A company comes in, you open its record, and everything you do
@@ -73,11 +73,12 @@ The main button always offers the step that moves the company on:
 
 A step your role cannot take is skipped, so the button never offers what you are not allowed to do.
 
-The four tabs:
+The five tabs:
 
 | Tab | What it holds |
 |---|---|
 | **Activity** | Every call, note, meeting, email, costing and quotation, newest first. |
+| **Emails** | Every email with the company, whichever of our mailboxes it is in. |
 | **Requests** | Each request, its stage, its value and, once asked, its **Costing**. |
 | **Quotations** | The quotations sent to the company, when your role may see them. |
 | **Details** | The company's contact, address and owner. |
@@ -86,7 +87,19 @@ The four tabs:
 
 1. Open the company's record.
 2. Press the envelope beside the main button, or the company's email address.
-3. Write and send. The email and the reply are kept on the company's **Activity**.
+3. The subject starts with the number of the company's newest open request. Write the rest after it, or
+   change it.
+4. Write and send. The email and the reply are kept on the company's **Emails** and **Activity**.
+
+### Read the Company's Emails {#sales-lead-emails needs="MOD-20 view"}
+
+1. Open the company's record, then its **Emails** tab.
+2. Press a conversation: who wrote, to whom, the text and the files, newest first. You can read it even
+   when it is in a mailbox you do not have.
+3. To answer, press **Open in Mail**. Without that mailbox, the tab says which one it is in, so you know
+   whose answer to ask for.
+4. To put a file on a request, press **File on** beside it. With several requests, choose the one it
+   is for.
 
 ### Request Documents {#sales-lead-documents needs="MOD-72 create"}
 
@@ -109,6 +122,9 @@ When the company replies, its attachments wait on the request: see
 | This company has no email yet: add the address in the email. | The company's record has no email address. | Type the address in the email before you send it. |
 
 ### File a Reply's Attachment {#sales-lead-file-mail needs="MOD-20 edit"}
+
+The quickest way is beside the file itself, on the company's [Emails](#sales-lead-emails) tab. From the
+request:
 
 1. Open the company's record, then the request on its **Requests** tab.
 2. Under **From the Company's Mail**, find the file the company sent.
@@ -171,6 +187,18 @@ Without a costing, **New Quotation** in **Company Actions** starts an empty one.
 1. Open the company's record.
 2. Press **Log Activity**: what happened (a call, a visit, a note) and the next step with its date.
 3. Save. The next step goes to your **Today** in My Workspace.
+
+### When a Client Refuses {#sales-lead-refused needs="MOD-20 edit"}
+
+A client may refuse a quotation online. Someone who may approve quotations can also write it down for them,
+with **Record Decline** on the quotation. Either way, at once:
+
+- The company's **Next Step** becomes to follow the refusal up, with the reason the client gave. It is due
+  within one working day.
+- The request stays **Quoted**, because a refused price is often the start of the next one.
+
+Send a new quotation for the request, and the next step goes back to following the quotation up. When the
+deal is really over, move the request to **Lost** and say why.
 
 ### When a Request Is Won {#sales-lead-won needs="MOD-20 edit"}
 

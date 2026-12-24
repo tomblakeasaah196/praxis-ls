@@ -18,6 +18,12 @@
  *   3. Exactly one party must answer. Two clients on one domain, or a domain
  *      that is both a client's and a supplier's, is no answer: an attachment
  *      filed under the wrong party is worse than one filed under none.
+ *   4. A party still being OPENED answers like an active one. It is not active
+ *      until its registration is approved, and that is when it writes most:
+ *      sending its papers, asking for its first price. On 23/12/2026 all three
+ *      real clients of the first tenant were in that state, 238 conversations
+ *      with one of them, and none was found. Closed, suspended, blocked and
+ *      archived parties still do not answer.
  *
  * The previous match read the first 200 clients' emails and filtered them in
  * JavaScript, so a tenant's 201st client was never found; it ignored suppliers
@@ -34,6 +40,9 @@ const websiteDomain = (col) =>
 
 /** `ada@Acme.cm` → `acme.cm`, as SQL over an email column. */
 const emailDomainSql = (col) => `lower(split_part(${col}::text, '@', 2))`;
+
+const OPEN_CLIENT = "(cm.is_active OR cm.registration_status IN ('DRAFT', 'PENDING_REVIEW'))";
+const OPEN_SUPPLIER = "(sm.is_active OR sm.avl_status IN ('PROSPECT', 'PENDING_KYC'))";
 
 const MATCH_SQL = `
   WITH hits AS (
@@ -69,8 +78,8 @@ const MATCH_SQL = `
          CASE h.kind WHEN 'client' THEN (SELECT cm.name FROM client_master cm WHERE cm.client_id = h.id)
                      ELSE (SELECT sm.name FROM supplier_master sm WHERE sm.supplier_id = h.id) END AS label
     FROM hits h
-   WHERE CASE h.kind WHEN 'client' THEN EXISTS (SELECT 1 FROM client_master cm WHERE cm.client_id = h.id AND cm.is_active)
-                     ELSE EXISTS (SELECT 1 FROM supplier_master sm WHERE sm.supplier_id = h.id AND sm.is_active) END
+   WHERE CASE h.kind WHEN 'client' THEN EXISTS (SELECT 1 FROM client_master cm WHERE cm.client_id = h.id AND ${OPEN_CLIENT})
+                     ELSE EXISTS (SELECT 1 FROM supplier_master sm WHERE sm.supplier_id = h.id AND ${OPEN_SUPPLIER}) END
    GROUP BY h.kind, h.id
    ORDER BY min(h.rank)
    LIMIT 6`;

@@ -64,6 +64,17 @@ describe("advanceStep (E2E-21)", () => {
     expect(mockSteps.create).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ action: "Follow up the quotation for QR-0007" }));
   });
 
+  test("refused: the step is to follow the refusal up, with the client's own reason", async () => {
+    mockRepo.get.mockResolvedValue(OPEN_PROSPECT);
+    await leads.advanceStep(client(), { leadId: "L1", stage: "REFUSED", requestRef: "QR-0007", reason: "Price too high: went with the incumbent" });
+    expect(mockSteps.close).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ taskId: "t-old", status: "DONE" }));
+    expect(mockSteps.create).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+      action: "Follow up the refusal of QR-0007: Price too high: went with the incumbent", assignedTo: "U-owner",
+    }));
+    await leads.advanceStep(client(), { leadId: "L1", stage: "REFUSED", requestRef: "QR-0007" });
+    expect(mockSteps.create).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ action: "Follow up the refusal of QR-0007" }));
+  });
+
   test("won, a client with nothing else open: the step is Done and none replaces it", async () => {
     mockRepo.get.mockResolvedValue({ ...OPEN_PROSPECT, client_id: "C1" });
     mockRepo.openRequestCount.mockResolvedValue(0);
