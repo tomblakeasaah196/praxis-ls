@@ -332,7 +332,7 @@ pour revenir à la liste.
    | **Sub-Category** (« Sous-catégorie ») | Un regroupement plus fin, tiré de votre liste dans les paramètres du dictionnaire | Non |
    | **Client Heading** (« Rubrique client ») | La rubrique sous laquelle elle est imprimée sur une facture | Non |
    | **Applicability** (« Applicabilité ») | **Service-Scoped** (« Lié à des services ») (proposée avec ses services), **Any Operation** (« Toute opération »), ou **Overhead / Admin** (« Frais généraux / administration ») (jamais sur un dossier) | Oui |
-   | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Essentiel ») quand presque tous les dossiers de ce service en ont besoin | Pour une ligne **Service-Scoped** |
+   | **Service Types** (« Types de service »), ou **Suggested On** (« Proposée sur ») pour une ligne **Any Operation** | Les services sur lesquels **Suggest Charges** (« Suggérer des frais ») la propose. Cochez **Core** (« Essentiel ») quand presque tous les dossiers de ce service en ont besoin. **Apply as Core** (« Appliquer comme essentiel ») en ajoute plusieurs d'un coup : **All Services** (« Tous les services »), **All Sea** (« Tout le maritime »), **All Air** (« Tout l'aérien ») ou **All Land** (« Tout le terrestre », route et rail) | Pour une ligne **Service-Scoped** |
 
 4. Définissez ses règles de comptabilisation sous **OHADA Posting** (« Comptabilisation OHADA »)
    ([Les règles de comptabilisation](#mds-dict-posting)).
@@ -606,7 +606,7 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 
 ```legend mds-dict-new
 1: Le sens, dont découle le code
-2: Ajoute une règle de comptabilisation
+2: Ses services, plusieurs d'un coup
 3: Les détails, puis la vérification
 ```
 

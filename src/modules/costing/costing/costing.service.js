@@ -17,7 +17,7 @@ const repo = require("./costing.repo");
 const events = require("./costing.events");
 const {
   computeCosting, toXaf, snapshotLines, diffLines, planLineWrites, summariseBudget,
-  statusWords, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
+  statusWords, approvalBoxes, NUDGE_STAGE, NUDGE_DAILY_LIMIT,
 } = require("./costing.rules");
 const suggest = require("./costing.suggest");
 const numbering = require("../../../services/documents/numbering.service");
@@ -848,6 +848,31 @@ async function pendingApproval(client, id) {
   }
 }
 
+/**
+ * Who the printed sheet names (CST-08): who prepared it, and one box per
+ * approver (costing.rules approvalBoxes). `row` is the costing's own row.
+ *
+ * The amount routes the chain as it does on submission (setStatus), so a draft
+ * prints the boxes its approval will really go through. Best-effort, like every
+ * derivation a document makes: a chain that cannot be read prints the single
+ * box, and the sheet still prints.
+ */
+async function signatories(client, row) {
+  const approver = row.approved_at ? { name: row.approver_name || null, title: row.approver_title || null, at: row.approved_at } : null;
+  const facts = { status: row.status, unlocked_at: row.unlocked_at, approver };
+  try {
+    const wf = await executor.workflowFor(client, "costing.submitted");
+    const chain = wf ? executor.applicableSteps(await executor.stepsOf(client, wf.workflow_id), Number(row.total_ttc_xaf) || null) : [];
+    const roles = await repo.roleNames(client, chain.map((s) => s.role_id));
+    const steps = chain.map((s) => ({ ...s, role_name: roles.get(String(s.role_id)) || null }));
+    const tasks = await repo.approvalTrail(client, row.costing_id);
+    return { prepared_by: await repo.preparedBy(client, row.costing_id), approvals: approvalBoxes({ ...facts, tasks, steps }) };
+  } catch (err) {
+    logger.warn({ err, costing_id: row.costing_id }, "[costing] could not read the approval chain; the sheet prints one approval box");
+    return { prepared_by: null, approvals: approvalBoxes(facts) };
+  }
+}
+
 /** The frozen line set for one approval. Best-effort: the approval itself has
  *  already landed, and losing a diff must not undo it. */
 async function snapshotApproval(client, { costing, actor = {} }) {
@@ -1274,7 +1299,7 @@ async function nudge(client, { id, actor = {} }) {
 }
 
 module.exports = {
-  createDraft, createForRequest, attachToFile, updateDraft, setStatus, unlockTransition, get, budget,
+  createDraft, createForRequest, attachToFile, updateDraft, setStatus, unlockTransition, get, budget, signatories,
   list, listPaged, kpis, suggestLines, priceLine, fxRate, gate, nudge,
   validatorCandidates: (client) => repo.validatorCandidates(client),
   /* Exported for the unit tests: the rate a sheet is stamped with. */

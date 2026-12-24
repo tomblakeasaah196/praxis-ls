@@ -426,6 +426,62 @@ async function pendingApproval(client, costingId) {
 }
 
 /**
+ * Every approval task this costing has had, oldest first, with its step and who
+ * decided it, as the printed sheet names them (`approvalBoxes`, CST-08).
+ *
+ * The step is read through the task, so one removed from the chain since still
+ * says what it was. People and roles are identity data and live in LIVE
+ * whichever schema this is; `signatory_name` and the job title are what a seal
+ * prints for the same person (document_signature.signInternal).
+ */
+async function approvalTrail(client, costingId) {
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT t.workflow_id, t.status, t.created_at, t.acted_at,
+            ws.step_seq, ws.step_kind, ws.approver_kind,
+            r.name AS role_name,
+            COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS acted_by_name,
+            e.job_title AS acted_by_title
+       FROM approval_task t
+       LEFT JOIN workflow_step ws ON ws.workflow_step_id = t.workflow_step_id
+       LEFT JOIN ${id}role r ON r.role_id = t.assigned_role_id
+       LEFT JOIN ${id}app_user u ON u.user_id = t.acted_by
+       LEFT JOIN employee e ON e.employee_id = u.employee_id
+      WHERE t.entity_ref = $1
+      ORDER BY t.created_at, ws.step_seq`,
+    ["costing:" + costingId],
+  );
+  return rows;
+}
+
+/** The names of these roles, by id (an unsigned box names whose it is). */
+async function roleNames(client, roleIds) {
+  const ids = [...new Set((roleIds || []).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(`SELECT role_id, name FROM ${id}role WHERE role_id = ANY($1::uuid[])`, [ids]);
+  return new Map(rows.map((r) => [String(r.role_id), r.name]));
+}
+
+/**
+ * Who prepared a costing nobody has sealed yet: whoever submitted it, else the
+ * first person on its record. Once it is submitted its own seal says so, and
+ * the sheet reads that first.
+ */
+async function preparedBy(client, costingId) {
+  const userId = await require("../../notification/notification.repo").requesterFor(client, "costing:" + costingId);
+  if (!userId) return null;
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT COALESCE(NULLIF(btrim(e.signatory_name), ''), u.full_name) AS name
+       FROM ${id}app_user u LEFT JOIN employee e ON e.employee_id = u.employee_id
+      WHERE u.user_id = $1`,
+    [userId],
+  );
+  return rows[0] ? rows[0].name : null;
+}
+
+/**
  * Everyone holding a role — the recipients when a step names a role, not a
  * person. Roles are a JOIN table (`user_role`), not a column on `app_user`, and
  * a suspended or locked account is not somebody to chase.
@@ -740,7 +796,7 @@ module.exports = {
   // Shared with MOD-76 Budget Reconciliation so the budget and the actual are
   // computed off one definition each (see claimsLateral's header).
   LINE_VAT_SQL, claimsLateral,
-  liveForDossier, gateForDossier, pendingApproval, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
+  liveForDossier, gateForDossier, pendingApproval, approvalTrail, roleNames, preparedBy, requestForCosting, liveForRequest, costingRequestFor, usersInRole, validatorCandidates, isValidatorCandidate, isSuperAdmin,
   nudgesToday, insertNudge,
   insertSnapshot, latestSnapshot, snapshotCount,
   dossierForCosting, tieredItems, containerTypesOnFile, containerTypesOnRequest, ratesForItems,

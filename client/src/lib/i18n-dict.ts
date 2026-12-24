@@ -721,6 +721,12 @@ export const en = {
     "Suggest Charges": "Suggest Charges",
     // The Financial Dictionary: where a line is offered, and the accounts a rule may name.
     "Suggested On": "Suggested On",
+    "Apply as Core": "Apply as Core",
+    "All Services": "All Services",
+    "All Sea": "All Sea",
+    "All Air": "All Air",
+    "All Land": "All Land",
+    "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.": "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.",
     "Dictionary item": "Dictionary item",
     // The Financial Dictionary, in the reader's language.
     "Financial Dictionary": "Financial Dictionary",
@@ -13826,6 +13832,12 @@ export const fr: Dict = {
     "Suggest Charges": "Suggérer des frais",
     // The Financial Dictionary: where a line is offered, and the accounts a rule may name.
     "Suggested On": "Proposée sur",
+    "Apply as Core": "Appliquer comme essentiel",
+    "All Services": "Tous les services",
+    "All Sea": "Tout le maritime",
+    "All Air": "Tout l'aérien",
+    "All Land": "Tout le terrestre",
+    "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.": "« Appliquer comme essentiel » la place sur plusieurs services d'un coup, cochée « Essentiel » : tous, ou seulement le maritime, l'aérien ou le terrestre (route et rail). Retirez ceux que vous ne voulez pas avant d'enregistrer.",
     "Dictionary item": "Ligne du dictionnaire",
     // The Financial Dictionary, in the reader's language.
     "Financial Dictionary": "Dictionnaire financier",

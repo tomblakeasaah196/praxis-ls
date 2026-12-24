@@ -13,18 +13,23 @@
  *    under French headings; that is the failure this rules out.
  *
  * 2. UP TO 17 LINES ON ONE PAGE. Header, client, shipment, lines, totals,
- *    the pass-through remark and the three seals, on one A4 sheet. Above 17
+ *    the pass-through remark and the approval boxes, on one A4 sheet. Above 17
  *    the split is `costing-pages.paginate`'s — 12 on page 1, the rest on the
  *    pages after it under a repeated table header. Measured, not estimated:
  *    `scripts/dev/measure-costing.js` renders every count and fails if a page
  *    count differs from the rule.
  *
- * 3. THREE SEALS, NEVER SIX. One per step — raised, validated, approved
- *    (template.service `onePerStep`, and migration 14190 underneath it).
+ * 3. ONE BOX PER APPROVER (CST-08, review of 22/12/2026), read from the approval
+ *    chain (costing.rules `approvalBoxes`): one step prints one box, three
+ *    print three. The last box carries the seal and its QR; an earlier one the
+ *    name, title and moment of that decision. Whoever prepared the sheet is
+ *    named at the top, beside its date: preparing is not approving.
  *
  * 4. ONE REMARK LINE ABOUT PASS-THROUGHS. Not a sentence per débours line: one
  *    line about disbursements, then the pricer's own note if any. No "(PT)":
- *    the owner asked for words (end-to-end test 17/12/2026, E2E-07).
+ *    the owner asked for words (end-to-end test 17/12/2026, E2E-07). Nor is
+ *    "(supplier)" printed beside the figure (CST-07): that line, and the one
+ *    under the VAT total, say whose VAT it is.
  *
  * The letterhead is untouched: `standardHead`/`standardFoot` compose it from
  * the entity's letterhead tab exactly as every other document does.
@@ -119,10 +124,15 @@ function clientHtml(data, lang) {
   </div>`;
 }
 
-/** Date, file, status, currency — label muted, VALUE bold. */
-function metaHtml(data, lang, ccy) {
+/** The seal of whoever submitted the sheet: it names who prepared it. */
+const PREPARED = "ACKNOWLEDGED";
+
+/** Date, who prepared it, file, status, currency: label muted, VALUE bold. */
+function metaHtml(data, lang, ccy, seals) {
+  const submitted = seals.find((s) => s.reasonCode === PREPARED);
   const rows = [
     [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
+    [{ fr: "Préparée par", en: "Prepared by" }, (submitted && submitted.signerName) || data.prepared_by],
     [{ fr: "Dossier", en: "File" }, data.dossier_ref],
     [{ fr: "Statut", en: "Status" }, data.status_words ? k.t(data.status_words, lang) : data.status],
     [{ fr: "Devise", en: "Currency" }, ccy],
@@ -157,38 +167,67 @@ function tableHtml(rows, lang, { cont = false } = {}) {
   }`;
 }
 
-/** The three boxes. A signed step shows its seal; an unsigned one a line. */
-const STEPS = [
-  { code: "ACKNOWLEDGED", title: { fr: "Accusé de réception", en: "Acknowledged" } },
-  { code: "REVIEWED_ACCEPTED", title: { fr: "Examiné et accepté", en: "Reviewed and accepted" } },
-  { code: "APPROVED_DISPATCH", title: { fr: "Approuvé pour expédition", en: "Approved for dispatch" } },
-];
+/* What a box is headed with. The last step is the approval itself, and its seal
+ * brings the company's own words for it (signature_reason). */
+const FINAL = { fr: "Approuvé pour expédition", en: "Approved for dispatch" };
+const STEP = { VALIDATE: { fr: "Validé", en: "Validated" }, APPROVE: { fr: "Approuvé", en: "Approved" } };
+/** The seal a validator gave before that step was retired (E2E-02). It stays on
+ *  the sheets that carry it: somebody signed them. */
+const VALIDATED = "REVIEWED_ACCEPTED";
 
-function sealsHtml(seals, data, lang) {
-  const byStep = new Map();
-  const loose = [];
-  for (const s of seals) {
-    if (s.reasonCode && !byStep.has(s.reasonCode)) byStep.set(s.reasonCode, s);
-    else loose.push(s);
-  }
-  // A seal the projection could not tie to a step (an older row with no
-  // reason code) takes the first empty box in order — never a fourth box.
-  const boxes = STEPS.map((step) => ({ step, seal: byStep.get(step.code) || null }));
-  for (const s of loose) {
-    const free = boxes.find((b) => !b.seal);
-    if (free) free.seal = s;
-  }
-  return `<div class="cst-seals">${boxes.map(({ step, seal }) => {
-    const title = seal && seal.reason ? k.esc(seal.reason) : k.t(step.title, lang);
-    if (!seal) {
-      return `<div class="cst-sb"><div class="cst-sh">${title}</div><div class="cst-sbd empty"><div class="cst-sline"></div></div></div>`;
+/**
+ * The approval boxes: `{ title, seal, name, role, at }`, in the order they are
+ * decided. The approval's seal stands in the last one. A seal with no reason
+ * code (an older row) is read as the approval, never as one box more.
+ */
+function approvalBoxes(data, seals) {
+  const steps = Array.isArray(data.approvals) && data.approvals.length ? data.approvals : [{ kind: "APPROVE" }];
+  const seal = seals.filter((s) => s.reasonCode !== PREPARED && s.reasonCode !== VALIDATED).pop() || null;
+  const boxes = steps.map((b, i) => {
+    const last = i === steps.length - 1;
+    return {
+      title: last ? FINAL : STEP[b.kind] || STEP.APPROVE,
+      seal: last ? seal : null,
+      name: b.name || null,
+      role: b.name ? b.title || b.role : b.role || (b.by_line_manager ? { fr: "Responsable hiérarchique", en: "Line manager" } : null),
+      at: b.at || null,
+    };
+  });
+  const validated = seals.find((s) => s.reasonCode === VALIDATED);
+  return validated ? [{ title: STEP.VALIDATE, seal: validated }, ...boxes] : boxes;
+}
+
+/**
+ * The page's own verification symbol, before the approval's seal stands in its
+ * box: a submitted sheet is signed too, by whoever submitted it. It stands in
+ * the boxes' row and not in the foot, where it cost the 17th line its page.
+ */
+function verifyHtml(verify, cfg, lang) {
+  if (!verify || typeof verify !== "object" || !verify.code || !(cfg.show && cfg.show.qr)) return "";
+  const host = String(verify.url || "").replace(/^https?:\/\//i, "").split("/")[0];
+  return `<div class="cst-qr own">${verify.qrSvg || ""}<div class="cst-code">${k.esc(k.formatVerifyCode(verify.code))}</div>`
+    + `<div class="cst-code">${k.t({ fr: "Vérifiez sur", en: "Verify at" }, lang)} ${k.esc(host)}</div></div>`;
+}
+
+function sealsHtml(boxes, lang, own = "") {
+  const say = (v) => (v && typeof v === "object" ? k.t(v, lang) : k.esc(v || ""));
+  return `<div class="cst-seals">${own}${boxes.map(({ title, seal, name, role, at }) => {
+    const head = `<div class="cst-sb${seal ? " sealed" : ""}"><div class="cst-sh">${seal && seal.reason ? k.esc(seal.reason) : k.t(title, lang)}</div>`;
+    if (seal) {
+      const who = [seal.signerName, seal.signerRole].filter(Boolean).map(k.esc);
+      return `${head}<div class="cst-sbd">`
+        + `<div class="cst-qr">${seal.qrSvg || ""}<div class="cst-code">${k.esc(k.formatVerifyCode(seal.code))}</div></div>`
+        + `<div class="cst-sx"><div class="cst-sn">${who[0] || ""}</div>${who[1] ? `<div class="cst-sr">${who[1]}</div>` : ""}`
+        + `<div class="cst-st">${k.esc(seal.signedAt || "")}</div><div class="cst-sm">${k.esc(seal.method || "")}</div></div>`
+        + "</div></div>";
     }
-    const who = [seal.signerName, seal.signerRole].filter(Boolean).map(k.esc);
-    return `<div class="cst-sb"><div class="cst-sh">${title}</div><div class="cst-sbd">`
-      + `<div class="cst-qr">${seal.qrSvg || ""}<div class="cst-code">${k.esc(k.formatVerifyCode(seal.code))}</div></div>`
-      + `<div class="cst-sx"><div class="cst-sn">${who[0] || ""}</div>${who[1] ? `<div class="cst-sr">${who[1]}</div>` : ""}`
-      + `<div class="cst-st">${k.esc(seal.signedAt || "")}</div><div class="cst-sm">${k.esc(seal.method || "")}</div></div>`
-      + "</div></div>";
+    const under = role ? `<div class="cst-sr">${say(role)}</div>` : "";
+    if (name) {
+      return `${head}<div class="cst-sbd"><div class="cst-sx"><div class="cst-sn">${k.esc(name)}</div>${under}`
+        + `<div class="cst-st">${say(at)}</div></div></div></div>`;
+    }
+    // Not decided yet: a line to sign on, and whose it is.
+    return `${head}<div class="cst-sbd empty"><div class="cst-sline">${under}</div></div></div>`;
   }).join("")}</div>`;
 }
 
@@ -213,7 +252,7 @@ function css(cfg) {
   .cst-meta { flex: none; display: grid; grid-template-columns: auto auto; gap: ${K("0.5mm")} ${K("3mm")};
               font-size: ${K("8.2pt")}; line-height: 1.35; border-left: 0.25mm solid ${rule}; padding-left: ${K("4mm")}; }
   .cst-mk { color: ${c.muted}; }
-  .cst-mv { font-weight: 700; }
+  .cst-mv { font-weight: 700; max-width: 46mm; overflow-wrap: anywhere; }
   .cst-facts { border: 0.25mm solid ${rule}; border-radius: 3px; margin-top: ${K("2.4mm")}; }
   .cst-fh { background: ${band}; border-bottom: 0.25mm solid ${rule}; padding: ${K("0.8mm")} ${K("2mm")}; font-weight: 700; color: ${c.ink}; }
   .cst-fg { display: grid; grid-template-columns: repeat(4, 1fr); }
@@ -245,14 +284,20 @@ function css(cfg) {
   .cst-words b { display: block; font-size: ${K("8.2pt")}; line-height: 1.3; }
   .cst-rem { margin-top: ${K("1.6mm")}; font-size: ${K("7.4pt")}; color: #374151; line-height: 1.35; }
   .cst-rem .own { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.4mm; }
-  .cst-seals { display: flex; gap: ${K("3mm")}; margin-top: ${K("2.6mm")}; break-inside: avoid; }
-  .cst-sb { flex: 1 1 0; min-width: 0; border: 0.25mm solid ${rule}; border-radius: 3px; }
+  .cst-seals { display: flex; justify-content: flex-end; gap: ${K("3mm")}; margin-top: ${K("2.6mm")}; break-inside: avoid; }
+  /* One row whatever the chain's length: a second row costs the page its last
+     lines. One or two boxes keep the width of the totals above them, and the
+     box with the QR never gets too narrow for the words beside it. */
+  .cst-sb { flex: 1 1 0; max-width: 76mm; min-width: 0; border: 0.25mm solid ${rule}; border-radius: 3px; }
+  .cst-sb.sealed { min-width: 46mm; }
   .cst-sh { background: ${band}; border-bottom: 0.25mm solid ${rule}; padding: ${K("0.8mm")} ${K("2mm")};
             font-size: ${K("6.2pt")}; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cst-sbd { display: flex; gap: 2mm; padding: 1.4mm 2mm; align-items: flex-start; }
   .cst-sbd.empty { height: 22mm; align-items: flex-end; }
-  .cst-sline { border-top: 0.25mm solid ${c.ink}; width: 100%; }
+  .cst-sline { border-top: 0.25mm solid ${c.ink}; width: 100%; min-height: 4mm; padding-top: 0.6mm; font-size: 7pt; line-height: 1.3; }
   .cst-qr { flex: none; width: 18mm; text-align: center; }
+  .cst-qr.own { width: 26mm; margin-right: auto; }
+  .cst-qr.own svg { margin: 0 auto; }
   .cst-qr svg { width: 18mm; height: 18mm; display: block; }
   .cst-code { font-family: ${c.monoFont}; font-size: 5.2pt; color: #4b5563; margin-top: 0.4mm; white-space: nowrap; letter-spacing: -0.02em; }
   .cst-sx { flex: 1 1 auto; min-width: 0; font-size: 7pt; line-height: 1.3; }
@@ -275,6 +320,9 @@ function build(data, cfg, entity, verify) {
   const ccy = data.currency || cfg.base_currency || "XAF";
   const t = data.totals || {};
   const seals = Array.isArray(data.seals) ? data.seals : [];
+  const boxes = approvalBoxes(data, seals);
+  // One QR a page (§3.12a): the seal's, else the sheet's own.
+  const own = boxes.some((b) => b.seal) ? "" : verifyHtml(verify, cfg, lang);
   const title = { fr: "Cotation", en: "Costing" };
 
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
@@ -288,15 +336,13 @@ function build(data, cfg, entity, verify) {
   );
   const rows = (data.lines || []).map((l, i) => {
     const amount = amountOf(l);
-    const vat = k.figure(vatAmounts[i], ccy, cfg);
     const [label, code] = lineName(l, lang);
     return {
       label,
       code,
       qty: has(l.qty) ? String(l.qty) : "",
       unit: has(l.unit) ? k.figure(l.unit, ccy, cfg) : "",
-      // Whose VAT it is, said beside a supplier's.
-      vat: l.is_disbursement && vatAmounts[i] > 0 ? `${vat} ${k.t({ fr: "(fournisseur)", en: "(supplier)" }, lang)}` : vat,
+      vat: k.figure(vatAmounts[i], ccy, cfg),
       amount: k.figure(amount, ccy, cfg),
     };
   });
@@ -370,11 +416,11 @@ function build(data, cfg, entity, verify) {
     const top = first
       ? k.standardHead(entity, cfg, {})
         + `<div class="cst-title"><span class="t">${k.t(title, lang)}</span><span class="no accent">${k.esc(number)}</span></div>`
-        + `<div class="cst-info">${clientHtml(data, lang)}${metaHtml(data, lang, ccy)}</div>`
+        + `<div class="cst-info">${clientHtml(data, lang)}${metaHtml(data, lang, ccy, seals)}</div>`
         + factsHtml(facts, lang)
       : `<div class="cst-run"><b>${k.t(title, lang)}</b><span class="r">${k.esc(number)}</span></div>`;
-    const bottom = last ? summaryHtml + amendHtml + sealsHtml(seals, data, lang) : "";
-    const foot = k.standardFoot(entity, cfg, seals.length ? null : (last ? verify : null), {
+    const bottom = last ? summaryHtml + amendHtml + sealsHtml(boxes, lang, own) : "";
+    const foot = k.standardFoot(entity, cfg, null, {
       provenance: k.t(title, lang),
       pageLabel: total > 1 ? `${k.t(L("Page", "Page"), lang)} ${i + 1} / ${total}` : null,
     });

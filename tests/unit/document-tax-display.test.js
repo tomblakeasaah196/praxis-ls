@@ -46,7 +46,7 @@ describe("every document that has a VAT column", () => {
     const tpl = registry.get(docType);
     const column = vatColumn(print(tpl, language));
     expect(column.length).toBeGreaterThan(0);
-    for (const cell of column) expect(cell).toMatch(/^\d[\d ]*([.,]\d+)?( XAF)?( \((supplier|fournisseur)\))?$/);
+    for (const cell of column) expect(cell).toMatch(/^\d[\d ]*([.,]\d+)?( XAF)?$/);
     expect(column.reduce((sum, c) => sum + figure(c), 0)).toBe(tpl.sampleData.totals.vat_total);
   });
 
