@@ -64,6 +64,7 @@ import { passkeyOfferStore } from "@/lib/passkey-offer";
 import { recallDevice } from "@/lib/device-memory";
 import {
   biometricName,
+  readerHasNoName,
   deviceLabel,
   isPasskeyCancel,
   isPasskeySupported,
@@ -333,8 +334,8 @@ export function SignInPanel({
   function emailReady(target: string): boolean {
     if (looksLikeEmail(target)) return true;
     // A remembered account has no email field on screen: say it with the rest.
-    if (remembered) setError(EMAIL_HELP);
-    else setEmailError(EMAIL_HELP);
+    if (remembered) setError(tr(EMAIL_HELP));
+    else setEmailError(tr(EMAIL_HELP));
     return false;
   }
 
@@ -590,7 +591,7 @@ export function SignInPanel({
     } catch (err) {
       const e = err as { code?: string } | null;
       if (e?.code === "PASSKEY_ALREADY_ON_DEVICE") {
-        setOfferMsg({ kind: "ok", text: "This device already has a passkey for your account. You're all set." });
+        setOfferMsg({ kind: "ok", text: tr("This device already has a passkey for your account. You're all set.") });
         window.setTimeout(onDone, 1200);
       } else if (isPasskeyCancel(err)) {
         setOfferMsg({ kind: "err", text: tv("Setup was cancelled. You can add one any time under {{place}}.", { place: tr(PASSKEY_SETTING_PATH) }) });
@@ -648,7 +649,7 @@ export function SignInPanel({
   if (routeAvailable("passkey") && route !== "passkey")
     alternatives.push({
       key: "passkey",
-      label: bio === tr("your passkey") ? tr("Use Passkey") : tv("Use {{bio}}", { bio }),
+      label: readerHasNoName() ? tr("Use Passkey") : tv("Use {{bio}}", { bio }),
       icon: <FingerprintIcon width={14} height={14} />,
     });
   if (pinHere && route !== "pin")
@@ -849,7 +850,7 @@ export function SignInPanel({
           {alternatives.length > 0 && (
             <div className="login-alt" role="group" aria-label={tr("Other ways to sign in")}>
               <span className="login-alt-rule" aria-hidden>
-                <span>or</span>
+                <span>{tr("or")}</span>
               </span>
               <div className="login-alt-row">
                 {alternatives.map((a) => (
@@ -942,7 +943,7 @@ export function SignInPanel({
           {discoverable && (
             <div className="login-alt mt-5">
               <span className="login-alt-rule" aria-hidden>
-                <span>or</span>
+                <span>{tr("or")}</span>
               </span>
               <button
                 type="button"

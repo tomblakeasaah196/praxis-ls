@@ -21,7 +21,7 @@ const VALUES = [
   ["Société de transport du golfe", "15", "Port Authority of Douala"],
 ];
 /** Gaps the server fills with a number: a count, a limit written in capitals, the days left. */
-const IS_NUMBER = /^(n|count|total|days|du||hours|minutes|pct|percent|limitMb)\d*$|^[A-Z][A-Z_]+$/;
+const IS_NUMBER = /^(n|count|total|days|du|left|hours|minutes|pct|percent|limitMb)\d*$|^[A-Z][A-Z_]+$/;
 const filled = (text: string, values: string[]) => {
   let at = 0;
   return text.replace(/\{\{(\w+)\}\}/g, (_, gap: string) => (IS_NUMBER.test(gap) ? "3" : values[at++ % values.length]));

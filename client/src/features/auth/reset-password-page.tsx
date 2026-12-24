@@ -68,16 +68,16 @@ export function ResetPasswordPage() {
   function friendly(err: unknown): string {
     if (err instanceof ApiError) {
       if (err.code === "INVALID_RESET_TOKEN")
-        return "This reset link is invalid or has expired. Request a new one from the sign-in screen.";
+        return tr("This reset link is invalid or has expired. Request a new one from the sign-in screen.");
       if (err.code === "WEAK_PASSWORD" || err.code === "BREACHED_PASSWORD")
         return err.message;
       if (err.code === "RATE_LIMITED")
-        return "Too many attempts. Please wait a few minutes and try again.";
+        return tr("Too many attempts. Please wait a few minutes and try again.");
       if (err.code === "ERROR")
-        return "Can't reach the server. Check your connection.";
+        return tr("Can't reach the server. Check your connection.");
       return err.message;
     }
-    return "Something went wrong. Please try again.";
+    return tr("Something went wrong. Please try again.");
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -214,7 +214,7 @@ export function ResetPasswordPage() {
                     text: r.label,
                     ok: r.ok,
                   })),
-                  { text: "Passwords match", ok: matches },
+                  { text: tr("Passwords match"), ok: matches },
                 ].map((r) => (
                   <li
                     key={r.text}
