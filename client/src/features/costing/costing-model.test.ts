@@ -59,6 +59,22 @@ describe("E2E-01: rates are numbers by the time they are sent", () => {
     expect(l.unit_cost).toBe(4_500_000);
     expect(l.tax_rate_percent).toBe(19.25);
   });
+
+  it("a saved line shows the catalogue's name and the container's, never a code", () => {
+    // Saved by a French colleague, read in English.
+    const l = fromSaved({
+      label: "Fret Maritime",
+      item_label_en: "Ocean Freight",
+      item_label_fr: "Fret Maritime",
+      container_type_code: "FT40HC",
+      container_type_en: "40' HC",
+      container_type_fr: "40' HC",
+    });
+    expect(l.label).toBe("Ocean Freight");
+    expect(l.container_type_label).toBe("40' HC");
+    // No charge from the catalogue: the words it was saved with.
+    expect(fromSaved({ label: "Night escort" }).label).toBe("Night escort");
+  });
 });
 
 describe("E2E-10: a disbursement's VAT box is keyed by code", () => {

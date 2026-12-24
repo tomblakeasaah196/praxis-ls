@@ -160,20 +160,20 @@ describe("DictionaryFinder · equipment step", () => {
     await user.click(await search(user, "port charges", /Port Charges/));
 
     // The step, not the caller, is now on screen — and the file's boxes are on it.
-    const rf = await screen.findByLabelText("Quantity, 20' Reefer");
+    const rf = await screen.findByLabelText("Quantity of 20' Reefer");
     expect((rf as HTMLInputElement).value).toBe("3");
     expect(
-      (screen.getByLabelText("Quantity, 40' High Cube") as HTMLInputElement)
+      (screen.getByLabelText("Quantity of 40' High Cube") as HTMLInputElement)
         .value,
     ).toBe("2");
     // A type NOT on the file is listed but untouched.
     expect(
-      (screen.getByLabelText("Quantity, 20' Dry") as HTMLInputElement).value,
+      (screen.getByLabelText("Quantity of 20' Dry") as HTMLInputElement).value,
     ).toBe("");
     // 3 × 1 TEU + 2 × 2 TEU.
     expect(screen.getByText(/7 TEU/)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Add lines" }));
+    await user.click(screen.getByRole("button", { name: "Add Lines" }));
 
     expect(onPick).not.toHaveBeenCalled();
     await waitFor(() => expect(onPickMulti).toHaveBeenCalledTimes(1));
@@ -208,7 +208,7 @@ describe("DictionaryFinder · equipment step", () => {
       ),
     );
     expect(onPickMulti).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Add lines" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Lines" })).toBeNull();
   });
 
   it("lists every active type with nothing ticked when there is no dossier", async () => {
@@ -222,23 +222,23 @@ describe("DictionaryFinder · equipment step", () => {
       expect(
         (
           (await screen.findByLabelText(
-            `Quantity, ${name}`,
+            `Quantity of ${name}`,
           )) as HTMLInputElement
         ).value,
       ).toBe("");
     }
     // Nothing chosen means nothing to add.
     expect(
-      (screen.getByRole("button", { name: "Add lines" }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: "Add Lines" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
 
     await user.click(screen.getByRole("checkbox", { name: /40' High Cube/ }));
     expect(
-      (screen.getByLabelText("Quantity, 40' High Cube") as HTMLInputElement)
+      (screen.getByLabelText("Quantity of 40' High Cube") as HTMLInputElement)
         .value,
     ).toBe("1");
-    await user.click(screen.getByRole("button", { name: "Add lines" }));
+    await user.click(screen.getByRole("button", { name: "Add Lines" }));
 
     await waitFor(() => expect(onPickMulti).toHaveBeenCalledTimes(1));
     expect(onPickMulti.mock.calls[0][3]).toEqual([
@@ -257,7 +257,7 @@ describe("DictionaryFinder · equipment step", () => {
     // changes which charges can reach it, not what it does once reached.
     expect(onPick).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("checkbox", { name: /20' Dry/ }));
-    await user.click(screen.getByRole("button", { name: "Add lines" }));
+    await user.click(screen.getByRole("button", { name: "Add Lines" }));
 
     await waitFor(() => expect(onPickMulti).toHaveBeenCalledTimes(1));
     expect(onPickMulti.mock.calls[0][0]).toBe("d2");
@@ -295,7 +295,7 @@ describe("DictionaryFinder · equipment step", () => {
         expect.anything(),
       ),
     );
-    expect(screen.queryByRole("button", { name: "Add lines" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add Lines" })).toBeNull();
     expect(screen.queryByRole("button", { name: "+ Equipment" })).toBeNull();
     expect(listDictRefs).not.toHaveBeenCalled();
   });

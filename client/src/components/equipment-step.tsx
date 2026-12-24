@@ -30,6 +30,8 @@ import { useResource } from "@/lib/use-resource";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
 import { groupTypes, teuOf, typeLabel } from "@/lib/container-types";
 import { getDossierContainers } from "@/lib/operations-api";
+import { tr, tv } from "@/lib/i18n";
+import { num } from "@/lib/format";
 
 /** `label` rides along so the calling form can show what was picked without
  *  loading the whole registry a second time — the duplicate fetch this step
@@ -138,12 +140,12 @@ export function EquipmentStep({
     <div className="flex max-h-[26rem] flex-col">
       <div className="border-b p-2">
         <p className="text-sm font-medium text-foreground">
-          {itemLabel ? `${itemLabel} — which containers?` : "Which containers?"}
+          {itemLabel ? tv("{{charge}}: which containers?", { charge: itemLabel }) : tr("Which containers?")}
         </p>
         <p className="micro text-muted-foreground">
           {dossierId
-            ? "Pre-filled from the file's equipment. One cost line per type."
-            : "No operations file on this document — pick the types this charge covers."}
+            ? tr("Pre-filled from the file's equipment. One cost line per type.")
+            : tr("No operations file on this document. Pick the types this charge covers.")}
         </p>
       </div>
 
@@ -152,8 +154,7 @@ export function EquipmentStep({
           <Skeleton className="h-32 w-full" />
         ) : active.length === 0 ? (
           <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-            No container types are active. Add one under Dictionary settings →
-            Container types.
+            {tr("No container types are active. Add one under Dictionary Settings, Container Types.")}
           </div>
         ) : (
           groupTypes(active).map(([family, list]) => (
@@ -188,7 +189,7 @@ export function EquipmentStep({
                     <Input
                       className="num w-16 text-right"
                       inputMode="numeric"
-                      aria-label={`Quantity, ${typeLabel(t)}`}
+                      aria-label={tv("Quantity of {{type}}", { type: typeLabel(t) })}
                       disabled={!on}
                       value={on ? String(picked.get(t.ref_id) ?? "") : ""}
                       onChange={(e) => setQty(t.ref_id, e.target.value)}
@@ -204,15 +205,18 @@ export function EquipmentStep({
       <div className="flex items-center justify-between gap-2 border-t p-2">
         <p className="micro text-muted-foreground" aria-live="polite">
           {value.length === 0
-            ? "Nothing selected"
-            : `${value.length} line${value.length === 1 ? "" : "s"}${totalTeu ? ` · ${Math.round(totalTeu * 100) / 100} TEU` : ""}`}
+            ? tr("Nothing selected")
+            : [
+                value.length === 1 ? tr("1 line") : tv("{{n}} lines", { n: value.length }),
+                totalTeu ? `${num(Math.round(totalTeu * 100) / 100)} TEU` : null,
+              ].filter(Boolean).join(" · ")}
         </p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={onBack}>
-            Back
+            {tr("Back")}
           </Button>
           <Button type="button" size="sm" disabled={!valid} onClick={onConfirm}>
-            Add lines
+            {tr("Add Lines")}
           </Button>
         </div>
       </div>

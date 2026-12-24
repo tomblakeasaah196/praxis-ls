@@ -32,6 +32,7 @@ import {
   type SectionKey,
 } from "@/lib/meeting-api";
 import { errMsg } from "@/lib/use-resource";
+import { tr } from "@/lib/i18n";
 
 /** Opus at 24 kbps, and a hard stop at five minutes — together that is ~900 KB,
  *  inside the API's 1.4 MB ceiling for one dictation with room to spare. */
@@ -130,7 +131,7 @@ export function useDictation(
           ...s,
           pending: null,
           error:
-            "The transcription is taking longer than expected. It will appear on the section when it lands — reopen this meeting to check.",
+            tr("The transcription is taking longer than expected. It will appear in the section when it is ready. Open this meeting again to check."),
         }));
       }
       onLanded();
@@ -173,7 +174,7 @@ export function useDictation(
       ) {
         setState((s) => ({
           ...s,
-          error: "This browser cannot record audio — type the section instead.",
+          error: tr("This browser cannot record audio. Type the section instead."),
         }));
         return;
       }

@@ -28,7 +28,7 @@ import * as React from "react";
 import { useParams, useLocation } from "react-router-dom";
 import { AccessLink } from "@/components/ui/access-link";
 import { Record360Page, Record360Header } from "@/components/record-360";
-import { RecordSheet } from "@/components/ui/record-sheet";
+import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -624,7 +624,7 @@ export function CashRequest360({
           docType="CASH_REQUEST"
           id={cr.cash_request_id}
           title={cr.doc_number || tr("Cash request")}
-          label={tr("Print / preview")}
+          label={tr("Print / Preview")}
         />
       )}
       {editable && (
@@ -1029,7 +1029,7 @@ export function CashRequest360({
     return (
       <>
         {body}
-        <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t bg-card/95 px-4 py-3 backdrop-blur [&_button]:min-h-11">
+        <div className={SHEET_ACTIONS}>
           {actions}
         </div>
       </>

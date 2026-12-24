@@ -87,9 +87,8 @@ export function CurrencySelect({
       )}
       {rows.map((c) => (
         <option key={c.code} value={c.code}>
-          {c.code}
-          {c.name ? ` — ${c.name}` : ""}
-          {c.code === base ? ` (${tr("base")})` : ""}
+          {/* "XAF (CFA Franc BEAC)"; the base currency says so after a comma. */}
+          {[c.name ? `${c.code} (${c.name})` : c.code, c.code === base ? tr("base currency") : null].filter(Boolean).join(", ")}
         </option>
       ))}
     </Select>

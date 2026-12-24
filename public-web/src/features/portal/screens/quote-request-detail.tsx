@@ -23,7 +23,8 @@ import {
   type PortalQuoteDetail,
   type QuoteStage,
 } from "@/lib/portal-api";
-import { money, num } from "@/lib/format";
+import { describe as describePackages } from "@praxis/shared/rules/packages";
+import { money, num, quantity } from "@/lib/format";
 import { getLang } from "@/lib/i18n";
 import { serviceName } from "@/lib/quote-scope";
 import { useQuoteDocuments } from "@/lib/use-quote-documents";
@@ -137,6 +138,7 @@ function Detail({
 
   const svc = d.service;
   const route = d.origin_location || d.destination_location;
+  const packages = describePackages(d.package_count, d.package_sizes, lang, quantity);
   const steps = stageSteps(d.timeline || [], (k) => t(k));
 
   async function download(attId: string, name: string | null) {
@@ -166,7 +168,7 @@ function Detail({
           <span className="text-primary-ink">
             <ModeIcon mode={svc ? svc.card : "OTHER"} size={20} />
           </span>
-          {svc ? serviceName(svc, lang) : d.service_category || t("portal.quote.request")}
+          {svc ? serviceName(svc, lang) : d.service_category || t("portal.quote.unnamed")}
           {d.hinterland_direction ? <Pill plain>{t(`site.quoteSteps.hinterland${d.hinterland_direction}`)}</Pill> : null}
         </p>
         {route ? (
@@ -194,6 +196,18 @@ function Detail({
                 {num(d.estimated_weight)} kg
                 {Number(d.estimated_weight) >= 1000 ? <span className="text-muted-foreground"> · ≈ {num(Math.round(Number(d.estimated_weight) / 100) / 10)} T</span> : null}
               </dd>
+            </div>
+          ) : null}
+          {packages ? (
+            <div className="col-span-2">
+              <dt className="text-xs text-muted-foreground">{t("portal.quote.detail.packages")}</dt>
+              <dd className="pt-num">{packages}</dd>
+            </div>
+          ) : null}
+          {Number(d.volume_cbm) > 0 ? (
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("portal.quote.detail.volume")}</dt>
+              <dd className="pt-num">{quantity(Number(d.volume_cbm))} m³</dd>
             </div>
           ) : null}
         </dl>

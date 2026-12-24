@@ -650,6 +650,12 @@ export function PaySheet({
   const [amount, setAmount] = React.useState("");
   const [amountTouched, setAmountTouched] = React.useState(false);
   const [amountFocus, setAmountFocus] = React.useState(false);
+  // "3,270,500" becomes "3270500" as the caret enters, which drops what Tab
+  // had selected: select it again, or the amount typed is added to the old one.
+  const amountBox = React.useRef<HTMLInputElement>(null);
+  React.useLayoutEffect(() => {
+    if (amountFocus) amountBox.current?.select();
+  }, [amountFocus]);
   const [method, setMethod] = React.useState<Method | null>(null);
   const [provider, setProvider] = React.useState("");
   const [when, setWhen] = React.useState<"today" | "yesterday" | "other">("today");
@@ -819,6 +825,7 @@ export function PaySheet({
             </label>
             <div className="relative">
               <input
+                ref={amountBox}
                 id="pt-pay-amount"
                 className="pt-field pt-num pr-20 !text-[1.35rem] !font-bold"
                 inputMode="decimal"

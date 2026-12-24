@@ -1273,8 +1273,8 @@
    * clipped mid-word, because a truncated label is a label that has stopped
    * being one.
    *
-   * The step you are ON keeps its label at every width — it is the answer to
-   * "where am I", and it is the one the heading below repeats.
+   * The step you are ON keeps its label at every width but a phone's: it is the
+   * answer to "where am I", and on a phone the line under the bar gives it.
    */
   .stepper {
     container-type: inline-size;
@@ -1282,10 +1282,6 @@
 
   .stepper-label {
     display: none;
-  }
-
-  .stepper-label-here {
-    display: inline;
   }
 
   @container (min-width: 40rem) {
@@ -1805,16 +1801,19 @@
   .site-shell[data-overlay="true"] .site-header {
     --foreground: var(--hero-foreground);
     --border: var(--hero-line);
-    /* Nothing at rest, so the hero's own art is what is behind the labels;
-       carbon by the time the bar has condensed. The `--hdr * 92%` never
-       reaches opaque on purpose — the last 8 % is what keeps it reading as a
-       pane over the page rather than as a lid on it. */
-    background: color-mix(in srgb, var(--hero) calc(var(--hdr) * 92%), transparent);
+    /* Nothing at the very top, so the hero's own art is what is behind the
+       labels; carbon within the first sixtieth of the page, while the hero is
+       still under the bar. It follows `--read`, the POSITION: `--hdr` goes back
+       to 0 on the way up, and light labels stood on a light section with no
+       ground of their own (E2E-55). It never reaches opaque on purpose — the
+       last 8 % is what keeps it reading as a pane over the page rather than as
+       a lid on it. */
+    background: color-mix(in srgb, var(--hero) min(var(--read) * 5500%, 92%), transparent);
     /* A hairline across a photograph is the tell that the bar is a separate
        object. It arrives with the fill it belongs to. */
     border-bottom-color: color-mix(
       in srgb,
-      var(--hero-line) calc(var(--hdr) * 100%),
+      var(--hero-line) min(var(--read) * 5500%, 100%),
       transparent
     );
   }
@@ -1824,7 +1823,7 @@
      would be a solid carbon block sitting on a photograph, which is the same
      two-rectangles problem this change exists to end. */
   .site-shell[data-overlay="true"] .site-utility {
-    background: color-mix(in srgb, var(--hero) calc(var(--hdr) * 92%), transparent);
+    background: color-mix(in srgb, var(--hero) min(var(--read) * 5500%, 92%), transparent);
   }
 
   /* ── THE SURFACES THE HEADER OPENS ARE THE PAGE'S, NOT THE HERO'S ───────

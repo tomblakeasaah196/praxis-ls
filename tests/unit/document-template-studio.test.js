@@ -109,6 +109,25 @@ describe("DT-01 / DT-09: whose letterhead, and what is stored", () => {
   });
 });
 
+describe("E2E-71: the Studio previews the language picked, before it is saved", () => {
+  const preview = async (over) => (await service.preview(client(), { docType: "FINAL_INVOICE", entityId: PICKED_ENTITY, ...over })).language;
+
+  test("the unsaved pick shows; without one the sheet is as it was", async () => {
+    expect(await preview({ config: { language: "fr" } })).toBe("fr");
+    expect(await preview({ config: { language: "en" } })).toBe("en");
+    expect(await preview({ config: {} })).toBe("en");
+  });
+
+  test("a language asked for on the sheet itself still wins", async () => {
+    expect(await preview({ config: { language: "fr" }, language: "en" })).toBe("en");
+  });
+
+  test("never over a record's own language", async () => {
+    const quoted = { data: { ...registry.get("QUOTATION").sampleData, language: "en" } };
+    expect(await preview({ docType: "QUOTATION", config: { language: "fr" }, record: quoted })).toBe("en");
+  });
+});
+
 describe("DT-02: the Studio grant buys the sample, not real records", () => {
   const gate = router.requireDocTypePermission;
   const grantsFor = (held) => identityCache.getGrants.mockImplementation(async (_c, { module }) =>

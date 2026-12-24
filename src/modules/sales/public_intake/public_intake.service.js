@@ -225,6 +225,7 @@ async function routeWebsiteQuote(client, data) {
     quote_routing: {
       engine: 1,
       website_service_name: found.name,
+      website_service_name_fr: found.name_fr,
       // Which card it came through, for a request the desk gives a type later:
       // it says whether its two ends are seaports or airports (quote_request.port-rules.js).
       card: found.service.card || null,

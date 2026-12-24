@@ -3,13 +3,13 @@
  * 17/12/2026). The lines themselves are edited in quotation-worksheet.tsx.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
-import { cell, money } from "@/lib/format";
+import { money } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { quotationFromCostingPreview, type FromCostingPreview } from "@/lib/quotation-api";
 
@@ -75,12 +75,12 @@ export function ImportCostingDialog({
       }
     >
       <div className="space-y-3">
-        <Field label={tr("Costing")}>
+        <Field label={trc("Costing", "sheet")}>
           <SearchSelect
             path="/costings"
             value={label}
             placeholder={tr("Search costings")}
-            getLabel={(r) => [cell(r.doc_number), cell(r.client_name ?? r.dossier_ref)].filter((x) => x !== "—").join(" · ")}
+            getLabel={(r) => [r.doc_number, r.client_name ?? r.dossier_ref].filter(Boolean).join(" · ")}
             getKey={(r) => String(r.costing_id)}
             onSelect={(r) => {
               setCostingId(String(r.costing_id));

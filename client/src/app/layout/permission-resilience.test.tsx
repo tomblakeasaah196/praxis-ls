@@ -613,10 +613,11 @@ describe("a direct URL into a module you cannot see", () => {
     );
 
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByText("MOD-51")).toBeInTheDocument();
-    expect(screen.getByText(/revenue recognition/i)).toBeInTheDocument();
+    // In the words an administrator uses for it, never by its code.
+    expect(screen.getByText("Final invoices and credit notes.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/MOD-\d+/);
     expect(
-      screen.getByRole("button", { name: "Request access" }),
+      screen.getByRole("button", { name: "Request Access" }),
     ).toBeInTheDocument();
   });
 

@@ -87,7 +87,7 @@ function acknowledged({ reference, company, language, service, from, to, incoter
     lead: [
       formalGreeting(lang),
       fr
-        ? `Nous vous remercions de votre demande de cotation${who}. Nous l'étudions et vous enverrons une cotation par e-mail. Si nous avons besoin d'une précision, nous vous contacterons.`
+        ? `Nous vous remercions de votre demande de devis${who}. Nous l'étudions et vous enverrons un devis par e-mail. Si nous avons besoin d'une précision, nous vous contacterons.`
         : `Thank you for your quotation request${who}. We are reviewing it and will send you a quotation by email. If anything needs clarifying, we will contact you.`,
     ],
     facts: facts([
@@ -179,4 +179,4 @@ async function requested(client, quoteRequestId, language) {
   return rows[0] || {};
 }
 
-module.exports = { covering, acknowledged, accepted, dressed, companyName, requested, totalText };
+module.exports = { covering, acknowledged, accepted, dressed, companyName, requested, subjectOf, totalText };

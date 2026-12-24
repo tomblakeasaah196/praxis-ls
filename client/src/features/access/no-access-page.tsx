@@ -14,9 +14,10 @@
  *
  * This page is friendly. The API is not, and nothing here softens it.
  *
- * The page NAMES the module and says what it is for. It does that from
- * `screen-registry.json` — a static file compiled into the bundle, which every
- * user already has in full — so the friendliness costs nothing: there is no
+ * The page NAMES the module and says what it is for, in the reader's language
+ * and never by its code. It does that from `screen-registry.json` and the
+ * shared module names, static files compiled into the bundle, which every user
+ * already has in full, so the friendliness costs nothing: there is no
  * request, no payload, and no way for this surface to become one. Advertising
  * that Finance exists is deliberate ("ask an administrator for Finance" is
  * actionable; "something went wrong" is not). Showing a single figure from it
@@ -44,6 +45,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { pageShell } from "@/lib/layout";
 import { tenant } from "@/lib/api-client";
+import i18n, { navT, tr, tv } from "@/lib/i18n";
 import { describeModule, describeScreen } from "./describe-module";
 import { SecurityIcon } from "@/app/layout/nav-icons";
 
@@ -57,7 +59,8 @@ export function NoAccessPage({
   /** The role holds the module; the one figure this page shows is hidden from it (Hidden Fields). */
   hiddenFigure?: boolean;
 }) {
-  const { title, purpose, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
+  const { title, about, screens } = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
+  const name = navT((k, o) => String(i18n.t(k, o)), title);
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");
@@ -103,31 +106,27 @@ export function NoAccessPage({
         </span>
 
         <h1 className="mt-5 font-display text-2xl tracking-tight">
-          {title} is not part of your access
+          {tv("{{name}} is not part of your access", { name })}
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {purpose}
-        </p>
+        {about && (
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {about}
+          </p>
+        )}
 
         {screens.length > 1 && (
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            It covers {screens.slice(0, -1).join(", ")} and{" "}
-            {screens[screens.length - 1]}.
+            {tv("It covers {{screens}} and {{last}}.", {
+              screens: screens.slice(0, -1).join(", "),
+              last: screens[screens.length - 1],
+            })}
           </p>
         )}
 
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-          {hiddenFigure ? (
-            "Your role does not see these figures. An administrator can change that."
-          ) : (
-            <>
-              Your role does not include{" "}
-              <span className="font-mono text-xs text-foreground">{moduleKey}</span>
-              , so this page has nothing from it to show you: not a summary, not a
-              count. If you need it for your work, ask for it and an administrator
-              can grant it.
-            </>
-          )}
+          {hiddenFigure
+            ? tr("Your role does not see these figures. An administrator can change that.")
+            : tr("Your role does not include it, so nothing from it is shown here. If you need it for your work, ask for it and an administrator can grant it.")}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -136,37 +135,35 @@ export function NoAccessPage({
             loading={state === "sending"}
             disabled={state === "sent"}
           >
-            {state === "sent" ? "Request sent" : "Request access"}
+            {state === "sent" ? tr("Request Sent") : tr("Request Access")}
           </Button>
           <Button
             variant="outline"
             icon={null}
             onClick={() => window.history.back()}
           >
-            Go back
+            {tr("Go Back")}
           </Button>
           <Link
             to="/"
             className="rounded-sm px-2 text-sm font-semibold text-primary-ink hover:underline"
           >
-            Control Tower
+            {tr("Control Tower")}
           </Link>
         </div>
 
         {state === "sent" && (
-          <Callout tone="ok" className="mt-5" title="Request sent.">
-            It is on the support queue as an access request for {title}. You can
-            follow it under Support &amp; feedback.
+          <Callout tone="ok" className="mt-5" title={tr("Request Sent")}>
+            {tv("It is on the support queue as an access request for {{name}}. You can follow it in Support & Feedback.", { name })}
           </Callout>
         )}
         {state === "failed" && (
           <Callout
             tone="bad"
             className="mt-5"
-            title="That request did not send."
+            title={tr("That request did not send")}
           >
-            Ask an administrator for {title} ({moduleKey}) directly, or try
-            again from Support &amp; feedback.
+            {tv("Ask an administrator for {{name}} directly, or try again from Support & Feedback.", { name })}
           </Callout>
         )}
       </div>

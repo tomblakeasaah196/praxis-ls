@@ -88,13 +88,15 @@ const fold = (v) => dictionarySibling.clientLabel(v).toLowerCase();
 /**
  * One line's name as the client reads it (E2E-49): never the word for how we
  * book the charge, and in the sheet's language when the line still carries the
- * dictionary's name. A name typed for this client prints as typed.
+ * dictionary's name. A name typed for this client prints as typed. A charge
+ * priced per container says which one.
  */
 function lineName(l, lang) {
   const listed = [l.dictionary_label_en, l.dictionary_label_fr].filter(has);
-  if (has(l.label) && !listed.some((name) => fold(name) === fold(l.label))) return dictionarySibling.clientLabel(l.label);
+  const typed = has(l.label) && !listed.some((name) => fold(name) === fold(l.label));
   const [en, fr] = [l.dictionary_label_en || l.dictionary_label_fr, l.dictionary_label_fr || l.dictionary_label_en];
-  return dictionarySibling.clientLabel((lang === "fr" ? fr : en) || l.label);
+  const name = typed ? l.label : (lang === "fr" ? fr : en) || l.label;
+  return k.withBox(dictionarySibling.clientLabel(name), l.container, lang);
 }
 
 const currencyOf = (data, cfg) => data.currency || cfg.base_currency || "XAF";
@@ -254,7 +256,7 @@ function build(data, cfg, entity, verify) {
         [{ en: "Prepared for", fr: "À l'attention de" }, party.name, { span: 2, sub: (party.lines || []).filter(has).join(" · ") }],
         [{ en: "Date", fr: "Date" }, k.dateFmt(d.date)],
         [{ en: "Valid until", fr: "Valable jusqu'au" }, k.dateFmt(d.valid_until)],
-        [{ en: "Subject", fr: "Objet" }, d.title, { span: 2 }],
+        [{ en: "Subject", fr: "Objet" }, d.subject || d.title, { span: 2 }],
         [{ en: "Payment", fr: "Paiement" }, paymentText(d.payment_terms_days, cfg)],
         [{ en: "Version", fr: "Version" }, Number(d.version) > 1 ? String(d.version) : null],
       ]),

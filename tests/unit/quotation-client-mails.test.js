@@ -94,7 +94,7 @@ describe("the acknowledgement and the confirmation", () => {
     expect(say(en)).not.toMatch(/Delivery|Bonjour|Merci/);
     expect(say(fr)).not.toMatch(/Dear|Thank you/);
     expect(say(en)).toContain("We are reviewing it and will send you a quotation by email. If anything needs clarifying, we will contact you.");
-    expect(say(fr)).toContain("Nous l'étudions et vous enverrons une cotation par e-mail. Si nous avons besoin d'une précision, nous vous contacterons.");
+    expect(say(fr)).toContain("Nous l'étudions et vous enverrons un devis par e-mail. Si nous avons besoin d'une précision, nous vous contacterons.");
   });
 
   test("an acceptance is confirmed with who signed, when, for how much, and what comes next", () => {

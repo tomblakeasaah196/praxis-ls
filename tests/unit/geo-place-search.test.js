@@ -196,7 +196,7 @@ const CATALOGUE = () => [
   place({
     name: "Douala Airport",
     kind: "AIRPORT",
-    formatted: "DLA · Douala Airport airport, Douala",
+    formatted: "DLA · Douala Airport",
     latitude: "4.006100",
     longitude: "9.719500",
   }),
@@ -219,7 +219,7 @@ const CATALOGUE = () => [
     name: "Nairobi Jomo Kenyatta",
     country: "KE",
     kind: "AIRPORT",
-    formatted: "NBO · Nairobi Jomo Kenyatta airport, Nairobi",
+    formatted: "NBO · Nairobi Jomo Kenyatta Airport",
     latitude: "-1.319200",
     longitude: "36.927800",
   }),

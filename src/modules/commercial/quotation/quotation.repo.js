@@ -16,6 +16,8 @@ const LINE_SELECT =
   "dr.name_fr AS container_type_fr, dr.extra AS container_type_extra, " +
   // The rate of the line's own tax code: its VAT, and the total's, are worked out from it.
   "tc.rate_percent AS tax_rate_percent, " +
+  // The catalogue's names, for a reader in the other language.
+  "di.label_en AS item_label_en, di.label_fr AS item_label_fr, " +
   // 14130: the catalogue's family beside the line's own override.
   CLIENT_HEADING_COLUMNS + " " +
   "FROM quotation_line ql LEFT JOIN dictionary_ref dr ON dr.ref_id = ql.container_type_ref_id " +
@@ -203,6 +205,21 @@ async function quoteRequestHead(client, id) {
 }
 
 /**
+ * The language the party writes in, EN or FR: the one the website was read in
+ * when they asked, else what their company row records. Null when nobody knows.
+ */
+async function partyLanguage(client, q) {
+  const { rows } = await client.query(
+    `SELECT upper(COALESCE(
+              (SELECT requester_language FROM quote_request WHERE quote_request_id = $1),
+              (SELECT preferred_language FROM lead WHERE lead_id = $2),
+              (SELECT preferred_language FROM client_master WHERE client_id = $3))) AS language`,
+    [q.quote_request_id || null, q.lead_id || null, q.client_id || null],
+  );
+  return (rows[0] && rows[0].language) || null;
+}
+
+/**
  * The client's requests a quotation could answer — every one still open,
  * newest first, each with whether a quotation already answers it. The pricer
  * picks; `suggested` in the service is the one whose service matches the
@@ -310,10 +327,16 @@ async function costingLinesToQuote(client, costingId) {
             tc.rate_percent AS tax_rate_percent,
             di.direction   AS dict_direction,
             di.category    AS dict_category,
-            di.is_disbursement AS dict_is_disbursement
+            di.is_disbursement AS dict_is_disbursement,
+            di.label_en    AS item_label_en,
+            di.label_fr    AS item_label_fr,
+            dr.code        AS container_type_code,
+            dr.name_en     AS container_type_en,
+            dr.name_fr     AS container_type_fr
        FROM costing_line cl
        LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
        LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
+       LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id
       WHERE cl.costing_id = $1
       ORDER BY cl.line_no NULLS LAST, cl.costing_line_id`,
     [costingId],
@@ -500,9 +523,13 @@ async function templateFor(client, serviceTypeId) {
   return rows[0] || null;
 }
 
+/** The company of a deal nobody named one for: `mainEntityId`, the one rule
+ *  the request, the costing and the file follow too. */
+const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
+
 module.exports = {
-  insert, get, insertLine, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty,
-  quoteRequestForOpportunity, quoteRequestHead, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
+  insert, get, insertLine, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
+  quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,

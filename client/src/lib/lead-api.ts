@@ -10,7 +10,7 @@
  */
 import { lead as leadShape, quoteRequest } from "@shared";
 import { tenant, tenantDownload, tenantPaged } from "@/lib/api-client";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 
 /* ── shapes (src/modules/sales/lead, sales-360.service.js) ─────────────────── */
 
@@ -339,7 +339,7 @@ const STAGE: Record<string, string> = {
   WON: "Won",
   LOST: "Lost",
 };
-export const stageLabel = (s: string | null | undefined) => (s ? tr(STAGE[s] || s) : "");
+export const stageLabel = (s: string | null | undefined) => (s ? trc(STAGE[s] || s, "stage") : "");
 
 const LOST: Record<string, string> = {
   PRICE: "Price",

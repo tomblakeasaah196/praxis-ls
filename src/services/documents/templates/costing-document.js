@@ -23,7 +23,8 @@
  *    chain (costing.rules `approvalBoxes`): one step prints one box, three
  *    print three. The last box carries the seal and its QR; an earlier one the
  *    name, title and moment of that decision. Whoever prepared the sheet is
- *    named at the top, beside its date: preparing is not approving.
+ *    named at the top, beside its date: preparing is not approving. A box is
+ *    headed in a costing's own words (E2E-59): checked by, approved by.
  *
  * 4. ONE REMARK LINE ABOUT PASS-THROUGHS. Not a sentence per débours line: one
  *    line about disbursements, then the pricer's own note if any. No "(PT)":
@@ -37,6 +38,7 @@
 "use strict";
 
 const k = require("./kit");
+const incoterms = require("@praxis/shared/data/incoterms");
 const pages = require("./costing-pages");
 const { addUp } = require("./vat-amounts");
 
@@ -56,7 +58,20 @@ function lineName(l, lang) {
   // for the name in the sheet's language.
   const fromDictionary = i && (!saved || saved === i.en || saved === i.fr);
   const name = fromDictionary ? (lang === "fr" ? i.fr || i.en : i.en || i.fr) || saved : saved;
-  return [l.container_type ? `${name}, ${l.container_type}` : name, l.item_code || ""];
+  return [k.withBox(name, l.container, lang), l.item_code || ""];
+}
+
+/**
+ * Where the goods are delivered, when the file says so: on one service it is a
+ * second place under Destination, on another a field of its own. `display` is
+ * the place in words; the stored value can be an id.
+ */
+function deliveryPlace(sh) {
+  const fields = (sh.groups || []).flatMap((g) => g.fields || []);
+  const parts = Object.values(sh.facets || {}).flatMap((f) => f.parts || []);
+  const field = fields.find((f) => f.key === "place_delivery");
+  const part = parts.find((p) => p.key === "place_delivery");
+  return (field && field.display) || (part && part.value) || null;
 }
 
 /**
@@ -74,6 +89,16 @@ function shipmentFacts(data, lang) {
   const val = (v) => (has(v) ? (ISO_DAY.test(String(v)) ? k.dateFmt(String(v).slice(0, 10)) : String(v)) : null);
   const facet = (role) => (facets[role] && has(facets[role].value) ? facets[role] : null);
   const facetLabel = (role, fallback) => (facet(role) && facet(role).label) || fallback;
+  // The two ends in the service's own words: "Origin airport" on an air file,
+  // "Port of loading" on a sea one. An air sheet used to name two ports.
+  const end = (role, column, fallback) => {
+    const part = facet(role) && (facet(role).parts || [])[0];
+    const place = column || (facet(role) && facet(role).value);
+    return [role, part && part.label && (!column || part.value === column) ? part.label : facetLabel(role, fallback), place];
+  };
+  const origin = end("ORIGIN", data.pol, L("Origine", "Origin"));
+  const destination = end("DESTINATION", data.pod, L("Destination", "Destination"));
+  const delivery = deliveryPlace(sh);
 
   // [role, label, value] — the file's column first, the facet as fallback.
   const known = [
@@ -81,10 +106,11 @@ function shipmentFacts(data, lang) {
     ["CARRIER", L("Transporteur", "Carrier"), data.carrier || (facet("CARRIER") && facet("CARRIER").value)],
     ["TRANSPORT_REF", L("Connaissement / LTA", "B/L · AWB"), data.bl_mawb || (facet("TRANSPORT_REF") && facet("TRANSPORT_REF").value)],
     ["CONVEYANCE", facetLabel("CONVEYANCE", L("Moyen de transport", "Vessel / voyage")), facet("CONVEYANCE") && facet("CONVEYANCE").value],
-    ["ORIGIN", data.pol ? L("Port de chargement", "Port of loading") : facetLabel("ORIGIN", L("Origine", "Origin")), data.pol || (facet("ORIGIN") && facet("ORIGIN").value)],
-    ["DESTINATION", data.pod ? L("Port de déchargement", "Port of discharge") : facetLabel("DESTINATION", L("Destination", "Destination")), data.pod || (facet("DESTINATION") && facet("DESTINATION").value)],
+    origin,
+    destination,
+    ["PLACE_DELIVERY", L("Livraison", "Delivered to"), delivery === origin[2] || delivery === destination[2] ? null : delivery],
     ["ARRIVAL_DATE", L("ETA", "ETA"), data.eta || (facet("ARRIVAL_DATE") && facet("ARRIVAL_DATE").value)],
-    ["INCOTERM", L("Incoterm", "Incoterm"), data.incoterm || (facet("INCOTERM") && facet("INCOTERM").value)],
+    ["INCOTERM", L("Incoterm", "Incoterm"), (facet("INCOTERM") && facet("INCOTERM").value) || (data.incoterm && incoterms.label(data.incoterm, lang))],
   ];
   const taken = new Set(known.map((c) => c[0]));
   const rest = order
@@ -109,7 +135,8 @@ function clientHtml(data, lang) {
   // A projection without the block (an older snapshot, the Studio sample)
   // still prints the identifiers it has.
   const idLine = ids.length ? ids : (party.lines || []);
-  const place = [b.address, b.po_box && `${tr("BP", "PO Box")} ${b.po_box}`].filter(Boolean).join(" · ");
+  const address = [b.address, b.country && k.t(b.country, lang)].filter(Boolean).join(", ");
+  const place = [address, b.po_box && `${tr("BP", "PO Box")} ${b.po_box}`].filter(Boolean).join(" · ");
   const reach = [b.phone, b.email].filter(Boolean).join(" · ");
   const rows = [
     idLine.length ? k.esc(idLine.join(" · ")) : "",
@@ -119,7 +146,7 @@ function clientHtml(data, lang) {
   ].filter(Boolean);
   return `<div class="cst-client">
     <div class="cst-lbl">${tr("Client", "Client")}</div>
-    <div class="cst-cname">${k.esc(party.name || data.client || "—")}</div>
+    <div class="cst-cname">${k.esc(b.name || (party.name && party.name !== "—" ? party.name : "") || data.client || "")}</div>
     ${rows.map((r) => `<div class="cst-cl">${r}</div>`).join("")}
   </div>`;
 }
@@ -132,8 +159,8 @@ function metaHtml(data, lang, ccy, seals) {
   const submitted = seals.find((s) => s.reasonCode === PREPARED);
   const rows = [
     [{ fr: "Date", en: "Date" }, k.dateFmt(data.date)],
-    [{ fr: "Préparée par", en: "Prepared by" }, (submitted && submitted.signerName) || data.prepared_by],
-    [{ fr: "Dossier", en: "File" }, data.dossier_ref],
+    [{ fr: "Préparé par", en: "Prepared by" }, (submitted && submitted.signerName) || data.prepared_by],
+    data.dossier_ref ? [{ fr: "Dossier", en: "File" }, data.dossier_ref] : [{ fr: "Demande", en: "Request" }, data.request_ref],
     [{ fr: "Statut", en: "Status" }, data.status_words ? k.t(data.status_words, lang) : data.status],
     [{ fr: "Devise", en: "Currency" }, ccy],
     has(data.exchange_rate) && Number(data.exchange_rate) !== 1 && ccy !== "XAF"
@@ -167,10 +194,11 @@ function tableHtml(rows, lang, { cont = false } = {}) {
   }`;
 }
 
-/* What a box is headed with. The last step is the approval itself, and its seal
- * brings the company's own words for it (signature_reason). */
-const FINAL = { fr: "Approuvé pour expédition", en: "Approved for dispatch" };
-const STEP = { VALIDATE: { fr: "Validé", en: "Validated" }, APPROVE: { fr: "Approuvé", en: "Approved" } };
+/* What a box is headed with, in a costing's own words (E2E-59): a costing is
+ * checked and approved, never "acknowledged" or "dispatched". */
+const STEP = { VALIDATE: { fr: "Vérifié par", en: "Checked by" }, APPROVE: { fr: "Approuvé par", en: "Approved by" } };
+/** The approval's own seal. */
+const APPROVAL = "APPROVED_DISPATCH";
 /** The seal a validator gave before that step was retired (E2E-02). It stays on
  *  the sheets that carry it: somebody signed them. */
 const VALIDATED = "REVIEWED_ACCEPTED";
@@ -186,7 +214,7 @@ function approvalBoxes(data, seals) {
   const boxes = steps.map((b, i) => {
     const last = i === steps.length - 1;
     return {
-      title: last ? FINAL : STEP[b.kind] || STEP.APPROVE,
+      title: last ? STEP.APPROVE : STEP[b.kind] || STEP.APPROVE,
       seal: last ? seal : null,
       name: b.name || null,
       role: b.name ? b.title || b.role : b.role || (b.by_line_manager ? { fr: "Responsable hiérarchique", en: "Line manager" } : null),
@@ -212,7 +240,9 @@ function verifyHtml(verify, cfg, lang) {
 function sealsHtml(boxes, lang, own = "") {
   const say = (v) => (v && typeof v === "object" ? k.t(v, lang) : k.esc(v || ""));
   return `<div class="cst-seals">${own}${boxes.map(({ title, seal, name, role, at }) => {
-    const head = `<div class="cst-sb${seal ? " sealed" : ""}"><div class="cst-sh">${seal && seal.reason ? k.esc(seal.reason) : k.t(title, lang)}</div>`;
+    // A signature given for another reason keeps its own words.
+    const words = seal && ![APPROVAL, VALIDATED].includes(seal.reasonCode) && seal.reason;
+    const head = `<div class="cst-sb${seal ? " sealed" : ""}"><div class="cst-sh">${words ? k.esc(words) : k.t(title, lang)}</div>`;
     if (seal) {
       const who = [seal.signerName, seal.signerRole].filter(Boolean).map(k.esc);
       return `${head}<div class="cst-sbd">`
@@ -323,7 +353,7 @@ function build(data, cfg, entity, verify) {
   const boxes = approvalBoxes(data, seals);
   // One QR a page (§3.12a): the seal's, else the sheet's own.
   const own = boxes.some((b) => b.seal) ? "" : verifyHtml(verify, cfg, lang);
-  const title = { fr: "Cotation", en: "Costing" };
+  const title = { fr: "Chiffrage", en: "Costing" };
 
   const amountOf = (l) => (has(l.amount) ? Number(l.amount) : Number(l.qty || 1) * Number(l.unit || 0));
   // VAT is an amount on every line, 0 where there is none, and the column adds
@@ -362,7 +392,7 @@ function build(data, cfg, entity, verify) {
   const unitWord = (cur && cur.symbol) || ccy;
   const decimals = data.currency_decimals ?? entity.default_currency_decimals;
   const wordsHtml = cfg.show && cfg.show.words !== false && has(data.amount_in_words)
-    ? `<div class="cst-words">${k.t(L("Arrêtée la présente à la somme de :", "Amount in words:"), lang)}<b>${
+    ? `<div class="cst-words">${k.t(L("Arrêté le présent chiffrage à la somme de :", "Amount in words:"), lang)}<b>${
       k.esc(k.wordsWithUnit(k.words(data.amount_in_words, lang, decimals === undefined ? 2 : decimals), unitWord, lang))
     }</b></div>`
     : "";
@@ -407,7 +437,7 @@ function build(data, cfg, entity, verify) {
   const n = rows.length;
   const fit = total === 1 && n > FULL_SIZE_LINES ? 1 - (n - FULL_SIZE_LINES) * FIT_STEP : 1;
   cfg = { ...cfg, fit };
-  const number = data.number || "";
+  const number = data.draft ? k.t({ fr: "Brouillon", en: "Draft" }, lang) : data.number || "";
   const facts = shipmentFacts(data, lang);
 
   const pageHtml = chunks.map((chunkRows, i) => {

@@ -31,7 +31,7 @@ import * as React from "react";
 import { useParams } from "react-router-dom";
 import { Record360Page, Record360Header } from "@/components/record-360";
 import { Dialog } from "@/components/ui/dialog";
-import { RecordSheet } from "@/components/ui/record-sheet";
+import { RecordSheet, SHEET_ACTIONS } from "@/components/ui/record-sheet";
 import { useSigningProof } from "@/components/signing/use-signing-proof";
 import type { SigningProof } from "@/lib/signing-proof";
 import { Button } from "@/components/ui/button";
@@ -61,9 +61,11 @@ import { useToast } from "@/components/ui/toast";
 import { DocButton } from "@/components/doc-button";
 import { ShipmentDetailsPanel } from "@/features/operations/shipment-details";
 import { useFormDraft } from "@/lib/form-draft";
+import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
-import { currentLocale, tr, tv } from "@/lib/i18n";
+import { currentLocale, tr, trc, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { currencies as ccyLib } from "@shared";
 import { listSalesTaxCodes } from "@/lib/masterdata-api";
 import { defaultVat } from "@/lib/vat";
@@ -158,8 +160,7 @@ function AmendmentBlock({
   return (
     <Panel title={tr("Changed Since It Was Approved")}>
       <p className="micro mb-2">
-        {tr("Revision")} {a.since_revision} · {tr("approved")}{" "}
-        {dateFmt(a.approved_at)}
+        {tv("Revision {{n}}, approved {{date}}", { n: a.since_revision, date: dateFmt(a.approved_at) })}
       </p>
       <ul className="divide-y">
         {a.changed.map((l) => row(l, "changed"))}
@@ -168,7 +169,9 @@ function AmendmentBlock({
       </ul>
       <div className="mt-2 flex flex-wrap items-baseline gap-3 border-t pt-2">
         <span className="micro">
-          {a.unchanged_count} {tr("line(s) unchanged")}
+          {a.unchanged_count === 1
+            ? tr("1 line unchanged")
+            : tv("{{n}} lines unchanged", { n: a.unchanged_count })}
         </span>
         <span className="num text-sm text-foreground">
           {money(a.before_ht, currency)} → {money(a.after_ht, currency)}
@@ -187,14 +190,22 @@ function AmendmentBlock({
 
 /* ── The body ──────────────────────────────────────────────────────────────── */
 
+/** A long costing is document-sized; the shared cap would drop its rescue copy. */
+const DRAFT_BYTES = 256 * 1024;
+const keptHere = () =>
+  tr("The lines you changed are not saved yet. This browser keeps a copy and offers it when you open the costing again.");
+
 export function CostingSheet360({
   id,
   variant = "page",
   onChanged,
+  onUnsaved,
 }: {
   id: string;
   variant?: "page" | "modal";
   onChanged?: () => void;
+  /** Told when unsaved lines come and go, so the dialog around it can ask before closing. */
+  onUnsaved?: (unsaved: boolean) => void;
 }) {
   const res = useResource(() => api.getCosting(id), [id, currentLocale()]);
   const c = res.data;
@@ -270,14 +281,24 @@ export function CostingSheet360({
    * PATCH below. This covers the gap that path cannot: the browser closing, a
    * tab crash, or a drop between edits. `useFormDraft` never restores silently
    * — it offers, through `<DraftBanner>` — which is what keeps it from becoming
-   * the "autosave landing after a discard" defect CLAUDE.md records.
+   * the "autosave landing after a discard" defect CLAUDE.md records. And it
+   * asks before the sheet is left (E2E-51).
    */
+  const unsaved = Boolean(editable && dirty);
+  const draftValues = React.useMemo(
+    () => ({ lines, remarks, currency, rateText, familyOrder }),
+    [lines, remarks, currency, rateText, familyOrder],
+  );
   const draft = useFormDraft({
     key: `costing:${id}`,
-    values: { lines, remarks, currency, rateText, familyOrder },
+    values: draftValues,
     label: c?.doc_number || tr("Costing sheet"),
     enabled: Boolean(editable && lines),
+    changed: unsaved,
+    maxBytes: DRAFT_BYTES,
   });
+  const leaveDialog = useLeaveGuard(unsaved, keptHere());
+  React.useEffect(() => onUnsaved?.(unsaved), [onUnsaved, unsaved]);
 
   const { reload } = res;
   const refresh = React.useCallback(() => {
@@ -360,7 +381,7 @@ export function CostingSheet360({
           "The lines you have edited are not saved yet. They are saved first, then the costing goes for approval.",
         ),
         confirmLabel: tr("Save and Submit"),
-        cancelLabel: tr("Go back"),
+        cancelLabel: tr("Go Back"),
       });
       if (!ok) return;
       if (!(await save())) return;
@@ -408,8 +429,8 @@ export function CostingSheet360({
       body: tr(
         "The preview is printed from the saved costing, so the lines you have edited are not on it until they are saved.",
       ),
-      confirmLabel: tr("Save and preview"),
-      cancelLabel: tr("Go back"),
+      confirmLabel: tr("Save and Preview"),
+      cancelLabel: tr("Go Back"),
     });
     return ok ? save() : false;
   }
@@ -423,7 +444,9 @@ export function CostingSheet360({
     if (!lines || !lines.length || nextRate === sheetRate) return;
     setLines(convertLines(lines, sheetRate, nextRate));
     toast.info(
-      `${lines.length} ${lines.length === 1 ? tr("line converted") : tr("lines converted")}: ${label}`,
+      lines.length === 1
+        ? tv("1 line converted: {{rate}}", { rate: label })
+        : tv("{{n}} lines converted: {{rate}}", { n: lines.length, rate: label }),
     );
   }
 
@@ -472,7 +495,7 @@ export function CostingSheet360({
     return (
       <ScreenError
         message={res.error}
-        what="Costing sheet"
+        what={tr("Costing sheet")}
         onRetry={res.reload}
       />
     );
@@ -480,7 +503,7 @@ export function CostingSheet360({
     return (
       <EmptyState
         title={tr("Not found")}
-        hint="This costing could not be loaded."
+        hint={tr("This costing could not be loaded.")}
       />
     );
 
@@ -520,8 +543,8 @@ export function CostingSheet360({
       <DocButton
         docType="COSTING"
         id={c.costing_id}
-        title={c.doc_number || tr("Costing sheet")}
-        label={tr("Print / preview")}
+        title={c.doc_number || tr("Costing Sheet")}
+        label={tr("Print / Preview")}
         beforeOpen={beforePreview}
       />
       {/* ENG-04: the ask from Sales is answered from the sheet it is priced in,
@@ -680,7 +703,7 @@ export function CostingSheet360({
         />
       )}
 
-      {error && <ScreenError message={error} what="This action" />}
+      {error && <ScreenError message={error} what={tr("This action")} />}
 
       {/* E2E-02: whom it waits on, and where that decision is taken. */}
       {c.status === "SUBMITTED_FOR_APPROVAL" && (
@@ -730,7 +753,7 @@ export function CostingSheet360({
           variant="summary"
           title={
             c.shipment_details_source === "SNAPSHOT"
-              ? tr("Shipment as approved")
+              ? tr("Shipment as Approved")
               : tr("Shipment")
           }
         />
@@ -767,14 +790,14 @@ export function CostingSheet360({
             {(lines || []).length > 0 && (
               <div className="mb-3">
                 <Segmented
-                  label={tr("Charges view")}
+                  label={tr("Charges View")}
                   value={view}
                   onChange={(v) => setView(v as "detailed" | "families")}
                   options={[
                     { value: "detailed", label: tr("Detailed") },
                     {
                       value: "families",
-                      label: tr("By family (as the client sees it)"),
+                      label: tr("By Family (as the Client Sees It)"),
                     },
                   ]}
                 />
@@ -785,8 +808,8 @@ export function CostingSheet360({
                 title={tr("No charges yet")}
                 hint={
                   editable
-                    ? "Press Suggest Charges to load the standard set for this file's service, then adjust it."
-                    : "This costing has no lines."
+                    ? tr("Press Suggest Charges to load the standard set for this file's service, then adjust it.")
+                    : tr("This costing has no lines.")
                 }
                 action={
                   editable && canSuggest ? (
@@ -875,6 +898,7 @@ export function CostingSheet360({
               </>
             )}
             {askFamilyDialog}
+            {leaveDialog}
             {announcer}
           </Panel>
 
@@ -912,7 +936,7 @@ export function CostingSheet360({
                   <div className="flex flex-wrap items-center gap-2">
                     <p
                       className="num text-sm text-foreground"
-                      aria-label={`${tr("Exchange rate")} — 1 ${ccy} ${tr("in")} XAF`}
+                      aria-label={tv("Exchange rate: 1 {{currency}} in XAF", { currency: ccy })}
                     >
                       {fixedParity.rate} XAF
                     </p>
@@ -941,7 +965,7 @@ export function CostingSheet360({
                         min="0"
                         step="0.000001"
                         className="num text-right"
-                        aria-label={`${tr("Exchange rate")} — 1 ${ccy} ${tr("in")} XAF`}
+                        aria-label={tv("Exchange rate: 1 {{currency}} in XAF", { currency: ccy })}
                         value={rateText}
                         onChange={(e) => {
                           const next = Number(e.target.value);
@@ -1043,7 +1067,7 @@ export function CostingSheet360({
             ]);
             setDirty(true);
             toast.success(
-              `${picked.length} ${picked.length === 1 ? tr("charge added") : tr("charges added")}`,
+              picked.length === 1 ? tr("1 charge added") : tv("{{n}} charges added", { n: picked.length }),
             );
           }}
         />
@@ -1074,7 +1098,7 @@ export function CostingSheet360({
     return (
       <>
         {body}
-        <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t bg-card/95 px-4 py-3 backdrop-blur [&_button]:min-h-11">
+        <div className={SHEET_ACTIONS}>
           {actions}
         </div>
       </>
@@ -1083,7 +1107,7 @@ export function CostingSheet360({
   return (
     <div className="space-y-4">
       <Record360Header
-        title={c.doc_number || tr("Unnumbered draft")}
+        title={c.doc_number || tr("Unnumbered Draft")}
         titleClassName="num"
         pills={
           <>
@@ -1113,10 +1137,11 @@ export function CostingSheet360({
           ) : undefined
         }
         meta={[
-          file?.service_name_en || file?.service_type_key || request?.service_name_en || request?.service_type_key,
+          readerName(file?.service_name_en, file?.service_name_fr, file?.service_type_key) ||
+            readerName(request?.service_name_en, request?.service_name_fr, request?.service_type_key),
           file?.rate_provider_name,
           liveTotal !== null ? `${tr("Total")} ${money(liveTotal, ccy)}` : null,
-          c.created_at ? `${tr("Raised")} ${dateFmt(c.created_at)}` : null,
+          c.created_at ? `${trc("Raised", "costing")} ${dateFmt(c.created_at)}` : null,
         ]}
         actions={actions}
       />
@@ -1185,7 +1210,7 @@ function UnlockDialog({
             )}
           />
         </Field>
-        {error && <ScreenError message={error} what="The unlock request" />}
+        {error && <ScreenError message={error} what={tr("The unlock request")} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
             {tr("Cancel")}
@@ -1212,17 +1237,23 @@ export function CostingSheet360Modal({
   onClose: () => void;
   onChanged?: () => void;
 }) {
+  const [unsaved, setUnsaved] = React.useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const close = async () => {
+    if (!unsaved || (await confirm(leaveQuestion(keptHere())))) onClose();
+  };
   // Full screen, not a bottom sheet: a costing is a long list of lines and
   // totals, and the selection already lives in `?focus=`, so Back closes it.
   return (
     <RecordSheet
       open
-      onClose={onClose}
+      onClose={() => void close()}
       ownsHistory={false}
       eyebrow={tr("Costing")}
-      title={reference || tr("Unnumbered draft")}
+      title={reference || tr("Unnumbered Draft")}
     >
-      <CostingSheet360 id={id} variant="modal" onChanged={onChanged} />
+      <CostingSheet360 id={id} variant="modal" onChanged={onChanged} onUnsaved={setUnsaved} />
+      {confirmDialog}
     </RecordSheet>
   );
 }

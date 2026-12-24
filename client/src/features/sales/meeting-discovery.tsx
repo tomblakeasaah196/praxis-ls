@@ -11,7 +11,8 @@
  * legacy modal hard-codes them.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { readerName } from "@/lib/dict-label";
 import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,20 +37,20 @@ import { useDictation } from "@/features/sales/use-dictation";
 
 const HINT: Record<SectionKey, string> = {
   OPERATIONS: "Capture the client's operational reality.",
-  PAIN_POINTS: "Capture the cost of inaction — where it hurts, and what it costs.",
+  PAIN_POINTS: "Capture the cost of inaction: where it hurts, and what it costs.",
   STRATEGY: "Note how we solve these issues, in their language.",
 };
 
 /** A section's state, said in words rather than left as a raw enum (§5). */
 function CaptureBadge({ section }: { section: DiscoverySection }) {
   if (section.capture_state === "DICTATING")
-    return <Pill tone="blue">Transcribing…</Pill>;
+    return <Pill tone="blue">{tr("Transcribing…")}</Pill>;
   if (section.capture_state === "TRANSCRIPTION_FAILED")
-    return <Pill tone="bad">Dictation failed</Pill>;
+    return <Pill tone="bad">{tr("Dictation failed")}</Pill>;
   if (section.capture_state === "TRANSCRIBED")
-    return <Pill tone="ok">Dictated</Pill>;
+    return <Pill tone="ok">{tr("Dictated")}</Pill>;
   if (section.capture_state === "TYPED") return <StatusPill status="Captured" />;
-  return <Pill tone="mute">Not captured</Pill>;
+  return <Pill tone="mute">{tr("Not captured")}</Pill>;
 }
 
 function MicButton({
@@ -80,9 +81,9 @@ function MicButton({
       loading={busy}
       disabled={disabled}
       onClick={recording ? onStop : onStart}
-      title={recording ? "Stop recording" : "Dictate this section"}
+      title={recording ? tr("Stop recording") : tr("Dictate this section")}
       aria-label={
-        recording ? `Stop dictating ${label}` : `Dictate ${label} by voice`
+        recording ? tv("Stop dictating {{section}}", { section: label }) : tv("Dictate {{section}} by voice", { section: label })
       }
     >
       {recording ? <StopIcon /> : <MicIcon />}
@@ -134,7 +135,7 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
     setSaving(section);
     try {
       await saveDiscoverySection(meetingId, section, drafts[section] ?? "");
-      toast.success("Section saved.");
+      toast.success(tr("Section saved."));
       reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -147,7 +148,7 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
     setSavingLocation(true);
     try {
       await updateMeeting(meetingId, { location: location.trim() || null });
-      toast.success("Location saved.");
+      toast.success(tr("Location saved."));
       reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -160,11 +161,11 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
     return (
       <ScreenError
         message={error}
-        what="This meeting's discovery capture"
+        what={tr("This meeting's discovery capture")}
         onRetry={reload}
       />
     );
-  if (!data) return <LoadingRow label="Loading the discovery framework…" />;
+  if (!data) return <LoadingRow label={tr("Loading the discovery framework…")} />;
 
   return (
     <div className="space-y-4">
@@ -182,7 +183,7 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
           loading={savingLocation}
           disabled={savingLocation || location === (data.location ?? "")}
         >
-          Save location
+          {tr("Save Location")}
         </Button>
       </div>
 
@@ -191,7 +192,7 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
           message={dictation.error}
           action={
             <Button size="sm" variant="outline" onClick={dictation.dismissError}>
-              Dismiss
+              {tr("Dismiss")}
             </Button>
           }
         />
@@ -201,13 +202,13 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
         const key = section.section_key;
         const recording = dictation.recording === key;
         const pending = dictation.pending === key;
-        const label = section.label_en ?? enumLabel(key);
+        const label = readerName(section.label_en, section.label_fr) || tr(enumLabel(key));
         return (
           <Panel
             key={key}
             titleAs="h3"
             title={`${i + 1}. ${label}`}
-            subtitle={HINT[key]}
+            subtitle={tr(HINT[key])}
             action={
               <div className="flex items-center gap-2">
                 <CaptureBadge section={section} />
@@ -229,11 +230,11 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
               {!!section.prompts?.length && (
                 <div className="rounded-lg border bg-muted/30 p-3">
                   <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Consultative probing questions
+                    {tr("Consultative probing questions")}
                   </p>
                   <ul className="list-disc space-y-1 pl-5 text-sm italic text-muted-foreground">
                     {section.prompts.map((p) => (
-                      <li key={p.meeting_discovery_prompt_id}>{p.prompt_en}</li>
+                      <li key={p.meeting_discovery_prompt_id}>{readerName(p.prompt_en, p.prompt_fr)}</li>
                     ))}
                   </ul>
                 </div>
@@ -241,11 +242,15 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
 
               {section.capture_state === "TRANSCRIPTION_FAILED" && (
                 <ErrorState
-                  message={`Dictation failed — ${section.dictation_error || "the recording did not come back as text"}. Record it again, or type it below.`}
+                  message={
+                    section.dictation_error
+                      ? tv("The dictation failed: {{reason}}. Record it again, or type it below.", { reason: section.dictation_error })
+                      : tr("The dictation did not come back as text. Record it again, or type it below.")
+                  }
                 />
               )}
 
-              <Field label={`${label} notes`}>
+              <Field label={tv("Notes on {{section}}", { section: label })}>
                 <Textarea
                   rows={5}
                   value={drafts[key] ?? ""}
@@ -253,17 +258,17 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
                   onChange={(e) =>
                     setDrafts((d) => ({ ...d, [key]: e.target.value }))
                   }
-                  placeholder={HINT[key]}
+                  placeholder={tr(HINT[key])}
                 />
               </Field>
 
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">
                   {recording
-                    ? "Recording — press stop when you are done."
+                    ? tr("Recording. Press stop when you are done.")
                     : pending
-                      ? "Transcribing. The text will appear here when it lands."
-                      : "Dictation adds to what is already here; it never replaces it."}
+                      ? tr("Transcribing. The text will appear here when it lands.")
+                      : tr("Dictation adds to what is already here; it never replaces it.")}
                 </p>
                 <Button
                   size="sm"
@@ -276,7 +281,7 @@ export function DiscoveryCapture({ meetingId }: { meetingId: string }) {
                     (drafts[key] ?? "") === (section.body ?? "")
                   }
                 >
-                  Save section
+                  {tr("Save Section")}
                 </Button>
               </div>
             </div>

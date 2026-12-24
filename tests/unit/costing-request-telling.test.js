@@ -314,7 +314,7 @@ describe("what Operations see", () => {
     });
     const { file } = await service.detail(client, CR, { lang: "en" });
     expect(file.facts.map((f) => [f.label, f.value])).toEqual([
-      ["Port of loading", "Shanghai"], ["Gross weight", "12500 kg"], ["Regime", "IM4 (Home use)"],
+      ["Port of loading", "Shanghai"], ["Gross weight", "12,500 kg"], ["Regime", "IM4 (Home use)"],
     ]);
     // The empty box replaces nothing: the request's own volume still shows.
     expect(file.covers.sort()).toEqual(["origin", "weight"]);

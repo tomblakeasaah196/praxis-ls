@@ -83,7 +83,7 @@ describe("DictionaryFinder — siblings", () => {
 
     await user.click(gate[0]);
     expect(await screen.findByText("How is this charged on this file?")).toBeInTheDocument();
-    const billed = screen.getByRole("button", { name: /Billed to the client at cost — débours, no VAT/ });
+    const billed = screen.getByRole("button", { name: /Billed to the client at cost \(disbursement, no VAT\)/ });
     expect(billed).toHaveTextContent("Suggested for this file");
     await user.click(billed);
     expect(onPick).toHaveBeenCalledWith("d153", "Gate-Pass Fee — Client Account", expect.objectContaining({ dictionary_item_id: "d153" }));

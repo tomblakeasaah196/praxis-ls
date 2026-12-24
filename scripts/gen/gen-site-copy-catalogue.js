@@ -88,6 +88,11 @@ const FEATURE_DICTS = [
     mount: "quoteSteps",
   },
   {
+    // The packages question of an air request, read only when it is asked.
+    file: path.join(WEB_SRC, "components", "quote", "package-sizes-copy.ts"),
+    mount: "packageSizes",
+  },
+  {
     // The port and airport field (PRT-02), its own chunk.
     file: path.join(WEB_SRC, "components", "ui", "port-copy.ts"),
     mount: "port",
@@ -557,8 +562,8 @@ function render({ entries, sections }) {
  *     `portal.*`, registered by `portal-i18n.ts`, so it rides the portal's own
  *     chunk and a visitor who never signs in never downloads it.
  *   - one file per lazily loaded feature dictionary in FEATURE_LABELS (the
- *     Account Opening Form's, 15620, and the client's quotation page's),
- *     registered by that feature's i18n module
+ *     Account Opening Form's, 15620, the client's quotation page's, and the
+ *     packages question of an air request), registered by that feature's i18n module
  *     for the same reason: its words never weigh on another page's first paint.
  *
  * A section that is LABEL throughout is written `true`, so a key added to it
@@ -571,6 +576,7 @@ const LABELS_PORTAL = path.join(WEB_SRC, "features", "portal", "label-keys.gener
 const FEATURE_LABELS = {
   "site.accountOpening": path.join(WEB_SRC, "features", "account-opening", "label-keys.generated.ts"),
   "site.quotation": path.join(WEB_SRC, "features", "quotation", "label-keys.generated.ts"),
+  "site.packageSizes": path.join(WEB_SRC, "components", "quote", "label-keys.generated.ts"),
 };
 
 function labelSets() {

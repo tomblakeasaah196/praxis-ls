@@ -145,8 +145,8 @@ const CHANGED_FIELD = new Map(Object.entries({
   // The cash request's own keys (12773).
   category:            { fr: "Catégorie",           en: "Category",         show: true },
   method:              { fr: "Mode de paiement",    en: "Payment method",   show: true },
-  costing_ref:         { fr: "Cotation",            en: "Costing",          show: true },
-  costing_revision:    { fr: "Révision (cotation)", en: "Costing revision", show: true },
+  costing_ref:         { fr: "Chiffrage",           en: "Costing",          show: true },
+  costing_revision:    { fr: "Révision (chiffrage)", en: "Costing revision", show: true },
   amount:              { fr: "Montant",             en: "Amount",           show: true },
   balance:             { fr: "Solde",               en: "Balance",          show: true },
   request_number:      { fr: "Demande de fonds",    en: "Cash request",     show: true },
@@ -346,7 +346,7 @@ const RESOLVERS = new Map(Object.entries({
    * screen and the printed sheet use.
    */
   COSTING: (p, lang) => ({
-    title: { fr: "Cotation", en: "Costing" },
+    title: { fr: "Chiffrage", en: "Costing" },
     fields: [
       f("number", "Référence", "Reference", dash(p.number)),
       f("dossier_ref", "Dossier", "File", dash(p.dossier_ref)),
@@ -380,7 +380,7 @@ const RESOLVERS = new Map(Object.entries({
       // a status. There is no status to show: the voucher's payload does not
       // carry one, deliberately — see canonical.js. Where the money came FROM
       // is the fact a holder can check against their paper anyway.
-      f("costing_ref", "Cotation", "Costing", dash(p.costing_ref)),
+      f("costing_ref", "Chiffrage", "Costing", dash(p.costing_ref)),
       f("total_payable", "Total à payer", "Total payable",
         money(p.totals && p.totals.total_payable, p.currency)),
       f("line_count", "Lignes", "Lines", count(p.lines)),

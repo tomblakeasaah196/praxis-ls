@@ -13,7 +13,7 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { quotation as quotationShape } from "@shared";
 import { pageShell } from "@/lib/layout";
-import { tr, tv, currentLocale } from "@/lib/i18n";
+import { tr, trc, tv, currentLocale } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -35,7 +35,7 @@ import { documentKindLabel } from "@/lib/quote-request-api";
 import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { COSTING_BASE } from "./costing-model";
-import { incotermText, withUnit } from "../sales/request-facts";
+import { incotermText, packagesText, withUnit } from "../sales/request-facts";
 import {
   VIEW_LABEL,
   assignCostingRequest,
@@ -164,7 +164,7 @@ export function CostingRequestsPage() {
     },
     {
       key: "costing",
-      label: tr("Costing"),
+      label: trc("Costing", "sheet"),
       render: (r) => <span className="num">{r.costing_doc_number || (r.costing_id ? tr("Draft") : "")}</span>,
     },
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
@@ -189,7 +189,7 @@ export function CostingRequestsPage() {
       <HubTabs />
 
       <KpiRow>
-        <KpiTile label={tr("New")} value={tiles?.new ?? 0} hint={tr("Nobody assigned yet")} tone="info" />
+        <KpiTile label={trc("New", "requests")} value={tiles?.new ?? 0} hint={tr("Nobody assigned yet")} tone="info" />
         <KpiTile label={tr("Due Today")} value={tiles?.due_today ?? 0} tone="warn" />
         <KpiTile label={tr("Overdue")} value={tiles?.overdue ?? 0} tone="bad" />
         <KpiTile label={tr("Priced This Week")} value={tiles?.priced_this_week ?? 0} tone="ok" />
@@ -203,7 +203,7 @@ export function CostingRequestsPage() {
           label={tr("View")}
           value={view}
           onChange={setView}
-          options={VIEWS.map((v) => ({ value: v, label: tr(VIEW_LABEL[v]) }))}
+          options={VIEWS.map((v) => ({ value: v, label: trc(VIEW_LABEL[v], "requests") }))}
         />
       </div>
 
@@ -384,6 +384,7 @@ function CostingRequestSheet({
   const cargo = r as CostingRequest & {
     estimated_weight?: number | string | null;
     package_count?: number | null;
+    package_sizes?: unknown;
     volume_cbm?: number | string | null;
     containers_en?: string | null;
     containers_fr?: string | null;
@@ -410,7 +411,7 @@ function CostingRequestSheet({
     [tr("Incoterm"), own("incoterm", incotermText(r.incoterm))],
     [tr("Cargo"), own("cargo", r.cargo_description || "")],
     [tr("Weight"), own("weight", withUnit(cargo.estimated_weight, "kg"))],
-    [tr("Packages"), own("packages", cargo.package_count != null ? withUnit(cargo.package_count, "").trim() : "")],
+    [tr("Packages"), own("packages", packagesText(cargo.package_count, cargo.package_sizes))],
     [tr("Volume"), own("volume", withUnit(cargo.volume_cbm, "m³"))],
     [tr("Containers"), (lang === "fr" ? cargo.containers_fr : cargo.containers_en) || cargo.containers_en || ""],
   ];
@@ -420,6 +421,7 @@ function CostingRequestSheet({
       open
       onClose={onClose}
       title={requestName(r)}
+      wrapTitle
       headerRight={<Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill>}
       footer={
         <div className="flex flex-wrap justify-end gap-2">

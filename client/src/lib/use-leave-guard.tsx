@@ -7,19 +7,31 @@
  * people actually leave a settings screen:
  *
  *   - a link inside the app (the sidebar, the hub tabs, the breadcrumb): the
- *     click is held in the capture phase and a `useConfirm()` asks; "Leave"
- *     navigates, "Keep Editing" stays;
+ *     click is held in the capture phase and a `useConfirm()` asks; "Leave
+ *     Without Saving" navigates, "Keep Editing" stays;
  *   - closing the tab or reloading: the browser's own beforeunload prompt, the
  *     only thing a page may show there.
  *
- * Returns the confirm element to render.
+ * Returns the confirm element to render. A screen whose unsaved work is kept in
+ * this browser (`useFormDraft`) says so with `body`: leaving it is then a pause,
+ * not a loss.
  */
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { tr } from "@/lib/i18n";
 
-export function useLeaveGuard(dirty: boolean): React.ReactNode {
+/** The question itself, for a dialog that closes without a link being clicked. */
+export const leaveQuestion = (body?: string) => ({
+  title: tr("Leave without saving?"),
+  body: body ?? tr("Your changes on this screen are not saved yet. Leaving drops them, uploaded pictures included."),
+  // Not "Leave" alone: French calls that one "Congés", the HR module's.
+  confirmLabel: tr("Leave Without Saving"),
+  cancelLabel: tr("Keep Editing"),
+  destructive: !body,
+});
+
+export function useLeaveGuard(dirty: boolean, body?: string): React.ReactNode {
   const [confirm, confirmEl] = useConfirm();
   const navigate = useNavigate();
   const dirtyRef = React.useRef(dirty);
@@ -47,13 +59,7 @@ export function useLeaveGuard(dirty: boolean): React.ReactNode {
       if (to === window.location.pathname + window.location.search + window.location.hash) return;
       e.preventDefault();
       e.stopPropagation();
-      void confirm({
-        title: tr("Leave without saving?"),
-        body: tr("Your changes on this screen are not saved yet. Leaving drops them, uploaded pictures included."),
-        confirmLabel: tr("Leave Without Saving"),
-        cancelLabel: tr("Keep Editing"),
-        destructive: true,
-      }).then((leave) => {
+      void confirm(leaveQuestion(body)).then((leave) => {
         if (leave) {
           dirtyRef.current = false;
           navigate(to);
@@ -62,7 +68,7 @@ export function useLeaveGuard(dirty: boolean): React.ReactNode {
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [confirm, navigate]);
+  }, [confirm, navigate, body]);
 
   return confirmEl;
 }

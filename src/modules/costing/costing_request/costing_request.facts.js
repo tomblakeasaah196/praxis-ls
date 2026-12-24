@@ -12,6 +12,8 @@
  */
 "use strict";
 
+const { WEIGHT_UNIT } = require("../../operations/shipment_details/shipment_details.rules");
+
 /** The request fact a field replaces, by the file column it writes, else by its role. */
 const FACT_OF_COLUMN = {
   pol: "origin", pod: "destination", place_receipt: "collection", place_delivery: "delivery",
@@ -45,8 +47,8 @@ function factsOf(fields, values, { lang = "en", carriers = new Map(), display, r
     let value = display({ ...f, options_json: options }, raw, { lang, resolved: { rate_provider_name: carriers.get(String(raw)) } });
     if (value === null) continue;
     const fact = FACT_OF_COLUMN[f.column_name] || FACT_OF_ROLE[String(f.facet_role || "").toUpperCase()];
-    // "12500" and "KG" are one fact, as every document prints them.
-    if (unitField && f.column_name === "gross_weight") { value = `${value} ${String(given[unitField.key]).toLowerCase()}`; unitShown = true; }
+    // "12,500" and "kg" are one fact, as every document prints them.
+    if (unitField && f.column_name === "gross_weight") { value = `${value} ${WEIGHT_UNIT[given[unitField.key]] || given[unitField.key]}`; unitShown = true; }
     if (fact) covers.add(fact);
     facts.push({ key: f.key, label: (lang === "fr" ? f.label_fr : f.label_en) || f.label_fr || f.label_en || f.key, value, data_type: f.data_type });
   }

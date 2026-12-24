@@ -190,6 +190,18 @@ const build = (data, language) => registry.get("QUOTATION").build(data, cfg(lang
 const sheets = (h) => h.split('<div class="sheet"').slice(1);
 const size = (h) => Number([...h.matchAll(/--k:\s*([\d.]+)/g)].pop()[1]);
 
+describe("what it is for (E2E-70)", () => {
+  test("its subject: the title, or the service and route it answers", () => {
+    const { subjectOf } = require("../../src/modules/commercial/quotation/quotation.mail");
+    const asked = { service: "Air Freight Import", from: "Paris", to: "Douala" };
+    expect(subjectOf({ title: null, ...asked })).toBe("Air Freight Import, Paris → Douala");
+    expect(subjectOf({ title: "Machines for the plant", ...asked })).toBe("Machines for the plant");
+    const printed = build(seven("en", { title: null, subject: subjectOf(asked) }), "en");
+    expect(printed).toContain("Air Freight Import, Paris → Douala");
+    expect(build(seven("en", { title: null, subject: null }), "en")).not.toContain("Subject");
+  });
+});
+
 describe("one page (owner, 22/12/2026)", () => {
   const stages = { draft: {}, "signed by us": { seals: [seal("INTERNAL", "Awa Ndiaye")] }, "signed by both": { seals: [seal("INTERNAL", "Awa Ndiaye"), seal("CLIENT", "Marie Nguema")] } };
   const cases = ["en", "fr"].flatMap((language) => Object.keys(stages).map((stage) => [language, stage]));
@@ -293,6 +305,14 @@ describe("the names a client reads (E2E-49)", () => {
   test("the dictionary's name follows the document's language, whichever one the line was saved with", () => {
     expect(name(named("Air Freight (Client Account)", dictionary), "fr")).toBe("Fret Aérien");
     expect(name(named("Fret Aérien (Pour Compte Client)", dictionary), "en")).toBe("Air Freight");
+  });
+
+  test("a charge priced per container says which one, in the document's language", () => {
+    const container = { en: "20' Reefer", fr: "20' Frigo" };
+    expect(name(named("Air Freight (Client Account)", { ...dictionary, container }), "en")).toBe("Air Freight, 20' Reefer");
+    expect(name(named("Air Freight (Client Account)", { ...dictionary, container }), "fr")).toBe("Fret Aérien, 20' Frigo");
+    // A name typed with the box in it is not told twice.
+    expect(name(named("Port charges, 20' reefer", { container }), "en")).toBe("Port charges, 20' reefer");
   });
 
   test("a name typed for this client prints as typed, in either language", () => {

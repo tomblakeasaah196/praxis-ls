@@ -4,9 +4,9 @@
  *
  * The costing is priced on the server (src/modules/commercial/quotation/quotation.pricing.js):
  *
- *   · débours pass through at cost — no margin, no VAT;
- *   · our services take the default margin kept by the Quotations page's
- *     settings button, or none when it is switched off (SET-08);
+ *   · débours pass through at cost, with no margin and no VAT of ours;
+ *   · our services start at what the costing says: Sales types the prices on
+ *     the worksheet (owner, 17/12/2026: no default margin);
  *   · our own costs are not billed — they are the floor the services must
  *     cover, said in so many words, with a warning when they do not.
  *
@@ -18,7 +18,6 @@
  * Offered on an approved costing (E2E-02): on any other the button is
  * disabled and says why.
  */
-import { AccessLink } from "@/components/ui/access-link";
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { quotation as shared } from "@shared";
@@ -32,10 +31,12 @@ import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
-import { useCan, useCanUseModule } from "@/lib/route-access";
-import { amount, money, dateFmt } from "@/lib/format";
+import { useCanUseModule } from "@/lib/route-access";
+import { amount, money, num, dateFmt } from "@/lib/format";
 import { tr, tv } from "@/lib/i18n";
-import { dictLabel } from "@/lib/dict-label";
+import { boxName } from "@/lib/container-types";
+import { dictLabel, lineName } from "@/lib/dict-label";
+import { useMediaQuery } from "@/lib/use-media-query";
 import {
   quotationFromCostingPreview,
   createQuotationFromCosting,
@@ -75,9 +76,9 @@ export function CreateQuotationButton({
       <Tooltip content={reason}>
         {/* A disabled button fires no pointer events; the span carries the
             tooltip and is reachable by Tab (tooltip.tsx). */}
-        <span tabIndex={0} aria-label={`${tr("Create quotation")} — ${reason}`}>
+        <span tabIndex={0} aria-label={`${tr("Create Quotation")}. ${reason}`}>
           <Button variant="outline" disabled>
-            {tr("Create quotation")}
+            {tr("Create Quotation")}
           </Button>
         </span>
       </Tooltip>
@@ -85,8 +86,8 @@ export function CreateQuotationButton({
   }
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} disabled={dirty} title={dirty ? tr("Save the costing first — the quotation is priced from the saved sheet.") : undefined}>
-        {tr("Create quotation")}
+      <Button variant="outline" onClick={() => setOpen(true)} disabled={dirty} title={dirty ? tr("Save the costing first: the quotation is priced from the saved sheet.") : undefined}>
+        {tr("Create Quotation")}
       </Button>
       {open && <CreateQuotationDialog costingId={costingId} onClose={() => setOpen(false)} />}
     </>
@@ -135,14 +136,14 @@ export function CreateQuotationDialog({ costingId, onClose }: { costingId: strin
       onClose={onClose}
       size="wide"
       title={tr("Create Quotation")}
-      description={tr("Priced from this costing. It opens as a draft you can still adjust.")}
+      description={tr("Every line starts at its cost on this costing. You set your prices on the draft.")}
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
           <Button onClick={() => void create()} loading={busy} disabled={!p}>
-            {tr("Create draft quotation")}
+            {tr("Create Draft Quotation")}
           </Button>
         </>
       }
@@ -156,7 +157,7 @@ export function CreateQuotationDialog({ costingId, onClose }: { costingId: strin
 }
 
 function natureOf(l: FromCostingPreview["lines"][number]) {
-  if (l.is_disbursement) return <Pill tone="mute">{tr("Débours — at cost")}</Pill>;
+  if (l.is_disbursement) return <Pill tone="mute">{tr("Disbursement")}</Pill>;
   if (!l.cost_nature) return <Pill tone="warn">{tr("Unclassified")}</Pill>;
   return <Pill tone="blue">{tr("Service")}</Pill>;
 }
@@ -177,10 +178,9 @@ function PreviewBody({
   drafts: { quotation_id: string; doc_number: string | null; status: string }[];
 }) {
   const ccy = p.costing.currency || "XAF";
-  // Only an approver may change the default margin (MOD-27 `approve`), so only
-  // an approver is offered the way to it.
-  const canSetMargin = useCan("MOD-27")("approve");
-  const marginOn = p.margin_enabled !== false;
+  // On a phone each line is a row of its own: the table hid its prices.
+  const wide = useMediaQuery("(min-width: 640px)", true);
+  const nameOf = (l: Parameters<typeof lineName>[0] & Parameters<typeof boxName>[0]) => [lineName(l), boxName(l)].filter(Boolean).join(", ");
   return (
     <div className="space-y-4">
       {drafts.length > 0 && (
@@ -198,16 +198,7 @@ function PreviewBody({
         </Callout>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border p-3">
-          <p className="micro">{tr("Margin applied to services")}</p>
-          <p className="num text-lg font-semibold text-foreground">{marginOn ? `${p.target_margin_percent} %` : tr("No margin")}</p>
-          {canSetMargin ? (
-            <AccessLink className="micro text-primary-ink underline" to="/sales/quotations?settings=open">
-              {tr("Change the Default Margin")}
-            </AccessLink>
-          ) : null}
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border p-3">
           <p className="micro">{tr("Total (HT)")}</p>
           <p className="num text-lg font-semibold text-foreground">{money(p.totals.total_ht, ccy)}</p>
@@ -218,7 +209,7 @@ function PreviewBody({
         <div className="rounded-lg border p-3">
           <p className="micro">{tr("Own costs on this file")}</p>
           <p className="num text-lg font-semibold text-foreground">{money(p.floor.own_cost_total, ccy)}</p>
-          <p className="micro">{tr("Not billed — the services must cover them.")}</p>
+          <p className="micro">{tr("Not billed: the services must cover them.")}</p>
         </div>
       </div>
 
@@ -232,7 +223,7 @@ function PreviewBody({
           </Callout>
         ) : (
           <Callout tone="warn" title={tr("The services do not cover our own costs.")}>
-            {tv("They bill {{services}} against {{own}} of own costs — short by {{short}}. Raise the margin or the service lines on the draft before sending it.", {
+            {tv("They bill {{services}} against {{own}} of own costs, {{short}} short. Raise the service lines on the draft before sending it.", {
               services: money(p.floor.service_total, ccy),
               own: money(p.floor.own_cost_total, ccy),
               short: money(p.floor.shortfall, ccy),
@@ -246,6 +237,31 @@ function PreviewBody({
         </Callout>
       )}
 
+      {!wide ? (
+        <ul className="divide-y rounded-lg border">
+          {p.lines.map((l, i) => (
+            <li key={`${l.dictionary_item_id || l.label}-${i}`} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
+              <span className="min-w-0 space-y-1">
+                <span className="block text-foreground">{nameOf(l)}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {natureOf(l)}
+                  <span className="num micro">{`${num(l.qty)} × ${amount(l.unit_price, ccy)}`}</span>
+                </span>
+              </span>
+              <span className="num whitespace-nowrap font-medium text-foreground">{amount(l.qty * l.unit_price, ccy)}</span>
+            </li>
+          ))}
+          {p.own_costs.map((l, i) => (
+            <li key={`own-${i}`} className="space-y-1 px-3 py-2.5 text-sm text-muted-foreground">
+              <span className="block">{nameOf(l)}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <Pill tone="orange">{tr("Own Cost, Not Billed")}</Pill>
+                <span className="num micro">{`${num(l.qty)} × ${amount(l.unit_cost, ccy)}`}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <div className="overflow-x-auto rounded-lg border">
         <Table>
           <THead>
@@ -253,42 +269,43 @@ function PreviewBody({
               <TH>{tr("Line")}</TH>
               <TH>{tr("Nature")}</TH>
               <TH className="text-right">{tr("Qty")}</TH>
-              <TH className="text-right">{tr("Unit cost")}</TH>
-              <TH className="text-right">{tr("Unit price")}</TH>
+              <TH className="text-right">{tr("Unit Cost")}</TH>
+              <TH className="text-right">{tr("Unit Price")}</TH>
               <TH className="text-right">{tr("Amount")}</TH>
             </TR>
           </THead>
           <TBody>
             {p.lines.map((l, i) => (
               <TR key={`${l.dictionary_item_id || l.label}-${i}`}>
-                <TD className="text-sm text-foreground">{l.label}</TD>
+                <TD className="text-sm text-foreground">{nameOf(l)}</TD>
                 <TD>{natureOf(l)}</TD>
-                <TD className="num text-right">{l.qty}</TD>
-                <TD className="num text-right">{amount(l.unit_cost)}</TD>
-                <TD className="num text-right">{amount(l.unit_price)}</TD>
-                <TD className="num text-right">{amount(l.qty * l.unit_price)}</TD>
+                <TD className="num text-right">{num(l.qty)}</TD>
+                <TD className="num text-right">{amount(l.unit_cost, ccy)}</TD>
+                <TD className="num text-right">{amount(l.unit_price, ccy)}</TD>
+                <TD className="num text-right">{amount(l.qty * l.unit_price, ccy)}</TD>
               </TR>
             ))}
             {p.own_costs.map((l, i) => (
               <TR key={`own-${i}`}>
-                <TD className="text-sm text-muted-foreground">{l.label}</TD>
+                <TD className="text-sm text-muted-foreground">{nameOf(l)}</TD>
                 <TD>
-                  <Pill tone="orange">{tr("Own cost — not billed")}</Pill>
+                  <Pill tone="orange">{tr("Own Cost, Not Billed")}</Pill>
                 </TD>
-                <TD className="num text-right text-muted-foreground">{l.qty}</TD>
-                <TD className="num text-right text-muted-foreground">{amount(l.unit_cost)}</TD>
-                <TD className="num text-right text-muted-foreground">—</TD>
-                <TD className="num text-right text-muted-foreground">—</TD>
+                <TD className="num text-right text-muted-foreground">{num(l.qty)}</TD>
+                <TD className="num text-right text-muted-foreground">{amount(l.unit_cost, ccy)}</TD>
+                <TD className="num text-right text-muted-foreground" />
+                <TD className="num text-right text-muted-foreground" />
               </TR>
             ))}
           </TBody>
         </Table>
       </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={tr("Answers the Quote Request")} hint={tr("The client sees this quotation on that request in their portal.")}>
+        <Field label={tr("Answers the Quote Request")} about={tr("The client sees this quotation on that request in their portal.")}>
           <Select value={requestId || NONE} onChange={(e) => onRequest(e.target.value)}>
-            <option value={NONE}>{tr("— none —")}</option>
+            <option value={NONE}>{tr("None")}</option>
             {p.quote_requests.map((r) => (
               <option key={r.quote_request_id} value={r.quote_request_id}>
                 {[r.public_ref || tr("Request"), dictLabel({ label_en: r.service_name_en, label_fr: r.service_name_fr }), dateFmt(r.created_at), r.answered ? tr("already answered") : null]
@@ -298,7 +315,7 @@ function PreviewBody({
             ))}
           </Select>
         </Field>
-        <Field label={tr("Valid Until")} hint={tr("Optional — you can set it on the draft.")}>
+        <Field label={tr("Valid Until")} about={tr("Optional. You can set it on the draft.")}>
           <DateField value={validUntil} onChange={onValidUntil} />
         </Field>
       </div>

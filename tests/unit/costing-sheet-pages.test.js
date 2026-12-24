@@ -77,7 +77,7 @@ describe("the page split", () => {
 });
 
 describe("one language per sheet", () => {
-  const FRENCH = ["Désignation", "Sous-total", "TVA", "débours", "Débours", "Transporteur", "Arrêtée", "Statut", "Approuvée", "Dédouanement"];
+  const FRENCH = ["Désignation", "Sous-total", "TVA", "débours", "Débours", "Transporteur", "Arrêté", "Statut", "Approuvé", "Dédouanement"];
   const ENGLISH = ["Description", "Subtotal", "VAT", "disbursement", "Disbursement", "Carrier", "Amount in words", "Status", "Approved", "Customs Clearance"];
 
   test("English: no French word on the page", () => {
@@ -91,7 +91,8 @@ describe("one language per sheet", () => {
     for (const w of ENGLISH) expect(t).not.toContain(w);
     // The Dictionary's French name, not the English copy the line was saved with.
     expect(t).toContain("Dédouanement");
-    expect(t).toContain("Frais de manutention terminal (THC), FT45HC");
+    expect(t).toContain("Frais de manutention terminal (THC), 45' HC");
+    expect(t).not.toContain("FT45HC");
   });
 
   test("a description somebody typed over the Dictionary name prints as typed", () => {
