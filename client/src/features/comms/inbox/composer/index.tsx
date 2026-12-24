@@ -205,9 +205,11 @@ export function Composer({
   const can = useCan("MOD-72");
   /* Seeded from the caller's decision and then owned here — but re-seeded when
    * the CALLER decides differently, which is the whole of `use-from-mailbox`.
-   * A reopened draft's own mailbox wins: a draft written from billing@ must not
-   * reopen on the default because that is what the dialog was showing. */
-  const [from, setFrom] = useFromMailbox(draft?.email_connection_id || connectionId);
+   * A reopened draft is no exception: `new-message.tsx` starts it on its own
+   * mailbox, so one written from billing@ reopens there, and the From list
+   * beside it can then change it. Reading the draft's mailbox here as well
+   * would hold the draft on it whatever that list said. */
+  const [from, setFrom] = useFromMailbox(connectionId);
   const [to, setTo] = React.useState((draft?.to_address || initialTo).join(", "));
   const [cc, setCc] = React.useState((draft?.cc_address || initialCc).join(", "));
   const [showCc, setShowCc] = React.useState((draft?.cc_address || initialCc).length > 0);
