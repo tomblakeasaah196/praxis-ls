@@ -525,7 +525,7 @@ open: /master/currencies?open=USD
 as: serge
 device: desktop
 do:
-  - scroll: text "Usage Across the System"
+  - scroll: text "27 Nov 2026, 00:00"
 crop: viewport
 marks:
   1: text "Rate in Force" | The rate documents use today

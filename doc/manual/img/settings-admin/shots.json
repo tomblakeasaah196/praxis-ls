@@ -1,7 +1,7 @@
 {
   "set-appearance": {
     "spec": "7caff68a82b38bd9",
-    "source": "61b8fb40ebea3903",
+    "source": "3dda169eb36c6f9f",
     "devices": [
       "desktop",
       "phone"
@@ -23,7 +23,7 @@
   },
   "set-login": {
     "spec": "ed01e0da52800a94",
-    "source": "9146882cc70baf27",
+    "source": "f18a4d1c6135bf8e",
     "devices": [
       "desktop"
     ]
