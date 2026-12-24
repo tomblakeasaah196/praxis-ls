@@ -219,7 +219,7 @@ export function AppearancePage() {
           the whole strip sticks to the top of <main> (the app's scroll
           container). Negative margins bleed the opaque strip over <main>'s
           padding so content scrolls cleanly underneath. */}
-      <div className="sticky top-0 z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
+      <div className="sticky top-[calc(var(--strip-top,0px)-1px)] z-20 -mx-4 -mt-4 bg-background px-4 pt-4 md:-mx-6 md:-mt-6 md:px-6 md:pt-6">
         <PageHeader
           eyebrow={<HubCrumb area={tr("Settings & Admin")} to="/settings" />}
           title={tr("Appearance")}

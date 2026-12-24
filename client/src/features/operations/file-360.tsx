@@ -832,6 +832,7 @@ export function OperationFile360({
         value={activeTab}
         onChange={setTab}
         sticky
+        record={{ kind: tr("Operations file"), name: header.ref }}
         tabs={tabs}
       />
 

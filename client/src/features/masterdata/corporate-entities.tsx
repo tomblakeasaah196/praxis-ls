@@ -52,6 +52,7 @@ import { DraftBanner } from "@/components/ui/draft-banner";
 import { useFormDraft } from "@/lib/form-draft";
 import { submitQueued } from "@/lib/outbox";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -1063,6 +1064,7 @@ export function CorporateEntitiesPage() {
           max={480}
           activeKind={tr("Corporate entity")}
           active={!!selected}
+          recordKey={selId}
           onClose={() => {
             setSelId(null);
             setSelRow(null);
@@ -1073,13 +1075,13 @@ export function CorporateEntitiesPage() {
               : null
           }
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               placeholder="Search entity…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {loading ? (
                 <LoadingRow label="Loading entities…" />
               ) : entities.length === 0 ? (
@@ -1109,14 +1111,14 @@ export function CorporateEntitiesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={page}
               pageSize={PAGE_SIZE}
               total={paged.total}
               onPageChange={setPage}
             />
-          </div>
+          </IndexPane>
           {selected ? (
             <EntityDossier
               entityId={selected.entity_id}

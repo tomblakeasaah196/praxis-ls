@@ -539,12 +539,22 @@ async function unreadCountsFor(client, userIds) {
   return new Map(rows.map((r) => [r.user_id, r.n]));
 }
 
-/** PERF S5. Deliverable addresses for many users in one round-trip. */
+/**
+ * PERF S5. Deliverable addresses for many users in one round-trip.
+ *
+ * `email` is the WORK address on the person's staff record, and the sign-in
+ * address only when there is none (EML-05, owner 22/12/2026: "sign-in stays,
+ * alerts move"). A sign-in is chosen once and kept; the mailbox somebody reads
+ * changes with the company's domain, and alerts were still going to the old one.
+ * `sign_in_email` stays beside it for the notices about the account itself.
+ */
 async function activeEmailsFor(client, userIds) {
   if (!userIds || userIds.length === 0) return new Map();
   const { rows } = await client.query(
-    `SELECT u.user_id, u.email, u.full_name, p.value #>> '{}' AS language
+    `SELECT u.user_id, COALESCE(NULLIF(btrim(e.email::text), ''), u.email::text) AS email,
+            u.email::text AS sign_in_email, u.full_name, p.value #>> '{}' AS language
        FROM app_user u
+       LEFT JOIN employee e ON e.employee_id = u.employee_id AND e.is_active
        LEFT JOIN user_preference p
          ON p.user_id = u.user_id AND p.section = 'language' AND p.key = 'code'
       WHERE u.user_id = ANY($1::uuid[]) AND u.status = 'ACTIVE'`,

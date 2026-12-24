@@ -52,6 +52,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { AccessLink } from "@/components/ui/access-link";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -846,6 +847,7 @@ function RateDossier({
         label={tr("Rate Tabs")}
         value={tab}
         onChange={setTab}
+        sticky
         className="mb-3"
         tabs={RATE_TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t]) }))}
       />
@@ -1109,6 +1111,7 @@ export function ExpenseRatesPage() {
           max={520}
           activeKind={tr("Line")}
           active={!!selected}
+          recordKey={selId}
           onClose={() => setSelId(null)}
           sheetTitle={
             selected
@@ -1116,8 +1119,8 @@ export function ExpenseRatesPage() {
               : null
           }
         >
-          <div className="space-y-2">
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+          <IndexPane>
+            <IndexList>
               {reg.loading && rows.length === 0 ? (
                 <LoadingRow label={tr("Loading lines…")} />
               ) : rows.length === 0 ? (
@@ -1150,14 +1153,14 @@ export function ExpenseRatesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={reg.page}
               pageSize={DICTIONARY_PAGE_SIZE}
               total={reg.total}
               onPageChange={reg.setPage}
             />
-          </div>
+          </IndexPane>
           {selected ? (
             <RateDossier
               item={selected}

@@ -501,20 +501,16 @@
    * themes, because `--background` sits between `--card` and `--accent` in one
    * of them.
    *
-   * So: `--accent` as the surface step, and the tenant's own `--primary` at
-   * 15% over it as the tint. 1.619:1 dark and 1.161:1 light — a real step in
-   * both, and it tracks tenant re-branding the way `.st-orange` and the
-   * progress fills already do. background-image paints over background-color,
-   * which is what layers them without a stacking-order trick that a caller's
-   * own `z-index` could later break.
+   * So: the tenant's own `--primary` at 16% over the card, which tracks tenant
+   * re-branding the way `.st-orange` and the progress fills already do, and an
+   * OUTLINE of `--primary` at full strength. The tint alone was still missed
+   * (24/12/2026: "so it is very obvious"); an outline is a shape, and it holds
+   * whatever colour a tenant brings and in either theme. Inset, so it takes no
+   * room and is not clipped by the list that scrolls it.
    */
   .index-row-open {
-    background-color: var(--accent);
-    background-image: linear-gradient(
-      0deg,
-      color-mix(in srgb, var(--primary) 15%, transparent),
-      color-mix(in srgb, var(--primary) 15%, transparent)
-    );
+    background-color: color-mix(in srgb, var(--primary) 16%, var(--card));
+    box-shadow: inset 0 0 0 2px var(--primary);
   }
   /*
    * A horizontally scrolled tab strip (`components/ui/scroll-strip.tsx`).

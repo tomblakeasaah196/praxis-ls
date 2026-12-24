@@ -34,6 +34,7 @@
  */
 import * as React from "react";
 import { ScrollStrip, TAB_TRIGGER, TabCount } from "@/components/ui/scroll-strip";
+import type { PinnedRecord } from "@/components/ui/pinned-record";
 
 export type SectionTab<T extends string> = {
   value: T;
@@ -84,6 +85,8 @@ export function SectionTabs<T extends string>({
   label,
   sticky = false,
   className,
+  record,
+  aside,
 }: {
   tabs: SectionTab<T>[];
   value: T;
@@ -96,6 +99,11 @@ export function SectionTabs<T extends string>({
    *  page means scrolling back to the top first. */
   sticky?: boolean;
   className?: string;
+  /** Whose tabs these are, for the pinned strip of a record that is a page of
+   *  its own. Inside a `<SplitPane>` it is already known. */
+  record?: PinnedRecord | null;
+  /** An ⓘ at the end of the strip, pinned with it. */
+  aside?: React.ReactNode;
 }) {
   return (
     <ScrollStrip
@@ -104,6 +112,8 @@ export function SectionTabs<T extends string>({
       sticky={sticky}
       activeKey={value}
       wrapperClassName={className}
+      record={record}
+      aside={aside}
     >
       {tabs.map((t) => {
         const active = t.value === value;

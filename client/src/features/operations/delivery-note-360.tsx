@@ -379,6 +379,7 @@ export function DeliveryNote360({
         value={activeTab}
         onChange={setTab}
         sticky
+        record={{ kind: tr("Delivery note"), name: data.ref || paperWord("DELIVERY_NOTE", "draftTitle") }}
         tabs={tabs.map((value) => ({ value, label: tr(TAB_LABEL[value]), count: count[value] }))}
       />
 

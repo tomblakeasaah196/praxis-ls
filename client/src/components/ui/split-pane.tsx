@@ -55,6 +55,17 @@
  * duplication `<Record360Header>` documents itself as avoiding. Pass
  * `activeKind` already translated — `tr("Service type")`, not "Service type".
  *
+ * ON A DESKTOP NOTHING MOVES BUT THE RECORD. The page used to scroll as one, so
+ * reading down a long 360 took the list away, and with it the row saying which
+ * record was open. Both halves are now held at the height the screen has left
+ * under the title: the title, its buttons and the list stay, and the record
+ * scrolls in its own half. The list is a card of its own (`<IndexPane>` and
+ * `<IndexList>` fill it), and another record starts at its top. Where the title
+ * and filters leave too little room under them, they scroll away and the halves
+ * take the whole screen: the list is never the thing that is lost. A screen that
+ * gives its panes a height and a scroll of their own passes `ownHeight` (the
+ * inbox).
+ *
  * BEST PRACTICE. Give every instance its own `storageKey` — the right width for
  * a column of vehicle plates is not the right width for one of client names.
  * Set `min` at the point the index stops being READABLE, not merely visible.
@@ -64,6 +75,8 @@ import { cn } from "@/lib/cn";
 import { tr } from "@/lib/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { RecordSheet } from "@/components/ui/record-sheet";
+import { PinnedRecordContext } from "@/components/ui/pinned-record";
+import { scrollParent } from "@/lib/scroll-parent";
 
 const PREFIX = "praxis.split.";
 const STEP = 16;
@@ -75,6 +88,49 @@ function read(key: string, fallback: number): number {
   } catch {
     return fallback;
   }
+}
+
+/** Under this there is no room for a list worth reading beside a record worth
+ *  reading. */
+const MIN_LOCKED = 280;
+
+/**
+ * How tall the two halves are: from the top of `ref` to the bottom of the
+ * screen's content. Short of `MIN_LOCKED`, the whole of what the screen shows,
+ * so the page scrolls by the height of the title and stops with both halves in
+ * full view. Null (one long page) only where even that is too short. Measured, because what stands above the
+ * panes differs by screen and changes on it: a title, filters, a warning that
+ * appears. So everything between the panes and what scrolls is watched.
+ */
+function useLockedHeight(ref: React.RefObject<HTMLElement>, enabled: boolean) {
+  const [height, setHeight] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    const box = enabled && el ? scrollParent(el) : null;
+    if (!el || !box) {
+      setHeight(null);
+      return;
+    }
+    const read = () => {
+      const top =
+        el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop + box.scrollTop;
+      const pad = getComputedStyle(box);
+      const end = parseFloat(pad.paddingBottom) || 0;
+      const under = Math.floor(box.clientHeight - end - top);
+      const whole = Math.floor(box.clientHeight - end - (parseFloat(pad.paddingTop) || 0));
+      const room = under >= MIN_LOCKED ? under : whole;
+      setHeight(room >= MIN_LOCKED ? room : null);
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      ro.observe(p);
+      if (p === box) break;
+    }
+    return () => ro.disconnect();
+  }, [ref, enabled]);
+  return enabled ? height : null;
 }
 
 export function SplitPane({
@@ -89,6 +145,8 @@ export function SplitPane({
   onClose,
   sheetTitle,
   selectionInUrl = false,
+  recordKey,
+  ownHeight = false,
   className,
 }: {
   /** Exactly two: the index pane, then the detail pane. */
@@ -124,6 +182,11 @@ export function SplitPane({
    * step itself. See `RecordSheet.ownsHistory`.
    */
   selectionInUrl?: boolean;
+  /** The open record's id. When it changes, the record's half starts at its top
+   *  again: the next client is not opened halfway down. */
+  recordKey?: string | null;
+  /** The screen gives the panes their height and scrolls inside them itself. */
+  ownHeight?: boolean;
   className?: string;
 }) {
   const isDesktop = useIsDesktop();
@@ -133,6 +196,13 @@ export function SplitPane({
   const rootRef = React.useRef<HTMLDivElement>(null);
   const paneId = React.useId();
   const collapsed = collapsedFrom !== null;
+  const detailRef = React.useRef<HTMLDivElement>(null);
+  const lockedHeight = useLockedHeight(rootRef, isDesktop && !ownHeight);
+  const locked = lockedHeight !== null;
+
+  React.useLayoutEffect(() => {
+    if (detailRef.current) detailRef.current.scrollTop = 0;
+  }, [recordKey]);
 
   const clamp = React.useCallback(
     (n: number) => Math.min(max, Math.max(min, n)),
@@ -200,6 +270,12 @@ export function SplitPane({
     }
   };
 
+  // Whose tabs they are, once the record's own heading has scrolled away.
+  const pinnedRecord = React.useMemo(
+    () => (active && sheetTitle ? { kind: activeKind, name: sheetTitle } : null),
+    [active, activeKind, sheetTitle],
+  );
+
   // The phone's layout: the list IS the page, the record is a sheet over it.
   // Decided in JavaScript, not with `lg:hidden` — the sheet is a portal, and a
   // CSS wrapper hides nothing that renders into <body> (FRONTEND_GUIDE §3.11).
@@ -223,15 +299,20 @@ export function SplitPane({
   return (
     <div
       ref={rootRef}
+      data-locked={locked}
       // One tree, two layouts. Below lg this is a single-column grid and the
       // panes stack; at lg the three-column template takes over. The width is a
       // live number, so it arrives as a custom property — a Tailwind arbitrary
       // value cannot hold one.
       style={
-        { "--split-w": `${collapsed ? 0 : size}px` } as React.CSSProperties
+        {
+          "--split-w": `${collapsed ? 0 : size}px`,
+          height: lockedHeight ?? undefined,
+        } as React.CSSProperties
       }
       className={cn(
-        "grid gap-5 lg:grid-cols-[var(--split-w)_auto_minmax(0,1fr)] lg:gap-0",
+        "group/split grid gap-5 lg:grid-cols-[var(--split-w)_auto_minmax(0,1fr)] lg:gap-0",
+        locked && "grid-rows-[minmax(0,1fr)]",
         className,
       )}
     >
@@ -244,7 +325,15 @@ export function SplitPane({
           list would push the overflow back up to the page however many
           `overflow-y-auto`s were set below it. It changes nothing for a caller
           whose grid is auto-height: the row sizes to its content either way. */}
-      <div id={`${paneId}-pane`} className="min-w-0 min-h-0 overflow-hidden">
+      <div
+        id={`${paneId}-pane`}
+        className={cn(
+          "min-w-0 min-h-0 overflow-hidden",
+          // A panel of its own. Not while collapsed: its border and padding
+          // would still draw a sliver in a column that is 0px wide.
+          !ownHeight && !collapsed && "lg:rounded-xl lg:border lg:bg-card lg:p-3",
+        )}
+      >
         {children[0]}
       </div>
 
@@ -286,10 +375,6 @@ export function SplitPane({
         className={cn(
           // `min-h-0` for the same reason the index pane carries it, above.
           "relative min-w-0 min-h-0",
-          // The gutter is reserved by `activeKind`, not by `active`: a pane that
-          // gained 16px of padding at the moment a record opened would shove its
-          // own content sideways on every selection.
-          activeKind && "lg:pl-4",
           // The pane's half of the bond — the same 3px accent rail `<IndexRow>`
           // draws on the open row. It fades downward rather than running the
           // full height at full strength: the rail's job is to anchor the TOP of
@@ -307,6 +392,22 @@ export function SplitPane({
             "before:absolute before:inset-y-0 before:left-0 before:hidden before:w-[3px] before:rounded-full before:bg-gradient-to-b before:from-primary before:to-transparent before:content-[''] lg:before:block",
         )}
       >
+        {/* What scrolls is INSIDE the rail, so the rail stays while the record
+            moves. It reaches into the page's own right and bottom padding
+            (app-shell.tsx: `md:p-6 2xl:px-8`), so the scrollbar is at the edge
+            of the screen and rows run off its bottom, not into a blank band. */}
+        <div
+          ref={detailRef}
+          data-split-detail
+          className={cn(
+            // The gutter is reserved by `activeKind`, not by `active`: a pane
+            // that gained 16px of padding at the moment a record opened would
+            // shove its own content sideways on every selection.
+            activeKind && "lg:pl-4",
+            locked &&
+              "relative -mr-6 h-[calc(100%+1.5rem)] overflow-y-auto overscroll-y-contain pb-6 pr-6 [--strip-top:0px] 2xl:-mr-8 2xl:pr-8",
+          )}
+        >
         {activeKind && active && (
           <p className="micro mb-2 hidden items-center gap-1.5 text-primary-ink lg:flex">
             {/*
@@ -324,7 +425,8 @@ export function SplitPane({
             {activeKind}
           </p>
         )}
-        {children[1]}
+        <PinnedRecordContext.Provider value={pinnedRecord}>{children[1]}</PinnedRecordContext.Provider>
+        </div>
       </div>
     </div>
   );

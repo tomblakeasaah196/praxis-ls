@@ -324,6 +324,51 @@ test.describe("on a phone, with the selection in the URL", () => {
   });
 });
 
+/**
+ * The pinned tabs against the edge of what scrolls. They used to stop 16px
+ * short of it, because Chrome takes a scroller's own padding off where a sticky
+ * child stops, and the record's rows came out ABOVE the tabs through that gap.
+ */
+const pinned = (page: Page, scroller: string, by: number) =>
+  page.evaluate(
+    async ([sel, y]) => {
+      const box = document.querySelector<HTMLElement>(sel as string)!;
+      const nav = box.querySelector<HTMLElement>("nav[aria-label]")!;
+      const pad = document.createElement("div");
+      pad.style.height = "2000px";
+      nav.parentElement!.appendChild(pad);
+      box.scrollTop = y as number;
+      await new Promise((r) => setTimeout(r, 300));
+      const name = nav.querySelector<HTMLElement>("p[aria-hidden]");
+      const shown = !!name && getComputedStyle(name).display !== "none";
+      const top = (shown ? name! : nav).getBoundingClientRect().top;
+      return {
+        gap: Math.round(top - box.getBoundingClientRect().top),
+        pinned: nav.dataset.pinned === "true",
+        name: shown ? name!.textContent : null,
+        scrolled: box.scrollTop,
+      };
+    },
+    [scroller, by] as const,
+  );
+
+test.describe("the record's tabs, on a phone", () => {
+  test.use(PHONE);
+
+  test("pin against the sheet's header, with nothing showing between", async ({ page }) => {
+    await openDictionary(page);
+    await page.getByRole("button", { name: /TRANSPORT-001/ }).click();
+    await expect(page.getByRole("dialog", { name: /TRANSPORT-001/ })).toBeVisible();
+    await page.locator("[data-record-sheet-body] nav[aria-label]").waitFor();
+    // The sheet's header already names the record, so the strip does not.
+    expect(await pinned(page, "[data-record-sheet-body]", 1200)).toMatchObject({
+      gap: 0,
+      pinned: true,
+      name: null,
+    });
+  });
+});
+
 test.describe("on a desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -332,5 +377,30 @@ test.describe("on a desktop", () => {
     await expect(page.getByRole("heading", { level: 2, name: /Transport line 1$/ })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("separator", { name: "Dictionary list width" })).toBeVisible();
+  });
+
+  test("only the record scrolls: the title, its buttons and the list stay", async ({ page }) => {
+    await openDictionary(page);
+    await page.locator("[data-split-detail] nav[aria-label]").waitFor();
+    const h1 = page.getByRole("heading", { level: 1 });
+    const open = page.locator('[aria-current="true"]', { hasText: "TRANSPORT-001" });
+    const before = { title: await h1.boundingBox(), row: await open.boundingBox() };
+
+    const strip = await pinned(page, "[data-split-detail]", 1200);
+    expect(strip).toMatchObject({ gap: 0, pinned: true, scrolled: 1200 });
+    expect(strip.name).toContain("TRANSPORT-001");
+    await page.mouse.move(1100, 600);
+    await page.mouse.wheel(0, 5000);
+    await page.waitForTimeout(300);
+
+    expect((await main(page)).max).toBe(0);
+    expect(await h1.boundingBox()).toEqual(before.title);
+    expect(await open.boundingBox()).toEqual(before.row);
+
+    // The end of the list is reached in its own pane, and opening a record from
+    // there starts that record at its top.
+    await page.getByRole("button", { name: /TRANSPORT-030/ }).click();
+    await expect(page.getByRole("heading", { level: 2, name: /Transport line 30$/ })).toBeInViewport();
+    expect(await h1.boundingBox()).toEqual(before.title);
   });
 });

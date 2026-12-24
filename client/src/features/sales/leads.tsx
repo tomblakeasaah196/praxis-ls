@@ -21,7 +21,6 @@ import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { tr, tv } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { money, moneyCompact, num } from "@/lib/format";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
@@ -34,6 +33,7 @@ import { Chips } from "@/components/ui/chips";
 import { Segmented } from "@/components/ui/segmented";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { IndexRow } from "@/components/ui/index-row";
 import { Pill } from "@/components/ui/pill";
 import { Pagination } from "@/components/ui/pagination";
@@ -282,11 +282,12 @@ export function LeadsPage() {
             max={520}
             activeKind={tr("Company")}
             active={!!selected}
+            recordKey={selId}
             onClose={closeCompany}
             sheetTitle={selected ? selected.company_name : null}
           >
-            <div className="space-y-2">
-              <div className={cn("space-y-1 rounded-lg border p-1", "lg:max-h-[70vh] lg:overflow-auto")}>
+            <IndexPane>
+              <IndexList>
                 {rows === null ? (
                   <LoadingRow label={tr("Loading…")} />
                 ) : rows.length === 0 && viewHint ? (
@@ -331,9 +332,9 @@ export function LeadsPage() {
                     <LeadIndexRow key={r.lead_id} r={r} selected={r.lead_id === selId} onOpen={() => setSelId(r.lead_id)} moneyVisible={moneyVisible} />
                   ))
                 )}
-              </div>
+              </IndexList>
               <Pagination page={page} pageSize={PAGE} total={res.data?.total} onPageChange={setPage} />
-            </div>
+            </IndexPane>
             {selected ? (
               <LeadRecordView
                 key={selected.lead_id}

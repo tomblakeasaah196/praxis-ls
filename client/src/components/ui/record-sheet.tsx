@@ -43,6 +43,7 @@ import * as RadixDialog from "@radix-ui/react-dialog";
 import { keepOpenForNotices } from "@/lib/overlay";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { XIcon } from "@/components/ui/icons";
+import { PinnedRecordContext } from "@/components/ui/pinned-record";
 import { tr } from "@/lib/i18n";
 
 /** The history step a sheet adds for itself when the page's selection is not
@@ -245,12 +246,15 @@ export function RecordSheet({
             (see the end spacer in app-shell.tsx). The safe-area inset keeps the
             last row above a phone's gesture bar. `overscroll-y-contain` so a
             fling at the end does not chain into the list underneath.
+            `--strip-top` is the top padding, for a pinned tab strip: without it
+            the strip stopped 16px under the header and the rows showed between.
           */}
           <div
             data-record-sheet-body
-            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 [--strip-top:-1rem]"
           >
-            {children}
+            {/* The header above already names the record. */}
+            <PinnedRecordContext.Provider value={null}>{children}</PinnedRecordContext.Provider>
           </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>

@@ -9,7 +9,7 @@
  * reader has to aim at.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { SectionTabs } from "./section-tabs";
@@ -151,5 +151,34 @@ describe("SectionTabs", () => {
 
     await user.click(screen.getByRole("button", { name: "Renewals" }));
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("says whose tabs they are once pinned, and not before", () => {
+    const { container } = render(
+      <div style={{ overflowY: "auto" }} data-testid="page">
+        <SectionTabs
+          label="Entity sections"
+          value="Overview"
+          onChange={vi.fn()}
+          tabs={TABS}
+          sticky
+          record={{ kind: "Client", name: "Cimencam" }}
+          aside={<button type="button">About</button>}
+        />
+      </div>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Entity sections" });
+    expect(nav).not.toHaveAttribute("data-pinned");
+    expect(screen.queryByText("Cimencam")).toBeNull();
+
+    const page = screen.getByTestId("page");
+    page.scrollTop = 200;
+    fireEvent.scroll(page);
+    expect(nav).toHaveAttribute("data-pinned", "true");
+    // It repeats the record's own heading, so it is for the eye only.
+    expect(screen.getByText("Cimencam").closest("[aria-hidden]")).not.toBeNull();
+    // The aside is pinned with the tabs, and is not one of them.
+    expect(within(nav).getByRole("button", { name: "About" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-strip-active]").length).toBeGreaterThan(0);
   });
 });
