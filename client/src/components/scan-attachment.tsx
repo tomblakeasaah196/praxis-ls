@@ -268,7 +268,7 @@ export function ScanCardActions({
   onAttached,
   onError,
   disabled,
-  labelWhenEmpty = "Attach scan",
+  labelWhenEmpty = tr("Attach scan"),
   menuLabel,
   menuItems,
 }: {

@@ -127,8 +127,8 @@ function addPairs(pairs, { file = DICTIONARY, section = "strings" } = {}) {
     } else done.same += 1;
   }
   if (fresh.length) {
-    // "Open_state" is "Open" to an English reader: the part after the _ is for tr's French only.
-    const english = (key) => key.replace(/_[a-z]+$/, "");
+    // "Open_state" is "Open" to an English reader: the part after the _ is for tr's French only. "client_id" is a column.
+    const english = (key) => key.replace(/_(?!(?:id|ids|at|by|key|ref|url)$)[a-z]+$/, "");
     const inOrder = fresh.sort(([a], [b]) => (a < b ? -1 : 1));
     for (const [half, value] of [["en", (p) => english(p[0])], ["fr", (p) => p[1]]]) {
       const places = new Map();

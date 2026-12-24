@@ -12,6 +12,7 @@
 import { enumLabel } from "./format";
 import { fr } from "./i18n-dict";
 import { currentLocale, tr, trWords, tv } from "./i18n";
+import { roleName } from "./names";
 
 const inFrench = () => currentLocale().startsWith("fr");
 const french = fr.strings as Record<string, string>;
@@ -149,6 +150,12 @@ function named(text: string): string {
   return state ? `${known}, ${small(enumLabel(state.toUpperCase()))}` : known;
 }
 
+/**
+ * A leave request goes by its person, the kind of leave and its state: "Estelle Manga, Annual leave, requested".
+ * The kind is one Praxis ships, said as the Leave screens say it, or one the company named.
+ */
+const leave = (text: string): string => text.replace(/(^|, )([^,]+)(?=, [a-z_]+$)/, (_, before: string, kind: string) => before + tr(kind));
+
 /** "Client · Cimencam · Credit limit: 0 to 5,000,000": a change waiting for its approval (change-request.service.js). */
 function changeWords(kind: string, name: string, change: string): string | null {
   const whose = french[`${kind}_change`];
@@ -172,7 +179,8 @@ function recordWords(text: string): string | null {
   for (let n = Math.min(words.length, 5); n > 0; n -= 1) {
     const kind = words.slice(0, n).join(" ");
     const said = french[`${kind.charAt(0).toUpperCase()}${kind.slice(1)}_record`];
-    if (said) return n === words.length ? said : `${said} ${named(words.slice(n).join(" "))}`;
+    const name = words.slice(n).join(" ");
+    if (said) return name ? `${said} ${named(kind === "Leave request" ? leave(name) : name)}` : said;
   }
   return null;
 }
@@ -189,7 +197,7 @@ function filling(text: string, gap: string, first: boolean, alert: boolean): str
   if (/^typed\d*$/.test(gap)) return text;
   if (alert && PEOPLE.test(gap)) return !text.includes(" to ") && isValue(text, gap, first) ? text : null;
   // Who has it now: a person, or whoever holds a role ("the CEO / Executive").
-  if (gap === "holder" && text.startsWith("the ")) return tr(text.slice(4));
+  if (gap === "holder" && text.startsWith("the ")) return roleName(text.slice(4));
   // What happened to a record: "Role changed".
   if (gap === "event") {
     const said = nameInFrench(text);
@@ -264,8 +272,6 @@ function standardLine(title: string, heading: string, body: string): string | nu
 
 /** Their line is the kind of leave or the contract's number, then its state: "Annual leave, approved." */
 const STATED = /^(Leave request|Contract): /;
-/** The kind of leave is one Praxis ships, said as the Leave screens say it, or one the company named. */
-const leave = (line: string): string => line.replace(/^[^]+(?=, [a-z_]+$)/, (kind) => tr(kind));
 
 /** A message: its title is whoever wrote it, and its line what they wrote. */
 const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;

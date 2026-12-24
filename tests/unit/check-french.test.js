@@ -134,6 +134,16 @@ describe("the screens: words kept in a constant", () => {
     expect(page("tr(STATUS[p.s])")).toEqual([]);
   });
 
+  it("follows them out of a function made where they are drawn, and out of what a prop is without a value", () => {
+    const page = (said) => screen(`export const Page = (p) => { const saying = (n) => (n ? "Paid" : "Open"); return <b>{${said}}</b>; };`);
+    expect(page("saying(p.n)")).toEqual(["drawn saying(…)"]);
+    expect(page("tr(saying(p.n))")).toEqual([]);
+    const button = (label) => screen(`export const Press = ({ label = "Save" }) => <button>{${label}}</button>;`);
+    expect(button("label")).toEqual(["raw Save"]);
+    expect(button("tr(label)")).toEqual([]);
+    expect(screen(`export const Press = ({ label = tr("Save") }) => <button>{label}</button>;`)).toEqual([]);
+  });
+
   it("lets a function answer with a name it says needs no French", () => {
     const page = (why) => screen(`const browser = (ua) => {\n  if (!ua) return "";\n  return "Samsung Internet";${why}\n};\nexport const Page = (p) => <b>{browser(p.ua)}</b>;`);
     expect(page("")).toEqual(["label Samsung Internet", "drawn browser(…)"]);
@@ -246,6 +256,22 @@ describe("what the server says", () => {
   it("knows a sentence by the words around its values, whatever they are called", () => {
     expect(fails("`Client ${row.client_code} is on hold`")).toEqual([]);
     expect(fails("`Supplier ${row.code} is on hold`")).toEqual(["Supplier {{code}} is on hold"]);
+  });
+
+  it("never takes the end of another sentence for a value: a screen would not", () => {
+    const words = { Holiday: "Jour férié", "Not found": "Introuvable", Due: "Dû", "Holiday {{name}}": "Jour férié : {{name}}", "Follow-up {{n}}": "Action {{n}}" };
+    const left = (message) => scanServer({
+      root: ROOT,
+      french: frenchOf(readDictionary(dictionary(words))),
+      sources: { [path.join(ROOT, "src/modules/x/x.service.js")]: `throw new AppError("X", ${message}, 409);` },
+    }).map((f) => f.text);
+    // Seven letters and a small one: a name starts with a capital.
+    expect(left(`"Holiday not found"`)).toEqual(["Holiday not found"]);
+    expect(left(`"Holiday Labour Day"`)).toEqual(["Holiday Labour Day"]);
+    expect(left("`Holiday ${row.name}`")).toEqual([]);
+    // A count is a number.
+    expect(left(`"Follow-up due"`)).toEqual(["Follow-up due"]);
+    expect(left(`"Follow-up 3"`)).toEqual([]);
   });
 
   it("reads a choice inside a sentence as two sentences", () => {
@@ -430,6 +456,9 @@ describe("writing pairs into the dictionary", () => {
       expect(readDictionary(fs.readFileSync(file, "utf8")).fr.nav.entries.get("Users").value).toBe("Utilisateurs");
       expect(addPairs({ Paid: "Payé" }, { file })).toMatchObject({ added: [], changed: [], same: 1 });
       expect(() => addPairs({ Late: " " }, { file })).toThrow(/No French/);
+      // The name of a column is not a meaning.
+      addPairs({ "The key is client_id": "La clé est client_id" }, { file });
+      expect(words(readDictionary(fs.readFileSync(file, "utf8")).en)["The key is client_id"]).toBe("The key is client_id");
     } finally {
       fs.rmSync(path.dirname(file), { recursive: true, force: true });
     }
