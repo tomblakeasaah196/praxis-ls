@@ -272,7 +272,22 @@ describe("buildDwellDrill", () => {
     );
     expect(d.badge.text).toBe("6 days average");
     expect(d.meta[0]).toEqual({ label: "Average Dwell", value: "6 days" });
-    expect(d.rows[0].cells).toEqual(["Cargo discharged", "Terminal", "2", "12"]);
+    // The owner as every other screen names it.
+    expect(d.rows[0].cells).toEqual(["Cargo discharged", "Terminal / port", "2", "12"]);
+  });
+
+  it("names the owner as the company does, and the stage in the reader's language", () => {
+    const d = buildDwellDrill(
+      {
+        by_tier: [],
+        by_stage: [
+          { code: "DISCHARGE", label: "Marchandise déchargée", label_en: "Cargo discharged", owner_tier: "TERMINAL", owner_name: "Port of Douala", owner_name_fr: "Port de Douala", slips: 2, avg_hours: 12 },
+          { code: "X", label: "Étape", label_en: "Step", owner_tier: "GONE", owner_name: "GONE", slips: 1, avg_hours: 3 },
+        ],
+      },
+      6,
+    );
+    expect(d.rows.map((r) => r.cells.slice(0, 2))).toEqual([["Cargo discharged", "Port of Douala"], ["Step", "GONE"]]);
   });
 
   it("with no measured delivery it says so rather than '0 days'", () => {

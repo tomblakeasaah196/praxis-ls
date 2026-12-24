@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -137,7 +138,7 @@ describe("Edit Supplier", () => {
     await screen.findByDisplayValue("Total Energies SA", {}, SLOW);
     expect(screen.queryByLabelText(/Mobile Money Number/)).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: "Mobile Money" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Mobile Money Network" }), "MTN");
+    choose(screen.getByRole("combobox", { name: "Mobile Money Network" }), "MTN");
     await user.type(screen.getByLabelText(/Mobile Money Number/), "+237670000000");
     await user.click(screen.getByRole("button", { name: /save changes/i }));
     await waitFor(() => expect(writes()).toEqual(["PATCH /suppliers/s1"]), SLOW);

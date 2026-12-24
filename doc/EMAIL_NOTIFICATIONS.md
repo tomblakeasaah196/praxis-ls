@@ -91,12 +91,21 @@ company's default language (`corporate_entity.default_language`), then French.
 
 ## 5. Which category
 
-Each alert sits in one row of [My Workspace · Notifications · Preferences]. Two of them are easy to mix up:
+Each alert sits in one row of [My Workspace · Notifications · Preferences]. Three of them are easy to mix up:
 
 - **Approvals** holds decisions only: one waits on you, or one was taken on your request.
 - **Costing & Cash** holds the news of the same records: a costing approved, cash paid out, a
   reconciliation settled. It is off by email. It was part of Approvals until 23/12/2026; migration
   15742 copied each person's own answers over, so nobody's choice changed.
+
+- **Files & Deadlines** holds late milestones, promised dates that can no longer be met, and "this file is
+  yours". It is on by email (owner, 24/12/2026), and apart from **Operations**, whose news waits for
+  nobody. Late work is told together: one message per person and scan, with a list (`about.items`,
+  `variant: "many"`), never one email per milestone (`milestone.late.js`).
+
+An alert whose record its reader cannot open still says what happened. It goes without `entityRef` and
+`url`, which would hide it from them, and names its record in `about.ref`: the email draws the record's
+facts and its button opens their notifications.
 
 Preferences saves only the boxes a person changed, so the rest keep following the defaults above.
 

@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { HireDialog } from "./hire-dialog";
 
@@ -59,7 +60,7 @@ describe("the hire dialog", () => {
     expect(button).toBeDisabled();
     await userEvent.type(screen.getByRole("textbox", { name: /Start Date/ }), "04012027");
     expect(button).toBeDisabled();
-    await userEvent.selectOptions(company, "ent-2");
+    choose(company, "ent-2");
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(hire).toHaveBeenCalledWith(expect.objectContaining({ starts_on: "2027-01-04", entity_id: "ent-2" }));

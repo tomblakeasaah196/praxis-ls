@@ -23,6 +23,7 @@ const CHOSEN = {
   "src/modules/hr/hr_sanction/hr_sanction.service.js: event": ["hr_sanction.created", "hr_sanction.lifted", "hr_sanction.ended"],
   "src/modules/hr/hr_sanction/hr_sanction.service.js: key": ["hr_sanction.approved", "hr_sanction.rejected"],
   "src/modules/mail/mail/mail-notify.service.js: row.is_new_thread": ["email.thread.created", "email.thread.replied"],
+  "src/modules/operations/milestone/milestone.late.js: promise": ["milestone.sla_breach_forecast", "milestone.overdue"],
   "src/services/workflow/notify-approvals.js: reminder": ["approval.reminder", "approval.pending"],
   "src/services/workflow/notify-approvals.js: approved": ["approval.approved", "approval.rejected"],
   "src/services/workflow/notify-approvals.js: escalation": ["approval.overdue", "approval.reminder"],
@@ -113,7 +114,7 @@ describe("private events", () => {
 });
 
 describe("email on by default", () => {
-  it("is tasks, client activity and approvals, and nothing else", () => {
-    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "tasks"]);
+  it("is tasks, client activity, approvals and one's own files, and nothing else", () => {
+    expect(CATEGORIES.map((c) => c.key).filter(emailDefaultFor).sort()).toEqual(["approvals", "clients", "files", "tasks"]);
   });
 });

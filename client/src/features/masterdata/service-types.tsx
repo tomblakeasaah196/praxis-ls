@@ -18,7 +18,7 @@
 import * as React from "react";
 import { useRecordParam } from "@/app/layout/nav-trail-context";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { localName, tr } from "@/lib/i18n";
 import { IndexRow } from "@/components/ui/index-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +45,8 @@ const shell = pageShell.wide;
 
 export function ServiceTypesPage() {
   // A service is added on LIVE and appears in TEST by itself (OPS-01).
-  const can = useLiveOnly(useCan("MOD-79"));
+  const canAnywhere = useCan("MOD-79");
+  const can = useLiveOnly(canAnywhere);
   const [includeInactive, setIncludeInactive] = React.useState(false);
   const list = useResource(
     () => api.listServiceTypes({ includeInactive }),
@@ -70,7 +71,9 @@ export function ServiceTypesPage() {
   } | null>(null);
   // The ⚙ policy modal: how THIS service schedules, and what it does when its
   // SLA can no longer be met. Falls back to the tenant default when unset.
-  const [policyFor, setPolicyFor] = React.useState<api.ServiceType | null>(
+  // `"every"` is the company's own policy, which every service follows until it
+  // has one, and where the company says who is told that work is late.
+  const [policyFor, setPolicyFor] = React.useState<api.ServiceType | "every" | null>(
     null,
   );
 
@@ -91,8 +94,8 @@ export function ServiceTypesPage() {
     const needle = q.toLowerCase();
     return rows.filter(
       (r) =>
-        (r.name_en || r.name_fr || "").toLowerCase().includes(needle) ||
-        (r.key || "").toLowerCase().includes(needle),
+        // Either language: a reader may know the service by the other one.
+        [r.name_en, r.name_fr, r.key].some((v) => (v || "").toLowerCase().includes(needle)),
     );
   }, [rows, q]);
   const selected = rows.find((r) => r.service_type_id === selId) || null;
@@ -105,7 +108,7 @@ export function ServiceTypesPage() {
       ...c,
       names: c.ids.map((id) => {
         const r = byId.get(id);
-        return r ? r.name_en || r.name_fr || r.key : id;
+        return r ? localName(r.name_en, r.name_fr) || r.key : id;
       }),
     }));
   }, [rows]);
@@ -144,7 +147,15 @@ export function ServiceTypesPage() {
         title={tr("Service Types")}
         description={tr("The services you sell. Operations files are classified by service type, and each one carries the milestone chain new files start with.")}
         action={
-          can("create") && <Button onClick={() => setEditing(null)}>{tr("New Service Type")}</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* A setting, and TEST keeps its own. */}
+            {canAnywhere("edit", "MOD-70") && (
+              <Button variant="outline" onClick={() => setPolicyFor("every")}>
+                {tr("Scheduling Policy")}
+              </Button>
+            )}
+            {can("create") && <Button onClick={() => setEditing(null)}>{tr("New Service Type")}</Button>}
+          </div>
         }
       />
       <HubTabs />
@@ -180,7 +191,7 @@ export function ServiceTypesPage() {
             setDefaultId(null);
             closeSel();
           }}
-          sheetTitle={selected ? selected.name_en || selected.name_fr : null}
+          sheetTitle={selected ? localName(selected.name_en, selected.name_fr) : null}
         >
           <div className="space-y-2">
             <Input
@@ -211,7 +222,7 @@ export function ServiceTypesPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-medium">
-                        {r.name_en || r.name_fr}
+                        {localName(r.name_en, r.name_fr)}
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
                         {/* Trap-visible: a service type with no active milestone template silently
@@ -279,8 +290,8 @@ export function ServiceTypesPage() {
       )}
       {policyFor && (
         <MilestonePolicyForm
-          serviceTypeId={policyFor.service_type_id}
-          serviceTypeName={policyFor.name_en || policyFor.name_fr}
+          serviceTypeId={policyFor === "every" ? undefined : policyFor.service_type_id}
+          serviceTypeName={policyFor === "every" ? undefined : localName(policyFor.name_en, policyFor.name_fr)}
           onClose={() => setPolicyFor(null)}
           onSaved={refresh}
         />

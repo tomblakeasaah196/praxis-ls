@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { PagedView } from "./my-hr-paged";
 
@@ -84,10 +85,10 @@ describe("a paged My HR list", () => {
   });
 
   it("narrows by year on the server", async () => {
-    const user = screenUnderTest();
+    screenUnderTest();
     await screen.findByText("Payslip 1");
     const year = String(new Date().getFullYear() - 1);
-    await user.selectOptions(screen.getByRole("combobox", { name: "Year" }), year);
+    choose(screen.getByRole("combobox", { name: "Year" }), year);
     await vi.waitFor(() => expect(paged.mock.calls.at(-1)?.[0]).toContain(`year=${year}`));
   });
 

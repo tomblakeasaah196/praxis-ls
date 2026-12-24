@@ -42,6 +42,10 @@ export type Dossier = {
   // enriched by list() join (read-only display fields)
   rate_provider_name?: string | null;
   rate_provider_kind?: string | null;
+  /** Who is in charge of the file: their name, and whether they can be told. */
+  owner_ops_id?: string | null;
+  in_charge_name?: string | null;
+  in_charge_active?: boolean | null;
   client_name?: string | null;
   service_key?: string | null;
   service_name_en?: string | null;
@@ -77,6 +81,8 @@ export type DossierInput = {
   // explicit null so the stale reference is dropped, same convention as
   // pol_place_id/pod_place_id above.
   rate_provider_id?: string | null;
+  /** The person in charge. Null takes them off the file. */
+  owner_ops_id?: string | null;
 };
 /**
  * DELIBERATELY ABSENT: a `listDossiers()` that reads `/operations` unpaged.
@@ -1906,6 +1912,10 @@ export type DossierOverview = {
     client_id?: string | null;
     service_type_id?: string | null;
     title?: string | null;
+    owner_ops_id?: string | null;
+    in_charge_name?: string | null;
+    /** False when their login no longer works. Null when nobody is in charge. */
+    in_charge_active?: boolean | null;
     incoterm?: string | null;
     bl_mawb?: string | null;
     vessel_flight?: string | null;

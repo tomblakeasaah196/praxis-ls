@@ -31,7 +31,9 @@ import {
   DetailFieldGroups, displaysFromDetails, valuesFromDetails, type DetailDisplays, type DetailValues,
 } from "./detail-fields";
 import { dossierBody } from "./dossier-form-model";
-import { ClientSelect, NoFormYet, ServiceTypeSelect, type PickedClient } from "./file-form-parts";
+import {
+  aboutInCharge, ClientSelect, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedClient, type PickedPerson,
+} from "./file-form-parts";
 import { useNewCarrier } from "./use-new-carrier";
 
 type Props = { row: api.Dossier; onClose: () => void; onSaved: () => void };
@@ -58,6 +60,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
   const [client, setClient] = React.useState<PickedClient>(row.client_id ? { id: row.client_id, name: row.client_name || "" } : null);
   const [serviceTypeId, setServiceTypeId] = React.useState(row.service_type_id ?? "");
   const [title, setTitle] = React.useState(row.title ?? "");
+  const [person, setPerson] = React.useState<PickedPerson>(row.owner_ops_id ? { id: row.owner_ops_id, name: row.in_charge_name || "" } : null);
   const [values, setValues] = React.useState<DetailValues>(() => valuesFromDetails(held.groups));
   // The carrier field stores an id; this is the name the projection resolved for
   // it, so the picker opens reading "Maersk" and not the id.
@@ -85,7 +88,7 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
     setDisplays((d) => ({ ...d, [key]: name }));
   });
 
-  const now = JSON.stringify([entityId, client?.id ?? "", serviceTypeId, title, values]);
+  const now = JSON.stringify([entityId, client?.id ?? "", serviceTypeId, title, person?.id ?? "", values]);
   const [opened] = React.useState(now);
   const [close, closeDialog] = useCloseGuard(now !== opened && !busy, onClose);
 
@@ -103,7 +106,9 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
     try {
       await api.updateDossier(
         row.dossier_id,
-        dossierBody(row, { entityId, clientId: client?.id ?? "", serviceTypeId, title, values: answersFor(asked, values) }),
+        dossierBody(row, {
+          entityId, clientId: client?.id ?? "", serviceTypeId, title, inChargeId: person?.id ?? "", values: answersFor(asked, values),
+        }),
       );
       onSaved();
       onClose();
@@ -168,6 +173,9 @@ function EditWindow({ row, held, onClose, onSaved }: Props & { held: api.Shipmen
             </Field>
             <Field label={tr("Title")} about={tr("Optional. A short name people will recognise the file by, beside its reference.")}>
               <Input autoComplete="off" maxLength={200} disabled={busy} value={title} onChange={(e) => setTitle(e.target.value)} />
+            </Field>
+            <Field label={tr("Person in Charge")} about={aboutInCharge()}>
+              <InChargeSelect value={person} onChange={setPerson} disabled={busy} />
             </Field>
           </div>
 

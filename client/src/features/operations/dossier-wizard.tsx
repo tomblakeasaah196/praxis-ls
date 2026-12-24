@@ -8,8 +8,8 @@
  * people abandon and then re-enter badly. The three steps are the three
  * questions in the order somebody actually knows the answers:
  *
- *   1. WHO & WHAT   entity, client, service type, carrier, title. Never more,
- *                   whatever the service type defines.
+ *   1. WHO & WHAT   entity, client, service type, carrier, title, and who is
+ *                   in charge. Never more, whatever the service type defines.
  *   2. THE DETAILS  the service type's own form, exactly as it defines it.
  *   3. CARGO & DOCS the containers, the marks they give, and the paperwork.
  *
@@ -24,6 +24,11 @@
  * `facet_role = 'CARRIER'`). So step 1 renders whichever field carries that role
  * and step 2 renders the remainder. One rule, no per-service-type code.
  *
+ * THE PERSON IN CHARGE IS SUGGESTED, NEVER INSISTED ON (owner, 24/12/2026): the
+ * name of whoever is opening the file is already there, and can be changed or
+ * taken off. The suggestion alone is not work to be lost, so closing the window
+ * on it asks nothing.
+ *
  * A PLACE IS ASKED ONCE, in the service type's own form. The wizard used to have
  * its own "collect" and "deliver" pickers, which added a second pickup and a
  * second delivery leg to every journey: `itinerary.legsFromTemplate` already
@@ -36,6 +41,7 @@
  * correcting an ETA should not be walked through three steps.
  */
 import * as React from "react";
+import { useAuth } from "@/app/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -54,7 +60,9 @@ import { errMsg, useList, useResource } from "@/lib/use-resource";
 import { answerProblems, answersFor, refusedFields } from "./detail-answers";
 import { DetailFieldGroups, type DetailDisplays, type DetailValues } from "./detail-fields";
 import { DossierDocuments, type AttachedDoc } from "./dossier-documents";
-import { ClientSelect, NoFormYet, ServiceTypeSelect, type PickedClient } from "./file-form-parts";
+import {
+  aboutInCharge, ClientSelect, InChargeSelect, NoFormYet, ServiceTypeSelect, type PickedClient, type PickedPerson,
+} from "./file-form-parts";
 import { useNewCarrier } from "./use-new-carrier";
 import { WizardEquipment } from "./wizard-equipment";
 
@@ -78,6 +86,8 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   const [client, setClient] = React.useState<PickedClient>(null);
   const [serviceTypeId, setServiceTypeId] = React.useState("");
   const [title, setTitle] = React.useState("");
+  const { user } = useAuth();
+  const [person, setPerson] = React.useState<PickedPerson>(user?.user_id ? { id: user.user_id, name: user.display_name || user.email } : null);
   const [values, setValues] = React.useState<DetailValues>({});
   const [displays, setDisplays] = React.useState<DetailDisplays>({});
   /** The draft, once step 1 has been confirmed, and what it was last told. */
@@ -147,7 +157,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   React.useEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
-    bodyRef.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    bodyRef.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
   }, [step]);
 
   function refuse(err: unknown) {
@@ -170,6 +180,9 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
       client_id: client?.id,
       service_type_id: serviceTypeId,
       ...(title.trim() ? { title: title.trim() } : {}),
+      // Null, not left out: going back and taking the name off must take it off
+      // the draft too.
+      owner_ops_id: person?.id ?? null,
       // The carrier belongs to the service type's form, so it travels as a detail
       // like every other field. Nothing picked (an optional carrier) sends
       // nothing: blank is not a choice.
@@ -336,16 +349,21 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
                     />
                   ) : null}
 
-                  <Field label={tr("Title")} about={tr("Optional. A short name people will recognise the file by, beside its reference.")}>
-                    <Input
-                      autoComplete="off"
-                      maxLength={200}
-                      disabled={busy}
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder={tr("Coffee export to Rotterdam")}
-                    />
-                  </Field>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field label={tr("Title")} about={tr("Optional. A short name people will recognise the file by, beside its reference.")}>
+                      <Input
+                        autoComplete="off"
+                        maxLength={200}
+                        disabled={busy}
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder={tr("Coffee export to Rotterdam")}
+                      />
+                    </Field>
+                    <Field label={tr("Person in Charge")} about={aboutInCharge()}>
+                      <InChargeSelect value={person} onChange={setPerson} disabled={busy} />
+                    </Field>
+                  </div>
                   {asked && !asked.field_set ? <NoFormYet /> : null}
                 </>
               ) : (

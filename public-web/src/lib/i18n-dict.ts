@@ -37,6 +37,12 @@ export const en = {
     send: "Send",
     status: "Status",
     none: "None",
+    // The list a <Select> opens (components/ui/select.tsx).
+    select: {
+      search: "Search…",
+      none: "No matches.",
+      found: "Results: {{n}}",
+    },
     // Shown only when a link meant for a browser opened inside the staff app's
     // installed window (components/site/open-in-browser-bar.tsx).
     openInBrowser: {
@@ -868,6 +874,11 @@ export const fr = {
     send: "Envoyer",
     status: "Statut",
     none: "Aucun",
+    select: {
+      search: "Rechercher…",
+      none: "Aucun résultat.",
+      found: "Résultats : {{n}}",
+    },
     openInBrowser: {
       label: "Ouvrir dans votre navigateur",
       message: "Cette page s’est ouverte dans une application installée. Elle fonctionne ici, mais sa place est dans votre navigateur.",

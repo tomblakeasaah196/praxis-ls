@@ -67,12 +67,23 @@ CI) fails on a `<Route>`, hub section or tab with no entry, on a module with
 records and neither a provider nor a `// search:none <reason>`, on an entry the
 code no longer has, and on a page without its French title.
 
-## Rule 3 — the knowledge corpus includes the UI
+## Rule 3 — the assistant knows the screens by their names, in both languages
 
-`src/services/ai/knowledge/codebase.js` walks `client/src` (kind `ui`) and emits
-one structured `ui-screen` card per registry entry, alongside the backend code,
-schema cards, and domain docs. So the global corpus covers **DB schema +
-platform + codebase + domain docs + UI**. `scripts/ai/reindex.js` rebuilds it.
+The screen registry is the assistant's map of the UI, read at run time and
+never stored as knowledge:
+
+- **Choosing tools.** `src/services/ai/tool-selection.js` reads each screen's
+  `title_fr` and `synonyms`, so a tool is found by what its screen is called in
+  English and in French (with the one synonym list and the module names of
+  `@praxis/shared`). A screen's `actions` are what tie a tool to it.
+- **Citing sources.** `src/services/ai/answer-sources.js` links an answer to the
+  screen its tool is reached from.
+
+The shared knowledge base is **documents only** (`knowledge/documents.js`, a
+list). Until 24/12/2026 the re-index also walked `client/src` and stored a card
+per screen; nothing read them, and the database refused their kind.
+`scripts/ai/reindex.js --global` rebuilds the knowledge base; the deploy runs
+it after each release, with the server checkout's `doc/` mounted.
 
 ## Why now
 

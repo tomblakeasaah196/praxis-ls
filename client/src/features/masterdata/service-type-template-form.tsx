@@ -308,7 +308,7 @@ export function TemplateForm({
          owner on one row do not fit in 768px, which is what pushed the English
          label behind an expander in the first place (meeting 7, 01:55:13). */
       size="wide"
-      title={tv("Milestone Chain: {{name}}", { name: svc.name_en || svc.name_fr })}
+      title={tv("Milestone Chain: {{name}}", { name: localName(svc.name_en, svc.name_fr) })}
       description={tr("The stages every new file of this service type starts with. Publishing creates a new active version; files already open keep the stages they were given.")}
       headerRight={
         drift > 0 ? (

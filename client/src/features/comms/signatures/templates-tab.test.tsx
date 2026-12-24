@@ -11,6 +11,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import type { SignatureTemplate } from "@/lib/mail-api";
 
@@ -93,9 +94,9 @@ beforeEach(() => {
 describe("the company's signature is one layout and one motto", () => {
   it("IS ONE DROPDOWN, NOT A LIST OF TEMPLATES", async () => {
     renderScreen(<TemplatesTab />);
-    const layout = (await screen.findByLabelText("Layout")) as HTMLSelectElement;
+    const layout = await screen.findByLabelText("Layout");
     // The one in force is the one selected.
-    expect(layout.value).toBe("t-card");
+    expect(layout).toHaveAttribute("value", "t-card");
     // Nothing of the old list: no per-template rows, pills or buttons.
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.queryByText(/built in/i)).toBeNull();
@@ -107,7 +108,7 @@ describe("the company's signature is one layout and one motto", () => {
   it("OFFERS LAYOUTS, never the per-department copies of one", async () => {
     renderScreen(<TemplatesTab />);
     const layout = await screen.findByLabelText("Layout");
-    const offered = within(layout).getAllByRole("option").map((o) => o.textContent);
+    const offered = optionsOf(layout);
     // Formal / legal is a different layout, so a company may choose it. The
     // four "Classic — <department>" rows all draw the classic card.
     expect(offered).toEqual(["Signature card", "Smart LS Classic", "Compact", "Formal / legal"]);
@@ -125,7 +126,7 @@ describe("the company's signature is one layout and one motto", () => {
 
   it("ASKS BEFORE CHANGING EVERYONE'S SIGNATURE, then makes it the company default", async () => {
     renderScreen(<TemplatesTab />);
-    await userEvent.selectOptions(await screen.findByLabelText("Layout"), "t-compact");
+    choose(await screen.findByLabelText("Layout"), "t-compact");
     // Nothing is written until the person has read what it does.
     expect(update).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
@@ -137,7 +138,7 @@ describe("the company's signature is one layout and one motto", () => {
 
   it("changes nothing when the person backs out", async () => {
     renderScreen(<TemplatesTab />);
-    await userEvent.selectOptions(await screen.findByLabelText("Layout"), "t-compact");
+    choose(await screen.findByLabelText("Layout"), "t-compact");
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Keep the Current One" }));
     expect(update).not.toHaveBeenCalled();

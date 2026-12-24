@@ -54,7 +54,7 @@ const REGISTRY_PATH = path.resolve(__dirname, "../../../client/src/app/screen-re
  *
  * Built once at first use: the registry is a checked-in file, so re-reading it
  * per turn would be I/O for a constant. Best-effort like the rest of the AI
- * layer's file reads (`knowledge/codebase.js` does the same) — a deployment that
+ * layer's file reads (`tool-selection.js` does the same) — a deployment that
  * ships the server without `client/` loses citations, not answers.
  *
  * First declaration wins. An action listed on two screens is a registry bug

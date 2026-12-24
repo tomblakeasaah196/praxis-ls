@@ -41,7 +41,7 @@ import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { tokenStore } from "@/lib/token-store";
 import { Button } from "@/components/ui/button";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { dateDmy } from "@/lib/format";
 import { AppLauncher } from "./components/app-launcher";
 import { Briefing } from "./components/briefing";
@@ -79,31 +79,31 @@ const OPERATIONS_ROUTE = "/operations/files";
 /** The filters in force, in words. Meeting mode shows it so the room knows what
  *  it is looking at rather than assuming "everything". */
 /** The mode as the filter names it ("Land", "No Transport"), not its code. */
-const MODE_WORD: Record<string, string> = {
-  AIR: "air",
-  SEA: "sea",
-  LAND: "land",
-  RAIL: "rail",
-  OTHER: "no transport",
+const MODE_ONLY: Record<string, string> = {
+  AIR: "air only",
+  SEA: "sea only",
+  LAND: "land only",
+  RAIL: "rail only",
+  OTHER: "no transport only",
 };
 
 function summariseFilters(f: ControlTowerFilters): string {
   const parts = [
-    f.mode && `${MODE_WORD[f.mode] ?? f.mode.toLowerCase()} only`,
-    f.layer === "MOVEMENT" && "moving files only",
-    f.layer === "ACTIVITY" && "facility work only",
-    f.verified === "UNVERIFIED" && "unverified locations only",
-    f.verified === "VERIFIED" && "verified locations only",
-    f.territory && `territory ${f.territory}`,
-    f.service_type_id && "one service type",
+    f.mode && tr(MODE_ONLY[f.mode] ?? f.mode),
+    f.layer === "MOVEMENT" && tr("moving files only"),
+    f.layer === "ACTIVITY" && tr("facility work only"),
+    f.verified === "UNVERIFIED" && tr("unverified locations only"),
+    f.verified === "VERIFIED" && tr("verified locations only"),
+    f.territory && tv("territory {{name}}", { name: f.territory }),
+    f.service_type_id && tr("one service type"),
     // Day-first, as every date a person reads (CLAUDE.md, the second rule).
-    f.from && `from ${dateDmy(f.from)}`,
-    f.to && `to ${dateDmy(f.to)}`,
-    f.include_completed && "including completed",
+    f.from && tv("from {{date}}", { date: dateDmy(f.from) }),
+    f.to && tv("to {{date}}", { date: dateDmy(f.to) }),
+    f.include_completed && tr("including completed"),
   ].filter(Boolean) as string[];
   return parts.length
-    ? `Open operations files: ${parts.join(", ")}`
-    : "All open operations files";
+    ? tv("Open operations files: {{list}}", { list: parts.join(", ") })
+    : tr("All open operations files");
 }
 
 export function DashboardPage() {

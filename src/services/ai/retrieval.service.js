@@ -20,50 +20,49 @@
  * The tag alone used to be the whole check, and every caller had the same
  * one: "normal" (see memory-access.js for what that let through).
  *
- * ── THREE POOLS WITH SEPARATE BUDGETS (audit A3, A4) ────────────────────────
+ * ── TWO POOLS WITH SEPARATE BUDGETS (audit A3, A4) ──────────────────────────
  *
  * This used to be one number. `k` defaulted to 6, was used as the LIMIT on each
  * corpus, and was then used AGAIN to truncate the merged list — so the whole
- * grounding block was six chunks, and the global corpus (which is mostly this
+ * grounding block was six chunks, and the shared corpus (which was mostly this
  * repository's own source code) competed with the tenant's own records for
  * those six slots. A question about receivables could be grounded on four
  * chunks of JavaScript.
  *
- * So hits are now drawn into three pools, each with its own budget:
+ * So hits are drawn into two pools, each with its own budget:
  *
- *   knowledge  the OHADA KB, the PRD and the rest of `doc/` (global kind `doc`).
+ *   knowledge  the OHADA KB and the guides of `doc/` (shared kind `doc`).
  *              Holds a small RESERVED allocation, because it is the only place
  *              the model can learn SYSCOHADA rules it does not know natively,
  *              and a tenant corpus of a thousand entity cards will outrank it
  *              on cosine similarity every time.
  *
  *   tenant     the caller's own records, confidentiality-filtered. Gets every
- *              slot the other two do not take — it is what a tenant question is
- *              about.
+ *              slot the knowledge does not take — it is what a tenant question
+ *              is about.
  *
- *   codebase   source, UI and platform-schema chunks. EXCLUDED BY DEFAULT
- *              (audit A4): feeding raw code and schema to the assistant is a
- *              large part of why it drifts into snake_case, UUIDs and "database
- *              language" in answers meant for an operator. A caller that really
- *              wants them — a "how does Praxis work" surface — passes
- *              `includeCodebase: true` and gets a hard-capped allocation.
+ * An unfilled budget is not wasted: the two backfill each other by similarity,
+ * so a tenant with no `doc/` hits above the floor still gets `k` chunks.
  *
- * An unfilled budget is not wasted: knowledge and tenant backfill each other by
- * similarity, so a tenant with no `doc/` hits above the floor still gets `k`
- * chunks. Codebase does not take part in backfill — its budget is a ceiling,
- * not a reservation.
+ * THERE WAS A THIRD POOL, the repository itself: source files, screen sources
+ * and the platform's table structure. It was off for every caller (audit A4:
+ * raw code and schema are a large part of why an answer drifts into
+ * snake_case, UUIDs and "database language"), and since 24/12/2026 none of it
+ * is stored either (knowledge/documents.js). The search below still names the
+ * knowledge kinds, so what an older re-index left in the table is never read.
  */
 "use strict";
 
 const platformDb = require("../platform/db");
 const embeddings = require("./embeddings.service");
 const memoryAccess = require("./memory-access");
+const documents = require("./knowledge/documents");
 const { config } = require("../../config/env");
 
 const toVec = (arr) => `[${arr.join(",")}]`;
 const bySim = (a, b) => b.sim - a.sim;
 
-/** Global-corpus kinds that are DOMAIN KNOWLEDGE rather than this repo's guts. */
+/** The shared corpus kinds that are read: documents. Anything else is a leftover of an older re-index. */
 const KNOWLEDGE_KINDS = ["doc", "other"];
 
 /**
@@ -71,9 +70,6 @@ const KNOWLEDGE_KINDS = ["doc", "other"];
  * back. Deliberately low — this is a junk filter, not a relevance opinion.
  */
 const SIM_FLOOR = 0.15;
-
-/** Hard ceiling on codebase chunks when a caller opts into them. */
-const CODEBASE_BUDGET = 2;
 
 /** Over-fetch per corpus so the floor and the budgets have something to choose from. */
 const fetchWidth = (k) => Math.min(60, Math.max(k, 12) * 2);
@@ -87,17 +83,17 @@ const fetchWidth = (k) => Math.min(60, Math.max(k, 12) * 2);
  * @param {string[]} [opts.kinds]            card kinds to search INSTEAD of the reader's (the caller proves each hit)
  * @param {number}   [opts.k]                total chunks returned (default AI_RETRIEVAL_K)
  * @param {number}   [opts.kbBudget]         slots reserved for domain knowledge
- * @param {boolean}  [opts.includeCodebase]  include source/schema chunks (default false)
  * @param {number}   [opts.minSim]           similarity floor
+ * @param {Function} [opts.onVector]         handed the question's vector once it is embedded, so a
+ *                                           caller with a second use for it (the tools nearest the
+ *                                           question, tool-meaning.js) does not pay for it twice
  */
 async function retrieve(opts) {
   const k = opts.k || config.AI_RETRIEVAL_K;
   const allowed = opts.allowed || ["normal"];
-  const includeCodebase = opts.includeCodebase === true;
   const minSim = opts.minSim === undefined ? SIM_FLOOR : opts.minSim;
   // Never reserve more for the KB than the answer has room for.
   const kbBudget = Math.max(0, Math.min(opts.kbBudget === undefined ? config.AI_RETRIEVAL_KB_K : opts.kbBudget, k));
-  const codeBudget = includeCodebase ? Math.min(CODEBASE_BUDGET, k) : 0;
   const width = fetchWidth(k);
 
   // Embed the query. When embeddings are unavailable (no vendor configured, or an
@@ -106,22 +102,15 @@ async function retrieve(opts) {
   // vector. The assistant still answers, just without knowledge-base recall.
   const vec = await embeddings.embedOne(opts.tenantClient, opts.query);
   if (!vec || !vec.length) return [];
+  if (typeof opts.onVector === "function") opts.onVector(vec);
   const qvec = toVec(vec);
 
   const hits = [];
 
-  // Global corpus — domain knowledge (docs). Filtered in SQL rather than after
-  // the fact, so a corpus dominated by source files cannot starve the KB out of
-  // its own budget before the budget is ever applied.
-  const g = await platformDb.query(GLOBAL_SEARCH("d.kind = ANY($3)"), [qvec, width, KNOWLEDGE_KINDS]);
+  // Shared corpus — domain knowledge (documents). The kind is named in the SQL,
+  // so anything else an older re-index stored is never scored, let alone read.
+  const g = await platformDb.query(GLOBAL_SEARCH, [qvec, width, KNOWLEDGE_KINDS, documents.namedRefs(), documents.CHAPTER_REF, documents.notChapterRefs()]);
   for (const r of g.rows) hits.push({ scope: "global", pool: "knowledge", ...r });
-
-  // Global corpus — this repository. Only when the caller asked for it (A4), and
-  // only ever a couple of chunks.
-  if (codeBudget > 0) {
-    const c = await platformDb.query(GLOBAL_SEARCH("NOT (d.kind = ANY($3))"), [qvec, width, KNOWLEDGE_KINDS]);
-    for (const r of c.rows) hits.push({ scope: "global", pool: "codebase", ...r });
-  }
 
   // Tenant corpus: the company memory, cut to this reader (see the header).
   const kinds = opts.tenantClient ? await tenantKinds(opts) : [];
@@ -131,7 +120,7 @@ async function retrieve(opts) {
   }
 
   const ranked = boostDomainHits(hits, opts.query || "").filter((h) => Number(h.sim) >= minSim);
-  return compose(ranked, { k, kbBudget, codeBudget });
+  return compose(ranked, { k, kbBudget });
 }
 
 /**
@@ -180,14 +169,20 @@ const TENANT_SEARCH = `
     JOIN ai_document d ON d.ai_document_id = c.ai_document_id
    ORDER BY s.dist`;
 
-/** The shared corpus, for the kinds `kindFilter` lets through ($3 = the knowledge kinds). */
-const GLOBAL_SEARCH = (kindFilter) => `
+/**
+ * The shared corpus: the knowledge kinds ($3), and only the documents the
+ * knowledge base is made of (knowledge/documents.js: those listed by name, $4,
+ * and the Help chapters, $5 less $6). Whatever else a corpus filled before
+ * that list existed still holds is not handed out.
+ */
+const GLOBAL_SEARCH = `
   WITH scored AS MATERIALIZED (
     SELECT c.ai_chunk_id, c.embedding <=> $1::vector AS dist
       FROM platform.ai_document d
       JOIN platform.ai_chunk c ON c.ai_document_id = d.ai_document_id
      WHERE c.embedding IS NOT NULL
-       AND ${kindFilter}
+       AND d.kind = ANY($3)
+       AND (d.ref = ANY($4) OR (d.ref ~ $5 AND NOT d.ref = ANY($6)))
   )
   SELECT d.kind, d.ref, d.title, c.content, 1 - s.dist AS sim
     FROM (SELECT ai_chunk_id, dist FROM scored ORDER BY dist LIMIT $2) s
@@ -207,13 +202,13 @@ async function tenantKinds(opts) {
 }
 
 /**
- * Fill the answer from the three pools: knowledge takes its reservation first
- * (it is the pool that gets crowded out), codebase takes its hard cap, and the
- * tenant takes everything left. Knowledge and tenant then backfill each other
- * by similarity so an empty pool costs nobody a slot.
+ * Fill the answer from the two pools: knowledge takes its reservation first
+ * (it is the pool that gets crowded out) and the tenant takes everything left.
+ * They then backfill each other by similarity so an empty pool costs nobody a
+ * slot.
  */
-function compose(ranked, { k, kbBudget, codeBudget }) {
-  const pools = { knowledge: [], tenant: [], codebase: [] };
+function compose(ranked, { k, kbBudget }) {
+  const pools = { knowledge: [], tenant: [] };
   for (const h of ranked) (pools[h.pool] || pools.tenant).push(h);
   for (const p of Object.values(pools)) p.sort(bySim);
 
@@ -223,7 +218,6 @@ function compose(ranked, { k, kbBudget, codeBudget }) {
   };
 
   take(pools.knowledge, kbBudget);
-  take(pools.codebase, codeBudget);
   take(pools.tenant, k - picked.length);
   take([...pools.knowledge, ...pools.tenant].sort(bySim), k - picked.length);
 
@@ -235,12 +229,12 @@ function compose(ranked, { k, kbBudget, codeBudget }) {
  * VAT, journal entries, GL, débours, SYSCOHADA, etc. The OHADA KB is 1,640
  * lines of domain-specific knowledge that the model doesn't have natively —
  * when the user asks an accounting question, those chunks should rank higher
- * than generic codebase chunks with similar cosine similarity.
+ * than other chunks with similar cosine similarity.
  *
  * This is a post-retrieval re-rank, not a filter: non-OHADA hits still appear,
  * just below the boosted ones. The boost is additive (not multiplicative) so
  * a genuinely irrelevant OHADA chunk (sim=0.2) won't outrank a relevant
- * codebase chunk (sim=0.85).
+ * chunk of another document (sim=0.85).
  */
 // Bare two-letter tokens (`IS` for impôt sur les sociétés, `GL` for general
 // ledger) were in this list under the /i flag, so `\bIS\b` matched the English

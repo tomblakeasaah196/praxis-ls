@@ -20,6 +20,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -331,7 +332,7 @@ describe("OrganisationPage", () => {
     await user.click(await screen.findByRole("button", { name: /Joseph Nkou/ }));
     await user.click(await screen.findByRole("button", { name: "Manage" }));
     const sheet = await screen.findByRole("dialog", { name: "Joseph Nkou" });
-    await user.selectOptions(within(sheet).getByLabelText("Manager"), "p-boss");
+    choose(within(sheet).getByLabelText("Manager"), "p-boss");
     await user.click(within(sheet).getByRole("button", { name: "Change Manager" }));
     await waitFor(() => expect(setManager).toHaveBeenCalledWith("p-guard", "p-boss"));
   });
@@ -345,7 +346,7 @@ describe("OrganisationPage", () => {
     await user.click(await screen.findByRole("button", { name: /Joseph Nkou/ }));
     await user.click(await screen.findByRole("button", { name: "Manage" }));
     const sheet = await screen.findByRole("dialog", { name: "Joseph Nkou" });
-    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-hq");
+    choose(within(sheet).getByLabelText("Department"), "d-hq");
     const tick = within(sheet).getByRole("checkbox", { name: /Also Report to Amina Ndongo/ });
     expect(tick).toBeChecked();
     await user.click(within(sheet).getByRole("button", { name: "Change Department" }));
@@ -358,7 +359,7 @@ describe("OrganisationPage", () => {
     await user.click(await screen.findByRole("button", { name: /Joseph Nkou/ }));
     await user.click(await screen.findByRole("button", { name: "Manage" }));
     const sheet = await screen.findByRole("dialog", { name: "Joseph Nkou" });
-    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-hq");
+    choose(within(sheet).getByLabelText("Department"), "d-hq");
     await user.click(within(sheet).getByRole("checkbox", { name: /Also Report to Amina Ndongo/ }));
     await user.click(within(sheet).getByRole("button", { name: "Change Department" }));
     await waitFor(() => expect(setDepartment).toHaveBeenCalledWith("p-guard", "d-hq"));
@@ -370,9 +371,9 @@ describe("OrganisationPage", () => {
     await user.click(await screen.findByRole("button", { name: /Brice Tchana/ }));
     await user.click(await screen.findByRole("button", { name: "Manage" }));
     const sheet = await screen.findByRole("dialog", { name: "Brice Tchana" });
-    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-fin");
+    choose(within(sheet).getByLabelText("Department"), "d-fin");
     expect(within(sheet).queryByRole("checkbox")).not.toBeInTheDocument();
-    await user.selectOptions(within(sheet).getByLabelText("Department"), "d-hq");
+    choose(within(sheet).getByLabelText("Department"), "d-hq");
     expect(within(sheet).queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

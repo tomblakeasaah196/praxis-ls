@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 
 const bound = vi.hoisted(() => [] as { key: string; body: unknown }[]);
@@ -81,7 +82,7 @@ describe("Sending Addresses: Change", () => {
     await user.click(await screen.findByRole("button", { name: /^Change Finance/ }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
-    await user.selectOptions(within(dialog).getByRole("combobox"), "Default address");
+    choose(within(dialog).getByRole("combobox"), "Default address");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(unbound).toEqual(["invoice", "statement"]);
   });

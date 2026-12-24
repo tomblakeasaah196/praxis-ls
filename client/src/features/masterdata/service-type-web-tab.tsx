@@ -9,7 +9,7 @@
  * stay live. See `doc/SERVICE_TYPE_WEB_PROFILE_ENGINEERING_GUIDE.md` §3.1.
  */
 import * as React from "react";
-import { tr, trc } from "@/lib/i18n";
+import { localName, tr, trc } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -75,7 +75,7 @@ function relatedLabel(
     (r) => typeof r !== "string" && r.related_service_type_id === id,
   );
   if (hit && typeof hit !== "string") {
-    return hit.name_en || hit.name_fr || hit.key || id.slice(0, 8);
+    return localName(hit.name_en, hit.name_fr) || hit.key || id.slice(0, 8);
   }
   return fallbackName || id.slice(0, 8);
 }
@@ -1807,10 +1807,7 @@ export function ServiceTypeWebTab({
                     {relatedLabel(
                       data.related,
                       id,
-                      (types.data || []).find((t) => t.service_type_id === id)
-                        ?.name_en ||
-                        (types.data || []).find((t) => t.service_type_id === id)
-                          ?.name_fr,
+                      types.data?.filter((t) => t.service_type_id === id).map((t) => localName(t.name_en, t.name_fr))[0],
                     )}
                     {!readOnly && (
                       <button
@@ -1851,7 +1848,7 @@ export function ServiceTypeWebTab({
                         )
                       }
                     >
-                      {t.name_en || t.name_fr}{" "}
+                      {localName(t.name_en, t.name_fr)}{" "}
                       <span className="micro font-mono">{t.key}</span>
                     </button>
                   </li>

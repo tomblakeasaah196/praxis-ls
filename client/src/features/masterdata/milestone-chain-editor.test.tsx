@@ -19,6 +19,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf, untilOffered } from "@/test/choose";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
 import type { MilestoneStage, MilestoneOwner, ServiceType } from "@/lib/operations-api";
@@ -173,16 +174,14 @@ describe("the chain editor · owners come from the registry (finding 3.4)", () =
     const select = await screen.findByLabelText("Stage 2 owner");
     // The select renders before the registry fetch resolves, so this awaits the
     // options rather than reading them on the first paint.
-    await waitFor(() =>
-      expect(within(select).getByRole("option", { name: "Internal ops" })).toBeInTheDocument(),
-    );
+    await untilOffered(select, "Internal ops");
     // Labels, never the SCREAMING_CODE (FRONTEND_GUIDE §5).
-    for (const label of ["Internal ops", "Customs", "Road authority", "Surveyor / inspector"]) {
-      expect(within(select).getByRole("option", { name: label })).toBeInTheDocument();
-    }
+    expect(optionsOf(select)).toEqual(
+      expect.arrayContaining(["Internal ops", "Customs", "Road authority", "Surveyor / inspector"]),
+    );
     // The stage seeded as ROAD_AUTHORITY — a value the hardcoded five could not
     // express — is the one selected.
-    expect(select).toHaveValue("ROAD_AUTHORITY");
+    expect(select).toHaveAttribute("value", "ROAD_AUTHORITY");
   });
 
   it("keeps a stage's stored owner selectable after it is deactivated", async () => {
@@ -195,10 +194,8 @@ describe("the chain editor · owners come from the registry (finding 3.4)", () =
     );
     view();
     const select = await screen.findByLabelText("Stage 2 owner");
-    await waitFor(() =>
-      expect(within(select).getByRole("option", { name: /Road authority \(no longer offered\)/i })).toBeInTheDocument(),
-    );
-    expect(select).toHaveValue("ROAD_AUTHORITY");
+    await untilOffered(select, /Road authority \(no longer offered\)/i);
+    expect(select).toHaveAttribute("value", "ROAD_AUTHORITY");
   });
 
   it("offers the configuration button the meeting asked for, and it opens the registry", async () => {
@@ -281,10 +278,9 @@ describe("the chain editor · audit of 15 Dec 2026", () => {
       await screen.findByRole("button", { name: /Show details for FEASIBILITY/i }),
     );
     const seg = screen.getByLabelText(/^Segment/i);
-    expect(seg.tagName).toBe("SELECT");
-    const names = within(seg).getAllByRole("option").map((o) => o.textContent);
-    expect(names).toEqual(["Main", "Inbound", "Mandate", "Steady (Cadence)", "Outbound", "Renewal"]);
-    expect(seg).toHaveValue("MAIN");
+    expect(seg).toHaveRole("combobox");
+    expect(optionsOf(seg)).toEqual(["Main", "Inbound", "Mandate", "Steady (Cadence)", "Outbound", "Renewal"]);
+    expect(seg).toHaveAttribute("value", "MAIN");
   });
 
   it("ST-14: Restore the Default asks before replacing the edits, and Keep leaves them", async () => {

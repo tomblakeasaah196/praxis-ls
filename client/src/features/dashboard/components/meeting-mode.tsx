@@ -21,7 +21,8 @@
  */
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
+import { timeFmt } from "@/lib/format";
 import { Pill } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { MapLegend } from "./map-legend";
@@ -95,13 +96,10 @@ export function MeetingMode({
 
   if (!open) return null;
 
-  const refreshed = refreshedAt.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const refreshed = timeFmt(refreshedAt);
 
   return (
-    <ScreenOverlay label="Operations meeting view" className="gap-3 p-3 sm:p-5">
+    <ScreenOverlay label={tr("Operations meeting view")} className="gap-3 p-3 sm:p-5">
       {/*
         Three rows, and only the middle one grows. The header, the stat tiles and
         the legend are `flex-none`, so a short viewport takes the height out of the
@@ -120,7 +118,7 @@ export function MeetingMode({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <span className="text-micro font-semibold normal-case text-muted-foreground">
-            Refreshed {refreshed}
+            {tv("Refreshed {{time}}", { time: refreshed })}
           </span>
           <Button
             type="button"

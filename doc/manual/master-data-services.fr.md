@@ -55,6 +55,7 @@ un dossier d'entraînement demande donc exactement ce que demande un vrai dossie
 | Le champ de recherche | Trouve un service par son nom ou par sa clé |
 | **Show archived** (« Afficher les archivés ») | Liste aussi les services archivés, marqués **Archived** (« Archivé ») |
 | La liste | Tous les services, par nom, avec leur clé et leur statut |
+| **Scheduling Policy** (« Politique de planification ») | Ouvre la politique que suivent tous les services, avec les personnes prévenues d'un retard ([Choisir qui est prévenu d'un retard](#mds-st-late)) |
 | **New Service Type** (« Nouveau type de service ») | Ouvre le formulaire pour ajouter un service ([Ajouter un type de service](#mds-st-new)) |
 | La page | Le service sélectionné : son nom, sa clé, ses pastilles, la ligne de préparation, les chiffres et les onglets |
 
@@ -145,7 +146,7 @@ responsable et le nombre de jours après l'ouverture du dossier au bout duquel e
 |---|---|
 | Les étapes | La chaîne de la version en vigueur, dans l'ordre |
 | **Publish New Version** (« Publier une nouvelle version ») | Ouvre l'éditeur de chaîne ([Publier une chaîne de jalons](#mds-st-chain)) |
-| **Scheduling Policy** (« Politique de planification ») | Ce que deviennent les dates quand une étape finit en avance ou en retard, et combien de temps avant sa date une étape s'affiche **Due Soon** (« Échéance proche ») |
+| **Scheduling Policy** (« Politique de planification ») | La politique propre à ce service : ce que deviennent les dates quand une étape finit en avance ou en retard, et combien de temps avant sa date une étape s'affiche **Due Soon** (« Échéance proche ») |
 | **Open in Milestones** (« Ouvrir dans Jalons ») | Ouvre la même chaîne dans [Operations · Milestones](/operations/milestones) |
 
 En LIVE, les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau
@@ -162,6 +163,31 @@ Dans un dossier, chaque étape dit où elle en est :
 
 Quand une étape est terminée, la fenêtre nomme la suivante, avec **Start the next one** (« Démarrer le jalon
 suivant ») déjà coché. Décochez pour démarrer l'étape suivante plus tard.
+
+### Choisir qui est prévenu d'un retard {#mds-st-late needs="MOD-70 edit"}
+
+Praxis regarde chaque dossier ouvert de LIVE deux fois par jour, le matin et le soir, et prévient de ce qui
+est devenu en retard depuis la fois précédente, par la cloche et par e-mail.
+
+| Qui | Ce dont la personne est prévenue |
+|---|---|
+| Le responsable du dossier | Chaque étape de ses dossiers devenue en retard, et une date promise qui ne peut plus être tenue |
+| Les rôles cochés sous **Also Tell** (« Informer aussi ») | La même chose, pour tous les dossiers |
+| Le CEO | Seulement une date promise qui ne peut plus être tenue |
+
+Chaque personne reçoit un seul message à la fois, avec une liste quand plusieurs étapes sont en retard, et
+n'est prévenue qu'une fois de chaque chose. Un travail terminé entre-temps n'est pas mentionné.
+
+1. Appuyez sur **Scheduling Policy** (« Politique de planification ») en haut de **Service Types**
+   (« Types de service »), à côté de **New Service Type** (« Nouveau type de service »).
+   ![La politique de planification de tous les services](shot:mds-st-late)
+2. Sous **Also Tell** (« Informer aussi »), cochez les rôles de votre entreprise. Chacun indique combien de
+   personnes le détiennent. Operations et Sales sont cochés dès le départ.
+3. Appuyez sur **Save Policy** (« Enregistrer la politique »).
+
+Chaque personne choisit si ces messages lui parviennent aussi par e-mail : la ligne est **Files & Deadlines**
+(« Dossiers et échéances ») dans
+[Choisir comment les notifications vous parviennent](#ws-notifications-preferences).
 
 ### Publier une chaîne de jalons {#mds-st-chain needs="MOD-31 create"}
 
@@ -600,6 +626,11 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 ```legend mds-st-milestones
 1: Publie une nouvelle version de la chaîne
 2: La même chaîne dans Operations
+```
+
+```legend mds-st-late
+1: Cochez les rôles à prévenir des retards
+2: Garde votre choix
 ```
 
 ```legend mds-st-chain

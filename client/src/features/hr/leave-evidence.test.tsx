@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
@@ -79,7 +80,7 @@ describe("leave evidence in the leave window", () => {
     const user = userEvent.setup();
     view();
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByRole("combobox", { name: /Type/ }), "lt-mat");
+    choose(within(dialog).getByRole("combobox", { name: /Type/ }), "lt-mat");
     expect(await within(dialog).findByText("Supporting Document")).toBeInTheDocument();
     await fillDates(user, dialog);
     expect(within(dialog).getByRole("button", { name: "Send Request" })).toBeDisabled();

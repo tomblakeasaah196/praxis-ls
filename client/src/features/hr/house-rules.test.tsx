@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { apiClientMock, renderScreen } from "@/test/screen-harness";
 import { HouseRulesView } from "./house-rules";
 
@@ -39,9 +40,10 @@ describe("House Rules", () => {
     const user = show([rule()]);
     await user.click(await screen.findByRole("button", { name: "New Rule" }));
     const form = await screen.findByRole("dialog");
-    const options = within(form).getAllByRole("option").map((o) => o.textContent);
+    const lists = within(form).getAllByRole<HTMLButtonElement>("combobox").filter((el) => !el.disabled);
+    const options = lists.flatMap(optionsOf);
     expect(options).toEqual(expect.arrayContaining(["Lateness", "Absence", "Deduct a share of the day"]));
-    expect(options.filter((o) => /reward|conduct|award|salary/i.test(o || ""))).toEqual([]);
+    expect(options.filter((o) => /reward|conduct|award|salary/i.test(o))).toEqual([]);
   });
 
   it("deletes a rule made by mistake, after asking (HIR-40)", async () => {

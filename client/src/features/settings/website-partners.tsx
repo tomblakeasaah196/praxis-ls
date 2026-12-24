@@ -37,6 +37,7 @@ import { Pill } from "@/components/ui/pill";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
+import { Select } from "@/components/ui/select";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
@@ -226,8 +227,7 @@ export function WebsitePartnersPage() {
                       />
                     </Field>
                     <Field label={tr("What This Claims")} about={tr(KIND_HELP[p.kind])}>
-                      <select
-                        className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+                      <Select
                         value={p.kind}
                         disabled={!editable}
                         onChange={(e) => run(() => api.updatePartner(p.partner_id, { kind: e.target.value as api.PartnerKind }))}
@@ -235,7 +235,7 @@ export function WebsitePartnersPage() {
                         <option value="carrier">{tr("Carrier")}</option>
                         <option value="client">{tr("Client")}</option>
                         <option value="network">{tr("Network membership")}</option>
-                      </select>
+                      </Select>
                     </Field>
                     <Field label={tr("Website")} about={tr("Their own site. The mark links there on your website.")}>
                       <UrlOnBlur

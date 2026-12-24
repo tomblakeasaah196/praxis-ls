@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { optionsOf } from "@/test/choose";
 import { ApiError } from "@/lib/api-client";
 import { ActionForm } from "./action-form";
 import type { AiActionRun } from "@/lib/ai-api";
@@ -37,7 +38,9 @@ describe("ActionForm dates", () => {
 
   it("offers no dash as an empty choice", () => {
     render(<ActionForm action={run} onConfirm={() => {}} />);
-    expect(screen.queryByRole("option", { name: "—" })).toBeNull();
+    const lists = screen.getAllByRole("combobox");
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(optionsOf(list)).not.toContain("—");
   });
 });
 
@@ -126,13 +129,9 @@ describe("ActionForm checks", () => {
       />,
     );
     const repeats = screen.getByLabelText("Repeats");
-    expect(
-      screen.getByRole("option", { name: "Does Not Repeat" }),
-    ).toBeInTheDocument();
-    expect(repeats).toHaveValue("custom");
-    expect(
-      (repeats as HTMLSelectElement).selectedOptions[0].textContent,
-    ).not.toMatch(/FREQ/);
+    expect(optionsOf(repeats)).toContain("Does Not Repeat");
+    expect(repeats).toHaveAttribute("value", "custom");
+    expect(repeats).not.toHaveTextContent(/FREQ/);
   });
 
   it("marks the fields a 422 names, under the field", async () => {

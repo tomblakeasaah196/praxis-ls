@@ -1,0 +1,13 @@
+/* The Select's field (select.tsx). Its list is select-list.css. The field itself is
+   the `.field` recipe in index.css. */
+
+.select {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: var(--foreground); text-align: left; cursor: pointer; touch-action: manipulation;
+}
+.select[aria-expanded="true"] { border-color: var(--primary); }
+.select-chevron { flex: none; color: var(--muted-foreground); }
+.select-value { flex: 1 1 auto; min-width: 0; }
+.select-value::before { content: attr(data-widest); display: block; height: 0; overflow: hidden; }
+.select-value > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; }
+.select-value.is-empty { color: var(--muted-foreground); }

@@ -4,6 +4,7 @@ import type { Plan } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { money } from "@/lib/format";
 import { Button, ConfirmModal, Empty, Field, Loading, Modal, PageHeader } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/Toast";
 
 type FeatureRow = { feature_key: string; name?: string; module_key?: string; included: boolean };
@@ -192,9 +193,9 @@ function DeletePlan({ plan, plans, onClose, onDone, fail, toast }: { plan: Plan;
       body={inUse ? (
         <div className="stack" style={{ gap: 10 }}>
           <div>{Number(plan.tenant_count)} tenant(s) are on this plan. Move them to:</div>
-          <select value={replacement} onChange={(e) => setReplacement(e.target.value)} style={{ width: "auto" }}>
+          <Select aria-label="Replacement Plan" value={replacement} onChange={(e) => setReplacement(e.target.value)} style={{ width: "auto" }}>
             {others.map((p) => <option key={p.code} value={p.code}>{p.code}</option>)}
-          </select>
+          </Select>
           <div className="muted" style={{ fontSize: 12 }}>They’ll be re-projected onto the replacement plan.</div>
         </div>
       ) : <>This plan has no organisations and will be removed.</>}

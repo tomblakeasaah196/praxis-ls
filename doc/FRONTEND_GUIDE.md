@@ -341,7 +341,7 @@ return `{ rows | data, error, loading, reload }`.
 | Date input                       | `<DateField>`                                                                             | **Never `<Input type="date">`.** Reads and writes dd/mm/yyyy whatever the OS locale is; stores ISO. Takes `min`/`max`/`required` and an RHF `{...field}` spread (§3.12). |
 | Date **and time** input           | `<DateTimeField>`                                                                         | **Never `<Input type="datetime-local">`** — it renders its date part in the OS locale too. dd/mm/yyyy HH:mm, 24-hour; stores `YYYY-MM-DDTHH:mm` (§3.12). |
 | Month input                      | `<MonthSelect>`                                                                           | **Never `<Input type="month">`**: Chrome draws it in the browser's language and Firefox as a plain text box. A labelled list, "December 2026"; stores `YYYY-MM`; `from`/`to` bound it, and an old value outside them is still listed. |
-| Choose one                       | `<NativeSelect>` (default) · `<Select>` (rich options) · `<SearchSelect>` (server-backed) · `<EntityPicker>` (server-searched corporate entities, ACTIVE-only) |                                                                                                                            |
+| Choose one                       | `<Select>` · `<SearchSelect>` (server-backed) · `<EntityPicker>` (server-searched corporate entities, ACTIVE-only) | **Never a native `<select>`.** Its open list is the browser's, and on a phone the system's. `<Select>` takes `<option>` children or an `options` array; a dropdown under the field on every screen, thumb-sized rows under a finger, a search box over ten options. `no-native-select` fails the lint. |
 | Tick / pick one                  | `<Checkbox>` / `<RadioGroup>`                                                             |                                                                                                                                                                 |
 | On/off switch                    | `<Switch>` (`components/ui/switch`) · `<Toggle>` for a labelled settings row              | **Never a hand-rolled `role="switch"`.** The knob is a child of the track, so it cannot be drawn outside it. Takes `checked`, `onChange(next)`, `label`, `busy`, `disabled`. `no-hand-rolled-switch` fails the lint. |
 | View switch                      | `<Segmented>` (2–5 fixed) · `<Chips>` (wrapping filters)                                  |                                                                                                                                                                 |
@@ -380,6 +380,27 @@ frontends and flags `role="switch"`, a `rounded-full` + `transition-transform` +
 `peer-checked:` checkbox recipe; `public-web/` and `platform-console/` carry their own copy of the primitive at
 `components/ui/switch.tsx` (they cannot import from `client/`), and that file is the one path the rule allows.
 The escape hatch is `eslint-disable-next-line praxis/no-hand-rolled-switch` with a written reason.
+
+**A list to choose from is `<Select>`, never `<select>`.** This guide used to recommend the native one
+because a phone "opens its own picker for it". That picker is a system panel in the system's colours and
+typeface, over a tenant's form (24/12/2026), and on a computer the open list is the browser's too: only the
+closed box was ever ours. Moving a screen over is a change of tag and import. `value`, `onChange={(e) =>
+set(e.target.value)}` and the `<option>` / `<optgroup>` children stay as they are; `onValueChange` hands over
+the value alone, and an `options` array is for a choice that shows more than words. Four things to know:
+
+- **Its options are elements, not components.** `<Select>` reads its children, so call a function that
+  returns `<option>`s (`{effectOptions()}`) rather than rendering one. A component there throws in development.
+- **A value that is not in the list is not shown as the first option.** The list's blank choice is shown if it
+  has one, else `placeholder`. A native select displays its first option over an empty field.
+- **The field's label names the open list too.** It comes from the `<Field>`; outside one, pass `aria-label`.
+- **Tests choose the way a person does:** `choose(control, "High")` and `optionsOf(control)` from
+  `@/test/choose`, not `userEvent.selectOptions`.
+
+`praxis/no-native-select` is an **error** in all three frontends. No file is exempt: `<Select>` itself holds
+no native select. `platform-console/` and `public-web/` each have their own copy, with their own tokens and no
+library behind it: `components/ui/select.tsx` is the control and `select-list.tsx` the open list. A public-web
+form uses `components/ui/select-field.tsx`, which adds the label, hint and error; it takes `options`, not
+`<option>` children, and its list is fetched after the page has painted, to keep the first paint in budget.
 
 **Every drawer starts under the title bar.** A drawer, sheet or side panel starts at `top-[var(--titlebar-h)]`,
 never at `top-0`: in the installed app the window's own buttons (extensions, minimise, maximise, close) sit over
@@ -1857,7 +1878,7 @@ in English (`"The record": "Le dossier"`), not a dossier.
 - [ ] `error` from `useList`/`useResource` is rendered directly — **not** re-wrapped in `errMsg()`.
 - [ ] `403` renders a permission message, not a blank screen.
 - [ ] No raw UUIDs, ISO dates, dotted event keys or SCREAMING_ENUMs on screen (§5).
-- [ ] No raw `<table>` / `<input>` / `<textarea>` / `role="menu"` — use the primitives (§3.5).
+- [ ] No raw `<table>` / `<input>` / `<select>` / `<textarea>` / `role="menu"` — use the primitives (§3.5).
 - [ ] No `window.confirm` / `alert` / `prompt` — `useConfirm()`, `usePrompt()`, `<Callout>` or `useToast()` (§3.10).
 - [ ] An on/off control is `<Switch>` (or `<Toggle>` for a labelled row), never a hand-drawn `role="switch"` or a restyled checkbox (§3.5).
 - [ ] No `<Input type="date">` or `type="datetime-local"` — `<DateField>` / `<DateTimeField>`; no locale-less `toLocaleDateString()`; no ISO date on a document or export (§3.12).

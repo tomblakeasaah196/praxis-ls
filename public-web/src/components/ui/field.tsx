@@ -3,8 +3,9 @@ import { cn } from "@/lib/cn";
 import { textRuns } from "@/lib/text-runs";
 
 /**
- * Inputs, textareas, selects and their labels, built on the `.field` recipe in
- * `index.css`.
+ * Inputs, textareas and their labels, built on the `.field` recipe in
+ * `index.css`. A select is in `select-field.tsx`: its list is code and styles of
+ * its own, which a page with two text boxes should not download.
  *
  * Every control here takes an explicit `id` from the caller or falls back to a
  * generated one, because a placeholder is not a label: it disappears the moment
@@ -14,7 +15,7 @@ import { textRuns } from "@/lib/text-runs";
  */
 
 let seq = 0;
-function useAutoId(provided?: string): string {
+export function useAutoId(provided?: string): string {
   const [id] = React.useState(() => provided || `f-${++seq}`);
   return provided || id;
 }
@@ -28,7 +29,7 @@ export type FieldShellProps = {
   id?: string;
 };
 
-function Shell({
+export function Shell({
   id,
   label,
   hint,
@@ -68,7 +69,7 @@ function Shell({
 }
 
 const CONTROL = "field";
-const INVALID = "aria-[invalid=true]:border-[rgb(var(--bad))]";
+export const INVALID = "aria-[invalid=true]:border-[rgb(var(--bad))]";
 
 export function Input({
   label,
@@ -142,53 +143,6 @@ export function Textarea({
         className={cn(CONTROL, "resize-y", INVALID, className)}
         {...props}
       />
-    </Shell>
-  );
-}
-
-export type SelectOption = { value: string; label: string };
-
-export function Select({
-  label,
-  hint,
-  error,
-  options,
-  className,
-  containerClassName,
-  id: providedId,
-  required,
-  ...props
-}: FieldShellProps &
-  React.SelectHTMLAttributes<HTMLSelectElement> & {
-    options: SelectOption[];
-    containerClassName?: string;
-  }) {
-  const id = useAutoId(providedId);
-  return (
-    <Shell
-      id={id}
-      label={label}
-      hint={hint}
-      error={error}
-      required={required}
-      className={containerClassName}
-    >
-      <select
-        id={id}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={
-          error ? `${id}-error` : hint ? `${id}-hint` : undefined
-        }
-        className={cn(CONTROL, "appearance-none pr-10", INVALID, className)}
-        {...props}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
     </Shell>
   );
 }

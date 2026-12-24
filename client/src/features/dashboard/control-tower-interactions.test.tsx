@@ -308,7 +308,7 @@ describe("the map's own semantics", () => {
     // Three plottable legs across two files: two sea/land on the sea file, one air.
     expect(
       await screen.findByRole("img", {
-        name: /1 sea, 1 road and 1 air legs across 2 operations files/,
+        name: /1 by sea, 1 by air, 1 by road and 0 by rail\. Operations files: 2/,
       }),
     ).toBeInTheDocument();
   });

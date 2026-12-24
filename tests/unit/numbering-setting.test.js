@@ -32,6 +32,8 @@ function fakeDb({ settings = {}, sequences = [] } = {}) {
   const query = jest.fn(async (sql, p = []) => {
     const s = String(sql);
     state.calls.push(s);
+    // As Postgres does outside a transaction (25P01): it is how `atomically` knows it must open one.
+    if (/^SAVEPOINT /.test(s)) throw Object.assign(new Error("SAVEPOINT can only be used in transaction blocks"), { code: "25P01" });
     if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(s) || /pg_advisory_xact_lock/.test(s)) return { rows: [] };
     if (/SELECT key, value FROM setting WHERE section = \$1/.test(s)) {
       return { rows: Object.entries(state.settings).map(([key, value]) => ({ key, value })) };
@@ -91,7 +93,7 @@ describe("get: each company's next number (DN-09, D5)", () => {
       sequences: [{ module_key: "MOD-51", year: 2026, entity_id: E1, seq: 43, start_seq: null }],
     });
     const out = await service.get(c, "MOD-51");
-    expect(out.scheme).toEqual({ code: "INV", padding: 5, reset: "yearly", separator: "-" });
+    expect(out.scheme).toEqual({ code: "INV", padding: 5, reset: "yearly", separator: "-", year_digits: 4, year_joined: false });
     expect(out.scheme.prefix).toBeUndefined();
     const [a, b] = out.entities;
     expect(a).toMatchObject({ prefix: "SLAS", next_number: "SLAS-INV-2026-00044", issued_this_period: true, next: { yearly: 44, never: 1 } });

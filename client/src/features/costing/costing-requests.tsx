@@ -22,7 +22,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Field, Select } from "@/components/ui/modal";
 import { RowActions } from "@/components/ui/row-actions";
 import { useToast } from "@/components/ui/toast";
 import { useResource, errMsg } from "@/lib/use-resource";
@@ -377,7 +377,7 @@ function CostingRequestSheet({
             label={tr("Assigned To")}
             about={tr("Leave it with Operations and anyone who prices costings can take it.")}
           >
-            <NativeSelect
+            <Select
               value={r.assigned_to || ""}
               disabled={assigning || officers.loading}
               onChange={(e) => assign(e.target.value)}
@@ -393,7 +393,7 @@ function CostingRequestSheet({
                   {o.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
         </div>
       )}

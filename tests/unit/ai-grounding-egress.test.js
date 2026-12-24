@@ -338,7 +338,7 @@ describe("embeddings — one strict choke point, both sides of it (A1)", () => {
 // A3 / A4 — retrieval breadth, separate budgets, no codebase in tenant answers
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("compose — three pools, three budgets (A3)", () => {
+describe("compose — two pools, two budgets (A3)", () => {
   const hit = (pool, sim, ref) => ({ pool, sim, ref: ref || `${pool}:${sim}` });
 
   it("reserves the knowledge budget even when tenant hits outrank it", () => {
@@ -349,7 +349,7 @@ describe("compose — three pools, three budgets (A3)", () => {
       hit("knowledge", 0.4, "doc/OHADA_KB.md"),
       hit("knowledge", 0.35, "doc/PRD.md"),
     ];
-    const out = compose(ranked, { k: 12, kbBudget: 4, codeBudget: 0 });
+    const out = compose(ranked, { k: 12, kbBudget: 4 });
     expect(out).toHaveLength(12);
     expect(out.filter((h) => h.pool === "knowledge")).toHaveLength(2);
     expect(out.filter((h) => h.pool === "tenant")).toHaveLength(10);
@@ -357,24 +357,15 @@ describe("compose — three pools, three budgets (A3)", () => {
 
   it("gives an unused knowledge slot back to the tenant rather than wasting it", () => {
     const ranked = Array.from({ length: 20 }, (_, i) => hit("tenant", 0.9 - i / 100));
-    const out = compose(ranked, { k: 12, kbBudget: 4, codeBudget: 0 });
+    const out = compose(ranked, { k: 12, kbBudget: 4 });
     expect(out).toHaveLength(12);
     expect(out.every((h) => h.pool === "tenant")).toBe(true);
-  });
-
-  it("caps codebase chunks hard — the budget is a ceiling, not a reservation", () => {
-    const ranked = [
-      ...Array.from({ length: 20 }, (_, i) => hit("codebase", 0.99 - i / 100)),
-      ...Array.from({ length: 20 }, (_, i) => hit("tenant", 0.5 - i / 100)),
-    ];
-    const out = compose(ranked, { k: 12, kbBudget: 4, codeBudget: 2 });
-    expect(out.filter((h) => h.pool === "codebase")).toHaveLength(2);
   });
 
   it("returns hits in similarity order, so the context block reads best-first", () => {
     const out = compose(
       [hit("tenant", 0.3), hit("knowledge", 0.8), hit("tenant", 0.5)],
-      { k: 12, kbBudget: 4, codeBudget: 0 },
+      { k: 12, kbBudget: 4 },
     );
     expect(out.map((h) => h.sim)).toEqual([0.8, 0.5, 0.3]);
   });
@@ -403,12 +394,23 @@ describe("retrieve — a tenant answer is not grounded on our source code (A4)",
     expect(platformDb.query.mock.calls[0][1][1]).toBeGreaterThan(12);
   });
 
-  it("adds the codebase query only for a caller that asked for it", async () => {
+  // Since 24/12/2026 the repository is not stored at all (knowledge/documents.js),
+  // and the pool that could read it is gone: there is no option that brings it back.
+  it("has no way to ask for the codebase any more", async () => {
     platformDb.query.mockResolvedValue({ rows: [] });
     await retrieve({ query: "how does Praxis work?", k: 12, includeCodebase: true });
 
-    expect(platformDb.query).toHaveBeenCalledTimes(2);
-    expect(platformDb.query.mock.calls[1][0]).toContain("NOT (d.kind = ANY($3))");
+    expect(platformDb.query).toHaveBeenCalledTimes(1);
+    expect(platformDb.query.mock.calls[0][0]).toContain("d.kind = ANY($3)");
+    expect(platformDb.query.mock.calls[0][0]).not.toContain("NOT (d.kind = ANY($3))");
+  });
+
+  it("hands the question's vector to a caller that has a second use for it", async () => {
+    platformDb.query.mockResolvedValue({ rows: [] });
+    const seen = [];
+    await retrieve({ query: "le bon de livraison", k: 12, onVector: (v) => seen.push(v) });
+    expect(seen).toHaveLength(1);
+    expect(Array.isArray(seen[0])).toBe(true);
   });
 
   it("drops hits below the similarity floor instead of padding with noise", async () => {

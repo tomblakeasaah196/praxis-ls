@@ -2,7 +2,7 @@ import * as React from "react";
 import { withChunkReload } from "@/lib/report";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Honeypot, Input, Select, Textarea } from "@/components/ui/field";
+import { Honeypot, Input, Textarea } from "@/components/ui/field";
 import { PlaceInput } from "@/components/ui/place-input";
 import { Stepper, type Step } from "@/components/ui/stepper";
 import { cn } from "@/lib/cn";
@@ -78,6 +78,9 @@ const loadDocumentsStep = () => import("@/components/quote/quote-documents");
  * its own like the documents step, fetched as soon as the wizard is on screen.
  */
 const loadTermsStep = () => import("@/components/quote/quote-terms-step");
+/** Only a storage quote has a select (how long), on its second step. */
+const loadSelect = () => import("@/components/ui/select-field");
+const Select = React.lazy(withChunkReload(() => loadSelect().then((m) => ({ default: m.Select }))));
 const QuoteTermsStep = React.lazy(withChunkReload(loadTermsStep));
 const QuoteDocumentsStep = React.lazy(withChunkReload(loadDocumentsStep));
 
@@ -259,6 +262,7 @@ export function QuoteWizard({
   // Off the critical path, ahead of need — see `loadDocumentsStep`.
   React.useEffect(() => {
     void loadDocumentsStep();
+    void loadSelect();
     if (websitePath) void loadTermsStep();
   }, [websitePath]);
 
@@ -663,16 +667,18 @@ export function QuoteWizard({
               error={err("warehouse_location")}
               placeholder={t("site.quote.warehousePlaceholder")}
             />
-            <Select
-              label={t("site.quote.warehouseDuration")}
-              value={f.warehouse_duration}
-              error={err("warehouse_duration")}
-              onChange={(e) => set("warehouse_duration", e.target.value)}
-              options={[
-                { value: "", label: t("site.quote.durationPick") },
-                ...WAREHOUSE_DURATIONS.map((d) => ({ value: d, label: t(`site.quote.duration${d}`) })),
-              ]}
-            />
+            <React.Suspense fallback={null}>
+              <Select
+                label={t("site.quote.warehouseDuration")}
+                value={f.warehouse_duration}
+                error={err("warehouse_duration")}
+                onChange={(e) => set("warehouse_duration", e.target.value)}
+                options={[
+                  { value: "", label: t("site.quote.durationPick") },
+                  ...WAREHOUSE_DURATIONS.map((d) => ({ value: d, label: t(`site.quote.duration${d}`) })),
+                ]}
+              />
+            </React.Suspense>
           </div>
         )}
 

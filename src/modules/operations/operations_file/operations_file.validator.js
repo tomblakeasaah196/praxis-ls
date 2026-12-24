@@ -21,7 +21,9 @@ const create = z.object({
   pol_place_id: z.string().guid().nullable().optional(),
   pod_place_id: z.string().guid().nullable().optional(),
   customs_regime: z.string().optional(),
-  owner_ops_id: z.string().guid().optional(), owner_sales_id: z.string().guid().optional(),
+  // The person in charge of the file. Null takes them off it again.
+  owner_ops_id: z.string().guid().nullable().optional(),
+  owner_sales_id: z.string().guid().optional(),
   // The carrier this job moves on (MOD-10 rate_provider) — scopes every
   // costing line's expense-rate lookup. Nullable so it can be cleared, same
   // convention as pol_place_id/pod_place_id above.

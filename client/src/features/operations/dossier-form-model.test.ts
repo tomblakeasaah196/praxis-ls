@@ -9,7 +9,7 @@ import { dossierBody } from "./dossier-form-model";
 import type * as api from "@/lib/operations-api";
 
 const row = { dossier_id: "f-1", ref: "OPS-1", status: "OPEN", client_id: "c-1", service_type_id: "st-1" } as api.Dossier;
-const state = { entityId: "ent-1", clientId: "", serviceTypeId: "st-1", title: "", values: { pol: "Douala" } };
+const state = { entityId: "ent-1", clientId: "", serviceTypeId: "st-1", title: "", inChargeId: "", values: { pol: "Douala" } };
 
 describe("dossierBody", () => {
   it("sends null for a client taken off an existing file", () => {
@@ -24,6 +24,12 @@ describe("dossierBody", () => {
     expect(dossierBody({ ...row, title: "Coffee export" }, state).title).toBeNull();
     expect(dossierBody(row, state).title).toBeUndefined();
     expect(dossierBody(row, { ...state, title: "  Beer export " }).title).toBe("Beer export");
+  });
+
+  it("takes the person in charge off the file the same way", () => {
+    expect(dossierBody({ ...row, owner_ops_id: "u-1" }, state).owner_ops_id).toBeNull();
+    expect(dossierBody(row, state).owner_ops_id).toBeUndefined();
+    expect(dossierBody(row, { ...state, inChargeId: "u-2" }).owner_ops_id).toBe("u-2");
   });
 
   it("carries a picked client and the details through", () => {

@@ -15,6 +15,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { axe } from "jest-axe";
 import { ThreadList } from "./thread-list";
 import { ThreadView } from "./thread-view";
@@ -1005,8 +1006,8 @@ describe("the folder rail", () => {
         mailboxes={[mailbox(), mailbox({ email_connection_id: "c2", email_address: "ops@co.cm" })]}
       />,
     );
-    const picker = screen.getByLabelText("Mailbox") as HTMLSelectElement;
-    expect(within(picker).getAllByRole("option")).toHaveLength(2);
+    const picker = screen.getByLabelText<HTMLButtonElement>("Mailbox");
+    expect(optionsOf(picker)).toHaveLength(2);
     expect(picker.value).toBeTruthy();
   });
 

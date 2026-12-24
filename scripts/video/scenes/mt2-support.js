@@ -22,7 +22,7 @@ const os = require("node:os");
 const path = require("node:path");
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft } = require("../helpers");
+const { soft, choose } = require("../helpers");
 
 const PEOPLE = ["brice"].map(emailOf);
 
@@ -118,9 +118,7 @@ module.exports = {
           { fr: "Dans «Type», il choisit «Bug», car quelque chose ne marche pas.",
             en: "In Type, he picks Bug, because something does not work.",
             do: async (s) => {
-              const type = raise(s).getByRole("combobox", { name: "Type", exact: true });
-              await s.hover(type);
-              await type.selectOption({ label: "Bug: something's broken" });
+              await choose(s, raise(s).getByRole("combobox", { name: "Type", exact: true }), "Bug: something's broken");
             } },
           { fr: "«Urgent», c'est quand le travail est bloqué maintenant. «Feature», c'est une idée d'amélioration.",
             en: "Urgent is when work is blocked right now. Feature is an idea for an improvement." },

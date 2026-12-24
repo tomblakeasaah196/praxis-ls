@@ -20,6 +20,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, untilOffered } from "@/test/choose";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { entityRoute } from "@shared";
 import { authContextMock, renderScreen } from "@/test/screen-harness";
@@ -158,7 +159,7 @@ describe("the worksheet: cost, price and margin as you type", () => {
   it("One Price spreads the family's price over its services, disbursements kept at cost, and the save carries costs and the choice", async () => {
     editorAt(quotation());
     await screen.findByRole("heading", { name: /QT-2026-001/ });
-    fireEvent.change(screen.getByLabelText("How Transport prints"), { target: { value: "PRICE" } });
+    choose(screen.getByLabelText("How Transport prints"), "PRICE");
     const price = screen.getByLabelText("Price of Transport");
     fireEvent.change(price, { target: { value: "1650000" } });
     fireEvent.blur(price);
@@ -187,7 +188,7 @@ describe("the worksheet: cost, price and margin as you type", () => {
         ],
       },
     );
-    await screen.findAllByRole("option", { name: "VAT 0% (Exports)" });
+    await untilOffered(await screen.findByLabelText("VAT on Handling"), "VAT 0% (Exports)");
     const row = (name: string) => screen.getByLabelText(`VAT on ${name}`).closest("tr")!;
     expect(within(row("Road haulage")).getByText(amount(192_500, "XAF"))).toBeInTheDocument();
     expect(within(row("Handling")).getByText(amount(0, "XAF"))).toBeInTheDocument();

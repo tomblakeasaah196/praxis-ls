@@ -6,6 +6,7 @@ import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 // First of ours: the mock of the api client below is built from it.
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -307,12 +308,11 @@ describe("the transit order form", () => {
   };
 
   it("leaves the customs regime to be chosen, and asks for the other one only when that is the answer", async () => {
-    const user = userEvent.setup();
     open();
     const regime = await screen.findByRole("combobox", { name: /Customs Regime/ });
     expect(regime).toHaveValue("");
     expect(screen.queryByRole("textbox", { name: /Other Regime/ })).toBeNull();
-    await user.selectOptions(regime, "Another regime");
+    choose(regime, "Another regime");
     expect(screen.getByRole("textbox", { name: /Other Regime/ })).toBeInTheDocument();
   });
 
@@ -323,7 +323,7 @@ describe("the transit order form", () => {
     expect(screen.getByDisplayValue("02*40'HC")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /Direction/ })).toHaveValue("EXPORT");
     expect(await screen.findByText(/1 EUR = 655\.957 XAF/)).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
+    choose(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
     await user.type(screen.getByRole("textbox", { name: /Declared Value/ }), "1000");
     await user.click(screen.getByRole("button", { name: "Save Draft" }));
     await waitFor(() => expect(saved).toHaveBeenCalled());

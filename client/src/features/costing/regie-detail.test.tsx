@@ -22,6 +22,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -208,7 +209,7 @@ describe("returning unspent cash (TRX-41)", () => {
     const save = await screen.findByRole("button", { name: "Return cash" });
     // No box, no return: the box decides the account debited.
     expect(save).toBeDisabled();
-    await user.selectOptions(await screen.findByLabelText(/^cash box/i), "box-1");
+    choose(await screen.findByLabelText(/^cash box/i), "box-1");
     await user.type(screen.getByLabelText(/^amount/i), "25000");
     await user.click(save);
     await waitFor(() => {

@@ -202,7 +202,7 @@ describe("My HR", () => {
     expect(screen.queryByText("Plans changed")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Request Leave" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("combobox", { name: "Type" })).toHaveDisplayValue(/Annual leave/);
+    expect(within(dialog).getByRole("combobox", { name: "Type" })).toHaveTextContent(/Annual leave/);
     expect(within(dialog).getByRole("button", { name: "Send Request" })).toBeDisabled();
   });
 

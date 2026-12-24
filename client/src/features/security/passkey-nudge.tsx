@@ -34,6 +34,7 @@ import { useAuth } from "@/app/auth/auth-context";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { XIcon } from "@/components/ui/icons";
+import { tr } from "@/lib/i18n";
 import { passkeyOfferStore } from "@/lib/passkey-offer";
 import { passkeyDeviceStore } from "@/lib/passkey-devices";
 import { isPasskeySupported, platformAuthenticatorAvailable } from "@/lib/webauthn";
@@ -77,16 +78,15 @@ export function PasskeyNudge() {
 
   return (
     <div className="mb-4">
-      <Callout tone="info" title="Unlock with one touch instead">
+      <Callout tone="info" title={tr("Unlock with one touch instead")}>
         <div className="flex flex-col gap-3">
           <p>
-            This device has no passkey yet. Your session locks every two hours. Set one up and
-            getting back in is a single touch of Face ID, Touch ID or Windows Hello. Nothing to
-            type, so nothing to phish. It lives under <strong>{PASSKEY_SETTING_PATH}</strong>.
+            {tr("This device has no passkey yet. Your session locks every two hours. Set one up and getting back in is a single touch of Face ID, Touch ID or Windows Hello. Nothing to type, so nothing to phish.")}{" "}
+            {tr("It lives under")} <strong>{tr(PASSKEY_SETTING_PATH)}</strong>.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" onClick={() => navigate(PASSKEY_SETTING_LINK)}>
-              Show me where
+              {tr("Show me where")}
             </Button>
             <Button
               type="button"
@@ -98,7 +98,7 @@ export function PasskeyNudge() {
               }}
             >
               <XIcon width={14} height={14} />
-              Dismiss
+              {tr("Dismiss")}
             </Button>
           </div>
         </div>

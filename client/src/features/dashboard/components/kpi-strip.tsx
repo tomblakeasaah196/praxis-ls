@@ -25,7 +25,7 @@
  */
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import i18n from "@/lib/i18n";
+import i18n, { tr } from "@/lib/i18n";
 import { Pill, type Tone } from "@/components/ui/pill";
 import { cn } from "@/lib/cn";
 import { iconForKpi } from "./kpi-icons";
@@ -106,7 +106,7 @@ export function KpiStrip({
     // row saying so, with the door open.
     return (
       <section
-        aria-label="Headline metrics"
+        aria-label={tr("Headline metrics")}
         className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-dashed bg-card/40 px-4 py-3"
       >
         <p className="text-label text-muted-foreground">
@@ -120,7 +120,7 @@ export function KpiStrip({
   }
 
   return (
-    <section aria-label="Headline metrics" className="mb-5">
+    <section aria-label={tr("Headline metrics")} className="mb-5">
       <div
         className={cn("grid gap-3", GRID_BY_COUNT[cards.length] ?? GRID_BY_COUNT[4])}
       >

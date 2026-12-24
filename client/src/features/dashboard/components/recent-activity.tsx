@@ -15,7 +15,7 @@
  * happened.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { screenLang, tr, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ import {
   ArrowRightIcon,
 } from "@/components/ui/icons";
 import { fmtRelative, friendlyModule } from "@/lib/format";
+import { auditActionFr } from "@/lib/audit-action";
 import { humanize, type Kind } from "@/lib/audit-humanize";
 import { AuditDetailModal } from "@/components/audit/audit-detail-modal";
 import type { AuditFeedRow } from "../use-my-audit-feed";
@@ -144,7 +145,10 @@ function ActivityRow({
   isLast: boolean;
   onOpen: (row: AuditFeedRow) => void;
 }) {
-  const { text, kind, sensitive } = humanize(row);
+  const { text: english, kind, sensitive } = humanize(row);
+  // The Audit Log's own French, "Création d'une facture": every row here is the
+  // reader's, so nobody has to be named.
+  const text = screenLang() === "fr" ? auditActionFr(row) : english;
   const Icon = KIND_ICON[kind];
   const rowIsSensitive = sensitive || row.is_sensitive === true;
 
@@ -161,7 +165,7 @@ function ActivityRow({
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
           "min-h-[44px]",
         )}
-        aria-label={`${text}. Opens details.`}
+        aria-label={tv("{{text}}. Opens details.", { text })}
       >
         <span
           aria-hidden
@@ -183,9 +187,9 @@ function ActivityRow({
           </span>
           <span className="mt-0.5 flex items-center gap-2 truncate text-micro text-muted-foreground">
             <span className="truncate">
-              {friendlyModule(row.module_key, row.action)}
+              {tr(friendlyModule(row.module_key, row.action))}
             </span>
-            {rowIsSensitive && <Pill tone="warn">Sensitive</Pill>}
+            {rowIsSensitive && <Pill tone="warn">{tr("Sensitive")}</Pill>}
           </span>
         </span>
       </button>
@@ -206,7 +210,7 @@ export function RecentActivity({ tight = false }: { tight?: boolean }) {
   // "Last 24 hours" is honest only when we're on page 1 with recent rows;
   // deeper pages read "Latest actions" so the section head never over-claims.
   const sectionMeta =
-    meta?.window === "24h" ? "Last 24 hours" : "Latest actions";
+    meta?.window === "24h" ? tr("Last 24 hours") : tr("Latest actions");
 
   const total = meta?.total ?? 0;
   const pageSize = meta?.page_size ?? 10;
@@ -260,11 +264,11 @@ export function RecentActivity({ tight = false }: { tight?: boolean }) {
               message={
                 q.error instanceof Error
                   ? q.error.message
-                  : "Couldn't load recent activity."
+                  : tr("Couldn't load recent activity.")
               }
               action={
                 <Button size="sm" variant="outline" onClick={() => q.refetch()}>
-                  Retry
+                  {tr("Retry")}
                 </Button>
               }
             />
@@ -272,7 +276,7 @@ export function RecentActivity({ tight = false }: { tight?: boolean }) {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<ClockIcon width={22} height={22} />}
-            title="No activity yet"
+            title={tr("No activity yet")}
             hint={tr("Actions you take will appear here.")}
             className="border-0"
           />
@@ -305,10 +309,10 @@ export function RecentActivity({ tight = false }: { tight?: boolean }) {
               aria-label={tr("Previous page")}
             >
               <ArrowRightIcon width={14} height={14} className="rotate-180" />
-              <span className="ml-1">Prev</span>
+              <span className="ml-1">{tr("Previous")}</span>
             </Button>
             <span className="micro uppercase tracking-wide text-muted-foreground">
-              Page {page} of {totalPages}
+              {tv("Page {{n}} of {{total}}", { n: page, total: totalPages })}
             </span>
             <Button
               size="sm"

@@ -43,6 +43,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Pill } from "@/components/ui/pill";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { Select } from "@/components/ui/select";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateDmy } from "@/lib/format";
 import { AssetSlotField } from "@/features/settings/website-assets";
@@ -460,9 +461,9 @@ export function EntityPublicStoryTab({
                   tenant's own taxonomy; the mode shown beside it is DERIVED
                   server-side from that key and comes back read-only — the
                   operator classifies, the catalogue decides the colour. */}
-              <select
+              <Select
                 aria-label={tr("Service Type")}
-                className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+                className="h-9"
                 value={f.service_type_key ?? ""}
                 disabled={busy || !canEdit}
                 onChange={(e) =>
@@ -479,7 +480,7 @@ export function EntityPublicStoryTab({
                     {`${st.label.fr || st.label.en || st.key}${st.mode ? ` · ${st.mode}` : ""}`}
                   </option>
                 ))}
-              </select>
+              </Select>
               <div className="flex items-center gap-2">
                 <span className="text-micro uppercase tracking-[0.06em] text-muted-foreground">
                   {f.mode ?? tr("No mode")}

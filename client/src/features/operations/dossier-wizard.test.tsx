@@ -3,7 +3,7 @@
  *
  * WHAT THESE PIN
  *
- *   - Step 1 never grows past five controls, whatever the service type defines.
+ *   - Step 1 never grows past six controls, whatever the service type defines.
  *     That is the whole reason the wizard exists: the old form put twenty-five
  *     fields on one screen and people abandoned it.
  *   - The carrier is HOISTED by role, not by name. Step 1 renders whichever
@@ -18,6 +18,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, untilOffered } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -27,7 +28,7 @@ import {
 } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
-vi.mock("@/app/auth/auth-context", async () => authContextMock());
+vi.mock("@/app/auth/auth-context", async () => authContextMock({ display_name: "Ama Koffi" }));
 
 const createDossierDraft = vi.fn();
 const saveDossierDraft = vi.fn();
@@ -187,16 +188,10 @@ const view = () => {
  * first line, so waiting for the CONTROL is not the same as waiting for the
  * option: that race is what makes this helper exist.
  */
-async function pick(
-  user: ReturnType<typeof userEvent.setup>,
-  label: RegExp,
-  value: string,
-) {
-  const el = (await screen.findByRole("combobox", { name: label })) as HTMLSelectElement;
-  await waitFor(() =>
-    expect(el.querySelector(`option[value="${value}"]`)).toBeTruthy(),
-  );
-  await user.selectOptions(el, value);
+async function pick(label: RegExp, value: string) {
+  const el = await screen.findByRole("combobox", { name: label });
+  await untilOffered(el, value);
+  choose(el, value);
 }
 
 /** Search a list that is searched, and take the answer. */
@@ -218,9 +213,9 @@ const goOn = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole("button", { name: "Continue" }));
 
 async function completeStep1(user: ReturnType<typeof userEvent.setup>) {
-  await pick(user, /Entity/, "e1");
+  await pick(/Entity/, "e1");
   await pickClient(user);
-  await pick(user, /Service Type/, "st1");
+  await pick(/Service Type/, "st1");
   await pickCarrier(user);
   await goOn(user);
 }
@@ -255,18 +250,18 @@ beforeEach(() => {
 });
 
 describe("the creation wizard", () => {
-  it("shows five controls on step 1 and not the rest of the form", async () => {
-    const user = userEvent.setup();
+  it("shows six controls on step 1 and not the rest of the form", async () => {
     view();
-    await pick(user, /Service Type/, "st1");
+    await pick(/Service Type/, "st1");
     await screen.findByRole("button", { name: "Shipping line" });
 
-    // Entity, client, service type, carrier, title.
+    // Entity, client, service type, carrier, title, person in charge.
     expect(screen.getByRole("combobox", { name: /Entity/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Client" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: /Service Type/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Shipping line" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /Title/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Person in Charge" })).toBeTruthy();
     // The service type defines five more. None of them belong here.
     expect(screen.queryByLabelText(/Bill of Lading/)).toBeNull();
     expect(screen.queryByLabelText(/Vessel/)).toBeNull();
@@ -286,10 +281,10 @@ describe("the creation wizard", () => {
     // The first of them has the focus, and each mark goes as it is answered.
     await waitFor(() => expect(screen.getByRole("combobox", { name: /Entity/ })).toHaveFocus());
 
-    await pick(user, /Entity/, "e1");
+    await pick(/Entity/, "e1");
     expect(screen.queryByText("Choose an entity.")).toBeNull();
     await pickClient(user);
-    await pick(user, /Service Type/, "st1");
+    await pick(/Service Type/, "st1");
     await screen.findByRole("button", { name: "Shipping line" });
     await goOn(user);
     expect(screen.getByText("Choose a carrier from the list.")).toBeTruthy();
@@ -298,6 +293,45 @@ describe("the creation wizard", () => {
     await pickCarrier(user);
     await goOn(user);
     await waitFor(() => expect(createDossierDraft).toHaveBeenCalledTimes(1));
+  });
+
+  describe("who is in charge of the file", () => {
+    // The owner, 24/12/2026: "Suggest my name not forcing."
+    const ROSTER = { ...ROUTES, "/operations/in-charge-candidates": [{ user_id: "u-9", name: "Brice Mbarga", job_title: "Transit Officer" }] };
+    const start = async (user: ReturnType<typeof userEvent.setup>) => {
+      renderScreen(<DossierWizard onClose={vi.fn()} onCreated={vi.fn()} />, { routes: ROSTER });
+      await pick(/Entity/, "e1");
+      await pickClient(user);
+      await pick(/Service Type/, "st1");
+      await pickCarrier(user);
+    };
+    const sent = async (user: ReturnType<typeof userEvent.setup>) => {
+      await goOn(user);
+      await waitFor(() => expect(createDossierDraft).toHaveBeenCalled());
+      return (createDossierDraft.mock.calls[0][0] as { owner_ops_id: string | null }).owner_ops_id;
+    };
+
+    it("suggests whoever is opening it", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      expect(screen.getByRole("button", { name: "Person in Charge" })).toHaveTextContent("Ama Koffi");
+      expect(await sent(user)).toBe("u-test");
+    });
+
+    it("takes somebody else", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      await find(user, "Person in Charge", /Brice Mbarga/);
+      expect(await sent(user)).toBe("u-9");
+    });
+
+    it("opens the file with nobody, when the name is taken off", async () => {
+      const user = userEvent.setup();
+      await start(user);
+      await user.click(screen.getByRole("button", { name: "Clear Person in Charge" }));
+      expect(screen.getByRole("button", { name: "Person in Charge" })).toHaveTextContent("Nobody for now");
+      expect(await sent(user)).toBeNull();
+    });
   });
 
   it("asks nothing where there is one company to open files for", async () => {
@@ -316,9 +350,9 @@ describe("the creation wizard", () => {
     getDetailForm.mockResolvedValue({ ...SEA_FORM, carrier_required: false });
     view();
 
-    await pick(user, /Entity/, "e1");
+    await pick(/Entity/, "e1");
     await pickClient(user);
-    await pick(user, /Service Type/, "st1");
+    await pick(/Service Type/, "st1");
     // Still on step 1, still pickable.
     await screen.findByRole("button", { name: "Shipping line" });
     await goOn(user);
@@ -333,9 +367,9 @@ describe("the creation wizard", () => {
     // adding one, nobody could open a road or a rail file (23/12/2026).
     const start = async (user: ReturnType<typeof userEvent.setup>) => {
       renderScreen(<DossierWizard onClose={vi.fn()} onCreated={vi.fn()} />, { routes: { ...ROUTES, "/rate-providers": [] } });
-      await pick(user, /Entity/, "e1");
+      await pick(/Entity/, "e1");
       await pickClient(user);
-      await pick(user, /Service Type/, "st1");
+      await pick(/Service Type/, "st1");
       return screen.findByRole("button", { name: "Shipping line" });
     };
 
@@ -382,9 +416,9 @@ describe("the creation wizard", () => {
     rights.register = false;
     const user = userEvent.setup();
     view();
-    await pick(user, /Entity/, "e1");
+    await pick(/Entity/, "e1");
     await pickClient(user);
-    await pick(user, /Service Type/, "st1");
+    await pick(/Service Type/, "st1");
     expect(await screen.findByRole("button", { name: "Shipping line" })).toHaveTextContent("Search a carrier…");
     await goOn(user);
     expect(await screen.findByText("Choose a carrier from the list.")).toBeTruthy();
@@ -476,7 +510,7 @@ describe("the creation wizard", () => {
       containers: { enabled: false, mode: "GROUPED" },
       groups: [{ code: "T", label: "Transport", seq: 10, fields: [f({ key: "bl_number", label: "Bill of Lading", is_required: true })] }],
     });
-    await pick(user, /Service Type/, "st2");
+    await pick(/Service Type/, "st2");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Shipping line" })).toBeNull());
     await goOn(user);
     await waitFor(() => expect(saveDossierDraft).toHaveBeenCalledTimes(1));

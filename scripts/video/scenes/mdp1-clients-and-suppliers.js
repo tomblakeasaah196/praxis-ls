@@ -20,7 +20,7 @@ const os = require("node:os");
 const path = require("node:path");
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring, dialog } = require("../helpers");
+const { soft, choose, bring, dialog } = require("../helpers");
 
 const PEOPLE = ["josiane", "arlette", "patrick", "serge"].map(emailOf);
 const fresh = () => ground.resetMasterDataTakes(() => {});
@@ -192,7 +192,7 @@ module.exports = {
             do: (s) => s.type(textbox(dialog(s, "New Client"), "Legal Name"), "Bonabéri Emballages SARL", { delay: 40 }) },
           { fr: "Dans «Category», le genre de client : ici, «Shipper».",
             en: "In Category, the kind of client: here, Shipper.",
-            do: async (s) => { const cat = dialog(s, "New Client").getByRole("combobox", { name: "Category", exact: true }); await s.hover(cat); await cat.selectOption({ label: "Shipper" }); } },
+            do: async (s) => { await choose(s, dialog(s, "New Client").getByRole("combobox", { name: "Category", exact: true }), "Shipper"); } },
           { fr: "Puis son numéro de contribuable, le NIU, et son numéro au registre du commerce.",
             en: "Then its taxpayer number, the NIU, and its trade register number.",
             speech: "Puis son numéro de contribuable, le N I U, et son numéro au registre du commerce.",
@@ -361,9 +361,7 @@ module.exports = {
             en: "In Type, the trade register extract. Then the dates: issued on the first of March, it runs out in three years.",
             do: async (s) => {
               const d = dialog(s, "Add Document");
-              const type = d.getByRole("combobox", { name: "Type", exact: true });
-              await s.hover(type);
-              await type.selectOption({ label: "Business Licence / RCCM" });
+              await choose(s, d.getByRole("combobox", { name: "Type", exact: true }), "Business Licence / RCCM");
               await s.type(textbox(d, "Issued"), "01/03/2026", { delay: 70 });
               await s.type(textbox(d, "Expires"), "28/02/2029", { delay: 70 });
             } },
@@ -379,7 +377,7 @@ module.exports = {
               await s.click(btn(s, "+ Add"));
               await s.wait(0.6);
               const d = dialog(s, "Add Document");
-              await d.getByRole("combobox", { name: "Type", exact: true }).selectOption({ label: "Attestation of Fiscal Compliance (Attestation de conformité fiscale)" });
+              await choose(s, d.getByRole("combobox", { name: "Type", exact: true }), "Attestation of Fiscal Compliance (Attestation de conformité fiscale)");
               await s.type(textbox(d, "Issued"), "02/10/2026", { delay: 50 });
               await s.type(textbox(d, "Expires"), "31/03/2027", { delay: 50 });
               await pickFile(s, d.getByText("browse", { exact: true }), scanOf("acf"));

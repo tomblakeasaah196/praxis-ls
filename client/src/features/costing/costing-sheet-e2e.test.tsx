@@ -18,6 +18,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf, untilOffered } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -175,7 +176,8 @@ const render = (sheet: Record<string, unknown> = SHEET) =>
   });
 
 /** Wait until the tax codes have loaded into the line's VAT box. */
-const codesLoaded = () => screen.findAllByRole("option", { name: "VAT 0% (Exports)" });
+const codesLoaded = async () =>
+  untilOffered(await screen.findByLabelText(/VAT code, Ocean Freight/), "VAT 0% (Exports)");
 
 afterEach(() => {
   rec.calls.length = 0;
@@ -215,20 +217,20 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
   it("a disbursement saved with No VAT reloads as No VAT, not as an export", async () => {
     render();
     await codesLoaded();
-    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveValue("none");
+    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveAttribute("value", "none");
   });
 
   it("a disbursement saved at the export rate reloads at the export rate", async () => {
     render({ ...SHEET, lines: [OCEAN, { ...CUSTOMS, upstream_vat_tax_code_id: "tc-exp" }] });
     await codesLoaded();
-    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveValue("tc-exp");
+    expect(screen.getByLabelText(/VAT rate, Customs Duties/)).toHaveAttribute("value", "tc-exp");
   });
 
   it("picking a code sends that code", async () => {
     const user = userEvent.setup();
     render();
     await codesLoaded();
-    await user.selectOptions(screen.getByLabelText(/VAT rate, Customs Duties/), "VAT 19.25%");
+    choose(screen.getByLabelText(/VAT rate, Customs Duties/), "VAT 19.25%");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Costing saved");
     const patch = rec.calls.find((c) => c.path === `/costings/${ID}` && c.opts?.method === "PATCH");
@@ -240,11 +242,12 @@ describe("E2E-10: the VAT shown back is the code chosen", () => {
   it("says the rate in words, and never shows the code behind it (E2E-07)", async () => {
     render();
     await codesLoaded();
-    const names = (box: HTMLElement) => within(box).getAllByRole("option").map((o) => o.textContent);
     // A service of ours: the rates it can be sold at. A supplier's zero rate is
     // "No VAT", said once.
-    expect(names(screen.getByLabelText(/VAT code, Ocean Freight/))).toEqual(["No VAT", "VAT 19.25%", "VAT 0% (Exports)"]);
-    expect(names(screen.getByLabelText(/VAT rate, Customs Duties/)).slice(0, 2)).toEqual(["No VAT", "VAT 19.25%"]);
+    expect(optionsOf(screen.getByLabelText(/VAT code, Ocean Freight/))).toEqual(["No VAT", "VAT 19.25%", "VAT 0% (Exports)"]);
+    const rates = optionsOf(screen.getByLabelText(/VAT rate, Customs Duties/));
+    expect(rates.slice(0, 2)).toEqual(["No VAT", "VAT 19.25%"]);
+    expect(rates.join(" ")).not.toContain("TVA_");
     expect(document.body.textContent).not.toContain("TVA_");
   });
 

@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import type { MyPapers } from "@/lib/hr-api";
 
@@ -183,7 +184,7 @@ describe("My HR › Documents", () => {
     const user = open();
     await user.click(await screen.findByRole("button", { name: "Add Document" }));
     const dialog = await screen.findByRole("dialog");
-    await user.selectOptions(within(dialog).getByRole("combobox", { name: /Document/ }), "t-cv");
+    choose(within(dialog).getByRole("combobox", { name: /Document/ }), "t-cv");
     // A CV does not lapse: no date is asked for.
     expect(within(dialog).queryByRole("textbox", { name: /Expiry Date/ })).not.toBeInTheDocument();
     const input = dialog.querySelector('input[type="file"]') as HTMLInputElement;

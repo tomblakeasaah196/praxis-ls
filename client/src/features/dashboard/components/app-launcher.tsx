@@ -24,7 +24,9 @@
  */
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { navT, tn, tr, trc } from "@/lib/i18n";
 import { useShell } from "@/app/layout/shell-context";
 import { buildRibbon, iconForArea } from "@/app/layout/ribbon-model";
 import type { Area } from "@/app/layout/areas";
@@ -72,6 +74,7 @@ function MoreIcon(p: IP) {
  * platforms during focus handling.
  */
 function SubnavStrip({ items }: { items: TowerSubnav[] }) {
+  const { t } = useTranslation();
   if (items.length === 0) return null;
   // No handler on the <ul>: the strip sits above the tile's stretched body-link
   // (`::after` at inset 0) via `position: relative; z-index: 10` in Tile, so a
@@ -91,7 +94,7 @@ function SubnavStrip({ items }: { items: TowerSubnav[] }) {
             onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {s.label}
+            {navT(t, s.label)}
           </Link>
           {i < items.length - 1 && (
             <span aria-hidden className="text-muted-foreground/60">
@@ -121,6 +124,7 @@ function Tile({
   subnav: TowerSubnav[];
   tint: "primary" | "blue";
 }) {
+  const { t } = useTranslation();
   const Icon = iconForArea(area.label);
   const to = towerLandingRoute(area);
 
@@ -150,7 +154,7 @@ function Tile({
         to={to}
         className="rounded-sm text-base font-semibold leading-tight after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        {area.label}
+        {navT(t, area.label)}
       </Link>
       {/* Positioned relative so it sits above the stretched link's `::after`. */}
       <div className="relative z-10">
@@ -198,14 +202,14 @@ function MoreCard({
         <MoreIcon />
       </span>
       <span className="text-base font-semibold leading-tight">
-        {open ? "Less" : "More"}
+        {open ? tr("Less") : tr("More")}
       </span>
       <span className="mt-0.5 text-label text-muted-foreground">
         {count === 0
-          ? "Everything is pinned"
+          ? tr("Everything is pinned")
           : open
-            ? "Hide the rest"
-            : `${count} more module${count === 1 ? "" : "s"}`}
+            ? tr("Hide the rest")
+            : tn(count, "1 more module", "{{n}} more modules")}
       </span>
     </button>
   );
@@ -265,7 +269,7 @@ export function AppLauncher({ onBrowseAll }: { onBrowseAll: () => void }) {
     <section aria-labelledby="ct-apps">
       <div className="mb-3 mt-6 flex items-center gap-3">
         <h2 id="ct-apps" className="text-title font-semibold tracking-tight">
-          Applications
+          {trc("Applications", "apps")}
         </h2>
         <span aria-hidden className="h-px flex-1 bg-border" />
         <button
@@ -273,7 +277,7 @@ export function AppLauncher({ onBrowseAll }: { onBrowseAll: () => void }) {
           onClick={onBrowseAll}
           className="rounded-sm text-label font-semibold text-primary-ink hover:underline"
         >
-          Browse everything →
+          {tr("Browse everything")} →
         </button>
       </div>
 
@@ -323,7 +327,7 @@ export function AppLauncher({ onBrowseAll }: { onBrowseAll: () => void }) {
       */}
       <ul
         id={panelId}
-        aria-label="More applications"
+        aria-label={tr("More applications")}
         hidden={!open}
         className={cn(
           "mt-3 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",

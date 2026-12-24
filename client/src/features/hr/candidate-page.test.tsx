@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -286,7 +287,7 @@ describe("CandidatePage", () => {
         [`/candidates/${ID}/email`]: filled("i-next", "Interview for Customs Officer"),
       });
       await user.click(await screen.findByRole("button", { name: /^Email$/ }));
-      await user.selectOptions(await screen.findByLabelText("Start From"), "interview_invite");
+      choose(await screen.findByLabelText("Start From"), "interview_invite");
       await user.click(screen.getByRole("button", { name: "Open Composer" }));
       await user.click(await screen.findByRole("button", { name: "Probe Send: Interview for Customs Officer" }));
       expect(candidateApi.updateInterview).toHaveBeenCalledWith(ID, "i-next", { invite_sent: true });

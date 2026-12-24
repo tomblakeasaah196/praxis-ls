@@ -32,7 +32,7 @@
 import { AccessLink } from "@/components/ui/access-link";
 import { useCan, useCanOpenRoute, useHoldsModule } from "@/lib/route-access";
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { InfoHint } from "@/components/ui/info-hint";
 import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
@@ -64,7 +64,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
-import { Select as NativeSelect } from "@/components/ui/modal";
+import { Select } from "@/components/ui/modal";
 import { cardLabel, flowLabel, incotermLabel } from "@/lib/quote-request-api";
 import { ServiceTypeAssumptions } from "./service-type-assumptions";
 import { useLiveOnly } from "./service-types-live";
@@ -446,7 +446,7 @@ function Header({
             {/* h2 (not h3) because PageHeader is the page's only h1 — jumping
                 from h1 straight to h3 fails axe's heading-order rule. */}
             <h2 className="truncate text-lg font-semibold text-foreground">
-              {st.name_en || st.name_fr}
+              {localName(st.name_en, st.name_fr)}
             </h2>
             <Pill tone={st.is_active ? "ok" : "mute"}>
               {st.is_active ? tr("Active") : tr("Archived")}
@@ -459,8 +459,9 @@ function Header({
           <p className="mt-1 micro">
             {[
               st.key,
+              // Its name in the other language, when it has one.
               st.name_en && st.name_fr && st.name_en !== st.name_fr
-                ? st.name_fr
+                ? localName(st.name_fr, st.name_en)
                 : null,
             ]
               .filter(Boolean)
@@ -1332,7 +1333,7 @@ function QuoteCardPanel({
           <dt className="micro">{tr("Card")}</dt>
           <dd className="mt-1 max-w-xs">
             {canEdit ? (
-              <NativeSelect
+              <Select
                 aria-label={tr("Quote form card")}
                 value={mode}
                 disabled={busy}
@@ -1350,7 +1351,7 @@ function QuoteCardPanel({
                     {cardLabel(m)}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             ) : (
               <span>{cardLabel(mode)}</span>
             )}
@@ -1415,12 +1416,12 @@ function OverviewTab({
                   className="font-medium text-foreground"
                   label={tr("Service name")}
                   required
-                  value={st.name_en || st.name_fr}
+                  value={localName(st.name_en, st.name_fr)}
                   onSave={onEditName}
                 />
               ) : (
                 <span className="font-medium text-foreground">
-                  {st.name_en || st.name_fr}
+                  {localName(st.name_en, st.name_fr)}
                 </span>
               )}
             </dd>
@@ -1655,7 +1656,7 @@ export function ServiceTypeDossier({
    */
   async function archive() {
     const ok = await confirm({
-      title: tv("Archive {{name}}?", { name: st.name_en || st.name_fr }),
+      title: tv("Archive {{name}}?", { name: localName(st.name_en, st.name_fr) }),
       body: tr(
         "It is hidden from the pickers, so no new file, costing or quotation can use it. If it has a page on your website, that page is taken offline. Files already opened keep it, and it can be restored.",
       ),
@@ -1692,15 +1693,11 @@ export function ServiceTypeDossier({
   }
 
   async function saveName(next: string) {
-    // The list surfaces `name_en` first when present, otherwise `name_fr`. When
-    // the row has no EN yet we edit FR instead, so the inline edit renames the
-    // thing the user is actually looking at.
-    const usingEn = !!st.name_en;
+    // Rename the one on screen: the reader's own language, or the other when the
+    // service has no name in it yet.
+    const shown = localName(st.name_en && "name_en", st.name_fr && "name_fr");
     try {
-      await api.updateServiceType(
-        serviceTypeId,
-        usingEn ? { name_en: next } : { name_fr: next },
-      );
+      await api.updateServiceType(serviceTypeId, { [shown]: next });
       reload();
     } catch (e) {
       reportActionError(e);

@@ -1,7 +1,7 @@
 /**
  * Ingestion — embed knowledge and upsert it into a corpus. Idempotent: unchanged
  * content is not embedded again. Two targets:
- *   ingestGlobal(items)              → platform.ai_* (codebase, docs, platform schema)
+ *   ingestGlobal(items)              → platform.ai_* (the shared knowledge base: documents)
  *   ingestTenantCards(client, cards) → <tenant>.ai_* (the company memory)
  * See doc/AI_KNOWLEDGE.md §4.
  *
@@ -39,17 +39,27 @@ async function embedChunks(client, chunks) {
 /** Postgres text cannot hold a NUL byte, and a source file may (a sentinel typed into a string). */
 const storable = (s) => String(s === null || s === undefined ? "" : s).split("\u0000").join("");
 
-/** Store one source of the global corpus. → "changed" | "unchanged" | "not-embedded" */
+/**
+ * Store one source of the global corpus. → "changed" | "unchanged" | "not-embedded"
+ *
+ * The source's fingerprint (`content_hash`) says "this content is stored,
+ * whole", and nothing else. It used to be written with the row, before the
+ * first passage: a run stopped while a NEW document was being written (the
+ * deploy's time limit, a restart) left some of its passages under a
+ * fingerprint that matched, and every later run read that as unchanged. It is
+ * now empty on a new row, taken off before a stored copy is touched, and
+ * written last.
+ */
 async function ingestGlobalItem(pf, it) {
   const content = storable(it.content);
   const title = storable(it.title || it.ref);
   const hash = sha256(content);
   const src = await pf.query(
-    `INSERT INTO platform.ai_source (kind, ref, title, content_hash, last_indexed_at)
-     VALUES ($1,$2,$3,$4,now())
+    `INSERT INTO platform.ai_source (kind, ref, title)
+     VALUES ($1,$2,$3)
      ON CONFLICT (kind, ref) DO UPDATE SET title=EXCLUDED.title
      RETURNING ai_source_id, content_hash`,
-    [it.kind, it.ref, title, hash],
+    [it.kind, it.ref, title],
   );
   const row = src.rows[0];
   if (row.content_hash === hash) {
@@ -64,6 +74,7 @@ async function ingestGlobalItem(pf, it) {
   // to delete the document and then fail on the vector it did not get.
   const chunks = await embedChunks(null, chunkText(content));
   if (!chunks) return "not-embedded";
+  await pf.query("UPDATE platform.ai_source SET content_hash=NULL WHERE ai_source_id=$1", [row.ai_source_id]);
   await pf.query("DELETE FROM platform.ai_document WHERE ai_source_id=$1", [row.ai_source_id]);
   const doc = await pf.query(
     `INSERT INTO platform.ai_document (ai_source_id, kind, ref, title)
@@ -91,9 +102,23 @@ async function ingestGlobalItem(pf, it) {
  * run ended there, 2,593 sources into 4,951 and before the first page of
  * `doc/`, so a re-index of the knowledge base stored no knowledge at all.
  *
- * @returns {{ total: number, changed: number, notEmbedded: number, failed: Array<{ref, reason}> }}
+ * `opts.prune` removes every stored source that does not BELONG, with its
+ * documents and vectors. That is how the source code, the screen sources and
+ * the table structure an older re-index stored are removed
+ * (knowledge/documents.js), and how a document taken off the list leaves.
+ *
+ * What belongs is NOT "what this run found". The production image carries the
+ * Help chapters and none of the other documents, so a run inside it finds
+ * forty of eighty-six; pruning to what was found removed the rest (caught
+ * before any such run, 24/12/2026). A source belongs when this run stored it,
+ * when it is named in `opts.keep` ("kind:ref": every listed document, whether
+ * or not its file is here), or when it is a `doc` whose ref matches
+ * `opts.keepPattern` (the chapters, where their folder could not be read).
+ * Asked with nothing to store, it removes nothing at all.
+ *
+ * @returns {{ total: number, changed: number, notEmbedded: number, removed: number, failed: Array<{ref, reason}> }}
  */
-async function ingestGlobal(items) {
+async function ingestGlobal(items, { prune = false, keep = [], keepPattern = null } = {}) {
   const pf = platformDb.getPool();
   let changed = 0;
   let notEmbedded = 0;
@@ -110,8 +135,19 @@ async function ingestGlobal(items) {
       logger.warn({ kind: it.kind, ref: it.ref, reason: failed[failed.length - 1].reason }, "[ai-knowledge] a source could not be stored; the others carried on");
     }
   }
-  logger.info({ items: items.length, changed, notEmbedded, failed: failed.length }, "global corpus ingested");
-  return { total: items.length, changed, notEmbedded, failed };
+  let removed = 0;
+  if (prune && items.length) {
+    const belongs = [...new Set([...items.map((it) => `${it.kind}:${it.ref}`), ...keep])];
+    const gone = await pf.query(
+      `DELETE FROM platform.ai_source
+        WHERE NOT ((kind || ':' || ref) = ANY($1::text[]))
+          AND NOT ($2::text IS NOT NULL AND kind = 'doc' AND ref ~ $2::text)`,
+      [belongs, keepPattern],
+    );
+    removed = gone.rowCount || 0;
+  }
+  logger.info({ items: items.length, changed, notEmbedded, removed, failed: failed.length }, "global corpus ingested");
+  return { total: items.length, changed, notEmbedded, removed, failed };
 }
 
 /** What a card is stored as: its chunks, and one fingerprint of them. */

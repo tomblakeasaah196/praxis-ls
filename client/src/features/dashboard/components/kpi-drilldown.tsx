@@ -22,6 +22,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
+import i18n from "@/lib/i18n";
 import { useCanOpenRoute } from "@/lib/route-access";
 import type { Drill, KpiId } from "../drilldowns";
 import type { KpiBand } from "../kpi-model";
@@ -96,7 +97,7 @@ export function KpiDrilldown({
 
   // Title has to exist before the data does — Dialog labels itself from it, and
   // an untitled dialog is an unnamed one for a screen reader.
-  const title = drill?.title ?? "Loading detail";
+  const title = drill?.title ?? i18n.t("dash.loadingDetail");
   // The drill-down itself is safe to show — every figure in it comes from a list
   // this user was already entitled to read, and a source that 403s yields an
   // empty table (see drilldowns.ts). Its "open the full list" button is a

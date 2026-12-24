@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EntityPicker } from "@/components/entity-picker";
-import { Modal, Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -472,13 +472,13 @@ export function QuoteRequestForm({
           <Input value={requesterPhone} onChange={(e) => setRequesterPhone(e.target.value)} />
         </Field>
         <Field label={tr("Intake Channel")} {...at("intake_channel")}>
-          <NativeSelect value={intakeChannel} onChange={(e) => setIntakeChannel(e.target.value)}>
+          <Select value={intakeChannel} onChange={(e) => setIntakeChannel(e.target.value)}>
             {CHANNELS.map((c) => (
               <option key={c} value={c}>
                 {channelLabel(c)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Service")} {...at("service_type_id")}>
           <Select
@@ -494,21 +494,21 @@ export function QuoteRequestForm({
         </Field>
         {service?.flow === "HINTERLAND" ? (
           <Field label={tr("Hinterland Direction")} {...at("hinterland_direction")}>
-            <NativeSelect value={hinterland} onChange={(e) => setHinterland(e.target.value)}>
+            <Select value={hinterland} onChange={(e) => setHinterland(e.target.value)}>
               <option value="">{tr("Not known yet")}</option>
               <option value="INTO">{hinterlandLabel("INTO")}</option>
               <option value="OUT_OF">{hinterlandLabel("OUT_OF")}</option>
-            </NativeSelect>
+            </Select>
           </Field>
         ) : null}
         <Field label={tr("Incoterm")} required {...at("incoterm")} about={service ? undefined : tr("Choose the service first: it decides which terms are offered.")}>
-          <NativeSelect value={incoterm} onChange={(e) => setIncoterm(e.target.value)}>
+          <Select value={incoterm} onChange={(e) => setIncoterm(e.target.value)}>
             {termOptions.map((c) => (
               <option key={c} value={c}>
                 {incotermText(c)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Origin")}>
           <Input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder={tr("City, Country")} />
@@ -526,14 +526,14 @@ export function QuoteRequestForm({
           <Input value={warehouseLocation} onChange={(e) => setWarehouseLocation(e.target.value)} />
         </Field>
         <Field label={tr("Warehouse Duration")}>
-          <NativeSelect value={warehouseDuration} onChange={(e) => setWarehouseDuration(e.target.value)}>
+          <Select value={warehouseDuration} onChange={(e) => setWarehouseDuration(e.target.value)}>
             <option value="">{tr("Select…")}</option>
             {DURATIONS.map((d) => (
               <option key={d} value={d}>
                 {durationLabel(d)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Estimated Weight (Kg)")} {...at("estimated_weight")}>
           <Input type="number" step="0.01" value={weight} onChange={(e) => setWeight(e.target.value)} />
@@ -557,10 +557,10 @@ export function QuoteRequestForm({
           </div>
         ) : null}
         <Field label={tr("Project Cargo")}>
-          <NativeSelect value={projectCargo ? "yes" : "no"} onChange={(e) => setProjectCargo(e.target.value === "yes")}>
+          <Select value={projectCargo ? "yes" : "no"} onChange={(e) => setProjectCargo(e.target.value === "yes")}>
             <option value="no">{tr("No")}</option>
             <option value="yes">{tr("Yes")}</option>
-          </NativeSelect>
+          </Select>
         </Field>
         <div className="sm:col-span-2">
           <Field label={tr("Cargo Description")} about={tr("Up to 5000 characters.")} {...at("cargo_description")}>
@@ -617,7 +617,7 @@ function ContainersField({
               onChange={(e) => set(i, { qty: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
             />
             <span aria-hidden className="text-muted-foreground">×</span>
-            <NativeSelect
+            <Select
               className="min-w-0 flex-1"
               aria-label={tr("Container Type")}
               value={c.container_type_ref_id}
@@ -632,7 +632,7 @@ function ContainersField({
                     {typeLabel(t)}
                   </option>
                 ))}
-            </NativeSelect>
+            </Select>
             {/* @access:open removes a line from this form; nothing is written until the form is saved */}
             <Button variant="ghost" size="sm" onClick={() => onChange(value.filter((_, j) => j !== i))}>
               {tr("Remove")}

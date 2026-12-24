@@ -11,6 +11,7 @@ module.exports = {
   rules: {
     "no-unmarked-silent-catch": require("./no-unmarked-silent-catch.cjs"),
     "no-native-dialogs": require("./no-native-dialogs.cjs"),
+    "no-native-select": require("./no-native-select.cjs"),
     "no-raw-upload": require("./no-raw-upload.cjs"),
     "no-hand-rolled-switch": require("./no-hand-rolled-switch.cjs"),
     "require-upload-progress": require("./require-upload-progress.cjs"),

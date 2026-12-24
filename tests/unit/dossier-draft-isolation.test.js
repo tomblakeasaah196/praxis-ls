@@ -50,6 +50,10 @@ const ALLOW_BASE_TABLE = {
   "services/platform/purge/plan.js":
     "The purge impact tree (PRG-01): the file of ONE known costing or quotation, " +
     "by dossier_id, so its other documents can be offered. A draft's are too.",
+  "modules/security/numbering_setting/numbering_setting.renumber.js":
+    "Renumbering client codes (NUM-02) keeps a code that an issued costing " +
+    "already prints. It joins that costing to its file to know the client; a " +
+    "paper sent out counts whatever state its file is in, and no file is listed.",
   "modules/vault/document_vault/document_vault.library.js":
     "Names ONE known document from the file it is filed against (its client, " +
     "its entity) by dossier_id. A draft's documents are the uploader's and " +

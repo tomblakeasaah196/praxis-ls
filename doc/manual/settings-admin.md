@@ -2,7 +2,7 @@
 title: Settings & Admin
 area: settings
 summary: Your company's look on every screen, the sign-in page, the installed app and the public website; how document numbers read; how documents print; calls; and which modules your company has.
-covers: client/src/features/settings/appearance-page.tsx, client/src/features/settings/login-editor.tsx, client/src/features/settings/pwa-page.tsx, client/src/features/settings/pwa, client/src/features/settings/numbering.tsx, client/src/features/settings/document-templates-page.tsx, client/src/features/settings/calls-page.tsx, client/src/features/settings/catalogue-page.tsx, client/src/features/settings/website-pages.tsx, client/src/features/settings/website-page-card.tsx, client/src/features/settings/website-card-parts.tsx, client/src/features/settings/website-nav.tsx, client/src/features/settings/website-registry.ts, src/modules/security/numbering_setting, src/services/numbering.service.js
+covers: client/src/features/settings/appearance-page.tsx, client/src/features/settings/login-editor.tsx, client/src/features/settings/pwa-page.tsx, client/src/features/settings/pwa, client/src/features/settings/numbering.tsx, client/src/features/settings/numbering-renumber.tsx, client/src/features/settings/document-templates-page.tsx, client/src/features/settings/calls-page.tsx, client/src/features/settings/catalogue-page.tsx, client/src/features/settings/website-pages.tsx, client/src/features/settings/website-page-card.tsx, client/src/features/settings/website-card-parts.tsx, client/src/features/settings/website-nav.tsx, client/src/features/settings/website-registry.ts, src/modules/security/numbering_setting, src/services/numbering.service.js
 ---
 
 Settings & Admin is where your company's administrator makes Praxis your company's own: its colours and
@@ -231,6 +231,7 @@ print the same number.
 |---|---|
 | **Document Type** | The document whose numbering you see, grouped as **Documents**, **People**, **Client and Supplier Codes** and **Company and Party Documents** |
 | **Code** | Printed after the company's Document Prefix, such as `INV`. Leave it empty to leave it out |
+| **Year** | How the year reads after the code. Each choice is shown as it prints: `CL-2026`, `CL-26`, `CL2026` or `CL26` |
 | **Padding** | How many digits the counter shows: `4` prints `0042` |
 | **Reset** | **Every Year**, the counter starts again from 1 each year, or **Never** |
 | **Separator** | The character between the parts, such as `-` or `/` |
@@ -247,14 +248,32 @@ and LIVE each keep their own counters, so you can practise in TEST.
 
 1. Open [Settings & Admin · Document Numbering](/settings/numbering).
 2. Pick the **Document Type**.
-3. Change the **Code**, **Padding**, **Reset** or **Separator**. The companies table shows the next number
-   as it will read.
+3. Change the **Code**, **Year**, **Padding**, **Reset** or **Separator**. The companies table shows the
+   next number as it will read.
 4. Press **Save Scheme**. If numbers have already been issued, Praxis lists each company's next
    number before and after. Press **Change Numbering**, or **Keep As Is**.
 
 Numbers already issued keep theirs. A new **Reset** keeps its own counter, so it starts again from 1.
 
+> **Tip:** For client codes that read `SLS-CL26-001`, pick **Client Code**, type `CL` in **Code**, choose
+> `CL26` in **Year**, type `3` in **Padding** and choose **Every Year** in **Reset**. The first client of
+> 2027 is then `SLS-CL27-001`.
+
 [Watch: how numbers read](video:set1-settings-admin@04:30)
+
+### Renumber Client Codes Already Given {#set-numbering-renumber needs="MOD-70 edit"}
+
+A new form applies to the next clients only. You can also give your past clients codes of that form.
+
+1. Open [Settings & Admin · Document Numbering](/settings/numbering) and pick **Client Code**. Press
+   **Save Scheme** first if you have just changed it.
+2. Press **More Options**, then **Renumber Past Codes**.
+3. Read the list: each client with its **Old Code** beside its **New Code**, in the order the clients were
+   created. Nothing has changed yet.
+4. Press **Renumber** followed by the number of clients, or **Keep As Is**.
+
+A client whose code is printed on an issued costing keeps it, and the list names the costing. The old code
+still finds the client in the search box and in the Clients list. Each change is written to the audit log.
 
 ### Continue a Series Started Elsewhere {#set-numbering-start needs="MOD-70 edit"}
 
@@ -277,6 +296,8 @@ it issued before.
 | No spaces in a code. | The code has a space | Remove it |
 | Use punctuation, like - or /. | The separator is a letter or a digit | Type a punctuation mark, or leave it empty |
 | Enter a whole number from 1. | The starting number is not a whole number | Type `1` or more |
+| Save the scheme first: past codes follow the saved one. | You changed the scheme and have not saved it | Press **Close**, then **Save Scheme** |
+| Every client code already reads this way. | There is nothing to renumber | Nothing |
 | This series has already issued a number this year, so its starting number can no longer change. | The series has started | Nothing: the counter carries on from the last number |
 
 [Watch: continuing a series](video:set1-settings-admin@05:04)

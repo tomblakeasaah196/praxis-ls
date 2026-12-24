@@ -17,6 +17,9 @@ const { buildFieldMeta } = require("./action-fields");
 const { logger } = require("../../config/logger");
 const health = require("./health.service");
 const actionAuthz = require("./action-authz");
+const toolAccess = require("./tool-access");
+const toolMeaning = require("./tool-meaning");
+const { selectTools, tokenize } = require("./tool-selection");
 const featureModules = require("../../shared/http/feature-modules");
 const { buildSources, buildTrace } = require("./answer-sources");
 const { config } = require("../../config/env");
@@ -603,13 +606,21 @@ const toOpenAiTool = (a) => ({
 });
 
 // ── Tool scoping ────────────────────────────────────────────────────────────
-// The catalogue can advertise 150+ actions; handing all of them to the model
-// every turn bloats the request and pushes weaker models (DeepSeek especially)
-// into emitting malformed/hallucinated tool calls. So when the list is large we
-// send a focused subset: a small always-on CORE, plus the actions most relevant
-// to THIS turn (scored on the message + recent history so a "yes"/"go ahead"
-// still surfaces the tool the previous turn was about). Resolution/validation on
-// confirm still uses the full catalogue — scoping only limits what's OFFERED.
+// The catalogue advertises several hundred actions; handing all of them to the
+// model every turn bloats the request and pushes weaker models (DeepSeek
+// especially) into emitting malformed/hallucinated tool calls. So a turn is
+// handed a focused subset, and only of what THIS PERSON may run:
+//
+//   tool-access.js      cuts the catalogue to the person's rights, and says
+//                       which areas their role does not reach;
+//   tool-selection.js   a small always-on CORE, plus the actions most relevant
+//                       to THIS turn, by their words in English and French
+//                       (scored on the message + recent history so a
+//                       "yes"/"go ahead" still surfaces the tool the previous
+//                       turn was about) and by meaning (tool-meaning.js).
+//
+// Resolution on confirm still uses the full catalogue, and the right is checked
+// again when a tool runs — all of this only limits what is OFFERED.
 // ── Tightened anti-stall detection (audit 3.4) ──
 // The old STALL_RE matched "I'll" and "let me" in ANY context — "I'll look
 // into that" (conversational, no tool intended) triggered an expensive nudge.
@@ -621,105 +632,6 @@ const STALL_ACTION = /\b(create|check|fetch|get|find|look\s*up|pull|list|search|
 function isStall(text) {
   return !!text && STALL_ANNOUNCE.test(text) && STALL_ACTION.test(text);
 }
-const TOOL_LIMIT = 64;
-// Always-retained tools (scored +100 below), so a turn never loses the actions
-// it is most often about. Kept deliberately small — every pinned slot is one
-// fewer for query-relevant tools — but with token-boundary scoring now stricter
-// (audit D4), the set is widened by one primary list read per MAJOR module
-// (suppliers, POs, HR, fleet, WMS, costing) so a cross-module question surfaces
-// the right area even when the user never names the module. All keys verified
-// present in the manifests.
-const CORE_TOOLS = new Set([
-  // The Help Center's search: the first read for any how-to question (doc/HELP_CENTER.md §10).
-  "search_help",
-  "create_client", "open_dossier", "list_dossiers", "list_clients", "list_leads",
-  "list_quote_requests", "list_quotations", "list_final_invoices", "receivables_ageing", "get_trial_balance",
-  "list_suppliers", "list_purchase_orders", "list_employees", "list_vehicles", "list_inventory", "list_costings",
-]);
-
-// ── Domain synonyms for tool scoping ──
-// THE TOOL SCOPING FIX. The old tokenizer dropped all words < 3 characters,
-// which excluded domain abbreviations (PO, GRN, BL, VAT, NIU). A user asking
-// "create a PO for supplier X" would tokenize to ["create", "supplier"] and
-// `draft_purchase_order` would rely on description matching alone. These
-// synonyms map common abbreviations to their full tool-key equivalents so
-// the scoring finds the right actions.
-const SYNONYMS = {
-  po: "purchase_order", grn: "goods_received", bl: "bill_of_lading",
-  vat: "tax", tva: "tax", niu: "tax", irpp: "tax",
-  ops: "operations", dossier: "operations_file", file: "operations_file",
-  proforma: "proforma", quote: "quotation", quotation: "quotation",
-  invoice: "final_invoice", billing: "final_invoice",
-  pr: "purchase_request", rfq: "purchase_request",
-  si: "supplier_invoice", "supplier invoice": "supplier_invoice",
-  hr: "employee", staff: "employee", personnel: "employee",
-  wms: "warehouse", stock: "inventory", warehouse: "inventory",
-  fleet: "vehicle", truck: "vehicle", car: "vehicle",
-  cr: "cash_request", cash: "cash_request",
-  costing: "costing", cost: "costing",
-  lead: "lead", prospect: "lead",
-  // Since the Sales lean revamp (PR 2) a deal is its request: there is no
-  // opportunity record to scope to.
-  opportunity: "quote_request", deal: "quote_request", pipeline: "quote_request", request: "quote_request",
-  driver: "driver", fuel: "fuel_log",
-  compliance: "compliance_flag", document: "document_vault",
-};
-
-// Fold a naive English plural so a singular query token still matches a plural
-// tool token and vice versa ("invoice" ↔ "invoices", "client" ↔ "clients").
-// Conservative on purpose: only words of 4+ letters that end in a single "s"
-// are folded, so "address" (ends in "ss") is left whole and never folds toward
-// "add", and short words like "is" are untouched. Applied to BOTH sides, so
-// matching stays consistent even for a word it folds oddly ("status" → "statu").
-const singularize = (w) => (w.length >= 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
-
-// Plain content tokens: lowercase words split on non-letters (so a snake_case
-// key like `draft_purchase_order` splits into its parts), each folded to a
-// naive singular. This is the HAYSTACK tokeniser — no synonym expansion, so a
-// tool is scored on the words it actually carries.
-const wordsOf = (s) => {
-  const out = new Set();
-  for (const w of (s || "").toLowerCase().match(/[a-z]{2,}/g) || []) out.add(singularize(w));
-  return out;
-};
-
-// QUERY tokens: the content tokens PLUS domain-synonym expansions, so "PO"
-// reaches `purchase_order`'s tools even though the user never typed the full
-// word. A synonym target may be multi-word (`purchase_order`), so it is split
-// into parts — the haystack is tokenised the same way, so `draft_purchase_order`
-// is {draft, purchase, order} and the split parts land on it.
-const tokenize = (s) => {
-  const words = (s || "").toLowerCase().match(/[a-z]{2,}/g) || [];
-  const out = new Set();
-  const add = (w) => { const t = singularize(w); if (t.length >= 2) out.add(t); };
-  for (const w of words) {
-    add(w);
-    const syn = SYNONYMS[w] || SYNONYMS[singularize(w)];
-    if (syn) for (const part of syn.split(/[^a-z]+/)) add(part);
-  }
-  return out;
-};
-
-function selectTools(tools, contextText, limit = TOOL_LIMIT) {
-  if (tools.length <= limit) return tools;
-  const q = tokenize(contextText); // Set of normalised query tokens (+ synonyms)
-  const scored = tools.map((t) => {
-    // Score by TOKEN-SET MEMBERSHIP, not substring (audit D4). The old
-    // `hay.includes(word)` matched any substring, so "add" scored on "address"
-    // and "is" on "list" — spurious hits that pushed genuinely relevant tools
-    // out of the offered set. Tokenising the haystack the same way as the query
-    // makes a hit mean "they share a whole word", which is what was intended.
-    const hay = wordsOf(`${t.action_key} ${t.title} ${t.description || ""}`);
-    let s = 0;
-    for (const w of q) if (hay.has(w)) s += 1;
-    if (CORE_TOOLS.has(t.action_key)) s += 100; // core is always retained
-    if (!t.is_write) s += 0.5; // gentle tie-break toward reads (answering needs them)
-    return { t, s };
-  });
-  scored.sort((a, b) => b.s - a.s);
-  return scored.slice(0, limit).map((x) => x.t);
-}
-
 // ── LENIENT payload validation ──
 // One definition, shared with the action card so it can check a field when the
 // person leaves it with the same rules Confirm applies. Why it is lenient, and
@@ -989,12 +901,46 @@ function screenDirective(screen) {
   return `\n\nTHE PERSON IS LOOKING AT the "${title}" screen (${route}). When they say "this", "here" or "this screen", they mean it: read that screen's records to answer.`;
 }
 
-function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", mode, screen = null, hits = [], now = new Date(), timezone = "UTC" }) {
+/**
+ * The tools of one turn, for one person: the catalogue (`all`, kept whole to
+ * resolve whatever the model names), what this person may be handed (`mine`),
+ * and the lines of the prompt that say which areas their role does not reach.
+ *
+ * The rights are read once per turn. If they cannot be read, the person is
+ * handed no catalogue tool for this turn and it is logged: offering everything
+ * to someone whose rights are unknown is the fault this exists to close, and
+ * the run-time check would refuse each call anyway.
+ */
+async function toolsForPerson(client, user, { allowWrites = true } = {}) {
+  const all = await loadTools(client);
+  try {
+    const access = await toolAccess.forPerson(client, user, all);
+    return { all, mine: access.mine, accessBlock: toolAccess.directive(access, { allowWrites }) };
+  } catch (err) {
+    logger.error({ err }, "[ai] this person's rights could not be read: no catalogue tool is offered this turn");
+    captureIfOurs(err, { origin: "request", route: "ai/tool-access" });
+    return { all, mine: [], accessBlock: "" };
+  }
+}
+
+/**
+ * The tools offered this turn: `mine`, cut to the limit by their words and,
+ * when the question was embedded for the knowledge search, by its meaning.
+ */
+async function offerTools(mine, contextText, { vector, message }) {
+  const near = vector ? await toolMeaning.nearest(vector, message) : null;
+  return selectTools(mine, contextText, undefined, { question: message, near });
+}
+
+function buildSystemPrompt({ user, patternBlock = "", feedbackBlock = "", prefsBlock = "", accessBlock = "", mode, screen = null, hits = [], now = new Date(), timezone = "UTC" }) {
   const dynamic =
     // In the per-turn tail, never in SYSTEM_RULES: a date in the static prefix
     // would change the cached bytes every day.
     `\n\nToday is ${todayWords(now, timezone)}.` +
     whoIsAsking(user) +
+    // What this person's role does not reach (tool-access.js). Empty for
+    // someone who reaches everything.
+    accessBlock +
     patternBlock +
     feedbackBlock +
     prefsBlock +
@@ -1029,8 +975,14 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // follow-up is driven by the conversation and the tools, not by fresh
   // knowledge-base recall, so it skips the embed + vector search here (and the
   // condense below) — the expensive parts — rather than paying for them twice.
-  const hits = skipRetrieval ? [] : await retrieve({ query: message, tenantClient: client, allowed, user, includeCodebase: false });
-  const tools = await loadTools(client);
+  // The question's vector is kept for the turn: the tools nearest it by
+  // meaning are chosen from the same one (tool-meaning.js), not a second call.
+  let questionVector = null;
+  const keepVector = (v) => {
+    questionVector = v;
+  };
+  const hits = skipRetrieval ? [] : await retrieve({ query: message, tenantClient: client, allowed, user, onVector: keepVector });
+  const { all: tools, mine, accessBlock } = await toolsForPerson(client, user, { allowWrites });
   // Self-learning: recent successful execution patterns for the model to reference.
   const patterns = await recentPatterns(client, user.user_id);
   const patternBlock = patterns.length
@@ -1058,7 +1010,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // The CONTEXT inside it is redacted REASONING-class (audit A1) — see the note
   // on buildSystemPrompt.
   const timezone = await companyTimezone(client);
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits, timezone });
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone });
 
   // ── Conversation memory ──────────────────────────────────────────────────
   // Until 2026-08-01 this array was just [system, user] on every call, so the
@@ -1106,7 +1058,7 @@ async function ask({ client, user, conversationId, message, allowed, registry, f
   // word in the scoring text lifts its module's tools without the user naming
   // them in the question. "all" adds nothing, as intended.
   const contextText = [scope && scope !== "all" ? scope : "", screen && screen.title ? screen.title : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
-  const offered = selectTools(tools, contextText);
+  const offered = await offerTools(mine, contextText, { vector: questionVector, message });
   // One id for every model call this question makes, so AI Control can show
   // what the question cost (ledger `turn_id`).
   const turnId = crypto.randomUUID();
@@ -1967,8 +1919,12 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // with the knowledge base holding its own reserved slots, and NO codebase chunks
   // — an operator asking about their receivables should not be grounded on this
   // repository's source, which is where the snake_case/UUID drift came from.
-  const hits = await retrieve({ query: message, tenantClient: client, allowed, user, includeCodebase: false });
-  const tools = await loadTools(client);
+  let questionVector = null;
+  const keepVector = (v) => {
+    questionVector = v;
+  };
+  const hits = await retrieve({ query: message, tenantClient: client, allowed, user, onVector: keepVector });
+  const { all: tools, mine, accessBlock } = await toolsForPerson(client, user, { allowWrites });
   // Self-learning: recent successful execution patterns.
   const patterns = await recentPatterns(client, user.user_id);
   const patternBlock = patterns.length
@@ -1994,7 +1950,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // drift, the static prefix is cacheable via `cachePrefix` below, and the
   // CONTEXT is redacted REASONING-class (audit A1) inside buildSystemPrompt.
   const timezone = await companyTimezone(client);
-  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, mode, screen, hits, timezone });
+  const prompt = buildSystemPrompt({ user, patternBlock, feedbackBlock, prefsBlock, accessBlock, mode, screen, hits, timezone });
 
   // ── Conversation memory (same as non-streaming) ──
   const resolvedId = await history_.resolveId(client, { user, conversationId });
@@ -2013,7 +1969,7 @@ async function* askStream({ client, user, conversationId, message, allowed, regi
   // word in the scoring text lifts its module's tools without the user naming
   // them in the question. "all" adds nothing, as intended.
   const contextText = [scope && scope !== "all" ? scope : "", screen && screen.title ? screen.title : "", message, ...history.turns.map((m) => m.content || "")].join(" ");
-  const offered = selectTools(tools, contextText);
+  const offered = await offerTools(mine, contextText, { vector: questionVector, message });
   const turnId = crypto.randomUUID();
   const ctx = await turnContext({ client, user, registry, tools, maskedKeys, allowWrites, followUps: (history.followUpsShown || 0) < 2 });
   const offeredTools = toolList(offered, ctx);
@@ -2291,6 +2247,9 @@ module.exports = {
   confirmAction,
   confirmBatch,
   loadTools,
+  // Exported for the test that pins what a turn is offered when a person's
+  // rights cannot be read (nothing, never everything).
+  toolsForPerson,
   modeDirective,
   screenDirective,
   // Exported for unit tests (audit D2/D3/D4): per-user learning-signal scoping,

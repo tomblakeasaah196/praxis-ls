@@ -7,7 +7,7 @@
 const { numbering } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 
-const schemas = { put: numbering.put, aiPut: numbering.aiPut, start: numbering.start };
+const schemas = { put: numbering.put, aiPut: numbering.aiPut, start: numbering.start, renumber: numbering.renumber };
 
 /** Field errors keyed by the field the screen draws (`code`, not `scheme.code`). */
 function fieldErrors(error) {
@@ -31,4 +31,4 @@ const mw = (k) => (req, _res, next) => {
   return next();
 };
 
-module.exports = { put: mw("put"), start: mw("start"), schemas, fieldErrors };
+module.exports = { put: mw("put"), start: mw("start"), renumber: mw("renumber"), schemas, fieldErrors };

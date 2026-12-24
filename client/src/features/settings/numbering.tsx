@@ -19,6 +19,10 @@
  *     starting number while a series has issued nothing this year (D5).
  *   - A change to a series that has issued numbers is confirmed with what
  *     changes (DN-08). View-only roles see the scheme, not inputs (DN-13).
+ *
+ * Launch review, 22/12/2026: the year may print in two digits and be joined to
+ * the code (CL26, NUM-01), and client codes already given may be renumbered
+ * from More Options (NUM-02, numbering-renumber.tsx).
  */
 
 import { pageShell } from "@/lib/layout";
@@ -31,6 +35,9 @@ import { useCan } from "@/lib/route-access";
 import { ErrorState } from "@/components/ui/states";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
+import { DropdownItem } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { Pill } from "@/components/ui/pill";
 import { PageHeader } from "@/components/data-list";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
@@ -38,6 +45,7 @@ import { Input } from "@/components/ui/input";
 import { Field, Select } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
+import { RenumberDialog } from "./numbering-renumber";
 
 type Reset = "yearly" | "never";
 
@@ -51,6 +59,8 @@ export type Scheme = {
   padding?: number;
   reset?: Reset;
   separator?: string;
+  year_digits?: 4 | 2;
+  year_joined?: boolean;
 };
 
 export type NumberingEntity = {
@@ -71,6 +81,8 @@ export type NumberingRead = {
   scheme: Scheme;
   default_code: string;
   is_default: boolean;
+  /** Codes already given in this series may be renumbered (NUM-02). */
+  can_renumber?: boolean;
   preview: string;
   entities: NumberingEntity[];
 };
@@ -82,6 +94,37 @@ function nextNumberFor(e: NumberingEntity, s: Scheme): string {
     { ...s, prefix: e.prefix },
     { year: reset === "never" ? 0 : e.calendar_year, seq: e.next[reset] },
   );
+}
+
+/** What a scheme is made of, as the screen sends it: every part, "" included. */
+function schemeOf(s: Scheme) {
+  return {
+    // What is typed is what is meant: "" leaves the part out (DN-01).
+    code: (s.code ?? "").trim(),
+    padding: Number(s.padding ?? numbering.DEFAULTS.padding),
+    reset: s.reset === "never" ? "never" : "yearly",
+    separator: s.separator ?? "",
+    year_digits: s.year_digits === 2 ? 2 : 4,
+    year_joined: !!s.year_joined,
+  } satisfies Scheme;
+}
+
+/** The ways the year can print, each named by how it reads: CL-2026, CL26. */
+function yearChoices(s: Scheme, year: number) {
+  const code = (s.code ?? "").trim();
+  const read = (digits: 4 | 2, joined: boolean) => {
+    const y = numbering.yearPart({ year_digits: digits }, year);
+    return code ? `${code}${joined ? "" : (s.separator ?? "")}${y}` : y;
+  };
+  const all = [
+    { value: "4", digits: 4, joined: false },
+    { value: "2", digits: 2, joined: false },
+    { value: "4+", digits: 4, joined: true },
+    { value: "2+", digits: 2, joined: true },
+  ] as const;
+  // With no code, or nothing between the parts, joined and apart read the same.
+  const apart = !!code && !!(s.separator ?? "");
+  return all.filter((c) => apart || !c.joined).map((c) => ({ ...c, label: read(c.digits, c.joined) }));
 }
 
 type FieldErrors = Partial<Record<keyof Scheme | "_", string>>;
@@ -107,6 +150,9 @@ export function NumberingEditor({
   const [fieldErrors, setFieldErrors] = React.useState<FieldErrors>({});
   const [busy, setBusy] = React.useState(false);
   const [saved, setSaved] = React.useState(false);
+  const [renumbering, setRenumbering] = React.useState(false);
+  const [renumbered, setRenumbered] = React.useState<number | null>(null);
+  const mayEditClients = useCan("MOD-03")("edit");
 
   const path = `/numbering-schemes/${encodeURIComponent(moduleKey)}`;
 
@@ -127,6 +173,7 @@ export function NumberingEditor({
     setLoading(true);
     setError(null);
     setSaved(false);
+    setRenumbered(null);
     setFieldErrors({});
     tenant<NumberingRead>(path)
       .then((d) => live && adopt(d))
@@ -157,7 +204,7 @@ export function NumberingEditor({
       const f: FieldErrors = {};
       for (const [k, v] of Object.entries(e.fields)) {
         const msg = Array.isArray(v) ? v[0] : String(v);
-        const key = (["code", "padding", "reset", "separator"].includes(k) ? k : "_") as keyof FieldErrors;
+        const key = (["code", "padding", "reset", "separator", "year_digits", "year_joined"].includes(k) ? k : "_") as keyof FieldErrors;
         if (msg) f[key] = msg;
       }
       setFieldErrors(f);
@@ -171,13 +218,7 @@ export function NumberingEditor({
     if (!draft || !data) return;
     setError(null);
     setFieldErrors({});
-    const scheme = {
-      // What is typed is what is meant: "" leaves the part out (DN-01).
-      code: (draft.code ?? "").trim(),
-      padding: Number(draft.padding),
-      reset: draft.reset === "never" ? "never" : "yearly",
-      separator: draft.separator ?? "",
-    } satisfies Scheme;
+    const scheme = schemeOf(draft);
 
     const changed = data.entities
       .filter((e) => e.issued_ever)
@@ -263,14 +304,23 @@ export function NumberingEditor({
   if (!data || !draft) return null;
 
   const reset: Reset = draft.reset === "never" ? "never" : "yearly";
+  const choices = yearChoices(draft, data.entities[0]?.calendar_year ?? new Date().getFullYear());
+  const digits = draft.year_digits === 2 ? "2" : "4";
+  const yearChoice = choices.find((c) => c.value === (draft.year_joined ? `${digits}+` : digits)) ?? choices.find((c) => c.value === digits);
+  const unsaved = JSON.stringify(schemeOf(draft)) !== JSON.stringify(schemeOf(data.scheme));
 
   return (
     <div className="rounded-lg border bg-muted/30 p-4">
       <div className="mb-3 flex items-center gap-2">
         <span className="text-sm font-medium">{label}</span>
         {data.is_default && <Pill tone="mute">{tr("Default")}</Pill>}
+        {data.can_renumber && mayEdit && mayEditClients && (
+          <MoreMenu label={tr("More Options")} className="ml-auto">
+            <DropdownItem onSelect={() => setRenumbering(true)}>{tr("Renumber Past Codes")}</DropdownItem>
+          </MoreMenu>
+        )}
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <Field
           label={tr("Code")}
           about={tr("Printed after the company's Document Prefix. Leave it empty to leave it out.")}
@@ -283,6 +333,32 @@ export function NumberingEditor({
             maxLength={numbering.CODE_MAX}
             readOnly={!mayEdit}
           />
+        </Field>
+        <Field
+          label={tr("Year")}
+          about={tr("How the year reads after the code: in full or in two digits, apart from the code or joined to it.")}
+          error={fieldErrors.year_digits ?? fieldErrors.year_joined}
+        >
+          {reset === "never" ? (
+            <Select value="none" disabled>
+              <option value="none">{tr("Not Printed")}</option>
+            </Select>
+          ) : (
+            <Select
+              value={yearChoice?.value}
+              onChange={(e) => {
+                const c = choices.find((o) => o.value === e.target.value);
+                if (c) patch({ year_digits: c.digits, year_joined: c.joined });
+              }}
+              disabled={!mayEdit}
+            >
+              {choices.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          )}
         </Field>
         <Field label={tr("Padding")} about={tr("How many digits the counter shows")} error={fieldErrors.padding}>
           <Input
@@ -355,6 +431,11 @@ export function NumberingEditor({
           <ErrorState message={error} />
         </div>
       )}
+      {renumbered !== null && (
+        <Callout tone="ok" className="mt-3">
+          {renumbered === 1 ? tr("1 client has its new code.") : tv("{{count}} clients have their new code.", { count: renumbered })}
+        </Callout>
+      )}
       {mayEdit && (
         <div className="mt-3 flex items-center justify-end gap-3">
           {saved && <span className="text-xs text-ok">{tr("Saved.")}</span>}
@@ -365,6 +446,18 @@ export function NumberingEditor({
       )}
       {confirmDialog}
       {promptDialog}
+      {renumbering && (
+        <RenumberDialog
+          path={path}
+          unsaved={unsaved}
+          onClose={() => setRenumbering(false)}
+          onDone={(read) => {
+            adopt(read);
+            setRenumbered(read.renumbered);
+            setRenumbering(false);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -454,18 +547,14 @@ export function NumberingPage() {
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
           >
-            {/* Disabled header rows group the list while staying direct <option>
-                children, so the Select's option-colour styling still applies
-                (an <optgroup> would nest them and lose it in dark mode). */}
             {DOC_NUMBER_MODULES.map((g) => (
-              <React.Fragment key={g.group}>
-                <option disabled>{tr(g.group)}</option>
+              <optgroup key={g.group} label={tr(g.group)}>
                 {g.items.map((it) => (
                   <option key={it.key} value={it.key}>
                     {tr(it.label)}
                   </option>
                 ))}
-              </React.Fragment>
+              </optgroup>
             ))}
           </Select>
         </Field>

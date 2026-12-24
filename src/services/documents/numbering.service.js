@@ -32,8 +32,8 @@
  * ── WHAT A NUMBER IS MADE OF (audit D4, 15/12/2026) ──────────────────────────
  *
  * The company's Document Prefix (corporate_entity.doc_prefix) always leads:
- * SLAS-INV-2026-0042. The tenant scheme sets Code, Padding, Reset and
- * Separator, never the prefix. A stored scheme used to carry a `prefix` that
+ * SLAS-INV-2026-0042. The tenant scheme sets Code, Padding, Reset, Separator
+ * and how the year prints (NUM-01: SLAS-CL26-001), never the prefix. A stored scheme used to carry a `prefix` that
  * replaced every company's own, so two companies issued INV-2026-0001 each
  * (DN-03) and a padding-only save printed INV-INV-2026-00044 (DN-01). The
  * company's prefix now stands where that stored prefix stood, so the stored
@@ -51,6 +51,9 @@ const { timezoneOf, isValidTimeZone } = require("../../modules/dashboard/workspa
 
 const DEFAULTS = shared.DEFAULTS;
 const formatNumber = shared.formatNumber;
+
+/** What a scheme is made of. The prefix is not one: it is the company's. */
+const SCHEME_KEYS = Object.freeze(["code", "padding", "reset", "separator", "year_digits", "year_joined"]);
 
 /**
  * Readable per-module tokens, e.g. SLAS-**OPS**-2026-0001.
@@ -146,7 +149,7 @@ const isConfigurable = (moduleKey) => {
 };
 
 /**
- * A stored tenant scheme, read the D4 way: { code?, padding?, reset?, separator? }.
+ * A stored tenant scheme, read the D4 way: the SCHEME_KEYS it carries.
  *
  * Schemes saved before D4 carry a `prefix`. Before D4 it stood where the
  * company's prefix stands now, in FRONT of the code. Folding it into the code
@@ -169,7 +172,7 @@ const isConfigurable = (moduleKey) => {
 function foldStored(moduleKey, stored) {
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return {};
   const out = {};
-  for (const k of ["code", "padding", "reset", "separator"]) {
+  for (const k of SCHEME_KEYS) {
     if (stored[k] !== undefined && stored[k] !== null) out[k] = stored[k];
   }
   if (typeof out.code === "string") out.code = out.code.trim();
@@ -191,6 +194,8 @@ function tenantScheme(moduleKey, stored) {
     padding: DEFAULTS.padding,
     reset: DEFAULTS.reset,
     separator: DEFAULTS.separator,
+    year_digits: DEFAULTS.year_digits,
+    year_joined: DEFAULTS.year_joined,
     ...foldStored(moduleKey, stored),
   };
 }
@@ -259,7 +264,7 @@ async function yearFor(client, date, entityId, info) {
 
 /**
  * The numbering scheme for a series, as a number is printed with it:
- * { prefix, code, padding, reset, separator }. The prefix is the company's
+ * the prefix and the SCHEME_KEYS. The prefix is the company's
  * Document Prefix; without a company, the family default or "DOC". The
  * tenant setting decides everything else and can no longer replace the
  * prefix (D4).
@@ -330,7 +335,9 @@ module.exports = {
   companyToday,
   dayIn,
   entityInfo,
+  tenantZone,
   yearFor,
+  SCHEME_KEYS,
   foldStored,
   tenantScheme,
   tokenFor,

@@ -35,7 +35,7 @@ import { useResource } from "@/lib/use-resource";
 import { dateTimeFmt, friendlyModule } from "@/lib/format";
 import { humanize } from "@/lib/audit-humanize";
 import { auditAction, auditRecordNoun } from "@/lib/audit-action";
-import i18n from "@/lib/i18n";
+import { screenLang, tr, trc } from "@/lib/i18n";
 
 /**
  * The wire shape of a ledger entry. Both surfaces converge on this: the
@@ -149,8 +149,10 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
       entity_ref: string | null;
     },
   );
-  const lang = i18n.language || "en";
-  const title = subject === "others" ? auditAction(full, lang) : humanised.text;
+  const lang = screenLang();
+  // French names the action and never the person ("Création d'une facture"), so
+  // one's own row and anybody else's read the same.
+  const title = subject === "others" || lang === "fr" ? auditAction(full, lang) : humanised.text;
   const recordLabel =
     full.entity_label || row.entity_label || auditRecordNoun(row.entity_ref, lang) || row.entity_ref || "—";
   const isSensitive =
@@ -164,22 +166,22 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
       onClose={onClose}
       size="xl"
       title={title}
-      description="Ledger entries are append-only — a database trigger forbids update and delete."
+      description={tr("Nobody can change or delete an entry in this log.")}
     >
       <div className="space-y-4">
         {isSensitive && (
           <div>
-            <Pill tone="warn">Sensitive</Pill>
+            <Pill tone="warn">{tr("Sensitive")}</Pill>
           </div>
         )}
 
         <div className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <div className="micro uppercase tracking-wide">Area</div>
-            <span>{friendlyModule(row.module_key, row.action)}</span>
+            <div className="micro uppercase tracking-wide">{trc("Area", "app")}</div>
+            <span>{tr(friendlyModule(row.module_key, row.action))}</span>
           </div>
           <div>
-            <div className="micro uppercase tracking-wide">Entity</div>
+            <div className="micro uppercase tracking-wide">{trc("Entity", "log")}</div>
             {/* entity_label is the server-resolved UUID -> name join (e.g.
                 "corporate_entity:fc3f680f-…" -> "SLAS Cameroun"), populated
                 once the /audit/:id fetch resolves. Falls back to the raw
@@ -188,14 +190,14 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
             <span>{recordLabel}</span>
           </div>
           <div>
-            <div className="micro uppercase tracking-wide">Actor</div>
+            <div className="micro uppercase tracking-wide">{tr("Actor")}</div>
             <span>{full.actor_name || actorLabel(full, actorName)}</span>
             {row.actor_role ? (
               <span className="text-muted-foreground"> · {row.actor_role}</span>
             ) : null}
           </div>
           <div>
-            <div className="micro uppercase tracking-wide">When</div>
+            <div className="micro uppercase tracking-wide">{tr("When")}</div>
             <span className="num">{dateTimeFmt(row.created_at)}</span>
             {full.ip ? (
               <span className="num text-muted-foreground"> · {full.ip}</span>
@@ -206,15 +208,15 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
         {detail.error ? (
           <ErrorState message={detail.error} />
         ) : needsFetch && detail.loading ? (
-          <LoadingRow label="Loading full entry…" />
+          <LoadingRow label={tr("Loading full entry…")} />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <div className="micro mb-1 uppercase tracking-wide">Before</div>
+              <div className="micro mb-1 uppercase tracking-wide">{tr("Before")}</div>
               <Json value={full.before_json} />
             </div>
             <div>
-              <div className="micro mb-1 uppercase tracking-wide">After</div>
+              <div className="micro mb-1 uppercase tracking-wide">{tr("After")}</div>
               <Json value={full.after_json} />
             </div>
           </div>
@@ -222,7 +224,7 @@ export function AuditDetailModal({ row, actorName, subject = "self", onClose }: 
 
         <div className="flex justify-end pt-2">
           <Button variant="outline" onClick={onClose}>
-            Close
+            {tr("Close")}
           </Button>
         </div>
       </div>

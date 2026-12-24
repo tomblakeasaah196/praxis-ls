@@ -6,7 +6,8 @@
  * approval link to an older record opened on "No client selected". They now
  * page from here, with the true total, and search the whole register.
  *
- *   q       name, legal name, trading name, reference, NIU, RCCM and email
+ *   q       name, legal name, trading name, reference, NIU, RCCM and email,
+ *           and a code the party had before its codes were renumbered (NUM-02)
  *   order   name, then id: stable, so records created together (an import, the
  *           TEST data) no longer swap places on every load (X-02)
  *   merged  a merged duplicate (`merged_into_id` set) is history, not a record
@@ -21,14 +22,22 @@ const likeOf = (s) => `%${String(s).trim().replace(/[\\%_]/g, (m) => `\\${m}`)}%
 
 const SEARCHED = ["name", "legal_name", "trading_name", "ref", "niu", "rccm", "email"];
 
-function build(q = {}) {
+const KIND = { client_master: "client", supplier_master: "supplier" };
+
+/** A code the party had before (written by numbering_setting.renumber.js). */
+const formerCode = ({ table, pk }, n) =>
+  `EXISTS (SELECT 1 FROM party_alias pa
+            WHERE pa.party_kind = '${KIND[table]}' AND pa.party_id = ${table}.${pk}
+              AND pa.kind = 'FORMER_CODE' AND pa.alias ILIKE $${n})`;
+
+function build(spec, q = {}) {
   const params = [];
   const wh = [];
   if (q.entity_id) { params.push(q.entity_id); wh.push(`entity_id = $${params.length}`); }
   if (q.q && String(q.q).trim()) {
     params.push(likeOf(q.q));
     const n = params.length;
-    wh.push(`(${SEARCHED.map((col) => `${col} ILIKE $${n}`).join(" OR ")})`);
+    wh.push(`(${[...SEARCHED.map((col) => `${col} ILIKE $${n}`), formerCode(spec, n)].join(" OR ")})`);
   }
   if (q.active !== undefined) { params.push(q.active === "true" || q.active === true); wh.push(`is_active = $${params.length}`); }
   if (q.registration_status) { params.push(String(q.registration_status).toUpperCase()); wh.push(`registration_status = $${params.length}`); }
@@ -39,7 +48,7 @@ function build(q = {}) {
 /** One page and the total matching the filter. `table`/`pk` are constants from the repos. */
 async function listPaged(client, { table, pk }, q = {}) {
   const { limit, offset } = page(q);
-  const { params, where } = build(q);
+  const { params, where } = build({ table, pk }, q);
   params.push(limit, offset);
   const { rows } = await client.query(
     `SELECT *, ${TOTAL_COL} FROM ${table} ${where}

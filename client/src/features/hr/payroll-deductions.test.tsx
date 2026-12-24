@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 import { apiClientMock, renderScreen } from "@/test/screen-harness";
 import { RecordDeductionForm } from "./payroll-deductions";
 
@@ -52,8 +53,7 @@ describe("Record an Advance", () => {
     expect(screen.queryByText("Legal Basis")).not.toBeInTheDocument();
     expect(screen.queryByText("Evidence")).not.toBeInTheDocument();
     expect(screen.queryByText("No signed instrument on file")).not.toBeInTheDocument();
-    const kinds = Array.from(kindSelect().querySelectorAll("option")).map((o) => o.textContent);
-    expect(kinds).toEqual(["Salary Advance", "Staff Loan", "Acompte"]);
+    expect(optionsOf(kindSelect())).toEqual(["Salary Advance", "Staff Loan", "Acompte"]);
   });
 
   it("finds the employee by search and records the schedule", async () => {
@@ -90,7 +90,7 @@ describe("Record an Advance", () => {
   it("takes an acompte back in one payslip", async () => {
     const { user } = open("advance");
     await pick(user, /Awa Nde/);
-    await user.selectOptions(kindSelect(), "ACOMPTE");
+    choose(kindSelect(), "ACOMPTE");
     expect(screen.queryByLabelText("Over How Many Months")).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/Amount/), "50000");
     await user.click(screen.getByRole("button", { name: "Record Advance" }));
@@ -113,8 +113,7 @@ describe("Record a Deduction", () => {
     expect(screen.getByText("Reason")).toBeInTheDocument();
     expect(screen.getByText("Legal Basis")).toBeInTheDocument();
     expect(screen.getByText("Evidence")).toBeInTheDocument();
-    const kinds = Array.from(kindSelect().querySelectorAll("option")).map((o) => o.textContent);
-    expect(kinds).toEqual(["Damage Recovery", "Overpayment", "Court Attachment", "Other"]);
+    expect(optionsOf(kindSelect())).toEqual(["Damage Recovery", "Overpayment", "Court Attachment", "Other"]);
   });
 
   it("will not record a damage recovery without saying what happened", async () => {

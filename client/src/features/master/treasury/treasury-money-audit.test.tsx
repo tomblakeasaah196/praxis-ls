@@ -16,6 +16,7 @@ import * as React from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf, untilOffered } from "@/test/choose";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -219,10 +220,10 @@ describe("Treasury 360 actions (D1, D2, TD-01, TD-02, TD-04, A-04)", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Deactivate" }));
     const dialog = await screen.findByRole("dialog", { name: /Deactivate the Primary Account/ });
     const select = await within(dialog).findByLabelText(/New Primary Account/);
-    await waitFor(() => expect(within(select).getByRole("option", { name: "SGBC Main" })).toBeInTheDocument());
+    await untilOffered(select, "SGBC Main");
     // Not itself.
-    expect(within(select).queryByRole("option", { name: "Afriland First Bank 521-1" })).toBeNull();
-    await user.selectOptions(select, "t2");
+    expect(optionsOf(select)).not.toContain("Afriland First Bank 521-1");
+    choose(select, "t2");
     await user.click(within(dialog).getByRole("button", { name: "Deactivate Account" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].path).toBe("/treasury-accounts/t1/active");
@@ -431,7 +432,7 @@ describe("Treasury account form (TF-01, TF-03..TF-05, D8)", () => {
     });
     await user.click((await screen.findAllByRole("button", { name: "New Account" }))[0]);
     const dialog = await screen.findByRole("dialog", { name: /New Treasury Account/ });
-    await waitFor(() => expect((within(dialog).getByLabelText(/^Currency/) as HTMLSelectElement).value).toBe("EUR"));
+    await waitFor(() => expect((within(dialog).getByLabelText(/^Currency/) as HTMLButtonElement).value).toBe("EUR"));
     expect(within(dialog).getByRole("button", { name: "Create Account" })).toBeDisabled();
     expect(within(dialog).getByText("Fill in Corporate Entity, Category, Label first.")).toBeInTheDocument();
     expect(dialog.textContent || "").not.toMatch(/[–—★]/);
@@ -470,8 +471,9 @@ describe("Treasury account form (TF-01, TF-03..TF-05, D8)", () => {
     });
     await user.click(await screen.findByRole("button", { name: /^edit$/i }));
     const pick = await screen.findByLabelText(/^Category/);
-    expect(within(pick).queryByRole("option", { name: "MTN MoMo" })).toBeNull();
-    await user.selectOptions(pick, "cat-bank");
+    await untilOffered(pick, CATEGORY.label);
+    expect(optionsOf(pick)).not.toContain("MTN MoMo");
+    choose(pick, "cat-bank");
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body.category_id).toBe("cat-bank");
@@ -544,7 +546,7 @@ describe("Treasury categories (TF-06, D8)", () => {
     await user.type(screen.getByLabelText(/^Label/), "Airtel SmartCash");
     const create = screen.getByRole("button", { name: "Create Category" });
     expect(create).toBeDisabled();
-    await user.selectOptions(await screen.findByLabelText(/^Heading Account/), "5383");
+    choose(await screen.findByLabelText(/^Heading Account/), "5383");
     await user.click(create);
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].body).toMatchObject({ code: "AIRTEL_SMART_CASH", coa_parent_code: "5383" });

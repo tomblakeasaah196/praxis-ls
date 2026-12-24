@@ -21,7 +21,7 @@ import { tenant, tenantPaged } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { SearchField } from "@/features/workspace/search-field";
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { DateField } from "@/components/ui/date-field";
 import { num, dateTimeFmt } from "@/lib/format";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -89,6 +89,7 @@ const FALLBACK_CATEGORIES: Category[] = [
   { key: "clients", label: "Client activity", security: false },
   { key: "finance", label: "Finance", security: false },
   { key: "operations", label: "Operations", security: false },
+  { key: "files", label: "Files & Deadlines", security: false },
   { key: "tasks", label: "Tasks", security: false },
   { key: "sales", label: "Sales & CRM", security: false },
   { key: "compliance", label: "Compliance", security: false },
@@ -137,7 +138,7 @@ function PreferencesPanel() {
 
   // Defaults when the user has set no explicit row: IN_APP on (cheap, in-product),
   // INTERRUPT and EMAIL from the shared per-category rules (email starts on where
-  // somebody is waiting on you: tasks, client activity and approvals), and SMS off
+  // somebody is waiting on you: tasks, client activity, approvals, files), and SMS off
   // (no SMS dispatch exists yet). Mirrors notification.repo.isChannelEnabled's
   // defaults.
   const key = (c: string, ch: string) => `${ch}::${c}`;
@@ -642,17 +643,17 @@ export function NotificationsPage() {
               />
             </Field>
             <Field label={tr("Priority")}>
-              <NativeSelect
+              <Select
                 value={filters.priority}
                 onChange={(e) => set("priority", e.target.value as Priority)}
               >
                 <option value="">{tr("All Priorities")}</option>
                 <option value="HIGH">{tr("High")}</option>
                 <option value="NORMAL">{tr("Normal")}</option>
-              </NativeSelect>
+              </Select>
             </Field>
             <Field label={tr("Category")}>
-              <NativeSelect
+              <Select
                 value={filters.category}
                 onChange={(e) => set("category", e.target.value)}
               >
@@ -662,7 +663,7 @@ export function NotificationsPage() {
                     {c.label}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             </Field>
             <Field label={tr("From")}>
               <DateField

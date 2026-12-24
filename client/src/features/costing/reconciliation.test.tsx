@@ -25,6 +25,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { act, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -331,7 +332,7 @@ describe("unaccounted spend — the tray above the grid (guide §8.1)", () => {
     await pickFile(user);
     await screen.findByText("Unaccounted Spend");
 
-    await user.selectOptions(screen.getByRole("combobox", { name: /map to line/i }), "cl-1");
+    choose(screen.getByRole("combobox", { name: /map to line/i }), "cl-1");
     await user.click(screen.getByRole("button", { name: "Map" }));
 
     await waitFor(() => {

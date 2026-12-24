@@ -18,7 +18,7 @@ import { Textarea } from "./textarea";
 import { Field, Modal } from "./modal";
 import { Dialog, ConfirmDialog } from "./dialog";
 import { RecordSheet } from "./record-sheet";
-import { Select, NativeSelect } from "./select";
+import { Select } from "./select";
 import { Checkbox, RadioGroup } from "./checkbox";
 import { Segmented } from "./segmented";
 import { Chips } from "./chips";
@@ -101,6 +101,7 @@ export const FormControls = () => {
   const [checked, setChecked] = React.useState(false);
   const [radio, setRadio] = React.useState("BANK");
   const [sel, setSel] = React.useState("");
+  const [ccy, setCcy] = React.useState("XAF");
 
   return (
     <div className="max-w-reading space-y-5">
@@ -127,13 +128,13 @@ export const FormControls = () => {
         </div>
       </Row>
 
-      <Row label="Select — native (default) and Radix (rich options)">
+      <Row label="Select — from option children, and with rich options">
         <div className="w-full space-y-4">
           <Field label="Currency" required>
-            <NativeSelect defaultValue="XAF">
+            <Select value={ccy} onChange={(e) => setCcy(e.target.value)}>
               <option value="XAF">XAF</option>
               <option value="EUR">EUR</option>
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label="Status">
             <Select

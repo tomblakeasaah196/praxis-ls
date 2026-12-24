@@ -10,6 +10,7 @@ const events = require("./operations_file.events");
 const { canTransition, isTerminal, closedFile } = require("./operations_file.rules");
 const numbering = require("../../../services/documents/numbering.service");
 const closing = require("./operations_file.closing");
+const inCharge = require("./operations_file.in_charge");
 const milestones = require("../milestone/milestone.service");
 const geoPlace = require("../geo_place/geo_place.service");
 const details = require("../shipment_details/shipment_details.service");
@@ -150,6 +151,10 @@ function relinkPorts(write, existing) {
   return out;
 }
 
+/** Does this write put a person in charge who was not? */
+const namesSomebodyElse = (existing, write) =>
+  !!write.owner_ops_id && write.owner_ops_id !== (existing && existing.owner_ops_id);
+
 /** Is this write moving the file to another service type (or giving it its first)? */
 const changesService = (existing, write) =>
   !!existing && !!write.service_type_id && write.service_type_id !== existing.service_type_id;
@@ -177,6 +182,7 @@ const changesService = (existing, write) =>
  */
 async function foldDetails(client, { data, existing = null, enforceRequired }) {
   const { details: values, ...rest } = data;
+  if (namesSomebodyElse(existing, rest)) await inCharge.assertCanBe(client, rest.owner_ops_id);
   const serviceTypeId = rest.service_type_id || (existing && existing.service_type_id);
   let write;
   if (changesService(existing, rest)) {
@@ -290,6 +296,7 @@ async function promote(client, { id, data = {}, actor = {} }) {
   // instantiation opens its own, and geocoding may wait on HTTP.
   await seedMilestones(client, row, actor);
   await seedItinerary(client, row);
+  await inCharge.tell(client, { file: row, actor });
   return await resolvePlaces(client, row);
 }
 
@@ -424,6 +431,7 @@ async function initializeCreated(client, { dossier, actor = {} }) {
   // owns its transaction and place resolution may wait on a geocoder.
   await seedMilestones(client, dossier, actor);
   await seedItinerary(client, dossier);
+  await inCharge.tell(client, { file: dossier, actor });
   return resolvePlaces(client, dossier);
 }
 
@@ -558,6 +566,8 @@ async function update(client, { id, patch, actor = {} }) {
     await audit(client, { actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE, entityRef: "dossier:" + id, before: held, after: saved });
     return { before: held, row: saved };
   });
+  // A draft is nobody's yet: its person is told when it opens.
+  if (row.status !== "DRAFT" && namesSomebodyElse(before, row)) await inCharge.tell(client, { file: row, actor });
   if (changesService(before, row)) {
     // The new service's own steps, planned from the dates the file has now.
     // A draft gets its chain when it opens, like any other file.
@@ -722,6 +732,10 @@ async function overview(client, id) {
       dossier_id: dossier.dossier_id, ref: dossier.ref, status: dossier.status,
       client_id: dossier.client_id, service_type_id: dossier.service_type_id,
       title: dossier.title || null,
+      // Who is in charge of it, and whether they can still be told (15764).
+      owner_ops_id: dossier.owner_ops_id || null,
+      in_charge_name: head.in_charge_name || null,
+      in_charge_active: dossier.owner_ops_id ? head.in_charge_active === true : null,
       incoterm: dossier.incoterm || null,
       bl_mawb: dossier.bl_mawb || null,
       vessel_flight: dossier.vessel_flight || null,
@@ -800,10 +814,12 @@ const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
 /** One page plus the true match count, for the paged list endpoint. */
 const listPaged = (client, q) => repo.listPaged(client, q);
+/** The people a file can be given to. */
+const inChargeCandidates = (client, q) => inCharge.candidates(client, q);
 /** The file's vault documents, for screens that must show what is attached. */
 const listDocuments = (client, id) => repo.vaultDocuments(client, id);
 module.exports = {
-  create, update, answerFrom, transition, closingCheck, get, list, listPaged, overview, listDocuments,
+  create, update, answerFrom, transition, closingCheck, get, list, listPaged, overview, listDocuments, inChargeCandidates,
   // The creation wizard's lifecycle: open a draft, fill it in, promote it.
   // `create` stays for every caller that opens a file in one shot — the AI
   // path, the sales→operations handoff, imports.

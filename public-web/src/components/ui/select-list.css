@@ -1,0 +1,37 @@
+/* The list a Select opens (select-list.tsx). */
+
+/* Over the page's bars and the message panel (50). */
+.select-shield { position: fixed; inset: 0; z-index: 60; touch-action: none; }
+.select-pop {
+  position: fixed; z-index: 60; display: flex; flex-direction: column; overflow: hidden;
+  width: max-content; max-width: min(28rem, calc(100vw - 24px));
+  background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px); box-shadow: var(--shadow-l);
+  color: var(--card-foreground); font-size: 1rem; line-height: 1.4;
+}
+.select-pop:not(.is-long) .select-list { max-height: 26rem; }
+/* One size while searching: results narrowing must not move the box being typed in. */
+.select-pop.is-long { width: 18rem; height: 22rem; }
+.select-search { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); }
+.select-search input { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: none; outline: none; background: none; color: var(--card-foreground); font-size: 1rem; }
+.select-search input::placeholder { color: var(--muted-foreground); }
+.select-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; outline: none; }
+.select-group { padding: 8px 12px 4px; color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 600; }
+.select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 12px;
+  border: none; border-radius: calc(var(--radius) - 6px); background: none; color: inherit; text-align: left; cursor: pointer;
+}
+.select-option[data-active] { background: var(--accent); color: var(--accent-foreground); }
+.select-option[aria-selected="true"] { font-weight: 600; }
+.select-option[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.select-option-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.select-hint { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+.select-check { flex: none; color: var(--primary-ink); }
+.select-none-found { flex: none; margin: 0; padding: 0 16px 14px; color: var(--muted-foreground); }
+
+/* Under a finger: rows for a thumb. */
+.select-pop.is-touch .select-option { min-height: 44px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .select-pop { animation: select-in var(--dur) var(--ease); }
+  @keyframes select-in { from { opacity: 0; } }
+}

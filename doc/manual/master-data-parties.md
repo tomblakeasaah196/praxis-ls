@@ -46,7 +46,7 @@ Clients lists every company you bill, with the selected one's page beside the li
 
 | Part | What it shows |
 |---|---|
-| The search box | Finds a client by name, legal name, trading name, reference, NIU or email. It searches every client, not only those shown |
+| The search box | Finds a client by name, legal name, trading name, reference, NIU or email, and by a code it had before its code was renumbered. It searches every client, not only those shown |
 | The list | Every client, by name, with its status: Draft, Active, Suspended, Deactivated or Archived. More than a page of clients pages at the bottom |
 | **New Client** | Opens the form to add a client ([Add a Client](#mdp-client-new)) |
 | The gear | Opens **Master Data Settings** ([Master Data Settings](#mdp-settings)) |

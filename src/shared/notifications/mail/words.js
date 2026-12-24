@@ -253,6 +253,68 @@ const WORDS = {
       },
     },
   },
+  "dossier.in_charge": {
+    head: [["You are in charge of file {file}", "Le dossier {file} vous est confié"], ["An operations file is now yours", "Un dossier vous est confié"]],
+    lead: [
+      ["{actor} gave it to you. You will hear when it is late, and when its client writes.", "{actor} vous l'a confié. Ses retards et les messages de son client vous seront signalés."],
+      ["You will hear when it is late, and when its client writes.", "Ses retards et les messages de son client vous seront signalés."],
+    ],
+    go: ["Open the File", "Ouvrir le dossier"],
+  },
+  // The person in charge is told what to do; everybody else, who is on it.
+  "milestone.overdue": {
+    head: [["{state} is late on file {file}", "Jalon en retard\u00a0: {state}, dossier {file}"], ["A milestone is late", "Un jalon est en retard"]],
+    lead: [
+      ["It was due on {on}. Complete it if the work is done, or say what holds it up.", "Il était prévu le {on}. Terminez-le si le travail est fait, ou indiquez ce qui le bloque."],
+      ["Complete it if the work is done, or say what holds it up.", "Terminez-le si le travail est fait, ou indiquez ce qui le bloque."],
+    ],
+    go: ["Open the File", "Ouvrir le dossier"],
+    list: ["To look at now", "À regarder maintenant"],
+    variants: {
+      watching: {
+        lead: [
+          ["It was due on {on}. {holder} is in charge of the file.", "Il était prévu le {on}. Responsable du dossier\u00a0: {holder}."],
+          ["It was due on {on}. Nobody is in charge of the file.", "Il était prévu le {on}. Personne n'est responsable du dossier."],
+          ["Nobody is in charge of the file.", "Personne n'est responsable du dossier."],
+        ],
+      },
+      many: {
+        head: [["{n} are late", "{n} en retard"], ["Milestones are late", "Des jalons sont en retard"]],
+        lead: [["Each one is past the day it was due.", "Chacun a dépassé le jour prévu."]],
+        go: ["See the Late Files", "Voir les dossiers en retard"],
+        unit: [["milestone", "milestones"], ["jalon", "jalons"]],
+      },
+    },
+  },
+  "milestone.sla_breach_forecast": {
+    head: [["File {file} will miss the promised date", "Le dossier {file} ne tiendra pas la date promise"], ["A file will miss the promised date", "Un dossier ne tiendra pas la date promise"]],
+    lead: [
+      ["It was promised for {on}. With the work that is left, it is now expected on {due}.", "Il était promis pour le {on}. Vu le travail restant, il est maintenant attendu le {due}."],
+      ["It was promised for {on}. The work that is left no longer fits before that day.", "Il était promis pour le {on}. Le travail restant ne tient plus avant ce jour."],
+      ["The work that is left no longer fits before the date the client was given.", "Le travail restant ne tient plus avant la date donnée au client."],
+    ],
+    also: [["Tell the client, or agree on another date.", "Prévenez le client, ou convenez d'une autre date."]],
+    go: ["Open the File", "Ouvrir le dossier"],
+    list: ["To look at now", "À regarder maintenant"],
+    variants: {
+      watching: { also: [["{holder} is in charge of the file.", "Responsable du dossier\u00a0: {holder}."], ["Nobody is in charge of the file.", "Personne n'est responsable du dossier."]] },
+      moved: {
+        head: [["The promised date moved on file {file}", "La date promise a changé sur le dossier {file}"], ["A promised date moved", "Une date promise a changé"]],
+        lead: [
+          ["It was {on} and is now {due}: the work that is left no longer fitted before it.", "Elle passe du {on} au {due}\u00a0: le travail restant ne tenait plus avant."],
+          ["The work that is left no longer fitted before it.", "Le travail restant ne tenait plus avant."],
+        ],
+        also: [["Tell the client about the new date.", "Prévenez le client de la nouvelle date."]],
+      },
+      many: {
+        head: [["{n} will miss the promised date", "Date promise impossible à tenir pour {n}"], ["Files will miss the promised date", "Des dossiers ne tiendront pas la date promise"]],
+        lead: [["The work that is left no longer fits before the date the client was given.", "Le travail restant ne tient plus avant la date donnée au client."]],
+        also: [["{state}.", "{state}."]],
+        go: ["See the Late Files", "Voir les dossiers en retard"],
+        unit: [["file", "files"], ["dossier", "dossiers"]],
+      },
+    },
+  },
   "delivery_note.created": {
     head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
     lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
@@ -856,6 +918,7 @@ const CATEGORY_WORDS = {
   clients: ["Client activity", "Activité des clients"],
   finance: ["Finance", "Finance"],
   operations: ["Operations", "Opérations"],
+  files: ["Files & Deadlines", "Dossiers et échéances"],
   tasks: ["Tasks", "Tâches"],
   sales: ["Sales & CRM", "Ventes & CRM"],
   compliance: ["Compliance", "Conformité"],

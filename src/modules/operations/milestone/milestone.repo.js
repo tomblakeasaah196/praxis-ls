@@ -1,6 +1,7 @@
 /** Milestone repository (MOD-31). template/stage/instance/calendar SQL lives here. */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { identityPrefix } = require("../../../shared/db/identity-schema");
 
 function insertTemplate(client, data) { return insertOne(client, "milestone_template", data); }
 function insertStage(client, data) { return insertOne(client, "milestone_template_stage", data); }
@@ -484,7 +485,77 @@ async function setPromisedDate(client, dossierId, date) {
   );
 }
 
+/* ── Who was told a milestone is late (15764) ───────────────────────────── */
+
+/**
+ * The company's own roles, with how many people hold each, for the Also Tell
+ * list. Not the rights given to one person by name (`personal_user_id`): that is
+ * nobody's department. Identity data, read in the live schema in TEST too.
+ */
+async function rolesWithPeople(client) {
+  const id = await identityPrefix(client);
+  const { rows } = await client.query(
+    `SELECT r.code::text AS code, r.name, COUNT(u.user_id)::int AS people
+       FROM ${id}role r
+       LEFT JOIN ${id}user_role ur ON ur.role_id = r.role_id
+       LEFT JOIN ${id}app_user u ON u.user_id = ur.user_id AND u.status = 'ACTIVE'
+      WHERE r.personal_user_id IS NULL
+      GROUP BY r.role_id, r.code, r.name
+      ORDER BY r.name, r.code`,
+  );
+  return rows;
+}
+
+/**
+ * The open milestones that are late, or whose file will miss its promise, each
+ * with what was last said of it and who follows the file. Soonest due first.
+ */
+async function lateStages(client) {
+  const { rows } = await client.query(
+    "SELECT mi.milestone_instance_id, mi.dossier_id, mi.stage_seq, mi.code, mi.label, mi.label_en, mi.health, mi.told_health, " +
+      "       mi.planned_due::text AS planned_due, mi.forecast_due::text AS forecast_due, mi.owner_tier, mi.is_target_lock, " +
+      "       d.ref, COALESCE(c.name, c.legal_name) AS client_name, d.owner_ops_id, u.status = 'ACTIVE' AS in_charge_active, " +
+      "       COALESCE(NULLIF(e.full_name, ''), NULLIF(u.full_name, ''), u.email::text) AS in_charge_name " +
+      "  FROM milestone_instance mi " +
+      "  JOIN dossier_visible d ON d.dossier_id = mi.dossier_id AND d.status NOT IN ('COMPLETED', 'CANCELLED') " +
+      "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
+      "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
+      "  LEFT JOIN employee e ON e.employee_id = u.employee_id " +
+      " WHERE mi.status <> 'DONE' AND mi.health IN ('DELAYED', 'BREACH_FORECAST') " +
+      " ORDER BY mi.planned_due NULLS LAST, d.ref, mi.stage_seq",
+  );
+  return rows;
+}
+/** The promised dates the policy moved by itself since anybody was told, oldest first. */
+async function untoldReleases(client) {
+  const { rows } = await client.query(
+    "SELECT l.milestone_rebaseline_log_id, l.dossier_id, l.old_planned_due::text AS old_due, l.new_planned_due::text AS new_due, " +
+      "       d.ref, COALESCE(c.name, c.legal_name) AS client_name, d.owner_ops_id, u.status = 'ACTIVE' AS in_charge_active, " +
+      "       COALESCE(NULLIF(e.full_name, ''), NULLIF(u.full_name, ''), u.email::text) AS in_charge_name " +
+      "  FROM milestone_rebaseline_log l " +
+      "  JOIN dossier_visible d ON d.dossier_id = l.dossier_id AND d.status NOT IN ('COMPLETED', 'CANCELLED') " +
+      "  LEFT JOIN client_master c ON c.client_id = d.client_id " +
+      "  LEFT JOIN app_user u ON u.user_id = d.owner_ops_id " +
+      "  LEFT JOIN employee e ON e.employee_id = u.employee_id " +
+      " WHERE l.outcome = 'LOCK_RELEASED' AND l.told_at IS NULL " +
+      " ORDER BY l.occurred_at, l.milestone_rebaseline_log_id",
+  );
+  return rows;
+}
+/** Finished, or not late any more: late again one day, it is news again. */
+async function forgetTold(client) {
+  await client.query(
+    "UPDATE milestone_instance SET told_health = NULL " +
+      " WHERE told_health IS NOT NULL AND (status = 'DONE' OR health NOT IN ('DELAYED', 'BREACH_FORECAST'))",
+  );
+}
+async function markTold(client, { stages = [], releases = [] }) {
+  if (stages.length) await client.query("UPDATE milestone_instance SET told_health = health WHERE milestone_instance_id = ANY($1::uuid[])", [stages]);
+  if (releases.length) await client.query("UPDATE milestone_rebaseline_log SET told_at = now() WHERE milestone_rebaseline_log_id = ANY($1::uuid[])", [releases]);
+}
+
 module.exports = {
+  rolesWithPeople, lateStages, untoldReleases, forgetTold, markTold,
   commitmentContext, clientContacts, insertCommitmentChange, commitmentHistory, setPromisedDate,
   insertTemplate, insertStage, updateTemplate, nextVersion, activeTemplate, stages, usualDuration, deactivateOthers, getTemplate,
   stageWithTemplate, updateStage, renameOpenInstances,

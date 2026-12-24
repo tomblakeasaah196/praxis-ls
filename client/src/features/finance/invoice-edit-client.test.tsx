@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
+import { optionsOf, untilOffered } from "@/test/choose";
 
 const CLIENT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CLIENT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -38,15 +39,10 @@ async function renderEdit() {
   renderScreen(
     <InvoiceEditForm invoiceId="inv-1" onClose={() => {}} onSaved={() => {}} />,
   );
-  const select = (await screen.findByRole("combobox", {
-    name: /^client$/i,
-  })) as HTMLSelectElement;
-  await screen.findByRole("option", { name: "Example Freight" });
+  const select = await screen.findByRole("combobox", { name: /^client$/i });
+  await untilOffered(select, "Example Freight");
   return select;
 }
-
-const optionNames = (select: HTMLSelectElement) =>
-  Array.from(select.options).map((o) => o.textContent);
 
 describe("Edit Invoice Draft: the client", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -54,13 +50,13 @@ describe("Edit Invoice Draft: the client", () => {
   it("offers no way to remove the client of a draft that has one", async () => {
     invoice = { invoice_id: "inv-1", status: "DRAFT", client_id: CLIENT_A, lines: [] };
     const select = await renderEdit();
-    expect(optionNames(select)).not.toContain("No client");
-    expect(optionNames(select)).toContain("Example Freight");
+    expect(optionsOf(select)).not.toContain("No client");
+    expect(optionsOf(select)).toContain("Example Freight");
   });
 
   it("still lets a draft without a client stay without one", async () => {
     invoice = { invoice_id: "inv-1", status: "DRAFT", client_id: null, lines: [] };
     const select = await renderEdit();
-    expect(optionNames(select)).toContain("No client");
+    expect(optionsOf(select)).toContain("No client");
   });
 });

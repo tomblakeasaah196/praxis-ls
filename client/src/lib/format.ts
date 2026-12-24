@@ -1,4 +1,4 @@
-import { currentLocale } from "./i18n";
+import { currentLocale, tr, tv } from "./i18n";
 /** Display formatters. Money is grouped, currency-suffixed, whole for XAF and XOF and 2dp otherwise (pair with the
  *  `.num` tabular class); dates are short + unambiguous. */
 
@@ -378,13 +378,13 @@ export function fmtRelative(iso?: string | null): string {
   const t = new Date(iso).getTime();
   if (!Number.isFinite(t)) return "—";
   const diffMs = Date.now() - t;
-  if (diffMs < 60_000) return "just now";
+  if (diffMs < 60_000) return tr("just now");
   const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return tv("{{n}}m ago", { n: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return tv("{{n}}h ago", { n: hrs });
   const days = Math.floor(hrs / 24);
-  if (days <= 30) return `${days}d ago`;
+  if (days <= 30) return tv("{{n}}d ago", { n: days });
   return dateTimeFmt(iso);
 }
 

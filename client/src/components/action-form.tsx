@@ -26,6 +26,7 @@ import { Callout } from "@/components/ui/callout";
 import { DateField } from "@/components/ui/date-field";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { SearchSelect } from "@/components/ui/search-select";
+import { Select } from "@/components/ui/select";
 import {
   REPEAT_CHOICES,
   choiceOf,
@@ -33,6 +34,7 @@ import {
   ruleWords,
 } from "@/lib/repeat-choices";
 import { ApiError } from "@/lib/api-client";
+import { cn } from "@/lib/cn";
 import {
   fetchActionOptions,
   type AiActionRun,
@@ -41,14 +43,9 @@ import {
 } from "@/lib/ai-api";
 
 const isEmpty = (v: unknown) => v === undefined || v === null || v === "";
-// A native <select> without a solid bg (or without explicit option colours)
-// pops its option list with the browser default — light bg + light text in
-// dark mode, which is what NativeSelect in ui/modal already fixes. Mirror
-// that fix here so these compact copilot inputs stay WCAG-legible on both
-// themes. Applies to the <input> too; the option-only selectors are inert
-// on non-select elements.
+// Compact: these sit in a chat card, not on a form.
 const inputCls =
-  "w-full rounded-lg border border-border bg-background text-foreground px-2 py-1.5 text-sm outline-none focus:border-primary [&>option]:bg-background [&>option]:text-foreground";
+  "w-full rounded-lg border border-border bg-background text-foreground px-2 py-1.5 text-sm outline-none focus:border-primary";
 
 type Options = Record<string, AiOption[]>;
 type Loading = Record<string, boolean>;
@@ -95,7 +92,7 @@ function RepeatSelect({
   }));
   const selected = choiceOf(value);
   return (
-    <select
+    <Select
       id={id}
       value={selected}
       aria-invalid={invalid || undefined}
@@ -103,7 +100,7 @@ function RepeatSelect({
         const hit = rules.find((r) => r.value === e.target.value);
         if (hit) onChange(hit.rule);
       }}
-      className={inputCls}
+      className={cn(inputCls, "h-auto")}
     >
       {rules.map((r) => (
         <option key={r.value} value={r.value}>
@@ -113,7 +110,7 @@ function RepeatSelect({
       {selected === "custom" && (
         <option value="custom">{ruleWords(value)}</option>
       )}
-    </select>
+    </Select>
   );
 }
 
@@ -177,11 +174,11 @@ function Field({
 
     if (m.widget === "select" && m.options && m.options.length) {
       return (
-        <select
+        <Select
           id={id}
           value={str}
           onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
+          className={cn(inputCls, "h-auto")}
           {...aria}
         >
           <option value="">Select…</option>
@@ -190,7 +187,7 @@ function Field({
               {o.label}
             </option>
           ))}
-        </select>
+        </Select>
       );
     }
 
@@ -261,17 +258,17 @@ function Field({
 
     if (m.widget === "boolean") {
       return (
-        <select
+        <Select
           id={id}
           value={str}
           onChange={(e) => onChange(e.target.value)}
-          className={inputCls}
+          className={cn(inputCls, "h-auto")}
           {...aria}
         >
           <option value="">Select…</option>
           <option value="true">Yes</option>
           <option value="false">No</option>
-        </select>
+        </Select>
       );
     }
 

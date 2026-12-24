@@ -179,7 +179,7 @@ describe("the costing worksheet", () => {
     expect(screen.queryByText(/Pass-through — not taxed/i)).not.toBeInTheDocument();
     // …and says in words which VAT it carries, with its amount (E2E-07).
     const demurrage = screen.getByLabelText(/VAT rate, Demurrage/i);
-    expect(demurrage).toHaveDisplayValue("VAT 19.25%");
+    expect(demurrage).toHaveTextContent(/^VAT 19\.25%$/);
     expect(demurrage.closest("td")).toHaveTextContent(/Supplier VAT\s*19,250$/);
     // "(PT)" is on no screen any more (owner, 17/12/2026).
     expect(document.body.textContent).not.toMatch(/\(PT\)|Pass-through/);

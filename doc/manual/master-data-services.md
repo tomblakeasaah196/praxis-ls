@@ -51,6 +51,7 @@ practice file asks for exactly what a real file asks for ([LIVE and TEST](#gs-li
 | The search box | Finds a service by its name or its key |
 | **Show archived** | Lists the archived services too, marked **Archived** |
 | The list | Every service, by name, with its key and its status |
+| **Scheduling Policy** | Opens the policy every service follows, with who is told that work is late ([Choose Who Hears That Work Is Late](#mds-st-late)) |
 | **New Service Type** | Opens the form to add a service ([Add a Service Type](#mds-st-new)) |
 | The page | The selected service: its name, its key, its pills, the readiness line, the figures and the tabs |
 
@@ -135,7 +136,7 @@ after the file opens it is due.
 |---|---|
 | The stages | The chain of the live version, in order |
 | **Publish New Version** | Opens the chain editor ([Publish a Milestone Chain](#mds-st-chain)) |
-| **Scheduling Policy** | What happens to the dates when a stage finishes early or late, and how soon before its date a stage shows as **Due Soon** |
+| **Scheduling Policy** | This service's own policy: what happens to the dates when a stage finishes early or late, and how soon before its date a stage shows as **Due Soon** |
 | **Open in Milestones** | Opens the same chain on [Operations · Milestones](/operations/milestones) |
 
 In LIVE, a stage's names can be corrected in place: press the name, type, and press `Enter`.
@@ -151,6 +152,29 @@ On a file, each stage says where it stands:
 
 When a stage is completed, the window names the next one with **Start the next one** already ticked. Untick
 it to start the next stage later.
+
+### Choose Who Hears That Work Is Late {#mds-st-late needs="MOD-70 edit"}
+
+Praxis looks at every open file of LIVE twice a day, in the morning and in the evening, and tells people
+what became late since the last time, by the bell and by email.
+
+| Who | What they are told |
+|---|---|
+| The person in charge of the file | Each stage of their files that became late, and a promised date that can no longer be met |
+| The roles ticked under **Also Tell** | The same, for every file |
+| The CEO | Only a promised date that can no longer be met |
+
+Each person gets one message at a time, with a list when several stages are late, and is told each thing
+once. Work completed in the meantime is not mentioned.
+
+1. Press **Scheduling Policy** at the top of **Service Types**, beside **New Service Type**.
+   ![The scheduling policy of every service](shot:mds-st-late)
+2. Under **Also Tell**, tick your company's roles. Each one says how many people hold it. Operations and
+   Sales are ticked from the start.
+3. Press **Save Policy**.
+
+Each person chooses whether these messages also come by email: the row is **Files & Deadlines** in
+[Choose How Notifications Reach You](#ws-notifications-preferences).
 
 ### Publish a Milestone Chain {#mds-st-chain needs="MOD-31 create"}
 
@@ -562,6 +586,21 @@ do:
 marks:
   1: button "Publish New Version" | Publish a new version of the chain
   2: button "Open in Milestones" | The same chain in Operations
+```
+
+```shot mds-st-late
+open: /master/service-types
+as: josiane
+env: live
+device: desktop
+do:
+  - click: button "Scheduling Policy"
+  - wait: dialog
+  - wait: 800
+crop: modal
+marks:
+  1: text "Also Tell" | Tick the roles that hear of late work
+  2: button "Save Policy" | Keep your choice
 ```
 
 ```shot mds-st-chain
