@@ -146,6 +146,14 @@ export const PencilIcon = (p: P) => (
     <path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17v3Z" />
   </svg>
 );
+/** A pencil and a tick: "your writing, corrected" (Clean Up in a chat). The
+ *  plain pencil above is Edit everywhere, so the two must not look alike. */
+export const PencilCheckIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M14 4.6a2.12 2.12 0 0 1 3 3L7.5 17.1 3.5 18l.9-4L14 4.6Z" />
+    <path d="m13.5 18.5 2.75 2.75L21.5 16" />
+  </svg>
+);
 /** A pen over a signed line: "sign this", as on a payslip's Confirm Receipt. */
 export const SignatureIcon = (p: P) => (
   <svg {...base(p)}>

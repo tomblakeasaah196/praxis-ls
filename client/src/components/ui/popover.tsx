@@ -44,6 +44,7 @@ export function Popover({
   onOpenChange,
   className,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   sideOffset = 8,
   collisionPadding = 12,
 }: {
@@ -58,6 +59,8 @@ export function Popover({
   onOpenChange?: (open: boolean) => void;
   className?: string;
   onOpenAutoFocus?: (event: Event) => void;
+  /** Focus goes back to the trigger. `preventDefault()` to send it elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void;
   sideOffset?: number;
   collisionPadding?: number;
 }) {
@@ -72,6 +75,7 @@ export function Popover({
           sideOffset={sideOffset}
           collisionPadding={collisionPadding}
           onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "z-50 animate-fade-in overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-[var(--shadow-l)]",
             className,

@@ -34,6 +34,17 @@ if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
 /**
+ * jsdom lays nothing out, so a Range has no rectangles to give, and does not
+ * have the two methods at all. The message box (ProseMirror) asks for them to
+ * keep the caret in view, from a timer, so a test that types can pass and the
+ * run still fail with "target.getClientRects is not a function". An element
+ * answers with an empty rectangle in jsdom; so does a Range here.
+ */
+if (!Range.prototype.getClientRects) {
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  Range.prototype.getClientRects = () => [new DOMRect()] as unknown as DOMRectList;
+}
+/**
  * jsdom has no object-URL store.
  *
  * `URL.createObjectURL` is simply absent, so any component that fetches bytes

@@ -785,7 +785,8 @@ async function invite(key, out, { reset = false } = {}) {
     await client.end();
   }
   if (!caught) throw new Error("The invitation was not captured.");
-  const link = /href="([^"]+)"/.exec(caught.html)[1];
+  // The letterhead of an email links to the site first: the invitation is the link that carries a token.
+  const link = /href="([^"]+[?&]token=[^"]+)"/.exec(caught.html)[1];
   const mail = { to: caught.to, subject: caught.subject, html: caught.html, link };
   if (out) {
     fs.mkdirSync(path.join(out, "mail"), { recursive: true });
