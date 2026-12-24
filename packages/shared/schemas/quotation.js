@@ -191,6 +191,54 @@ function spreadFamilyPrice(lines, price) {
   return out;
 }
 
+/** Price, cost and what is left, from two sums. Percent is on the price, to one decimal; null with no price. */
+function marginOf(price, cost) {
+  const p = round2(Number(price) || 0);
+  const c = round2(Number(cost) || 0);
+  const margin = round2(p - c);
+  return { price: p, cost: c, margin, percent: p > 0 ? Math.round((margin / p) * 1000) / 10 : null };
+}
+
+/**
+ * What a quotation earns, over its lines, before VAT. One function for the
+ * worksheet, the Margin tab, the list, Margins and the approval check, so they
+ * cannot disagree. Every line counts, disbursements included. A line with no
+ * cost (null, or an emptied box) counts at 0 and is counted in `uncosted`, so a
+ * reader can be told the margin reads too high.
+ */
+function figuresOf(lines) {
+  let price = 0;
+  let cost = 0;
+  let uncosted = 0;
+  for (const l of Array.isArray(lines) ? lines : []) {
+    const qty = Number(l.qty) || 0;
+    price += qty * (Number(l.unit_price) || 0);
+    cost += qty * (Number(l.unit_cost) || 0);
+    if (String(l.unit_cost ?? "").trim() === "" && String(l.label ?? "").trim() !== "") uncosted += 1;
+  }
+  return { ...marginOf(price, cost), uncosted };
+}
+
+/**
+ * Does it need a written reason before it goes for approval? At or below cost
+ * it does (owner, 23/12/2026). It is the one thing between "we priced this thin
+ * on purpose" and "nobody noticed the prices were still the costs", which is
+ * what every quotation made from a costing starts as.
+ */
+const needsLossReason = (figures) => figures.margin <= 0;
+
+/**
+ * Send for Approval. `loss_reason` is asked for only when the quotation is
+ * priced at or below its cost (owner, 23/12/2026); the server decides that from
+ * the saved lines, so an empty body is right for every other one.
+ */
+const LOSS_REASON_MIN = 10;
+const submitForApproval = z
+  .object({
+    loss_reason: z.string().trim().min(LOSS_REASON_MIN, "At least 10 characters.").max(1000, "At most 1,000 characters.").nullable().optional(),
+  })
+  .strict();
+
 /** Quotation Settings: the standard Terms a new quotation starts with, in each language. */
 const termsText = z.string().max(MAX_SECTION_TEXT, "At most 20,000 characters.").nullable().optional();
 const termsSettings = z.object({ terms_en: termsText, terms_fr: termsText }).strict();
@@ -303,4 +351,5 @@ module.exports = {
   section, sections, documentFields, templateSection, templateSections, template, templatePatch,
   send, revise, share, recordAcceptance, linkAcceptStart, linkAcceptComplete, linkAcceptConfirm, draftSections,
   FAMILY_MODES, DEFAULT_FAMILY_MODE, APPROVAL_STATES, MAX_NOTES, familyBilling, spreadFamilyPrice, termsSettings,
+  marginOf, figuresOf, needsLossReason, LOSS_REASON_MIN, submitForApproval,
 };

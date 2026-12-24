@@ -84,3 +84,11 @@ export function describeModule(
     screens: names,
   };
 }
+
+/** The one screen a path names, for a refusal that is about that page and not its module. */
+export function describeScreen(moduleKey: string, pathname: string): ReturnType<typeof describeModule> {
+  const path = pathname.replace(/[?#].*$/, "").replace(/\/+$/, "");
+  const here = screensForModule(moduleKey).find((s) => s.route === path);
+  // The page's own name says it; its `purpose` is a note for whoever builds it.
+  return here ? { title: here.title, about: null, screens: [readerName(here.title, here.title_fr)] } : describeModule(moduleKey, pathname);
+}

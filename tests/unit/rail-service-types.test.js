@@ -110,9 +110,9 @@ describe("Rail Service Types Architecture & Data Integrity", () => {
       expect(sql).toContain("('END_TO_END_RAIL_FREIGHT','END_TO_END_RAIL')");
 
       // Check key facet roles
-      expect(sql).toContain("'pol','Gare / terminal de départ','Origin rail terminal / station','GEO_PLACE',true,'ORIGIN'");
-      expect(sql).toContain("'pod','Gare / terminal d''arrivée','Destination rail terminal / station','GEO_PLACE',true,'DESTINATION'");
-      expect(sql).toContain("'place_receipt','Lieu d''enlèvement','Place of collection','GEO_PLACE',true,'COLLECTION'");
+      expect(sql).toContain("'pol','Gare / terminal de départ','Origin Rail Terminal / Station','GEO_PLACE',true,'ORIGIN'");
+      expect(sql).toContain("'pod','Gare / terminal d''arrivée','Destination Rail Terminal / Station','GEO_PLACE',true,'DESTINATION'");
+      expect(sql).toContain("'place_receipt','Lieu d''enlèvement','Place of Collection','GEO_PLACE',true,'COLLECTION'");
     });
 
     it("enables per-box container capture on all three rail service types", () => {

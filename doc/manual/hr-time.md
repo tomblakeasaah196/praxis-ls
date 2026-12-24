@@ -379,7 +379,8 @@ asked first, then the next in your company's chain ([Approval Chains](#ctl-chain
 
 1. Open [People & HR · Leave](/hr/leave) and press the request. ![A request, ready to be decided](shot:time-leave-decide)
 2. Read the dates, the reason, the balance after it, and open the document if there is one.
-3. Press **Approve**. On a first step the button may read **Validate**: the next person then decides.
+3. Press **Approve**. On a first step the button may read **Validate**: the next person then decides, and a
+   message says your answer is recorded. If the next step is yours as well, you answer only once.
 4. To refuse, press **Reject** and say why. The employee reads your reason.
 
 The buttons are there only when it is your turn. Otherwise you see `Waiting for` and a name, and **Open in

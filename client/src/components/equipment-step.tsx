@@ -28,7 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useResource } from "@/lib/use-resource";
 import { listDictRefs, type DictRef } from "@/lib/masterdata-api";
-import { familyName, groupTypes, teuOf, typeLabel } from "@/lib/container-types";
+import { groupTypes, teuOf, typeLabel } from "@/lib/container-types";
 import { getDossierContainers } from "@/lib/operations-api";
 import { tr, tv } from "@/lib/i18n";
 import { num } from "@/lib/format";
@@ -160,7 +160,7 @@ export function EquipmentStep({
           groupTypes(active).map(([family, list]) => (
             <fieldset key={family} className="mb-1">
               <legend className="px-2 py-1 micro uppercase tracking-wide text-muted-foreground">
-                {familyName(family)}
+                {family}
               </legend>
               {list.map((t) => {
                 const on = picked.has(t.ref_id);

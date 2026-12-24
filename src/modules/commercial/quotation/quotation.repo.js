@@ -34,8 +34,29 @@ async function update(client, id, fields) {
   if (!Object.keys(fields).length) return get(client, id);
   return updateOne(client, "quotation", "quotation_id", id, fields, "*", null, { touch: "updated_at" });
 }
-async function list(client, q = {}) {
-  const { limit, offset } = page(q); const params = [limit, offset]; const wh = [];
+/**
+ * What one quotation is priced at and costs us, summed over its lines, before
+ * VAT: packages/shared `quotation.figuresOf` in SQL. A line with no cost counts at 0 and
+ * is counted.
+ */
+const FIGURES_JOIN = `
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS line_count,
+                COUNT(*) FILTER (WHERE ql.unit_cost IS NULL)::int AS uncosted,
+                COALESCE(SUM(ql.qty * ql.unit_price), 0) AS price,
+                COALESCE(SUM(ql.qty * COALESCE(ql.unit_cost, 0)), 0) AS cost
+           FROM quotation_line ql WHERE ql.quotation_id = q.quotation_id
+       ) f ON TRUE`;
+
+/**
+ * Each offer once in any total, at the version last sent: not a revision still
+ * being drafted, nor the version a sent revision replaced.
+ */
+const COUNTS_ONCE = "(q.superseded_at IS NULL AND NOT (q.status = 'DRAFT' AND q.supersedes_id IS NOT NULL))";
+
+/** The list's filters, shared by its rows and its totals so the two cannot differ. */
+function listFilters(q, params) {
+  const wh = [];
   if (q.status) { params.push(q.status); wh.push("q.status = $" + params.length); }
   if (q.client_id) { params.push(q.client_id); wh.push("q.client_id = $" + params.length); }
   if (q.dossier_id) { params.push(q.dossier_id); wh.push("q.dossier_id = $" + params.length); }
@@ -44,6 +65,8 @@ async function list(client, q = {}) {
   if (q.lead_id) { params.push(q.lead_id); wh.push("q.lead_id = $" + params.length); }
   // An old proposal link (§5.6): the quotation 14542 made of it.
   if (q.source_proposal_id) { params.push(q.source_proposal_id); wh.push("q.source_proposal_id = $" + params.length); }
+  // Sold, and the work finished: the Control Tower's "Margin on Closed Files".
+  if (String(q.closed_file || "") === "1") wh.push(CLOSED_FILE);
   // The Quotations list's search (§3.4): the number, the company, the request's reference or title.
   if (q.q && String(q.q).trim()) {
     params.push(`%${String(q.q).trim().slice(0, 120)}%`);
@@ -51,20 +74,72 @@ async function list(client, q = {}) {
     wh.push(`(q.doc_number ILIKE ${n} OR q.title ILIKE ${n} OR qr.public_ref ILIKE ${n} OR qr.title ILIKE ${n}
              OR cm.name ILIKE ${n} OR cm.legal_name ILIKE ${n} OR l.company_name ILIKE ${n})`);
   }
+  return wh;
+}
+const CLOSED_FILE = `(q.status IN ('ACCEPTED', 'CONVERTED')
+      AND EXISTS (SELECT 1 FROM dossier_visible d WHERE d.dossier_id = q.dossier_id AND d.status = 'COMPLETED'))`;
+const LIST_FROM = `
+       FROM quotation q
+       LEFT JOIN quote_request qr ON qr.quote_request_id = q.quote_request_id
+       LEFT JOIN client_master cm ON cm.client_id = q.client_id
+       LEFT JOIN lead l ON l.lead_id = q.lead_id`;
+
+/** `figures` adds each quotation's price and cost (the caller decides who may see them). */
+async function list(client, q = {}, { figures = false } = {}) {
+  const { limit, offset } = page(q); const params = [limit, offset];
+  const wh = listFilters(q, params);
   const where = wh.length ? "WHERE " + wh.join(" AND ") : "";
   // The request's reference and the client's (or the prospect's) name ride along so the list and
   // the Client 360 can say what each offer answers without a second read.
   const { rows } = await client.query(
     `SELECT q.*, qr.public_ref AS quote_request_ref, qr.title AS quote_request_title,
-            COALESCE(cm.name, cm.legal_name, l.company_name) AS client_name, l.company_name AS lead_name, ${TOTAL_COL}
-       FROM quotation q
-       LEFT JOIN quote_request qr ON qr.quote_request_id = q.quote_request_id
-       LEFT JOIN client_master cm ON cm.client_id = q.client_id
-       LEFT JOIN lead l ON l.lead_id = q.lead_id
+            COALESCE(cm.name, cm.legal_name, l.company_name) AS client_name, l.company_name AS lead_name,
+            ${figures ? "f.line_count AS figure_lines, f.price AS figure_price, f.cost AS figure_cost, f.uncosted AS figure_uncosted, " : ""}${TOTAL_COL}
+       ${LIST_FROM}${figures ? FIGURES_JOIN : ""}
        ${where} ORDER BY q.created_at DESC LIMIT $1 OFFSET $2`,
     params,
   );
   return splitTotal(rows);
+}
+
+/** The list's totals under its filters, one row per currency, the most used first. */
+async function figureTotals(client, q = {}) {
+  const params = [];
+  const wh = [...listFilters(q, params), COUNTS_ONCE, "f.line_count > 0"];
+  const { rows } = await client.query(
+    `SELECT q.currency, COUNT(*)::int AS quotations, SUM(f.price) AS price, SUM(f.cost) AS cost,
+            COUNT(*) FILTER (WHERE f.uncosted > 0)::int AS uncosted
+       ${LIST_FROM}${FIGURES_JOIN}
+      WHERE ${wh.join(" AND ")}
+      GROUP BY q.currency ORDER BY COUNT(*) DESC, q.currency`,
+    params,
+  );
+  return rows;
+}
+
+/**
+ * Sales & CRM, Margins: every offer since `since`, dated by the day it went out
+ * (the day it was started, for a draft), with its figures, its service and who
+ * it is for. The service is the file's, else the request's.
+ */
+async function marginRows(client, { since, timeZone }) {
+  const { rows } = await client.query(
+    `SELECT q.status, q.currency, to_char(COALESCE(q.sent_at, q.created_at) AT TIME ZONE $2, 'YYYY-MM') AS month,
+            COALESCE(cm.client_id, l.lead_id) AS party_id,
+            COALESCE(cm.name, cm.legal_name, l.company_name) AS party_name,
+            st.service_type_id, st.name_en AS service_en, st.name_fr AS service_fr,
+            f.price, f.cost, f.uncosted
+       FROM quotation q
+       LEFT JOIN lead l ON l.lead_id = q.lead_id
+       LEFT JOIN client_master cm ON cm.client_id = COALESCE(q.client_id, l.client_id)
+       LEFT JOIN quote_request qr ON qr.quote_request_id = q.quote_request_id
+       LEFT JOIN dossier_visible d ON d.dossier_id = q.dossier_id
+       LEFT JOIN service_type st ON st.service_type_id = COALESCE(d.service_type_id, qr.service_type_id)${FIGURES_JOIN}
+      WHERE COALESCE(q.sent_at, q.created_at) >= ($1::date)::timestamp AT TIME ZONE $2
+        AND ${COUNTS_ONCE} AND f.line_count > 0`,
+    [since, timeZone],
+  );
+  return rows;
 }
 
 /* ── the request this quotation answers (meeting 6, PR 4) ──────────────────── */
@@ -181,19 +256,92 @@ async function openQuoteRequest(client, quoteRequestId) {
   return rows[0] || null;
 }
 
-/** The workings behind a quotation priced from a costing (G1), if any. */
-async function workingsFor(client, quotationId) {
-  const { rows } = await client.query(
-    "SELECT margin_simulation_id, origin, target_margin_percent FROM margin_simulation WHERE quotation_id = $1 ORDER BY created_at DESC LIMIT 1",
-    [quotationId],
-  );
-  return rows[0] || null;
-}
-
 async function costingHead(client, costingId) {
   if (!costingId) return null;
   const { rows } = await client.query("SELECT costing_id, doc_number, status FROM costing WHERE costing_id = $1", [costingId]);
   return rows[0] || null;
+}
+
+/* ── the costing a quotation is made from (G1) ─────────────────────────── */
+
+/**
+ * The costing's header with who it is for. Any status comes back, and carries
+ * it: whether it is ready to be quoted is the service's question.
+ */
+async function costingToQuote(client, costingId) {
+  const { rows } = await client.query(
+    "SELECT costing_id, doc_number, dossier_id, quote_request_id, currency, status, family_order FROM costing WHERE costing_id = $1",
+    [costingId],
+  );
+  const costing = rows[0] || null;
+  if (costing && !costing.dossier_id && costing.quote_request_id) {
+    // ENG-04: a sheet priced for a request before any file is quoted to the
+    // request's company, a prospect included (`lead_id`), and numbered by the
+    // request's entity.
+    const r = await client.query(
+      `SELECT COALESCE(q.client_id, l.client_id) AS client_id, q.lead_id,
+              COALESCE(q.entity_id, l.entity_id) AS entity_id, q.service_type_id, q.public_ref
+         FROM quote_request q LEFT JOIN lead l ON l.lead_id = q.lead_id
+        WHERE q.quote_request_id = $1`,
+      [costing.quote_request_id],
+    );
+    const req = r.rows[0] || {};
+    return {
+      ...costing,
+      client_id: req.client_id || null, lead_id: req.lead_id || null,
+      entity_id: req.entity_id || null, service_type_id: req.service_type_id || null,
+      dossier_ref: null, request_ref: req.public_ref || null,
+    };
+  }
+  if (!costing || !costing.dossier_id) return costing;
+  // The file's client, entity and service ride along for the one-click
+  // quotation (meeting 6, G1) — it is addressed to the file's client and
+  // numbered by the file's entity, exactly as the costing itself is.
+  const d = await client.query(
+    "SELECT client_id, entity_id, service_type_id, ref FROM dossier_visible WHERE dossier_id = $1",
+    [costing.dossier_id],
+  );
+  const file = d.rows[0] || {};
+  return {
+    ...costing,
+    client_id: file.client_id || null,
+    entity_id: file.entity_id || null,
+    service_type_id: file.service_type_id || null,
+    dossier_ref: file.ref || null,
+  };
+}
+
+/**
+ * Its lines, with the catalogue's classification beside each (§2.1).
+ *
+ * `costing_line.is_disbursement` is a copy taken when the line was written and
+ * it drifts: a hand-typed line defaults it to false (0320), and nothing re-reads
+ * the catalogue afterwards. `dictionary_item.direction` is the source of truth,
+ * so it is joined here and `quotation.pricing.classifyLine` decides. A LEFT
+ * JOIN: an ad-hoc line has no catalogue item and must still cross.
+ */
+async function costingLinesToQuote(client, costingId) {
+  const { rows } = await client.query(
+    `SELECT cl.dictionary_item_id, cl.label, cl.qty, cl.unit_cost,
+            cl.is_disbursement, cl.tax_code_id, cl.client_heading, cl.container_type_ref_id,
+            tc.rate_percent AS tax_rate_percent,
+            di.direction   AS dict_direction,
+            di.category    AS dict_category,
+            di.is_disbursement AS dict_is_disbursement,
+            di.label_en    AS item_label_en,
+            di.label_fr    AS item_label_fr,
+            dr.code        AS container_type_code,
+            dr.name_en     AS container_type_en,
+            dr.name_fr     AS container_type_fr
+       FROM costing_line cl
+       LEFT JOIN dictionary_item di ON di.dictionary_item_id = cl.dictionary_item_id
+       LEFT JOIN tax_code tc ON tc.tax_code_id = cl.tax_code_id
+       LEFT JOIN dictionary_ref dr ON dr.ref_id = cl.container_type_ref_id
+      WHERE cl.costing_id = $1
+      ORDER BY cl.line_no NULLS LAST, cl.costing_line_id`,
+    [costingId],
+  );
+  return rows;
 }
 
 /* ── one document (lean revamp, PR 4) ───────────────────────────────────── */
@@ -380,9 +528,8 @@ async function templateFor(client, serviceTypeId) {
 const defaultEntityId = (client) => require("../../master/corporate_entity/corporate_entity.repo").mainEntityId(client);
 
 module.exports = {
-  defaultEntityId,
-  insert, get, insertLine, deleteLines, listLines, update, list, signingNames, requestOfCosting, clientName, clientParty,
-  quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, workingsFor, costingHead,
+  insert, get, insertLine, deleteLines, listLines, update, list, figureTotals, marginRows, signingNames, requestOfCosting, clientName, clientParty, defaultEntityId,
+  quoteRequestForOpportunity, quoteRequestHead, partyLanguage, openQuoteRequests, openQuoteRequest, costingHead, costingToQuote, costingLinesToQuote,
   listSections, upsertSection, byShareHash, insertView, listViews, stampFirstView, stampFirstDownload,
   openRevisionOf, chainVersion, sentPastValidity, leadHead, leadOfClient, withoutClient, fileOfRequest, attachAccepted,
   listTemplates, getTemplate, insertTemplate, updateTemplate, clearDefaultTemplate, templateFor,

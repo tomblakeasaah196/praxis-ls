@@ -17,7 +17,7 @@
  *     re-pick something that is already correct.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fixtures, apiClientMock } from "@/test/screen-harness";
@@ -68,6 +68,48 @@ describe("OperationsFilePicker — choosing a file", () => {
       dossier_id: FILE.dossier_id,
       ref: FILE.ref,
     });
+  });
+
+  /*
+   * In a browser the press that focuses the field reaches the list the moment
+   * it opens. The list took it for a press outside itself and closed, so a
+   * click showed nothing until somebody typed.
+   */
+  it("keeps the list a click opened, when the focus and the press land on its own field", async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    const field = screen.getByRole("combobox");
+    await user.click(field);
+    await screen.findByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ });
+    fireEvent.focusIn(field);
+    fireEvent.pointerDown(field);
+    expect(field).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ })).toBeInTheDocument();
+  });
+
+  it("opens again on a press after Escape, when the field still has the focus", async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    const field = screen.getByRole("combobox");
+    await user.click(field);
+    await screen.findByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ });
+    await user.keyboard("{Escape}");
+    expect(field).toHaveAttribute("aria-expanded", "false");
+    await user.click(field);
+    expect(await screen.findByRole("option", { name: /SL-7Z3K9QW2M4XB-SM/ })).toBeInTheDocument();
+  });
+
+  it("keeps its place in a row of filters as the list opens: the count is heard, the hint and the error are read", async () => {
+    renderPicker({ hint: "Sets the service type.", error: "Choose a file." });
+    const box = screen.getByRole("combobox");
+    expect(box).toHaveAccessibleDescription("Sets the service type. Choose a file.");
+    const count = screen.getByRole("status");
+    expect(count).toHaveTextContent("");
+    await userEvent.click(box);
+    await screen.findByRole("option");
+    expect(count).toHaveTextContent("1 operations file");
+    expect(count).toHaveClass("sr-only");
+    expect(screen.getByText("Sets the service type.")).toBeVisible();
   });
 
   it("shows the client beside the reference, because a reference alone is not recognisable", async () => {

@@ -32,11 +32,6 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    heading: "Commercial",
-    prefix: "/commercial",
-    items: [{ to: "/commercial", label: "Commercial" }],
-  },
-  {
     heading: "Sales & CRM",
     prefix: "/sales",
     items: [{ to: "/sales", label: "Sales & CRM" }],
@@ -125,7 +120,7 @@ export const NAV: NavGroup[] = [
  * Every destination in the product, flattened.
  *
  * `Overview` is a grouping, not a destination, so its four screens appear as
- * themselves; the other fifteen areas are hubs and appear once each. The result
+ * themselves; the other areas are hubs and appear once each. The result
  * is a COMPLETE map — which is the property worth keeping: an index that holds
  * only what did not fit somewhere else makes a user work out which bucket a
  * destination is in, and this one never does.

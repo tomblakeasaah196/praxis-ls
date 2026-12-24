@@ -7,17 +7,25 @@
  * nowhere else, and it reaches the API in the drawn mark's exact contract.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { renderScreen } from "@/test/screen-harness";
 import { SignPage } from "./sign-page";
 import { markFromPicture, MARK_MAX_CHARS } from "./mark-picture";
 import { findSheet } from "@/test/pdf-pages";
 
 const asked: string[] = [];
+const sent: { path: string; body: unknown }[] = [];
 vi.mock("@/lib/api-client", async () => {
   const { apiClientMock } = await import("@/test/screen-harness");
   const api = await apiClientMock();
-  return { ...api, tenant: (p: string) => { asked.push(p); return api.tenant(p); } };
+  return {
+    ...api,
+    tenant: (p: string, o?: { body?: unknown }) => {
+      asked.push(p);
+      if (o?.body) sent.push({ path: p, body: o.body });
+      return api.tenant(p);
+    },
+  };
 });
 vi.mock("@/lib/pdfjs", async () => (await import("@/test/pdf-pages")).pdfjsMock(2));
 vi.mock("@/app/branding/branding-context", () => ({
@@ -50,7 +58,7 @@ const render = (p: ReturnType<typeof payload>) =>
     routes: { "/public/sign/tok": p as never },
   });
 
-beforeEach(() => { vi.clearAllMocks(); asked.length = 0; });
+beforeEach(() => { vi.clearAllMocks(); asked.length = 0; sent.length = 0; });
 
 describe("what is being signed", () => {
   it("shows the document's own pages, named in the reader's language", async () => {
@@ -140,4 +148,13 @@ it("says by when it must be signed, day first", async () => {
   Object.assign(p.request, { expires_at: "2026-12-30T10:00:00.000Z" });
   render(p as never);
   expect(await screen.findByText(/Please sign before 30\/12\/2026/)).toBeInTheDocument();
+});
+
+it("checks all six digits as the last one is typed", async () => {
+  // It read the code before the last digit was in it, so every client who typed
+  // one was first told that a signing code is six digits.
+  render({ ...payload("en"), otp: { expires_at: "2099-01-01T00:00:00Z", attempts_remaining: 5 } } as never);
+  const boxes = (await screen.findByRole("group", { name: "One-time code" })).querySelectorAll("input");
+  [..."482913"].forEach((digit, i) => fireEvent.change(boxes[i], { target: { value: digit } }));
+  await waitFor(() => expect(sent.filter((x) => x.path.endsWith("/verify"))).toEqual([{ path: "/public/sign/tok/verify", body: { code: "482913" } }]));
 });

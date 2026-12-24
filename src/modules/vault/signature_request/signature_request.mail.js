@@ -139,7 +139,7 @@ const ABOUT = new Map(Object.entries({
   quotation: about("quotation", "quotation_id", { language: "x.language" }),
   employment_contract: about("hr_contract", "hr_contract_id", { language: "COALESCE(x.language, ce.default_language)" }),
   delivery_note: about("delivery_note", "delivery_note_id"),
-  transit_order: about("transit_order", "transit_order_id", { number: "NULL" }),
+  transit_order: about("transit_order", "transit_order_id", { number: "x.ot_number" }),
   invoice: about("invoice", "invoice_id"),
   purchase_order: about("purchase_order", "purchase_order_id"),
 }));

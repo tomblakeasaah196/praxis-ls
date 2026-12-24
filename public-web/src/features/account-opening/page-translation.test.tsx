@@ -14,8 +14,9 @@ import { AppErrorBoundary } from "@/app/error-boundary";
 import { BrandingProvider } from "@/app/branding";
 import { en as site } from "@/lib/i18n-dict";
 import { __resetServiceCache } from "@/lib/use-services";
+import { countryRules } from "@/test/account-opening-form";
 import { describeTranslated, translatePage } from "@/test/page-translator";
-import { en } from "./account-opening-copy";
+import { en } from "./wizard-copy";
 import { ApplicationStatusPage } from "./account-opening-page";
 
 const TOKEN = "follow-1";
@@ -71,6 +72,7 @@ beforeEach(() => {
         // Saving never answers: the button stays busy, which is the state that crashed.
         return init?.method && init.method !== "GET" ? new Promise<Response>(() => {}) : json(200, { data: APPLICATION });
       }
+      if (path === `${BASE}/countries/CM`) return json(200, { data: countryRules() });
       if (path === "/public/services") return json(200, { data: [SERVICE] });
       return json(404, { error: { code: "NOT_FOUND", message: "no" } });
     }),

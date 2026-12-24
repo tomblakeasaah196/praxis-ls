@@ -79,20 +79,44 @@ const CREATE_CAMEL_ALIASES = {
  * them (audit D4, 15/12/2026). Two companies with one prefix would print the
  * same SLAS-INV-2026-0001 from two counters, so a prefix another company
  * already uses is refused.
+ *
+ * A NEW company left blank takes the column's default (0100), so that is the
+ * value checked for it (23/12/2026): skipped, a second blank company shared the
+ * first one's numbers, and its first client was refused for a number in use.
  */
+const DEFAULT_DOC_PREFIX = "SLS";
+
+async function assertNewDocPrefix(client, { prefix, code }) {
+  if (typeof prefix === "string" && prefix.trim()) return assertDocPrefixFree(client, prefix);
+  const owner = await docPrefixOwner(client, DEFAULT_DOC_PREFIX);
+  if (!owner) return;
+  throw new AppError(
+    "DOC_PREFIX_IN_USE",
+    `Give this company its own Document Prefix, such as ${code}. Left empty it would be ${DEFAULT_DOC_PREFIX}, which ${owner} already uses, and their document numbers would be the same.`,
+    409,
+    { doc_prefix: [`Give this company its own, such as ${code}.`] },
+  );
+}
+
+/** The code of the company that already uses a prefix, else null. */
+async function docPrefixOwner(client, prefix, exceptId = null) {
+  const { rows } = await client.query(
+    "SELECT code FROM corporate_entity WHERE upper(btrim(doc_prefix)) = upper($1) AND ($2::uuid IS NULL OR entity_id <> $2::uuid) LIMIT 1",
+    [prefix, exceptId],
+  );
+  return rows[0] ? rows[0].code : null;
+}
+
 async function assertDocPrefixFree(client, prefix, exceptId = null) {
   const p = typeof prefix === "string" ? prefix.trim() : "";
   if (!p) return;
-  const { rows } = await client.query(
-    "SELECT code FROM corporate_entity WHERE upper(btrim(doc_prefix)) = upper($1) AND ($2::uuid IS NULL OR entity_id <> $2::uuid) LIMIT 1",
-    [p, exceptId],
-  );
-  if (rows[0]) {
+  const owner = await docPrefixOwner(client, p, exceptId);
+  if (owner) {
     throw new AppError(
       "DOC_PREFIX_IN_USE",
-      `The Document Prefix ${p} is already used by ${rows[0].code}. Each company needs its own, or their document numbers would be the same.`,
+      `The Document Prefix ${p} is already used by ${owner}. Each company needs its own, or their document numbers would be the same.`,
       409,
-      { doc_prefix: ["Already used by " + rows[0].code + "."] },
+      { doc_prefix: ["Already used by " + owner + "."] },
     );
   }
 }
@@ -113,7 +137,7 @@ async function create(client, input = {}, actorArg = null) {
   const existing = await repo.getByCode(client, code);
   if (existing) throw new AppError("DUPLICATE_CODE", "An entity with code " + code + " already exists", 409);
   rules.assertFiscalMonth(entityBody.fiscal_year_start_month);
-  await assertDocPrefixFree(client, entityBody.doc_prefix);
+  await assertNewDocPrefix(client, { prefix: entityBody.doc_prefix, code });
 
   if (entityBody.parent_entity_id) {
     const parent = await repo.get(client, entityBody.parent_entity_id);

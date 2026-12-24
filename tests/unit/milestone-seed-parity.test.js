@@ -99,7 +99,16 @@ describe("0680 carries 9091's stages unchanged", () => {
 
   test.each(SHARED)("%s has the same 14 stages in both files", (svc) => {
     const a = seed.filter((r) => r.svc === svc).map((r) => r.line);
-    const b = republish.filter((r) => r.svc === svc).map((r) => r.line);
+    // 0680 has been applied everywhere and never changes. Three events were
+    // corrected after it, on the rows and in the seed: the one that lodges a T1
+    // (10693, 15753), the one that ends the delivery step, which waits for the
+    // delivery itself and not for the note being typed (15755), and the customs
+    // declaration, which nothing completed (15757). The documents asked for were
+    // renamed to types a person can choose (15758).
+    const b = republish.filter((r) => r.svc === svc).map((r) =>
+      r.line.replace("'transit_order.created'", "'transit_order.lodged'").replace("'delivery_note.created'", "'delivery_note.delivered'")
+        .replace("'DECLARATION','MAIN'", "'CUSTOMS_DECLARATION','MAIN'").replace("'AWB','MAIN'", "'MAWB','MAIN'").replace("'INVOICE','MAIN'", "'COMMERCIAL_INVOICE','MAIN'")
+        .replace(/('DECLARATION_LODGED',.*)NULL\)$/, "$1'transit_order.lodged')"));
     expect(a).toHaveLength(14);
     expect(b).toEqual(a);
   });

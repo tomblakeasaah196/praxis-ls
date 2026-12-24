@@ -1,6 +1,6 @@
 "use strict";
 /**
- * The Commercial tab's eleven paged money blocks (MOD-29 → ST-360).
+ * The Commercial tab's ten paged money blocks (MOD-29 → ST-360).
  *
  * These pin the four things that would otherwise be found by a reader looking
  * at a wrong number on a screen:
@@ -29,16 +29,13 @@ const validator = require("../../src/modules/operations/service_type/service_typ
 const ID = "st-1";
 
 describe("commercial blocks", () => {
-  test("the eleven blocks, their gates and their groups agree", () => {
-    expect(repo.BLOCKS).toHaveLength(11);
-    // Every block has a group and a gate entry (the gate may be null — exactly
-    // one is, and the service header says which and why).
+  test("the nine blocks, their gates and their groups agree", () => {
+    expect(repo.BLOCKS).toHaveLength(9);
+    // Every block has a group, and a module whose grant opens it.
     for (const b of repo.BLOCKS) {
-      expect(Object.prototype.hasOwnProperty.call(service.BLOCK_GATE, b)).toBe(true);
+      expect(service.BLOCK_GATE[b]).toEqual({ module: expect.stringMatching(/^MOD-/), name: expect.any(String) });
       expect(["sell", "bill", "spend"]).toContain(service.BLOCK_GROUP[b]);
     }
-    const ungated = repo.BLOCKS.filter((b) => service.BLOCK_GATE[b] === null);
-    expect(ungated).toEqual(["margin_sims"]);
   });
 
   test("every block's SQL is parameterised and ends with a stable sort", () => {
@@ -137,20 +134,17 @@ describe("commercial access", () => {
     grantOnly(["MOD-27"]);
     const { allowed, finance } = await service.access(reqWith(["MOD-27"]));
     expect(finance).toBe(false);
-    // MOD-27 owns quotations, margin sims and pricing variance.
     expect(allowed.quotations).toBe(true);
-    expect(allowed.pricing_variance).toBe(true);
     // ...and nothing else opens with it.
     expect(allowed.invoices).toBe(false);
     expect(allowed.supplier_invoices).toBe(false);
     expect(allowed.costings).toBe(false);
   });
 
-  test("margin sims stay open on MOD-29 alone — the tab showed them before", async () => {
+  test("no grant beyond the service type opens no block", async () => {
     grantOnly([]);
     const { allowed } = await service.access(reqWith([]));
-    expect(allowed.margin_sims).toBe(true);
-    expect(allowed.quotations).toBe(false);
+    expect(Object.values(allowed).some(Boolean)).toBe(false);
   });
 
   test("finance visibility ONLY ADDS: a Treasury reader keeps every block", async () => {
@@ -271,9 +265,9 @@ describe("commercial overview", () => {
         actual_xaf: 10,
       });
     try {
-      const allowed = Object.fromEntries(repo.BLOCKS.map((b) => [b, b === "margin_sims"]));
+      const allowed = Object.fromEntries(repo.BLOCKS.map((b) => [b, b === "quotations"]));
       const out = await service.overview({ query: () => Promise.resolve({ rows: [] }) }, ID, { allowed, finance: false });
-      expect(out.totals.margin_sims).toHaveLength(1);
+      expect(out.totals.quotations).toHaveLength(1);
       expect(out.totals.invoices).toBeNull();
       expect(out.actual_xaf).toBeNull();
       expect(out.blocks.find((b) => b.block === "invoices").allowed).toBe(false);

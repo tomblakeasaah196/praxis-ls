@@ -6,57 +6,72 @@ const vault = require("../../vault/document_vault/document_vault.service");
 const { fileMeta } = require("../../vault/document_vault/document_vault.controller");
 const { exportFilename } = require("../../../services/spreadsheet");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
-const { asyncHandler } = require("../../../utils/errors");
+const { applyMask, maskedPropsFor, isMasked } = require("../../../shared/rbac/field-mask");
+const { asyncHandler, AppError } = require("../../../utils/errors");
 
 const actor = (req) => req.user || { user_id: null };
 const ip = (req) => req.ip || null;
 
+const MARGIN = "dossier.margin";
+/**
+ * Send a sheet (or its timeline) as this reader may see it.
+ *
+ * Operations prepares the sheet and, by default, may not see a file's margin
+ * (Field Visibility). ONLY the margin is masked here, not every field the role
+ * is masked on: `supplier.cost_rate` would blank `unit_cost`, and the unit costs
+ * are the budget this screen exists to compare spending with.
+ */
+const sendSheet = async (req, res, sheet, status = 200) => {
+  const hidden = await isMasked(req.identityDb, req.user, MARGIN);
+  res.status(status).json({ data: hidden ? applyMask(sheet, maskedPropsFor([MARGIN])) : sheet });
+};
+
 module.exports = {
   sheet: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.sheetFor(c, { dossierId: req.params.dossierId })) })),
+    sendSheet(req, res, await req.tenantDb((c) => service.sheetFor(c, { dossierId: req.params.dossierId })))),
 
   get: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.get(c, req.params.id)) })),
+    sendSheet(req, res, await req.tenantDb((c) => service.get(c, req.params.id)))),
 
   patchLine: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.patchLine(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.patchLine(c, {
       dossierId: req.params.dossierId,
       costingLineId: req.params.costingLineId,
       // The service distinguishes an ABSENT key from an explicit null, so the
       // body is passed through rather than destructured into defaults.
       fields: req.body,
       actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   applyReason: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.applyReason(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.applyReason(c, {
       dossierId: req.params.dossierId,
       reason: req.body.reason,
       costingLineIds: req.body.costing_line_ids,
       actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   attachDocument: asyncHandler(async (req, res) =>
-    res.status(201).json({ data: await req.tenantDb((c) => service.attachDocument(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.attachDocument(c, {
       dossierId: req.params.dossierId,
       costingLineId: req.params.costingLineId,
       docId: req.body.doc_id,
       note: req.body.note,
       actor: actor(req), ip: ip(req),
-    })) })),
+    })), 201)),
 
   detachDocument: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.detachDocument(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.detachDocument(c, {
       dossierId: req.params.dossierId,
       costingLineId: req.params.costingLineId,
       docId: req.params.docId,
       actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   submit: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.submit(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.submit(c, {
       dossierId: req.params.dossierId, note: req.body.note, actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   // §8.1 (owner decision B): the tray row's journal link — the lazy read, hit
   // when a row is expanded, never on the sheet GET.
@@ -69,22 +84,22 @@ module.exports = {
   // re-reads the sheet and returns it, so the caller's grid and tray update
   // together.
   mapUnaccounted: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.mapUnaccounted(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.mapUnaccounted(c, {
       dossierId: req.params.dossierId,
       costEntryId: req.params.costEntryId,
       costingLineId: req.body.costing_line_id,
       actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   reject: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.reject(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.reject(c, {
       dossierId: req.params.dossierId, reason: req.body.reason, actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   settle: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.settle(c, {
+    sendSheet(req, res, await req.tenantDb((c) => service.settle(c, {
       dossierId: req.params.dossierId, returned: req.body.returned, actor: actor(req), ip: ip(req),
-    })) })),
+    })))),
 
   // "Cash to account for". `/owed` is the CALLER'S own — ungated, like
   // hr_query's /mine: a person may always see what they personally owe.
@@ -171,5 +186,17 @@ module.exports = {
    * to race (drawer lazy-loads, §6.3).
    */
   timeline: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.timeline(c, { dossierId: req.params.dossierId })) })),
+    sendSheet(req, res, await req.tenantDb((c) => service.timeline(c, { dossierId: req.params.dossierId })))),
+
+  /**
+   * Margin over the settled files: by month, service and client. Every figure in
+   * it is a margin, so a reader masked on margins is refused rather than sent a
+   * page of blanks.
+   */
+  variance: asyncHandler(async (req, res) => {
+    if (await isMasked(req.identityDb, req.user, MARGIN)) {
+      throw new AppError("MARGIN_HIDDEN", "Your role does not show margins. An administrator can change this in Field Visibility.", 403);
+    }
+    res.json({ data: await req.tenantDb((c) => service.variance(c, { months: req.query.months })) });
+  }),
 };

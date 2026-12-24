@@ -18,6 +18,11 @@
  * such field), but `service.update` is also called IN PROCESS by the AI action
  * registry and the orchestration handlers, with no zod anywhere near them.
  */
+// Closing looks at the whole file first (operations-file-closing.test.js); what
+// it does to the reference is all this suite asks.
+jest.mock("../../src/modules/operations/operations_file/operations_file.closing", () => ({
+  settle: jest.fn(async () => null), tell: jest.fn(async () => {}), check: jest.fn(), MONEY_MODULES: [],
+}));
 const service = require("../../src/modules/operations/operations_file/operations_file.service");
 
 const OPEN_REF = "SL7Z3K9QW2M4XBSM";
@@ -48,6 +53,10 @@ function fakeClient({ dossier } = {}) {
       if (/FROM app_user/i.test(s)) return { rows: [{ user_id: null }] };
       if (/service_type_field_set|service_type_field/i.test(s)) return { rows: [] };
       if (/FROM service_type/i.test(s)) return { rows: [] };
+      // A file moving to another service drops the old one's steps, which may
+      // only happen while none of them has moved.
+      if (/^SELECT EXISTS \(SELECT 1 FROM milestone_instance/i.test(s)) return { rows: [{ moved: false }] };
+      if (/^UPDATE q_ticket SET milestone_instance_id = NULL|^DELETE FROM milestone_instance/i.test(s)) return { rows: [], rowCount: 0 };
       if (/FROM milestone_instance|milestone_template/i.test(s)) return { rows: [] };
       if (/FROM client_master|compliance/i.test(s)) return { rows: [] };
       throw new Error("Unmatched SQL in fakeClient: " + s.slice(0, 180));

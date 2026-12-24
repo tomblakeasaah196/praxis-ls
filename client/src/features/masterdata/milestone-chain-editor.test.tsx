@@ -196,7 +196,7 @@ describe("the chain editor · owners come from the registry (finding 3.4)", () =
     view();
     const select = await screen.findByLabelText("Stage 2 owner");
     await waitFor(() =>
-      expect(within(select).getByRole("option", { name: /Road authority \(retired\)/i })).toBeInTheDocument(),
+      expect(within(select).getByRole("option", { name: /Road authority \(no longer offered\)/i })).toBeInTheDocument(),
     );
     expect(select).toHaveValue("ROAD_AUTHORITY");
   });
@@ -231,6 +231,26 @@ describe("the chain editor · a weight in days (finding 3.9)", () => {
     expect(await screen.findByText("≈27")).toBeInTheDocument();
   });
 
+  it("counts an agreement's parts in the days they take, not in the months it runs", async () => {
+    const part = (i: number, chain_segment: string, weight: number, default_offset_days: number) => ({ ...SHIPPED[i], chain_segment, weight, default_offset_days });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } })}>
+        <ToastProvider>
+          <TemplateForm
+            svc={{ ...SVC, default_duration_days: 12, duration_basis: "MONTHS" }}
+            initial={[part(0, "MANDATE", 20, 4), part(1, "MANDATE", 80, 20), part(2, "RENEWAL", 100, 10)]}
+            onClose={() => {}}
+            onSaved={() => {}}
+          />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("≈4 d")).toBeInTheDocument();
+    expect(screen.getByText("≈16 d")).toBeInTheDocument();
+    expect(screen.getByText("≈10 d")).toBeInTheDocument();
+    expect(screen.getByText(/over 12 months/i)).toBeInTheDocument();
+  });
+
   it("says nothing when the service has no horizon to divide", async () => {
     render(
       <QueryClientProvider
@@ -254,7 +274,7 @@ describe("the chain editor · a weight in days (finding 3.9)", () => {
 });
 
 describe("the chain editor · audit of 15 Dec 2026", () => {
-  it("ST-10: the segment is a choice of the four, by name, not free text", async () => {
+  it("ST-10: the segment is a choice of those there are, by name, not free text", async () => {
     const user = userEvent.setup();
     view();
     await user.click(
@@ -263,7 +283,7 @@ describe("the chain editor · audit of 15 Dec 2026", () => {
     const seg = screen.getByLabelText(/^Segment/i);
     expect(seg.tagName).toBe("SELECT");
     const names = within(seg).getAllByRole("option").map((o) => o.textContent);
-    expect(names).toEqual(["Main", "Inbound", "Steady (Cadence)", "Outbound"]);
+    expect(names).toEqual(["Main", "Inbound", "Mandate", "Steady (Cadence)", "Outbound", "Renewal"]);
     expect(seg).toHaveValue("MAIN");
   });
 

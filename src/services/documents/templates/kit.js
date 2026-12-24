@@ -592,41 +592,6 @@ function shell(title, bodyHtml, cfg = {}) {
     .clause { display: flex; align-items: baseline; gap: calc(0.5mm * var(--k)); margin-top: calc(1mm * var(--k)); }
     .clause:first-child { margin-top: 0; }
     .clause .tx { flex: 1; min-width: 0; }
-    .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 calc(3mm * var(--k)); }
-    /* Two clause columns inside one ruled block. Four clauses stacked cost
-       ~21mm to say two things; abreast they cost ~11mm and the two elections
-       stop reading as one four-way choice, which is what they are not. */
-    .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(4mm * var(--k)); }
-    /* The container manifest: three ruled cells to a row, every slot the same
-       height whether it holds a box or a blank line to write one on. The blank
-       IS the feature — a container added on the quay has somewhere to go and
-       is still part of what gets signed. */
-    .manifest { display: grid; grid-template-columns: 1fr 1fr 1fr; }
-    .manifest .mcell { border-right: 0.2mm solid ${c.rule}; border-bottom: 0.2mm solid ${c.rule};
-                       padding: calc(1mm * var(--k)) calc(2mm * var(--k));
-                       font-size: calc(8.4pt * var(--k)); line-height: 1.3; min-width: 0;
-                       overflow-wrap: anywhere; }
-    .manifest .mcell:nth-child(3n) { border-right: 0; }
-    .cols2 > div { min-width: 0; }
-    .subh { font-weight: 700; font-size: calc(7.6pt * var(--k)); letter-spacing: 0.04em; margin-bottom: calc(0.8mm * var(--k)); }
-
-    /* Cargo. The header band matches .blk > .hd so the table reads as one of
-       the ruled blocks rather than as a loose grid. */
-    .cargo { border: 0.25mm solid ${c.rule}; border-radius: 3px; margin-top: calc(2.2mm * var(--k));
-             display: flex; flex-direction: column; flex: 1 1 auto; min-height: calc(26mm * var(--k)); overflow: hidden; }
-    .cargo table { width: 100%; border-collapse: collapse; }
-    .cargo thead th { background: ${c.band}; border-bottom: 0.25mm solid ${c.rule}; text-align: left;
-                      padding: calc(1mm * var(--k)) calc(2.2mm * var(--k));
-                      font-size: calc(6.4pt * var(--k)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .cargo thead th.num { text-align: right; }
-    .cargo tbody td { padding: calc(1.2mm * var(--k)) calc(2.2mm * var(--k)); border-bottom: 0.2mm solid ${c.rule};
-                      font-size: calc(8.6pt * var(--k)); vertical-align: top; }
-    .cargo tbody tr:last-child td { border-bottom: 0; }
-    /* The declared value closes the table it is the total of, instead of
-       floating in a separate right-aligned block the way .totals does. */
-    .cargo tfoot td { border-top: 0.5mm solid ${c.accent}; padding: calc(1.2mm * var(--k)) calc(2.2mm * var(--k));
-                      font-size: calc(9pt * var(--k)); font-weight: 700; }
-    .cargo tfoot td.sub { border-top: 0; padding-top: 0; font-weight: 400; font-size: calc(7.6pt * var(--k)); color: ${c.muted}; }
 
     /* ── The signatory strip ────────────────────────────────────────────────
        The block the document exists to collect, and the one thing that must
@@ -1167,16 +1132,6 @@ function tick(on) {
   return `<span class="tick">${on ? "&#10005;" : ""}</span>`;
 }
 
-/** A sentence in the document's one language (never both, LNG-01). */
-function clauseText(pair, lang) {
-  return t(pair, lang);
-}
-
-/** A tick + a clause. `pair` is {fr,en}; a one-language caller passes both. */
-function clause(on, pair, cfg = {}) {
-  return `<div class="clause">${tick(on)}<span class="tx">${clauseText(pair, cfg.language)}</span></div>`;
-}
-
 /**
  * The facts grid — `cells` = [[label, value], …], two or four to a row.
  *
@@ -1218,29 +1173,6 @@ function ruledBlock(label, html, cfg = {}, { wide = false, bare = false } = {}) 
     : "";
   const body = bare ? html : `<div class="bd">${html}</div>`;
   return `<div class="blk${wide ? " w2" : ""}">${hd}${body}</div>`;
-}
-
-/**
- * The cargo table — the elastic block of the sheet.
- *
- * `foot` = [[label, value, {sub?}]] closes the table with the figure it totals
- * (a declared customs value belongs to the cargo it describes, not to a
- * right-floated box three blocks further down).
- *
- * An EMPTY table still renders its header and its ruled area: a transit order
- * with no cargo lines is an order somebody has to notice is incomplete, and a
- * blank space where the table should be reads as a rendering fault instead.
- */
-function cargoTable(columns, rows = [], cfg = {}, foot = []) {
-  const th = columns.map((c) => `<th class="${c.num ? "num" : ""}">${t(typeof c.label === "string" ? { fr: c.label, en: c.label } : c.label, cfg.language)}</th>`).join("");
-  const tb = (rows || []).length
-    ? rows.map((r) => `<tr>${columns.map((c) => `<td class="${c.num ? "num" : ""}">${esc(r[c.key])}</td>`).join("")}</tr>`).join("")
-    : `<tr><td colspan="${columns.length}" class="muted">${EMPTY_CELL}</td></tr>`;
-  const tf = (foot || []).filter(Boolean).map(([label, value, opt]) => {
-    const cls = opt && opt.sub ? " class=\"sub\"" : "";
-    return `<tr><td${cls} colspan="${columns.length - 1}">${t(typeof label === "string" ? { fr: label, en: label } : label, cfg.language)}</td><td${cls || ' class=""'}><div class="num">${esc(value)}</div></td></tr>`;
-  }).join("");
-  return `<div class="cargo"><table><thead><tr>${th}</tr></thead><tbody>${tb}</tbody>${tf ? `<tfoot>${tf}</tfoot>` : ""}</table></div>`;
 }
 
 /**
@@ -1689,7 +1621,7 @@ module.exports = {
   esc, money, figure, xaf, dateFmt, withTimeZone, DEFAULT_TIME_ZONE, isoDecimals, decimalsOf, t, withBox, defaults, mergeCfg, words, wordsWithUnit, wordsBlock,
   shell, letterhead, titleMeta, head, parties, lineTable, totals, section,
   bankBlock, termsBlock, signatureBlock, signerBlock,
-  tick, clause, clauseText, factsGrid, ruledBlock, pairRow, cargoTable, instrumentHead,
+  tick, factsGrid, ruledBlock, pairRow, instrumentHead,
   docName, signStrip, instrumentFoot, fitScale, headFixedMm, sheetHeightMm, fitBudgetMm, FIT_FLOOR,
   sealBlock, sealsOrReserve, sealsFixedMm, SEAL_MM, printBarcode, formatPrintCode, verifyBlock, formatVerifyCode, watermark, watermarkFor, footer,
   standardHead, standardFoot, shellMm, composed, zoneHtml, blocks,

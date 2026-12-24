@@ -66,11 +66,11 @@ const CLIENT_OPS = `
     LEFT JOIN LATERAL (
       SELECT m.code, m.label, m.due_date
         FROM milestone_instance m
-       WHERE m.dossier_id = d.dossier_id AND m.status <> 'COMPLETED'
+       WHERE m.dossier_id = d.dossier_id AND m.status <> 'DONE'
        ORDER BY m.stage_seq
        LIMIT 1
     ) cur ON true
-   WHERE d.client_id = $1 AND d.status NOT IN ('CLOSED','CANCELLED')
+   WHERE d.client_id = $1 AND d.status NOT IN ('COMPLETED','CANCELLED')
    ORDER BY d.created_at DESC
    LIMIT 50`;
 

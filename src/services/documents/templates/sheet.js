@@ -12,6 +12,7 @@
  *              slack, so a short document reads as a form with room to spare
  *   summary    the figures abreast, the one that matters tinted and in words
  *   text       a label band over notes, terms, a letter's paragraphs
+ *   ticks      a checklist: every choice printed, the chosen ones ticked
  *   sign       one box per party, the same height signed or not
  *   the foot   the legal numbers on the left, the page on the right
  *
@@ -54,6 +55,7 @@ const M = {
   sum: { padY: 1.6, padX: 2.2, key: 6.2, val: 10.5, net: 15, lead: 1.5, words: 6.6, wordsLead: 1.3, gap: 0.4 },
   text: { padY: 1.6, padX: 2.2, pt: 7.8, lead: 1.35, key: 6.2, keyLead: 1.5, gap: 1, indent: 4 },
   sign: { padY: 1.6, padX: 2.2, hint: 7, hintLead: 1.35, line: 7.4, lineLead: 1.5 },
+  tick: { box: 3.6, gapY: 0.7, gapX: 3 }, // a ticked box with its margin; between two choices
   pair: 3, // between two blocks abreast
   run: { mark: 9, pt: 9, gap: 1.6 }, // the head of a following page
 };
@@ -339,10 +341,15 @@ const paraMm = (textValue, kk, mm, style = {}) => lines(textValue, { mm, pt: M.t
  *   { html }          a paragraph with markup the caller has escaped
  *   { text }          a plain paragraph
  * Parts with nothing in them are left out, and a block with none is null.
+ *
+ * `reserve` is a height in millimetres the block keeps whatever it holds, so
+ * somebody can write in it by hand (a client's reservations at the gate). It
+ * does not shrink with the type, since a pen does not, and it prints the block
+ * even when nothing was typed.
  */
-function text(label, content, { grow = false } = {}) {
+function text(label, content, { grow = false, reserve = 0 } = {}) {
   const parts = (Array.isArray(content) ? content : [content]).filter((p) => p && (has(p.text) || has(p.typed) || has(p.html)));
-  if (!parts.length) return null;
+  if (!parts.length && !reserve) return null;
   const T = M.text;
   const partMm = (p, kk, mm) => {
     const key = has(p.label) || (p.label && typeof p.label === "object") ? line(T.key, T.keyLead) * kk : 0;
@@ -356,7 +363,7 @@ function text(label, content, { grow = false } = {}) {
     mm(kk, width, lang) {
       const mm = width - 2 * PX - 2 * T.padX * kk;
       return frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + 2 * T.padY * kk
-        + parts.reduce((n, p) => n + partMm(p, kk, mm), 0) + (parts.length - 1) * T.gap * kk;
+        + Math.max(reserve, parts.reduce((n, p) => n + partMm(p, kk, mm), 0) + Math.max(0, parts.length - 1) * T.gap * kk);
     },
     html({ lang }) {
       const body = parts.map((p) => {
@@ -364,7 +371,7 @@ function text(label, content, { grow = false } = {}) {
         if (has(p.typed)) return `<div class="ln">${key}${listHtml(p.typed, { cls: "q-p" })}</div>`;
         return `<div class="ln">${key}${has(p.html) ? p.html : k.esc(p.text).replace(/\n/g, "<br>")}</div>`;
       }).join("");
-      return k.ruledBlock(label, `<div class="s-tx">${body}</div>`, { language: lang });
+      return k.ruledBlock(label, `<div class="s-tx"${reserve ? ` style="min-height:${reserve}mm"` : ""}>${body}</div>`, { language: lang });
     },
     /** The parts that fit in `room`, cutting one typed text between its lines when it must. */
     take(kk, width, lang, room) {
@@ -381,12 +388,12 @@ function text(label, content, { grow = false } = {}) {
         }
         if (has(p.typed)) {
           const [now, later] = cutTyped(p.typed, kk, mm, room - used - (p.label ? line(T.key, T.keyLead) * kk : 0) - T.gap * kk);
-          if (now) return [text(label, [...fit, { ...p, typed: now }], { grow }), text(label, [{ typed: later }, ...parts.slice(i + 1)], { grow })];
+          if (now) return [text(label, [...fit, { ...p, typed: now }], { grow }), text(label, [{ typed: later }, ...parts.slice(i + 1)], { grow, reserve })];
         }
         break;
       }
       if (!fit.length || fit.length === parts.length) return null;
-      return [text(label, fit, { grow }), text(label, parts.slice(fit.length), { grow })];
+      return [text(label, fit, { grow }), text(label, parts.slice(fit.length), { grow, reserve })];
     },
   };
   return self;
@@ -430,6 +437,42 @@ function cutTyped(source, kk, mm, room) {
   return [list.slice(0, n).map((l) => l.raw).join("\n"), list.slice(n).map((l) => l.raw).join("\n").replace(/^\n+/, "")];
 }
 
+/* ── a checklist ─────────────────────────────────────────────────────────── */
+
+/**
+ * Every choice printed, the chosen ones ticked, `cols` abreast. A form's
+ * unticked boxes are part of what is signed: they say what was not asked for.
+ *
+ * `items` = [{ on, label, write }]. An item with a `write` key takes words of
+ * its own after its label ("Other regime: IM5"), or a line to write them on by
+ * hand when there are none; it carries no box.
+ */
+function ticks(label, items, { cols = 3 } = {}) {
+  const list = (items || []).filter(Boolean);
+  if (!list.length) return null;
+  const T = M.text;
+  const K = M.tick;
+  const writes = (it) => Object.prototype.hasOwnProperty.call(it, "write");
+  const words = (it, lang) => `${plain(it.label, lang)}${writes(it) ? `: ${has(it.write) ? it.write : ""}` : ""}`;
+  const rows = [];
+  for (let i = 0; i < list.length; i += cols) rows.push(list.slice(i, i + cols));
+  return {
+    kind: "ticks",
+    mm(kk, width, lang) {
+      const each = (width - 2 * PX - 2 * T.padX * kk - (cols - 1) * K.gapX * kk) / cols;
+      return frameMm(kk) + (label ? bandMm(label, kk, width, lang) : 0) + 2 * T.padY * kk + (rows.length - 1) * K.gapY * kk
+        + rows.reduce((n, r) => n + Math.max(...r.map((it) => lines(words(it, lang), { mm: each - (writes(it) ? 0 : K.box * kk), pt: T.pt * kk, bold: it.on || has(it.write) }))) * line(T.pt, T.lead) * kk, 0);
+    },
+    html({ lang }) {
+      const body = list.map((it) => {
+        if (!writes(it)) return `<div class="tk ${it.on ? "on" : "off"}">${k.tick(Boolean(it.on))}<span>${word(it.label, lang)}</span></div>`;
+        return `<div class="tk"><span class="off">${word(it.label, lang)}:</span>${has(it.write) ? `<b>${k.esc(it.write)}</b>` : `<span class="wr"></span>`}</div>`;
+      }).join("");
+      return k.ruledBlock(label, `<div class="s-tk" style="grid-template-columns:repeat(${cols},1fr)">${body}</div>`, { language: lang });
+    },
+  };
+}
+
 /* ── two abreast ─────────────────────────────────────────────────────────── */
 
 /**
@@ -450,6 +493,7 @@ function pair(blocks, ratio = null) {
   const over = (kk, width, lang) => heightOf(at.map(([b]) => b), kk, width, lang);
   return {
     kind: "pair",
+    grow: at.some(([b]) => b.grow),
     parts: at.map(([b]) => b),
     mm: (kk, width, lang) => Math.min(beside(kk, width, lang), over(kk, width, lang)),
     html(ctx) {
@@ -569,6 +613,13 @@ const STYLE = `<style>
   .s-tx p, .s-tx ul, .s-tx ol { margin: 0; }
   .s-tx ul, .s-tx ol { padding-left: ${cmm(M.text.indent)}; }
   .s-tx .ln > .q-p + .q-p, .s-tx .ln > p + p { margin-top: ${cmm(M.text.gap)}; }
+  .s-tk { display: grid; gap: ${cmm(M.tick.gapY)} ${cmm(M.tick.gapX)}; font-size: ${cpt(M.text.pt)}; line-height: ${M.text.lead}; }
+  .s-tk .tk { display: flex; align-items: baseline; min-width: 0; }
+  .s-tk .tk.on { font-weight: 700; }
+  .s-tk .off { color: var(--s-muted); }
+  .s-tk .tk b { margin-left: ${cmm(1)}; }
+  .s-tk .tick { flex: none; }
+  .s-tk .wr { flex: 1 1 auto; margin-left: ${cmm(1)}; border-bottom: ${M.cell.hair}mm solid var(--s-rule); }
   .s-pair { display: flex; gap: ${cmm(M.pair)}; align-items: stretch; }
   .s-side { min-width: 0; display: flex; flex-direction: column; }
   .s-side > * { flex: 1 1 auto; }
@@ -752,6 +803,6 @@ function print({ title, number = "", docTitle = null, blocks, foot = {} }, cfg, 
 }
 
 module.exports = {
-  print, facts, table, summary, text, pair, sign, amountInWords, inCurrency, fig, plain, has, L,
+  print, facts, table, summary, text, ticks, pair, sign, amountInWords, inCurrency, fig, plain, has, L,
   READABLE, M, layOver, largest, pageWidthMm, STYLE,
 };

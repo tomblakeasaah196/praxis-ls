@@ -17,6 +17,7 @@ const events = require("./service_type.events");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const opsRef = require("../../../services/documents/operation-reference");
+const { assertServiceTypesOnLive } = require("../_shared/live-service-types");
 const { serviceScope, incoterms } = require("@praxis/shared");
 
 /**
@@ -133,6 +134,7 @@ module.exports = {
   quoteFields,
 
   async create(client, args) {
+    await assertServiceTypesOnLive(client);
     // citext UNIQUE on `key` means the DB is the real guard; this turns the
     // raw 23505 into something the form can show against the right field.
     const existing = await client.query("SELECT 1 FROM service_type WHERE key = $1", [args.data.key]);
@@ -166,6 +168,7 @@ module.exports = {
    * a dossier has already been given a reference built from the value.
    */
   async update(client, args) {
+    await assertServiceTypesOnLive(client);
     if (args.patch && args.patch.ops_reference_code) {
       await assertCodeAssignable(client, args.id, args.patch.ops_reference_code);
     }
@@ -257,6 +260,7 @@ module.exports = {
    * walks the checklist again.
    */
   async archive(client, { id, actor = {} }) {
+    await assertServiceTypesOnLive(client);
     await assertNotSystem(client, id, "archived");
     const webHook = require("../service_type_web/service_type_web.service");
     return atomically(client, async () => {

@@ -1,6 +1,9 @@
 "use strict";
 const service = require("./delivery_note.service");
+const sending = require("./delivery_note.send");
+const { sendContext } = require("../_shared/paper-request");
 const { asyncHandler, AppError } = require("../../../utils/errors");
+const { sendPaged } = require("../../../shared/http/paged");
 
 const actor = (req) => req.user || { user_id: null };
 
@@ -16,8 +19,9 @@ const patchOf = (b) => {
 };
 
 module.exports = {
+  // The rows as before; how many match in all rides along as X-Total-Count.
   list: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.list(c, req.query)) })),
+    sendPaged(res, await req.tenantDb((c) => service.listPaged(c, req.query)))),
 
   /** KPI tiles, counted in the database rather than over one loaded page. */
   summary: asyncHandler(async (req, res) =>
@@ -79,6 +83,23 @@ module.exports = {
       actor: actor(req),
     }));
     res.json({ data });
+  }),
+
+  submitForApproval: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.submitForApproval(c, { id: req.params.id, actor: actor(req) })) })),
+
+  withdrawApproval: asyncHandler(async (req, res) =>
+    res.json({ data: await req.tenantDb((c) => service.withdrawApproval(c, { id: req.params.id, actor: actor(req) })) })),
+
+  /** What the Send to Client dialog opens on: who, in which language, saying what. */
+  sendDefaults: asyncHandler(async (req, res) => {
+    const { may } = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.defaults(c, { id: req.params.id, may })) });
+  }),
+
+  send: asyncHandler(async (req, res) => {
+    const how = await sendContext(req);
+    res.json({ data: await req.tenantDb((c) => sending.send(c, { id: req.params.id, input: req.body, actor: actor(req), ...how })) });
   }),
 
   issue: asyncHandler(async (req, res) =>

@@ -1,5 +1,6 @@
 "use strict";
 const { z } = require("zod");
+const { filePaper } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
 const rules = require("./transit_order.rules");
 
@@ -128,6 +129,10 @@ const schemas = {
 
   cancel: z.object({ reason: z.string().trim().min(1, "required").max(500) }),
 
+  // Send for Approval, Withdraw and Send to Client: the rules both papers share.
+  approval: filePaper.approval,
+  send: filePaper.send,
+
   /**
    * The generic transition envelope. `to` is validated against the state
    * vocabulary here so `requireTransitionPermission` — which reads `req.body.to`
@@ -153,6 +158,9 @@ const schemas = {
     allow_duplicate: z.boolean().optional(),
   }).superRefine(oneRegime),
   aiIssue: z.object({ transit_order_id: uuid, date: isoDate.optional() }),
+  aiApproval: z.object({ transit_order_id: uuid }),
+  // Asking for a signature online is the page's: its link belongs to one host.
+  aiSend: filePaper.send.omit({ sign_online: true }).extend({ transit_order_id: uuid }),
   aiLodge: z.object({
     transit_order_id: uuid,
     declaration_ref: z.string().trim().min(1).max(80),
@@ -174,5 +182,7 @@ module.exports = {
   lodge: mw("lodge"),
   cancel: mw("cancel"),
   transition: mw("transition"),
+  approval: mw("approval"),
+  send: mw("send"),
   schemas,
 };

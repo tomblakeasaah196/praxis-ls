@@ -43,6 +43,14 @@ router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.patch("/:id", requirePermission(MODULE, "edit"), validator.update, controller.update);
 
+// Approved, then sent (owner decision, 23/12/2026). `create`, as issuing is: the
+// person who prepares the paper is the one who asks for its approval and sends
+// it out; who APPROVES it is its chain's business (Control, Approval Chains).
+router.post("/:id/submit-for-approval", requirePermission(MODULE, "create"), validator.approval, controller.submitForApproval);
+router.post("/:id/withdraw-approval", requirePermission(MODULE, "create"), validator.approval, controller.withdrawApproval);
+router.get("/:id/send-defaults", requirePermission(MODULE, "create"), controller.sendDefaults);
+router.post("/:id/send", requirePermission(MODULE, "create"), validator.send, controller.send);
+
 // Named transitions — the shape each one actually needs, validated by name.
 router.post("/:id/issue", requirePermission(MODULE, "create"), validator.issue, controller.issue);
 router.post("/:id/deliver", requirePermission(MODULE, "edit"), validator.deliver, controller.deliver);

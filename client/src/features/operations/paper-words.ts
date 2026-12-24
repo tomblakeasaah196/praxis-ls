@@ -1,0 +1,118 @@
+/**
+ * The words of the two papers of a file that go to the client: the transit
+ * order and the delivery note.
+ *
+ * Every sentence is whole. "This {paper} is …" put together from pieces reads
+ * right in English and wrong in French, so each paper has its own.
+ */
+import type { Tone } from "@/components/ui/pill";
+import { tr } from "@/lib/i18n";
+import type { PaperKind } from "@/lib/operations-api";
+
+/**
+ * ISSUED is `warn` on both: the paper is out and somebody else has still to
+ * sign it. The last state of each is the successful end of its road.
+ */
+const STATUS_LABEL: Record<PaperKind, Record<string, string>> = {
+  TRANSIT_ORDER: { DRAFT: "Draft", ISSUED: "Issued", SIGNED: "Signed", LODGED: "Lodged", CANCELLED: "Cancelled" },
+  DELIVERY_NOTE: { DRAFT: "Draft", ISSUED: "Issued", DELIVERED: "Delivered", CANCELLED: "Cancelled" },
+};
+const STATUS_TONE: Record<string, Tone> = {
+  DRAFT: "mute",
+  ISSUED: "warn",
+  SIGNED: "blue",
+  LODGED: "ok",
+  DELIVERED: "ok",
+  CANCELLED: "bad",
+};
+export const paperStatus = (kind: PaperKind, s: string | null | undefined): string => {
+  const label = STATUS_LABEL[kind][String(s || "")];
+  return label ? tr(label) : "";
+};
+export const paperTone = (s: string | null | undefined): Tone => STATUS_TONE[String(s || "")] || "mute";
+
+/** What a state means for the reader, in one line. */
+const STATUS_HINT: Record<PaperKind, Record<string, string>> = {
+  TRANSIT_ORDER: {
+    DRAFT: "It gets its number when it is issued, once approved.",
+    ISSUED: "Waiting for the client's signature.",
+    SIGNED: "Signed by the client: the declaration can be lodged.",
+    LODGED: "The declaration is lodged. This order is final.",
+    CANCELLED: "Withdrawn. Its number is kept and never used again.",
+  },
+  DELIVERY_NOTE: {
+    DRAFT: "It gets its number when it is issued, once approved.",
+    ISSUED: "The goods are on their way. Nobody has signed for them yet.",
+    DELIVERED: "The client has signed for the goods. This note is final.",
+    CANCELLED: "Withdrawn. Its number is kept and never used again.",
+  },
+};
+export const paperHint = (
+  kind: PaperKind,
+  paper: { status: string; ref?: string | null; sent_at?: string | null; file_closed?: boolean },
+): string => {
+  if (paper.status === "DRAFT" && paper.file_closed) return tr("Its file is closed, so this draft can no longer be changed or sent.");
+  if (paper.status === "ISSUED" && !paper.sent_at) return tr("Issued, but not sent to the client yet.");
+  // A draft has no number to keep.
+  if (paper.status === "CANCELLED" && !paper.ref) return tr("Withdrawn before it was issued.");
+  const hint = STATUS_HINT[kind][paper.status];
+  return hint ? tr(hint) : "";
+};
+
+/** What the screens of each paper say about it. */
+const WORD: Record<PaperKind, Record<string, string>> = {
+  TRANSIT_ORDER: {
+    title: "Transit Order",
+    draftTitle: "Transit Order (Draft)",
+    actions: "Transit order actions",
+    submitTitle: "Send this transit order for approval?",
+    withdrawBody: "The approval request is cancelled and you can change the order again. Send it for approval when it is ready.",
+    issueTitle: "Issue this order without sending it?",
+    sendTitle: "Send Transit Order",
+    sentTitle: "Transit Order Sent",
+    cancelTitle: "Cancel This Transit Order",
+    cancelLabel: "Cancel Order",
+    cancelExample: "e.g. The client withdrew the booking",
+  },
+  DELIVERY_NOTE: {
+    title: "Delivery Note",
+    draftTitle: "Delivery Note (Draft)",
+    actions: "Delivery note actions",
+    submitTitle: "Send this delivery note for approval?",
+    withdrawBody: "The approval request is cancelled and you can change the note again. Send it for approval when it is ready.",
+    issueTitle: "Issue this note without sending it?",
+    sendTitle: "Send Delivery Note",
+    sentTitle: "Delivery Note Sent",
+    cancelTitle: "Cancel This Delivery Note",
+    cancelLabel: "Cancel Note",
+    cancelExample: "e.g. The client refused the delivery",
+  },
+};
+export const paperWord = (kind: PaperKind, key: keyof (typeof WORD)["TRANSIT_ORDER"]): string => tr(WORD[kind][key]);
+
+/** What a sheet needs of a paper to name itself: its number and its file's. */
+export type NamedPaper = { ref?: string | null; dossier_ref?: string | null };
+
+/** What a paper's sheet is called: its number, "Draft" before it has one, and
+ *  the plain word while nothing about it has been read yet. */
+export const paperTitle = (kind: PaperKind, paper?: NamedPaper | null): string =>
+  paper ? paper.ref || paperWord(kind, "draftTitle") : paperWord(kind, "title");
+
+/** Import or export, in the reader's language. */
+export const directionLabel = (d: string | null | undefined): string => (d === "IMPORT" ? tr("Import") : d === "EXPORT" ? tr("Export") : "");
+
+/** The customs regimes, named as the order prints them. */
+const REGIME_NAME: Record<string, string> = {
+  IM4: "Home Use",
+  IM7: "Customs Warehouse",
+  IM8: "Transit",
+  EX1: "Permanent Export",
+  EX2: "Temporary Export",
+};
+export const regimeLabel = (code: string | null | undefined): string => {
+  const name = REGIME_NAME[String(code || "")];
+  return name ? `${code} (${tr(name)})` : String(code || "");
+};
+
+/** Who carries the insurance, who calls the surveyor: the client or us. */
+export const partyLabel = (party: string | null | undefined): string => (party === "COMPANY" ? tr("Us") : tr("The client"));

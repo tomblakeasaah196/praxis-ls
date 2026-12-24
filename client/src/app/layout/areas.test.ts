@@ -39,13 +39,10 @@ const HUB_COMPONENT_KEYS: Record<string, string[]> = {
     "opportunities",
     "proposals",
     "quotations",
+    "margins",
+    "extra-charge-simulation",
     "meetings",
     "success-stories",
-  ],
-  "/commercial": [
-    "margin-simulation",
-    "extra-charge-simulation",
-    "pricing-variance",
   ],
   "/procurement": [
     "purchase-requests",

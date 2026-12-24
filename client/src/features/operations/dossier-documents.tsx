@@ -3,16 +3,15 @@
  *
  * WHY THIS IS THE THIRD STEP AND NOT A LATER ERRAND. Legacy could only upload
  * after save (`upload.php` requires an existing ref), so in practice the
- * paperwork arrived days later or not at all — the person holding the bill of
+ * paperwork arrived days later or not at all: the person holding the bill of
  * lading is the person filling in the form, and once they leave the screen the
- * moment is gone. The draft dossier exists by the time this renders, so an
- * upload here is an ordinary upload with a real `dossier_id`.
+ * moment is gone. The draft exists by the time this renders, so an upload here
+ * is an ordinary upload with a real `dossier_id`.
  *
  * THE TYPE IS A REGISTRY VALUE, AND A NEW ONE CAN BE ADDED FROM HERE. A hard
  * list would be wrong within a month: tenants meet documents Praxis has never
  * heard of, and the answer to "there is no type for this" must not be "pick
- * Other and put it in the filename". So the picker searches `DOCUMENT_TYPE` and
- * offers to create what was typed — the TYPE is reusable from then on, on every
+ * Other and put it in the filename". The TYPE is reusable from then on, on every
  * file, while each uploaded FILE stays its own vault row.
  *
  * LIMITS ARE LEGACY'S, AND THE SERVER IS THE AUTHORITY. 5 MB, PDF/PNG/JPG. The
@@ -20,36 +19,25 @@
  * than after; the server sniffs the actual bytes, which is the check that counts.
  */
 import * as React from "react";
-import { tr, trc, tv } from "@/lib/i18n";
-import { readerName } from "@/lib/dict-label";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
 import { Button } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/modal";
-import { Input } from "@/components/ui/input";
 import { FileDrop, fileDropProps } from "@/components/ui/file-drop";
-import { useUpload } from "@/lib/use-upload";
+import { Field, Select } from "@/components/ui/modal";
 import { Pill } from "@/components/ui/pill";
 import { ErrorState } from "@/components/ui/states";
-import { useToast } from "@/components/ui/toast";
-import { useResource, errMsg } from "@/lib/use-resource";
-import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
-import {
-  listDictRefs,
-  createDictRef,
-  uploadVaultFile,
-  type DictRef,
-} from "@/lib/masterdata-api";
+import { num } from "@/lib/format";
+import { localName, tr, trc, tv } from "@/lib/i18n";
+import { listDictRefs, uploadVaultFile, type DictRef } from "@/lib/masterdata-api";
 import { useCan } from "@/lib/route-access";
+import { useUpload } from "@/lib/use-upload";
+import { errMsg, useResource } from "@/lib/use-resource";
+import { NewDocumentType } from "./new-document-type";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ACCEPT = ".pdf,.png,.jpg,.jpeg";
-const ACCEPTED_TYPES = [
-  "application/pdf",
-  "image/png",
-  "image/jpeg",
-  "image/jpg",
-];
+const ACCEPTED_TYPES = ["application/pdf", "image/png", "image/jpeg", "image/jpg"];
 
-/** Attached in this session — the vault is the record, this is the receipt. */
+/** Attached in this session: the vault is the record, this is the receipt. */
 export type AttachedDoc = { doc_id: string; name: string; type: string };
 
 export function DossierDocuments({
@@ -57,16 +45,20 @@ export function DossierDocuments({
   clientId,
   attached,
   onAttached,
+  attachRef,
 }: {
   dossierId: string;
   clientId?: string | null;
   attached: AttachedDoc[];
   onAttached: (doc: AttachedDoc) => void;
+  /** Set while a document is picked and not attached yet. Whoever is about to
+   *  leave this step calls it, so a picked document is never lost in silence. It
+   *  answers whether everything is attached. */
+  attachRef?: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
   // Attaching is a vault upload, POST /tenant/documents, MOD-64 `create`.
   // A new document type is POST /financial-dictionary/refs, MOD-05 `create`.
   const can = useCan("MOD-64");
-  const toast = useToast();
   const types = useResource<DictRef[]>(() => listDictRefs("DOCUMENT_TYPE"), []);
   const [typeId, setTypeId] = React.useState("");
   /**
@@ -74,10 +66,10 @@ export function DossierDocuments({
    * the same vault call, so the bytes wait for Attach. The preview and the
    * compression do not wait.
    *
-   * `profile: "document"` — a dossier attachment is evidence on an operations
-   * file, so it is downscaled and re-encoded but never tonally corrected.
+   * `profile: "document"`: a file attachment is evidence, so it is downscaled
+   * and re-encoded but never tonally corrected.
    */
-  const docUpload = useUpload<{ doc_id: string }>({
+  const upload = useUpload<{ doc_id: string }>({
     profile: "document",
     autoStart: false,
     send: (picked, ctx) =>
@@ -93,177 +85,102 @@ export function DossierDocuments({
         ctx,
       ),
   });
-  const item = docUpload.items[0] ?? null;
+  const item = upload.items[0] ?? null;
   const file = item?.prepared ?? item?.file ?? null;
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
-  // Adding a type inline, without leaving a half-filled file for Settings.
-  const [newType, setNewType] = React.useState<{
-    code: string;
-    name: string;
-  } | null>(null);
+  const [addingType, setAddingType] = React.useState(false);
 
   const active = (types.data || []).filter((t) => t.is_active !== false);
+  const typeName = (t?: DictRef) => (t ? localName(t.name_en, t.name_fr) || t.code : tr("No Type"));
 
-  // Told before the upload, not after — the server checks the bytes themselves,
-  // but a person should not wait through a transfer to be refused.
+  // Told before the upload, not after: a person should not wait through a
+  // transfer to be refused.
   const fileError = !file
     ? null
     : file.size > MAX_BYTES
-      ? tv("That file is {{size}} MB. The limit is 5 MB.", { size: (file.size / 1024 / 1024).toFixed(1) })
+      ? tv("This file is {{size}} MB. The limit is 5 MB.", { size: num(Math.round((file.size / 1024 / 1024) * 10) / 10) })
       : file.type && !ACCEPTED_TYPES.includes(file.type)
-        ? tr("Only PDF, PNG and JPG can be attached to a file.")
+        ? tr("Only PDF, PNG and JPG files can be attached.")
         : null;
 
-  async function addType() {
-    if (!newType?.code.trim() || !newType.name.trim()) return;
-    setBusy(true);
-    try {
-      const row = await createDictRef({
-        kind: "DOCUMENT_TYPE",
-        code: newType.code
-          .trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]+/g, "_"),
-        name_fr: newType.name.trim(),
-      });
-      await types.reload();
-      setTypeId(row.ref_id);
-      setNewType(null);
-      toast.success(tr("Document type added. It is available on every file now"));
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function upload() {
-    if (!file || fileError) return;
+  async function attach(): Promise<boolean> {
+    if (!file) return true;
+    if (fileError) return false;
     setBusy(true);
     setError(null);
     try {
-      const { ok, results } = await docUpload.start();
+      const { ok, results } = await upload.start();
       const doc = results[0];
       if (!ok || !doc) {
-        // The item card names the failure; keep the form open rather than
-        // reporting an attachment that never landed.
-        setError(tr("That document did not upload. Try again."));
-        return;
+        // The card names the failure; the form stays open rather than reporting
+        // an attachment that never landed.
+        setError(tr("This document was not attached. Try again."));
+        return false;
       }
-      const t = active.find((x) => x.ref_id === typeId);
-      onAttached({
-        doc_id: doc.doc_id,
-        name: file.name,
-        type: t ? readerName(t.name_en, t.name_fr) : tr("No type"),
-      });
-      docUpload.reset();
+      onAttached({ doc_id: doc.doc_id, name: file.name, type: typeName(active.find((x) => x.ref_id === typeId)) });
+      upload.reset();
       setTypeId("");
+      return true;
     } catch (e) {
       setError(errMsg(e));
+      return false;
     } finally {
       setBusy(false);
     }
   }
+  React.useEffect(() => {
+    if (!attachRef) return;
+    attachRef.current = file ? attach : null;
+    return () => {
+      attachRef.current = null;
+    };
+  });
 
   return (
     <div className="space-y-3">
       {can("create") && (
-      <>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          label={tr("Document Type")}
-          hint={tr("Not listed? Add it. It stays available on every file.")}
-        >
-          <div className="flex gap-2">
-            <Select
-              value={typeId}
-              onChange={(e) => setTypeId(e.target.value)}
-              aria-label={tr("Document type")}
-            >
-              <option value="">{tr("Choose…")}</option>
-              {active.map((t) => (
-                <option key={t.ref_id} value={t.ref_id}>
-                  {readerName(t.name_en, t.name_fr)}
-                </option>
-              ))}
-            </Select>
-            {can("create", "MOD-05") && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setNewType({ code: "", name: "" })}
+        <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Field
+                label={tr("Document Type")}
+                about={tr("If the type you need is not in the list, add it: every file can use it afterwards.")}
+                error={types.error ?? undefined}
               >
-                + {tr("New")}
+                <Select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
+                  <option value="">{tr("Not Set")}</option>
+                  {active.map((t) => (
+                    <option key={t.ref_id} value={t.ref_id}>
+                      {typeName(t)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {can("create", "MOD-05") && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => setAddingType(true)}>
+                  {tr("Add a Document Type")}
+                </Button>
+              )}
+            </div>
+            <FileDrop
+              {...fileDropProps(item)}
+              onPick={(picked) => (picked ? void upload.pick([picked]) : upload.reset())}
+              accept={ACCEPT}
+              label={trc("File", "upload")}
+              hint={tr("PDF, PNG or JPG, up to 5 MB.")}
+              error={fileError}
+            />
+          </div>
+          {file ? (
+            <div className="flex justify-end">
+              <Button type="button" size="sm" loading={busy} disabled={!!fileError} onClick={() => void attach()}>
+                {tr("Attach")}
               </Button>
-            )}
-          </div>
-        </Field>
-        <FileDrop
-          {...fileDropProps(item)}
-          onPick={(picked) =>
-            picked ? void docUpload.pick([picked]) : docUpload.reset()
-          }
-          accept={ACCEPT}
-          label={trc("File", "upload")}
-          hint={tr("PDF, PNG or JPG: up to 5 MB.")}
-          error={fileError}
-        />
-      </div>
-
-      {newType && can("create", "MOD-05") && (
-        <div className="rounded-lg border bg-card p-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Input
-              placeholder={tr("CODE (e.g. APEC)")}
-              aria-label={tr("New document type code")}
-              value={newType.code}
-              onChange={(e) =>
-                setNewType((s) => ({
-                  ...s!,
-                  code: e.target.value.toUpperCase(),
-                }))
-              }
-            />
-            <Input
-              placeholder={tr("Name (e.g. Attestation de Prise en Charge)")}
-              aria-label={tr("New document type name")}
-              value={newType.name}
-              onChange={(e) =>
-                setNewType((s) => ({ ...s!, name: e.target.value }))
-              }
-            />
-          </div>
-          <div className="mt-2 flex justify-end gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => setNewType(null)}
-            >
-              {tr("Cancel")}
-            </Button>
-            <Button type="button" size="sm" loading={busy} onClick={addType}>
-              {tr("Add Type")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          size="sm"
-          loading={busy}
-          disabled={!file || !!fileError || busy}
-          onClick={upload}
-        >
-          {tr("Attach")}
-        </Button>
-      </div>
-      </>
+            </div>
+          ) : null}
+        </>
       )}
 
       {error && <ErrorState message={error} />}
@@ -271,17 +188,12 @@ export function DossierDocuments({
       {attached.length > 0 && (
         <ul className="space-y-1" aria-label={tr("Attached documents")}>
           {attached.map((d) => (
-            <li
-              key={d.doc_id}
-              className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm"
-            >
+            <li key={d.doc_id} className="flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm">
               <Pill tone="ok">{d.type}</Pill>
               <button
                 type="button"
                 className="min-w-0 flex-1 truncate text-left text-foreground hover:text-primary-ink hover:underline"
-                onClick={() =>
-                  setPreview({ doc_id: d.doc_id, title: d.name, filename: d.name })
-                }
+                onClick={() => setPreview({ doc_id: d.doc_id, title: d.name, filename: d.name })}
               >
                 {d.name}
               </button>
@@ -290,6 +202,15 @@ export function DossierDocuments({
         </ul>
       )}
 
+      {addingType ? (
+        <NewDocumentType
+          onClose={() => setAddingType(false)}
+          onCreated={async (row) => {
+            await types.reload();
+            setTypeId(row.ref_id);
+          }}
+        />
+      ) : null}
       <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
     </div>
   );

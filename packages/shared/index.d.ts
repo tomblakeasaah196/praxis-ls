@@ -822,14 +822,33 @@ export declare namespace taxRegimes {
  *
  * Byte-identical to the legacy generator (`01*20'RF, 02*40'HC`) because the
  * final invoice, transit order, delivery note and both costing packages read
- * the string. The API recomputes it on every container write; the client
- * previews it live under the container editor. See rules/marks.js.
+ * the string. Nobody types it (OPS-02): the API fills it from the containers, or
+ * from the packages (`24*PKG`) where there is no container, and the client
+ * previews the same answer while the form is open. See rules/marks.js.
  */
 export type MarksContainerType = {
   code?: string;
   extra?: { marks_token?: string; size?: string; family?: string };
 };
 export type MarksLine = { qty: number | string; container_type_ref_id: string };
+
+export declare namespace containerNumber {
+  /** Capitals, without the spaces and dashes people type. */
+  function clean(value: unknown): string;
+  /** Four letters and six or seven digits. */
+  function isContainerNumber(value: unknown): boolean;
+  /** Does the last digit fit the ten characters before it (ISO 6346)? */
+  function checkDigitFits(value: unknown): boolean;
+}
+
+export declare namespace fileContainers {
+  /** PUT /operations/:id/containers: the file's whole list. */
+  const replace: z.ZodType<{ lines: unknown[] }, unknown>;
+  /** What is wrong with the list as a whole, each with the box it belongs to. */
+  function problems(
+    lines: ReadonlyArray<{ qty?: number | string | null; units?: ReadonlyArray<{ container_no?: string | null }> | null }>,
+  ): { code: "TOO_MANY_UNITS" | "DUPLICATE_CONTAINER"; message: string; line: number; unit?: number; field: "qty" | "container_no" }[];
+}
 
 export declare namespace marks {
   /** Family → legacy's type code (DRY→DC, REEFER→RF, …). */
@@ -842,6 +861,17 @@ export declare namespace marks {
     typesById:
       Map<string, MarksContainerType> | Record<string, MarksContainerType>,
   ): string;
+  /** What one package prints as (`PKG`). */
+  const PACKAGE_TOKEN: string;
+  /** `24*PKG`; empty when there is no count above zero. */
+  function marksFromPackages(count: number | string | null | undefined): string;
+  /** The containers, or the packages where there is no container. */
+  function marksForFile(file: {
+    lines?: MarksLine[] | null;
+    typesById?:
+      Map<string, MarksContainerType> | Record<string, MarksContainerType>;
+    packages?: number | string | null;
+  }): string;
 }
 
 /**
@@ -1777,8 +1807,51 @@ export type ClientApplicationFormSettings = {
   declaration_other?: ClientApplicationLangText;
   payment_note?: ClientApplicationLangText;
   notify_emails?: string[];
+  notify_user_ids?: string[];
   sepa_creditor_id?: string | null;
   terms_doc_key?: string | null;
+};
+
+/* What a company asks on its form (15750). See rules/account-opening-form.js. */
+export type AccountOpeningStep = "company" | "contacts" | "payment" | "documents";
+export type AccountOpeningQuestionType = "TEXT" | "LONG_TEXT" | "NUMBER" | "DATE" | "YES_NO" | "CHOICE";
+/** What a company says about one thing on its form; only what differs from the standard form. */
+export type AccountOpeningItem = {
+  off?: boolean;
+  required?: boolean;
+  label?: ClientApplicationLangText;
+  hint?: ClientApplicationLangText;
+  /** ISO codes, or OHADA, CEMAC, EU. Empty: everybody. */
+  countries?: string[];
+  names?: { countries: string[]; label: ClientApplicationLangText }[];
+};
+export type AccountOpeningDocumentLayout = AccountOpeningItem & { key: string; type_id?: string | null };
+export type AccountOpeningQuestionLayout = AccountOpeningItem & {
+  id: string;
+  step: AccountOpeningStep;
+  type: AccountOpeningQuestionType;
+  label: ClientApplicationLangText;
+  options?: { id: string; label: ClientApplicationLangText }[];
+};
+export type AccountOpeningLayout = {
+  fields?: Record<string, AccountOpeningItem>;
+  documents?: AccountOpeningDocumentLayout[];
+  questions?: AccountOpeningQuestionLayout[];
+  payment_methods?: ClientApplicationPaymentMethod[];
+};
+/** The form one applicant is asked: the company's layout, resolved for their country. */
+export type AccountOpeningForm = {
+  country: string | null;
+  fields: Record<string, { on: boolean; required: boolean; label: ClientApplicationLangText | null; hint: ClientApplicationLangText | null; countries?: string[] }>;
+  documents: {
+    key: string; type: string | null; type_id: string | null; required: boolean; multiple: boolean; when: "OTHER_SIGNATORY" | null;
+    label: ClientApplicationLangText | null; hint: ClientApplicationLangText | null; countries?: string[];
+  }[];
+  questions: {
+    id: string; step: AccountOpeningStep; type: AccountOpeningQuestionType; required: boolean;
+    label: ClientApplicationLangText; hint: ClientApplicationLangText | null; options?: { id: string; label: ClientApplicationLangText }[]; countries?: string[];
+  }[];
+  payment_methods: ClientApplicationPaymentMethod[];
 };
 
 export declare namespace clientApplication {
@@ -1801,10 +1874,37 @@ export declare namespace clientApplication {
   function normalizeIban(value: string): string;
   function ibanValid(value: string): boolean;
   const formSettings: z.ZodType<ClientApplicationFormSettings, unknown>;
+  const formLayout: z.ZodType<AccountOpeningLayout, unknown>;
+  const publishForm: z.ZodType<{ layout: AccountOpeningLayout; version: number }, unknown>;
+  /** The form an applicant from `country` is asked; null for "not known yet". */
+  function resolveForm(layout: AccountOpeningLayout | null | undefined, country: string | null, opts?: { sepa?: boolean }): AccountOpeningForm;
+  namespace form {
+    const LANGS: ReadonlyArray<ClientApplicationLanguage>;
+    const STEPS: ReadonlyArray<AccountOpeningStep>;
+    const QUESTION_TYPES: ReadonlyArray<AccountOpeningQuestionType>;
+    const MAX_QUESTIONS: number;
+    const MAX_DOCUMENTS: number;
+    const MAX_OPTIONS: number;
+    const COUNTRY_GROUPS: Readonly<Record<"OHADA" | "CEMAC" | "EU", ReadonlyArray<string>>>;
+    const FIELDS: ReadonlyArray<{ key: string; step: AccountOpeningStep; locked?: boolean; always?: boolean; required?: boolean | "COUNTRY"; label: Required<ClientApplicationLangText> }>;
+    const DOCUMENTS: ReadonlyArray<{ key: string; type: string; required: boolean; multiple?: boolean; when?: "OTHER_SIGNATORY"; label: Required<ClientApplicationLangText>; hint: Required<ClientApplicationLangText>; names?: { countries: string[]; label: Required<ClientApplicationLangText> }[] }>;
+    const KNOWN_DOCUMENTS: Readonly<Record<string, { label: Required<ClientApplicationLangText>; hint?: Required<ClientApplicationLangText>; countries?: string[] }>>;
+    function inCountries(list: ReadonlyArray<string> | null | undefined, code: string): boolean;
+    function text(v: unknown): ClientApplicationLangText | null;
+    function say(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;
+    /** A company's own name for a standard item; "" where it kept the standard one in that language. */
+    function renamed(v: ClientApplicationLangText | null | undefined, lang: ClientApplicationLanguage): string;
+    function isOn(form: AccountOpeningForm | null | undefined, key: string): boolean;
+    function isRequired(form: AccountOpeningForm | null | undefined, key: string): boolean;
+    function stepHas(form: AccountOpeningForm, step: AccountOpeningStep): boolean;
+  }
   const returnForCorrections: z.ZodType<{ reason: string }, unknown>;
   // Read by the API only.
   const answers: z.ZodTypeAny;
+  const answersFor: (layout: AccountOpeningLayout, opts?: { sepa?: boolean }) => z.ZodTypeAny;
   const normalizeAnswers: (v: unknown) => unknown;
+  const pruneAnswers: (form: AccountOpeningForm, v: unknown) => unknown;
+  const checkAnswers: (form: AccountOpeningForm, v: unknown) => { path: (string | number)[]; message: string }[];
   const submit: z.ZodTypeAny;
   const documentUpload: z.ZodTypeAny;
   const signStart: z.ZodTypeAny;
@@ -1943,9 +2043,22 @@ export declare namespace quotation {
     lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; is_disbursement?: boolean }>,
     price: number,
   ): number[] | null;
+  /** Price, cost, margin and margin % from two sums. */
+  function marginOf(price: unknown, cost: unknown): QuotationMargin;
+  /** What a quotation earns over its lines, before VAT; `uncosted` lines count at a cost of 0. */
+  function figuresOf(
+    lines: ReadonlyArray<{ qty?: unknown; unit_price?: unknown; unit_cost?: unknown; label?: unknown }>,
+  ): QuotationMargin & { uncosted: number };
+  /** At or below cost: Send for Approval then needs a written reason. */
+  function needsLossReason(figures: { margin: number }): boolean;
+  const LOSS_REASON_MIN: number;
+  const submitForApproval: z.ZodType<{ loss_reason?: string | null }, unknown>;
   /** Quotation Settings: the standard Terms, per language. */
   const termsSettings: z.ZodType<{ terms_en?: string | null; terms_fr?: string | null }, unknown>;
 }
+
+/** `percent` is the margin on the price, to one decimal; null with no price. */
+export type QuotationMargin = { price: number; cost: number; margin: number; percent: number | null };
 
 export type QuotationFamilyMode = "LINES" | "TOTAL" | "PRICE";
 export type QuotationApprovalState = "PENDING" | "APPROVED" | "REJECTED";
@@ -1978,6 +2091,54 @@ export type QuotationSendInput = {
   entity_id?: string | null;
   follow_up?: boolean;
 };
+
+/** Send to Client on a transit order or a delivery note (schemas/file-paper.js). */
+export type FilePaperSendInput = {
+  to: string;
+  cc?: string[];
+  subject: string;
+  message?: string | null;
+  language?: "EN" | "FR";
+  /** Ask the client to sign from the email. Transit order only. */
+  sign_online?: boolean;
+};
+export declare namespace filePaper {
+  /** Where a draft stands with its chain; null = not asked yet. */
+  const APPROVAL_STATES: ReadonlyArray<"PENDING" | "APPROVED" | "REJECTED">;
+  const send: z.ZodType<FilePaperSendInput, unknown>;
+  const approval: z.ZodTypeAny;
+  /** What may happen next: a draft is only issued once it is approved, and never once its file is closed. */
+  function transitionsOf<S extends string>(
+    paper: { status?: string | null; approval_state?: string | null; file_closed?: boolean } | null | undefined,
+    next: S[],
+  ): S[];
+}
+
+/** Closing an operations file and completing its milestones (schemas/file-closing.js). */
+export type FileTransitionInput = { to: "IN_PROGRESS" | "COMPLETED" | "CANCELLED"; reason?: string | null };
+export type StageAdvanceInput = {
+  to: "IN_PROGRESS" | "DONE" | "BLOCKED" | "PENDING";
+  evidence_vault_id?: string | null;
+  evidence_missing_reason?: string | null;
+  cause_reason_code?: string;
+  cause_note?: string;
+};
+export declare namespace fileClosing {
+  /** The shortest reason that says anything. */
+  const REASON_MIN: number;
+  const REASON_MAX: number;
+  function isReason(text: unknown): boolean;
+  const transition: z.ZodType<FileTransitionInput, unknown>;
+  const closing: z.ZodType<{ to: "COMPLETED" | "CANCELLED" }, unknown>;
+  const advance: z.ZodType<StageAdvanceInput, unknown>;
+  const stageDocument: z.ZodType<{ evidence_vault_id: string }, unknown>;
+  /** What can complete a milestone by itself. */
+  const STAGE_EVENTS: ReadonlyArray<
+    "transit_order.lodged" | "delivery_note.issued" | "delivery_note.delivered" | "invoice.issued" | "dossier.completed"
+  >;
+  /** The parts a milestone chain can be made of, each totalling 100 on its own. */
+  const CHAIN_SEGMENTS: ReadonlyArray<"MAIN" | "INBOUND" | "MANDATE" | "STEADY" | "OUTBOUND" | "RENEWAL">;
+}
 
 export type SearchQuery = { q: string; types?: string; limit?: number };
 
@@ -2382,6 +2543,10 @@ export declare namespace routeAccess {
   const OWN_ACCOUNT: ReadonlyArray<string>;
   /** Pages the server grants per record, beyond the module grant. */
   const RECORD_GRANTED: ReadonlyArray<string>;
+  /** Pages that are one figure, and the Field Visibility key that hides it. */
+  const SHOWS_FIELD: Readonly<Record<string, string>>;
+  /** Is this page closed because its one figure is hidden from the reader's role? */
+  function hidesItsField(access: { hiddenFields?: string[] }, pathname: string): boolean;
   type RouteModel = unknown;
   function buildRouteModel(input: {
     registry: { screens: { route: string; module_key: string | null }[]; hubs?: { route: string }[] };

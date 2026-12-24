@@ -21,6 +21,7 @@ import {
   applyPendingUpdate,
   checkForUpdate,
   dismissUpdate,
+  registerAgain,
   reportStagedBuild,
   startUpdateWatch,
   useApplyingUpdate,
@@ -56,11 +57,15 @@ export function PwaUpdater() {
       // A browser that forbids workers (private windows) is not our fault.
       const name = (err as { name?: string } | null)?.name;
       if (name === "SecurityError") return;
-      reportFailure(err instanceof Error ? err : new Error(String(err)), {
-        where: "service worker registration",
-        kind: "worker",
-        severity: "warning",
-      });
+      // One dropped download is not a broken worker: it is asked for again, and
+      // reported only if it keeps failing while the server answers.
+      registerAgain((last) =>
+        reportFailure(last instanceof Error ? last : new Error(String(last)), {
+          where: "service worker registration",
+          kind: "worker",
+          severity: "warning",
+        }),
+      );
     },
   });
 

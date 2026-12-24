@@ -3,7 +3,7 @@
  * Costing math (KB §6.7 + §2.2): HT / VAT / TTC and STOP — no margin, no sell
  * price. Legacy costing never had a margin concept (api/costing/save.php has
  * zero margin references; the 54 'margin' hits in view costing-module.php are
- * CSS); margin belongs to margin_simulation + quotation. Débours are
+ * CSS); margin belongs to the quotation. Débours are
  * pass-through: billed at cost, never taxed.
  */
 const {

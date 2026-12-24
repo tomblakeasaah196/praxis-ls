@@ -1,6 +1,6 @@
 ---
 title: Ventes et CRM · Prospects
-summary: Suivre chaque société de sa première demande jusqu'à l'affaire gagnée : le pipeline ouvert, la fiche de la société, sa prochaine étape, l'écrire, lui demander ses documents, faire chiffrer une demande par les opérations, puis chiffrer, faire approuver et envoyer le devis.
+summary: Suivre chaque société de sa première demande jusqu'à l'affaire gagnée : le pipeline ouvert, la fiche de la société, sa prochaine étape, l'écrire, lui demander ses documents, faire chiffrer une demande par les opérations, puis chiffrer, faire approuver et envoyer le devis, et ce que rapportent vos devis.
 ---
 
 **Leads** (« Prospects ») est l'endroit où une vente commence et se termine. Une société arrive, vous ouvrez sa
@@ -224,6 +224,7 @@ Quand la demande d'un prospect est gagnée, le bouton principal indique **Make C
 #### Related
 
 - [Devis](#sales-quotations)
+- [Marges](#sales-margins)
 - [Demandes de chiffrage](#sales-costing-requests)
 
 ## Devis {#sales-quotations screen=/sales/quotations}
@@ -238,6 +239,10 @@ mesure que vous saisissez, il est approuvé, puis il part chez le client avec un
 | **Worksheet** (« Feuille de calcul ») | Chaque ligne par famille : **Qty** (« Qté »), **Unit Cost** (« Coût unitaire »), **Unit Price** (« Prix unitaire »), **Amount** (« Montant »), sa **VAT** (« TVA ») en taux et en montant, et la marge de chaque ligne et de chaque famille. Les totaux sont dessous : **Cost** (« Coût »), **Price (HT)** (« Prix (HT) »), **Margin** (« Marge »), **Margin %**, **VAT** et **Total (TTC)**. |
 | **Margin** (« Marge ») | La marge du devis entier et de chaque famille, dans un tableau et en barres qui bougent dès que vous changez un prix. |
 | **Preview** (« Aperçu ») | Les pages que reçoit le client, telles qu'elles s'impriment, dans la langue du devis. |
+
+La liste des devis montre pour chacun sa société, sa demande, son total et son statut. Si votre rôle voit les
+marges, elle montre aussi **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** sur chaque ligne, et leurs
+totaux au-dessus de la liste. Les totaux suivent la recherche et le statut choisis, une devise à la fois.
 
 ### Chiffrer la feuille de calcul {#sales-quotations-price needs="MOD-27 edit"}
 
@@ -272,7 +277,9 @@ Chaque devis est approuvé avant de partir chez le client, par la chaîne **Quot
 **Approvals**, **Chains** (« Chaînes »).
 
 1. Appuyez sur **Send for Approval** (« Envoyer pour approbation »), puis confirmez. Le devis indique
-   **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé.
+   **Awaiting Approval** (« En attente d'approbation ») et il est verrouillé. S'il est vendu à son coût ou
+   en dessous, écrivez d'abord pourquoi : l'approbateur lit votre raison sur le devis et dans l'e-mail.
+   Changer les lignes efface la raison.
 2. Pour le modifier pendant l'attente, appuyez sur **Withdraw** (« Retirer »). Il se déverrouille ;
    renvoyez-le pour approbation quand il est prêt.
 3. Une fois approuvé, il indique **Approved** (« Approuvé ») et **Send** (« Envoyer ») apparaît. S'il n'est
@@ -308,6 +315,28 @@ En TEST, aucun e-mail n'est envoyé et aucun lien client n'est créé.
 | Add at least one line before sending this quotation for approval | La feuille de calcul est vide. | Ajoutez une ligne ou importez un chiffrage. |
 | Choose the client or the prospect this quotation is for | Personne n'est désigné sur le devis. | Choisissez la société sous **Details** (« Détails »). |
 | The price cannot be below the family's disbursements, and the family needs at least one service line. | Le **One Price** saisi est trop bas. | Saisissez un prix supérieur aux débours de la famille. |
+
+## Marges {#sales-margins screen=/sales/margins}
+
+Ce que rapportent vos devis, additionné. L'onglet ne montre que des totaux : pour la marge d'un devis,
+ouvrez-le et appuyez sur **Margin** (« Marge »). Il sert à trouver le service, le client ou le mois où relever
+les prix.
+
+![L'onglet Margins](shot:sales-margins)
+
+| Élément | Ce qu'il signifie |
+|---|---|
+| 3, 6, 12 ou 24 mois | Jusqu'où remonter. Un devis compte dans le mois de son envoi, ou de sa création s'il est encore un brouillon. |
+| **All** (« Tous »), **Draft** (« Brouillon »), **Sent** (« Envoyé ») et les autres statuts | Seulement les devis de ce statut. |
+| **Currency** (« Devise ») | Apparaît quand vous avez établi des devis dans plusieurs devises. Deux devises ne sont jamais additionnées. |
+| **Price** (« Prix »), **Cost** (« Coût »), **Margin** (« Marge ») et **Margin %** | Hors TVA, sur toutes les lignes. Le pourcentage est la marge sur le prix. |
+| **By Status**, **By Month**, **By Service** et **By Client** (« Par statut, par mois, par service, par client ») | Les mêmes totaux, répartis. Les services et les clients commencent par la marge la plus faible. |
+
+Chaque offre compte une fois, dans la dernière version envoyée. La marge d'un devis dont une ligne n'a pas de
+coût est trop élevée, et la page dit combien il y en a.
+
+Cet onglet, et la marge sur la liste des devis, ne sont montrés qu'aux rôles qui voient les marges. Un
+administrateur les choisit sur le rôle, sous **Hidden Fields** (« Champs masqués »), dans [Control · Roles](/control/roles).
 
 ## Demandes de chiffrage {#sales-costing-requests screen=/costing/requests}
 
@@ -369,6 +398,11 @@ d'opérations. L'écran se trouve sous **Costing** (« Coûts »).
 1: Comment chaque famille s'imprime
 2: L'envoie dans la chaîne Devis
 3: La marge par famille, pendant la saisie
+```
+
+```legend sales-margins
+1: Jusqu'où remonter
+2: Seulement les devis d'un statut
 ```
 
 ```legend sales-lead-costing

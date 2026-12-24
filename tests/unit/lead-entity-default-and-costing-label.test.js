@@ -43,19 +43,18 @@ describe("defaultEntityId (E2E-30)", () => {
   });
 });
 
-describe("refNames for a costing (E2E-24)", () => {
+describe("refNumbers for a costing (E2E-24)", () => {
   test("reads the number, else Draft costing for the company, never the id", async () => {
     const id = "b9ed1e9e-0000-4000-8000-000000000000";
-    const named = async (row) => (await workspaceRepo.refNames(db([[/FROM costing/, [{ id, ...row }]]]), [`costing:${id}`]))[`costing:${id}`];
-    expect(await named({ label: "SLAS-CST-2026-0004", party: "Probe SARL" })).toEqual({ label: "SLAS-CST-2026-0004", draft_for: null });
-    // The company comes apart too: the screen says the rest in the reader's language.
-    expect(await named({ label: null, party: "Probe SARL" })).toEqual({ label: "Draft costing for Probe SARL", draft_for: "Probe SARL" });
-    expect(await named({ label: null, party: null })).toEqual({ label: "Draft costing", draft_for: null });
+    const c = db([[/Draft costing for/, [{ id, label: "Draft costing for Probe SARL" }]]]);
+    const out = await workspaceRepo.refNumbers(c, [`costing:${id}`]);
+    expect(out[`costing:${id}`]).toBe("Draft costing for Probe SARL");
+    expect(c.calls[0].sql).toMatch(/COALESCE\(t\.doc_number/);
   });
 
   test("other kinds still read their own number column", async () => {
     const c = db([[/FROM invoice/, [{ id: "I1", label: "SLAS-INV-2026-00001" }]]]);
-    const out = await workspaceRepo.refNames(c, ["invoice:I1"]);
-    expect(out["invoice:I1"]).toEqual({ label: "SLAS-INV-2026-00001", draft_for: null });
+    const out = await workspaceRepo.refNumbers(c, ["invoice:I1"]);
+    expect(out["invoice:I1"]).toBe("SLAS-INV-2026-00001");
   });
 });

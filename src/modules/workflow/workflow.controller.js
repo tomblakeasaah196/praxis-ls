@@ -3,6 +3,7 @@
 const { asyncHandler, AppError } = require("../../utils/errors");
 const identityCache = require("../../shared/cache/identity-cache");
 const service = require("./workflow.service");
+const { holdsApprove } = require("./approval-permission");
 
 const actor = (req) => req.user || { user_id: null };
 
@@ -174,13 +175,10 @@ module.exports = {
     // The queue is already narrowed to what this caller may decide.
     const rows = await req.tenantDb(async (c) => {
       const list = await service.listApprovals(c, req.query, viewer);
-      const names = list.length
-        ? await require("../dashboard/workspace/workspace.repo").refNames(c, list.map((r) => r.entity_ref))
+      const labels = list.length
+        ? await require("../dashboard/workspace/workspace.repo").refNumbers(c, list.map((r) => r.entity_ref))
         : {};
-      return list.map((r) => {
-        const name = names[r.entity_ref];
-        return r.entity_label || !name ? r : { ...r, entity_label: name.label, entity_draft_for: name.draft_for };
-      });
+      return list.map((r) => (r.entity_label || !labels[r.entity_ref] ? r : { ...r, entity_label: labels[r.entity_ref] }));
     });
     // What the queue needs to ask the right question: is this the caller's own
     // item, and may they decide it anyway (the CEO, APR-01).
@@ -194,7 +192,7 @@ module.exports = {
   }),
 
   actApproval: asyncHandler(async (req, res) => {
-    const decider = await approvalActor(req);
+    const decider = { ...(await approvalActor(req)), may_approve: await holdsApprove(req, req.params.id) };
     const result = await req.tenantDb((c) => service.actApproval(c, {
       approvalTaskId: req.params.id, action: req.body.action, note: req.body.note,
       ceoOverride: req.body.ceo_override === true,

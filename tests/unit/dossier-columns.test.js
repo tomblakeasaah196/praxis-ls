@@ -46,6 +46,9 @@ const NOT_WRITABLE = new Set([
   // (dossier_reconciliation.service stampDossier), never through the dossier
   // CRUD writable list.
   "ocr_reconciliation_id", "ocr_amount", "ocr_status",
+  // No longer read or written since 15752 (OPS-02): marks and numbers cannot be
+  // typed on any service, so there is nothing to flag as typed.
+  "marks_numbers_is_manual",
 ]);
 
 /**

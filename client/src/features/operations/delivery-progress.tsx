@@ -16,13 +16,13 @@
  * operator raising a note can see what is left, the 360 so the person looking
  * at one note can see the file it belongs to.
  */
-import { tr, tv } from "@/lib/i18n";
-import { Panel } from "@/components/ui/panel";
 import { MeterGroup } from "@/components/ui/meter";
-import { Pill } from "@/components/ui/pill";
-import type { Tone } from "@/components/ui/pill";
-import { boxName } from "@/lib/container-types";
-import * as api from "@/lib/operations-api";
+import { Panel } from "@/components/ui/panel";
+import { Pill, type Tone } from "@/components/ui/pill";
+import { cn } from "@/lib/cn";
+import { num } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
+import type * as api from "@/lib/operations-api";
 
 const BOX_TONE: Record<string, Tone> = {
   DELIVERED: "ok",
@@ -30,25 +30,16 @@ const BOX_TONE: Record<string, Tone> = {
   OUTSTANDING: "mute",
 };
 
-const BOX_WORD: Record<string, string> = {
-  DELIVERED: "Signed for",
-  IN_TRANSIT: "Out with a driver",
-  OUTSTANDING: "Still to go",
-};
+/** The three things a box can be. */
+const boxWord = (state: string): string =>
+  ({ DELIVERED: tr("Signed For"), IN_TRANSIT: tr("Out with a Driver"), OUTSTANDING: tr("Still to Go") })[state] || "";
+
+/** "Signed For: 4": the label, then the figure. A sentence put together from
+ *  translated pieces reads in English word order whatever language it wears. */
+const counted = (state: string, n: number) => `${boxWord(state)}: ${num(n)}`;
 
 /**
  * The file's delivery progress, derived from its notes.
- *
- * ── THE QUESTION NOTHING COULD ANSWER ───────────────────────────────
- * A sea file carries twelve containers and they do not clear together. Three
- * notes are raised over three weeks, and until now the only thing the screen
- * could say about any one of them was its own status. "Is this file finished?"
- * required opening all three notes and doing the arithmetic on paper — which is
- * how a thirteenth truck gets sent for a box that was signed for last Tuesday.
- *
- * Nothing here is stored. The notes ARE the record; this reads them back
- * (GET /delivery-notes/progress) so there is no second number to drift from the
- * first the moment a note is cancelled.
  *
  * It renders NOTHING when the file's service type does not capture containers.
  * A customs-brokerage file is not "0 of 0 delivered" — it has no boxes to count,
@@ -63,99 +54,85 @@ export function DeliveryProgressPanel({
    *  THIS note carry" is answered without cross-referencing two lists. */
   highlightNoteRef?: string | null;
 }) {
-  if (!data) return null;
-  if (!data.captures_containers || data.total === 0) return null;
-
+  if (!data || !data.captures_containers || data.total === 0) return null;
   const { total, delivered, in_transit: inTransit, outstanding, complete } = data;
 
   return (
     <Panel
       title={tr("Delivery Progress")}
-      subtitle={tr("Across every live note on this file: counted from the notes themselves.")}
+      about={tr("All the containers of this file, across its delivery notes. A cancelled note is not counted.")}
       action={
-        /*
-          * "0 still to go" while four boxes are on a truck is the exact
-          * sentence that dispatches a second truck for them. When nothing is
-          * outstanding but something is moving, the headline is what is moving.
-          *
-          * Label-then-figure rather than "4 still to go": `tr` translates whole
-          * labels, and a sentence assembled from translated fragments comes out
-          * in English word order whatever language it is wearing.
-          */
+        // When nothing is left to send but something is on the road, the headline
+        // is what is on the road: "0 still to go" would send a second truck.
         complete ? (
-          <Pill tone="ok">{tr("Fully delivered")}</Pill>
+          <Pill tone="ok">{tr("Fully Delivered")}</Pill>
         ) : outstanding > 0 ? (
-          <Pill tone="warn">{tr(BOX_WORD.OUTSTANDING)}: {outstanding}</Pill>
+          <Pill tone="warn">{counted("OUTSTANDING", outstanding)}</Pill>
         ) : (
-          <Pill tone="warn">{tr(BOX_WORD.IN_TRANSIT)}: {inTransit}</Pill>
+          <Pill tone="warn">{counted("IN_TRANSIT", inTransit)}</Pill>
         )
       }
     >
       <div className="space-y-4">
         <MeterGroup
-          ariaLabel={tv("{{delivered}} of {{total}} containers signed for, {{moving}} out with a driver, {{left}} still to go", { delivered, total, moving: inTransit, left: outstanding })}
+          ariaLabel={tv("Containers: {{delivered}} of {{total}} signed for, {{road}} out with a driver, {{left}} still to go", {
+            delivered,
+            total,
+            road: inTransit,
+            left: outstanding,
+          })}
           max={total}
           rows={[
-            { label: tr(BOX_WORD.DELIVERED), value: delivered, display: `${delivered} / ${total}`, tone: "ok" },
-            { label: tr(BOX_WORD.IN_TRANSIT), value: inTransit, display: String(inTransit), tone: "warn" },
-            { label: tr(BOX_WORD.OUTSTANDING), value: outstanding, display: String(outstanding), tone: "neutral" },
+            { label: boxWord("DELIVERED"), value: delivered, display: `${delivered} / ${total}`, tone: "ok" },
+            { label: boxWord("IN_TRANSIT"), value: inTransit, display: String(inTransit), tone: "warn" },
+            { label: boxWord("OUTSTANDING"), value: outstanding, display: String(outstanding), tone: "neutral" },
           ]}
         />
 
-        {/*
-          * Box by box, because the totals are the summary and the dispute is
-          * always about one number. `delivered_on_note` is the note somebody
-          * signed — it is the answer to "who has it", printed where the question
-          * gets asked.
-          */}
+        {/* Box by box, because the totals are the summary and the dispute is
+            always about one number. The note beside it is the one somebody
+            signed: the answer to "who has it". */}
         {data.boxes.length > 0 && (
-          <ul className="grid gap-1 sm:grid-cols-2">
-            {data.boxes.map((b) => (
-              <li
-                key={b.id}
-                className={
-                  "flex items-center justify-between gap-2 rounded border border-line px-2 py-1 text-sm"
-                  + (highlightNoteRef
-                    && (b.delivered_on_note === highlightNoteRef || b.issued_on_note === highlightNoteRef)
-                    ? " border-primary/60 bg-primary/5"
-                    : "")
-                }
-              >
-                <span className="min-w-0 truncate">
-                  <span className="num font-medium">{b.container_no || tr("Unnumbered")}</span>
-                  {b.container_type_code && (
-                    <span className="text-muted"> · {boxName(b)}</span>
+          <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            {data.boxes.map((b) => {
+              const note = b.delivered_on_note || b.issued_on_note;
+              return (
+                <li
+                  key={b.id}
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded border border-line px-2 py-1 text-sm",
+                    highlightNoteRef && note === highlightNoteRef && "border-primary/60 bg-primary/5",
                   )}
-                  {(b.delivered_on_note || b.issued_on_note) && (
-                    <span className="num text-muted"> · {b.delivered_on_note || b.issued_on_note}</span>
-                  )}
-                </span>
-                <Pill tone={BOX_TONE[b.state] || "mute"}>{tr(BOX_WORD[b.state] || b.state)}</Pill>
-              </li>
-            ))}
+                >
+                  <span className="num min-w-0 truncate">
+                    <span className="font-medium">{b.container_no || tr("No number yet")}</span>
+                    <span className="text-muted-foreground">
+                      {[b.container_type, note].filter(Boolean).map((x) => ` · ${x}`).join("")}
+                    </span>
+                  </span>
+                  <Pill tone={BOX_TONE[b.state] || "mute"}>{boxWord(b.state)}</Pill>
+                </li>
+              );
+            })}
           </ul>
         )}
 
-        {/*
-          * The grouped shape (10708): equipment the file states as a quantity
-          * because the Bill of Lading has not numbered the boxes yet. It still
-          * counts towards the file, split three ways like everything else.
-          */}
+        {/* The grouped shape (10708): equipment the file states as a quantity
+            because the Bill of Lading has not numbered the boxes yet. It still
+            counts towards the file, split three ways like everything else. */}
         {data.groups.length > 0 && (
           <ul className="space-y-1">
             {data.groups.map((g) => (
-              <li key={g.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-medium">
-                  {g.qty} × {boxName(g) || tr("container")}
-                  <span className="text-muted"> {tr("(numbers not on the file yet)")}</span>
+              <li key={g.id} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                <span className="num font-medium">
+                  {g.qty} × {g.container_type}
+                  <span className="micro block font-normal text-muted-foreground">{tr("No number on the file yet")}</span>
                 </span>
-                {/* Label: figure, joined — never a sentence built out of
-                    translated fragments. */}
-                <span className="text-muted">
+                <span className="text-muted-foreground">
                   {[
-                    `${tr(BOX_WORD.DELIVERED)}: ${g.delivered_qty}`,
-                    ...(g.in_transit_qty > 0 ? [`${tr(BOX_WORD.IN_TRANSIT)}: ${g.in_transit_qty}`] : []),
-                    ...(g.outstanding_qty > 0 ? [`${tr(BOX_WORD.OUTSTANDING)}: ${g.outstanding_qty}`] : []),
+                    counted("DELIVERED", g.delivered_qty),
+                    ...(g.in_transit_qty > 0 ? [counted("IN_TRANSIT", g.in_transit_qty)] : []),
+                    ...(g.outstanding_qty > 0 ? [counted("OUTSTANDING", g.outstanding_qty)] : []),
                   ].join(" · ")}
                 </span>
               </li>

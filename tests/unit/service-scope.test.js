@@ -58,9 +58,9 @@ function sqlDefaults() {
 
 /** The fifteen service types seed 9080 inserts, as rows. */
 function seededServiceTypes() {
-  const block = SEED.slice(SEED.indexOf("INSERT INTO service_type (key, name_fr, name_en, territory, is_system) VALUES"));
+  const block = SEED.slice(SEED.indexOf("INSERT INTO service_type (key, name_fr, name_en, territory, ops_reference_code, is_system) VALUES"));
   const end = block.indexOf("ON CONFLICT");
-  return [...block.slice(0, end).matchAll(/\('([A-Z_]+)','[^']*','[^']*','([A-Z_]+)',true\)/g)].map((m, i) => ({
+  return [...block.slice(0, end).matchAll(/\('([A-Z_]+)','[^']*','[^']*','([A-Z_]+)','[A-Z0-9]{2}',true\)/g)].map((m, i) => ({
     service_type_id: `st-${i}`,
     key: m[1],
     territory: m[2],

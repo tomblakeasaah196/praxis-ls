@@ -37,6 +37,16 @@ module.exports = {
       describe:
         "Cash to account for: money a person has received against a line that needs a receipt, with no supporting document attached yet. Omit user_id for everyone.",
     },
+    {
+      key: "get_margin_over_time",
+      // Under `margin`, the name the `dossier.margin` mask governs: the read
+      // runner masks by property name, so a person whose role hides margins gets
+      // null for the whole report rather than its parts under other names.
+      service: async (c, p) => ({ margin: await service.variance(c, { months: p.months }) }),
+      permission: { module: "MOD-76", action: "view" },
+      describe:
+        "Whether our quoted prices were enough, over the files Finance has settled: planned margin (quoted less budget) and actual margin (quoted less spent) by month, by service and by client, the files that lost the most and why (PRICE sold too low, SPEND cost more than budgeted), and how many files each figure is based on. HT, XAF, disbursements excluded. months: 3, 6, 12 (default) or 24.",
+    },
   ],
   writes: [],
 };

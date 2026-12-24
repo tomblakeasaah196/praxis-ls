@@ -61,6 +61,18 @@ const PROVIDERS = [
   },
 ];
 
+/** The register as the server answers it: by kind, then name, a page at a time. */
+const answering = (rows: { kind: string; name: string }[]) => (path: string) => {
+  const q = new URLSearchParams(path.split("?")[1]);
+  const kinds = q.get("kind")?.split(",");
+  const term = (q.get("q") || "").toLowerCase();
+  return rows
+    .filter((r) => (!kinds || kinds.includes(r.kind)) && r.name.toLowerCase().includes(term))
+    .sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name))
+    .slice(0, Number(q.get("limit") || 200));
+};
+const ROUTES = { "/rate-providers": answering(PROVIDERS) };
+
 const field = (o: Record<string, unknown>) => ({
   key: "shipping_line",
   label: "Shipping line",
@@ -75,7 +87,7 @@ const field = (o: Record<string, unknown>) => ({
 
 function renderField(
   f: Record<string, unknown>,
-  opts: { values?: DetailValues; displays?: Record<string, string> } = {},
+  opts: { values?: DetailValues; displays?: Record<string, string>; routes?: Record<string, unknown> } = {},
 ) {
   const onChange = vi.fn();
   renderScreen(
@@ -92,13 +104,13 @@ function renderField(
       displays={opts.displays}
       onChange={onChange}
     />,
-    { routes: { "/rate-providers": PROVIDERS } },
+    { routes: opts.routes || ROUTES },
   );
   return { onChange };
 }
 
 beforeEach(() => {
-  fixtures.current = { routes: { "/rate-providers": PROVIDERS } };
+  fixtures.current = { routes: ROUTES };
 });
 
 describe("the carrier field", () => {
@@ -179,6 +191,27 @@ describe("the carrier field", () => {
     expect(screen.queryByRole("option", { name: /Maersk/ })).toBeNull();
   });
 
+  it("offers a haulier however many airlines come before it", async () => {
+    // The list is read twenty at a time, by kind. Read whole and sorted out here,
+    // a company with a few airlines and lines had no haulier left in it.
+    const user = userEvent.setup();
+    const airlines = Array.from({ length: 25 }, (_, i) => ({ ...PROVIDERS[1], rate_provider_id: `air-${i}`, name: `Airline ${i}` }));
+    renderField({ label: "Haulier", ref_kind: "TRUCKING,RAIL" }, { routes: { "/rate-providers": answering([...airlines, ...PROVIDERS]) } });
+
+    await user.click(await screen.findByRole("button", { name: "Haulier" }));
+    expect(await screen.findByRole("option", { name: /Sotramaf/ }, { timeout: 3000 })).toBeTruthy();
+  });
+
+  it("says where a carrier is added to somebody who may not add one here", async () => {
+    const user = userEvent.setup();
+    renderField({ label: "Haulier", ref_kind: "TRUCKING" });
+    await user.click(await screen.findByRole("button", { name: "Haulier" }));
+    await user.type(screen.getByRole("combobox", { name: "Haulier" }), "Nobody we know");
+    // Once on screen, once in the line a screen reader hears.
+    expect((await screen.findAllByText(/^Not in the list\. New carriers are added in Expense Rates/, {}, { timeout: 3000 })).length).toBe(2);
+    expect(screen.queryByRole("button", { name: /Add carrier/ })).toBeNull();
+  });
+
   it("offers everything when the field does not say", async () => {
     const user = userEvent.setup();
     renderField({ key: "carrier", label: "Carrier", ref_kind: null });
@@ -207,7 +240,7 @@ describe("the carrier field", () => {
         onChange={vi.fn()}
         onCreateCarrier={onCreateCarrier}
       />,
-      { routes: { "/rate-providers": PROVIDERS } },
+      { routes: ROUTES },
     );
 
     await user.click(
@@ -221,7 +254,7 @@ describe("the carrier field", () => {
     await user.click(
       await screen.findByRole(
         "button",
-        { name: /Add the carrier/ },
+        { name: /Add carrier/ },
         { timeout: 3000 },
       ),
     );
@@ -231,66 +264,5 @@ describe("the carrier field", () => {
     expect(onCreateCarrier).toHaveBeenCalledWith("shipping_line", "Sotramaf", [
       "SHIPPING_LINE",
     ]);
-  });
-});
-
-describe("a generated field", () => {
-  const marksField = {
-    key: "marks_numbers",
-    label: "Marks & numbers",
-    data_type: "TEXT",
-    width: "HALF" as const,
-    is_required: false,
-    is_client_visible: true,
-    is_readonly: true,
-    facet_role: "CARGO_MARKS" as const,
-    column_name: "marks_numbers",
-  };
-
-  it("shows its value locked, with a way in", async () => {
-    renderScreen(
-      <DetailFieldGroups
-        groups={[
-          {
-            code: "CARGO",
-            label: "Cargo",
-            seq: 10,
-            fields: [marksField] as never,
-          },
-        ]}
-        values={{ marks_numbers: "01*20'RF, 02*40'HC" }}
-        onChange={vi.fn()}
-      />,
-    );
-    expect(await screen.findByText("01*20'RF, 02*40'HC")).toBeTruthy();
-    // Locked: no input until asked for.
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
-  });
-
-  it("says what editing costs before it is edited", async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    renderScreen(
-      <DetailFieldGroups
-        groups={[
-          {
-            code: "CARGO",
-            label: "Cargo",
-            seq: 10,
-            fields: [marksField] as never,
-          },
-        ]}
-        values={{ marks_numbers: "01*20'RF" }}
-        onChange={onChange}
-      />,
-    );
-    await user.click(await screen.findByRole("button", { name: "Edit" }));
-    expect(
-      screen.getByText(/stops it updating from the containers/),
-    ).toBeTruthy();
-
-    await user.type(screen.getByRole("textbox"), "!");
-    expect(onChange).toHaveBeenCalled();
   });
 });

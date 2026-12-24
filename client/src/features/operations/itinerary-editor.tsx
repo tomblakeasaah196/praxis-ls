@@ -38,12 +38,17 @@ import { Segmented } from "@/components/ui/segmented";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { useOptionalToast } from "@/components/ui/toast";
 import { PlacePicker } from "@/components/operations/place-picker";
-import { SearchSelect } from "@/components/ui/search-select";
 import { useCan, useCanUseModule } from "@/lib/route-access";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { dateFmt } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { CARRIER_KINDS, type RateProviderKind } from "@/lib/masterdata-api";
 import * as api from "@/lib/operations-api";
+import { CarrierSelect } from "./carrier-select";
+
+/** Any of them can move a leg, whatever its mode: a shipping line also delivers
+ *  by road. The port and customs authorities in the same register move nothing. */
+const LEG_CARRIERS: RateProviderKind[] = [...CARRIER_KINDS, "OTHER"];
 
 /** Kept in step with `SINGLE_POINT_LEGS` in `itinerary.service.js`: a customs
  *  clearance happens AT one place, so it reads as a stop, not a movement. */
@@ -113,10 +118,17 @@ const place = (l: api.ItineraryLeg) =>
     ? l.origin || "-"
     : `${l.origin || "-"} → ${l.destination}`;
 
-export function ItineraryEditor({ dossierId }: { dossierId: string }) {
+export function ItineraryEditor({
+  dossierId,
+  closed = false,
+}: {
+  dossierId: string;
+  /** A completed or cancelled file keeps the route it had. */
+  closed?: boolean;
+}) {
   const data = useResource(() => api.getItinerary(dossierId), [dossierId]);
   const can = useCan("MOD-29");
-  const canEdit = can("edit");
+  const canEdit = can("edit") && !closed;
   const [legs, setLegs] = React.useState<api.ItineraryLeg[]>([]);
   const [adding, setAdding] = React.useState(false);
   const [open, setOpen] = React.useState<string | null>(null);
@@ -150,7 +162,7 @@ export function ItineraryEditor({ dossierId }: { dossierId: string }) {
 
       {legs.length === 0 && !adding && (
         <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-          {tr("This file names no places yet, so it has no route. Add a leg, or fill in its places in Details.")}
+          {tr("No route yet. It is drawn once the file names two different places: fill them in under Details, or add a leg.")}
         </div>
       )}
 
@@ -327,7 +339,7 @@ function EditLeg({
 
   return (
     <div className="mt-3 space-y-3 border-t pt-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={tr("Status")}>
           <Select
             value={draft.status}
@@ -341,16 +353,15 @@ function EditLeg({
           </Select>
         </Field>
         <Field label={tr("Carrier")}>
-          <SearchSelect
-            path="/rate-providers?active=true"
+          <CarrierSelect
+            kinds={LEG_CARRIERS}
             label={tr("Carrier")}
             value={draft.provider_name || null}
-            placeholder={tr("Search a carrier…")}
-            getKey={(r) => String(r.rate_provider_id)}
-            getLabel={(r) => [r.name, r.carrier_code].filter(Boolean).join(" · ")}
+            limit={200}
             onSelect={(r) =>
               set({ provider_id: String(r.rate_provider_id), provider_name: String(r.name) })
             }
+            onClear={() => set({ provider_id: null, provider_name: null })}
           />
         </Field>
         <Field label={tr("Notes")} className="lg:col-span-2">
@@ -361,7 +372,7 @@ function EditLeg({
           />
         </Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(
           [
             ["planned_departure", "Planned Departure"],
@@ -475,13 +486,13 @@ function AddLeg({
     >
       {hasRoute && (
         <Segmented
-          label={tr("Where the Leg Goes")}
+          label={tr("Where the leg goes")}
           value={position}
           options={POSITION_OPTIONS.map((o) => ({ ...o, label: tr(o.label) }))}
           onChange={switchTo}
         />
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label={tr("From")} error={fieldError("origin")}>
           <PlacePicker
             key={`from-${position}`}

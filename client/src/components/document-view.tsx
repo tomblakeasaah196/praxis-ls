@@ -28,7 +28,7 @@
  */
 import * as React from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { tr, currentLocale } from "@/lib/i18n";
+import { tr, currentLocale, localName } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useCan } from "@/lib/route-access";
 import { errMsg } from "@/lib/use-resource";
@@ -98,8 +98,8 @@ const FACT_LABEL: Record<string, string> = {
   consignee: "Consignee",
   received_by: "Received By",
   direction: "Direction",
-  vessel: "Vessel",
-  bill_of_lading: "Bill of Lading",
+  conveyance: "Conveyance",
+  transport_ref: "Transport Document",
   arrival: "Arrival",
   paid: "Paid",
   balance: "Balance",
@@ -492,7 +492,7 @@ export function DocumentPage() {
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
                 {info.facts.map((f) => (
                   <React.Fragment key={f.key}>
-                    <dt className="text-muted-foreground">{tr(FACT_LABEL[f.key] || enumLabel(f.key))}</dt>
+                    <dt className="text-muted-foreground">{localName(f.label?.en, f.label?.fr) || tr(FACT_LABEL[f.key] || enumLabel(f.key))}</dt>
                     <dd className={cn("min-w-0 break-words text-right text-foreground", (f.kind === "money" || f.kind === "date") && "num")}>
                       {factValue(f)}
                     </dd>

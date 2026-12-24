@@ -1,5 +1,6 @@
 "use strict";
 const service = require("./transit_order.service");
+const sending = require("./transit_order.send");
 const validator = require("./transit_order.validator");
 
 /**
@@ -52,12 +53,36 @@ module.exports = {
       describe: "Set the attached-documents checklist on a transit order (INVOICE, PACKING_LIST, BL_AWB, EXONERATION, CERTIFICATE_OF_ORIGIN, PHYTOSANITARY, INSURANCE_CERTIFICATE, OTHER).",
     },
     {
+      key: "submit_transit_order_for_approval",
+      service: (c, p, actor) => service.submitForApproval(c, { id: p.transit_order_id, actor }),
+      schema: validator.schemas.aiApproval,
+      permission: { module: "MOD-30", action: "create" },
+      confirm: true,
+      describe: "Send a DRAFT transit order for approval on its chain (Control, Approval Chains; the CEO first). It is locked while it waits; only an approved draft is issued or sent to the client.",
+    },
+    {
+      key: "withdraw_transit_order_approval",
+      service: (c, p, actor) => service.withdrawApproval(c, { id: p.transit_order_id, actor }),
+      schema: validator.schemas.aiApproval,
+      permission: { module: "MOD-30", action: "create" },
+      confirm: true,
+      describe: "Take a transit order back from approval so it can be changed again. Its open approval task is closed.",
+    },
+    {
+      key: "send_transit_order",
+      service: (c, p, actor) => sending.send(c, { id: p.transit_order_id, input: { to: p.to, cc: p.cc, subject: p.subject, message: p.message, language: p.language }, actor, env: c && c[Symbol.for("praxis.conn.env")] === "sandbox" ? "sandbox" : "live" }),
+      schema: validator.schemas.aiSend,
+      permission: { module: "MOD-30", action: "create" },
+      confirm: true,
+      describe: "Email a transit order to the client: to, cc, subject, message, and the language (EN or FR) of the email and of the attached PDF. An approved draft is issued and numbered first; a draft that is not approved is refused. Sending it again sends the same order.",
+    },
+    {
       key: "issue_transit_order",
       service: (c, p, actor) => service.issue(c, { id: p.transit_order_id, date: p.date, actor }),
       schema: validator.schemas.aiIssue,
       permission: { module: "MOD-30", action: "create" },
       confirm: true,
-      describe: "Issue a drafted transit order: allocates its OT number, freezes the shipment details onto it, and readies it for the client's signature.",
+      describe: "Issue an APPROVED draft transit order without emailing it: allocates its OT number, freezes the shipment details onto it, and readies it for the client's signature.",
     },
     {
       key: "lodge_transit_order",
@@ -65,7 +90,7 @@ module.exports = {
       schema: validator.schemas.aiLodge,
       permission: { module: "MOD-30", action: "edit" },
       confirm: true,
-      describe: "Record that the customs declaration has been lodged against a SIGNED transit order, with its declaration reference. Refused if no client-signed copy is attached.",
+      describe: "Record that the customs declaration has been lodged against a SIGNED transit order, with its declaration reference. Refused if the client has not signed, online or on a copy attached to the order.",
     },
   ],
 };

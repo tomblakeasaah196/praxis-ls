@@ -17,10 +17,11 @@ const controller = require("./service_type.controller");
 const service = require("./service_type.service");
 const validator = require("./service_type.validator");
 const dossier360 = require("./service_type_360.service");
-// The Commercial tab's eleven paged money blocks and its KPI strip. Separate
+// The Commercial tab's nine paged money blocks and its KPI strip. Separate
 // from the /360 payload on purpose — see service_type_commercial.repo.js.
 const commercial = require("./service_type_commercial.service");
 const { sendPaged } = require("../../../shared/http/paged");
+const { UUID_RE } = require("../../../shared/http/validate");
 const { MODULE, WEBSITE } = require("./service_type.events");
 // The shipment/service-detail form lives on the service type, so its routes
 // hang off this router rather than claiming a second basePath — `/service-types
@@ -50,7 +51,7 @@ router.use(authMiddleware);
 router.get("/", pickList("service-types"), controller.list);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
-// The 360° rollup: dossiers/templates/dictionary/margin sims/money — money keys
+// The 360° rollup: dossiers/templates/dictionary/money — money keys
 // arrive nulled for callers without finance visibility (MOD-09 read), same rule
 // the party masters use. Gated MOD-79 view like the base record.
 router.get(
@@ -65,7 +66,7 @@ router.get(
 /* ── Commercial tab (ST-360) ──────────────────────────────────────────────
  *
  * Two routes, not twelve. The first answers "what is on this tab" — which of
- * the eleven money blocks this caller may open, the per-currency subtotal
+ * the nine money blocks this caller may open, the per-currency subtotal
  * under each and the KPI strip. The second returns ONE page of ONE block.
  *
  * Nothing here rides the /360 payload: a service type sold for three years has
@@ -76,7 +77,7 @@ router.get(
  *
  * Gated MOD-79 `view` at the door, like every other route on this router —
  * that is the grant to READ A SERVICE TYPE. Which money a caller then sees is
- * a second question with eleven answers, resolved by `commercial.access` from
+ * a second question with nine answers, resolved by `commercial.access` from
  * the module that owns each block. The route refuses a block the caller may
  * not read rather than returning an empty page, so "nothing here" and "not for
  * you" stay distinguishable.
@@ -176,16 +177,20 @@ router.get(
   }),
 );
 /**
- * The blank form for CREATING a file of this service type — definitions, no
- * values. This is the endpoint the operations-file screen calls the moment a
- * service type is picked, which is the behaviour this whole feature exists for:
- * choose the service, and the fields to fill appear.
+ * The blank form for a file of this service type — definitions, no values. This
+ * is the endpoint the operations-file screen calls the moment a service type is
+ * picked, which is the behaviour this whole feature exists for: choose the
+ * service, and the fields to fill appear.
+ *
+ * `?dossier_id=` is the file being edited: it is asked what it was opened with,
+ * not what the service has started asking since (see `details.formFor`).
  */
 router.get(
   "/:id/detail-form",
   requirePermission(MODULE, "view"),
   asyncHandler(async (req, res) => {
-    res.json({ data: await req.tenantDb((c) => details.formFor(c, req.params.id, { lang: req.query.lang })) });
+    const dossierId = UUID_RE.test(String(req.query.dossier_id || "")) ? req.query.dossier_id : null;
+    res.json({ data: await req.tenantDb((c) => details.formFor(c, req.params.id, { lang: req.query.lang, dossierId })) });
   }),
 );
 /** Start a new draft version — by default a clone of the live one, which is

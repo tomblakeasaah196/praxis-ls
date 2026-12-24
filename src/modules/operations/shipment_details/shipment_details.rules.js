@@ -78,7 +78,7 @@ const FACET_ORDER = [
 /** English/French display names for a facet, used when a consumer renders the
  *  canonical strip rather than the service type's own field labels. */
 const FACET_LABEL = {
-  TRANSPORT_REF: { en: "Transport reference", fr: "Référence de transport" },
+  TRANSPORT_REF: { en: "Transport Reference", fr: "Référence de transport" },
   CARRIER: { en: "Carrier", fr: "Transporteur" },
   CONVEYANCE: { en: "Conveyance", fr: "Moyen de transport" },
   ORIGIN: { en: "Origin", fr: "Origine" },
@@ -90,13 +90,13 @@ const FACET_LABEL = {
   CARGO_WEIGHT: { en: "Weight", fr: "Poids" },
   CARGO_VOLUME: { en: "Volume", fr: "Volume" },
   CARGO_PACKAGES: { en: "Packages", fr: "Colis" },
-  CARGO_MARKS: { en: "Marks & numbers", fr: "Marques & numéros" },
+  CARGO_MARKS: { en: "Marks & Numbers", fr: "Marques & numéros" },
   CUSTODY_LOCATION: { en: "Location", fr: "Emplacement" },
-  CUSTODY_STATUS: { en: "Customs status", fr: "Statut douanier" },
+  CUSTODY_STATUS: { en: "Customs Status", fr: "Statut douanier" },
   CUSTODY_IN: { en: "In", fr: "Entrée" },
   CUSTODY_OUT: { en: "Out", fr: "Sortie" },
   INCOTERM: { en: "Incoterm", fr: "Incoterm" },
-  CUSTOMS_REGIME: { en: "Customs regime", fr: "Régime douanier" },
+  CUSTOMS_REGIME: { en: "Customs Regime", fr: "Régime douanier" },
   CUSTOMS_REF: { en: "Declaration", fr: "Déclaration" },
   SCOPE_SUMMARY: { en: "Scope", fr: "Objet" },
   COUNTERPARTY: { en: "Contact", fr: "Interlocuteur" },
@@ -106,6 +106,24 @@ const FACET_LABEL = {
 
 const isBlank = (v) =>
   v === null || v === undefined || (typeof v === "string" && v.trim() === "");
+
+/**
+ * Is this the marks & numbers field? By column or by role, so a service whose
+ * form a tenant wrote is covered as well as the ones we ship.
+ */
+const isMarksField = (field) =>
+  !!field && (field.column_name === "marks_numbers" || field.facet_role === "CARGO_MARKS");
+
+/**
+ * A field the system fills in (OPS-02): marks & numbers, on EVERY service. It is
+ * read from the containers, or from the packages where there is no container.
+ *
+ * Decided here from what the field MEANS, not only from its `is_readonly` flag:
+ * the flag is data, and data is how air, rail and warehousing files came to
+ * offer a box to type in while sea did not. Nobody can type into such a field,
+ * so it cannot be required at opening and is not something left to fill in.
+ */
+const isSystemFilled = (field) => !!field && (field.is_readonly === true || isMarksField(field));
 
 /**
  * A date column comes back from pg as a Date; a date inside details_json comes
@@ -124,9 +142,12 @@ function asDateString(v) {
  *
  * `column_name` set → the field IS that dossier column (the hybrid: pol, pod,
  * bl_mawb… keep their columns and their foreign keys). Otherwise the value is a
- * property of `details_json` under the field's key.
+ * property of `details_json` under the field's key. Marks & numbers is the
+ * file's own column whichever way a form declares it, because that is where the
+ * system writes it.
  */
 function rawValue(field, dossier, details) {
+  if (isMarksField(field)) return dossier ? dossier.marks_numbers : null;
   if (field.column_name) return dossier ? dossier[field.column_name] : null;
   return details ? details[field.key] : null;
 }
@@ -245,13 +266,16 @@ function toFacets(fields, dossier, details, opts = {}) {
       key: f.key,
       label: lang === "fr" ? f.label_fr : f.label_en || f.label_fr,
       value: shown,
+      group_seq: Number(f.group_seq) || 0,
       seq: Number(f.seq),
     });
   }
 
   const facets = {};
   for (const [role, parts] of byRole) {
-    parts.sort((a, b) => a.seq - b.seq);
+    // In the order of the form. `seq` alone counts inside a group, and put the
+    // border post of a hinterland file before its port of entry.
+    parts.sort((a, b) => a.group_seq - b.group_seq || a.seq - b.seq);
     const rule = COMBINE[role] || DEFAULT_COMBINE;
     let value;
     if (rule.how === "JOIN") value = parts.map((p) => p.value).join(rule.sep);
@@ -279,7 +303,12 @@ function toFacets(fields, dossier, details, opts = {}) {
 }
 
 /**
- * "SHANGHAI → DOUALA", or with waypoints "SHANGHAI → DOUALA → N'DJAMENA".
+ * "SHANGHAI → DOUALA", or with every stop the file names on the way and after
+ * it, "SHANGHAI → DOUALA → N'DJAMENA". A delivery to the port itself is not a
+ * stop of its own.
+ *
+ * The list of files and a file's header draw the same line from the file's own
+ * columns: `routeLabel` in client/src/features/operations/shared.ts. Change both.
  *
  * Returns null rather than a placeholder when the service type has no route at
  * all: a warehousing or representation file has no origin and no destination,
@@ -287,10 +316,11 @@ function toFacets(fields, dossier, details, opts = {}) {
  * panel produced.
  */
 function routeLabel(facets) {
-  const parts = ["ORIGIN", "ROUTE_VIA", "DESTINATION"]
-    .map((r) => facets[r] && facets[r].value)
-    .filter(Boolean);
-  return parts.length >= 2 ? parts.join(" → ") : null;
+  const at = (role) => facets[role] && facets[role].value;
+  const via = facets.ROUTE_VIA ? facets.ROUTE_VIA.parts.map((p) => p.value) : [];
+  const onward = [...via, at("DESTINATION"), at("FINAL_DELIVERY")].filter(Boolean).filter((v, i, all) => v !== all[i - 1]);
+  const stops = [at("ORIGIN"), ...onward].filter(Boolean);
+  return stops.length >= 2 ? stops.join(" → ") : null;
 }
 
 /**
@@ -301,9 +331,13 @@ function routeLabel(facets) {
  * which are therefore enforced on write); `overall` counts every active field,
  * which is what the "78% complete" badge on the file reads from. Fields that
  * are required are reported separately when missing so the UI can name them.
+ *
+ * A field the system fills in is not counted either way: it is not something a
+ * person can complete, and counting it would hold a file with no package count
+ * back twice for one missing number.
  */
 function completeness(fields, dossier, details) {
-  const active = fields.filter((f) => f.is_active !== false);
+  const active = fields.filter((f) => f.is_active !== false && !isSystemFilled(f));
   const filled = (f) => !isBlank(rawValue(f, dossier, details));
   const required = active.filter((f) => f.is_required);
   const missingRequired = required.filter((f) => !filled(f)).map((f) => f.key);
@@ -319,10 +353,31 @@ function completeness(fields, dossier, details) {
   };
 }
 
+/**
+ * A frozen copy in the reader's language. The facts are the same; only their
+ * names and the labels of a choice change. A copy frozen before the French rode
+ * along answers in English.
+ */
+function inLanguage(snapshot, lang) {
+  if (!snapshot || lang !== "fr") return snapshot || null;
+  const facets = snapshot.facets_fr || snapshot.facets || {};
+  return {
+    ...snapshot,
+    facets,
+    groups: snapshot.groups_fr || snapshot.groups || [],
+    route_label: routeLabel(facets),
+    dossier: snapshot.dossier && {
+      ...snapshot.dossier,
+      service_type_name: snapshot.service_type_name_fr || snapshot.dossier.service_type_name,
+    },
+  };
+}
+
 module.exports = {
   COMBINE,
   FACET_ORDER,
   FACET_LABEL,
+  inLanguage,
   rawValue,
   displayValue,
   optionsOf,
@@ -331,5 +386,7 @@ module.exports = {
   routeLabel,
   completeness,
   isBlank,
+  isMarksField,
+  isSystemFilled,
   asDateString,
 };

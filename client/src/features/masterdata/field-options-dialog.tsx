@@ -21,7 +21,7 @@
  * `value` is what gets STORED on every file, cited by every document and grouped
  * by in every report. `label_fr`/`label_en` are what a person reads. They are
  * separate because a label is translated and rewritten, and a stored code must
- * not be: renaming "IM4 — Home use" to "IM4 — Mise à la consommation" must not
+ * not be: renaming "IM4 (Home Use)" to "IM4 (Mise à la consommation)" must not
  * silently orphan four years of files filed under the old string.
  *
  * That is also why an existing value is EDITABLE BUT WARNED ABOUT rather than

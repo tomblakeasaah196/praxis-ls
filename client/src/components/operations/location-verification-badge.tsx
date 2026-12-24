@@ -14,13 +14,13 @@
  * explains it in a sentence.
  */
 import { Pill, type Tone } from "@/components/ui/pill";
+import { tr } from "@/lib/i18n";
 import type { GeoPlace } from "@/lib/operations-api";
 import {
   VERIFICATION_COPY,
   verificationOf,
   type VerificationState,
 } from "./place-meta";
-import { tr } from "@/lib/i18n";
 
 const TONE: Record<VerificationState, Tone> = {
   verified: "ok",

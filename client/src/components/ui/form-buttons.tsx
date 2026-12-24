@@ -26,13 +26,14 @@
  * pass `form="<id>"` on the submit button rather than moving it out.
  */
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 
 export function FormButtons({
   busy,
   disabled,
   onCancel,
-  saveLabel = "Save",
-  cancelLabel = "Cancel",
+  saveLabel = tr("Save"),
+  cancelLabel = tr("Cancel"),
 }: {
   /** A save is in flight: shows the spinner and locks Cancel. */
   busy: boolean;

@@ -49,6 +49,7 @@ import type { ReminderDraft } from "../reminder-drafts";
 import type { Audience, RepeatScope } from "../api";
 import { tenantWallInput } from "../time";
 import { useCanOpenRoute } from "@/lib/route-access";
+import { tr, tv } from "@/lib/i18n";
 
 /** The most a title can be. Mirrors the CHECK on the column, so the user is
  *  told here rather than by a 23514 from Postgres. */
@@ -187,14 +188,14 @@ export function TaskDialog({
   async function submit() {
     const trimmed = title.trim();
     if (!trimmed) {
-      setError("A task needs a title.");
+      setError(tr("A task needs a title."));
       return;
     }
     // The server refuses this too — a repeat with no anchor never spawns, and
     // the failure is silent and discovered weeks later by its absence. Saying
     // it here means the user is told at the field instead of by a 422.
     if (repeatRule && !dueAt) {
-      setError("A repeating task needs a due date to repeat from.");
+      setError(tr("A repeating task needs a due date to repeat from."));
       return;
     }
     const built = draftsToInput(reminders);
@@ -205,7 +206,7 @@ export function TaskDialog({
     // A reminder relative to the due date needs the task to HAVE one — the
     // server's 400 would say so, and it is better said here, at the field.
     if (!dueAt && built.input.some((r) => r.reminder_minutes != null)) {
-      setError("A reminder before the due date needs the task to have one. Set the date, or make this reminder an exact time.");
+      setError(tr("A reminder before the due date needs the task to have one. Set the date, or make this reminder an exact time."));
       return;
     }
     const input: TaskInput = {
@@ -251,7 +252,7 @@ export function TaskDialog({
         const created = await create.mutateAsync(input);
         onSaved?.(created?.task_id ?? null);
       }
-      toast.success(editing ? "Task updated" : "Task added");
+      toast.success(editing ? tr("Task updated") : tr("Task added"));
       onClose();
     } catch (err) {
       // `errMsg` on a CAUGHT exception — not on a hook's `error`, which is
@@ -269,22 +270,22 @@ export function TaskDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={editing ? "Edit Task" : childMode ? "New Child Task" : "New Task"}
+      title={editing ? tr("Edit Task") : childMode ? tr("New Child Task") : tr("New Task")}
       description={
         about ??
         (editing
           ? undefined
           : childMode
-            ? `A separately assigned piece of “${parent?.title}”. It inherits the parent's linked record unless you change it, and it carries its own owner, deadline and reminder.`
-            : "What has to happen, and by when. Leave the date off and it stays on your list without a deadline.")
+            ? tv("A separately assigned piece of “{{title}}”. It inherits the parent's linked record unless you change it, and it carries its own owner, deadline and reminder.", { title: parent?.title ?? "" })
+            : tr("What has to happen, and by when. Leave the date off and it stays on your list without a deadline."))
       }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} disabled={busy || titleTooLong}>
-            {editing ? "Save Changes" : childMode ? "Add Child Task" : "Add Task"}
+            {editing ? tr("Save Changes") : childMode ? tr("Add Child Task") : tr("Add Task")}
           </Button>
         </>
       }
@@ -293,10 +294,10 @@ export function TaskDialog({
         {error && <Callout tone="bad">{error}</Callout>}
 
         <Field
-          label="Title"
+          label={tr("Title")}
           required
           htmlFor="task-title"
-          error={titleTooLong ? `Keep it under ${TITLE_MAX} characters.` : undefined}
+          error={titleTooLong ? tv("Keep it under {{n}} characters.", { n: TITLE_MAX }) : undefined}
         >
           <Input
             id="task-title"
@@ -306,7 +307,7 @@ export function TaskDialog({
                reading "Start with the verb: “Chase the BL”, not “BL”." A
                format belongs in the placeholder, where it is in the box the
                advice is about and disappears the moment it is followed. */
-            placeholder={!editing ? "Chase the BL" : undefined}
+            placeholder={!editing ? tr("Chase the BL") : undefined}
             onChange={(e) => {
               setTitle(e.target.value);
               if (error) setError(null);
@@ -314,7 +315,7 @@ export function TaskDialog({
           />
         </Field>
 
-        <Field label="Notes" htmlFor="task-description" hint={`${description.length}/${DESCRIPTION_MAX}`}>
+        <Field label={tr("Notes")} htmlFor="task-description" hint={`${description.length}/${DESCRIPTION_MAX}`}>
           <Textarea
             id="task-description"
             value={description}
@@ -325,7 +326,7 @@ export function TaskDialog({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Status" htmlFor="task-status">
+          <Field label={tr("Status")} htmlFor="task-status">
             <NativeSelect
               id="task-status"
               value={status}
@@ -333,13 +334,13 @@ export function TaskDialog({
             >
               {TASK_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
+                  {tr(STATUS_LABEL[s])}
                 </option>
               ))}
             </NativeSelect>
           </Field>
 
-          <Field label="Priority" htmlFor="task-priority">
+          <Field label={tr("Priority")} htmlFor="task-priority">
             <NativeSelect
               id="task-priority"
               value={priority}
@@ -347,7 +348,7 @@ export function TaskDialog({
             >
               {TASK_PRIORITIES.map((p) => (
                 <option key={p} value={p}>
-                  {PRIORITY_LABEL[p]}
+                  {tr(PRIORITY_LABEL[p])}
                 </option>
               ))}
             </NativeSelect>
@@ -359,7 +360,7 @@ export function TaskDialog({
               under an optional date field restates what leaving a field blank
               plainly does. The field is not marked `required`, which is the
               same statement in the form's own vocabulary. */}
-          <Field label="Due" htmlFor="task-due">
+          <Field label={tr("Due")} htmlFor="task-due">
             <DateTimeField id="task-due" value={dueAt} onChange={setDueAt} />
           </Field>
 
@@ -398,14 +399,14 @@ export function TaskDialog({
         )}
 
         {editing && task?.recurrence_series_id && (
-          <Field label="Apply Changes To" htmlFor="task-series-scope">
+          <Field label={tr("Apply Changes To")} htmlFor="task-series-scope">
             <NativeSelect
               id="task-series-scope"
               value={seriesScope}
               onChange={(e) => setSeriesScope(e.target.value as RepeatScope)}
             >
-              <option value="this">Just this one</option>
-              <option value="series">This and future occurrences</option>
+              <option value="this">{tr("Just this one")}</option>
+              <option value="series">{tr("This and future occurrences")}</option>
             </NativeSelect>
           </Field>
         )}
@@ -417,12 +418,12 @@ export function TaskDialog({
             is nobody else's. */}
         {!isPersonal &&
           (assignedTo ? (
-            <Field label="Assigned To" htmlFor="task-assignee">
+            <Field label={tr("Assigned To")} htmlFor="task-assignee">
               <div
                 id="task-assignee"
                 className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
               >
-                <span className="min-w-0 truncate">{assignedName ?? "Selected employee"}</span>
+                <span className="min-w-0 truncate">{assignedName ?? tr("Selected employee")}</span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -432,7 +433,7 @@ export function TaskDialog({
                     setAssignedName(null);
                   }}
                 >
-                  Change
+                  {tr("Change")}
                 </Button>
               </div>
             </Field>
@@ -442,8 +443,8 @@ export function TaskDialog({
             // answered 403 and offered nobody to hand the work to.
             <AssigneePicker
               id="task-assignee"
-              label="Assigned To"
-              placeholder="Search by name…"
+              label={tr("Assigned To")}
+              placeholder={tr("Search by name…")}
               onPick={(a) => {
                 setAssignedTo(a.user_id);
                 setAssignedName(assigneeLabel(a));
@@ -464,14 +465,14 @@ export function TaskDialog({
               setAssignedName(null);
             }
           }}
-          label="Personal Task"
+          label={tr("Personal Task")}
           /* RUNG 3: a real consequence, longer than a few words, wanted by
              about one reader in ten. `Checkbox` renders `about` behind an ⓘ
              beside the label and keeps the text in a visually hidden node
              pointed at by `aria-describedby`, so hiding it costs a screen
              reader nothing. */
-          about="Keeps it off your team's view even where your role would otherwise show them your work."
-          aboutLabel="About personal tasks"
+          about={tr("Keeps it off your team's view even where your role would otherwise show them your work.")}
+          aboutLabel={tr("About personal tasks")}
         />
         )}
       </div>

@@ -109,9 +109,8 @@ describe("service_type_360.dossier", () => {
       expect(out.dictionary_items_generic).toEqual([]);
       expect(out.dossiers).toEqual([]);
       expect(out.dossiers_more).toBe(0);
-      // Margin sims and invoices are NOT in this payload any more: they are two
-      // of the eleven blocks the Commercial tab pages server-side.
-      expect(out.margin_simulations).toBeUndefined();
+      // Invoices are NOT in this payload any more: they are one
+      // of the nine blocks the Commercial tab pages server-side.
       expect(out.invoices).toBeUndefined();
       // stats fills in the zero defaults for every count when the repo returned {}.
       expect(out.stats.dossiers_total).toBe(0);

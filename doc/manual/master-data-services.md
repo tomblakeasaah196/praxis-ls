@@ -41,6 +41,9 @@ themselves.
 
 Service Types lists the services you sell, with the selected one's page beside the list.
 
+Service types are changed in LIVE. TEST shows the same ones and takes every change by itself, so a
+practice file asks for exactly what a real file asks for ([LIVE and TEST](#gs-live-test)).
+
 ![The Service Types list and a service's page](shot:mds-service-types)
 
 | Part | What it shows |
@@ -60,8 +63,7 @@ first file, a first final invoice. A service with no chain shows **No milestone 
 the rest as they come.
 
 The figures under it are the service's files (and how many are still live), its milestone chain, the
-dictionary lines it is sold with, its margin simulations and what it has billed, in your company's base
-currency. Press a figure to open the tab behind it.
+dictionary lines it is sold with and what it has billed, in your company's base currency. Press a figure to open the tab behind it.
 
 A search moves the page to the first service it finds. A link to a service from anywhere else, such as
 ⌘K, opens this screen on it. On a phone, the list fills the screen: press a service to open its page, and
@@ -71,7 +73,7 @@ press back to return to the list.
 
 ### Add a Service Type {#mds-st-new needs="MOD-79 create"}
 
-1. Press **New Service Type**.
+1. In LIVE, press **New Service Type**.
 2. Fill in the form:
 
    | Field | What to enter | Needed |
@@ -94,7 +96,7 @@ Give it both before the first file is opened ([Publish a Milestone Chain](#mds-s
 
 ### Change, Archive or Restore a Service Type {#mds-st-edit needs="MOD-79 edit"}
 
-1. Select the service in the list.
+1. In LIVE, select the service in the list.
 2. Press **Edit**, change what you need and press **Save**. The **Key** cannot be changed.
 3. {needs="MOD-79 delete"} To stop using a service, press **Archive**, read what it does and press
    **Archive Service Type**.
@@ -114,6 +116,7 @@ still rename it.
 | A system service type cannot be archived | The service shipped with the product | Rename it if the name does not suit you, or stop selling it in your quotations |
 | Two characters, letters or digits, like SM | The reference code is not two letters or digits | Enter two, such as `SM` |
 | Service type not found | The service was removed while the page was open | Press refresh and select it again |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where service types can only be read | Switch to LIVE and make the change there: TEST follows by itself |
 
 ## The Milestones Tab {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
@@ -130,21 +133,42 @@ after the file opens it is due.
 | **Scheduling Policy** | How due dates are worked out: calendar or working days, and the horizon |
 | **Open in Milestones** | Opens the same chain on [Operations · Milestones](/operations/milestones) |
 
-A stage's names can be corrected in place: press the name, type, and press `Enter`.
+In LIVE, a stage's names can be corrected in place: press the name, type, and press `Enter`.
 
 ### Publish a Milestone Chain {#mds-st-chain needs="MOD-31 create"}
 
-1. Open the service's **Milestones** tab.
+1. In LIVE, open the service's **Milestones** tab.
 2. Press **Publish New Version**. The editor opens on the live chain.
    ![The milestone chain editor](shot:mds-st-chain)
 3. Change the stages: their names, their weight, their owner, their order (the arrows), or **Remove** one.
-   Press **Show details for** a stage for its minimum duration, its segment and what moves it on.
+   Press **Show details for** a stage for its minimum duration, its segment, the document it asks for and
+   what completes it by itself.
 4. To start again from the chain that shipped with the product, press **Restore the Default** and confirm.
 5. Press **Publish New Version**.
 
 A chain has between 3 and 15 stages, and the weights of each segment add up to 100. Files already open
 keep the stages they were given; the new version is what the next file starts with. **Milestone Owners…**
 keeps the list of owners a stage can have, such as Customs or the shipping line.
+
+A stage's segment is the part of the chain it belongs to. Most services have one, **Main**. Two kinds of
+service have several, because they do not end on a delivery date:
+
+| Service | Its segments | When its stages are due |
+|---|---|---|
+| Warehousing | **Inbound**, **Steady (Cadence)**, **Outbound** | Inbound counts from the opening of the file. Outbound has no dates until the release order is completed, then counts from it |
+| An agreement counted in months, such as business representation | **Mandate**, **Steady (Cadence)**, **Renewal** | Mandate counts from the opening of the file. Renewal is decided the day the agreement ends |
+
+**Steady (Cadence)** stages repeat every day, week, month, quarter or year, so they have no date and are
+never late.
+
+Two of a stage's details decide how a file moves:
+
+| Detail | What it does |
+|---|---|
+| **Required Document** | The stage is completed with this document, or with a reason why there is none. A document of this type already on the file is used by itself |
+| **Completed Automatically When** | What completes the stage by itself: a customs declaration recorded, a delivery note issued, all the goods delivered, the final invoice issued, or the file completed. **Never: somebody completes it** leaves it to a person |
+
+A stage completed when the file is completed cannot be completed by hand: it closes with the file.
 
 If files of this service were opened before it had any chain, the page offers to give them this one:
 press the button that ends **Open Files Without a Chain**, which counts them, and confirm. Completed and cancelled files are left
@@ -156,22 +180,26 @@ alone, and a file that already has a chain is not touched.
 |---|---|---|
 | A chain needs at least 3 stages. | The chain is too short | Add a stage |
 | A chain cannot have more than 15 stages. | The chain is too long | Remove a stage |
-| The segment must be MAIN, INBOUND, STEADY or OUTBOUND | A stage's segment is not one of the four | Pick a segment from the list |
+| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL | A stage's segment is not one of these | Pick a segment from the list |
 | Every stage needs a French name. | A stage has no French name | Type its French name |
 | This service type has no published milestone chain yet | You pressed Apply before any chain was published | Publish a chain first |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | You are in TEST, where a chain can only be read | Switch to LIVE and publish it there: TEST follows by itself |
 
 [Watch: a service's milestone chain](video:mds1-services-costs-rates@01:18)
 [Watch: the milestone chain editor](video:mds1-services-costs-rates@01:31)
 
 ## The Details Tab {#mds-st-details screen=/master/service-types?tab=Details}
 
-The Details tab sets what a file of this service records.
+The Details tab sets what a file of this service records. It is changed in LIVE, and TEST follows by itself.
 
 - **Equipment on the File**: whether the service moves containers (**This service moves containers**),
   and how much detail per container: **Counts by type**, or **Counts by type, plus each container
   individually**.
 - The fields: each field a file of this service asks for, its label in French and English, its type,
   whether it is required and whether the client sees it. Press a label to correct it in place.
+- **Filled Automatically** marks a field nobody types: the file fills it. Marks and numbers comes from
+  the containers, such as `02*40'HC`, or from the package count where there is no container, such as
+  `24*PKG`.
 - **New Version from Live** starts a new version of the fields from the live one, so a change never
   alters files already open.
 
@@ -211,8 +239,8 @@ no billed amount.
 
 **Commercial** gathers the money around the service, in your base currency: what was quoted, the win rate,
 the planned and actual cost, what was billed and the realised margin. Under it, **Sell**, **Bill** and
-**Spend** list the quotations, proforma invoices, margin simulations, extra charges and pricing variances
-of its files, each opening its own screen.
+**Spend** list the quotations, proforma invoices, extra charges, final invoices, costings
+and supplier invoices of its files, each opening its own screen.
 
 ![A service's commercial figures](shot:mds-st-commercial)
 
@@ -490,6 +518,7 @@ the day before it starts. A row without a currency takes your base currency.
 ```shot mds-service-types
 open: /master/service-types
 as: josiane
+env: live
 device: desktop
 do:
   - fill: css=input[placeholder^="Search service"] = sea freight import
@@ -504,6 +533,7 @@ marks:
 ```shot mds-st-milestones
 open: /master/service-types?tab=Milestones
 as: brice
+env: live
 device: desktop
 do:
   - fill: css=input[placeholder^="Search service"] = sea freight import
@@ -518,6 +548,7 @@ marks:
 ```shot mds-st-chain
 open: /master/service-types?tab=Milestones
 as: brice
+env: live
 device: desktop
 do:
   - fill: css=input[placeholder^="Search service"] = sea freight import
@@ -561,7 +592,7 @@ do:
 crop: viewport
 marks:
   1: button "Sell" | Its quotations and proformas
-  2: button "Spend" | Its margin simulations, extra charges and variances
+  2: button "Spend" | Its costings, cash requests and supplier invoices
 ```
 
 ```shot mds-dictionary

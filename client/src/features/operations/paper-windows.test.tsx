@@ -1,0 +1,367 @@
+/**
+ * The windows of a transit order and a delivery note: what each status offers,
+ * what each window sends, and what it says when the server refuses.
+ */
+import * as React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+// First of ours: the mock of the api client below is built from it.
+import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
+import { ShellContext } from "@/app/layout/shell-context";
+import type { NavAccess } from "@/lib/nav-access";
+import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
+import type * as api from "@/lib/operations-api";
+
+const h = vi.hoisted(() => ({ calls: [] as { path: string; method: string; body: Record<string, unknown> }[] }));
+vi.mock("@/lib/api-client", async () => {
+  const mock = await apiClientMock();
+  return {
+    ...mock,
+    tenant: (path: string, opts?: { method?: string; body?: Record<string, unknown> }) => {
+      if (opts?.method) h.calls.push({ path, method: opts.method, body: opts.body ?? {} });
+      return mock.tenant(path);
+    },
+  };
+});
+vi.mock("@/app/auth/auth-context", async () => authContextMock());
+
+import { NoteActions } from "./delivery-note-actions";
+import { DeliveryForm } from "./delivery-note-form";
+import { paperHint } from "./paper-words";
+import { OrderActions } from "./transit-order-actions";
+import { TransitForm } from "./transit-order-form";
+
+const OPERATIONS = { "MOD-30": ["read", "create", "edit"], "MOD-32": ["read", "create", "edit"] };
+const MANAGER = { "MOD-30": ["read", "create", "edit", "approve"], "MOD-32": ["read", "create", "edit", "approve"], "MOD-64": ["read", "create", "approve"] };
+const READER = { "MOD-30": ["read"], "MOD-32": ["read"] };
+
+function show(ui: React.ReactElement, actions: Record<string, string[]> = OPERATIONS, routes: Record<string, RouteFixture> = {}) {
+  const access = { modules: Object.keys(actions), groups: [], byGroup: {}, isCeo: false, version: "v", actions } as unknown as NavAccess;
+  return renderScreen(
+    <ShellContext.Provider
+      value={{ access, ready: true, resolved: true, prefs: EMPTY_SHELL_PREFS, setPrefs: () => {}, grantNotice: null, dismissGrantNotice: () => {} }}
+    >
+      {ui}
+    </ShellContext.Provider>,
+    { routes },
+  );
+}
+
+const ORDER = {
+  transit_order_id: "to-1",
+  dossier_id: "d-1",
+  ref: "TRO-1",
+  status: "ISSUED",
+  allowed_transitions: ["SIGNED", "CANCELLED"],
+  issue_blockers: [],
+} as unknown as api.TransitOrder;
+const NOTE = {
+  delivery_note_id: "dn-1",
+  dossier_id: "d-1",
+  ref: "DN-1",
+  status: "ISSUED",
+  allowed_transitions: ["DELIVERED", "CANCELLED"],
+  issue_blockers: [],
+} as unknown as api.DeliveryNote;
+
+const order = (over: Partial<api.TransitOrder> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}) => {
+  const onChanged = vi.fn();
+  show(<OrderActions order={{ ...ORDER, ...over }} onEdit={() => {}} onChanged={onChanged} />, actions, routes);
+  return onChanged;
+};
+const note = (over: Partial<api.DeliveryNote> = {}, actions = OPERATIONS as Record<string, string[]>, routes = {}) => {
+  const onChanged = vi.fn();
+  show(<NoteActions note={{ ...NOTE, ...over }} onEdit={() => {}} onChanged={onChanged} />, actions, routes);
+  return onChanged;
+};
+const offered = () => screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") || b.textContent);
+async function menu(name: string) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name }));
+  return (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+}
+
+beforeEach(() => {
+  h.calls.length = 0;
+});
+
+describe("what a transit order offers", () => {
+  it("sends a draft for approval, and nothing further", () => {
+    order({ status: "DRAFT", approval_state: null, allowed_transitions: ["ISSUED", "CANCELLED"] });
+    expect(offered()).toEqual(["View", "Edit", "Send for Approval"]);
+  });
+
+  it("does not offer approval while something is missing on it", () => {
+    order({ status: "DRAFT", approval_state: null, issue_blockers: ["customs regime"] as never });
+    expect(screen.getByRole("button", { name: "Send for Approval" })).toBeDisabled();
+  });
+
+  it("is locked while it waits, and can be withdrawn", () => {
+    order({ status: "DRAFT", approval_state: "PENDING", allowed_transitions: ["ISSUED", "CANCELLED"] });
+    expect(offered()).toEqual(["View", "Withdraw"]);
+  });
+
+  it("goes to the client once approved", async () => {
+    order({ status: "DRAFT", approval_state: "APPROVED", allowed_transitions: ["ISSUED", "CANCELLED"] });
+    expect(offered()).toEqual(["View", "Edit", "Send to Client", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Issue Without Sending"]);
+  });
+
+  it("offers a reader the document and nothing else", () => {
+    order({}, READER);
+    expect(offered()).toEqual(["View"]);
+  });
+
+  it("keeps cancelling for whoever may approve", async () => {
+    order({}, MANAGER);
+    expect(await menu("Transit order actions")).toEqual(["Sign Electronically", "Ask Several People to Sign", "Cancel Order"]);
+  });
+});
+
+/** Completed or cancelled, the file is over: what had left it may still be signed or sent again. */
+describe("on a file that is closed", () => {
+  it("leaves nothing to do with a draft but to read and cancel it", async () => {
+    order({ status: "DRAFT", approval_state: "APPROVED", file_closed: true, allowed_transitions: ["CANCELLED"] }, MANAGER);
+    expect(offered()).toEqual(["View", "Transit order actions"]);
+    expect(await menu("Transit order actions")).toEqual(["Cancel Order"]);
+  });
+
+  it("does not ask for the approval of a note it will never send", () => {
+    note({ status: "DRAFT", file_closed: true, allowed_transitions: ["CANCELLED"] });
+    expect(offered()).toEqual(["View"]);
+  });
+
+  it("still takes the signature of what had gone out, and changes nothing else on it", () => {
+    order({ file_closed: true });
+    expect(offered()).toEqual(["View", "Record Client Signature", "Send to Client"]);
+  });
+
+  it("says so in one line", () => {
+    expect(paperHint("DELIVERY_NOTE", { status: "DRAFT", file_closed: true })).toBe("Its file is closed, so this draft can no longer be changed or sent.");
+    expect(paperHint("TRANSIT_ORDER", { status: "SIGNED", file_closed: true })).toBe("Signed by the client: the declaration can be lodged.");
+  });
+});
+
+describe("what a cancelled paper says", () => {
+  it("speaks of its number only when it had one", () => {
+    const cancelled = { status: "CANCELLED", sent_at: null };
+    expect(paperHint("DELIVERY_NOTE", { ...cancelled, ref: "DN-1" })).toBe("Withdrawn. Its number is kept and never used again.");
+    expect(paperHint("DELIVERY_NOTE", { ...cancelled, ref: null })).toBe("Withdrawn before it was issued.");
+  });
+});
+
+describe("recording the declaration", () => {
+  it("says what it does to the file, and sends the number", async () => {
+    const user = userEvent.setup();
+    const changed = order({ status: "SIGNED", allowed_transitions: ["LODGED", "CANCELLED"] });
+    await user.click(screen.getByRole("button", { name: "Record Declaration" }));
+    const box = await screen.findByRole("dialog", { name: "Record the Customs Declaration" });
+    expect(box).toHaveTextContent("Its file takes this number and completes its declaration milestone, if it has one.");
+    await user.type(within(box).getByRole("textbox", { name: /Declaration Reference/ }), "2026 IM4 034127");
+    await user.click(within(box).getByRole("button", { name: "Record Declaration" }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(h.calls).toEqual([{ path: "/transit-orders/to-1/lodge", method: "POST", body: { declaration_ref: "2026 IM4 034127" } }]);
+  });
+});
+
+describe("cancelling a paper", () => {
+  it("asks why first, and sends the reason", async () => {
+    const user = userEvent.setup();
+    const changed = order({}, MANAGER);
+    await menu("Transit order actions");
+    await user.click(screen.getByRole("menuitem", { name: "Cancel Order" }));
+    const box = await screen.findByRole("dialog", { name: "Cancel This Transit Order" });
+    const confirm = within(box).getByRole("button", { name: "Cancel Order" });
+    expect(confirm).toBeDisabled();
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "  The client withdrew  ");
+    await user.click(confirm);
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(h.calls).toEqual([{ path: "/transit-orders/to-1/cancel", method: "POST", body: { reason: "The client withdrew" } }]);
+  });
+
+  it("keeps the window and what was typed when it is refused", async () => {
+    const user = userEvent.setup();
+    note({}, MANAGER, { "/delivery-notes/dn-1/cancel": apiError(409, "This note was already delivered.") });
+    await menu("Delivery note actions");
+    await user.click(screen.getByRole("menuitem", { name: "Cancel Note" }));
+    const box = await screen.findByRole("dialog", { name: "Cancel This Delivery Note" });
+    await user.type(within(box).getByRole("textbox", { name: /Reason/ }), "Wrong address");
+    await user.click(within(box).getByRole("button", { name: "Cancel Note" }));
+    expect(await within(box).findByText("This note was already delivered.")).toBeInTheDocument();
+    expect(within(box).getByRole("textbox", { name: /Reason/ })).toHaveValue("Wrong address");
+  });
+});
+
+describe("confirming a delivery", () => {
+  it("never suggests who received the goods, and sends who, when and what they noted", async () => {
+    const user = userEvent.setup();
+    note({ contact_person: "Hervé Kamga" } as never);
+    await user.click(screen.getByRole("button", { name: "Confirm Delivery" }));
+    const box = await screen.findByRole("dialog", { name: "Confirm Delivery" });
+    expect(within(box).getByRole("textbox", { name: /Received By/ })).toHaveValue("");
+    await user.type(within(box).getByRole("textbox", { name: /Received By/ }), "Awa Ndiaye");
+    await user.type(within(box).getByRole("textbox", { name: /Reservations/ }), "One carton torn");
+    await user.click(within(box).getByRole("button", { name: "Confirm Delivery" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].path).toBe("/delivery-notes/dn-1/deliver");
+    expect(h.calls[0].body).toMatchObject({ received_by_name: "Awa Ndiaye", reservations: "One carton torn" });
+    expect(String(h.calls[0].body.received_at)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/);
+  });
+});
+
+describe("Send to Client", () => {
+  const DEFAULTS = {
+    to: "h.kamga@client.example",
+    cc: [],
+    contacts: [
+      { name: "Hervé Kamga", email: "h.kamga@client.example", role: "Buyer", language: "FR" },
+      { name: "Acme", email: "office@client.example", role: null, language: "EN" },
+    ],
+    client_name: "Acme",
+    language: "FR",
+    languages: ["EN", "FR"],
+    subject: { EN: "Transit order, file F-1", FR: "Ordre de transit, dossier F-1" },
+    sign_online: { available: true, reason: null },
+  };
+  const routes = { "/transit-orders/to-1/send-defaults": DEFAULTS, "/transit-orders/to-1/send": { ref: "TRO-1", mail: { delivered: true, suppressed: false, reason: null, to: "office@client.example", cc: [], signing: true, sign_before: "2027-01-06" } } };
+
+  it("opens in the client's language, and follows the contact who is picked", async () => {
+    const user = userEvent.setup();
+    order({}, OPERATIONS, routes);
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    expect(await within(box).findByRole("textbox", { name: /Subject/ })).toHaveValue("Ordre de transit, dossier F-1");
+    await user.click(within(box).getByRole("button", { name: "Acme" }));
+    expect(within(box).getByRole("textbox", { name: /^To/ })).toHaveValue("office@client.example");
+    expect(within(box).getByRole("textbox", { name: /Subject/ })).toHaveValue("Transit order, file F-1");
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body).toMatchObject({ to: "office@client.example", language: "EN", subject: "Transit order, file F-1", sign_online: true });
+    expect(await screen.findByText("Sent to office@client.example.")).toBeInTheDocument();
+  });
+
+  it("asks nobody we do not know to sign online", async () => {
+    const user = userEvent.setup();
+    order({}, OPERATIONS, routes);
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    const to = await within(box).findByRole("textbox", { name: /^To/ });
+    await user.clear(to);
+    await user.type(to, "someone@else.example");
+    expect(within(box).getByRole("checkbox")).toBeDisabled();
+    expect(within(box).getByRole("checkbox")).not.toBeChecked();
+    await user.click(within(box).getByRole("button", { name: "Send to Client" }));
+    await waitFor(() => expect(h.calls).toHaveLength(1));
+    expect(h.calls[0].body.sign_online).toBe(false);
+  });
+
+  it("reads the refusal in the window, and shows the page the paper as it now is", async () => {
+    const user = userEvent.setup();
+    const changed = order({}, OPERATIONS, { ...routes, "/transit-orders/to-1/send": apiError(502, "The mail server did not answer.") });
+    await user.click(screen.getByRole("button", { name: "Send to Client" }));
+    const box = await screen.findByRole("dialog", { name: "Send Transit Order" });
+    await user.click(await within(box).findByRole("button", { name: "Send to Client" }));
+    expect(await within(box).findByText("The mail server did not answer.")).toBeInTheDocument();
+    expect(changed).toHaveBeenCalled();
+  });
+});
+
+describe("the transit order form", () => {
+  const PREFILL = {
+    body: {
+      dossier_id: "d-1",
+      entity_id: "e-1",
+      customs_regime: null,
+      service_direction: "EXPORT",
+      declared_currency: "EUR",
+      lines: [{ label: "Cocoa beans", marks: "02*40'HC", packages: 24, weight: "48 000 KG" }],
+    },
+    inferred: ["service_direction"],
+  };
+  const routes = {
+    "/transit-orders/prefill": PREFILL,
+    "/transit-orders/currencies": [
+      { code: "XAF", name: "CFA Franc", rate_to_xaf: 1 },
+      { code: "EUR", name: "Euro", rate_to_xaf: 655.957, rate_as_of_date: "2026-12-23" },
+    ],
+    "/transit-orders/document-types": [],
+    "/entities": [{ entity_id: "e-1", legal_name: "Acme SARL" }],
+    "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],
+    "/operations/d-1/shipment-details": {
+      dossier: { dossier_id: "d-1", ref: "F-1", status: "OPEN" },
+      field_set: null,
+      facets: { COMMODITY: { role: "COMMODITY", label: "Commodity", value: "Cocoa", parts: [] } },
+      facet_order: ["COMMODITY"],
+      route_label: "Kribi → Antwerp",
+      groups: [],
+      containers: { enabled: false, lines: [] },
+      completeness: { total: 0, filled: 0, missing_required: [], is_complete: false },
+    },
+    "/transit-orders": { transit_order_id: "to-2" },
+  };
+  const open = (dossierId?: string, over: Record<string, RouteFixture> = {}) => {
+    const onSaved = vi.fn();
+    show(<TransitForm row={null} dossierId={dossierId} onClose={() => {}} onSaved={onSaved} />, OPERATIONS, { ...routes, ...over });
+    return onSaved;
+  };
+
+  it("leaves the customs regime to be chosen, and asks for the other one only when that is the answer", async () => {
+    const user = userEvent.setup();
+    open();
+    const regime = await screen.findByRole("combobox", { name: /Customs Regime/ });
+    expect(regime).toHaveValue("");
+    expect(screen.queryByRole("textbox", { name: /Other Regime/ })).toBeNull();
+    await user.selectOptions(regime, "Another regime");
+    expect(screen.getByRole("textbox", { name: /Other Regime/ })).toBeInTheDocument();
+  });
+
+  it("is filled from the file, and saves what is on it", async () => {
+    const user = userEvent.setup();
+    const saved = open("d-1");
+    expect(await screen.findByDisplayValue("Cocoa beans")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("02*40'HC")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Direction/ })).toHaveValue("EXPORT");
+    expect(await screen.findByText(/1 EUR = 655\.957 XAF/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole("combobox", { name: /Customs Regime/ }), "EX1");
+    await user.type(screen.getByRole("textbox", { name: /Declared Value/ }), "1000");
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const [call] = h.calls;
+    expect(call).toMatchObject({ path: "/transit-orders", method: "POST" });
+    expect(call.body).toMatchObject({ dossier_id: "d-1", customs_regime: "EX1", customs_regime_other: null, declared_value: 1000, declared_currency: "EUR" });
+    expect(call.body.lines).toEqual([expect.objectContaining({ label: "Cocoa beans", marks: "02*40'HC", packages: 24, weight: "48 000 KG" })]);
+  });
+});
+
+describe("the delivery note form", () => {
+  it("is filled from the file, and names its boxes by the file's own", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    show(<DeliveryForm dossierId="d-1" onClose={() => {}} onSaved={onSaved} />, OPERATIONS, {
+      "/delivery-notes/prefill": {
+        body: {
+          dossier_id: "d-1",
+          consignee: "Acme",
+          contact_person: "Hervé Kamga",
+          phone: "+237 6 99 00 11 22",
+          containers: [{ dossier_container_unit_id: "u-1", container_no: "MSKU1234560", seal_no: "SL1" }],
+          lines: [],
+        },
+        inferred: ["consignee"],
+        file: { ref: "F-1", title: "Cocoa", client_name: "Acme", service_name_en: "Sea Freight Import", captures_containers: true },
+      },
+      "/delivery-notes/containers": [
+        { dossier_container_unit_id: "u-1", container_no: "MSKU1234560", seal_no: "SL1", container_type: "40HC" },
+      ],
+      "/operations": [{ dossier_id: "d-1", ref: "F-1", client_name: "Acme" }],
+      "/delivery-notes": { delivery_note_id: "dn-2" },
+    });
+    expect(await screen.findByDisplayValue("Acme")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Hervé Kamga")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save Draft" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(h.calls[0]).toMatchObject({ path: "/delivery-notes", method: "POST" });
+    expect(h.calls[0].body.containers).toEqual([expect.objectContaining({ dossier_container_unit_id: "u-1" })]);
+  });
+});

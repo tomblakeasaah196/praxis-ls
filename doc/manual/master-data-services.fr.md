@@ -44,6 +44,10 @@ les chaînes sans modifier les services eux-mêmes.
 Service Types liste les services que vous vendez, avec la page de celui qui est sélectionné à côté de la
 liste.
 
+Les types de service se modifient en LIVE. TEST montre les mêmes et reprend chaque modification tout seul :
+un dossier d'entraînement demande donc exactement ce que demande un vrai dossier
+([LIVE et TEST](#gs-live-test)).
+
 ![La liste Service Types et la page d'un service](shot:mds-service-types)
 
 | Élément | Ce qu'il montre |
@@ -65,7 +69,7 @@ du dictionnaire, un premier dossier, une première facture définitive. Un servi
 indique **Ready** (« Prêt ») et coche le reste au fur et à mesure.
 
 Les chiffres en dessous sont les dossiers du service (et combien sont encore en cours), sa chaîne de jalons,
-les lignes du dictionnaire avec lesquelles il est vendu, ses simulations de marge et ce qu'il a facturé,
+les lignes du dictionnaire avec lesquelles il est vendu et ce qu'il a facturé,
 dans la devise de base de votre entreprise. Appuyez sur un chiffre pour ouvrir l'onglet correspondant.
 
 Une recherche amène la page sur le premier service trouvé. Un lien vers un service depuis un autre endroit,
@@ -76,7 +80,7 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
 
 ### Ajouter un type de service {#mds-st-new needs="MOD-79 create"}
 
-1. Appuyez sur **New Service Type** (« Nouveau type de service »).
+1. En LIVE, appuyez sur **New Service Type** (« Nouveau type de service »).
 2. Remplissez le formulaire :
 
    | Champ | Ce qu'il faut saisir | Obligatoire |
@@ -98,7 +102,7 @@ du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Di
 
 ### Modifier, archiver ou restaurer un type de service {#mds-st-edit needs="MOD-79 edit"}
 
-1. Sélectionnez le service dans la liste.
+1. En LIVE, sélectionnez le service dans la liste.
 2. Appuyez sur **Edit** (« Modifier »), modifiez ce qu'il faut et appuyez sur **Save** (« Enregistrer »). La
    **Key** (« Clé ») ne peut pas être modifiée.
 3. {needs="MOD-79 delete"} Pour cesser d'utiliser un service, appuyez sur **Archive** (« Archiver »), lisez
@@ -121,6 +125,7 @@ Un service **System** (« Système ») ne peut pas être archivé : il est livr�
 | A system service type cannot be archived | Le service est livré avec le produit | Renommez-le si le nom ne vous convient pas, ou cessez de le proposer dans vos devis |
 | Two characters, letters or digits, like SM | Le code de référence n'est pas composé de deux lettres ou chiffres | Saisissez-en deux, par exemple `SM` |
 | Service type not found | Le service a été supprimé pendant que la page était ouverte | Actualisez la page et sélectionnez-le de nouveau |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où les types de service se lisent seulement | Passez en LIVE et faites-y la modification : TEST suit tout seul |
 
 ## L'onglet Milestones {#mds-st-milestones screen=/master/service-types?tab=Milestones}
 
@@ -137,18 +142,19 @@ responsable et le nombre de jours après l'ouverture du dossier au bout duquel e
 | **Scheduling Policy** (« Politique de planification ») | La façon dont les échéances sont calculées : jours calendaires ou ouvrés, et l'horizon |
 | **Open in Milestones** (« Ouvrir dans Jalons ») | Ouvre la même chaîne dans [Operations · Milestones](/operations/milestones) |
 
-Les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau nom, puis
-appuyez sur `Enter`.
+En LIVE, les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau
+nom, puis appuyez sur `Enter`.
 
 ### Publier une chaîne de jalons {#mds-st-chain needs="MOD-31 create"}
 
-1. Ouvrez l'onglet **Milestones** (« Jalons ») du service.
+1. En LIVE, ouvrez l'onglet **Milestones** (« Jalons ») du service.
 2. Appuyez sur **Publish New Version** (« Publier une nouvelle version »). L'éditeur s'ouvre sur la chaîne
    en vigueur.
    ![L'éditeur de chaîne de jalons](shot:mds-st-chain)
 3. Modifiez les étapes : leurs noms, leur poids, leur responsable, leur ordre (les flèches), ou retirez-en
    une avec **Remove** (« Supprimer »). Appuyez sur **Show details for** (« Afficher le détail de ») une
-   étape pour voir sa durée minimale, son segment et ce qui la fait avancer.
+   étape pour voir sa durée minimale, son segment, le document qu'elle demande et ce qui la termine toute
+   seule.
 4. Pour repartir de la chaîne livrée avec le produit, appuyez sur **Restore the Default** (« Restaurer la
    chaîne par défaut ») et confirmez.
 5. Appuyez sur **Publish New Version**.
@@ -157,6 +163,28 @@ Une chaîne compte entre 3 et 15 étapes, et les poids de chaque segment totalis
 ouverts gardent les étapes qu'ils ont reçues ; la nouvelle version est celle avec laquelle démarre le
 prochain dossier. **Milestone Owners…** (« Responsables des jalons… ») tient la liste des responsables
 qu'une étape peut avoir, par exemple la douane ou la compagnie maritime.
+
+Le segment d'une étape est la partie de la chaîne à laquelle elle appartient. La plupart des services n'en
+ont qu'un, **Main** (« Principal »). Deux sortes de services en ont plusieurs, parce qu'ils ne se terminent
+pas à une date de livraison :
+
+| Service | Ses segments | Quand ses étapes sont attendues |
+|---|---|---|
+| Entreposage | **Inbound** (« Entrées »), **Steady (Cadence)** (« Régime courant (cadence) »), **Outbound** (« Sorties ») | Les entrées comptent depuis l'ouverture du dossier. Les sorties n'ont pas de date tant que l'ordre de sortie n'est pas terminé, puis comptent à partir de lui |
+| Un accord compté en mois, comme la représentation commerciale | **Mandate** (« Mandat »), **Steady (Cadence)**, **Renewal** (« Renouvellement ») | Le mandat compte depuis l'ouverture du dossier. Le renouvellement se décide le jour où l'accord se termine |
+
+Les étapes **Steady (Cadence)** reviennent chaque jour, semaine, mois, trimestre ou année : elles n'ont pas
+de date et ne sont jamais en retard.
+
+Deux détails d'une étape décident de la façon dont un dossier avance :
+
+| Détail | Ce qu'il fait |
+|---|---|
+| **Required Document** (« Document exigé ») | L'étape se termine avec ce document, ou avec la raison de son absence. Un document de ce type déjà au dossier est repris tout seul |
+| **Completed Automatically When** (« Terminée automatiquement quand ») | Ce qui termine l'étape toute seule : une déclaration en douane enregistrée, un bon de livraison émis, toutes les marchandises livrées, la facture définitive émise ou le dossier terminé. **Never: somebody completes it** (« Jamais : une personne la termine ») la laisse à une personne |
+
+Une étape qui se termine quand le dossier est terminé ne se termine pas à la main : elle se clôt avec le
+dossier.
 
 Si des dossiers de ce service ont été ouverts avant qu'il ait une chaîne, la page propose de leur donner
 celle-ci : appuyez sur le bouton qui se termine par **Open Files Without a Chain** (« dossiers ouverts sans
@@ -169,16 +197,18 @@ dossier qui a déjà une chaîne n'est pas modifié.
 |---|---|---|
 | A chain needs at least 3 stages. | La chaîne est trop courte | Ajoutez une étape |
 | A chain cannot have more than 15 stages. | La chaîne est trop longue | Retirez une étape |
-| The segment must be MAIN, INBOUND, STEADY or OUTBOUND | Le segment d'une étape n'est pas l'un des quatre | Choisissez un segment dans la liste |
+| The segment must be one of MAIN, INBOUND, MANDATE, STEADY, OUTBOUND, RENEWAL | Le segment d'une étape n'est pas dans la liste | Choisissez un segment dans la liste |
 | Every stage needs a French name. | Une étape n'a pas de nom en français | Saisissez son nom en français |
 | This service type has no published milestone chain yet | Vous avez appuyé sur Apply avant qu'une chaîne soit publiée | Publiez d'abord une chaîne |
+| Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où une chaîne se lit seulement | Passez en LIVE et publiez-la là : TEST suit tout seul |
 
 [Vidéo : la chaîne de jalons d'un service](video:mds1-services-costs-rates@01:18)
 [Vidéo : l'éditeur de chaîne de jalons](video:mds1-services-costs-rates@01:31)
 
 ## L'onglet Details {#mds-st-details screen=/master/service-types?tab=Details}
 
-L'onglet Details définit ce qu'enregistre un dossier de ce service.
+L'onglet Details définit ce qu'enregistre un dossier de ce service. Il se modifie en LIVE, et TEST suit
+tout seul.
 
 - **Equipment on the File** (« Équipement du dossier ») : si le service transporte des conteneurs
   (**This service moves containers** (« Ce service transporte des conteneurs »)), et le niveau de détail
@@ -186,6 +216,9 @@ L'onglet Details définit ce qu'enregistre un dossier de ce service.
   (« Nombre par type, et chaque conteneur individuellement »).
 - Les champs : chaque champ que demande un dossier de ce service, son libellé en français et en anglais, son
   type, s'il est obligatoire et si le client le voit. Appuyez sur un libellé pour le corriger sur place.
+- **Filled Automatically** (« Rempli automatiquement ») signale un champ que personne ne saisit : le
+  dossier le remplit. Les marques et numéros viennent des conteneurs, par exemple `02*40'HC`, ou du nombre
+  de colis quand il n'y a pas de conteneur, par exemple `24*PKG`.
 - **New Version from Live** (« Nouvelle version depuis celle en vigueur ») démarre une nouvelle version des
   champs à partir de celle en vigueur, si bien qu'une modification ne touche jamais les dossiers déjà
   ouverts.
@@ -227,8 +260,8 @@ ce service. Une personne qui ne voit pas les chiffres financiers ne voit aucun m
 **Commercial** rassemble l'argent autour du service, dans votre devise de base : ce qui a été proposé en
 devis, le taux de réussite, le coût prévu et le coût réel, ce qui a été facturé et la marge réalisée. En
 dessous, **Sell** (« Vente »), **Bill** (« Facturation ») et **Spend** (« Dépenses ») listent les devis,
-factures proforma, simulations de marge, frais supplémentaires et écarts de prix de ses dossiers, chacun
-ouvrant son propre écran.
+factures proforma, frais supplémentaires, factures finales, fiches de coûts et factures
+fournisseurs de ses dossiers, chacun ouvrant son propre écran.
 
 ![Les chiffres commerciaux d'un service](shot:mds-st-commercial)
 
@@ -561,7 +594,7 @@ tarif clôt le précédent la veille de son début. Une rangée sans devise pren
 
 ```legend mds-st-commercial
 1: Ses devis et ses factures proforma
-2: Ses simulations de marge, ses frais supplémentaires et ses écarts
+2: Ses fiches de coûts, ses demandes de fonds et ses factures fournisseurs
 ```
 
 ```legend mds-dictionary

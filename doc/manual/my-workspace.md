@@ -379,6 +379,9 @@ The task moves to its column on the board at once. A cancelled task leaves the b
 view. When a task is marked **Done**, its reminders stop. A blocked task cannot be marked **Done**, but it
 can be cancelled.
 
+When an operations file is completed or cancelled, the tasks still open on it are cancelled with it and
+its coming events come off the calendar. Everyone on them gets one notification.
+
 ### Work Through the Steps {#ws-task-steps needs="MOD-00A edit"}
 
 Steps are the task's checklist. A step can have its own deadline, to the minute; it then shows on
@@ -950,7 +953,7 @@ check. Only you and HR see this page. You can also open it from your name at the
 
 | Part | What it shows |
 |---|---|
-| **Waiting on You** | What you have to do: a query to answer, a review to rate or answer, an advance to sign, a document HR asked for. **Nothing is waiting on you.** when there is none |
+| **Waiting on You** | What you have to do: a query to answer, a review to rate or answer, your team to rate, an advance to sign, a document HR asked for. **Nothing is waiting on you.** when there is none |
 | **Leave Left** | The days left of your annual leave, or **None yet**. Press it to open [Leave](#ws-my-hr-leave) |
 | **Last Net Pay** | The net pay of your latest payslip, and its month, or **None yet**. Press it to open [Pay](#ws-my-hr-pay) |
 | **Advance Owed** | What is still being taken back from your pay for an advance or another deduction. Press it to open [Pay](#ws-my-hr-pay) |
@@ -1349,6 +1352,26 @@ round is open, read your manager's ratings once they are released, and answer th
 4. Press `Enter` or move to the next box. **Saving…** then **Saved** shows. There is no Save button.
 
 Your manager sees your ratings once scoring starts. From then, they are locked.
+
+### Rate Your Team {#ws-rate-team}
+
+If you are somebody's line manager, you rate them here. You need no other right, and you see only the people
+who report to you. You are told when scoring starts.
+
+1. Open [My Workspace · My HR](/workspace/my-hr) and press **Reviews**.
+2. Under **Your Team's Reviews**, press **Rate** beside a person's name.
+   ![Your team's reviews](shot:ws-my-hr-team)
+3. For each KPI, read **Self** (their own rating) and **Evidence** (what the records say), then type yours in
+   **Rating**. If you leave it empty, the evidence is used.
+4. If your rating is not the one the records give, write a short reason and press **Save Rating**.
+5. Under **Manager's Comments**, write what went well, what needs attention and what to do next.
+6. Press **Submit Review**. Every KPI needs a rating.
+
+HR releases the results to everybody together. If somebody in your team then disagrees, their review reads
+**Disputed**: press **Answer**, correct a rating if they are right, write **Your Answer** and press
+**Answer and Finalise**.
+
+**Your Team's Reviews** is not there when nobody reports to you, or when no round is being scored.
 
 ### Answer Your Review {#ws-answer-review}
 
@@ -2645,6 +2668,18 @@ marks:
   4: button "Open Last Net Pay" | Your latest net pay
   5: button "Request Leave" | Ask HR for leave
   6: button "Request an Advance" | Ask HR for an advance
+```
+
+```shot ws-my-hr-team
+open: /workspace/my-hr?tab=reviews
+as: nadege
+env: test
+device: desktop
+crop: viewport
+sources: client/src/features/hr/team-reviews.tsx, client/src/features/hr/appraisal-sources.ts
+marks:
+  1: heading "Your Team's Reviews" | The people who report to you
+  2: button "Rate: Carine Fokou" | Opens the review to rate
 ```
 
 ```shot ws-my-hr-documents

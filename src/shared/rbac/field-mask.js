@@ -40,7 +40,10 @@ const FIELD_MAP = {
     "personal_email", "phone_whatsapp",
     "emergency_contact_name", "emergency_contact_relationship", "emergency_contact_phone",
   ],
-  "dossier.margin": ["margin", "margin_percent", "net_profit", "profit", "dossier_margin", "gross_margin", "result"],
+  // `margin` is also the reconciliation sheet's third verdict ("Did the file make
+  // money?") and `margin_ht` its amount: a role that may not see a margin must not
+  // read it as a sentence instead.
+  "dossier.margin": ["margin", "margin_ht", "margin_percent", "net_profit", "profit", "dossier_margin", "gross_margin", "result"],
   "supplier.cost_rate": ["cost_rate", "cost_rates", "unit_cost", "supplier_cost"],
   "gl.account": ["account_code", "account", "gl_account"],
 };
@@ -67,6 +70,10 @@ const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
  *  prototype setter can fire on the way out. */
 function applyMask(value, propSet) {
   if (Array.isArray(value)) return value.map((v) => applyMask(v, propSet));
+  // A date is a value, not a box of properties. Walked into, it has none, so
+  // every timestamp of a masked answer reached the reader as `{}`: when a file
+  // was closed, when a sheet was approved.
+  if (value instanceof Date) return value;
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value)
@@ -131,4 +138,13 @@ async function maskedKeysFor(identityDb, user) {
   return identityDb((client) => identity.getMaskedFieldKeys(client, userId));
 }
 
-module.exports = { FIELD_MAP, maskedPropsFor, applyMask, maskData, maskForUser, maskForUserVia, maskedKeysFor };
+/**
+ * Does this field mask apply to the caller? For a whole screen or figure that
+ * exists only to show the masked thing (a margin report), where nulling each
+ * property would leave a page of dashes instead of a refusal.
+ */
+async function isMasked(identityDb, user, fieldKey) {
+  return (await maskedKeysFor(identityDb, user)).includes(fieldKey);
+}
+
+module.exports = { isMasked, FIELD_MAP, maskedPropsFor, applyMask, maskData, maskForUser, maskForUserVia, maskedKeysFor };

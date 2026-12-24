@@ -44,6 +44,30 @@ export function onHumanTokenTaken(action: HumanAction, fn: () => void): () => vo
   };
 }
 
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/**
+ * Wait until the form holds a token, or the check turns out to be off.
+ *
+ * The check runs by itself and takes a few seconds, twenty or more on a slow
+ * line, and a token expires after five minutes on the page. A form that sends
+ * without looking is refused with HUMAN_CHECK_REQUIRED for a reason its reader
+ * cannot see (account opening, 23/12/2026), so one press waits here instead.
+ * False when no token came in time.
+ */
+export async function whenHumanReady(
+  action: HumanAction,
+  isOff: () => boolean,
+  { timeoutMs = 45_000, everyMs = 250 }: { timeoutMs?: number; everyMs?: number } = {},
+): Promise<boolean> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    if (isOff() || hasHumanToken(action)) return true;
+    if (Date.now() >= until) return false;
+    await pause(everyMs);
+  }
+}
+
 export const HUMAN_HEADER = "X-Turnstile-Token";
 
 /** Whether a failed request was refused by the bot check, so the form can say so. */

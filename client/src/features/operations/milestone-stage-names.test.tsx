@@ -22,7 +22,7 @@ vi.mock("@/app/auth/auth-context", async () => authContextMock());
 import "@/lib/i18n";
 import { MilestoneChain } from "./milestone-chain";
 import { MilestoneAttribution } from "./milestone-attribution";
-import { StageRows } from "./milestones";
+import { StageRows } from "./milestone-templates";
 
 afterEach(async () => {
   await i18n.changeLanguage("en");

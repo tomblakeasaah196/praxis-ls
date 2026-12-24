@@ -1,16 +1,17 @@
 /**
- * Dev tool: measure a one-page instrument sheet, block by block, in millimetres.
+ * Dev tool: measure a document built on the sheet, page by page and block by
+ * block, in millimetres, in the browser that prints it.
  *
- * THIS EXISTS BECAUSE THE HEIGHT MODEL CANNOT BE GUESSED. The transit order's
- * `HEIGHT_MM` is what decides whether the page fits, and the first version of it
- * was written from the CSS — it was wrong by 12mm on the facts grid and 15mm on
- * the foot, which is a second sheet. Every constant in it now comes from this
- * script.
+ * THIS EXISTS BECAUSE A HEIGHT CANNOT BE GUESSED. A sheet decides its scale and
+ * its page breaks from what it works out its blocks will take (sheet.js, `mm()`
+ * of each block, from the measured metrics in `M`; the payslip's `HEIGHT_MM`).
+ * A block that takes more than its estimate pushes the page over the paper, and
+ * the reader gets a second sheet holding a tenth of a millimetre of nothing.
  *
- * Run it after ANY change to the sheet stylesheet, to `HEIGHT_MM`, or to which
- * blocks the template renders. It reports the rendered height of each direct
- * child of `.sheet`, the fit scale the template chose, and whether the page
- * still lands on one sheet across a sweep of cargo-line counts.
+ * Run it after ANY change to the sheet stylesheet, to those metrics, or to
+ * which blocks a template prints. It reports how many pages the document chose,
+ * the scale it chose, and whether any page is taller than the paper, across a
+ * sweep of row counts.
  *
  *   PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium node scripts/dev/measure-instrument.js
  *   CASES=1,8,20,60 DETAIL=1 node scripts/dev/measure-instrument.js
@@ -19,7 +20,7 @@
  * NO_SEAL · NO_STAMP · NO_LOGO · SWEEP.
  *
  * SWEEP names the dimension that grows: "lines" (the cargo table) or
- * "containers" (the delivery note's manifest). It defaults to whichever one
+ * "containers" (the delivery note's list). It defaults to whichever one
  * actually drives the page for the document being measured — a delivery note
  * carries one or two cargo lines and twelve boxes, so sweeping its cargo table
  * measures the wrong axis and quotes a ceiling nobody will ever hit.
@@ -87,8 +88,10 @@ async function main() {
   await page.emulateMedia({ media: "print" });
 
   const cases = (process.env.CASES || "1,2,3,5,8,12,20,30,40,60").split(",").map(Number).sort((a, b) => a - b);
-  // The FIRST case that spills, not the last — the ceiling is where it starts.
+  // The FIRST case that is taller than its paper, not the last, and the first
+  // that takes a second page on purpose.
   let firstSpill = 0;
+  let firstTwo = 0;
   // Named once the first case has resolved it, so the closing line quotes the
   // dimension actually swept rather than always saying "cargo lines".
   let swept = process.env.SWEEP || "";
@@ -104,10 +107,9 @@ async function main() {
     const data = JSON.parse(JSON.stringify(tpl.sampleData));
     /*
      * WHICH DIMENSION GROWS. On a transit order it is the cargo table; on a
-     * delivery note it is the container manifest, which is three-across and
-     * ruled to a minimum of twelve, and whose growth the cargo table's does not
-     * predict. Sweeping the wrong one produces a real measurement of an
-     * irrelevant page.
+     * delivery note it is the list of containers, which the cargo table's growth
+     * does not predict. Sweeping the wrong one produces a real measurement of
+     * an irrelevant page.
      */
     const sweep = (process.env.SWEEP || (Array.isArray(data.containers) ? "containers" : "lines")).toLowerCase();
     swept = sweep;
@@ -125,7 +127,7 @@ async function main() {
         packages: String(10 + i),
         label: "Sacs de ciment CIMENCAM 50kg palettisés, film étirable",
         weight: `${2 + i} t`,
-        value: `${(1000000 * (i + 1)).toLocaleString("fr-FR")} XAF`,
+        value_amount: 1000000 * (i + 1),
       }));
     }
     data.seals = process.env.NO_SEAL ? [] : [{
@@ -141,36 +143,38 @@ async function main() {
     await page.setContent(tpl.build(data, cfg, ENTITY, verify), { waitUntil: "load" });
     const out = await page.evaluate(() => {
       const mm = (px) => Math.round((px / (96 / 25.4)) * 10) / 10;
-      const sheet = document.querySelector(".sheet");
-      if (!sheet) return null;
+      const sheets = [...document.querySelectorAll(".sheet")];
+      if (!sheets.length) return null;
       return {
-        sheet: mm(sheet.getBoundingClientRect().height),
-        scroll: mm(document.documentElement.scrollHeight),
+        sheets: sheets.map((el) => mm(el.getBoundingClientRect().height)),
         k: getComputedStyle(document.querySelector(".doc")).getPropertyValue("--k").trim(),
-        kids: [...sheet.children].map((el) => ({
-          cls: el.className || el.tagName.toLowerCase(),
-          mm: mm(el.getBoundingClientRect().height),
-        })),
+        kids: sheets.flatMap((el, i) => [...el.children].map((kid) => ({
+          cls: `${sheets.length > 1 ? `page ${i + 1}  ` : ""}${kid.className || kid.tagName.toLowerCase()}`,
+          mm: mm(kid.getBoundingClientRect().height),
+        }))),
       };
     });
     if (!out) { console.log(`${sweep}=${n}: this template has no .sheet — nothing to measure`); continue; }
 
     const budget = kit.fitBudgetMm(kit.mergeCfg({}, {}));
-    const over = out.scroll > budget + 0.5;
+    const tallest = Math.max(...out.sheets);
+    const over = tallest > budget + 0.5;
     if (over && !firstSpill) firstSpill = n;
+    if (out.sheets.length > 1 && !firstTwo) firstTwo = n;
     console.log(
-      `${sweep}=${String(n).padStart(3)}  k=${String(out.k).padEnd(5)}  sheet=${out.sheet}mm  `
-      + `content=${out.scroll}mm  budget=${budget}mm  ${over ? "*** SPILLS TO A SECOND PAGE" : "one page"}`,
+      `${sweep}=${String(n).padStart(3)}  k=${String(out.k).padEnd(5)}  pages=${out.sheets.length}  `
+      + `tallest=${tallest}mm  paper=${budget}mm  ${over ? "*** TALLER THAN THE PAPER" : "fits"}`,
     );
     if (process.env.DETAIL) {
       for (const kid of out.kids) console.log(`          ${String(kid.mm).padStart(6)}mm  ${kid.cls}`);
     }
   }
   await browser.close();
+  const what = swept === "lines" ? "cargo lines" : swept;
+  if (firstTwo) console.log(`\nA second page from ${firstTwo} ${what} on.`);
   if (firstSpill) {
-    console.log(`\nFirst spill at ${firstSpill} ${swept === "lines" ? "cargo lines" : swept}. That is the ceiling to quote — and to`);
-    console.log("re-measure after any change to the sheet, because it is where the blocks that");
-    console.log("cannot shrink (the QR, the seal's evidence rows) start to dominate the page.");
+    console.log(`\nTALLER THAN ITS PAPER at ${firstSpill} ${what}: a block takes more than its estimate.`);
+    console.log("Run with DETAIL=1 and compare each block with what the template works out for it.");
   }
 }
 

@@ -153,7 +153,7 @@ describe("Transit order 360 · the page", () => {
     ).toBeInTheDocument();
     // The lifecycle is stated in words, not only as a coloured pill.
     expect(
-      screen.getByText("Numbered and out for the client's signature."),
+      screen.getByText("Issued, but not sent to the client yet."),
     ).toBeInTheDocument();
   });
 
@@ -177,7 +177,7 @@ describe("Transit order 360 · the page", () => {
     const tile = await screen.findByRole("button", {
       name: /Cargo total: open the Cargo tab/,
     });
-    expect(tile).toHaveTextContent("does not reconcile");
+    expect(tile).toHaveTextContent("Does not match the declared value");
   });
 
   it("drills from a KPI tile into the tab that explains the figure", async () => {
@@ -192,7 +192,7 @@ describe("Transit order 360 · the page", () => {
 
     // The Cargo tab opened, and the reconciliation is stated in full on it.
     expect(await screen.findByText("Cement clinker")).toBeInTheDocument();
-    expect(screen.getByText(/against a declared/)).toBeInTheDocument();
+    expect(screen.getByText("The cargo does not match the declared value.")).toBeInTheDocument();
   });
 
   it("offers the XAF conversion only because this order is in EUR", async () => {
@@ -201,7 +201,7 @@ describe("Transit order 360 · the page", () => {
     // so it exists only when the declared currency is not the reporting one.
     expect(
       await screen.findByRole("button", {
-        name: /Declared Value in XAF: open the Details tab/,
+        name: /Declared value in XAF: open the Details tab/,
       }),
     ).toBeInTheDocument();
   });
@@ -215,13 +215,13 @@ describe("Transit order 360 · the page", () => {
 });
 
 describe("Transit orders list · how the 360 opens", () => {
-  const renderList = (path = "/operations/transit-orders") =>
+  const renderList = (path = "/operations/transit-orders", more: Record<string, unknown> = {}) =>
     renderScreen(
       <>
         <TransitOrdersPage />
         <LocationProbe />
       </>,
-      { routes, path, pattern: "/operations/*" },
+      { routes: { ...routes, ...more }, path, pattern: "/operations/*" },
     );
 
   it("sends a desktop click to the order's own page", async () => {
@@ -286,6 +286,11 @@ describe("Transit orders list · how the 360 opens", () => {
       expect(screen.getByTestId("loc")).toHaveTextContent(
         `/operations/transit-orders?focus=${ID}`,
       );
+    });
+
+    it("opens one its list does not hold, under its own number", async () => {
+      renderList(`/operations/transit-orders?focus=${ID}`, { "/transit-orders": [] });
+      expect(await screen.findByRole("dialog", { name: "OT-2026-0114" })).toBeInTheDocument();
     });
 
     it("hands a shared desktop link to the sheet", async () => {

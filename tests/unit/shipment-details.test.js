@@ -198,6 +198,32 @@ describe("SSDC — one panel, every service type", () => {
     expect(rules.routeLabel(partial)).toBeNull();
   });
 
+  it("reads every stop in the order the form asks for them", () => {
+    // A hinterland file: the port of entry is in the first group, the border post
+    // in the second, whose own numbering starts again.
+    const HINTERLAND = [
+      f({ key: "pol", facet_role: "ORIGIN", column_name: "pol", seq: 40 }),
+      f({ key: "entry_port", facet_role: "ROUTE_VIA", column_name: "pod", seq: 50 }),
+      f({ key: "final_destination", facet_role: "DESTINATION", column_name: "place_delivery", group_seq: 20, seq: 10 }),
+      f({ key: "border_post", facet_role: "ROUTE_VIA", group_seq: 20, seq: 20 }),
+    ];
+    const at = (dossier, details = {}) => rules.routeLabel(rules.toFacets(HINTERLAND, dossier, details));
+    const file = { pol: "Shanghai", pod: "Douala", place_delivery: "N'Djamena" };
+    expect(at(file, { border_post: "Kousséri" })).toBe("Shanghai → Douala → Kousséri → N'Djamena");
+    expect(at({ ...file, pol: null })).toBe("Douala → N'Djamena");
+  });
+
+  it("goes on to where the cargo is delivered, once", () => {
+    const TO_THE_DOOR = [...SEA, f({ key: "place_delivery", facet_role: "FINAL_DELIVERY", column_name: "place_delivery", seq: 90 })];
+    const at = (place_delivery) => rules.routeLabel(rules.toFacets(TO_THE_DOOR, { pol: "Shanghai", pod: "Douala", place_delivery }, {}));
+    expect(at("Yaoundé")).toBe("Shanghai → Douala → Yaoundé");
+    expect(at("Douala")).toBe("Shanghai → Douala");
+    expect(at(null)).toBe("Shanghai → Douala");
+    // A form that asks for no destination between the two.
+    const via = [f({ key: "pol", facet_role: "ORIGIN", column_name: "pol" }), f({ key: "pod", facet_role: "ROUTE_VIA", column_name: "pod" }), TO_THE_DOOR[TO_THE_DOOR.length - 1]];
+    expect(rules.routeLabel(rules.toFacets(via, { pol: "Shanghai", pod: "Douala", place_delivery: "Douala" }, {}))).toBe("Shanghai → Douala");
+  });
+
   it("appends the unit to a weight, because 12500 alone is not a weight", () => {
     const sea = rules.toFacets(
       SEA,
@@ -330,6 +356,42 @@ describe("SSDC — the write path is the only way into details_json", () => {
       },
     );
     expect(details.voyage_no).toBeUndefined();
+  });
+});
+
+/*
+ * OPS-02. Marks & numbers is filled from the containers or the packages, so no
+ * form may ask for it, refuse a file for it, or count it as an answer owed.
+ */
+describe("SSDC — marks & numbers is the system's on every service", () => {
+  // As an old version of a form still holds it: open, and even required.
+  const MARKS = f({
+    key: "marks_numbers", label_en: "Marks & Numbers",
+    facet_role: "CARGO_MARKS", column_name: "marks_numbers",
+    is_required: true, is_readonly: false, seq: 90,
+  });
+  const AIR_WITH_MARKS = [...AIR, MARKS];
+
+  it("passes over a value sent for it, and never demands one", () => {
+    const sent = service.partition(AIR_WITH_MARKS, { mawb: "057-1", marks_numbers: "TYPED" });
+    expect(sent.columns).toEqual({ bl_mawb: "057-1" });
+    expect(() =>
+      service.partition([MARKS], {}, { enforceRequired: true }),
+    ).not.toThrow();
+  });
+
+  it("knows the field by its column or by its role, whatever a form calls it", () => {
+    expect(rules.isSystemFilled({ key: "marks_numbers", column_name: "marks_numbers" })).toBe(true);
+    expect(rules.isSystemFilled({ key: "shipping_marks", facet_role: "CARGO_MARKS" })).toBe(true);
+    expect(rules.isSystemFilled({ key: "remarks" })).toBe(false);
+  });
+
+  it("shows what the file holds, and leaves it out of the completeness", () => {
+    const dossier = { bl_mawb: "057-1", marks_numbers: "24*PKG" };
+    expect(rules.rawValue(MARKS, dossier, {})).toBe("24*PKG");
+    const counted = rules.completeness(AIR_WITH_MARKS, dossier, {});
+    expect(counted.total).toBe(rules.completeness(AIR, dossier, {}).total);
+    expect(JSON.stringify(counted.missing_required)).not.toMatch(/marks/i);
   });
 });
 
@@ -610,5 +672,81 @@ describe("SSDC — a request key is never used as a property name", () => {
     const { details, columns } = service.partition(FIELDS, { pol: "Shanghai" });
     expect(columns).toEqual({ pol: "Shanghai" });
     expect(details).toEqual({});
+  });
+});
+
+describe("the shipment frozen on a paper, in the reader's language", () => {
+  const FROZEN = {
+    dossier: { ref: "F-1", service_type_name: "Sea Freight Import" },
+    service_type_name_fr: "Fret maritime import",
+    facets: { ORIGIN: { label: "Origin", value: "Kribi" }, DESTINATION: { label: "Destination", value: "Antwerp" } },
+    facets_fr: { ORIGIN: { label: "Origine", value: "Kribi" }, DESTINATION: { label: "Destination", value: "Anvers" } },
+    groups: [{ code: "CARGO", label: "Cargo" }],
+    groups_fr: [{ code: "CARGO", label: "Marchandise" }],
+    route_label: "Kribi → Antwerp",
+  };
+
+  it("answers in French with the French frozen beside it", () => {
+    const fr = rules.inLanguage(FROZEN, "fr");
+    expect(fr.facets.ORIGIN.label).toBe("Origine");
+    expect(fr.groups[0].label).toBe("Marchandise");
+    expect(fr.dossier.service_type_name).toBe("Fret maritime import");
+    expect(fr.route_label).toBe("Kribi → Anvers");
+  });
+
+  it("is left as it was frozen in English, and for a copy older than the French", () => {
+    expect(rules.inLanguage(FROZEN, "en")).toBe(FROZEN);
+    const old = { facets: FROZEN.facets, groups: FROZEN.groups, dossier: FROZEN.dossier };
+    expect(rules.inLanguage(old, "fr").facets.ORIGIN.label).toBe("Origin");
+    expect(rules.inLanguage(null, "fr")).toBeNull();
+  });
+});
+
+describe("a fact another record settles, written on the file (the declaration's number)", () => {
+  const repo = require("../../src/modules/operations/shipment_details/shipment_details.repo");
+  const DECLARATION = f({ key: "declaration_no", label_en: "Declaration No", facet_role: "CUSTOMS_REF" });
+  const VOYAGE = f({ key: "voyage_no", label_en: "Voyage No" });
+  const answer = (details_json, value = "2026 IM4 034127", fields = [VOYAGE, DECLARATION]) => {
+    jest.spyOn(repo, "fieldsOf").mockResolvedValue(fields);
+    return service.answerFor({}, { file: { service_type_field_set_id: "fs-1", details_json }, role: "CUSTOMS_REF", value });
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it("fills the question that holds it, beside the other answers", async () => {
+    expect(await answer({ voyage_no: "V12" })).toEqual({ details_json: { voyage_no: "V12", declaration_no: "2026 IM4 034127" } });
+    expect(await answer(null)).toEqual({ details_json: { declaration_no: "2026 IM4 034127" } });
+  });
+
+  it("never replaces what the file says, and leaves a form that does not ask alone", async () => {
+    expect(await answer({ declaration_no: "D-1" })).toBeNull();
+    expect(await answer({}, "x", [VOYAGE])).toBeNull();
+  });
+
+  it("does not stop the lodging when the form refuses the number", async () => {
+    expect(await answer({}, "2026 IM4 034127", [{ ...DECLARATION, validation_json: { max_length: 5 } }])).toBeNull();
+  });
+});
+
+describe("the form a file is edited with", () => {
+  const SET = (id) => ({ service_type_field_set_id: id, version: id === "fs-1" ? 1 : 2, name: "Sea" });
+  const repo = require("../../src/modules/operations/shipment_details/shipment_details.repo");
+  const client = { query: jest.fn(async () => ({ rows: [{ captures_containers: true, container_detail_mode: "GROUPED" }] })) };
+  const formId = async (serviceTypeId, opts) => (await service.formFor(client, serviceTypeId, opts)).field_set.service_type_field_set_id;
+
+  beforeEach(() => {
+    jest.spyOn(repo, "dossierFor").mockResolvedValue({ service_type_id: "s-1", service_type_field_set_id: "fs-1" });
+    jest.spyOn(repo, "fieldSetById").mockImplementation(async (_c, id) => SET(id));
+    jest.spyOn(repo, "activeFieldSet").mockResolvedValue(SET("fs-2"));
+    jest.spyOn(repo, "fieldsOf").mockResolvedValue([]);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("is the one it was opened with, although the form has changed since", async () => {
+    expect(await formId("s-1", { dossierId: "d-1" })).toBe("fs-1");
+  });
+
+  it("is today's for a new file, and for a file moved to another service", async () => {
+    expect(await formId("s-1", {})).toBe("fs-2");
+    expect(await formId("s-2", { dossierId: "d-1" })).toBe("fs-2");
   });
 });

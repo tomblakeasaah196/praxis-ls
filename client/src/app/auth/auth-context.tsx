@@ -96,6 +96,10 @@ export type User = {
   ai_features?: { dictionary_posting?: boolean };
   /** Comms channels switched on for the tenant. Absent ⇒ off. */
   channels?: { comms?: boolean };
+  /** Field Visibility keys this person's roles hide (`dossier.margin`, …). Read it
+   *  through `useSeesField` (lib/field-access). Absent ⇒ nothing known hidden;
+   *  the server masks or refuses either way. */
+  hidden_fields?: string[];
   /** A Quick PIN is set — it signs this person in on ANY device (14230). */
   has_quick_pin?: boolean;
 };

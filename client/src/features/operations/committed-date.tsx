@@ -38,8 +38,8 @@ import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/states";
 import { useOptionalToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { cn } from "@/lib/cn";
 import { currentLocale, tr, tv } from "@/lib/i18n";
-import { gapLabel } from "./shared";
 import { dateFmt, dateTimeFmt } from "@/lib/format";
 import { errMsg, useResource } from "@/lib/use-resource";
 import { useCan } from "@/lib/route-access";
@@ -58,19 +58,15 @@ import {
   toEditorDoc,
   type EmailLang,
 } from "./committed-date-email";
+import { dayGap, forecastLine } from "./milestone-words";
 
-const gap = (a?: string | null, b?: string | null) => {
-  if (!a || !b) return 0;
-  return Math.round(
-    (new Date(String(b).slice(0, 10)).getTime() - new Date(String(a).slice(0, 10)).getTime()) / 86400000,
-  );
-};
-
-const SOURCE_NOTE: Record<api.MilestoneCommitment["history"][number]["source"], string> = {
-  MILESTONES: "",
-  FILE_FORM: "from the file",
-  AI: "by Praxis AI",
-};
+/** Who moved the date, and where they moved it from. */
+function changedBy(h: api.MilestoneCommitment["history"][number]): string {
+  const name = h.changed_by_name || tr("Someone");
+  if (h.source === "FILE_FORM") return tv("{{name}}, from the file", { name });
+  if (h.source === "AI") return tv("{{name}}, through Praxis AI", { name });
+  return name;
+}
 
 type Commitment = api.MilestoneCommitment;
 
@@ -203,7 +199,12 @@ export function ChangeDateDialog({
   async function rewrite(language: EmailLang) {
     if (dirty.current) {
       const ok = await confirm({
-        title: language === lang ? tr("Write The Email Again?") : `Write The Email In ${language === "fr" ? "French" : "English"}?`,
+        title:
+          language === lang
+            ? tr("Write The Email Again?")
+            : language === "fr"
+              ? tr("Write The Email In French?")
+              : tr("Write The Email In English?"),
         body: tr("What you changed in the subject and the message will be replaced."),
         confirmLabel: tr("Write It Again"),
         cancelLabel: tr("Keep My Edits"),
@@ -253,14 +254,14 @@ export function ChangeDateDialog({
       return;
     }
     if (!tell) {
-      toast?.success("Delivery date changed");
+      toast?.success(tr("Delivery date changed"));
       setBusy(false);
       onClose();
       return;
     }
     try {
       await sendEmail();
-      toast?.success("Delivery date changed. The email to the client is on its way.");
+      toast?.success(tr("Delivery date changed. The email to the client is on its way."));
       onClose();
     } catch (e) {
       // The date IS changed; say so, and keep the email here to try again.
@@ -270,11 +271,7 @@ export function ChangeDateDialog({
     }
   }
 
-  const label = tell
-    ? saved
-      ? "Send Email"
-      : "Change Date And Send"
-    : "Change Date";
+  const label = !tell ? tr("Change Date") : saved ? tr("Send Email") : tr("Change Date And Send");
 
   return (
     <Modal
@@ -324,7 +321,7 @@ export function ChangeDateDialog({
           />
         </Field>
         <Field
-          label={tr("Why Is the Date Moving?")}
+          label={tr("Why Is The Date Moving?")}
           required
           about={tr("Your team can read this in the history. It is never shown to the client and never given to the assistant.")}
         >
@@ -349,12 +346,12 @@ export function ChangeDateDialog({
           <div className="space-y-3 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Segmented
-                label={tr("Language of the Email")}
+                label={tr("Language Of The Email")}
                 value={lang}
                 onChange={(l) => void rewrite(l)}
                 options={[
-                  { value: "en", label: tr("English") },
-                  { value: "fr", label: tr("Français") },
+                  { value: "en", label: "English" },
+                  { value: "fr", label: "Français" },
                 ]}
               />
               <div className="flex items-center gap-2">
@@ -405,7 +402,7 @@ export function ChangeDateDialog({
               />
             </Field>
             <Field
-              label={tr("One Line for the Assistant")}
+              label={tr("One Line For The Assistant")}
               about={tr("Optional. The assistant sees only the file reference, the two dates and this line. It never sees the reason above.")}
             >
               <Input
@@ -445,7 +442,7 @@ export function ChangeDateDialog({
           </div>
         )}
 
-        {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
+        {error && <ErrorState message={error} />}
       </div>
       {confirmDialog}
     </Modal>
@@ -490,7 +487,9 @@ export function CommittedDate({
   if (!c || !c.stage) return null;
 
   const history = c.history ?? [];
-  const late = gap(c.committed_date, c.forecast_date);
+  // Nothing is forecast on a file that closed before its goods were delivered.
+  const over = c.blocked_by === "FILE_CLOSED" && c.stage.status !== "DONE";
+  const late = over ? 0 : dayGap(c.committed_date, c.forecast_date);
   const moved = !!c.original_date && c.original_date !== c.committed_date;
   const name = stageLabel(c.stage.label_fr, c.stage.label_en) || c.stage.code;
 
@@ -507,16 +506,14 @@ export function CommittedDate({
           </div>
           <div className="num text-base font-medium text-foreground">{dateFmt(c.committed_date)}</div>
           {late !== 0 && (
-            <div className={`micro ${late > 0 ? "text-[rgb(var(--bad))]" : ""}`}>
-              {tv("Forecast {{date}}, {{gap}}", { date: dateFmt(c.forecast_date), gap: gapLabel(late) })}
-            </div>
+            <div className={cn("micro", late > 0 && "text-[rgb(var(--bad))]")}>{forecastLine(c.forecast_date, late, c.stage.status === "DONE")}</div>
           )}
           {moved && <div className="micro">{tv("First promised {{date}}", { date: dateFmt(c.original_date) })}</div>}
         </div>
         <div className="flex items-center gap-2">
           {history.length > 0 && (
             <Button size="sm" variant="ghost" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}>
-              {tr("History")} ({history.length})
+              {tv("History ({{n}})", { n: history.length })}
             </Button>
           )}
           {canEdit && c.can_change && (
@@ -534,12 +531,8 @@ export function CommittedDate({
               <span className="num text-foreground">
                 {tv("{{from}} to {{to}}", { from: dateFmt(h.old_date), to: dateFmt(h.new_date) })}
               </span>
-              {h.reason ? ` · ${h.reason}` : ""}
               {" · "}
-              {h.changed_by_name || tr("Someone")}
-              {SOURCE_NOTE[h.source] ? ` ${tr(SOURCE_NOTE[h.source])}` : ""}
-              {" · "}
-              {dateTimeFmt(h.occurred_at)}
+              {[h.reason, changedBy(h), dateTimeFmt(h.occurred_at)].filter(Boolean).join(" · ")}
             </li>
           ))}
         </ul>

@@ -14,6 +14,7 @@ import * as React from "react";
 import { countries } from "@shared";
 import { Popover, PopoverClose } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
+import { currentLocale, tr, tv } from "@/lib/i18n";
 
 const CATALOGUE = countries.CATALOGUE;
 
@@ -24,6 +25,17 @@ export function flagOf(code?: string | null): string {
   return String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0)));
 }
 
+/** The country in the reader's language: "Cameroun", not "Cameroon", in French. */
+function nameIn(locale: string, c: { code: string; name: string }): string {
+  if (!locale.startsWith("fr")) return c.name;
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(c.code) || c.name;
+  } catch {
+    // class D, best-effort: a code the browser does not know keeps its English name.
+    return c.name;
+  }
+}
+
 /** The E.164 calling code (bare digits) for a country, or "". */
 export const dialCodeOf = (code?: string | null): string =>
   countries.phoneCodeFor(code || "");
@@ -32,7 +44,7 @@ export function SmartCountryPicker({
   value,
   onChange,
   allowEmpty = true,
-  label = "Country",
+  label = tr("Country"),
   id,
 }: {
   value?: string | null;
@@ -90,11 +102,11 @@ export function SmartCountryPicker({
             {selected ? (
               <>
                 <span aria-hidden>{flagOf(selected.code)}</span>
-                <span className="truncate">{selected.name}</span>
+                <span className="truncate">{nameIn(currentLocale(), selected)}</span>
                 <span className="text-muted-foreground">+{selected.phone}</span>
               </>
             ) : (
-              <span className="text-muted-foreground">Select a country…</span>
+              <span className="text-muted-foreground">{tr("Select a country…")}</span>
             )}
           </span>
           <span aria-hidden className="text-muted-foreground">
@@ -108,8 +120,8 @@ export function SmartCountryPicker({
           ref={searchRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search countries…"
-          aria-label="Search countries"
+          placeholder={tr("Search countries…")}
+          aria-label={tr("Search countries")}
           className="h-8 w-full rounded-md border bg-transparent px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
@@ -119,8 +131,10 @@ export function SmartCountryPicker({
         aria-live="polite"
       >
         {filtered.length === 0
-          ? "No match"
-          : `${filtered.length} ${filtered.length === 1 ? "country" : "countries"}${q.trim() ? " match" : " available"} · scroll for all`}
+          ? tr("No country matches")
+          : filtered.length === 1
+            ? tr("1 country")
+            : tv("{{n}} countries: scroll for all", { n: filtered.length })}
       </div>
       <div
         className="max-h-64 overflow-auto p-1"
@@ -134,13 +148,13 @@ export function SmartCountryPicker({
               onClick={() => pick("")}
               className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-muted"
             >
-              — None
+              {tr("None")}
             </button>
           </PopoverClose>
         )}
         {filtered.length === 0 ? (
           <div className="px-2 py-4 text-center text-sm text-muted-foreground">
-            No match.
+            {tr("No country matches")}
           </div>
         ) : (
           filtered.map((c) => (
@@ -160,7 +174,7 @@ export function SmartCountryPicker({
               <span aria-hidden className="w-5 text-center">
                 {flagOf(c.code)}
               </span>
-              <span className="min-w-0 flex-1 truncate">{c.name}</span>
+              <span className="min-w-0 flex-1 truncate">{nameIn(currentLocale(), c)}</span>
               <span className="text-muted-foreground">+{c.phone}</span>
               {c.code === current && (
                 <span aria-hidden className="text-primary-ink">

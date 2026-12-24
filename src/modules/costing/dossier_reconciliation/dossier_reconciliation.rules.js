@@ -11,7 +11,7 @@
  * point for the costing: "a costing is a cash budget, not a fiscal invoice".
  *
  * The MARGIN question is a fiscal question and is HT with débours excluded
- * (OHADA_KB §450), and `pricing_variance` still reads it. So exactly one HT
+ * (OHADA_KB §450), and the variance over time below reads it. So exactly one HT
  * figure is derived here, at the header, from the line's own tax treatment —
  * never stored, never a second column, and labelled on screen as the indicator
  * it is. It is exact when the supplier charged the rate the costing assumed and
@@ -178,7 +178,11 @@ function actualHt(lines = []) {
  *
  *   execution     budget vs actual   — did we spend what we planned?
  *   accountability disbursed vs (actual + returned) — is all the cash accounted for?
- *   commercial    quoted vs actual HT — did the file make money? (null with no quote)
+ *   margin        quoted vs actual HT — did the file make money? (null with no quote)
+ *
+ * The third one is keyed `margin` because it IS the file's margin: that is the
+ * property name the `dossier.margin` field mask governs (shared/rbac/field-mask),
+ * so a role that may not see margins gets null here on every path that masks.
  */
 function summarise(lines = [], { quotedHt = null } = {}) {
   const sum = (k) => round2(lines.reduce((s, l) => s + num(l[k]), 0));
@@ -216,7 +220,7 @@ function summarise(lines = [], { quotedHt = null } = {}) {
       accountability: totals.outstanding > 0
         ? { key: "OUTSTANDING", label: "Cash to account for", amount: totals.outstanding }
         : { key: "ACCOUNTED", label: "Fully accounted for", amount: 0 },
-      commercial: totals.margin_ht === null
+      margin: totals.margin_ht === null
         ? { key: "NO_QUOTE", label: "No accepted quotation", percent: null }
         : totals.margin_ht >= 0
           ? { key: "PROFITABLE", label: "Margin earned", percent: pct(totals.margin_ht, quotedHt) }
@@ -310,7 +314,99 @@ function receiptSplit({ lines = [], amount, accountOf, vatAccount = null, dossie
   return out;
 }
 
+/* ═══════════════════════ Variance over time ══════════════════════════════
+ *
+ * Pure arithmetic over settled files; the service half (what counts, currency,
+ * dates) is in `dossier_reconciliation.variance.js`, which explains the three
+ * figures. Percentages are of the quoted price and are computed from the SUMS,
+ * never averaged from the files': ten small files at 40% and one large one at
+ * 2% did not earn 36%.
+ */
+
+/** Where a file's money went, when it did not go as planned.
+ *    PRICE  sold below its own budget; the price was too low before work began
+ *    SPEND  the price covered the budget; the job cost more than it
+ *    BOTH   both */
+function causeOf({ planned_margin: planned, overspend }) {
+  const price = planned < 0;
+  const spend = overspend > 0;
+  if (price && spend) return "BOTH";
+  if (price) return "PRICE";
+  return spend ? "SPEND" : null;
+}
+
+/** One settled file, in the report's currency. */
+function fileVariance(row) {
+  const quoted = round2(row.quoted);
+  const budget = round2(row.budget);
+  const actual = round2(row.actual);
+  const figures = {
+    quoted, budget, actual,
+    planned_margin: round2(quoted - budget),
+    actual_margin: round2(quoted - actual),
+    overspend: round2(actual - budget),
+  };
+  return {
+    dossier_id: row.dossier_id,
+    ref: row.ref,
+    title: row.title || null,
+    client_id: row.client_id || null,
+    client_name: row.client_name || null,
+    service_type_id: row.service_type_id || null,
+    service_en: row.service_en || null,
+    service_fr: row.service_fr || null,
+    settled_at: row.settled_at,
+    month: row.month,
+    ...figures,
+    actual_margin_percent: pct(figures.actual_margin, quoted),
+    cause: causeOf(figures),
+  };
+}
+
+/** The sums over a set of files, and how many files they are based on. */
+function varianceTotals(files = []) {
+  const sum = (k) => round2(files.reduce((s, f) => s + num(f[k]), 0));
+  const quoted = sum("quoted");
+  const planned = sum("planned_margin");
+  const actual = sum("actual_margin");
+  return {
+    files: files.length,
+    quoted,
+    budget: sum("budget"),
+    actual: sum("actual"),
+    planned_margin: planned,
+    planned_margin_percent: pct(planned, quoted),
+    actual_margin: actual,
+    actual_margin_percent: pct(actual, quoted),
+    overspend: sum("overspend"),
+  };
+}
+
+/** Every month of the window, in order, including the ones with no file: a gap
+ *  in the work is not a gap in the calendar. */
+function varianceByMonth(files = [], months = []) {
+  return months.map((month) => ({ month, ...varianceTotals(files.filter((f) => f.month === month)) }));
+}
+
+/**
+ * By service or by client, the ones earning least first: this is read to decide
+ * whose next price to raise. Files with no service or client recorded are one
+ * group with a null key, never dropped, so every table adds up to the total.
+ */
+function varianceGroups(files = [], { keyOf, nameOf }) {
+  const groups = new Map();
+  for (const f of files) {
+    const key = keyOf(f) || null;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(f);
+  }
+  return [...groups]
+    .map(([key, list]) => ({ key, ...nameOf(list[0]), ...varianceTotals(list) }))
+    .sort((a, b) => num(a.actual_margin_percent) - num(b.actual_margin_percent) || b.quoted - a.quoted);
+}
+
 module.exports = {
+  causeOf, fileVariance, varianceTotals, varianceByMonth, varianceGroups,
   DEFAULT_ALLOWANCE, allowanceFrom, reasonRequired,
   lineView, summarise, submissionBlockers, actualHt, pct, round2, receiptSplit,
 };

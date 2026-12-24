@@ -1,7 +1,7 @@
 {
   "ws-analytics": {
     "spec": "08e762ac3db5116f",
-    "source": "3f3651671336034f",
+    "source": "ccaf0b03fc30901a",
     "devices": [
       "desktop"
     ]
@@ -22,28 +22,28 @@
   },
   "ws-calendar": {
     "spec": "d3e163357548398f",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop"
     ]
   },
   "ws-calendar-answer": {
     "spec": "f3e6783318e55fcf",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop"
     ]
   },
   "ws-calendar-clash": {
     "spec": "67280ca93a5103ad",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop"
     ]
   },
   "ws-calendar-day": {
     "spec": "5a03cc0a3fc6371f",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop",
       "phone"
@@ -51,35 +51,35 @@
   },
   "ws-calendar-edit": {
     "spec": "15190fcc7f149196",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop"
     ]
   },
   "ws-calendar-new": {
     "spec": "38112ff83bcffd8e",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop"
     ]
   },
   "ws-calendar-phone": {
     "spec": "9904f4a76d668649",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "phone"
     ]
   },
   "ws-calendar-week": {
     "spec": "bb9bfd078510ca3d",
-    "source": "2f31e4fcfe17efc0",
+    "source": "6c8d09d3eb1f87d2",
     "devices": [
       "desktop"
     ]
   },
   "ws-draw-signature": {
     "spec": "9513d8b7c565c448",
-    "source": "6debf715c3bbdb81",
+    "source": "a45bca9c7b62a6c8",
     "devices": [
       "desktop",
       "phone"
@@ -87,14 +87,14 @@
   },
   "ws-monitor": {
     "spec": "9e378a083f28a8a2",
-    "source": "ef99a8257231eaae",
+    "source": "a59e20852b04a296",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-appearance": {
     "spec": "c813a837d8f0a612",
-    "source": "d965747d67eec7cd",
+    "source": "ce570fc52d3b0eb1",
     "devices": [
       "desktop",
       "phone"
@@ -102,21 +102,21 @@
   },
   "ws-my-hr": {
     "spec": "68ed0301da302115",
-    "source": "d91ef955fcb59a71",
+    "source": "6f0dff6ffd9a4a2e",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-attendance": {
     "spec": "21706db7ddb333fc",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop"
     ]
   },
   "ws-my-hr-documents": {
     "spec": "df7f5e90cfe52cbf",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -124,7 +124,7 @@
   },
   "ws-my-hr-leave": {
     "spec": "4b0e8e867ff2c129",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -132,7 +132,7 @@
   },
   "ws-my-hr-leave-requests": {
     "spec": "9171c4b6cb6f422e",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -140,15 +140,22 @@
   },
   "ws-my-hr-pay": {
     "spec": "f56bd8da229653d7",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
     ]
   },
+  "ws-my-hr-team": {
+    "spec": "0d888a37c2af7b98",
+    "source": "d86fc05e2560fc4f",
+    "devices": [
+      "desktop"
+    ]
+  },
   "ws-my-security": {
     "spec": "fd054c68477884fb",
-    "source": "562f80e28ab03e8b",
+    "source": "2560384a66dac125",
     "devices": [
       "desktop",
       "phone"
@@ -156,7 +163,7 @@
   },
   "ws-my-signature": {
     "spec": "781422f1785bf4f2",
-    "source": "15e0ed60426ffdc9",
+    "source": "df4272271e72e00c",
     "devices": [
       "desktop",
       "phone"
@@ -164,28 +171,28 @@
   },
   "ws-notifications": {
     "spec": "62125b32e4cce23c",
-    "source": "6a7e395bd4f7beea",
+    "source": "7ae63abce9477cdb",
     "devices": [
       "desktop"
     ]
   },
   "ws-notifications-phone": {
     "spec": "4dafd0f988f384ab",
-    "source": "a43fceda02ff4b3c",
+    "source": "4d2f2b70304aba6e",
     "devices": [
       "phone"
     ]
   },
   "ws-notifications-preferences": {
     "spec": "84ae33cdb64cd1dd",
-    "source": "2209418457469afb",
+    "source": "566ef81d26488e76",
     "devices": [
       "desktop"
     ]
   },
   "ws-request-advance": {
     "spec": "6647cf5f5b617581",
-    "source": "d9f9d19d91bfcb6e",
+    "source": "d86fc05e2560fc4f",
     "devices": [
       "desktop",
       "phone"
@@ -193,7 +200,7 @@
   },
   "ws-request-leave": {
     "spec": "b1ae47d3737d0875",
-    "source": "bb990e467539c64c",
+    "source": "5662a42205e3cc34",
     "devices": [
       "desktop",
       "phone"
@@ -217,7 +224,7 @@
   },
   "ws-security-quick-pin": {
     "spec": "29ac93d0badf759d",
-    "source": "f842cb580866cf8d",
+    "source": "6a00b7023a39e44f",
     "devices": [
       "desktop",
       "phone"
@@ -225,7 +232,7 @@
   },
   "ws-security-sessions": {
     "spec": "3b8d7edb6d6876ce",
-    "source": "0cde536d33d557d9",
+    "source": "b20e0be0c3eeb8dd",
     "devices": [
       "desktop",
       "phone"
@@ -233,7 +240,7 @@
   },
   "ws-send-document": {
     "spec": "fa1feb0389ba70c1",
-    "source": "bb990e467539c64c",
+    "source": "5662a42205e3cc34",
     "devices": [
       "desktop",
       "phone"
@@ -241,7 +248,7 @@
   },
   "ws-task": {
     "spec": "922f2050f40231ef",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -249,7 +256,7 @@
   },
   "ws-task-blockage": {
     "spec": "e7512ce64545d354",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -257,7 +264,7 @@
   },
   "ws-task-blockage-add": {
     "spec": "c1548b969f80fa30",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -265,7 +272,7 @@
   },
   "ws-task-children": {
     "spec": "c6ea077abdd930ab",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -273,7 +280,7 @@
   },
   "ws-task-delete": {
     "spec": "307ba16767574804",
-    "source": "f609f75a3ac5f10f",
+    "source": "8b8cc56816fa165f",
     "devices": [
       "desktop",
       "phone"
@@ -281,7 +288,7 @@
   },
   "ws-task-dependency": {
     "spec": "fcecfecfb8ff3a51",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -289,7 +296,7 @@
   },
   "ws-task-from-mail": {
     "spec": "0823d35f2f5c4cbe",
-    "source": "31d3f205081aaf00",
+    "source": "db2894da4fe64bcf",
     "devices": [
       "desktop",
       "phone"
@@ -297,14 +304,14 @@
   },
   "ws-task-new": {
     "spec": "6d9336f2b111e8af",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop"
     ]
   },
   "ws-task-ping": {
     "spec": "4345bd76903618f2",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -312,7 +319,7 @@
   },
   "ws-task-repeat": {
     "spec": "a791fba020f631f4",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop",
       "phone"
@@ -320,14 +327,14 @@
   },
   "ws-tasks": {
     "spec": "8aa6c81d35ad5425",
-    "source": "1b193cdd12fa7d14",
+    "source": "c9ba6ebafb383abe",
     "devices": [
       "desktop"
     ]
   },
   "ws-tasks-list": {
     "spec": "140709a18f6818f1",
-    "source": "fdea9995fc5ad8a3",
+    "source": "c34b77a6bc910fc1",
     "devices": [
       "desktop",
       "phone"
@@ -335,7 +342,7 @@
   },
   "ws-today": {
     "spec": "b359c523b21cb0ab",
-    "source": "8445f59d59b08122",
+    "source": "8a873f760336b842",
     "devices": [
       "desktop"
     ]

@@ -2,8 +2,10 @@
  * Operations API helpers (typed) — dossiers (operation files), transit orders,
  * delivery notes, milestones. Routes mirror src/modules/operations/*.
  */
+import type { FilePaperSendInput } from "@shared";
+import type { ApprovalState } from "./approval-state";
 import { tenant, tenantWithProgress } from "./api-client";
-import { readerLang } from "./i18n";
+import { langParam, tr, trc } from "./i18n";
 
 /* ── Operation files / dossiers(/operations) ── */
 export type Dossier = {
@@ -51,12 +53,17 @@ export type Dossier = {
   current_milestone?: string | null;
   /** The same stage's English name (QA-3); `stageName()` picks between them. */
   current_milestone_en?: string | null;
+  /** How many milestones have still to be done before the file can be completed
+   *  as it is. Null on a file with no chain. */
+  milestone_left?: number | null;
 };
 export type DossierInput = {
   entity_id: string;
   // Nullable: an edit that takes the client off a file sends null.
   client_id?: string | null;
   service_type_id?: string;
+  /** What people call the job. Null takes it off again. */
+  title?: string | null;
   incoterm?: string;
   bl_mawb?: string;
   pol?: string;
@@ -103,20 +110,67 @@ export const createDossier = (body: DossierInput) =>
  */
 export const createDossierDraft = (body: DossierInput) =>
   tenant<Dossier>("/operations/drafts", { method: "POST", body });
+/** What step 1 said, corrected before the file is opened: the same draft, so no
+ *  second one is left behind. */
+export const saveDossierDraft = (id: string, body: DossierInput & { details?: Record<string, unknown> }) =>
+  tenant<Dossier>(`/operations/drafts/${id}`, { method: "PUT", body });
 export const promoteDossier = (
   id: string,
   body: Partial<DossierInput> & { details?: Record<string, unknown> },
 ) => tenant<Dossier>(`/operations/${id}/promote`, { method: "POST", body });
 export const updateDossier = (id: string, body: Partial<DossierInput>) =>
   tenant<Dossier>(`/operations/${id}`, { method: "PATCH", body });
+/** `reason` is why it is closed with something still open, or cancelled. */
 export const transitionDossier = (
   id: string,
   to: "IN_PROGRESS" | "COMPLETED" | "CANCELLED",
+  reason?: string,
 ) =>
   tenant<Dossier>(`/operations/${id}/transition`, {
     method: "POST",
-    body: { to },
+    body: reason ? { to, reason } : { to },
   });
+
+/* ── The papers of a file: approval, then the client (15754) ── */
+/** A transit order or a delivery note: drafted, approved, sent to the client. */
+export type PaperKind = "TRANSIT_ORDER" | "DELIVERY_NOTE";
+/** Where a paper stands between its draft and the client. */
+export type PaperTrail = {
+  /** Null until it is sent for approval, and again after any change. */
+  approval_state?: ApprovalState | null;
+  /** The approver's reason, when it was refused. */
+  approval_note?: string | null;
+  /** Its file is completed or cancelled: a draft goes nowhere any more. */
+  file_closed?: boolean;
+  sent_at?: string | null;
+  sent_to?: string | null;
+  sent_cc?: string[] | null;
+  sent_by_name?: string | null;
+};
+export type PaperLanguage = "EN" | "FR";
+/** What the Send to Client dialog opens on. */
+export type PaperSendDefaults = {
+  to: string;
+  cc: string[];
+  contacts: { name: string; email: string; role: string | null; language: PaperLanguage }[];
+  client_name: string | null;
+  language: PaperLanguage;
+  languages: PaperLanguage[];
+  subject: Record<PaperLanguage, string>;
+  /** Null for a paper that is signed on the spot, such as a delivery note. */
+  sign_online: { available: boolean; reason: "SETTLED" | "OFF" | "NOT_ALLOWED" | "UNDER_WAY" | null } | null;
+};
+/** What became of the email. TEST sends none, and says so. */
+export type PaperMail = {
+  delivered: boolean;
+  suppressed: boolean;
+  reason: string | null;
+  to: string;
+  cc: string[];
+  /** Whether the email carries a link to sign online, and until when it opens. */
+  signing: boolean;
+  sign_before: string | null;
+};
 
 /* ── Transit orders(/transit-orders) ── */
 /**
@@ -147,7 +201,7 @@ export type TransitOrderLine = {
   line_no?: number | null;
 };
 
-export type TransitOrder = {
+export type TransitOrder = PaperTrail & {
   transit_order_id: string;
   ref?: string | null;
   dossier_id?: string | null;
@@ -168,6 +222,8 @@ export type TransitOrder = {
   signed_at?: string | null;
   signed_by_name?: string | null;
   signature_vault_id?: string | null;
+  /** Set when the client signed online rather than on paper. */
+  signature_request_id?: string | null;
   lodged_at?: string | null;
   declaration_ref?: string | null;
   cancelled_at?: string | null;
@@ -238,8 +294,8 @@ export const listTransitOrders = (q?: Record<string, string>) =>
   tenant<TransitOrder[]>(
     `/transit-orders${q && Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""}`,
   );
-export const getTransitOrder = (id: string) =>
-  tenant<TransitOrder>(`/transit-orders/${id}`);
+export const getTransitOrder = (id: string, lang = langParam()) =>
+  tenant<TransitOrder>(`/transit-orders/${id}${lang ? `?lang=${lang}` : ""}`);
 /** Counted in the database — the tiles must not count one loaded page. */
 export const transitOrderSummary = () =>
   tenant<TransitSummary>("/transit-orders/summary");
@@ -297,6 +353,8 @@ export type PrefillFile = {
   vessel_flight: string | null;
   pol: string | null;
   pod: string | null;
+  place_receipt: string | null;
+  place_delivery: string | null;
   eta: string | null;
   ata: string | null;
   opened_at: string | null;
@@ -313,6 +371,14 @@ export const updateTransitOrder = (
   id: string,
   body: Partial<TransitOrderInput>,
 ) => tenant<TransitOrder>(`/transit-orders/${id}`, { method: "PATCH", body });
+export const submitTransitOrder = (id: string) =>
+  tenant<TransitOrder>(`/transit-orders/${id}/submit-for-approval`, { method: "POST", body: {} });
+export const withdrawTransitOrder = (id: string) =>
+  tenant<TransitOrder>(`/transit-orders/${id}/withdraw-approval`, { method: "POST", body: {} });
+export const transitOrderSendDefaults = (id: string) =>
+  tenant<PaperSendDefaults>(`/transit-orders/${id}/send-defaults`);
+export const sendTransitOrder = (id: string, body: FilePaperSendInput) =>
+  tenant<TransitOrder & { mail: PaperMail }>(`/transit-orders/${id}/send`, { method: "POST", body });
 export const issueTransitOrder = (id: string) =>
   tenant<TransitOrder>(`/transit-orders/${id}/issue`, {
     method: "POST",
@@ -384,6 +450,8 @@ export type DeliveryNoteContainer = {
   dossier_container_unit_id?: string | null;
   dossier_container_line_id?: string | null;
   container_type_code?: string | null;
+  /** What the box is, as the document prints it: "40'HC". */
+  container_type?: string | null;
   /** How many of the type this note hands over. 1 for a per-box unit. */
   qty?: number | null;
   container_no?: string | null;
@@ -407,6 +475,8 @@ export type AvailableContainer = {
   container_type_code?: string | null;
   container_type_en?: string | null;
   container_type_fr?: string | null;
+  /** What the box is, as the document prints it: "40'HC". */
+  container_type?: string | null;
   /** Line rows only: the un-numbered remainder of the line ("3" of 3 × 40HC). */
   qty?: number | null;
   /** Note numbers this box is already on. The UNION of the two below; kept
@@ -441,8 +511,7 @@ export type DeliveryProgress = {
     container_no: string | null;
     seal_no: string | null;
     container_type_code: string | null;
-    container_type_en?: string | null;
-    container_type_fr?: string | null;
+    container_type: string | null;
     state: "DELIVERED" | "IN_TRANSIT" | "OUTSTANDING";
     delivered_on_note: string | null;
     delivered_at: string | null;
@@ -452,8 +521,7 @@ export type DeliveryProgress = {
     kind: "line";
     id: string;
     container_type_code: string | null;
-    container_type_en?: string | null;
-    container_type_fr?: string | null;
+    container_type: string | null;
     qty: number;
     delivered_qty: number;
     in_transit_qty: number;
@@ -461,7 +529,7 @@ export type DeliveryProgress = {
   }[];
 };
 
-export type DeliveryNote = {
+export type DeliveryNote = PaperTrail & {
   delivery_note_id: string;
   ref?: string | null;
   doc_number?: string | null;
@@ -483,6 +551,8 @@ export type DeliveryNote = {
   received_at?: string | null;
   /** The client's own words at handover ("carton 3 crushed"). */
   reservations?: string | null;
+  /** The scan of the note they signed, when it was filed. */
+  signature_vault_id?: string | null;
   cancel_reason?: string | null;
   created_at?: string;
   /** Present on the detail read only. */
@@ -574,6 +644,14 @@ export const createDeliveryNote = (body: DeliveryNoteInput) =>
   tenant<DeliveryNote>("/delivery-notes", { method: "POST", body });
 export const updateDeliveryNote = (id: string, body: Partial<DeliveryNoteInput>) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}`, { method: "PATCH", body });
+export const submitDeliveryNote = (id: string) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}/submit-for-approval`, { method: "POST", body: {} });
+export const withdrawDeliveryNote = (id: string) =>
+  tenant<DeliveryNote>(`/delivery-notes/${id}/withdraw-approval`, { method: "POST", body: {} });
+export const deliveryNoteSendDefaults = (id: string) =>
+  tenant<PaperSendDefaults>(`/delivery-notes/${id}/send-defaults`);
+export const sendDeliveryNote = (id: string, body: FilePaperSendInput) =>
+  tenant<DeliveryNote & { mail: PaperMail }>(`/delivery-notes/${id}/send`, { method: "POST", body });
 export const issueDeliveryNote = (id: string) =>
   tenant<DeliveryNote>(`/delivery-notes/${id}/issue`, { method: "POST", body: {} });
 export const confirmDelivery = (
@@ -794,7 +872,6 @@ export type ServiceTypeDossier = {
     template_versions: number;
     active_template_version: number | null;
     dictionary_items: number;
-    margin_simulations: number;
     /** Open and in-progress files with no milestone chain (D6). */
     files_without_chain?: number;
   };
@@ -816,8 +893,8 @@ export type ServiceTypeDossier = {
   dictionary_items_generic: ServiceTypeDictionaryItem[];
   dossiers: ServiceTypeDossierRow[];
   dossiers_more: number;
-  /** Margin sims and FINAL invoices are no longer here: they are two of the
-   *  eleven blocks the Commercial tab pages server-side. `money` stays, because
+  /** FINAL invoices are no longer here: they are one of the nine blocks the
+   *  Commercial tab pages server-side. `money` stays, because
    *  the header's Billed tile reads it. */
   money: ServiceTypeMoneyRollup;
   /** The shipment/service-detail form (0660): every version, plus the fields of
@@ -855,9 +932,7 @@ export const getServiceTypeDossier = (id: string) =>
 export type CommercialBlock =
   | "quotations"
   | "proforma"
-  | "margin_sims"
   | "extra_charges"
-  | "pricing_variance"
   | "invoices"
   | "credit_notes"
   | "collections"
@@ -920,8 +995,8 @@ export const getServiceTypeCommercial = (id: string) =>
 export const serviceTypeCommercialPath = (id: string, block: CommercialBlock) =>
   `/service-types/${id}/commercial/${block}`;
 
-/* The eleven row shapes. Every one carries `row_id` — the server aliases each
- * table's own primary key to it so one component can render all eleven. */
+/* The nine row shapes. Every one carries `row_id` — the server aliases each
+ * table's own primary key to it so one component can render all nine. */
 type CommercialRowBase = {
   row_id: string;
   dossier_id?: string | null;
@@ -938,18 +1013,10 @@ export type CommercialProformaRow = CommercialRowBase & {
   service_ht: Money; total_ttc: Money; payment_due_on?: string | null;
   client_name?: string | null;
 };
-export type CommercialMarginSimRow = CommercialRowBase & {
-  currency: string; margin_percent?: Money | null; total_cost: Money; total_price: Money;
-};
 export type CommercialExtraChargeRow = CommercialRowBase & {
   shipping_line?: string | null; container_variant?: string | null;
   free_days?: number | null; out_of_port_on?: string | null;
   total_amount: Money; currency: string;
-};
-export type CommercialPricingVarianceRow = CommercialRowBase & {
-  quoted_price?: Money | null; actual_cost?: Money | null;
-  variance_percent?: Money | null; flag?: "GREEN" | "YELLOW" | "RED" | null;
-  computed_at?: string; quotation_number?: string | null;
 };
 export type CommercialInvoiceRow = CommercialRowBase & {
   doc_number?: string | null; status: string; currency: string;
@@ -985,9 +1052,7 @@ export type CommercialSupplierInvoiceRow = CommercialRowBase & {
 export type CommercialRowMap = {
   quotations: CommercialQuotationRow;
   proforma: CommercialProformaRow;
-  margin_sims: CommercialMarginSimRow;
   extra_charges: CommercialExtraChargeRow;
-  pricing_variance: CommercialPricingVarianceRow;
   invoices: CommercialInvoiceRow;
   credit_notes: CommercialCreditNoteRow;
   collections: CommercialCollectionRow;
@@ -1092,10 +1157,10 @@ export const PLACE_KIND_LABEL: Record<PlaceKind, string> = {
   SEAPORT: "Seaport",
   AIRPORT: "Airport",
   TERMINAL: "Terminal",
-  RAIL_TERMINAL: "Rail Terminal",
-  BORDER_POST: "Border Post",
+  RAIL_TERMINAL: "Rail terminal",
+  BORDER_POST: "Border post",
   WAREHOUSE: "Warehouse",
-  INLAND: "Inland Point",
+  INLAND: "Inland point",
   CITY: "City",
   ADDRESS: "Address",
   OTHER: "Other",
@@ -1332,7 +1397,7 @@ export const ownerLabelFrom = (
     const fr = String(lang || "").toLowerCase().startsWith("fr");
     return (fr ? row.name_fr || row.name : row.name) || code;
   }
-  return OWNER_TIER_LABEL[code] || code;
+  return OWNER_TIER_LABEL[code] ? trc(OWNER_TIER_LABEL[code], "owner") : code;
 };
 
 export const CADENCES = [
@@ -1343,6 +1408,7 @@ export const CADENCES = [
   "ANNUAL",
 ] as const;
 export type Cadence = (typeof CADENCES)[number];
+export const cadenceLabel = (c: Cadence) => tr(c.charAt(0) + c.slice(1).toLowerCase());
 
 /**
  * One stage of a milestone template.
@@ -1389,6 +1455,8 @@ export type MilestoneTemplate = {
   service_type_id?: string | null;
   service_type_code?: string | null;
   service_type_name?: string | null;
+  service_type_name_en?: string | null;
+  service_type_name_fr?: string | null;
   version: number;
   is_active: boolean;
   published_by?: string | null;
@@ -1411,6 +1479,18 @@ export const milestoneSystemDefault = (serviceTypeId: string) =>
  * we actually believe. They diverge on purpose — a delay moves the commitment,
  * an early finish moves only the forecast.
  */
+/** A document of the file that a stage can be completed with. */
+export type StageDocument = {
+  doc_id: string;
+  type_code: string | null;
+  type_name_en: string | null;
+  type_name_fr: string | null;
+  name: string | null;
+  created_at: string;
+  /** Given to the stage by somebody, not only found on the file. */
+  linked?: boolean;
+};
+
 export type MilestoneInstance = {
   milestone_instance_id: string;
   dossier_id: string;
@@ -1428,6 +1508,8 @@ export type MilestoneInstance = {
   health?: string | null;
   owner_tier?: OwnerTier | null;
   weight?: number | null;
+  /** How often its work comes back: such a stage has no date and is never late. */
+  cadence?: Cadence | null;
   is_anchor?: boolean;
   is_target_lock?: boolean;
   is_client_visible?: boolean;
@@ -1436,6 +1518,14 @@ export type MilestoneInstance = {
   attributed_to?: OwnerTier | null;
   cause_reason_code?: string | null;
   required_evidence_doc_type?: string | null;
+  /** The document this stage is completed with, as the company names it. */
+  required_document?: { code: string; ref_id: string | null; name_en: string | null; name_fr: string | null } | null;
+  /** The one it has: given to it, or already on the file under that type. */
+  document?: StageDocument | null;
+  /** Why it was completed without its document. */
+  evidence_missing_reason?: string | null;
+  /** The event that completes it by itself. */
+  auto_advance_on_event?: string | null;
   reopen_reason?: string | null;
   /** Dedicated client-safe copy rendered by anonymous shipment tracking. */
   public_location?: string | null;
@@ -1546,6 +1636,14 @@ export const listMilestoneTemplates = () =>
 export const milestonesByDossier = (dossierId: string) =>
   tenant<MilestoneInstance[]>(`/milestones/dossier/${dossierId}`);
 
+/** Every document of the file a stage may be given, newest first. */
+export const milestoneDocuments = (dossierId: string) =>
+  tenant<StageDocument[]>(`/milestones/dossier/${dossierId}/documents`);
+
+/** The document a stage was completed without, added afterwards. */
+export const setMilestoneDocument = (id: string, docId: string) =>
+  tenant<MilestoneInstance>(`/milestones/${id}/document`, { method: "PUT", body: { evidence_vault_id: docId } });
+
 /**
  * The committed delivery date of a file, with everything the Change Date box
  * needs: whether it can be changed, who the client is and who in the client can
@@ -1570,7 +1668,7 @@ export type MilestoneCommitment = {
     status: string;
   } | null;
   can_change: boolean;
-  blocked_by: "NO_CHAIN" | "NO_SLA_STAGE" | "SEVERAL_SLA_STAGES" | "DELIVERED" | null;
+  blocked_by: "FILE_CLOSED" | "NO_CHAIN" | "NO_SLA_STAGE" | "SEVERAL_SLA_STAGES" | "DELIVERED" | null;
   blocked_message: string | null;
   opened_on: string | null;
   client: {
@@ -1631,10 +1729,6 @@ export const nextMilestoneStatus = (
   return null;
 };
 
-/** Verb for the forward step, so the button says what it will actually do. */
-export const milestoneAdvanceLabel = (status?: string | null): string =>
-  nextMilestoneStatus(status) === "DONE" ? "Complete" : "Start";
-
 /**
  * Move a milestone to a new status.
  *
@@ -1645,7 +1739,7 @@ export const milestoneAdvanceLabel = (status?: string | null): string =>
  */
 export const advanceMilestone = (
   id: string,
-  body: { to: MilestoneStatus; evidence_vault_id?: string },
+  body: { to: MilestoneStatus; evidence_vault_id?: string; evidence_missing_reason?: string },
 ) =>
   tenant<MilestoneInstance>(`/milestones/${id}/advance`, {
     method: "POST",
@@ -1654,6 +1748,7 @@ export const advanceMilestone = (
       ...(body.evidence_vault_id
         ? { evidence_vault_id: body.evidence_vault_id }
         : {}),
+      ...(body.evidence_missing_reason ? { evidence_missing_reason: body.evidence_missing_reason } : {}),
     },
   });
 
@@ -1704,6 +1799,78 @@ export const applyMilestonesToOpenFiles = (serviceTypeId: string) =>
   });
 
 export type OverviewPerson = { user_id: string; name?: string | null } | null;
+type StageName = { code?: string | null; label_fr: string | null; label_en: string | null };
+export type OpenDocument = { code: string; name_en: string | null; name_fr: string | null; stage: StageName; reason: string | null };
+export type OpenPaper = {
+  kind:
+    | "TRANSIT_ORDER_NOT_ISSUED"
+    | "TRANSIT_ORDER_NOT_SIGNED"
+    | "NO_DECLARATION"
+    | "DELIVERY_NOTE_NOT_ISSUED"
+    | "DELIVERY_NOTE_NOT_SIGNED"
+    | "GOODS_LEFT";
+  id?: string;
+  ref?: string | null;
+  delivered?: number;
+  total?: number;
+};
+export type OpenMoney = {
+  kind:
+    | "NO_FINAL_INVOICE"
+    | "INVOICE_NOT_ISSUED"
+    | "INVOICE_UNPAID"
+    | "ADVANCE_LEFT"
+    | "CASH_WAITING"
+    | "CASH_NOT_JUSTIFIED"
+    | "SUPPLIER_UNPAID"
+    | "PURCHASE_ORDER_OPEN"
+    | "COSTS_NOT_RECONCILED";
+  records: { id: string; ref: string | null; amount: number; currency: string | null }[];
+};
+
+/** Everything still open on a file, and what closing it takes. */
+export type ClosingCheck = {
+  to: "COMPLETED" | "CANCELLED";
+  needs_reason: boolean;
+  needs_approval: boolean;
+  /** May the person asking close it as it is? */
+  may_close: boolean;
+  milestones: { total: number; open: (StageName & { milestone_instance_id: string; status: string })[] };
+  documents: OpenDocument[];
+  papers: OpenPaper[];
+  /** Only what the reader's own modules let them see. */
+  money: OpenMoney[];
+  /** Some money is open that this reader may not see. */
+  money_hidden: boolean;
+  tasks: number;
+  events: number;
+  /** Orders and notes waiting for somebody's approval. */
+  approvals: number;
+  queries: number;
+};
+export const closingCheck = (id: string, to: "COMPLETED" | "CANCELLED") =>
+  tenant<ClosingCheck>(`/operations/${id}/closing?to=${to}`);
+
+/** What was written on the file when it was closed. `with` is null when it was
+ *  closed before files kept that. */
+export type FileClosing = {
+  closed_at: string;
+  closed_by_name: string | null;
+  reason: string | null;
+  with: {
+    milestones: StageName[];
+    milestones_total: number;
+    documents: OpenDocument[];
+    papers: OpenPaper[];
+    /** How many kinds of money were open: which ones is not for every reader. */
+    money: number;
+    tasks: number;
+    events: number;
+    approvals?: number;
+    queries: number;
+  } | null;
+};
+
 export type DossierOverview = {
   /**
    * The header the 360 renders itself from — ids AND the display fields they
@@ -1746,7 +1913,10 @@ export type DossierOverview = {
     milestone_done?: number | null;
     current_milestone?: string | null;
     current_milestone_en?: string | null;
+    milestone_left?: number | null;
   };
+  /** How the file was closed, and what was still open that day. */
+  closing?: FileClosing | null;
   /** Lifecycle readiness — powers the "ready to complete / fully collected" prompt. */
   readiness?: {
     milestones_complete: boolean;
@@ -1848,16 +2018,25 @@ export type DossierOverview = {
     transit: {
       transit_order_id: string;
       ref?: string | null;
+      status: string;
+      approval_state?: ApprovalState | null;
       customs_regime?: string | null;
+      customs_regime_other?: string | null;
       service_direction?: string | null;
       declared_value?: number | null;
+      declared_currency?: string | null;
       created_at?: string;
     }[];
     delivery: {
       delivery_note_id: string;
       ref?: string | null;
+      status: string;
+      approval_state?: ApprovalState | null;
       consignee?: string | null;
       city_zone?: string | null;
+      delivery_date?: string | null;
+      received_by_name?: string | null;
+      received_at?: string | null;
       created_at?: string;
     }[];
     costings?: {
@@ -1882,15 +2061,7 @@ export type DossierOverview = {
       created_at?: string;
       updated_at?: string;
     }[];
-    vault: {
-      doc_id: string;
-      doc_type?: string | null;
-      status?: string | null;
-      entity_ref?: string | null;
-      version_no?: number | null;
-      original_name?: string | null;
-      created_at?: string;
-    }[];
+    vault: DossierVaultDocument[];
     /** The reconciliation's proof vault, read BY BUDGET LINE (MOD-76 Q8,
      *  owner naming: "Supporting documents"). The same COST_PROOF rows also
      *  surface inside `vault` above — that group answers "what documents live
@@ -1920,6 +2091,9 @@ export const getOverview = (id: string) =>
 export type DossierVaultDocument = {
   doc_id: string;
   doc_type?: string | null;
+  /** The type's own name, when it was attached under one of the tenant's types. */
+  doc_type_name_en?: string | null;
+  doc_type_name_fr?: string | null;
   status?: string | null;
   entity_ref?: string | null;
   version_no?: number | null;
@@ -2023,9 +2197,8 @@ export type DetailFieldDef = {
   default_value?: unknown;
   is_required: boolean;
   is_client_visible: boolean;
-  /** The system fills this one in (0670) — marks & numbers is the one that does
-   *  today. Rendered locked with an unlock action; writing it is recorded as a
-   *  deliberate override rather than refused. */
+  /** The system fills this one in: marks & numbers, on every service. Shown and
+   *  never typed; the server passes over anything sent for it (OPS-02). */
   is_readonly?: boolean;
   facet_role: FacetRole | null;
   column_name: string | null;
@@ -2091,6 +2264,8 @@ export type ContainerUnit = {
   out_of_port_on?: string | null;
   returned_on?: string | null;
   notes?: string | null;
+  /** The delivery note that hands this box over, once it is out or signed. */
+  delivery_note?: { doc_number: string | null; status: "ISSUED" | "DELIVERED" } | null;
 };
 export type ContainerLine = {
   dossier_container_line_id?: string;
@@ -2102,6 +2277,8 @@ export type ContainerLine = {
   volume_cbm?: number | null;
   notes?: string | null;
   units?: ContainerUnit[];
+  /** How many boxes of this line left on a delivery note without a number. */
+  handed_over?: number;
   /** Joined from the registry (read-only). */
   container_type_code?: string;
   container_type_en?: string;
@@ -2111,6 +2288,8 @@ export type ContainerLine = {
     size?: string;
     family?: string;
     special?: boolean;
+    /** How this type prints in Marks & Numbers, e.g. `40'HC`. */
+    marks_token?: string;
   };
   load_mode_code?: string | null;
   load_mode_en?: string | null;
@@ -2148,11 +2327,6 @@ export type ShipmentDetails = {
   facet_order: FacetRole[];
   route_label: string | null;
   groups: DetailGroupValue[];
-  /** The same facts in French, beside a record that carries both languages (a
-   *  costing, a transit order), frozen or live. Switching the app's language
-   *  then needs no second read, which would lose what is typed and not saved. */
-  facets_fr?: Partial<Record<FacetRole, Facet>> | null;
-  groups_fr?: DetailGroupValue[] | null;
   containers: ContainerBlock;
   completeness: {
     total: number;
@@ -2284,11 +2458,18 @@ export const removeItineraryLeg = (dossierId: string, legId: string) =>
     method: "DELETE",
   });
 
-/** The labels come back in the reader's language unless another is asked for. */
-export const getShipmentDetails = (dossierId: string, lang: string = readerLang()) =>
-  tenant<ShipmentDetails>(`/operations/${dossierId}/shipment-details?lang=${lang}`);
-export const getDetailForm = (serviceTypeId: string, lang: string = readerLang()) =>
-  tenant<DetailForm>(`/service-types/${serviceTypeId}/detail-form?lang=${lang}`);
+/** In the reader's language: the names of the fields are the service's own. */
+export const getShipmentDetails = (dossierId: string, lang: string | undefined = langParam()) =>
+  tenant<ShipmentDetails>(
+    `/operations/${dossierId}/shipment-details${lang ? `?lang=${lang}` : ""}`,
+  );
+/** What a service asks for. `dossierId` is the file being edited: it is asked what
+ *  it was opened with, not what the service has started asking since. */
+export const getDetailForm = (serviceTypeId: string, dossierId?: string) => {
+  const lang = langParam();
+  const q = new URLSearchParams({ ...(lang ? { lang } : {}), ...(dossierId ? { dossier_id: dossierId } : {}) }).toString();
+  return tenant<DetailForm>(`/service-types/${serviceTypeId}/detail-form${q ? `?${q}` : ""}`);
+};
 export const getDossierContainers = (dossierId: string) =>
   tenant<ContainerBlock>(`/operations/${dossierId}/containers`);
 export const putDossierContainers = (
@@ -2322,6 +2503,8 @@ export type ServiceTypeField = {
   validation_json: Record<string, unknown>;
   is_required: boolean;
   is_client_visible: boolean;
+  /** The system fills it in: marks & numbers. Never typed, so never required. */
+  is_readonly?: boolean;
   is_active: boolean;
   is_system: boolean;
   facet_role: FacetRole | null;

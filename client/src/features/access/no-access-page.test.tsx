@@ -48,9 +48,20 @@ describe("the no-access page", () => {
     expect(heading("MOD-51", "/billing/invoices")).toMatch(/^Billing is not part of your access/);
   });
 
-  it("carries no em dash", () => {
-    mount("MOD-69", "/control/audit");
+  it.each([["MOD-69", "/control/audit"], ["MOD-27", "/sales/quotations"]])("carries no em dash (%s)", (moduleKey, path) => {
+    mount(moduleKey, path);
     expect(document.body.textContent).not.toContain("—");
+  });
+
+  it("says a page's figures are hidden from the role, not that the role lacks the module", () => {
+    render(
+      <MemoryRouter>
+        <NoAccessPage moduleKey="MOD-27" pathname="/sales/margins" hiddenFigure />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Margins is not part of your access");
+    expect(screen.getByText(/Your role does not see these figures/)).toBeInTheDocument();
+    expect(screen.queryByText(/does not include/)).toBeNull();
   });
 });
 

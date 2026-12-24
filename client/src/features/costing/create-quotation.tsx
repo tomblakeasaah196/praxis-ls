@@ -2,11 +2,7 @@
  * "Create quotation" on a costing — one click, priced directly (tenant review,
  * meeting 6, item 4.3, owner decision G1).
  *
- * The only road from a costing to a quotation used to be costing → margin
- * simulation → submit → approve → "Create quotation", and nobody in the meeting
- * took it. This prices the costing on the server with the margin simulator's
- * OWN rules, so a quotation priced here equals what the simulator would give
- * for the same costing:
+ * The costing is priced on the server (src/modules/commercial/quotation/quotation.pricing.js):
  *
  *   · débours pass through at cost, with no margin and no VAT of ours;
  *   · our services start at what the costing says: Sales types the prices on
@@ -16,8 +12,8 @@
  *
  * The dialog shows exactly that before anything is written, lets the pricer
  * tie it to the client's quote request (the one that fits is pre-picked), and
- * opens the DRAFT. The workings are kept as a margin simulation behind the
- * scenes; nobody is walked through it.
+ * opens the DRAFT. Each line keeps its cost, which is what the quotation's
+ * Margin tab reads.
  *
  * Offered on an approved costing (E2E-02): on any other the button is
  * disabled and says why.

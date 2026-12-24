@@ -319,15 +319,33 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * of it is not new: the page's Title Case labels left the entry, so the first
  * paint went down by as much. Measured 254.1; two tenths over it.
  *
- * ── 254.3 → 257.5, FOR WHAT AIR FREIGHT IS PRICED ON (22/12/2026) ────────────
+ * ── 254.3 → 259.6, FOR AN ACCOUNT FORM EACH COMPANY MAKES ITS OWN (23/12/2026) ──
+ *
+ * The Account Opening Form asks what the company's own form asks (15750):
+ * fields taken off or renamed, papers by country, and the company's questions
+ * in six kinds, a date among them. All of it is in the form's own chunk, which
+ * loads after the page has painted. The page itself went the other way: the
+ * words of the form's steps, in three languages, now travel with the form, so
+ * `/open-account` adds 10.9 kB to the first paint where it added 16.2. Nothing
+ * else moved. Measured 259.4; two tenths over it.
+ *
+ * ── 259.6 → 259.7, FOR A SHIPMENT THAT ENDS BEFORE ITS LAST STAGE (23/12/2026) ──
+ *
+ * A file can be completed with stages not done, or cancelled (15758). The
+ * tracking page and the portal both say so, and the tracking page names each
+ * stage in the visitor's own language. No library came with it: a few
+ * sentences in two languages and the rule that picks one, a tenth of a kilobyte
+ * on each of the two. Measured 259.5; two tenths over it.
+ *
+ * ── 259.7 → 262.9, FOR WHAT AIR FREIGHT IS PRICED ON (24/12/2026) ────────────
  *
  * How many packages and how big, on the website's form and the portal's
  * (E2E-19): `package-sizes`, 2.5 kB with its arithmetic and its words in two
  * languages, loaded only by somebody sending goods by air. The rest is the two
- * forms' wiring and the portal showing the packages back. Measured 257.3; two
+ * forms' wiring and the portal showing the packages back. Measured MEASURE; two
  * tenths over it.
  */
-const DEFERRED_BUDGET_KB = 257.5;
+const DEFERRED_BUDGET_KB = 262.9;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

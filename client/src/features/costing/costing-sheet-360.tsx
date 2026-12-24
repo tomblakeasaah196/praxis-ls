@@ -64,7 +64,7 @@ import { useFormDraft } from "@/lib/form-draft";
 import { leaveQuestion, useLeaveGuard } from "@/lib/use-leave-guard";
 import { useResource, useList, errMsg } from "@/lib/use-resource";
 import { money, dateFmt } from "@/lib/format";
-import { tr, trc, tv } from "@/lib/i18n";
+import { currentLocale, tr, trc, tv } from "@/lib/i18n";
 import { readerName } from "@/lib/dict-label";
 import { currencies as ccyLib } from "@shared";
 import { listSalesTaxCodes } from "@/lib/masterdata-api";
@@ -207,7 +207,7 @@ export function CostingSheet360({
   /** Told when unsaved lines come and go, so the dialog around it can ask before closing. */
   onUnsaved?: (unsaved: boolean) => void;
 }) {
-  const res = useResource(() => api.getCosting(id), [id]);
+  const res = useResource(() => api.getCosting(id), [id, currentLocale()]);
   const c = res.data;
   // Each step asks for its own grant, read from the maps the routes mount:
   // sending a costing on is the author's work, approving, rejecting and
@@ -750,7 +750,7 @@ export function CostingSheet360({
       {c.shipment_details && (
         <ShipmentDetailsPanel
           data={c.shipment_details}
-          variant="facets"
+          variant="summary"
           title={
             c.shipment_details_source === "SNAPSHOT"
               ? tr("Shipment as Approved")

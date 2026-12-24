@@ -7,23 +7,22 @@
  * definitions come from the server (`GET /service-types/:id/detail-form`) and a
  * tenant edits them from the Service Type screen without a deploy.
  *
- * WHAT IT DOES NOT DO. It does not decide what is valid. `is_required` and the
- * numeric bounds below only gate the SUBMIT BUTTON, as a courtesy — the real
- * check is `shipment_details.service` on the server, which knows the
- * definitions and refuses a value the browser let through. Two places would
- * disagree eventually; the server is the one that decides.
+ * WHAT IT DOES NOT DO. It does not decide what is valid. `detail-answers.ts`
+ * says early what is plainly missing or not a number; the real check is
+ * `shipment_details.service` on the server, which knows the definitions and
+ * refuses a value the browser let through.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
-import { dictLabel } from "@/lib/dict-label";
+import { localName, tr } from "@/lib/i18n";
+import { AmountInput } from "@/components/amount-input";
 import { Field, Select } from "@/components/ui/modal";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SearchSelect, type Row } from "@/components/ui/search-select";
 import { PlacePicker } from "@/components/operations/place-picker";
+import { cn } from "@/lib/cn";
 import { useResource } from "@/lib/use-resource";
 import { useCanUseModule } from "@/lib/route-access";
 import { listCurrencies } from "@/lib/masterdata-api";
@@ -33,6 +32,9 @@ import type {
   DetailGroupDef,
   DetailForm,
 } from "@/lib/operations-api";
+import { CarrierSelect } from "./carrier-select";
+import { carrierKinds } from "./carrier-words";
+import { fileMarks, type FileEquipment } from "./file-marks";
 
 /** Values keyed by field key, exactly as the API takes them under `details`. */
 export type DetailValues = Record<string, unknown>;
@@ -49,6 +51,9 @@ const COL: Record<DetailFieldDef["width"], string> = {
 
 const asString = (v: unknown) =>
   v === null || v === undefined ? "" : String(v);
+
+/** The first line of a list: what to do, or how to take an optional answer back. */
+const blankChoice = (f: DetailFieldDef) => (f.is_required ? tr("Choose…") : tr("Not Set"));
 
 /**
  * The carrier picker for a `RATE_PROVIDER` field.
@@ -77,50 +82,37 @@ function RateProviderControl({
   onChange,
   onCreate,
   id,
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
 }: {
   field: DetailFieldDef;
   value: unknown;
   display?: string;
   onChange: (v: unknown) => void;
   onCreate?: (term: string, kinds: string[]) => void;
-} & { id?: string }) {
-  const [picked, setPicked] = React.useState<string | null>(null);
-  // A newly-picked label wins; otherwise the projection's resolved name; and if
-  // the field is empty, nothing (so the placeholder shows).
-  const shown = picked ?? (value ? display || asString(value) : null);
+} & React.AriaAttributes & { id?: string }) {
+  const [picked, setPicked] = React.useState<{ id: string; name: string } | null>(null);
+  // The name picked here, while it is still the one chosen: a carrier added on
+  // the spot replaces it from outside. Otherwise the projection's resolved name.
+  const shown = !value ? null : picked?.id === value ? picked.name : display || asString(value);
 
-  const kinds = React.useMemo(
-    () =>
-      (field.ref_kind || "")
-        .split(",")
-        .map((k) => k.trim().toUpperCase())
-        .filter(Boolean),
-    [field.ref_kind],
-  );
-  const filter = React.useMemo(
-    () =>
-      kinds.length
-        ? (r: Row) => kinds.includes(String(r.kind).toUpperCase())
-        : undefined,
-    [kinds],
-  );
+  const kinds = carrierKinds(field);
 
   return (
-    <SearchSelect
-      path="/rate-providers?active=true"
+    <CarrierSelect
+      kinds={kinds}
       label={field.label}
       value={shown}
-      placeholder={field.placeholder || tr("Search a carrier…")}
-      getKey={(r) => String(r.rate_provider_id)}
-      getLabel={(r) => [r.name, r.carrier_code].filter(Boolean).join(" · ")}
+      placeholder={field.placeholder || undefined}
       onSelect={(r) => {
-        setPicked(String(r.name));
+        setPicked({ id: String(r.rate_provider_id), name: String(r.name) });
         onChange(String(r.rate_provider_id));
       }}
-      filter={filter}
+      onClear={field.is_required ? undefined : () => onChange(null)}
       onCreate={onCreate ? (term) => onCreate(term, kinds) : undefined}
-      createLabel={(term) => tv("Add the carrier “{{name}}”", { name: term })}
       id={id}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
     />
   );
 }
@@ -156,7 +148,7 @@ function CurrencyControl({
       aria-invalid={failed || aria["aria-invalid"] || undefined}
       title={failed ? String(currencies.error) : undefined}
     >
-      <option value="">{failed ? tr("Couldn't load currencies") : tr("Choose…")}</option>
+      <option value="">{failed ? tr("Couldn't load currencies") : blankChoice(field)}</option>
       {failed && asString(value) && <option value={asString(value)}>{asString(value)}</option>}
       {(currencies.data || [])
         .filter((c) => c.is_active !== false)
@@ -170,91 +162,44 @@ function CurrencyControl({
   );
 }
 
+/** Marks & numbers, by column or by role: the field the system fills in. */
+const isMarks = (f: DetailFieldDef) =>
+  f.column_name === "marks_numbers" || f.facet_role === "CARGO_MARKS";
+/** The file's package count, whatever a service calls it ("Pieces" on project cargo). */
+const isPackages = (f: DetailFieldDef) =>
+  f.column_name === "package_count" || f.facet_role === "CARGO_PACKAGES";
+
 /**
- * A field the system fills in — marks & numbers being the one that does.
+ * A field the system fills in: Marks & Numbers, on every service (OPS-02).
  *
- * LOCKED, WITH A KEY. Legacy made it read-only outright, which left nowhere to
- * describe a break-bulk consignment carrying the shipper's own marks; a lock
- * with no key just moves the problem into a notes box. So the value is shown
- * as text, and "Edit" turns it into a normal input.
+ * SHOWN, NEVER TYPED. It lists the file's containers, or its packages where it
+ * has no container. The services that move no container used to offer an Edit
+ * link here, so an air or a warehousing file printed whatever somebody wrote.
+ * The server passes over anything sent for it, so a box would be a lie.
  *
- * Unlocking is not a UI state — it is a decision the file records. Writing the
- * field sets `marks_numbers_is_manual` server-side, and from then on the
- * generator leaves it alone. Saying so here, before the click rather than
- * after, is the difference between an override and a surprise.
+ * `<output>` because that is what it is, the result of the answers around it. It
+ * takes the field's label, and a screen reader hears it change while the package
+ * count is being typed.
  */
 function GeneratedControl({
-  field,
-  value,
-  onChange,
-  capturesContainers = false,
+  text,
+  waiting,
   ...aria
 }: {
-  field: DetailFieldDef;
-  value: unknown;
-  onChange: (v: unknown) => void;
-  /** On a file that captures equipment, this field mirrors the container list
-   *  and is server-owned — there is no unlock, only a pointer to where the
-   *  value actually comes from. Editing it here is the drift this removes. */
-  capturesContainers?: boolean;
+  text: string;
+  waiting: string;
 } & React.AriaAttributes & { id?: string }) {
-  const [unlocked, setUnlocked] = React.useState(false);
-
-  // Containerised files: marks & numbers belongs to the boxes. Read-only, no
-  // key — the server refuses a manual value on these types, and offering an
-  // "Edit" that cannot stick would be the surprise, not the courtesy.
-  if (capturesContainers) {
-    return (
-      <div className="space-y-1">
-        <div className="flex min-h-9 items-center rounded-md border bg-muted/40 px-3 py-1.5">
-          <span className="min-w-0 truncate text-sm text-foreground">
-            {asString(value) || (
-              <span className="text-muted-foreground">
-                {tr("Generated from the containers on this file")}
-              </span>
-            )}
-          </span>
-        </div>
-        <p className="micro text-muted-foreground">
-          {tr("Mirrors the boxes on this file. Change it under Edit Containers.")}
-        </p>
-      </div>
-    );
-  }
-
-  if (unlocked) {
-    return (
-      <div className="space-y-1">
-        <Input
-          value={asString(value)}
-          placeholder={field.placeholder || undefined}
-          onChange={(e) => onChange(e.target.value)}
-          {...aria}
-        />
-        <p className="micro text-muted-foreground">
-          {tr("Editing this stops it updating from the containers on this file.")}
-        </p>
-      </div>
-    );
-  }
   return (
-    <div className="flex min-h-9 items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-1.5">
-      <span className="min-w-0 truncate text-sm text-foreground">
-        {asString(value) || (
-          <span className="text-muted-foreground">
-            {tr("Generated from the containers on this file")}
-          </span>
-        )}
-      </span>
-      {/* @access:open unlocks a generated field of the form it sits in; nothing is written until that form is saved */}
-      <button
-        type="button"
-        onClick={() => setUnlocked(true)}
-        className="shrink-0 text-xs font-medium text-primary-ink underline"
-      >
-        {tr("Edit")}
-      </button>
-    </div>
+    <output
+      {...aria}
+      className="flex min-h-9 items-center rounded-md border bg-muted/40 px-3 py-1.5 text-sm"
+    >
+      {text ? (
+        <span className="num min-w-0 break-words text-foreground">{text}</span>
+      ) : (
+        <span className="text-muted-foreground">{waiting}</span>
+      )}
+    </output>
   );
 }
 
@@ -296,7 +241,8 @@ function Control({
   onChange,
   onCreateCarrier,
   canCreatePlace = false,
-  capturesContainers = false,
+  generated = "",
+  waiting = "",
   ...aria
 }: {
   field: DetailFieldDef;
@@ -306,8 +252,9 @@ function Control({
   onCreateCarrier?: (fieldKey: string, term: string, kinds: string[]) => void;
   /** May this user add a place by hand? Resolved once by the group renderer. */
   canCreatePlace?: boolean;
-  /** Does this file capture equipment? Locks the generated marks field. */
-  capturesContainers?: boolean;
+  /** What a field the system fills in says now, and what to say until it does. */
+  generated?: string;
+  waiting?: string;
 } & React.AriaAttributes & { id?: string }) {
   /*
    * `aria` is what `<Field>` cloned onto this element — id, aria-labelledby,
@@ -327,15 +274,7 @@ function Control({
   // Checked before the type switch: "the system fills this in" is a fact about
   // the field, not about what kind of value it holds.
   if (field.is_readonly)
-    return (
-      <GeneratedControl
-        field={field}
-        value={value}
-        onChange={onChange}
-        capturesContainers={capturesContainers}
-        {...aria}
-      />
-    );
+    return <GeneratedControl text={generated} waiting={waiting} {...aria} />;
   switch (field.data_type) {
     case "TEXTAREA":
       return (
@@ -348,16 +287,14 @@ function Control({
         />
       );
     case "BOOLEAN":
+      // The Checkbox owns its own label (it is the clickable target): the group
+      // renderer below draws no Field around it, or the question is asked twice.
       return (
-        // The Checkbox owns its own label (it is the clickable target), so the
-        // surrounding Field renders the heading and this one names the control
-        // itself — a checkbox whose only label sits above it is a checkbox
-        // screen-reader users cannot identify.
         <Checkbox
           checked={value === true}
           onCheckedChange={(c: boolean) => onChange(c === true)}
           label={field.label}
-          {...aria}
+          about={field.help || undefined}
         />
       );
     case "SELECT":
@@ -368,10 +305,10 @@ function Control({
           aria-label={field.label}
           {...aria}
         >
-          <option value="">{tr("Choose…")}</option>
+          <option value="">{blankChoice(field)}</option>
           {(field.options || []).map((o) => (
             <option key={o.value} value={o.value}>
-              {dictLabel(o)}
+              {localName(o.label_en, o.label_fr)}
             </option>
           ))}
         </Select>
@@ -404,17 +341,15 @@ function Control({
     case "NUMBER":
     case "INTEGER":
       return (
-        <Input
-          inputMode="decimal"
+        // Grouped once the box is left, with a decimal comma or point as typed,
+        // so 12500 kg reads 12 500 and nobody counts zeros.
+        <AmountInput
+          measure
+          className="num"
           value={asString(value)}
           placeholder={field.placeholder || undefined}
-          onChange={(e) => {
-            const t = e.target.value;
-            // Empty clears the value; anything else is sent as typed and
-            // coerced server-side, so a half-typed "12." is not destroyed
-            // mid-keystroke by an eager Number().
-            onChange(t === "" ? null : t);
-          }}
+          // Empty clears the value.
+          onChange={(plain) => onChange(plain === "" ? null : plain)}
           {...aria}
         />
       );
@@ -432,6 +367,7 @@ function Control({
           // resolve it to a coordinate with an equality check rather than a
           // fuzzy match, and the badge can say whether anybody vetted it.
           onSelect={({ name }) => onChange(name)}
+          onClear={field.is_required ? undefined : () => onChange(null)}
           {...aria}
         />
       );
@@ -505,7 +441,7 @@ export function DetailFieldGroups({
   errors,
   disabled,
   omitKeys,
-  capturesContainers,
+  equipment,
 }: {
   groups: DetailGroupDef[];
   values: DetailValues;
@@ -518,9 +454,9 @@ export function DetailFieldGroups({
   errors?: Record<string, string[]> | null;
   disabled?: boolean;
   omitKeys?: readonly string[];
-  /** True when the file's service type captures equipment. Locks the generated
-   *  marks & numbers field to the container list — see GeneratedControl. */
-  capturesContainers?: boolean;
+  /** The containers Marks & Numbers is read from, where the service records any.
+   *  Without them it is read from the package count: see `fileMarks`. */
+  equipment?: FileEquipment;
 }) {
   // Resolved once here rather than inside each control: hooks cannot be called
   // from a switch, and a form with three place fields should ask about the grant
@@ -528,6 +464,8 @@ export function DetailFieldGroups({
   // 403s is worse than no affordance, so the picker hides manual entry without it.
   const canCreatePlace = useCanUseModule("MOD-29");
   if (!groups.length) return null;
+  const packages = groups.flatMap((g) => g.fields).find(isPackages);
+  const marksNow = fileMarks(equipment, packages && values[packages.key]);
   const skip = new Set(omitKeys || []);
   const shown = groups
     .map((g) => ({ ...g, fields: g.fields.filter((f) => !skip.has(f.key)) }))
@@ -537,19 +475,11 @@ export function DetailFieldGroups({
     <div className="space-y-5">
       {shown.map((g) => (
         <fieldset key={g.code} disabled={disabled} className="space-y-3">
-          <legend className="text-sm font-medium text-foreground">
-            {g.label}
-          </legend>
-          <div className="grid gap-4 sm:grid-cols-6">
-            {g.fields.map((f) => (
-              <Field
-                key={f.key}
-                label={f.label}
-                required={f.is_required}
-                hint={f.help || undefined}
-                error={errors?.[f.key]?.[0]}
-                className={COL[f.width] || COL.HALF}
-              >
+          {g.label ? <legend className="text-sm font-medium text-foreground">{g.label}</legend> : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+            {g.fields.map((f) => {
+              const error = errors?.[f.key]?.[0] ? tr(errors[f.key][0]) : undefined;
+              const control = (
                 <Control
                   field={f}
                   value={values[f.key]}
@@ -557,10 +487,42 @@ export function DetailFieldGroups({
                   onChange={(v) => onChange(f.key, v)}
                   onCreateCarrier={onCreateCarrier}
                   canCreatePlace={canCreatePlace}
-                  capturesContainers={capturesContainers}
+                  generated={isMarks(f) ? marksNow : asString(values[f.key])}
+                  waiting={
+                    equipment?.enabled
+                      ? tr("Filled from the containers or the package count")
+                      : tr("Filled from the package count")
+                  }
                 />
-              </Field>
-            ))}
+              );
+              // A tick box carries its own label. On a wide screen it sits level
+              // with the boxes beside it rather than up by their labels.
+              if (f.data_type === "BOOLEAN" && !f.is_readonly)
+                return (
+                  <div key={f.key} className={cn("sm:pt-8", COL[f.width] || COL.HALF)}>
+                    {control}
+                    {error ? <p className="mt-1.5 text-xs text-destructive">{error}</p> : null}
+                  </div>
+                );
+              return (
+                <Field
+                  key={f.key}
+                  label={f.label}
+                  required={f.is_required && !f.is_readonly}
+                  about={
+                    f.is_readonly && isMarks(f)
+                      ? tr(
+                          "Filled by the system: the containers on the file, or its packages when it has none. Nobody types it.",
+                        )
+                      : f.help || undefined
+                  }
+                  error={error}
+                  className={COL[f.width] || COL.HALF}
+                >
+                  {control}
+                </Field>
+              );
+            })}
           </div>
         </fieldset>
       ))}
@@ -569,13 +531,9 @@ export function DetailFieldGroups({
 }
 
 /**
- * Which required fields are still empty.
- *
- * Used to disable the submit button and to say WHY — "Port of loading and
- * Commodity are still needed" beats a button that is greyed out for no stated
- * reason. Only the fields the service-type owner marked required appear here;
- * everything else is captured progressively and reported as completeness on the
- * file itself.
+ * Which required fields are still empty. Only the fields the service-type owner
+ * marked required appear here; everything else is captured progressively and
+ * reported as completeness on the file itself.
  */
 export function missingRequired(
   form: DetailForm | null,
@@ -586,7 +544,7 @@ export function missingRequired(
     v === null || v === undefined || (typeof v === "string" && v.trim() === "");
   return form.groups
     .flatMap((g) => g.fields)
-    .filter((f) => f.is_required && blank(values[f.key]));
+    .filter((f) => f.is_required && !f.is_readonly && blank(values[f.key]));
 }
 
 /**

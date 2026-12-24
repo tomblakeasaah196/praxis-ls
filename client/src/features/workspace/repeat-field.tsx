@@ -26,6 +26,7 @@ import {
   repeatStateFromDue,
   type RepeatState,
 } from "./repeat";
+import { tr, trc } from "@/lib/i18n";
 
 export function RepeatField({
   idPrefix,
@@ -69,7 +70,7 @@ export function RepeatField({
   return (
     <div className="space-y-3">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Repeats" htmlFor={`${idPrefix}-repeat-kind`}>
+        <Field label={tr("Repeats")} htmlFor={`${idPrefix}-repeat-kind`}>
           <NativeSelect
             id={`${idPrefix}-repeat-kind`}
             value={state.kind}
@@ -77,7 +78,7 @@ export function RepeatField({
           >
             {REPEAT_KINDS.map((k) => (
               <option key={k.value} value={k.value}>
-                {k.label}
+                {tr(k.label)}
               </option>
             ))}
           </NativeSelect>
@@ -87,7 +88,7 @@ export function RepeatField({
           // The unit sits BESIDE the Field, not inside it: Field lends its id
           // to its single child, so a wrapper there would carry the input's id.
           <div className="flex items-end gap-2">
-            <Field label="Every" htmlFor={`${idPrefix}-repeat-interval`} className="min-w-0 flex-1">
+            <Field label={tr("Every")} htmlFor={`${idPrefix}-repeat-interval`} className="min-w-0 flex-1">
               <Input
                 id={`${idPrefix}-repeat-interval`}
                 type="number"
@@ -114,7 +115,7 @@ export function RepeatField({
       </div>
 
       {state.kind === "weekly" && (
-        <Field label="On" htmlFor={`${idPrefix}-repeat-weekday`}>
+        <Field label={trc("On", "day")} htmlFor={`${idPrefix}-repeat-weekday`}>
           <NativeSelect
             id={`${idPrefix}-repeat-weekday`}
             value={String(state.weekday ?? 1)}
@@ -122,7 +123,7 @@ export function RepeatField({
           >
             {WEEKDAY_OPTIONS.map((w) => (
               <option key={w.value} value={w.value}>
-                {w.label}
+                {tr(w.label)}
               </option>
             ))}
           </NativeSelect>
@@ -130,7 +131,7 @@ export function RepeatField({
       )}
 
       {state.kind === "monthly" && (
-        <Field label="On Day" htmlFor={`${idPrefix}-repeat-monthday`} about="Months without that day are skipped.">
+        <Field label={tr("On Day")} htmlFor={`${idPrefix}-repeat-monthday`} about={tr("Months without that day are skipped.")}>
           <Input
             id={`${idPrefix}-repeat-monthday`}
             type="number"
@@ -151,9 +152,9 @@ export function RepeatField({
 
       {state.kind !== "none" && (
         <Field
-          label="Until"
+          label={tr("Until")}
           htmlFor={`${idPrefix}-repeat-until`}
-          about="Leave empty to keep repeating until you stop it."
+          about={tr("Leave empty to keep repeating until you stop it.")}
         >
           <DateField
             id={`${idPrefix}-repeat-until`}

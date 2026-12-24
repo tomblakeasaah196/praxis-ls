@@ -87,7 +87,7 @@ DECLARE
   -- meetings
   v_mtg1 uuid;
   -- quotations / costings
-  v_q1 uuid; v_q2 uuid; v_co1 uuid; v_co2 uuid; v_ms1 uuid;
+  v_q1 uuid; v_q2 uuid; v_co1 uuid; v_co2 uuid;
   -- invoices
   v_inv1 uuid; v_inv2 uuid; v_inv3 uuid; v_inv4 uuid;
   -- procurement
@@ -457,7 +457,7 @@ BEGIN
   INSERT INTO dossier (ref,entity_id,client_id,service_type_id,status,incoterm,bl_mawb,vessel_flight,pol,pod,customs_regime,eta,ata)
     VALUES ('SBX-2026-0002',v_ent1,v_cl2,v_st_sea,'COMPLETED','FOB','MSCU87654321','MAERSK SELAH','Shanghai','Douala','IM4',CURRENT_DATE-20,CURRENT_DATE-18) RETURNING dossier_id INTO v_do2;
   INSERT INTO dossier (ref,entity_id,client_id,service_type_id,status,incoterm,pol,pod,customs_regime,eta)
-    VALUES ('SBX-2026-0003',v_ent1,v_cl3,v_st_transit,'OPEN','DAP','Douala','Ndjamena','IM8',CURRENT_DATE+3) RETURNING dossier_id INTO v_do3;
+    VALUES ('SBX-2026-0003',v_ent1,v_cl3,v_st_transit,'IN_PROGRESS','DAP','Douala','Ndjamena','IM8',CURRENT_DATE+3) RETURNING dossier_id INTO v_do3;
   INSERT INTO dossier (ref,entity_id,client_id,service_type_id,status,incoterm,bl_mawb,vessel_flight,pol,pod,eta)
     VALUES ('SBX-2026-0004',v_ent1,v_cl4,v_st_air,'IN_PROGRESS','CIP','ET-0982341','ET901','Paris CDG','Douala',CURRENT_DATE-2) RETURNING dossier_id INTO v_do4;
   INSERT INTO dossier (ref,entity_id,client_id,service_type_id,status,incoterm,pol,pod)
@@ -473,6 +473,8 @@ BEGIN
   --   v_do3  1/5 DONE = 20%   (transit corridor, just lodged)
   --   v_do4  3/5 DONE = 60%   (air, cleared customs)
   --   v_do5  0/5 DONE = 0%    (sea, open — proves 0% renders a bar, unlike null)
+  -- They follow the rule every file follows (15758): opening starts the first
+  -- milestone, a file is under way once one is done, and the closed one is done.
   INSERT INTO milestone_instance (dossier_id,stage_seq,code,label,label_en,due_date,status,completed_at) VALUES
     (v_do1,1,'BOOKING','Réservation','Booking',CURRENT_DATE-10,'DONE',now()-interval '10 days'),
     (v_do1,2,'DEPARTURE','Départ navire','Vessel departure',CURRENT_DATE-5,'DONE',now()-interval '5 days'),
@@ -498,13 +500,15 @@ BEGIN
     (v_do4,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE+1,'IN_PROGRESS',NULL),
     (v_do4,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE+3,'PENDING',NULL),
 
-    (v_do5,1,'BOOKING','Réservation','Booking',CURRENT_DATE+2,'PENDING',NULL),
+    (v_do5,1,'BOOKING','Réservation','Booking',CURRENT_DATE+2,'IN_PROGRESS',NULL),
     (v_do5,2,'DEPARTURE','Départ navire','Vessel departure',CURRENT_DATE+7,'PENDING',NULL),
     (v_do5,3,'ARRIVAL','Arrivée port','Port arrival',CURRENT_DATE+32,'PENDING',NULL),
     (v_do5,4,'CUSTOMS','Dédouanement','Customs clearance',CURRENT_DATE+35,'PENDING',NULL),
     (v_do5,5,'DELIVERY','Livraison finale','Final delivery',CURRENT_DATE+39,'PENDING',NULL);
+  UPDATE milestone_instance SET actual_start = now() WHERE status = 'IN_PROGRESS' AND dossier_id IN (v_do1,v_do3,v_do4,v_do5);
+  UPDATE dossier SET closed_at = now()-interval '18 days', closed_by_name = 'Praxis' WHERE dossier_id = v_do2;
   INSERT INTO q_ticket (dossier_id,raised_by,subject,body,status)
-    VALUES (v_do1,'Brasseries — M. Eyoum','ETA update?','Please confirm the revised arrival date.','OPEN');
+    VALUES (v_do1,'Brasseries, M. Eyoum','ETA update?','Please confirm the revised arrival date.','OPEN');
 
   INSERT INTO transit_order (dossier_id,ot_number,customs_regime,service_direction,declared_value,submitted_docs)
     VALUES (v_do3,'OT-2026-0031','IM8','IMPORT',45000000,'["BL","Facture","Packing list"]');
@@ -562,10 +566,10 @@ BEGIN
 
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,costing_id,quote_request_id,margin_percent,total_ht,total_ttc,status,valid_until)
     VALUES ('SBX-QUO-0001',v_ent1,v_cl1,v_do1,v_co1,v_rq1,18.5,94800000,112318500,'SENT',CURRENT_DATE+20) RETURNING quotation_id INTO v_q1;
-  INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_price,is_disbursement,tax_code_id,line_no) VALUES
-    (v_q1,v_di_freight,'Fret maritime 40ft',40,2400000,true,NULL,1),
-    (v_q1,v_di_transit,'Commission de transit',40,350000,false,v_tc_std,2),
-    (v_q1,v_di_customs,'Droits de douane (débours)',1,8500000,true,NULL,3);
+  INSERT INTO quotation_line (quotation_id,dictionary_item_id,label,qty,unit_cost,unit_price,is_disbursement,tax_code_id,line_no) VALUES
+    (v_q1,v_di_freight,'Fret maritime 40ft',40,2000000,2400000,true,NULL,1),
+    (v_q1,v_di_transit,'Commission de transit',40,250000,350000,false,v_tc_std,2),
+    (v_q1,v_di_customs,'Droits de douane (débours)',1,8500000,8500000,true,NULL,3);
   INSERT INTO quotation (doc_number,entity_id,client_id,dossier_id,margin_percent,total_ht,total_ttc,status,valid_until)
     VALUES ('SBX-QUO-0002',v_ent1,v_cl3,v_do3,22.0,23560000,24052800,'DRAFT',CURRENT_DATE+30) RETURNING quotation_id INTO v_q2;
   -- A draft priced on its worksheet (owner, 17/12/2026): each line with its
@@ -579,15 +583,8 @@ BEGIN
     (v_q2,v_di_transit,'Commission de transit',1,900000,1500000,false,v_tc_std,4),
     (v_q2,v_di_comm,'Commission sur débours',1,0,1060000,false,v_tc_std,5);
 
-  INSERT INTO margin_simulation (dossier_id,service_type_id,margin_percent,total_cost,total_price,currency)
-    VALUES (v_do5,v_st_sea,20.0,15000000,18000000,'XAF') RETURNING margin_simulation_id INTO v_ms1;
-  INSERT INTO margin_simulation_line (margin_simulation_id,dictionary_item_id,label,qty,unit_cost,unit_price) VALUES
-    (v_ms1,v_di_freight,'Fret maritime',5,2000000,2400000),
-    (v_ms1,v_di_handling,'Manutention',5,180000,220000);
   INSERT INTO extra_charge_simulation (dossier_id,shipping_line,container_variant,free_days,out_of_port_on,total_amount)
     VALUES (v_do1,'Maersk','40ft',7,CURRENT_DATE-2,450000);
-  INSERT INTO pricing_variance (dossier_id,quotation_id,costing_id,quoted_price,actual_cost,variance_percent,flag)
-    VALUES (v_do1,v_q1,v_co1,94800000,80000000,18.5,'GREEN');
 
   -- ==========================================================================
   -- 5. FINANCE (documents in pre-posting states; entry_id NULL — see header)

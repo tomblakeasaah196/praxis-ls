@@ -283,6 +283,17 @@ async function otpsForRequest(client, requestId) {
   return rows;
 }
 
+/** The outside party's own signature on a chain: the name they gave, and when. */
+async function outsideSignature(client, requestId) {
+  const { rows } = await client.query(
+    `SELECT signer_name, signed_at FROM document_signature
+      WHERE signature_request_id = $1 AND party = 'EXTERNAL' AND revoked_at IS NULL
+      ORDER BY signed_at DESC LIMIT 1`,
+    [requestId],
+  );
+  return rows[0] || null;
+}
+
 /** The ledger trail for a request, for §6.7 item 5. */
 async function ledgerForRequest(client, entityRef) {
   const { rows } = await client.query(
@@ -301,5 +312,5 @@ module.exports = {
   insertParty, listParties, getParty, getPartyByTokenHmac, nextPendingParty, updateParty,
   settleParty, partiesDueReminder,
   insertOtp, latestOtp, bumpOtpAttempt, resendOtp, setOtpCooldown, markOtpVerified,
-  otpsForRequest, ledgerForRequest,
+  otpsForRequest, outsideSignature, ledgerForRequest,
 };

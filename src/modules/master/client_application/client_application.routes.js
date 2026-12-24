@@ -27,6 +27,8 @@ for (const name of ["entityId", "id", "documentId"]) {
 router.get("/forms", requirePermission(M, "view"), controller.forms);
 router.post("/forms/:entityId", requireAnyPermission([[M, "create"], [M, "edit"]]), controller.ensureForm);
 router.put("/forms/:entityId", requirePermission(M, "edit"), v.formSettings, controller.updateForm);
+router.get("/forms/:entityId/editor", requirePermission(M, "edit"), controller.formEditor);
+router.put("/forms/:entityId/layout", requirePermission(M, "edit"), v.publishForm, controller.publishForm);
 router.post("/forms/:entityId/rotate", requirePermission(M, "edit"), controller.rotateLink);
 router.get("/forms/:entityId/share", requireAnyPermission([[M, "create"], [M, "edit"]]), controller.shareMail);
 router.get("/forms/:entityId/blank.pdf", requirePermission(M, "view"), controller.blankPdf);

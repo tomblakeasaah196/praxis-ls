@@ -7,14 +7,16 @@
  *    with its reason and the chain moves on;
  *  - a line manager step that is the last step goes to the CEO instead, so
  *    the request always reaches someone who can decide it;
- *  - a withdrawn request closes its open task (APR-05).
+ *  - a withdrawn request closes its open task (APR-05);
+ *  - a line manager who also holds the next step's role answers once.
  */
 jest.mock("../../src/services/workflow/notify-approvals", () => ({
   onTaskOpened: jest.fn(async () => {}),
   onOutcome: jest.fn(async () => {}),
+  onStep: jest.fn(async () => {}),
 }));
 const notify = require("../../src/services/workflow/notify-approvals");
-const { start, closeForEntity, lineManagerFor } = require("../../src/services/workflow/executor");
+const { start, act, closeForEntity, lineManagerFor } = require("../../src/services/workflow/executor");
 
 const WF = { workflow_id: "w1", module_key: "MOD-15" };
 const LM = (seq) => ({ workflow_step_id: "lm" + seq, step_seq: seq, step_kind: "APPROVE", approver_kind: "LINE_MANAGER", role_id: null });
@@ -28,6 +30,7 @@ function fakeDb({ steps, manager = { employee_id: "e-mgr", full_name: "Mia Manag
   const tasks = [];
   const client = {
     tasks,
+    ledger: [],
     query: async (sql, params = []) => {
       const s = String(sql).replace(/\s+/g, " ").trim();
       if (s.startsWith("SELECT current_schema()")) return { rows: [{ s: "live" }] };
@@ -49,6 +52,19 @@ function fakeDb({ steps, manager = { employee_id: "e-mgr", full_name: "Mia Manag
         tasks.push(row);
         return { rows: [row] };
       }
+      if (s.startsWith("SELECT workflow_id FROM approval_task WHERE approval_task_id")) return { rows: [{ workflow_id: "w1" }] };
+      if (s.startsWith("SELECT at.*, ws.step_seq")) {
+        const t = tasks.find((x) => x.approval_task_id === params[0]);
+        const st = steps.find((x) => x.workflow_step_id === t.workflow_step_id);
+        return {
+          rows: [{ ...t, status: t.status || "PENDING", step_seq: st.step_seq, workflow_id: "w1", step_kind: st.step_kind, approver_kind: st.approver_kind, step_role_id: st.role_id, step_scope_id: st.scope_id || null, step_capability_code: null }],
+        };
+      }
+      if (s.startsWith("UPDATE approval_task SET status = $2")) {
+        Object.assign(tasks.find((x) => x.approval_task_id === params[0]), { status: params[1], acted_by: params[2] });
+        return { rows: [] };
+      }
+      if (/INSERT INTO immutable_ledger/.test(s)) client.ledger.push(params);
       if (s.startsWith("UPDATE approval_task SET status = 'CANCELLED'")) {
         let n = 0;
         for (const t of tasks) {
@@ -107,6 +123,72 @@ describe("a line manager step", () => {
     const got = await lineManagerFor(db, "cash_request:c9");
     expect(got.userId).toBeNull();
     expect(got.reason).toMatch(/Mia Manager has no active account/);
+  });
+});
+
+/* Seen while filming Leave (23/12/2026): the chain is line manager, then CEO, so
+   whoever reports to the CEO had their request approved twice by one person. */
+describe("a line manager who also decides the next step", () => {
+  const CEO = { user_id: "u-mgr", is_ceo: true, role_ids: ["role-ceo"] };
+  const open = async (steps) => {
+    const db = fakeDb({ steps });
+    await start(db, { eventTypeKey: "leave_allowance.created", entityRef: "leave_allowance:l1", actorUserId: "u-req" });
+    notify.onTaskOpened.mockClear();
+    notify.onOutcome.mockClear();
+    return db;
+  };
+  const statuses = (db) => db.tasks.map((t) => t.status || "PENDING");
+
+  it("answers once: both steps are recorded as theirs and the request is decided", async () => {
+    const db = await open([{ ...LM(1), step_kind: "VALIDATE" }, ROLE(2, "role-ceo")]);
+    const out = await act(db, { approvalTaskId: "t1", action: "validate", actor: CEO });
+    expect(out).toMatchObject({ completed: true, approved: true, entityRef: "leave_allowance:l1" });
+    expect(statuses(db)).toEqual(["VALIDATED", "APPROVED"]);
+    expect(db.tasks[1].acted_by).toBe("u-mgr");
+    expect(db.tasks[1].note).toMatch(/same person decides both/);
+    expect(db.ledger.filter((p) => p.some((x) => /^approval\.(validated|approved)$/.test(String(x))))).toHaveLength(2);
+    expect(notify.onTaskOpened).not.toHaveBeenCalled();
+    expect(notify.onOutcome).toHaveBeenCalledTimes(1);
+  });
+
+  it("still goes to the CEO when the manager is somebody else", async () => {
+    const db = await open([LM(1), ROLE(2, "role-ceo")]);
+    const out = await act(db, { approvalTaskId: "t1", action: "approve", actor: { user_id: "u-mgr", role_ids: ["role-ops"], may_approve: true } });
+    expect(out.advanced).toBe(true);
+    expect(statuses(db)).toEqual(["APPROVED", "PENDING"]);
+  });
+
+  it("the CEO does not answer for a role they do not hold", async () => {
+    const db = await open([LM(1), ROLE(2, "role-finance")]);
+    const out = await act(db, { approvalTaskId: "t1", action: "approve", actor: CEO });
+    expect(out.advanced).toBe(true);
+    expect(statuses(db)).toEqual(["APPROVED", "PENDING"]);
+  });
+
+  it("holding the role is not enough without the right to approve, or outside its branch", async () => {
+    const hr = { user_id: "u-mgr", role_ids: ["role-hr"], scope_ids: ["s-douala"] };
+    let db = await open([LM(1), ROLE(2, "role-hr")]);
+    expect((await act(db, { approvalTaskId: "t1", action: "approve", actor: hr })).advanced).toBe(true);
+    db = await open([LM(1), { ...ROLE(2, "role-hr"), scope_id: "s-yaounde" }]);
+    expect((await act(db, { approvalTaskId: "t1", action: "approve", actor: { ...hr, may_approve: true } })).advanced).toBe(true);
+    db = await open([LM(1), { ...ROLE(2, "role-hr"), scope_id: "s-douala" }, ROLE(3, "role-ceo")]);
+    const out = await act(db, { approvalTaskId: "t1", action: "approve", actor: { ...hr, may_approve: true } });
+    expect(out).toMatchObject({ advanced: true, step_seq: 3 });
+    expect(statuses(db)).toEqual(["APPROVED", "APPROVED", "PENDING"]);
+  });
+
+  it("two role steps in a row stay two decisions, even for somebody holding both", async () => {
+    const db = await open([ROLE(1, "role-ceo"), ROLE(2, "role-ceo")]);
+    const out = await act(db, { approvalTaskId: "t1", action: "approve", actor: CEO });
+    expect(out.advanced).toBe(true);
+    expect(statuses(db)).toEqual(["APPROVED", "PENDING"]);
+  });
+
+  it("a rejection is one answer and closes the request", async () => {
+    const db = await open([LM(1), ROLE(2, "role-ceo")]);
+    const out = await act(db, { approvalTaskId: "t1", action: "reject", note: "Too many away", actor: CEO });
+    expect(out).toMatchObject({ completed: true, approved: false });
+    expect(statuses(db)).toEqual(["REJECTED"]);
   });
 });
 

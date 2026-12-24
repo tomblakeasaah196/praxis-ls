@@ -2,7 +2,9 @@
  * Sales & CRM › Quotations, the list (doc/SALES_CRM_LEAN_REVAMP_GUIDE.md §3.4).
  *
  * Number, company, request, total (money-gated on the server), status, viewed,
- * valid until. Chips: All, Draft, Sent, Accepted, Declined, Expired. One
+ * valid until. Whoever may see margins also gets Cost, Margin and Margin % on
+ * each row, and their totals under the filters above the list (owner,
+ * 23/12/2026); the server sends neither to anyone else. Chips: All, Draft, Sent, Accepted, Declined, Expired. One
  * button, New Quotation (the templates screen was retired with the Full
  * Proposal, 17/12/2026). Paged and searched on the server.
  *
@@ -26,6 +28,7 @@ import { Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { AccessLink } from "@/components/ui/access-link";
 import { ListPage } from "@/components/list-page";
+import { lossInk, pct } from "@/lib/margin-words";
 import { HubCrumb, HubTabs } from "@/components/tabbed-hub";
 import type { Column } from "@/components/data-list";
 import { useCan } from "@/lib/route-access";
@@ -37,6 +40,7 @@ import { stageLabel } from "@/lib/lead-api";
 import { useStartQuotation } from "@/features/sales/new-quotation";
 import { PageSettingsButton } from "@/components/page-settings-button";
 import { QuotationSettingsDialog } from "./quotation-settings";
+import { CurrencyPicker, MarginStrip } from "./margin-totals";
 import { STATUS_CHIPS, statusLabel, statusTone } from "./quotation-words";
 
 const PAGE = 50;
@@ -48,6 +52,24 @@ export function QuotationsPage() {
   if (focus) return <Navigate to={quotationHref(focus)} replace />;
   return <QuotationsList />;
 }
+
+/** A margin that reads too high says so: some of its charges have no cost. */
+function RowMargin({ row, children }: { row: QuotationListRow; children: React.ReactNode }) {
+  const f = row.figures;
+  if (!f) return <>—</>;
+  return (
+    <span className={lossInk(f.margin)}>
+      {children}
+      {f.uncosted > 0 ? <span className="micro block">{tr("Costs missing")}</span> : null}
+    </span>
+  );
+}
+
+const MARGIN_COLUMNS = (): Column<QuotationListRow>[] => [
+  { key: "cost", label: tr("Cost"), className: "num whitespace-nowrap text-right", render: (r) => (r.figures ? money(r.figures.cost, r.currency) : "—") },
+  { key: "margin", label: tr("Margin"), className: "num whitespace-nowrap text-right", render: (r) => <RowMargin row={r}>{money(r.figures?.margin, r.currency)}</RowMargin> },
+  { key: "margin_pct", label: tr("Margin %"), className: "num whitespace-nowrap text-right", render: (r) => <span className={r.figures ? lossInk(r.figures.margin) : undefined}>{pct(r.figures?.percent)}</span> },
+];
 
 function QuotationsList() {
   const navigate = useNavigate();
@@ -69,6 +91,7 @@ function QuotationsList() {
   const [term, setTerm] = React.useState("");
   const [page, setPage] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
+  const [currency, setCurrency] = React.useState<string | null>(null);
 
   // The search reaches the server once typing pauses.
   React.useEffect(() => {
@@ -82,12 +105,15 @@ function QuotationsList() {
   const res = useResource(() => listQuotationPage({ status, q: term, offset: page * PAGE, limit: PAGE }), [status, term, page]);
   const data = res.data;
   const moneyVisible = data?.moneyVisible !== false;
+  // Euros and francs are never added together: one currency's totals at a time.
+  const totals = data?.totals ?? [];
+  const shownTotals = totals.find((t) => t.currency === currency) ?? totals[0];
 
   const columns: Column<QuotationListRow>[] = [
     {
       key: "doc_number",
       label: tr("Number"),
-      className: "num font-medium",
+      className: "num whitespace-nowrap font-medium",
       render: (r) => (
         <span className="inline-flex items-center gap-1.5">
           {r.doc_number || tr("Draft")}
@@ -100,9 +126,10 @@ function QuotationsList() {
     {
       key: "total_ttc",
       label: tr("Total"),
-      className: "num text-right",
+      className: "num whitespace-nowrap text-right",
       render: (r) => (moneyVisible && r.total_ttc !== null && r.total_ttc !== undefined ? money(r.total_ttc, r.currency) : ""),
     },
+    ...(data?.marginVisible ? MARGIN_COLUMNS() : []),
     { key: "status", label: tr("Status"), render: (r) => <Pill tone={statusTone(r.status)}>{statusLabel(r.status)}</Pill> },
     { key: "viewed_at", label: tr("Viewed"), render: (r) => (r.viewed_at ? dateFmt(r.viewed_at) : "") },
     { key: "valid_until", label: tr("Valid Until"), render: (r) => (r.valid_until ? dateFmt(r.valid_until) : "") },
@@ -135,7 +162,15 @@ function QuotationsList() {
               setPage(0);
             }}
           />
+          {shownTotals && <CurrencyPicker value={shownTotals.currency} options={totals.map((t) => t.currency)} onChange={setCurrency} />}
         </div>
+      }
+      kpis={
+        shownTotals ? (
+          <div className="mb-4">
+            <MarginStrip totals={shownTotals} currency={shownTotals.currency} />
+          </div>
+        ) : undefined
       }
       columns={columns}
       rows={data ? data.rows : null}

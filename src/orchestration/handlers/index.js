@@ -36,6 +36,10 @@ register({ eventKey: "transit_order.created", handlerKey: "transit_order.created
 // the seeded stage onto it); `created` above only ever meant a draft existed.
 register({ eventKey: "transit_order.lodged", handlerKey: "transit_order.lodged:advance-milestone", feature: null, run: advanceMilestone.run });
 register({ eventKey: "delivery_note.created", handlerKey: "delivery_note.created:advance-milestone", feature: null, run: advanceMilestone.run });
+// The goods going out start the delivery, and the client signing for the last of
+// them completes it (15755 re-points the seeded stages); `created` is a draft.
+register({ eventKey: "delivery_note.issued", handlerKey: "delivery_note.issued:advance-milestone", feature: null, run: advanceMilestone.run });
+register({ eventKey: "delivery_note.delivered", handlerKey: "delivery_note.delivered:advance-milestone", feature: null, run: advanceMilestone.run });
 // The seeded chains close their final-invoice stage on invoice.issued, so the
 // tail of every file completes itself instead of waiting for a manual tick.
 register({ eventKey: "invoice.issued", handlerKey: "invoice.issued:advance-milestone", feature: null, run: advanceMilestone.run });

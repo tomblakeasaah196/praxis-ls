@@ -35,7 +35,7 @@ const deadClient = { query: () => Promise.reject(new Error("relation does not ex
 const isReceipts = (sql) => /payment_receipt/.test(sql);
 const isPayables = (sql) => /supplier_invoice/.test(sql);
 const isCashReq = (sql) => /FROM cash_request/.test(sql);
-const isMargin = (sql) => /margin_simulation/.test(sql);
+const isMargin = (sql) => /FROM quotation q/.test(sql);
 const isDso = (sql) => /payment_allocation/.test(sql);
 // Since the Sales lean revamp (PR 2) both tiles read the request: a WON one is
 // the deal, an open one is the queue.
@@ -58,13 +58,13 @@ describe("PR-3 catalogue entries", () => {
 
   it("margin_closed is gated, sourced and drilled at the SAME module — the three PR-1 got wrong", () => {
     // PR-1 declared module MOD-46 (Costing) over a relation "costing_result"
-    // that does not exist, while the figure is served by /margin-simulations
-    // (MOD-27). All three now agree; see the note on the entry.
+    // that does not exist. The figure is the accepted quotation's (MOD-27) since
+    // Margin Simulation was retired; see the note on the entry.
     expect(BY_ID.get("margin_closed")).toMatchObject({
       module: "MOD-27",
-      sourceRelation: "margin_simulation",
+      sourceRelation: "quotation",
       sensitive_field: "dossier.margin",
-      drillTo: "/commercial/margin-simulation",
+      drillTo: "/sales/margins",
     });
   });
 

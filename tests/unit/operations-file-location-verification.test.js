@@ -143,12 +143,17 @@ describe("opening a movement file", () => {
     const c = fakeClient({ fields: [field()] });
     const err = await apply(c, { pol: "Doula" }).catch((e) => e);
     expect(err.message).toContain("Port of loading (POL)");
+    // What was typed is in the error itself, for a caller that has no form...
+    expect(err.message).toContain('"Doula"');
+    // ...and not in the sentence beside the control, which already shows it. A
+    // sentence with a value inside it can only be English: the screen translates
+    // whole sentences, so this one is the same whatever was typed.
     const hint = err.details.pol[0];
-    expect(hint).toContain('"Doula"');
+    expect(hint).not.toContain("Doula");
     expect(hint).toMatch(/place search/i);
     expect(hint).toMatch(/worldwide/i);
     expect(hint).toMatch(/reference point/i);
-    expect(hint).toMatch(/manually/i);
+    expect(hint).toMatch(/by hand/i);
   });
 
   test("several unverified places are reported together, not one per attempt", async () => {
@@ -261,7 +266,8 @@ describe("opening a movement file", () => {
     const err = await apply(c, { place_delivery: "Yaonde" }).catch((e) => e);
     expect(err.code).toBe("UNVERIFIED_PLACE");
     expect(err.message).toContain("Place of delivery");
-    expect(err.details.place_delivery[0]).toContain("Yaonde");
+    expect(err.message).toContain("Yaonde");
+    expect(err.details.place_delivery).toHaveLength(1);
   });
 
   test("the delivery DATE is not place-checked — it is a date, not a place", async () => {

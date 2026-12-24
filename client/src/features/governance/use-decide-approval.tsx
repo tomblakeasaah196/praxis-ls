@@ -16,6 +16,7 @@
 import * as React from "react";
 import { tr } from "@/lib/i18n";
 import { ApiError, tenant } from "@/lib/api-client";
+import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { usePrompt } from "@/components/ui/use-prompt";
 
@@ -45,6 +46,7 @@ export function useDecideApproval(): [
 ] {
   const [prompt, promptDialog] = usePrompt();
   const [confirm, confirmDialog] = useConfirm();
+  const toast = useToast();
 
   const askOverride = React.useCallback(
     (action: DecideAction) =>
@@ -80,23 +82,27 @@ export function useDecideApproval(): [
         override = true;
       }
       const send = (ceo: boolean) =>
-        tenant(`/approvals/${id}/act`, {
+        tenant<{ advanced?: boolean } | null>(`/approvals/${id}/act`, {
           method: "POST",
           body: { action, note, ...(ceo ? { ceo_override: true } : {}) },
         });
+      let done: { advanced?: boolean } | null;
       try {
-        await send(override);
+        done = await send(override);
       } catch (e) {
         if (!override && e instanceof ApiError && e.code === "CEO_OVERRIDE_CONFIRM") {
           if (!(await askOverride(action))) return false;
-          await send(true);
+          done = await send(true);
         } else {
           throw e;
         }
       }
+      // More steps to come: the record still reads as waiting, so say that the
+      // answer counted.
+      if (done?.advanced) toast.success(tr("Your answer is recorded. The next person in the chain decides now."));
       return true;
     },
-    [prompt, askOverride],
+    [prompt, askOverride, toast],
   );
 
   return [

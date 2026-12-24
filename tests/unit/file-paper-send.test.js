@@ -1,0 +1,201 @@
+"use strict";
+/**
+ * Send to Client for a transit order and a delivery note (owner, 23/12/2026:
+ * "then sending via email as we do with quotations"), and the client's online
+ * signature on an order.
+ *
+ *   · An approved draft is issued first; an unapproved one is refused.
+ *   · No PDF, no email. The email goes out on the paper's own send point.
+ *   · A failed email leaves the paper issued, withdraws its unused signing link
+ *     and says so; nothing is recorded as sent.
+ *   · TEST records and sends nothing, and never says it delivered.
+ *   · Signing online is asked of a contact we hold, and never takes over a
+ *     request somebody else is part of.
+ */
+const mockCalls = [];
+jest.mock("../../src/shared/db/tx", () => ({
+  atomically: async (_c, fn) => { mockCalls.push("begin"); const out = await fn(); mockCalls.push("commit"); return out; },
+}));
+jest.mock("../../src/shared/events/emit", () => ({
+  audit: jest.fn(async (_c, a) => { mockCalls.push(`audit ${a.action}`); }),
+  emitEvent: jest.fn(async () => {}),
+  resolveActorId: jest.fn(async (_c, id) => id),
+}));
+jest.mock("../../src/modules/documents/template/template.service", () => ({
+  documentSheet: jest.fn(async () => ({ html: "<p>paper</p>", filename: "Transit order TRO-1, A client.pdf", language: "en" })),
+  documentLanguage: jest.fn(async () => "fr"),
+}));
+jest.mock("../../src/services/pdf-cache", () => ({ renderCached: jest.fn(async () => { mockCalls.push("pdf"); return Buffer.from("%PDF"); }) }));
+jest.mock("../../src/services/email.service", () => ({ send: jest.fn(async () => { mockCalls.push("email"); return { messageId: "m1" }; }) }));
+jest.mock("../../src/services/mail-brand", () => ({ mailBrand: jest.fn(async () => ({ name: "Tenant", color: "#123456" })) }));
+jest.mock("../../src/modules/commercial/quotation/quotation.mail", () => ({ companyName: jest.fn(async () => "The Company Ltd") }));
+jest.mock("../../src/modules/vault/signature_request/signature_request.candidates", () => ({
+  counterpartyFor: jest.fn(async () => ({
+    party_name: "A client", party_language: "en",
+    signatories: [
+      { source: "ON_FILE", source_ref: "client_contact:c1", full_name: "Ama Client", party_role: "Buyer", email: "ama@client.test", language: "en", is_primary: true },
+      { source: "ON_FILE", source_ref: "client_master:m1", full_name: "A client", party_role: null, email: "office@client.test", language: "fr", is_primary: false },
+    ],
+  })),
+}));
+jest.mock("../../src/modules/vault/signature_request/signature_request.service", () => ({
+  list: jest.fn(async () => []),
+  create: jest.fn(async () => ({ request_id: "r-new", expires_at: "2027-01-06T10:00:00Z" })),
+  dispatch: jest.fn(async () => ({ token: "a token/with+signs" })),
+  voidRequest: jest.fn(async () => ({})),
+}));
+
+const { paperSend } = require("../../src/modules/operations/_shared/paper-send");
+const { emitEvent } = require("../../src/shared/events/emit");
+const email = require("../../src/services/email.service");
+const pdf = require("../../src/services/pdf-cache");
+const signing = require("../../src/modules/vault/signature_request/signature_request.service");
+const { AppError } = require("../../src/utils/errors");
+const { filePaper } = require("@praxis/shared");
+
+const ID = "00000000-0000-4000-8000-000000000042";
+const ACTOR = { user_id: "00000000-0000-4000-8000-000000000009" };
+const INPUT = { to: "ama@client.test", subject: "Transit order, file F-1: signature required" };
+
+let row; let featureOn; let updates;
+const client = () => ({ query: jest.fn(async () => ({ rows: [{ state: featureOn ? "on" : "off" }] })) });
+const paper = (docType = "TRANSIT_ORDER") => paperSend({
+  docType, prefix: docType.toLowerCase(), name: docType === "TRANSIT_ORDER" ? "transit order" : "delivery note",
+  events: { MODULE: "MOD-30", SENT: `${docType.toLowerCase()}.sent`, MAIL_FAILED: `${docType.toLowerCase()}.mail_failed` },
+  sendPoint: `${docType.toLowerCase()}.sent`,
+  sendable: new Set(["DRAFT", "ISSUED", "SIGNED", "LODGED", "DELIVERED"]),
+  numberOf: (r) => r.number || null,
+  lock: async () => (row ? { ...row } : null),
+  update: async (_c, _id, fields) => { updates.push(fields); row = { ...row, ...fields }; return row; },
+  issue: async () => {
+    if (row.approval_state !== "APPROVED") throw new AppError("PAPER_NOT_APPROVED", "Send this transit order for approval first. It can go to the client once it is approved.", 422);
+    mockCalls.push("issue"); row = { ...row, status: "ISSUED", number: "TRO-1" };
+  },
+  read: async () => (row ? { ...row } : null),
+  data: async () => ({ entity_id: "e1", data: { status: row.status, number: row.number, dossier_ref: "F-1", lines: [] } }),
+});
+
+beforeEach(() => {
+  jest.clearAllMocks(); mockCalls.length = 0; updates = []; featureOn = true;
+  row = { status: "DRAFT", approval_state: "APPROVED", number: null, entity_id: "e1", dossier_ref: "F-1", client_name: "A client" };
+});
+
+describe("sending", () => {
+  test("issues the approved draft, prints it, emails it, then records where it went", async () => {
+    const out = await paper().send(client(), { id: ID, input: INPUT, actor: ACTOR, origin: "https://t.example" });
+    expect(mockCalls).toEqual(["begin", "issue", "commit", "pdf", "email", "begin", "audit transit_order.sent", "commit"]);
+    expect(email.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      to: "ama@client.test", subject: "Transit order TRO-1, file F-1: signature required", sendPoint: "transit_order.sent", entityId: "e1", entityRef: `transit_order:${ID}`,
+      attachments: [expect.objectContaining({ filename: "Transit order TRO-1, A client.pdf", contentType: "application/pdf" })],
+    }));
+    expect(updates[0]).toMatchObject({ sent_to: "ama@client.test", sent_by: ACTOR.user_id });
+    expect(emitEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ eventTypeKey: "transit_order.sent" }));
+    expect(out.mail).toMatchObject({ delivered: true, suppressed: false, reason: null });
+  });
+
+  test("a draft nobody approved goes nowhere", async () => {
+    row.approval_state = null;
+    await expect(paper().send(client(), { id: ID, input: INPUT, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_NOT_APPROVED" });
+    expect(email.send).not.toHaveBeenCalled();
+  });
+
+  test("a cancelled one is refused; one already out is sent again as it stands", async () => {
+    row = { ...row, status: "CANCELLED" };
+    await expect(paper().send(client(), { id: ID, input: INPUT, actor: ACTOR })).rejects.toMatchObject({ code: "BAD_STATE" });
+    row = { ...row, status: "ISSUED", number: "TRO-1" };
+    await paper().send(client(), { id: ID, input: INPUT, actor: ACTOR });
+    expect(mockCalls).not.toContain("issue");
+    expect(email.send).toHaveBeenCalledTimes(1);
+  });
+
+  test("no PDF, no email", async () => {
+    pdf.renderCached.mockResolvedValueOnce(Buffer.alloc(0));
+    await expect(paper().send(client(), { id: ID, input: INPUT, actor: ACTOR })).rejects.toMatchObject({ code: "PAPER_PDF_FAILED", status: 503 });
+    expect(email.send).not.toHaveBeenCalled();
+    expect(updates).toHaveLength(0);
+  });
+
+  test("an email that does not leave: issued, not sent, its signing link withdrawn, and it says so", async () => {
+    email.send.mockRejectedValueOnce(new Error("550 no such mailbox"));
+    await expect(paper().send(client(), { id: ID, input: { ...INPUT, sign_online: true }, actor: ACTOR, origin: "https://t.example", may: true }))
+      .rejects.toMatchObject({ code: "PAPER_MAIL_FAILED", message: "This transit order is issued, but the email could not be delivered. Send it again.", details: { number: "TRO-1", reason: "550 no such mailbox" } });
+    expect(row.status).toBe("ISSUED");
+    expect(updates).toHaveLength(0);
+    expect(signing.voidRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "r-new" }));
+    expect(mockCalls).toContain("audit transit_order.mail_failed");
+  });
+
+  test("TEST records it and never says it was delivered", async () => {
+    email.send.mockResolvedValueOnce({ suppressed: true, reason: "sandbox environment (PRD)" });
+    const out = await paper().send(client(), { id: ID, input: INPUT, actor: ACTOR, env: "sandbox" });
+    expect(out.mail).toMatchObject({ delivered: false, suppressed: true, reason: "TEST does not send emails or client links." });
+    expect(updates).toHaveLength(1);
+  });
+});
+
+describe("signing online from the email", () => {
+  const send = (over = {}, extra = {}) => paper().send(client(), { id: ID, input: { ...INPUT, sign_online: true, ...over }, actor: ACTOR, origin: "https://t.example/", may: true, ...extra });
+
+  test("asks the contact on file, in the language of the email, and puts their link in it", async () => {
+    await send({ language: "FR" });
+    expect(signing.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      entityRef: `transit_order:${ID}`, docType: "TRANSIT_ORDER",
+      parties: [expect.objectContaining({ party_kind: "COUNTERPARTY", source: "ON_FILE", source_ref: "client_contact:c1", email: "ama@client.test", language: "fr" })],
+    }));
+    const [, mail] = email.send.mock.calls[0];
+    expect(mail.html).toContain("https://t.example/sign/a%20token%2Fwith%2Bsigns");
+    expect(mail.text).toContain("Vérifier et signer");
+  });
+
+  test("replaces the link of an earlier send", async () => {
+    signing.list.mockResolvedValueOnce([{ request_id: "r-old", status: "SENT", signed_count: 0, party_count: 1 }, { request_id: "r-dead", status: "VOIDED", signed_count: 0, party_count: 1 }]);
+    await send();
+    expect(signing.voidRequest).toHaveBeenCalledTimes(1);
+    expect(signing.voidRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "r-old" }));
+  });
+
+  test.each([
+    ["an address we do not hold", { to: "somebody@else.test" }, {}, null, "VALIDATION_ERROR"],
+    ["a sender who may not ask for signatures", {}, { may: false }, null, "PAPER_SIGNING_UNAVAILABLE"],
+    ["a request several people are signing", {}, {}, [{ request_id: "r2", status: "PARTIALLY_SIGNED", signed_count: 1, party_count: 2 }], "PAPER_SIGNING_UNAVAILABLE"],
+  ])("is refused for %s", async (_why, over, extra, open, code) => {
+    if (open) signing.list.mockResolvedValueOnce(open);
+    await expect(send(over, extra)).rejects.toMatchObject({ code });
+    expect(email.send).not.toHaveBeenCalled();
+  });
+
+  test("is refused where online signing is off, and for an order already signed", async () => {
+    featureOn = false;
+    await expect(send()).rejects.toMatchObject({ code: "PAPER_SIGNING_UNAVAILABLE", details: { reason: "OFF" } });
+    featureOn = true; row = { ...row, status: "SIGNED", number: "TRO-1" };
+    await expect(send()).rejects.toMatchObject({ code: "PAPER_SIGNING_UNAVAILABLE", details: { reason: "SETTLED" } });
+  });
+});
+
+describe("what the dialog opens on", () => {
+  test("the main contact, their language, a subject in both, and whether they can sign online", async () => {
+    await expect(paper().defaults(client(), { id: ID, may: true })).resolves.toMatchObject({
+      to: "ama@client.test", language: "EN", client_name: "A client",
+      contacts: [{ name: "Ama Client", language: "EN" }, { email: "office@client.test", language: "FR" }],
+      subject: { EN: "Transit order, file F-1: signature required", FR: "Ordre de transit, dossier F-1 : signature requise" },
+      sign_online: { available: true, reason: null },
+    });
+  });
+
+  test("sent before: the same person again", async () => {
+    row = { ...row, status: "ISSUED", number: "TRO-1", sent_to: "office@client.test", sent_cc: ["copy@client.test"] };
+    await expect(paper().defaults(client(), { id: ID })).resolves.toMatchObject({ to: "office@client.test", cc: ["copy@client.test"], language: "FR", sign_online: { available: false, reason: "NOT_ALLOWED" } });
+  });
+
+  test("a delivery note is signed at the gate: signing online is not mentioned", async () => {
+    await expect(paper("DELIVERY_NOTE").defaults(client(), { id: ID, may: true })).resolves.toMatchObject({ sign_online: null });
+  });
+});
+
+test("the dialog's rules: a real address, a subject, at most ten copies, nothing unknown", () => {
+  expect(filePaper.send.safeParse(INPUT).success).toBe(true);
+  expect(filePaper.send.safeParse({ ...INPUT, to: "not an address" }).success).toBe(false);
+  expect(filePaper.send.safeParse({ ...INPUT, subject: " " }).success).toBe(false);
+  expect(filePaper.send.safeParse({ ...INPUT, cc: Array(11).fill("a@b.test") }).success).toBe(false);
+  expect(filePaper.send.safeParse({ ...INPUT, bcc: "x@y.test" }).success).toBe(false);
+});

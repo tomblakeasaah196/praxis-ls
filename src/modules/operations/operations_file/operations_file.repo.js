@@ -43,14 +43,10 @@ const WRITABLE = new Set([
   // Cargo, promoted onto the dossier by 0660 because every service type has it
   // and every printed document reads it. Written through the shipment-details
   // service (a field definition binds to the column), never typed in by hand.
+  // `marks_numbers` is written by `_shared/file-marks` alone: the containers
+  // fill it, or the packages where there is none (OPS-02).
   "commodity", "commodity_desc", "gross_weight", "weight_unit",
   "package_count", "volume_cbm", "marks_numbers", "place_receipt", "place_delivery",
-  // Marks & numbers is GENERATED from the file's containers on every equipment
-  // write (0670), the way legacy did it. This flag is the override: set when
-  // somebody types over the field, and it stops the regeneration from
-  // discarding what they wrote. Set by the shipment-details service, never
-  // typed in.
-  "marks_numbers_is_manual",
   // When the creation wizard opened this as a DRAFT (0671), so the sweeper can
   // find one nobody came back to finish. Written by `createDraft`, never by a
   // caller's payload — but it goes through the same insert, so it must be here.
@@ -65,10 +61,40 @@ const WRITABLE = new Set([
   // link (quote_request.shipment-start.js), and editable by Operations.
   "cargo_ready_date", "pickup_contact_name", "pickup_contact_phone",
   "delivery_contact_name", "delivery_contact_phone",
+  // How the file was closed (15758): written once, by operations_file.closing.
+  "closed_at", "closed_by", "closed_by_name", "closing_reason", "closed_with",
 ]);
+
+/**
+ * Where a file's chain stands, for its row in the list and its own header (`d`
+ * is the file in both).
+ *
+ * `milestone_left` is what is still to do before anybody may complete the file:
+ * `leftToDo` in milestone.rules, in SQL. Change both.
+ *
+ * The current milestone is the one under way, or the next to start, in both
+ * languages (QA-3): `label` is the chain's French name. A closed file has none:
+ * its open milestones are not waiting for anybody any more.
+ */
+const CURRENT_STAGE = (column) =>
+  `(SELECT mi.${column} FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status IN ('IN_PROGRESS','PENDING') ` +
+  "AND d.status NOT IN ('COMPLETED','CANCELLED') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1)";
+const MILESTONE_COLS =
+  "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS milestone_total, " +
+  "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
+  "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status <> 'DONE' " +
+  "AND NOT mi.is_optional AND mi.auto_advance_on_event IS DISTINCT FROM 'dossier.completed') AS milestone_left, " +
+  `${CURRENT_STAGE("label")} AS current_milestone, ${CURRENT_STAGE("label_en")} AS current_milestone_en `;
 
 const insert = (client, data) => insertOne(client, "dossier", data, "*", WRITABLE);
 const get = (client, id) => getById(client, "dossier", "dossier_id", id);
+
+/** The same row, held until the transaction ends: two people saving, starting or
+ *  cancelling one file take turns, and the second sees what the first did. */
+async function getForUpdate(client, id) {
+  const { rows } = await client.query("SELECT * FROM dossier WHERE dossier_id = $1 FOR UPDATE", [id]);
+  return rows[0] || null;
+}
 
 async function update(client, id, fields) {
   // PERF S19/S20: was a hand-rolled SET builder, which bypassed the
@@ -137,6 +163,8 @@ async function listPaged(client, q = {}) {
   if (q.entity_id) { params.push(q.entity_id); wh.push("d.entity_id = $" + params.length); }
   if (q.client_id) { params.push(q.client_id); wh.push("d.client_id = $" + params.length); }
   if (q.status) { params.push(q.status); wh.push("d.status = $" + params.length); }
+  // What a new paper can be raised on: a closed file takes nothing new.
+  if (q.open === "true") wh.push("d.status NOT IN ('COMPLETED','CANCELLED')");
   if (q.service_type_id) { params.push(q.service_type_id); wh.push("d.service_type_id = $" + params.length); }
   if (q.q) {
     params.push("%" + q.q + "%");
@@ -165,12 +193,7 @@ async function listPaged(client, q = {}) {
     "st.key AS service_key, st.name_en AS service_name_en, st.name_fr AS service_name_fr, st.territory AS service_territory, " +
     "rp.name AS rate_provider_name, rp.kind AS rate_provider_kind, " +
     "(SELECT COALESCE(SUM(cl.qty * cl.unit_cost), 0) FROM costing_line cl JOIN costing c ON c.costing_id = cl.costing_id WHERE c.dossier_id = d.dossier_id) AS costing_total, " +
-    "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS milestone_total, " +
-    "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
-    "(SELECT mi.label FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone, " +
-    // The same stage's English name (QA-3): `label` is the chain's French one,
-    // and the Files list printed it to an English reader.
-    "(SELECT mi.label_en FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en " +
+    MILESTONE_COLS +
     "FROM dossier_visible d " +
     "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
     "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
@@ -248,7 +271,7 @@ async function overview(client, dossierId) {
   // than no count, so it is counted rather than measured. Archived scans are
   // excluded on the same reasoning `vaultDocuments` excludes them: an archived
   // document is no longer evidence.
-  const [vault] = await q("SELECT COUNT(*)::int AS count FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED'");
+  const [vault] = await q("SELECT COUNT(*)::int AS count FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED' AND trashed_at IS NULL");
   const [queries] = await q(
     "SELECT COUNT(*)::int AS count, COUNT(*) FILTER (WHERE status <> 'RESOLVED')::int AS open FROM q_ticket WHERE dossier_id = $1",
   );
@@ -291,17 +314,16 @@ async function overview(client, dossierId) {
 
   // Document rows for the 360° Documents tab (counts above stay for back-compat).
   const transitRows = await q(
-    "SELECT transit_order_id, ot_number AS ref, customs_regime, service_direction, declared_value, created_at " +
+    "SELECT transit_order_id, ot_number AS ref, status, approval_state, customs_regime, customs_regime_other, " +
+      "service_direction, declared_value, declared_currency, created_at " +
       "FROM transit_order WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
   );
   const deliveryRows = await q(
-    "SELECT delivery_note_id, doc_number AS ref, consignee, city_zone, created_at " +
+    "SELECT delivery_note_id, doc_number AS ref, status, approval_state, consignee, city_zone, " +
+      "delivery_date, received_by_name, received_at, created_at " +
       "FROM delivery_note WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
   );
-  const vaultRows = await q(
-    "SELECT doc_id, doc_type, status, entity_ref, version_no, created_at " +
-      "FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED' ORDER BY created_at DESC LIMIT 20",
-  );
+  const vaultRows = await vaultDocuments(client, dossierId, 20);
   const invoiceRows = await q(
     "SELECT invoice_id, doc_number AS ref, status, total_ttc, type, created_at " +
       "FROM invoice WHERE dossier_id = $1 ORDER BY created_at DESC LIMIT 20",
@@ -337,7 +359,7 @@ async function overview(client, dossierId) {
       "JOIN costing_line cl ON cl.costing_line_id = rl.costing_line_id " +
       "JOIN document_vault v ON v.doc_id = d.doc_id " +
       "LEFT JOIN app_user u ON u.user_id = d.uploaded_by " +
-      "WHERE r.dossier_id = $1 AND v.status <> 'ARCHIVED' " +
+      "WHERE r.dossier_id = $1 AND v.status <> 'ARCHIVED' AND v.trashed_at IS NULL " +
       "ORDER BY cl.line_no, d.uploaded_at LIMIT 100",
   );
 
@@ -375,10 +397,7 @@ async function headerJoins(client, dossierId) {
       "st.captures_containers AS captures_containers, st.container_detail_mode AS container_detail_mode, " +
       "(SELECT COALESCE(SUM(l.qty), 0)::int FROM dossier_container_line l WHERE l.dossier_id = d.dossier_id) AS container_boxes, " +
       "rp.name AS rate_provider_name, " +
-      "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id) AS milestone_total, " +
-      "(SELECT COUNT(*)::int FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status = 'DONE') AS milestone_done, " +
-      "(SELECT mi.label FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone, " +
-      "(SELECT mi.label_en FROM milestone_instance mi WHERE mi.dossier_id = d.dossier_id AND mi.status IN ('IN_PROGRESS','PENDING') ORDER BY (mi.status = 'IN_PROGRESS') DESC, mi.stage_seq ASC LIMIT 1) AS current_milestone_en " +
+      MILESTONE_COLS +
       "FROM dossier d " +
       "LEFT JOIN client_master cm ON cm.client_id = d.client_id " +
       "LEFT JOIN service_type st ON st.service_type_id = d.service_type_id " +
@@ -395,11 +414,13 @@ async function headerJoins(client, dossierId) {
  * ticks a box). Named columns rather than `*`, so the response contract stays
  * explicit. Non-archived only: an archived scan is no longer evidence.
  */
-async function vaultDocuments(client, dossierId) {
+async function vaultDocuments(client, dossierId, limit = 50) {
   const { rows } = await client.query(
-    "SELECT doc_id, doc_type, status, entity_ref, version_no, original_name, created_at " +
-      "FROM document_vault WHERE dossier_id = $1 AND status <> 'ARCHIVED' ORDER BY created_at DESC LIMIT 50",
-    [dossierId],
+    "SELECT v.doc_id, v.doc_type, v.status, v.entity_ref, v.version_no, v.original_name, v.created_at, " +
+      "t.name_en AS doc_type_name_en, t.name_fr AS doc_type_name_fr " +
+      "FROM document_vault v LEFT JOIN dictionary_ref t ON t.ref_id = v.doc_type_ref_id " +
+      "WHERE v.dossier_id = $1 AND v.status <> 'ARCHIVED' AND v.trashed_at IS NULL ORDER BY v.created_at DESC LIMIT $2",
+    [dossierId, limit],
   );
   return rows;
 }
@@ -408,4 +429,4 @@ async function vaultDocuments(client, dossierId) {
 // it against the columns the migrations actually declare. That test is the link
 // between this file and the schema — the link whose absence let `title` be
 // written for months against a column that did not exist.
-module.exports = { insert, get, update, list, listPaged, overview, headerJoins, vaultDocuments, WRITABLE, parseIds, MAX_IDS };
+module.exports = { insert, get, getForUpdate, update, list, listPaged, overview, headerJoins, vaultDocuments, WRITABLE, parseIds, MAX_IDS };

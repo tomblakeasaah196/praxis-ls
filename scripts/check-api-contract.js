@@ -75,7 +75,12 @@ const IS_AUTH = (n) => /^authMiddleware$|^platformAuth$|^portalAuthCheck$/.test(
 // after a real grant check, so both count as `rbac` here. Without them the
 // diff reports "lost rbac" on routes that merely changed WHICH gate names
 // them — a false security regression.
-const IS_RBAC = (n) => /rbacCheck|anyPermissionCheck|mediaSlotCheck|capabilityCheck|ceoCheck|requireCap|transitionRbac|portalAuthCheck|platformRoleCheck|platformCapCheck/i.test(n);
+// `payListCheck` (payroll.routes.js) and `reviewerCheck` (appraisal.reviewer.js)
+// are the same kind. The first asks for one of two approve grants, or for two
+// grants together. The second asks for the grant on Appraisals, or that the
+// caller is the line manager on record of the very person the review is about;
+// anybody else is refused (tests/unit/payslip-hidden and appraisal-line-manager).
+const IS_RBAC = (n) => /rbacCheck|anyPermissionCheck|mediaSlotCheck|payListCheck|reviewerCheck|capabilityCheck|ceoCheck|requireCap|transitionRbac|portalAuthCheck|platformRoleCheck|platformCapCheck/i.test(n);
 const IS_VALID = (n) => /^mw$|validat|^zValidate$|deprecationHeaders/i.test(n);
 // `pickListCheck` is middleware/pick-list.js: the list read a form picks from.
 // A holder of the managing module gets the rows whole; anyone else signed in

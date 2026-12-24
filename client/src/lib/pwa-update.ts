@@ -65,6 +65,7 @@
  * instant it parks rather than on the next page load.
  */
 import * as React from "react";
+import { probeNow } from "./connection";
 
 let updateReady = false;
 let applying = false;
@@ -220,6 +221,49 @@ export function dismissUpdate(): void {
   dismissedWorker =
     registration?.waiting ?? registration?.installing ?? dismissedWorker;
   setUpdateReady(false);
+}
+
+/* ── Registering again ──────────────────────────────────────────────────── */
+
+/** What the plugin registers (vite.config.ts), asked for again by its own name. */
+const WORKER_URL = "/sw.js";
+/** The waits before the second, third and fourth try. */
+const REGISTER_RETRY_MS = [5_000, 15_000, 40_000];
+/** The wait before asking again whether the server is there at all. */
+const REGISTER_WAIT_MS = 30_000;
+
+/**
+ * The page's first registration of its service worker failed: try again.
+ *
+ * THE FAILURE (fault 2c359231, back 22/12/2026, a minute after an update went
+ * live). The plugin registers once per page. One dropped download of `sw.js`
+ * ("An unknown error occurred when fetching the script") left that page with no
+ * offline copy, no install and no notifications until its next reload, and
+ * filed a fault for a hiccup the next try would have passed.
+ *
+ * Every try is made right after the server has answered `/api/health`, so a
+ * device with no network spends none of them, and `giveUp` is called only when
+ * the worker's file fails three more times while the server is there: that is
+ * ours, and it is still reported.
+ */
+export function registerAgain(giveUp: (err: unknown) => void): void {
+  let tries = 0;
+  const later = (ms: number) => window.setTimeout(() => void attempt(), ms);
+  const attempt = async () => {
+    if (!(await probeNow())) {
+      later(REGISTER_WAIT_MS);
+      return;
+    }
+    try {
+      watchRegistration(await navigator.serviceWorker.register(WORKER_URL, { scope: "/" }));
+      void checkForUpdate();
+    } catch (err) {
+      tries += 1;
+      if (tries < REGISTER_RETRY_MS.length) later(REGISTER_RETRY_MS[tries]);
+      else giveUp(err);
+    }
+  };
+  later(REGISTER_RETRY_MS[0]);
 }
 
 /* ── Checking ───────────────────────────────────────────────────────────── */

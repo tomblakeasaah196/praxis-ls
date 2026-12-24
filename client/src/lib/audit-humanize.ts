@@ -386,6 +386,13 @@ const SPECIALS: Record<string, SpecialText> = {
   "site.document_withdrawn": { text: "You withdrew a document from a site", kind: "delete" },
   "quotation.approval_withdrawn": { text: "You withdrew a quotation from approval", kind: "update" },
   "client.account_opening": { text: "You sent an account opening application for approval", kind: "update" },
+  // The form itself, and the two reminders: neither happened to a client.
+  "client.application_form_created": { text: "You created a company's account opening form", kind: "create" },
+  "client.application_form_published": { text: "You published a company's account opening form", kind: "update" },
+  "client.application_form_updated": { text: "You changed the settings of an account opening form", kind: "update" },
+  "client.application_link_rotated": { text: "You replaced the link of an account opening form", kind: "update" },
+  "client.application_unsigned": { text: "An account opening application was not signed after a day", kind: "update" },
+  "client.application_undecided": { text: "An account opening application waited more than two days", kind: "update" },
   "sop.new_version": { text: "You started a new version of an SOP", kind: "create" },
   // The first day and the last one: things that happen to a person, not to "you".
   "employee.started": { text: "An employee started work", kind: "update" },
@@ -394,6 +401,19 @@ const SPECIALS: Record<string, SpecialText> = {
   "reconciliation.statement_sent": { text: "You sent a reconciliation statement", kind: "send" },
   "task.dependency_overridden": { text: "You overrode a task's dependency", kind: "update" },
   "transit_order.lodged": { text: "You lodged a transit order", kind: "send" },
+  // The two papers of an operations file: their approval and their email, in
+  // the same words as a quotation's.
+  "transit_order.submitted": { text: "You sent a transit order for approval", kind: "send" },
+  "transit_order.approval_rejected": { text: "You refused a transit order", kind: "reject" },
+  "transit_order.approval_withdrawn": { text: "You withdrew a transit order from approval", kind: "update" },
+  "transit_order.sent": { text: "You emailed a transit order", kind: "send" },
+  "transit_order.mail_failed": { text: "A transit order email could not be sent", kind: "generic" },
+  "delivery_note.submitted": { text: "You sent a delivery note for approval", kind: "send" },
+  "delivery_note.approval_rejected": { text: "You refused a delivery note", kind: "reject" },
+  "delivery_note.approval_withdrawn": { text: "You withdrew a delivery note from approval", kind: "update" },
+  "delivery_note.sent": { text: "You emailed a delivery note", kind: "send" },
+  "delivery_note.mail_failed": { text: "A delivery note email could not be sent", kind: "generic" },
+  "delivery_note.delivered": { text: "You recorded the delivery of a delivery note's goods", kind: "approve" },
   "advance.aged_unjustified": { text: "An advance has gone unjustified for too long", kind: "generic" },
   "appraisal.self_rated": { text: "You completed a self-assessment on an appraisal", kind: "update" },
   "auth.2fa_frequency_changed": { text: "You changed how often two-factor authentication is asked", kind: "security", sensitive: true },

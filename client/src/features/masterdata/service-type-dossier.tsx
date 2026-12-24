@@ -15,7 +15,7 @@
  *                     any service" section. Rows deep-link to the dictionary.
  *   Dossiers        — 25 most-recent files of this type with client / status /
  *                     milestone progress. Row → /operations/files?focus=<id>.
- *   Commercial      — eleven money blocks under Sell / Bill / Spend, each
+ *   Commercial      — nine money blocks under Sell / Bill / Spend, each
  *                     paged server-side at 25, plus a six-tile KPI strip.
  *                     Lives in service-type-commercial-tab.tsx and fetches its
  *                     own data; each block is gated on the module that owns
@@ -43,6 +43,7 @@ import {
   segmentLabel,
   territoryLabel,
 } from "./service-type-labels";
+import { stageShare } from "./chain-days";
 import { stageLabel } from "@/lib/stage-name";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -65,12 +66,13 @@ import { incoterms, serviceScope } from "@shared";
 import { Select as NativeSelect } from "@/components/ui/modal";
 import { cardLabel, flowLabel, incotermLabel } from "@/lib/quote-request-api";
 import { ServiceTypeAssumptions } from "./service-type-assumptions";
+import { useLiveOnly } from "./service-types-live";
 // The shipment/service-detail form (0660) — which fields a file of this
 // service type captures, and therefore what every document about it prints.
 import { ServiceTypeFieldsTab } from "./service-type-fields-tab";
 // Website tab (PR2) — ninth tab, only when the `website` feature is on.
 import { ServiceTypeWebTab } from "./service-type-web-tab";
-// Commercial: eleven money blocks, each paged server-side, under three
+// Commercial: nine money blocks, each paged server-side, under three
 // sub-tabs. Its own file because it fetches its own data — none of it rides
 // the /360 payload any more. See service-type-commercial-tab.tsx.
 import { ServiceTypeCommercialTab } from "./service-type-commercial-tab";
@@ -537,8 +539,11 @@ function MilestonesTab({
   // `create`, a stage rename is `edit`. The scheduling policy is a Settings value
   // (PUT /settings/operations/milestone_policy), which is MOD-70 edit.
   const canMilestone = useCan("MOD-31");
-  const mayPublish = canMilestone("create");
-  const mayRename = canMilestone("edit");
+  // The chain itself is changed on LIVE only (OPS-01); the policy is a setting,
+  // and TEST keeps its own.
+  const canChain = useLiveOnly(canMilestone);
+  const mayPublish = canChain("create");
+  const mayRename = canChain("edit");
   const mayPolicy = canMilestone("edit", "MOD-70");
   const mayOpenMilestones = canOpen("/operations/milestones");
   const owners = useMilestoneOwners();
@@ -615,7 +620,6 @@ function MilestonesTab({
       ) : (
         templates.map((t) => {
           const totals = segmentTotals(t.stages);
-          const horizon = Number(svc.default_duration_days || 0);
           return (
             <div key={t.milestone_template_id} className="rounded-lg border">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
@@ -766,17 +770,12 @@ function MilestonesTab({
                         </Td>
                         <Td r>
                           {s.weight ?? 0}%
-                          {horizon > 0 &&
-                          (s.weight ?? 0) > 0 &&
-                          s.chain_segment !== "STEADY" ? (
+                          {stageShare(svc, t.stages, s) && (
                             <span className="micro text-muted-foreground">
                               {" "}
-                              ≈
-                              {Math.round(
-                                ((horizon * (s.weight ?? 0)) / 100) * 10,
-                              ) / 10}
+                              ≈{stageShare(svc, t.stages, s)}
                             </span>
-                          ) : null}
+                          )}
                         </Td>
                         <Td>{owners.label(s.owner_tier)}</Td>
                         <Td r>{s.default_offset_days}</Td>
@@ -1034,7 +1033,7 @@ function DictionaryTab({
           </h3>
           <InfoHint label={tr("About charges for this service")}>
             {tr(
-              "Costing sheets, margin simulations and invoices of this service offer these lines first. Suggest Charges ticks the core lines and offers the others unticked. A line added here starts unticked: tick Core once it belongs on almost every file of this service.",
+              "Costing sheets, quotations and invoices of this service offer these lines first. Suggest Charges ticks the core lines and offers the others unticked. A line added here starts unticked: tick Core once it belongs on almost every file of this service.",
             )}
           </InfoHint>
         </span>
@@ -1458,10 +1457,6 @@ function OverviewTab({
             label={tr("Dictionary Lines")}
             value={num(d.stats.dictionary_items)}
           />
-          <Stat
-            label={tr("Margin Sims")}
-            value={num(d.stats.margin_simulations)}
-          />
         </div>
       </div>
       <QuoteCardPanel st={st} onSaveMode={onSaveMode} canEdit={canEdit} />
@@ -1572,10 +1567,14 @@ export function ServiceTypeDossier({
   // (DELETE), which is `delete`. The Website tab is the website's permission
   // (MOD-80 Website since D1, 15/12/2026).
   // Publishing a template is MOD-31, asked below.
+  // The service, its form and its chain are changed on LIVE only (OPS-01). Its
+  // website page, and giving the chain to files already open, are not.
   const can = useCan("MOD-79");
-  const mayEdit = can("edit");
+  const canOnLive = useLiveOnly(can);
+  const mayEdit = canOnLive("edit");
   const mayEditWebsite = can("edit", "MOD-80");
-  const mayPublishTemplate = can("create", "MOD-31");
+  const mayPublishTemplate = canOnLive("create", "MOD-31");
+  const mayApplyChain = can("create", "MOD-31");
   // Each tab on the grant its own reads ask (ST-07): the Website tab reads
   // MOD-80 and Assumptions reads MOD-31, so offering either without its view
   // opened a tab on a refusal.
@@ -1727,7 +1726,7 @@ export function ServiceTypeDossier({
         onRestore={() => void restore()}
         archiving={archiving}
         canEdit={mayEdit}
-        canArchive={can("delete")}
+        canArchive={canOnLive("delete")}
       />
       {confirmDialog}
 
@@ -1737,7 +1736,7 @@ export function ServiceTypeDossier({
         canPublish={mayPublishTemplate}
       />
 
-      {mayPublishTemplate &&
+      {mayApplyChain &&
         st.is_active &&
         d.readiness.has_active_template &&
         (d.stats.files_without_chain ?? 0) > 0 && (
@@ -1774,11 +1773,6 @@ export function ServiceTypeDossier({
           label={tr("Dictionary")}
           value={num(d.stats.dictionary_items)}
           onClick={() => setTab("Dictionary")}
-        />
-        <KpiTile
-          label={tr("Margin Sims")}
-          value={num(d.stats.margin_simulations)}
-          onClick={() => setTab("Commercial")}
         />
         {/* The company's base currency, not XAF (X-06): a company on XOF read
             "—" here because the XAF row it looked for did not exist. Other
@@ -1881,7 +1875,7 @@ export function ServiceTypeDossier({
           // When the jump-modal saves name_en, the dossier reloads and this
           // prop changes → the tab re-GETs so readiness.name_en_present ticks.
           serviceTypeNameEn={st.name_en}
-          onEditServiceType={onEdit}
+          onEditServiceType={mayEdit ? onEdit : undefined}
           canWrite={mayEditWebsite}
         />
       )}

@@ -55,8 +55,9 @@ Waiting**.
 
 ## Approvals {#ctl-approvals screen=/control/approvals}
 
-Approvals lists the requests waiting for a decision you may take, in LIVE: those whose step you may
-decide, and every one for the CEO. A request in TEST applies at once and never waits.
+Approvals lists the requests waiting for a decision you may take: those whose step you may decide, and
+every one for the CEO. LIVE and TEST each have their own list. In TEST, a change to a client, a supplier,
+one of your own companies or a treasury account applies at once and never waits.
 
 Deciding one is explained where you meet it: from **Awaiting Me** on your day
 ([Read an Alert or an Approval](#ws-today-alerts)), on a client or supplier
@@ -133,7 +134,10 @@ A new company starts with these chains:
 | Chain | Steps |
 |---|---|
 | *Leave request*, *Cash request* | The requester's line manager, then the CEO. With no manager on file, the CEO alone |
-| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Payroll run*, *Costing*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | The CEO |
+| *Client change approval*, *Supplier change approval*, *Corporate entity change approval*, *Treasury account change approval*, *Account opening approval*, *Payroll run*, *Costing*, *Quotation*, *Transit Order*, *Delivery Note*, *Cash request, second approval*, *Final invoice*, *Purchase order*, *Supplier invoice*, *Purchase request* | The CEO |
+
+A line manager who also holds the role of the next step answers once, and that answer counts for both
+steps. So a person who reports to the CEO needs one answer from the CEO, not two.
 
 The other events need no approval until your company sets one up.
 

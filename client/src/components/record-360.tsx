@@ -40,11 +40,11 @@
  * </Record360Page>
  */
 import * as React from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { pageShell } from "@/lib/layout";
 import { cn } from "@/lib/cn";
 import { useIsDesktop } from "@/lib/use-media-query";
-import { recordSheetPath } from "@/lib/record-360";
+import { insideRecord, recordSheetPath } from "@/lib/record-360";
 import { useCanOpenRoute } from "@/lib/route-access";
 
 /**
@@ -75,9 +75,10 @@ export function Record360Page({
   children: React.ReactNode;
 }) {
   const isDesktop = useIsDesktop();
+  const { search } = useLocation();
 
   if (!isDesktop)
-    return <Navigate to={recordSheetPath(basePath, id)} replace />;
+    return <Navigate to={recordSheetPath(basePath, id, insideRecord(search))} replace />;
 
   return (
     <section className={`${pageShell.wide} space-y-4`}>
@@ -143,7 +144,7 @@ export function Record360Header({
           {subtitle && (
             <p className="mt-1 text-sm text-foreground">{subtitle}</p>
           )}
-          <p className="mt-1 micro">{line || "—"}</p>
+          {line && <p className="mt-1 micro">{line}</p>}
         </div>
         {actions}
       </div>

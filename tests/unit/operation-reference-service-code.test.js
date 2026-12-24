@@ -3,11 +3,12 @@
  * The service-type half of a reference — `SM` in `SL7Z3K9QW2M4XBSM`.
  *
  * THE PARITY TEST IS THE POINT OF THIS FILE. The shipped codes are written down
- * twice: once as `DEFAULT_SERVICE_CODES` in the allocator, and once as the seed
- * in migration 0682 that gives every existing tenant its codes. Two copies of a
- * mapping is exactly the drift this repo keeps paying for — the transport-
- * reference normaliser was written three times and had already diverged before
- * anyone noticed — so this reads BOTH FILES and fails when they stop agreeing.
+ * three times: as `DEFAULT_SERVICE_CODES` in the allocator, in migration 0682
+ * that gave every existing tenant its codes, and in seed 9080 that gives them to
+ * a new one. Copies of a mapping are exactly the drift this repo keeps paying
+ * for — the transport-reference normaliser was written three times and had
+ * already diverged before anyone noticed — so this reads EVERY FILE and fails
+ * when they stop agreeing.
  *
  * Which matters more than it sounds: a tenant seeded by the migration and a
  * service type created afterwards through the API would otherwise get different
@@ -24,6 +25,8 @@ const {
 } = require("../../src/services/documents/operation-reference");
 
 const MIGRATION = path.join(__dirname, "..", "..", "migrations", "tenant", "0682_operation_reference.sql");
+
+const SEED = path.join(__dirname, "..", "..", "migrations", "seeds", "9080_seed_dictionary.sql");
 
 describe("the shipped codes", () => {
   it("cover the fifteen service types the taxonomy ships with", () => {
@@ -44,6 +47,16 @@ describe("the shipped codes", () => {
 
   it("never claim the marker reserved for a file with no service type", () => {
     expect(Object.values(DEFAULT_SERVICE_CODES)).not.toContain(GENERIC_SERVICE_CODE);
+  });
+
+  it("match seed 9080, which gives a new workspace its services", () => {
+    const sql = fs.readFileSync(SEED, "utf8");
+    const rows = sql.slice(sql.indexOf("INSERT INTO service_type ("));
+    const seeded = {};
+    for (const [, key, code] of rows.slice(0, rows.indexOf("ON CONFLICT")).matchAll(/\('([A-Z][A-Z0-9_]+)',.*,'([A-Z0-9]{2})',true\)/g)) {
+      seeded[key] = code;
+    }
+    expect(seeded).toEqual(DEFAULT_SERVICE_CODES);
   });
 
   it("match migration 0682's seed, key for key", () => {
@@ -189,6 +202,7 @@ describe("changing a service type's code", () => {
         const s = String(sql).replace(/\s+/g, " ").trim();
         state.sql.push(s);
         if (/^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT)/i.test(s)) return { rows: [] };
+        if (/current_schema\(\)/i.test(s)) return { rows: [{ schema: "live" }] };
         if (/^SELECT ops_reference_code FROM service_type WHERE service_type_id/i.test(s)) {
           return { rows: state.row ? [{ ops_reference_code: state.row.ops_reference_code }] : [] };
         }

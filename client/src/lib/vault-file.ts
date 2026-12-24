@@ -16,7 +16,8 @@
  * fetched and handed to the tab as a blob URL.
  */
 import { tokenStore } from "./token-store";
-import { ApiError } from "./api-client";
+import { ApiError, readBody, send } from "./api-client";
+import { currentLocale, tr, tv } from "./i18n";
 
 /**
  * What the file picker offers for a scan.
@@ -31,22 +32,26 @@ export const SCAN_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
  *  file is refused before it is base64-inflated and pushed over the wire. */
 export const SCAN_MAX_BYTES = 25 * 1024 * 1024;
 
-/** Human-readable size, for the message when a file is over the limit. */
-const mb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+/** The size in megabytes, for the message when a file is over the limit. */
+const mb = (bytes: number) =>
+  (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /**
  * Refuse what the vault would refuse, before uploading it. Returns an error
  * message, or null when the file is acceptable.
  */
 export function scanFileProblem(file: File): string | null {
-  if (file.size === 0) return "That file is empty.";
+  if (file.size === 0) return tr("That file is empty.");
   if (file.size > SCAN_MAX_BYTES) {
-    return `That file is ${mb(file.size)} — the limit is ${mb(SCAN_MAX_BYTES)}. Scan at a lower resolution or split it.`;
+    return tv("That file is {{size}} MB and the limit is {{limit}} MB. Scan it at a lower resolution, or split it.", {
+      size: mb(file.size),
+      limit: mb(SCAN_MAX_BYTES),
+    });
   }
   // Some browsers report an empty type for an unknown extension; the API does
   // the authoritative check, so only an outright mismatch is rejected here.
   if (file.type && !SCAN_ACCEPT.split(",").includes(file.type.toLowerCase())) {
-    return "Attach a PDF or an image (PNG, JPEG or WebP).";
+    return tr("Attach a PDF or an image (PNG, JPEG or WebP).");
   }
   return null;
 }
@@ -135,7 +140,7 @@ export type VaultPreview =
 
 export async function fetchVaultPreview(id: string, base?: string): Promise<VaultPreview> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`${base || vaultBase(id)}/preview`, {
+  const res = await send(`${base || vaultBase(id)}/preview`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -162,13 +167,13 @@ export async function fetchVaultPreview(id: string, base?: string): Promise<Vaul
   }
   const kind = res.headers.get("X-Praxis-Preview");
   if (kind === "html" || kind === "download") {
-    const body = (await res.json()) as { data?: { html?: string; truncated?: boolean; reason?: string } };
+    const body = JSON.parse(await readBody(() => res.text())) as { data?: { html?: string; truncated?: boolean; reason?: string } };
     const data = body.data ?? {};
     return kind === "html"
       ? { kind: "html", html: String(data.html ?? ""), truncated: Boolean(data.truncated) }
       : { kind: "download", reason: String(data.reason ?? "type") };
   }
-  return { kind: "file", blob: await res.blob(), converted: kind === "pdf" };
+  return { kind: "file", blob: await readBody(() => res.blob()), converted: kind === "pdf" };
 }
 
 /**
@@ -182,7 +187,7 @@ export async function fetchVaultDoc(
   base?: string,
 ): Promise<Blob> {
   const token = tokenStore.getAccess();
-  const res = await fetch(`${base || vaultBase(id)}/download?as=${as}`, {
+  const res = await send(`${base || vaultBase(id)}/download?as=${as}`, {
     headers: {
       "X-Praxis-Env": tokenStore.getEnv(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -200,5 +205,5 @@ export async function fetchVaultDoc(
           : "Download failed.";
     throw new ApiError("DOWNLOAD_FAILED", message, res.status);
   }
-  return res.blob();
+  return readBody(() => res.blob());
 }

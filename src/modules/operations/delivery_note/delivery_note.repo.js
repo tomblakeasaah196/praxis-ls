@@ -1,6 +1,6 @@
 /** Delivery-note repository (MOD-32). All SQL lives here. */
 "use strict";
-const { insertOne, getById, updateOne, page } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, updateOne, page, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 /**
  * The list/detail projection.
@@ -10,19 +10,25 @@ const { insertOne, getById, updateOne, page } = require("../../../shared/db/quer
  * placeholder must never decorate a delivery note. Reading through the view
  * means a draft file simply does not resolve, which is the correct answer.
  */
-const SELECT_FULL = `
-  SELECT dn.*, dn.doc_number AS ref,
+const COLUMNS = `dn.*, dn.doc_number AS ref,
          d.ref AS dossier_ref,
-         c.name AS client_name
+         COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
+         c.name AS client_name,
+         s.full_name AS sent_by_name`;
+const FROM = `
     FROM delivery_note dn
     LEFT JOIN dossier_visible d ON d.dossier_id = dn.dossier_id
-    LEFT JOIN client_master c ON c.client_id = d.client_id`;
+    LEFT JOIN client_master c ON c.client_id = d.client_id
+    LEFT JOIN app_user s ON s.user_id = dn.sent_by`;
 
 const insertDN = (client, data) => insertOne(client, "delivery_note", data);
 const getDN = (client, id) => getById(client, "delivery_note", "delivery_note_id", id);
+/** The row, held until the transaction ends: two people never act on the same state of it. */
+const lockDN = async (client, id) =>
+  (await client.query("SELECT * FROM delivery_note WHERE delivery_note_id = $1 FOR UPDATE", [id])).rows[0] || null;
 
 async function getFull(client, id) {
-  const { rows } = await client.query(`${SELECT_FULL} WHERE dn.delivery_note_id = $1`, [id]);
+  const { rows } = await client.query(`SELECT ${COLUMNS} ${FROM} WHERE dn.delivery_note_id = $1`, [id]);
   return rows[0] || null;
 }
 
@@ -41,13 +47,39 @@ const deleteLines = (client, id) =>
   client.query("DELETE FROM delivery_note_line WHERE delivery_note_id = $1", [id]);
 
 const insertContainer = (client, data) => insertOne(client, "delivery_note_container", data);
+/**
+ * The note's containers, each with what it IS (`type_code`, `type_extra`). The
+ * note keeps a type only for a grouped line (10708), so a numbered box's is
+ * read through the box; it does not change once the box has a number.
+ */
 const listContainers = async (client, id) =>
   (await client.query(
-    "SELECT * FROM delivery_note_container WHERE delivery_note_id = $1 ORDER BY seq, created_at",
+    `SELECT c.*, COALESCE(c.container_type_code, ct.code) AS type_code, ct.extra AS type_extra
+       FROM delivery_note_container c
+       LEFT JOIN dossier_container_unit u ON u.dossier_container_unit_id = c.dossier_container_unit_id
+       LEFT JOIN dossier_container_line l
+              ON l.dossier_container_line_id = COALESCE(u.dossier_container_line_id, c.dossier_container_line_id)
+       LEFT JOIN dictionary_ref ct ON ct.ref_id = l.container_type_ref_id
+      WHERE c.delivery_note_id = $1
+      ORDER BY c.seq, c.created_at`,
     [id],
   )).rows;
 const deleteContainers = (client, id) =>
   client.query("DELETE FROM delivery_note_container WHERE delivery_note_id = $1", [id]);
+
+/**
+ * How many boxes of a container line are still to be handed over: the line's
+ * quantity, less the boxes that have their own row, less what the other issued
+ * or delivered notes carry. `$2` is the note being edited, or null.
+ */
+const LINE_LEFT = `(l.qty
+              - (SELECT count(*) FROM dossier_container_unit u
+                  WHERE u.dossier_container_line_id = l.dossier_container_line_id)
+              - COALESCE((SELECT sum(c.qty) FROM delivery_note_container c
+                            JOIN delivery_note n ON n.delivery_note_id = c.delivery_note_id
+                           WHERE c.dossier_container_line_id = l.dossier_container_line_id
+                             AND n.status IN ('ISSUED', 'DELIVERED')
+                             AND ($2::uuid IS NULL OR n.delivery_note_id <> $2)), 0))::int`;
 
 /**
  * The file's containers, as the picker offers them (10708: grouped lines as
@@ -72,6 +104,7 @@ async function containersForDossier(client, dossierId, { excludeNoteId = null } 
             ct.code AS container_type_code,
             ct.name_en AS container_type_en,
             ct.name_fr AS container_type_fr,
+            ct.extra AS type_extra,
             NULL::int AS qty,
             /*
              * TWO ARRAYS, not one.
@@ -103,7 +136,7 @@ async function containersForDossier(client, dossierId, { excludeNoteId = null } 
       WHERE u.dossier_id = $1
       GROUP BY u.dossier_container_unit_id, u.container_no, u.seal_no,
                u.gross_weight_kg, u.tare_kg, u.discharged_on,
-               ct.code, ct.name_en, ct.name_fr
+               ct.code, ct.name_en, ct.name_fr, ct.extra
       ORDER BY u.container_no NULLS LAST`,
     [dossierId, excludeNoteId],
   );
@@ -114,8 +147,8 @@ async function containersForDossier(client, dossierId, { excludeNoteId = null } 
             ct.code AS container_type_code,
             ct.name_en AS container_type_en,
             ct.name_fr AS container_type_fr,
-            (l.qty - (SELECT count(*)::int FROM dossier_container_unit u
-                       WHERE u.dossier_container_line_id = l.dossier_container_line_id)) AS qty,
+            ct.extra AS type_extra,
+            ${LINE_LEFT} AS qty,
             NULL::text[] AS already_on,
             NULL::text[] AS delivered_on,
             NULL::text[] AS issued_on
@@ -123,7 +156,7 @@ async function containersForDossier(client, dossierId, { excludeNoteId = null } 
        JOIN dictionary_ref ct ON ct.ref_id = l.container_type_ref_id
       WHERE l.dossier_id = $1
       ORDER BY l.seq, l.dossier_container_line_id`,
-    [dossierId],
+    [dossierId, excludeNoteId],
   );
   // Only the part of each line that has no per-box unit yet — a line fully
   // broken out into units is represented by its units, not by a "0 remaining"
@@ -178,8 +211,7 @@ async function progressForDossier(client, dossierId) {
             u.container_no,
             u.seal_no,
             ct.code AS container_type_code,
-            ct.name_en AS container_type_en,
-            ct.name_fr AS container_type_fr,
+            ct.extra AS type_extra,
             -- The note that SIGNED for it, if any. MAX over a set that the
             -- unique index keeps to one row per note; a box on two delivered
             -- notes (a genuine re-delivery) reports the latest.
@@ -198,7 +230,7 @@ async function progressForDossier(client, dossierId) {
          ON dn.delivery_note_id = dnc.delivery_note_id
         AND dn.status <> 'CANCELLED'
       WHERE u.dossier_id = $1
-      GROUP BY u.dossier_container_unit_id, u.container_no, u.seal_no, ct.code, ct.name_en, ct.name_fr
+      GROUP BY u.dossier_container_unit_id, u.container_no, u.seal_no, ct.code, ct.extra
       ORDER BY u.container_no NULLS LAST`,
     [dossierId],
   );
@@ -206,8 +238,7 @@ async function progressForDossier(client, dossierId) {
   const { rows: lines } = await client.query(
     `SELECT l.dossier_container_line_id AS id,
             ct.code AS container_type_code,
-            ct.name_en AS container_type_en,
-            ct.name_fr AS container_type_fr,
+            ct.extra AS type_extra,
             l.qty,
             -- How many units have been itemised out of this line. Those boxes
             -- report individually above, so only the un-itemised remainder is
@@ -224,7 +255,7 @@ async function progressForDossier(client, dossierId) {
          ON dn.delivery_note_id = dnc.delivery_note_id
         AND dn.status <> 'CANCELLED'
       WHERE l.dossier_id = $1
-      GROUP BY l.dossier_container_line_id, ct.code, ct.name_en, ct.name_fr, l.qty, l.seq
+      GROUP BY l.dossier_container_line_id, ct.code, ct.extra, l.qty, l.seq
       ORDER BY l.seq, l.dossier_container_line_id`,
     [dossierId],
   );
@@ -256,6 +287,15 @@ async function capturesContainers(client, dossierId) {
     [dossierId],
   );
   return rows[0] ? rows[0].captures_containers === true : false;
+}
+
+/** Whether a note of this file is still a draft, or still on the road. */
+async function undelivered(client, dossierId) {
+  const { rows } = await client.query(
+    "SELECT EXISTS (SELECT 1 FROM delivery_note WHERE dossier_id = $1 AND status IN ('DRAFT', 'ISSUED')) AS more",
+    [dossierId],
+  );
+  return rows[0].more === true;
 }
 
 /**
@@ -326,21 +366,17 @@ async function unitsOnDossier(client, dossierId, unitIds) {
 
 /**
  * Verify picked container LINES really belong to this file, and hand back the
- * type code and the remaining quantity to snapshot onto the note (10708).
- * The remaining count is read at pick time — the same snapshot rule as the
- * unit link: a later correction to the file cannot rewrite what was signed
- * for.
+ * type code to snapshot onto the note (10708) and how many boxes of the line
+ * may still go on it.
  */
-async function linesOnDossier(client, dossierId, lineIds) {
+async function linesOnDossier(client, dossierId, lineIds, { excludeNoteId = null } = {}) {
   if (!lineIds.length) return new Map();
   const { rows } = await client.query(
-    `SELECT l.dossier_container_line_id, ct.code AS container_type_code,
-            (l.qty - (SELECT count(*)::int FROM dossier_container_unit u
-                       WHERE u.dossier_container_line_id = l.dossier_container_line_id)) AS remaining
+    `SELECT l.dossier_container_line_id, ct.code AS container_type_code, ${LINE_LEFT} AS remaining
        FROM dossier_container_line l
        JOIN dictionary_ref ct ON ct.ref_id = l.container_type_ref_id
-      WHERE l.dossier_id = $1 AND l.dossier_container_line_id = ANY($2::uuid[])`,
-    [dossierId, lineIds],
+      WHERE l.dossier_id = $1 AND l.dossier_container_line_id = ANY($3::uuid[])`,
+    [dossierId, excludeNoteId, lineIds],
   );
   return new Map(rows.map((r) => [r.dossier_container_line_id, r]));
 }
@@ -356,7 +392,7 @@ async function linesOnDossier(client, dossierId, lineIds) {
  */
 async function dossierBrief(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.details_json,
+    `SELECT d.dossier_id, d.ref, d.status, d.entity_id, d.client_id, d.details_json,
             c.name AS client_name
        FROM dossier_visible d
        LEFT JOIN client_master c ON c.client_id = d.client_id
@@ -454,13 +490,12 @@ async function dossierForPrefill(client, dossierId) {
   const { rows: lines } = await client.query(
     `SELECT l.dossier_container_line_id, ct.code AS container_type_code,
             ct.name_en AS container_type_en, ct.name_fr AS container_type_fr,
-            (l.qty - (SELECT count(*)::int FROM dossier_container_unit u
-                       WHERE u.dossier_container_line_id = l.dossier_container_line_id)) AS qty
+            ${LINE_LEFT} AS qty
        FROM dossier_container_line l
        JOIN dictionary_ref ct ON ct.ref_id = l.container_type_ref_id
       WHERE l.dossier_id = $1
       ORDER BY l.seq, l.dossier_container_line_id`,
-    [dossierId],
+    [dossierId, null],
   );
   return {
     dossier: rows[0],
@@ -469,7 +504,9 @@ async function dossierForPrefill(client, dossierId) {
   };
 }
 
-async function listDN(client, q = {}) {
+/** One page of the list, newest first, with how many match in all: past the
+ *  fiftieth note a bare list ends without saying so. */
+async function listPaged(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = ["1=1"];
@@ -480,18 +517,19 @@ async function listDN(client, q = {}) {
     const list = String(q.status).split(",").map((s) => s.trim().toUpperCase()).filter(Boolean);
     if (list.length) wh.push(`dn.status = ANY(${add(list)})`);
   }
-  // The three strings anyone quotes down a phone: the note number, the file
-  // reference, and who signed for it.
+  // What anyone quotes on the phone: the note's number, the file, the client,
+  // who receives the goods and who signed for them.
   if (q.q) {
     const p = add(`%${String(q.q).trim()}%`);
-    wh.push(`(dn.doc_number ILIKE ${p} OR d.ref ILIKE ${p} OR dn.consignee ILIKE ${p} OR dn.received_by_name ILIKE ${p})`);
+    const said = ["dn.doc_number", "d.ref", "c.name", "dn.consignee", "dn.received_by_name"];
+    wh.push(`(${said.map((col) => `${col} ILIKE ${p}`).join(" OR ")})`);
   }
 
   const { rows } = await client.query(
-    `${SELECT_FULL} WHERE ${wh.join(" AND ")} ORDER BY dn.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY dn.created_at DESC LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return splitTotal(rows);
 }
 
 async function statusCounts(client, q = {}) {
@@ -506,11 +544,10 @@ async function statusCounts(client, q = {}) {
 }
 
 module.exports = {
-  SELECT_FULL,
-  insertDN, getDN, getFull, update, listDN, statusCounts,
+  insertDN, getDN, lockDN, getFull, update, listPaged, statusCounts,
   insertLine, listLines, deleteLines,
   insertContainer, listContainers, deleteContainers,
-  containersForDossier, progressForDossier, capturesContainers, deliveredUnits, sequenceOnDossier,
+  containersForDossier, progressForDossier, capturesContainers, undelivered, deliveredUnits, sequenceOnDossier,
   unitsOnDossier, linesOnDossier,
   dossierBrief, dossierForPrefill,
 };

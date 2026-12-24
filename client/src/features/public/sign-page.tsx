@@ -149,7 +149,7 @@ const COPY = {
     preparing: "Préparation de l'image",
     pictureReady: "Image prête. Elle est envoyée quand vous signez.",
     pictureFailed: "Cette image ne peut pas être utilisée. Essayez une autre image, ou dessinez votre signature.",
-    attemptsLeft: "essai(s) restant(s)",
+    attemptsLeft: "Essais restants :",
     working: "Un instant…",
     readDocument: "Lire le document complet (PDF)",
     chooseReason: "Choisissez un motif",
@@ -203,7 +203,7 @@ const COPY = {
     preparing: "Preparing the picture",
     pictureReady: "Picture ready. It is sent when you sign.",
     pictureFailed: "This picture cannot be used. Try another picture, or draw your signature.",
-    attemptsLeft: "attempt(s) left",
+    attemptsLeft: "Attempts left:",
     working: "One moment…",
     readDocument: "Read the full document (PDF)",
     chooseReason: "Choose a reason",
@@ -323,10 +323,12 @@ export function SignPage() {
       await load();
     });
 
-  const checkCode = () =>
+  // The box hands over the whole code as its last digit lands, which is before
+  // `code` holds it: read from `code`, every typed code went one digit short.
+  const checkCode = (typed: string = code) =>
     act(async () => {
       await tenant(`/public/sign/${encodeURIComponent(token)}/verify`, {
-        method: "POST", body: { code }, auth: false,
+        method: "POST", body: { code: typed }, auth: false,
       });
       setVerified(true);
     });
@@ -548,11 +550,11 @@ export function SignPage() {
               <Field label={c.codeLabel}>
                 <OtpInput value={code} onChange={setCode} onComplete={checkCode} />
                 <div className="mt-2 flex items-center gap-3">
-                  <Button onClick={checkCode} loading={busy} disabled={code.length !== 6}>
+                  <Button onClick={() => void checkCode()} loading={busy} disabled={code.length !== 6}>
                     {c.verify}
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    {data.otp.attempts_remaining} {c.attemptsLeft}
+                    {c.attemptsLeft} {data.otp.attempts_remaining}
                   </span>
                 </div>
               </Field>

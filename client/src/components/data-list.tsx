@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { InfoIcon } from "@/components/ui/icons";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -53,7 +53,7 @@ export type Column<T> = {
  */
 function headerLabel<T>(c: Column<T>): React.ReactNode {
   if (c.label) return c.label;
-  return <span className="sr-only">{c.srLabel ?? "Actions"}</span>;
+  return <span className="sr-only">{c.srLabel ?? tr("Actions")}</span>;
 }
 
 // Canonical implementation lives in lib/format.ts (deduped at the 2026-07-18
@@ -268,18 +268,18 @@ export function DataList<T extends Record<string, unknown>>({
    */
   if (!Array.isArray(rows)) {
     return (
-      <ErrorState message="This list came back in an unexpected shape, so it cannot be displayed. The endpoint returned something other than a list of rows." />
+      <ErrorState message={tr("This list came back in an unexpected shape, so it cannot be displayed. The endpoint returned something other than a list of rows.")} />
     );
   }
   if (rows.length === 0)
     return (
       <EmptyState
-        title={empty?.title || "Nothing here yet"}
+        title={empty?.title || tr("Nothing here yet")}
         // "No records returned." was the default — a developer's sentence that
         // tells an operator nothing (F11). Still a fallback, but only for a
         // screen that passes no title: under "The Trash is empty" it said the
         // same thing again in database words (Library audit T-03).
-        hint={empty?.hint || (empty?.title ? undefined : "No records returned.")}
+        hint={empty?.hint || (empty?.title ? undefined : tr("No records returned."))}
         action={empty?.action}
       />
     );
@@ -379,7 +379,7 @@ export function DataList<T extends Record<string, unknown>>({
                         }
                         label={
                           <span className="sr-only">
-                            Select {rowName(r, i)}
+                            {tv("Select {{name}}", { name: rowName(r, i) })}
                           </span>
                         }
                       />
@@ -423,10 +423,10 @@ export function DataList<T extends Record<string, unknown>>({
               checked={selection.headerState}
               onCheckedChange={selection.toggleAll}
               disabled={!selection.selectable}
-              label={<span className="text-sm">Select all</span>}
+              label={<span className="text-sm">{tr("Select all")}</span>}
             />
             {selection.count > 0 && (
-              <span className="micro">{selection.count} selected</span>
+              <span className="micro">{tv("{{n}} selected", { n: selection.count })}</span>
             )}
           </div>
         )}
@@ -470,7 +470,7 @@ export function DataList<T extends Record<string, unknown>>({
                       // anywhere else. Tap-to-toggle plus Select all covers it.
                       onCheckedChange={() => selection.toggle(key)}
                       label={
-                        <span className="sr-only">Select {rowName(r, i)}</span>
+                        <span className="sr-only">{tv("Select {{name}}", { name: rowName(r, i) })}</span>
                       }
                     />
                   </span>

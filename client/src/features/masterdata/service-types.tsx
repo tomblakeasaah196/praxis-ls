@@ -1,7 +1,7 @@
 /**
  * Service types — the tenant's own service taxonomy, plus everything each one
  * governs (milestone template, applicable financial dictionary lines, the
- * dossiers/margin sims/invoices classified under it).
+ * dossiers/invoices classified under it).
  *
  * Master Data hub tab — the taxonomy IS master data (0310_operations.sql:7,
  * "services as DATA, not code"). The backend module lives at
@@ -38,11 +38,14 @@ import { TemplateForm } from "./service-type-template-form";
 import { MilestonePolicyForm } from "./milestone-policy-form";
 import { ServiceTypeDossier } from "./service-type-dossier";
 import { useCan } from "@/lib/route-access";
+import { useLiveOnly } from "./service-types-live";
+import { ServiceTypesLiveNote } from "./service-types-live-note";
 
 const shell = pageShell.wide;
 
 export function ServiceTypesPage() {
-  const can = useCan("MOD-79");
+  // A service is added on LIVE and appears in TEST by itself (OPS-01).
+  const can = useLiveOnly(useCan("MOD-79"));
   const [includeInactive, setIncludeInactive] = React.useState(false);
   const list = useResource(
     () => api.listServiceTypes({ includeInactive }),
@@ -145,6 +148,7 @@ export function ServiceTypesPage() {
         }
       />
       <HubTabs />
+      <ServiceTypesLiveNote className="mb-4" />
 
       {clashes.length ? (
         <Callout tone="warn" title={tr("Quote requests cannot tell these apart")} className="mb-4">

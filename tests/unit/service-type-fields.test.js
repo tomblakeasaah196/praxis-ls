@@ -336,6 +336,43 @@ describe("two fields cannot share one dossier column", () => {
   });
 });
 
+/*
+ * OPS-02. Whoever builds a form can move or rename marks & numbers, never hand
+ * it back to a clerk: a box to type in is exactly what five documents disagreed
+ * over.
+ */
+describe("marks & numbers cannot be opened for typing", () => {
+  const MARKS = { key: "shipping_marks", facet_role: "CARGO_MARKS", column_name: "marks_numbers", label_en: "Marks" };
+
+  it("is added read-only and not required, whatever was asked", async () => {
+    mockRepo.fieldSetById.mockResolvedValue(draft);
+    mockRepo.fieldsOf.mockResolvedValue([]);
+    await service.addField(fakeClient(), {
+      serviceTypeId: ST, fieldSetId: SET, data: { ...MARKS, is_required: true, is_readonly: false },
+    });
+    expect(mockRepo.insertField).toHaveBeenCalledWith(
+      expect.anything(), SET, expect.objectContaining({ is_readonly: true, is_required: false }),
+    );
+  });
+
+  it("stays so when it is edited, and gives the box back when it stops being marks", async () => {
+    mockRepo.fieldSetById.mockResolvedValue(draft);
+    mockRepo.getField.mockResolvedValue({ ...MARKS, service_type_field_id: "f-1", service_type_field_set_id: SET, is_readonly: true });
+    await service.updateField(fakeClient(), {
+      serviceTypeId: ST, fieldSetId: SET, fieldId: "f-1", patch: { is_required: true },
+    });
+    expect(mockRepo.updateField).toHaveBeenLastCalledWith(
+      expect.anything(), "f-1", expect.objectContaining({ is_readonly: true, is_required: false }),
+    );
+    await service.updateField(fakeClient(), {
+      serviceTypeId: ST, fieldSetId: SET, fieldId: "f-1", patch: { facet_role: null, column_name: null },
+    });
+    expect(mockRepo.updateField).toHaveBeenLastCalledWith(
+      expect.anything(), "f-1", expect.objectContaining({ is_readonly: false }),
+    );
+  });
+});
+
 describe("a set belongs to exactly one service type", () => {
   it("404s when the set id belongs to a different service type", async () => {
     mockRepo.fieldSetById.mockResolvedValue({

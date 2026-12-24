@@ -113,7 +113,7 @@ describe("Operations File — the Tasks tab", () => {
     }
     renderScreen(<Parent />, { routes: ROUTES });
 
-    await user.click(await screen.findByRole("button", { name: "New Task on This File" }));
+    await user.click(await screen.findByRole("button", { name: "New Task" }));
     const title = await screen.findByLabelText(/^Title/);
     // The seed runs once the tenant clock is known; wait for it so the
     // re-render below is the only thing that could reset the field.

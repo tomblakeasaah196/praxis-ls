@@ -30,6 +30,7 @@ import { withChunkReload } from "@/lib/chunk-reload";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { InfoHint } from "@/components/ui/info-hint";
 
 /* ─── Series colour: tokens, never literals ─────────────────────────────── */
@@ -121,7 +122,7 @@ export function Chart({
       <div className="flex items-center gap-1.5">
         <Title className="text-sm font-medium text-foreground">{title}</Title>
         {description ? (
-          <InfoHint label={typeof title === "string" ? `About ${title}` : "About this chart"}>
+          <InfoHint label={typeof title === "string" ? tv("About {{name}}", { name: title }) : tr("About this chart")}>
             {description}
           </InfoHint>
         ) : null}
@@ -198,7 +199,7 @@ export function ConsumptionTrack({
     <div
       className={cn("space-y-2", className)}
       role="img"
-      aria-label={`${labels.budget} ${values.budget}. ${labels.disbursed} ${values.disbursed}. ${labels.actual} ${values.actual} — ${gonePct}% of the budget is gone${over ? ", over budget" : ""}.`}
+      aria-label={`${labels.budget} ${values.budget}. ${labels.disbursed} ${values.disbursed}. ${labels.actual} ${values.actual}. ${over ? tv("{{n}}% of the budget is gone, over budget.", { n: gonePct }) : tv("{{n}}% of the budget is gone.", { n: gonePct })}`}
     >
       <div className="relative h-3 w-full">
         {/* The track itself = 100% of the budget *on the row's own scale*. */}
@@ -244,7 +245,7 @@ export function ConsumptionTrack({
         <TrackLegend tone="accent" label={`${labels.disbursed} · ${values.disbursed}`} />
         <TrackLegend tone="neutral" label={`${labels.budget} · ${values.budget}`} />
         <span className={cn("num micro ml-auto tabular-nums", over ? "text-[rgb(var(--bad))]" : "text-muted-foreground")}>
-          {b > 0 ? (over ? `${gonePct}% — over budget` : `${gonePct}% gone`) : "—"}
+          {b > 0 ? (over ? tv("{{n}}%, over budget", { n: gonePct }) : tv("{{n}}% gone", { n: gonePct })) : "—"}
         </span>
       </div>
     </div>

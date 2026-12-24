@@ -34,9 +34,19 @@
  *    matches the signature.
  *
  * 4. IT WAS DETACHED FROM THE FILE'S TIMELINE. Creating an order told the
- *    milestone engine nothing. `transit_order.created` is already wired to the
- *    T1_LODGED stage in the seeded chains; this emits the lifecycle events so
+ *    milestone engine nothing. This emits the lifecycle events, and every
+ *    chain's declaration stage waits for `transit_order.lodged` (15757), so
  *    the file's timeline moves when the order actually moves.
+ *
+ * ── APPROVED, THEN SENT ─────────────────────────────────────────────────────
+ *
+ * A draft is sent for approval on its own chain before it is numbered (owner
+ * decision, 23/12/2026): _shared/paper-approval.js, the same for the delivery
+ * note. Send to Client is _shared/paper-send.js.
+ *
+ * Every write runs through `atomically`, never a raw BEGIN: the send issues a
+ * draft inside its own transaction, and the approval engine's decision and what
+ * it does to the order commit together.
  *
  * All SQL is in the repo; all lifecycle and arithmetic decisions are in rules.
  */
@@ -49,16 +59,44 @@ const rules = require("./transit_order.rules");
 // and two copies of "which dossier column feeds which document field" would
 // drift the first time a column was added.
 const prefillShared = require("../_shared/dossier-prefill");
+const { paperApproval } = require("../_shared/paper-approval");
 const numbering = require("../../../services/documents/numbering.service");
 const documents = require("../../../services/documents/document.service");
 const shipmentDetails = require("../shipment_details/shipment_details.service");
+const shipmentRules = require("../shipment_details/shipment_details.rules");
+const files = require("../operations_file/operations_file.service");
+const { assertOpenFile } = require("../operations_file/operations_file.rules");
 const currency = require("../../master/currency/currency.service");
+const { filePaper } = require("@praxis/shared");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
+const { atomically } = require("../../../shared/db/tx");
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
 
 const ref = (id) => "transit_order:" + id;
 const today = () => new Date().toISOString().slice(0, 10);
+
+/** The order, held for the change about to be made to it. */
+async function held(client, id) {
+  const row = await repo.lockTO(client, id);
+  if (!row) throw new AppError("NOT_FOUND", "Transit order not found", 404);
+  return row;
+}
+
+/** Send for Approval, Withdraw, and what the chain's answer does (15754). */
+const approval = paperApproval({
+  prefix: "transit_order",
+  name: "transit order",
+  moduleKey: events.MODULE,
+  chain: events.SUBMITTED,
+  lock: (client, id) => repo.lockTO(client, id),
+  update: (client, id, fields) => repo.update(client, id, fields),
+  read: (client, id) => get(client, id),
+  ready: (_client, row) => rules.assertCanIssue(row),
+  // What the chain's thresholds read. A currency with no rate on file has no
+  // amount in XAF, and then every step of the chain applies.
+  amount: (row) => rules.computeValues(row).declared_value_xaf,
+});
 
 /* ── declared-value FX ────────────────────────────────────────────────────── */
 
@@ -154,7 +192,7 @@ async function get(client, id, { lang = "en" } = {}) {
   if (!to) return null;
   const lines = await repo.listLines(client, id);
 
-  let details = to.shipment_details_snapshot || null;
+  let details = shipmentRules.inLanguage(to.shipment_details_snapshot, lang);
   let source = details ? "SNAPSHOT" : null;
   if (!details && to.dossier_id) {
     try {
@@ -176,7 +214,7 @@ async function get(client, id, { lang = "en" } = {}) {
     shipment_details_source: source,
     // What the UI may offer, decided by the same table the service enforces —
     // so a button can never exist for a transition the API would refuse.
-    allowed_transitions: rules.NEXT[to.status] || [],
+    allowed_transitions: filePaper.transitionsOf(to, rules.NEXT[to.status]),
     issue_blockers: to.status === "DRAFT" ? rules.issueBlockers(to) : [],
   };
 }
@@ -193,7 +231,7 @@ async function get(client, id, { lang = "en" } = {}) {
  * Returns `{ body, inferred, from }`: `body` is shaped exactly like the create
  * payload so the form can spread it, `from` names what was copied, and
  * `inferred` names the one value that was DERIVED rather than read (the
- * direction, from the regime prefix) so the UI can mark it as a suggestion.
+ * direction, from the regime or the service) so the UI can mark it.
  * Nothing here is binding — every field stays editable.
  */
 const prefill = async (client, { dossier_id }) => {
@@ -203,7 +241,9 @@ const prefill = async (client, { dossier_id }) => {
   return prefillShared.transitOrderFrom(d, { default_currency: d.default_currency }, rules.CUSTOMS_REGIMES);
 };
 
-const list = (client, q) => repo.listTO(client, q);
+const listPaged = (client, q) => repo.listPaged(client, q);
+/** The rows alone, for the assistant. */
+const list = async (client, q) => (await listPaged(client, q)).rows;
 const summary = (client, q) => repo.statusCounts(client, q);
 
 /** The checklist vocabulary, served so the form is never a hard-coded copy. */
@@ -281,6 +321,9 @@ async function create(client, {
   if (dossierId) {
     brief = await repo.dossierBrief(client, dossierId);
     if (!brief) throw new AppError("NOT_FOUND", "Operations file not found", 404);
+    // Nothing new starts on a file that is over; what was already on it may
+    // still be signed, lodged or cancelled.
+    assertOpenFile(brief.status);
     if (!entity) entity = brief.entity_id;
     if (!allowDuplicate) {
       const live = await repo.liveForDossier(client, dossierId);
@@ -307,8 +350,7 @@ async function create(client, {
   // business, and a hand-typed figure is how two copies of "the rate" drift.
   const fx = await fxToXaf(client, declaredCurrencyCode);
 
-  await client.query("BEGIN");
-  try {
+  const id = await atomically(client, async () => {
     const to = await repo.insertTO(client, {
       entity_id: entity,
       dossier_id: dossierId,
@@ -333,60 +375,62 @@ async function create(client, {
       actorUserId: actor.user_id || null, action: events.CREATED, moduleKey: events.MODULE,
       entityRef: ref(to.transit_order_id), after: to,
     });
-    await client.query("COMMIT");
-    return get(client, to.transit_order_id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+    return to.transit_order_id;
+  });
+  return get(client, id);
 }
 
 /** Patch a draft (or the three still-mutable fields of an issued order). */
 async function update(client, { id, patch = {}, lines = null, actor = {} }) {
-  const before = await repo.getTO(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Transit order not found", 404);
-  rules.assertEditable(before, patch);
-  if (lines && !rules.EDITABLE.has(before.status)) {
-    throw new AppError("LOCKED", `Cargo lines cannot change on a ${before.status} transit order.`, 422);
-  }
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    approval.assertUnlocked(before);
+    rules.assertEditable(before, patch);
+    if (lines && !rules.EDITABLE.has(before.status)) {
+      throw new AppError("LOCKED", `Cargo lines cannot change on a ${before.status} transit order.`, 422);
+    }
 
-  // `entity_id: null` is "From the file" on an edit: the same default create
-  // applies to a blank, looked up again. Before this a blank was dropped, so
-  // switching back to "From the file" kept whatever entity was picked earlier.
-  // The file is the one the order will END UP on, when the patch moves it.
-  if (patch.entity_id === null) {
-    const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id;
-    const brief = dossierId ? await repo.dossierBrief(client, dossierId) : null;
-    patch = { ...patch, entity_id: brief ? brief.entity_id || null : null };
-  }
+    // The file it ends up on, when the change moves it.
+    await approval.assertFileOpen(client, patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id);
+    // `entity_id: null` is "From the file" on an edit: the same default create
+    // applies to a blank, looked up again. Before this a blank was dropped, so
+    // switching back to "From the file" kept whatever entity was picked earlier.
+    // The file is the one the order will END UP on, when the patch moves it.
+    if (patch.entity_id === null) {
+      const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : before.dossier_id;
+      const brief = dossierId ? await repo.dossierBrief(client, dossierId) : null;
+      patch = { ...patch, entity_id: brief ? brief.entity_id || null : null };
+    }
 
-  const fields = {};
-  const copy = [
-    "entity_id", "dossier_id", "customs_regime", "customs_regime_other", "service_direction",
-    "declared_value", "declared_currency", "insurance_type",
-    "surveyor_party", "departure_date", "instructions",
-  ];
-  for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
-  // The regime is stated one way or the other, never both (chk_..._regime_stated).
-  if (fields.customs_regime) fields.customs_regime_other = null;
-  if (fields.customs_regime_other) fields.customs_regime = null;
-  // The FX rate is derived from the currency master, never taken from the patch.
-  if (patch.declared_currency !== undefined) {
-    const fx = await fxToXaf(client, fields.declared_currency || "XAF");
-    fields.declared_fx_to_xaf = fx ? fx.rate : 1;
-  }
-  if (patch.submitted_docs !== undefined) {
-    fields.submitted_docs = JSON.stringify(rules.normaliseDocs(patch.submitted_docs));
-  }
+    const fields = {};
+    const copy = [
+      "entity_id", "dossier_id", "customs_regime", "customs_regime_other", "service_direction",
+      "declared_value", "declared_currency", "insurance_type",
+      "surveyor_party", "departure_date", "instructions",
+    ];
+    for (const k of copy) if (patch[k] !== undefined) fields[k] = patch[k];
+    // The regime is stated one way or the other, never both (chk_..._regime_stated).
+    if (fields.customs_regime) fields.customs_regime_other = null;
+    if (fields.customs_regime_other) fields.customs_regime = null;
+    // The FX rate is derived from the currency master, never taken from the patch.
+    if (patch.declared_currency !== undefined) {
+      const fx = await fxToXaf(client, fields.declared_currency || "XAF");
+      fields.declared_fx_to_xaf = fx ? fx.rate : 1;
+    }
+    if (patch.submitted_docs !== undefined) {
+      fields.submitted_docs = JSON.stringify(rules.normaliseDocs(patch.submitted_docs));
+    }
+    // Any change after approval sends it back for approval.
+    if (Object.keys(fields).length || lines) Object.assign(fields, approval.cleared(before));
 
-  await client.query("BEGIN");
-  try {
     const after = Object.keys(fields).length ? await repo.update(client, id, fields) : before;
     if (lines) await replaceLines(client, id, lines);
     await audit(client, {
       actorUserId: actor.user_id || null, action: events.UPDATED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /**
@@ -402,17 +446,16 @@ async function updateDocs(client, { transitOrderId, submittedDocs, actor = {} })
  * DRAFT → ISSUED. Allocates the number, freezes the shipment facts, captures
  * the document, and tells the file's timeline.
  *
- * Order matters inside the transaction: completeness is asserted BEFORE a
- * number is allocated, so a failed issue never burns one.
+ * Order matters inside the transaction: completeness and the approval are
+ * asserted BEFORE a number is allocated, so a failed issue never burns one.
  */
 async function issue(client, { id, date = null, actor = {} }) {
-  const before = await repo.getTO(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Transit order not found", 404);
-  rules.assertTransition(before.status, "ISSUED");
-  rules.assertCanIssue(before);
-
-  await client.query("BEGIN");
-  try {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "ISSUED");
+    await approval.assertFileOpen(client, before.dossier_id);
+    rules.assertCanIssue(before);
+    approval.assertApproved(before);
     const { number } = await numbering.allocate(client, {
       moduleKey: events.MODULE, entityId: before.entity_id, date: date || null,
     });
@@ -440,22 +483,18 @@ async function issue(client, { id, date = null, actor = {} }) {
       actorUserId: actor.user_id || null, action: events.ISSUED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /** ISSUED → SIGNED. The scan is the point; a status without one proves nothing. */
 async function sign(client, { id, signatureVaultId = null, signedByName = null, signedAt = null, actor = {} }) {
-  const before = await repo.getTO(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Transit order not found", 404);
-  rules.assertTransition(before.status, "SIGNED");
-  if (!signatureVaultId && !before.signature_vault_id) {
-    throw new AppError("NO_SIGNED_COPY", "Attach the client-signed copy to mark this order signed.", 422);
-  }
-
-  await client.query("BEGIN");
-  try {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "SIGNED");
+    if (!signatureVaultId && !before.signature_vault_id) {
+      throw new AppError("NO_SIGNED_COPY", "Attach the client-signed copy to mark this order signed.", 422);
+    }
     const after = await repo.update(client, id, {
       status: "SIGNED",
       signature_vault_id: signatureVaultId || before.signature_vault_id,
@@ -470,28 +509,56 @@ async function sign(client, { id, signatureVaultId = null, signedByName = null, 
       actorUserId: actor.user_id || null, action: events.SIGNED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
+}
+
+/**
+ * ISSUED → SIGNED, because the client signed it online (15754).
+ *
+ * The last signature of a signing chain used to change nothing here: the order
+ * stayed Issued, and its declaration could not be recorded without a scan of a
+ * paper nobody had printed. The chain itself is the evidence, so the order
+ * names it. An order already signed by hand, or cancelled since, is left alone.
+ */
+async function signedOnline(client, { id, requestId, signedByName = null, signedAt = null }) {
+  return atomically(client, async () => {
+    const before = await repo.lockTO(client, id);
+    if (!before || before.status !== "ISSUED") return null;
+    const after = await repo.update(client, id, {
+      status: "SIGNED",
+      signature_request_id: requestId,
+      signed_by_name: signedByName || before.signed_by_name,
+      signed_at: signedAt || new Date().toISOString(),
+    });
+    await emitEvent(client, {
+      eventTypeKey: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), actorUserId: null,
+      payload: { signature_request_id: requestId, online: true },
+    });
+    await audit(client, {
+      actorUserId: null, action: events.SIGNED, moduleKey: events.MODULE, entityRef: ref(id), before, after,
+    });
+    return after;
+  });
 }
 
 /** SIGNED → LODGED, carrying the declaration reference the chain reports on. */
 async function lodge(client, { id, declarationRef = null, lodgedAt = null, actor = {} }) {
-  const before = await repo.getTO(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Transit order not found", 404);
-  rules.assertTransition(before.status, "LODGED");
-  rules.assertCanLodge(before);
-  if (!declarationRef) {
-    throw new AppError("VALIDATION_ERROR", "The customs declaration reference is required to record a lodging.", 422, {
-      declaration_ref: ["required"],
-    });
-  }
-
-  await client.query("BEGIN");
-  try {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "LODGED");
+    rules.assertCanLodge(before);
+    if (!declarationRef) {
+      throw new AppError("VALIDATION_ERROR", "The customs declaration reference is required to record a lodging.", 422, {
+        declaration_ref: ["required"],
+      });
+    }
     const after = await repo.update(client, id, {
       status: "LODGED", declaration_ref: declarationRef, lodged_at: lodgedAt || new Date().toISOString(),
     });
+    // The file asks for this number as well: where it is still blank there, it
+    // is this one, and nobody types it twice.
+    await files.answerFrom(client, { id: before.dossier_id, role: "CUSTOMS_REF", value: declarationRef, actor });
     await emitEvent(client, {
       eventTypeKey: events.LODGED, moduleKey: events.MODULE, entityRef: ref(id),
       actorUserId: actor.user_id || null,
@@ -500,9 +567,8 @@ async function lodge(client, { id, declarationRef = null, lodgedAt = null, actor
       actorUserId: actor.user_id || null, action: events.LODGED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /**
@@ -511,15 +577,14 @@ async function lodge(client, { id, declarationRef = null, lodgedAt = null, actor
  * the gap explains itself.
  */
 async function cancel(client, { id, reason = null, actor = {} }) {
-  const before = await repo.getTO(client, id);
-  if (!before) throw new AppError("NOT_FOUND", "Transit order not found", 404);
-  rules.assertTransition(before.status, "CANCELLED");
-  if (!reason) {
-    throw new AppError("VALIDATION_ERROR", "A cancellation reason is required.", 422, { reason: ["required"] });
-  }
-
-  await client.query("BEGIN");
-  try {
+  await atomically(client, async () => {
+    const before = await held(client, id);
+    rules.assertTransition(before.status, "CANCELLED");
+    if (!reason) {
+      throw new AppError("VALIDATION_ERROR", "A cancellation reason is required.", 422, { reason: ["required"] });
+    }
+    // Nobody is left deciding on an order that is gone.
+    await approval.close(client, before);
     const after = await repo.update(client, id, {
       status: "CANCELLED", cancelled_at: new Date().toISOString(), cancel_reason: reason,
     });
@@ -531,9 +596,8 @@ async function cancel(client, { id, reason = null, actor = {} }) {
       actorUserId: actor.user_id || null, action: events.CANCELLED, moduleKey: events.MODULE,
       entityRef: ref(id), before, after,
     });
-    await client.query("COMMIT");
-    return get(client, id);
-  } catch (err) { await client.query("ROLLBACK"); throw err; }
+  });
+  return get(client, id);
 }
 
 /** One entry point for the generic `POST /:id/transition` shape. */
@@ -557,8 +621,9 @@ async function transition(client, { id, to, actor = {}, ...rest }) {
 }
 
 module.exports = {
-  create, update, updateDocs, issue, sign, lodge, cancel, transition,
-  get, list, summary, docTypes, currencies: currenciesForOrder, prefill,
+  create, update, updateDocs, issue, sign, signedOnline, lodge, cancel, transition,
+  submitForApproval: approval.submit, withdrawApproval: approval.withdraw, withdrawApprovalsOnFile: approval.withdrawOnFile,
+  get, list, listPaged, summary, docTypes, currencies: currenciesForOrder, prefill,
   /* Exported for the unit tests: the rate an order is stamped with. */
   fxToXaf,
 };

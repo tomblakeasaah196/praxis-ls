@@ -3,7 +3,7 @@
  * Upcoming until that day, then In Effect, and only an approved one is asked.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { sanctionStatusLabel, sanctionStatusTone } from "./discipline-model";
+import { sanctionApprovalEffect, sanctionStatusLabel, sanctionStatusTone } from "./discipline-model";
 
 describe("a sanction's state", () => {
   beforeEach(() => {
@@ -23,6 +23,13 @@ describe("a sanction's state", () => {
     for (const from of ["2026-12-23", "2026-12-01T00:00:00.000Z", null, undefined]) {
       expect(sanctionStatusLabel("ACTIVE", from)).toBe("In Effect");
       expect(sanctionStatusTone("ACTIVE", from)).toBe("bad");
+    }
+  });
+
+  it("says before approving that it begins later, or now", () => {
+    expect(sanctionApprovalEffect("2026-12-28")).toBe("It takes effect on 28 Dec 2026. The employee is told in My HR now.");
+    for (const from of ["2026-12-23", "2026-12-01", null]) {
+      expect(sanctionApprovalEffect(from)).toBe("It takes effect now and the employee is told in My HR.");
     }
   });
 

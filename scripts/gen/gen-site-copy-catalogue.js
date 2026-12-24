@@ -148,6 +148,13 @@ const FEATURE_DICTS = [
     mount: "accountOpening",
   },
   {
+    // The same form's steps, in the chunk that draws them (15750): the other
+    // half of the subtree above, never the same key twice.
+    file: path.join(WEB_SRC, "features", "account-opening", "wizard-copy.ts"),
+    mount: "accountOpening",
+    shares: true,
+  },
+  {
     // The public quotation link `/q/<token>` (Sales lean revamp, PR 6): the
     // page furniture and the two answers, read only by a link holder.
     file: path.join(WEB_SRC, "features", "quotation", "quotation-copy.ts"),
@@ -196,6 +203,16 @@ function readObjectLiterals(file) {
   return module.exports;
 }
 
+/** Add a second file's words to a subtree split across two chunks. A string in
+ *  both is refused: one of them would silently lose. */
+function joinTree(into, from, at, file) {
+  for (const [key, value] of Object.entries(from)) {
+    if (!(key in into)) into[key] = value;
+    else if (typeof into[key] === "object" && typeof value === "object") joinTree(into[key], value, `${at}.${key}`, file);
+    else throw new Error(`${at}.${key} is declared twice, the second time in ${path.basename(file)}`);
+  }
+}
+
 function readDictionary() {
   const { en, fr } = readObjectLiterals(DICT);
   if (!en || !fr || !en.site || !fr.site) {
@@ -206,10 +223,15 @@ function readDictionary() {
   // `site.careers.empty` whichever file the string happens to be written in.
   // Anything else would make a key's overridability depend on a bundling
   // decision, which is not a thing a tenant can see or reason about.
-  for (const { file, mount } of FEATURE_DICTS) {
+  for (const { file, mount, shares } of FEATURE_DICTS) {
     const feature = readObjectLiterals(file);
     if (!feature.en || !feature.fr) {
       throw new Error(`${path.basename(file)} did not evaluate to { en, fr }`);
+    }
+    if (shares) {
+      joinTree(en.site[mount], feature.en, `site.${mount}`, file);
+      joinTree(fr.site[mount], feature.fr, `site.${mount}`, file);
+      continue;
     }
     if (en.site[mount] || fr.site[mount]) {
       // Two sources for one subtree means one of them silently loses, and which

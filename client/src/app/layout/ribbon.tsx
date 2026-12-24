@@ -31,7 +31,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink } from "react-router-dom";
-import i18n, { navT, tv } from "@/lib/i18n";
+import { navT, tv } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { areaRoute, sectionRoute, type Area, type AreaSection } from "./areas";
 import {
@@ -206,7 +206,7 @@ function NavRow({
       )}
       <nav
         className="flex min-w-0 items-center gap-0.5"
-        aria-label={asAreas ? tv("{{name}} areas", { name }) : tv("{{name}} sections", { name })}
+        aria-label={`${name} ${asAreas ? "areas" : "sections"}`}
       >
         {items.map((it, i) => (
           <NavLink
@@ -229,7 +229,7 @@ function NavRow({
             <button
               type="button"
               className={cn("ribbon-item", !hidden && "hidden")}
-              aria-label={tv("All {{name}} destinations", { name })}
+              aria-label={`All ${name} destinations`}
             >
               <MoreIcon />
             </button>
@@ -306,12 +306,15 @@ function AreaSwitcher({
  * where the area has an overview of its own; "All Documents" where it opens on
  * one of its sections instead, as Library does (audit X-05, decision D5): an
  * "Overview" link that opened a list nobody calls an overview read as broken.
+ * `say` puts a name of the menu in the reader's language.
  */
-export function landingLabel(area: Pick<Area, "label" | "basePath" | "to" | "sections">): string {
+export function landingLabel(
+  area: Pick<Area, "label" | "basePath" | "to" | "sections">,
+  say: (label: string) => string = (label) => label,
+): string {
   const landing = area.to ?? area.basePath;
   const section = area.sections.find((s) => sectionRoute(area as Area, s) === landing);
-  const name = navT((k, o) => String(i18n.t(k, o)), section ? section.label : area.label);
-  return section ? tv("All {{name}}", { name }) : tv("{{name}} Overview", { name });
+  return section ? tv("All {{section}}", { section: say(section.label) }) : tv("{{area}} Overview", { area: say(area.label) });
 }
 
 /** Row B's right cluster. Right-aligned, and never empty while you are inside
@@ -324,6 +327,7 @@ function CommandCluster({
   area?: RibbonArea;
   pathname: string;
 }) {
+  const { t } = useTranslation();
   const commands = useRibbonCommandList();
   const landing = area ? areaRoute(area.area) : "";
   const showLanding =
@@ -349,7 +353,7 @@ function CommandCluster({
     <div className="flex flex-none items-center gap-1.5">
       {showLanding && (
         <Link to={landing} className="ribbon-item">
-          {landingLabel(area.area)}
+          {landingLabel(area.area, (label) => navT(t, label))}
         </Link>
       )}
       {commands.map((c) => (

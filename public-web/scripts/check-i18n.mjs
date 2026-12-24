@@ -118,6 +118,11 @@ const FEATURE_DICTS = [
     mount: "site.accountOpening",
   },
   {
+    // The same form's steps, in the chunk that draws them (15750).
+    file: path.join(SRC, "features/account-opening/wizard-copy.ts"),
+    mount: "site.accountOpening",
+  },
+  {
     // The public quotation link `/q/<token>`, read only by a link holder.
     file: path.join(SRC, "features/quotation/quotation-copy.ts"),
     mount: "site.quotation",

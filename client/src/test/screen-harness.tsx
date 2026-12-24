@@ -63,6 +63,9 @@ export type ScreenFixtures = {
    * string, so `"/clients"` serves `/clients?limit=50` too. A path with no entry
    * resolves to `[]` rather than throwing: an unmocked lookup should leave the
    * screen empty, not crash the test with a message about the harness.
+   *
+   * A function answers from the path it was asked for, for a list the SERVER
+   * filters: whether the screen sent the filter is then part of the test.
    */
   routes?: Record<string, RouteFixture>;
   /** Never resolve, so the screen stays in its loading branch. */
@@ -151,7 +154,8 @@ export async function apiClientMock() {
   async function fake(path: string) {
     const f = fixtures.current;
     if (f.pending) return new Promise(() => {}); // never settles — the loading branch
-    const hit = resolveFixture(path, f.routes ?? {});
+    const found = resolveFixture(path, f.routes ?? {});
+    const hit = typeof found === "function" ? found(path) : found;
     if (isErrorFixture(hit)) {
       throw new actual.ApiError(
         hit.__error.code ?? "ERROR",
@@ -174,6 +178,11 @@ export async function apiClientMock() {
     ...actual,
     tenantBlob: file,
     tenantBlobPost: file,
+    // A file read by its address (a CV, a vaulted scan). There is no server
+    // behind a screen test unless it stubs `fetch`, and the real `send` would
+    // record that as a lost connection, which every later screen in the same
+    // file would then show in place of its own state.
+    send: (url: string, init: RequestInit) => fetch(url, init),
     api: (p: string) => fake(p),
     tenant: (p: string) => fake(p),
     tenantWithProgress: async (

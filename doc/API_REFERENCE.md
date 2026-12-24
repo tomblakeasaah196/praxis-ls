@@ -6,8 +6,8 @@ Closes API F-25. Derived from `doc/api-contract.json`, which `check-api-contract
 
 | | |
 |---|---|
-| Routes | 2327 |
-| Modules mounted | 145 |
+| Routes | 2330 |
+| Modules mounted | 143 |
 | API version | v1 |
 
 ## The out-of-band request contract
@@ -43,7 +43,7 @@ What IS true and worth stating: 61 authenticated routes carry no `requirePermiss
 
 ## Routes
 
-All 2327 mounted routes, grouped by path prefix.
+All 2330 mounted routes, grouped by path prefix.
 
 ### `platform/ai-vendors`
 
@@ -413,6 +413,7 @@ All 2327 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/appraisals/reviews/:reviewId/send-back` | — |
 | POST | `/api/tenant/appraisals/reviews/:reviewId/submit` | — |
 | GET | `/api/tenant/appraisals/reviews/mine` | — |
+| GET | `/api/tenant/appraisals/reviews/team` | — |
 | DELETE | `/api/tenant/appraisals/targets/:targetId` | — |
 | PATCH | `/api/tenant/appraisals/targets/:targetId` | — |
 | GET | `/api/tenant/appraisals/templates` | — |
@@ -681,6 +682,8 @@ All 2327 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/client-applications/forms/:entityId` | — |
 | PUT | `/api/tenant/client-applications/forms/:entityId` | — |
 | GET | `/api/tenant/client-applications/forms/:entityId/blank.pdf` | — |
+| GET | `/api/tenant/client-applications/forms/:entityId/editor` | — |
+| PUT | `/api/tenant/client-applications/forms/:entityId/layout` | — |
 | POST | `/api/tenant/client-applications/forms/:entityId/rotate` | — |
 | GET | `/api/tenant/client-applications/forms/:entityId/share` | — |
 
@@ -840,6 +843,7 @@ All 2327 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/costing/reconciliations/:dossierId/unaccounted/:costEntryId/map` | — |
 | GET | `/api/tenant/costing/reconciliations/owed` | — |
 | GET | `/api/tenant/costing/reconciliations/owed/all` | — |
+| GET | `/api/tenant/costing/reconciliations/variance` | — |
 
 ### `tenant/costing-requests`
 
@@ -943,7 +947,11 @@ All 2327 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/delivery-notes/:id/cancel` | — |
 | POST | `/api/tenant/delivery-notes/:id/deliver` | — |
 | POST | `/api/tenant/delivery-notes/:id/issue` | — |
+| POST | `/api/tenant/delivery-notes/:id/send` | — |
+| GET | `/api/tenant/delivery-notes/:id/send-defaults` | — |
+| POST | `/api/tenant/delivery-notes/:id/submit-for-approval` | — |
 | POST | `/api/tenant/delivery-notes/:id/transition` | — |
+| POST | `/api/tenant/delivery-notes/:id/withdraw-approval` | — |
 | GET | `/api/tenant/delivery-notes/available-containers` | — |
 | GET | `/api/tenant/delivery-notes/prefill` | — |
 | GET | `/api/tenant/delivery-notes/progress` | — |
@@ -1649,21 +1657,6 @@ All 2327 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/mail/webhook/microsoft` | — |
 | GET | `/api/tenant/mail/zoho-preset` | — |
 
-### `tenant/margin-simulations`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/margin-simulations/` | — |
-| POST | `/api/tenant/margin-simulations/` | — |
-| GET | `/api/tenant/margin-simulations/:id` | — |
-| PATCH | `/api/tenant/margin-simulations/:id` | — |
-| POST | `/api/tenant/margin-simulations/:id/approve` | — |
-| POST | `/api/tenant/margin-simulations/:id/quote` | — |
-| POST | `/api/tenant/margin-simulations/:id/reject` | — |
-| POST | `/api/tenant/margin-simulations/:id/submit` | — |
-| GET | `/api/tenant/margin-simulations/from-costing/:costingId` | — |
-| POST | `/api/tenant/margin-simulations/preview` | — |
-
 ### `tenant/master-config`
 
 | Method | Path | Body validated |
@@ -1718,6 +1711,7 @@ All 2327 mounted routes, grouped by path prefix.
 | Method | Path | Body validated |
 |---|---|---|
 | POST | `/api/tenant/milestones/:id/advance` | — |
+| PUT | `/api/tenant/milestones/:id/document` | — |
 | PATCH | `/api/tenant/milestones/:id/public-details` | — |
 | POST | `/api/tenant/milestones/:id/reopen` | — |
 | POST | `/api/tenant/milestones/apply-to-open-files` | — |
@@ -1727,6 +1721,7 @@ All 2327 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/milestones/dossier/:dossierId` | — |
 | GET | `/api/tenant/milestones/dossier/:dossierId/commitment` | — |
 | PUT | `/api/tenant/milestones/dossier/:dossierId/committed-date` | — |
+| GET | `/api/tenant/milestones/dossier/:dossierId/documents` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/recalculate` | — |
 | POST | `/api/tenant/milestones/dossier/:dossierId/stages` | — |
 | POST | `/api/tenant/milestones/instantiate` | — |
@@ -1817,6 +1812,7 @@ All 2327 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/operations/:id` | — |
 | PATCH | `/api/tenant/operations/:id` | — |
 | GET | `/api/tenant/operations/:id/360` | — |
+| GET | `/api/tenant/operations/:id/closing` | — |
 | GET | `/api/tenant/operations/:id/containers` | — |
 | PUT | `/api/tenant/operations/:id/containers` | — |
 | GET | `/api/tenant/operations/:id/documents` | — |
@@ -1825,11 +1821,11 @@ All 2327 mounted routes, grouped by path prefix.
 | POST | `/api/tenant/operations/:id/itinerary/legs` | — |
 | DELETE | `/api/tenant/operations/:id/itinerary/legs/:legId` | — |
 | PATCH | `/api/tenant/operations/:id/itinerary/legs/:legId` | — |
-| POST | `/api/tenant/operations/:id/marks/revert` | — |
 | POST | `/api/tenant/operations/:id/promote` | — |
 | GET | `/api/tenant/operations/:id/shipment-details` | — |
 | POST | `/api/tenant/operations/:id/transition` | — |
 | POST | `/api/tenant/operations/drafts` | — |
+| PUT | `/api/tenant/operations/drafts/:id` | — |
 
 ### `tenant/outbound`
 
@@ -2095,14 +2091,6 @@ All 2327 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/portals/client/dossier/:dossierId` | — |
 | GET | `/api/tenant/portals/client/invoice/:invoiceId` | — |
 
-### `tenant/pricing-variance`
-
-| Method | Path | Body validated |
-|---|---|---|
-| GET | `/api/tenant/pricing-variance/` | — |
-| GET | `/api/tenant/pricing-variance/:id` | — |
-| GET | `/api/tenant/pricing-variance/:id/finance` | — |
-
 ### `tenant/proformas`
 
 | Method | Path | Body validated |
@@ -2244,6 +2232,7 @@ All 2327 mounted routes, grouped by path prefix.
 | GET | `/api/tenant/quotations/decline-reasons` | — |
 | GET | `/api/tenant/quotations/from-costing/:costingId` | — |
 | POST | `/api/tenant/quotations/from-costing/:costingId` | — |
+| GET | `/api/tenant/quotations/margins` | — |
 | GET | `/api/tenant/quotations/settings` | — |
 | PUT | `/api/tenant/quotations/settings` | — |
 | GET | `/api/tenant/quotations/templates` | — |
@@ -2905,8 +2894,12 @@ All 2327 mounted routes, grouped by path prefix.
 | PATCH | `/api/tenant/transit-orders/:id/documents` | — |
 | POST | `/api/tenant/transit-orders/:id/issue` | — |
 | POST | `/api/tenant/transit-orders/:id/lodge` | — |
+| POST | `/api/tenant/transit-orders/:id/send` | — |
+| GET | `/api/tenant/transit-orders/:id/send-defaults` | — |
 | POST | `/api/tenant/transit-orders/:id/sign` | — |
+| POST | `/api/tenant/transit-orders/:id/submit-for-approval` | — |
 | POST | `/api/tenant/transit-orders/:id/transition` | — |
+| POST | `/api/tenant/transit-orders/:id/withdraw-approval` | — |
 | GET | `/api/tenant/transit-orders/currencies` | — |
 | GET | `/api/tenant/transit-orders/document-types` | — |
 | GET | `/api/tenant/transit-orders/prefill` | — |

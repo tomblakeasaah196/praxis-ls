@@ -3,7 +3,7 @@
  * the two defects these pin.
  */
 import { describe, it, expect } from "vitest";
-import { transitOrderSaveBody } from "./transit-order-model";
+import { OTHER_REGIME, regimeBody, regimeChoice, transitOrderSaveBody } from "./transit-order-model";
 
 const BODY = {
   entity_id: undefined,
@@ -14,6 +14,24 @@ const BODY = {
   instructions: "Handle with care",
   submitted_docs: ["INVOICE"],
 };
+
+describe("the customs regime", () => {
+  it("is not answered on a new order, rather than answered with another regime", () => {
+    expect(regimeChoice(null)).toBe("");
+    expect(regimeChoice({ customs_regime: null, customs_regime_other: null })).toBe("");
+  });
+
+  it("opens on what the order holds", () => {
+    expect(regimeChoice({ customs_regime: "IM4", customs_regime_other: null })).toBe("IM4");
+    expect(regimeChoice({ customs_regime: null, customs_regime_other: "S130" })).toBe(OTHER_REGIME);
+  });
+
+  it("is saved as one of the two, never both, and as neither until it is answered", () => {
+    expect(regimeBody("IM4", "left from before")).toEqual({ customs_regime: "IM4", customs_regime_other: null });
+    expect(regimeBody(OTHER_REGIME, " S130 ")).toEqual({ customs_regime: null, customs_regime_other: "S130" });
+    expect(regimeBody("", "")).toEqual({ customs_regime: null, customs_regime_other: null });
+  });
+});
 
 describe("transitOrderSaveBody", () => {
   it('sends null for "From the file" on a draft edit, so the server re-reads it', () => {

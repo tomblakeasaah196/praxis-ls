@@ -141,12 +141,12 @@ const MODULE_NAMES = {
   "MOD-27": M(
     ["Sales & CRM: Quotations", "Ventes & CRM: Devis"],
     [
-      "Quotations and their templates, with the margin simulation and pricing variance.",
-      "Les devis et leurs modèles, avec la simulation de marge et l'écart de prix.",
+      "Quotations, their templates, and what they earn.",
+      "Les devis, leurs modèles et ce qu'ils rapportent.",
     ],
   ),
   "MOD-28": M(
-    ["Commercial: Extra-charge Simulation", "Commercial: Simulation de frais supplémentaires"],
+    ["Sales & CRM: Extra-charge Simulation", "Ventes & CRM: Simulation de frais supplémentaires"],
     ["Simulates the extra charges on a shipment before quoting.", "Simule les frais supplémentaires d'une expédition avant le devis."],
   ),
   "MOD-60": M(
@@ -182,8 +182,8 @@ const MODULE_NAMES = {
     ["The steps of each shipment and who owns them.", "Les étapes de chaque expédition et leurs responsables."],
   ),
   "MOD-32": M(
-    ["Operations: Delivery Notes", "Opérations: Bordereaux de livraison"],
-    ["Delivery notes and their proof of delivery.", "Les bordereaux de livraison et leur preuve de livraison."],
+    ["Operations: Delivery Notes", "Opérations: Bons de livraison"],
+    ["Delivery notes and their proof of delivery.", "Les bons de livraison et leur preuve de livraison."],
   ),
   "MOD-33": M(["Warehouse: Inbound / GRN", "Entrepôt: Entrées / BR"], ["Goods arriving at the warehouse.", "Les marchandises qui arrivent à l'entrepôt."]),
   "MOD-34": M(["Warehouse: Locations", "Entrepôt: Emplacements"], ["Warehouse zones, aisles and bins.", "Les zones, allées et casiers de l'entrepôt."]),

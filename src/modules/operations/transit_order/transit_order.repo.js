@@ -1,9 +1,12 @@
 /** Transit-order repository (MOD-30). All SQL lives here. */
 "use strict";
-const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
+const { insertOne, getById, page, updateOne, TOTAL_COL, splitTotal } = require("../../../shared/db/query-helpers");
 
 const insertTO = (client, data) => insertOne(client, "transit_order", data);
 const getTO = (client, id) => getById(client, "transit_order", "transit_order_id", id);
+/** The row, held until the transaction ends: two people never act on the same state of it. */
+const lockTO = async (client, id) =>
+  (await client.query("SELECT * FROM transit_order WHERE transit_order_id = $1 FOR UPDATE", [id])).rows[0] || null;
 const insertLine = (client, data) => insertOne(client, "transit_order_line", data);
 const listLines = async (client, id) =>
   (await client.query(
@@ -31,19 +34,22 @@ const deleteLines = (client, id) =>
  * an operator's list. On a real file the view and the base table are the same
  * row, so nothing is lost.
  */
-const SELECT_FULL = `
-  SELECT t.*,
+const COLUMNS = `t.*,
          t.ot_number AS ref,
          d.ref       AS dossier_ref,
+         COALESCE(d.status IN ('COMPLETED', 'CANCELLED'), false) AS file_closed,
          c.name      AS client_name,
-         e.legal_name AS entity_name
+         e.legal_name AS entity_name,
+         s.full_name AS sent_by_name`;
+const FROM = `
     FROM transit_order t
     LEFT JOIN dossier_visible d ON d.dossier_id = t.dossier_id
     LEFT JOIN client_master   c ON c.client_id  = d.client_id
-    LEFT JOIN corporate_entity e ON e.entity_id = t.entity_id`;
+    LEFT JOIN corporate_entity e ON e.entity_id = t.entity_id
+    LEFT JOIN app_user        s ON s.user_id    = t.sent_by`;
 
 async function getFull(client, id) {
-  const { rows } = await client.query(`${SELECT_FULL} WHERE t.transit_order_id = $1`, [id]);
+  const { rows } = await client.query(`SELECT ${COLUMNS} ${FROM} WHERE t.transit_order_id = $1`, [id]);
   return rows[0] || null;
 }
 
@@ -55,15 +61,13 @@ async function update(client, id, fields) {
 }
 
 /**
- * List with the filters the screen actually offers.
+ * One page of the list, newest first, with how many match in all: past the
+ * fiftieth order a bare list ends without saying so.
  *
- * `status`, `entity_id` and `q` are new; the legacy list had none of them and
- * the rebuild's had only `dossier_id`, which is the one filter a user browsing
- * the transit-order list does NOT have to hand (they are looking for an order,
- * not standing inside a file). `q` searches the OT number, the file reference
- * and the declaration reference — the three strings anyone quotes on the phone.
+ * `q` searches what anyone quotes on the phone: the order's number, the file,
+ * the client and the declaration.
  */
-async function listTO(client, q = {}) {
+async function listPaged(client, q = {}) {
   const { limit, offset } = page(q);
   const params = [limit, offset];
   const wh = ["1=1"];
@@ -77,15 +81,15 @@ async function listTO(client, q = {}) {
   }
   if (q.customs_regime) wh.push(`t.customs_regime = ${add(q.customs_regime)}`);
   if (q.q) {
-    const like = `%${String(q.q).trim()}%`;
-    wh.push(`(t.ot_number ILIKE ${add(like)} OR d.ref ILIKE ${add(like)} OR t.declaration_ref ILIKE ${add(like)})`);
+    const p = add(`%${String(q.q).trim()}%`);
+    wh.push(`(t.ot_number ILIKE ${p} OR d.ref ILIKE ${p} OR c.name ILIKE ${p} OR t.declaration_ref ILIKE ${p})`);
   }
 
   const { rows } = await client.query(
-    `${SELECT_FULL} WHERE ${wh.join(" AND ")} ORDER BY t.created_at DESC LIMIT $1 OFFSET $2`,
+    `SELECT ${COLUMNS}, ${TOTAL_COL} ${FROM} WHERE ${wh.join(" AND ")} ORDER BY t.created_at DESC LIMIT $1 OFFSET $2`,
     params,
   );
-  return rows;
+  return splitTotal(rows);
 }
 
 /**
@@ -130,7 +134,7 @@ async function liveForDossier(client, dossierId) {
  */
 async function dossierBrief(client, dossierId) {
   const { rows } = await client.query(
-    `SELECT d.dossier_id, d.ref, d.entity_id, d.client_id, d.customs_regime, d.details_json,
+    `SELECT d.dossier_id, d.ref, d.status, d.entity_id, d.client_id, d.customs_regime, d.details_json,
             c.name AS client_name
        FROM dossier_visible d
        LEFT JOIN client_master c ON c.client_id = d.client_id
@@ -161,9 +165,10 @@ function dossierForPrefill(client, dossierId) {
       `SELECT d.dossier_id, d.entity_id, d.customs_regime, d.incoterm,
               d.commodity, d.commodity_desc, d.gross_weight, d.weight_unit,
               d.package_count, d.volume_cbm, d.marks_numbers, d.place_delivery,
-              e.default_currency
+              e.default_currency, st.territory AS service_territory
          FROM dossier_visible d
          LEFT JOIN corporate_entity e ON e.entity_id = d.entity_id
+         LEFT JOIN service_type st ON st.service_type_id = d.service_type_id
         WHERE d.dossier_id = $1`,
       [dossierId],
     )
@@ -172,6 +177,6 @@ function dossierForPrefill(client, dossierId) {
 
 module.exports = {
   dossierForPrefill,
-  insertTO, getTO, getFull, update, listTO, statusCounts,
+  insertTO, getTO, lockTO, getFull, update, listPaged, statusCounts,
   insertLine, listLines, deleteLines, liveForDossier, dossierBrief,
 };

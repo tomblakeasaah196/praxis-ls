@@ -69,7 +69,7 @@ Per-module depth is genuinely built (payroll statutory compute, OHADA ledger, re
 | Payroll run posted → dossier labor cost       | No                        | n/a                                                           | **No** (GL only)                        |
 | Fleet dispatch / work order cost → cost_entry | Partial                   | **No**                                                        | **No**                                  |
 | WMS outbound/inbound → milestone / cost       | Stores `dossier_id`       | **No**                                                        | **No**                                  |
-| Milestones all done → dossier COMPLETED       | Yes                       | **Manual**                                                    | n/a                                     |
+| Milestones all done → dossier COMPLETED       | Yes                       | A person closes it, and closing answers for every milestone (15758) | n/a                               |
 | Invoice paid in full → dossier close          | Yes                       | **Manual**                                                    | n/a                                     |
 
 **Reading:** modules line up along the dossier and aggregate correctly in read views, but an operator must manually create each next artifact, and several operational costs (fuel, labor, dispatch, WMS) never flow back into the dossier's actual cost — so the margin picture is structurally incomplete.
@@ -128,7 +128,7 @@ Two options:
 **Phase 3 — lifecycle & status propagation:**
 
 - `delivery_note.captured` → advance the matching milestone.
-- `milestones.completed` → flag dossier ready to COMPLETE (prompt, not force).
+- `milestones.completed` → flag dossier ready to COMPLETE (prompt, not force). Completing before that takes a reason and the CEO (15758).
 - `invoice.paid` (in full) → flag dossier ready to close.
 
 ### A3 build status
@@ -141,7 +141,7 @@ Two options:
 - `supplier_invoice.posted → cost-entry` — links a `cost_entry` to the invoice's **existing** GL `entry_id` (no re-post); HT amount; idempotent on `entry_id`.
 - `fuel_log.created → dossier-cost` — `recordCost` (GL + cost_entry) gated on `finance.fuel_expense_account`; idempotent on `source_doc_ref`.
 - `dossier.updated → instantiate-milestones` — catches a service_type set after the dossier opens (reuses the created-handler run; idempotent).
-- `transit_order.created` / `delivery_note.created → advance-milestone` — config-driven via `operations.milestone_map` (event → stage code); advances the mapped milestone to DONE; inert until mapped, skips already-DONE / disallowed transitions.
+- `transit_order.lodged` / `delivery_note.issued` / `delivery_note.delivered → advance-milestone` — the file's stage names the event it waits for (`auto_advance_on_event`; `operations.milestone_map` is the fallback). A note going out starts the delivery stage; the last delivery completes it. Skips already-DONE / disallowed transitions.
 - `milestone.advanced → dossier.milestones_completed` — emits a completion signal once all milestones are DONE (added the missing emit to `milestone.advance`); idempotent (emits once).
 - `fleet_dispatch RETURNED → driver-labour` — PRD §6.7/§1093 labour attribution: driver daily rate (`employee.base_salary` ÷ working days) × dispatch duration → analytical `cost_entry` on the dossier (661 already in payroll's GL — no re-post). Idempotent on `cost_entry.source_ref`.
 - `work_order DONE → dossier maintenance cost` — a dossier-tagged completed work order's `cost` → `cost_entry` (links its GL `entry_id` if present, else analytical). Idempotent on source_ref.
@@ -150,7 +150,9 @@ Two options:
 
 (`cost_entry.source_ref` added in migration `0463` as the idempotency key for these analytical, non-GL attributions.)
 
-**Signals consumed:** the `dossier.milestones_completed` / `dossier.fully_collected` signals are surfaced through `operations_file.overview.readiness` (`milestones_complete` / `fully_collected` / `ready_to_complete`, derived from live state so the badge is robust even if a signal was missed). The client 360° modal renders a readiness banner with a **Mark complete** action that transitions the dossier — closing the lifecycle loop.
+**Signals consumed:** the `dossier.milestones_completed` / `dossier.fully_collected` signals are surfaced through `operations_file.overview.readiness` (`milestones_complete` / `fully_collected` / `ready_to_complete`, derived from live state so the badge is robust even if a signal was missed). The file's page offers **Complete the File** from there.
+
+**Opening and closing a file (15758, owner's decision of 23/12/2026).** Opening a file starts its first milestone, and the first milestone completed puts the file under way. Closing goes through one check, `GET /operations/:id/closing?to=COMPLETED|CANCELLED` (`operations_file.closing.js`): milestones not done, documents they asked for, papers not signed or goods not delivered, money not settled, the client's unanswered questions, and the open tasks and coming events that close with it. With nothing open, Operations completes the file. With anything open the move needs a written reason, and with a milestone not done (or to cancel) it also needs the `approve` right, the CEO's by default. The closing is one transaction: `dossier.closed_at`, `closed_by_name`, `closing_reason` and `closed_with` keep the record, the milestone waiting for `dossier.completed` is completed, open tasks and coming events are closed, approval requests waiting on the file's transit orders and delivery notes are withdrawn, and each person concerned gets one `dossier.closed` alert. After that the file is read only: a draft order or note on it can only be cancelled, one already issued may still be signed, recorded as lodged or delivered, or sent again, and a late document may still be added.
 
 **Completeness audit** (every module's `*.events.js` reviewed): beyond the deferred list below, four handoffs surfaced that were previously unwired — `proposal.accepted → quotation`, `quotation.accepted → dossier` (a `convert` flag already drafts the invoice synchronously), `purchase_request.approved → PO` (intentional manual — buyer picks supplier), and `dossier.updated → instantiate` (late service_type). All are now recorded in `handlers/index.js` so none is silently dropped.
 

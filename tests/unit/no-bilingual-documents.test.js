@@ -21,6 +21,7 @@ const fs = require("fs");
 const path = require("path");
 const shared = require("@praxis/shared");
 const k = require("../../src/services/documents/templates/kit");
+const sheet = require("../../src/services/documents/templates/sheet");
 const headings = require("../../src/services/documents/templates/client-headings");
 const { TEMPLATES } = require("../../src/services/documents/templates/registry");
 const rules = require("../../src/modules/commercial/quotation/quotation.rules");
@@ -59,8 +60,8 @@ describe("the document kit prints one language", () => {
     expect(k.t(pair, "fr")).toBe("Bon de commande");
   });
 
-  test("a clause never stacks the second language", () => {
-    const html = k.clause(true, { fr: "Je reconnais", en: "I confirm" }, { language: "bilingual" });
+  test("a ticked choice never stacks the second language", () => {
+    const html = sheet.ticks({ fr: "Choix", en: "Choice" }, [{ on: true, label: { fr: "Je reconnais", en: "I confirm" } }]).html({ k: 1, width: 178, lang: "en" });
     expect(html).toContain("I confirm");
     expect(html).not.toContain("Je reconnais");
   });

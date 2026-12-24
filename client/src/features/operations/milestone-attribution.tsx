@@ -19,23 +19,24 @@
  * belongs on the party; this is the fleet-wide view.
  */
 import { Pill } from "@/components/ui/pill";
-import { tr, tv } from "@/lib/i18n";
-import { readerName } from "@/lib/dict-label";
+import { InfoHint } from "@/components/ui/info-hint";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import { useResource } from "@/lib/use-resource";
-import { num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
-import * as api from "@/lib/operations-api";
+import { num } from "@/lib/format";
+import { localName, tr } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
+import type { OwnerTier } from "@/lib/operations-api";
 import { stageLabel } from "@/lib/stage-name";
+import { useResource } from "@/lib/use-resource";
+import { workingTime } from "./milestone-words";
 
+/* `owner_name` is joined from `milestone_owner` by the repo (14400), so a
+ * tenant's own party reads by its name. Without a row (the party was deleted
+ * since) the slip still happened: the row is kept and the code is shown. */
 type TierRow = {
-  owner_tier: api.OwnerTier;
-  /* Joined from `milestone_owner` by the repo (14400), so a tenant's own party
-   * reads by its name. Absent when the owner row has since been deleted — the
-   * slip still happened, so the row is kept and the code is shown. */
+  owner_tier: OwnerTier;
   owner_name?: string | null;
   owner_name_fr?: string | null;
   /** Whether this owner is US. The ours/theirs split reads this and nothing else. */
@@ -51,7 +52,7 @@ type StageRow = {
   /** The stage's French name; `label_en` is its English one. */
   label?: string | null;
   label_en?: string | null;
-  owner_tier: api.OwnerTier;
+  owner_tier: OwnerTier;
   owner_name?: string | null;
   owner_name_fr?: string | null;
   service_fr?: string | null;
@@ -61,127 +62,112 @@ type StageRow = {
   total_hours: number;
 };
 
-const getAttribution = () =>
-  tenant<{ by_tier: TierRow[]; by_stage: StageRow[] }>(
-    "/milestones/attribution",
-  );
-
-/** Working hours read better as days once they pass a working week. */
-const asDuration = (hours: number) => {
-  const h = Number(hours) || 0;
-  if (h < 10) return tv("{{n}} h", { n: Math.round(h) });
-  return tv("{{n}} days", { n: num(Math.round((h / 9.5) * 10) / 10) });
-};
+const getAttribution = () => tenant<{ by_tier: TierRow[]; by_stage: StageRow[] }>("/milestones/attribution");
 
 export function MilestoneAttribution() {
   const data = useResource(() => getAttribution(), []);
-  // The registry, for an owner the join could not resolve (a deleted row) and
-  // for the reader's language.
+  // The registry, for an owner the join could not resolve (a deleted row).
   const owners = useMilestoneOwners();
-
-  if (data.loading) return <SkeletonTable rows={4} cols={4} />;
-  if (data.error) return <ErrorState message={data.error} />;
+  const ownerName = (r: TierRow | StageRow) =>
+    r.owner_name || r.owner_name_fr ? localName(r.owner_name, r.owner_name_fr) : owners.label(r.owner_tier);
 
   const tiers = data.data?.by_tier || [];
   const stages = data.data?.by_stage || [];
-
-  if (!tiers.length) {
-    return (
-      <EmptyState
-        title={tr("No delays recorded yet")}
-        hint={tr("A stage that completes late is measured against its commitment and charged to whoever owns it. Nothing has run late so far.")}
-      />
-    );
-  }
-
-  const worst = tiers[0];
+  const worst = tiers[0]?.owner_tier;
 
   return (
-    <div className="space-y-4">
-      <p className="micro max-w-3xl">
-        {tr("Every completed stage that ran past its commitment is charged to the tier that owns it: the one that actually slipped, not the one whose dates moved as a result. Hours are working hours.")}
-      </p>
-
-      <Table>
-        <THead>
-          <TR>
-            <TH>{tr("Owner")}</TH>
-            <TH className="text-right">{tr("Late Stages")}</TH>
-            <TH className="text-right">{tr("Total Lost")}</TH>
-            <TH className="text-right">{tr("Average Slip")}</TH>
-            <TH className="text-right">{tr("Of Which Excused")}</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {tiers.map((t) => (
-            <TR key={t.owner_tier}>
-              <TD>
-                <div className="flex items-center gap-2">
-                  <span className="text-foreground">
-                    {t.owner_name || owners.label(t.owner_tier)}
-                  </span>
-                  {/* Ours or theirs — the question the whole table exists to
-                      answer, and it has to keep working for an owner a tenant
-                      added after this screen was written (14400). */}
-                  {t.is_internal ? (
-                    <Pill tone="mute">{tr("Ours")}</Pill>
-                  ) : (
-                    <Pill tone="blue">{tr("Third Party")}</Pill>
-                  )}
-                  {t.owner_tier === worst.owner_tier && (
-                    <Pill tone="bad">{tr("Most Time Lost")}</Pill>
-                  )}
-                </div>
-              </TD>
-              <TD className="num text-right">{num(t.slips)}</TD>
-              <TD className="num text-right">{asDuration(t.total_hours)}</TD>
-              <TD className="num text-right">{asDuration(t.avg_hours)}</TD>
-              <TD className="num text-right">
-                {t.excused > 0 ? (
-                  <span title={tr("Force majeure: recorded alongside the measured delay, never subtracted from it")}>
-                    {asDuration(t.excused_hours)} ({t.excused})
-                  </span>
-                ) : null}
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-
-      <div>
-        <h3 className="mb-2 text-sm font-medium text-foreground">
-          {tr("Where the time goes")}
-        </h3>
-        <p className="micro mb-2">
-          {tr("The stages behind each tier's number, so a scorecard entry can be explained rather than just asserted.")}
-        </p>
-        <Table>
-          <THead>
-            <TR>
-              <TH>{tr("Stage")}</TH>
-              <TH>{tr("Service")}</TH>
-              <TH>{tr("Owner")}</TH>
-              <TH className="text-right">{tr("Times Late")}</TH>
-              <TH className="text-right">{tr("Average")}</TH>
-              <TH className="text-right">{tr("Total")}</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {stages.map((s) => (
-              <TR key={s.code + s.owner_tier + (s.service_en || "")}>
-                <TD>{stageLabel(s.label, s.label_en) || s.code}</TD>
-                <TD className="micro">{readerName(s.service_en, s.service_fr)}</TD>
-                <TD className="micro">
-                  {s.owner_name || owners.label(s.owner_tier)}
-                </TD>
-                <TD className="num text-right">{num(s.slips)}</TD>
-                <TD className="num text-right">{asDuration(s.avg_hours)}</TD>
-                <TD className="num text-right">{asDuration(s.total_hours)}</TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+    <div className="space-y-3">
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-semibold">{tr("Delay Attribution")}</h3>
+        <InfoHint label={tr("About delay attribution")}>
+          {tr("Every stage that finished after its promised date is charged to its owner: the one that was late, never the ones whose dates moved because of it. Time is counted in working hours, over every file.")}
+        </InfoHint>
       </div>
+
+      {data.loading ? (
+        <SkeletonTable rows={4} cols={4} />
+      ) : data.error ? (
+        <ErrorState message={data.error} />
+      ) : !tiers.length ? (
+        <EmptyState
+          title={tr("No delays recorded yet")}
+          hint={tr("A stage that finishes late is charged here to whoever owns it.")}
+        />
+      ) : (
+        <>
+          <Table>
+            <THead>
+              <TR>
+                <TH>{tr("Owned By")}</TH>
+                <TH className="text-right">{tr("Late Stages")}</TH>
+                <TH className="text-right">{tr("Total Lost")}</TH>
+                <TH className="text-right">{tr("Average Delay")}</TH>
+                <TH className="text-right">
+                  <span className="inline-flex items-center gap-1">
+                    {tr("Excused")}
+                    <InfoHint label={tr("About excused time")}>
+                      {tr("Time lost to force majeure. It is counted in the total, and shown here beside it.")}
+                    </InfoHint>
+                  </span>
+                </TH>
+              </TR>
+            </THead>
+            <TBody>
+              {tiers.map((t) => (
+                <TR key={t.owner_tier}>
+                  <TD>
+                    <div className="flex items-center gap-2">
+                      <span className="text-foreground">{ownerName(t)}</span>
+                      {/* Ours or theirs — the question the whole table exists to
+                          answer, and it has to keep working for an owner a tenant
+                          added after this screen was written (14400). */}
+                      {t.is_internal ? <Pill tone="mute">{tr("Ours")}</Pill> : <Pill tone="blue">{tr("Third Party")}</Pill>}
+                      {t.owner_tier === worst && <Pill tone="bad">{tr("Most Time Lost")}</Pill>}
+                    </div>
+                  </TD>
+                  <TD className="num text-right">{num(t.slips)}</TD>
+                  <TD className="num text-right">{workingTime(t.total_hours)}</TD>
+                  <TD className="num text-right">{workingTime(t.avg_hours)}</TD>
+                  <TD className="num text-right">
+                    {t.excused > 0 ? `${workingTime(t.excused_hours)} (${num(t.excused)})` : "—"}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+
+          <div className="flex items-center gap-1.5 pt-1">
+            <h4 className="text-sm font-medium text-foreground">{tr("Where the Time Goes")}</h4>
+            <InfoHint label={tr("About where the time goes")}>
+              {tr("The stages behind each owner's total.")}
+            </InfoHint>
+          </div>
+          <Table>
+            <THead>
+              <TR>
+                <TH>{tr("Stage")}</TH>
+                <TH>{tr("Service")}</TH>
+                <TH>{tr("Owned By")}</TH>
+                <TH className="text-right">{tr("Times Late")}</TH>
+                <TH className="text-right">{tr("Average Delay")}</TH>
+                <TH className="text-right">{tr("Total Lost")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {stages.map((s) => (
+                <TR key={s.code + s.owner_tier + (s.service_en || s.service_fr || "")}>
+                  <TD>{stageLabel(s.label, s.label_en) || s.code}</TD>
+                  <TD className="micro">{localName(s.service_en, s.service_fr) || "—"}</TD>
+                  <TD className="micro">{ownerName(s)}</TD>
+                  <TD className="num text-right">{num(s.slips)}</TD>
+                  <TD className="num text-right">{workingTime(s.avg_hours)}</TD>
+                  <TD className="num text-right">{workingTime(s.total_hours)}</TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </>
+      )}
     </div>
   );
 }

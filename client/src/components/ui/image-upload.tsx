@@ -26,9 +26,10 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { fileSizeFmt } from "@/lib/format";
+import { tr, tv } from "@/lib/i18n";
 import { UploadIcon, ClipboardIcon } from "@/components/ui/icons";
-import { UploadProgress, fileSize } from "@/components/ui/upload-progress";
+import { UploadProgress } from "@/components/ui/upload-progress";
 import { useUpload, type UploadItem } from "@/lib/use-upload";
 import type { UploadProfile } from "@/lib/image-compress";
 import {
@@ -101,7 +102,7 @@ export function ItemCard<T>({
                   className="micro text-primary-ink underline"
                   onClick={onRetry}
                 >
-                  Retry
+                  {tr("Retry")}
                 </button>
               )}
               <button
@@ -110,19 +111,18 @@ export function ItemCard<T>({
                 onClick={onRemove}
               >
                 {item.state === "uploading" || item.state === "compressing"
-                  ? "Cancel"
-                  : "Remove"}
+                  ? tr("Cancel")
+                  : tr("Remove")}
               </button>
             </div>
           </div>
 
           <p className="micro text-muted-foreground">
-            {fileSize(item.bytes)}
+            {fileSizeFmt(item.bytes)}
             {saved > 0 && (
               <>
                 {" "}
-                · {saved}% smaller than the {fileSize(item.originalBytes)}{" "}
-                original
+                · {tv("{{n}}% smaller than the original, {{size}}", { n: saved, size: fileSizeFmt(item.originalBytes) })}
               </>
             )}
           </p>
@@ -420,7 +420,7 @@ export function FilePicker({
               disabled && "pointer-events-none opacity-50",
             )}
           >
-            {trigger ?? "Choose a file"}
+            {trigger ?? tr("Choose a file")}
             {input}
           </label>
           {/*

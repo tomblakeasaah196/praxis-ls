@@ -88,12 +88,12 @@ export function setLang(lang: "en" | "fr") {
  * Translate a navigation label by its EXACT English text. The dict's `nav`
  * section is keyed by the label itself, so a surface that renders a label
  * (areas.ts, nav-model.ts, ribbon, rail, tabs) can translate without knowing
- * an id. A name it does not hold is read as any other text of the app, so
- * "Quotations" is "Devis" in the menu as on its own screen; only a name with
- * no French anywhere stays in English.
+ * an id. A label with no entry of its own reads as the same words do on a
+ * screen (`strings`): "Operations" and "Transit Orders" were French on the page
+ * and English in the menu above it. Missing from both, it stays English.
  */
 export function navT(t: (k: string, o?: { defaultValue?: string }) => string, label: string): string {
-  return t(`nav.${label}`, { defaultValue: tr(label) });
+  return t(`nav.${label}`, { defaultValue: t(`strings.${label}`, { defaultValue: label }) });
 }
 
 /**
@@ -177,13 +177,25 @@ export function useLang(): void {
   }, []);
 }
 
+/** A name the server holds in both languages, in the reader's own; the other
+ *  one when theirs is blank. */
+export function localName(en?: string | null, fr?: string | null): string {
+  const [mine, other] = i18n.language?.startsWith("fr") ? [fr, en] : [en, fr];
+  return mine || other || "";
+}
+
 /** Locale for Intl formatting — French numbers/dates use fr-FR, everything
  *  else stays en. Kept here so format.ts and any component agree. */
 export function currentLocale(): string {
   return i18n.language?.startsWith("fr") ? "fr-FR" : "en-US";
 }
 
-/** "fr" or "en", for a call that asks the server for words in the reader's language. */
-export const readerLang = (): "en" | "fr" => (i18n.language?.startsWith("fr") ? "fr" : "en");
+/** The `lang` of an endpoint that words its answer. Undefined in English, which
+ *  is what each of them answers when nobody asks. */
+export const langParam = (): "fr" | undefined => (currentLocale().startsWith("fr") ? "fr" : undefined);
+
+/** The language of the screen, for an endpoint that answers in French when
+ *  nobody asks: the signing choices and the signatures of a document. */
+export const screenLang = (): "en" | "fr" => (currentLocale().startsWith("fr") ? "fr" : "en");
 
 export default i18n;

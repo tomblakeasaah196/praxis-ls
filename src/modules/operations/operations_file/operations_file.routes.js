@@ -25,6 +25,10 @@ const MODULE = "MOD-29";
  * Advancing is `edit`; a decision that ends the record, or that is irreversible
  * outside the system, is `approve`. Anything not listed falls back to `approve`
  * so a state added later fails closed.
+ *
+ * Completing is `edit` because Operations complete their own finished files
+ * (owner, 23/12/2026). Whether a file IS finished only the file can say, so
+ * completing one early asks for `approve` in operations_file.closing.
  */
 const TRANSITION_ACTION = transitionActions.operationsFileTransition;
 
@@ -33,6 +37,9 @@ router.use(authMiddleware);
 router.get("/", requirePermission(MODULE, "view"), controller.list);
 router.get("/:id", requirePermission(MODULE, "view"), controller.get);
 router.get("/:id/360", requirePermission(MODULE, "view"), controller.overview);
+/** What is still open on the file, before it is completed or cancelled (15758).
+ *  The money in it is cut to what the reader may see. */
+router.get("/:id/closing", requirePermission(MODULE, "view"), validator.closingQuery, controller.closing);
 router.get("/:id/itinerary", requirePermission(MODULE, "view"), controller.itinerary);
 router.put("/:id/itinerary", requirePermission(MODULE, "edit"), validateItinerary, controller.replaceItinerary);
 /** One leg at a time, before or after the file's base route. The base itself is
@@ -53,15 +60,14 @@ router.get("/:id/shipment-details", requirePermission(MODULE, "view"), controlle
 router.get("/:id/containers", requirePermission(MODULE, "view"), controller.containers);
 router.put("/:id/containers", requirePermission(MODULE, "edit"), validateContainerLines, controller.replaceContainers);
 router.get("/:id/documents", requirePermission(MODULE, "view"), controller.documents);
-/** Give marks & numbers back to the generator after somebody typed over it
- *  (0670). No body — the only thing it can do is clear the override. */
-router.post("/:id/marks/revert", requirePermission(MODULE, "edit"), controller.revertMarks);
 router.post("/", requirePermission(MODULE, "create"), validator.create, controller.create);
 /** The creation wizard. `POST /drafts` opens a DRAFT so documents can be
- *  attached before the file is finished; `POST /:id/promote` allocates the ref,
- *  enforces the service type's required fields and fires `dossier.created`.
- *  Both gated on create, because between them they are one creation. */
+ *  attached before the file is finished; `PUT /drafts/:id` saves its first step
+ *  again when somebody goes back to correct it; `POST /:id/promote` allocates
+ *  the ref, enforces the service type's required fields and fires
+ *  `dossier.created`. All gated on create: between them they are one creation. */
 router.post("/drafts", requirePermission(MODULE, "create"), validator.create, controller.createDraft);
+router.put("/drafts/:id", requirePermission(MODULE, "create"), validator.create, controller.saveDraft);
 router.post("/:id/promote", requirePermission(MODULE, "create"), validator.promote, controller.promote);
 // API F-17: `update: create.partial()` makes the lifecycle field patchable, so
 // PATCH was a second, cheaper route to the same state change. It now meets the

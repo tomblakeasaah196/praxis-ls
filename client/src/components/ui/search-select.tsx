@@ -61,9 +61,10 @@ import * as React from "react";
 import * as RadixPopover from "@radix-ui/react-popover";
 import { PopoverAnchor } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
+import { ClearButton } from "@/components/ui/clear-button";
 import { tenant } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { useScrollWhenLocked } from "@/lib/use-scroll-when-locked";
 
@@ -82,11 +83,15 @@ export function SearchSelect({
   onFreeText,
   onCreate,
   createLabel,
+  noMatch,
   filter,
   queryParam = "q",
   limit = 20,
   id,
   renderRow,
+  onClear,
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
 }: {
   path: string;
   value?: string | null;
@@ -101,6 +106,9 @@ export function SearchSelect({
   onFreeText?: (text: string) => void;
   onCreate?: (term: string) => void;
   createLabel?: (term: string) => string;
+  /** What to say when nothing matches, where there is more to say than that: who
+   *  adds one, and where. */
+  noMatch?: string;
   filter?: (row: Row) => boolean;
   queryParam?: string;
   limit?: number;
@@ -115,6 +123,12 @@ export function SearchSelect({
    * matches on, so a picker with this stays searchable the same way.
    */
   renderRow?: (row: Row) => React.ReactNode;
+  /** Take the choice off again. Pass it where the answer is optional: without it
+   *  a wrong pick could be replaced and never removed. */
+  onClear?: () => void;
+  /** What the surrounding `<Field>` says about it: an error, and where to read it. */
+  "aria-invalid"?: React.AriaAttributes["aria-invalid"];
+  "aria-describedby"?: string;
 }) {
   const reactId = React.useId();
   const baseId = id ?? reactId;
@@ -230,16 +244,22 @@ export function SearchSelect({
     }
   }
 
+  // An empty list whose way out is typing a name has to say so: the button that
+  // adds one appears only once there is a name to add.
+  const nothing = onCreate && !term.trim() ? tr("Nothing here yet. Type a name to add it.") : noMatch || tr("No matches.");
+
   /** Announced to screen readers as results arrive. */
   const status = loading
-    ? "Searching…"
+    ? tr("Searching…")
     : failure
       ? tr("Couldn't load the choices.")
       : rows === null
       ? ""
       : rows.length === 0
-        ? "No matches."
-        : `${rows.length} result${rows.length === 1 ? "" : "s"}.`;
+        ? nothing
+        : rows.length === 1
+          ? tr("1 result.")
+          : tv("{{n}} results.", { n: rows.length });
 
   return (
     <RadixPopover.Root
@@ -253,25 +273,30 @@ export function SearchSelect({
       <PopoverAnchor asChild>
         <div ref={boxRef} className="relative">
           {!open ? (
-            <button
-              ref={triggerRef}
-              type="button"
-              id={baseId}
-              disabled={disabled}
-              aria-label={label}
-              onClick={() => {
-                setOpen(true);
-                setRows(null);
-              }}
-              className="flex w-full items-center justify-between rounded-lg border bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <span className={value ? "text-foreground" : "text-muted-foreground"}>
-                {value || placeholder || "Search…"}
-              </span>
-              <span aria-hidden className="text-muted-foreground">
-                ▾
-              </span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                ref={triggerRef}
+                type="button"
+                id={baseId}
+                disabled={disabled}
+                aria-label={label}
+                data-invalid={invalid}
+                aria-describedby={describedBy}
+                onClick={() => {
+                  setOpen(true);
+                  setRows(null);
+                }}
+                className="flex min-w-0 flex-1 items-center min-h-10 justify-between gap-2 rounded-[10px] border border-input bg-background px-3 py-2 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <span className={cn("min-w-0 truncate", value ? "text-foreground" : "text-muted-foreground")}>
+                  {value || placeholder || tr("Search…")}
+                </span>
+                <span aria-hidden className="text-muted-foreground">
+                  ▾
+                </span>
+              </button>
+              {value && onClear && !disabled ? <ClearButton label={label} onClear={onClear} /> : null}
+            </div>
           ) : (
             <input
               /*
@@ -286,6 +311,8 @@ export function SearchSelect({
               id={baseId}
               role="combobox"
               aria-label={label}
+              aria-invalid={invalid}
+              aria-describedby={describedBy}
               aria-expanded
               aria-controls={listId}
               aria-autocomplete="list"
@@ -294,10 +321,10 @@ export function SearchSelect({
                 rows?.[active] ? `${baseId}-opt-${active}` : undefined
               }
               value={term}
-              placeholder={placeholder || "Type to search…"}
+              placeholder={placeholder || tr("Type to search…")}
               onChange={(e) => setTerm(e.target.value)}
               onKeyDown={onKeyDown}
-              className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
+              className="min-h-10 w-full rounded-[10px] border border-input bg-background px-3 py-2 text-sm"
             />
           )}
           {/* Kept beside the input rather than in the portaled panel, so the
@@ -343,14 +370,14 @@ export function SearchSelect({
         >
           {loading && (
             <p className="px-3 py-2 text-sm text-muted-foreground">
-              Searching…
+              {tr("Searching…")}
             </p>
           )}
 
           <ul
             id={listId}
             role="listbox"
-            aria-label={label ? `${label} results` : "Results"}
+            aria-label={label ? tv("{{label}} results", { label }) : tr("Results")}
             className="m-0 list-none p-0"
           >
             {!loading &&
@@ -398,7 +425,7 @@ export function SearchSelect({
             !showCreate &&
             !allowFreeText && (
               <p className="px-3 py-2 text-sm text-muted-foreground">
-                No matches.
+                {nothing}
               </p>
             )}
           {allowFreeText && term.trim() && (
@@ -410,7 +437,7 @@ export function SearchSelect({
               }}
               className="block w-full rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-muted"
             >
-              Use “{term.trim()}”
+              {tv("Use “{{text}}”", { text: term.trim() })}
             </button>
           )}
           {showCreate && (
@@ -425,7 +452,7 @@ export function SearchSelect({
               className="block w-full rounded-md px-3 py-2 text-left text-sm font-medium text-primary-ink hover:bg-primary/10"
             >
               ＋{" "}
-              {createLabel ? createLabel(term.trim()) : `Add “${term.trim()}”`}
+              {createLabel ? createLabel(term.trim()) : tv("Add “{{text}}”", { text: term.trim() })}
             </button>
           )}
         </RadixPopover.Content>

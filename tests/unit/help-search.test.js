@@ -68,6 +68,11 @@ const mockAccess = {
   serge: { modules: ["MOD-51", "MOD-55"], actions: { "MOD-55": ["create"] }, isCeo: false },
   brice: { modules: ["MOD-29"], actions: { "MOD-29": ["create", "edit"] }, isCeo: false },
 };
+// Field Visibility: nobody here has a hidden figure.
+jest.mock("../../src/shared/cache/identity-cache", () => ({
+  getMaskedFieldKeys: async () => [],
+}));
+
 jest.mock("../../src/modules/security/permission/permission.service", () => ({
   navAccess: async (_client, user) => mockAccess[user.user_id],
 }));

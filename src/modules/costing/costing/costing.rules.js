@@ -7,9 +7,8 @@
  * us?" and stops at HT / VAT / TTC — the legacy costing footer exactly
  * (Subtotal HT / VAT / Total Estimate; api/costing/save.php contains zero
  * margin references, and all 54 'margin' hits in the legacy
- * view costing-module.php files are CSS). Margin is a PRICING question owned by margin_simulation and
- * quotation — which is why the legacy margin simulator has a LINK COSTING
- * dropdown. This module previously computed a sell price from
+ * view costing-module.php files are CSS). Margin is a PRICING question, owned by the
+ * quotation. This module previously computed a sell price from
  * costing.margin_percent, putting margin in two places with nothing keeping
  * them honest; the column is deprecated (kept nullable, never written) and
  * the sell fields are gone.

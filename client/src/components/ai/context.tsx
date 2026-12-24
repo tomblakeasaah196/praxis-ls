@@ -281,15 +281,9 @@ const AREA_STARTERS: Record<string, Suggestion[]> = {
       label: "Draft a Follow-Up",
       prompt: "Draft a follow-up note for my oldest open quotation.",
     },
-  ],
-  commercial: [
     {
       label: "Margin Check",
-      prompt: "Which open quotations have the lowest margin?",
-    },
-    {
-      label: "Pricing Variance",
-      prompt: "Where has quoted pricing drifted from the tariff this month?",
+      prompt: "Which open quotations are priced at or below what they cost us?",
     },
   ],
   costing: [

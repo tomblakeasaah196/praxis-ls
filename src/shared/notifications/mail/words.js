@@ -149,6 +149,49 @@ const WORDS = {
     go: ["Open the Client", "Ouvrir la fiche client"],
   },
 
+  // The Account Opening Form (15620, 15750): told to the colleagues a company names on its form.
+  "client.application_submitted": {
+    contact: true,
+    head: [["{client} wants to open an account", "{client} souhaite ouvrir un compte"], ["A new account opening", "Une nouvelle ouverture de compte"]],
+    lead: [["{person} signed the application on {at}. It is now with the approver.", "Demande signée par {person} le {at}. La décision revient à l'approbateur."], ["The application is signed and with the approver.", "La demande est signée. La décision revient à l'approbateur."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+    variants: {
+      again: {
+        head: [["{client} corrected their application", "{client} a corrigé sa demande"], ["An application was corrected", "Une demande est corrigée"]],
+        lead: [["{person} signed it again. It is back with the approver.", "Demande signée à nouveau par {person}. La décision revient à l'approbateur."], ["It is signed again and back with the approver.", "Elle est signée à nouveau. La décision revient à l'approbateur."]],
+      },
+    },
+  },
+  "client.application_approved": {
+    contact: true,
+    head: [["{client} is now a client", "{client} devient client"], ["An account opening is approved", "Une ouverture de compte est approuvée"]],
+    lead: [["{actor} approved the application, and the client is told.", "Demande approuvée par {actor}. Le client est prévenu."], ["The application is approved, and the client is told.", "La demande est approuvée. Le client est prévenu."]],
+    list: ["Still to collect from the client", "Documents encore à recevoir du client"],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_returned": {
+    contact: true,
+    head: [["{client} has a correction to make", "{client} doit corriger sa demande"], ["An account opening was sent back", "Une ouverture de compte est renvoyée"]],
+    lead: [["{actor} sent the application back, and asked for this.", "Demande renvoyée par {actor}, avec ce message.", "reason"], ["The application is back with them to correct.", "La demande est renvoyée pour correction."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_rejected": {
+    head: [["{client}: account opening declined", "{client}\u00a0: ouverture de compte refusée"], ["An account opening is declined", "Une ouverture de compte est refusée"]],
+    lead: [["{actor} decided, and gave this reason.", "{actor} a décidé et en donne la raison.", "reason"], ["The applicant is told, without the reason.", "Le demandeur est prévenu, sans la raison."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_unsigned": {
+    contact: true,
+    head: [["{client} started an account opening and has not signed", "{client} a commencé une ouverture de compte sans la signer"], ["An account opening is not signed yet", "Une ouverture de compte n'est pas encore signée"]],
+    lead: [["We sent {person} a reminder with their link. A call may help them finish.", "{person} a reçu un rappel avec son lien. Un appel peut l'aider à terminer."], ["We sent them a reminder with their link. A call may help them finish.", "Un rappel est parti avec le lien. Un appel peut aider à terminer."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+  "client.application_undecided": {
+    head: [["{client} has waited two days for a decision", "{client} attend une décision depuis deux jours"], ["An account opening has waited two days", "Une ouverture de compte attend depuis deux jours"]],
+    lead: [["The application is signed and nobody has decided yet.", "La demande est signée et personne n'a encore décidé."]],
+    go: ["Open the Application", "Ouvrir la demande"],
+  },
+
   /* ── sales ──────────────────────────────────────────────────────────────── */
   "lead.created": {
     contact: true,
@@ -191,13 +234,32 @@ const WORDS = {
       },
     },
   },
+  "dossier.closed": {
+    head: [["File {file} is completed", "Le dossier {file} est terminé"], ["An operations file is completed", "Un dossier est terminé"]],
+    lead: [
+      ["{actor} completed it and gave this reason. Nothing more can be changed on it.", "{actor} a terminé ce dossier et en donne la raison. Il ne peut plus être modifié.", "reason"],
+      ["{actor} completed it. Nothing more can be changed on it.", "{actor} a terminé ce dossier. Il ne peut plus être modifié."],
+      ["Nothing more can be changed on it.", "Il ne peut plus être modifié."],
+    ],
+    go: ["Open the File", "Ouvrir le dossier"],
+    variants: {
+      cancelled: {
+        head: [["File {file} is cancelled", "Le dossier {file} est annulé"], ["An operations file is cancelled", "Un dossier est annulé"]],
+        lead: [
+          ["{actor} cancelled it and gave this reason. Nothing more can be changed on it.", "{actor} a annulé ce dossier et en donne la raison. Il ne peut plus être modifié.", "reason"],
+          ["{actor} cancelled it. Nothing more can be changed on it.", "{actor} a annulé ce dossier. Il ne peut plus être modifié."],
+          ["Nothing more can be changed on it.", "Il ne peut plus être modifié."],
+        ],
+      },
+    },
+  },
   "delivery_note.created": {
-    head: [["A delivery note is ready for {client}", "Un bon de livraison est prêt pour {client}"], ["A delivery note was created", "Un bon de livraison est créé"]],
-    lead: [["Created by {actor}.", "Créé par {actor}."], ["It is ready to issue.", "Il est prêt à être émis."]],
+    head: [["A delivery note was drafted for {client}", "Un bon de livraison est préparé pour {client}"], ["A delivery note was drafted", "Un bon de livraison est préparé"]],
+    lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "transit_order.created": {
-    head: [["A transit order is ready for {client}", "Un ordre de transit est prêt pour {client}"], ["A transit order was created", "Un ordre de transit est créé"]],
-    lead: [["Created by {actor}.", "Créé par {actor}."], ["It is ready to issue.", "Il est prêt à être émis."]],
+    head: [["A transit order was drafted for {client}", "Un ordre de transit est préparé pour {client}"], ["A transit order was drafted", "Un ordre de transit est préparé"]],
+    lead: [["Drafted by {actor}. It is sent for approval before it goes to the client.", "Préparé par {actor}. Il passe en approbation avant de partir chez le client."], ["It is sent for approval before it goes to the client.", "Il passe en approbation avant de partir chez le client."]],
   },
   "costing_request.requested": {
     head: [["Sales needs a costing for {client}", "Les ventes attendent les coûts pour {client}"], ["Sales needs a costing", "Les ventes attendent un calcul des coûts"]],
@@ -462,6 +524,14 @@ const WORDS = {
     lead: [["Rate yourself on your KPIs for {title}. Your manager rates you afterwards.", "Évaluez-vous sur vos indicateurs pour {title}. Votre responsable vous évalue ensuite."], ["Rate yourself on your KPIs. Your manager rates you afterwards.", "Évaluez-vous sur vos indicateurs. Votre responsable vous évalue ensuite."]],
     go: ["Rate Yourself", "S'évaluer"],
     private: true,
+    variants: {
+      manager: {
+        head: [["{n} to rate for {title}", "{n} à évaluer pour {title}"], ["Your team is ready to be rated", "Votre équipe est prête à être évaluée"]],
+        lead: [["Rate the people who report to you, then submit each review.", "Évaluez les personnes qui vous sont rattachées, puis soumettez chaque évaluation."]],
+        go: ["Rate Your Team", "Évaluer mon équipe"],
+        unit: [["person", "people"], ["personne", "personnes"]],
+      },
+    },
   },
   "appraisal.cycle_released": {
     head: [["Your review is ready", "Votre évaluation est prête"]],

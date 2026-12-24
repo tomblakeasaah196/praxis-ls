@@ -119,9 +119,35 @@ describe("working calendar", () => {
     expect(cal.localDate(SPEC, out)).toBe("2026-02-10");
   });
 
+  it("counts working days back the way it counted them forward", () => {
+    const friday = at("2026-02-06T09:00:00+01:00");
+    for (const days of [1, 3, 10, 40]) {
+      expect(cal.addWorkingDays(SPEC, cal.addWorkingDays(SPEC, friday, days), -days)).toEqual(friday);
+    }
+  });
+
   it("snaps a closed moment forward to the next opening", () => {
     const sunday = at("2026-02-08T10:00:00+01:00");
     expect(cal.localDate(SPEC, cal.nextOpen(SPEC, sunday))).toBe("2026-02-09");
+  });
+
+  it("writes a date and reads it back as the same day, in any zone, however late the doors close", () => {
+    for (const timezone of ["Africa/Douala", "America/New_York", "Asia/Kolkata", "Pacific/Auckland"]) {
+      for (const closes_at of ["13:00", "17:00", "22:30", "24:00"]) {
+        const days = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, opens_at: "07:30", closes_at }));
+        const spec = cal.buildCalendar({ timezone, days });
+        // A working day, a closed Sunday, and the days two of these zones change their clocks.
+        for (const day of ["2026-03-06", "2026-02-08", "2026-03-08", "2026-04-05"]) {
+          expect(cal.localDate(spec, cal.dueBy(spec, day))).toBe(day);
+        }
+      }
+    }
+  });
+
+  it("calls a day over in the evening, or when its doors close if that is later", () => {
+    expect(cal.toLocal(SPEC, cal.dueBy(SPEC, "2026-02-06")).min).toBe(18 * 60);
+    const night = cal.buildCalendar({ days: [{ weekday: 5, opens_at: "08:00", closes_at: "22:00" }] });
+    expect(cal.toLocal(night, cal.dueBy(night, "2026-02-06")).min).toBe(22 * 60);
   });
 
   it("refuses a calendar with no open day rather than assuming Mon–Fri", () => {
@@ -301,6 +327,59 @@ describe("computeSchedule", () => {
     expect(late.c.forecastDue.getTime()).toBeGreaterThan(
       onTime.c.forecastDue.getTime(),
     );
+  });
+
+  it("a stage finished on the day it was due was on time, at any hour of it", () => {
+    const next = (completedAt) => byKey(run(chain({
+      a: { status: "DONE", plannedDue: cal.dueBy(SPEC, "2026-02-04"), completedAt: at(completedAt) },
+    }))).b.forecastDue;
+    const morning = next("2026-02-04T07:30:00+01:00");
+    expect(next("2026-02-04T16:45:00+01:00")).toEqual(morning);
+    // The day after it is late, and counted to the minute.
+    expect(next("2026-02-05T16:45:00+01:00").getTime()).toBeGreaterThan(morning.getTime());
+  });
+
+  it("with no date given, plans the service's usual duration, never less than its stages need", () => {
+    const lands = (count, basis, more, stages = chain()) => {
+      const out = run(stages, { targetDate: null, usual: { count, basis }, ...more });
+      expect(out.meta.breached).toBe(false);
+      return cal.localDate(SPEC, byKey(out).d.plannedDue);
+    };
+    // From Monday the 2nd: five working days (Saturday is one), five of any kind, two months.
+    expect(lands(5, "WORKING_DAYS")).toBe("2026-02-07");
+    expect(lands(8, "CALENDAR_DAYS")).toBe("2026-02-10");
+    expect(lands(2, "MONTHS")).toBe("2026-04-02");
+    // Thirty hours of work are not promised in a day, whatever the service says.
+    expect(lands(1, "WORKING_DAYS", {}, chain({ c: { minDurationHours: 20 } }))).toBe("2026-02-05");
+    // A date somebody gave is the one that counts.
+    expect(lands(5, "WORKING_DAYS", { targetDate: at("2026-02-13T17:00:00+01:00") })).toBe("2026-02-13");
+  });
+
+  describe("the work after the delivery", () => {
+    const tail = { key: "e", seq: 5, code: "FILE_CLOSED", weight: 20, minDurationHours: 1, status: "PENDING" };
+    const done = (completedAt) => ({ status: "DONE", completedAt: at(completedAt) });
+
+    it("keeps its length, however early the work before it runs", () => {
+      const length = (overrides) => {
+        const out = byKey(run([...chain(overrides), tail]));
+        return cal.workingHoursBetween(SPEC, out.d.forecastDue, out.e.forecastDue);
+      };
+      const early = { a: done("2026-02-02T09:00:00+01:00"), b: done("2026-02-02T11:00:00+01:00"), c: done("2026-02-02T16:00:00+01:00") };
+      expect(length(early)).toBeCloseTo(length({}), 1);
+    });
+
+    it("breaks no promise: a delivery that will be missed is missed alone, and once made nothing is", () => {
+      const out = byKey(run([...chain(), tail], { targetDate: at("2026-02-03T09:00:00+01:00") }));
+      expect(out.d.health).toBe(sched.HEALTH.BREACH);
+      expect(out.e.health).not.toBe(sched.HEALTH.BREACH);
+
+      const all = done("2026-02-13T16:00:00+01:00");
+      const delivered = run([...chain({ a: all, b: all, c: all, d: { ...all, plannedDue: cal.dueBy(SPEC, "2026-02-13") } }), tail], {
+        now: at("2026-02-14T09:00:00+01:00"),
+      });
+      expect(delivered.meta.breached).toBe(false);
+      expect(byKey(delivered).e.health).not.toBe(sched.HEALTH.BREACH);
+    });
   });
 
   it("guardrail 2: the locked SLA holds while the rest compresses", () => {
@@ -582,12 +661,23 @@ describe("segments", () => {
     expect(out.s1.health).toBe(sched.HEALTH.OK);
   });
 
+  it("follows the file's own date after work that repeats from the first day", () => {
+    const tracking = { key: "t", seq: 0, weight: 0, segment: "STEADY", cadence: "DAILY", status: "PENDING" };
+    const out = run([tracking, ...chain()]);
+    expect(byKey(out).t.plannedDue).toBeNull();
+    expect(out.stages.slice(1).map((s) => s.plannedDue)).toEqual(run(chain()).stages.map((s) => s.plannedDue));
+  });
+
   it("schedules each bounded segment on its own horizon", () => {
-    const out = run(warehousing);
+    const out = run(warehousing, { usual: { count: 3, basis: "WORKING_DAYS" } });
     expect(Object.keys(out.meta.segments).sort()).toEqual([
       "INBOUND",
       "OUTBOUND",
     ]);
+    // The date the file was given is about the goods coming in. These leave on
+    // their own: three working days from Monday the 2nd.
+    expect(cal.localDate(SPEC, byKey(out).i2.plannedDue)).toBe("2026-02-13");
+    expect(cal.localDate(SPEC, byKey(out).o1.plannedDue)).toBe("2026-02-05");
   });
 });
 

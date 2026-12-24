@@ -415,7 +415,7 @@ export function useKpiDrilldown(
   const receipts = useListPaged<Row>(is("cash_collected") ? "/payments" : null, { pageSize: REVENUE_SCAN });
   const payables = useListPaged<Row>(is("payables_overdue") ? "/supplier-invoices" : null, { pageSize: REVENUE_SCAN });
   const cashRequests = useListPaged<Row>(is("cash_requests_awaiting") ? "/cash-requests" : null, { pageSize: REVENUE_SCAN });
-  const marginSims = useListPaged<Row>(is("margin_closed") ? "/margin-simulations" : null, { pageSize: REVENUE_SCAN });
+  const closedMargins = useListPaged<Row>(is("margin_closed") ? "/quotations" : null, { pageSize: REVENUE_SCAN, closed_file: "1", figures: "1" });
   const dsoInvoices = useListPaged<Row>(is("dso") ? "/final-invoices" : null, { pageSize: REVENUE_SCAN });
   // The deal is its request since the Sales lean revamp (PR 2): won requests.
   const opportunities = useListPaged<Row>(is("pipeline_won") ? "/quote-requests" : null, { pageSize: REVENUE_SCAN, stage: "WON", sort: "settled_at" });
@@ -706,14 +706,14 @@ export function useKpiDrilldown(
         return { drill: buildCashRequestsDrill(cashRequests.rows, currency), loading: false, error: null };
       }
       case "margin_closed": {
-        if (marginSims.error) return { drill: null, loading: false, error: marginSims.error };
-        if (marginSims.loading) return { drill: null, loading: true, error: null };
+        if (closedMargins.error) return { drill: null, loading: false, error: closedMargins.error };
+        if (closedMargins.loading) return { drill: null, loading: true, error: null };
         // The average and its denominator are the TILE's, computed over every
         // closed file; the page only explains them.
         const slot = bandSlot("margin_closed");
         return {
           drill: buildMarginDrill(
-            marginSims.rows,
+            closedMargins.rows,
             slot && slot.measurable ? slot.value : null,
             slot ? (slot.denominator ?? 0) : 0,
           ),
@@ -820,7 +820,7 @@ export function useKpiDrilldown(
     receipts.rows, receipts.error, receipts.loading,
     payables.rows, payables.error, payables.loading,
     cashRequests.rows, cashRequests.error, cashRequests.loading,
-    marginSims.rows, marginSims.error, marginSims.loading,
+    closedMargins.rows, closedMargins.error, closedMargins.loading,
     dsoInvoices.rows, dsoInvoices.error, dsoInvoices.loading,
     opportunities.rows, opportunities.error, opportunities.loading,
     quoteRequests.rows, quoteRequests.error, quoteRequests.loading,

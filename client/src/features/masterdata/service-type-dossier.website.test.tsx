@@ -43,7 +43,6 @@ const DOSSIER_360 = {
     template_versions: 0,
     active_template_version: null,
     dictionary_items: 0,
-    margin_simulations: 0,
   },
   readiness: {
     has_active_template: true,

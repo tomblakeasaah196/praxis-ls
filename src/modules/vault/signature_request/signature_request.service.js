@@ -474,6 +474,15 @@ async function advance(client, { request, party, actor = {}, sendEmail = null, l
 const ON_COMPLETE = new Map([
   ["EMPLOYMENT_CONTRACT", (client, recordId, actor) =>
     require("../../hr/hr_contract/hr_contract.sign").completeIfBoth(client, recordId, actor)],
+  // The client signed the transit order online, so the order is signed (15754)
+  // and its declaration may be recorded. A chain with nobody from outside on it
+  // is our own signature, and moves nothing.
+  ["TRANSIT_ORDER", async (client, recordId, _actor, request) => {
+    const theirs = await repo.outsideSignature(client, request.request_id);
+    return theirs && require("../../operations/transit_order/transit_order.service").signedOnline(client, {
+      id: recordId, requestId: request.request_id, signedByName: theirs.signer_name, signedAt: theirs.signed_at,
+    });
+  }],
 ]);
 
 async function onChainComplete(client, request, actor = {}) {
@@ -482,7 +491,7 @@ async function onChainComplete(client, request, actor = {}) {
   if (!hook || !recordId) return;
   const { isolated } = require("../../hr/payroll/payslip.seal");
   try {
-    await isolated(client, () => hook(client, recordId, { user_id: actor.user_id || null }));
+    await isolated(client, () => hook(client, recordId, { user_id: actor.user_id || null }, request));
   } catch (err) {
     logger.error({ err, entity_ref: request.entity_ref, doc_type: request.doc_type },
       "signature chain completed, but the document's own status could not follow; move it by hand");

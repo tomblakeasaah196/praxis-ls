@@ -166,10 +166,10 @@ async function dossiersFor(client, serviceTypeId, { limit = 25 } = {}) {
 }
 
 /*
- * The margin-simulation and FINAL-invoice readers that used to live here have
- * moved to `service_type_commercial.repo.js`, which pages them server-side
- * along with the nine other money blocks the Commercial tab now renders. They
- * are not duplicated: one query per shape, in the file that owns it.
+ * The FINAL-invoice reader that used to live here has moved to
+ * `service_type_commercial.repo.js`, which pages it server-side along with the
+ * other money blocks the Commercial tab renders. It is not duplicated: one
+ * query per shape, in the file that owns it.
  */
 
 /**
@@ -243,8 +243,7 @@ async function stats(client, serviceTypeId, _key) {
       // ONE service per line (its first Basic one), so a line shared by several
       // services counted for one of them: Sea Freight Import read 1 above a
       // table of 95 (services audit ST-24).
-      "  (SELECT COUNT(*)::int FROM service_type_dictionary_item WHERE service_type_id = $1) AS dictionary_items, " +
-      "  (SELECT COUNT(*)::int FROM margin_simulation WHERE service_type_id = $1) AS margin_simulations",
+      "  (SELECT COUNT(*)::int FROM service_type_dictionary_item WHERE service_type_id = $1) AS dictionary_items",
     [serviceTypeId],
   );
   return rows[0] || {};

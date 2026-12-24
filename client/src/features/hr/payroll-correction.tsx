@@ -71,7 +71,7 @@ function CorrectionForm({
   }
 
   return (
-    <Modal open onClose={onClose} title={tv("Correct {{name}}'s {{month}} Pay", { name, month: periodLabel(period) })}>
+    <Modal open onClose={onClose} wrapTitle title={tv("Correct {{name}}'s {{month}} Pay", { name, month: periodLabel(period) })}>
       <form className="space-y-4" onSubmit={submit}>
         <Field
           label={tr("What Was Wrong")}

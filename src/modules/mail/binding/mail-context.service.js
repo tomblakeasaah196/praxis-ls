@@ -115,7 +115,7 @@ async function clientOverview(client, id, userId = null, user = null) {
   // two thirds of the allowance on the Overview tab alone.
   const extra = await client.query(
     `SELECT
-       (SELECT count(*) FROM dossier_visible WHERE client_id = $1 AND status NOT IN ('CLOSED','CANCELLED')) AS open_dossiers,
+       (SELECT count(*) FROM dossier_visible WHERE client_id = $1 AND status NOT IN ('COMPLETED','CANCELLED')) AS open_dossiers,
        (SELECT count(*) FROM quotation WHERE client_id = $1 AND status NOT IN ('ACCEPTED','REJECTED','EXPIRED')) AS open_quotes,
        (SELECT count(*) FROM document_requirement r
          WHERE r.is_active AND r.applies_to = 'CLIENT' AND r.is_mandatory

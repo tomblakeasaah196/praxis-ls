@@ -102,7 +102,7 @@ const added = (over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-function renderEditor(legs: unknown[] = [leg()]) {
+function renderEditor(legs: unknown[] = [leg()], closed = false) {
   fixtures.current = {
     routes: {
       "/operations/d-1/itinerary": legs,
@@ -110,7 +110,7 @@ function renderEditor(legs: unknown[] = [leg()]) {
       "/rate-providers": [],
     },
   };
-  return renderScreen(<ItineraryEditor dossierId="d-1" />, {
+  return renderScreen(<ItineraryEditor dossierId="d-1" closed={closed} />, {
     routes: fixtures.current.routes,
   });
 }
@@ -139,9 +139,16 @@ describe("the route from the file", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what to do when the file names no places", async () => {
+  it("on a closed file, is only read", async () => {
+    renderEditor([leg(), added()], true);
+    expect(await screen.findByText("Nhava Sheva → Douala")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Edit|Add Leg)/ })).toBeNull();
+  });
+
+  it("says what to do when there is no route to draw", async () => {
+    // No places, or the same one twice: the words are true of both.
     renderEditor([]);
-    expect(await screen.findByText(/names no places yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/^No route yet\. It is drawn once the file names two different places/)).toBeInTheDocument();
   });
 });
 
@@ -257,6 +264,28 @@ describe("an added leg", () => {
     const actual = screen.getByLabelText(/^Actual Departure/);
     await user.type(actual, "04072026");
     expect(actual).toHaveValue("04/07/2026");
+  });
+
+  it("takes a carrier of any mode, and never an authority", async () => {
+    const user = userEvent.setup();
+    renderEditor([leg(), added()]);
+    await user.click(await screen.findByRole("button", { name: /Edit Final delivery/ }));
+    await user.click(screen.getByRole("button", { name: "Carrier" }));
+    await waitFor(() => expect(calls.some((c) => c.path.startsWith("/rate-providers"))).toBe(true));
+    const asked = new URLSearchParams(calls.find((c) => c.path.startsWith("/rate-providers"))!.path.split("?")[1]);
+    expect(asked.get("kind")).toBe("SHIPPING_LINE,AIRLINE,TRUCKING,RAIL,BARGE,COURIER,OTHER");
+    // The whole register, not its first twenty: the hauliers come last in it.
+    expect(asked.get("limit")).toBe("200");
+  });
+
+  it("lets a carrier chosen by mistake be taken off", async () => {
+    const user = userEvent.setup();
+    renderEditor([leg(), added({ provider_id: "rp-1", provider_name: "Sotramaf" })]);
+    await user.click(await screen.findByRole("button", { name: /Edit Final delivery/ }));
+    await user.click(screen.getByRole("button", { name: "Clear Carrier" }));
+    await user.click(screen.getByRole("button", { name: "Save Leg" }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].body).toMatchObject({ provider_id: null });
   });
 
   it("is removed only after a confirm that names it", async () => {

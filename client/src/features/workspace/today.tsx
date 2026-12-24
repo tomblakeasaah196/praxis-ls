@@ -41,8 +41,7 @@ import { Pill, type Tone } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { EmptyState, ErrorState, LoadingRow } from "@/components/ui/states";
-import { recordKind, recordName, refTitle, type NamedRecord } from "@/lib/approval-name";
-import { dateFmt, money, num } from "@/lib/format";
+import { dateFmt, humanizeRef, money, num } from "@/lib/format";
 import { tenant } from "@/lib/api-client";
 import { errMsg } from "@/lib/use-resource";
 import { useToast } from "@/components/ui/toast";
@@ -69,7 +68,8 @@ import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
-import { tr, trc } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
+import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
 import { entityRoute } from "@praxis/shared";
 
 /* ── focused Today panel reads ──────────────────────────────────────────── */
@@ -104,15 +104,18 @@ const reconLineLink = (r: ReceiptOwed) =>
  * kind, else the workflow. The humanised ref is the last resort, because the
  * first eight characters of a UUID name nothing a person recognises.
  */
-function approvalLabel(a: WorkspaceApproval & NamedRecord): string {
+function approvalLabel(a: WorkspaceApproval): string {
   if (a.leave_employee) {
     return `${leaveKindLabel(a.leave_kind)} · ${a.leave_employee}`;
   }
   // A master-data change names the record and the change (audit A-05).
   if (a.subject) return a.subject;
-  const name = recordName(a);
-  if (name) return a.entity_draft_for ? name : [recordKind(a.entity_ref), name].filter(Boolean).join(" ");
-  return a.workflow_name ? trc(a.workflow_name, "sheet") : refTitle(a.entity_ref) || tr("Approval");
+  if (a.entity_label) {
+    const kind = saysItsKind(a.entity_label) ? "" : recordKind(a.entity_ref);
+    return [kind, recordLabel(a.entity_label)].filter(Boolean).join(" ");
+  }
+  if (a.workflow_name) return a.workflow_name;
+  return humanizeRef(a.entity_ref) || tr("Approval");
 }
 
 /** "05 Dec, 17:00": the day is named only when it is not the day shown. */

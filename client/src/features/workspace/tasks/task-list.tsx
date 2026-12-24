@@ -48,7 +48,7 @@ import { cn } from "@/lib/cn";
 import { NativeSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { stageSummary } from "../file-link";
 import { SearchField } from "../search-field";
 import { DropdownMenu, DropdownItem } from "@/components/ui/dropdown-menu";
@@ -106,15 +106,21 @@ function narrowingLabel(
 ): string {
   const day = (at: Date) => dateDmy(timeZone ? tenantDay(at, timeZone) : at);
   const parts: string[] = [];
-  if (f.state) parts.push(STATE_LABEL[f.state]);
+  if (f.state) parts.push(trc(STATE_LABEL[f.state], "state"));
   if (f.completedFrom || f.completedTo) {
     const from = f.completedFrom ? day(new Date(f.completedFrom)) : null;
     const to = f.completedTo ? day(new Date(new Date(f.completedTo).getTime() - 1)) : null;
-    parts.push(from && to ? `${from} to ${to}` : from ? `from ${from}` : `until ${to}`);
+    parts.push(
+      from && to
+        ? tv("{{from}} to {{to}}", { from, to })
+        : from
+          ? tv("from {{date}}", { date: from })
+          : tv("until {{date}}", { date: to ?? "" }),
+    );
   }
   const head = parts.join(" ");
   if (!f.hasFile) return head;
-  return head ? `${head}, linked to a file` : "Linked to a file";
+  return head ? tv("{{what}}, linked to a file", { what: head }) : tr("Linked to a file");
 }
 
 /** The narrowing an Analytics figure arrived with, as the chip names it. */
@@ -154,7 +160,8 @@ export function TaskList({
   audience: Audience;
   selectedId: string | null;
   onOpen: (id: string) => void;
-  onCreate: () => void;
+  /** Left out where no task can be added: a closed file. */
+  onCreate?: () => void;
   /** A search owned by the caller (the Tasks page's one box for both views).
    *  When given — even empty — the list renders no search box of its own and
    *  uses this; absent, the list keeps its own (the file's Tasks tab). */
@@ -267,7 +274,7 @@ export function TaskList({
         {ownSearch && (
           <div className="min-w-[12rem] flex-1">
             <label className="micro mb-1 block" htmlFor="task-list-search">
-              Search
+              {tr("Search")}
             </label>
             {/* The same search the Tasks page offers: title, notes, the linked
                 file's reference and client, and step titles. */}
@@ -283,34 +290,34 @@ export function TaskList({
         )}
         <div>
           <label className="micro mb-1 block" htmlFor="task-list-status">
-            Status
+            {tr("Status")}
           </label>
           <NativeSelect
             id="task-list-status"
             value={status}
             onChange={(e) => setStatus(e.target.value as "" | TaskStatus)}
           >
-            <option value="">All statuses</option>
+            <option value="">{tr("All statuses")}</option>
             {TASK_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {STATUS_LABEL[s]}
+                {tr(STATUS_LABEL[s])}
               </option>
             ))}
           </NativeSelect>
         </div>
         <div>
           <label className="micro mb-1 block" htmlFor="task-list-priority">
-            Priority
+            {tr("Priority")}
           </label>
           <NativeSelect
             id="task-list-priority"
             value={priority}
             onChange={(e) => setPriority(e.target.value as "" | TaskPriority)}
           >
-            <option value="">All priorities</option>
+            <option value="">{tr("All priorities")}</option>
             {TASK_PRIORITIES.map((p) => (
               <option key={p} value={p}>
-                {PRIORITY_LABEL[p]}
+                {tr(PRIORITY_LABEL[p])}
               </option>
             ))}
           </NativeSelect>
@@ -323,8 +330,9 @@ export function TaskList({
           <div className="min-w-[14rem]">
             <OperationsFilePicker
               id="task-list-file"
-              label="Operations File"
-              placeholder="Any file: search ref, client, B/L…"
+              label={tr("Operations File")}
+              labelClassName="micro -mb-0.5 block"
+              placeholder={tr("Any file: search ref, client, B/L…")}
               value={dossierId}
               onSelect={(file) => onDossierChange({ dossier_id: file.dossier_id, ref: file.ref })}
               onClear={() => onDossierChange(null)}
@@ -337,17 +345,17 @@ export function TaskList({
         {assignedTo && onAssigneeClear && (
           <div className="min-w-[12rem]">
             <label className="micro mb-1 block" htmlFor="task-list-assignee">
-              Assigned To
+              {tr("Assigned To")}
             </label>
             <div
               id="task-list-assignee"
               className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
             >
               <span className="min-w-0 truncate">
-                {assignedTo === "me" ? "Me" : assigneeName || "Selected employee"}
+                {assignedTo === "me" ? tr("Me") : assigneeName || tr("Selected employee")}
               </span>
               <Button type="button" variant="ghost" size="sm" onClick={onAssigneeClear}>
-                Clear
+                {tr("Clear")}
               </Button>
             </div>
           </div>
@@ -359,15 +367,15 @@ export function TaskList({
         {milestoneInstanceId && onMilestoneClear && (
           <div className="min-w-[12rem]">
             <label className="micro mb-1 block" htmlFor="task-list-milestone">
-              Milestone
+              {tr("Milestone")}
             </label>
             <div
               id="task-list-milestone"
               className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
             >
-              <span className="min-w-0 truncate">{milestoneLabel || "Selected milestone"}</span>
+              <span className="min-w-0 truncate">{milestoneLabel || tr("Selected milestone")}</span>
               <Button type="button" variant="ghost" size="sm" onClick={onMilestoneClear}>
-                Clear
+                {tr("Clear")}
               </Button>
             </div>
           </div>
@@ -379,7 +387,7 @@ export function TaskList({
         {(state || hasFile || completedFrom || completedTo) && (
           <div className="min-w-[12rem]">
             <label className="micro mb-1 block" htmlFor="task-list-state">
-              Showing
+              {tr("Showing")}
             </label>
             <div
               id="task-list-state"
@@ -396,19 +404,19 @@ export function TaskList({
                   change({ state: "", completedFrom: null, completedTo: null, hasFile: false })
                 }
               >
-                Clear
+                {tr("Clear")}
               </Button>
             </div>
           </div>
         )}
         <div>
           <label className="micro mb-1 block" htmlFor="task-list-sort">
-            Sort
+            {tr("Sort")}
           </label>
           <NativeSelect id="task-list-sort" value={sort} onChange={(e) => setSort(e.target.value as TaskSort)}>
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {tr(o.label)}
               </option>
             ))}
           </NativeSelect>
@@ -416,7 +424,7 @@ export function TaskList({
       </div>
 
       {query.isLoading ? (
-        <LoadingRow label="Loading tasks…" />
+        <LoadingRow label={tr("Loading tasks…")} />
       ) : query.error ? (
         /* A failed read is not an empty list. Falling through to the empty
            state told the reader "Nothing on your list" — on a file's tab,
@@ -433,28 +441,28 @@ export function TaskList({
             q
               ? tr("No tasks match “{q}”").replace("{q}", q)
               : filtered
-                ? "Nothing matches those filters"
+                ? tr("Nothing matches those filters")
                 : fileFixed
-                  ? "No tasks on this file yet"
+                  ? tr("No tasks on this file yet")
                   : audience === "mine"
-                    ? "Nothing on your list"
+                    ? tr("Nothing on your list")
                     : audience === "team"
-                      ? "Nothing on your team's list"
-                      : "No tasks yet"
+                      ? tr("Nothing on your team's list")
+                      : tr("No tasks yet")
           }
           hint={
             q
               ? tr("Try another word. The search covers titles, notes, the linked file's reference, its client and step titles.")
               : filtered
-                ? "Clear a filter or two and it will come back."
+                ? tr("Clear a filter or two and it will come back.")
                 : fileFixed
-                  ? "Work people take on for this shipment, such as chasing a document or calling the client, shows here."
+                  ? tr("Work people take on for this shipment, such as chasing a document or calling the client, shows here.")
                   : undefined
           }
           action={
-            !filtered && can("create") ? (
+            !filtered && onCreate && can("create") ? (
               <Button type="button" onClick={onCreate}>
-                Add the First Task
+                {tr("Add the First Task")}
               </Button>
             ) : undefined
           }
@@ -482,7 +490,7 @@ export function TaskList({
       {!query.isLoading && !query.error && rows.length > 0 && (
       <div className="flex items-center justify-between gap-3">
         <span className="micro num text-muted-foreground">
-          {from}-{to} of {total}
+          {tv("{{from}}-{{to}} of {{total}}", { from, to, total })}
         </span>
         <div className="flex gap-2">
           <Button
@@ -491,7 +499,7 @@ export function TaskList({
             disabled={offset === 0 || query.isFetching}
             onClick={() => setOffset((o) => Math.max(0, o - PAGE))}
           >
-            Previous
+            {tr("Previous")}
           </Button>
           <Button
             size="sm"
@@ -499,7 +507,7 @@ export function TaskList({
             disabled={to >= total || query.isFetching}
             onClick={() => setOffset((o) => o + PAGE)}
           >
-            Next
+            {tr("Next")}
           </Button>
         </div>
       </div>
@@ -603,7 +611,7 @@ function TaskRow({
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
             aria-controls={titleId}
-            aria-label={expanded ? "Collapse title" : "Show full title"}
+            aria-label={expanded ? tr("Collapse title") : tr("Show full title")}
             className="-mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             …
@@ -621,8 +629,8 @@ function TaskRow({
         {task.recurrence_rule && (
           <Pill tone="blue">{describeRule(task.recurrence_rule)}</Pill>
         )}
-        <Pill tone={PRIORITY_TONE[task.priority]}>{PRIORITY_LABEL[task.priority]}</Pill>
-        <Pill tone={STATUS_TONE[task.status]}>{STATUS_LABEL[task.status]}</Pill>
+        <Pill tone={PRIORITY_TONE[task.priority]}>{tr(PRIORITY_LABEL[task.priority])}</Pill>
+        <Pill tone={STATUS_TONE[task.status]}>{tr(STATUS_LABEL[task.status])}</Pill>
         {onMove && (
           <DropdownMenu
             align="end"
@@ -630,15 +638,15 @@ function TaskRow({
               <Button
                 size="sm"
                 variant="outline"
-                aria-label={`Move “${task.title}” to another column`}
+                aria-label={tv("Move “{{title}}” to another column", { title: task.title })}
               >
-                Move
+                {tr("Move")}
               </Button>
             }
           >
             {BOARD_COLUMNS.filter((c) => c !== task.status).map((c) => (
               <DropdownItem key={c} onSelect={() => void onMove(c)}>
-                {STATUS_LABEL[c]}
+                {tr(STATUS_LABEL[c])}
               </DropdownItem>
             ))}
           </DropdownMenu>

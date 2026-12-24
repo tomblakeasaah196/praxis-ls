@@ -65,14 +65,16 @@ structure; "Actions" are the primary buttons.
 | **My Workspace** ✅ BUILT    | `/workspace` | ready | —    | `features/workspace/workspace-page.tsx` — KPI overview of approvals, notifications and activity. _(A parallel implementation from the other branch was removed at merge; this one is wired.)_ |
 | **Godmode Console** ✅ BUILT | `/godmode`   | ready | —    | `features/godmode/godmode-page.tsx` — superadmin tenant console.                                                                                                                              |
 
-### Commercial
+### Commercial: folded into Sales & CRM (23/12/2026)
 
-| Screen                                           | Route                                 | BE    | Tabs | Key columns / actions                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------ | ------------------------------------- | ----- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Quotations** ✅ BUILT (session 6)              | `/commercial/quotations`              | ready | —    | ⚠️ **feature-gated `commercial.quotation`** (shows an "enable it" empty state when off). List + filter chips; detail modal (line table + HT/TTC totals); create/edit draft with line editor (label/qty/unit price/**débours**); lifecycle DRAFT→SENT (entity-numbered)→ACCEPTED (opt. convert→final-invoice draft)/REJECTED/EXPIRED. VAT computed server-side. |
-| **Margin simulation** ✅ BUILT (session 6)       | `/commercial/margin-simulation`       | ready | —    | Saved-sim cards + New-simulation modal: line editor (unit cost/price/débours) → **Preview** (`/preview`, no persist) shows cost/price/margin/margin% → **Save** (`POST /`).                                                                                                                                                                                    |
-| **Extra-charge simulation** ✅ BUILT (session 6) | `/commercial/extra-charge-simulation` | ready | —    | Saved-sim cards + modal: shipping line/variant, free/occupied days, **tariff-tier editor** → Preview (`/preview`) shows chargeable days + per-day breakdown + total → Save. Tariff comes from tenant settings or the entered tiers.                                                                                                                            |
-| **Pricing variance** ✅ BUILT (session 6)        | `/commercial/pricing-variance`        | ready | —    | Sales R/Y/G list (flag + quote, **never raw cost**) + flag filter chips; **Compute** modal (dossier + quotation/quoted-price, optional actual cost) → `POST /compute`.                                                                                                                                                                                         |
+The area is gone (owner's decision). Every old address redirects, and the two permission keys are unchanged.
+
+| Was | Now |
+| --- | --- |
+| Quotations | `/sales/quotations`, with Cost, Margin and Margin % and their totals for whoever may see margins |
+| Margin simulation | Removed. A quotation has its own Margin tab, and `/sales/margins` adds them up: totals only |
+| Extra-charge simulation | `/sales/extra-charge-simulation`, unchanged. What comes next is in `EXTRA_CHARGE_SIMULATOR_NOTES.md` |
+| Pricing variance | `/costing/reconciliation?view=variance`, the Variance Over Time view of Reconciliation |
 
 ### Sales & CRM
 
@@ -195,11 +197,9 @@ spend caps live under the same `ai/governance` module (`/features`, `/grants`, `
 
 | Screen / tab                               | AI action                                                         | Kind         | What it does                                                  |
 | ------------------------------------------ | ----------------------------------------------------------------- | ------------ | ------------------------------------------------------------- |
-| Commercial → Quotations                    | Draft quotation                                                   | write        | Draft a quotation with lines + totals.                        |
-| Commercial → Quotations                    | Send / accept                                                     | write        | Transition or accept (optionally → final invoice).            |
-| Commercial → Margin simulation             | Compute margin                                                    | write        | Compute + persist a margin simulation (services only).        |
-| Commercial → Extra-charge simulation       | Compute estimate                                                  | write        | Tiered demurrage/detention estimate.                          |
-| Commercial → Pricing variance              | Compute variance                                                  | **assist**   | Finance: compute quote-vs-actual-cost variance + flag.        |
+| Sales & CRM → Quotations                   | Draft quotation                                                   | write        | Draft a quotation with lines + totals.                        |
+| Sales & CRM → Quotations                   | Send / accept                                                     | write        | Transition or accept (optionally → final invoice).            |
+| Sales & CRM → Extra-charge simulation       | Compute estimate                                                  | write        | Tiered demurrage/detention estimate.                          |
 | Sales → Leads                              | Capture / advance / convert                                       | write        | Capture a lead, advance it, convert to a client.              |
 | Sales → Leads / Inbound intake             | **Triage enquiry**                                                | **assist**   | Triage an inbound enquiry (optionally convert to a lead).     |
 | Sales → Opportunities                      | Create / move / win / lose                                        | write · read | Pipeline board + stage transitions.                           |

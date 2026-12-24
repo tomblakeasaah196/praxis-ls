@@ -147,6 +147,17 @@ export function dateFmt(d: unknown, lang?: "en" | "fr"): string {
   });
 }
 
+/** A calendar month, "2026-03", as the reader's short month: "Mar 26". */
+export function monthFmt(ym: string): string {
+  const [y, m] = String(ym).split("-").map(Number);
+  if (!y || !m) return ym;
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString(frDateLocale(), {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
 /**
  * Strict day-first numeric date for statutory/corporate records: dd/mm/yyyy.
  *
@@ -236,10 +247,15 @@ export function dateTimeFmt(d: string | Date | null | undefined, timeZone?: stri
   if (!d) return "—";
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "—";
-  const zone = usableZone(timeZone);
-  // The month in the reader's language, as `dateFmt` writes it.
-  const day = dt.toLocaleDateString(frDateLocale(), { day: "2-digit", month: "short", year: "numeric", timeZone: zone });
-  return `${day}, ${timeFmt(dt, zone)}`;
+  return dt.toLocaleString(frDateLocale(), {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: usableZone(timeZone),
+  });
 }
 
 /** The calendar day of an instant in a zone, as `YYYY-MM-DD`, for comparing
@@ -292,6 +308,15 @@ export function distanceFmt(metres: unknown): string {
   if (m < 1000) return `${Math.round(m)} m`;
   if (m < 10000) return `${(m / 1000).toLocaleString(currentLocale(), { maximumFractionDigits: 1 })} km`;
   return `${Math.round(m / 1000).toLocaleString(currentLocale())} km`;
+}
+
+/** A file's size in the units of the screen's language: "412 KB", "412 Ko". */
+export function fileSizeFmt(bytes: number): string {
+  const byte = currentLocale() === "fr-FR" ? "o" : "B";
+  if (bytes < 1024) return `${bytes} ${byte}`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} K${byte}`;
+  const megas = (bytes / (1024 * 1024)).toLocaleString(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${megas} M${byte}`;
 }
 
 /**
@@ -412,7 +437,7 @@ const MODULE_LABEL: Record<string, string> = {
   "MOD-24": "Sales pipeline",
   "MOD-25": "Inbound intake",
   "MOD-26": "Project portfolio",
-  "MOD-27": "Margin simulation",
+  "MOD-27": "Quotations",
   "MOD-28": "Extra-charge simulation",
   "MOD-29": "Operations files",
   "MOD-30": "Transit orders",

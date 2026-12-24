@@ -165,7 +165,10 @@ function facts(docType, d = {}, extras = {}) {
       break;
     case "TRANSIT_ORDER":
       out = [fact("client", d.client || party), fact("file", d.dossier_ref), fact("direction", d.direction, "enum"),
-        fact("vessel", d.conveyance), fact("bill_of_lading", d.transport_ref), fact("arrival", d.arrival_date, "date")];
+        // Under the names the file's own form gives them: a vessel, a flight, a truck.
+        fact("conveyance", d.conveyance, "text", { label: d.conveyance_label || null }),
+        fact("transport_ref", d.transport_ref, "text", { label: d.transport_ref_label || null }),
+        fact("arrival", d.arrival_date, "date")];
       break;
     case "CASH_REQUEST":
       out = [fact("requested_by", party), fact("file", d.dossier_ref), moneyFact("amount", t.total_payable ?? d.amount, ccy),

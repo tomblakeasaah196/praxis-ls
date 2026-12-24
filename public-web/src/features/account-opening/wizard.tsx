@@ -1,5 +1,6 @@
 import * as React from "react";
 import "./account-opening.css";
+import "./wizard-i18n";
 import { cn } from "@/lib/cn";
 import { p } from "@/lib/base-path";
 import { dateFmt } from "@/lib/format";
@@ -9,20 +10,22 @@ import { useUpload, type Upload } from "@/lib/use-upload";
 import { usePublishedServices } from "@/lib/use-services";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateField } from "@/components/ui/date-field";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { SelectCard } from "@/components/ui/select-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Stepper } from "@/components/ui/stepper";
 import { FilePicker } from "@/components/ui/file-input";
 import { UploadList } from "@/components/ui/upload-list";
 import { CheckIcon, DocumentIcon, ShieldIcon, AlertIcon } from "@/components/ui/icons";
-import { HumanCheck } from "@/components/site/human-check";
+import { HumanCheck, type HumanState } from "@/components/site/human-check";
+import { isHumanCheckCode, whenHumanReady } from "@/lib/human-check";
 import { CodeInput } from "@/features/portal/ui/code-input";
 import { SignaturePad } from "@/features/portal/ui/signature-pad";
 import {
   completeSigning,
   createApplication,
-  fitsRule,
   getCountryRules,
   groupIban,
   ibanValid,
@@ -34,26 +37,61 @@ import {
   type AoAddress,
   type AoAnswers,
   type AoConfig,
+  type AoContact,
   type AoDocument,
+  type AoForm,
   type AoLang,
+  type AoPaper,
+  type AoQuestion,
+  type AoStep,
   type CountryRules,
   type DocumentKind,
-  type PaymentMethod,
   type SignCard,
   type SignStart,
 } from "@/lib/account-opening-api";
+import {
+  STEP_KEYS,
+  askOf,
+  cleanAnswers,
+  emptyAddress,
+  papersOf,
+  paperWords,
+  problemsOn,
+  questionsOf,
+  say,
+  shownAnswer,
+  signsAsNamed,
+  stepOfPath,
+  stepsOf,
+  trimmed,
+  typedPhone,
+  typedRep,
+  withBlanks,
+  type Ask,
+  type Errors,
+  type StepKey,
+} from "./asked";
 import { countryName, type Words } from "./use-words";
 
 /**
  * The Account Opening Form, as five short steps (owner, 18/12/2026: "steps
- * with progress and a review page"). Every field of Smart LS UG's paper form
- * is here, in the order a company has the answers to hand:
+ * with progress and a review page"). The standard form keeps every field of
+ * Smart LS UG's paper one, in the order a company has the answers to hand:
  *
  *   1. Company          country first, then the identity and registrations it calls for
  *   2. Contacts         billing and delivery addresses, the invoice inbox, two contacts
  *   3. Payment          the method, the payment term as a REQUEST, the bank details
  *   4. Signatory        who signs, the place, and the papers section 4 asked for
  *   5. Review and sign  every answer once more, the declaration, the code and the mark
+ *
+ * ── WHAT IS ASKED IS THE COMPANY'S ────────────────────────────────────────
+ *
+ * Since 23/12/2026 each company edits its form: fields off, renamed, required
+ * or limited to some countries, its own questions and papers. The server sends
+ * the form resolved for the applicant's country with that country's rules
+ * (`asked.ts` reads it), so nothing below a country is drawn before it is
+ * there, and a form that changed while it was being filled in is fetched again
+ * and shown with what is new on it.
  *
  * ── WHEN THE APPLICATION EXISTS ───────────────────────────────────────────
  *
@@ -64,10 +102,6 @@ import { countryName, type Words } from "./use-words";
  * shared computer keeps nothing tomorrow, `use-wizard-draft.ts`). An EXISTING
  * one (opened from the applicant's own link, to finish it or correct it) saves
  * its answers over the stored ones and keeps the papers already on file.
- *
- * The server checks everything again with `@praxis/shared`; these checks are
- * here so the applicant learns about a mistyped IBAN on the field, not after
- * pressing Send.
  */
 
 export type WizardProps = {
@@ -84,75 +118,21 @@ export type WizardProps = {
   onSigned: (out: { reference: string; follow: string }) => void;
 };
 
-type Errors = Record<string, string>;
-const STEP_KEYS = ["company", "contacts", "payment", "documents", "review"] as const;
-
-const emptyAddress = (country = ""): AoAddress => ({ line1: "", line2: "", postal_code: "", city: "", country_code: country });
-
-function blankAnswers(lang: AoLang): AoAnswers {
-  return {
-    language: lang,
-    company: {
-      legal_name: "", trade_name: "", legal_form: "", legal_form_key: "", country_code: "",
-      registered_address: emptyAddress(), register: { number: "", authority: "" }, tax: { number: "" },
-      website: "", phone: "", email: "", legal_representative: { first_name: "", last_name: "", role: "" },
-    },
-    billing: { same_as_registered: true },
-    delivery: { same_as_registered: true },
-    invoice_email: "",
-    contacts: { accounting: { name: "", email: "", phone: "" }, operations: { name: "", email: "", phone: "" } },
-    services: [],
-    notes: "",
-    payment: { method: "TRANSFER", method_other: "", iban: "", bic: "", bank_name: "" },
-    signatory: { full_name: "", role: "", email: "", phone: "", is_legal_representative: true },
-    place: "",
-    consents: { accuracy: false, terms: false, privacy: false },
-  };
-}
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RE = /^\+?\d{7,15}$/;
-const BIC_RE = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
-const phoneOk = (v?: string) => !v || PHONE_RE.test(v.replace(/[\s().-]/g, ""));
-const trimmed = (v?: string) => (v || "").trim();
-
-/** Drop the empty optional strings the schema would read as answers. */
-function clean(a: AoAnswers): AoAnswers {
-  const opt = <T extends Record<string, unknown>>(o: T): T =>
-    Object.fromEntries(Object.entries(o).filter(([, v]) => !(typeof v === "string" && v.trim() === ""))) as T;
-  const addr = (x?: AoAddress) => (x ? (opt(x) as AoAddress) : undefined);
-  const days = a.payment.terms_days;
-  return {
-    ...a,
-    company: {
-      ...opt(a.company),
-      registered_address: addr(a.company.registered_address) as AoAddress,
-      register: opt(a.company.register),
-      tax: opt(a.company.tax),
-      legal_representative: a.company.legal_representative,
-    },
-    billing: a.billing.same_as_registered ? { same_as_registered: true } : { same_as_registered: false, address: addr(a.billing.address) },
-    delivery: a.delivery.same_as_registered ? { same_as_registered: true } : { same_as_registered: false, address: addr(a.delivery.address) },
-    contacts: { accounting: opt(a.contacts.accounting), operations: opt(a.contacts.operations) },
-    notes: trimmed(a.notes) || undefined,
-    payment: {
-      ...opt(a.payment),
-      ...(days === undefined || days === null || Number.isNaN(days) ? { terms_days: undefined } : { terms_days: days }),
-      ...(a.payment.method === "OTHER" ? {} : { method_other: undefined }),
-      ...(trimmed(a.payment.iban) ? { iban: a.payment.iban?.replace(/\s+/g, "") } : {}),
-    },
-    signatory: opt(a.signatory),
-  };
-}
+type Uploads = Record<DocumentKind, Upload | undefined>;
 
 export function Wizard({ config, lang, w, formToken, followToken, initial, existingDocuments = [], onSigned }: WizardProps) {
   const draftKey = formToken ? `praxis.ao.${formToken}` : `praxis.ao.f.${followToken}`;
-  const [answers, setAnswers, clearDraft] = useWizardDraft<AoAnswers>(draftKey, initial || blankAnswers(lang));
-  const [step, setStep] = React.useState(0);
-  const [furthest, setFurthest] = React.useState(initial ? STEP_KEYS.length - 1 : 0);
+  const [saved, setAnswers, clearDraft] = useWizardDraft<AoAnswers>(draftKey, withBlanks(initial, lang));
+  // A draft kept by an older page may miss what has been added to the form since.
+  const answers = React.useMemo(() => withBlanks(saved, lang), [saved, lang]);
+  const [step, setStep] = React.useState<StepKey>("company");
+  const [furthest, setFurthest] = React.useState<StepKey>(initial ? "review" : "company");
   const [errors, setErrors] = React.useState<Errors>({});
+  const [notice, setNotice] = React.useState<string | null>(null);
   const [rules, setRules] = React.useState<CountryRules | null>(null);
+  const [rulesFailed, setRulesFailed] = React.useState(false);
   const [docs, setDocs] = React.useState<AoDocument[]>(existingDocuments);
+  const [uploads, setUploads] = React.useState<Uploads>({});
   const [follow, setFollow] = React.useState<string | null>(followToken || null);
   const startedAt = React.useRef(Date.now());
   const top = React.useRef<HTMLDivElement>(null);
@@ -162,126 +142,55 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
     setAnswers((a) => (a.language === lang ? a : { ...a, language: lang }));
   }, [lang, setAnswers]);
 
+  /* ── The form this company asks an applicant from this country ── */
   const country = answers.company.country_code;
+  const fetchRules = React.useCallback(
+    (code: string) => getCountryRules(followToken ? { follow: followToken } : { form: formToken }, code),
+    [formToken, followToken],
+  );
+  const [attempt, setAttempt] = React.useState(0);
   React.useEffect(() => {
-    if (!country) {
-      setRules(null);
-      return;
-    }
+    if (!country) return;
     let alive = true;
-    getCountryRules(followToken ? { follow: followToken } : { form: formToken }, country)
+    setRulesFailed(false);
+    fetchRules(country)
       .then((r) => alive && setRules(r))
-      .catch(() => alive && setRules(null));
+      .catch(() => alive && setRulesFailed(true));
     return () => {
       alive = false;
     };
-  }, [country, formToken, followToken]);
+  }, [country, fetchRules, attempt]);
+  // The last country's form stays in hand while the next one loads: the papers
+  // already picked belong to it, and most of them carry over.
+  const form = rules?.form || config.form || null;
+  const ready = Boolean(country && rules && rules.country === country);
+  const ask = React.useMemo(() => askOf(form, lang), [form, lang]);
+  const steps = stepsOf(form);
 
-  const set = React.useCallback((fn: (a: AoAnswers) => AoAnswers) => setAnswers((a) => fn(a)), [setAnswers]);
+  const set = React.useCallback((fn: (a: AoAnswers) => AoAnswers) => setAnswers((a) => fn(withBlanks(a, lang))), [setAnswers, lang]);
   const setCompany = (patch: Partial<AoAnswers["company"]>) => set((a) => ({ ...a, company: { ...a.company, ...patch } }));
 
-  /* ── The papers: one picker per kind, sent when the applicant asks for the code ── */
-  const uploadMessages = {
-    badType: w("docs.badType"),
-    tooMany: w("docs.tooMany"),
-    totalTooBig: w("docs.tooBig"),
-    unreadable: w("docs.unreadable"),
-  };
-  const base = {
-    autoStart: false as const,
-    types: config.documents.types,
-    extensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"],
-    maxTotalBytes: config.documents.max_bytes,
-    messages: uploadMessages,
-  };
-  const pickers: Record<DocumentKind, Upload> = {
-    REGISTER_EXTRACT: useUpload({ ...base, maxFiles: 1 }),
-    REPRESENTATIVE_ID: useUpload({ ...base, maxFiles: 1 }),
-    POWER_OF_ATTORNEY: useUpload({ ...base, maxFiles: 1 }),
-    SEPA_MANDATE: useUpload({ ...base, maxFiles: 1 }),
-    OTHER: useUpload({ ...base, maxFiles: 5, maxTotalBytes: config.documents.max_bytes * 5 }),
-  };
-  const needed: DocumentKind[] = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", ...(answers.signatory.is_legal_representative ? [] : (["POWER_OF_ATTORNEY"] as DocumentKind[]))];
-  const has = (kind: DocumentKind) => docs.some((d) => d.kind === kind) || pickers[kind].count > 0;
+  // The method picked is one this company offers here.
+  const method = answers.payment.method;
+  React.useEffect(() => {
+    const offered = ready && rules ? rules.form.payment_methods : [];
+    if (offered.length && !offered.includes(method)) set((a) => ({ ...a, payment: { ...a.payment, method: offered[0] } }));
+  }, [ready, rules, method, set]);
 
-  /* ── Checks, per step ── */
-  function check(index: number): Errors {
-    const e: Errors = {};
-    const req = (path: string, v?: string) => {
-      if (!trimmed(v)) e[path] = w("required");
-    };
-    const mail = (path: string, v?: string, required = true) => {
-      if (!trimmed(v)) {
-        if (required) e[path] = w("required");
-      } else if (!EMAIL_RE.test(trimmed(v))) e[path] = w("badEmail");
-    };
-    const addr = (path: string, x?: AoAddress) => {
-      req(`${path}.line1`, x?.line1);
-      req(`${path}.postal_code`, x?.postal_code);
-      req(`${path}.city`, x?.city);
-      req(`${path}.country_code`, x?.country_code);
-    };
-    const c = answers.company;
-    if (index === 0) {
-      req("company.country_code", c.country_code);
-      req("company.legal_name", c.legal_name);
-      req("company.legal_form", c.legal_form);
-      addr("company.registered_address", c.registered_address);
-      if (rules) {
-        const reg = rules.register;
-        if (reg.required && !trimmed(c.register.number)) e["company.register.number"] = w("required");
-        else if (!fitsRule(reg, c.register.number || "")) e["company.register.number"] = w("badFormat", { example: reg.placeholder });
-        if (reg.authority && reg.authority.required) req("company.register.authority", c.register.authority);
-        const tax = rules.tax;
-        if (tax.required && !trimmed(c.tax.number)) e["company.tax.number"] = w("required");
-        else if (!fitsRule(tax, c.tax.number || "")) e["company.tax.number"] = w("badFormat", { example: tax.placeholder });
-      }
-      if (!phoneOk(c.phone)) e["company.phone"] = w("badPhone");
-      mail("company.email", c.email, false);
-      req("company.legal_representative.first_name", c.legal_representative.first_name);
-      req("company.legal_representative.last_name", c.legal_representative.last_name);
-      req("company.legal_representative.role", c.legal_representative.role);
-    }
-    if (index === 1) {
-      if (!answers.billing.same_as_registered) addr("billing.address", answers.billing.address);
-      if (!answers.delivery.same_as_registered) addr("delivery.address", answers.delivery.address);
-      mail("invoice_email", answers.invoice_email);
-      for (const who of ["accounting", "operations"] as const) {
-        req(`contacts.${who}.name`, answers.contacts[who].name);
-        mail(`contacts.${who}.email`, answers.contacts[who].email);
-        if (!phoneOk(answers.contacts[who].phone)) e[`contacts.${who}.phone`] = w("badPhone");
-      }
-    }
-    if (index === 2) {
-      const pay = answers.payment;
-      if (pay.method === "OTHER") req("payment.method_other", pay.method_other);
-      if (pay.method === "SEPA_DEBIT" && !trimmed(pay.iban)) e["payment.iban"] = w("required");
-      if (trimmed(pay.iban) && !ibanValid(pay.iban || "")) e["payment.iban"] = w("payment.ibanBad");
-      if (trimmed(pay.bic) && !BIC_RE.test((pay.bic || "").replace(/\s+/g, "").toUpperCase())) e["payment.bic"] = w("badFormat", { example: "DEUTDEFFXXX" });
-      if (pay.terms_days !== undefined && (pay.terms_days < 0 || pay.terms_days > config.max_terms_days)) {
-        e["payment.terms_days"] = w("badFormat", { example: `0 - ${config.max_terms_days}` });
-      }
-    }
-    if (index === 3) {
-      const s = answers.signatory;
-      req("signatory.full_name", s.full_name);
-      req("signatory.role", s.role);
-      mail("signatory.email", s.email);
-      if (!phoneOk(s.phone)) e["signatory.phone"] = w("badPhone");
-      req("place", answers.place);
-      for (const kind of needed) if (!has(kind)) e[`docs.${kind}`] = w("required");
-    }
-    if (index === 4) {
-      for (const k of ["accuracy", "terms", "privacy"] as const) if (!answers.consents[k]) e[`consents.${k}`] = w("required");
-    }
-    return e;
-  }
+  /* ── The papers: one picker each, sent when the applicant asks for the code ── */
+  const report = React.useCallback((key: DocumentKind, upload: Upload | undefined) => setUploads((u) => ({ ...u, [key]: upload })), []);
+  const papers = papersOf(form, answers);
+  const has = (key: DocumentKind) => docs.some((d) => d.kind === key) || Boolean(uploads[key]?.count);
+
+  const check = (on: StepKey, now: CountryRules | null = rules) => problemsOn(on, { a: answers, form: now?.form || form, rules: now, config, w, has });
 
   const scrollTop = () => top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  function goTo(i: number) {
-    checked.current = new Set();
-    setErrors({});
-    setStep(i);
+  /** Open a step, with the marks it should show. */
+  function open(to: StepKey, marks: Errors = {}, why: string | null = null) {
+    checked.current = new Set(Object.keys(marks));
+    setErrors(marks);
+    setNotice(why);
+    setStep(to);
     scrollTop();
   }
   /*
@@ -291,7 +200,7 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
    * answer stays until the next send, since only the server can lift it.
    */
   const checked = React.useRef<Set<string>>(new Set());
-  const picked = (Object.keys(pickers) as DocumentKind[]).map((k) => pickers[k].count).join();
+  const picked = Object.values(uploads).map((u) => u?.count || 0).join();
   React.useEffect(() => {
     if (!checked.current.size) return;
     const now = check(step);
@@ -310,64 +219,132 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
 
   function next() {
     const e = check(step);
-    checked.current = new Set(Object.keys(e));
-    setErrors(e);
     if (Object.keys(e).length) {
-      scrollTop();
+      open(step, e);
       return;
     }
-    const to = Math.min(step + 1, STEP_KEYS.length - 1);
-    setStep(to);
-    setFurthest((f) => Math.max(f, to));
-    scrollTop();
+    const to = steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)];
+    setFurthest((f) => (STEP_KEYS.indexOf(to) > STEP_KEYS.indexOf(f) ? to : f));
+    open(to);
+  }
+
+  /** The first step that still needs something, opened with its marks. */
+  function stoppedBy(now: CountryRules, why: string | null = null): boolean {
+    for (const k of stepsOf(now.form)) {
+      const e = check(k, now);
+      if (!Object.keys(e).length) continue;
+      open(k, e, why);
+      return true;
+    }
+    return false;
+  }
+
+  /** Save the answers. A form that changed meanwhile is read again, and only what is new on it is asked. */
+  async function save(now: CountryRules, pastTheCheck: PastTheCheck, again = false): Promise<{ token: string; form: AoForm }> {
+    const body = cleanAnswers(answers, now.form);
+    try {
+      if (follow) {
+        await updateApplication(follow, body, now.form_version);
+        return { token: follow, form: now.form };
+      }
+      const made = await pastTheCheck(() => createApplication(formToken || "", body, startedAt.current, now.form_version));
+      setFollow(made.follow_token);
+      return { token: made.follow_token, form: now.form };
+    } catch (err) {
+      if (!(err instanceof PublicApiError)) throw err;
+      if (err.code === "FORM_CHANGED" && !again) {
+        const fresh = await fetchRules(country);
+        setRules(fresh);
+        if (!stoppedBy(fresh, w("formChanged"))) return save(fresh, pastTheCheck, true);
+        throw new PublicApiError("LOCAL_CHECK", w("formChanged"), 409);
+      }
+      if (err.fields) {
+        const mapped: Errors = {};
+        for (const [k, v] of Object.entries(err.fields)) mapped[k.replace(/^answers\./, "")] = Array.isArray(v) ? v[0] : String(v);
+        const first = stepsOf(now.form).find((k) => Object.keys(mapped).some((path) => stepOfPath(path, now.form) === k));
+        if (first && first !== "review") open(first, mapped);
+        else setErrors(mapped);
+        checked.current = new Set();
+      }
+      throw err;
+    }
   }
 
   /** The signatory is the legal representative: their name and position follow. */
+  const named = signsAsNamed(form, answers);
   React.useEffect(() => {
-    if (!answers.signatory.is_legal_representative) return;
+    if (!named) return;
     const rep = answers.company.legal_representative;
     const full = [rep.first_name, rep.last_name].filter(Boolean).join(" ").trim();
     if (full !== answers.signatory.full_name || rep.role !== answers.signatory.role) {
       set((a) => ({ ...a, signatory: { ...a.signatory, full_name: full, role: rep.role } }));
     }
-  }, [answers.signatory.is_legal_representative, answers.company.legal_representative, answers.signatory.full_name, answers.signatory.role, set]);
+  }, [named, answers.company.legal_representative, answers.signatory.full_name, answers.signatory.role, set]);
 
   const field = (path: string) => errors[path] || null;
   const errorCount = Object.keys(errors).length;
-  const steps = STEP_KEYS.map((k) => ({ key: k, label: w(`steps.${k}`) }));
+  const own = (on: AoStep) => <OwnQuestions questions={questionsOf(form, on)} a={answers} set={set} lang={lang} w={w} field={field} />;
 
   return (
     <div ref={top} className="grid scroll-mt-24 gap-6">
+      {(form?.documents || []).map((d) => (
+        <PaperPicker key={d.key} paper={d} config={config} w={w} report={report} />
+      ))}
       <Stepper
-        steps={steps}
-        current={step}
-        furthest={furthest}
-        onGoTo={goTo}
+        steps={steps.map((k) => ({ key: k, label: w(`steps.${k}`) }))}
+        current={steps.indexOf(step)}
+        furthest={steps.filter((k) => STEP_KEYS.indexOf(k) <= STEP_KEYS.indexOf(furthest)).length - 1}
+        onGoTo={(i) => open(steps[i])}
         label={w("title")}
-        counter={`${step + 1} / ${steps.length}`}
+        counter={`${steps.indexOf(step) + 1} / ${steps.length}`}
       />
       {errorCount ? (
         <p role="alert" className="flex items-start gap-2 rounded-[var(--radius)] border border-[rgb(var(--bad)/0.4)] bg-[rgb(var(--bad)/0.06)] px-4 py-3 text-sm">
           <AlertIcon size={18} className="mt-0.5 shrink-0 text-[rgb(var(--bad))]" />
-          {w("fixErrors")}
+          {notice || w("fixErrors")}
         </p>
       ) : null}
 
       <Card padded className="grid gap-6 md:p-8">
-        {step === 0 ? (
-          <CompanyStep a={answers} rules={rules} config={config} lang={lang} w={w} field={field} setCompany={setCompany} />
-        ) : step === 1 ? (
-          <ContactsStep a={answers} set={set} lang={lang} w={w} field={field} config={config} />
-        ) : step === 2 ? (
-          <PaymentStep a={answers} set={set} lang={lang} w={w} field={field} config={config} />
-        ) : step === 3 ? (
+        {step === "company" ? (
+          <CompanyStep a={answers} rules={ready ? rules : null} config={config} lang={lang} w={w} ask={ask} field={field} setCompany={setCompany}>
+            {ready ? own("company") : null}
+          </CompanyStep>
+        ) : null}
+        {country && !ready ? (
+          rulesFailed ? (
+            <div role="alert" className="flex flex-col items-start gap-3 rounded-[var(--radius)] border border-border p-4">
+              <p className="text-sm">{w("rulesFailed")}</p>
+              <Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+                {w("tryAgain")}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-4" aria-busy="true">
+              <Skeleton className="h-11" />
+              <Skeleton className="h-11" />
+              <Skeleton className="h-24" />
+            </div>
+          )
+        ) : step === "contacts" ? (
+          <ContactsStep a={answers} set={set} lang={lang} w={w} ask={ask} field={field} config={config}>
+            {own("contacts")}
+          </ContactsStep>
+        ) : step === "payment" ? (
+          <PaymentStep a={answers} set={set} lang={lang} w={w} ask={ask} field={field} config={config} methods={form?.payment_methods || config.payment_methods}>
+            {own("payment")}
+          </PaymentStep>
+        ) : step === "documents" ? (
           <DocumentsStep
             a={answers}
             set={set}
+            lang={lang}
             w={w}
+            ask={ask}
             field={field}
-            needed={needed}
-            pickers={pickers}
+            named={named}
+            papers={papers}
+            uploads={uploads}
             docs={docs}
             config={config}
             onRemove={async (id) => {
@@ -375,87 +352,93 @@ export function Wizard({ config, lang, w, formToken, followToken, initial, exist
               await removeDocument(follow, id);
               setDocs((d) => d.filter((x) => x.id !== id));
             }}
-          />
-        ) : (
+          >
+            {own("documents")}
+          </DocumentsStep>
+        ) : step === "review" && rules ? (
           <ReviewAndSign
             a={answers}
             set={set}
             lang={lang}
             w={w}
+            ask={ask}
             field={field}
             config={config}
             rules={rules}
-            needed={needed}
-            pickers={pickers}
+            steps={steps}
+            papers={papers}
+            uploads={uploads}
             docs={docs}
-            isNew={!followToken}
-            onEdit={goTo}
-            prepare={async (report) => {
-              const e = [0, 1, 2, 3, 4].reduce<Errors>((acc, i) => ({ ...acc, ...check(i) }), {});
-              setErrors(e);
-              if (Object.keys(e).length) {
-                const first = [0, 1, 2, 3, 4].find((i) => Object.keys(check(i)).length);
-                if (first !== undefined && first !== 4) goTo(first);
-                throw new PublicApiError("LOCAL_CHECK", w("fixErrors"), 422);
-              }
-              const body = clean(answers);
-              let token = follow;
+            needsHuman={!follow}
+            onEdit={(to) => open(to)}
+            prepare={async (report, pastTheCheck) => {
+              if (stoppedBy(rules)) throw new PublicApiError("LOCAL_CHECK", w("fixErrors"), 422);
               report("saving");
-              try {
-                if (!token) {
-                  const made = await createApplication(formToken || "", body, startedAt.current);
-                  token = made.follow_token;
-                  setFollow(token);
-                } else {
-                  await updateApplication(token, body);
-                }
-              } catch (err) {
-                if (err instanceof PublicApiError && err.fields) {
-                  const mapped: Errors = {};
-                  for (const [k, v] of Object.entries(err.fields)) mapped[k.replace(/^answers\./, "")] = Array.isArray(v) ? v[0] : String(v);
-                  setErrors(mapped);
-                }
-                throw err;
-              }
+              const out = await save(rules, pastTheCheck);
               report("uploading");
-              for (const kind of Object.keys(pickers) as DocumentKind[]) {
-                const up = pickers[kind];
-                if (!up.count) continue;
-                const files = await up.payload();
-                for (const f of files) {
-                  const saved = await uploadDocument(token, { kind, filename: f.filename, data_url: f.data_url }, (pct) => up.setProgress(pct));
+              for (const d of papersOf(out.form, answers)) {
+                const up = uploads[d.key];
+                if (!up?.count) continue;
+                for (const f of await up.payload()) {
+                  const sent = await uploadDocument(out.token, { kind: d.key, filename: f.filename, data_url: f.data_url }, (pct) => up.setProgress(pct));
                   up.setProgress(100, true);
-                  setDocs((d) => [...d.filter((x) => kind === "OTHER" || x.kind !== kind), saved]);
+                  setDocs((all) => [...all.filter((x) => d.multiple || x.kind !== d.key), sent]);
                 }
                 up.reset();
               }
               report("coding");
-              return { token, start: await startSigning(token) };
+              return { token: out.token, start: await startSigning(out.token) };
             }}
             onSigned={(reference, token) => {
               clearDraft();
               onSigned({ reference, follow: token });
             }}
           />
-        )}
+        ) : null}
 
-        {step < STEP_KEYS.length - 1 ? (
+        {step !== "review" ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
             {/* Nothing to go back to on the first step: a dead button there read as broken. */}
-            {step > 0 ? (
-              <Button variant="ghost" onClick={() => goTo(step - 1)}>
+            {steps.indexOf(step) > 0 ? (
+              <Button variant="ghost" onClick={() => open(steps[steps.indexOf(step) - 1])}>
                 {w("back")}
               </Button>
             ) : (
               <span />
             )}
-            <Button onClick={next}>{w("next")}</Button>
+            <Button onClick={next} disabled={Boolean(country) && !ready}>
+              {w("next")}
+            </Button>
           </div>
         ) : null}
       </Card>
       <p className="text-center text-xs text-muted-foreground">{w("draftKept")}</p>
     </div>
   );
+}
+
+/**
+ * One paper's upload, held for the whole visit so a file picked on the papers
+ * step is still there on the review page. How many papers there are is the
+ * company's choice, so each has its own instance of the engine and hands it up.
+ */
+function PaperPicker({ paper, config, w, report }: { paper: AoPaper; config: AoConfig; w: Words; report: (key: DocumentKind, upload: Upload | undefined) => void }) {
+  const { key, multiple } = paper;
+  const upload = useUpload({
+    autoStart: false,
+    types: config.documents.types,
+    extensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"],
+    maxFiles: multiple ? 5 : 1,
+    maxTotalBytes: config.documents.max_bytes * (multiple ? 5 : 1),
+    messages: { badType: w("docs.badType"), tooMany: w("docs.tooMany"), totalTooBig: w("docs.tooBig"), unreadable: w("docs.unreadable") },
+  });
+  const latest = React.useRef(upload);
+  latest.current = upload;
+  React.useEffect(() => {
+    report(key, latest.current);
+  }, [key, report, upload.items, upload.note]);
+  React.useEffect(() => () => report(key, undefined), [key, report]);
+  return null;
 }
 
 /* ── Building blocks ─────────────────────────────────────────────────────── */
@@ -481,10 +464,12 @@ function AddressFields({
   lang,
   countries,
   lockCountry,
+  ask,
 }: {
   value: AoAddress;
   onChange: (a: AoAddress) => void;
   w: Words;
+  ask: Ask;
   field: (p: string) => string | null;
   path: string;
   lang: AoLang;
@@ -495,9 +480,13 @@ function AddressFields({
   return (
     <div className="grid gap-4 sm:grid-cols-6">
       <Input containerClassName="sm:col-span-6" label={w("company.line1")} required value={value.line1} onChange={(e) => up({ line1: e.target.value })} error={field(`${path}.line1`)} maxLength={200} autoComplete="address-line1" />
-      <Input containerClassName="sm:col-span-6" label={w("company.line2")} value={value.line2 || ""} onChange={(e) => up({ line2: e.target.value })} maxLength={200} autoComplete="address-line2" />
-      <Input containerClassName="sm:col-span-2" label={w("company.postalCode")} required value={value.postal_code} onChange={(e) => up({ postal_code: e.target.value })} error={field(`${path}.postal_code`)} maxLength={20} autoComplete="postal-code" />
-      <Input containerClassName="sm:col-span-4" label={w("company.city")} required value={value.city} onChange={(e) => up({ city: e.target.value })} error={field(`${path}.city`)} maxLength={120} autoComplete="address-level2" />
+      {ask.on("address.line2") ? (
+        <Input containerClassName="sm:col-span-6" label={ask.label("address.line2", w("company.line2"))} hint={ask.hint("address.line2")} required={ask.required("address.line2")} value={value.line2 || ""} onChange={(e) => up({ line2: e.target.value })} error={field(`${path}.line2`)} maxLength={200} autoComplete="address-line2" />
+      ) : null}
+      {ask.on("address.postal_code") ? (
+        <Input containerClassName="sm:col-span-2" label={ask.label("address.postal_code", w("company.postalCode"))} hint={ask.hint("address.postal_code")} required={ask.required("address.postal_code")} value={value.postal_code || ""} onChange={(e) => up({ postal_code: e.target.value })} error={field(`${path}.postal_code`)} maxLength={20} autoComplete="postal-code" />
+      ) : null}
+      <Input containerClassName={ask.on("address.postal_code") ? "sm:col-span-4" : "sm:col-span-6"} label={w("company.city")} required value={value.city} onChange={(e) => up({ city: e.target.value })} error={field(`${path}.city`)} maxLength={120} autoComplete="address-level2" />
       {lockCountry ? null : (
         <CountrySelect className="sm:col-span-6" value={value.country_code} onChange={(c) => up({ country_code: c })} w={w} lang={lang} countries={countries} error={field(`${path}.country_code`)} />
       )}
@@ -513,9 +502,11 @@ function CountrySelect({
   countries,
   error,
   className,
+  label,
 }: {
   value: string;
   onChange: (code: string) => void;
+  label?: string;
   w: Words;
   lang: AoLang;
   countries: AoConfig["countries"];
@@ -529,7 +520,7 @@ function CountrySelect({
   return (
     <Select
       containerClassName={className}
-      label={w("company.country")}
+      label={label || w("company.country")}
       required
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -546,18 +537,20 @@ function ContactFields({
   w,
   field,
   path,
+  required,
 }: {
-  value: { name: string; email: string; phone?: string };
-  onChange: (c: { name: string; email: string; phone?: string }) => void;
+  value: AoContact;
+  onChange: (c: AoContact) => void;
   w: Words;
   field: (p: string) => string | null;
   path: string;
+  required: boolean;
 }) {
-  const up = (patch: Partial<typeof value>) => onChange({ ...value, ...patch });
+  const up = (patch: Partial<AoContact>) => onChange({ ...value, ...patch });
   return (
     <div className="grid gap-4 sm:grid-cols-3">
-      <Input label={w("contacts.name")} required value={value.name} onChange={(e) => up({ name: e.target.value })} error={field(`${path}.name`)} maxLength={160} />
-      <Input label={w("contacts.email")} required type="email" value={value.email} onChange={(e) => up({ email: e.target.value })} error={field(`${path}.email`)} maxLength={255} autoComplete="off" />
+      <Input label={w("contacts.name")} required={required} value={value.name} onChange={(e) => up({ name: e.target.value })} error={field(`${path}.name`)} maxLength={160} />
+      <Input label={w("contacts.email")} required={required} type="email" value={value.email} onChange={(e) => up({ email: e.target.value })} error={field(`${path}.email`)} maxLength={255} autoComplete="off" />
       <Input label={w("contacts.phone")} type="tel" value={value.phone || ""} onChange={(e) => up({ phone: e.target.value })} error={field(`${path}.phone`)} maxLength={40} autoComplete="off" />
     </div>
   );
@@ -575,6 +568,133 @@ function ToggleRow({ checked, onChange, label }: { checked: boolean; onChange: (
   );
 }
 
+/* ── The company's own questions ─────────────────────────────────────────── */
+
+function OwnQuestions({
+  questions,
+  a,
+  set,
+  lang,
+  w,
+  field,
+}: {
+  questions: AoQuestion[];
+  a: AoAnswers;
+  set: (fn: (a: AoAnswers) => AoAnswers) => void;
+  lang: AoLang;
+  w: Words;
+  field: (p: string) => string | null;
+}) {
+  if (!questions.length) return null;
+  const answer = (id: string, v: string | boolean) => set((x) => ({ ...x, extra: { ...x.extra, [id]: v } }));
+  return (
+    <Section title={w("more")}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {questions.map((q) => (
+          <OwnQuestion key={q.id} q={q} value={a.extra[q.id]} onChange={(v) => answer(q.id, v)} lang={lang} w={w} error={field(`extra.${q.id}`)} />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function OwnQuestion({
+  q,
+  value,
+  onChange,
+  lang,
+  w,
+  error,
+}: {
+  q: AoQuestion;
+  value: string | number | boolean | undefined;
+  onChange: (v: string | boolean) => void;
+  lang: AoLang;
+  w: Words;
+  error: string | null;
+}) {
+  const id = `ao-${q.id}`;
+  const label = say(q.label, lang);
+  const hint = say(q.hint, lang) || (q.required ? null : w("optional"));
+  const typed = value === undefined || typeof value === "boolean" ? "" : String(value);
+  const wide = "sm:col-span-2";
+  if (q.type === "LONG_TEXT") {
+    return <Textarea id={id} containerClassName={wide} label={label} hint={hint} required={q.required} value={typed} onChange={(e) => onChange(e.target.value)} error={error} rows={3} maxLength={2000} />;
+  }
+  if (q.type === "CHOICE") {
+    return (
+      <Select
+        id={id}
+        label={label}
+        hint={hint}
+        required={q.required}
+        value={typed}
+        onChange={(e) => onChange(e.target.value)}
+        options={[{ value: "", label: w("choose") }, ...(q.options || []).map((o) => ({ value: o.id, label: say(o.label, lang) }))]}
+        error={error}
+      />
+    );
+  }
+  if (q.type === "YES_NO" || q.type === "DATE") {
+    const star = q.required ? <span className="ml-1 text-[var(--primary-ink)]" aria-hidden>*</span> : null;
+    const below = error ? (
+      <p role="alert" className="mt-1.5 text-sm text-[rgb(var(--bad))]">{error}</p>
+    ) : hint ? (
+      <p className="mt-1.5 text-sm text-muted-foreground">{hint}</p>
+    ) : null;
+    if (q.type === "DATE") {
+      return (
+        <div className="min-w-0">
+          <label className="field-label" htmlFor={id}>
+            <span>{label}</span>
+            {star}
+          </label>
+          <DateField id={id} value={typed} onChange={onChange} placeholder={w("datePlaceholder")} calendarLabel={w("calendar")} inputClassName="field" invalid={Boolean(error)} />
+          {below}
+        </div>
+      );
+    }
+    return (
+      <fieldset className="min-w-0">
+        <legend className="field-label">
+          <span>{label}</span>
+          {star}
+        </legend>
+        <div className="flex gap-2">
+          {[true, false].map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              aria-pressed={value === v}
+              onClick={() => onChange(v)}
+              className={cn(
+                "h-11 rounded-[var(--radius)] border px-6 text-sm transition-colors",
+                value === v ? "border-[rgb(var(--brand-orange))] bg-[rgb(var(--brand-orange)/0.08)] font-semibold" : "border-border hover:bg-[rgb(var(--ink)/0.04)]",
+              )}
+            >
+              {v ? w("yes") : w("no")}
+            </button>
+          ))}
+        </div>
+        {below}
+      </fieldset>
+    );
+  }
+  return (
+    <Input
+      id={id}
+      label={label}
+      hint={hint}
+      required={q.required}
+      value={typed}
+      onChange={(e) => onChange(e.target.value)}
+      inputMode={q.type === "NUMBER" ? "decimal" : undefined}
+      error={error}
+      maxLength={q.type === "NUMBER" ? 20 : 300}
+    />
+  );
+}
+
 /* ── Step 1: the company ─────────────────────────────────────────────────── */
 
 function CompanyStep({
@@ -583,16 +703,20 @@ function CompanyStep({
   config,
   lang,
   w,
+  ask,
   field,
   setCompany,
+  children,
 }: {
   a: AoAnswers;
   rules: CountryRules | null;
   config: AoConfig;
   lang: AoLang;
   w: Words;
+  ask: Ask;
   field: (p: string) => string | null;
   setCompany: (patch: Partial<AoAnswers["company"]>) => void;
+  children?: React.ReactNode;
 }) {
   const c = a.company;
   // In the server's order: the forms people use first, under their short
@@ -600,7 +724,9 @@ function CompanyStep({
   const forms = rules ? rules.legal_forms : [];
   const known = forms.some((f) => f.key === c.legal_form_key);
   const [typing, setTyping] = React.useState(Boolean(c.legal_form && !c.legal_form_key));
-  const phoneCode = config.countries.find((x) => x.code === c.country_code)?.phone;
+  const codeOf = (country: string) => config.countries.find((x) => x.code === country)?.phone;
+  const phoneCode = codeOf(c.country_code);
+  const optional = (key: string) => ask.hint(key, ask.required(key) ? null : w("optional"));
 
   function pickCountry(code: string) {
     setTyping(false);
@@ -611,22 +737,27 @@ function CompanyStep({
       register: { number: c.register.number, authority: c.register.authority },
       registered_address: { ...c.registered_address, country_code: code },
       // A phone not yet typed starts with the country's code.
-      ...(!trimmed(c.phone) && code ? { phone: `+${config.countries.find((x) => x.code === code)?.phone || ""} ` } : {}),
+      ...(typedPhone(c.phone) ? {} : { phone: code && codeOf(code) ? `+${codeOf(code)} ` : "" }),
     });
   }
 
+  const legalForm = { label: ask.label("company.legal_form", w("company.legalForm")), hint: ask.hint("company.legal_form"), required: ask.required("company.legal_form"), error: field("company.legal_form") };
+  const registrations = ask.on("company.register.number") || ask.on("company.tax.number");
+  const reach = ["company.website", "company.phone", "company.email"].filter(ask.on);
+
   return (
     <Section title={w("company.title")} hint={w("company.intro")}>
-      <CountrySelect value={c.country_code} onChange={pickCountry} w={w} lang={lang} countries={config.countries} error={field("company.country_code")} />
-      {c.country_code ? (
+      <CountrySelect value={c.country_code} onChange={pickCountry} w={w} lang={lang} countries={config.countries} label={ask.label("company.country_code", w("company.country"))} error={field("company.country_code")} />
+      {rules ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label={w("company.legalName")} required value={c.legal_name} onChange={(e) => setCompany({ legal_name: e.target.value })} error={field("company.legal_name")} maxLength={200} autoComplete="organization" />
-            <Input label={w("company.tradeName")} hint={w("optional")} value={c.trade_name || ""} onChange={(e) => setCompany({ trade_name: e.target.value })} maxLength={200} />
-            {forms.length && !typing ? (
+            <Input label={ask.label("company.legal_name", w("company.legalName"))} hint={ask.hint("company.legal_name")} required value={c.legal_name} onChange={(e) => setCompany({ legal_name: e.target.value })} error={field("company.legal_name")} maxLength={200} autoComplete="organization" />
+            {ask.on("company.trade_name") ? (
+              <Input label={ask.label("company.trade_name", w("company.tradeName"))} hint={optional("company.trade_name")} required={ask.required("company.trade_name")} value={c.trade_name || ""} onChange={(e) => setCompany({ trade_name: e.target.value })} error={field("company.trade_name")} maxLength={200} />
+            ) : null}
+            {!ask.on("company.legal_form") ? null : forms.length && !typing ? (
               <Select
-                label={w("company.legalForm")}
-                required
+                {...legalForm}
                 value={known ? c.legal_form_key : ""}
                 onChange={(e) => {
                   if (e.target.value === "__other") {
@@ -642,19 +773,19 @@ function CompanyStep({
                   ...forms.map((f) => ({ value: f.key, label: f.abbreviation && f.abbreviation !== f.name ? `${f.abbreviation} · ${f.name}` : f.name })),
                   { value: "__other", label: w("company.legalFormOther") },
                 ]}
-                error={field("company.legal_form")}
               />
             ) : (
-              <Input label={w("company.legalForm")} required value={c.legal_form} onChange={(e) => setCompany({ legal_form: e.target.value, legal_form_key: "" })} error={field("company.legal_form")} maxLength={120} />
+              <Input {...legalForm} value={c.legal_form} onChange={(e) => setCompany({ legal_form: e.target.value, legal_form_key: "" })} maxLength={120} />
             )}
           </div>
 
           <div className="grid gap-3">
-            <p className="field-label">{w("company.office")}</p>
+            <p className="field-label">{ask.label("company.registered_address", w("company.office"))}</p>
             <AddressFields
               value={{ ...c.registered_address, country_code: c.country_code }}
               onChange={(x) => setCompany({ registered_address: { ...x, country_code: c.country_code } })}
               w={w}
+              ask={ask}
               field={field}
               path="company.registered_address"
               lang={lang}
@@ -663,24 +794,28 @@ function CompanyStep({
             />
           </div>
 
-          {rules ? (
+          {registrations ? (
             <div className="grid gap-3">
               <p className="field-label">{w("company.registrations")}</p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Input
-                  label={rules.register.label[lang]}
-                  required={rules.register.required}
-                  value={c.register.number || ""}
-                  onChange={(e) => setCompany({ register: { ...c.register, number: e.target.value } })}
-                  placeholder={rules.register.placeholder || undefined}
-                  error={field("company.register.number")}
-                  maxLength={60}
-                  className="font-mono"
-                />
-                {rules.register.authority ? (
+                {ask.on("company.register.number") ? (
                   <Input
-                    label={rules.register.authority.label[lang]}
-                    required={rules.register.authority.required}
+                    label={ask.label("company.register.number", rules.register.label[lang])}
+                    hint={optional("company.register.number")}
+                    required={ask.required("company.register.number")}
+                    value={c.register.number || ""}
+                    onChange={(e) => setCompany({ register: { ...c.register, number: e.target.value } })}
+                    placeholder={rules.register.placeholder || undefined}
+                    error={field("company.register.number")}
+                    maxLength={60}
+                    className="font-mono"
+                  />
+                ) : null}
+                {rules.register.authority && ask.on("company.register.authority") ? (
+                  <Input
+                    label={ask.label("company.register.authority", rules.register.authority.label[lang])}
+                    hint={optional("company.register.authority")}
+                    required={ask.required("company.register.authority")}
                     value={c.register.authority || ""}
                     onChange={(e) => setCompany({ register: { ...c.register, authority: e.target.value } })}
                     placeholder={rules.register.authority.placeholder || undefined}
@@ -688,35 +823,57 @@ function CompanyStep({
                     maxLength={160}
                   />
                 ) : null}
-                <Input
-                  label={rules.tax.label[lang]}
-                  required={rules.tax.required}
-                  hint={rules.tax.required ? null : w("optional")}
-                  value={c.tax.number || ""}
-                  onChange={(e) => setCompany({ tax: { ...c.tax, number: e.target.value } })}
-                  placeholder={rules.tax.placeholder || undefined}
-                  error={field("company.tax.number")}
-                  maxLength={60}
-                  className="font-mono"
-                />
+                {ask.on("company.tax.number") ? (
+                  <Input
+                    label={ask.label("company.tax.number", rules.tax.label[lang])}
+                    hint={optional("company.tax.number")}
+                    required={ask.required("company.tax.number")}
+                    value={c.tax.number || ""}
+                    onChange={(e) => setCompany({ tax: { ...c.tax, number: e.target.value } })}
+                    placeholder={rules.tax.placeholder || undefined}
+                    error={field("company.tax.number")}
+                    maxLength={60}
+                    className="font-mono"
+                  />
+                ) : null}
               </div>
             </div>
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input label={w("company.website")} hint={w("optional")} value={c.website || ""} onChange={(e) => setCompany({ website: e.target.value })} maxLength={200} autoComplete="url" />
-            <Input label={w("company.phone")} type="tel" placeholder={phoneCode ? `+${phoneCode}` : undefined} value={c.phone || ""} onChange={(e) => setCompany({ phone: e.target.value })} error={field("company.phone")} maxLength={40} autoComplete="tel" />
-            <Input label={w("company.email")} type="email" hint={w("optional")} value={c.email || ""} onChange={(e) => setCompany({ email: e.target.value })} error={field("company.email")} maxLength={255} autoComplete="email" />
-          </div>
-
-          <div className="grid gap-3">
-            <p className="field-label">{w("company.representative")}</p>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input label={w("company.firstName")} required value={c.legal_representative.first_name} onChange={(e) => setCompany({ legal_representative: { ...c.legal_representative, first_name: e.target.value } })} error={field("company.legal_representative.first_name")} maxLength={80} />
-              <Input label={w("company.lastName")} required value={c.legal_representative.last_name} onChange={(e) => setCompany({ legal_representative: { ...c.legal_representative, last_name: e.target.value } })} error={field("company.legal_representative.last_name")} maxLength={80} />
-              <Input label={w("company.position")} required value={c.legal_representative.role} onChange={(e) => setCompany({ legal_representative: { ...c.legal_representative, role: e.target.value } })} error={field("company.legal_representative.role")} maxLength={120} />
+          {reach.length ? (
+            <div className={cn("grid gap-4", reach.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+              {ask.on("company.website") ? (
+                <Input label={ask.label("company.website", w("company.website"))} hint={optional("company.website")} required={ask.required("company.website")} value={c.website || ""} onChange={(e) => setCompany({ website: e.target.value })} error={field("company.website")} maxLength={200} autoComplete="url" />
+              ) : null}
+              {ask.on("company.phone") ? (
+                <Input label={ask.label("company.phone", w("company.phone"))} hint={optional("company.phone")} required={ask.required("company.phone")} type="tel" placeholder={phoneCode ? `+${phoneCode}` : undefined} value={c.phone || ""} onChange={(e) => setCompany({ phone: e.target.value })} error={field("company.phone")} maxLength={40} autoComplete="tel" />
+              ) : null}
+              {ask.on("company.email") ? (
+                <Input label={ask.label("company.email", w("company.email"))} hint={optional("company.email")} required={ask.required("company.email")} type="email" value={c.email || ""} onChange={(e) => setCompany({ email: e.target.value })} error={field("company.email")} maxLength={255} autoComplete="email" />
+              ) : null}
             </div>
-          </div>
+          ) : null}
+
+          {ask.on("company.legal_representative") ? (
+            <div className="grid gap-3">
+              <p className="field-label">{ask.label("company.legal_representative", w("company.representative"))}</p>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {(["first_name", "last_name", "role"] as const).map((k) => (
+                  <Input
+                    key={k}
+                    label={w(k === "first_name" ? "company.firstName" : k === "last_name" ? "company.lastName" : "company.position")}
+                    required={ask.required("company.legal_representative")}
+                    value={c.legal_representative[k]}
+                    onChange={(e) => setCompany({ legal_representative: { ...c.legal_representative, [k]: e.target.value } })}
+                    error={field(`company.legal_representative.${k}`)}
+                    maxLength={k === "role" ? 120 : 80}
+                  />
+                ))}
+              </div>
+              {optional("company.legal_representative") ? <p className="text-sm text-muted-foreground">{optional("company.legal_representative")}</p> : null}
+            </div>
+          ) : null}
+          {children}
         </>
       ) : null}
     </Section>
@@ -730,56 +887,84 @@ function ContactsStep({
   set,
   lang,
   w,
+  ask,
   field,
   config,
+  children,
 }: {
   a: AoAnswers;
   set: (fn: (a: AoAnswers) => AoAnswers) => void;
   lang: AoLang;
   w: Words;
+  ask: Ask;
   field: (p: string) => string | null;
   config: AoConfig;
+  children?: React.ReactNode;
 }) {
   const { services } = usePublishedServices();
   const names = services.map((s) => (lang === "fr" ? s.name_fr || s.name_en : s.name_en || s.name_fr)).filter(Boolean);
   const country = a.company.country_code;
   const toggleService = (name: string) =>
     set((x) => ({ ...x, services: x.services.includes(name) ? x.services.filter((n) => n !== name) : [...x.services, name].slice(0, 20) }));
-  const opsSame =
-    a.contacts.operations.name === a.contacts.accounting.name &&
-    a.contacts.operations.email === a.contacts.accounting.email &&
-    Boolean(a.contacts.accounting.name);
+  const { accounting, operations } = a.contacts;
+  const both = ask.on("contacts.accounting") && ask.on("contacts.operations");
+  // One person for both: whatever is corrected in one is corrected in the other.
+  const [same, setSame] = React.useState(both && Boolean(accounting.name) && operations.name === accounting.name && operations.email === accounting.email);
+  const setContacts = (patch: Partial<AoAnswers["contacts"]>) => set((x) => ({ ...x, contacts: { ...x.contacts, ...patch } }));
+  // Their own fields come back when only the operations contact is missing.
+  const showOperations = !(both && same) || (Boolean(field("contacts.operations.name")) && field("contacts.accounting.name") === null);
+  const address = (key: "billing" | "delivery") => (
+    <>
+      <ToggleRow checked={a[key].same_as_registered} onChange={(v) => set((x) => ({ ...x, [key]: v ? { same_as_registered: true } : { same_as_registered: false, address: x[key].address || emptyAddress(country) } }))} label={w("contacts.sameAsOffice")} />
+      {!a[key].same_as_registered ? (
+        <AddressFields value={a[key].address || emptyAddress(country)} onChange={(ad) => set((x) => ({ ...x, [key]: { same_as_registered: false, address: ad } }))} w={w} ask={ask} field={field} path={`${key}.address`} lang={lang} countries={config.countries} />
+      ) : null}
+    </>
+  );
+  const invoiceEmail = ask.on("invoice_email") ? (
+    <Input label={ask.label("invoice_email", w("contacts.invoiceEmail"))} required={ask.required("invoice_email")} type="email" hint={ask.hint("invoice_email", w("contacts.invoiceEmailHint"))} value={a.invoice_email} onChange={(e) => set((x) => ({ ...x, invoice_email: e.target.value }))} error={field("invoice_email")} maxLength={255} containerClassName="sm:max-w-md" />
+  ) : null;
+  const contactHint = (key: string) => ask.hint(key, ask.required(key) ? null : w("optional"));
   return (
     <>
-      <Section title={w("contacts.billing")}>
-        <ToggleRow checked={a.billing.same_as_registered} onChange={(v) => set((x) => ({ ...x, billing: v ? { same_as_registered: true } : { same_as_registered: false, address: x.billing.address || emptyAddress(country) } }))} label={w("contacts.sameAsOffice")} />
-        {!a.billing.same_as_registered ? (
-          <AddressFields value={a.billing.address || emptyAddress(country)} onChange={(ad) => set((x) => ({ ...x, billing: { same_as_registered: false, address: ad } }))} w={w} field={field} path="billing.address" lang={lang} countries={config.countries} />
-        ) : null}
-        <Input label={w("contacts.invoiceEmail")} required type="email" hint={w("contacts.invoiceEmailHint")} value={a.invoice_email} onChange={(e) => set((x) => ({ ...x, invoice_email: e.target.value }))} error={field("invoice_email")} maxLength={255} containerClassName="sm:max-w-md" />
-      </Section>
-      <Section title={w("contacts.delivery")}>
-        <ToggleRow checked={a.delivery.same_as_registered} onChange={(v) => set((x) => ({ ...x, delivery: v ? { same_as_registered: true } : { same_as_registered: false, address: x.delivery.address || emptyAddress(country) } }))} label={w("contacts.sameAsOffice")} />
-        {!a.delivery.same_as_registered ? (
-          <AddressFields value={a.delivery.address || emptyAddress(country)} onChange={(ad) => set((x) => ({ ...x, delivery: { same_as_registered: false, address: ad } }))} w={w} field={field} path="delivery.address" lang={lang} countries={config.countries} />
-        ) : null}
-      </Section>
-      <Section title={w("contacts.accounting")}>
-        <ContactFields value={a.contacts.accounting} onChange={(c) => set((x) => ({ ...x, contacts: { ...x.contacts, accounting: c } }))} w={w} field={field} path="contacts.accounting" />
-      </Section>
-      <Section title={w("contacts.operations")}>
-        <ToggleRow
-          checked={opsSame}
-          onChange={(v) => set((x) => ({ ...x, contacts: { ...x.contacts, operations: v ? { ...x.contacts.accounting } : { name: "", email: "", phone: "" } } }))}
-          label={w("contacts.sameAsAccounting")}
-        />
-        {!opsSame ? (
-          <ContactFields value={a.contacts.operations} onChange={(c) => set((x) => ({ ...x, contacts: { ...x.contacts, operations: c } }))} w={w} field={field} path="contacts.operations" />
-        ) : null}
-      </Section>
-      {names.length ? (
-        <Section title={w("contacts.services")} hint={w("contacts.servicesHint")}>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={w("contacts.services")}>
+      {ask.on("billing") ? (
+        <Section title={ask.label("billing", w("contacts.billing"))} hint={ask.hint("billing")}>
+          {address("billing")}
+          {invoiceEmail}
+        </Section>
+      ) : (
+        invoiceEmail
+      )}
+      {ask.on("delivery") ? (
+        <Section title={ask.label("delivery", w("contacts.delivery"))} hint={ask.hint("delivery")}>
+          {address("delivery")}
+        </Section>
+      ) : null}
+      {ask.on("contacts.accounting") ? (
+        <Section title={ask.label("contacts.accounting", w("contacts.accounting"))} hint={contactHint("contacts.accounting")}>
+          <ContactFields value={accounting} onChange={(c) => setContacts(same ? { accounting: c, operations: { ...c } } : { accounting: c })} w={w} field={field} path="contacts.accounting" required={ask.required("contacts.accounting")} />
+        </Section>
+      ) : null}
+      {ask.on("contacts.operations") ? (
+        <Section title={ask.label("contacts.operations", w("contacts.operations"))} hint={contactHint("contacts.operations")}>
+          {both ? (
+            <ToggleRow
+              checked={same}
+              onChange={(v) => {
+                setSame(v);
+                setContacts({ operations: v ? { ...accounting } : { name: "", email: "", phone: "" } });
+              }}
+              label={w("contacts.sameAsAccounting")}
+            />
+          ) : null}
+          {showOperations ? (
+            <ContactFields value={operations} onChange={(c) => setContacts({ operations: c })} w={w} field={field} path="contacts.operations" required={ask.required("contacts.operations")} />
+          ) : null}
+        </Section>
+      ) : null}
+      {names.length && ask.on("services") ? (
+        <Section title={ask.label("services", w("contacts.services"))} hint={ask.hint("services", ask.required("services") ? null : w("contacts.servicesHint"))}>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={ask.label("services", w("contacts.services"))}>
             {names.map((n) => {
               const on = a.services.includes(n);
               return (
@@ -799,9 +984,13 @@ function ContactsStep({
               );
             })}
           </div>
+          {field("services") ? <p role="alert" className="text-sm text-[rgb(var(--bad))]">{field("services")}</p> : null}
         </Section>
       ) : null}
-      <Textarea label={w("contacts.notes")} hint={w("optional")} value={a.notes || ""} onChange={(e) => set((x) => ({ ...x, notes: e.target.value }))} rows={3} maxLength={2000} />
+      {ask.on("notes") ? (
+        <Textarea label={ask.label("notes", w("contacts.notes"))} hint={ask.hint("notes", ask.required("notes") ? null : w("optional"))} required={ask.required("notes")} value={a.notes || ""} onChange={(e) => set((x) => ({ ...x, notes: e.target.value }))} error={field("notes")} rows={3} maxLength={2000} />
+      ) : null}
+      {children}
     </>
   );
 }
@@ -813,84 +1002,110 @@ function PaymentStep({
   set,
   lang,
   w,
+  ask,
   field,
   config,
+  methods,
+  children,
 }: {
   a: AoAnswers;
   set: (fn: (a: AoAnswers) => AoAnswers) => void;
   lang: AoLang;
   w: Words;
+  ask: Ask;
   field: (p: string) => string | null;
   config: AoConfig;
+  methods: AoConfig["payment_methods"];
+  children?: React.ReactNode;
 }) {
   const pay = a.payment;
   const up = (patch: Partial<AoAnswers["payment"]>) => set((x) => ({ ...x, payment: { ...x.payment, ...patch } }));
   const ibanTyped = trimmed(pay.iban);
   const ibanGood = ibanTyped && ibanValid(pay.iban || "");
+  const asksMethod = ask.on("payment.method");
+  const asksTerms = ask.on("payment.terms_days");
+  const debit = asksMethod && pay.method === "SEPA_DEBIT";
+  const bank = ["payment.iban", "payment.bic", "payment.bank_name"].some(ask.on);
   return (
     <>
-      <Section title={w("payment.title")}>
-        <fieldset className="grid gap-3">
-          <legend className="field-label mb-2">{w("payment.method")}</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {config.payment_methods.map((m: PaymentMethod) => (
-              <SelectCard
-                key={m}
-                name="ao-payment-method"
-                value={m}
-                checked={pay.method === m}
-                onChange={() => up({ method: m })}
-                title={w(`payment.methods.${m}`)}
-                description={m === "SEPA_DEBIT" ? w("payment.sepaHint") : ""}
+      {asksMethod || asksTerms ? (
+        <Section title={w("payment.title")}>
+          {asksMethod ? (
+            <fieldset className="grid gap-3">
+              <legend className="field-label mb-2">{ask.label("payment.method", w("payment.method"))}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {methods.map((m) => (
+                  <SelectCard
+                    key={m}
+                    name="ao-payment-method"
+                    value={m}
+                    checked={pay.method === m}
+                    onChange={() => up({ method: m })}
+                    title={w(`payment.methods.${m}`)}
+                    description={m === "SEPA_DEBIT" ? w("payment.sepaHint") : ""}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          {asksMethod && pay.method === "OTHER" ? (
+            <Input label={w("payment.methodOther")} required value={pay.method_other || ""} onChange={(e) => up({ method_other: e.target.value })} error={field("payment.method_other")} maxLength={120} containerClassName="sm:max-w-md" />
+          ) : null}
+          {asksTerms ? (
+            <div className="grid gap-2 sm:max-w-md">
+              <Input
+                label={ask.label("payment.terms_days", w("payment.terms"))}
+                hint={ask.hint("payment.terms_days", ask.required("payment.terms_days") ? null : w("optional"))}
+                required={ask.required("payment.terms_days")}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={config.max_terms_days}
+                value={pay.terms_days === undefined || pay.terms_days === null ? "" : String(pay.terms_days)}
+                onChange={(e) => up({ terms_days: e.target.value === "" ? undefined : Math.round(Number(e.target.value)) })}
+                error={field("payment.terms_days")}
               />
-            ))}
+              <p className="flex items-start gap-2 rounded-[var(--radius)] bg-[rgb(var(--ink)/0.04)] px-3 py-2.5 text-sm text-muted-foreground">
+                <ShieldIcon size={16} className="mt-0.5 shrink-0" />
+                <span>{config.payment_note[lang]}</span>
+              </p>
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+      {bank ? (
+        <Section title={w("payment.bank")} hint={ask.required("payment.iban") ? null : w("payment.bankHint")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {ask.on("payment.iban") ? (
+              <Input
+                containerClassName="sm:col-span-2"
+                label={ask.label("payment.iban", w("payment.iban"))}
+                required={debit || ask.required("payment.iban")}
+                value={groupIban(pay.iban || "")}
+                onChange={(e) => up({ iban: e.target.value.replace(/\s+/g, "").toUpperCase() })}
+                error={field("payment.iban") || (ibanTyped.length > 14 && !ibanGood ? w("payment.ibanBad") : null)}
+                hint={ibanGood ? w("payment.ibanOk") : ask.hint("payment.iban")}
+                className="font-mono tracking-wide"
+                maxLength={42}
+                autoComplete="off"
+              />
+            ) : null}
+            {ask.on("payment.bic") ? (
+              <Input label={ask.label("payment.bic", w("payment.bic"))} hint={ask.hint("payment.bic")} required={ask.required("payment.bic")} value={pay.bic || ""} onChange={(e) => up({ bic: e.target.value.toUpperCase() })} error={field("payment.bic")} className="font-mono" maxLength={11} autoComplete="off" />
+            ) : null}
+            {ask.on("payment.bank_name") ? (
+              <Input label={ask.label("payment.bank_name", w("payment.bankName"))} hint={ask.hint("payment.bank_name")} required={ask.required("payment.bank_name")} value={pay.bank_name || ""} onChange={(e) => up({ bank_name: e.target.value })} error={field("payment.bank_name")} maxLength={160} />
+            ) : null}
           </div>
-        </fieldset>
-        {pay.method === "OTHER" ? (
-          <Input label={w("payment.methodOther")} required value={pay.method_other || ""} onChange={(e) => up({ method_other: e.target.value })} error={field("payment.method_other")} maxLength={120} containerClassName="sm:max-w-md" />
-        ) : null}
-        <div className="grid gap-2 sm:max-w-md">
-          <Input
-            label={w("payment.terms")}
-            hint={w("optional")}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={config.max_terms_days}
-            value={pay.terms_days === undefined || pay.terms_days === null ? "" : String(pay.terms_days)}
-            onChange={(e) => up({ terms_days: e.target.value === "" ? undefined : Math.round(Number(e.target.value)) })}
-            error={field("payment.terms_days")}
-          />
-          <p className="flex items-start gap-2 rounded-[var(--radius)] bg-[rgb(var(--ink)/0.04)] px-3 py-2.5 text-sm text-muted-foreground">
-            <ShieldIcon size={16} className="mt-0.5 shrink-0" />
-            <span>{config.payment_note[lang]}</span>
-          </p>
-        </div>
-      </Section>
-      <Section title={w("payment.bank")} hint={w("payment.bankHint")}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            containerClassName="sm:col-span-2"
-            label={w("payment.iban")}
-            required={pay.method === "SEPA_DEBIT"}
-            value={groupIban(pay.iban || "")}
-            onChange={(e) => up({ iban: e.target.value.replace(/\s+/g, "").toUpperCase() })}
-            error={field("payment.iban") || (ibanTyped.length > 14 && !ibanGood ? w("payment.ibanBad") : null)}
-            hint={ibanGood ? w("payment.ibanOk") : null}
-            className="font-mono tracking-wide"
-            maxLength={42}
-            autoComplete="off"
-          />
-          <Input label={w("payment.bic")} value={pay.bic || ""} onChange={(e) => up({ bic: e.target.value.toUpperCase() })} error={field("payment.bic")} className="font-mono" maxLength={11} autoComplete="off" />
-          <Input label={w("payment.bankName")} value={pay.bank_name || ""} onChange={(e) => up({ bank_name: e.target.value })} maxLength={160} />
-        </div>
-        {pay.method === "SEPA_DEBIT" && config.sepa ? (
-          <div className="rounded-[var(--radius)] border border-border p-4">
-            <p className="font-semibold">{w("payment.sepaTitle")}</p>
-            <p className="mt-2 text-sm text-muted-foreground">{config.sepa.mandate[lang]}</p>
-          </div>
-        ) : null}
-      </Section>
+          {debit && config.sepa ? (
+            <div className="rounded-[var(--radius)] border border-border p-4">
+              <p className="font-semibold">{w("payment.sepaTitle")}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{config.sepa.mandate[lang]}</p>
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+      {children}
     </>
   );
 }
@@ -898,40 +1113,42 @@ function PaymentStep({
 /* ── Step 4: who signs, and the papers ───────────────────────────────────── */
 
 function DocumentSlot({
-  kind,
+  paper,
+  lang,
   w,
   upload,
   onFile,
-  required,
   error,
   onRemove,
 }: {
-  kind: DocumentKind;
+  paper: AoPaper;
+  lang: AoLang;
   w: Words;
-  upload: Upload;
+  upload: Upload | undefined;
   onFile: AoDocument[];
-  required: boolean;
   error?: string | null;
   onRemove: (id: string) => Promise<void>;
 }) {
-  const multiple = kind === "OTHER";
-  const canPick = multiple || (upload.count === 0 && onFile.length === 0);
+  const { name, hint } = paperWords(paper, lang, w);
+  const canPick = upload && (paper.multiple || (upload.count === 0 && onFile.length === 0));
   return (
     <div className={cn("grid gap-3 rounded-[var(--radius)] border p-4", error ? "border-[rgb(var(--bad))]" : "border-border")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-semibold">
-            <DocumentIcon size={16} className="shrink-0 text-muted-foreground" />
-            {w(`docs.${kind}`)}
-            {required ? <span className="text-xs font-semibold text-[var(--primary-ink)]">{w("required")}</span> : null}
+          <p className="flex items-start gap-2 font-semibold">
+            <DocumentIcon size={16} className="mt-1 shrink-0 text-muted-foreground" />
+            <span>
+              {name}
+              {paper.required ? <span className="text-xs font-semibold text-[var(--primary-ink)]"> {w("required")}</span> : null}
+            </span>
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">{w(`docs.${kind}_hint`)}</p>
+          {hint ? <p className="mt-1 text-sm text-muted-foreground">{hint}</p> : null}
         </div>
         {canPick ? (
           <FilePicker
             accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*"
-            label={w(`docs.${kind}`)}
-            multiple={multiple}
+            label={name}
+            multiple={paper.multiple}
             onPick={(files) => void upload.pick(files)}
             trigger={<span className="inline-flex h-9 items-center rounded-[calc(var(--radius)-2px)] border border-border px-3 text-sm font-semibold hover:bg-[rgb(var(--ink)/0.04)]">{w("docs.choose")}</span>}
           />
@@ -943,7 +1160,7 @@ function DocumentSlot({
             <li key={d.id} className="flex items-center justify-between gap-3 rounded-[calc(var(--radius)-2px)] bg-[rgb(var(--ok)/0.08)] px-3 py-2 text-sm">
               <span className="flex min-w-0 items-center gap-2">
                 <CheckIcon size={14} className="shrink-0 text-[rgb(var(--ok))]" />
-                <span className="truncate">{d.name || w(`docs.${kind}`)}</span>
+                <span className="truncate">{d.name || name}</span>
                 <span className="text-xs text-muted-foreground">{w("docs.onFile")}</span>
               </span>
               <button type="button" className="text-sm font-semibold text-primary-ink hover:underline" onClick={() => void onRemove(d.id)}>
@@ -953,7 +1170,7 @@ function DocumentSlot({
           ))}
         </ul>
       ) : null}
-      <UploadList upload={upload} />
+      {upload ? <UploadList upload={upload} /> : null}
       {error ? <p role="alert" className="text-sm text-[rgb(var(--bad))]">{error}</p> : null}
     </div>
   );
@@ -962,56 +1179,72 @@ function DocumentSlot({
 function DocumentsStep({
   a,
   set,
+  lang,
   w,
+  ask,
   field,
-  needed,
-  pickers,
+  named,
+  papers,
+  uploads,
   docs,
   config,
   onRemove,
+  children,
 }: {
   a: AoAnswers;
   set: (fn: (a: AoAnswers) => AoAnswers) => void;
+  lang: AoLang;
   w: Words;
+  ask: Ask;
   field: (p: string) => string | null;
-  needed: DocumentKind[];
-  pickers: Record<DocumentKind, Upload>;
+  /** The signatory is the representative typed on the company page: their name follows. */
+  named: boolean;
+  papers: AoPaper[];
+  uploads: Uploads;
   docs: AoDocument[];
   config: AoConfig;
   onRemove: (id: string) => Promise<void>;
+  children?: React.ReactNode;
 }) {
   const s = a.signatory;
   const up = (patch: Partial<AoAnswers["signatory"]>) => set((x) => ({ ...x, signatory: { ...x.signatory, ...patch } }));
-  const kinds: DocumentKind[] = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", ...(s.is_legal_representative ? [] : (["POWER_OF_ATTORNEY"] as DocumentKind[])), "OTHER"];
   const mb = `${Math.round(config.documents.max_bytes / (1024 * 1024))} MB`;
+  const onCompanyPage = ask.on("company.legal_representative") && typedRep(a);
   return (
     <>
       <Section title={w("signer.title")}>
-        <ToggleRow checked={s.is_legal_representative} onChange={(v) => up({ is_legal_representative: v, ...(v ? {} : { full_name: "", role: "" }) })} label={w("signer.isRep")} />
+        <ToggleRow checked={s.is_legal_representative} onChange={(v) => up({ is_legal_representative: v, ...(v ? {} : { full_name: "", role: "" }) })} label={w(onCompanyPage ? "signer.isRep" : "signer.isRepPlain")} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label={w("signer.fullName")} required value={s.full_name} readOnly={s.is_legal_representative} onChange={(e) => up({ full_name: e.target.value })} error={field("signatory.full_name")} maxLength={160} autoComplete="name" />
-          <Input label={w("signer.role")} required value={s.role} readOnly={s.is_legal_representative} onChange={(e) => up({ role: e.target.value })} error={field("signatory.role")} maxLength={120} autoComplete="organization-title" />
-          <Input label={w("signer.email")} required type="email" hint={w("signer.emailHint")} value={s.email} onChange={(e) => up({ email: e.target.value })} error={field("signatory.email")} maxLength={255} autoComplete="email" />
-          <Input label={w("signer.phone")} type="tel" value={s.phone || ""} onChange={(e) => up({ phone: e.target.value })} error={field("signatory.phone")} maxLength={40} autoComplete="tel" />
-          <Input label={w("signer.place")} required value={a.place} onChange={(e) => set((x) => ({ ...x, place: e.target.value }))} error={field("place")} maxLength={120} />
+          <Input label={ask.label("signatory.full_name", w("signer.fullName"))} hint={ask.hint("signatory.full_name")} required value={s.full_name} readOnly={named} onChange={(e) => up({ full_name: e.target.value })} error={field("signatory.full_name")} maxLength={160} autoComplete="name" />
+          <Input label={ask.label("signatory.role", w("signer.role"))} hint={ask.hint("signatory.role")} required value={s.role} readOnly={named} onChange={(e) => up({ role: e.target.value })} error={field("signatory.role")} maxLength={120} autoComplete="organization-title" />
+          <Input label={ask.label("signatory.email", w("signer.email"))} required type="email" hint={ask.hint("signatory.email", w("signer.emailHint"))} value={s.email} onChange={(e) => up({ email: e.target.value })} error={field("signatory.email")} maxLength={255} autoComplete="email" />
+          {ask.on("signatory.phone") ? (
+            <Input label={ask.label("signatory.phone", w("signer.phone"))} hint={ask.hint("signatory.phone")} required={ask.required("signatory.phone")} type="tel" value={s.phone || ""} onChange={(e) => up({ phone: e.target.value })} error={field("signatory.phone")} maxLength={40} autoComplete="tel" />
+          ) : null}
+          {ask.on("place") ? (
+            <Input label={ask.label("place", w("signer.place"))} hint={ask.hint("place")} required={ask.required("place")} value={a.place} onChange={(e) => set((x) => ({ ...x, place: e.target.value }))} error={field("place")} maxLength={120} />
+          ) : null}
         </div>
       </Section>
-      <Section title={w("docs.title")} hint={w("docs.intro", { size: mb })}>
-        <div className="grid gap-3">
-          {kinds.map((kind) => (
-            <DocumentSlot
-              key={kind}
-              kind={kind}
-              w={w}
-              upload={pickers[kind]}
-              onFile={docs.filter((d) => d.kind === kind)}
-              required={needed.includes(kind)}
-              error={field(`docs.${kind}`)}
-              onRemove={onRemove}
-            />
-          ))}
-        </div>
-      </Section>
+      {children}
+      {papers.length ? (
+        <Section title={w("docs.title")} hint={w("docs.intro", { size: mb })}>
+          <div className="grid gap-3">
+            {papers.map((d) => (
+              <DocumentSlot
+                key={d.key}
+                paper={d}
+                lang={lang}
+                w={w}
+                upload={uploads[d.key]}
+                onFile={docs.filter((x) => x.kind === d.key)}
+                error={field(`docs.${d.key}`)}
+                onRemove={onRemove}
+              />
+            ))}
+          </div>
+        </Section>
+      ) : null}
     </>
   );
 }
@@ -1042,20 +1275,25 @@ function ReviewBlock({ title, onEdit, w, children }: { title: string; onEdit: ()
   );
 }
 
-type Phase = "review" | "saving" | "uploading" | "coding" | "code" | "mark" | "signing";
+type Phase = "review" | "checking" | "saving" | "uploading" | "coding" | "code" | "mark" | "signing";
+/** Runs the call that creates the application once the bot check has passed. */
+type PastTheCheck = <T>(create: () => Promise<T>) => Promise<T>;
+type Prepare = (report: (p: Phase) => void, pastTheCheck: PastTheCheck) => Promise<{ token: string; start: SignStart }>;
 
 function ReviewAndSign({
   a,
   set,
   lang,
   w,
+  ask,
   field,
   config,
   rules,
-  needed,
-  pickers,
+  steps,
+  papers,
+  uploads,
   docs,
-  isNew,
+  needsHuman,
   onEdit,
   prepare,
   onSigned,
@@ -1064,15 +1302,18 @@ function ReviewAndSign({
   set: (fn: (a: AoAnswers) => AoAnswers) => void;
   lang: AoLang;
   w: Words;
+  ask: Ask;
   field: (p: string) => string | null;
   config: AoConfig;
-  rules: CountryRules | null;
-  needed: DocumentKind[];
-  pickers: Record<DocumentKind, Upload>;
+  rules: CountryRules;
+  steps: StepKey[];
+  papers: AoPaper[];
+  uploads: Uploads;
   docs: AoDocument[];
-  isNew: boolean;
-  onEdit: (step: number) => void;
-  prepare: (report: (p: Phase) => void) => Promise<{ token: string; start: SignStart }>;
+  /** The application does not exist yet: creating it is behind the bot check. */
+  needsHuman: boolean;
+  onEdit: (step: StepKey) => void;
+  prepare: Prepare;
   onSigned: (reference: string, token: string) => void;
 }) {
   const [phase, setPhase] = React.useState<Phase>("review");
@@ -1089,9 +1330,12 @@ function ReviewAndSign({
   const eu = config.countries.find((x) => x.code === c.country_code)?.eu;
   const declaration = (eu ? config.declaration.eu : config.declaration.other)[lang];
   const addr = (x?: AoAddress) => (x ? [x.line1, x.line2, [x.postal_code, x.city].filter(Boolean).join(" "), countryName(x.country_code, lang)].filter(Boolean).join(", ") : "");
-  const contact = (x: { name: string; email: string; phone?: string }) => [x.name, x.phone, x.email].filter(Boolean).join(", ");
+  const contact = (x: AoContact) => [x.name, typedPhone(x.phone), x.email].filter(Boolean).join(", ");
   const docNames = (kind: DocumentKind) =>
-    [...docs.filter((d) => d.kind === kind).map((d) => d.name || ""), ...pickers[kind].items.filter((i) => i.state !== "error").map((i) => i.name)].filter(Boolean).join(", ");
+    [...docs.filter((d) => d.kind === kind).map((d) => d.name || ""), ...(uploads[kind]?.items || []).filter((i) => i.state !== "error").map((i) => i.name)].filter(Boolean).join(", ");
+  /** A row for a field the form asks, under the name the form gave it. */
+  const row = (key: string, word: string, value?: string | null) => (ask.on(key) ? <ReviewRow key={key} label={ask.label(key, word)} value={value} /> : null);
+  const ownRows = (on: AoStep) => questionsOf(rules.form, on).map((q) => <ReviewRow key={q.id} label={say(q.label, lang)} value={shownAnswer(q, a.extra[q.id], lang, w)} />);
 
   function explain(e: unknown): string {
     const codeName = e instanceof PublicApiError ? e.code : "";
@@ -1102,13 +1346,40 @@ function ReviewAndSign({
     if (codeName === "SIGNING_UNAVAILABLE" || codeName === "ESIGN_UNAVAILABLE") return w("sign.unavailable");
     if (codeName === "DOCUMENTS_MISSING") return w("docs.missing");
     if (codeName === "LOCAL_CHECK") return w("fixErrors");
+    if (isHumanCheckCode(codeName)) return w("review.checkFailed");
     return messageFor(e, w("failed"));
+  }
+
+  // Where the bot check stands, read by `begin` at the moment it matters.
+  const human = React.useRef<HumanState>("pending");
+  const onHuman = React.useCallback((s: HumanState) => {
+    human.current = s;
+  }, []);
+
+  /**
+   * One press does it all. The bot check may still be running (it takes
+   * seconds, longer on a slow line, and its token expires while a long form is
+   * read), so creating the application waits for it, and a refusal gets a
+   * fresh token and one more try before the applicant is told anything.
+   */
+  async function pastTheCheck<T>(create: () => Promise<T>, again = false): Promise<T> {
+    setPhase("checking");
+    if (!(await whenHumanReady("account-opening", () => human.current === "off"))) {
+      throw new PublicApiError("HUMAN_CHECK_REQUIRED", w("review.checkFailed"), 422);
+    }
+    setPhase("saving");
+    try {
+      return await create();
+    } catch (e) {
+      if (!again && e instanceof PublicApiError && isHumanCheckCode(e.code)) return pastTheCheck(create, true);
+      throw e;
+    }
   }
 
   async function begin() {
     setError(null);
     try {
-      const out = await prepare((p) => setPhase(p));
+      const out = await prepare((p) => setPhase(p), pastTheCheck);
       setToken(out.token);
       setStart(out.start);
       const first = out.start.cards.find((x) => x.preset_code === "DRAWN") || out.start.cards[0];
@@ -1152,8 +1423,8 @@ function ReviewAndSign({
     reader.readAsDataURL(f);
   }
 
-  const busy = phase === "saving" || phase === "uploading" || phase === "coding" || phase === "signing";
-  const working = phase === "saving" ? w("review.saving") : phase === "uploading" ? w("review.uploading") : phase === "coding" ? w("review.coding") : null;
+  const busy = phase === "checking" || phase === "saving" || phase === "uploading" || phase === "coding" || phase === "signing";
+  const working = phase === "checking" ? w("review.checking") : phase === "saving" ? w("review.saving") : phase === "uploading" ? w("review.uploading") : phase === "coding" ? w("review.coding") : null;
 
   if (phase === "code" || phase === "mark" || phase === "signing") {
     return (
@@ -1237,39 +1508,49 @@ function ReviewAndSign({
   return (
     <Section title={w("review.title")} hint={w("review.intro")}>
       <div className="grid gap-3">
-        <ReviewBlock title={w("steps.company")} onEdit={() => onEdit(0)} w={w}>
-          <ReviewRow label={w("company.legalName")} value={c.legal_name} />
-          <ReviewRow label={w("company.tradeName")} value={c.trade_name} />
-          <ReviewRow label={w("company.legalForm")} value={c.legal_form} />
-          <ReviewRow label={w("company.country")} value={countryName(c.country_code, lang)} />
-          <ReviewRow label={w("company.office")} value={addr(c.registered_address)} />
-          <ReviewRow label={rules ? rules.register.label[lang] : w("company.registrations")} value={[c.register.number, c.register.authority].filter(Boolean).join(", ")} />
-          <ReviewRow label={rules ? rules.tax.label[lang] : ""} value={c.tax.number} />
-          <ReviewRow label={w("company.website")} value={c.website} />
-          <ReviewRow label={w("company.phone")} value={c.phone} />
-          <ReviewRow label={w("company.email")} value={c.email} />
-          <ReviewRow label={w("company.representative")} value={[[c.legal_representative.first_name, c.legal_representative.last_name].join(" "), c.legal_representative.role].filter(Boolean).join(", ")} />
+        <ReviewBlock title={w("steps.company")} onEdit={() => onEdit("company")} w={w}>
+          {row("company.legal_name", w("company.legalName"), c.legal_name)}
+          {row("company.trade_name", w("company.tradeName"), c.trade_name)}
+          {row("company.legal_form", w("company.legalForm"), c.legal_form)}
+          {row("company.country_code", w("company.country"), countryName(c.country_code, lang))}
+          {row("company.registered_address", w("company.office"), addr({ ...c.registered_address, country_code: c.country_code }))}
+          {row("company.register.number", rules.register.label[lang], [c.register.number, ask.on("company.register.authority") ? c.register.authority : ""].filter(Boolean).join(", "))}
+          {row("company.tax.number", rules.tax.label[lang], c.tax.number)}
+          {row("company.website", w("company.website"), c.website)}
+          {row("company.phone", w("company.phone"), typedPhone(c.phone))}
+          {row("company.email", w("company.email"), c.email)}
+          {row("company.legal_representative", w("company.representative"), [[c.legal_representative.first_name, c.legal_representative.last_name].filter(Boolean).join(" "), c.legal_representative.role].filter(Boolean).join(", "))}
+          {ownRows("company")}
         </ReviewBlock>
-        <ReviewBlock title={w("steps.contacts")} onEdit={() => onEdit(1)} w={w}>
-          <ReviewRow label={w("contacts.billing")} value={a.billing.same_as_registered ? w("contacts.sameAsOffice") : addr(a.billing.address)} />
-          <ReviewRow label={w("contacts.delivery")} value={a.delivery.same_as_registered ? w("contacts.sameAsOffice") : addr(a.delivery.address)} />
-          <ReviewRow label={w("contacts.invoiceEmail")} value={a.invoice_email} />
-          <ReviewRow label={w("contacts.accounting")} value={contact(a.contacts.accounting)} />
-          <ReviewRow label={w("contacts.operations")} value={contact(a.contacts.operations)} />
-          <ReviewRow label={w("contacts.services")} value={a.services.join(", ")} />
-          <ReviewRow label={w("contacts.notes")} value={a.notes} />
-        </ReviewBlock>
-        <ReviewBlock title={w("steps.payment")} onEdit={() => onEdit(2)} w={w}>
-          <ReviewRow label={w("payment.method")} value={a.payment.method === "OTHER" ? `${w("payment.methods.OTHER")}: ${a.payment.method_other || ""}` : w(`payment.methods.${a.payment.method}`)} />
-          <ReviewRow label={w("payment.terms")} value={a.payment.terms_days !== undefined && a.payment.terms_days !== null ? `${a.payment.terms_days} ${w("payment.days")}` : ""} />
-          <ReviewRow label={w("payment.iban")} value={a.payment.iban ? groupIban(a.payment.iban) : ""} />
-          <ReviewRow label={w("payment.bic")} value={[a.payment.bic, a.payment.bank_name].filter(Boolean).join(", ")} />
-        </ReviewBlock>
-        <ReviewBlock title={w("steps.documents")} onEdit={() => onEdit(3)} w={w}>
+        {steps.includes("contacts") ? (
+          <ReviewBlock title={w("steps.contacts")} onEdit={() => onEdit("contacts")} w={w}>
+            {row("billing", w("contacts.billing"), a.billing.same_as_registered ? w("contacts.sameAsOffice") : addr(a.billing.address))}
+            {row("delivery", w("contacts.delivery"), a.delivery.same_as_registered ? w("contacts.sameAsOffice") : addr(a.delivery.address))}
+            {row("invoice_email", w("contacts.invoiceEmail"), a.invoice_email)}
+            {row("contacts.accounting", w("contacts.accounting"), contact(a.contacts.accounting))}
+            {row("contacts.operations", w("contacts.operations"), contact(a.contacts.operations))}
+            {row("services", w("contacts.services"), a.services.join(", "))}
+            {row("notes", w("contacts.notes"), a.notes)}
+            {ownRows("contacts")}
+          </ReviewBlock>
+        ) : null}
+        {steps.includes("payment") ? (
+          <ReviewBlock title={w("steps.payment")} onEdit={() => onEdit("payment")} w={w}>
+            {row("payment.method", w("payment.method"), a.payment.method === "OTHER" ? `${w("payment.methods.OTHER")}: ${a.payment.method_other || ""}` : w(`payment.methods.${a.payment.method}`))}
+            {row("payment.terms_days", w("payment.terms"), a.payment.terms_days !== undefined && a.payment.terms_days !== null ? `${a.payment.terms_days} ${w("payment.days")}` : "")}
+            {row("payment.iban", w("payment.iban"), a.payment.iban ? groupIban(a.payment.iban) : "")}
+            {row("payment.bic", w("payment.bic"), a.payment.bic)}
+            {row("payment.bank_name", w("payment.bankName"), a.payment.bank_name)}
+            {ownRows("payment")}
+          </ReviewBlock>
+        ) : null}
+        <ReviewBlock title={w("steps.documents")} onEdit={() => onEdit("documents")} w={w}>
           <ReviewRow label={w("signer.title")} value={[a.signatory.full_name, a.signatory.role, a.signatory.email].filter(Boolean).join(", ")} />
-          <ReviewRow label={w("signer.place")} value={a.place} />
-          {(["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "OTHER"] as DocumentKind[]).map((k) => (
-            <ReviewRow key={k} label={w(`docs.${k}`)} value={docNames(k) || (needed.includes(k) ? w("required") : "")} />
+          {row("signatory.phone", w("signer.phone"), typedPhone(a.signatory.phone))}
+          {row("place", w("signer.place"), a.place)}
+          {ownRows("documents")}
+          {papers.map((d) => (
+            <ReviewRow key={d.key} label={paperWords(d, lang, w).name} value={docNames(d.key) || (d.required ? w("required") : "")} />
           ))}
         </ReviewBlock>
       </div>
@@ -1277,7 +1558,7 @@ function ReviewAndSign({
       <div className="grid gap-3 rounded-[var(--radius)] border border-border p-4">
         <h4 className="font-semibold">{w("review.declaration")}</h4>
         <p className="text-sm">{declaration}</p>
-        {a.payment.method === "SEPA_DEBIT" && config.sepa ? <p className="text-sm text-muted-foreground">{config.sepa.mandate[lang]}</p> : null}
+        {ask.on("payment.method") && a.payment.method === "SEPA_DEBIT" && config.sepa ? <p className="text-sm text-muted-foreground">{config.sepa.mandate[lang]}</p> : null}
         {(["accuracy", "terms", "privacy"] as const).map((k) => (
           <label key={k} className="flex cursor-pointer items-start gap-3 text-sm">
             <input
@@ -1303,26 +1584,28 @@ function ReviewAndSign({
         ))}
       </div>
 
-      <div className="grid gap-2 rounded-[var(--radius)] border border-dashed border-border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-semibold">{w("review.stamp")}</p>
-            <p className="text-sm text-muted-foreground">{w("review.stampHint")}</p>
+      {ask.on("stamp") ? (
+        <div className="grid gap-2 rounded-[var(--radius)] border border-dashed border-border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-semibold">{ask.label("stamp", w("review.stamp"))}</p>
+              <p className="text-sm text-muted-foreground">{ask.hint("stamp", w("review.stampHint"))}</p>
+            </div>
+            <FilePicker
+              accept="image/png,image/jpeg,image/webp"
+              label={ask.label("stamp", w("review.stamp"))}
+              onPick={(files) => void pickStamp(files)}
+              trigger={<span className="inline-flex h-9 items-center rounded-[calc(var(--radius)-2px)] border border-border px-3 text-sm font-semibold hover:bg-[rgb(var(--ink)/0.04)]">{stamp ? w("docs.replace") : w("docs.choose")}</span>}
+            />
           </div>
-          <FilePicker
-            accept="image/png,image/jpeg,image/webp"
-            label={w("review.stamp")}
-            onPick={(files) => void pickStamp(files)}
-            trigger={<span className="inline-flex h-9 items-center rounded-[calc(var(--radius)-2px)] border border-border px-3 text-sm font-semibold hover:bg-[rgb(var(--ink)/0.04)]">{stamp ? w("docs.replace") : w("docs.choose")}</span>}
-          />
+          {stamp ? <img src={stamp} alt={ask.label("stamp", w("review.stamp"))} className="h-20 w-auto max-w-[12rem] object-contain" /> : null}
         </div>
-        {stamp ? <img src={stamp} alt={w("review.stamp")} className="h-20 w-auto max-w-[12rem] object-contain" /> : null}
-      </div>
+      ) : null}
 
-      {isNew ? <HumanCheck action="account-opening" /> : null}
+      {needsHuman ? <HumanCheck action="account-opening" onState={onHuman} /> : null}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-        <Button variant="ghost" onClick={() => onEdit(3)} disabled={busy}>
+        <Button variant="ghost" onClick={() => onEdit("documents")} disabled={busy}>
           {w("back")}
         </Button>
         <Button onClick={() => void begin()} loading={busy} disabled={busy}>

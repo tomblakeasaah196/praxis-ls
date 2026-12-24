@@ -131,7 +131,7 @@ describe("Delivery note 360 · the page", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Brasseries du Cameroun SA · File SBX-2026-0001 · Delivered 22 Aug 2026",
+        "Brasseries du Cameroun SA · File SBX-2026-0001 · Planned for 22 Aug 2026",
       ),
     ).toBeInTheDocument();
   });
@@ -172,12 +172,13 @@ describe("Delivery note 360 · the page", () => {
     );
   });
 
-  it("says why the Progress tab is empty rather than showing a blank frame", async () => {
+  it("has no Progress tab on such a file, and a link to it lands on Details", async () => {
     renderPage(`/operations/delivery-notes/${ID}?tab=progress`, {
       "/delivery-notes/progress": NO_BOXES,
     });
 
-    expect(await screen.findByText("Nothing to count")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Details" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Progress" })).toBeNull();
   });
 
   it("opens the tab the URL asks for, not the first one", async () => {
@@ -200,20 +201,22 @@ describe("Delivery note 360 · the page", () => {
     renderPage();
     // ISSUED, so the next act is the handover. Issue is behind it and gone.
     expect(
-      await screen.findByRole("button", { name: /Confirm delivery/ }),
+      await screen.findByRole("button", { name: "Confirm Delivery" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Issue & number/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send for Approval" })).toBeNull();
+    // It is out and nobody has emailed it, so that is offered as well.
+    expect(screen.getByRole("button", { name: "Send to Client" })).toBeInTheDocument();
   });
 });
 
 describe("Delivery notes list · how the 360 opens", () => {
-  const renderList = (path = "/operations/delivery-notes") =>
+  const renderList = (path = "/operations/delivery-notes", more: Record<string, unknown> = {}) =>
     renderScreen(
       <>
         <DeliveryNotesPage />
         <LocationProbe />
       </>,
-      { routes, path, pattern: "/operations/*" },
+      { routes: { ...routes, ...more }, path, pattern: "/operations/*" },
     );
 
   it("sends a desktop click to the note's own page", async () => {
@@ -272,6 +275,11 @@ describe("Delivery notes list · how the 360 opens", () => {
       expect(screen.getByTestId("loc")).toHaveTextContent(
         `/operations/delivery-notes?focus=${ID}`,
       );
+    });
+
+    it("opens one its list does not hold, under its own number", async () => {
+      renderList(`/operations/delivery-notes?focus=${ID}`, { "/delivery-notes": [] });
+      expect(await screen.findByRole("dialog", { name: "DN-2026-0231" })).toBeInTheDocument();
     });
 
     it("hands a shared desktop link to the sheet", async () => {

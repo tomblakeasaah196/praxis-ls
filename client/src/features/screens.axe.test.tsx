@@ -64,9 +64,8 @@ import { isGated } from "./vault/shared";
 import { DocumentsPage } from "./vault/documents";
 import { QuotationsPage } from "./commercial/quotations";
 import { QuotationEditorPage } from "./commercial/quotation-editor";
-import { MarginSimulationsPage } from "./commercial/margin-simulations";
+import { MarginsPage } from "./commercial/margins";
 import { ExtraChargeSimulationsPage } from "./commercial/extra-charge-simulations";
-import { PricingVariancePage } from "./commercial/pricing-variance";
 import { AuditPage } from "./governance/audit";
 import { NotificationsPage } from "./governance/notifications";
 import { ApprovalChainsPage } from "./governance/approval-chains";
@@ -455,7 +454,6 @@ const QUOTATION = {
     lead_id: "l1",
   },
   costing: null,
-  workings: null,
   views: [],
   open_revision_id: null,
   share_active: false,
@@ -509,6 +507,26 @@ const LEAD_DOSSIER = {
   client: null,
 };
 
+/** One month of settled files, a loss among them: every tone the view draws. */
+const VARIANCE_TOTALS = {
+  files: 3, quoted: 900000, budget: 700000, actual: 950000,
+  planned_margin: 200000, planned_margin_percent: 22.2,
+  actual_margin: -50000, actual_margin_percent: -5.6, overspend: 250000,
+};
+const VARIANCE_REPORT = {
+  currency: "XAF", months: 12, settled: 4,
+  left_out: { no_quotation: 1, no_rate: 0, no_costing: 0 },
+  totals: VARIANCE_TOTALS,
+  by_month: [{ month: "2026-12", ...VARIANCE_TOTALS }],
+  by_service: [{ key: "s1", name_en: "Sea import", name_fr: "Import maritime", ...VARIANCE_TOTALS }],
+  by_client: [{ key: "c1", name_en: "Acme", name_fr: "Acme", ...VARIANCE_TOTALS }],
+  losses_total: 1,
+  losses: [{
+    dossier_id: "d1", ref: "IM-0001", title: null, client_name: "Acme", service_en: "Sea import", service_fr: "Import maritime",
+    settled_at: "2026-12-04T10:00:00Z", quoted: 300000, budget: 250000, actual: 400000,
+    planned_margin: 50000, actual_margin: -100000, actual_margin_percent: -33.3, overspend: 150000, cause: "SPEND",
+  }],
+};
 const BOARD_CARD = {
   quote_request_id: "q1",
   lead_id: "l1",
@@ -1099,23 +1117,31 @@ const AREAS: Area[] = [
     ],
   },
   {
-    area: "Commercial",
+    area: "Sales & CRM: margins and extra charges",
     screens: [
       {
-        name: "Margin simulations",
-        render: () => <MarginSimulationsPage />,
+        name: "Margins",
+        render: () => <MarginsPage />,
+        // Its empty is a report with no quotation in it, not the register's `[]`:
+        // margins.test.tsx covers it.
+        states: ["loading", "error", "populated"],
         routes: {
-          "/margin-simulations": [
-            {
-              margin_simulation_id: "ms1",
-              status: "DRAFT",
-              margin_percent: 18,
-              total_price: 1_000_000,
-              total_cost: 820_000,
-              currency: "XAF",
-            },
-          ],
-          "/operations": [],
+          "/quotations/margins": {
+            currency: "XAF",
+            currencies: [
+              { currency: "XAF", quotations: 3 },
+              { currency: "EUR", quotations: 1 },
+            ],
+            months: 12,
+            status: null,
+            totals: { quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 },
+            by_status: [{ status: "SENT", quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 }],
+            by_month: [{ month: "2026-12", quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 }],
+            by_service: [
+              { key: "s1", name_en: "Sea Import", name_fr: "Import maritime", quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 },
+            ],
+            by_client: [{ key: null, name_en: null, name_fr: null, quotations: 3, price: 1_000_000, cost: 820_000, margin: 180_000, percent: 18, uncosted: 1 }],
+          },
         },
       },
       {
@@ -1135,23 +1161,6 @@ const AREAS: Area[] = [
         // "empty panel beside a populated list" case, not a fixture that
         // missed the screen -- the route key here is the one the screen calls.
         rendersRows: false,
-      },
-      {
-        name: "Pricing variance",
-        render: () => <PricingVariancePage />,
-        routes: {
-          "/pricing-variance": [
-            {
-              reconciliation_id: "r1",
-              dossier_id: "o1",
-              quoted_ht: 1_000_000,
-              variance_percent: -12,
-              flag: "RED",
-              reconciliation_status: "VALIDATED",
-            },
-          ],
-          "/operations": [],
-        },
       },
     ],
   },
@@ -1713,7 +1722,6 @@ const AREAS: Area[] = [
               template_versions: 1,
               active_template_version: 1,
               dictionary_items: 3,
-              margin_simulations: 2,
             },
             readiness: {
               has_active_template: true,
@@ -1784,7 +1792,7 @@ const AREAS: Area[] = [
               },
             ],
             dossiers_more: 3,
-            // Margin sims and invoices are no longer in this payload: the
+            // Invoices are no longer in this payload: the
             // Commercial tab pages them from /service-types/:id/commercial/*.
             money: {
               planned: [
@@ -2285,6 +2293,16 @@ const AREAS: Area[] = [
           "/operations": [],
         },
         states: ["empty", "populated"],
+        rendersRows: false,
+      },
+      {
+        name: "Reconciliation, Variance Over Time",
+        render: () => <reconciliation.ReconciliationPage />,
+        path: "/costing/reconciliation?view=variance",
+        routes: {
+          "/costing/reconciliations/variance": VARIANCE_REPORT,
+        },
+        states: ["populated"],
         rendersRows: false,
       },
     ],

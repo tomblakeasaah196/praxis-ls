@@ -150,6 +150,8 @@ async function setCycleStatus(client, { id, status, actor = {} }) {
   );
   await emitEvent(client, { eventTypeKey: events.UPDATED, moduleKey: events.MODULE, entityRef: cycleRef(id), actorUserId: actor.user_id || null, payload: { from: before.status, to: status } });
   await audit(client, { actorUserId: actor.user_id || null, action: "appraisal_cycle.status_changed", moduleKey: events.MODULE, entityRef: cycleRef(id), before, after: rows[0] });
+  // Managers hear that their team is ready to be rated (PAY-61).
+  if (status === "SCORING") await notify.tellScoring(client, { cycle: rows[0], actor });
   // Everyone hears the same day: each person that their review is ready, and HR
   // that the round went out.
   if (status === "RELEASED") await notify.tellReleased(client, { cycle: rows[0], actor });

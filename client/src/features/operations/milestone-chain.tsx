@@ -17,569 +17,337 @@
  * THE BANNERS ARE THE POINT. A chain whose anchor has not landed is provisional
  * and says so; a chain forecast to miss its SLA says that at the top rather
  * than leaving someone to infer it from a row halfway down.
+ *
+ * A REFUSAL IS READ WHERE THE BUTTON IS. It used to be drawn under the last of
+ * twenty stages, where nobody who pressed the button on the third one saw it.
  */
 import * as React from "react";
-import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
-import { useStageQuestions } from "./stage-questions-data";
-import { tr, tv } from "@/lib/i18n";
-import { gapLabel, humanizeKey } from "./shared";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Modal, Field, Select } from "@/components/ui/modal";
-import { Pill } from "@/components/ui/pill";
 import { Callout } from "@/components/ui/callout";
-import { Checkbox } from "@/components/ui/checkbox";
+import { PlusIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Pill } from "@/components/ui/pill";
 import { SkeletonTable } from "@/components/ui/skeleton";
-import { errMsg, useResource } from "@/lib/use-resource";
-import { dateFmt } from "@/lib/format";
-import * as api from "@/lib/operations-api";
+import { EmptyState, ErrorState } from "@/components/ui/states";
+import { Tooltip } from "@/components/ui/tooltip";
+import { VaultPreviewDialog, type VaultPreviewDocument } from "@/components/vault-preview-dialog";
+import { cn } from "@/lib/cn";
+import { localName, tr, trc, tv } from "@/lib/i18n";
 import { useMilestoneOwners } from "@/lib/milestone-owners";
 import { useCan } from "@/lib/route-access";
-import { stageLabel } from "@/lib/stage-name";
+import { errMsg, useResource } from "@/lib/use-resource";
+import * as api from "@/lib/operations-api";
 import { CommittedDate } from "./committed-date";
+import { InsertStageDialog, PublicDetailsDialog, ReopenDialog } from "./milestone-dialogs";
+import { MilestoneDocumentDialog } from "./milestone-document";
+import { advanceLabel, dayGap, dueLine, forecastLine, healthLabel, proofName, stageName, workingTime } from "./milestone-words";
+import { StageQuestionsThread, StageQuestionsToggle } from "./stage-questions";
+import { useStageQuestions } from "./stage-questions-data";
 
-/**
- * A stage's name in the reader's language.
- *
- * `label_fr` is an alias of `label`, the chain's French name (see
- * milestone.repo listByDossier), and `label_en` its English one. This screen read
- * `label_fr || label || code` everywhere, so an English reader saw "Ordre de
- * transport reçu" beside a column of English everything else (08/12/2026).
- */
-const nameOf = (m: Pick<api.MilestoneInstance, "label" | "label_fr" | "label_en" | "code">) =>
-  stageLabel(m.label_fr ?? m.label, m.label_en) || m.code || "";
+type Milestone = api.MilestoneInstance;
+/** The window open on a stage. */
+type Open = { window: "reopen" | "public" | "insert" | "document"; milestone: Milestone };
 
-/** Whole days between two ISO dates — how a user reads a slip. */
-function dayGap(a?: string | null, b?: string | null) {
-  if (!a || !b) return 0;
-  const ms =
-    new Date(String(b).slice(0, 10)).getTime() -
-    new Date(String(a).slice(0, 10)).getTime();
-  return Math.round(ms / 86400000);
-}
+/** `at` when it is the whole chain that was asked for, not one stage. */
+const WHOLE_CHAIN = "all";
 
-/** Reopening is governed — a reason is required, so it gets its own dialog. */
-function ReopenDialog({
-  milestone,
-  onClose,
-  onDone,
-}: {
-  milestone: api.MilestoneInstance;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [reason, setReason] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.reopenMilestone(milestone.milestone_instance_id, reason.trim());
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tv("Reopen {{stage}}", { stage: nameOf(milestone) })}
-      description={tr("Completing a stage freezes its dates and records how late it ran. Reopening discards that measurement and re-forecasts everything after it, so it is recorded with a reason.")}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {tr("Cancel")}
-          </Button>
-          <Button
-            onClick={submit}
-            loading={busy}
-            disabled={busy || reason.trim().length < 3}
-          >
-            {tr("Reopen")}
-          </Button>
-        </>
-      }
-    >
-      <Field label={tr("Why Is This Being Reopened?")} required>
-        <Input
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder={tr("Marked complete on the wrong file")}
-        />
-      </Field>
-      {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
-    </Modal>
-  );
-}
-
-/** Client-safe copy for the anonymous F14 timeline — never an internal cause note. */
-function PublicDetailsDialog({
-  milestone,
-  onClose,
-  onDone,
-}: {
-  milestone: api.MilestoneInstance;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [location, setLocation] = React.useState(milestone.public_location || "");
-  const [reference, setReference] = React.useState(milestone.public_stage_reference || "");
-  const [note, setNote] = React.useState(milestone.public_progress_note || "");
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.updateMilestonePublicDetails(milestone.milestone_instance_id, {
-        public_location: location,
-        public_stage_reference: reference,
-        public_progress_note: note,
-      });
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const label = nameOf(milestone);
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tv("Public Tracking: {{stage}}", { stage: label })}
-      description={tr("Only this client-safe copy is shown on anonymous shipment tracking. Internal health, delay attribution and cause notes remain private.")}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>{tr("Cancel")}</Button>
-          <Button onClick={submit} loading={busy} disabled={busy}>{tr("Save Public Details")}</Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label={tr("Location")} about={tr("The place the client sees for this stage (200 characters at most).")}>
-          <Input maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} placeholder={tr("Port of Douala")} />
-        </Field>
-        <Field label={tr("Stage Reference")} about={tr("A reference that is safe to share with the client (120 characters at most).")}>
-          <Input maxLength={120} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="BL MEDU1234567" />
-        </Field>
-        <Field label={tr("Progress Note")} hint={tv("{{n}} of 1000 characters. Never copy internal comments here.", { n: note.length })}>
-          <Textarea maxLength={1000} rows={4} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr("Cargo discharged and awaiting terminal release.")} />
-        </Field>
-        {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
-      </div>
-    </Modal>
-  );
-}
-
-/** Insert a stage between two existing ones — the "a problem came up" case. */
-function InsertDialog({
-  dossierId,
-  afterSeq,
-  afterLabel,
-  onClose,
-  onDone,
-}: {
-  dossierId: string;
-  afterSeq: number;
-  afterLabel: string;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const [code, setCode] = React.useState("");
-  const [label, setLabel] = React.useState("");
-  const [owner, setOwner] = React.useState<api.OwnerTier>("INTERNAL");
-  const owners = useMilestoneOwners();
-  const [hours, setHours] = React.useState("8");
-  const [visible, setVisible] = React.useState(true);
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.addDossierMilestone(dossierId, {
-        after_seq: afterSeq,
-        code: code.trim().toUpperCase(),
-        label: label.trim(),
-        owner_tier: owner,
-        min_duration_hours: Number(hours) || 0,
-        is_client_visible: visible,
-      });
-      onDone();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tv("Insert a Stage After {{stage}}", { stage: afterLabel })}
-      description={tr("For something this file needs that the template did not anticipate. Everything after it is re-forecast.")}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            {tr("Cancel")}
-          </Button>
-          <Button
-            onClick={submit}
-            loading={busy}
-            disabled={busy || !code.trim() || !label.trim()}
-          >
-            {tr("Insert Stage")}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        <Field label={tr("Code")} required>
-          <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="CUSTOMS_QUERY"
-          />
-        </Field>
-        <Field label={tr("Label")} required>
-          <Input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder={tr("Réserve douanière à lever")}
-          />
-        </Field>
-        <Field label={tr("Owner")} hint={tr("Who a delay on this stage is attributed to.")}>
-          <Select
-            value={owner}
-            onChange={(e) => setOwner(e.target.value as api.OwnerTier)}
-          >
-            {/* The tenant's registry (14400), not a hardcoded five — meeting 7,
-                01:57:20. An ad-hoc stage inserted into a live chain picks from the
-                same list the template editor does. */}
-            {owners.optionsWith(owner).map((o) => (
-              <option key={o.code} value={o.code}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field
-          label={tr("Minimum Duration (Hours)")}
-          hint={tr("The floor this stage cannot be compressed below.")}
-        >
-          <Input
-            value={hours}
-            onChange={(e) => setHours(e.target.value.replace(/[^0-9]/g, ""))}
-            className="num"
-          />
-        </Field>
-        <Checkbox
-          checked={visible}
-          onCheckedChange={setVisible}
-          label={tr("Visible to the client on the portal")}
-        />
-        {error && <p className="text-sm text-[rgb(var(--bad))]">{error}</p>}
-      </div>
-    </Modal>
-  );
-}
+/** The last one of most chains: it is done by completing the file itself. */
+const closesWithFile = (m: Milestone) => m.auto_advance_on_event === "dossier.completed";
+/** Its document, or null: what the company calls it. */
+const wantedDocument = (m: Milestone) =>
+  m.required_document ? localName(m.required_document.name_en, m.required_document.name_fr) || proofName(m.required_document.code) : null;
 
 export function MilestoneChain({
   dossierId,
   clientId = null,
   compact = false,
+  closed = false,
+  onChanged,
 }: {
   dossierId: string;
   /** The file's client — with it, each stage shows the client's questions (1.7). */
   clientId?: string | null;
   compact?: boolean;
+  /** The file is completed or cancelled: what was not done stays not done, and
+   *  only a late document can still be added. */
+  closed?: boolean;
+  /** The chain moved: the file around it shows its step and its progress. */
+  onChanged?: () => void;
 }) {
   // Every change to a file's chain (advance, reopen, re-forecast, public
   // details, a stage inserted) is MOD-31 `edit` on /milestones.
-  const can = useCan("MOD-31");
-  const chain = useResource(
-    () => api.milestonesByDossier(dossierId),
-    [dossierId],
-  );
+  const mayChange = useCan("MOD-31")("edit") && !compact;
+  const mayEdit = mayChange && !closed;
+  const chain = useResource(() => api.milestonesByDossier(dossierId), [dossierId]);
   // The client's questions per stage (tenant review 29 Sep 2026, item 1.7).
   const questions = useStageQuestions(compact ? null : clientId, dossierId);
+  const owners = useMilestoneOwners();
   const [openQuestions, setOpenQuestions] = React.useState<string | null>(null);
-  const [busyId, setBusyId] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<Open | null>(null);
+  const [preview, setPreview] = React.useState<VaultPreviewDocument | null>(null);
+  const [busyAt, setBusyAt] = React.useState<string | null>(null);
+  const [refusal, setRefusal] = React.useState<{ at: string; message: string } | null>(null);
   // The committed-date strip re-reads whenever the chain does: an advance or a
   // re-forecast can move the forecast it shows.
   const [reloadKey, setReloadKey] = React.useState(0);
+  const { reload: reloadChain } = chain;
   const reload = React.useCallback(() => {
-    chain.reload();
+    reloadChain();
     setReloadKey((k) => k + 1);
-  }, [chain]);
-  const [reopening, setReopening] =
-    React.useState<api.MilestoneInstance | null>(null);
-  const [inserting, setInserting] =
-    React.useState<api.MilestoneInstance | null>(null);
-  const [editingPublic, setEditingPublic] =
-    React.useState<api.MilestoneInstance | null>(null);
+    onChanged?.();
+  }, [reloadChain, onChanged]);
 
-  const rows = React.useMemo(() => chain.data || [], [chain.data]);
-  // The owner registry, for every label this chain renders (14400).
-  const owners = useMilestoneOwners();
-
-  async function advance(m: api.MilestoneInstance) {
-    const to = api.nextMilestoneStatus(m.status);
-    if (!to) return;
-    setBusyId(m.milestone_instance_id);
-    setError(null);
+  async function run(at: string, act: () => Promise<unknown>) {
+    setBusyAt(at);
+    setRefusal(null);
     try {
-      await api.advanceMilestone(m.milestone_instance_id, { to });
+      await act();
       reload();
     } catch (e) {
-      setError(errMsg(e));
+      setRefusal({ at, message: errMsg(e) });
     } finally {
-      setBusyId(null);
+      setBusyAt(null);
     }
   }
 
-  async function recalc() {
-    setBusyId("all");
-    setError(null);
-    try {
-      await api.recalculateMilestones(dossierId);
-      reload();
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setBusyId(null);
-    }
+  function advance(m: Milestone) {
+    const to = api.nextMilestoneStatus(m.status);
+    if (!to) return;
+    // With its document on the file, the milestone is completed with it. Without,
+    // the window asks for it, or why there is none.
+    if (to === "DONE" && m.required_document && !m.document) setOpen({ window: "document", milestone: m });
+    else void run(m.milestone_instance_id, () => api.advanceMilestone(m.milestone_instance_id, { to }));
   }
 
   if (chain.loading) return <SkeletonTable rows={5} cols={4} />;
   if (chain.error) return <ErrorState message={chain.error} />;
+
+  const rows = chain.data || [];
   if (!rows.length) {
     return (
       <EmptyState
         title={tr("No milestone chain yet")}
-        hint={tr("A chain is seeded from the service type's active template when the file is opened. This file has no service type, or that type has no template.")}
+        hint={tr("A file gets its chain from its service type when it is opened. This one has no service type, or its service type has no chain.")}
       />
     );
   }
 
-  const breaching = rows.some((r) => r.health === "BREACH_FORECAST");
-  const anchor = rows.find((r) => r.is_anchor);
+  const breaching = !closed && rows.some((r) => r.health === "BREACH_FORECAST");
+  const anchor = closed ? undefined : rows.find((r) => r.is_anchor);
   const provisional = !!anchor && anchor.status !== "DONE";
   const done = rows.filter((r) => r.status === "DONE").length;
 
   return (
     <div className="space-y-3">
       {!compact && (
-        <CommittedDate
-          dossierId={dossierId}
-          canEdit={can("edit")}
-          onChanged={chain.reload}
-          reloadKey={reloadKey}
-        />
+        <CommittedDate dossierId={dossierId} canEdit={mayEdit} onChanged={reloadChain} reloadKey={reloadKey} />
       )}
       {breaching && (
         <Callout tone="bad" title={tr("Forecast to miss the committed date")}>
-          {tr("What remains will not fit before the SLA date even at each stage's minimum duration. The commitment is unchanged. This is the warning that it is now at risk.")}
+          {tr("The stages left do not fit before the date promised to the client, even at their shortest. The promise itself has not moved.")}
         </Callout>
       )}
-      {provisional && !breaching && (
-        <Callout tone="info" title={tr("Schedule is provisional")}>
-          {tv("Dates after {{stage}} are estimates until it happens. The rest of the chain is then forecast again from the real date.", {
-            stage: anchor ? nameOf(anchor) : "",
+      {anchor && provisional && !breaching && (
+        <Callout tone="info" title={tr("These dates are estimates")}>
+          {tv("They count from {{stage}}, which has not happened yet. Once it does, the rest of the chain is forecast again from its real date.", {
+            stage: stageName(anchor),
           })}
         </Callout>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="micro">
-          {tv("{{done}} of {{total}} complete", { done, total: rows.length })}
-        </span>
-        {!compact && can("edit") && (
+        <span className="micro">{tv("{{done}} of {{total}} stages complete", { done, total: rows.length })}</span>
+        {mayEdit && (
           <div className="flex items-center gap-1">
             <Button
               size="sm"
               variant="outline"
-              onClick={recalc}
-              loading={busyId === "all"}
+              onClick={() => void run(WHOLE_CHAIN, () => api.recalculateMilestones(dossierId))}
+              loading={busyAt === WHOLE_CHAIN}
             >
               {tr("Re-forecast")}
             </Button>
             <InfoHint label={tr("About Re-forecast")}>
-              {tr("Recalculates the forecast of every open stage from today's real dates. It never changes the committed date; use Change Date for that.")}
+              {tr("Works out the expected date of every open stage again, from the last stage completed. It never moves the date promised to the client: Change Date does that.")}
             </InfoHint>
           </div>
         )}
       </div>
+      {refusal?.at === WHOLE_CHAIN && <ErrorState message={refusal.message} />}
 
       <ol className="space-y-1.5">
         {rows.map((m) => {
-          const label = nameOf(m);
+          const id = m.milestone_instance_id;
+          const name = stageName(m);
           const committed = m.planned_due || m.due_date;
-          const forecast = m.forecast_due;
-          const slip = dayGap(committed, forecast);
-          const next = api.nextMilestoneStatus(m.status);
+          const undone = m.status !== "DONE";
+          const slip = closed && undone ? 0 : dayGap(committed, m.forecast_due);
+          const wanted = wantedDocument(m);
+          const paper = m.document;
+          const lacking = !undone && wanted && !paper;
+          const late = m.status === "DONE" && !!m.attributed_to && Number(m.variance_hours) > 0;
+          const facts = [
+            owners.label(m.owner_tier),
+            late && tv("{{time}} late, charged to {{owner}}", { time: workingTime(m.variance_hours), owner: owners.label(m.attributed_to) }),
+            m.reopen_reason && tv("Reopened: {{reason}}", { reason: m.reopen_reason }),
+            undone && !closed && wanted && !paper && tv("Document expected: {{document}}", { document: wanted }),
+            undone && !closed && closesWithFile(m) && tr("Completed by itself when the file is completed"),
+          ].filter(Boolean);
+          const shared = [m.public_location, m.public_stage_reference, m.public_progress_note].filter(Boolean);
           return (
-            <li
-              key={m.milestone_instance_id}
-              className="rounded-md border border-border px-3 py-2"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm text-foreground">{label}</span>
+            <li key={id} className="rounded-md border border-border px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1 basis-60">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm text-foreground">{name}</span>
+                    {m.status === "IN_PROGRESS" && !closed && <Pill tone="blue">{tr("In Progress")}</Pill>}
                     {m.is_target_lock && <Pill tone="orange">{tr("SLA")}</Pill>}
                     {m.is_anchor && <Pill tone="blue">{tr("Anchor")}</Pill>}
-                    {m.is_ad_hoc && <Pill tone="mute">{tr("Added")}</Pill>}
+                    {m.is_ad_hoc && <Pill tone="mute">{trc("Added", "stage")}</Pill>}
                     {!m.is_client_visible && <Pill tone="mute">{tr("Internal")}</Pill>}
-                    {questions.enabled ? (
+                    {questions.enabled && (
                       <StageQuestionsToggle
-                        count={questions.byStage.get(m.milestone_instance_id)}
-                        open={openQuestions === m.milestone_instance_id}
-                        onToggle={() =>
-                          setOpenQuestions((cur) => (cur === m.milestone_instance_id ? null : m.milestone_instance_id))
-                        }
+                        count={questions.byStage.get(id)}
+                        open={openQuestions === id}
+                        onToggle={() => setOpenQuestions((cur) => (cur === id ? null : id))}
                       />
-                    ) : null}
+                    )}
                   </div>
-                  <span className="micro">
-                    {owners.label(m.owner_tier)}
-                    {m.status === "DONE" &&
-                    m.attributed_to &&
-                    m.variance_hours != null &&
-                    m.variance_hours > 0
-                      ? ` · ${tv("{{hours}} h late, charged to {{owner}}", { hours: Math.round(m.variance_hours), owner: owners.label(m.attributed_to) })}`
-                      : ""}
-                    {m.reopen_reason ? ` · ${tv("reopened: {{reason}}", { reason: m.reopen_reason })}` : ""}
-                  </span>
-                  {(m.public_location || m.public_stage_reference || m.public_progress_note) && (
-                    <p className="micro mt-1">
-                      {tv("Public: {{text}}", {
-                        text: [m.public_location, m.public_stage_reference, m.public_progress_note]
-                          .filter(Boolean).join(" · "),
-                      })}
+                  <p className="micro">{facts.join(" · ")}</p>
+                  {paper && (
+                    <button
+                      type="button"
+                      className="micro block max-w-full truncate text-left text-primary-ink underline underline-offset-2"
+                      onClick={() => setPreview({ doc_id: paper.doc_id, title: paper.name || wanted || tr("Document"), filename: paper.name })}
+                    >
+                      {tv("Document: {{name}}", { name: paper.name || localName(paper.type_name_en, paper.type_name_fr) || wanted || "" })}
+                    </button>
+                  )}
+                  {lacking && (
+                    <p className="micro text-[rgb(var(--bad))]">
+                      {m.evidence_missing_reason
+                        ? tv("Done without its document, {{document}}: {{reason}}", { document: wanted, reason: m.evidence_missing_reason })
+                        : tv("Done without its document: {{document}}", { document: wanted })}
                     </p>
+                  )}
+                  {shared.length > 0 && (
+                    <p className="micro mt-1">{tv("Public tracking: {{details}}", { details: shared.join(" · ") })}</p>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
-                    <div className="micro">{dateFmt(committed)}</div>
-                    {/* The forecast appears only when it disagrees with the promise —
-                        two identical dates on every row is noise. */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <div className="sm:text-right">
+                    <div className="micro">{dueLine(m)}</div>
+                    {/* Only when it disagrees with the promise: the same date
+                        twice on every row is noise. */}
                     {slip !== 0 && (
-                      <div
-                        className={`micro ${slip > 0 ? "text-[rgb(var(--bad))]" : ""}`}
-                      >
-                        {tv("Forecast {{date}}, {{gap}}", { date: dateFmt(forecast), gap: gapLabel(slip) })}
+                      <div className={cn("micro", slip > 0 && "text-[rgb(var(--bad))]")}>
+                        {forecastLine(m.forecast_due, slip, !undone)}
                       </div>
                     )}
                   </div>
-                  <Pill tone={api.milestoneHealthTone(m.health || m.status)}>
-                    {tr(
-                      api.MILESTONE_HEALTH_LABEL[String(m.health || m.status)] ||
-                        humanizeKey(m.status),
-                    )}
-                  </Pill>
-                  {!compact && can("edit") && (
-                    <div className="flex items-center gap-1">
-                      {next && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          loading={busyId === m.milestone_instance_id}
-                          onClick={() => advance(m)}
-                        >
-                          {tr(api.milestoneAdvanceLabel(m.status))}
-                        </Button>
-                      )}
-                      {m.status === "DONE" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setReopening(m)}
-                        >
-                          {tr("Reopen")}
-                        </Button>
-                      )}
-                      {m.is_client_visible && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditingPublic(m)}
-                        >
-                          {tr("Public Details")}
-                        </Button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setInserting(m)}
-                        aria-label={tv("Insert a Stage After {{stage}}", { stage: label })}
-                        className="px-1 text-muted-foreground hover:text-foreground"
-                      >
-                        +
-                      </button>
-                    </div>
+                  {closed && undone ? (
+                    <Pill tone="mute">{tr("Not Done")}</Pill>
+                  ) : (
+                    // "On Plan" is a claim about a date: without one there is nothing to say.
+                    (committed || m.health !== "OK") && (
+                      <Pill tone={api.milestoneHealthTone(m.health || m.status)}>{healthLabel(m)}</Pill>
+                    )
+                  )}
+                  {lacking && mayChange && (
+                    <Button size="sm" variant="outline" onClick={() => setOpen({ window: "document", milestone: m })}>
+                      {tr("Add the Document")}
+                    </Button>
+                  )}
+                  {mayEdit && (
+                    <StageActions
+                      milestone={m}
+                      name={name}
+                      busy={busyAt === id}
+                      onAdvance={() => advance(m)}
+                      onOpen={(window) => setOpen({ window, milestone: m })}
+                    />
                   )}
                 </div>
               </div>
-              {questions.enabled && clientId && openQuestions === m.milestone_instance_id ? (
+              {refusal?.at === id && (
+                <div className="mt-2">
+                  <ErrorState message={refusal.message} />
+                </div>
+              )}
+              {questions.enabled && clientId && openQuestions === id && (
                 <StageQuestionsThread
                   clientId={clientId}
                   dossierId={dossierId}
-                  milestoneId={m.milestone_instance_id}
-                  stageLabel={label || tr("this stage")}
+                  milestoneId={id}
+                  stageLabel={name || tr("this stage")}
                   onChanged={questions.reload}
                 />
-              ) : null}
+              )}
             </li>
           );
         })}
       </ol>
 
-      {error && <ErrorState message={error} />}
-
-      {reopening && (
-        <ReopenDialog
-          milestone={reopening}
-          onClose={() => setReopening(null)}
-          onDone={reload}
-        />
+      <VaultPreviewDialog document={preview} onClose={() => setPreview(null)} />
+      {open?.window === "document" && (
+        <MilestoneDocumentDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
       )}
-      {editingPublic && (
-        <PublicDetailsDialog
-          milestone={editingPublic}
-          onClose={() => setEditingPublic(null)}
-          onDone={reload}
-        />
+      {open?.window === "reopen" && (
+        <ReopenDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
       )}
-      {inserting && (
-        <InsertDialog
+      {open?.window === "public" && (
+        <PublicDetailsDialog milestone={open.milestone} onClose={() => setOpen(null)} onDone={reload} />
+      )}
+      {open?.window === "insert" && (
+        <InsertStageDialog
           dossierId={dossierId}
-          afterSeq={Number(inserting.stage_seq || 0)}
-          afterLabel={nameOf(inserting) || "this stage"}
-          onClose={() => setInserting(null)}
+          after={open.milestone}
+          codes={rows.map((r) => r.code)}
+          onClose={() => setOpen(null)}
           onDone={reload}
         />
       )}
+    </div>
+  );
+}
+
+function StageActions({
+  milestone: m,
+  name,
+  busy,
+  onAdvance,
+  onOpen,
+}: {
+  milestone: Milestone;
+  name: string;
+  busy: boolean;
+  onAdvance: () => void;
+  onOpen: (window: Open["window"]) => void;
+}) {
+  const addAfter = tv("Add a stage after {{stage}}", { stage: name });
+  return (
+    <div className="flex items-center gap-1">
+      {api.nextMilestoneStatus(m.status) && !closesWithFile(m) && (
+        <Button size="sm" variant="outline" loading={busy} onClick={onAdvance}>
+          {advanceLabel(m.status)}
+        </Button>
+      )}
+      {m.status === "DONE" && (
+        <Button size="sm" variant="ghost" onClick={() => onOpen("reopen")}>
+          {tr("Reopen")}
+        </Button>
+      )}
+      {m.is_client_visible && (
+        <Button size="sm" variant="ghost" onClick={() => onOpen("public")}>
+          {tr("Public Details")}
+        </Button>
+      )}
+      <Tooltip content={addAfter}>
+        <Button size="icon" variant="ghost" className="h-9 w-9" icon={null} aria-label={addAfter} onClick={() => onOpen("insert")}>
+          <PlusIcon width={16} height={16} />
+        </Button>
+      </Tooltip>
     </div>
   );
 }

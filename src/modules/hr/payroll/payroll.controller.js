@@ -14,6 +14,7 @@ const mySignature = require("../../vault/my_signature/my_signature.service");
 const payslipSeal = require("./payslip.seal");
 const payslipMail = require("./payslip.mail");
 const payListOf = require("./payroll.paylist");
+const pay = require("./payroll.pay");
 const { canSeeRegistrations } = require("../../master/_shared/confidential");
 /** The host the employee opens the acknowledgement link on: the one the payroll officer is using. */
 const origin = (req) => `${req.protocol}://${req.get("host")}`;
@@ -59,8 +60,10 @@ module.exports = {
     return res.json({ data: out.rows });
   }),
   /** The manager's view of one employee's payslip history (profile 360). */
-  employeePayslips: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.employeePayslips(c, req.params.employeeId)) })),
+  employeePayslips: asyncHandler(async (req, res) => {
+    await pay.assertSeesPayslips(req);
+    res.json({ data: await req.tenantDb((c) => service.employeePayslips(c, req.params.employeeId)) });
+  }),
   // Self-service payslip PDF — ownership checked in the service (run item must
   // belong to the caller's employee record).
   ownPayslipPdf: asyncHandler(async (req, res) => {
@@ -73,10 +76,10 @@ module.exports = {
   get: asyncHandler(async (req, res) => {
     const r = await req.tenantDb((c) => service.get(c, req.params.id));
     if (!r) throw new AppError("NOT_FOUND", "Payroll run not found", 404);
-    res.json({ data: r });
+    res.json({ data: await pay.forReader(req, r) });
   }),
-  create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createRun(c, { data: req.body, actor: actor(req) })) })),
-  compute: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.compute(c, { id: req.params.id, config: req.body?.config || null, actor: actor(req) })) })),
+  create: asyncHandler(async (req, res) => res.status(201).json({ data: await pay.forReader(req, await req.tenantDb((c) => service.createRun(c, { data: req.body, actor: actor(req) }))) })),
+  compute: asyncHandler(async (req, res) => res.json({ data: await pay.forReader(req, await req.tenantDb((c) => service.compute(c, { id: req.params.id, config: req.body?.config || null, actor: actor(req) }))) })),
   listConfig: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.listConfig(c, { entityId: req.query.entity_id })) })),
   /* The rates that WILL be used and which layer each came from — default, the
@@ -103,12 +106,12 @@ module.exports = {
     if (status === "DISBURSED") {
       await payslipMail.queueRun({ tenantMeta: req.tenant, env: req.env || "live", runId: req.params.id, origin: origin(req) });
     }
-    res.json({ data });
+    res.json({ data: await pay.forReader(req, data) });
   }),
   /* Cancel and redo, before anybody is paid; discard; and a paid payslip put
      right on the next one (owner, 22/12/2026). */
   cancel: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.cancelRun(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) })) })),
+    res.json({ data: await pay.forReader(req, await req.tenantDb((c) => service.cancelRun(c, { id: req.params.id, reason: req.body.reason, actor: actor(req) }))) })),
   discard: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => service.discardRun(c, { id: req.params.id, actor: actor(req) })) })),
   correct: asyncHandler(async (req, res) =>
@@ -129,7 +132,7 @@ module.exports = {
   }),
   /* Post to the Ledger, for a run validated without its entry (PAY-01). */
   postMissed: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => service.postMissed(c, { id: req.params.id, actor: actor(req) })) })),
+    res.json({ data: await pay.forReader(req, await req.tenantDb((c) => service.postMissed(c, { id: req.params.id, actor: actor(req) }))) })),
   /* Send the run's payslips that have not gone yet (a fixed address, a mail
      server that was down). The same job, the same once-each stamp. */
   sendPayslips: asyncHandler(async (req, res) => {

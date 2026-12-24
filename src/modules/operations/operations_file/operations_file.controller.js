@@ -1,5 +1,7 @@
 "use strict";
 const service = require("./operations_file.service");
+const { MONEY_MODULES } = require("./operations_file.closing");
+const { readPermissions } = require("../../../middleware/rbac");
 const details = require("../shipment_details/shipment_details.service");
 const containers = require("../dossier_container/dossier_container.service");
 const itinerary = require("../itinerary/itinerary.service");
@@ -7,6 +9,11 @@ const { maskForUserVia } = require("../../../shared/rbac/field-mask");
 const { asyncHandler, AppError } = require("../../../utils/errors");
 const { sendPaged } = require("../../../shared/http/paged");
 const actor = (req) => req.user || { user_id: null };
+/** May this person close a file that is not finished, and what of its money may they read? */
+async function closingRights(req) {
+  const [mayApprove, ...reads] = await readPermissions(req, [["MOD-29", "approve"], ...MONEY_MODULES.map((m) => [m, "view"])]);
+  return { mayApprove, readable: MONEY_MODULES.filter((_, i) => reads[i]) };
+}
 module.exports = {
   // Body is unchanged ({ data: [...] }); the true match count rides along as
   // X-Total-Count so the screen can page instead of filtering a truncated 50.
@@ -16,9 +23,18 @@ module.exports = {
   create: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.create(c, { data: req.body, actor: actor(req) })) })),
   // The creation wizard: open a draft, then promote it. See the service.
   createDraft: asyncHandler(async (req, res) => res.status(201).json({ data: await req.tenantDb((c) => service.createDraft(c, { data: req.body, actor: actor(req) })) })),
+  saveDraft: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.saveDraft(c, { id: req.params.id, data: req.body, actor: actor(req) })) })),
   promote: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.promote(c, { id: req.params.id, data: req.body, actor: actor(req) })) })),
   update: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.update(c, { id: req.params.id, patch: req.body, actor: actor(req) })) })),
-  transition: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, actor: actor(req) })) })),
+  /** What closing the file would close it over: the window's one read (15758). */
+  closing: asyncHandler(async (req, res) => {
+    const rights = await closingRights(req);
+    res.json({ data: await req.tenantDb((c) => service.closingCheck(c, { id: req.params.id, to: req.query.to, ...rights })) });
+  }),
+  transition: asyncHandler(async (req, res) => {
+    const { mayApprove } = await closingRights(req);
+    res.json({ data: await req.tenantDb((c) => service.transition(c, { id: req.params.id, to: req.body.to, reason: req.body.reason, mayApprove, actor: actor(req) })) });
+  }),
   // 360° modal is role-gated on money (PRD §7.3/§11.3): Sales/Ops never see margin.
   // Data on the env client; masked field_keys resolved from the identity schema.
   overview: asyncHandler(async (req, res) => res.json({ data: await maskForUserVia(req.identityDb, req.user, await req.tenantDb((c) => service.overview(c, req.params.id))) })),
@@ -43,7 +59,4 @@ module.exports = {
     res.json({ data: await req.tenantDb((c) => service.listDocuments(c, req.params.id)) })),
   replaceContainers: asyncHandler(async (req, res) =>
     res.json({ data: await req.tenantDb((c) => containers.replace(c, { dossierId: req.params.id, lines: req.body.lines, actor: actor(req) })) })),
-  // Undo a manual marks override — see dossier_container.service.revertMarks.
-  revertMarks: asyncHandler(async (req, res) =>
-    res.json({ data: await req.tenantDb((c) => containers.revertMarks(c, { dossierId: req.params.id, actor: actor(req) })) })),
 };

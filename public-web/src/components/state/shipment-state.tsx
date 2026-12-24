@@ -71,10 +71,10 @@ export function milestoneState(m: {
   return "UPCOMING";
 }
 
-/** Is the whole file finished? The one derived state, kept here so no page
- *  re-derives it from a percentage and disagrees by one milestone. */
+/** Is the whole file over, completed or cancelled? The one derived state, kept
+ *  here so no page re-derives it from a percentage and disagrees by one milestone. */
 export const isClosed = (computedStatus?: string | null) =>
-  String(computedStatus || "").toUpperCase() === "COMPLETED";
+  computedStatus === "COMPLETED" || computedStatus === "CANCELLED";
 
 /** The state as a word, translated. */
 export const milestoneStateLabel = (state: MilestoneState) =>

@@ -22,6 +22,7 @@ const mockAllocate = jest.fn();
 const mockCapture = jest.fn();
 const mockSnapshotOnto = jest.fn();
 const mockForDossier = jest.fn();
+const mockAnswerFor = jest.fn();
 
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: (...a) => mockEmit(...a),
@@ -39,6 +40,7 @@ jest.mock(
   () => ({
     snapshotOnto: (...a) => mockSnapshotOnto(...a),
     forDossier: (...a) => mockForDossier(...a),
+    answerFor: (...a) => mockAnswerFor(...a),
   }),
 );
 
@@ -46,8 +48,17 @@ const repo = require("../../src/modules/operations/transit_order/transit_order.r
 const service = require("../../src/modules/operations/transit_order/transit_order.service");
 const rules = require("../../src/modules/operations/transit_order/transit_order.rules");
 
-/** A client whose only job is to swallow BEGIN/COMMIT/ROLLBACK. */
-const fakeClient = () => ({ query: jest.fn().mockResolvedValue({ rows: [] }) });
+/**
+ * A connection with no transaction open: Postgres refuses the savepoint
+ * `atomically` tries first, so the service opens one, and commits or rolls it
+ * back itself.
+ */
+const fakeClient = () => (({
+  query: jest.fn(async (sql) => {
+    if (/^SAVEPOINT/.test(String(sql))) throw Object.assign(new Error("no transaction is open"), { code: "25P01" });
+    return { rows: [] };
+  }),
+}));
 
 const ORDER = {
   transit_order_id: "to-1",
@@ -153,16 +164,24 @@ describe("10692 — a number is burned at issue, never at draft", () => {
 
   it("an incomplete order cannot be issued, and burns no number when refused", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, service_direction: null, declared_value: null });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, service_direction: null, declared_value: null });
 
     await expect(service.issue(c, { id: "to-1" })).rejects.toMatchObject({ code: "INCOMPLETE" });
     // Asserted BEFORE allocation, which is the ordering that matters.
     expect(mockAllocate).not.toHaveBeenCalled();
   });
 
+  it("a complete order that nobody approved burns no number either", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER });
+
+    await expect(service.issue(c, { id: "to-1" })).rejects.toMatchObject({ code: "PAPER_NOT_APPROVED" });
+    expect(mockAllocate).not.toHaveBeenCalled();
+  });
+
   it("issuing allocates the number, freezes the shipment facts and captures the document", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, approval_state: "APPROVED" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER, status: "ISSUED" });
 
     await service.issue(c, { id: "to-1", actor: { user_id: "u-1" } });
@@ -179,7 +198,7 @@ describe("10692 — a number is burned at issue, never at draft", () => {
 describe("10692 — the client's signature is the authorisation to declare", () => {
   it("refuses to lodge a declaration with no signed copy attached", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: null });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: null });
 
     await expect(service.lodge(c, { id: "to-1", declarationRef: "D-4471" }))
       .rejects.toMatchObject({ code: "NO_SIGNED_COPY" });
@@ -187,14 +206,40 @@ describe("10692 — the client's signature is the authorisation to declare", () 
 
   it("refuses to mark an order signed without the scan", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
 
     await expect(service.sign(c, { id: "to-1" })).rejects.toMatchObject({ code: "NO_SIGNED_COPY" });
   });
 
+  it("lodges an order the client signed online, which has no scan", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_request_id: "r-1" });
+    const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER, status: "LODGED" });
+
+    await service.lodge(c, { id: "to-1", declarationRef: "D-4471" });
+    expect(update.mock.calls[0][2]).toMatchObject({ status: "LODGED" });
+  });
+
+  it("is signed by the client's online signature, and names it", async () => {
+    const c = fakeClient();
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
+    const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER, status: "SIGNED" });
+
+    await service.signedOnline(c, { id: "to-1", requestId: "r-1", signedByName: "A. Client", signedAt: "2026-12-23T10:00:00Z" });
+    expect(update.mock.calls[0][2]).toEqual({ status: "SIGNED", signature_request_id: "r-1", signed_by_name: "A. Client", signed_at: "2026-12-23T10:00:00Z" });
+    expect(mockEmit).toHaveBeenCalledWith(c, expect.objectContaining({ eventTypeKey: "transit_order.signed" }));
+  });
+
+  it.each(["DRAFT", "SIGNED", "LODGED", "CANCELLED"])("leaves a %s order alone when an online signature arrives", async (status) => {
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status });
+    const update = jest.spyOn(repo, "update");
+    await expect(service.signedOnline(fakeClient(), { id: "to-1", requestId: "r-1" })).resolves.toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("lodges with the declaration reference once a signed copy exists", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: "v-1" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: "v-1" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER, status: "LODGED" });
 
     await service.lodge(c, { id: "to-1", declarationRef: "D-4471" });
@@ -203,9 +248,31 @@ describe("10692 — the client's signature is the authorisation to declare", () 
     expect(mockEmit).toHaveBeenCalledWith(c, expect.objectContaining({ eventTypeKey: "transit_order.lodged" }));
   });
 
+  describe("the file's own declaration number", () => {
+    const files = require("../../src/modules/operations/operations_file/operations_file.repo");
+    const lodge = async (status) => {
+      jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: "v-1" });
+      jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER, status: "LODGED" });
+      jest.spyOn(files, "getForUpdate").mockResolvedValue({ dossier_id: "d-1", status });
+      const write = jest.spyOn(files, "update").mockResolvedValue({});
+      mockAnswerFor.mockReset().mockResolvedValue({ details_json: { declaration_no: "D-4471" } });
+      await service.lodge(fakeClient(), { id: "to-1", declarationRef: "D-4471" });
+      return write.mock.calls.map(([, id, patch]) => [id, patch]);
+    };
+
+    it("is filled from the lodging, so nobody types it twice", async () => {
+      expect(await lodge("IN_PROGRESS")).toEqual([["d-1", { details_json: { declaration_no: "D-4471" } }]]);
+      expect(mockAnswerFor).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ role: "CUSTOMS_REF", value: "D-4471" }));
+    });
+
+    it("is left alone on a file that is closed", async () => {
+      expect(await lodge("COMPLETED")).toEqual([]);
+    });
+  });
+
   it("requires a declaration reference — an empty lodging records nothing", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: "v-1" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "SIGNED", signature_vault_id: "v-1" });
 
     await expect(service.lodge(c, { id: "to-1" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
@@ -225,14 +292,14 @@ describe("lifecycle", () => {
 
   it("cancelling requires a reason, so a gap in the number sequence explains itself", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED", ot_number: "SLAS-TRO-2026-0019" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED", ot_number: "SLAS-TRO-2026-0019" });
 
     await expect(service.cancel(c, { id: "to-1" })).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("a cancelled order keeps its number — customs sequences are not re-used", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED", ot_number: "SLAS-TRO-2026-0019" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED", ot_number: "SLAS-TRO-2026-0019" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER, status: "CANCELLED" });
 
     await service.cancel(c, { id: "to-1", reason: "Client withdrew the booking" });
@@ -242,7 +309,7 @@ describe("lifecycle", () => {
 
   it("an issued order will not let its declared value be rewritten", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
 
     await expect(service.update(c, { id: "to-1", patch: { declared_value: 1 } }))
       .rejects.toMatchObject({ code: "LOCKED" });
@@ -250,7 +317,7 @@ describe("lifecycle", () => {
 
   it("but a departure date may still move on an issued order", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
 
     await service.update(c, { id: "to-1", patch: { departure_date: "2026-08-01" } });
@@ -337,6 +404,48 @@ describe("the declared value carries its currency", () => {
 
 /* ── the milestone wiring ────────────────────────────────────────────────── */
 
+describe("the file's declaration stage waits for the declaration being lodged (15757)", () => {
+  const mockAdvance = jest.fn(async () => ({}));
+  const milestone = require("../../src/modules/operations/milestone/milestone.service");
+  const { run } = require("../../src/orchestration/handlers/advance-milestone-on-op-event");
+
+  /** Lodge an order of this direction on a file with these stages waiting for it. */
+  const lodged = async (direction, codes) => {
+    mockAdvance.mockClear();
+    jest.spyOn(milestone, "advance").mockImplementation((_c, a) => mockAdvance(a));
+    const client = {
+      query: jest.fn(async (sql) => {
+        if (/FROM transit_order/.test(sql)) return { rows: [{ dossier_id: "d-1", service_direction: direction }] };
+        if (/FROM milestone_instance/.test(sql)) return { rows: codes.map((code) => ({ milestone_instance_id: code, code, status: "PENDING" })) };
+        return { rows: [] };
+      }),
+    };
+    const out = await run(client, { event_type_key: "transit_order.lodged", entity_ref: "transit_order:to-1" });
+    return [out.advanced || null, mockAdvance.mock.calls.map(([a]) => `${a.instanceId}>${a.to}`)];
+  };
+
+  it("completes the stage of the side of the border the order is for", async () => {
+    expect(await lodged("IMPORT", ["DECLARATION_LODGED"])).toEqual(["DECLARATION_LODGED", ["DECLARATION_LODGED>IN_PROGRESS", "DECLARATION_LODGED>DONE"]]);
+    expect(await lodged("EXPORT", ["EXPORT_DECLARATION"])).toEqual(["EXPORT_DECLARATION", ["EXPORT_DECLARATION>IN_PROGRESS", "EXPORT_DECLARATION>DONE"]]);
+    // A door to door file: the export side is lodged, the import side still to come.
+    expect(await lodged("EXPORT", ["IMPORT_DECLARATION"])).toEqual([null, []]);
+    expect((await lodged("IMPORT", ["EXPORT_DECLARATION", "IMPORT_DECLARATION"]))[0]).toBe("IMPORT_DECLARATION");
+  });
+
+  it("is so on every service that has one, new companies and existing ones", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const read = (...p) => fs.readFileSync(path.join(__dirname, "..", "..", "migrations", ...p), "utf8");
+    const stages = read("seeds", "9091_seed_milestone_templates.sql").split("\n")
+      .filter((l) => /^ \('[A-Z_]+',\s*\d+,'/.test(l) && /declaration lodged|'Declaration lodged/i.test(l));
+    expect(stages).toHaveLength(9);
+    for (const line of stages) expect(line).toMatch(/'transit_order\.lodged'\),?$/);
+    const sql = read("tenant", "15757_every_declaration_waits_for_its_order.sql");
+    const codes = [...new Set(stages.map((l) => l.match(/\d+,'([A-Z0-9_]+)'/)[1]))].filter((c) => c !== "T1_LODGED");
+    for (const code of codes) expect(sql.split(`'${code}'`).length - 1).toBeGreaterThanOrEqual(2);
+  });
+});
+
 describe("10693 — the T1_LODGED milestone fires on lodging, not on drafting", () => {
   /**
    * 9091 seeded the Hinterland chain's "Transit declaration lodged" stage with
@@ -395,7 +504,13 @@ describe("get() says which shipment facts it used", () => {
     const out = await service.get(c, "to-1");
 
     expect(out.shipment_details_source).toBe("LIVE");
-    expect(out.allowed_transitions).toEqual(["ISSUED", "CANCELLED"]);
+    // Issue is only offered once the draft is approved (15754).
+    expect(out.allowed_transitions).toEqual(["CANCELLED"]);
+  });
+
+  it("offers Issue on an approved draft", async () => {
+    jest.spyOn(repo, "getFull").mockResolvedValue({ ...ORDER, approval_state: "APPROVED" });
+    expect((await service.get(fakeClient(), "to-1")).allowed_transitions).toEqual(["ISSUED", "CANCELLED"]);
   });
 
   it("stays readable when the file's service type has lost its field set", async () => {
@@ -517,7 +632,7 @@ describe("the write surface refuses what it cannot honour", () => {
 describe('an edit back to "From the file" re-reads the file\'s entity', () => {
   it("null resolves to the entity of the file the order is on", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, entity_id: "e-picked" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, entity_id: "e-picked" });
     const brief = jest.spyOn(repo, "dossierBrief").mockResolvedValue({ entity_id: "e-file", ref: "F-1" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
 
@@ -529,7 +644,7 @@ describe('an edit back to "From the file" re-reads the file\'s entity', () => {
 
   it("follows the file the patch moves the order to", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER });
     const brief = jest.spyOn(repo, "dossierBrief").mockResolvedValue({ entity_id: "e-2", ref: "F-2" });
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
 
@@ -541,7 +656,7 @@ describe('an edit back to "From the file" re-reads the file\'s entity', () => {
 
   it("an absent entity is still left alone", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER });
     const brief = jest.spyOn(repo, "dossierBrief");
     const update = jest.spyOn(repo, "update").mockResolvedValue({ ...ORDER });
 
@@ -553,7 +668,7 @@ describe('an edit back to "From the file" re-reads the file\'s entity', () => {
 
   it("an issued order still refuses an entity change", async () => {
     const c = fakeClient();
-    jest.spyOn(repo, "getTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
+    jest.spyOn(repo, "lockTO").mockResolvedValue({ ...ORDER, status: "ISSUED" });
     await expect(service.update(c, { id: "to-1", patch: { entity_id: null } }))
       .rejects.toMatchObject({ code: "LOCKED" });
   });

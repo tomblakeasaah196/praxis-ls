@@ -15,8 +15,8 @@ import { describe, expect, it } from "vitest";
 import { areaEntries, NAV } from "./nav-model";
 
 describe("NAV", () => {
-  it("covers the eighteen top-level areas: fifteen, with Finance split in four (17/12/2026)", () => {
-    expect(NAV).toHaveLength(18);
+  it("covers the seventeen top-level areas: fourteen since Commercial joined Sales & CRM (23/12/2026), with Finance split in four", () => {
+    expect(NAV).toHaveLength(17);
   });
 
   it("has no duplicate headings or destinations", () => {

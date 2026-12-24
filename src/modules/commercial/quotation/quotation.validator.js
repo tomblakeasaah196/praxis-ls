@@ -2,6 +2,7 @@
 const { z } = require("zod");
 const { quotation: shared } = require("@praxis/shared");
 const { AppError } = require("../../../utils/errors");
+const { WINDOWS, DEFAULT_WINDOW, STATUSES } = require("./quotation.margins");
 const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative().optional(), unit_cost: z.number().nonnegative().nullish(), is_disbursement: z.boolean().optional(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), client_heading: z.string().trim().max(120).nullish() });
 const d = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // Meeting 6, PR 4: the request a quotation answers, and the order its families
@@ -47,13 +48,28 @@ const schemas = {
   costingParam: z.object({ costingId: z.string().guid() }),
   // Quotation Settings (owner, 17/12/2026): the standard terms, English and French.
   settings: shared.termsSettings,
-  // Send for approval and withdraw take nothing from the body.
+  // Withdraw takes nothing from the body; sending for approval takes the reason
+  // a quotation at or below cost needs, whether it needs it is the service's to say.
   approval: z.object({}).strict(),
+  submitForApproval: shared.submitForApproval,
   aiApproval: z.object({ quotation_id: z.string().guid() }),
+  aiSubmitForApproval: shared.submitForApproval.extend({ quotation_id: z.string().guid() }),
+  marginsQuery: z.object({
+    months: z.coerce.number().int().refine((n) => WINDOWS.includes(n), `one of ${WINDOWS.join(", ")}`).default(DEFAULT_WINDOW),
+    status: z.enum(STATUSES).optional(),
+    currency: z.string().trim().toUpperCase().length(3).optional(),
+  }).strict(),
   render: z.object({ output: z.enum(shared.OUTPUTS).optional(), language: z.enum(["EN", "FR"]).optional() }),
 };
 const mw = (k) => (req, _res, next) => { const p = schemas[k].safeParse(req.body); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid body", 422, p.error.flatten().fieldErrors)); req.body = p.data; return next(); };
 const costingParam = (req, _res, next) => { const p = schemas.costingParam.safeParse(req.params); if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid costing id", 422, p.error.flatten().fieldErrors)); return next(); };
+/** ?months=3|6|12|24&status=&currency= on Margins. */
+const marginsQuery = (req, _res, next) => {
+  const p = schemas.marginsQuery.safeParse(req.query);
+  if (!p.success) return next(new AppError("VALIDATION_ERROR", "Invalid period, status or currency", 422, p.error.flatten().fieldErrors));
+  req.validatedQuery = p.data;
+  return next();
+};
 /** ?output=FULL|EXTRACT&language=EN|FR on the preview and the PDF. */
 const renderQuery = (req, _res, next) => {
   const q = { output: req.query.output ? String(req.query.output).toUpperCase() : undefined, language: req.query.language ? String(req.query.language).toUpperCase().slice(0, 2) : undefined };
@@ -65,5 +81,5 @@ const renderQuery = (req, _res, next) => {
 module.exports = {
   create: mw("create"), update: mw("update"), transition: mw("transition"), accept: mw("accept"), convert: mw("convert"), fromCosting: mw("fromCosting"),
   send: mw("send"), decline: mw("decline"), share: mw("share"), revise: mw("revise"), revoke: mw("revoke"), draftSections: mw("draftSections"),
-  template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), costingParam, renderQuery, schemas,
+  template: mw("template"), templatePatch: mw("templatePatch"), settings: mw("settings"), approval: mw("approval"), submitForApproval: mw("submitForApproval"), costingParam, renderQuery, marginsQuery, schemas,
 };

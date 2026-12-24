@@ -65,6 +65,11 @@ const ALLOW_BASE_TABLE = {
     "or a DRAFT the wizard is still filling in would render a header with a " +
     "reference and no client. `listPaged` — the enumeration in this same file — " +
     "reads `dossier_visible`, and must keep doing so.",
+  "modules/operations/_shared/file-marks.js":
+    "Marks & Numbers of a KNOWN file (`refreshMarks`, by dossier_id), and of " +
+    "every open file of ONE service when its container switch is turned " +
+    "(`refreshMarksOfService`). A draft carries marks too, and would be created " +
+    "with the old text if the switch passed it over. Nothing is shown to anyone.",
   "modules/operations/dossier_container/dossier_container.service.js":
     "By dossier_id. The wizard edits its own draft's containers before promotion.",
   "modules/operations/shipment_details/shipment_details.repo.js":
@@ -80,6 +85,10 @@ const ALLOW_BASE_TABLE = {
     "dossierPrefill(dossierId) — §3.2: the simulator prefills containers/ATA/" +
     "shipping line from ONE file the pricer just picked from the (view-backed) " +
     "picker. By dossier_id, never an enumeration.",
+  "modules/operations/transit_order/transit_order.document.js":
+    "The file's ref and client of ONE known transit order, by its id, as it prints.",
+  "modules/operations/delivery_note/delivery_note.document.js":
+    "The file's ref and client of ONE known delivery note, by its id, as it prints.",
   "modules/documents/template/template.service.js":
     "Recipient lookup from a delivery note / transit order id. Neither exists on a draft.",
   "orchestration/handlers/fuel-log-created-dossier-cost.js":

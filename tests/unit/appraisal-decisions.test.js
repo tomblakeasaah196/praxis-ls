@@ -230,17 +230,26 @@ describe("taking somebody out of a round", () => {
 });
 
 describe("a reward", () => {
-  const rated = { appraisal_id: "a-1", employee_id: "e-1", period_code: "H1-2026-REVIEW" };
+  const rated = { appraisal_id: "a-1", employee_id: "e-1", period_code: "H1-2026-REVIEW", appraisal_cycle_id: "c-1" };
   const clientWith = (person) => fake([
     [/SELECT \* FROM "?appraisal"?/, { rows: [rated] }],
     [/FROM employee WHERE/, { rows: [person] }],
     [/generate_series/, { rows: [{ code: "2027-01" }] }],
-    [/INSERT INTO employee_earning/, (_s, p) => ({ rows: [{ period_code: p[2], amount: p[5], status: "PENDING" }] })],
+    [/SELECT name FROM appraisal_cycle/, { rows: [{ name: "First Half Review 2026" }] }],
+    [/INSERT INTO employee_earning/, (_s, p) => ({ rows: [{ period_code: p[2], label: p[4], amount: p[5], status: "PENDING" }] })],
   ]);
 
   it("is filed under the month payroll will pay, never the round's code", async () => {
     const out = await service.recommendReward(clientWith({ entity_id: "ent-1", left_month: null }), { id: "a-1", amount: 50000, actor: HR });
     expect(out).toMatchObject({ period_code: "2027-01", pay_month: "2027-01" });
+  });
+
+  it("prints the round's name on the payslip when no label is given, and the label when one is", async () => {
+    const who = { entity_id: "ent-1", left_month: null };
+    const blank = await service.recommendReward(clientWith(who), { id: "a-1", amount: 50000, actor: HR });
+    expect(blank.label).toBe("Appraisal reward · First Half Review 2026");
+    const own = await service.recommendReward(clientWith(who), { id: "a-1", amount: 50000, label: "Safety prize", actor: HR });
+    expect(own.label).toBe("Safety prize");
   });
 
   it("is refused for somebody no payroll will pay", async () => {

@@ -126,8 +126,8 @@ module.exports = {
    */
   document: asyncHandler(async (req, res) => {
     const out = await live(req, async (c) => {
-      const { request } = await service.resolveToken(c, token(req));
-      const vaultId = await service.documentFor(c, { request, origin: origin(req) });
+      const { request, party } = await service.resolveToken(c, token(req));
+      const vaultId = await service.documentFor(c, { request, language: party.language, origin: origin(req) });
       if (!vaultId) {
         throw new AppError("NOT_READY", "The document could not be opened. Reply to the email this came with and the team will send it to you.", 409);
       }

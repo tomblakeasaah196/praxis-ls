@@ -17,6 +17,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { routeAccess } = require("@praxis/shared");
+const identityCache = require("../../shared/cache/identity-cache");
+const permission = require("../security/permission/permission.service");
 
 const ROOT = path.resolve(__dirname, "../../..");
 const REGISTRY = path.join(ROOT, "client", "src", "app", "screen-registry.json");
@@ -39,9 +41,21 @@ function routeModel() {
  */
 const canOpen = (access, route) => routeAccess.canOpenRoute(access, route, routeModel());
 
+/**
+ * This person's navigation access, with the figures Field Visibility hides from
+ * their role, so the guide leaves out a page that is only such a figure
+ * (Sales & CRM, Margins) exactly as the shell does. `client` is the identity
+ * connection: grants and masks are both LIVE data.
+ */
+async function accessOf(client, user) {
+  const access = await permission.navAccess(client, user);
+  if (user.is_ceo || !user.user_id) return access;
+  return { ...access, hiddenFields: await identityCache.getMaskedFieldKeys(client, user.user_id) };
+}
+
 const canDo = (access, module, action) => routeAccess.canDo(access, module, action);
 
 /** May this reader see this manifest's video, on its routes (§7.4)? Published is asked elsewhere. */
 const mayWatch = (access, manifest) => manifest.audience === "all" || (manifest.routes || []).some((r) => canOpen(access, r));
 
-module.exports = { routeModel, canOpen, canDo, mayWatch };
+module.exports = { routeModel, accessOf, canOpen, canDo, mayWatch };

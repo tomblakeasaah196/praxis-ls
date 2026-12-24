@@ -18,10 +18,19 @@
  * Which documents are on file, whether the link is open, whether a similar
  * client exists, and whether SEPA is offered (the company's creditor ID) are
  * the SERVICE's: each needs the database.
+ *
+ * ── SHAPE HERE, WHAT IS REQUIRED IN THE COMPANY'S FORM ──────────────────────
+ *
+ * Since 23/12/2026 each company edits its form (rules/account-opening-form.js):
+ * it takes fields off, renames them and adds its own. So `answers` below checks
+ * only what is true of every form (what each answer looks like, and the few
+ * nobody can take off), and `checkAnswers` adds what THIS company asks of THIS
+ * country. `answersFor(layout)` is the two together.
  */
 
 const { z } = require("zod");
 const countries = require("../data/countries");
+const formRules = require("../rules/account-opening-form");
 
 /** The form speaks English, French and German (owner, 18/12/2026). */
 const LANGUAGES = ["en", "fr", "de"];
@@ -37,7 +46,8 @@ const STATUSES = ["AWAITING_SIGNATURE", "SUBMITTED", "RETURNED", "APPROVED", "RE
 /** The statuses an applicant may still change the answers in. */
 const EDITABLE = ["AWAITING_SIGNATURE", "RETURNED"];
 
-/** Section 4 of the paper form, plus a slot for anything else they want us to have. */
+/** Section 4 of the paper form, plus a slot for anything else they want us to have.
+ *  A company adds its own beside them (`D_…`, rules/account-opening-form.js). */
 const DOCUMENT_KINDS = ["REGISTER_EXTRACT", "REPRESENTATIVE_ID", "POWER_OF_ATTORNEY", "SEPA_MANDATE", "OTHER"];
 
 /** Section 3. SEPA direct debit is offered only by a company with a creditor ID. */
@@ -256,7 +266,7 @@ const countryCode = z.string().trim().toUpperCase().length(2, "Choose a country"
 const address = z.object({
   line1: text(200, "Enter the street and number"),
   line2: optionalText(200),
-  postal_code: text(20, "Enter the postal code"),
+  postal_code: optionalText(20),
   city: text(120, "Enter the city"),
   country_code: countryCode,
 }).strict();
@@ -285,13 +295,13 @@ const answers = z.object({
   company: z.object({
     legal_name: text(200, "Enter the company's legal name"),
     trade_name: optionalText(200),
-    legal_form: text(120, "Choose the legal form"),
+    legal_form: optionalText(120),
     /** The ISO 20275 / OHADA reference the picker chose, when it chose one. */
     legal_form_key: optionalText(60),
     country_code: countryCode,
     registered_address: address,
-    register: registrationAnswer,
-    tax: registrationAnswer,
+    register: registrationAnswer.default({}),
+    tax: registrationAnswer.default({}),
     website: optionalText(200),
     phone: optionalPhone,
     email: optionalEmail,
@@ -299,20 +309,20 @@ const answers = z.object({
       first_name: text(80, "Enter the first name"),
       last_name: text(80, "Enter the last name"),
       role: text(120, "Enter their position"),
-    }).strict(),
+    }).strict().optional(),
   }).strict(),
-  billing: otherAddress,
-  delivery: otherAddress,
-  invoice_email: email,
+  billing: otherAddress.optional(),
+  delivery: otherAddress.optional(),
+  invoice_email: optionalEmail,
   contacts: z.object({
-    accounting: contact,
-    operations: contact,
-  }).strict(),
+    accounting: contact.optional(),
+    operations: contact.optional(),
+  }).strict().default({}),
   /** What they would like us to do for them: optional, it helps the desk prepare. */
   services: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
   notes: optionalText(2000),
   payment: z.object({
-    method: z.enum(PAYMENT_METHODS),
+    method: z.enum(PAYMENT_METHODS).optional(),
     method_other: optionalText(120),
     terms_days: z.preprocess(
       (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
@@ -321,7 +331,7 @@ const answers = z.object({
     iban: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().transform(normalizeIban).optional()),
     bic: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : String(v).replace(/\s+/g, "").toUpperCase()), z.string().optional()),
     bank_name: optionalText(160),
-  }).strict(),
+  }).strict().default({}),
   signatory: z.object({
     full_name: text(160, "Enter your full name"),
     role: text(120, "Enter your position"),
@@ -331,25 +341,22 @@ const answers = z.object({
     is_legal_representative: z.boolean(),
   }).strict(),
   /** "Ort" of "Ort und Datum": typed. The date is the moment they sign. */
-  place: text(120, "Enter the place of signature"),
+  place: optionalText(120),
+  /** The company's own questions, by id. Read against the form by `checkAnswers`. */
+  extra: z.record(z.string().regex(formRules.QUESTION_ID_RE), z.union([z.string().max(2000), z.number(), z.boolean()]))
+    .refine((v) => Object.keys(v).length <= formRules.MAX_QUESTIONS * 2, "Too many answers").optional(),
   consents: z.object({
     accuracy: z.literal(true, { error: "Confirm the information is accurate" }),
     terms: z.literal(true, { error: "Accept the terms to continue" }),
     privacy: z.literal(true, { error: "Accept how your data is used to continue" }),
   }).strict(),
 }).strict().superRefine((v, ctx) => {
+  // What is wrong whatever the form asks: a number that is not one.
   const rules = registerRules(v.company.country_code);
   const check = (rule, answer, path) => {
     const number = answer && answer.number ? normalizeNumber(answer.number, { digitsOnly: rule.digitsOnly }) : "";
-    if (!number) {
-      if (rule.required) ctx.addIssue({ code: "custom", path: [...path, "number"], message: "Required" });
-      return;
-    }
-    if (rule.regex && !new RegExp(rule.regex).test(number)) {
+    if (number && rule.regex && !new RegExp(rule.regex).test(number)) {
       ctx.addIssue({ code: "custom", path: [...path, "number"], message: rule.placeholder ? `Check the format, like ${rule.placeholder}` : "Check the format" });
-    }
-    if (rule.authority && rule.authority.required && !(answer.authority && answer.authority.trim())) {
-      ctx.addIssue({ code: "custom", path: [...path, "authority"], message: "Required" });
     }
   };
   check(rules.register, v.company.register, ["company", "register"]);
@@ -371,6 +378,110 @@ function normalizeAnswers(v) {
   };
 }
 
+/* ── What this company asks ───────────────────────────────────────────────── */
+
+/** The form an applicant from `country` is asked (null: not known, the printed blank). */
+const resolveForm = (layout, country, { sepa = false } = {}) =>
+  formRules.resolve(layout, country, { rules: country ? registerRules(country) : null, sepa });
+
+/**
+ * The answers without anything the form does not ask: a draft started before a
+ * field was taken off, or a browser that sent it anyway. An answer nobody asked
+ * for is not kept.
+ */
+function pruneAnswers(form, a) {
+  const on = (key) => formRules.isOn(form, key);
+  const without = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => !keys.includes(k) && v !== undefined));
+  const addr = (x) => (x ? without(x, [...(on("address.line2") ? [] : ["line2"]), ...(on("address.postal_code") ? [] : ["postal_code"])]) : undefined);
+  const place = (x) => (x ? { ...x, ...(x.address ? { address: addr(x.address) } : {}) } : undefined);
+  const c = a.company;
+  const company = without(c, [
+    ...["trade_name", "website", "phone", "email", "legal_representative"].filter((k) => !on(`company.${k}`)),
+    ...(on("company.legal_form") ? [] : ["legal_form", "legal_form_key"]),
+  ]);
+  company.registered_address = addr(c.registered_address);
+  company.register = on("company.register.number") ? without(c.register, on("company.register.authority") ? [] : ["authority"]) : {};
+  company.tax = on("company.tax.number") ? { ...c.tax } : {};
+  const extra = Object.fromEntries((form.questions || []).filter((q) => a.extra && a.extra[q.id] !== undefined).map((q) => [q.id, a.extra[q.id]]));
+  const out = {
+    ...a,
+    company,
+    billing: on("billing") ? place(a.billing) : undefined,
+    delivery: on("delivery") ? place(a.delivery) : undefined,
+    invoice_email: on("invoice_email") ? a.invoice_email : undefined,
+    contacts: without(a.contacts, ["accounting", "operations"].filter((k) => !on(`contacts.${k}`))),
+    services: on("services") ? a.services : [],
+    notes: on("notes") ? a.notes : undefined,
+    payment: without(a.payment, [
+      ...(on("payment.method") ? [] : ["method", "method_other"]),
+      ...["terms_days", "iban", "bic", "bank_name"].filter((k) => !on(`payment.${k}`)),
+    ]),
+    signatory: without(a.signatory, on("signatory.phone") ? [] : ["phone"]),
+    place: on("place") ? a.place : undefined,
+    extra: Object.keys(extra).length ? extra : undefined,
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
+}
+
+/**
+ * What is missing or wrong against the company's form: `[{ path, message }]`,
+ * the paths being the answers' own, so the applicant sees the mark on the field.
+ */
+function checkAnswers(form, a) {
+  const out = [];
+  const miss = (path, message = "Required") => out.push({ path, message });
+  const need = (key) => formRules.isRequired(form, key);
+  const blank = (v) => v === undefined || v === null || (typeof v === "string" && !v.trim());
+  const c = a.company;
+  for (const k of ["trade_name", "legal_form", "website", "phone", "email"]) {
+    if (need(`company.${k}`) && blank(c[k])) miss(["company", k]);
+  }
+  if (need("company.legal_representative") && !c.legal_representative) {
+    for (const k of ["first_name", "last_name", "role"]) miss(["company", "legal_representative", k]);
+  }
+  if (need("company.register.number") && blank(c.register && c.register.number)) miss(["company", "register", "number"]);
+  if (need("company.register.authority") && blank(c.register && c.register.authority)) miss(["company", "register", "authority"]);
+  if (need("company.tax.number") && blank(c.tax && c.tax.number)) miss(["company", "tax", "number"]);
+  const address = (x, path) => {
+    if (!x) return;
+    if (need("address.postal_code") && blank(x.postal_code)) miss([...path, "postal_code"], "Enter the postal code");
+    if (need("address.line2") && blank(x.line2)) miss([...path, "line2"]);
+  };
+  address(c.registered_address, ["company", "registered_address"]);
+  for (const k of ["billing", "delivery"]) {
+    if (!formRules.isOn(form, k)) continue;
+    if (!a[k]) miss([k]);
+    else if (!a[k].same_as_registered) address(a[k].address, [k, "address"]);
+  }
+  if (need("invoice_email") && blank(a.invoice_email)) miss(["invoice_email"]);
+  for (const k of ["accounting", "operations"]) {
+    const who = a.contacts && a.contacts[k];
+    if (need(`contacts.${k}`) && !who) for (const f of ["name", "email"]) miss(["contacts", k, f]);
+  }
+  if (need("services") && !(a.services && a.services.length)) miss(["services"]);
+  if (need("notes") && blank(a.notes)) miss(["notes"]);
+  const p = a.payment || {};
+  if (formRules.isOn(form, "payment.method")) {
+    if (!p.method) miss(["payment", "method"], "Choose how you would like to pay");
+    else if (!form.payment_methods.includes(p.method)) miss(["payment", "method"], "Choose another payment method");
+  }
+  for (const k of ["terms_days", "iban", "bic", "bank_name"]) if (need(`payment.${k}`) && blank(p[k])) miss(["payment", k]);
+  if (need("signatory.phone") && blank(a.signatory.phone)) miss(["signatory", "phone"]);
+  if (need("place") && blank(a.place)) miss(["place"], "Enter the place of signature");
+  for (const q of form.questions || []) {
+    const r = formRules.readAnswer(q, a.extra && a.extra[q.id]);
+    if (r.error) miss(["extra", q.id], r.error);
+    else if (r.blank && q.required) miss(["extra", q.id]);
+  }
+  return out;
+}
+
+/** One company's answers, whole: the shape, then what its form asks of the applicant's country. */
+const answersFor = (layout, opts = {}) => answers.superRefine((v, ctx) => {
+  const form = resolveForm(layout, v.company.country_code, opts);
+  for (const i of checkAnswers(form, pruneAnswers(form, normalizeAnswers(v)))) ctx.addIssue({ code: "custom", path: i.path, message: i.message });
+});
+
 /* ── The public calls ─────────────────────────────────────────────────────── */
 
 /** The honeypot and the timing trap every public form carries (public_intake). */
@@ -379,12 +490,13 @@ const trap = {
   form_started_at: z.number().int().optional(),
 };
 
-/** Save the answers (a new application, or the corrections to a returned one). */
-const submit = z.object({ answers, ...trap }).strict();
+/** Save the answers (a new application, or the corrections to a returned one).
+ *  `form_version` is the form they were typed on: a form edited meanwhile is told apart from a mistake. */
+const submit = z.object({ answers, form_version: z.number().int().min(1).optional(), ...trap }).strict();
 
 /** One document, as the careers uploads send it: a data URL and its name. */
 const documentUpload = z.object({
-  kind: z.enum(DOCUMENT_KINDS),
+  kind: z.string().refine(formRules.isDocumentKey, "Unknown document"),
   filename: z.string().trim().min(1).max(200),
   data_url: z.string().min(20).max(Math.ceil(DOCUMENT_MAX_BYTES * 1.4) + 200),
 }).strict();
@@ -408,6 +520,60 @@ const langText = (max) => z.object({
   de: optionalText(max),
 }).strict();
 
+/* What a company changed from the standard form (rules/account-opening-form.js). */
+const known = new Set(countries.CATALOGUE.map((c) => c.code));
+const countryList = z.array(z.string().trim().toUpperCase().refine((c) => Boolean(formRules.COUNTRY_GROUPS[c]) || known.has(c), "Choose a country")).max(260);
+const labelText = langText(120);
+const named = {
+  off: z.boolean().optional(),
+  required: z.boolean().optional(),
+  label: labelText.optional(),
+  hint: langText(300).optional(),
+  /** Asked only of applicants registered here. Empty: everybody. */
+  countries: countryList.optional(),
+  /** Called something else in some countries. */
+  names: z.array(z.object({ countries: countryList.min(1, "Choose a country"), label: labelText }).strict()).max(20).optional(),
+};
+const unique = (key) => (list) => new Set(list.map((x) => x[key])).size === list.length;
+
+const formLayout = z.object({
+  fields: z.partialRecord(z.enum(formRules.FIELDS.map((f) => f.key)), z.object(named).strict()).optional(),
+  documents: z.array(z.object({
+    key: z.string().refine(formRules.isDocumentKey, "Unknown document"),
+    /** The entry of the company's document list it is filed under. */
+    type_id: z.string().guid().nullable().optional(),
+    ...named,
+  }).strict().superRefine((d, ctx) => {
+    if (!formRules.DOCUMENT_BY_KEY.has(d.key) && !formRules.text(d.label)) ctx.addIssue({ code: "custom", path: ["label"], message: "Name the document" });
+  })).max(formRules.MAX_DOCUMENTS + formRules.DOCUMENTS.length, `At most ${formRules.MAX_DOCUMENTS} documents of your own`).refine(unique("key"), "A document is listed twice").optional(),
+  questions: z.array(z.object({
+    id: z.string().regex(formRules.QUESTION_ID_RE),
+    step: z.enum(formRules.STEPS),
+    type: z.enum(formRules.QUESTION_TYPES),
+    options: z.array(z.object({ id: z.string().regex(/^[a-z0-9_]{1,20}$/), label: labelText.refine((v) => Boolean(formRules.text(v)), "Name the choice") }).strict())
+      .max(formRules.MAX_OPTIONS).refine(unique("id"), "A choice is listed twice").optional(),
+    ...named,
+    label: labelText.refine((v) => Boolean(formRules.text(v)), "Write the question"),
+  }).strict().superRefine((q, ctx) => {
+    if (q.type === "CHOICE" && (q.options || []).length < 2) ctx.addIssue({ code: "custom", path: ["options"], message: "Give at least two choices" });
+  })).max(formRules.MAX_QUESTIONS, `At most ${formRules.MAX_QUESTIONS} questions`).refine(unique("id"), "A question is listed twice").optional(),
+  payment_methods: z.array(z.enum(PAYMENT_METHODS)).min(1, "Offer at least one payment method").max(PAYMENT_METHODS.length).optional(),
+}).strict().superRefine((v, ctx) => {
+  for (const [key, f] of Object.entries(v.fields || {})) {
+    const std = formRules.FIELD_BY_KEY.get(key);
+    if (std && std.locked && (f.off || f.required === false || (f.countries && f.countries.length))) {
+      ctx.addIssue({ code: "custom", path: ["fields", key], message: "An account cannot be opened without this answer, so it stays on the form" });
+    }
+  }
+});
+
+/** Clients › Account Opening Form › Form: publish a company's form. */
+const publishForm = z.object({
+  layout: formLayout,
+  /** The version it was edited from: two people editing at once are told, not overwritten. */
+  version: z.number().int().min(1),
+}).strict();
+
 /** Clients › Account Opening Form › Settings, one company's form. */
 const formSettings = z.object({
   is_enabled: z.boolean().optional(),
@@ -416,6 +582,8 @@ const formSettings = z.object({
   payment_note: langText(1000).optional(),
   /** Who is emailed when an application arrives, beside the approval chain. */
   notify_emails: z.array(email).max(10).optional(),
+  /** Colleagues told in the app, on their phone and by email (15750). */
+  notify_user_ids: z.array(z.string().guid()).max(30).optional(),
   /** SEPA direct debit is offered only with the company's creditor ID. */
   sepa_creditor_id: z.preprocess(blankToUndefined, z.string().trim().toUpperCase().regex(/^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/, "A SEPA creditor ID looks like DE98ZZZ09999999999").nullable().optional()),
   /** The website legal page the declaration's "terms" are. */
@@ -452,7 +620,14 @@ exports.kindOf = kindOf;
 exports.normalizeIban = normalizeIban;
 exports.ibanValid = ibanValid;
 exports.answers = answers;
+exports.answersFor = answersFor;
 exports.normalizeAnswers = normalizeAnswers;
+exports.resolveForm = resolveForm;
+exports.pruneAnswers = pruneAnswers;
+exports.checkAnswers = checkAnswers;
+exports.formLayout = formLayout;
+exports.publishForm = publishForm;
+exports.form = formRules;
 exports.submit = submit;
 exports.documentUpload = documentUpload;
 exports.signStart = signStart;

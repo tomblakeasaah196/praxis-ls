@@ -41,11 +41,11 @@ const DEFAULT_BIAS = "9.70,4.05"; // Douala
  * "the address book does not work".
  */
 const PROVIDER_MESSAGES = {
-  NO_KEY: "Worldwide place search is not configured. Add a Geoapify key in the Platform Console, or add this place manually.",
-  TIMEOUT: "The place provider did not answer in time. Try again, or add this place manually.",
-  RATE_LIMITED: "The place provider's daily quota is used up. Add this place manually, or try again tomorrow.",
-  UNAUTHORISED: "The place provider rejected our key. It needs checking in the Platform Console.",
-  PROVIDER_ERROR: "The place provider could not be reached. Try again, or add this place manually.",
+  NO_KEY: "The worldwide search is not switched on yet. Add this place by hand, or tell your administrator.",
+  TIMEOUT: "The worldwide search did not answer in time. Try again, or add this place by hand.",
+  RATE_LIMITED: "The worldwide search has reached its limit for today. Add this place by hand, or try again tomorrow.",
+  UNAUTHORISED: "The worldwide search is refusing requests. Add this place by hand, and tell your administrator.",
+  PROVIDER_ERROR: "The worldwide search could not be reached. Try again, or add this place by hand.",
   QUERY_TOO_SHORT: "Type at least three characters to search worldwide.",
 };
 
@@ -314,7 +314,7 @@ async function confirmSuggestion(client, { query, providerPlaceId, country = nul
   if (!candidate) {
     throw new AppError(
       "PLACE_SUGGESTION_EXPIRED",
-      "That suggestion is no longer in the provider's results. Search again and pick it from the new list.",
+      "That place is no longer in the search results. Search again and pick it from the new list.",
       409,
     );
   }
@@ -347,7 +347,7 @@ async function confirmSuggestion(client, { query, providerPlaceId, country = nul
   if (!row) {
     throw new AppError(
       "PLACE_NOT_STORED",
-      "That place could not be added because a different place is already saved under the same name. Rename it using the manual entry option.",
+      "Another place is already saved under this name. Add this one by hand, with the town in its name.",
       409,
     );
   }
@@ -428,7 +428,7 @@ async function createManual(client, {
   if (!row) {
     throw new AppError(
       "PLACE_NAME_TAKEN",
-      "A different place is already saved under that name. Give this one a more specific name. Including the town usually does it.",
+      "Another place is already saved under this name. Add the town to the name.",
       409,
     );
   }

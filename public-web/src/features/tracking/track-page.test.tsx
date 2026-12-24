@@ -5,6 +5,8 @@ import { BrandingProvider } from "@/app/branding";
 import { TrackPage } from "@/features/tracking/track-page";
 import { en } from "@/lib/i18n-tree.test-helper";
 import type { TrackingResult } from "@/lib/tracking-api";
+import { setLang } from "@/lib/i18n";
+import { __resetSiteSwitches, setSiteSwitches } from "@/lib/site-switches";
 
 /**
  * Every outcome of the tracking lookup, reachable and designed.
@@ -252,6 +254,48 @@ describe("a reference that resolves", () => {
     await waitFor(() =>
       expect(screen.getByText(en.site.trackPage.closed)).toBeInTheDocument(),
     );
+  });
+});
+
+describe("a file closed before its last stage", () => {
+  const show = async (computed_status: string) => {
+    vi.stubGlobal("fetch", answer({ data: { ...RESULT, computed_status, current_stage: null, progress: { completed: 1, total: 4, percent: 25 } } }));
+    await mount("?ref=SBL-OPS-2026-0142");
+  };
+
+  it("is finished, and is not said to be delivered or to have every stage done", async () => {
+    await show("COMPLETED");
+    await waitFor(() => expect(screen.getByText(en.site.trackPage.verdictFinished)).toBeInTheDocument());
+    expect(screen.getByText(en.site.trackPage.finished)).toBeInTheDocument();
+    expect(screen.queryByText(en.site.trackPage.verdictDone)).toBeNull();
+    expect(screen.queryByText(en.site.trackPage.closed)).toBeNull();
+    // What was not done is not coming either.
+    expect(screen.queryByText(en.states.milestone.upcoming)).toBeNull();
+  });
+
+  it("is cancelled when it was cancelled", async () => {
+    await show("CANCELLED");
+    await waitFor(() => expect(screen.getByText(en.site.trackPage.verdictCancelled)).toBeInTheDocument());
+    expect(screen.getByText(en.site.trackPage.finished)).toBeInTheDocument();
+    expect(screen.queryByText(en.site.trackPage.verdictOpened)).toBeNull();
+  });
+});
+
+describe("a visitor who reads French", () => {
+  afterEach(() => {
+    setLang("auto");
+    __resetSiteSwitches();
+  });
+
+  it("reads the stages in French, and one with no French name as it is", async () => {
+    setSiteSwitches({ languages: ["en", "fr"] });
+    setLang("fr");
+    const [first, second, ...rest] = RESULT.milestones;
+    vi.stubGlobal("fetch", answer({ data: { ...RESULT, switches: { languages: ["en", "fr"] }, milestones: [{ ...first, label_fr: "Pré-alerte" }, second, ...rest] } }));
+    await mount("?ref=SBL-OPS-2026-0142");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Pré-alerte" })).toBeInTheDocument());
+    expect(screen.queryByRole("heading", { name: "Pre-alert" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Vessel arrived" })).toBeInTheDocument();
   });
 });
 

@@ -3,8 +3,9 @@
  * how much, to read here or to take to the bank as an Excel sheet or a PDF.
  *
  * It is the one place account numbers are shown in full, so the button asks for
- * the right to approve payroll or to approve payments, as the server does, and
- * the server writes down every time it is opened.
+ * what the server asks: the right to approve payroll, or to approve payments, or
+ * to work on payments, which is Finance: they make the transfers (PAY-57). The
+ * server writes down every time it is opened.
  *
  * Somebody with no account on their employee page is named at the top: the list
  * cannot be paid in full until that is filled in, and finding out from the bank
@@ -146,7 +147,8 @@ export function PayListButton({ runId, period }: { runId: string; period: string
   const payroll = useCan("MOD-17");
   const finance = useCan("MOD-49");
   const [open, setOpen] = React.useState(false);
-  const canRead = payroll("approve") || finance("approve");
+  // The page it is drawn on already asks for Payroll itself.
+  const canRead = payroll("approve") || finance("approve") || finance("edit");
   return (
     <>
       {canRead && (

@@ -3,16 +3,20 @@
 /**
  * MOD-30 events.
  *
- * `transit_order.created` is kept and still means what the seeded milestone
- * chains already bind it to (9091/0680, stage T1_LODGED) — renaming it would
- * silently unhook every tenant's chain. The lifecycle states added in 10692 get
- * their own event each, so a chain can be re-pointed at the moment that
- * actually matters for it: SIGNED is the authorisation, LODGED is the filing.
+ * `transit_order.created` is kept: it only ever means a draft was saved. The
+ * lifecycle states added in 10692 get their own event each, so a chain can wait
+ * for the moment that matters to it: SIGNED is the authorisation, LODGED is the
+ * filing, and what every seeded declaration stage waits for (10693, 15757).
  */
 module.exports = {
   MODULE: "MOD-30",
   CREATED: "transit_order.created",
   UPDATED: "transit_order.updated",
+  // Send for Approval, and Send to Client (15754). MAIL_FAILED is the audit
+  // trail's: the order went nowhere, and the page says so.
+  SUBMITTED: "transit_order.submitted",
+  SENT: "transit_order.sent",
+  MAIL_FAILED: "transit_order.mail_failed",
   ISSUED: "transit_order.issued",
   SIGNED: "transit_order.signed",
   LODGED: "transit_order.lodged",

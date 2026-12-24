@@ -301,10 +301,11 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
   // out of `modules`; applying them here too keeps a cached answer from an older
   // build honest.
   const aiOn = user?.ai_enabled === true;
-  const offered = React.useMemo(
-    () => withSwitchedOff(access, [...(access.off ?? []), ...(aiOn ? [] : [AI_MODULE])]),
-    [access, aiOn],
-  );
+  const hidden = user?.hidden_fields;
+  const offered = React.useMemo(() => {
+    const on = withSwitchedOff(access, [...(access.off ?? []), ...(aiOn ? [] : [AI_MODULE])]);
+    return hidden?.length ? { ...on, hiddenFields: hidden } : on;
+  }, [access, aiOn, hidden]);
 
   const value = React.useMemo(
     () => ({

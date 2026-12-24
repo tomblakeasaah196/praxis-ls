@@ -1275,55 +1275,12 @@
       ]
     },
     {
-      "id": "commercial_margin_sim",
-      "title": "Margin Simulation",
-      "route": "/commercial/margin-simulation",
-      "area": "commercial",
-      "module_key": "MOD-27",
-      "purpose": "Model margin on a service before quoting.",
-      "actions": [
-        "list_margin_simulations",
-        "get_margin_simulation",
-        "margin_simulation_from_costing",
-        "create_margin_simulation",
-        "update_margin_simulation"
-      ],
-      "title_fr": "Simulation de marge"
-    },
-    {
-      "id": "commercial_extra_charges",
-      "title": "Extra-charge Simulation",
-      "route": "/commercial/extra-charge-simulation",
-      "area": "commercial",
-      "module_key": "MOD-28",
-      "purpose": "Model extra charges (surcharges, demurrage).",
-      "actions": [
-        "list_extra_charge_simulations",
-        "get_extra_charge_simulation",
-        "create_extra_charge_simulation"
-      ],
-      "title_fr": "Simulation de frais supplémentaires"
-    },
-    {
-      "id": "commercial_pricing_variance",
-      "title": "Pricing Variance",
-      "route": "/commercial/pricing-variance",
-      "area": "commercial",
-      "module_key": "MOD-27",
-      "purpose": "Quoted vs realised price variance.",
-      "actions": [
-        "list_pricing_variance",
-        "get_pricing_variance"
-      ],
-      "title_fr": "Écart de prix"
-    },
-    {
       "id": "costing_sheets",
       "title": "Costing",
       "route": "/costing/costing",
       "area": "costing",
       "module_key": "MOD-46",
-      "purpose": "Planned cost sheets per dossier — HT / VAT / TTC; margin lives in the margin simulator and the quotation.",
+      "purpose": "Planned cost sheets per dossier — HT / VAT / TTC; margin lives in the quotation.",
       "actions": [
         "list_costings",
         "get_costing",
@@ -1392,6 +1349,27 @@
         "list_receipts_owed"
       ],
       "title_fr": "Rapprochement budgétaire"
+    },
+    {
+      "id": "costing_variance_over_time",
+      "title": "Variance Over Time",
+      "route": "/costing/reconciliation?view=variance",
+      "area": "costing",
+      "module_key": "MOD-76",
+      "purpose": "Whether what we quote is enough, over the files Finance has settled: planned margin (quoted less budget) against actual margin (quoted less spent) by month, by service and by client, and the files that lost the most with the reason (priced below budget, or cost more than budgeted). Every figure shows how many files it is based on. For a role that sees margins.",
+      "actions": [
+        "get_margin_over_time"
+      ],
+      "title_fr": "Écarts dans le temps",
+      "synonyms": [
+        "pricing variance",
+        "margin over time",
+        "underpricing",
+        "loss-making files",
+        "écart de prix",
+        "marge par client",
+        "marge par service"
+      ]
     },
     {
       "id": "costing_cash_requests",
@@ -1494,6 +1472,7 @@
         "open_dossier",
         "update_dossier",
         "transition_dossier",
+        "dossier_closing_check",
         "get_dossier_itinerary",
         "add_itinerary_leg",
         "list_geo_places",
@@ -1513,6 +1492,8 @@
       "actions": [
         "list_milestone_templates",
         "dossier_milestones",
+        "dossier_documents_for_milestones",
+        "add_milestone_document",
         "service_type_assumptions",
         "publish_milestone_template",
         "instantiate_milestones",
@@ -1533,14 +1514,17 @@
       "route": "/operations/transit-orders",
       "area": "operations",
       "module_key": "MOD-30",
-      "purpose": "The client's written authorisation to declare cargo: draft, issue (allocates the OT number), record the client's signature, lodge the customs declaration.",
+      "purpose": "The client's written authorisation to declare cargo: draft, send for approval, send to the client by email (the order takes its number), record the client's signature, lodge the customs declaration.",
       "actions": [
         "list_transit_orders",
         "get_transit_order",
         "transit_order_summary",
         "create_transit_order",
         "update_transit_order_docs",
+        "submit_transit_order_for_approval",
+        "withdraw_transit_order_approval",
         "issue_transit_order",
+        "send_transit_order",
         "lodge_transit_order"
       ],
       "title_fr": "Ordres de transit"
@@ -1551,16 +1535,19 @@
       "route": "/operations/delivery-notes",
       "area": "operations",
       "module_key": "MOD-32",
-      "purpose": "Proof of delivery: draft against a file, pick the containers going out, issue (allocates the number), then record who signed for the goods and any reservations they noted.",
+      "purpose": "Proof of delivery: draft against a file, pick the containers going out, send for approval, send to the client by email (the note takes its number), then record who signed for the goods and any reservations they noted.",
       "actions": [
         "list_delivery_notes",
         "get_delivery_note",
         "delivery_note_summary",
         "create_delivery_note",
+        "submit_delivery_note_for_approval",
+        "withdraw_delivery_note_approval",
         "issue_delivery_note",
+        "send_delivery_note",
         "confirm_delivery"
       ],
-      "title_fr": "Bordereaux de livraison"
+      "title_fr": "Bons de livraison"
     },
     {
       "id": "master_service_types",
@@ -1568,7 +1555,7 @@
       "route": "/master/service-types",
       "area": "master",
       "module_key": "MOD-79",
-      "purpose": "Service taxonomy (Master Data hub) with per-service 360°: milestone templates, applicable financial dictionary lines, dossiers, margin sims, invoices and money rollup. Backend module lives under operations; its permission is MOD-79 Master Data: Service Types.",
+      "purpose": "Service taxonomy (Master Data hub) with per-service 360°: milestone templates, applicable financial dictionary lines, dossiers, invoices and money rollup. Backend module lives under operations; its permission is MOD-79 Master Data: Service Types.",
       "actions": [
         "list_service_types",
         "get_service_type",
@@ -1736,7 +1723,7 @@
       "route": "/sales/quotations",
       "area": "sales",
       "module_key": "MOD-27",
-      "purpose": "Client and prospect quotations, the one priced document: draft (by hand or straight from a costing, every line at cost), priced on the worksheet with the margin shown as you type, sent for approval on the Quotation chain (the CEO first), then sent by email in English or French with a tracked link, accepted on the link or in the portal by e-signature, revised, converted to an invoice draft. Sales & CRM since meeting 6 (G6) — /commercial/quotations redirects here.",
+      "purpose": "Client and prospect quotations, the one priced document: draft (by hand or straight from a costing, every line at cost), priced on the worksheet with the margin shown as you type, sent for approval on the Quotation chain (the CEO first), then sent by email in English or French with a tracked link, accepted on the link or in the portal by e-signature, revised, converted to an invoice draft.",
       "actions": [
         "list_quotations",
         "get_quotation",
@@ -1765,6 +1752,47 @@
         "conditions générales",
         "quotation settings",
         "paramètres des devis"
+      ]
+    },
+    {
+      "id": "sales_margins",
+      "title": "Margins",
+      "route": "/sales/margins",
+      "area": "sales",
+      "module_key": "MOD-27",
+      "purpose": "What your quotations earn, added up: price, cost, margin and margin % in total, by status, by month, by service and by client. Totals only; each quotation's own margin is on its Margin tab. Shown to roles that may see margins.",
+      "actions": [
+        "quotation_margins"
+      ],
+      "title_fr": "Marges",
+      "synonyms": [
+        "marge",
+        "margin",
+        "margin simulation",
+        "simulation de marge",
+        "rentabilité des devis",
+        "profit"
+      ]
+    },
+    {
+      "id": "sales_extra_charges",
+      "title": "Extra-charge Simulation",
+      "route": "/sales/extra-charge-simulation",
+      "area": "sales",
+      "module_key": "MOD-28",
+      "purpose": "Estimate what a container costs when it stays too long at the port or comes back late: demurrage, storage, yard occupancy, plugging and detention.",
+      "actions": [
+        "list_extra_charge_simulations",
+        "get_extra_charge_simulation",
+        "create_extra_charge_simulation"
+      ],
+      "title_fr": "Simulation de frais supplémentaires",
+      "synonyms": [
+        "demurrage",
+        "surestaries",
+        "detention",
+        "storage",
+        "magasinage"
       ]
     },
     {
@@ -2659,17 +2687,8 @@
       "synonyms": [
         "crm",
         "ventes",
+        "commercial",
         "commercial pipeline"
-      ]
-    },
-    {
-      "id": "hub_commercial",
-      "route": "/commercial",
-      "title": "Commercial",
-      "title_fr": "Commercial",
-      "synonyms": [
-        "simulations",
-        "pricing"
       ]
     },
     {
@@ -2954,9 +2973,29 @@
       "why": "Queries and Sanctions became one Discipline tab (tracker I-07, 4 Dec 2026); the query string is kept."
     },
     {
+      "route": "/commercial",
+      "to": "/sales",
+      "why": "Commercial was folded into Sales & CRM (owner, 23/12/2026): its three screens are Margins, Extra-charge Simulation and Reconciliation's Variance Over Time."
+    },
+    {
+      "route": "/commercial/margin-simulation",
+      "to": "/sales/margins",
+      "why": "A quotation's own Margin tab prices the job, and Margins adds them up, so the separate simulator was retired."
+    },
+    {
+      "route": "/commercial/extra-charge-simulation",
+      "to": "/sales/extra-charge-simulation",
+      "why": "The calculator moved to Sales & CRM unchanged; the query string is kept."
+    },
+    {
       "route": "/commercial/quotations",
       "to": "/sales/quotations",
       "why": "Quotations moved to Sales & CRM (meeting 6, G6); the query string is kept."
+    },
+    {
+      "route": "/commercial/pricing-variance",
+      "to": "/costing/reconciliation?view=variance",
+      "why": "Pricing Variance became the Variance Over Time view of Reconciliation: it reads settled reconciliations, and only there is a quoted price compared with what was really spent."
     },
     {
       "route": "/sales/inbound-intake",
@@ -3184,6 +3223,22 @@
       "value": "ageing",
       "title": "Invoices: Ageing",
       "title_fr": "Factures : balance âgée",
+      "record_types": []
+    },
+    {
+      "id": "reconciliation_view_sheet",
+      "source": "client/src/features/costing/reconciliation-views.ts",
+      "value": "sheet",
+      "title": "Reconciliation: File Sheet",
+      "title_fr": "Rapprochement : fiche du dossier",
+      "record_types": []
+    },
+    {
+      "id": "reconciliation_view_variance",
+      "source": "client/src/features/costing/reconciliation-views.ts",
+      "value": "variance",
+      "title": "Reconciliation: Variance Over Time",
+      "title_fr": "Rapprochement : écarts dans le temps",
       "record_types": []
     },
     {

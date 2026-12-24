@@ -42,6 +42,7 @@ import * as React from "react";
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { fromNotice } from "@/lib/overlay";
 import { cn } from "@/lib/cn";
+import { tr, tv } from "@/lib/i18n";
 import { XIcon, AlertTriangleIcon } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 
@@ -91,10 +92,11 @@ export function Dialog({
    */
   dismissible?: boolean;
   /**
-   * The title wraps onto a second line instead of ending in "…". A form's
-   * title is a name and can be cut; a confirmation's title is the QUESTION,
-   * and "Replace this role's access with a cop…" asks nothing. ConfirmDialog
-   * sets it.
+   * The title wraps onto a second line instead of ending in "…", as every
+   * title does on a phone, where one line holds twenty letters. On a computer a
+   * form's title is a name and can be cut; a confirmation's title is the
+   * QUESTION, and "Replace this role's access with a cop…" asks nothing.
+   * ConfirmDialog sets it.
    */
   wrapTitle?: boolean;
 }) {
@@ -220,14 +222,15 @@ export function Dialog({
                 <RadixDialog.Title
                   className={cn(
                     "text-h2 tracking-tight",
-                    wrapTitle ? "break-words [text-wrap:balance]" : "truncate",
+                    "break-words [text-wrap:balance]",
+                    !wrapTitle && "sm:truncate",
                   )}
                 >
                   {title}
                 </RadixDialog.Title>
                 {description ? (
                   <InfoHint
-                    label={typeof title === "string" ? `About ${title}` : "About this dialog"}
+                    label={typeof title === "string" ? tv("About {{title}}", { title }) : tr("About this window")}
                     side="bottom"
                     iconSize={15}
                     hiddenText={false}
@@ -259,7 +262,7 @@ export function Dialog({
             <div className="flex shrink-0 items-center gap-2">
               {headerRight}
               <RadixDialog.Close
-                aria-label="Close"
+                aria-label={tr("Close")}
                 className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <XIcon width={18} height={18} />
@@ -268,7 +271,7 @@ export function Dialog({
           </header>
 
           <div
-            className={cn("flex-1 overflow-y-auto px-6 py-5", bodyClassName)}
+            className={cn("flex-1 overflow-y-auto px-6 py-5 [--strip-top:-1.25rem]", bodyClassName)}
           >
             {children}
           </div>
@@ -313,16 +316,18 @@ export function ConfirmDialog({
   onConfirm,
   title,
   body,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = tr("Confirm"),
+  cancelLabel = tr("Cancel"),
   destructive,
   busy,
   confirmDisabled,
   dismissible,
+  size,
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  /** Left out when the reader may not go ahead: only the way out is shown. */
+  onConfirm?: () => void;
   title: string;
   body?: React.ReactNode;
   confirmLabel?: string;
@@ -342,6 +347,8 @@ export function ConfirmDialog({
   confirmDisabled?: boolean;
   /** See `Dialog.dismissible` — false makes the sentence unskippable. */
   dismissible?: boolean;
+  /** For a question that comes with a list to read: see `Dialog.size`. */
+  size?: "md" | "lg";
 }) {
   return (
     <Dialog
@@ -349,6 +356,7 @@ export function ConfirmDialog({
       onClose={onClose}
       title={title}
       dismissible={dismissible}
+      size={size}
       wrapTitle
       titleIcon={
         destructive ? (
@@ -371,19 +379,21 @@ export function ConfirmDialog({
           >
             {cancelLabel}
           </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy || confirmDisabled}
-            className={cn(
-              "h-9 rounded-md px-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50",
-              destructive
-                ? "bg-[rgb(var(--bad-fill))] shadow-[var(--shadow-s)] hover:bg-[rgb(var(--bad))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--bad))]"
-                : "bg-primary",
-            )}
-          >
-            {busy ? "Working…" : confirmLabel}
-          </button>
+          {onConfirm && (
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={busy || confirmDisabled}
+              className={cn(
+                "h-9 rounded-md px-3 text-sm font-semibold text-white transition-opacity disabled:opacity-50",
+                destructive
+                  ? "bg-[rgb(var(--bad-fill))] shadow-[var(--shadow-s)] hover:bg-[rgb(var(--bad))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--bad))]"
+                  : "bg-primary",
+              )}
+            >
+              {busy ? tr("Working…") : confirmLabel}
+            </button>
+          )}
         </>
       }
     >

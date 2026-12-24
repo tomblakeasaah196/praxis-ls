@@ -79,7 +79,7 @@ Threading follows the reply chain (`threading.js`, References then In-Reply-To) 
 6. **Appraisals:** one default template covers anyone without one; a round that reaches nobody cannot start (PRF-01). KPIs can be text with a weight, and Praxis AI drafts a template from a job title (PRF-05). Sales KPIs read the CRM before launch (PRF-04).
 7. **Clock-out rule stays:** reminder, Still Working, automatic clock-out 2 hours after the end time at the last activity (ATT-03).
 8. **TEST sends nothing and says so** on every Send button, before and after (PSL-01).
-9. **Pricing Variance leaves Commercial.** Actual margin per file moves to Costing, Reconciliation, shown once the file has its final invoice (ENG-01).
+9. **Pricing Variance leaves Commercial.** Actual margin moves to Costing, Reconciliation (ENG-01). Built 23/12/2026: a file counts once its reconciliation is settled, not once it has its final invoice, because settling is what fixes what it cost. The same day the rest of Commercial followed: Extra-charge Simulation moved to Sales & CRM as it was, and Margin Simulation gave way to Sales & CRM, Margins.
 10. **Company Profile goes entirely,** About Us included: a quotation is strictly commercial (ENG-02).
 11. **Costing moves to Fulfil;** addresses stay `/costing/*` (ENG-03).
 12. **Prospects are costed through a Costing Requests queue** under Costing. Sales asks from the request; Operations price it there and get no Leads access. The request carries the service type's required file fields and the client's Required Fields, so Make Client and Open File retype nothing (ENG-04).
@@ -115,7 +115,7 @@ No setting keys or dashes on screen; help behind the ⓘ; a place reads as stree
 
 ### 3.5 Commercial and Costing
 
-Commercial holds Margin Simulation and Extra-charge Simulation. Costing sits under Fulfil, with a Costing Requests sub-tab: a count badge, four KPIs (for example new, due today, overdue, priced this week) and the queue. A request has a deadline that creates a task with a reminder, watchers, and goes to Operations as a team or to a named officer; any officer can be assigned from the queue. Each reconciled file with a final invoice opens an Actual Margin view: KPI cards, a chart, then the detail.
+Commercial is gone (23/12/2026): Extra-charge Simulation and Margins are under Sales & CRM. Costing sits under Fulfil, with a Costing Requests sub-tab: a count badge, four KPIs (for example new, due today, overdue, priced this week) and the queue. A request has a deadline that creates a task with a reminder, watchers, and goes to Operations as a team or to a named officer; any officer can be assigned from the queue. Each reconciled file with a final invoice opens an Actual Margin view: KPI cards, a chart, then the detail.
 
 ### 3.6 Sales and CRM
 
@@ -152,7 +152,7 @@ Each PR is one area, names its tracker rows in its body, and moves its Help Cent
 | 3 | `fix(documents): one language per document; quotations open in English` | LNG-01, ENG-05 |
 | 4 | `fix(hr): departments follow TEST and LIVE; org chart photos; change department moves the manager` | ORG-01, ORG-02, ORG-03 |
 | 5 | `fix(hr): TEST says nothing is emailed; lateness and sanction texts day-first` | PSL-01, DIS-01 |
-| 6 | `refactor(engage): Pricing Variance and Company Profile removed; Costing under Fulfil` | ENG-01 (removal), ENG-02, ENG-03 |
+| 6 | `refactor(engage): Pricing Variance and Company Profile removed; Costing under Fulfil` | ENG-01 (removal), ENG-02, ENG-03. ENG-01 was built 23/12/2026, below |
 | 7 | `feat(sales): Leads as the open pipeline; email a lead from Praxis` | ENG-07, ENG-06 |
 | 8 | `fix(hr): candidate scoring in the header, preview fallback, attendance clarity` | REC-01, REC-02, REC-04, ATT-02, ATT-04 |
 | 9 | `feat(hr): signing link before the account exists` | EMP-04 |
@@ -162,6 +162,7 @@ Each PR is one area, names its tracker rows in its body, and moves its Help Cent
 | 13 | `feat(costing): actual margin per file under Reconciliation` | ENG-01 (after its design chat) |
 | 14 onward | `refactor(ui): presentation pass, one PR per family` | UX-01 |
 | Done 17/12/2026 | `feat(sales): one lead record from first request to the win; Costing Requests; Costing under Fulfil` | ENG-03, ENG-04, ENG-06, ENG-07, UX-01 (Engage: Leads), with Request Documents and the timeline order fix. Supersedes rows 6 (ENG-03 part), 7 and 11 |
+| Done 23/12/2026 | `feat(costing): variance over time under Reconciliation; Pricing Variance removed` | ENG-01. Every settled file with an accepted quotation, added up by month, service and client, plus the files that lost the most. Supersedes rows 6 (ENG-01 part) and 13 |
 
 PR 1 comes before PR 2 so contracts are right before the wider change. PR 6 removes Pricing Variance only once PR 13 is designed, so actual margin is never missing for long.
 

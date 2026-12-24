@@ -108,7 +108,6 @@ const dossier360 = (id: string, over: Record<string, unknown> = {}) => ({
     template_versions: 1,
     active_template_version: 1,
     dictionary_items: 1,
-    margin_simulations: 0,
     files_without_chain: 0,
   },
   readiness: {

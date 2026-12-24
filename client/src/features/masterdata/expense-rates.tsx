@@ -736,7 +736,7 @@ function RateDossier({
   const id = item.dictionary_item_id;
   const hist = useResource(() => api.dictRateHistory(id), [id, version]);
   const navigate = useNavigate();
-  // The simulator is Commercial's (MOD-28): offered only to its holders.
+  // The simulator is Sales & CRM's (MOD-28): offered only to its holders.
   const canOpen = useCanOpenRoute();
   // Setting a rate (supersede, apply to all) is `edit` on MOD-10 and adding a
   // carrier is `create`. Dictionary access alone changes nothing here.
@@ -828,12 +828,12 @@ function RateDossier({
           {tr(
             "Demurrage and storage charges depend on free days and elapsed time, which the Extra Charges Simulation works out. The rate below is the starting figure costing uses when the simulation has not been run.",
           )}
-          {canOpen("/commercial/extra-charge-simulation") && (
+          {canOpen("/sales/extra-charge-simulation") && (
             <div className="mt-2">
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => navigate("/commercial/extra-charge-simulation")}
+                onClick={() => navigate("/sales/extra-charge-simulation")}
               >
                 {tr("Open Extra Charges Simulation")}
               </Button>

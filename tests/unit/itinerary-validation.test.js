@@ -26,6 +26,8 @@ jest.mock("../../src/services/geoapify.service", () => ({
   MIN_QUERY_CHARS: 3,
 }));
 
+const fs = require("fs");
+const path = require("path");
 const geoapify = require("../../src/services/geoapify.service");
 const itinerary = require("../../src/modules/operations/itinerary/itinerary.service");
 const repo = require("../../src/modules/operations/geo_place/geo_place.repo");
@@ -49,6 +51,7 @@ function fakeClient({
   known = CATALOGUE,
   dossier = null,
   rows = [],
+  status = "OPEN",
 } = {}) {
   const state = { sql: [], inserted: [], deleted: 0, tx: [], rows: [...rows] };
   return {
@@ -88,6 +91,7 @@ function fakeClient({
             })),
         };
       }
+      if (/^SELECT status FROM dossier/i.test(s)) return { rows: [{ status }] };
       if (/itinerary_template FROM dossier/i.test(s)) {
         // Without a `dossier` the row carries no id, so no base is derived and
         // the write path is exercised on exactly the legs the test sends.
@@ -471,6 +475,18 @@ describe("adding, editing and removing one leg", () => {
     const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored(), mine] });
     await itinerary.removeLeg(c, "d-1", mine.itinerary_leg_id);
     expect(c.state.inserted.map((l) => l.leg_type)).toEqual(["MAIN_CARRIAGE"]);
+  });
+
+  test("the route of a closed file no longer changes", async () => {
+    for (const status of ["COMPLETED", "CANCELLED"]) {
+      const c = fakeClient({ template: SEA_IMPORT, dossier: FILE, rows: [stored()], status });
+      const said = await Promise.all([
+        itinerary.replace(c, "d-1", []), itinerary.addLeg(c, "d-1", { origin: "Douala", destination: "Yaoundé" }),
+        itinerary.updateLeg(c, "d-1", "l-1", {}), itinerary.removeLeg(c, "d-1", "l-1"),
+      ].map((p) => p.catch((e) => e.code)));
+      expect(said).toEqual(["LOCKED", "LOCKED", "LOCKED", "LOCKED"]);
+      expect(c.state.deleted).toBe(0);
+    }
   });
 
   test("an unknown leg id is a 404", async () => {
@@ -889,11 +905,34 @@ describe("templateFor: the base never shows less than the file names", () => {
   });
 
   test("…even when the tenant's own hinterland template has no main carriage", () => {
-    const own = [{ leg_type: "INLAND_TRANSIT", mode: "RAIL" }];
-    expect(route({ service_type_key: "RAIL_HINTERLAND_TRANSIT", itinerary_template: own, pol: "Shanghai", pod: "Douala", place_delivery: "Ngaoundéré" })).toEqual([
+    const own = [{ leg_type: "INLAND_TRANSIT", mode: "LAND" }];
+    expect(route({ service_type_key: "HINTERLAND_TRANSIT", itinerary_template: own, pol: "Shanghai", pod: "Douala", place_delivery: "Ngaoundéré" })).toEqual([
       "MAIN_CARRIAGE SEA: Shanghai → Douala",
-      "INLAND_TRANSIT RAIL: Douala → Ngaoundéré",
+      "INLAND_TRANSIT LAND: Douala → Ngaoundéré",
     ]);
+  });
+
+  test("a rail transit goes by rail between its two stations, then by road", () => {
+    // Its form asks for an origin station, a railhead at the border and a final
+    // destination. The way between the stations was drawn as a voyage by sea, and
+    // the train from the railhead on, where there is no line (15761).
+    const file = { service_type_key: "RAIL_HINTERLAND_TRANSIT", pol: "Douala", pod: "Ngaoundéré", place_delivery: "N'Djamena" };
+    expect(route({ ...file, itinerary_template: [] })).toEqual([
+      "MAIN_CARRIAGE RAIL: Douala → Ngaoundéré",
+      "CUSTOMS OTHER: Ngaoundéré → -",
+      "FINAL_DELIVERY LAND: Ngaoundéré → N'Djamena",
+    ]);
+    // Never by sea, whatever legs the tenant's own template declares.
+    expect(route({ ...file, itinerary_template: [{ leg_type: "FINAL_DELIVERY", mode: "LAND" }] })[0]).toBe("MAIN_CARRIAGE RAIL: Douala → Ngaoundéré");
+  });
+
+  test("a new workspace is seeded with the shapes the code falls back on", () => {
+    const seed = fs.readFileSync(path.join(__dirname, "..", "..", "migrations", "seeds", "9080_seed_dictionary.sql"), "utf8");
+    const shapes = [...seed.matchAll(/\('([A-Z_]+)','(\[\{"leg_type"[^']*\])'\)/g)];
+    expect(shapes).toHaveLength(12);
+    shapes.forEach(([, key, json]) => {
+      expect({ key, legs: itinerary.templateFor({ service_type_key: key }) }).toEqual({ key, legs: JSON.parse(json) });
+    });
   });
 
   test("an air file's undeclared main carriage flies", () => {

@@ -16,11 +16,13 @@ import {
   checkForUpdate,
   dismissUpdate,
   isUpdateReady,
+  registerAgain,
   reloadIntoNewestBuild,
   reportStagedBuild,
   startUpdateWatch,
   watchRegistration,
 } from "./pwa-update";
+import { __resetConnectionForTests } from "./connection";
 
 type Listener = () => void;
 
@@ -474,5 +476,81 @@ describe("reloadIntoNewestBuild: a stale screen lands on the new version", () =>
     expect(reload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Fault 2c359231 (back 22/12/2026, a minute after an update went live): one
+ * dropped download of `sw.js` left the page with no offline copy, no install
+ * and no notifications until its next reload, and filed a fault.
+ */
+describe("a service worker whose file did not arrive", () => {
+  const dropped = () =>
+    new TypeError("Failed to register a ServiceWorker: An unknown error occurred when fetching the script.");
+  let health: ReturnType<typeof vi.fn>;
+
+  function container(register: ReturnType<typeof vi.fn>) {
+    const c = installNavigator(undefined, false) as unknown as { register: unknown };
+    c.register = register;
+  }
+
+  beforeEach(() => {
+    __resetConnectionForTests();
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+    health = vi.fn(async () => ({ status: 200 }));
+    vi.stubGlobal("fetch", health);
+  });
+  afterEach(() => {
+    __resetConnectionForTests();
+    vi.unstubAllGlobals();
+  });
+
+  it("is asked for again, and the page gets its worker with nothing reported", async () => {
+    const reg = new FakeRegistration();
+    const register = vi.fn().mockRejectedValueOnce(dropped()).mockResolvedValue(reg);
+    container(register);
+    const giveUp = vi.fn();
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(register).toHaveBeenCalledWith("/sw.js", { scope: "/" });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(register).toHaveBeenCalledTimes(2);
+
+    // It is watched like any other: a build that parks later is announced.
+    reg.active = new FakeWorker("activated");
+    const next = new FakeWorker("installing");
+    reg.find(next);
+    reg.park(next);
+    expect(isUpdateReady()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(register).toHaveBeenCalledTimes(2);
+    expect(giveUp).not.toHaveBeenCalled();
+  });
+
+  it("spends no try, and reports nothing, while the server itself cannot be reached", async () => {
+    const register = vi.fn().mockRejectedValue(dropped());
+    container(register);
+    const giveUp = vi.fn();
+    health.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(register).not.toHaveBeenCalled();
+    expect(giveUp).not.toHaveBeenCalled();
+  });
+
+  it("is still reported, once, when it keeps failing while the server answers", async () => {
+    const last = dropped();
+    const register = vi.fn().mockRejectedValueOnce(dropped()).mockRejectedValueOnce(dropped()).mockRejectedValue(last);
+    container(register);
+    const giveUp = vi.fn();
+
+    registerAgain(giveUp);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(register).toHaveBeenCalledTimes(3);
+    expect(giveUp).toHaveBeenCalledTimes(1);
+    expect(giveUp).toHaveBeenCalledWith(last);
   });
 });

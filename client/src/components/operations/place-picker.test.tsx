@@ -53,7 +53,7 @@ const DOUALA_AIRPORT: GeoPlace = {
   name: "Douala Airport",
   kind: "AIRPORT",
   unlocode: null,
-  formatted: "DLA · Douala Airport",
+  formatted: "DLA · Douala Airport airport, Douala",
 };
 
 const SUGGESTION: PlaceSuggestion = {
@@ -254,6 +254,33 @@ describe("the keyboard", () => {
     expect(onSelect).toHaveBeenCalledWith({ name: "Douala", place: DOUALA });
   });
 
+  it("brings the list, and the row the keyboard moves to, into view; never a row under the mouse", async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      seen.push(this.getAttribute("role") === "option" ? (this.textContent || "").slice(0, 14) : "the list");
+    };
+    try {
+      withCatalogue([DOUALA, DOUALA_AIRPORT]);
+      renderPicker();
+      const input = await open(user);
+      expect(seen).toContain("the list");
+      seen.length = 0;
+      await user.type(input, "dou");
+      const rows = await screen.findAllByRole("option");
+      await waitFor(() => expect(seen).toContain("the list"));
+      seen.length = 0;
+      await user.hover(rows[1]!);
+      expect(seen).toEqual([]);
+      await user.hover(rows[0]!);
+      await user.keyboard("{ArrowDown}");
+      expect(seen).toEqual(["Douala Airport"]);
+    } finally {
+      Element.prototype.scrollIntoView = real;
+    }
+  });
+
   it("Escape closes and returns focus to the trigger, not to the body", async () => {
     const user = userEvent.setup();
     withCatalogue([DOUALA]);
@@ -276,7 +303,7 @@ describe("the keyboard", () => {
     const input = await open(user);
     await user.type(input, "dou");
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("1 place in the catalogue"),
+      expect(screen.getByRole("status")).toHaveTextContent("1 catalogue place"),
     );
   });
 });
@@ -333,7 +360,7 @@ describe("the worldwide search", () => {
     });
     await user.click(worldwide);
 
-    expect(await screen.findByText(/Confirm one to use it/)).toBeInTheDocument();
+    expect(await screen.findByText(/confirm to use/i)).toBeInTheDocument();
     expect(
       await screen.findByRole("option", { name: /Zone Industrielle Bassa/ }),
     ).toBeInTheDocument();
@@ -511,7 +538,7 @@ describe("confirming a suggestion", () => {
     expect(
       screen.getByText("Zone Industrielle Bassa, Douala, Cameroon"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/84% sure of the match/)).toBeInTheDocument();
+    expect(screen.getByText(/84% match/)).toBeInTheDocument();
     // Nothing has been stored — a suggestion is not a place until confirmed.
     expect(onSelect).not.toHaveBeenCalled();
   });

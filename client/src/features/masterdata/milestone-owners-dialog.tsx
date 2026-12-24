@@ -44,7 +44,7 @@
  * re-worded here, because the server knows which case it hit.
  */
 import * as React from "react";
-import { tr, tv } from "@/lib/i18n";
+import { localName, tr, tv } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -180,7 +180,7 @@ export function MilestoneOwnersDialog({
     setError(null);
     try {
       await api.deleteMilestoneOwner(row.owner_id);
-      toast.success(`"${row.name}" deleted`);
+      toast.success(tv("“{{name}}” deleted", { name: localName(row.name, row.name_fr) }));
       after();
     } catch (e) {
       // The server distinguishes "shipped row" (422) from "in use" (409) and
@@ -242,8 +242,8 @@ export function MilestoneOwnersDialog({
                         <TD className="num text-sm font-medium">
                           <span className="flex items-center gap-1.5">
                             {r.code}
-                            {r.is_system && <Pill tone="mute">shipped</Pill>}
-                            {off && <Pill tone="warn">off</Pill>}
+                            {r.is_system && <Pill tone="mute">{tr("Built In")}</Pill>}
+                            {off && <Pill tone="warn">{tr("Inactive")}</Pill>}
                           </span>
                         </TD>
                         <TD>
@@ -382,7 +382,7 @@ export function MilestoneOwnersDialog({
                 <Field label={tr("What They Do")} about={tr("Optional: shown as the dropdown's hint.")}>
                   <Input
                     value={draft.description}
-                    placeholder="Draft survey and cargo condition reports."
+                    placeholder={tr("Draft survey and cargo condition reports.")}
                     onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
                   />
                 </Field>

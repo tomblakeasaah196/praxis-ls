@@ -35,10 +35,13 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
+import { tr, tv } from "@/lib/i18n";
 
 export function Panel({
   title,
   subtitle,
+  about,
   action,
   titleAs: Tag = "h2",
   children,
@@ -48,6 +51,8 @@ export function Panel({
   title: React.ReactNode;
   /** Units / scope / as-of qualifier under the title. */
   subtitle?: React.ReactNode;
+  /** What the panel is for, behind an ⓘ beside the title. See guide §3.17. */
+  about?: string;
   /** A single control, right-aligned against the title. */
   action?: React.ReactNode;
   titleAs?: "h2" | "h3";
@@ -55,16 +60,27 @@ export function Panel({
   className?: string;
   bodyClassName?: string;
 }) {
+  const heading = (
+    <Tag className="text-title font-semibold leading-tight tracking-tight">
+      {title}
+    </Tag>
+  );
   return (
     <Card className={cn("p-5", className)}>
       {/* The control goes under the title when the two do not fit side by side
           (a phone), rather than over it. */}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 grow basis-32">
-          {/* As wide as its words, so a highlight or a focus ring hugs them. */}
-          <Tag className="w-fit max-w-full text-title font-semibold leading-tight tracking-tight">
-            {title}
-          </Tag>
+          {about ? (
+            <div className="flex items-center gap-1.5">
+              {heading}
+              <InfoHint label={typeof title === "string" ? tv("About {{title}}", { title }) : tr("About This Section")}>
+                {about}
+              </InfoHint>
+            </div>
+          ) : (
+            heading
+          )}
           {subtitle && (
             <div className="mt-0.5 text-micro uppercase text-muted-foreground">
               {subtitle}

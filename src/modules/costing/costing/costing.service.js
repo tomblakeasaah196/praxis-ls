@@ -31,6 +31,7 @@ const { logger } = require("../../../config/logger");
 const { AppError } = require("../../../utils/errors");
 const { companySalesVat } = require("../../../shared/finance/sales-vat");
 const shipmentDetails = require("../../operations/shipment_details/shipment_details.service");
+const shipmentRules = require("../../operations/shipment_details/shipment_details.rules");
 
 const LOCKED = new Set(["APPROVED_LOCKED", "REJECTED"]);
 
@@ -222,7 +223,7 @@ function lineFields(l, lineNo) {
     // equipment dimension, which is most of the catalogue.
     container_type_ref_id: l.container_type_ref_id || null,
     // 14130: the pricer's family for this line on this file; blank = the
-    // catalogue's. Carried to the margin simulation, quotation and invoice.
+    // catalogue's. Carried to the quotation and invoice.
     client_heading: l.client_heading && String(l.client_heading).trim() ? String(l.client_heading).trim() : null,
     ...debours(l),
   };
@@ -411,7 +412,7 @@ async function createDraft(client, { data, actor = {} }) {
       // ENG-04: a costing Operations price for a request, before any file.
       quote_request_id: data.quote_request_id || null,
       // §2.2: margin_percent is deprecated and never written — costing stops
-      // at HT/VAT/TTC; margin belongs to margin_simulation + quotation.
+      // at HT/VAT/TTC; margin belongs to the quotation.
       exchange_rate_to_xaf: rate, status: "DRAFT",
       // §3.3: remarks + the named validator (legacy save.php:29,:6,:33). The
       // assignment moment is recorded so a stalled validation is visible.
@@ -928,7 +929,7 @@ async function get(client, id, { lang = "en" } = {}) {
    * reader to infer it. 0661 has been writing that snapshot onto costings since
    * it landed, and until now nothing read it back.
    */
-  let details = costing.shipment_details_snapshot || null;
+  let details = shipmentRules.inLanguage(costing.shipment_details_snapshot, lang);
   let source = details ? "SNAPSHOT" : null;
   if (!details && costing.dossier_id) {
     try {

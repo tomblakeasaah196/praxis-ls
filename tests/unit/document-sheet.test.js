@@ -128,6 +128,34 @@ describe("and when it truly does not fit", () => {
   });
 });
 
+describe("a checklist, and a space to write in", () => {
+  const ctx = (over = {}) => ({ k: 1, width: 178, lang: "en", ...over });
+  const choices = [{ on: true, label: "Invoice" }, { on: false, label: "Packing list" }, { label: "Other", write: null }];
+
+  test("every choice prints, the chosen one ticked; one to write in gets a line, or its words", () => {
+    const html = s.ticks("Attached", choices).html(ctx());
+    expect(html.match(/&#10005;/g)).toHaveLength(1);
+    expect(html).toMatch(/tk on"><span class="tick">&#10005;<\/span><span>Invoice/);
+    expect(html).toMatch(/tk off"><span class="tick"><\/span><span>Packing list/);
+    expect(html).toContain('<span class="off">Other:</span><span class="wr"></span>');
+    expect(s.ticks("Attached", [{ label: "Other", write: "<b>IM5</b>" }]).html(ctx())).toContain("<b>&lt;b&gt;IM5&lt;/b&gt;</b>");
+    expect(s.ticks("Attached", [])).toBeNull();
+  });
+
+  test("more choices, or fewer abreast, take more height", () => {
+    const mm = (n, cols) => s.ticks("Attached", Array.from({ length: n }, (_, i) => ({ label: `Paper ${i}` })), { cols }).mm(1, 178, "en");
+    expect(mm(8, 4)).toBeGreaterThan(mm(4, 4));
+    expect(mm(8, 1)).toBeGreaterThan(mm(8, 4));
+  });
+
+  test("a reserved space prints when there is nothing to say, and does not shrink with the type", () => {
+    const space = s.text("Reservations", [{ typed: "" }], { reserve: 18 });
+    expect(space.html(ctx())).toContain("min-height:18mm");
+    expect(space.mm(0.7, 178, "en")).toBeGreaterThan(18);
+    expect(space.mm(1, 178, "en") - space.mm(0.7, 178, "en")).toBeLessThan(4);
+  });
+});
+
 describe("what a record carries is text", () => {
   test("nothing in it becomes markup", () => {
     const html = s.print({

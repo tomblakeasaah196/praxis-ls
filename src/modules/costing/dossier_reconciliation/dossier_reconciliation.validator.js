@@ -1,6 +1,7 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
+const { WINDOWS, DEFAULT_WINDOW } = require("./dossier_reconciliation.variance");
 
 const UUID = z.string().guid();
 const MONEY = z.coerce.number().min(0).max(1e15);
@@ -59,6 +60,11 @@ const schemas = {
     format: z.enum(["pdf", "xlsx"]).default("pdf"),
   }).strict(),
 
+  /** How far back the variance report looks, in months. */
+  varianceQuery: z.object({
+    months: z.coerce.number().int().refine((n) => WINDOWS.includes(n), `one of ${WINDOWS.join(", ")}`).default(DEFAULT_WINDOW),
+  }).strict(),
+
   /**
    * Where the statement goes in Smart Comms. `channel` (default) is the file's
    * own DOSSIER thread; `direct` needs the person. `note` overrides the
@@ -97,6 +103,7 @@ module.exports = {
   reject: mw("reject"),
   settle: mw("settle"),
   statementQuery: mw("statementQuery", false, true),
+  varianceQuery: mw("varianceQuery", false, true),
   sendStatement: mw("sendStatement"),
   schemas,
 };

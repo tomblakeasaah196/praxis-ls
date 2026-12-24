@@ -5,7 +5,7 @@
  * became an absent key, which the PATCH reads as "leave it alone": a deleted
  * supplier email, a client's NIU or a dictionary line's English label came
  * straight back on the next open. `withClears` is what Edit Client, Edit
- * Supplier, the dictionary form, the margin simulation and the quote request
+ * Supplier, the dictionary form, and the quote request
  * now send through.
  */
 import { describe, it, expect } from "vitest";

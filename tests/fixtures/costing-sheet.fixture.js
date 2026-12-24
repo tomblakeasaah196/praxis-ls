@@ -114,7 +114,7 @@ function costing(n, { long = false, seals: withSeals = true, qrSvg = "", languag
     client: "CIMENCAM",
     shipment: {
       facets: {
-        TRANSPORT_REF: { label: "Transport reference", value: "233254252" },
+        TRANSPORT_REF: { label: "Transport Reference", value: "233254252" },
         CARRIER: { label: "Carrier", value: "Maersk" },
         CONVEYANCE: { label: "Conveyance", value: "Rasa Parks / 342R" },
         ORIGIN: { label: "Origin", value: "Lagos" },
@@ -124,9 +124,9 @@ function costing(n, { long = false, seals: withSeals = true, qrSvg = "", languag
         CARGO_WEIGHT: { label: "Weight", value: "120000 KG" },
         CARGO_VOLUME: { label: "Volume", value: "125000 m³" },
         CARGO_PACKAGES: { label: "Packages", value: "4" },
-        CARGO_MARKS: { label: "Marks & numbers", value: "03*45'HC, 02*40'HC" },
+        CARGO_MARKS: { label: "Marks & Numbers", value: "03*45'HC, 02*40'HC" },
         INCOTERM: { label: "Incoterm", value: "DDP — Delivered Duty Paid" },
-        CUSTOMS_REGIME: { label: "Customs regime", value: "IM7 — Customs warehouse" },
+        CUSTOMS_REGIME: { label: "Customs Regime", value: "IM7 (Customs Warehouse)" },
         CUSTOMS_REF: { label: "Declaration", value: "214552214552145" },
       },
       facets_fr: {
@@ -142,7 +142,7 @@ function costing(n, { long = false, seals: withSeals = true, qrSvg = "", languag
         CARGO_PACKAGES: { label: "Colis", value: "4" },
         CARGO_MARKS: { label: "Marques & numéros", value: "03*45'HC, 02*40'HC" },
         INCOTERM: { label: "Incoterm", value: "DDP — Rendu droits acquittés" },
-        CUSTOMS_REGIME: { label: "Régime douanier", value: "IM7 — Entrepôt de douane" },
+        CUSTOMS_REGIME: { label: "Régime douanier", value: "IM7 (Entrepôt douanier)" },
         CUSTOMS_REF: { label: "Déclaration", value: "214552214552145" },
       },
       facet_order: [

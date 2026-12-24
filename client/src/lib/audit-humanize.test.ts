@@ -36,6 +36,7 @@ describe("humanize", () => {
       "You replaced the containers on an operations file",
     );
     expect(humanize(row("dossier.draft_started", "dossier:d1")).text).toBe("You started a draft on an operations file");
+    expect(humanize(row("dossier.draft_saved", "dossier:d1")).text).toBe("You saved a draft on an operations file");
     expect(humanize(row("task.blockage_raised")).text).toBe("You raised a blockage on a task");
   });
 

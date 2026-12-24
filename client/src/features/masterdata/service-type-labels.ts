@@ -85,13 +85,23 @@ const FACET_ROLE_LABEL: Record<string, string> = {
   PERIOD_END: "Period End",
 };
 
-/** The four segments a chain stage can sit in (milestone.validator CHAIN_SEGMENTS). */
-export const CHAIN_SEGMENTS = ["MAIN", "INBOUND", "STEADY", "OUTBOUND"] as const;
+/** The parts a chain can be made of (`fileClosing.CHAIN_SEGMENTS`). */
 const SEGMENT_LABEL: Record<string, string> = {
   MAIN: "Main",
   INBOUND: "Inbound",
+  MANDATE: "Mandate",
   STEADY: "Steady (Cadence)",
   OUTBOUND: "Outbound",
+  RENEWAL: "Renewal",
+};
+
+/** What can complete a stage by itself (`fileClosing.STAGE_EVENTS`). */
+const STAGE_EVENT_LABEL: Record<string, string> = {
+  "transit_order.lodged": "The Customs Declaration Is Recorded",
+  "delivery_note.issued": "A Delivery Note Is Issued",
+  "delivery_note.delivered": "All the Goods Are Delivered",
+  "invoice.issued": "The Final Invoice Is Issued",
+  "dossier.completed": "The File Is Completed",
 };
 
 const pick = (map: Record<string, string>, v?: string | null): string => {
@@ -107,3 +117,4 @@ export const dictionaryCategoryLabel = (v?: string | null) => pick(DICTIONARY_CA
 export const fieldTypeLabel = (v?: string | null) => pick(FIELD_TYPE_LABEL, v);
 export const facetRoleLabel = (v?: string | null) => pick(FACET_ROLE_LABEL, v);
 export const segmentLabel = (v?: string | null) => pick(SEGMENT_LABEL, v);
+export const stageEventLabel = (v?: string | null) => pick(STAGE_EVENT_LABEL, v);
