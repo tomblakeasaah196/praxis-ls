@@ -353,11 +353,12 @@ async function listThreads(client, userId, q = {}) {
          -- The name their mail carried, else the colleague who sent it from
          -- Praxis, else the name our records have for the address (owner,
          -- 21 Dec 2026). COALESCE stops at the first name, so the records are
-         -- only looked up for a sender who sent none.
+         -- only looked up for a sender who sent none. Ours too: mail sent from
+         -- operations@ in another program names nobody (MAI-05).
          SELECT ml.direction AS last_direction, ml.origin_user_id AS last_origin_user_id,
                 ml.from_address AS last_from_address, ml.to_address::text[] AS last_to_address,
                 COALESCE(NULLIF(btrim(ml.from_name), ''), ul.full_name,
-                         CASE WHEN ml.direction = 'IN' THEN ${partyNameOf("ml.from_address")} END) AS last_sender_name
+                         ${partyNameOf("ml.from_address")}) AS last_sender_name
            FROM email_message ml
            LEFT JOIN app_user ul ON ul.user_id = ml.origin_user_id
           WHERE ml.email_thread_id = t.email_thread_id
