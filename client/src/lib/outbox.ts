@@ -311,11 +311,13 @@ async function runFlush(): Promise<FlushSummary> {
           // Still down. Stop — everything after this depends on being able to
           // reach the server, and burning attempts against a dead network is
           // how a queue rejects itself for no reason.
+          // @french:keep stored with the queue, and said in the reader's language where it is drawn (serverWords)
           update(entry.id, { lastError: "Still offline." });
           break;
         }
         const status = e instanceof ApiError ? e.status : 0;
         const code = e instanceof ApiError ? e.code : "";
+        // @french:keep stored with the queue, as above
         const message = e instanceof Error ? e.message : "Failed to send.";
         // 4xx is a decision, not a blip — except the three that explicitly say
         // "ask again": 408 (timeout), 429 (slow down), and the server's own

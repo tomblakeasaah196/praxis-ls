@@ -59,11 +59,11 @@ export function NoAccessPage({
   hiddenFigure?: boolean;
 }) {
   const found = hiddenFigure ? describeScreen(moduleKey, pathname) : describeModule(moduleKey, pathname);
-  // Named as the menu names them. What a module is for is written in English only, and is left out otherwise.
+  // Named as the menu names them. What a module is for is written in English only.
   const named = (label: string) => navT((k, o) => String(i18n.t(k, o)), label);
   const title = named(found.title);
   const screens = found.screens.map(named);
-  const purpose = currentLocale().startsWith("en") || tr(found.purpose) !== found.purpose ? tr(found.purpose) : "";
+  const purpose = (currentLocale().startsWith("en") && found.purpose) || (hiddenFigure ? "" : tr("This part of the workspace is restricted."));
   const [state, setState] = React.useState<
     "idle" | "sending" | "sent" | "failed"
   >("idle");

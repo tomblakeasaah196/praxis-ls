@@ -20,7 +20,7 @@
 import * as React from "react";
 import { Pill } from "@/components/ui/pill";
 import { type ScopeTreeNode } from "@/lib/scope-api";
-import { tr } from "@/lib/i18n";
+import { tn, tr } from "@/lib/i18n";
 
 function Chevron({ open }: { open: boolean }) {
   return (
@@ -104,7 +104,7 @@ function Node({
           <Pill tone="warn">{tr("no one assigned")}</Pill>
         ) : node.member_count != null ? (
           <span className="micro shrink-0">
-            {node.member_count} {node.member_count === 1 ? "person" : "people"}
+            {tn(node.member_count, "{{n}} person", "{{n}} people")}
           </span>
         ) : null}
       </div>

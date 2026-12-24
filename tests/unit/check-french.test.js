@@ -126,6 +126,31 @@ describe("the screens: a translation that does not work", () => {
     expect(inside(`<b>{enumLabel(props.s)}</b>`)).toEqual([]);
   });
 
+  it("reads text joined with +, a small word between two tags, and the name a crash card gives", () => {
+    expect(inside(`<Card title={"Delete " + props.name} />`)).toEqual(["raw Delete"]);
+    expect(inside(`<b>{props.n} {props.n === 1 ? "person" : "people"}</b>`)).toEqual(["raw person", "raw people"]);
+    expect(inside(`<b>or</b>`)).toEqual(["raw or"]);
+    expect(inside(`<b>{props.n} kg</b>`)).toEqual([]);
+    expect(inside(`<ErrorBoundary name="This screen"><b /></ErrorBoundary>`)).toEqual(["raw This screen"]);
+  });
+
+  it("reads a sentence nobody asks the French of, wherever a function writes it", () => {
+    expect(inside(`<b />`, `const [note, setNote] = React.useState(null); setNote({ kind: "ok", text: "Client not found." });`)).toEqual(["raw Client not found."]);
+    expect(inside(`<b />`, `const why = (e) => { if (e) return "Client not found."; return tr("Save"); };`)).toEqual(["raw Client not found."]);
+    expect(screen(`const HELP = "Client not found"; export function Page(props) { return <b>{HELP}</b>; }`)).toEqual(["drawn HELP"]);
+  });
+
+  it("refuses a text translated once, while the file loads", () => {
+    expect(screen(`const TABS = [{ value: "a", label: tr("Save") }]; export function Page() { return <b>{TABS.length}</b>; }`)).toEqual([`memo tr("Save")`]);
+    expect(screen(`const tabs = () => [{ value: "a", label: tr("Save") }]; export function Page() { return <b>{tabs().length}</b>; }`)).toEqual([]);
+    expect(screen(`export class Crash extends React.Component { render() { return <b>{tr("Save")}</b>; } }`)).toEqual([]);
+  });
+
+  it("knows a date's pattern and a list of fonts, and lets a useMemo hold what speaks later", () => {
+    expect(screen(`const DAY = "DD MMM YYYY"; const FONT = "Inter, Segoe UI, sans-serif"; export function Page() { return <Card title={DAY} lead={FONT} />; }`)).toEqual([]);
+    expect(inside(`<b>{x}</b>`, `const x = React.useMemo(() => () => toast(tr("Paid")), [props.id]);`)).toEqual([]);
+  });
+
   it("refuses a useMemo that keeps the first language", () => {
     const memo = (deps) => inside(`<b>{x}</b>`, `const x = React.useMemo(() => props.rows.map(() => tr("Paid")), [${deps}]);`);
     expect(memo("props.rows")).toEqual([`memo tr("Paid")`]);
@@ -281,8 +306,10 @@ describe("the list of old gaps", () => {
 
   it("only gets shorter", () => {
     expect(shorter(found(A, "Old", "New"), { [A]: ["Old", "Done"] }, there(A))).toEqual({ [A]: ["Old"] });
-    expect(grown({ [A]: ["Old", "Sneaked in"] }, { [A]: ["Old"] })).toEqual([[A, "Sneaked in"]]);
-    expect(grown({ [B]: ["Old"] }, { [A]: ["Old"] })).toEqual([]);
+    expect(grown({ [A]: ["Old", "Sneaked in"] }, { [A]: ["Old"] }, there(A))).toEqual([[A, "Sneaked in"]]);
+    // A line may follow its file, and never appear in a second one because another screen has it.
+    expect(grown({ [B]: ["Old"] }, { [A]: ["Old"] }, there(B))).toEqual([]);
+    expect(grown({ [A]: ["Old"], [B]: ["Old"] }, { [A]: ["Old"] }, there(A, B))).toEqual([[B, "Old"]]);
   });
 
   it("tells two long texts apart that start the same", () => {

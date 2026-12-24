@@ -53,7 +53,7 @@ export function describeModule(
   if (here && (best < 2 || !area || !(here.route === area.basePath || here.route.startsWith(area.basePath + "/")))) {
     return {
       title: here.title,
-      purpose: here.purpose ?? "This part of the workspace is restricted.",
+      purpose: here.purpose ?? "",
       screens: screens.map((s) => s.title),
     };
   }
@@ -72,7 +72,7 @@ export function describeModule(
     // module with no screen in this client is a real state, and "MOD-73" is a
     // more useful thing to quote to an administrator than "this area".
     title: standalone ?? area?.label ?? screens[0]?.title ?? moduleKey,
-    purpose: screens[0]?.purpose ?? "This part of the workspace is restricted.",
+    purpose: screens[0]?.purpose ?? "",
     screens: screens.map((s) => s.title),
   };
 }

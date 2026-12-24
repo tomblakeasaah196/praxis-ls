@@ -480,7 +480,7 @@ export function NotificationsPage() {
             </div>
             {r.body && (
               <div className="truncate text-xs text-muted-foreground">
-                {r.body}
+                {serverWords(r.body)}
               </div>
             )}
             {/* Naming the weaker promise rather than letting the row imply the

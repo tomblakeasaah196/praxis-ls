@@ -48,7 +48,7 @@ const FIX = {
   raw: "drawn as typed: wrap it in tr(), or tv() when it has a value in it, and give it French",
   drawn: "a constant's words drawn without tr(): wrap it where it is drawn",
   twice: "translated twice: enumLabel() and labelOf() already answer in French",
-  memo: "stays in the first language: in a useMemo write trIn(lang, …), with `const lang = screenLang()` in its dependencies",
+  memo: "stays in the first language: keep the English in a constant and translate it where it is drawn; in a useMemo write trIn(lang, …), with `const lang = screenLang()` in its dependencies",
   missing: "no French in the dictionary",
   label: "no French in the dictionary",
   server: "no French in the dictionary",

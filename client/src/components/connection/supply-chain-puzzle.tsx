@@ -392,7 +392,7 @@ export function SupplyChainPuzzle({ className }: { className?: string }) {
             aria-live="polite"
             className="font-medium text-muted-foreground"
           >
-            {moves} {moves === 1 ? "move" : "moves"}
+            {tn(moves, "{{n}} move", "{{n}} moves")}
           </p>
           {best !== null && (
             <p className="text-micro text-muted-foreground">{tv("Best: {{best}}", { best })}</p>

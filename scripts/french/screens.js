@@ -14,8 +14,9 @@
  *            no French, so whatever draws it cannot find any
  *   drawn    a constant's label, drawn without tr(): it may well have French
  *   twice    tr(enumLabel(x)) and the like, which translate twice
- *   memo     translated inside a useMemo that does not depend on the language,
- *            so it stays in the first one when the reader switches
+ *   memo     translated once: inside a useMemo that does not depend on the
+ *            language, or while the file loads, so it stays in the first one when
+ *            the reader switches
  */
 "use strict";
 
@@ -77,7 +78,7 @@ const SHOWN_CALLS = /(^|\.)(toast|notify|announce|alert|confirm|prompt|setError|
 
 /** Written the same in French: names, codes and units (BRAND_GLOSSARY_FR_EN.md §6). */
 const SAME = new Set(
-  `praxis praxisls ls ai ohada syscohada dsf incoterm incoterms eta ata etd atd b/l awb lta tva xaf xof eur usd ngn cnps niu rccm iban
+  `praxis praxisls ls ai ohada syscohada dsf incoterm incoterms eta ata etd atd b/l awb lta tva xaf xof eur usd mm ngn cnps niu rccm iban
    swift bic rib pdf csv xls xlsx docx png jpg jpeg svg webp gif ico json xml html css url api id sms whatsapp google microsoft outlook gmail
    youtube linkedin facebook instagram tiktok twitter x teams zoom slack github mtn orange momo visa mastercard paypal chrome safari
    firefox edge android ios iphone ipad windows macos mac linux km kg cbm teu mb gb kb tb ok n/a v h min utc gmt vs ctrl shift
@@ -106,6 +107,8 @@ function readsAsWords(text) {
   if (/^(--?[\w-]+|\$\{…\}|[<>{}[\]()|\\^~`=+*;,.])+$/.test(t)) return false;
   if (/(calc|var|rgba?|hsla?|color-mix|(linear|radial|conic)-gradient|translate|scale|rotate|cubic-bezier|url|minmax|repeat)\(/.test(t)) return false;
   if (/^((-?[\d.]+(px|r?em)?\s+){2,}|[a-z-]+\s+[\d.]+m?s\b)/.test(t)) return false; // a shadow, a transition
+  if (/(^|,\s*)(sans-serif|serif|monospace|system-ui|cursive)$/.test(t)) return false; // a list of fonts
+  if (t.split(/[^\p{L}]+/u).filter(Boolean).every((w) => /^(d{1,4}|D{1,4}|M{1,5}|m{1,2}|y{2,4}|Y{2,4}|H{1,2}|h{1,2}|s{1,2}|[aAT]|E{1,4}|Z{1,2})$/.test(w))) return false; // dd/MM/yyyy
   if (/\{\s*[a-z-]+\s*:[^}]*\}/.test(t)) return false; // a style sheet
   // A list of CSS classes: every part is one, and at least one looks like nothing else.
   const parts = t.split(/\s+/);
@@ -113,6 +116,12 @@ function readsAsWords(text) {
   const words = t.replace(/\$\{…\}|\{\{\w+\}\}/g, " ").match(/[\p{L}][\p{L}\d'’&/-]*/gu) || [];
   return words.some((w) => w.length > 1 && !SAME.has(w.toLowerCase()));
 }
+
+/** Between two tags every word is read, a small lone one too: "or", "base", "match". */
+const hasSmallWord = (text) => text.split(/[^\p{L}-]+/u).some((w) => w.length > 1 && !SAME.has(w.toLowerCase()));
+
+/** "The two PINs don't match.": told to somebody, whatever function it is written in. */
+const isSentence = (text) => /\s/.test(text.trim()) && /\p{L}{2}[)"”]?[.!?…]$/u.test(text.trim());
 
 /** Words clearly enough that no name around them has to say so: a phrase, or a capitalised word. */
 const readsAsLabel = (text) => /^[\p{Lu}\d]/u.test(text.trim()) || /\p{L}\s+\p{L}/u.test(text);
@@ -217,14 +226,19 @@ function answersWords(fn) {
   return found;
 }
 
-/** The first thing said in the reader's language inside a function: `tr("New Invoice")`. */
-function firstSaid(n) {
+/** What runs its function there and then. Any other function inside a useMemo runs later, in the language of that moment. */
+const AT_ONCE = /^(map|filter|flatMap|forEach|find|some|every|reduce|sort|from|useMemo)$/;
+
+/** The first thing said in the reader's language while a function runs: `tr("New Invoice")`. */
+function firstSaid(n, runs = true) {
+  if (!runs && /Function|Method$/.test(n.type)) return null;
   if (/CallExpression$/.test(n.type) && SAID_ONCE.has(nameOf(n.callee))) {
     const text = n.arguments.map(textOf).find((t) => t);
     return `${nameOf(n.callee)}(${text ? `"${text}"` : "…"})`;
   }
+  const atOnce = /CallExpression$/.test(n.type) && AT_ONCE.test(lastPart(nameOf(n.callee)));
   for (const [child] of children(n)) {
-    const said = firstSaid(child);
+    const said = firstSaid(child, atOnce);
     if (said) return said;
   }
   return null;
@@ -250,6 +264,8 @@ function wordConstants(ast) {
       }
       const words = wordsOf(init);
       if (words) found.set(d.id.name, words);
+      // `const EMAIL_HELP = "Enter your full email address."`
+      else if (init && readsAsWords(textOf(init) || "") && readsAsLabel(textOf(init))) found.set(d.id.name, { text: true, props: new Set() });
     }
   }
   return found;
@@ -331,6 +347,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     if (!node) return null;
     if (node.type === "LogicalExpression") return drawnConstant(node.left, scope) || (node.operator === "&&" ? drawnConstant(node.right, scope) : null);
     if (node.type === "ConditionalExpression") return drawnConstant(node.consequent, scope) || drawnConstant(node.alternate, scope);
+    if (node.type === "Identifier") return !scope.has(node.name) && constant(node.name)?.text ? node.name : null;
     if (/CallExpression$/.test(node.type)) {
       const name = nameOf(node.callee);
       return constant(name)?.answers ? `${name}(…)` : null;
@@ -349,11 +366,21 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     return known && known.props.has(node.property.name) ? `${object.name || nameOf(object.object) + "[…]"}.${node.property.name}` : null;
   };
 
-  /** A text at a place where it is drawn as typed. */
-  const drawn = (n, scope) => {
+  /** The pieces of `"Last seen " + when`, through both arms of a ?:. */
+  const piecesOf = (n) => {
+    const node = unwrap(n);
+    if (!node) return [];
+    if (node.type === "ConditionalExpression") return picksLanguage(node.test) ? [] : [...piecesOf(node.consequent), ...piecesOf(node.alternate)];
+    if (node.type === "LogicalExpression") return [...piecesOf(node.left), ...piecesOf(node.right)];
+    if (node.type !== "BinaryExpression" || node.operator !== "+" || textOf(node) !== null) return [];
+    return [node.left, node.right].flatMap((half) => (piecesOf(half).length ? piecesOf(half) : textsOf(half)));
+  };
+
+  /** A text at a place where it is drawn as typed; `child` when that is between two tags. */
+  const drawn = (n, scope, child = false) => {
     const node = unwrap(n);
     if (!node) return;
-    for (const { node: at, text } of textsOf(node)) if (readsAsWords(text)) push("raw", at, text);
+    for (const { node: at, text } of [...textsOf(node), ...piecesOf(node)]) if (readsAsWords(text) || (child && hasSmallWord(text))) push("raw", at, text);
     eachTemplate(node, (template) => {
       if (readsAsWords(templateText(template))) push("raw", template, templateText(template));
       // `${isNew ? "New" : "Edit"} · ${name}`: what fills it is read as well.
@@ -379,7 +406,9 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
   };
 
   /** A text kept for something else to draw: it needs French to be found. */
-  const keptText = (node, text, name) => {
+  const keptText = (node, text, name, inside = false) => {
+    // Inside a function the writer translates, whether or not the French is there already.
+    if (inside && isSentence(text) && readsAsWords(text)) return push("raw", node, text);
     if (!readsAsWords(text) && !(WORD_NAMES.test(name || "") && /^[a-z]{3,}$/.test(text.trim()) && !SAME.has(text.trim()))) return;
     if (!readsAsLabel(text) && !WORD_NAMES.test(name || "")) return;
     if (!french.has(clean(text)) && !french.has(text) && !french.hasNav(text)) push("label", node, text);
@@ -428,8 +457,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         return;
 
       case "JSXText":
-        // Between two tags every word is read, a small lone one too: "base", "match".
-        if (readsAsWords(node.value) || node.value.split(/[^\p{L}-]+/u).some((w) => w.length > 2 && !SAME.has(w.toLowerCase()))) push("raw", node, node.value);
+        if (readsAsWords(node.value) || hasSmallWord(node.value)) push("raw", node, node.value);
         return;
 
       case "JSXAttribute": {
@@ -438,7 +466,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         const value = node.value;
         if (!value) return;
         const html = /^[a-z]/.test(tag);
-        const reads = html ? HTML_READABLE.has(name) : !isCodeName(name);
+        const reads = html ? HTML_READABLE.has(name) : !isCodeName(name) || (tag === "ErrorBoundary" && name === "name");
         if (reads) {
           if (value.type === "StringLiteral") {
             if (readsAsWords(value.value) && (readsAsLabel(value.value) || WORD_NAMES.test(name))) push("raw", value, value.value);
@@ -453,7 +481,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
 
       case "JSXExpressionContainer":
         // A child of an element: what it comes out as is what is read.
-        drawn(node.expression, scope);
+        drawn(node.expression, scope, true);
         visit(node.expression, "drawn", node, scope);
         return;
 
@@ -462,6 +490,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
       case "NewExpression": {
         const name = nameOf(node.callee);
         const short = lastPart(name);
+        if (!scope.inside && SAID_ONCE.has(name) && own.has(name)) push("memo", node, firstSaid(node));
         if (TRANSLATORS.has(name)) {
           translate(node, name);
           node.arguments.forEach((arg, i) => { if (!TRANSLATORS.get(name).includes(i)) visit(arg, "vars", node, scope); });
@@ -528,7 +557,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
         if (scope.inside && WORD_NAMES.test(name)) {
           drawn(node.value, scope);
           visit(node.value, "drawn", node, scope);
-        } else if (text !== null) keptText(node.value, text, name);
+        } else if (text !== null) keptText(node.value, text, name, scope.inside);
         else visit(node.value, "kept", node, scope);
         return;
       }
@@ -565,7 +594,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
           for (const inner of node.expressions) visit(inner, "vars", node, scope);
           return;
         }
-        if (key !== "code" && key !== "drawn" && key !== "object" && readsAsLabel(text)) keptText(node, text);
+        if (key !== "code" && key !== "drawn" && key !== "object" && readsAsLabel(text)) keptText(node, text, "", scope.inside);
         return;
       }
       case "ConditionalExpression":
@@ -594,7 +623,7 @@ function scanScreen({ ast, french, constants = wordConstants(ast), constantsOf =
     if (/Function|BlockStatement/.test(node.type)) {
       inner = new Map(scope);
       inner.component = scope.component;
-      inner.inside = scope.inside || /Function/.test(node.type);
+      inner.inside = scope.inside || /Function/.test(node.type) || /Method$/.test(parent?.type || "");
       if (/Function/.test(node.type)) {
         const name = componentName(node, parent);
         if (name) {
@@ -698,13 +727,13 @@ function scanScreens({ root, french, sources = null }) {
     .map((f) => ({ ...f, file: path.relative(root, f.file).split(path.sep).join("/") }));
 }
 
-/** Every screen file the check reads: the tenant app, without its tests, its stories and the folder a test builds a screen in (`__scaffold_check__`). */
+/** Every screen file the check reads: the tenant app, without its tests, its stories and the folders tests build screens in (`__scaffold_check__`, `use-resource-fixtures`). */
 function screenFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) { if (!entry.name.startsWith("__")) walk(full); }
+      if (entry.isDirectory()) { if (!/^__|-fixtures$/.test(entry.name)) walk(full); }
       else if (/\.tsx?$/.test(entry.name) && !/(\.test|\.stories|\.d|\.generated)\.tsx?$/.test(entry.name) && entry.name !== "i18n-dict.ts") out.push(full);
     }
   };
