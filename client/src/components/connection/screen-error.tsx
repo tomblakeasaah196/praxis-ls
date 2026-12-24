@@ -21,6 +21,7 @@ import { ErrorState } from "@/components/ui/states";
 import { Button } from "@/components/ui/button";
 import { useConnection, useRetryOnReconnect } from "@/lib/connection";
 import { ConnectionLost } from "./connection-lost";
+import { tr } from "@/lib/i18n";
 
 export function ScreenError({
   message,
@@ -66,7 +67,7 @@ export function ScreenError({
       action={
         onRetry && (
           <Button variant="outline" size="sm" onClick={onRetry}>
-            Try again
+            {tr("Try again")}
           </Button>
         )
       }

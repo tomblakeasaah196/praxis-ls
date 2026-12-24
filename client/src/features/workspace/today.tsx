@@ -55,20 +55,21 @@ import {
   useWorkspaceContext,
 } from "./hooks";
 import type { ReceiptOwed, TimelineItem, WorkspaceAlert, WorkspaceApproval } from "./api";
-import { addTenantDays, tenantDay, tenantTimeFmt, tenantToday } from "./time";
+import { addTenantDays, dateLocale, tenantDay, tenantTimeFmt, tenantToday } from "./time";
 import {
   PRIORITY_LABEL,
   PRIORITY_TONE,
   STATUS_LABEL,
   eventTypeTone,
   humanizeType,
+  recordType,
 } from "./labels";
 import { TaskDialog } from "./tasks/task-dialog";
 import { EventDialog } from "./calendar/event-dialog";
 import { useCan, useCanOpenRoute } from "@/lib/route-access";
 import { useDecideApproval } from "@/features/governance/use-decide-approval";
 import { leaveKindLabel } from "@/features/hr/leave-model";
-import { tr } from "@/lib/i18n";
+import { tn, tr, trc, tv } from "@/lib/i18n";
 import { recordKind, recordLabel, saysItsKind } from "@/lib/record-label";
 import { entityRoute } from "@praxis/shared";
 
@@ -120,7 +121,7 @@ function approvalLabel(a: WorkspaceApproval): string {
 
 /** "05 Dec, 17:00": the day is named only when it is not the day shown. */
 function dayTimeFmt(at: string, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     timeZone,
     day: "2-digit",
     month: "short",
@@ -135,7 +136,7 @@ function More({ count, to }: { count: number; to: string }) {
   return (
     <p className="mt-2 text-sm">
       <AccessLink to={to} whenDenied="text" className="text-primary-ink hover:underline">
-        {`and ${num(count)} more`}
+        {tv("and {{n}} more", { n: num(count) })}
       </AccessLink>
     </p>
   );
@@ -242,29 +243,29 @@ export function TodayPage() {
 
   const alertsPanel = (
     <Panel
-      title="Unread Alerts"
+      title={tr("Unread Alerts")}
       className="min-w-0"
       action={
         <Link
           to="/workspace/notifications"
           className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
         >
-          All Notifications →
+          {tr("All Notifications →")}
         </Link>
       }
     >
       {alertsQ.isLoading ? (
-        <LoadingRow label="Loading your alerts…" />
+        <LoadingRow label={tr("Loading your alerts…")} />
       ) : alertsQ.error ? (
         <ErrorState
-          message={alertsQ.error.message}
+          message={tr(alertsQ.error.message)}
           action={
             <Button
               variant="outline"
               size="sm"
               onClick={() => void alertsQ.refetch()}
             >
-              Retry
+              {tr("Retry")}
             </Button>
           }
         />
@@ -280,7 +281,7 @@ export function TodayPage() {
           <More count={notes.length - PANEL_CAP} to="/workspace/notifications" />
         </>
       ) : (
-        <p className="micro">You're all caught up.</p>
+        <p className="micro">{tr("You're all caught up.")}</p>
       )}
     </Panel>
   );
@@ -290,15 +291,15 @@ export function TodayPage() {
       <PageHeader
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Today")}
-        description="Everything that wants you today, in the order it wants you: tasks and appointments in one list."
+        description={tr("Everything that wants you today, in the order it wants you: tasks and appointments in one list.")}
         action={
           <div className="flex gap-2">
             {can("create") && (
               <Button variant="outline" onClick={() => setEventOpen(true)}>
-                New Event
+                {tr("New Event")}
               </Button>
             )}
-            {can("create") && <Button onClick={() => setTaskOpen(true)}>New Task</Button>}
+            {can("create") && <Button onClick={() => setTaskOpen(true)}>{tr("New Task")}</Button>}
           </div>
         }
       />
@@ -319,29 +320,29 @@ export function TodayPage() {
         <div className={`grid gap-4 ${showApprovals ? "lg:grid-cols-2" : ""}`}>
           {showApprovals && (
             <Panel
-              title="Awaiting Me"
+              title={tr("Awaiting Me")}
               className="min-w-0"
               action={
                 <AccessLink
                   to="/control/approvals"
                   className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
                 >
-                  Open Queue →
+                  {tr("Open Queue →")}
                 </AccessLink>
               }
             >
               {approvalsQ.isLoading ? (
-                <LoadingRow label="Loading your queue…" />
+                <LoadingRow label={tr("Loading your queue…")} />
               ) : approvalsQ.error ? (
                 <ErrorState
-                  message={approvalsQ.error.message}
+                  message={tr(approvalsQ.error.message)}
                   action={
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => void approvalsQ.refetch()}
                     >
-                      Retry
+                      {tr("Retry")}
                     </Button>
                   }
                 />
@@ -418,7 +419,7 @@ export function TodayPage() {
                 </>
               ) : (
                 <p className="micro">
-                  Nothing awaiting your validation or approval.
+                  {tr("Nothing awaiting your validation or approval.")}
                 </p>
               )}
             </Panel>
@@ -429,7 +430,7 @@ export function TodayPage() {
 
         <div className="mt-4 grid items-start gap-4 lg:grid-cols-3">
           <Panel
-            title="The Day"
+            title={tr("The Day")}
             subtitle={
               q.data
                 ? (() => {
@@ -438,34 +439,38 @@ export function TodayPage() {
                       events: q.data.events,
                       deadlines: q.data.deadlines ?? 0,
                     };
-                    return `${counts.tasks} task deadline${counts.tasks === 1 ? "" : "s"} · ${counts.deadlines} step deadline${counts.deadlines === 1 ? "" : "s"} · ${counts.events} event${counts.events === 1 ? "" : "s"}`;
+                    return [
+                      tn(counts.tasks, "1 task deadline", "{{n}} task deadlines"),
+                      tn(counts.deadlines, "1 step deadline", "{{n}} step deadlines"),
+                      tn(counts.events, "1 event", "{{n}} events"),
+                    ].join(" · ");
                   })()
                 : undefined
             }
             className="min-w-0 lg:col-span-2"
           >
             {q.isLoading || contextQ.isLoading ? (
-              <LoadingRow label="Loading your day…" />
+              <LoadingRow label={tr("Loading your day…")} />
             ) : q.error ? (
               <ErrorState
-                message={q.error.message}
+                message={tr(q.error.message)}
                 action={
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => void q.refetch()}
                   >
-                    Retry
+                    {tr("Retry")}
                   </Button>
                 }
               />
             ) : items.length === 0 ? (
               <EmptyState
-                title="Nothing due today"
-                hint="Add a task with a date, or an event in the Calendar."
+                title={tr("Nothing due today")}
+                hint={tr("Add a task with a date, or an event in the Calendar.")}
                 action={
                   can("create") ? (
-                    <Button onClick={() => setTaskOpen(true)}>New Task</Button>
+                    <Button onClick={() => setTaskOpen(true)}>{tr("New Task")}</Button>
                   ) : undefined
                 }
               />
@@ -485,15 +490,15 @@ export function TodayPage() {
             {q.data?.truncated &&
               Object.values(q.data.truncated).some(Boolean) && (
                 <p className="mt-3 rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
-                  Open{" "}
+                  {trc("Open", "go")}{" "}
                   <Link to="/workspace/tasks" className="text-primary-ink hover:underline">
-                    Tasks
+                    {tr("Tasks")}
                   </Link>{" "}
-                  or{" "}
+                  {tr("or")}{" "}
                   <Link to="/workspace/calendar" className="text-primary-ink hover:underline">
-                    Calendar
+                    {tr("Calendar")}
                   </Link>{" "}
-                  for the complete set.
+                  {tr("for the complete set.")}
                 </p>
               )}
           </Panel>
@@ -508,14 +513,14 @@ export function TodayPage() {
         </div>
 
         <Panel
-          title="Cash to Account For"
+          title={tr("Cash to Account For")}
           subtitle={
             <span className="inline-flex items-center gap-1.5">
               {!owedQ.isLoading && !owedQ.error && (
-                <span className="num">{`${num(owed.count)} for ${money(owed.total_ttc)}`}</span>
+                <span className="num">{tv("{{n}} for {{amount}}", { n: num(owed.count), amount: money(owed.total_ttc) })}</span>
               )}
-              <InfoHint label="About cash to account for">
-                Money you've received that still needs a receipt.
+              <InfoHint label={tr("About cash to account for")}>
+                {tr("Money you've received that still needs a receipt.")}
               </InfoHint>
             </span>
           }
@@ -525,22 +530,22 @@ export function TodayPage() {
               to="/costing/reconciliation"
               className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
             >
-              Open Sheets →
+              {tr("Open Sheets →")}
             </AccessLink>
           }
         >
           {owedQ.isLoading ? (
-            <LoadingRow label="Loading what you owe…" />
+            <LoadingRow label={tr("Loading what you owe…")} />
           ) : owedQ.error ? (
             <ErrorState
-              message={owedQ.error.message}
+              message={tr(owedQ.error.message)}
               action={
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => void owedQ.refetch()}
                 >
-                  Retry
+                  {tr("Retry")}
                 </Button>
               }
             />
@@ -559,10 +564,10 @@ export function TodayPage() {
                       whenDenied="text"
                       className="min-w-0 truncate hover:underline"
                     >
-                      <span className="font-medium">{it.dossier_ref || "File"}</span>
+                      <span className="font-medium">{it.dossier_ref || tr("File")}</span>
                       <span className="text-muted-foreground">
                         {" "}
-                        · {it.line_label || "Budget line"}
+                        · {it.line_label || tr("Budget line")}
                       </span>
                     </AccessLink>
                     <span className="flex shrink-0 items-center gap-3">
@@ -570,7 +575,7 @@ export function TodayPage() {
                         to={reconLineLink(it)}
                         className="text-sm text-primary-ink transition-colors hover:underline"
                       >
-                        Upload →
+                        {tr("Upload →")}
                       </AccessLink>
                       <span className="num text-muted-foreground">
                         {money(it.claimed_ttc)}
@@ -585,7 +590,7 @@ export function TodayPage() {
               />
             </>
           ) : (
-            <p className="micro">No receipts owed.</p>
+            <p className="micro">{tr("No receipts owed.")}</p>
           )}
         </Panel>
       </>
@@ -619,7 +624,7 @@ function AlertRow({
   const content = (
     <>
       <span className="flex min-w-0 flex-1 items-center gap-2">
-        <Pill tone={prioTone(n.priority)}>{alertPriority(n.priority)}</Pill>
+        <Pill tone={prioTone(n.priority)}>{tr(alertPriority(n.priority))}</Pill>
         {/* `min-w-0` beside `truncate`, because `truncate` is
             `white-space: nowrap` — which makes this span's min-content width
             the WHOLE title, and a flex item's default minimum is its
@@ -628,7 +633,7 @@ function AlertRow({
             right edge and clipped by the shell. A long subject line is the
             normal case here, not an edge case. */}
         <span className="min-w-0 truncate">
-          {n.title || n.event_type_key || "Notification"}
+          {n.title || n.event_type_key || tr("Notification")}
         </span>
       </span>
       <span className="micro num shrink-0">{dateFmt(n.created_at)}</span>
@@ -645,7 +650,7 @@ function AlertRow({
     <button
       type="button"
       onClick={() => id && onRead(id)}
-      aria-label={`Mark read: ${n.title || "Notification"}`}
+      aria-label={tv("Mark read: {{title}}", { title: n.title || tr("Notification") })}
       className={shell}
     >
       {content}
@@ -681,17 +686,14 @@ function TimelineRow({
   // time, and printing 00:00 for it read as midnight.
   const time =
     item.kind === "event" && item.all_day
-      ? "All day"
+      ? tr("All day")
       : !item.at
-        ? "No deadline"
+        ? tr("No deadline")
         : day && tenantDay(item.at, timeZone) === day
           ? tenantTimeFmt(item.at, timeZone)
           : dayTimeFmt(item.at, timeZone);
 
-  // Title Case: it is the name on a link ("Open Operations File").
-  const recordType = item.entity_type
-    ? humanizeType(item.entity_type).replace(/\b\w/g, (c) => c.toUpperCase())
-    : "Record";
+  const record = recordType(item.entity_type);
 
   return (
     <li className="flex items-center gap-2">
@@ -725,7 +727,7 @@ function TimelineRow({
             </>
           ) : item.kind === "subtask" ? (
             <>
-              <Pill tone="mute">Step</Pill> {item.title}
+              <Pill tone="mute">{tr("Step")}</Pill> {item.title}
               {item.task_title && (
                 <span className="text-muted-foreground">
                   {" "}
@@ -736,7 +738,7 @@ function TimelineRow({
           ) : (
             <>
               <Pill tone={PRIORITY_TONE[item.priority]}>
-                {PRIORITY_LABEL[item.priority]}
+                {tr(PRIORITY_LABEL[item.priority])}
               </Pill>{" "}
               {item.title}
             </>
@@ -745,9 +747,9 @@ function TimelineRow({
 
         {item.kind === "task" ? (
           <span className="flex shrink-0 items-center gap-2">
-            {item.is_overdue && <Pill tone="bad">Overdue</Pill>}
+            {item.is_overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
             <Pill tone={item.status === "DONE" ? "ok" : "mute"}>
-              {STATUS_LABEL[item.status]}
+              {tr(STATUS_LABEL[item.status])}
             </Pill>
             {item.subtask_count > 0 && (
               <span className="num micro">
@@ -762,8 +764,8 @@ function TimelineRow({
           </span>
         ) : item.kind === "subtask" ? (
           <span className="flex shrink-0 items-center gap-2">
-            {item.is_overdue && <Pill tone="bad">Overdue</Pill>}
-            <Pill tone="mute">Open</Pill>
+            {item.is_overdue && <Pill tone="bad">{tr("Overdue")}</Pill>}
+            <Pill tone="mute">{trc("Open", "step")}</Pill>
           </span>
         ) : (
           <span className="flex shrink-0 items-center gap-2">
@@ -774,7 +776,7 @@ function TimelineRow({
             )}
             {item.participant_count > 0 && (
               <span className="num micro">
-                {item.participant_count} invited
+                {tn(item.participant_count, "1 invited", "{{n}} invited")}
               </span>
             )}
           </span>
@@ -783,10 +785,10 @@ function TimelineRow({
       {item.link_url && (
         <AccessLink
           to={item.link_url}
-          aria-label={`Open the linked ${recordType.toLowerCase()}: ${item.title}`}
+          aria-label={tv("Open the linked {{record}}: {{title}}", { record: record.toLowerCase(), title: item.title })}
           className="shrink-0 text-xs text-primary-ink hover:underline"
         >
-          {`Open ${recordType}`}
+          {tv("Open {{record}}", { record })}
         </AccessLink>
       )}
     </li>
