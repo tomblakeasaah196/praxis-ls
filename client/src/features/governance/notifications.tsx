@@ -251,9 +251,9 @@ function PreferencesPanel() {
               return (
                 <tr key={c} className="border-t">
                   <td className="px-2 py-2 font-medium text-foreground sm:px-3">
-                    {tr(labelOf(c))}
+                    <span className="mr-2">{tr(labelOf(c))}</span>
                     {locked && (
-                      <span className="ml-2 inline-block whitespace-nowrap align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      <span className="inline-block whitespace-nowrap align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                         {tr("Always On")}
                       </span>
                     )}
@@ -479,7 +479,9 @@ export function NotificationsPage() {
               )}
             </div>
             {r.body && (
-              <div className="truncate text-xs text-muted-foreground">
+              // Two lines at most, and it wraps: kept on one line, the longest
+              // message pushed the row's own button out of the table.
+              <div className="line-clamp-2 text-xs text-muted-foreground">
                 {r.body}
               </div>
             )}
