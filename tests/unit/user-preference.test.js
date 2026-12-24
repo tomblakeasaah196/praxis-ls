@@ -19,6 +19,7 @@ const {
   validateShell,
   validateLanguage,
 } = require("../../src/modules/preference/preference.validator");
+const { appLanguage } = require("../../src/shared/notifications/mail/language");
 
 /** Minimal in-memory stand-in for the `user_preference` table, in a company whose Default Language is given. */
 function fakeClient(companyLanguage = "fr") {
@@ -571,6 +572,33 @@ describe("the language a person picked", () => {
       return plain(sql, params);
     });
     await expect(service.languageForSignIn(half, USER)).resolves.toEqual({ language: null, language_start: null });
+  });
+
+  it("is the language of a bell and of a chat message Praxis writes for them (LED-09)", async () => {
+    // The screen's own answer, whatever it is: a message in another language would be a mistake to its reader.
+    for (const company of ["fr", "en"]) {
+      for (const before of [undefined, "en"]) {
+        for (const picked of [undefined, "en", "fr"]) {
+          const c = fakeClient(company);
+          if (before) c.rows.set(`${USER}|language|${service.LANGUAGE_BEFORE_KEY}`, before);
+          if (picked) await service.setLanguage(c, { userId: USER, language: picked });
+          const { language, start } = await service.getLanguage(c, USER);
+          await expect(appLanguage(c, USER)).resolves.toBe(language || start);
+        }
+      }
+    }
+    await expect(appLanguage({ query: jest.fn(async () => { throw new Error("down"); }) }, USER)).resolves.toBe("en");
+  });
+
+  it("is read where the person's account is, from TEST too", async () => {
+    const asked = [];
+    const inTest = { query: jest.fn(async (sql) => {
+      asked.push(sql);
+      if (/current_schema/.test(sql)) return { rows: [{ s: "sandbox" }] };
+      return { rows: /live\.user_preference/.test(sql) ? [{ key: "code", value: "en" }] : [{ default_language: "fr" }] };
+    }) };
+    await expect(appLanguage(inTest, USER)).resolves.toBe("en");
+    expect(asked.some((sql) => /FROM user_preference/.test(sql))).toBe(false);
   });
 
   it("accepts English, French and null, and refuses the rest", () => {

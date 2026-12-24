@@ -69,6 +69,8 @@ export type PromptOptions = {
   type?: "text" | "date" | "email" | "url" | "number" | "password";
   /** A textarea instead of an input, for anything longer than a few words. */
   multiline?: boolean;
+  /** An empty answer is an answer: the field is not marked required. */
+  optional?: boolean;
   /** Return an error string to block submission, or null when the value is fine. */
   validate?: (value: string) => string | null;
   confirmLabel?: string;
@@ -159,7 +161,7 @@ export function usePrompt(): [
           label={state.label}
           hint={state.hint}
           error={touched && error ? error : undefined}
-          required
+          required={!state.optional}
         >
           {state.multiline ? (
             <textarea

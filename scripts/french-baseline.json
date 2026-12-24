@@ -2181,7 +2181,6 @@
   "On file · valid until {{date}}",
   "Other — describe it",
   "RCCM, taxpayer card, attestation…",
-  "Request document",
   "Request documents from the client",
   "Request {{n}} documents",
   "Requested {{date}}",
@@ -3212,8 +3211,7 @@
  ],
  "client/src/features/settings/website-nav-model.ts": [
   "Insights",
-  "Social",
-  "Theme"
+  "Social"
  ],
  "client/src/features/settings/website-options-model.ts": [
   "A thin strip above the header with tracking and language.",
@@ -3292,7 +3290,6 @@
   "Only faces your public site self-hosts, so what you pick is… #d775ec8b",
   "Readability, dark",
   "Readability, light",
-  "Request a quote",
   "Sea, air and hinterland logistics across the region.",
   "Shipment visibility",
   "The colours and faces of your public site. Pick up to three… #2b27b953",
@@ -4371,8 +4368,6 @@
   "Say why this is being billed off-quotation — the approver reads it"
  ],
  "packages/shared/schemas/numbering.js": [
-  "At most {{CODE_MAX}} characters.",
-  "At most {{SEPARATOR_MAX}} characters.",
   "From {{PADDING_MIN}} to {{PADDING_MAX}} digits.",
   "The prefix comes from each company's Document Prefix in Corp… #d09f9abc",
   "The year is joined to the code, or it is not.",
@@ -4957,7 +4952,6 @@
   "A reminder needs minutes-before or a time; an empty one is not armed.",
   "A repeating task needs a due date to repeat from. Set one, o… #a96a06ad",
   "A task cannot wait for itself.",
-  "A task was assigned to you",
   "A task you follow moved",
   "An invitee accepted “{{title}}”",
   "An invitee answered maybe to “{{title}}”",
@@ -7128,8 +7122,7 @@
  "src/modules/operations/operations_file/operations_file.in_charge.js": [
   "Choose somebody with an active login to be in charge of this… #07248b6d",
   "Its late milestones and its client's messages now reach you.",
-  "You are in charge of file {{ref}}",
-  "not an active login"
+  "You are in charge of file {{ref}}"
  ],
  "src/modules/operations/operations_file/operations_file.service.js": [
   "An operations file's reference is permanent and cannot be changed",

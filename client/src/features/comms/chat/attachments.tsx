@@ -28,6 +28,7 @@ import type { CommAttachment } from "@/lib/smartcomm-api";
 import { useObjectUrl, useNearViewport } from "./use-object-url";
 import { VoiceNote, type BubbleTone } from "./voice-note";
 import { ErpCardView } from "./erp-card";
+import { TaskCardView } from "./task-card";
 import { CallSummaryCardView } from "../call/call-summary-card";
 
 /**
@@ -230,6 +231,9 @@ export function Attachments({
         const key = a.attachment_id || `${a.attachment_kind}-${i}`;
         if (a.attachment_kind === "ERP") {
           return <ErpCardView key={key} card={a.erp_card || null} label={a.erp_label} />;
+        }
+        if (a.attachment_kind === "TASK") {
+          return <TaskCardView key={key} card={a.task_card || null} label={a.erp_label} />;
         }
         if (a.attachment_kind === "CALL") {
           // A posted call summary (PR-2). Resolved live on the thread read, so a

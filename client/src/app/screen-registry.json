@@ -1970,7 +1970,7 @@
       "route": "/workspace/tasks",
       "area": "home",
       "module_key": "MOD-00A",
-      "purpose": "The task board — one column per status, cards draggable between them with a keyboard-accessible Move menu, and a detail panel carrying the task's steps and a link to the record it is about. An audience switch appears only for callers whose grants let them see beyond their own work.",
+      "purpose": "The task board — one column per status, cards draggable between them with a keyboard-accessible Move menu, and a detail panel carrying the task's steps and a link to the record it is about. An audience switch appears only for callers whose grants let them see beyond their own work. An approver's settings button (?settings=open) opens Task Settings: whose name the tasks Praxis gives out by itself carry.",
       "actions": [
         "create task",
         "move task",
@@ -1983,8 +1983,11 @@
         "create_task",
         "update_task",
         "change_task_status",
+        "add_task_note",
         "delete_task",
-        "find_assignees"
+        "find_assignees",
+        "task_settings",
+        "set_task_settings"
       ],
       "title_fr": "Tâches"
     },

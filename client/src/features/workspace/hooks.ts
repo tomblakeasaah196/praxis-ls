@@ -236,6 +236,22 @@ function useWorkspaceMutation<T, V>(fn: (vars: V) => Promise<T>) {
   });
 }
 
+export const useAddTaskNote = () =>
+  useWorkspaceMutation(({ id, body, audience }: { id: string; body: string; audience?: Audience }) =>
+    api.addTaskNote(id, body, audience),
+  );
+
+/** Read afresh on every opening of the window: somebody else may have changed it since. */
+export const useTaskSettings = (open: boolean) =>
+  useQuery<api.TaskSettings>({
+    queryKey: [ROOT, "task-settings"],
+    queryFn: () => api.getTaskSettings(),
+    enabled: open,
+    staleTime: 0,
+  });
+export const useSaveTaskSettings = () =>
+  useWorkspaceMutation((input: { senders: string[] }) => api.saveTaskSettings(input));
+
 export const useCreateTask = () => useWorkspaceMutation((input: TaskInput) => api.createTask(input));
 export const useUpdateTask = () =>
   useWorkspaceMutation(
@@ -269,14 +285,16 @@ export function useMoveTask() {
   return useMutation<
     Task,
     Error,
-    { id: string; status: TaskStatus; audience?: Audience },
+    { id: string; status: TaskStatus; audience?: Audience; note?: string | null },
     { boards: Array<[readonly unknown[], api.BoardResponse | undefined]>; tasks: Array<[readonly unknown[], Task | undefined]> }
   >({
     // The audience is passed only when there IS one, rather than as a trailing
     // `undefined`. A move from a screen with no wider reach to name is the same
     // request it has always been, so the default path keeps its exact shape.
-    mutationFn: ({ id, status, audience }) =>
-      audience ? api.moveTask(id, status, audience) : api.moveTask(id, status),
+    mutationFn: ({ id, status, audience, note }) =>
+      note
+        ? api.moveTask(id, status, audience, note)
+        : audience ? api.moveTask(id, status, audience) : api.moveTask(id, status),
     onMutate: async ({ id, status }) => {
       await qc.cancelQueries({ queryKey: [...ROOT, "board"] });
       const boards = qc.getQueriesData<api.BoardResponse>({ queryKey: [...ROOT, "board"] });

@@ -113,6 +113,8 @@ describe("an alert, in French", () => {
   /** The event says that the line is somebody's: these are all texts a screen shows in French. */
   it.each([
     ["A task was assigned to you", "From Douala to Yaounde", "task.assigned"],
+    ["Your task changed", "Check the form\nNow due 24/12/2026 at 18:00", "task.updated"],
+    ["Vous a confié une tâche", "Check the form", "task.moved"],
     ["You have a query to answer", "Please try again", "hr_query.created"],
     ["Paul Ndongo", "Please try again", "comms.message_posted"],
     ["Paul Ndongo", "Check the form", "comms.message_posted"],

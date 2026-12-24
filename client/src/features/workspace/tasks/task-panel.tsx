@@ -65,8 +65,11 @@ import {
   useWorkspaceContext,
 } from "../hooks";
 import { PRIORITY_LABEL, PRIORITY_TONE, STATUS_LABEL, STATUS_TONE, recordType, stageName } from "../labels";
+import { usePrompt } from "@/components/ui/use-prompt";
+import { workspaceTask } from "@shared";
 import { TaskDialog } from "./task-dialog";
 import { BlockageSection } from "./task-blockage";
+import { NotesSection } from "./task-notes";
 
 /**
  * The stages a task is on, for the panel's list. The set when the read
@@ -125,6 +128,7 @@ export function TaskPanel({
   const { user } = useAuth();
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
+  const [prompt, promptDialog] = usePrompt();
   const timeZone = useWorkspaceContext().data?.timeZone;
   const openTask = useOpenTask(onOpenChild);
   const q = useTask(taskId, audience);
@@ -169,6 +173,38 @@ export function TaskPanel({
     }
   }
 
+  /**
+   * Move it. Finishing a task somebody else gave asks, once, what was done:
+   * they read it in the message that tells them (LED-09). It may stay empty.
+   */
+  async function changeStatus(status: Task["status"]) {
+    if (!task) return;
+    const me = user?.user_id;
+    const mineToFinish = task.assigned_to === me && (task.assigned_by ?? task.created_by) !== me;
+    let note: string | null = null;
+    // Not for one that is blocked: the server is about to refuse it.
+    if (status === "DONE" && mineToFinish && !task.is_blocked) {
+      note = await prompt({
+        title: tr("Mark This Task as Done?"),
+        label: tr("What Was Done"),
+        hint: tr("Whoever gave you the task reads this. You can leave it empty."),
+        multiline: true,
+        optional: true,
+        validate: (v) => (v.trim().length > workspaceTask.NOTE_MAX ? tv("At most {{n}} characters.", { n: workspaceTask.NOTE_MAX }) : null),
+        confirmLabel: tr("Mark as Done"),
+      });
+      if (note === null) return;
+    }
+    try {
+      await move.mutateAsync({ id: task.task_id, status, audience, note: note || undefined });
+    } catch (err) {
+      // A refused move (a blocked task being marked done) must leave the picker
+      // where it was, which it does: the value is the server's task, and
+      // nothing local was changed.
+      toast.error(errMsg(err));
+    }
+  }
+
   async function submitStep() {
     const title = draft.trim();
     if (!title || !task) return;
@@ -206,6 +242,7 @@ export function TaskPanel({
   return (
     <>
       {confirmDialog}
+      {promptDialog}
       <Panel
         title={task.title}
         subtitle={
@@ -366,16 +403,7 @@ export function TaskPanel({
                   // A lead's step is completed on the lead (lead-step.ts).
                   const done = leadDoneUrl(task, v);
                   if (done) return navigate(done);
-                  return void move
-                    .mutateAsync({
-                      id: task.task_id,
-                      status: v as typeof task.status,
-                      audience,
-                    })
-                    // A refused move (a blocked task being marked done) must
-                    // leave the picker where it was, which it does: the value
-                    // is the server's task, and nothing local was changed.
-                    .catch((err) => toast.error(errMsg(err)));
+                  return void changeStatus(v as typeof task.status);
                 }}
               />
             </dd>
@@ -399,6 +427,8 @@ export function TaskPanel({
           {task.description && (
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{task.description}</p>
           )}
+
+          <NotesSection task={task} audience={audience} readOnly={!mayEdit} timeZone={timeZone} />
 
           <section aria-label={tr("Steps")}>
             <h3 className="mb-2 text-sm font-medium">

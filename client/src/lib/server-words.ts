@@ -276,7 +276,7 @@ const STATED = /^(Leave request|Contract): /;
 /** A message: its title is whoever wrote it, and its line what they wrote. */
 const MESSAGE = /^(comms\.message_posted|client_message\.received|email\.thread\.(created|replied))$/;
 /** Its line is only what somebody typed: the name of a task, a reason, a comment. */
-const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
+const TYPED = /^(comms\.mentioned|mention\.created|candidate\.mentioned|support\.replied|task\.(assigned|pinged|updated|moved|overdue|status_changed)|hr_query\.created|hr_sanction\.(created|approval_requested|approved|rejected)|payroll\.advance_request_declined)$/;
 /** What such an alert says by itself, when there was nothing to read or too much to list. */
 const BY_ITSELF = /^([^:]+: )?(New message\b.*|(Sent|Shared) (an?|\d+) [a-z ]+)$|^\d+ more new |^Open the /;
 

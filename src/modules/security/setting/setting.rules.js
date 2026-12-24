@@ -14,6 +14,8 @@ const KNOWN_SECTIONS = [
   "document_template", "integration_secret", "email_signature",
   // Settings › Website › Messages: the inbox, the sender mailbox, the bot check.
   "website_messages",
+  // My Workspace › Task Settings: who the automatic tasks come from.
+  "workspace",
 ];
 
 // document_template.status vocabulary, enforced so a consuming module can trust the shape it reads back (see
@@ -81,6 +83,13 @@ function assertValue(section, key, value) {
     const parsed = require("@praxis/shared").lead.defaultOwnerSetting.safeParse(value);
     if (!parsed.success) {
       throw new AppError("BAD_VALUE", "sales.default_owner must be { user_id: <a user id or null> }", 422);
+    }
+  }
+  // My Workspace › Task Settings: whose name the tasks Praxis gives out carry.
+  if (section === "workspace" && key === "auto_tasks") {
+    const parsed = require("@praxis/shared").workspaceTask.settingsStored.safeParse(value);
+    if (!parsed.success) {
+      throw new AppError("BAD_VALUE", "workspace.auto_tasks is not valid", 422, parsed.error.flatten().fieldErrors);
     }
   }
   // Settings › Website › Messages. The shared definition, so the screen and the

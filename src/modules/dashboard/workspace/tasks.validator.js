@@ -174,13 +174,6 @@ const taskUpdateShape = z
 const NOTHING_TO_UPDATE = { message: "nothing to update" };
 const taskUpdate = taskUpdateShape.refine((v) => Object.keys(v).length > 0, NOTHING_TO_UPDATE);
 
-// The effective audience rides on the body so a Team/All card moved from the
-// board reaches the server with the reach the board was rendered at (B-03).
-// It is a REQUEST, never authority: `resolveAudience` narrows it server-side.
-const statusChange = z
-  .object({ status: z.enum(STATUSES), audience: z.enum(AUDIENCES).optional() })
-  .strict();
-
 const subtaskAdd = z
   .object({
     title: z.string().trim().min(1, "a step needs a title").max(300),
@@ -470,7 +463,6 @@ module.exports = {
   // Bodies
   taskCreate: body(taskCreate),
   taskUpdate: body(taskUpdate),
-  statusChange: body(statusChange),
   subtaskAdd: body(subtaskAdd),
   subtaskPatch: body(subtaskPatch),
   watcherAdd: body(watcherAdd),
@@ -502,12 +494,11 @@ module.exports = {
     aiTaskUpdate: taskUpdateShape
       .extend({ task_id: z.string().guid() })
       .refine((v) => Object.keys(v).length > 1, NOTHING_TO_UPDATE),
-    aiStatusChange: statusChange.extend({ task_id: z.string().guid() }),
     aiEventUpdate: eventUpdateShape
       .extend({ event_id: z.string().guid() })
       .refine((v) => Object.keys(v).length > 1, NOTHING_TO_UPDATE),
     aiTaskDelete, aiEventDelete,
-    taskCreate, taskUpdate, statusChange, subtaskAdd, subtaskPatch, watcherAdd,
+    taskCreate, taskUpdate, subtaskAdd, subtaskPatch, watcherAdd,
     childCreate, dependencyAdd, dependencyOverride, taskPing,
     taskDetailQuery, assigneeQuery, analyticsQuery,
     eventCreate, eventUpdate, participantAdd, participantRespond,

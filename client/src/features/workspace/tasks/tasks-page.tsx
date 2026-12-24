@@ -51,6 +51,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { ScreenError } from "@/components/connection/screen-error";
 import { tr, tv } from "@/lib/i18n";
+import { PageSettingsButton } from "@/components/page-settings-button";
 import { useTaskBoard } from "../hooks";
 import { SearchField } from "../search-field";
 import type { Audience } from "../api";
@@ -62,6 +63,7 @@ import type { TaskListFilters } from "./task-list";
 import { TASK_PRIORITIES, TASK_STATUSES } from "../api";
 import type { TaskListState, TaskPriority, TaskSort, TaskStatus } from "../api";
 import { TaskPanel } from "./task-panel";
+import { TaskSettingsDialog } from "./task-settings";
 import { useCan } from "@/lib/route-access";
 
 /*
@@ -151,6 +153,18 @@ export function TasksPage() {
   );
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
+  // Task Settings (LED-09), for an approver only. `?settings=open` opens it too.
+  const settingsOpen = params.get("settings") === "open" && can("approve");
+  const showSettings = (open: boolean) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (open) next.set("settings", "open");
+        else next.delete("settings");
+        return next;
+      },
+      { replace: true },
+    );
 
   // The file filter and the search reach the board too, so switching
   // Board↔List keeps the narrowing rather than silently widening back to the
@@ -266,7 +280,12 @@ export function TasksPage() {
         eyebrow={<HubCrumb area="My Workspace" to="/workspace" />}
         title={tr("Tasks")}
         description={tr("What has to happen, in the order it has to happen in. Drag a card to move it, or use the Move menu.")}
-        action={can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Task")}</Button>}
+        action={
+          <div className="flex items-center gap-2">
+            {can("approve") && <PageSettingsButton label={tr("Task Settings")} onClick={() => showSettings(true)} />}
+            {can("create") && <Button onClick={() => setCreateOpen(true)}>{tr("New Task")}</Button>}
+          </div>
+        }
       />
       <HubTabs />
 
@@ -437,6 +456,7 @@ export function TasksPage() {
       )}
 
       <TaskDialog open={createOpen} onClose={() => setCreateOpen(false)} />
+      <TaskSettingsDialog open={settingsOpen} onClose={() => showSettings(false)} />
     </section>
   );
 }

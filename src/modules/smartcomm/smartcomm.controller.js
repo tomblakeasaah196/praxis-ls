@@ -88,9 +88,15 @@ module.exports = {
    * chat as slow as the slowest link inside it.
    */
   thread: asyncHandler(async (req, res) => {
-    const allow = await erpAllow(req);
+    const [allow, [workspace]] = await Promise.all([erpAllow(req), readPermissions(req, [["MOD-00A", "view"]])]);
     const data = await commsDb(req, (c) => service.thread(c, {
-      groupId: req.params.id, actor: actor(req), limit: req.query.limit, before: req.query.before,
+      groupId: req.params.id, actor: actor(req),
+      // How far this reader sees tasks, for the task cards (LED-09): the reach
+      // My Workspace gives them, or their own tasks alone without that page.
+      taskReach: workspace
+        ? { permission_scope: req.permission_scope || "all", scope_ids: req.scope_ids || null }
+        : {},
+      limit: req.query.limit, before: req.query.before,
       beforeId: req.query.before_id, throughId: req.query.through_id, erpAllow: allow,
       tenantMeta: req.tenant, env: COMMS_ENV,
       // The thread is live; the records its cards name are business data, so
