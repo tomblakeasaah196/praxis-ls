@@ -226,20 +226,21 @@ function PreferencesPanel() {
         <table className="w-full text-sm">
           <thead className="bg-muted/60">
             <tr>
-              <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+              <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground sm:px-3">
                 {tr("Category")}
               </th>
               {COLUMNS.map((ch) => (
                 <th
                   key={ch}
-                  className="px-3 py-2 text-center text-xs font-medium text-muted-foreground"
+                  className="px-2 py-2 text-center text-xs font-medium text-muted-foreground sm:px-3"
                   title={
                     ch === INTERRUPT
                       ? tr("Plays a sound, keeps the banner on screen until you deal with it, and vibrates a phone")
                       : undefined
                   }
                 >
-                  {tr(COLUMN_LABEL[ch] || ch)}
+                  {/* "E-mail" stays whole on a phone. */}
+                  <span className={ch === "EMAIL" ? "whitespace-nowrap" : undefined}>{tr(COLUMN_LABEL[ch] || ch)}</span>
                 </th>
               ))}
             </tr>
@@ -249,16 +250,16 @@ function PreferencesPanel() {
               const locked = isSecurity(c);
               return (
                 <tr key={c} className="border-t">
-                  <td className="px-3 py-2 font-medium text-foreground">
+                  <td className="px-2 py-2 font-medium text-foreground sm:px-3">
                     {tr(labelOf(c))}
                     {locked && (
-                      <span className="ml-2 align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      <span className="ml-2 inline-block whitespace-nowrap align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                         {tr("Always On")}
                       </span>
                     )}
                   </td>
                   {COLUMNS.map((ch) => (
-                    <td key={ch} className="px-3 py-2 text-center">
+                    <td key={ch} className="px-2 py-2 text-center sm:px-3">
                       {/* The Checkbox primitive, so the grid has the same
                           box, focus ring and disabled look as every other
                           checkbox. The column heading is the visible label;
@@ -271,7 +272,7 @@ function PreferencesPanel() {
                           checked={locked ? true : !!value[key(c, ch)]}
                           disabled={locked}
                           onCheckedChange={() => !locked && toggle(c, ch)}
-                          label={<span className="sr-only">{`${tr(COLUMN_LABEL[ch] || ch)}: ${tr(labelOf(c))}`}</span>}
+                          label={<span className="sr-only">{tv("{{label}}: {{value}}", { label: tr(COLUMN_LABEL[ch] || ch), value: tr(labelOf(c)) })}</span>}
                         />
                       </span>
                     </td>
@@ -519,7 +520,7 @@ export function NotificationsPage() {
     {
       key: "created_at",
       label: tr("When"),
-      render: (r) => <span className="num">{dateTimeFmt(r.created_at)}</span>,
+      render: (r) => <span className="num whitespace-nowrap">{dateTimeFmt(r.created_at)}</span>,
     },
     {
       key: "_a",
@@ -532,6 +533,7 @@ export function NotificationsPage() {
             <Button
               size="sm"
               variant="outline"
+              className="whitespace-nowrap"
               disabled={busy === r.notification_id}
               onClick={() => markRead(r.notification_id)}
             >
