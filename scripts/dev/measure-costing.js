@@ -11,7 +11,8 @@
  *   CASES=17,18,34,35 LANG_DOC=fr OUT=/tmp/cst node scripts/dev/measure-costing.js
  *
  * Options: CASES · LANG_DOC (en) · OUT (a directory: writes one PDF per case) ·
- * NO_SEAL · NO_LOGO · LONG (the worst case: longest real descriptions, a
+ * NO_SEAL · NO_LOGO · STEPS (1: the approval chain's length, one box each) ·
+ * LONG (the worst case: longest real descriptions, a
  * two-line pricer remark, every shipment facet, a four-line client block).
  *
  * Exits 1 if any case lands on a different number of pages than the rule.
@@ -62,8 +63,10 @@ async function main() {
     for (const n of cases) {
       const cfg = kit.mergeCfg({ logo_url: process.env.NO_LOGO ? "" : LOGO }, { language });
       cfg.watermark = "TEST SANDBOX";
-      const data = fixture.costing(n, { long: Boolean(process.env.LONG), seals: !process.env.NO_SEAL, qrSvg, language });
-      await page.setContent(tpl.build(data, cfg, fixture.ENTITY, null), { waitUntil: "load" });
+      const data = fixture.costing(n, { long: Boolean(process.env.LONG), seals: !process.env.NO_SEAL, steps: Number(process.env.STEPS) || 1, qrSvg, language });
+      // A sheet nobody has approved carries the page's own QR in its foot.
+      const verify = process.env.NO_SEAL ? { url, code: "TFQB5KV05XY2", qrSvg } : null;
+      await page.setContent(tpl.build(data, cfg, fixture.ENTITY, verify), { waitUntil: "load" });
       const buf = Buffer.from(await page.pdf({ format: "A4", printBackground: true }));
       const got = pageCount(buf);
       const want = pages.paginate(n).length;

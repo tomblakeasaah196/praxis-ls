@@ -43,7 +43,8 @@ const visibility = require("../triage/visibility");
 const context = require("../binding/mail-context.service");
 const { logger } = require("../../../config/logger");
 
-const REF = (threadId) => `email_thread:${threadId}`;
+const KIND = "email_thread";
+const REF = (threadId) => `${KIND}:${threadId}`;
 
 /**
  * One card per THREAD, not per message.
@@ -114,6 +115,10 @@ async function search(client, { query, userId, user = null, limit = 10 } = {}) {
     query: String(query),
     tenantClient: client,
     allowed: ["normal", "restricted"],
+    // Mail threads only, named here: the assistant's own grounding never
+    // searches them, because who may read a thread is decided below, per
+    // thread, and not by the card's kind (services/ai/memory-access.js).
+    kinds: [KIND],
     k: Math.min(60, limit * 3),
     // This search keeps only `email_thread:` refs, so a slot spent on an OHADA
     // doc is a slot spent on a hit this function is about to throw away. The

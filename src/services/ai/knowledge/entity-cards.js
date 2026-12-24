@@ -1,10 +1,58 @@
 /**
- * Tenant rows → compact text "cards" for semantic recall. Runs on a tenant
- * connection already bound to live/sandbox. Only knowledge-bearing entities;
- * exact/current values come from function-calling, not from these cards.
- * Each card carries a confidentiality tag so retrieval can filter per RBAC.
+ * Tenant rows → compact text "cards" for recall by meaning: the company memory
+ * of Praxis AI. Runs on a tenant connection already bound to live or sandbox.
+ *
+ * ── WHAT IS CARDED, AND WHY SO LITTLE (owner decision, 23/12/2026) ───────────
+ *
+ * Eight kinds: four of reference data (billing items, the chart of accounts,
+ * our own companies and their registrations) and four of names (clients,
+ * suppliers, leads, operations files). Everything else Praxis AI reads LIVE,
+ * through the `<module>.ai.js` tools, with the reader's own rights.
+ *
+ * This file used to carry 36 lookups. On 23/12/2026 they were run against a
+ * freshly provisioned company: 10 worked, 6 named a table that does not exist
+ * and 20 read a column that does not exist. They had been written from what a
+ * table "should" be called, and the gate that knew better
+ * (`scripts/db/check-query-columns.js`) had grandfathered 40 of their bad
+ * references into its baseline. The first failing lookup stopped the whole
+ * run, so no company had a card of any kind.
+ *
+ * Repairing all of them was the wrong fix, because a card is the wrong home
+ * for most of what they held:
+ *
+ *   · a STATUS or a TOTAL is stale the moment the record moves, and the
+ *     assistant states what it recalls as fact;
+ *   · a card has no per-record rights: payroll, contracts, treasury and
+ *     journal entries were tagged "confidential" and then served to nobody,
+ *     because no caller was ever given that tag;
+ *   · every one of the 36 already has a list and a get tool that returns the
+ *     current value to exactly the people allowed to see it.
+ *
+ * So a card now holds only what does not go stale and is not secret inside its
+ * module. The four NAME cards: a name, a reference, and a place or a route. No
+ * status, no money, no tax number. The reference cards: the words of a billing
+ * item or an account, and for our own companies what the letterhead prints
+ * (legal form, share capital, where and when incorporated), never the number
+ * of a registration. "Exact and current values come from the tools" was always
+ * this file's contract; now the cards cannot break it.
+ *
+ * ── THE RULES A LOOKUP FOLLOWS ──────────────────────────────────────────────
+ *
+ *   1. Table and column names come from `migrations/tenant/`, named beside
+ *      each lookup. Never from memory.
+ *   2. Every column is written `alias.column`, so the static gate can check it
+ *      against the migrations (tests/unit/ai-memory-lookups.test.js) and the
+ *      real database can check it too (tests/integration/ai-memory-lookups).
+ *   3. `permission` is the view right the record's own tools ask for. A card
+ *      reaches only a reader who holds it (services/ai/memory-access.js).
+ *   4. One failing lookup never stops the others, and is reported by name
+ *      (`buildEntityCards`).
  */
 "use strict";
+
+const { logger } = require("../../../config/logger");
+const { captureIfOurs } = require("../../../shared/observability/capture");
+const { guarded } = require("./savepoint");
 
 /**
  * A date as this product writes them: dd/mm/yyyy.
@@ -40,411 +88,160 @@ function dmy(v) {
   return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
 }
 
+/** "a, b" from the parts that are there. */
+const joined = (parts, sep = ", ") => parts.filter((p) => p !== null && p !== undefined && String(p).trim() !== "").join(sep);
 
-// [sql, mapRow→card] per entity. Defensive: LIMIT and only-if-table-exists.
+/** A second name, only when it says something the first does not. */
+const otherName = (name, other) =>
+  other && String(other).trim() && String(other).trim().toLowerCase() !== String(name || "").trim().toLowerCase() ? String(other).trim() : null;
+
+/**
+ * One lookup per kind of card.
+ *
+ *   key         the table (or view) it reads first: no such table, no cards
+ *   kind        the card's kind, the prefix of its ref (`ai_document.source_kind`)
+ *   permission  the view right a reader must hold to be handed these cards
+ *   sql         the lookup, newest first, `$1` = the most rows to read
+ *   card(row)   → { ref, title, text, confidentiality }
+ */
 const BUILDERS = [
+  /* ── Names: who and what the company works with ──────────────────────────
+   *
+   * A name, a reference, and a place or a route. Nothing here changes when the
+   * record moves on, and nothing here is hidden from a person who may open
+   * the list these come from. */
   {
-    key: "dossier",
-    sql: `SELECT d.ref, d.status, d.incoterm, d.pol, d.pod, c.name AS client
-            FROM dossier_visible d LEFT JOIN client_master c ON c.client_id = d.client_id
-           ORDER BY d.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `dossier:${r.ref}`,
-      title: `Operations file ${r.ref}`,
-      confidentiality: "normal",
-      text: `Operations file ${r.ref} for client ${r.client || "?"} — status ${r.status}, incoterm ${r.incoterm || "?"}, route ${r.pol || "?"}→${r.pod || "?"}.`,
-    }),
+    // dossier_visible: 0671 (every file but a half-made DRAFT). ref, pol, pod,
+    // client_id: 0310. title: 0508. client_master.name: 0300.
+    key: "dossier_visible",
+    kind: "dossier",
+    permission: "MOD-29:view",
+    sql: `SELECT d.ref, d.title, d.pol, d.pod, c.name AS client
+            FROM dossier_visible d
+            LEFT JOIN client_master c ON c.client_id = d.client_id
+           ORDER BY d.created_at DESC, d.dossier_id
+           LIMIT $1`,
+    card: (r) => {
+      const route = r.pol || r.pod ? `route ${r.pol || "?"} to ${r.pod || "?"}` : null;
+      return {
+        ref: `dossier:${r.ref}`,
+        title: `Operations file ${r.ref}`,
+        confidentiality: "normal",
+        text: `Operations file ${r.ref}${r.title ? `, "${r.title}"` : ""}${r.client ? `, for client ${r.client}` : ""}${route ? `, ${route}` : ""}.`,
+      };
+    },
   },
   {
+    // client_master: 0300 (client_id, ref, name). city, country_code: 0480.
+    // trading_name: 0511. merged_into_id: 0517 (a merged duplicate is not a client).
     key: "client_master",
-    sql: `SELECT ref, name, niu, payment_terms_days FROM client_master ORDER BY created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `client:${r.ref || r.name}`,
-      title: `Client ${r.name}`,
-      confidentiality: "normal",
-      text: `Client ${r.name} (ref ${r.ref || "?"}, NIU ${r.niu || "?"}), payment terms ${r.payment_terms_days || "?"} days.`,
-    }),
+    kind: "client",
+    permission: "MOD-03:view",
+    sql: `SELECT c.client_id, c.ref, c.name, c.trading_name, c.city, c.country_code
+            FROM client_master c
+           WHERE c.merged_into_id IS NULL
+           ORDER BY c.created_at DESC, c.client_id
+           LIMIT $1`,
+    card: (r) => {
+      const also = otherName(r.name, r.trading_name);
+      return {
+        ref: `client:${r.ref || r.client_id}`,
+        title: `Client ${r.name}`,
+        confidentiality: "normal",
+        text: `Client ${r.name}${also ? `, trading as ${also}` : ""}${r.ref ? ` (reference ${r.ref})` : ""}${joined([r.city, r.country_code]) ? `, ${joined([r.city, r.country_code])}` : ""}.`,
+      };
+    },
   },
   {
-    key: "dictionary_item",
-    sql: `SELECT code, label_fr, label_en, category, is_disbursement FROM dictionary_item ORDER BY code LIMIT $1`,
-    card: (r) => ({
-      ref: `dict:${r.code}`,
-      title: `Dictionary item ${r.code}`,
-      confidentiality: "normal",
-      text: `Billing item ${r.code}: ${r.label_en || r.label_fr} (${r.category}${r.is_disbursement ? ", débours" : ""}).`,
-    }),
-  },
-  // ── Expanded entity coverage ──
-  // THE BREADTH FIX. The AI's knowledge base only covered 3 entity types, so
-  // retrieval grounding was thin — the vector search covered docs and schema
-  // but very few actual business records. These additions cover the high-value
-  // entities the assistant is most often asked about.
-  {
-    key: "final_invoice",
-    sql: `SELECT i.invoice_id, i.doc_number, i.status, i.total_ttc, c.name AS client, i.issued_at
-            FROM final_invoice i LEFT JOIN client_master c ON c.client_id = i.client_id
-           ORDER BY i.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `invoice:${r.doc_number || r.invoice_id}`,
-      title: `Invoice ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Invoice ${r.doc_number || "draft"} for ${r.client || "?"} — status ${r.status}, total ${r.total_ttc || 0} XAF${r.issued_at ? `, issued ${dmy(r.issued_at)}` : ""}.`,
-    }),
-  },
-  {
-    key: "quotation",
-    sql: `SELECT q.quotation_id, q.doc_number, q.status, q.total_ttc, COALESCE(c.name, l.company_name) AS client
-            FROM quotation q LEFT JOIN client_master c ON c.client_id = q.client_id
-            LEFT JOIN lead l ON l.lead_id = q.lead_id
-           ORDER BY q.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `quotation:${r.doc_number || r.quotation_id}`,
-      title: `Quotation ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Quotation ${r.doc_number || "draft"} for ${r.client || "?"} — status ${r.status}, total ${r.total_ttc || 0} XAF.`,
-    }),
-  },
-  {
+    // supplier_master: 0300 (supplier_id, ref, name). city, country_code: 0480.
+    // trading_name: 0511. merged_into_id: 0517.
     key: "supplier_master",
-    sql: `SELECT ref, name, niu FROM supplier_master ORDER BY created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `supplier:${r.ref || r.name}`,
-      title: `Supplier ${r.name}`,
-      confidentiality: "normal",
-      text: `Supplier ${r.name} (ref ${r.ref || "?"}, NIU ${r.niu || "?"}).`,
-    }),
+    kind: "supplier",
+    permission: "MOD-04:view",
+    sql: `SELECT s.supplier_id, s.ref, s.name, s.trading_name, s.city, s.country_code
+            FROM supplier_master s
+           WHERE s.merged_into_id IS NULL
+           ORDER BY s.created_at DESC, s.supplier_id
+           LIMIT $1`,
+    card: (r) => {
+      const also = otherName(r.name, r.trading_name);
+      return {
+        ref: `supplier:${r.ref || r.supplier_id}`,
+        title: `Supplier ${r.name}`,
+        confidentiality: "normal",
+        text: `Supplier ${r.name}${also ? `, trading as ${also}` : ""}${r.ref ? ` (reference ${r.ref})` : ""}${joined([r.city, r.country_code]) ? `, ${joined([r.city, r.country_code])}` : ""}.`,
+      };
+    },
   },
   {
-    key: "purchase_order",
-    sql: `SELECT po.po_id, po.doc_number, po.status, s.name AS supplier, po.total_ttc
-            FROM purchase_order po LEFT JOIN supplier_master s ON s.supplier_id = po.supplier_id
-           ORDER BY po.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `purchase_order:${r.doc_number || r.po_id}`,
-      title: `Purchase Order ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Purchase order ${r.doc_number || "draft"} from ${r.supplier || "?"} — status ${r.status}, total ${r.total_ttc || 0} XAF.`,
-    }),
-  },
-  {
-    key: "employee",
-    sql: `SELECT employee_id, full_name, position, department, status FROM employee ORDER BY created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `employee:${r.full_name}`,
-      title: `Employee ${r.full_name}`,
-      confidentiality: "confidential",
-      text: `Employee ${r.full_name} — ${r.position || "?"}, ${r.department || "?"} department, status ${r.status || "active"}.`,
-    }),
-  },
-  {
-    key: "vehicle",
-    sql: `SELECT vehicle_id, plate, make, model, status, vehicle_type FROM vehicle ORDER BY created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `vehicle:${r.plate}`,
-      title: `Vehicle ${r.plate}`,
-      confidentiality: "normal",
-      text: `Vehicle ${r.plate} — ${r.make || ""} ${r.model || ""} (${r.vehicle_type || "?"}), status ${r.status || "?"}.`,
-    }),
-  },
-  {
-    key: "proforma",
-    sql: `SELECT p.proforma_id, p.doc_number, p.status, p.total_ttc, c.name AS client
-            FROM proforma p LEFT JOIN client_master c ON c.client_id = p.client_id
-           ORDER BY p.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `proforma:${r.doc_number || r.proforma_id}`,
-      title: `Proforma ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Proforma invoice ${r.doc_number || "draft"} for ${r.client || "?"} — status ${r.status}, total ${r.total_ttc || 0} XAF.`,
-    }),
-  },
-  {
-    key: "supplier_invoice",
-    sql: `SELECT si.supplier_invoice_id, si.doc_number, si.status, si.total_ttc, s.name AS supplier
-            FROM supplier_invoice si LEFT JOIN supplier_master s ON s.supplier_id = si.supplier_id
-           ORDER BY si.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `supplier_invoice:${r.doc_number || r.supplier_invoice_id}`,
-      title: `Supplier Invoice ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Supplier invoice ${r.doc_number || "draft"} from ${r.supplier || "?"} — status ${r.status}, total ${r.total_ttc || 0} XAF.`,
-    }),
-  },
-  {
+    // lead: 0350 (lead_id, company_name, contact_name). public_ref, country:
+    // 0683. merged_into_lead_id: 14510 (one row per company since 14512).
     key: "lead",
-    sql: `SELECT lead_id, company_name, contact_name, status, source, client_id FROM lead
-           WHERE merged_into_lead_id IS NULL ORDER BY created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `lead:${r.company_name || r.contact_name}`,
-      title: `Lead ${r.company_name || r.contact_name}`,
-      confidentiality: "normal",
-      text: `Company ${r.company_name || "?"} (contact ${r.contact_name || "?"}), ${r.client_id ? "client" : "prospect"}, source ${r.source || "?"}, ${r.status === "ARCHIVED" ? "archived" : "open"}.`,
-    }),
+    kind: "lead",
+    permission: "MOD-20:view",
+    sql: `SELECT l.lead_id, l.public_ref, l.company_name, l.contact_name, l.country
+            FROM lead l
+           WHERE l.merged_into_lead_id IS NULL
+           ORDER BY l.created_at DESC, l.lead_id
+           LIMIT $1`,
+    card: (r) => {
+      // The company is the lead. A person's name is carded only when there is
+      // no company to name, because then the person IS the lead.
+      const name = r.company_name || r.contact_name || "?";
+      return {
+        ref: `lead:${r.public_ref || r.lead_id}`,
+        title: `Lead ${name}`,
+        confidentiality: "normal",
+        text: `Lead ${name}${r.public_ref ? ` (reference ${r.public_ref})` : ""}${r.country ? `, ${r.country}` : ""}.`,
+      };
+    },
+  },
+
+  /* ── Reference data: the words the company bills and posts in ────────────
+   *
+   * Carded in both languages, because the reader asks in one and the code was
+   * named in the other: "manutention portuaire" has to find "port handling". */
+  {
+    // dictionary_item: 0200 (code, label_fr, label_en, category, is_active).
+    // subcategory: 0630. is_disbursement: 0640 (renamed from is_debours).
+    // binned_at, hidden_at: 0641 (the bin and the hidden list are not offered).
+    key: "dictionary_item",
+    kind: "dict",
+    permission: "MOD-05:view",
+    sql: `SELECT di.code, di.label_fr, di.label_en, di.category, di.subcategory, di.is_disbursement
+            FROM dictionary_item di
+           WHERE di.is_active AND di.binned_at IS NULL AND di.hidden_at IS NULL
+           ORDER BY di.code
+           LIMIT $1`,
+    card: (r) => {
+      const fr = otherName(r.label_en, r.label_fr);
+      return {
+        ref: `dict:${r.code}`,
+        title: `Billing item ${r.code}`,
+        confidentiality: "normal",
+        text: `Billing item ${r.code}: ${r.label_en || r.label_fr}${r.label_en && fr ? ` (in French: ${fr})` : ""}. Category ${joined([r.category, r.subcategory], ", ") || "?"}${r.is_disbursement ? ", a disbursement (débours)" : ""}.`,
+      };
+    },
   },
   {
-    // The deal, since the Sales lean revamp: a request and its stage. The
-    // value stays off the card, as money stays off every AI read of Sales.
-    key: "quote_request",
-    sql: `SELECT q.quote_request_id, q.public_ref, q.title, q.stage, l.company_name
-            FROM quote_request q LEFT JOIN lead l ON l.lead_id = q.lead_id
-           ORDER BY q.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `quote_request:${r.public_ref || r.quote_request_id}`,
-      title: `Request ${r.public_ref || r.title || "without a reference"}`,
-      confidentiality: "normal",
-      text: `Request ${r.public_ref || r.title || "?"} from ${r.company_name || "?"}: stage ${r.stage}.`,
-    }),
-  },
-  // ── Operations & logistics ──
-  {
-    key: "costing",
-    sql: `SELECT c.costing_id, c.status, c.total_revenue, c.total_cost, c.margin_pct, d.ref AS dossier_ref
-            FROM costing c LEFT JOIN dossier_visible d ON d.dossier_id = c.dossier_id
-           ORDER BY c.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `costing:${r.costing_id}`,
-      title: `Costing for ${r.dossier_ref || "dossier"}`,
-      confidentiality: "confidential",
-      text: `Costing for dossier ${r.dossier_ref || "?"} — status ${r.status}, revenue ${r.total_revenue || 0} XAF, cost ${r.total_cost || 0} XAF, margin ${r.margin_pct || 0}%.`,
-    }),
-  },
-  {
-    key: "transit_order",
-    sql: `SELECT transit_order_id, ref, status, transport_mode, pol, pod, etd, eta
-            FROM transit_order ORDER BY created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `transit:${r.ref}`,
-      title: `Transit Order ${r.ref}`,
-      confidentiality: "normal",
-      text: `Transit order ${r.ref} — ${r.transport_mode || "?"}, ${r.pol || "?"}→${r.pod || "?"}, status ${r.status}${r.etd ? `, ETD ${dmy(r.etd)}` : ""}${r.eta ? `, ETA ${dmy(r.eta)}` : ""}.`,
-    }),
-  },
-  {
-    key: "delivery_note",
-    sql: `SELECT dn.delivery_note_id, dn.doc_number, dn.status, dn.delivery_date, c.name AS client
-            FROM delivery_note dn LEFT JOIN client_master c ON c.client_id = dn.client_id
-           ORDER BY dn.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `delivery_note:${r.doc_number || r.delivery_note_id}`,
-      title: `Delivery Note ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Delivery note ${r.doc_number || "draft"} for ${r.client || "?"} — status ${r.status}${r.delivery_date ? `, delivered ${dmy(r.delivery_date)}` : ""}.`,
-    }),
-  },
-  {
-    key: "milestone",
-    sql: `SELECT m.milestone_id, m.title, m.status, m.due_date, d.ref AS dossier_ref
-            FROM milestone m LEFT JOIN dossier_visible d ON d.dossier_id = m.dossier_id
-           ORDER BY m.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `milestone:${r.title}`,
-      title: `Milestone: ${r.title}`,
-      confidentiality: "normal",
-      text: `Milestone "${r.title}" on dossier ${r.dossier_ref || "?"} — status ${r.status}${r.due_date ? `, due ${dmy(r.due_date)}` : ""}.`,
-    }),
-  },
-  // ── Procurement ──
-  {
-    key: "purchase_request",
-    sql: `SELECT pr.purchase_request_id, pr.doc_number, pr.status, pr.requested_by, pr.total_ttc
-            FROM purchase_request pr ORDER BY pr.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `purchase_request:${r.doc_number || r.purchase_request_id}`,
-      title: `Purchase Request ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Purchase request ${r.doc_number || "draft"} by ${r.requested_by || "?"} — status ${r.status}, total ${r.total_ttc || 0} XAF.`,
-    }),
-  },
-  {
-    key: "goods_received_note",
-    sql: `SELECT grn.goods_received_note_id, grn.doc_number, grn.status, grn.received_date, s.name AS supplier
-            FROM goods_received_note grn LEFT JOIN supplier_master s ON s.supplier_id = grn.supplier_id
-           ORDER BY grn.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `grn:${r.doc_number || r.goods_received_note_id}`,
-      title: `GRN ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Goods received note ${r.doc_number || "draft"} from ${r.supplier || "?"} — status ${r.status}${r.received_date ? `, received ${dmy(r.received_date)}` : ""}.`,
-    }),
-  },
-  // ── Finance ──
-  {
-    key: "cash_request",
-    sql: `SELECT cr.cash_request_id, cr.status, cr.total_amount, cr.requested_by, d.ref AS dossier_ref
-            FROM cash_request cr LEFT JOIN dossier_visible d ON d.dossier_id = cr.dossier_id
-           ORDER BY cr.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `cash_request:${r.cash_request_id}`,
-      title: `Cash Request`,
-      confidentiality: "confidential",
-      text: `Cash request for dossier ${r.dossier_ref || "?"} — status ${r.status}, amount ${r.total_amount || 0} XAF, requested by ${r.requested_by || "?"}.`,
-    }),
-  },
-  {
-    key: "journal_entry",
-    sql: `SELECT je.journal_entry_id, je.entry_ref, je.status, je.entry_date, je.total_debit, je.description
-            FROM journal_entry je ORDER BY je.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `journal_entry:${r.entry_ref || r.journal_entry_id}`,
-      title: `Journal Entry ${r.entry_ref || "draft"}`,
-      confidentiality: "confidential",
-      text: `Journal entry ${r.entry_ref || "draft"} — ${r.description || "no description"}, status ${r.status}, total debit ${r.total_debit || 0} XAF${r.entry_date ? `, dated ${dmy(r.entry_date)}` : ""}.`,
-    }),
-  },
-  {
-    key: "tax_declaration",
-    sql: `SELECT td.tax_declaration_id, td.doc_number, td.status, td.tax_period, td.total_tax_due
-            FROM tax_declaration td ORDER BY td.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `tax_declaration:${r.doc_number || r.tax_declaration_id}`,
-      title: `Tax Declaration ${r.doc_number || "draft"}`,
-      confidentiality: "confidential",
-      text: `Tax declaration ${r.doc_number || "draft"} for period ${r.tax_period || "?"} — status ${r.status}, tax due ${r.total_tax_due || 0} XAF.`,
-    }),
-  },
-  {
-    key: "asset",
-    sql: `SELECT a.asset_id, a.name, a.status, a.acquisition_cost, a.net_book_value, a.category
-            FROM asset a ORDER BY a.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `asset:${r.name}`,
-      title: `Asset: ${r.name}`,
-      confidentiality: "confidential",
-      text: `Fixed asset "${r.name}" (${r.category || "?"}) — status ${r.status}, acquisition cost ${r.acquisition_cost || 0} XAF, net book value ${r.net_book_value || 0} XAF.`,
-    }),
-  },
-  {
-    key: "debt_engagement",
-    sql: `SELECT d.debt_id, d.reference, d.status, d.principal_amount, d.outstanding_balance, d.lender
-            FROM debt_engagement d ORDER BY d.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `debt:${r.reference || r.debt_id}`,
-      title: `Debt: ${r.reference}`,
-      confidentiality: "confidential",
-      text: `Debt engagement ${r.reference || "?"} with ${r.lender || "?"} — status ${r.status}, principal ${r.principal_amount || 0} XAF, outstanding ${r.outstanding_balance || 0} XAF.`,
-    }),
-  },
-  // ── HR ──
-  {
-    key: "hr_contract",
-    sql: `SELECT hc.contract_id, hc.contract_type, hc.status, hc.start_date, hc.end_date, e.full_name AS employee_name
-            FROM hr_contract hc LEFT JOIN employee e ON e.employee_id = hc.employee_id
-           ORDER BY hc.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `contract:${r.employee_name}`,
-      title: `Contract: ${r.employee_name}`,
-      confidentiality: "confidential",
-      text: `Employment contract for ${r.employee_name || "?"} — ${r.contract_type || "?"} contract, status ${r.status}${r.start_date ? `, from ${dmy(r.start_date)}` : ""}${r.end_date ? ` to ${dmy(r.end_date)}` : ""}.`,
-    }),
-  },
-  {
-    key: "training",
-    sql: `SELECT t.training_id, t.title, t.status, t.start_date, t.end_date, t.budget
-            FROM training t ORDER BY t.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `training:${r.title}`,
-      title: `Training: ${r.title}`,
-      confidentiality: "normal",
-      text: `Training "${r.title}" — status ${r.status}${r.start_date ? `, ${dmy(r.start_date)}` : ""}${r.end_date ? ` to ${dmy(r.end_date)}` : ""}${r.budget ? `, budget ${r.budget} XAF` : ""}.`,
-    }),
-  },
-  {
-    key: "payroll",
-    sql: `SELECT p.payroll_id, p.period, p.status, p.total_gross, p.total_net, p.employee_count
-            FROM payroll p ORDER BY p.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `payroll:${r.period}`,
-      title: `Payroll ${r.period}`,
-      confidentiality: "confidential",
-      text: `Payroll for ${r.period || "?"} — status ${r.status}, ${r.employee_count || 0} employees, gross ${r.total_gross || 0} XAF, net ${r.total_net || 0} XAF.`,
-    }),
-  },
-  // ── Fleet ──
-  {
-    key: "driver",
-    sql: `SELECT d.driver_id, d.full_name, d.license_number, d.status, d.license_expiry
-            FROM driver d ORDER BY d.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `driver:${r.full_name}`,
-      title: `Driver: ${r.full_name}`,
-      confidentiality: "normal",
-      text: `Driver ${r.full_name} — license ${r.license_number || "?"}, status ${r.status}${r.license_expiry ? `, license expires ${dmy(r.license_expiry)}` : ""}.`,
-    }),
-  },
-  {
-    key: "fuel_log",
-    sql: `SELECT fl.fuel_log_id, fl.quantity_litres, fl.cost, fl.log_date, v.plate
-            FROM fuel_log fl LEFT JOIN vehicle v ON v.vehicle_id = fl.vehicle_id
-           ORDER BY fl.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `fuel_log:${r.fuel_log_id}`,
-      title: `Fuel Log: ${r.plate}`,
-      confidentiality: "normal",
-      text: `Fuel log for vehicle ${r.plate || "?"} — ${r.quantity_litres || 0} litres, cost ${r.cost || 0} XAF${r.log_date ? `, ${dmy(r.log_date)}` : ""}.`,
-    }),
-  },
-  {
-    key: "work_order",
-    sql: `SELECT wo.work_order_id, wo.doc_number, wo.status, wo.description, v.plate
-            FROM work_order wo LEFT JOIN vehicle v ON v.vehicle_id = wo.vehicle_id
-           ORDER BY wo.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `work_order:${r.doc_number || r.work_order_id}`,
-      title: `Work Order ${r.doc_number || "draft"}`,
-      confidentiality: "normal",
-      text: `Work order ${r.doc_number || "draft"} for vehicle ${r.plate || "?"} — status ${r.status}, ${r.description || "no description"}.`,
-    }),
-  },
-  // ── WMS ──
-  {
-    key: "inventory",
-    sql: `SELECT i.inventory_id, i.name, i.sku, i.quantity_on_hand, i.unit_cost, w.name AS warehouse_name
-            FROM inventory i LEFT JOIN warehouse_location w ON w.warehouse_location_id = i.warehouse_location_id
-           ORDER BY i.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `inventory:${r.sku || r.name}`,
-      title: `Stock: ${r.name}`,
-      confidentiality: "normal",
-      text: `Inventory item "${r.name}" (SKU ${r.sku || "?"}) at ${r.warehouse_name || "?"} — ${r.quantity_on_hand || 0} units on hand, unit cost ${r.unit_cost || 0} XAF.`,
-    }),
-  },
-  {
-    key: "warehouse_location",
-    sql: `SELECT wl.warehouse_location_id, wl.name, wl.location_type, wl.capacity, wl.status
-            FROM warehouse_location wl ORDER BY wl.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `warehouse:${r.name}`,
-      title: `Warehouse: ${r.name}`,
-      confidentiality: "normal",
-      text: `Warehouse "${r.name}" — type ${r.location_type || "?"}, capacity ${r.capacity || "?"}, status ${r.status || "?"}.`,
-    }),
-  },
-  // ── Sales ──
-  // The proposal card went with the proposal (lean revamp PR 4): every proposal
-  // is a quotation now (14542), carded above under `quotation`.
-  // ── Master data ──
-  {
+    // chart_of_accounts: 0200 (code, label_fr, label_en, class, is_postable, is_active).
     key: "chart_of_accounts",
-    sql: `SELECT coa.account_id, coa.account_number, coa.account_name, coa.account_class, coa.is_active
-            FROM chart_of_accounts coa WHERE coa.is_active = true ORDER BY coa.account_number LIMIT $1`,
-    card: (r) => ({
-      ref: `account:${r.account_number}`,
-      title: `Account ${r.account_number}: ${r.account_name}`,
-      confidentiality: "normal",
-      text: `OHADA account ${r.account_number} "${r.account_name}" — class ${r.account_class || "?"}${r.is_active ? "" : " (inactive)"}.`,
-    }),
-  },
-  {
-    key: "treasury_account",
-    sql: `SELECT ta.treasury_account_id, ta.name, ta.account_type, ta.currency, ta.status, ta.bank_name
-            FROM treasury_account ta ORDER BY ta.created_at DESC LIMIT $1`,
-    card: (r) => ({
-      ref: `treasury:${r.name}`,
-      title: `Treasury: ${r.name}`,
-      confidentiality: "confidential",
-      text: `Treasury account "${r.name}" at ${r.bank_name || "?"} — type ${r.account_type || "?"}, currency ${r.currency || "XAF"}, status ${r.status || "?"}.`,
-    }),
+    kind: "account",
+    permission: "MOD-06:view",
+    sql: `SELECT coa.code, coa.label_fr, coa.label_en, coa.class, coa.is_postable
+            FROM chart_of_accounts coa
+           WHERE coa.is_active
+           ORDER BY coa.code
+           LIMIT $1`,
+    card: (r) => {
+      const fr = otherName(r.label_en, r.label_fr);
+      return {
+        ref: `account:${r.code}`,
+        title: `Account ${r.code}`,
+        confidentiality: "normal",
+        text: `OHADA account ${r.code}: ${r.label_en || r.label_fr}${r.label_en && fr ? ` (in French: ${fr})` : ""}. Class ${r.class === null || r.class === undefined ? "?" : r.class}${r.is_postable === false ? ", a heading that takes no postings" : ""}.`,
+      };
+    },
   },
 
   /* ── The tenant's OWN legal entities ─────────────────────────────────────
@@ -466,7 +263,10 @@ const BUILDERS = [
    * entity_person and is not carded here at all.
    */
   {
+    // corporate_entity: 0100, widened by 0515 (legal form, capital, incorporation).
     key: "corporate_entity",
+    kind: "entity",
+    permission: "MOD-01:view",
     sql: `SELECT e.code, e.legal_name, e.trading_name, e.legal_form, e.country_code,
                  e.registration_status, e.is_active, e.accounting_framework,
                  e.share_capital, e.share_capital_currency, e.share_capital_paid_up,
@@ -475,7 +275,8 @@ const BUILDERS = [
                  p.code AS parent_code, p.legal_name AS parent_name
             FROM corporate_entity e
             LEFT JOIN corporate_entity p ON p.entity_id = e.parent_entity_id
-           ORDER BY e.created_at DESC LIMIT $1`,
+           ORDER BY e.created_at DESC, e.entity_id
+           LIMIT $1`,
     card: (r) => {
       const name = [r.legal_name, r.legal_form].filter(Boolean).join(" ") || r.code || "?";
       const capital = r.share_capital === null || r.share_capital === undefined
@@ -509,32 +310,32 @@ const BUILDERS = [
   },
 
   /* Our own tax and trade identifiers, one card per registration — "what is our
-   * NIU", "which VAT number do we invoice under in France". Its own builder
-   * rather than a join on the card above, so `tableExists` skips it cleanly on a
-   * tenant that predates 0515 instead of failing the whole reindex.
+   * NIU", "which VAT number do we invoice under in France". Its own lookup
+   * rather than a join on the card above, so a company with no registration
+   * table yet still gets its entity cards.
    *
-   * THE NUMBER IS NOT IN THE TEXT (PR-04, Decision Q3). Retrieval cards are
-   * readable by every caller the assistant serves, with no per-module grant to
-   * filter on — the confidentiality tag on a card is a class ("normal" /
-   * "confidential"), not a capability, and no tag means "MOD-01 view". So this
+   * THE NUMBER IS NOT IN THE TEXT, AND IS NOT READ (PR-04, Decision Q3). The
    * card grounds the FACT ("SLAS holds the primary NIU in CM, expiring March")
    * and stops there: the exact value comes from the function-calling tools
-   * (`get_entity`, `get_entity_360`, `get_entity_letterhead`), which ARE
+   * (`get_entity`, `get_entity_360`, `get_entity_letterhead`), which are
    * permission-gated at MOD-01 view and return the real number to a caller who
-   * holds the grant. That has always been this file's contract — "exact/current
-   * values come from function-calling, not from these cards" — and the tax
-   * boundary is why it now applies to identifiers too. `WHERE r.number IS NOT
-   * NULL` stays: it is a data-completeness filter, not a publication. */
+   * holds the grant. `WHERE r.number IS NOT NULL` stays: it is a
+   * data-completeness filter, not a publication. */
   {
+    // entity_registration: 0515 (kind, number, country_code, issuing_authority,
+    // expires_on, is_primary).
     key: "entity_registration",
-    sql: `SELECT r.kind, r.number, r.country_code, r.issuing_authority, r.expires_on, r.is_primary,
+    kind: "entity-registration",
+    permission: "MOD-01:view",
+    sql: `SELECT r.kind, r.country_code, r.issuing_authority, r.expires_on, r.is_primary,
                  e.code AS entity_code, e.legal_name
             FROM entity_registration r
             JOIN corporate_entity e ON e.entity_id = r.entity_id
            WHERE r.number IS NOT NULL
-           ORDER BY r.created_at DESC LIMIT $1`,
+           ORDER BY r.created_at DESC, r.registration_id
+           LIMIT $1`,
     card: (r) => ({
-      ref: `entity-registration:${r.entity_code || "?"}-${r.kind || "?"}`,
+      ref: `entity-registration:${joined([r.entity_code || "?", r.kind || "?", r.country_code], "-")}`,
       title: `Our ${r.kind || "registration"} (${r.entity_code || "?"})`,
       confidentiality: "normal",
       text: `${r.legal_name || r.entity_code || "?"} holds ${r.kind || "a registration"}`
@@ -546,6 +347,27 @@ const BUILDERS = [
   },
 ];
 
+/** The kinds of card kept today, in lookup order. */
+const KINDS = BUILDERS.map((b) => b.kind);
+
+/**
+ * Kinds this file used to write and no longer does. The refresh removes any
+ * card of these kinds it finds, and retrieval never serves them, so a company
+ * that was indexed by an earlier release is cleaned by the first pass.
+ * `schema` was the per-company copy of the table structure: database language
+ * that belongs in nobody's answer (audit A4), and identical for every tenant.
+ */
+const RETIRED_KINDS = Object.freeze([
+  "invoice", "quotation", "purchase_order", "employee", "vehicle", "proforma", "supplier_invoice",
+  "quote_request", "costing", "transit", "delivery_note", "milestone", "purchase_request", "grn",
+  "cash_request", "journal_entry", "tax_declaration", "asset", "debt", "contract", "training",
+  "payroll", "driver", "fuel_log", "work_order", "inventory", "warehouse", "treasury",
+  "proposal", "opportunity", "schema",
+]);
+
+/** The most rows one lookup reads. Past it the newest are carded and the report says so. */
+const DEFAULT_LIMIT = 5000;
+
 async function tableExists(client, name) {
   const { rows } = await client.query(
     "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = $1",
@@ -554,15 +376,64 @@ async function tableExists(client, name) {
   return rows.length > 0;
 }
 
+/**
+ * Run every lookup and return its cards WITH an account of each lookup.
+ *
+ * One failing lookup never stops the others: it is caught, logged as an error
+ * with its name, and listed in `lookups` with `status: "failed"`, so the caller
+ * (the refresh job, the re-index script) reports it and keeps the cards that
+ * kind already has. A failure that is our code's (a column that is not there)
+ * is also raised as a fault. The old loop let the first failure throw, and the
+ * whole run was lost to it.
+ *
+ * Inside a transaction (a pooled connection runs one) a failed statement would
+ * poison every statement after it, which is the same bug by another road; each
+ * lookup therefore runs behind a savepoint there (`guarded`).
+ *
+ * @returns {{ cards: object[], lookups: Array<{key, kind, status, cards, capped, duplicates, error}> }}
+ *   status: "ok" | "skipped" (its table is not there) | "failed"
+ */
 async function buildEntityCards(client, opts = {}) {
-  const limit = opts.limitPerEntity || 500;
+  const limit = opts.limitPerEntity || DEFAULT_LIMIT;
+  const builders = opts.builders || BUILDERS;
   const cards = [];
-  for (const b of BUILDERS) {
-    if (!(await tableExists(client, b.key))) continue;
-    const { rows } = await client.query(b.sql, [limit]);
-    for (const r of rows) cards.push(b.card(r));
+  const lookups = [];
+  const seen = new Set();
+  for (const b of builders) {
+    const entry = { key: b.key, kind: b.kind, status: "ok", cards: 0, capped: false, duplicates: 0, error: null };
+    lookups.push(entry);
+    try {
+      const found = await guarded(client, async () => {
+        if (!(await tableExists(client, b.key))) return null;
+        return (await client.query(b.sql, [limit])).rows;
+      });
+      if (found === null) {
+        entry.status = "skipped";
+        continue;
+      }
+      entry.capped = found.length >= limit;
+      for (const r of found) {
+        const card = b.card(r);
+        // Two records that would write the same ref would overwrite each other
+        // on every pass, and be embedded again every time. The newest keeps it.
+        if (seen.has(card.ref)) {
+          entry.duplicates += 1;
+          continue;
+        }
+        seen.add(card.ref);
+        cards.push(card);
+        entry.cards += 1;
+      }
+    } catch (err) {
+      entry.status = "failed";
+      entry.error = err && err.message ? err.message : String(err);
+      logger.error({ err, lookup: b.key, kind: b.kind }, "[ai-memory] a card lookup failed; the others carried on");
+      // A lookup that reads a column that is not there needs a code fix, so it
+      // goes to the Faults list as well as the log (one fault per lookup).
+      captureIfOurs(err, { origin: "worker", route: `ai-memory/lookup/${b.key}` });
+    }
   }
-  return cards;
+  return { cards, lookups };
 }
 
-module.exports = { buildEntityCards, BUILDERS };
+module.exports = { buildEntityCards, BUILDERS, KINDS, RETIRED_KINDS, DEFAULT_LIMIT };

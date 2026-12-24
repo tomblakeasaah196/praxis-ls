@@ -33,7 +33,7 @@ import * as ops from "@/lib/operations-api";
 import * as fin from "@/lib/finance-api";
 import { useAuth } from "@/app/auth/auth-context";
 import { PostingSuggestionPanel } from "./posting-suggestion";
-import { dictionaryPosting } from "@shared";
+import { dictionaryPosting, serviceScope } from "@shared";
 import { withClears } from "@/lib/clear-on-edit";
 import { InfoHint } from "@/components/ui/info-hint";
 import { useConfirm } from "@/components/ui/use-confirm";
@@ -1500,6 +1500,15 @@ function ReviewRow({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
+/** The groups a line can be put on in one press (CST-09). Land is road and
+ *  rail; a storage or customs service is reached by All Services. */
+const SERVICE_GROUPS: { label: string; modes: string[] | null }[] = [
+  { label: "All Services", modes: null },
+  { label: "All Sea", modes: ["SEA"] },
+  { label: "All Air", modes: ["AIR"] },
+  { label: "All Land", modes: ["ROAD", "RAIL"] },
+];
+
 function ServiceTiersEditor({
   rows,
   setRows,
@@ -1524,6 +1533,29 @@ function ServiceTiersEditor({
         { service_type_id: next.service_type_id, tier: "FULL" },
       ]);
   };
+  const groups = SERVICE_GROUPS.map(({ label, modes }) => ({
+    label,
+    ids: services
+      .filter((s) => !modes || modes.includes(serviceScope.modeOf(s)))
+      .map((s) => s.service_type_id),
+  })).filter((g) => g.ids.length > 0);
+  const coreIds = new Set(
+    rows.filter((r) => r.tier === "BASIC").map((r) => r.service_type_id),
+  );
+  // Core on every service of the group: the ones already here are ticked, the
+  // missing ones added, and a service outside the group is left as it is.
+  const applyCore = (ids: string[]) =>
+    setRows((rs) => {
+      const have = new Set(rs.map((r) => r.service_type_id));
+      return [
+        ...rs.map((r) =>
+          ids.includes(r.service_type_id) ? { ...r, tier: "BASIC" as const } : r,
+        ),
+        ...ids
+          .filter((id) => !have.has(id))
+          .map((id) => ({ service_type_id: id, tier: "BASIC" as const })),
+      ];
+    });
   const nameOf = (r: TierRow) => {
     const s = services.find((x) => x.service_type_id === r.service_type_id);
     return s ? readerName(s.name_en, s.name_fr) : "";
@@ -1545,6 +1577,9 @@ function ServiceTiersEditor({
               : ""}
             {tr(
               "Tick Core when this line belongs on almost every file of that service. Suggest charges offers it ticked. Other services list it under More charges.",
+            )}{" "}
+            {tr(
+              "Apply as Core puts it on many services at once, ticked Core: all of them, or only sea, air or land (road and rail). Remove any you do not want before you save.",
             )}
           </InfoHint>
         </div>
@@ -1558,6 +1593,29 @@ function ServiceTiersEditor({
           {tr("+ Service")}
         </Button>
       </div>
+      {groups.length > 0 && (
+        <div
+          role="group"
+          aria-label={tr("Apply as Core")}
+          className="mb-3 flex flex-wrap items-center gap-2"
+        >
+          <span className="text-xs text-muted-foreground" aria-hidden>
+            {tr("Apply as Core")}
+          </span>
+          {groups.map((g) => (
+            <Button
+              key={g.label}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => applyCore(g.ids)}
+              disabled={g.ids.every((id) => coreIds.has(id))}
+            >
+              {tr(g.label)} ({g.ids.length})
+            </Button>
+          ))}
+        </div>
+      )}
       {rows.length === 0 ? (
         <p className={optional ? "text-xs text-muted-foreground" : "text-xs text-bad"}>
           {optional

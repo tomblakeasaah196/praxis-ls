@@ -163,6 +163,11 @@ const PROCESSORS = [
   { name: "purge-sweep", concurrency: 1, handler: require("./handlers/purge-sweep") },
   // Help Center search (doc/HELP_CENTER.md §8.3): the meaning index, embedded once per piece of Help text.
   { name: "help-index", concurrency: 1, handler: require("./handlers/help-index") },
+  // The company memory of Praxis AI (doc/AI_KNOWLEDGE.md §4): cards kept in step
+  // with records. Concurrency 2, as for the other billed vendor calls; one
+  // company and environment is never two jobs at once (the scheduler's jobId).
+  { name: "ai-memory-refresh", concurrency: 2, handler: require("./handlers/ai-memory-refresh") },
+  { name: "ai-memory-refresh-scheduler", concurrency: 1, handler: require("./handlers/ai-memory-refresh-scheduler") },
   { name: "mail-webhook-renew", concurrency: 2, handler: require("./handlers/mail-webhook-renew") },
   { name: "mail-webhook-renew-scheduler", concurrency: 1, handler: require("./handlers/mail-webhook-renew-scheduler") },
   // PR-4 §8.6. One attachment per job, so the unit of retry is the unit of
@@ -617,6 +622,14 @@ async function scheduleRecurring() {
   // costs two queries; the job takes its own lock, so two workers booting together embed once.
   await enqueue("help-index", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
   await enqueue("help-index", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+
+  // Praxis AI's company memory: every fifteen minutes each company's cards are
+  // compared with its records, in LIVE and in TEST. Only a new or changed card
+  // is embedded, so a tick with nothing changed makes no vendor call, and a
+  // company whose memory is switched off costs one query (owner decision,
+  // 23/12/2026: changed cards only, every 15 minutes).
+  await enqueue("ai-memory-refresh-scheduler", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
+  logger.info("company memory refresh registered (every 15 min)");
 
   // Link previews: the backstop sweep. The queue is the fast path (a link posted
   // is a fetch enqueued); this is the one that catches what the fast path missed,

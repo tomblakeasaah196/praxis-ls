@@ -213,6 +213,21 @@ async function allows(client, user, def) {
 }
 
 /**
+ * Which of `defs` this caller may run: `allows` for a list, with the company's
+ * switched-off modules read once. Quiet like `allows` (no log line, no denial
+ * counted), because the company memory asks this on every question to decide
+ * which cards a reader may be handed, and "this reader has no right on
+ * suppliers" is not an event.
+ */
+async function allowedOf(client, user, defs) {
+  if (!Array.isArray(defs) || !defs.length) return [];
+  const off = await featureModules.offModuleKeys(client);
+  const out = [];
+  for (const def of defs) if (!(await refusal(client, user, def, off))) out.push(def);
+  return out;
+}
+
+/**
  * Filter a tool catalogue down to what this caller may actually run.
  *
  * Offering a tool the caller cannot execute is its own small harm: the model
@@ -259,4 +274,4 @@ function withoutOff(defs, off) {
   });
 }
 
-module.exports = { assertAllowed, allows, filterAllowed, withoutOff, parseRequirement, COLUMN, SIGNED_IN };
+module.exports = { assertAllowed, allows, allowedOf, filterAllowed, withoutOff, parseRequirement, COLUMN, SIGNED_IN };
