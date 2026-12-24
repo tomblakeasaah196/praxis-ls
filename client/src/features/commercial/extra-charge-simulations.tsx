@@ -716,7 +716,7 @@ export function ExtraChargeSimulationsPage() {
     <PageContainer>
       <PageHeader
         eyebrow={<HubCrumb area="Sales & CRM" to="/sales" />}
-        title="Extra-charge Simulator"
+        title={tr("Extra-charge Simulator")}
         description="Demurrage, storage, yard occupancy, plugging and detention across a container list — an estimate, with no accounting entries."
         action={
           // @access:open opens the calculator, which previews with `view` alone. Saving a simulation is the write, and it is inside.

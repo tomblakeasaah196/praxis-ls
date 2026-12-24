@@ -459,6 +459,9 @@ async function stepForArrival(client, { leadId, channel, actor = {} }) {
  *   COSTING_REQUESTED  Follow up the costing        due when Operations owe it
  *   COSTING_READY      Send the quotation           four working hours
  *   QUOTED             Follow up the quotation      two working days
+ *   REFUSED            Follow up the refusal        one working day, with the
+ *                      client's reason (LED-08: the request stays Quoted,
+ *                      because a refused price is often the start of the next)
  *   WON                nothing, for a client with nothing else open; a
  *                      prospect the win could not make a client gets
  *                      Make the client; anything else open, Work the next
@@ -470,6 +473,7 @@ const STAGE_STEPS = {
   COSTING_REQUESTED: { action: (what) => `Follow up the costing for ${what}`, hours: 18 },
   COSTING_READY: { action: (what) => `Send the quotation for ${what}`, hours: 4 },
   QUOTED: { action: (what) => `Follow up the quotation for ${what}`, hours: 18 },
+  REFUSED: { action: (what, reason) => `Follow up the refusal of ${what}${reason ? `: ${reason}` : ""}`, hours: 9 },
 };
 
 /** Run `fn` under a savepoint: the next step is a courtesy that must never undo the deal's write. */
@@ -491,11 +495,12 @@ async function quietly(client, name, fn) {
  * caller's transaction (which must be open) and never throws: the costing
  * request, the quotation or the win it follows has already happened.
  *
- *   stage       COSTING_REQUESTED | COSTING_READY | QUOTED | WON
+ *   stage       COSTING_REQUESTED | COSTING_READY | QUOTED | REFUSED | WON
  *   requestRef  the request's reference, named in the step
+ *   reason      why the client refused, in their words, on a refusal's step
  *   dueAt       when the step is due, when the stage says (a costing's deadline)
  */
-async function advanceStep(client, { leadId, stage, requestRef = null, dueAt = null, actor = {} }) {
+async function advanceStep(client, { leadId, stage, requestRef = null, reason = null, dueAt = null, actor = {} }) {
   if (!leadId) return null;
   return quietly(client, "lead_next_step_moves_on", async () => {
     const row = await repo.get(client, leadId);
@@ -522,7 +527,7 @@ async function advanceStep(client, { leadId, stage, requestRef = null, dueAt = n
     const due = dueAt ? new Date(dueAt).toISOString() : within(plan.hours);
     return pointAt(client, {
       lead: row,
-      step: { action: plan.action(what), due_at: due, assigned_to: assignedTo },
+      step: { action: plan.action(what, reason), due_at: due, assigned_to: assignedTo },
       actor: { user_id: actorId },
     });
   });

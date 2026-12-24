@@ -357,7 +357,7 @@ export function InboundPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Warehouse" to="/wms" />}
-        title="Inbound / GRN"
+        title={tr("Inbound / GRN")}
         description="Receive goods and clear them through QA before putaway."
         action={can("create") && <Button onClick={() => setCreating(true)}>{tr("New receipt")}</Button>}
       />

@@ -15,6 +15,7 @@ jest.mock("../../src/modules/sales/quote_request/quote_request.repo");
 jest.mock("../../src/modules/sales/lead/lead.service", () => ({
   findOrCreateForIntake: jest.fn(async () => ({ lead: { lead_id: "LEAD-1" }, created: false })),
   stepForArrival: jest.fn(async () => null),
+  advanceStep: jest.fn(async () => null),
 }));
 jest.mock("../../src/modules/vault/document_vault/document_vault.service");
 jest.mock("../../src/services/storage.service");
@@ -209,6 +210,19 @@ describe("the deal's stage", () => {
     repo.get.mockResolvedValue(row("WON", { settled_at: "2026-11-01" }));
     await service.moveStage(client, { id: QR, stage: "QUOTED", actor: {}, auto: true });
     expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  test("quoted again after a refusal: the stage stands, and the step follows the new quotation up", async () => {
+    const { advanceStep } = require("../../src/modules/sales/lead/lead.service");
+    advanceStep.mockClear();
+    repo.get.mockResolvedValue(row("QUOTED", { lead_id: "LEAD-1", public_ref: "SLS-SQ-2026-0001" }));
+    await service.moveStage(client, { id: QR, stage: "QUOTED", actor: {}, auto: true });
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(advanceStep).toHaveBeenCalledWith(client, expect.objectContaining({ leadId: "LEAD-1", stage: "QUOTED", requestRef: "SLS-SQ-2026-0001" }));
+    advanceStep.mockClear();
+    repo.get.mockResolvedValue(row("WON", { settled_at: "2026-11-01" }));
+    await service.moveStage(client, { id: QR, stage: "QUOTED", actor: {}, auto: true });
+    expect(advanceStep).not.toHaveBeenCalled();
   });
 
   test("nothing leaves Won or Lost, and nothing clicks into Won", async () => {

@@ -216,7 +216,7 @@ export function FuelLogPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
-        title="Fuel Log"
+        title={tr("Fuel Log")}
         description="Log fills and track consumption per vehicle."
         action={can("create") && <Button onClick={() => setLogging(true)}>Log fill</Button>}
       />

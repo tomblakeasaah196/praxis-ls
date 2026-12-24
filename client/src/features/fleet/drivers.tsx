@@ -298,7 +298,7 @@ export function DriversPage() {
     <section className={shell}>
       <PageHeader
         eyebrow={<HubCrumb area="Fleet" to="/fleet" />}
-        title="Driver Licences"
+        title={tr("Driver Licences")}
         description="Licences and certifications per driver — renew before they expire."
         action={can("create") && <Button onClick={() => setCreating(true)}>New licence</Button>}
       />

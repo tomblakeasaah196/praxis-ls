@@ -204,6 +204,18 @@ commence un devis vide.
    et la prochaine étape avec sa date.
 3. Enregistrez. La prochaine étape arrive dans votre **Today** (« Aujourd'hui ») de My Workspace.
 
+### Quand un client refuse {#sales-lead-refused needs="MOD-20 edit"}
+
+Un client peut refuser un devis en ligne. Une personne qui peut approuver les devis peut aussi le noter pour
+lui, avec **Record Decline** (« Enregistrer le refus ») sur le devis. Dans les deux cas, aussitôt :
+
+- La **Next Step** (« Prochaine étape ») de la société est alors de donner suite à ce refus, avec la
+  raison donnée par le client. Elle est à faire dans la journée de travail qui suit.
+- La demande reste à **Quoted** (« Chiffrée »), car un prix refusé est souvent le début du suivant.
+
+Envoyez un nouveau devis pour la demande, et la prochaine étape redevient la relance du devis. Quand
+l'affaire est vraiment terminée, passez la demande à **Lost** (« Perdu ») et dites pourquoi.
+
 ### Quand une demande est gagnée {#sales-lead-won needs="MOD-20 edit"}
 
 Un client qui accepte un devis en ligne gagne la demande. **Mark Won** (« Marquer gagnée ») sur la demande
