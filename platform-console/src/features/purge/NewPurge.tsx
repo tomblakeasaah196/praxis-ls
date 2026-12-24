@@ -15,6 +15,7 @@ import { fmtDateDmy } from "@/lib/format";
 import type { TenantListRow } from "@/lib/types";
 import { isParty, MAIL_LABEL, purge, statusLabel, TYPE_LABEL, type Candidate, type Handover, type MailChoice, type PartyItem, type PartyType, type Plan, type PurgeType, type SearchHit } from "@/lib/purge";
 import { Button, Card, Field, Loading, PageHeader, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { Callout, EmptyState, Segmented } from "@/components/blocks";
 import { DateField } from "@/components/DateField";
 import { useToast } from "@/components/Toast";
@@ -203,10 +204,10 @@ export function NewPurge() {
           <div className="stack" style={{ gap: 14 }}>
             <div className="form-grid">
               <Field label="Organisation">
-                <select value={slug} onChange={(e) => setSlug(e.target.value)} disabled={tenants.loading}>
+                <Select value={slug} onChange={(e) => setSlug(e.target.value)} disabled={tenants.loading}>
                   <option value="">Choose an organisation</option>
                   {live.map((t) => <option key={t.slug} value={t.slug}>{t.display_name}</option>)}
-                </select>
+                </Select>
               </Field>
             </div>
             <Segmented label="Record Type" value={type} onChange={setType} options={TYPES.map((t) => [t, TYPE_LABEL[t]] as const)} />

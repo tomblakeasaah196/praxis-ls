@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "@/components/Toast";
 import { api, platform } from "@/lib/api";
 import { NewPurge } from "./NewPurge";
+import { choose } from "@/test/choose";
 
 /**
  * Finding a person who never signed in (PRG-06), and what the preview tells
@@ -67,7 +68,7 @@ async function findPerson() {
       </ToastProvider>
     </MemoryRouter>,
   );
-  await user.selectOptions(await screen.findByRole("combobox"), "acme");
+  choose(await screen.findByRole("combobox"), "acme");
   await user.click(screen.getByRole("button", { name: "Person" }));
   await user.type(screen.getByPlaceholderText("Name, email or staff number"), "zoelle");
   await user.click(screen.getByRole("button", { name: "Search" }));

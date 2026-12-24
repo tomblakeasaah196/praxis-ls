@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "@/components/Toast";
 import { api, platform } from "@/lib/api";
 import { NewPurge } from "./NewPurge";
+import { choose } from "@/test/choose";
 
 /**
  * Test clients, suppliers and leads (PRG-07): ticked several at a time across
@@ -93,7 +94,7 @@ async function open() {
       </ToastProvider>
     </MemoryRouter>,
   );
-  await user.selectOptions(await screen.findByRole("combobox"), "acme");
+  choose(await screen.findByRole("combobox"), "acme");
   return user;
 }
 

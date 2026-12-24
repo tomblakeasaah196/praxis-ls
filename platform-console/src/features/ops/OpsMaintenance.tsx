@@ -5,6 +5,7 @@ import type { TenantListRow } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { DateTimeField } from "@/components/DateTimeField";
 import { useToast } from "@/components/Toast";
 
@@ -196,12 +197,12 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
     >
       <div className="stack" style={{ gap: 12 }}>
         <Field label="Scope" hint="Leave as the whole fleet for a platform-wide deploy or migration.">
-          <select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
+          <Select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
             <option value="">Whole fleet: every organisation</option>
             {tenants.map((t) => (
               <option key={t.slug} value={t.slug}>{t.slug}</option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field label="Title" hint="Organisation users read this. Say what is happening, not the ticket number.">
@@ -228,10 +229,10 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
               : "Announce shows a banner and changes nothing else."
           }
         >
-          <select value={mode} onChange={(e) => setMode(e.target.value as "ANNOUNCE" | "READ_ONLY")}>
+          <Select value={mode} onChange={(e) => setMode(e.target.value as "ANNOUNCE" | "READ_ONLY")}>
             <option value="ANNOUNCE">Announce: banner only</option>
             <option value="READ_ONLY">Read-only: park writes</option>
-          </select>
+          </Select>
         </Field>
 
         <Field
@@ -242,14 +243,14 @@ function ScheduleModal({ tenants, onClose, onDone }: { tenants: TenantListRow[];
               : `Organisation users see the banner ${noticeHours}h before it starts.`
           }
         >
-          <select value={noticeHours} onChange={(e) => setNoticeHours(Number(e.target.value))}>
+          <Select value={noticeHours} onChange={(e) => setNoticeHours(Number(e.target.value))}>
             <option value={0}>None: banner appears when it starts</option>
             <option value={1}>1 hour before</option>
             <option value={4}>4 hours before</option>
             <option value={24}>24 hours before</option>
             <option value={72}>3 days before</option>
             <option value={168}>1 week before</option>
-          </select>
+          </Select>
         </Field>
 
         {mode === "READ_ONLY" && (
