@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent, Deadline } from "../api";
-import { DAY_LABELS, indexDeadlinesByDay, indexEventsByDay, isoDay, monthCells, weekCells } from "./dates";
+import { dayLabels, indexDeadlinesByDay, indexEventsByDay, isoDay, monthCells, weekCells } from "./dates";
 
 describe("Calendar tenant-day indexing", () => {
   const event = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
@@ -58,7 +58,7 @@ describe("Calendar tenant-day indexing", () => {
 
 describe("Calendar weeks start on Monday (D3)", () => {
   it("labels the columns Monday first, so a phone reads M T W T F S S", () => {
-    expect(DAY_LABELS.map((d) => d.charAt(0)).join(" ")).toBe("M T W T F S S");
+    expect(dayLabels().map((d) => d.charAt(0)).join(" ")).toBe("M T W T F S S");
   });
 
   it("opens a month grid on the Monday on or before the 1st", () => {

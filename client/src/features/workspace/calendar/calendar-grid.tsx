@@ -24,12 +24,16 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
+import { tr, trc, tv } from "@/lib/i18n";
 import { Pill } from "@/components/ui/pill";
 import type { CalendarEvent, Deadline } from "../api";
 import { tenantToday } from "../time";
 import { eventTypeTone, humanizeType } from "../labels";
 import {
-  DAY_LABELS,
+  dayLabels,
+  dayVoice,
+  deadlineCount,
+  eventCount,
   isoDay,
   monthCells,
   indexEventsByDay,
@@ -48,16 +52,15 @@ const dueKey = (d: Deadline) => `${d.kind}:${d.subtask_id ?? d.task_id}`;
 const dueTitle = (d: Deadline) =>
   d.task_title ? `${d.task_title} · ${d.title}` : d.title;
 
-/** "Tuesday 15 September 2026" — the day a screen-reader names, in the
- *  product's own date vocabulary rather than the runtime's `toDateString()`,
- *  whose month-first shape is what the date gate rules out everywhere else. */
-const DAY_VOICE = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-const readableDay = (d: Date) => DAY_VOICE.format(d);
+/** The day a screen reader names, with what is on it: "2 events, 1 deadline". */
+const readableCell = (d: Date, events: number, due: number) =>
+  tv("Open {{day}}: {{what}}", {
+    day: dayVoice(d),
+    what: [
+      eventCount(events),
+      ...(due ? [deadlineCount(due)] : []),
+    ].join(", "),
+  });
 
 export function CalendarGrid({
   year,
@@ -95,7 +98,7 @@ export function CalendarGrid({
   return (
     <div className="overflow-hidden rounded-lg border">
       <div className="grid grid-cols-7 border-b bg-muted/30">
-        {DAY_LABELS.map((d) => (
+        {dayLabels().map((d) => (
           <div key={d} className="px-2 py-1.5 text-center micro" aria-hidden>
             <span className="hidden sm:inline">{d}</span>
             <span className="sm:hidden">{d.charAt(0)}</span>
@@ -133,7 +136,7 @@ export function CalendarGrid({
               <button
                 type="button"
                 onClick={() => onSelectDay(iso)}
-                aria-label={`Open ${readableDay(date)}: ${dayEvents.length} event${dayEvents.length === 1 ? "" : "s"}${dayDue.length ? `, ${dayDue.length} deadline${dayDue.length === 1 ? "" : "s"}` : ""}`}
+                aria-label={readableCell(date, dayEvents.length, dayDue.length)}
                 className={cn(
                   "num mb-1 inline-flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   "after:absolute after:inset-0 after:content-[''] sm:after:hidden",
@@ -200,7 +203,7 @@ export function CalendarGrid({
 
                   {dayEvents.length > MAX_CHIPS && (
                     <li className="hidden px-1 text-xs text-muted-foreground sm:block">
-                      +{dayEvents.length - MAX_CHIPS} more
+                      {trc("+{{n}} more", "calendar", { n: dayEvents.length - MAX_CHIPS })}
                     </li>
                   )}
 
@@ -214,10 +217,10 @@ export function CalendarGrid({
                           ev.stopPropagation();
                           onSelectDeadline?.(d);
                         }}
-                        title={`Due: ${dueTitle(d)}`}
+                        title={tv("Due: {{what}}", { what: dueTitle(d) })}
                         className="block w-full truncate rounded px-1 py-0.5 text-left text-xs transition-colors hover:bg-accent"
                       >
-                        <Pill tone={d.is_overdue ? "bad" : "warn"}>Due</Pill>{" "}
+                        <Pill tone={d.is_overdue ? "bad" : "warn"}>{tr("Due")}</Pill>{" "}
                         <span
                           className={cn(
                             "truncate",
@@ -232,7 +235,7 @@ export function CalendarGrid({
 
                   {dayDue.length > MAX_DUE_CHIPS && (
                     <li className="hidden px-1 text-xs text-muted-foreground sm:block">
-                      +{dayDue.length - MAX_DUE_CHIPS} due
+                      {tv("+{{n}} due", { n: dayDue.length - MAX_DUE_CHIPS })}
                     </li>
                   )}
                 </ul>

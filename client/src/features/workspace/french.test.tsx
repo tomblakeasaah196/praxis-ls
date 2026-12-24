@@ -26,7 +26,11 @@ vi.mock("@/lib/route-access", async () => {
 
 import { renderScreen } from "@/test/screen-harness";
 import i18n from "@/lib/i18n";
-import type { TaskBoard as Board } from "./api";
+import type { CalendarEvent, Deadline, TaskBoard as Board } from "./api";
+import { CalendarPage } from "./calendar/calendar-page";
+import { dayMonth, dayVoice, eventCount } from "./calendar/dates";
+import { DayAgenda } from "./calendar/day-agenda";
+import { EventDialog } from "./calendar/event-dialog";
 import { EVENT_TYPE_OPTIONS, humanizeType, recordType } from "./labels";
 import { tenantDateFmt, tenantDateTimeFmt } from "./time";
 import { TaskBoard } from "./tasks/task-board";
@@ -70,7 +74,39 @@ const BOARD = {
   TO_DO: [{ ...TASK, task_id: "t-2", title: "T2", status: "TO_DO" }], IN_PROGRESS: [TASK], IN_REVIEW: [], DONE: [],
 } as unknown as Board;
 
-const SCREENS: Record<string, { ui: React.ReactElement; routes?: Record<string, unknown>; ready: () => Promise<unknown> }> = {
+const EVENT = {
+  calendar_event_id: "e-1", title: "E1", event_type: "meeting", location: "L1", description: "N1",
+  start_at: "2026-12-22T09:00:00.000Z", end_at: "2026-12-22T10:00:00.000Z", all_day: false,
+  recurrence_rule: "FREQ=WEEKLY;BYDAY=TU", recurrence_series_id: "r-1", reminder_minutes: null, remind_at: null, reminders: [],
+  created_by: "u-2", created_by_name: "P2", entity_type: null, entity_id: null, scope_id: null, link_url: null, entity_label: null,
+  has_link: false, participant_count: 3, can_manage: true, can_delete: true,
+  participants: [
+    { calendar_participant_id: "p-1", calendar_event_id: "e-1", user_id: "u-2", user_name: "P2", email: null, external_name: null, response_status: "ACCEPTED", responded_at: null, is_organiser: true },
+    { calendar_participant_id: "p-2", calendar_event_id: "e-1", user_id: "u-3", user_name: "P3", email: null, external_name: null, response_status: "TENTATIVE", responded_at: null, is_organiser: false },
+    { calendar_participant_id: "p-3", calendar_event_id: "e-1", user_id: null, user_name: null, email: null, external_name: "P4", response_status: "INVITED", responded_at: null, is_organiser: false },
+  ],
+} as unknown as CalendarEvent;
+const EVENTS = [
+  EVENT,
+  { ...EVENT, calendar_event_id: "e-2", title: "E2", event_type: "delivery", all_day: true },
+  // Over three days: the first says when it starts, the last when it ends.
+  { ...EVENT, calendar_event_id: "e-3", title: "E3", event_type: "visit", end_at: "2026-12-24T10:00:00.000Z" },
+  { ...EVENT, calendar_event_id: "e-4", title: "E4" },
+  { ...EVENT, calendar_event_id: "e-5", title: "E5" },
+];
+const DEADLINES = ["T1", "T2", "T3", "T4"].map((title, i) => ({
+  kind: "task", task_id: `t-${i}`, subtask_id: null, title, task_title: null, at: "2026-12-22T15:00:00.000Z",
+  status: "TO_DO", priority: "HIGH", is_done: false, is_overdue: i === 0,
+})) as Deadline[];
+const CALENDAR = {
+  "/workspace/context": { timeZone: "Africa/Douala" },
+  "/workspace/events": EVENTS,
+  "/workspace/events/e-1": EVENT,
+  "/workspace/deadlines": { items: DEADLINES, audience: "mine", audiences: ["mine"] },
+};
+const CLOCK = { "/workspace/context": { timeZone: "Africa/Douala" } };
+
+const SCREENS: Record<string, { ui: React.ReactElement; path?: string; routes?: Record<string, unknown>; ready: () => Promise<unknown> }> = {
   "the board": {
     ui: <TaskBoard board={BOARD} loading={false} selectedId={null} onOpen={() => {}} onCreate={() => {}} />,
     ready: () => screen.findByText("T1"),
@@ -83,6 +119,47 @@ const SCREENS: Record<string, { ui: React.ReactElement; routes?: Record<string, 
   "the new task window": {
     ui: <TaskDialog open onClose={() => {}} />,
     ready: () => screen.findByRole("dialog"),
+  },
+  "the calendar's month": {
+    ui: <CalendarPage />,
+    path: "/workspace/calendar?date=2026-12-22",
+    routes: CALENDAR,
+    ready: () => screen.findAllByText("E1"),
+  },
+  "a month with nothing in it": {
+    ui: <CalendarPage />,
+    path: "/workspace/calendar?date=2026-12-22",
+    routes: { ...CALENDAR, "/workspace/events": [], "/workspace/deadlines": { items: [], audience: "mine", audiences: ["mine"] } },
+    ready: () => screen.findByText(/Nothing booked this month|Rien de prévu ce mois-ci/),
+  },
+  "the calendar's week": {
+    ui: <CalendarPage />,
+    path: "/workspace/calendar?date=2026-12-22&view=week",
+    routes: CALENDAR,
+    ready: () => screen.findAllByText("E1"),
+  },
+  "a day of the calendar": {
+    ui: <DayAgenda day="2026-12-22" onClose={() => {}} events={EVENTS} deadlines={DEADLINES} timeZone="Africa/Douala" onOpenEvent={() => {}} onOpenDeadline={() => {}} onNewEvent={() => {}} />,
+    ready: () => screen.findByText("E1"),
+  },
+  "a day with nothing on it": {
+    ui: <DayAgenda day="2026-12-22" onClose={() => {}} events={[]} deadlines={[]} timeZone="Africa/Douala" onOpenEvent={() => {}} onOpenDeadline={() => {}} onNewEvent={() => {}} />,
+    ready: () => screen.findByRole("dialog"),
+  },
+  "the new event window": {
+    ui: <EventDialog open onClose={() => {}} defaultDay="2026-12-22" />,
+    routes: CLOCK,
+    ready: () => screen.findByRole("combobox", { name: /Type/ }),
+  },
+  "an event its organiser changes": {
+    ui: <EventDialog open onClose={() => {}} eventId="e-1" />,
+    routes: CALENDAR,
+    ready: () => screen.findByText("P3"),
+  },
+  "an event a guest reads": {
+    ui: <EventDialog open onClose={() => {}} eventId="e-1" />,
+    routes: { ...CALENDAR, "/workspace/events/e-1": { ...EVENT, can_manage: false, can_delete: false } },
+    ready: () => screen.findByText("P3"),
   },
   today: {
     ui: <TodayPage />,
@@ -101,7 +178,7 @@ const SCREENS: Record<string, { ui: React.ReactElement; routes?: Record<string, 
 };
 
 /** Words both languages spell the same way. */
-const SAME = new Set(["Notes", "Notifications", "XAF", "Hub"]);
+const SAME = new Set(["Notes", "Notifications", "Type", "XAF", "Hub"]);
 const words = (s: string) => (s.replace(/\S*\d\S*/g, " ").match(/\p{L}{2,}/gu) ?? []).filter((w) => !SAME.has(w));
 
 /** What a reader reads or hears: the text, and the names and hints of the controls. */
@@ -122,8 +199,8 @@ async function drawn(name: string, language: string) {
   await act(async () => {
     await i18n.changeLanguage(language);
   });
-  const { ui, routes, ready } = SCREENS[name];
-  renderScreen(ui, { routes });
+  const { ui, routes, path, ready } = SCREENS[name];
+  renderScreen(ui, { routes, path });
   await ready();
   const out = said();
   cleanup();
@@ -165,9 +242,20 @@ describe("the words the screens share", () => {
     expect(EVENT_TYPE_OPTIONS.map(humanizeType).filter((w, i) => w === en[i])).toEqual([]);
   });
 
-  it("a date is written the French way", async () => {
+  it("a date is written the French way, and the English one stays as it was", async () => {
     const when = "2026-12-28T16:00:00.000Z";
+    const day = new Date(2026, 8, 15);
+    expect(dayVoice(day)).toMatch(/^Tuesday,? 15 September 2026$/);
+    expect(dayMonth(day)).toBe("15 Sep");
+    expect(eventCount(0)).toBe("0 events");
     await i18n.changeLanguage("fr");
+    expect(dayVoice(day)).toBe("mardi 15 septembre 2026");
+    expect(dayMonth(day)).toBe("15 sept.");
+    // The first of a month is counted, and zero is singular.
+    expect(dayVoice(new Date(2027, 0, 1))).toBe("vendredi 1er janvier 2027");
+    expect(dayVoice(new Date(2027, 0, 11))).toBe("lundi 11 janvier 2027");
+    expect(dayMonth(new Date(2027, 0, 1))).toBe("1er janv.");
+    expect([0, 1, 2].map(eventCount)).toEqual(["0 événement", "1 événement", "2 événements"]);
     expect(tenantDateFmt(when, "Africa/Douala")).toMatch(/28 déc\. 2026/);
     expect(tenantDateTimeFmt(when, "Africa/Douala")).toMatch(/28 déc\. 2026.*17:00/);
   });
