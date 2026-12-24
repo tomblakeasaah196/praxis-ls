@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1055)
+## All codes
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -208,6 +208,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CEO_OVERRIDE_CONFIRM` | 409 | 1× | — |
 | `CEO_ROLE_FIXED` | 409 | 2× | — |
 | `CHANGE_ALREADY_PENDING` | 409 | 1× | — |
+| `CHARGE_NEVER_BILLED` | 422 | 1× | — |
 | `CHECKLIST_CANCELLED` | — | 1× | — |
 | `CHECKLIST_CLOSED` | — | 1× | — |
 | `CHECKLIST_HAS_WORK` | — | 1× | — |
@@ -259,6 +260,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `COUNT_REQUIRED` | 422 | 1× | — |
 | `COUNT_SHEET_DISAGREES` | 422 | 1× | — |
 | `CREDENTIAL_TAKEN` | 409 | 2× | — |
+| `CREDIT_ABOVE_INVOICE` | — | 1× | — |
 | `CURRENCY_DECIMALS_LOCKED` | 409 | 1× | — |
 | `CURRENCY_IN_USE` | — | 1× | — |
 | `CURRENCY_MISMATCH` | 422 | 1× | — |
@@ -559,7 +561,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_EDITABLE` | 400 | 1× | — |
 | `NOT_ELIGIBLE` | 403 | 4× | — |
 | `NOT_ENABLED` | 400 | 4× | — |
-| `NOT_FOUND` | 404, 422 | 995× | — |
+| `NOT_FOUND` | 404, 422 | 996× | — |
 | `NOT_GROUP_ADMIN` | 403 | 1× | — |
 | `NOT_GROUP_OWNER` | 403 | 2× | — |
 | `NOT_IN_TRASH` | 409 | 1× | — |
@@ -627,7 +629,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_EMPLOYEE_RECORD` | 404 | 1× | — |
 | `NO_ENTITY` | 422 | 1× | — |
 | `NO_ENTITY_REF` | 422 | 7× | — |
-| `NO_EXPENSE_ACCOUNT` | 422 | 3× | — |
+| `NO_EXPENSE_ACCOUNT` | 422 | 4× | — |
 | `NO_FIELD_SET` | — | 1× | — |
 | `NO_FILE` | 400 | 5× | — |
 | `NO_FINGERPRINT` | 422 | 1× | — |
@@ -771,6 +773,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `PRESET_NOT_ALLOWED` | 422 | 3× | — |
 | `PREVIEW_UNAVAILABLE` | 422 | 1× | — |
 | `PREVIEW_UNREADABLE` | 422 | 2× | — |
+| `PRICE_NOT_AT_COST` | — | 1× | — |
 | `PRICING_ALWAYS_ON` | 422 | 1× | — |
 | `PRIMARY_DEACTIVATION_BLOCKED` | — | 1× | — |
 | `PRIMARY_HOST` | — | 1× | — |
@@ -1066,6 +1069,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `VALIDATION_ERROR` | 400, 422 | 408× | — |
 | `VALIDATOR_NOT_LINE_MANAGER` | — | 1× | — |
 | `VARIANCE_UNEXPLAINED` | 422 | 1× | — |
+| `VAT_TOTAL_MISMATCH` | — | 1× | — |
 | `VAULT_DOC_FOREIGN` | 422 | 1× | — |
 | `VAULT_DOC_NOT_FOUND` | 422 | 1× | — |
 | `VEHICLE_COMMITTED` | — | 1× | — |

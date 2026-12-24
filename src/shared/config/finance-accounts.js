@@ -65,6 +65,11 @@ const FALLBACK = {
   bank_charges: "631", // Frais bancaires
   cash_shortage: "658", // Charges diverses: a cash box counted short
   cash_surplus: "758", // Produits divers: a cash box counted over
+  vat_input: "4452", // TVA récupérable sur achats: when a charge's own rule names no account (shared/finance/input-vat)
+  // Tax kept back from a supplier. It is owed to the State, so it sits on one
+  // account for all of them, never on one per supplier: 4474 would become a
+  // heading at the first, and refuse every entry after it (E2E-77).
+  tax_withheld: "4474",
 };
 
 /**

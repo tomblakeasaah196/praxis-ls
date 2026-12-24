@@ -22,6 +22,16 @@ import type {
   QuotationMargin,
 } from "@shared";
 
+/** A charge the costing counts and no client is billed (E2E-75): our cost, by name. */
+export type OwnCost = {
+  label: string;
+  item_label_en?: string | null;
+  item_label_fr?: string | null;
+  qty: number;
+  unit_cost: number;
+  amount: number;
+};
+
 export type FromCostingLine = {
   dictionary_item_id: string | null;
   label: string;
@@ -31,6 +41,8 @@ export type FromCostingLine = {
   qty: number;
   unit_cost: number;
   unit_price: number;
+  /** The supplier's VAT on a charge paid for the client, for the whole line. */
+  supplier_vat_amount: number | null;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id: string | null;
@@ -68,7 +80,7 @@ export type FromCostingPreview = {
   /** Always 0: a quotation starts with no margin (owner, 17/12/2026). */
   target_margin_percent: number;
   lines: FromCostingLine[];
-  own_costs: { label: string; item_label_en?: string | null; item_label_fr?: string | null; qty: number; unit_cost: number; amount: number }[];
+  own_costs: OwnCost[];
   /** The services billed against what we pay out of pocket (G1). */
   floor: { own_cost_total: number; service_total: number; covered: boolean; shortfall: number };
   totals: { total_ht: number; vat_total: number; total_ttc: number };
@@ -208,6 +220,8 @@ export type QuotationLine = {
   unit_price: number | string;
   /** What the line costs us (from the costing, or typed); never printed. */
   unit_cost?: number | string | null;
+  /** The supplier's VAT on a charge paid for the client, for the whole line. */
+  supplier_vat_amount?: number | string | null;
   is_disbursement: boolean;
   tax_code_id: string | null;
   container_type_ref_id?: string | null;
@@ -261,6 +275,9 @@ export type Quotation = QuotationListRow & {
   family_billing: Record<string, QuotationFamilyMode> | null;
   /** Where the draft stands with the Quotation approval chain. */
   approval_state: QuotationApprovalState | null;
+  /** What its costing counted and nobody is billed, by name. Null when there is
+   *  none, or nobody recorded which (`own_cost_total` still says how much). */
+  own_costs: OwnCost[] | null;
   approval_note: string | null;
   /** Why it was sent for approval at or below its cost. Null when it earns something. */
   loss_reason: string | null;

@@ -42,12 +42,12 @@ const output = z.object({
   solution_fr: section,
 }).strict();
 
-/** No cost, margin, profit, purchase price or unit price ever reaches the model. */
+/** No cost, margin, profit, purchase price, supplier VAT or unit price ever reaches the model. */
 function safeValue(value) {
   if (Array.isArray(value)) return value.map(safeValue);
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value)
-      .filter(([key]) => !/(cost|margin|profit|purchase|unit_price)/i.test(key))
+      .filter(([key]) => !/(cost|margin|profit|purchase|supplier_vat|unit_price)/i.test(key))
       .map(([key, v]) => [key, safeValue(v)]));
   }
   return value;

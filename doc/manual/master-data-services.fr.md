@@ -387,8 +387,8 @@ pour revenir à la liste.
 6. Appuyez sur **Next**, vérifiez la **Review** et appuyez sur **Create Item** (« Créer la ligne »).
 
 Une ligne que vous ne refacturez pas à un client (frais bancaires, fournitures de bureau, transport de votre
-propre personnel) n'est pas **Billable**. Une ligne facturable a besoin d'une règle Sale, sinon aucune
-facture ne peut la porter.
+propre personnel) n'est pas **Billable** : un chiffrage la compte, et un devis ou une facture la refuse. Une
+ligne facturable a besoin d'une règle Sale, sinon aucune facture ne peut la porter.
 
 [Vidéo : le formulaire de nouvelle ligne](video:mds1-services-costs-rates@03:16)
 

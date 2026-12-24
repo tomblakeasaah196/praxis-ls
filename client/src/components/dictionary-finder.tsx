@@ -81,6 +81,9 @@ const labelOf = (h: {
   code: string;
 }) => dictLabel(h);
 
+/** As tall and as round as the inputs of a form (components/ui/input.tsx). */
+export const FORM_BOX = "h-10 rounded-[10px] border-input bg-background text-[13px]";
+
 export function DictionaryFinder({
   value,
   valueLabel,
@@ -94,8 +97,10 @@ export function DictionaryFinder({
   dossierId,
   onPickMulti,
   fulfilment,
+  only,
   groupSiblings = true,
   onSwitchSibling,
+  className,
 }: {
   value?: string | null;
   /** Display snapshot for the current value, so the trigger reads correctly
@@ -126,11 +131,17 @@ export function DictionaryFinder({
   /** Who this document charges (F2): "billed" presets the débours row and
    *  flags our own cost; "own" presets our own cost and flags a débours. */
   fulfilment?: Fulfilment | null;
+  /** "billed" on a client's own bill: only what a client may be billed (E2E-75).
+   *  A costing is `fulfilment="billed"` too, and counts our own costs, so it is
+   *  not. "bought" on a supplier's: everything but the services we sell. */
+  only?: "billed" | "bought";
   /** false lists every fulfilment mode as its own row (service-type mapping). */
   groupSiblings?: boolean;
   /** The guard's one-tap switch. Defaults to `onPick`; a caller that keeps
    *  the line's quantity and container type on a switch passes its own. */
   onSwitchSibling?: (hit: DictSearchHit) => void;
+  /** The box itself: `FORM_BOX` where it stands in a form, beside inputs. */
+  className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
   // The service whose fulfilment mode is being asked. Non-null == the popover
@@ -178,6 +189,7 @@ export function DictionaryFinder({
         service_type_id: serviceTypeId || undefined,
         limit: 20,
         group: groupSiblings,
+        only,
       })
         .then((rows) => {
           if (!cancelled) setHits(rows);
@@ -195,7 +207,7 @@ export function DictionaryFinder({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [q, open, direction, serviceTypeId, groupSiblings]);
+  }, [q, open, direction, serviceTypeId, groupSiblings, only]);
 
   const close = () => {
     setOpen(false);
@@ -261,7 +273,10 @@ export function DictionaryFinder({
             type="button"
             id={id}
             aria-label={label}
-            className="flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn(
+              "flex h-9 w-full items-center justify-between gap-2 rounded-md border bg-transparent px-3 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              className,
+            )}
           >
             <span className="min-w-0 truncate">
               {value && valueLabel ? (

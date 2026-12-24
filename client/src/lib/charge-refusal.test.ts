@@ -1,0 +1,48 @@
+/**
+ * Why a charge may not be on a client's document, in the reader's language: the
+ * server says it in English, and names the charges beside its sentence.
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { ApiError } from "@/lib/api-client";
+import { setLang } from "@/lib/i18n";
+import { chargeRefusal, creditRefusal } from "./charge-refusal";
+
+const refused = (code: string, lines?: unknown) => new ApiError(code, "The server's own words.", 422, { lines } as never);
+const both = [{ line_no: 1, label: "Facility Payment" }, { line_no: 3, label: "Staff Transport Fees" }];
+
+afterEach(() => setLang("en"));
+
+describe("a credit note above what its invoice was issued for", () => {
+  const above = (total: number, open: number) =>
+    new ApiError("CREDIT_ABOVE_INVOICE", "The server's own words.", 422, { credit: { number: "INV-12", currency: "XAF", total, open } } as never);
+
+  it("says what it comes to and what is left, in the reader's language", () => {
+    expect(creditRefusal(above(59625, 47700))).toMatch(/^This credit note comes to 59,625\sXAF with its VAT, and only 47,700\sXAF of INV-12 is left/);
+    expect(creditRefusal(above(1000, 0))).toBe("INV-12 is already credited in full, so nothing is left to credit.");
+    setLang("fr");
+    expect(creditRefusal(above(59625, 47700))).toMatch(/^Cet avoir s'élève à 59\s625\sXAF/);
+  });
+
+  it("leaves any other refusal as the server said it", () => {
+    expect(creditRefusal(new ApiError("LOCKED", "The server's own words.", 409))).toBe("The server's own words.");
+  });
+});
+
+describe("a charge that may not be billed, or not at that price", () => {
+  it("is named, with what to do", () => {
+    expect(chargeRefusal(refused("CHARGE_NEVER_BILLED", both))).toBe("Not billed to clients: Facility Payment, Staff Transport Fees. Remove it, then save again.");
+    // Priced for two sizes of box, it is one charge and is named once.
+    expect(chargeRefusal(refused("PRICE_NOT_AT_COST", [{ label: "Port Charges" }, { label: "Port Charges" }]))).toBe("What we pay for the client is billed at what it cost us: Port Charges. Set the price to the cost.");
+  });
+
+  it("is said in French to a French reader", () => {
+    setLang("fr");
+    expect(chargeRefusal(refused("CHARGE_NEVER_BILLED", both))).toContain("Facility Payment, Staff Transport Fees");
+    expect(chargeRefusal(refused("CHARGE_NEVER_BILLED", both))).not.toContain("Not billed");
+  });
+
+  it("anything else reads as the server said it", () => {
+    expect(chargeRefusal(refused("CHARGE_NEVER_BILLED"))).toBe("The server's own words.");
+    expect(chargeRefusal(refused("LOCKED", both))).toBe("The server's own words.");
+  });
+});

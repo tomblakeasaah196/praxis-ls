@@ -14,7 +14,8 @@
  * type, which is `expandInvLines` below.
  */
 import { tr, tv } from "@/lib/i18n";
-import { DictionaryFinder } from "@/components/dictionary-finder";
+import { Pill } from "@/components/ui/pill";
+import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import type { EquipmentPick } from "@/components/equipment-step";
 import type { DictSearchHit } from "@/lib/masterdata-api";
 import type { InvLine } from "./shared";
@@ -48,11 +49,15 @@ export function DictLineCell({
         dossierId={dossierId}
         onPick={onPick}
         onPickMulti={onPickMulti}
-        // Invoices and credit notes bill a client (meeting 6, F2).
+        // Invoices and credit notes bill a client (meeting 6, F2), so what no
+        // client is ever billed is not offered (E2E-75).
         fulfilment="billed"
+        only="billed"
+        className={FORM_BOX}
       />
-      {line.container_type_label && (
-        <p className="mt-0.5 truncate micro text-muted-foreground">
+      {(line.is_disbursement || line.container_type_label) && (
+        <p className="mt-1 flex flex-wrap items-center gap-1.5 micro text-muted-foreground">
+          {line.is_disbursement && <Pill tone="mute">{tr("Disbursement")}</Pill>}
           {line.container_type_label}
         </p>
       )}

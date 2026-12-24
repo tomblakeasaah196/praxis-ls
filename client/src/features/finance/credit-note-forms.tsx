@@ -11,7 +11,9 @@
 import * as React from "react";
 import { tr, tv } from "@/lib/i18n";
 import { boxName } from "@/lib/container-types";
+import { lineName } from "@/lib/dict-label";
 import { dateFmt, money } from "@/lib/format";
+import { creditRefusal } from "@/lib/charge-refusal";
 import { errMsg } from "@/lib/use-resource";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
@@ -30,7 +32,7 @@ const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
 /* ── the invoice a note credits ─────────────────────────────────────────── */
 
-/** What the form needs to know of it. The two amounts are missing on a note opened to be edited. */
+/** What the form needs to know of it. What is left to pay is missing on a note opened to be edited. */
 type Credited = {
   id: string;
   number: string;
@@ -40,6 +42,7 @@ type Credited = {
   dossierId: string;
   dossierRef: string;
   total?: number | string | null;
+  credited?: number | string | null;
   owed?: number | string | null;
 };
 
@@ -64,15 +67,19 @@ const creditedFrom = (r: Row): Credited => ({
   dossierId: text(r.dossier_id),
   dossierRef: text(r.dossier_ref),
   total: r.total_ttc as number | string | null,
+  credited: r.credited as number | string | null,
   owed: r.owed as number | string | null,
 });
 
 function InvoiceToCredit({ value, onPick }: { value: Credited | null; onPick: (picked: Credited) => void }) {
+  const credited = Number(value?.credited) || 0;
   const facts = value
     ? [
         { label: tr("Client"), value: value.clientName },
         { label: tr("Operations File"), value: value.dossierRef },
         { label: tr("Invoice Total"), value: value.total == null ? "" : money(value.total) },
+        // Said once something was credited: until then it is the whole invoice.
+        { label: tr("Left to Credit"), value: credited > 0 ? money(Math.max(Number(value.total) - credited, 0)) : "" },
         { label: tr("Still to Pay"), value: value.owed == null ? "" : money(value.owed) },
       ].filter((f) => f.value)
     : [];
@@ -128,7 +135,7 @@ const linesOf = (stored: fin.CreditNoteDetail["lines"]): InvLine[] =>
     // "40000", not the "40000.00" the database answers.
     amount: l.amount == null && l.line_ht == null ? "" : String(Number(l.amount ?? l.line_ht)),
     is_disbursement: !!l.is_disbursement,
-    label: text(l.label),
+    label: lineName(l),
     // Read back so re-saving a draft does not strip the equipment tag.
     container_type_ref_id: l.container_type_ref_id ? String(l.container_type_ref_id) : undefined,
     container_type_label: boxName(l) || undefined,
@@ -187,7 +194,7 @@ function CreditNoteLines({
       {lines.map((l, i) => (
         <div
           key={i}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto_auto] sm:border-t-0 sm:pt-0"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto] sm:border-t-0 sm:pt-0"
         >
           <Input
             className="order-3 col-span-2 sm:order-none sm:col-span-1"
@@ -203,16 +210,18 @@ function CreditNoteLines({
               line={l}
               index={i}
               dossierId={dossierId}
-              onPick={(id, label) =>
+              onPick={(id, label, hit) =>
                 setLine(i, {
                   dictionary_item_id: id,
                   label: label || l.label,
+                  // The charge says whether it was paid for the client.
+                  is_disbursement: hit?.is_disbursement ?? false,
                   container_type_ref_id: undefined,
                   container_type_label: undefined,
                 })
               }
-              onPickMulti={(id, label, _hit, picks) =>
-                setLines((ls) => expandInvLines(ls, i, id, label, picks))
+              onPickMulti={(id, label, hit, picks) =>
+                setLines((ls) => expandInvLines(ls, i, id, label, picks, hit.is_disbursement === true))
               }
             />
           </div>
@@ -220,22 +229,12 @@ function CreditNoteLines({
             type="number"
             min="0"
             step="0.01"
-            className="num order-4 text-right sm:order-none"
+            className="num order-4 col-span-2 text-right sm:order-none sm:col-span-1"
             placeholder={tr("Amount")}
             aria-label={tv("Amount, line {{n}}", { n: i + 1 })}
             value={l.amount}
             onChange={(e) => setLine(i, { amount: e.target.value })}
           />
-          <label className="order-5 flex h-10 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground sm:order-none">
-            <input
-              type="checkbox"
-              checked={l.is_disbursement}
-              onChange={(e) =>
-                setLine(i, { is_disbursement: e.target.checked })
-              }
-            />
-            {tr("Disbursement")}
-          </label>
           <Button
             type="button"
             size="icon"
@@ -464,6 +463,8 @@ export function CreditNoteEditForm({
                 clientName: who.label,
                 dossierId: text(cn.dossier_id),
                 dossierRef: text(cn.dossier_ref),
+                total: cn.original_total,
+                credited: cn.original_credited,
               }
             : null,
         );
@@ -573,7 +574,7 @@ export function CreditNotePostForm({
       onPosted();
       onClose();
     } catch (e) {
-      setError(errMsg(e));
+      setError(creditRefusal(e));
     } finally {
       setBusy(false);
     }

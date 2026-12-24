@@ -20,6 +20,7 @@
  */
 const { z } = require("zod");
 const { uuid, isoDate } = require("./common");
+const { lineAmount, lineCost } = require("../rules/line-money");
 
 /**
  * Approved (end-to-end test 17/12/2026, E2E-02: the validator step is gone and
@@ -156,15 +157,15 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 /**
  * One price typed for a family, spread over its lines (mode PRICE).
- * Disbursements are billed at cost, so they keep their price; the rest of the
- * family price is shared over the service lines in proportion to what each
- * costs us (or, with no cost known, to its current price, else equally). The
- * last service line takes the rounding, so the family adds up to the price
- * typed to the franc. Returns the new unit prices, line by line, or null when
+ * Disbursements are billed at cost, the supplier's VAT included, so they keep
+ * their price; the rest of the family price is shared over the service lines in
+ * proportion to what each costs us (or, with no cost known, to its current
+ * price, else equally). The last service line takes the rounding, so the family
+ * adds up to the price typed to the franc. Returns the new unit prices, line by line, or null when
  * the family has no service line or the price does not cover its
  * disbursements.
  *
- * `lines`: [{ qty, unit_price, unit_cost, is_disbursement }].
+ * `lines`: [{ qty, unit_price, unit_cost, supplier_vat_amount, is_disbursement }].
  */
 function spreadFamilyPrice(lines, price) {
   const list = Array.isArray(lines) ? lines : [];
@@ -173,11 +174,10 @@ function spreadFamilyPrice(lines, price) {
   const qty = (l) => Number(l.qty) || 0;
   const services = list.map((l, i) => ({ l, i })).filter((x) => x.l.is_disbursement !== true && qty(x.l) > 0);
   if (!services.length) return null;
-  const disbursed = list.filter((l) => l.is_disbursement === true).reduce((a, l) => a + qty(l) * (Number(l.unit_price) || 0), 0);
+  const disbursed = list.filter((l) => l.is_disbursement === true).reduce((a, l) => a + lineAmount(l), 0);
   const left = round2(target - disbursed);
   if (left < 0) return null;
-  const weightOf = (l) => qty(l) * (Number(l.unit_cost) || 0);
-  let weights = services.map((x) => weightOf(x.l));
+  let weights = services.map((x) => lineCost(x.l));
   if (!weights.some((w) => w > 0)) weights = services.map((x) => qty(x.l) * (Number(x.l.unit_price) || 0));
   if (!weights.some((w) => w > 0)) weights = services.map(() => 1);
   const sum = weights.reduce((a, w) => a + w, 0);
@@ -200,20 +200,22 @@ function marginOf(price, cost) {
 }
 
 /**
- * What a quotation earns, over its lines, before VAT. One function for the
+ * What a quotation earns, over its lines, before our VAT. One function for the
  * worksheet, the Margin tab, the list, Margins and the approval check, so they
- * cannot disagree. Every line counts, disbursements included. A line with no
- * cost (null, or an emptied box) counts at 0 and is counted in `uncosted`, so a
- * reader can be told the margin reads too high.
+ * cannot disagree. Every line counts, disbursements included, the supplier's
+ * VAT on both sides of them: it is paid and billed, so it earns nothing and
+ * loses nothing. `ownCost` is what the costing counted and the client is not
+ * billed (`own_cost_total`): we pay it, so it comes off the margin. A line with
+ * no cost (null, or an emptied box) counts at 0 and is counted in `uncosted`,
+ * so a reader can be told the margin reads too high.
  */
-function figuresOf(lines) {
+function figuresOf(lines, { ownCost = 0 } = {}) {
   let price = 0;
-  let cost = 0;
+  let cost = Number(ownCost) || 0;
   let uncosted = 0;
   for (const l of Array.isArray(lines) ? lines : []) {
-    const qty = Number(l.qty) || 0;
-    price += qty * (Number(l.unit_price) || 0);
-    cost += qty * (Number(l.unit_cost) || 0);
+    price += lineAmount({ ...l, qty: l.qty ?? 0 });
+    cost += lineCost({ ...l, qty: l.qty ?? 0 });
     if (String(l.unit_cost ?? "").trim() === "" && String(l.label ?? "").trim() !== "") uncosted += 1;
   }
   return { ...marginOf(price, cost), uncosted };

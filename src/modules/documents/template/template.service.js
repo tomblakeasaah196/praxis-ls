@@ -6,6 +6,7 @@
  * settings store under section "document_template", key "<docType>:<entity|default>".
  */
 "use strict";
+const { lineMoney } = require("@praxis/shared");
 const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("../../master/financial_dictionary/client-heading.sql");
 const { saleVatJoin } = require("../../../shared/finance/sales-vat");
 const { computeTotals: invoiceTotals } = require("../../../services/accounting/invoicing.rules");
@@ -661,12 +662,14 @@ const boxOf = (l) => {
 
 /**
  * What a client document needs to print a line under its family (14130): the
- * line's own override, the catalogue's heading and the line's nature. NOT part
- * of the signed payload — canonical.js `priceLines` picks label/qty/unit/tax/
- * amount only — so adding them changes no existing signature.
+ * line's own override, the catalogue's heading, the line's nature, and the
+ * supplier's VAT its amount includes. NOT part of the signed payload —
+ * canonical.js `priceLines` picks label/qty/unit/tax/amount only — so adding
+ * them changes no existing signature.
  */
 const headingFields = (l) => ({
   is_disbursement: l.is_disbursement === true,
+  supplier_vat: lineMoney.supplierVatOf(l),
   client_heading: l.client_heading || null,
   client_heading_code: l.client_heading_code || null,
   client_heading_fr: l.client_heading_fr || null,
@@ -685,6 +688,15 @@ function lineTaxRate(l) {
   if (l.is_disbursement || l.tax_rate_percent === null || l.tax_rate_percent === undefined) return null;
   return Number(l.tax_rate_percent);
 }
+
+/**
+ * What a quoted line comes to, with the supplier's VAT on a charge passed on
+ * (15775). One saved before that column keeps the very figure its signature
+ * covers.
+ */
+const quotedAmount = (l) => (l.supplier_vat_amount === null || l.supplier_vat_amount === undefined
+  ? Number(l.qty) * Number(l.unit_price)
+  : lineMoney.lineAmount(l));
 
 /**
  * An invoice's totals. They are stored when it is posted; until then they are
@@ -730,9 +742,11 @@ async function loadRecord(client, docType, recordId, opts = {}) {
     // A line that names no tax code is taxed by its charge's own sale rule, in
     // force on the day it was posted: that is what the ledger charges.
     const lr = await client.query(
-      `SELECT il.*, COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, ${CLIENT_HEADING_COLUMNS}
+      `SELECT il.*, COALESCE(tc.rate_percent, svat.rate_percent) AS tax_rate_percent, di.label_en AS dictionary_label_en, di.label_fr AS dictionary_label_fr,
+              dr.code AS container_type_code, dr.name_en AS container_type_en, dr.name_fr AS container_type_fr, ${CLIENT_HEADING_COLUMNS}
          FROM invoice_line il
          LEFT JOIN dictionary_item di ON di.dictionary_item_id = il.dictionary_item_id
+         LEFT JOIN dictionary_ref dr ON dr.ref_id = il.container_type_ref_id
          LEFT JOIN tax_code tc ON tc.tax_code_id = il.tax_code_id
          ${saleVatJoin("di", { day: "$2" })}
          ${clientHeadingJoin("di")}
@@ -749,9 +763,10 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         posted_on: i.issued_on ? undefined : i.posted_on,
         original_ref: docType === "CREDIT_NOTE" ? i.original_number : undefined,
         party: { name: i.client_name || "—", lines: clientLines(i) },
-        // `tax` stays as signed (canonical v1); `tax_rate` is the true rate the
-        // printed VAT is worked out from.
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), ...headingFields(l) })),
+        // `label` and `tax` stay as signed (canonical v1). Beside them, the
+        // charge's names for the sheet to print in its own language, and the
+        // true rate the printed VAT is worked out from.
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l), tax: l.is_disbursement ? null : 19.25, tax_rate: lineTaxRate(l), amount: Number(l.line_ht), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: the family order the client accepted on the quotation. Render
         // only — canonical.js hashes `lines`, so the order never moves a hash.
@@ -790,7 +805,7 @@ async function loadRecord(client, docType, recordId, opts = {}) {
         party,
         // The dictionary's names travel beside the stored label, which is what a
         // signature hashes: the sheet prints the client-facing one (E2E-49).
-        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: Number(l.unit_price), tax: 19.25, tax_rate: lineTaxRate(l), amount: Number(l.qty) * Number(l.unit_price), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
+        lines: lr.rows.map((l) => ({ label: l.label, qty: Number(l.qty), unit: lineMoney.unitBilled(l), tax: 19.25, tax_rate: lineTaxRate(l), amount: quotedAmount(l), dictionary_label_en: l.dictionary_label_en || null, dictionary_label_fr: l.dictionary_label_fr || null, container: boxOf(l), ...headingFields(l) })),
         client_headings: await clientHeadingRegistry(client),
         // G2: this quotation's own family order. Render only, like the grouping.
         family_order: Array.isArray(q.family_order) ? q.family_order : null,

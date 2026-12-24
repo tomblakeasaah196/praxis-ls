@@ -4,7 +4,8 @@
  */
 "use strict";
 const { insertOne, getById, page, updateOne } = require("../../../shared/db/query-helpers");
-const { invoiceDateSql } = require("../../../shared/finance/invoice-owed.sql");
+const { invoiceDateSql, creditedSql } = require("../../../shared/finance/invoice-owed.sql");
+const { listLines } = require("../final_invoice/final_invoice.repo");
 
 const insertInvoice = (client, data) => insertOne(client, "invoice", data);
 const getInvoice = (client, id) => getById(client, "invoice", "invoice_id", id);
@@ -20,15 +21,25 @@ async function deleteLines(client, invoiceId) {
   await client.query("DELETE FROM invoice_line WHERE invoice_id = $1", [invoiceId]);
 }
 const insertLine = (client, data) => insertOne(client, "invoice_line", data);
-async function listLines(client, invoiceId) {
-  const { rows } = await client.query("SELECT * FROM invoice_line WHERE invoice_id = $1 ORDER BY line_no", [invoiceId]);
-  return rows;
+
+/**
+ * What an invoice was issued for and what its posted credit notes took back.
+ * Held until the caller commits: two notes on one invoice posted at the same
+ * moment would each read the other as not there yet.
+ */
+async function lockCredited(client, invoiceId) {
+  const { rows } = await client.query(
+    `SELECT i.invoice_id, i.doc_number, i.currency, i.total_ttc, ${creditedSql("i")} AS credited FROM invoice i WHERE i.invoice_id = $1 FOR NO KEY UPDATE OF i`,
+    [invoiceId],
+  );
+  return rows[0] || null;
 }
 
 /** A credit note with what a person calls its client, its file and the invoice it credits: the row holds their ids. */
 const NAMED =
   "SELECT i.*, CASE WHEN i.doc_number IS NULL THEN (SELECT sum(il.line_ht) FROM invoice_line il WHERE il.invoice_id = i.invoice_id) END AS lines_ht, " +
-  `${invoiceDateSql("i")} AS invoice_date, c.name AS client_name, d.ref AS dossier_ref, orig.doc_number AS original_number ` +
+  `${invoiceDateSql("i")} AS invoice_date, c.name AS client_name, d.ref AS dossier_ref, orig.doc_number AS original_number, ` +
+  `orig.total_ttc AS original_total, ${creditedSql("orig")} AS original_credited ` +
   "FROM invoice i LEFT JOIN client_master c ON c.client_id = i.client_id " +
   "LEFT JOIN dossier_visible d ON d.dossier_id = i.dossier_id " +
   "LEFT JOIN invoice orig ON orig.invoice_id = i.reverses_invoice_id WHERE i.type = 'CREDIT_NOTE'";
@@ -51,4 +62,4 @@ async function getCreditNote(client, id) {
   return rows[0] || null;
 }
 
-module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, listCreditNotes, getCreditNote };
+module.exports = { insertInvoice, getInvoice, updateInvoice, deleteLines, insertLine, listLines, lockCredited, listCreditNotes, getCreditNote };

@@ -9,6 +9,7 @@
  */
 "use strict";
 
+const { lineMoney } = require("@praxis/shared");
 const repo = require("./final_invoice.repo");
 const reconciliation = require("../../costing/dossier_reconciliation/dossier_reconciliation.service");
 const events = require("./final_invoice.events");
@@ -26,6 +27,7 @@ const onApproved = require("../../../services/workflow/on-approved");
 const { emitEvent, audit, resolveActorId } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 const { withMoneyLog } = require("../../../shared/observability/money-log");
+const { catalogueItems, withNature, naturesOf, assertBilled } = require("../../../shared/finance/billed-charges");
 
 const ref = (id) => "invoice:" + id;
 
@@ -155,6 +157,24 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
 }
 
 /**
+ * The lines as they may be billed, against the Financial Dictionary: a charge
+ * is a disbursement or a service because the dictionary says so, never because
+ * a box was ticked (E2E-09), and nothing a client is never billed goes through
+ * (E2E-75): an own cost, a deposit, a charge whose Billable is off. What the
+ * client accepted on the file's quotation is billed as agreed, whatever the
+ * dictionary says since. Unlike the price above, no reason releases either.
+ */
+async function checkedLines(client, { dossierId, lines }) {
+  const items = await catalogueItems(client, lines);
+  if (!items.size) return lines;
+  const quotation = await repo.acceptedQuotationFor(client, dossierId);
+  const accepted = naturesOf(quotation ? await repo.quotationLinesFor(client, quotation.quotation_id) : []);
+  const agreed = (l) => accepted.get(String(l.dictionary_item_id));
+  assertBilled(lines, items, { what: "invoice", agreed: (l) => agreed(l) !== undefined });
+  return withNature(lines, items, agreed);
+}
+
+/**
  * §2.2 — qty and unit price are preserved, and the extension is OURS.
  *
  * This used to hardcode `qty: 1` and write the caller's `amount` into
@@ -162,6 +182,9 @@ async function assertPricedSource(client, { invoice, dossierId, lines, override 
  * of "40 × 2,000,000" therefore printed ONE unit at 80,000,000 — the extended
  * cost masquerading as a unit price (invoice fb7db2f3). `invoice_line.qty` has
  * existed since 0230:85; nothing was ever putting anything in it.
+ *
+ * A charge passed on also carries the supplier's VAT for the whole line (15775):
+ * the client is billed what we really pay.
  *
  * `line_ht` is now computed here rather than taken from the payload. A caller
  * that can state the total independently of qty × price is a caller that can
@@ -180,9 +203,12 @@ async function replaceLines(client, invoiceId, lines) {
     const qty = ln.unit_price !== undefined ? Number(ln.qty ?? 1) : 1;
     const unitPrice = ln.unit_price !== undefined ? Number(ln.unit_price) : Number(ln.amount);
     const isDisbursement = ln.is_disbursement === true;
+    const vat = ln.supplier_vat_amount;
+    const supplierVat = isDisbursement && vat !== null && vat !== undefined ? lineMoney.supplierVatOf(ln) : null;
     await repo.insertLine(client, {
       invoice_id: invoiceId, dictionary_item_id: ln.dictionary_item_id,
       label: ln.label || "Line", qty, unit_price: unitPrice, is_disbursement: isDisbursement,
+      supplier_vat_amount: supplierVat,
       // Never on a disbursement: the DB CHECK and the ledger trigger both
       // refuse that pair, and a 422 from the schema is the first line of
       // defence — this is the second, for callers that bypass it.
@@ -192,7 +218,8 @@ async function replaceLines(client, invoiceId, lines) {
       container_type_ref_id: ln.container_type_ref_id || null,
       // 14130: the family this line prints under; null = the catalogue's.
       client_heading: ln.client_heading && String(ln.client_heading).trim() ? String(ln.client_heading).trim() : null,
-      line_ht: round2(qty * unitPrice), line_no: i + 1,
+      line_ht: lineMoney.lineAmount({ qty, unit_price: unitPrice, is_disbursement: isDisbursement, supplier_vat_amount: supplierVat }),
+      line_no: i + 1,
     });
   }
 }
@@ -249,10 +276,11 @@ async function dueOn(client, invoice, issuedOn) {
 /** Insert a DRAFT invoice. TX-AGNOSTIC: assumes the caller's transaction context
  *  (so it can run inside a costing-approval tx OR standalone). */
 async function createDraftCore(client, opts) {
-  const { entityId, clientId = null, dossierId = null, lines = [], actor = {}, pricingOverride = null } = opts;
+  const { entityId, clientId = null, dossierId = null, lines: asked = [], actor = {}, pricingOverride = null } = opts;
   // §2.7 — check BEFORE the row exists: a refused invoice should leave nothing
   // behind. The quotation-conversion path passes lines lifted straight off the
   // quotation, so it reconciles against itself and sails through.
+  const lines = await checkedLines(client, { dossierId, lines: asked });
   const overrideReason = await assertPricedSource(client, { invoice: null, dossierId, lines, override: pricingOverride, actor });
   const invoice = await repo.insertInvoice(client, {
     entity_id: entityId, client_id: clientId, dossier_id: dossierId, type: "FINAL",
@@ -274,7 +302,7 @@ async function createDraft(client, opts) {
 }
 
 
-async function updateDraft(client, { invoiceId, patch = {}, lines = null, actor = {}, pricingOverride = null }) {
+async function updateDraft(client, { invoiceId, patch = {}, lines: asked = null, actor = {}, pricingOverride = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
   if (!inv) throw new AppError("NOT_FOUND", "Invoice not found", 404);
   if (inv.status !== "DRAFT") throw new AppError("LOCKED", "Only a DRAFT invoice can be edited (post a reversal instead)", 422);
@@ -282,12 +310,10 @@ async function updateDraft(client, { invoiceId, patch = {}, lines = null, actor 
   // END UP on, not the one they came from: a patch may move the invoice and
   // its lines in the same call, and validating the old dossier's quotation
   // would check the lines against an offer they no longer belong to.
+  const dossierId = patch.dossier_id !== undefined ? patch.dossier_id : inv.dossier_id;
+  const lines = Array.isArray(asked) ? await checkedLines(client, { dossierId, lines: asked }) : null;
   const overrideReason = Array.isArray(lines)
-    ? await assertPricedSource(client, {
-        invoice: inv,
-        dossierId: patch.dossier_id !== undefined ? patch.dossier_id : inv.dossier_id,
-        lines, override: pricingOverride, actor,
-      })
+    ? await assertPricedSource(client, { invoice: inv, dossierId, lines, override: pricingOverride, actor })
     : null;
   await client.query("BEGIN");
   try {
@@ -309,6 +335,8 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
   if (inv.status !== "DRAFT") throw new AppError("BAD_STATE", "Only a DRAFT invoice can be submitted", 422);
   const lineRows = await repo.listLines(client, invoiceId);
   if (lineRows.length === 0) throw new AppError("NO_LINES", "Invoice has no lines", 422);
+  // Again: a draft can wait while the dictionary changes.
+  await checkedLines(client, { dossierId: inv.dossier_id, lines: lineRows });
   const econLines = econLinesFrom(lineRows, inv.dossier_id);
 
   await client.query("BEGIN");
@@ -325,6 +353,19 @@ async function submit(client, { invoiceId, entryDate, sourceDocRef = ref(invoice
     await client.query("COMMIT");
     return { invoice: await get(client, invoiceId), approval: started, posted };
   } catch (err) { await client.query("ROLLBACK"); throw err; }
+}
+
+/**
+ * What this invoice deducts of the client's advances, up to `total`. ONE rule
+ * for the preview and for the posting, so what the screen shows is what is
+ * deducted: the preview used to show everything the client had left with us,
+ * more than the invoice itself at times.
+ */
+async function advancesFor(client, invoice, total, { forUpdate = false } = {}) {
+  const open = await repo.openAdvances(client, {
+    clientId: invoice.client_id, dossierId: invoice.dossier_id, entityId: invoice.entity_id, forUpdate,
+  });
+  return { open, ...applyAdvances(total, open) };
 }
 
 /** Post to GL + number + capture. Assumes an OPEN transaction. */
@@ -347,8 +388,7 @@ async function postCore(client, { invoice, econLines, entryDate, sourceDocRef, a
   });
   const { number } = await numbering.allocate(client, { moduleKey: events.MODULE, entityId: invoice.entity_id, date: entryDate });
 
-  const advances = await repo.openAdvances(client, { clientId: invoice.client_id, dossierId: invoice.dossier_id, forUpdate: true });
-  const advanceApplied = applyAdvances(determined.totals.total, advances);
+  const { open: advances, ...advanceApplied } = await advancesFor(client, invoice, determined.totals.total, { forUpdate: true });
   if (advanceApplied.applied_total > 0) {
     // Each advance leaves the account its own entry put it on, so the client's
     // advance account closes with it.
@@ -456,9 +496,9 @@ onApproved.registerReject("invoice", (client, { id, actor }) => rejectedByChain(
 
 /**
  * Read-only VAT/total preview for a DRAFT invoice. Runs determination WITHOUT
- * posting so the UI can show HT / disbursement / TVA / TTC (and any customer advance
- * that will net) before the user records the invoice, and `missing`: what it
- * still needs before it can be submitted (missingToPost).
+ * posting so the UI can show HT / disbursement / TVA / TTC before the user records
+ * the invoice, the advance it will deduct and what is then left to pay, and
+ * `missing`: what it still needs before it can be submitted (missingToPost).
  */
 async function previewTotals(client, { invoiceId, entryDate = null }) {
   const inv = await repo.getInvoice(client, invoiceId);
@@ -469,9 +509,11 @@ async function previewTotals(client, { invoiceId, entryDate = null }) {
   const determined = econLines.length
     ? await determination.resolve(client, { context: "sale", counterpartAccount: CLIENT_HEADING, entryDate: at, lines: econLines })
     : { lines: [], totals: { subtotal_ht: 0, disbursement_total: 0, tax_total: 0, total: 0 } };
-  const advances = await repo.openAdvances(client, { clientId: inv.client_id, dossierId: inv.dossier_id });
-  const advanceOpen = (advances || []).reduce((acc, a) => acc + (Number(a.amount || 0) - Number(a.applied_amount || 0)), 0);
-  return { totals: determined.totals, advance_open: advanceOpen, line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines) };
+  const deducted = await advancesFor(client, inv, determined.totals.total);
+  return {
+    totals: determined.totals, advance_applied: deducted.applied_total, net_due: deducted.net_due,
+    line_count: lineRows.length, missing: await missingToPost(client, inv, determined.lines),
+  };
 }
 
 module.exports = {

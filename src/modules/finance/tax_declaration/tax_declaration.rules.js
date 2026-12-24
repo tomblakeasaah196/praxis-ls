@@ -60,18 +60,28 @@ function corporateTax({ result, turnover, isRate = 0.33, minRate = 0.022 }) {
  *   - SUFFERED by SmartLS (précompte / advance on its own IS): account 449
  *     (4492), debit balance — a receivable that offsets the annual IS charge.
  * Disbursements never bear withholding (KB §6/§17), so they're already excluded.
+ *
+ * `by_account` says which account holds what: the tax on salaries and the tax
+ * kept back from suppliers are remitted together and closed separately.
  */
 function withholdingReturn(rows) {
   let withheldPayable = 0; // 447 credit-positive
   let precompteSuffered = 0; // 449 debit-positive
+  const held = new Map();
   for (const r of rows) {
-    if (starts(r.account_code, "447")) withheldPayable += -bal(r);
-    else if (starts(r.account_code, "449")) precompteSuffered += bal(r);
+    if (starts(r.account_code, "447")) {
+      withheldPayable += -bal(r);
+      held.set(r.account_code, (held.get(r.account_code) || 0) - bal(r));
+    } else if (starts(r.account_code, "449")) precompteSuffered += bal(r);
   }
   withheldPayable = round2(withheldPayable);
   precompteSuffered = round2(precompteSuffered);
   return {
     withheld_payable: withheldPayable, // to remit to the State
+    by_account: [...held]
+      .map(([account_code, amount]) => ({ account_code, amount: round2(amount) }))
+      .filter((a) => a.amount > 0)
+      .sort((a, b) => a.account_code.localeCompare(b.account_code)),
     precompte_suffered: precompteSuffered, // receivable, offsets IS
     net_remittance: Math.max(withheldPayable, 0),
   };

@@ -215,12 +215,17 @@ export function QuotationPage() {
           </ul>
         ) : null}
         <dl className="mt-3 grid gap-1 rounded-[16px] bg-[var(--pt-soft)] p-4">
-          <Total label={t("portal.offer.ht")} value={money(q.totals.ht, q.currency)} />
-          <Total label={t("portal.offer.vat")} value={money(q.totals.vat, q.currency)} />
+          {q.totals.made_of.map((r) => (
+            <Total key={r.label} label={r.label} value={money(r.amount, q.currency)} />
+          ))}
           <Total label={t("portal.offer.ttc")} value={money(q.totals.ttc, q.currency)} strong />
         </dl>
         {/* The sentence the PDF prints: a line with no VAT is not a missing tax. */}
-        {q.lines.some((l) => l.is_disbursement) ? <p className="mt-3 text-sm text-muted-foreground">{t("portal.offer.atCostWhy")}</p> : null}
+        {q.at_cost_why ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            <span className="font-semibold">{t("portal.offer.atCost")}</span> {q.at_cost_why}
+          </p>
+        ) : null}
       </section>
 
       {open ? (
@@ -289,10 +294,14 @@ function Line({ line, currency }: { line: QuotationLine; currency: string }) {
     <li className={cn("flex items-start justify-between gap-4 py-2.5", line.kind === "line" && "pl-3")}>
       <span className="min-w-0 text-sm text-foreground">
         {line.label}
+        {/* A space before the mark, not a margin: on a line of its own it then starts where the name does. */}
         {line.is_disbursement ? (
-          <span className="ml-2 align-middle">
-            <Pill plain>{t("portal.offer.atCost")}</Pill>
-          </span>
+          <>
+            {" "}
+            <span className="align-middle">
+              <Pill plain>{t("portal.offer.atCost")}</Pill>
+            </span>
+          </>
         ) : null}
         {each ? <span className="pt-num block text-muted-foreground">{`${quantity(line.qty as number)} × ${money(line.unit_price, currency)}`}</span> : null}
       </span>

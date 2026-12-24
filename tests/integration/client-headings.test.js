@@ -29,7 +29,12 @@ d("Client headings: seeded, validated, carried on the quotation, grouped at prin
   const templates = require("../../src/modules/documents/template/template.service");
   const { groupLines } = require("../../src/services/documents/templates/client-headings");
   const actor = { user_id: null };
-  const rule = [{ applies_context: "purchase", debit_account: "4731", credit_account: "4011" }];
+  // As every seeded passed-on charge: bought on 4731 and billed back from it. One
+  // with no Sale rule can go on no invoice, so no quotation may offer it either.
+  const rule = [
+    { applies_context: "purchase", debit_account: "4731", credit_account: "4011" },
+    { applies_context: "sale", debit_account: "4111", credit_account: "4731" },
+  ];
 
   beforeAll(async () => {
     const { Pool } = require("pg");

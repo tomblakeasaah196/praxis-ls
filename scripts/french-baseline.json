@@ -4512,7 +4512,6 @@
   "Quotation not found"
  ],
  "src/modules/commercial/quotation/quotation.pricing.js": [
-  "Every line on this costing is our own cost, so there is noth… #cdb6c87b",
   "The target margin must be at least 0 % and below 100 %",
   "This costing has no lines to quote",
   "cost must be >= 0"
@@ -4752,14 +4751,11 @@
   "Costing not found"
  ],
  "src/modules/costing/costing/costing.service.js": [
-  "A cash request for this file cannot be funded until it is approved.",
   "Cash has already been requested against {{named}}. Set the l… #715d1031",
   "Costing amended and re-approved",
   "Costing is {{status}}",
   "Costing not found",
   "Costing {{doc_number}} is {{status}}. There is nobody waitin… #3d71bbd2",
-  "Costing {{label}} is waiting for your approval",
-  "Costing {{label}} is waiting for your validation",
   "Must hold a line-manager role",
   "Nobody is named to act on this costing yet, so there is no o… #5d5ce48a",
   "Only a DRAFT costing can be edited",
@@ -4774,9 +4770,7 @@
   "unknown transition",
   "unknown unlock action",
   "{{action}} needs a costing in APPROVED_LOCKED; this one is {{status}}",
-  "{{action}} needs a costing in UNLOCK_REQUESTED; this one is {{status}}",
-  "{{total_ttc}} XAF. A cash request for this file cannot be fu… #3126b375",
-  "{{total_ttc}} {{currency}}. A cash request for this file can… #22f69fc2"
+  "{{action}} needs a costing in UNLOCK_REQUESTED; this one is {{status}}"
  ],
  "src/modules/costing/costing/costing.suggest.js": [
   "Dictionary item not found",
@@ -5072,14 +5066,12 @@
   "\"line {{i}}\" was quoted as a pass-through disbursement and i… #b376d51a",
   "\"line {{i}}\" was quoted as a service and is being billed as a service",
   "\"line {{i}}\" was quoted as a service and is being billed as… #dab3d983",
-  "\"line {{i}}\" was quoted at {{agreed}} and is being billed at {{billed}}",
   "\"{{at}}\" is not on the accepted quotation",
   "\"{{at}}\" states no price",
   "\"{{at}}\" was quoted as a pass-through disbursement and is be… #58635934",
   "\"{{at}}\" was quoted as a pass-through disbursement and is be… #7d27fbcd",
   "\"{{at}}\" was quoted as a service and is being billed as a pa… #d04d0fc7",
-  "\"{{at}}\" was quoted as a service and is being billed as a service",
-  "\"{{at}}\" was quoted at {{agreed}} and is being billed at {{billed}}"
+  "\"{{at}}\" was quoted as a service and is being billed as a service"
  ],
  "src/modules/finance/final_invoice/final_invoice.service.js": [
   "Billing off-quotation needs a written reason of at least 10… #d578c3ae",
@@ -5727,12 +5719,7 @@
   "You already have an advance request waiting for HR. Withdraw… #7bca0f49",
   "You already have an advance request waiting for your signatu… #a938ad13",
   "You cannot approve your own advance. Ask somebody else who a… #ddadc6cd",
-  "Your salary advance was declined",
-  "{{amount}} XAF over {{instalments}} month, signed. It needs… #acb51af1",
-  "{{amount}} XAF over {{instalments}} months, signed. It needs… #1b6728b7",
-  "{{amount}} {{currency}} over {{instalments}} month, signed.… #cd34e15f",
-  "{{amount}} {{currency}} over {{instalments}} months, signed.… #469aa854",
-  "{{employee_name}} asked for a salary advance"
+  "Your salary advance was declined"
  ],
  "src/modules/hr/payroll/payroll.controller.js": [
   "Advance not found",

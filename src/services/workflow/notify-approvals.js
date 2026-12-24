@@ -17,6 +17,7 @@
 
 const { logger } = require("../../config/logger");
 const recordLabel = require("../../shared/notifications/record-label");
+const { moneyText } = require("../../shared/text/figures");
 
 /** "invoice:9f8c…" → "invoice 9f8c" (type + short id). */
 function shortEntity(entityRef) {
@@ -63,11 +64,8 @@ function delivery(client, entityRef) {
   };
 }
 
-function fmtAmount(x) {
-  const n = Number(x);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return `${new Intl.NumberFormat("en-US").format(n)} XAF`;
-}
+/** As every record writes it: whole francs, "89,438 XAF" (CST-12). Null for nothing to say. */
+const fmtAmount = (x) => (Number(x) > 0 ? moneyText(x) : null);
 
 /**
  * What a person can act on, for the records where a short id is not enough.

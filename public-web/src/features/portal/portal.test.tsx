@@ -1126,7 +1126,16 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     quotation: {
       ...CARD,
       payment_terms_days: 30,
-      totals: { ht: 1000000, vat: 100000, ttc: 1100000 },
+      // What the total adds up from, and why a charge passed on has no VAT, in the PDF's own words.
+      totals: {
+        ht: 1000000, vat: 100000, ttc: 1100000,
+        made_of: [
+          { label: "Services, taxed", amount: 600000 },
+          { label: "VAT 19.25%", amount: 100000 },
+          { label: "Paid on your behalf, no VAT", amount: 400000 },
+        ],
+      },
+      at_cost_why: "Amounts we pay to third parties on your behalf.",
       // The price table's rows exactly as the PDF prints them.
       lines: [
         { kind: "group", label: "Port charges", qty: null, unit_price: null, amount: 400000, vat_rate: null, is_disbursement: true },
@@ -1213,7 +1222,7 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/requests"));
   });
 
-  it("opens a card to the whole offer — details, the families as printed, HT / VAT / TTC — and back", async () => {
+  it("opens a card to the whole offer (details, the families and the totals as printed) and back", async () => {
     stubApi(true, offerRoutes());
     sessionStorage.setItem("praxis.portal.token", "tok");
     const { findByText, getByText, getByTestId, getAllByText } = await mount("/portal/quotations");
@@ -1223,16 +1232,19 @@ describe("quotations (meeting 6, PR 4)", { timeout: 20000 }, () => {
     // its lines, with the quantity only where there is more than one.
     const row = (text: string) => getByText(text).closest("li")?.textContent?.replace(/\u00a0/g, " ");
     await findByText("Port charges");
-    expect(row("Port charges")).toBe(`Port charges${en.offer.atCost}400,000 XAF`);
+    expect(row("Port charges")).toBe(`Port charges ${en.offer.atCost}400,000 XAF`);
     expect(row("Our services")).toBe("Our services");
     expect(row("Customs file")).toBe("Customs file250,000 XAF");
     expect(row("Truck to the warehouse")).toBe("Truck to the warehouse2.5 × 140,000 XAF350,000 XAF");
     // A row with no VAT is not a missing tax: the page says why, as the PDF does.
-    getByText(en.offer.atCostWhy);
+    getByText(/Amounts we pay to third parties on your behalf\./);
     getByText("FOB");
     getByText(en.offer.daysAfterInvoice.replace("{{days}}", "30"));
-    getByText(en.offer.ht);
-    getByText(en.offer.vat);
+    // And what the total is made of: the two kinds of charge, each with its amount.
+    const made = (label: string) => getByText(label).parentElement?.textContent?.replace(/\u00a0/g, " ");
+    expect(made("Services, taxed")).toBe("Services, taxed600,000 XAF");
+    expect(made("VAT 19.25%")).toBe("VAT 19.25%100,000 XAF");
+    expect(made("Paid on your behalf, no VAT")).toBe("Paid on your behalf, no VAT400,000 XAF");
     expect(getAllByText(en.offer.ttc).length).toBeGreaterThan(0);
     fireEvent.click(getByText(en.offer.back));
     await waitFor(() => expect(getByTestId("loc").textContent).toBe("/portal/quotations"));

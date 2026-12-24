@@ -1,7 +1,11 @@
 "use strict";
 const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
-const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), expense_account: z.string().min(1) });
+// `vat_amount` is the VAT printed on that line; `vat_total` their sum, or the one
+// VAT of a bill that does not say it by line. A line that names its charge may
+// leave its account out: the charge's purchase rule gives it.
+const line = z.object({ dictionary_item_id: z.string().guid().optional().nullable(), label: z.string().optional(), qty: z.number().positive().optional(), unit_price: z.number().nonnegative(), vat_amount: z.number().nonnegative().nullish(), tax_code_id: z.string().guid().optional().nullable(), container_type_ref_id: z.string().guid().nullish(), expense_account: z.string().min(1).nullish() })
+  .refine((l) => l.expense_account || l.dictionary_item_id, { path: ["expense_account"], message: "Choose the charge, or the account it is recorded on." });
 const schemas = {
   create: z.object({
     entity_id: z.string().guid(), supplier_id: z.string().guid().optional().nullable(), po_id: z.string().guid().optional().nullable(), grn_id: z.string().guid().optional().nullable(),

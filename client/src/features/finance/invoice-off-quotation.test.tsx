@@ -9,7 +9,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { ShellContext } from "@/app/layout/shell-context";
+import { setLang } from "@/lib/i18n";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
 import type { NavAccess } from "@/lib/nav-access";
 
@@ -32,7 +34,7 @@ vi.mock("@/lib/api-client", async () => (await import("@/test/screen-harness")).
 
 const line = (over = {}) => ({ dictionary_item_id: CHARGE, label: "File Opening", qty: "1", unit_price: "65000.00", is_disbursement: false, tax_code_id: VAT, ...over });
 
-async function edit(lines: Record<string, unknown>[], actions = ["view", "edit"]) {
+async function edit(lines: Record<string, unknown>[], actions = ["view", "edit"], routes: Record<string, unknown> = {}, saveLabel = "Save Changes") {
   h.invoice = { invoice_id: "inv-1", status: "DRAFT", client_id: null, lines };
   const { InvoiceEditForm } = await import("./invoice-forms");
   const { renderScreen } = await import("@/test/screen-harness");
@@ -44,8 +46,9 @@ async function edit(lines: Record<string, unknown>[], actions = ["view", "edit"]
     >
       <InvoiceEditForm invoiceId="inv-1" onClose={() => {}} onSaved={onSaved} />
     </ShellContext.Provider>,
+    { routes },
   );
-  const save = await screen.findByRole("button", { name: "Save Changes" });
+  const save = await screen.findByRole("button", { name: saveLabel });
   return { onSaved, save, user: userEvent.setup() };
 }
 
@@ -68,6 +71,19 @@ describe("Edit Invoice Draft: what is sent", () => {
     await user.click(save);
     await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
     expect(h.save.mock.calls[0][1].lines).toEqual([expect.objectContaining({ dictionary_item_id: CHARGE, qty: 1, unit_price: 65000, tax_code_id: VAT })]);
+  });
+
+  it("names each charge in the reader's language, and leaves words typed by hand alone", async () => {
+    setLang("fr");
+    try {
+      const names = { item_label_en: "File Opening", item_label_fr: "Ouverture de Dossier" };
+      await edit([line(names), line({ ...names, label: "Weekend release" })], ["view", "edit"], {}, "Enregistrer les modifications");
+      expect(screen.getByText("Ouverture de Dossier")).toBeInTheDocument();
+      expect(screen.getByText("Weekend release")).toBeInTheDocument();
+      expect(screen.queryByText("File Opening")).toBeNull();
+    } finally {
+      setLang("en");
+    }
   });
 
   it("asks for the charge of a line that has none, instead of leaving it out", async () => {
@@ -130,5 +146,71 @@ describe("Edit Invoice Draft: an invoice that differs from the accepted quotatio
     const { save, user } = await edit([line()]);
     await user.click(save);
     expect(await screen.findByText("This operations file has no accepted quotation")).toBeInTheDocument();
+  });
+});
+
+/**
+ * What we pay for the client is billed at what it cost us, the supplier's VAT
+ * included (QUO-05), and it is the charge that says so, never a box to tick.
+ */
+describe("Edit Invoice Draft: a charge paid for the client", () => {
+  const handling = (over = {}) => line({ label: "Handling", qty: "2.0000", unit_price: "1250000.00", is_disbursement: true, supplier_vat_amount: "481250.00", tax_code_id: null, ...over });
+  const sent = () => h.save.mock.calls[0][1].lines;
+
+  it("shows the supplier's VAT and the amount billed, and sends both back", async () => {
+    const { save, user } = await edit([handling()]);
+    expect(screen.getByText("Disbursement")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const row = screen.getByRole("combobox", { name: "Supplier VAT on Handling" }).closest("div")!;
+    expect(row).toHaveTextContent(/481[,\s]250/);
+    expect(row).toHaveTextContent(/2[,\s]981[,\s]250/);
+    await user.click(save);
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual([expect.objectContaining({ qty: 2, unit_price: 1250000, is_disbursement: true, supplier_vat_amount: 481250 })]);
+    // Never our own VAT on it.
+    expect(sent()[0]).not.toHaveProperty("tax_code_id");
+  });
+
+  it("moves with the price at the rate it was charged, and goes when there is none", async () => {
+    const { save, user } = await edit([handling()]);
+    const price = screen.getByLabelText("Unit price, line 1");
+    await user.clear(price);
+    await user.type(price, "1000000");
+    const row = () => screen.getByRole("combobox", { name: "Supplier VAT on Handling" }).closest("div")!;
+    expect(row()).toHaveTextContent(/2[,\s]385[,\s]000/);
+    choose(screen.getByRole("combobox", { name: "Supplier VAT on Handling" }), "none");
+    expect(row()).toHaveTextContent(/2[,\s]000[,\s]000/);
+    await user.click(save);
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual([expect.objectContaining({ unit_price: 1000000, supplier_vat_amount: null })]);
+  });
+
+  it("another charge brings its own nature, and nothing of the last one's VAT", async () => {
+    const dues = { dictionary_item_id: "e".repeat(8) + "-eeee-4eee-8eee-" + "e".repeat(12), code: "#D096", label_en: "Port Charges", label_fr: "Frais portuaires", direction: "DISBURSEMENT", is_disbursement: true, siblings: [] };
+    const { save, user } = await edit([line()], ["view", "edit"], { "/financial-dictionary/search": [dues] });
+    await user.click(screen.getByRole("button", { name: "Charge, line 1" }));
+    await user.type(screen.getByRole("textbox", { name: "Charge, line 1" }), "port");
+    await user.click(await screen.findByRole("option", { name: /Port Charges/ }));
+    expect(await screen.findByRole("combobox", { name: "Supplier VAT on Port Charges" })).toBeInTheDocument();
+    await user.click(save);
+    await waitFor(() => expect(h.save).toHaveBeenCalledTimes(1));
+    // Nobody said the supplier charged VAT, so none is billed.
+    expect(sent()).toEqual([expect.objectContaining({ dictionary_item_id: dues.dictionary_item_id, is_disbursement: true, supplier_vat_amount: null })]);
+    expect(sent()[0]).not.toHaveProperty("tax_code_id");
+  });
+
+  it("says when the prices compared include that VAT", async () => {
+    await refuse([{ line_no: 1, label: "Handling", code: "PRICE_MISMATCH", quoted: 1490625, billed: 1250000, vat_included: true }]);
+    const { save, user } = await edit([handling({ supplier_vat_amount: null })]);
+    await user.click(save);
+    expect(await screen.findByText(/Handling: quoted at 1,490,625 XAF, billed at 1,250,000 XAF, supplier VAT included/)).toBeInTheDocument();
+  });
+
+  it("names a charge no client is ever billed, and what to do", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    h.save.mockRejectedValueOnce(new ApiError("CHARGE_NEVER_BILLED", "refused", 422, { lines: [{ line_no: 1, label: "Staff Transport Fees" }] } as never));
+    const { save, user } = await edit([line()]);
+    await user.click(save);
+    expect(await screen.findByText("Not billed to clients: Staff Transport Fees. Remove it, then save again.")).toBeInTheDocument();
   });
 });

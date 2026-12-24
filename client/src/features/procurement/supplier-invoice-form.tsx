@@ -12,26 +12,53 @@ import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import { SearchSelect } from "@/components/ui/search-select";
 import { ErrorState } from "@/components/ui/states";
+import { DictionaryFinder, FORM_BOX } from "@/components/dictionary-finder";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
+import { SupplierVatField } from "@/components/supplier-vat";
 import { useList, errMsg } from "@/lib/use-resource";
+import { useSalesTaxCodes } from "@/lib/use-sales-tax-codes";
 import { amount as figure } from "@/lib/format";
+import { followSupplierVat, NO_SUPPLIER_VAT, supplierVatOn, supplierVatToSave, type SupplierVat } from "@/lib/supplier-vat";
+import { rateOf } from "@/lib/vat";
 import type { Entity, Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 
 type BillLine = {
+  /** The charge bought. Empty when the bill names something the dictionary does not have. */
+  charge: string;
+  /** Its name, or what somebody wrote instead. */
   label: string;
+  /** Written by hand: a text box in place of the finder. */
+  written: boolean;
+  /** Before VAT. */
   amount: string;
   account: string;
   accountName: string;
   /** The account is followed file by file: the ledger refuses it without one. */
   needsFile: boolean;
-};
-const blankLine = (): BillLine => ({ label: "", amount: "", account: "", accountName: "", needsFile: false });
+} & SupplierVat;
+const blankLine = (written = false): BillLine => ({
+  charge: "", label: "", written, amount: "", account: "", accountName: "", needsFile: false, ...NO_SUPPLIER_VAT,
+});
 const started = (l: BillLine) => !!(l.label.trim() || Number(l.amount) || l.account);
 const complete = (l: BillLine) => Number(l.amount) > 0 && !!l.account;
+/** What the VAT is charged on. */
+const netOf = (amount: string) => ({ qty: 1, unit_cost: amount });
+const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
 
 const accountName = (r: Record<string, unknown>) =>
-  `${r.code}: ${readerName(r.label_en as string, r.label_fr as string)}`;
+  `${r.code} · ${readerName(r.label_en as string, r.label_fr as string)}`;
+
+/** A line once its charge is known: the account it is booked on, and the VAT that charge deducts. */
+const booked = (l: BillLine, at: api.ChargeBooking): BillLine => ({
+  ...l,
+  account: at.expense_account ?? "",
+  accountName: at.expense_account
+    ? accountName({ code: at.expense_account, label_en: at.account_label_en, label_fr: at.account_label_fr })
+    : "",
+  needsFile: at.requires_analytic === true,
+  ...supplierVatOn(netOf(l.amount), rateOf(at.vat_rate_percent) ?? 0),
+});
 
 /** Costs first: a deposit, an asset or money advanced for a client is one click away. */
 const COST_CLASS = 6;
@@ -64,6 +91,47 @@ function AccountCell({ line, onPick }: { line: BillLine; onPick: (patch: Partial
   );
 }
 
+/** What the supplier billed: one of our charges, or words for what is not among them. */
+function BilledCell({ line, index, dossierId, onCharge, onWrite }: {
+  line: BillLine;
+  index: number;
+  dossierId: string;
+  onCharge: (id: string, label: string) => void;
+  onWrite: (patch: Partial<BillLine>) => void;
+}) {
+  return (
+    <Field label={tr("What Is Billed")}>
+      {line.written ? (
+        <Input
+          aria-label={tv("What is billed, line {{n}}", { n: index + 1 })}
+          value={line.label}
+          onChange={(e) => onWrite({ label: e.target.value })}
+        />
+      ) : (
+        <DictionaryFinder
+          label={tv("Charge, line {{n}}", { n: index + 1 })}
+          placeholder={tr("Pick a charge")}
+          value={line.charge}
+          valueLabel={line.label}
+          dossierId={dossierId || null}
+          only="bought"
+          onPick={onCharge}
+          className={FORM_BOX}
+        />
+      )}
+      {!line.charge && (
+        <button
+          type="button"
+          onClick={() => onWrite(blankLine(!line.written))}
+          className="mt-1 text-xs text-muted-foreground underline"
+        >
+          {line.written ? tr("Pick a charge instead") : tr("Not in the list: write it")}
+        </button>
+      )}
+    </Field>
+  );
+}
+
 export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { rows: entities } = useList<Entity>("/entities");
   const { rows: suppliers } = useList<Supplier>("/suppliers?limit=200");
@@ -76,7 +144,6 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
     dossier_id: "",
     supplier_ref: "",
     due_on: "",
-    vat: "",
     withheld: "",
   });
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -87,11 +154,28 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
   const [lines, setLines] = React.useState<BillLine[]>([blankLine()]);
   const setLine = (i: number, p: Partial<BillLine>) =>
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
+  const { codes, degraded } = useSalesTaxCodes();
+
+  /** The charge fills the rest of its line: the account it is booked on and its VAT. */
+  async function pickCharge(i: number, charge: string, label: string) {
+    setLine(i, { ...blankLine(), charge, label, amount: lines[i].amount });
+    if (!charge) return;
+    setError(null);
+    try {
+      const at = await api.chargeBooking(charge);
+      // Only if the line still holds that charge: another may have been picked meanwhile.
+      setLines((ls) => ls.map((l, j) => (j === i && l.charge === charge ? booked(l, at) : l)));
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  }
 
   const billed = lines.filter(started);
   const needsFile = billed.some((l) => l.needsFile);
-  const beforeVat = billed.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
-  const toPay = beforeVat + (Number(f.vat) || 0) - (Number(f.withheld) || 0);
+  const beforeVat = sum(billed.map((l) => Number(l.amount) || 0));
+  const vat = sum(billed.map((l) => supplierVatToSave(l) ?? 0));
+  const withheld = Number(f.withheld) || 0;
+  const toPay = beforeVat + vat - withheld;
   const ready =
     !!entityId && !!f.supplier_id && billed.length > 0 && billed.every(complete) && toPay > 0 && (!needsFile || !!f.dossier_id);
 
@@ -110,11 +194,12 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
         dossier_id: f.dossier_id || undefined,
         supplier_ref: f.supplier_ref || undefined,
         due_on: f.due_on || undefined,
-        vat_total: Number(f.vat) || undefined,
-        wht_total: Number(f.withheld) || undefined,
+        wht_total: withheld || undefined,
         lines: billed.map((l) => ({
+          dictionary_item_id: l.charge || undefined,
           label: l.label.trim() || undefined,
           unit_price: Number(l.amount),
+          vat_amount: supplierVatToSave(l) ?? 0,
           expense_account: l.account,
         })),
       });
@@ -164,7 +249,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
           <OperationsFilePicker
             about={tr("Transport, handling, port and customs costs are followed file by file, so their bill names its file.")}
             required={needsFile}
-            hint={needsFile && !f.dossier_id ? tr("The account chosen is followed file by file: choose the file.") : undefined}
+            hint={needsFile && !f.dossier_id ? tr("This cost is followed file by file: choose the file.") : undefined}
             value={f.dossier_id || null}
             onSelect={(picked, file) => {
               set("dossier_id", picked.dossier_id);
@@ -193,9 +278,15 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
                 key={i}
                 className="grid grid-cols-[1fr_auto] items-start gap-2 border-t border-border pt-3 sm:grid-cols-[1fr_1.3fr_8.5rem_auto] sm:border-0 sm:pt-0"
               >
-                <Field label={tr("What Is Billed")} className="col-span-2 sm:col-span-1">
-                  <Input value={l.label} onChange={(e) => setLine(i, { label: e.target.value })} />
-                </Field>
+                <div className="col-span-2 min-w-0 sm:col-span-1">
+                  <BilledCell
+                    line={l}
+                    index={i}
+                    dossierId={f.dossier_id}
+                    onCharge={(id, label) => pickCharge(i, id, label)}
+                    onWrite={(p) => setLine(i, { ...p, amount: l.amount })}
+                  />
+                </div>
                 <div className="col-span-2 min-w-0 sm:col-span-1">
                   <AccountCell line={l} onPick={(p) => setLine(i, p)} />
                 </div>
@@ -206,7 +297,7 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
                     step="0.01"
                     className="num text-right"
                     value={l.amount}
-                    onChange={(e) => setLine(i, { amount: e.target.value })}
+                    onChange={(e) => setLine(i, { amount: e.target.value, ...followSupplierVat(l, netOf(e.target.value)) })}
                   />
                 </Field>
                 <Button
@@ -220,22 +311,26 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
                 >
                   ✕
                 </Button>
+                <div className="col-span-full">
+                  <SupplierVatField
+                    name={l.label || tv("line {{n}}", { n: i + 1 })}
+                    vat={l}
+                    net={netOf(l.amount)}
+                    codes={codes}
+                    currency="XAF"
+                    onChange={(next) => setLine(i, next)}
+                    compact
+                  />
+                </div>
               </div>
             ))}
           </div>
+          {degraded && (
+            <p className="mt-2 text-xs text-muted-foreground">{tr("Some VAT codes could not load; the picker is partial.")}</p>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("VAT")} about={tr("The VAT printed on the supplier's invoice.")}>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              className="num text-right"
-              value={f.vat}
-              onChange={(e) => set("vat", e.target.value)}
-            />
-          </Field>
           <Field
             label={tr("Tax Withheld")}
             about={tr("What you keep back from the supplier and pay to the tax office for them.")}
@@ -252,10 +347,22 @@ export function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void;
         </div>
 
         {beforeVat > 0 && (
-          <p className="flex items-baseline justify-between rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">
-            <span className="font-medium text-foreground">{tr("To Pay the Supplier")}</span>
-            <span className="num font-medium text-primary-ink">{figure(toPay, "XAF")}</span>
-          </p>
+          <dl className="space-y-1 rounded-lg border border-border bg-card/40 px-3 py-2 text-sm">
+            {[
+              { label: tr("Before VAT"), value: beforeVat },
+              { label: tr("VAT"), value: vat },
+              ...(withheld ? [{ label: tr("Tax Withheld"), value: -withheld }] : []),
+            ].map((r) => (
+              <div key={r.label} className="flex items-baseline justify-between text-muted-foreground">
+                <dt>{r.label}</dt>
+                <dd className="num">{figure(r.value, "XAF")}</dd>
+              </div>
+            ))}
+            <div className="flex items-baseline justify-between border-t border-border pt-1 font-medium">
+              <dt className="text-foreground">{tr("To Pay the Supplier")}</dt>
+              <dd className="num text-primary-ink">{figure(toPay, "XAF")}</dd>
+            </div>
+          </dl>
         )}
         {error && <ErrorState message={error} />}
         <FormButtons busy={busy} disabled={!ready || busy} onCancel={onClose} saveLabel={tr("Create Draft")} />

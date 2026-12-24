@@ -9,6 +9,7 @@ const { clientHeadingJoin, CLIENT_HEADING_COLUMNS } = require("./client-heading.
 // The VAT a charge is sold at, so a line picked from the dictionary starts with it (E2E-10).
 const { saleVatJoin, SALE_VAT_COLUMNS } = require("../../../shared/finance/sales-vat");
 const { ruleAccountSql } = require("../chart_of_accounts/rule-accounts.sql");
+const { billedSql } = require("../../../shared/finance/line-money.sql");
 
 /* ── item + posting rules ──────────────────────────────────────────────────── */
 const createItem = (c, d) => insertOne(c, "dictionary_item", d);
@@ -94,14 +95,18 @@ async function nextCode(c, direction) {
  *
  * Inactive lines are excluded unless asked for — a superseded duplicate must
  * stop appearing in pickers while staying readable on the documents that
- * already reference it.
+ * already reference it. `billed` leaves out what no client is ever billed: a
+ * picker on a quotation or an invoice does not offer what the save refuses.
+ * `bought` leaves out what we sell: no supplier bills us our own service.
  */
-async function searchItems(c, { q, limit = 20, service_type_id = null, direction = null, include_inactive = false } = {}) {
+async function searchItems(c, { q, limit = 20, service_type_id = null, direction = null, include_inactive = false, billed = false, bought = false } = {}) {
   const term = String(q || "").trim();
   if (!term) return [];
   const params = [term, term.toLowerCase(), Math.min(Number(limit) || 20, 50)];
   const wh = [];
   if (!include_inactive) wh.push("di.is_active = true");
+  if (billed) wh.push(billedSql("di"));
+  if (bought) wh.push("di.direction <> 'REVENUE'");
   if (direction) { params.push(String(direction).toUpperCase()); wh.push(`di.direction = $${params.length}`); }
   let join = "";
   if (service_type_id) {
@@ -340,6 +345,7 @@ async function listItemsPaged(c, q = {}, { whole = false } = {}) {
   if (q.include_inactive === "true" || q.include_inactive === true) { /* all */ } else { wh.push("di.is_active = true"); }
   if (q.category) { params.push(q.category); wh.push("di.category = $" + params.length); }
   if (q.direction) { params.push(String(q.direction).toUpperCase()); wh.push("di.direction = $" + params.length); }
+  if (q.billed === "true" || q.billed === true) wh.push(billedSql("di"));
   if (q.applicability_mode) { params.push(String(q.applicability_mode).toUpperCase()); wh.push("di.applicability_mode = $" + params.length); }
   if (q.q) {
     params.push("%" + q.q + "%");
@@ -454,7 +460,7 @@ const USAGE_DOC_SQL = {
   invoices: `
     SELECT il.invoice_line_id AS row_id, inv.invoice_id AS doc_id, inv.doc_number, inv.status,
            inv.type AS doc_type, inv.created_at AS doc_date, inv.currency,
-           (il.qty * il.unit_price) AS amount, il.label,
+           il.line_ht AS amount, il.label,
            d.dossier_id, d.ref AS dossier_ref, cm.client_id AS party_id, cm.name AS party_name,
            ${TOTAL_COL}
       FROM invoice_line il
