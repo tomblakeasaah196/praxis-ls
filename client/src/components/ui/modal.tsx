@@ -60,7 +60,7 @@ export { Dialog as Modal, ConfirmDialog } from "@/components/ui/dialog";
  * Both association routes are wired deliberately:
  *
  *   htmlFor          gives click-the-label-to-focus, and works for the labelable
- *                    natives (input / select / textarea) that most fields hold.
+ *                    elements (input / textarea / button) that most fields hold.
  *   aria-labelledby  gives the accessible NAME to anything else — a
  *                    `role="radiogroup"` (Segmented), a `role="combobox"`
  *                    (SearchSelect), a composite widget. `htmlFor` cannot
@@ -264,26 +264,8 @@ export function Field({
   );
 }
 
-/** Native select styled to match Input. */
-export const Select = React.forwardRef<
-  HTMLSelectElement,
-  React.SelectHTMLAttributes<HTMLSelectElement>
->(({ className, children, ...props }, ref) => (
-  <select
-    ref={ref}
-    className={cn(
-      // Solid bg + explicit option colours so the native dropdown list is
-      // legible in dark mode (a transparent select renders its option popup
-      // with the browser default — light bg + light text = unreadable).
-      "flex h-10 w-full rounded-[10px] border border-input bg-background text-foreground px-3 py-2 text-[13px]",
-      "[&>option]:bg-background [&>option]:text-foreground",
-      "transition-colors focus-visible:border-[color-mix(in_srgb,var(--primary)_50%,transparent)] focus-visible:outline-none",
-      "disabled:cursor-not-allowed disabled:opacity-50",
-      className,
-    )}
-    {...props}
-  >
-    {children}
-  </select>
-));
-Select.displayName = "Select";
+/**
+ * Re-exported so the screens that import it from here keep doing so. New code
+ * imports it from `@/components/ui/select`.
+ */
+export { Select } from "@/components/ui/select";

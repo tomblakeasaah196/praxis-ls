@@ -19,7 +19,7 @@ import { errMsg } from "@/lib/use-resource";
 import { useResource } from "@/lib/use-resource";
 import { useAuth } from "@/app/auth/auth-context";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
@@ -280,14 +280,14 @@ export function CaptureLeadDialog({
             <Input value={reach} onChange={(e) => setReach(e.target.value)} placeholder="+237 6XX XXX XXX" />
           </Field>
           <Field label={tr("What Do They Need?")}>
-            <NativeSelect value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
+            <Select value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
               <option value="">{tr("Not known yet")}</option>
               {(services.data || []).map((s) => (
                 <option key={s.service_type_id} value={s.service_type_id}>
                   {serviceNameOf(s)}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
           <Field label={tr("Next Step")} required error={err("next_step")}>
             <Input value={action} onChange={(e) => setAction(e.target.value)} />
@@ -327,13 +327,13 @@ export function CaptureLeadDialog({
               <Input value={rccm} onChange={(e) => setRccm(e.target.value)} />
             </Field>
             <Field label={tr("Source")}>
-              <NativeSelect value={source} onChange={(e) => setSource(e.target.value)}>
+              <Select value={source} onChange={(e) => setSource(e.target.value)}>
                 {leadShape.SOURCES.map((s) => (
                   <option key={s} value={s}>
                     {tr(SOURCE[s] || s)}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             </Field>
             <Field label={tr("Owner")}>
               <SearchSelect
@@ -357,14 +357,14 @@ export function CaptureLeadDialog({
               <EntityPicker value={entityId} onChange={setEntityId} label={tr("Corporate Entity")} />
             </Field>
             <Field label={tr("Client Type")}>
-              <NativeSelect value={clientType} onChange={(e) => setClientType(e.target.value)}>
+              <Select value={clientType} onChange={(e) => setClientType(e.target.value)}>
                 <option value="">{tr("Not known yet")}</option>
                 {leadShape.CLIENT_TYPES.map((c) => (
                   <option key={c} value={c}>
                     {tr(CLIENT_TYPE[c] || c)}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             </Field>
             <Field label={tr("Payment Terms")} error={err("payment_terms_days")}>
               <Input

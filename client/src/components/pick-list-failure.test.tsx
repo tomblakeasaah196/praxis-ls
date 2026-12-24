@@ -13,6 +13,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { untilOffered, valuesOf } from "@/test/choose";
 
 import { apiClientMock, authContextMock, fixtures, renderScreen } from "@/test/screen-harness";
 
@@ -39,9 +40,8 @@ describe("CurrencySelect", () => {
       },
     });
     const select = screen.getByRole("combobox", { name: "Currency" });
-    expect(await screen.findByRole("option", { name: /XAF/ })).toBeInTheDocument();
-    const codes = Array.from((select as HTMLSelectElement).options).map((o) => o.value);
-    expect(codes).toEqual(["", "XAF", "USD"]);
+    await untilOffered(select, /XAF/);
+    expect(valuesOf(select)).toEqual(["", "XAF", "USD"]);
     expect(select).not.toHaveAttribute("aria-invalid");
   });
 
@@ -49,8 +49,8 @@ describe("CurrencySelect", () => {
     renderScreen(<CurrencySelect value="" onChange={() => {}} aria-label="Currency" />, {
       routes: { "/currencies": REFUSED },
     });
-    expect(await screen.findByRole("option", { name: "Couldn't load currencies" })).toBeInTheDocument();
     const select = screen.getByRole("combobox", { name: "Currency" });
+    await untilOffered(select, "Couldn't load currencies");
     expect(select).toHaveAttribute("aria-invalid", "true");
     expect(select).toHaveAttribute("title", "No permission for MOD-08.view");
   });
@@ -59,8 +59,10 @@ describe("CurrencySelect", () => {
     renderScreen(<CurrencySelect value="EUR" onChange={() => {}} allowEmpty={false} aria-label="Currency" />, {
       routes: { "/currencies": REFUSED },
     });
-    expect(await screen.findByRole("option", { name: "Couldn't load currencies" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Currency" })).toHaveValue("EUR");
+    const select = screen.getByRole("combobox", { name: "Currency" });
+    await untilOffered(select, "Couldn't load currencies");
+    expect(select).toHaveAttribute("value", "EUR");
+    expect(select).toHaveTextContent("EUR");
   });
 });
 

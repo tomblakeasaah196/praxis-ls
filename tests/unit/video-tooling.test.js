@@ -393,6 +393,20 @@ describe("attendance is grounded in LIVE", () => {
   });
 });
 
+describe("the Help Center pictures' crop", () => {
+  const { cropOf } = require("../../scripts/guide/shoot");
+
+  // A dialog's box lands on fractions of a pixel; the crop has to be whole ones, and inside the screen.
+  it("is in whole pixels of the picture", () => {
+    expect(cropOf({ x: 364.5, y: 100.25, width: 640.5, height: 300.3 }, 2)).toEqual({ left: 729, top: 200, width: 1281, height: 601 });
+  });
+
+  it("stops at the edge of the screen", () => {
+    const c = cropOf({ x: 0, y: 12.7, width: 390, height: 844 - 12.7 }, 2);
+    expect({ right: c.left + c.width, bottom: c.top + c.height }).toEqual({ right: 780, bottom: 1688 });
+  });
+});
+
 describe("the Help Center pictures' ground", () => {
   // The My HR pictures read Brice's HR record. Only the ws2 video's prepare made it, so a copy that had
   // never filmed that video could not take ws-my-hr-leave ("27.5 earned, 5 taken, 2026" not on screen).

@@ -45,7 +45,7 @@
  */
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { tr, trc, tv } from "@/lib/i18n";
@@ -292,7 +292,7 @@ export function TaskList({
           <label className="micro mb-1 block" htmlFor="task-list-status">
             {tr("Status")}
           </label>
-          <NativeSelect
+          <Select
             id="task-list-status"
             value={status}
             onChange={(e) => setStatus(e.target.value as "" | TaskStatus)}
@@ -303,13 +303,13 @@ export function TaskList({
                 {tr(STATUS_LABEL[s])}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </div>
         <div>
           <label className="micro mb-1 block" htmlFor="task-list-priority">
             {tr("Priority")}
           </label>
-          <NativeSelect
+          <Select
             id="task-list-priority"
             value={priority}
             onChange={(e) => setPriority(e.target.value as "" | TaskPriority)}
@@ -320,7 +320,7 @@ export function TaskList({
                 {tr(PRIORITY_LABEL[p])}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </div>
         {/* The operations-file filter (13920). Rendered only when the caller
             can act on a change — the file's own 360 fixes the file, and a
@@ -413,13 +413,13 @@ export function TaskList({
           <label className="micro mb-1 block" htmlFor="task-list-sort">
             {tr("Sort")}
           </label>
-          <NativeSelect id="task-list-sort" value={sort} onChange={(e) => setSort(e.target.value as TaskSort)}>
+          <Select id="task-list-sort" value={sort} onChange={(e) => setSort(e.target.value as TaskSort)}>
             {SORT_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
                 {tr(o.label)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </div>
       </div>
 

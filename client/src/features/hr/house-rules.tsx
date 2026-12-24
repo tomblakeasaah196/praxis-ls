@@ -74,8 +74,9 @@ function effectLine(r: api.HrRule): string {
   }
 }
 
-/** What a lateness or absence rule can do: ask, or take money off the day. */
-function EffectOptions() {
+/** What a lateness or absence rule can do: ask, or take money off the day.
+ *  Called, not rendered: `<Select>` reads `<option>` elements, not components. */
+function effectOptions() {
   return (
     <>
       <option value="QUERY_ONLY">{tr("Raise a query only")}</option>
@@ -187,7 +188,7 @@ function NewRuleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Effect")}>
             <Select value={f.effect} onChange={(e) => set("effect", e.target.value)}>
-              <EffectOptions />
+              {effectOptions()}
             </Select>
           </Field>
           {charges && (
@@ -327,7 +328,7 @@ function RuleEditor({
             }
           >
             <Select value={f.effect} onChange={(e) => set("effect", e.target.value)}>
-              <EffectOptions />
+              {effectOptions()}
             </Select>
           </Field>
           {f.effect !== "QUERY_ONLY" && !(isLateness && f.effect === "DEDUCT_PCT_DAY" && tiers.length > 0) && (

@@ -358,17 +358,6 @@ export function TaskPanel({
                 (B-04). `useMoveTask` is the transition endpoint; the server
                 also splits a status out of the edit dialog's PATCH and replays
                 it here, so all five gestures now end in one place.
-
-                THE PICKER IS THE DESIGN SYSTEM'S LISTBOX, not a native
-                `<select>`. The native control is the one piece of this pane
-                the browser drew: an OS-white option list, an OS chevron, and
-                trigger text the tenant's fonts never touched — the exact
-                white-label break the frontend rules exist to prevent, at the
-                control a person touches most on this screen. Radix's listbox
-                keeps everything the native one gave (arrow keys, type-ahead,
-                Escape, a labelled combobox) and surrenders nothing a native
-                option list was doing better here: the options are five known
-                strings that never change, so there is no OS picker to miss.
               */}
               <Select
                 className="h-8"

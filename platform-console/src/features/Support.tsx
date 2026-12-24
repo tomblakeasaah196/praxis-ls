@@ -6,6 +6,7 @@ import type { SupportAttachment, SupportTicket, TicketKind, TicketStatus } from 
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime, titleCase } from "@/lib/format";
 import { Button, Empty, Loading, Modal, PageHeader, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { AttachmentPicker, type ConsoleUploadItem } from "@/components/ui/file-upload";
 import { useToast } from "@/components/Toast";
 import { Segmented } from "@/components/blocks";
@@ -106,16 +107,16 @@ export function Support() {
         <>
           <div className="toolbar">
             <input className="search" placeholder="Search title, organisation, requester…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: "auto" }}>
+            <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} style={{ width: "auto" }}>
               <option value="">All kinds</option>
               {KINDS.map((k) => <option key={k} value={k}>{titleCase(k)}</option>)}
-            </select>
+            </Select>
             {view === "list" && (
-              <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: "auto" }} aria-label="Status">
+              <Select value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: "auto" }} aria-label="Status">
                 <option value="">All statuses</option>
                 <option value="WAITING">Praxis to answer ({waiting})</option>
                 {LANES.map((l) => <option key={l} value={l}>{titleCase(l)}</option>)}
-              </select>
+              </Select>
             )}
             <span className="muted">{(view === "list" ? listed : filtered).length} of {tickets.length}</span>
             <span style={{ marginLeft: "auto" }}>

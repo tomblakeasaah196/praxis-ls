@@ -29,7 +29,7 @@ import { DropdownItem, DropdownLabel, DropdownMenu } from "@/components/ui/dropd
 import { Field } from "@/components/ui/modal";
 import { InfoHint } from "@/components/ui/info-hint";
 import { MoreMenu } from "@/components/ui/more-menu";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState, LoadingRow } from "@/components/ui/states";
 import { PlusIcon } from "@/components/ui/icons";
@@ -292,13 +292,13 @@ function Editor({
         actions={order(at > 0, at < among.length - 1, move, () => change((d) => ({ ...d, questions: d.questions.filter((x) => x.id !== q.id) })))}
       >
         <Field label={tr("Answer")} className="max-w-xs">
-          <NativeSelect value={q.type} onChange={(e) => setQuestion(q.id, asType(q, e.target.value as AccountOpeningQuestionType))}>
+          <Select value={q.type} onChange={(e) => setQuestion(q.id, asType(q, e.target.value as AccountOpeningQuestionType))}>
             {standard.QUESTION_TYPES.map((t) => (
               <option key={t} value={t}>
                 {tr(QUESTION_TYPE[t])}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         {q.type === "CHOICE" ? <Choices q={q} onChange={(options) => setQuestion(q.id, { ...q, options })} /> : null}
       </Line>
@@ -342,14 +342,14 @@ function Editor({
       >
         {own ? (
           <Field label={tr("Filed Under")} className="max-w-xs" about={tr("The entry of your document list it is filed under on the client. That is what ticks it off their Compliance tab.")}>
-            <NativeSelect value={d.type_id || ""} onChange={(e) => setDocument(d.key, { ...d, type_id: e.target.value || null })}>
+            <Select value={d.type_id || ""} onChange={(e) => setDocument(d.key, { ...d, type_id: e.target.value || null })}>
               <option value="">{tr("Other Documents")}</option>
               {data.document_types.map((t) => (
                 <option key={t.document_type_id} value={t.document_type_id}>
                   {t.name}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
         ) : null}
       </Line>

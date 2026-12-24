@@ -23,6 +23,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { tr } from "@/lib/i18n";
 import { loadSiteMeta } from "@/lib/site-content-api";
@@ -190,8 +191,8 @@ export function AboutSectionsEditor({
             label={tr("Signed By")}
             about={tr("The person whose portrait and name sign the message. Add the person under Leadership first; a portrait must be a real photograph.")}
           >
-            <select
-              className="h-9 w-full max-w-md rounded-md border border-input bg-card px-2 text-sm"
+            <Select
+              className="max-w-md"
               value={s.message?.leader_id ?? ""}
               onChange={(e) => put("message", { ...s.message, leader_id: e.target.value || null })}
             >
@@ -201,7 +202,7 @@ export function AboutSectionsEditor({
                   {l.full_name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <BiField label={tr("Section Title")} value={s.message?.title} max={120} onChange={(title) => put("message", { ...s.message, title })} />
           <Rows
@@ -232,8 +233,8 @@ export function AboutSectionsEditor({
                   label={tr("Company")}
                   about={tr("The address, phone and email are read from the company in Master Data, so they are corrected in one place.")}
                 >
-                  <select
-                    className="h-9 w-full max-w-md rounded-md border border-input bg-card px-2 text-sm"
+                  <Select
+                    className="max-w-md"
                     value={item.entity_id}
                     onChange={(e) => set({ ...item, entity_id: e.target.value })}
                   >
@@ -242,7 +243,7 @@ export function AboutSectionsEditor({
                         {e.trading_name || e.legal_name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <BiField label={tr("Heading")} about={tr("The city and country, such as Douala, Cameroon.")} value={item.heading} max={80} onChange={(heading) => set({ ...item, heading })} />

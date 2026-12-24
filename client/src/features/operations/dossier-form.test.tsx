@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, apiError, authContextMock, renderScreen, type RouteFixture } from "@/test/screen-harness";
 import type * as api from "@/lib/operations-api";
 
@@ -143,10 +144,9 @@ describe("Edit Operations File", () => {
   });
 
   it("asks the new service's own questions after a change, and warns about the answers it drops", async () => {
-    const user = userEvent.setup();
     open();
     await screen.findByRole("textbox", { name: /Vessel/ });
-    await user.selectOptions(screen.getByRole("combobox", { name: /Service Type/ }), "s-2");
+    choose(screen.getByRole("combobox", { name: /Service Type/ }), "s-2");
     expect(await screen.findByText("You are changing the service of this file")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("textbox", { name: /Vessel/ })).toBeNull());
     expect(screen.getByRole("textbox", { name: /Commodity/ })).toHaveValue("Cocoa beans");

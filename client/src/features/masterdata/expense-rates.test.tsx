@@ -18,6 +18,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, optionsOf } from "@/test/choose";
 
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
@@ -283,10 +284,10 @@ describe("ER-06 and ER-07: every kind has a tab, and adding names the kind", () 
     await user.click(screen.getByRole("button", { name: /^land$/i }));
     await user.click(await screen.findByRole("button", { name: /^add carrier$/i }));
     const kind = screen.getByRole("combobox", { name: /kind/i });
-    expect(within(kind).getAllByRole("option").map((o) => o.textContent)).toEqual([
+    expect(optionsOf(kind)).toEqual([
       "Haulier", "Rail Operator", "Barge Operator", "Courier",
     ]);
-    await user.selectOptions(kind, "RAIL");
+    choose(kind, "RAIL");
     await user.type(screen.getByRole("textbox", { name: /^code$/i }), "CAMRAIL");
     await user.type(screen.getByRole("textbox", { name: /^name$/i }), "Camrail");
     await user.click(screen.getByRole("button", { name: /^add$/i }));

@@ -56,6 +56,7 @@ import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
 import { FilePicker } from "@/components/ui/image-upload";
 import { UploadProgress } from "@/components/ui/upload-progress";
+import { Select } from "@/components/ui/select";
 import { useUpload } from "@/lib/use-upload";
 import { fileToDataUrl, type UploadProfile } from "@/lib/image-compress";
 import { useCan } from "@/lib/route-access";
@@ -285,9 +286,9 @@ export function AssetSlotField({
             <label className="text-xs text-muted-foreground" htmlFor={`${inputId}-prov`}>
               {tr("Where this image came from")}
             </label>
-            <select
+            <Select
               id={`${inputId}-prov`}
-              className="h-8 rounded-md border border-input bg-card px-2 text-sm"
+              className="h-8 w-auto py-0"
               value={provenance}
               disabled={disabled || busy}
               onChange={(e) => setProvenance(e.target.value as api.AssetProvenance)}
@@ -296,7 +297,7 @@ export function AssetSlotField({
               <option value="licensed">{tr("Licensed: we have the right to use it")}</option>
               {/* `generated` is deliberately absent. Every slot in the register
                   is an evidence slot; see the header and EVIDENCE_NOTE below. */}
-            </select>
+            </Select>
           </div>
           {spec.evidence ? (
             <p className="text-xs text-muted-foreground">{EVIDENCE_NOTE()}</p>

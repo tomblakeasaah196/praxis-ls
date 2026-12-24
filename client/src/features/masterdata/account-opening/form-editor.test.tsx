@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ApiError } from "@/lib/api-client";
 
@@ -104,7 +105,7 @@ describe("editing a company's Account Opening Form", () => {
     expect(await screen.findByText("Write the question")).toBeInTheDocument();
     expect(publishForm).not.toHaveBeenCalled();
     await user.type(screen.getByRole("textbox", { name: "Question, English" }), "Number of trucks");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Answer" }), "NUMBER");
+    choose(screen.getByRole("combobox", { name: "Answer" }), "NUMBER");
     await user.click(screen.getByRole("button", { name: "Publish Form" }));
     await waitFor(() => expect(publishForm).toHaveBeenCalled());
     expect(publishForm.mock.calls[0][1].questions).toEqual([expect.objectContaining({ step: "company", type: "NUMBER", label: { en: "Number of trucks" } })]);
@@ -114,7 +115,7 @@ describe("editing a company's Account Opening Form", () => {
     const { user } = await open();
     await user.click(screen.getByRole("radio", { name: "Preview" }));
     expect(screen.getAllByText(/RCCM/).length).toBeGreaterThan(0);
-    await user.selectOptions(screen.getByRole("combobox", { name: "A Company Registered In" }), "DE");
+    choose(screen.getByRole("combobox", { name: "A Company Registered In" }), "DE");
     await user.click(screen.getByRole("radio", { name: "Deutsch" }));
     expect(screen.queryByText(/RCCM/)).toBeNull();
     expect(screen.getAllByText(/Handelsregister/).length).toBeGreaterThan(0);

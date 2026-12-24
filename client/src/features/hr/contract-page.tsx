@@ -447,7 +447,7 @@ export function ContractPage() {
         const row = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(key)}"]`);
         if (!row) return;
         row.scrollIntoView({ block: "center", behavior: "smooth" });
-        row.querySelector<HTMLElement>("input, textarea, select")?.focus({ preventScroll: true });
+        row.querySelector<HTMLElement>("input, textarea, button[role='combobox']")?.focus({ preventScroll: true });
       }),
     );
   }, []);

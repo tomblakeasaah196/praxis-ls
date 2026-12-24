@@ -342,6 +342,18 @@ async function clipFor(page, spec, viewport) {
   };
 }
 
+/** A clip in the picture's own pixels, whole ones, never past its edges (the clip is inside the screen). */
+function cropOf(clip, scale) {
+  const left = Math.floor(clip.x * scale);
+  const top = Math.floor(clip.y * scale);
+  return {
+    left,
+    top,
+    width: Math.floor((clip.x + clip.width) * scale) - left,
+    height: Math.floor((clip.y + clip.height) * scale) - top,
+  };
+}
+
 /**
  * What a spec's `ground:` asks of the filming copy, before the picture (README §4.8). Returns the
  * address to open instead of `open` (an invitation's own link), how a `fill` value's {email},
@@ -455,10 +467,14 @@ async function takeOne(browser, ctx, item, spec, device) {
       }
     }
     await sleep(150);
-    const png = await page.screenshot({ type: "png", fullPage: spec.crop === "page", ...(clip ? { clip } : {}), animations: "disabled" });
+    // The whole screen, cropped here: asked for a part of it, a recent Chromium leaves a strip of the
+    // page behind a dialog unblurred.
+    const png = await page.screenshot({ type: "png", fullPage: spec.crop === "page", animations: "disabled" });
     const out = src.pictureFile(item.slug, spec.id, device);
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    await require("sharp")(png).webp({ quality: 90 }).toFile(out);
+    const picture = require("sharp")(png);
+    if (clip) picture.extract(cropOf(clip, DEVICES[device].deviceScaleFactor));
+    await picture.webp({ quality: 90 }).toFile(out);
     return out;
   } catch (err) {
     // GUIDE_DEBUG=<dir>: keep what the screen showed when a picture failed, to fix its spec.
@@ -552,7 +568,9 @@ async function main() {
   }
   await ground.ready([...new Set(work.map((w) => w.spec.as).filter(Boolean))].map((u) => cast.emailOf(u)));
 
-  const browser = await launch({ args: localArgs(ground.ORIGIN, config.PORT) });
+  // At device scale 2 a recent Chromium paints only a quarter of a sandboxed frame it runs in a process of
+  // its own: the signature card on Email Setup was cut off half way across and half way down.
+  const browser = await launch({ args: [...localArgs(ground.ORIGIN, config.PORT), "--disable-features=IsolateSandboxedIframes"] });
   const ctx = { origin: ground.ORIGIN, password: ground.PASSWORD, emailOf: cast.emailOf, ground };
   let failed = 0;
   try {
@@ -578,7 +596,7 @@ async function main() {
   console.warn("\nNow look at every picture before committing (doc/manual/README.md §4.8).");
 }
 
-module.exports = { chapters, locate, CLOCK, DEVICES };
+module.exports = { chapters, locate, cropOf, CLOCK, DEVICES };
 
 if (require.main === module) {
   main().then(

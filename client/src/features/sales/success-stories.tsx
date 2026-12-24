@@ -20,6 +20,7 @@ import type { Client } from "@/lib/masterdata-api";
 import { cell, dateFmt } from "@/lib/format";
 import { StatusPill } from "@/components/ui/pill";
 import { Chips } from "@/components/ui/chips";
+import { Select } from "@/components/ui/select";
 import { useCan } from "@/lib/route-access";
 
 const STORY_FILTERS = [
@@ -402,10 +403,10 @@ function StoryForm({
           <Field label={tr("Title")} required><Input value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
           <Field label="Public Slug"><Input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} placeholder="generated-from-title-if-empty" /></Field>
           <Field label={tr("Client")} hint="Name and logo appear publicly only with NAMED consent.">
-            <select className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-sm [&>option]:bg-background [&>option]:text-foreground" value={clientId} onChange={(event) => setClientId(event.target.value)}>
+            <Select value={clientId} onChange={(event) => setClientId(event.target.value)}>
               <option value="">No named client</option>
               {(clients || []).map((client) => <option key={client.client_id} value={client.client_id}>{client.name || client.client_id}</option>)}
-            </select>
+            </Select>
           </Field>
           <Field label={tr("Service Category")}><Input value={serviceCategory} onChange={(event) => setServiceCategory(event.target.value)} /></Field>
           <Field label="Headline"><Input value={headline} onChange={(event) => setHeadline(event.target.value)} /></Field>

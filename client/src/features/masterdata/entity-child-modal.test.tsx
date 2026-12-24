@@ -19,6 +19,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { untilOffered } from "@/test/choose";
 import { axe } from "jest-axe";
 
 import {
@@ -503,10 +504,6 @@ describe("Master Data · entity nested modals", () => {
     const jur = await screen.findByRole("combobox", {
       name: /tax jurisdiction/i,
     });
-    await waitFor(() =>
-      expect(
-        within(jur).getByRole("option", { name: /Cameroun/ }),
-      ).toBeTruthy(),
-    );
+    await untilOffered(jur, /Cameroun/);
   });
 });

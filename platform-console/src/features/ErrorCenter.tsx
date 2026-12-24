@@ -25,6 +25,7 @@ import { platform, can } from "@/lib/api";
 import type { TenantListRow } from "@/lib/types";
 import { useErrorStream } from "@/lib/useErrorStream";
 import { Button, Empty, Loading, PageHeader, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { DateField } from "@/components/DateField";
 import { useToast } from "@/components/Toast";
 import { ErrorDetailDrawer } from "@/components/ErrorDetailDrawer";
@@ -339,33 +340,33 @@ export function ErrorCenter() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} style={{ width: "auto" }}>
+        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} style={{ width: "auto" }}>
           <option value="active">Active</option>
           <option value="came_back">Came Back</option>
           <option value="spiking">Spiking</option>
           <option value="resolved">Resolved</option>
           <option value="all">All statuses</option>
-        </select>
-        <select value={scope} onChange={(e) => setScope(e.target.value)} style={{ width: "auto" }}>
+        </Select>
+        <Select aria-label="Scope" value={scope} onChange={(e) => setScope(e.target.value)} style={{ width: "auto" }}>
           <option value="all">All scopes</option>
           <option value="platform">Platform-wide</option>
           {tenants.map((t) => (
             <option key={t.slug} value={t.slug}>{t.display_name || t.slug}</option>
           ))}
-        </select>
-        <select value={moduleF} onChange={(e) => setModuleF(e.target.value)} style={{ width: "auto" }}>
+        </Select>
+        <Select aria-label="Module" value={moduleF} onChange={(e) => setModuleF(e.target.value)} style={{ width: "auto" }}>
           <option value="">All modules</option>
           {modules.map((m) => (
             <option key={m.module} value={m.module}>{m.module} ({m.count})</option>
           ))}
-        </select>
-        <select value={hours} onChange={(e) => setHours(Number(e.target.value))} style={{ width: "auto" }}>
+        </Select>
+        <Select aria-label="Period" value={hours} onChange={(e) => setHours(Number(e.target.value))} style={{ width: "auto" }}>
           {TIME_RANGES.map((r) => (
             <option key={r.hours} value={r.hours}>{r.label}</option>
           ))}
           {/* §3.4 — "Custom", with the date pair the spec's table asks for. */}
           <option value={0}>Custom…</option>
-        </select>
+        </Select>
         {hours === 0 && (
           <>
             <DateField
@@ -384,11 +385,11 @@ export function ErrorCenter() {
             />
           </>
         )}
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} style={{ width: "auto" }}>
+        <Select aria-label="Sort By" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} style={{ width: "auto" }}>
           <option value="recent">Most recent</option>
           <option value="count">Most frequent</option>
           <option value="severity">Most severe</option>
-        </select>
+        </Select>
       </div>
 
       {/* Level multi-select */}

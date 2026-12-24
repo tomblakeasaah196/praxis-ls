@@ -18,6 +18,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -322,7 +323,7 @@ describe("Corporate entities · Documents — a failed upload after the create",
       const user = await openDocuments([]);
       await user.click(await screen.findByRole("button", { name: /add document/i }));
       await screen.findByRole("heading", { name: "Add Document" });
-      await user.selectOptions(
+      choose(
         screen.getByLabelText(/^Document Type/i),
         "dt1",
       );

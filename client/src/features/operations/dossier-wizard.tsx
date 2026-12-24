@@ -157,7 +157,7 @@ export function DossierWizard({ onClose, onCreated }: { onClose: () => void; onC
   React.useEffect(() => {
     if (shown.current === step) return;
     shown.current = step;
-    bodyRef.current?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+    bodyRef.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
   }, [step]);
 
   function refuse(err: unknown) {

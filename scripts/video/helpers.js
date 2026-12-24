@@ -25,6 +25,22 @@ async function soft(s, loc, wait = 4000) {
   if (await loc.waitFor({ state: "visible", timeout: wait }).then(() => true, () => false)) await s.hover(loc);
 }
 
+/**
+ * Choose in a list, by the option's words (or a pattern of them): open it, press the option. The lists are
+ * the app's own since 24/12/2026, so the choice is in the picture. The client portal's and the console's are
+ * still the browser's, which is never in the picture: there the choice is made when the pointer reaches it.
+ */
+async function choose(s, list, label) {
+  await s.hover(list);
+  if (await list.evaluate((el) => el.tagName === "SELECT")) await list.selectOption({ label });
+  else {
+    await s.click(list);
+    // An option may carry a second line ("Salaries in XAF"), which is part of its name.
+    await s.click(s.page.getByRole("option").filter({ has: s.page.getByText(label, { exact: true }) }).first());
+  }
+  await s.wait(0.4);
+}
+
 /** Point at each of `locs` in turn, pausing on each. */
 async function tour(s, locs, pause = 0.5) {
   for (const loc of locs) {
@@ -93,4 +109,4 @@ async function bring(s, loc, block = "center", ms = 650) {
   await s.wait(0.25);
 }
 
-module.exports = { button, link, tab, heading, dialog, field, text, soft, tour, bring, mailPage };
+module.exports = { button, link, tab, heading, dialog, field, text, soft, choose, tour, bring, mailPage };

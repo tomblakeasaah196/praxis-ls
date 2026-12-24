@@ -39,6 +39,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { useConfirm } from "@/components/ui/use-confirm";
 import { SettingsCard, Field } from "@/components/settings/controls";
 import { ErrorState } from "@/components/ui/states";
+import { Select } from "@/components/ui/select";
 import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import * as api from "@/lib/site-settings-api";
@@ -707,8 +708,7 @@ function CompanyLeadership(props: Omit<LeaderListProps, "leaders" | "entityId"> 
     <SettingsCard title={tr("Company Leadership")} desc={tr("Each company's own people, shown with that company on the site.")}>
       <div className="mb-4 max-w-md">
         <Field label={tr("Company")}>
-          <select
-            className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm"
+          <Select
             value={entityId}
             onChange={(e) => setEntityId(e.target.value)}
           >
@@ -717,7 +717,7 @@ function CompanyLeadership(props: Omit<LeaderListProps, "leaders" | "entityId"> 
                 {e.trading_name || e.legal_name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
       {entityId ? (

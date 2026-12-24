@@ -27,6 +27,7 @@ import {
 } from "@/lib/profile";
 import { session } from "@/lib/api";
 import { Button, Field, Modal } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { AvatarUpload } from "@/components/ui/file-upload";
 import { useToast } from "@/components/Toast";
 
@@ -188,22 +189,22 @@ export function ProfileModal({
           />
         </Field>
         <Field label="Time Zone">
-          <select value={zone} onChange={(e) => setZone(e.target.value)}>
+          <Select value={zone} onChange={(e) => setZone(e.target.value)}>
             <option value="">Not Set</option>
             {zone && !zones.includes(zone) && <option value={zone}>{zone}</option>}
             {zones.map((z) => (
               <option key={z} value={z}>{z.replace(/_/g, " ")}</option>
             ))}
-          </select>
+          </Select>
         </Field>
         {admin && (
           <>
             <Field label="Role">
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
+              <Select value={role} onChange={(e) => setRole(e.target.value)}>
                 {(admin.roleCodes.length ? admin.roleCodes : [role]).map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <label className="row" style={{ gap: 8, alignItems: "center" }}>
               <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Active

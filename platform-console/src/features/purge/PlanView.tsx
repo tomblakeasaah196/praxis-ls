@@ -11,6 +11,7 @@
  */
 import type { ReactNode } from "react";
 import { Button, Card, InfoHint, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { Callout, KeyValue } from "@/components/blocks";
 import { mailCountsText, MAIL_LABEL, statusLabel, type AttachedRow, type BatchItem, type Candidate, type Category, type Colleague, type Handover, type Plan, type PlanNode } from "@/lib/purge";
 
@@ -389,7 +390,7 @@ function CategoryRow({ cat, value, colleagues, onChange }: { cat: Category; valu
           <InfoHint label={cat.label}>{cat.outcome}</InfoHint>
         </div>
         {onChange ? (
-          <select
+          <Select
             aria-label={`Hand ${cat.label} Over To`}
             value={value || ""}
             onChange={(e) => onChange(cat.key as keyof Handover, e.target.value || null)}
@@ -397,7 +398,7 @@ function CategoryRow({ cat, value, colleagues, onChange }: { cat: Category; valu
           >
             <option value="">Nobody</option>
             {(colleagues || []).map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name}</option>)}
-          </select>
+          </Select>
         ) : (
           <span className="dim">{cat.handover_name || "Nobody"}</span>
         )}

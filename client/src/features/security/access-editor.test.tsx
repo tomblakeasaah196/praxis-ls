@@ -6,6 +6,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { renderScreen } from "@/test/screen-harness";
 import { AccessEditor } from "./access-editor";
 import type { AccessRow } from "@/lib/access-api";
@@ -32,16 +33,16 @@ function setup(rows = ROWS) {
 describe("the families view", () => {
   it("reads a family as its one level, or Mixed when its modules disagree", () => {
     setup();
-    expect(screen.getByRole("combobox", { name: /Transact/ })).toHaveValue("work");
+    expect(screen.getByRole("combobox", { name: /Transact/ })).toHaveAttribute("value", "work");
     // Fulfil holds a View and a Custom module.
     const fulfil = screen.getByRole("combobox", { name: /Fulfil/ });
-    expect(fulfil).toHaveValue("");
-    expect(within(fulfil).getByRole("option", { name: "Mixed" })).toBeInTheDocument();
+    expect(fulfil).toHaveAttribute("value", "");
+    expect(fulfil).toHaveTextContent("Mixed");
   });
 
   it("gives a whole family in one choice", async () => {
     const onSet = setup();
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Transact/ }), "approve");
+    choose(screen.getByRole("combobox", { name: /Transact/ }), "approve");
     expect(onSet).toHaveBeenCalledWith({ family: "transact" }, "approve");
   });
 });
@@ -54,7 +55,7 @@ describe("the modules view", () => {
     // not the catalogue's internal ones.
     await userEvent.click(screen.getByRole("checkbox", { name: "Billing: Invoices" }));
     await userEvent.click(screen.getByRole("checkbox", { name: "Operations: Files" }));
-    await userEvent.selectOptions(
+    choose(
       screen.getByRole("combobox", { name: "Level for the selected modules" }),
       "full",
     );

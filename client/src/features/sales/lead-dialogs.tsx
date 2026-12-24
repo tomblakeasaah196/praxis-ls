@@ -17,7 +17,7 @@ import { tr } from "@/lib/i18n";
 import { errMsg } from "@/lib/use-resource";
 import { useAuth } from "@/app/auth/auth-context";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Select as NativeSelect } from "@/components/ui/modal";
+import { Field, Select } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -273,14 +273,14 @@ export function LogActivityDialog({
           </Field>
           {requests.length ? (
             <Field label={tr("Request")}>
-              <NativeSelect value={requestId} onChange={(e) => setRequestId(e.target.value)}>
+              <Select value={requestId} onChange={(e) => setRequestId(e.target.value)}>
                 <option value="">{tr("The company in general")}</option>
                 {requests.map((r) => (
                   <option key={r.quote_request_id} value={r.quote_request_id}>
                     {requestText(r)}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             </Field>
           ) : null}
         </div>
@@ -417,13 +417,13 @@ export function ArchiveDialog({
     >
       <div className="space-y-4">
         <Field label={tr("Reason")} required>
-          <NativeSelect value={code} onChange={(e) => setCode(e.target.value)}>
+          <Select value={code} onChange={(e) => setCode(e.target.value)}>
             {LOST_REASONS.map((r) => (
               <option key={r} value={r}>
                 {lostReasonLabel(r)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("In One Line")}>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
@@ -541,14 +541,14 @@ export function MakeClientDialog({ open, lead, onClose, onSaved }: { open: boole
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={tr("Client Type")} required>
-          <NativeSelect value={clientType} onChange={(e) => setClientType(e.target.value)}>
+          <Select value={clientType} onChange={(e) => setClientType(e.target.value)}>
             <option value="">{tr("Choose…")}</option>
             {leadShape.CLIENT_TYPES.map((c) => (
               <option key={c} value={c}>
                 {tr(CLIENT_TYPE_LABEL[c] || c)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Payment Terms")} required>
           <Input type="number" inputMode="numeric" min={0} max={365} value={terms} onChange={(e) => setTerms(e.target.value)} placeholder={tr("Days")} />
@@ -652,27 +652,27 @@ export function ScheduleMeetingDialog({
           <DateTimeField value={when} onChange={setWhen} required />
         </Field>
         <Field label={tr("Duration")}>
-          <NativeSelect value={duration} onChange={(e) => setDuration(e.target.value)}>
+          <Select value={duration} onChange={(e) => setDuration(e.target.value)}>
             {DURATIONS.map((m) => (
               <option key={m} value={String(m)}>
                 {m < 60 ? `${m} min` : `${m / 60} h`}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Location")}>
           <Input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={300} />
         </Field>
         {openRequests.length ? (
           <Field label={tr("Request")}>
-            <NativeSelect value={requestId} onChange={(e) => setRequestId(e.target.value)}>
+            <Select value={requestId} onChange={(e) => setRequestId(e.target.value)}>
               <option value="">{tr("The company in general")}</option>
               {openRequests.map((r) => (
                 <option key={r.quote_request_id} value={r.quote_request_id}>
                   {requestText(r)}
                 </option>
               ))}
-            </NativeSelect>
+            </Select>
           </Field>
         ) : null}
         <Field label={tr("Attendees")} className="sm:col-span-2">
@@ -804,14 +804,14 @@ export function EditLeadDialog({ open, lead, onClose, onSaved }: { open: boolean
           </Field>
         ))}
         <Field label={tr("Client Type")}>
-          <NativeSelect value={clientType} onChange={(e) => setClientType(e.target.value)}>
+          <Select value={clientType} onChange={(e) => setClientType(e.target.value)}>
             <option value="">{tr("Not known yet")}</option>
             {leadShape.CLIENT_TYPES.map((c) => (
               <option key={c} value={c}>
                 {tr(CLIENT_TYPE_LABEL[c] || c)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
         <Field label={tr("Payment Terms")} error={errors.payment_terms_days?.[0]}>
           <Input type="number" inputMode="numeric" min={0} max={365} value={terms} onChange={(e) => setTerms(e.target.value)} placeholder={tr("Days")} />

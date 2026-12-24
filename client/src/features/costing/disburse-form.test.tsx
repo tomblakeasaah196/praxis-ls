@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, untilOffered } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 
 vi.mock("@/lib/api-client", async () => apiClientMock());
@@ -45,15 +46,14 @@ describe("Disburse: the paying account", () => {
 
   it("is required before the request can be paid", async () => {
     open();
-    await screen.findByRole("option", { name: /Main bank/ });
+    await untilOffered(screen.getByLabelText(/^pay from/i), /Main bank/);
     expect(screen.getByRole("button", { name: "Disburse" })).toBeDisabled();
   });
 
   it("refuses an amount above the account's balance", async () => {
-    const user = userEvent.setup();
     open();
-    await screen.findByRole("option", { name: /Petty cash/ });
-    await user.selectOptions(screen.getByLabelText(/^pay from/i), "box-1");
+    await untilOffered(screen.getByLabelText(/^pay from/i), /Petty cash/);
+    choose(screen.getByLabelText(/^pay from/i), "box-1");
     expect(await screen.findByText(/Choose another account or pay a smaller instalment/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Disburse" })).toBeDisabled();
   });
@@ -62,8 +62,8 @@ describe("Disburse: the paying account", () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(apiClient, "tenant");
     open();
-    await screen.findByRole("option", { name: /Main bank/ });
-    await user.selectOptions(screen.getByLabelText(/^pay from/i), "bank-1");
+    await untilOffered(screen.getByLabelText(/^pay from/i), /Main bank/);
+    choose(screen.getByLabelText(/^pay from/i), "bank-1");
     await user.click(screen.getByRole("button", { name: "Disburse" }));
     await waitFor(() => {
       const call = spy.mock.calls.find(([p, o]) => String(p).includes("/cash-requests/cr-1/disburse") && (o as { method?: string })?.method === "POST");
@@ -80,8 +80,8 @@ describe("Disburse: the paying account", () => {
     renderScreen(<DisburseForm request={REQUEST} onClose={() => {}} onSaved={() => {}} />, {
       routes: { ...routes, "/cash-requests/cr-1/disburse": { cash_request: REQUEST, not_posted: { books_start: "2027-01-01" } } },
     });
-    await screen.findByRole("option", { name: /Main bank/ });
-    await user.selectOptions(screen.getByLabelText(/^pay from/i), "bank-1");
+    await untilOffered(screen.getByLabelText(/^pay from/i), /Main bank/);
+    choose(screen.getByLabelText(/^pay from/i), "bank-1");
     await user.click(screen.getByRole("button", { name: "Disburse" }));
     expect(await screen.findByText("The payment is recorded without a ledger entry: your books start on 01/01/2027.")).toBeInTheDocument();
   });
@@ -89,8 +89,8 @@ describe("Disburse: the paying account", () => {
   it("warns when a cash box would pay more than its float", async () => {
     const user = userEvent.setup();
     open();
-    await screen.findByRole("option", { name: /Petty cash/ });
-    await user.selectOptions(screen.getByLabelText(/^pay from/i), "box-1");
+    await untilOffered(screen.getByLabelText(/^pay from/i), /Petty cash/);
+    choose(screen.getByLabelText(/^pay from/i), "box-1");
     await user.type(screen.getByLabelText(/^amount/i), "110000");
     expect(await screen.findByText(/more than the cash box float/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Disburse" })).toBeEnabled();

@@ -46,6 +46,7 @@ import { FilePicker, UploadList } from "@/components/ui/image-upload";
 import { useUpload } from "@/lib/use-upload";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/use-confirm";
+import { Select } from "@/components/ui/select";
 import { useResource, errMsg } from "@/lib/use-resource";
 import { cell, dateFmt, money } from "@/lib/format";
 import { uploadVaultFile } from "@/lib/masterdata-api";
@@ -907,8 +908,8 @@ function FileSheet() {
                     </span>
                     {editable ? (
                       <div className="flex items-center gap-2">
-                        <select
-                          className="max-w-[14rem] rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                        <Select
+                          className="h-9 w-auto max-w-[14rem]"
                           value={unaccountedPick[u.cost_entry_id] || ""}
                           onChange={(e) =>
                             setUnaccountedPick((p) => ({ ...p, [u.cost_entry_id]: e.target.value }))
@@ -921,7 +922,7 @@ function FileSheet() {
                               {cell(l.label)}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                         <Button
                           size="sm"
                           variant="outline"
@@ -1219,8 +1220,7 @@ function SendStatementModal({
 
         {target === "direct" && (
           <Field label={tr("To")} required>
-            <select
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+            <Select
               value={userId}
               onChange={(e) => setUserId(e.target.value)}
               disabled={colleagues.loading}
@@ -1229,7 +1229,7 @@ function SendStatementModal({
               {(colleagues.data || []).map((c) => (
                 <option key={c.user_id} value={c.user_id}>{c.full_name}</option>
               ))}
-            </select>
+            </Select>
           </Field>
         )}
 

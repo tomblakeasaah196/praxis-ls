@@ -14,6 +14,7 @@ import type { ReactElement } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 import { apiClientMock, authContextMock, renderScreen } from "@/test/screen-harness";
 import { ShellContext } from "@/app/layout/shell-context";
 import { EMPTY_SHELL_PREFS } from "@/lib/preferences";
@@ -207,7 +208,7 @@ describe("Tell the client", () => {
     expect(screen.getByRole("radio", { name: "Français" })).toBeChecked();
     expect(screen.getByText("Written by the assistant")).toBeInTheDocument();
     expect(screen.getByText("joseph@acme.test")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Operations (ops@smartls.test)" })).toBeInTheDocument();
+    expect(optionsOf(screen.getByRole("combobox", { name: "From" }))).toContain("Operations (ops@smartls.test)");
   });
 
   it("gives the assistant the file, the two dates and the one line, and never the reason", async () => {

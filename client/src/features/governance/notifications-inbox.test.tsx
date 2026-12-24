@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 
 import { authContextMock, renderScreen } from "@/test/screen-harness";
 
@@ -143,7 +144,7 @@ describe("the KPI cards are filters", () => {
     show();
     await screen.findAllByText("Alert 25");
     await user.click(screen.getByRole("button", { name: "Show high priority notifications" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Category" }), "finance");
+    choose(screen.getByRole("combobox", { name: "Category" }), "finance");
     await waitFor(() => expect(asked().at(-1)?.searchParams.get("category")).toBe("finance"));
 
     await user.click(screen.getByRole("button", { name: "Show all notifications" }));
@@ -163,8 +164,8 @@ describe("filters are sent to the server", () => {
     await screen.findAllByText("Alert 25");
     await user.type(screen.getByRole("searchbox", { name: "Search notifications" }), "backup");
     await waitFor(() => expect(asked().at(-1)?.searchParams.get("q")).toBe("backup"));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "NORMAL");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Category" }), "system");
+    choose(screen.getByRole("combobox", { name: "Priority" }), "NORMAL");
+    choose(screen.getByRole("combobox", { name: "Category" }), "system");
     await waitFor(() => {
       const q = asked().at(-1)!.searchParams;
       expect(q.get("priority")).toBe("NORMAL");

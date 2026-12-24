@@ -17,7 +17,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring, dialog, tour } = require("../helpers");
+const { soft, choose, bring, dialog, tour } = require("../helpers");
 
 const PEOPLE = ["josiane", "brice"].map(emailOf);
 const fresh = () => ground.resetSettingsTakes(() => {});
@@ -267,7 +267,7 @@ module.exports = {
             do: async (s) => { await s.wait(0.6); await soft(s, s.page.getByRole("combobox", { name: "Document Type" })); } },
           { fr: "Josiane choisit «Final Invoice», la facture définitive.",
             en: "Josiane picks Final Invoice.",
-            do: async (s) => { const c = s.page.getByRole("combobox", { name: "Document Type" }); await s.hover(c); await c.selectOption({ label: "Final Invoice" }); await s.wait(1.2); } },
+            do: async (s) => { await choose(s, s.page.getByRole("combobox", { name: "Document Type" }), "Final Invoice"); await s.wait(0.8); } },
           { fr: "Un numéro, c'est le préfixe de la société, puis le code, l'année et le compteur.",
             en: "A number is the company's prefix, then the code, the year and the counter.",
             do: (s) => soft(s, s.page.getByRole("cell", { name: /^SLS-INV-/ }).first()) },

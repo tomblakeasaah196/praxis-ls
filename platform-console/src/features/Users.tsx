@@ -4,6 +4,7 @@ import type { PlatformRole, PlatformUser } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { fmtDateTime } from "@/lib/format";
 import { Button, ConfirmModal, Empty, Field, Loading, Modal, PageHeader, Pill } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/Toast";
 import { PasswordField } from "@/components/PasswordField";
 import { passwordNeeds } from "@/lib/password";
@@ -149,9 +150,9 @@ function UserForm({ user, roleCodes, onClose, onSaved }: { user: PlatformUser | 
         <Field label="Full name"><input value={name} onChange={(e) => setName(e.target.value)} /></Field>
         {!editing && <PasswordField label="Password" value={password} onChange={setPassword} />}
         <Field label="Role">
-          <select value={role} onChange={(e) => setRole(e.target.value)}>
+          <Select value={role} onChange={(e) => setRole(e.target.value)}>
             {roleOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </Select>
         </Field>
         {editing && (
           <label className="row" style={{ gap: 8, alignItems: "center" }}>

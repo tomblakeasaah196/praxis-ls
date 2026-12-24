@@ -21,6 +21,7 @@ import { can, platform } from "@/lib/api";
 import type { TenantListRow } from "@/lib/types";
 import { fmtDateTime } from "@/lib/format";
 import { Button, Card, ConfirmModal, Empty, Field, Loading, PageHeader } from "@/components/ui";
+import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/Toast";
 
 type Tenant = Pick<TenantListRow, "slug" | "display_name">;
@@ -76,7 +77,7 @@ export function ErrorCenterSettings() {
             <Link to="/error-center"><Button size="sm" variant="ghost">← Error Center</Button></Link>
             {editable && (
               <>
-                <select
+                <Select
                   value={newScope}
                   onChange={(e) => setNewScope(e.target.value)}
                   style={{ width: "auto" }}
@@ -86,7 +87,7 @@ export function ErrorCenterSettings() {
                   {tenants.map((t) => (
                     <option key={t.slug} value={t.slug}>{t.display_name || t.slug}</option>
                   ))}
-                </select>
+                </Select>
                 <Button size="sm" variant="primary" onClick={() => void addRule()}>+ Add rule</Button>
               </>
             )}

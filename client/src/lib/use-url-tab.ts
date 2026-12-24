@@ -118,9 +118,9 @@ export function useFieldHighlight(deps: React.DependencyList = []): string | nul
         return;
       }
       el.scrollIntoView({ block: "center", behavior: "smooth" });
-      const focusable = el.matches("input, select, textarea, button")
+      const focusable = el.matches("input, textarea, button")
         ? el
-        : el.querySelector<HTMLElement>("input, select, textarea, button");
+        : el.querySelector<HTMLElement>("input, textarea, button");
       focusable?.focus({ preventScroll: true });
       el.classList.add("praxis-field-highlight");
       ringed = el;

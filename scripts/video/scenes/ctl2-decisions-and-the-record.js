@@ -18,7 +18,7 @@
  */
 const ground = require("../ground");
 const { emailOf } = require("../cast");
-const { soft, bring } = require("../helpers");
+const { soft, choose, bring } = require("../helpers");
 
 const PEOPLE = ["josiane", "patrick"].map(emailOf);
 const fresh = () => ground.resetControlTakes(() => {});
@@ -174,10 +174,8 @@ module.exports = {
             do: async (s) => {
               await s.click(btn(s, "Add Step", last(s)));
               await s.wait(0.6);
-              const who = last(s).getByRole("combobox", { name: "Who Decides" }).nth(1);
-              await s.hover(who);
-              await who.selectOption({ label: "Finance / Treasury" });
-              await s.wait(1);
+              await choose(s, last(s).getByRole("combobox", { name: "Who Decides" }).nth(1), "Finance / Treasury");
+              await s.wait(0.6);
             } },
           { fr: "Un encadré prévient : ce rôle n'a pas «Approve» sur ce registre. Seul le directeur général pourrait décider cette étape.",
             en: "A box warns: this role has no Approve on this register. Only the managing director could decide this step.",

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -84,7 +85,7 @@ const mount = () =>
     </QueryClientProvider>,
   );
 
-const loaded = () => waitFor(() => expect(screen.getByLabelText("Paper")).toHaveValue("Letter"));
+const loaded = () => waitFor(() => expect(screen.getByLabelText("Paper")).toHaveAttribute("value", "Letter"));
 
 describe("the Document Templates screen", () => {
   it("shows the values that print and names the company in the preview", async () => {
@@ -117,9 +118,9 @@ describe("the Document Templates screen", () => {
     override = { paper: "A4" };
     mount();
     await loaded();
-    fireEvent.change(screen.getByLabelText("Preview as entity"), { target: { value: ENTITY } });
-    await waitFor(() => expect(screen.getByLabelText("Paper")).toHaveValue("A4"));
-    fireEvent.change(screen.getByLabelText("Paper"), { target: { value: "Letter" } });
+    choose(screen.getByLabelText("Preview as entity"), ENTITY);
+    await waitFor(() => expect(screen.getByLabelText("Paper")).toHaveAttribute("value", "A4"));
+    choose(screen.getByLabelText("Paper"), "Letter");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(success).toHaveBeenCalledWith("Template saved"));
     const put = calls.find((c) => c.method === "PUT");
@@ -144,10 +145,10 @@ describe("the Document Templates screen", () => {
   it("leaving unsaved edits asks first", async () => {
     mount();
     await loaded();
-    fireEvent.change(screen.getByLabelText("Paper"), { target: { value: "A4" } });
-    fireEvent.change(screen.getByLabelText("Document"), { target: { value: "QUOTATION" } });
+    choose(screen.getByLabelText("Paper"), "A4");
+    choose(screen.getByLabelText("Document"), "QUOTATION");
     expect(await screen.findByText("Discard unsaved changes?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
-    expect(screen.getByLabelText("Document")).toHaveValue("FINAL_INVOICE");
+    expect(screen.getByLabelText("Document")).toHaveAttribute("value", "FINAL_INVOICE");
   });
 });

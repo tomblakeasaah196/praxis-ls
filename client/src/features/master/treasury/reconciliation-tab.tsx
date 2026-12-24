@@ -36,6 +36,7 @@ import { money, dateFmt, cell } from "@/lib/format";
 import * as recon from "@/lib/reconciliation-api";
 import { useReconCan } from "./recon-access";
 import { AccessLink } from "@/components/ui/access-link";
+import { Select } from "@/components/ui/select";
 import { CashCountSheet } from "./cash-count-sheet";
 import { matchStrength } from "./treasury-helpers";
 
@@ -255,15 +256,11 @@ function MappingPane({
               <tr key={f} className="border-t">
                 <td className="px-3 py-1.5">{f.replace(/_/g, " ")}</td>
                 <td className="px-3 py-1.5">
-                  <select
+                  <Select
                     aria-label={f}
                     value={map[f] ?? ""}
                     onChange={(e) => setMap({ ...map, [f]: e.target.value || null })}
-                    // bg/text on the trigger AND on the options: a native
-                    // <select> without explicit option colours pops its list in
-                    // the browser's own palette, which is light-on-light in dark
-                    // mode. Mirrors NativeSelect in components/ui/modal.tsx.
-                    className="w-full rounded-md border bg-background text-foreground px-2 py-1 text-sm [&>option]:bg-background [&>option]:text-foreground"
+                    className="h-8 px-2 py-1"
                   >
                     <option value="">{tr("Not in this file")}</option>
                     {/* Ranked by plausibility rather than alphabetically: the
@@ -274,7 +271,7 @@ function MappingPane({
                     {result.headers
                       .filter((h) => !(alternatives[f] ?? []).some((a) => a.header === h))
                       .map((h) => <option key={h} value={h}>{h}</option>)}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-3 py-1.5">
                   {source[f] ? <Pill tone={source[f] === "model" ? "warn" : "mute"}>{source[f] === "model" ? tr("Drafted by AI") : tr("From the file")}</Pill> : null}

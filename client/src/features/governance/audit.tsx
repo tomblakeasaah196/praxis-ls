@@ -27,7 +27,7 @@ import { useInfiniteQuery, keepPreviousData } from "@tanstack/react-query";
 import { tenantPaged } from "@/lib/api-client";
 import { tenantKey } from "@/lib/query-client";
 import { SearchField } from "@/features/workspace/search-field";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { moduleNames } from "@praxis/shared";
 import { auditAction, auditRecordNoun, auditWho } from "@/lib/audit-action";
 import { RowActions } from "@/components/ui/row-actions";
@@ -716,7 +716,7 @@ export function AuditPage() {
             </div>
           )}
           <div className="mb-3 flex flex-wrap items-end justify-end gap-2">
-            <NativeSelect
+            <Select
               aria-label={tr("Period")}
               value={period}
               onChange={(e) => setPeriod(e.target.value as Period)}
@@ -727,7 +727,7 @@ export function AuditPage() {
               <option value="30">{tr("Last 30 Days")}</option>
               <option value="90">{tr("Last 90 Days")}</option>
               <option value="all">{tr("Everything")}</option>
-            </NativeSelect>
+            </Select>
             <SearchField
               value={logQ}
               onChange={setLogQ}

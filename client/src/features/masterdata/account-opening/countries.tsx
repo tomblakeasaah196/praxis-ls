@@ -4,7 +4,7 @@
  */
 import { tr, tv } from "@/lib/i18n";
 import { countries } from "@shared";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { XIcon } from "@/components/ui/icons";
 import { GROUPS, placeName } from "./form-words";
 
@@ -17,9 +17,9 @@ const options = (except: readonly string[] = []) =>
 
 export function CountrySelect({ id, value, onChange }: { id?: string; value: string; onChange: (code: string) => void }) {
   return (
-    <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
       {options()}
-    </NativeSelect>
+    </Select>
   );
 }
 
@@ -58,7 +58,7 @@ export function CountryChips({
       ) : everybody ? (
         <span className="text-sm">{everybody}</span>
       ) : null}
-      <NativeSelect
+      <Select
         className="w-52"
         aria-label={tv("{{label}}, add a country", { label })}
         value=""
@@ -73,7 +73,7 @@ export function CountryChips({
           ))}
         </optgroup>
         <optgroup label={tr("Countries")}>{options(value)}</optgroup>
-      </NativeSelect>
+      </Select>
     </div>
   );
 }

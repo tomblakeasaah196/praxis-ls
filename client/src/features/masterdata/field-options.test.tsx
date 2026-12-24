@@ -25,6 +25,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose } from "@/test/choose";
 import { axe } from "jest-axe";
 
 import {
@@ -160,7 +161,7 @@ function renderTab(routes: Record<string, unknown>) {
 
 /** Open the draft version, then its Incoterm option list. */
 async function openOptions(user: ReturnType<typeof userEvent.setup>) {
-  await user.selectOptions(
+  choose(
     await screen.findByLabelText("Form version"),
     "fs-2",
   );
@@ -470,12 +471,12 @@ describe("adding a new dropdown field", () => {
   it("collects its options first, because the server refuses an empty list", async () => {
     const user = userEvent.setup();
     renderTab(withSets());
-    await user.selectOptions(
+    choose(
       await screen.findByLabelText("Form version"),
       "fs-2",
     );
 
-    await user.type(screen.getByPlaceholderText("booking_ref"), "packing_type");
+    await user.type(await screen.findByPlaceholderText("booking_ref"), "packing_type");
     await user.type(
       screen.getByPlaceholderText("Booking reference"),
       "Packing type",
@@ -485,7 +486,7 @@ describe("adding a new dropdown field", () => {
       screen.getByPlaceholderText("Référence de réservation"),
       "Type d'emballage",
     );
-    await user.selectOptions(screen.getByLabelText("Type"), "SELECT");
+    choose(screen.getByLabelText("Type"), "SELECT");
 
     // Blocked until the list exists — this is the 422 that had no way past it.
     expect(screen.getByRole("button", { name: "Add Field" })).toBeDisabled();
@@ -532,11 +533,11 @@ describe("adding a new dropdown field", () => {
   it("asks for no options on a type that has none", async () => {
     const user = userEvent.setup();
     renderTab(withSets());
-    await user.selectOptions(
+    choose(
       await screen.findByLabelText("Form version"),
       "fs-2",
     );
-    await user.type(screen.getByPlaceholderText("booking_ref"), "booking_ref");
+    await user.type(await screen.findByPlaceholderText("booking_ref"), "booking_ref");
     await user.type(
       screen.getByPlaceholderText("Booking reference"),
       "Booking reference",

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { optionsOf } from "@/test/choose";
 
 /**
  * The page card's Live Figure list names each figure in words. It printed the
@@ -35,7 +36,7 @@ describe("Live Figure", () => {
       />,
     );
     const list = screen.getByRole("combobox", { name: "Live Figure" });
-    const options = within(list).getAllByRole("option").map((o) => o.textContent);
+    const options = optionsOf(list);
     expect(options).toContain("Files Completed");
     expect(options).toContain("Volume Handled (m³)");
     for (const o of options) expect(o).not.toMatch(/^[a-z_]+\.[a-z_]+$/);

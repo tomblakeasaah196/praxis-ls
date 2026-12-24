@@ -17,6 +17,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { optionsOf } from "@/test/choose";
 
 import {
   apiClientMock,
@@ -202,9 +203,7 @@ describe("P-06 registrations and owners", () => {
 
     await user.click(screen.getByRole("button", { name: "+ Add" }));
     const kind = await screen.findByRole("combobox", { name: "Kind" });
-    expect(
-      within(kind).getByRole("option", { name: "RCCM" }),
-    ).toBeInTheDocument();
+    expect(optionsOf(kind)).toContain("RCCM");
   });
 
   it("an owner has Edit, which sends only what changed", async () => {

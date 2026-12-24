@@ -8,6 +8,7 @@ import * as React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { choose, valuesOf } from "@/test/choose";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
 import { MemoryRouter } from "react-router-dom";
@@ -629,7 +630,7 @@ describe("ServiceTypeWebTab · the card (12755)", () => {
     // Seeded from the GET, not blank — the bug was that these never reached the draft.
     const claim = (await screen.findByTestId("web-claim-fr")) as HTMLInputElement;
     expect(claim.value).toBe("Une étude de transport avant le premier levage.");
-    const pillar = screen.getByTestId("web-pillar") as HTMLSelectElement;
+    const pillar = screen.getByTestId("web-pillar") as HTMLButtonElement;
     expect(pillar.value).toBe(FREIGHT);
     expect(
       within(screen.getByTestId("web-accent-picker"))
@@ -640,7 +641,7 @@ describe("ServiceTypeWebTab · the card (12755)", () => {
     // Change all three, then save once.
     await user.clear(claim);
     await user.type(claim, "Étudié avant d'être déplacé.");
-    await user.selectOptions(pillar, LOGISTICS);
+    choose(pillar, LOGISTICS);
     await user.click(
       within(screen.getByTestId("web-accent-picker")).getByRole("radio", {
         name: /Brand/i,
@@ -691,8 +692,7 @@ describe("ServiceTypeWebTab · the card (12755)", () => {
         onEditServiceType={() => {}}
       />,
     );
-    const pillar = (await screen.findByTestId("web-pillar")) as HTMLSelectElement;
-    const values = Array.from(pillar.options).map((o) => o.value);
+    const values = valuesOf(await screen.findByTestId("web-pillar"));
     // Empty is the unnamed group at the foot of the page, which still renders —
     // not a placeholder.
     expect(values).toContain("");
@@ -720,10 +720,10 @@ describe("ServiceTypeWebTab · the card (12755)", () => {
         onEditServiceType={() => {}}
       />,
     );
-    const pillar = (await screen.findByTestId("web-pillar")) as HTMLSelectElement;
-    expect(pillar.value).toBe(RETIRED);
-    const option = Array.from(pillar.options).find((o) => o.value === RETIRED);
-    expect(option?.textContent).toMatch(/hidden/i);
+    const pillar = await screen.findByTestId("web-pillar");
+    expect(pillar).toHaveAttribute("value", RETIRED);
+    expect(pillar).toHaveTextContent(/hidden/i);
+    expect(valuesOf(pillar)).toContain(RETIRED);
   });
 
   it("the card stays editable while published — only slugs and media lock", async () => {
@@ -746,7 +746,7 @@ describe("ServiceTypeWebTab · the card (12755)", () => {
     expect(
       ((await screen.findByTestId("web-claim-fr")) as HTMLInputElement).disabled,
     ).toBe(false);
-    expect((screen.getByTestId("web-pillar") as HTMLSelectElement).disabled).toBe(false);
+    expect((screen.getByTestId("web-pillar") as HTMLButtonElement).disabled).toBe(false);
     // …while the slug box beside it is locked, which is the rule being pinned.
     expect((screen.getByTestId("web-slug-fr") as HTMLInputElement).disabled).toBe(true);
   });

@@ -64,7 +64,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { money, num, dateFmt } from "@/lib/format";
 import * as api from "@/lib/operations-api";
 import { incoterms, serviceScope } from "@shared";
-import { Select as NativeSelect } from "@/components/ui/modal";
+import { Select } from "@/components/ui/modal";
 import { cardLabel, flowLabel, incotermLabel } from "@/lib/quote-request-api";
 import { ServiceTypeAssumptions } from "./service-type-assumptions";
 import { useLiveOnly } from "./service-types-live";
@@ -1333,7 +1333,7 @@ function QuoteCardPanel({
           <dt className="micro">{tr("Card")}</dt>
           <dd className="mt-1 max-w-xs">
             {canEdit ? (
-              <NativeSelect
+              <Select
                 aria-label={tr("Quote form card")}
                 value={mode}
                 disabled={busy}
@@ -1351,7 +1351,7 @@ function QuoteCardPanel({
                     {cardLabel(m)}
                   </option>
                 ))}
-              </NativeSelect>
+              </Select>
             ) : (
               <span>{cardLabel(mode)}</span>
             )}

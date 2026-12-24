@@ -224,6 +224,13 @@ export default tseslint.config(
       "praxis/no-hand-rolled-switch": "error",
 
       /**
+       * NO NATIVE SELECT. Its open list belongs to the browser, and on a phone
+       * to Android or iOS; use <Select> from components/ui/select. See
+       * client/eslint-local-rules/no-native-select.cjs.
+       */
+      "praxis/no-native-select": "error",
+
+      /**
        * The companion to the rule above, and the one that would have caught
        * what it missed: no-raw-upload governs how a file is PICKED, this one
        * governs whether the user is told anything while it uploads.

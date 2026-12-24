@@ -33,7 +33,7 @@
  * the write-side's re-arm contract.
  */
 import { Field } from "@/components/ui/modal";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { DateTimeField } from "@/components/ui/datetime-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -80,7 +80,7 @@ export function RemindersField({
             aria-label={tv("Reminder {{n}}", { n: i + 1 })}
           >
             <div className="flex items-start gap-2">
-              <NativeSelect
+              <Select
                 id={i === 0 ? `${idPrefix}-reminder-0` : undefined}
                 aria-label={tv("Reminder {{n}} timing", { n: i + 1 })}
                 value={row.when}
@@ -95,7 +95,7 @@ export function RemindersField({
                   </option>
                 ))}
                 <option value={CUSTOM}>{tr("At a Time I Pick…")}</option>
-              </NativeSelect>
+              </Select>
               <Button
                 type="button"
                 variant="ghost"
@@ -117,7 +117,7 @@ export function RemindersField({
                 label={tr("Also send by email")}
               />
               {recurring && (
-                <NativeSelect
+                <Select
                   aria-label={tv("Reminder {{n}} occurrences", { n: i + 1 })}
                   value={row.scope}
                   onChange={(e) => setRow(i, { scope: e.target.value as RepeatScope })}
@@ -125,7 +125,7 @@ export function RemindersField({
                 >
                   <option value="this">{tr("Just this one")}</option>
                   <option value="series">{tr("Every occurrence")}</option>
-                </NativeSelect>
+                </Select>
               )}
               {row.sent && (
                 <span className="micro">{tr("Already sent for this date")}</span>

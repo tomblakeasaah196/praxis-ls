@@ -48,7 +48,7 @@ import { Panel } from "@/components/ui/panel";
 import { Pill } from "@/components/ui/pill";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
-import { NativeSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/modal";
 import { Callout } from "@/components/ui/callout";
 import { InfoHint } from "@/components/ui/info-hint";
@@ -551,7 +551,7 @@ export function AnalyticsPage() {
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field label={tr("Period")} htmlFor="analytics-range">
-          <NativeSelect
+          <Select
             id="analytics-range"
             value={range}
             onChange={(e) => setParam("range", e.target.value === "30" ? null : e.target.value)}
@@ -561,11 +561,11 @@ export function AnalyticsPage() {
                 {tr(r.label)}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
 
         <Field label={tr("Status")} htmlFor="analytics-status">
-          <NativeSelect
+          <Select
             id="analytics-status"
             value={status}
             onChange={(e) => setParam("status", e.target.value || null)}
@@ -576,11 +576,11 @@ export function AnalyticsPage() {
                 {tr(STATUS_LABEL[s])}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
 
         <Field label={tr("Priority")} htmlFor="analytics-priority">
-          <NativeSelect
+          <Select
             id="analytics-priority"
             value={priority}
             onChange={(e) => setParam("priority", e.target.value || null)}
@@ -591,7 +591,7 @@ export function AnalyticsPage() {
                 {tr(PRIORITY_LABEL[p])}
               </option>
             ))}
-          </NativeSelect>
+          </Select>
         </Field>
 
         {/* The switch offers only what the server said it would honour: the

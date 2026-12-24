@@ -33,6 +33,7 @@ Praxis LS is a white-label, multi-tenant logistics and OHADA-accounting ERP: eve
 5. Supporting text goes behind an ⓘ (`<Field about>`, `<InfoHint>`), a sibling of what it explains · `check:prose`
 6. Chrome is Title Case, messages sentence case, French never retitled; retitle with `check-prose --fix-titles` · `check:prose`
 7. Offer only what the reader can open: `<AccessLink>`, `useCanOpenRoute()`, `useCan()` · `check:access`
+- No native `<select>`: `<Select>`, same `value`, `onChange` and `<option>` children · lint `praxis/no-native-select` · [FRONTEND_GUIDE §3.5]
 - Colour from tokens (accent text is `text-primary-ink`) · `check:palette`, `check:contrast`
 - Primitives in FRONTEND_GUIDE §3.5, pre-PR list in §6 · `check:docs`, `npm run build` (tsc)
 
