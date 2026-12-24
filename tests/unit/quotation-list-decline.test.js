@@ -7,12 +7,16 @@
  *            never zero, and the share token's hash never leaves
  *   decline  staff record a client's no with a reason from the SAME list the
  *            link offers, stored with the reason's words, answered via STAFF
+ *   refusal  the request stays Quoted, and the company's next step becomes to
+ *            follow the refusal up with the client's reason (LED-08)
  */
 jest.mock("../../src/modules/commercial/quotation/quotation.repo", () => ({
   list: jest.fn(),
   get: jest.fn(),
   update: jest.fn(),
+  quoteRequestHead: jest.fn(async () => null),
 }));
+jest.mock("../../src/modules/sales/lead/lead.service", () => ({ advanceStep: jest.fn(async () => null) }));
 jest.mock("../../src/shared/events/emit", () => ({
   emitEvent: jest.fn(async () => undefined),
   audit: jest.fn(async () => undefined),
@@ -81,6 +85,34 @@ describe("Decline with a reason, recorded by staff", () => {
       status: "REJECTED", answered_via: "STAFF", decline_reason_code: "PRICE", decline_reason: "Price too high: Went with the incumbent",
     });
     expect(emitEvent.mock.calls[0][1]).toMatchObject({ actorUserId: "u1" });
+  });
+
+  test("the company's next step is the refusal, with its reason; the request itself is not moved", async () => {
+    const { advanceStep } = require("../../src/modules/sales/lead/lead.service");
+    advanceStep.mockClear();
+    repo.get.mockResolvedValue({ ...ROW, quote_request_id: "r1", lead_id: null, doc_number: "QT-1" });
+    repo.quoteRequestHead.mockResolvedValue({ quote_request_id: "r1", public_ref: "SLS-SQ-2026-0001", stage: "QUOTED", lead_id: "L1" });
+    await service.declineByStaff(client, { id: "q1", reasonCode: "PRICE", note: "Went with the incumbent", actor: { user_id: "u1" } });
+    expect(advanceStep).toHaveBeenCalledTimes(1);
+    expect(advanceStep.mock.calls[0][1]).toEqual({
+      leadId: "L1", stage: "REFUSED", requestRef: "SLS-SQ-2026-0001", reason: "Price too high: Went with the incumbent", actor: { user_id: "u1" },
+    });
+  });
+
+  test("a quotation with no request names itself; a deal already lost, or no company, has nothing to follow up", async () => {
+    const { advanceStep } = require("../../src/modules/sales/lead/lead.service");
+    advanceStep.mockClear();
+    repo.quoteRequestHead.mockResolvedValue(null);
+    repo.get.mockResolvedValue({ ...ROW, lead_id: "L1", doc_number: "QT-1" });
+    await service.decline(client, { id: "q1", reasonCode: "PRICE", reason: "Prix trop élevé" });
+    expect(advanceStep.mock.calls[0][1]).toMatchObject({ leadId: "L1", stage: "REFUSED", requestRef: "QT-1", reason: "Prix trop élevé" });
+    advanceStep.mockClear();
+    repo.get.mockResolvedValue({ ...ROW, lead_id: "L1", quote_request_id: "r1" });
+    repo.quoteRequestHead.mockResolvedValue({ quote_request_id: "r1", public_ref: "R", stage: "LOST", lead_id: "L1" });
+    await service.decline(client, { id: "q1", reasonCode: "PRICE", reason: "x" });
+    repo.get.mockResolvedValue({ ...ROW });
+    await service.decline(client, { id: "q1", reasonCode: "PRICE", reason: "x" });
+    expect(advanceStep).not.toHaveBeenCalled();
   });
 
   test("a code that is not on the list is refused, naming the ones there are", async () => {
