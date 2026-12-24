@@ -38,6 +38,8 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
+import { scrollParent } from "@/lib/scroll-parent";
+import { PinnedRecordContext, type PinnedRecord } from "@/components/ui/pinned-record";
 
 /** The scroller's own classes. `scroll-strip` kills the scrollbar (see
  *  index.css) — a horizontal scrollbar drawn across a tab row reads as a broken
@@ -45,14 +47,59 @@ import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 const SCROLLER =
   "scroll-strip flex snap-x gap-1 overflow-x-auto overscroll-x-contain border-b md:flex-wrap md:overflow-x-visible";
 
-/** Pinned under the app bar. `bg-background` is not decoration: without an
- *  opaque surface the rows scrolling underneath show through the strip. Only
- *  set on a phone by default — on a desktop the strip has room and pinning it
- *  takes a permanent slice off a tall table.
+/**
+ * Pinned under whatever is above it: the menu on a page, the sheet's header on
+ * a phone. Three things make that read as one bar and not as an overlap:
  *
- *  `--strip-top` is what scrolls, saying how much it pads its content: a box
- *  pinned at 0 stops below that padding, and the rows showed in the gap above. */
-const STICKY = "sticky top-[var(--strip-top,0px)] z-20 bg-background";
+ *   - IT TOUCHES. `--strip-top` is what scrolls, saying how much it pads its
+ *     content: a box pinned at 0 stops below that padding, and the rows showed
+ *     in the gap above. Every padded scroll box sets it (app-shell, `<Dialog>`,
+ *     `<RecordSheet>`).
+ *   - IT CHANGES SURFACE. At rest the strip is the page's own colour, because it
+ *     is part of the page. Pinned, it is over the page, and in the page's colour
+ *     a row passing under it looked cut in half. So it takes the card colour and
+ *     a shadow, reaching out into the gutter. Drawn on `::before`, so the tabs
+ *     never move by a pixel when it happens. It starts 1px ABOVE the scroller's
+ *     edge: at a phone's fractional scale (2.625) the edge falls between two
+ *     pixels, and a hairline of the row behind came through.
+ *   - IT SAYS WHOSE TABS THEY ARE, on a desktop, where the record's name has
+ *     scrolled away by then. `--strip-name` is the room held for it above the
+ *     tabs (`pinned-record.ts`). A phone's sheet has it in the header.
+ */
+const STICKY = cn(
+  "sticky top-[calc(var(--strip-top,0px)+var(--strip-name,0px))] z-20 bg-background",
+  "[--strip-surface:var(--background)] data-[pinned=true]:[--strip-surface:var(--card)]",
+  "before:pointer-events-none before:absolute before:-inset-x-4 before:bottom-0 before:top-[calc(var(--strip-name,0px)*-1-1px)] before:-z-10",
+  "before:border-b before:border-border before:bg-card before:opacity-0 before:[box-shadow:var(--shadow-l)] before:transition-opacity before:duration-150 before:content-['']",
+  "md:before:-inset-x-3 md:before:rounded-b-[var(--radius)]",
+  "data-[pinned=true]:before:opacity-100 motion-reduce:before:transition-none",
+);
+
+/** Is this sticky element holding its pinned place, rather than its own? CSS
+ *  has no answer every browser understands, so it is measured on scroll. */
+function usePinned(ref: React.RefObject<HTMLElement>, enabled: boolean) {
+  const [pinned, setPinned] = React.useState(false);
+  React.useEffect(() => {
+    const el = ref.current;
+    const box = enabled && el ? scrollParent(el) : null;
+    if (!el || !box) return;
+    const read = () => {
+      const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
+      const top = parseFloat(getComputedStyle(el).top) || 0;
+      const at = el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientTop;
+      setPinned(box.scrollTop > 0 && at <= pad + top + 0.5);
+    };
+    read();
+    box.addEventListener("scroll", read, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    ro?.observe(box);
+    return () => {
+      box.removeEventListener("scroll", read);
+      ro?.disconnect();
+    };
+  }, [ref, enabled]);
+  return enabled && pinned;
+}
 
 function mergeRefs<T>(...refs: (React.Ref<T> | undefined)[]) {
   return (node: T | null) => {
@@ -80,6 +127,13 @@ type ScrollStripProps = Omit<React.HTMLAttributes<HTMLDivElement>, "ref"> & {
   activeKey?: string | number | null;
   /** Classes for the outer, non-scrolling wrapper (margins, sticky surface). */
   wrapperClassName?: string;
+  /** Whose tabs these are, once pinned. Defaults to the open record of the
+   *  `<SplitPane>` around it. */
+  record?: PinnedRecord | null;
+  /** Something that sits at the end of the strip and is pinned with it: an ⓘ.
+   *  A strip put in a flex row beside one cannot stick, because the row is only
+   *  as tall as the strip and there is nowhere to go. */
+  aside?: React.ReactNode;
 };
 
 export const ScrollStrip = React.forwardRef<HTMLDivElement, ScrollStripProps>(
@@ -91,6 +145,8 @@ export const ScrollStrip = React.forwardRef<HTMLDivElement, ScrollStripProps>(
       activeKey,
       className,
       wrapperClassName,
+      record: ownRecord,
+      aside,
       children,
       ...rest
     },
@@ -99,6 +155,10 @@ export const ScrollStrip = React.forwardRef<HTMLDivElement, ScrollStripProps>(
     const scroller = React.useRef<HTMLDivElement | null>(null);
     const [edges, setEdges] = React.useState({ start: false, end: false });
     const reduced = usePrefersReducedMotion();
+    const wrapper = React.useRef<HTMLDivElement | null>(null);
+    const pinned = usePinned(wrapper, sticky);
+    const inherited = React.useContext(PinnedRecordContext);
+    const record = sticky ? (ownRecord ?? inherited) : null;
 
     const measure = React.useCallback(() => {
       const el = scroller.current;
@@ -182,15 +242,12 @@ export const ScrollStrip = React.forwardRef<HTMLDivElement, ScrollStripProps>(
       // visible rather than scrolled off the right-hand edge).
     }, [activeKey, reduced, measure]);
 
-    return (
-      <Wrapper
-        className={cn("relative", sticky && STICKY, wrapperClassName)}
-        {...(Wrapper === "nav" && label ? { "aria-label": label } : {})}
-      >
+    const strip = (
+      <>
         {edges.start && (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-background to-transparent"
+            className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 bg-gradient-to-r from-[var(--strip-surface,var(--background))] to-transparent"
           />
         )}
         <div
@@ -210,8 +267,36 @@ export const ScrollStrip = React.forwardRef<HTMLDivElement, ScrollStripProps>(
         {edges.end && (
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-background to-transparent"
+            className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 bg-gradient-to-l from-[var(--strip-surface,var(--background))] to-transparent"
           />
+        )}
+      </>
+    );
+
+    return (
+      <Wrapper
+        ref={wrapper}
+        className={cn("relative", sticky && STICKY, record && "lg:[--strip-name:2rem]", wrapperClassName)}
+        data-pinned={pinned ? "true" : undefined}
+        {...(Wrapper === "nav" && label ? { "aria-label": label } : {})}
+      >
+        {/* Hidden from assistive tech: it repeats the record's own heading. */}
+        {record && pinned && (
+          <p
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-full hidden h-8 animate-fade-in items-end gap-2 px-3 text-sm lg:flex"
+          >
+            <span className="min-w-0 truncate font-semibold text-foreground">{record.name}</span>
+            {record.kind && <span className="micro shrink-0 text-muted-foreground">{record.kind}</span>}
+          </p>
+        )}
+        {aside ? (
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">{strip}</div>
+            {aside}
+          </div>
+        ) : (
+          strip
         )}
       </Wrapper>
     );

@@ -733,6 +733,7 @@ export function InboxPage() {
               defaultSize={380}
               min={280}
               max={620}
+              ownHeight
               className="overflow-hidden rounded-xl border border-border lg:min-h-0 lg:flex-1"
               activeKind={tr("Conversation")}
               active={!!openId}

@@ -656,6 +656,8 @@ export function TreasuryDossier({
         value={tab}
         onChange={setTab}
         sticky
+        // Said here and not left to the split pane: the dossier is also a page.
+        record={{ kind: tr("Treasury account"), name: label }}
         className="mb-3"
         tabs={TABS.map((t) => ({ value: t, label: tr(TAB_LABEL[t] ?? t) }))}
       />

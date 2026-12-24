@@ -1,7 +1,7 @@
 {
   "lib-activity": {
     "spec": "20e60fe19a204a2d",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop"
     ]
@@ -15,14 +15,14 @@
   },
   "lib-document": {
     "spec": "db1f7db67c6ce7ce",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop"
     ]
   },
   "lib-documents": {
     "spec": "aaab9e98273e6782",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop",
       "phone"
@@ -30,14 +30,14 @@
   },
   "lib-filters": {
     "spec": "691ec0211a5fde87",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop"
     ]
   },
   "lib-remove": {
     "spec": "6e16262efd914090",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop"
     ]
@@ -59,14 +59,14 @@
   },
   "lib-upload": {
     "spec": "e4cda15ebe02781b",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop"
     ]
   },
   "lib-versions": {
     "spec": "edb489575c8fb5d5",
-    "source": "73fee09c32e28355",
+    "source": "a28cc8106a88092e",
     "devices": [
       "desktop"
     ]

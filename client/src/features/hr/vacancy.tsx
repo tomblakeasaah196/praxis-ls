@@ -6,6 +6,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { tr, trc, tv } from "@/lib/i18n";
@@ -1241,10 +1242,11 @@ export function VacanciesPage() {
           max={420}
           activeKind={tr("Vacancy")}
           active={!!selected}
+          recordKey={selId}
           onClose={() => setSelId(null)}
           sheetTitle={selected ? selected.title || tr("Vacancy") : null}
         >
-          <div className="space-y-2">
+          <IndexPane>
             <div
               className="flex flex-wrap gap-1"
               role="group"
@@ -1279,7 +1281,7 @@ export function VacanciesPage() {
               placeholder={tr("Search roles")}
               aria-label={tr("Search roles")}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {vacancies.loading ? (
                 <LoadingRow />
               ) : rows.length === 0 ? (
@@ -1306,14 +1308,14 @@ export function VacanciesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
+            </IndexList>
             <Pagination
               page={vacancies.page}
               pageSize={vacancies.pageSize}
               total={vacancies.total}
               onPageChange={setPage}
             />
-          </div>
+          </IndexPane>
           {selected ? (
             <Pipeline
               vacancy={selected}

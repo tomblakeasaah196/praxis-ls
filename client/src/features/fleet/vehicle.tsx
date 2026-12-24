@@ -5,6 +5,7 @@
  */
 import { pageShell } from "@/lib/layout";
 import { SplitPane } from "@/components/ui/split-pane";
+import { IndexList, IndexPane } from "@/components/ui/index-pane";
 import { isDesktopNow } from "@/lib/use-media-query";
 import { IndexRow } from "@/components/ui/index-row";
 import { tr } from "@/lib/i18n";
@@ -483,19 +484,20 @@ export function VehiclesPage() {
           max={480}
           activeKind={tr("Vehicle")}
           active={!!selected}
+          recordKey={selId}
           onClose={() => {
             setDefaultId(null);
             closeSel();
           }}
           sheetTitle={selected?.registration}
         >
-          <div className="space-y-2">
+          <IndexPane>
             <Input
               placeholder="Search registration…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
-            <div className="space-y-1 rounded-lg border p-1 lg:max-h-[70vh] lg:overflow-auto">
+            <IndexList>
               {vehicles.loading ? (
                 <div className="px-3 py-4 micro">{tr("Loading…")}</div>
               ) : filtered.length === 0 ? (
@@ -517,8 +519,8 @@ export function VehiclesPage() {
                   </IndexRow>
                 ))
               )}
-            </div>
-          </div>
+            </IndexList>
+          </IndexPane>
           {selected ? (
             <VehicleDetail vehicle={selected} onChanged={vehicles.reload} />
           ) : (
