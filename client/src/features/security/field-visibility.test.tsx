@@ -38,4 +38,24 @@ describe("Hidden Fields", () => {
     expect(options).toEqual(expect.arrayContaining(Object.values(FIELD_LABEL)));
     expect(options.join(" ")).not.toMatch(/cost_price|quotation/);
   });
+
+  it("offers one word that hides, and one that shows (PEO-60)", async () => {
+    const user = userEvent.setup();
+    renderScreen(<RoleHiddenFields role={ROLE} />, { path: "/control/roles", routes: ROUTES });
+    await user.click(await screen.findByRole("button", { name: "Hide a Field" }));
+    const list = within(await screen.findByRole("dialog")).getByLabelText(/Visibility/);
+    expect(optionsOf(list)).toEqual(["Masked", "Visible"]);
+  });
+
+  it("keeps the older word on a rule that has it, until somebody changes it", async () => {
+    const user = userEvent.setup();
+    renderScreen(<RoleHiddenFields role={ROLE} />, {
+      path: "/control/roles",
+      routes: { "/field-visibility": [{ field_visibility_id: "fv2", role_id: "r-ops", field_key: "employee.salary", visibility: "hidden" }] },
+    });
+    await user.click((await screen.findAllByRole("button", { name: "Edit" }))[0]);
+    const list = within(await screen.findByRole("dialog")).getByLabelText(/Visibility/);
+    expect(list).toHaveTextContent("Hidden");
+    expect(optionsOf(list)).toEqual(["Masked", "Visible", "Hidden"]);
+  });
 });

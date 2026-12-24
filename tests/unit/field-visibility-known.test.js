@@ -24,6 +24,21 @@ describe("field visibility keys (R-03)", () => {
   });
 });
 
+describe("the rules of one role", () => {
+  const repo = require("../../src/modules/security/field_visibility/field_visibility.repo");
+  it("are all answered, however many rules the other roles have", async () => {
+    const client = { query: jest.fn(async () => ({ rows: [{ field_key: "employee.salary", visibility: "masked" }] })) };
+    expect(await repo.list(client, { role_id: "r1" })).toHaveLength(1);
+    const [sql, params] = client.query.mock.calls[0];
+    expect(sql).toMatch(/WHERE role_id::text = \$1/);
+    expect(sql).not.toMatch(/LIMIT/i);
+    expect(params).toEqual(["r1"]);
+  });
+  it("and any other filter is still refused by name", async () => {
+    await expect(repo.list({ query: jest.fn() }, { role: "r1" })).rejects.toMatchObject({ code: "UNKNOWN_FILTER" });
+  });
+});
+
 describe("the screen's list of fields is the server's (R-03)", () => {
   it("FIELD_LABEL in client/src/lib/rbac.ts names exactly FIELD_MAP's keys", () => {
     const fs = require("fs");
