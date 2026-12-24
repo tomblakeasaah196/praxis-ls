@@ -39,6 +39,7 @@ import { ResponsiveList, RecordCard } from "@/components/ui/responsive-list";
 import { useBaseCurrency } from "@/lib/use-base-currency";
 import {
   dictionaryCategoryLabel,
+  durationLabel,
   fileStatusLabel,
   segmentLabel,
   territoryLabel,
@@ -1431,6 +1432,10 @@ function OverviewTab({
           <div>
             <dt className="micro">{tr("Territory")}</dt>
             <dd className="mt-0.5">{territoryLabel(st.territory)}</dd>
+          </div>
+          <div>
+            <dt className="micro">{tr("Usual Duration")}</dt>
+            <dd className="mt-0.5">{durationLabel(st)}</dd>
           </div>
           <div>
             <dt className="micro">{tr("System Row")}</dt>

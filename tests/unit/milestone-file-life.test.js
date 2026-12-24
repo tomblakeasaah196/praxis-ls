@@ -137,7 +137,7 @@ describe.each(SERVICES)("%s", (svc) => {
       await openFile(svc, when);
       expect(rows.filter((r) => LATE.includes(r.health)).map((r) => r.code)).toEqual([]);
       const { said, moved } = await live();
-      expect(said.filter((h) => !["OK", "DUE", "AT_RISK"].includes(h))).toEqual([]);
+      expect(said.filter((h) => !["OK", "DUE"].includes(h))).toEqual([]);
       expect(moved).toEqual([]);
       expect(breaches()).toBe(0);
     },
@@ -146,8 +146,42 @@ describe.each(SERVICES)("%s", (svc) => {
   it("a day ahead all the way: the promises stay where they were, after the delivery too", async () => {
     await openFile(svc, "2027-01-05T09:00:00Z");
     const { said, moved } = await live(-1);
-    expect(said.filter((h) => !["OK", "DUE", "AT_RISK"].includes(h))).toEqual([]);
+    expect(said.filter((h) => !["OK", "DUE"].includes(h))).toEqual([]);
     expect(moved).toEqual([]);
+  });
+
+  it("opens On Plan, with its first steps Due Soon and nothing at risk", async () => {
+    await openFile(svc, "2027-01-11T08:00:00Z");
+    const said = rows.map((r) => r.health);
+    const soon = said.filter((h) => h === "DUE").length;
+    expect(said).toEqual([...Array(soon).fill("DUE"), ...Array(said.length - soon).fill("OK")]);
+    expect(soon).toBeLessThanOrEqual(4);
+  });
+
+  it("puts at risk what comes after a late milestone, and only until it is done", async () => {
+    await openFile(svc, "2027-01-11T08:00:00Z");
+    const [first] = rows;
+    jest.setSystemTime(new Date(Date.parse(`${first.planned_due}T15:00:00Z`) + DAY));
+    await service.recalculate(client, D);
+    expect(first.health).toBe("DELAYED");
+    const waiting = rows.filter((r) => r !== first && r.planned_due && r.chain_segment === first.chain_segment);
+    expect(waiting.filter((r) => !["AT_RISK", "DELAYED"].includes(r.health)).map((r) => r.code)).toEqual([]);
+    // Another part of the chain does not wait for it: storage, or a renewal a year away.
+    expect(rows.filter((r) => r.chain_segment !== first.chain_segment && r.health === "AT_RISK")).toEqual([]);
+
+    // On a road file the second one was due the same day, and is late as well.
+    for (const r of rows.filter((x) => x.health === "DELAYED")) await done(r, new Date());
+    expect(rows.filter((r) => ["AT_RISK", "DELAYED"].includes(r.health))).toEqual([]);
+  });
+
+  it("keeps the dates of a file already open when the service's usual duration changes", async () => {
+    await openFile(svc, "2027-01-11T08:00:00Z");
+    const before = rows.map((r) => [r.code, r.planned_due, r.forecast_due]);
+    for (const change of [{ default_duration_days: 90 }, { default_duration_days: 1 }, { default_duration_days: null }, { default_duration_days: 6, duration_basis: "MONTHS" }]) {
+      Object.assign(file, change);
+      await service.recalculate(client, D);
+      expect(rows.map((r) => [r.code, r.planned_due, r.forecast_due])).toEqual(before);
+    }
   });
 
   it("two days behind all the way: it says so, and the delivery promised does not move", async () => {
@@ -184,7 +218,7 @@ describe("goods that leave the warehouse on a release order", () => {
     await openFile("WAREHOUSING", "2027-01-05T09:00:00Z", { promised_delivery_date: "2027-01-15" });
     expect(byCode("GRN_ISSUED").planned_due).toBe("2027-01-15");
     await done(byCode("RELEASE_ORDER"), new Date("2027-02-17T09:00:00Z"));
-    expect(byCode("GATE_OUT")).toMatchObject({ planned_due: "2027-02-20", health: "DUE" });
+    expect(byCode("GATE_OUT")).toMatchObject({ planned_due: "2027-02-20", health: "OK" });
   });
 
   it("work that repeats has no date, and loses the one an older version gave it", async () => {
@@ -228,7 +262,7 @@ describe("an agreement of a year", () => {
     jest.setSystemTime(new Date("2028-01-03T09:00:00Z"));
     await service.recalculate(client, D);
     expect(byCode("PERFORMANCE_REVIEW").health).toBe("DELAYED");
-    expect(byCode("RENEWAL_DECISION").health).toBe("DUE");
+    expect(byCode("RENEWAL_DECISION").health).toBe("AT_RISK");
   });
 
   it("is planned the same without the work that repeats, and never tighter than its stages", async () => {
@@ -300,6 +334,40 @@ describe("a delivery that cannot be met", () => {
     }
     expect(rows.filter((r) => r.status !== "DONE").map((r) => r.code)).toEqual(["EMPTY_RETURN", "FILE_CLOSED"]);
     expect(rows.filter((r) => LATE.includes(r.health))).toEqual([]);
+  });
+});
+
+describe("a milestone nobody can work on", () => {
+  it("puts what comes after it at risk once its day has passed, not before", async () => {
+    await openFile("SEA_FREIGHT_IMPORT", "2027-01-11T08:00:00Z");
+    const [first, second] = rows;
+    await service.advance(client, { instanceId: first.milestone_instance_id, to: "BLOCKED" });
+    await service.recalculate(client, D);
+    expect([first.health, second.health]).toEqual(["BLOCKED", "OK"]);
+    jest.setSystemTime(new Date(Date.parse(`${first.planned_due}T15:00:00Z`) + DAY));
+    await service.recalculate(client, D);
+    expect([first.health, second.health]).toEqual(["BLOCKED", "AT_RISK"]);
+  });
+});
+
+describe("a chain with no promise in it", () => {
+  // A company can publish one where no stage is the date the client was given.
+  const unlocked = () => jest.spyOn(repo, "stages").mockResolvedValue(template("INLAND_TRANSPORTATION").map((s) => ({ ...s, is_target_lock: false })));
+
+  it("ends where it was first planned to, whatever the service takes since", async () => {
+    unlocked();
+    await openFile("INLAND_TRANSPORTATION", "2027-01-11T08:00:00Z");
+    const before = dates();
+    Object.assign(file, { default_duration_days: 60 });
+    await service.recalculate(client, D);
+    expect(dates()).toEqual(before);
+    expect(rows.map((r) => r.forecast_due)).toEqual(rows.map((r) => r.planned_due));
+  });
+
+  it("follows the date the file was given", async () => {
+    unlocked();
+    await openFile("INLAND_TRANSPORTATION", "2027-01-11T08:00:00Z", { promised_delivery_date: "2027-01-29" });
+    expect(rows.at(-1).planned_due).toBe("2027-01-29");
   });
 });
 

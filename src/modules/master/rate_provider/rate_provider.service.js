@@ -9,6 +9,7 @@ const repo = require("./rate_provider.repo");
 const events = require("./rate_provider.events");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
+const { carrier } = require("@praxis/shared");
 
 const ref = (id) => "rate_provider:" + id;
 
@@ -26,6 +27,28 @@ async function create(client, { data, actor = {} }) {
   }
 }
 
+/**
+ * A carrier named on a file and not in the register yet: its name and its kind.
+ *
+ * One already there is said in words somebody opening a file can act on. A
+ * switched-off one is the case that matters: no list shows it, so "already used"
+ * alone would leave them looking for it.
+ */
+async function createFromFile(client, { data: { name, kind }, actor = {} }) {
+  const code = carrier.codeFromName(name);
+  const known = await repo.findSame(client, { kind, code, name });
+  if (known) {
+    throw new AppError(
+      "EXISTS",
+      known.is_active
+        ? "This carrier is already in the list. Search for it and choose it."
+        : "This carrier is in the list, but it was switched off. Whoever manages Expense Rates can switch it on again.",
+      409,
+    );
+  }
+  return create(client, { data: { kind, code, name }, actor });
+}
+
 async function update(client, { id, patch, actor = {} }) {
   const before = await repo.get(client, id);
   if (!before) throw new AppError("NOT_FOUND", "Rate provider not found", 404);
@@ -38,4 +61,4 @@ async function update(client, { id, patch, actor = {} }) {
 const get = (client, id) => repo.get(client, id);
 const list = (client, q) => repo.list(client, q);
 
-module.exports = { create, update, get, list };
+module.exports = { create, createFromFile, update, get, list };

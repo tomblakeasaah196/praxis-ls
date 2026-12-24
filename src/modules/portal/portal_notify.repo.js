@@ -8,6 +8,8 @@
  */
 "use strict";
 
+const { routeFrom, routeTo } = require("../operations/_shared/file-route");
+
 /* ── settings ──────────────────────────────────────────────────────────── */
 
 async function setting(client, { clientId, email }) {
@@ -303,7 +305,7 @@ async function quotations(client, { clientId, ids }) {
 async function stages(client, { clientId, ids }) {
   const { rows } = await client.query(
     `SELECT mi.milestone_instance_id, mi.label, mi.label_en, mi.completed_at,
-            d.dossier_id, d.ref AS dossier_ref, d.pol, d.pod
+            d.dossier_id, d.ref AS dossier_ref, ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination
        FROM milestone_instance mi
        JOIN dossier_visible d ON d.dossier_id = mi.dossier_id
       WHERE d.client_id = $1 AND mi.milestone_instance_id = ANY($2::uuid[])
@@ -410,7 +412,7 @@ async function teamMessage(client, { messageId }) {
   const { rows } = await client.query(
     `SELECT m.message_id, m.client_id, m.dossier_id, m.direction, m.body, m.created_at, m.author_user_id,
             COALESCE(cm.name, cm.legal_name) AS client_name, cm.preferred_language,
-            d.ref AS dossier_ref, d.pol, d.pod,
+            d.ref AS dossier_ref, ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination,
             u.email AS author_email, COALESCE(e.full_name, u.full_name) AS author_name,
             COALESCE((
               SELECT json_agg(json_build_object(

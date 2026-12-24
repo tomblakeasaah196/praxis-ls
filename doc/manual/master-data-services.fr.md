@@ -89,6 +89,7 @@ un service pour ouvrir sa page, puis sur retour pour revenir à la liste.
    | **Territory** (« Territoire ») | Où le service s'exerce : à l'import, à l'export, en local ou de bout en bout | Oui |
    | **Name (FR)** (« Nom (FR) ») | Le nom en français, tel que les documents l'impriment | Oui |
    | **Name (EN)** (« Nom (EN) ») | Le nom en anglais | Non |
+   | **Usual Duration** (« Durée habituelle ») | Le temps que prend un travail de ce service, en **Working Days** (« Jours ouvrés »), **Calendar Days** (« Jours calendaires ») ou **Months** (« Mois »), 365 au maximum. Elle date un nouveau dossier quand personne n'y saisit de date | Oui |
    | **Reference Code** (« Code de référence ») | Deux lettres ou chiffres repris dans les références des dossiers, par exemple `SM` | Non |
    | **Quote Form Asks For** (« Le formulaire de devis demande ») | Ce que le formulaire de devis du site web demande à un visiteur pour ce service | Non |
    | **Quote Form Card** (« Carte du formulaire de devis ») | Le texte de la carte du service sur le formulaire de devis | Non |
@@ -114,6 +115,10 @@ du premier dossier ([Publier une chaîne de jalons](#mds-st-chain), [L'onglet Di
 > aucune fiche de coût ni aucun devis ne peut l'utiliser, et sa page sur votre site web est mise hors
 > ligne. Les dossiers déjà ouverts le conservent.
 
+Une nouvelle **Usual Duration** (« Durée habituelle ») donne leurs dates aux prochains dossiers. Les dossiers
+déjà ouverts gardent les leurs. Un service livré avec le produit reste compté en jours, et un accord, comme la
+représentation commerciale, en mois.
+
 Un service **System** (« Système ») ne peut pas être archivé : il est livré avec le produit et d'autres
 écrans s'appuient sur lui. Vous pouvez quand même le renommer.
 
@@ -124,6 +129,7 @@ Un service **System** (« Système ») ne peut pas être archivé : il est livr�
 | Service type '<key>' already exists | Un autre service a déjà cette clé | Choisissez une autre clé |
 | A system service type cannot be archived | Le service est livré avec le produit | Renommez-le si le nom ne vous convient pas, ou cessez de le proposer dans vos devis |
 | Two characters, letters or digits, like SM | Le code de référence n'est pas composé de deux lettres ou chiffres | Saisissez-en deux, par exemple `SM` |
+| 365 at most. | La durée habituelle est trop longue | Saisissez un nombre de 1 à 365 |
 | Service type not found | Le service a été supprimé pendant que la page était ouverte | Actualisez la page et sélectionnez-le de nouveau |
 | Service types are the same in Live and Test, and are changed in Live. Switch to Live to make changes. | Vous êtes en TEST, où les types de service se lisent seulement | Passez en LIVE et faites-y la modification : TEST suit tout seul |
 
@@ -139,11 +145,23 @@ responsable et le nombre de jours après l'ouverture du dossier au bout duquel e
 |---|---|
 | Les étapes | La chaîne de la version en vigueur, dans l'ordre |
 | **Publish New Version** (« Publier une nouvelle version ») | Ouvre l'éditeur de chaîne ([Publier une chaîne de jalons](#mds-st-chain)) |
-| **Scheduling Policy** (« Politique de planification ») | La façon dont les échéances sont calculées : jours calendaires ou ouvrés, et l'horizon |
+| **Scheduling Policy** (« Politique de planification ») | Ce que deviennent les dates quand une étape finit en avance ou en retard, et combien de temps avant sa date une étape s'affiche **Due Soon** (« Échéance proche ») |
 | **Open in Milestones** (« Ouvrir dans Jalons ») | Ouvre la même chaîne dans [Operations · Milestones](/operations/milestones) |
 
 En LIVE, les noms d'une étape peuvent être corrigés sur place : appuyez sur le nom, saisissez le nouveau
 nom, puis appuyez sur `Enter`.
+
+Dans un dossier, chaque étape dit où elle en est :
+
+| Elle affiche | Ce que cela signifie |
+|---|---|
+| **On Plan** (« Dans les temps ») | Sa date n'est pas encore proche |
+| **Due Soon** (« Échéance proche ») | Sa date tombe dans les deux jours ouvrés, ou dans le délai fixé dans **Scheduling Policy** |
+| **At Risk** (« À risque ») | Une étape avant elle est en retard : sa propre date peut glisser |
+| **Late** (« En retard ») | Sa date est passée et elle n'est pas terminée |
+
+Quand une étape est terminée, la fenêtre nomme la suivante, avec **Start the next one** (« Démarrer le jalon
+suivant ») déjà coché. Décochez pour démarrer l'étape suivante plus tard.
 
 ### Publier une chaîne de jalons {#mds-st-chain needs="MOD-31 create"}
 
@@ -537,7 +555,9 @@ Carriers** (« Transporteurs aériens »), **Hauliers** (« Transporteurs routie
 portuaires »), **Customs Authorities** (« Autorités douanières ») et **Other** (« Autre »).
 
 1. {needs="MOD-10 create"} Pour en ajouter un, ouvrez son type et appuyez sur **Add New** (« Ajouter »),
-   saisissez son code et son nom, et enregistrez.
+   saisissez son code et son nom, et enregistrez. Qui ouvre des dossiers d'opérations peut aussi ajouter un
+   transporteur depuis le dossier, avec son nom et son type. Il s'affiche ensuite ici, prêt à recevoir ses
+   tarifs.
 2. {needs="MOD-10 edit"} Pour cesser d'en utiliser un, appuyez sur **Deactivate** (« Désactiver ») sur sa
    rangée et confirmez.
 

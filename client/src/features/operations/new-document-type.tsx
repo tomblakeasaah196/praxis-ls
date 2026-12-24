@@ -12,11 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
+import { codeFromName } from "@/lib/code-from-name";
 import { focusFirstInvalid } from "@/lib/focus-first-invalid";
 import { currentLocale, tr } from "@/lib/i18n";
 import { createDictRef, type DictRef } from "@/lib/masterdata-api";
 import { errMsg } from "@/lib/use-resource";
-import { codeFromName } from "./carrier-words";
 
 export function NewDocumentType({ onClose, onCreated }: { onClose: () => void; onCreated: (row: DictRef) => void | Promise<void> }) {
   const toast = useToast();

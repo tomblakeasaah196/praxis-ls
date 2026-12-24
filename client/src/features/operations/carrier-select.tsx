@@ -6,8 +6,8 @@
  * kind, airlines first, so sorting the kinds out here made the hauliers fall off
  * the end of it.
  *
- * SOMEBODY WHO MAY NOT ADD ONE IS TOLD WHERE IT IS DONE. "No matches." on a
- * field they have to answer left them with nowhere to go.
+ * ONE THAT IS NOT THERE IS ADDED ON THE SPOT, by anybody who can fill the file in:
+ * `useNewCarrier` gives `onCreate`.
  */
 import * as React from "react";
 import { SearchSelect, type Row } from "@/components/ui/search-select";
@@ -20,9 +20,8 @@ const nameOf = (r: Row) => [r.name, r.carrier_code].filter(Boolean).join(" · ")
 export function CarrierSelect({
   kinds = [],
   placeholder,
-  onCreate,
   ...rest
-}: Omit<React.ComponentProps<typeof SearchSelect>, "path" | "getKey" | "getLabel" | "createLabel" | "noMatch"> & {
+}: Omit<React.ComponentProps<typeof SearchSelect>, "path" | "getKey" | "getLabel" | "createLabel"> & {
   /** The kinds it takes. None takes any. */
   kinds?: RateProviderKind[];
 }) {
@@ -33,9 +32,7 @@ export function CarrierSelect({
       placeholder={placeholder || tr("Search a carrier…")}
       getKey={keyOf}
       getLabel={nameOf}
-      onCreate={onCreate}
       createLabel={(term) => tv("Add carrier “{{name}}”", { name: term })}
-      noMatch={onCreate ? undefined : tr("Not in the list. New carriers are added in Expense Rates, under Carriers & Authorities.")}
     />
   );
 }

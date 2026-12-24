@@ -104,8 +104,8 @@ function shipmentCard(row, lang, openRequests = 0) {
     status: row.status,
     mode: modeOf(row.service_key),
     service: pick(lang, row.service_en, row.service_fr),
-    origin: row.pol || null,
-    destination: row.pod || null,
+    origin: row.origin || null,
+    destination: row.destination || null,
     // The actual arrival supersedes the estimate once recorded — the same rule
     // shipment_details applies to ETA/ATA (LAST wins).
     arrival: row.ata || row.eta || null,

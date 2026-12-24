@@ -20,7 +20,7 @@ import { Modal, Field, Select } from "@/components/ui/modal";
 import { errMsg } from "@/lib/use-resource";
 import { cardLabel, incotermLabel } from "@/lib/quote-request-api";
 import * as api from "@/lib/operations-api";
-import { territoryLabel } from "./service-type-labels";
+import { durationUnitLabel, territoryLabel } from "./service-type-labels";
 
 /**
  * The quote form's card and the Incoterms a service offers (meeting 6, PR 2,
@@ -101,6 +101,65 @@ function IncotermsField({
   );
 }
 
+const MAX_DURATION = 365;
+
+/**
+ * How long the service usually takes.
+ *
+ * A service we ship keeps what it is counted in. Months are how long an agreement
+ * runs and days how long the work takes, and its chain is laid out for one or the
+ * other: a mandate counted in days would be due to end before it is set up.
+ */
+function DurationField({
+  row,
+  count,
+  basis,
+  onCount,
+  onBasis,
+}: {
+  row: api.ServiceType | null;
+  count: string;
+  basis: api.DurationBasis;
+  onCount: (v: string) => void;
+  onBasis: (v: api.DurationBasis) => void;
+}) {
+  const units = api.DURATION_BASES.filter((u) => !row?.is_system || (u === "MONTHS") === (row.duration_basis === "MONTHS"));
+  return (
+    <Field
+      label={tr("Usual Duration")}
+      required={durationRequired(row)}
+      about={tr("It dates a new file when nobody typed a date. Files already open keep theirs.")}
+      error={Number(count) > MAX_DURATION ? tv("{{max}} at most.", { max: MAX_DURATION }) : undefined}
+    >
+      <Input
+        aria-label={tr("Usual Duration")}
+        className="num inline-flex w-20 align-top text-right"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={3}
+        value={count}
+        onChange={(e) => onCount(e.target.value.replace(/\D/g, ""))}
+      />
+      <Select
+        aria-label={tr("Unit")}
+        className="ml-2 inline-flex w-[calc(100%-5.5rem)] align-top"
+        value={basis}
+        disabled={units.length === 1}
+        onChange={(e) => onBasis(e.target.value as api.DurationBasis)}
+      >
+        {units.map((u) => (
+          <option key={u} value={u}>
+            {durationUnitLabel(u)}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+/** Asked of a new service, and never taken off one that has it. */
+const durationRequired = (row: api.ServiceType | null) => !row || !!row.default_duration_days;
+
 function QuoteFields({
   mode,
   terms,
@@ -157,6 +216,8 @@ export function ServiceTypeForm({
     // empty option here would offer a state the database does not have.
     enquiry_shape: (row?.enquiry_shape ?? "ROUTE") as api.EnquiryShape,
     ops_reference_code: row?.ops_reference_code ?? "",
+    duration: String(row?.default_duration_days ?? ""),
+    duration_basis: (row?.duration_basis ?? "WORKING_DAYS") as api.DurationBasis,
   });
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
   // The card and the terms — see QuoteFields. `touched` stops the defaults
@@ -174,6 +235,8 @@ export function ServiceTypeForm({
   }, [f.key, modeTouched, termsTouched]);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const duration = Number(f.duration);
+  const durationOk = duration ? duration <= MAX_DURATION : !durationRequired(row);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -183,6 +246,11 @@ export function ServiceTypeForm({
       // Blank means "derive one from the key" — sending "" would fail the
       // two-character rule for a field the user never touched.
       const opsCode = f.ops_reference_code.trim().toUpperCase() || undefined;
+      // Said only when it changed: the days shown on its chains follow it.
+      const usual =
+        duration && (duration !== row?.default_duration_days || f.duration_basis !== row?.duration_basis)
+          ? { default_duration_days: duration, duration_basis: f.duration_basis }
+          : {};
       if (isNew) {
         await api.createServiceType({
           key: f.key.trim().toUpperCase(),
@@ -193,6 +261,7 @@ export function ServiceTypeForm({
           transport_mode: mode,
           incoterms: terms,
           ops_reference_code: opsCode,
+          ...usual,
         });
       } else {
         // `key` is intentionally absent: it's the stable identifier referenced by
@@ -208,6 +277,7 @@ export function ServiceTypeForm({
           // has used one, and echoing the same value would turn a name edit into
           // a rejected save on a service type that has been in use for months.
           ...(opsCode && opsCode !== (row!.ops_reference_code || "") ? { ops_reference_code: opsCode } : {}),
+          ...usual,
         });
       }
       onSaved();
@@ -329,6 +399,13 @@ export function ServiceTypeForm({
               placeholder="Sea freight import"
             />
           </Field>
+          <DurationField
+            row={row}
+            count={f.duration}
+            basis={f.duration_basis}
+            onCount={(v) => set("duration", v)}
+            onBasis={(v) => set("duration_basis", v)}
+          />
           {/*
             The two characters that CLOSE an operations file's reference —
             `SM` in `SL7Z3K9QW2M4XBSM`. Shown here rather than hidden because the
@@ -368,7 +445,7 @@ export function ServiceTypeForm({
           <Button
             type="submit"
             loading={busy}
-            disabled={busy || !f.name_fr || (isNew && !f.key)}
+            disabled={busy || !f.name_fr || (isNew && !f.key) || !durationOk}
           >
             {isNew ? tr("Create") : tr("Save")}
           </Button>

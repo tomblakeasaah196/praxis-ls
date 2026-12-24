@@ -15,7 +15,7 @@
  */
 import type { Tone } from "@/components/ui/pill";
 import { dateFmt, enumLabel, friendlyModule } from "@/lib/format";
-import { daysBetween, grouped, isLockedFinal, str, type Row } from "./model";
+import { daysBetween, fileRoute, grouped, isLockedFinal, str, type Row } from "./model";
 
 export type DrillCell = string | { text: string; tone: Tone };
 export type DrillColumn = { label: string; align?: "right" };
@@ -176,8 +176,7 @@ export function buildSlaDrill(dossiers: Row[] | null): Drill {
   const pct = measured.length
     ? Math.round(((measured.length - late.length) / measured.length) * 100)
     : null;
-  const route = (d: Row) =>
-    [str(d.pol), str(d.pod)].filter(Boolean).join(" → ") || "—";
+  const route = (d: Row) => fileRoute(d) || "—";
 
   return {
     title: "On-time Delivery",
@@ -360,7 +359,7 @@ export function buildFilesActiveDrill(dossiers: Row[] | null): Drill {
       key: str(d.dossier_id) || str(d.ref),
       cells: [
         str(d.ref) || str(d.dossier_id).slice(0, 8),
-        [str(d.pol), str(d.pod)].filter(Boolean).join(" → ") || "—",
+        fileRoute(d) || "—",
         {
           text: str(d.status).toUpperCase() === "IN_PROGRESS" ? "In progress" : "Open",
           tone: (str(d.status).toUpperCase() === "IN_PROGRESS" ? "blue" : "mute") as Tone,
@@ -590,7 +589,7 @@ export function buildLateVsEtaDrill(dossiers: Row[] | null, now: Date = new Date
       key: str(d.dossier_id) || str(d.ref),
       cells: [
         str(d.ref) || str(d.dossier_id).slice(0, 8),
-        [str(d.pol), str(d.pod)].filter(Boolean).join(" → ") || "—",
+        fileRoute(d) || "—",
         dateFmt(d.eta),
         { text: dayNoun(days), tone: (days > 7 ? "bad" : "warn") as Tone },
       ],

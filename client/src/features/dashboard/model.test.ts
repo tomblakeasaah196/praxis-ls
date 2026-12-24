@@ -14,6 +14,7 @@ import {
   millions,
   shipmentMode,
   shipmentTone,
+  toActivityRecords,
   toLanes,
   toLiveShipment,
 } from "./model";
@@ -122,6 +123,32 @@ describe("toLiveShipment", () => {
     const s = toLiveShipment({ ref: "X", route: "Antwerp → Douala" });
     expect(s.from).toBe("Antwerp");
     expect(s.to).toBe("Douala");
+    expect(s.route).toBe("Antwerp → Douala");
+  });
+
+  it("draws a road file from its place of collection to its place of delivery", () => {
+    // It names no port at all, so it was listed with no route (owner, 23/12/2026).
+    const s = toLiveShipment({
+      ...base,
+      origin: "Douala",
+      destination: "Yaoundé",
+      pol: null,
+      pod: null,
+      place_receipt: "Douala",
+      place_delivery: "Yaoundé",
+    });
+    expect(s.route).toBe("Douala → Yaoundé");
+  });
+
+  it("draws every stop of a transit, as the files list does", () => {
+    const stops = { ...base, pol: "Shanghai", pod: "Douala", place_delivery: "N'Djamena" };
+    expect(toLiveShipment(stops).route).toBe("Shanghai → Douala → N'Djamena");
+    // The first port is not known yet: the list says so instead of moving the start.
+    expect(toLiveShipment({ ...stops, origin: null, pol: null }).route).toBe("? → Douala → N'Djamena");
+  });
+
+  it("has no route for a file that names no place", () => {
+    expect(toLiveShipment({ ref: "W", service_key: "WAREHOUSING" }).route).toBe("");
   });
 });
 
@@ -158,6 +185,21 @@ describe("toLanes", () => {
 
   it("carries the mode through so the lane draws with the right styling", () => {
     expect(toLanes([withCoords])[0].mode).toBe("sea");
+  });
+
+  it("draws no line for a haul inside one city, and keeps its pin there", () => {
+    const local = {
+      ...withCoords,
+      service_key: "INLAND_TRANSPORTATION",
+      origin: "Douala",
+      destination: "Douala",
+      is_movement: false,
+      coords: { from: withCoords.coords.to, to: { ...withCoords.coords.to } },
+    };
+    expect(toLanes([local])).toHaveLength(0);
+    const [record] = toActivityRecords([local]);
+    expect(record.reason).toBe("activity");
+    expect(record.facility).toMatchObject({ name: "Douala", lat: 4.05, lng: 9.7 });
   });
 });
 

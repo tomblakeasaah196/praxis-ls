@@ -74,7 +74,7 @@ import { tenant } from "@/lib/api-client";
 import { disconnectCommsSocket } from "@/lib/comms-socket";
 import { setAppBadge } from "@/lib/app-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { LangToggle } from "@/components/lang-toggle";
+import { LangChoice, LangToggle } from "@/components/lang-toggle";
 import { navT, tr } from "@/lib/i18n";
 import { getMode, setMode, resolved } from "@/lib/theme-mode";
 import { ClockPunchChip, ClockPunchProvider } from "@/components/clock-punch";
@@ -320,11 +320,11 @@ function DensityChoice() {
         className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm transition-colors hover:bg-accent/60"
       >
         <span className="micro font-semibold tracking-wide text-muted-foreground">
-          Row density
+          {tr("Row Density")}
         </span>
         <span className="flex items-center gap-1.5">
           <span className="text-xs font-medium normal-case text-foreground">
-            {DENSITY_LABEL[density]}
+            {tr(DENSITY_LABEL[density])}
           </span>
           <ChevronIcon
             className={cn(
@@ -345,8 +345,8 @@ function DensityChoice() {
             }}
           >
             {(["compact", "default", "comfortable"] as const).map((d) => (
-              <DropdownRadioItem key={d} value={d} hint={DENSITY_HINT[d]}>
-                {DENSITY_LABEL[d]}
+              <DropdownRadioItem key={d} value={d} hint={tr(DENSITY_HINT[d])}>
+                {tr(DENSITY_LABEL[d])}
               </DropdownRadioItem>
             ))}
           </DropdownRadioGroup>
@@ -379,6 +379,7 @@ function DensityChoice() {
  * the toggle can never disagree about what is stored.
  */
 function ThemeChoice() {
+  const { t } = useTranslation();
   const [mode, setLocal] = React.useState<"light" | "dark">(() =>
     resolved(getMode()),
   );
@@ -393,11 +394,11 @@ function ThemeChoice() {
         className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm transition-colors hover:bg-accent/60"
       >
         <span className="micro font-semibold tracking-wide text-muted-foreground">
-          Theme
+          {t("shell.theme")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="text-xs font-medium capitalize text-foreground">
-            {mode}
+          <span className="text-xs font-medium text-foreground">
+            {mode === "dark" ? tr("Dark") : tr("Light")}
           </span>
           <ChevronIcon
             className={cn(
@@ -417,8 +418,8 @@ function ThemeChoice() {
               setLocal(v);
             }}
           >
-            <DropdownRadioItem value="light">Light</DropdownRadioItem>
-            <DropdownRadioItem value="dark">Dark</DropdownRadioItem>
+            <DropdownRadioItem value="light">{tr("Light")}</DropdownRadioItem>
+            <DropdownRadioItem value="dark">{tr("Dark")}</DropdownRadioItem>
           </DropdownRadioGroup>
         </div>
       )}
@@ -542,7 +543,7 @@ function UserMenu({
           </DropdownItem>
         )}
         <DropdownItem onSelect={() => setSharing(true)}>
-          <SendIcon /> {tr("Share the app")}
+          <SendIcon /> {tr("Share the App")}
         </DropdownItem>
         {/* Out of the phone's floating menu and into here (owner's decision,
             28 Nov 2026): both are things a person does now and then, not
@@ -563,11 +564,13 @@ function UserMenu({
         </DropdownItem>
         <DropdownSeparator />
         {/* Theme + density are collapsible so the menu stays a scannable list
-            on a phone. Theme is still sm:hidden — the header's ThemeToggle is
-            the desktop door, so showing both at sm+ would be two live toggles
-            for one preference that must stay in sync. Density is the user's
-            personal row-height preference and lives here at every width. */}
+            on a phone. Language and theme are sm:hidden: the header's LangToggle
+            and ThemeToggle are the desktop doors, so showing both at sm+ would
+            be two live toggles for one preference that must stay in sync.
+            Density is the user's personal row-height preference and lives here
+            at every width. */}
         <div className="sm:hidden">
+          <LangChoice />
           <ThemeChoice />
         </div>
         <DensityChoice />
@@ -1112,9 +1115,9 @@ export function AppShell() {
               <EnvChip env={env} onSwitch={switchEnv} />
               {/* `sm:` — 36px is a lot of a 360px strip to hold permanently for a
               preference set once per user, and search and the env chip needed
-              it. Below `sm` the same choice lives in the account menu
-              (`ThemeChoice`), which is where the other display preference this
-              user owns already is. */}
+              it. Below `sm` the same two choices live in the account menu
+              (`LangChoice`, `ThemeChoice`), which is where the other display
+              preference this user owns already is. */}
               <span className="hidden sm:inline-flex">
                 <LangToggle />
               </span>

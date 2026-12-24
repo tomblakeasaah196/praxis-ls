@@ -45,6 +45,7 @@
 "use strict";
 
 const { AppError } = require("../../utils/errors");
+const { routeFrom, routeTo } = require("../operations/_shared/file-route");
 
 /**
  * The permission each kind answers to.
@@ -196,7 +197,7 @@ const REGISTRY = new Map(Object.entries({
      */
     async search(client, term, limit) {
       const { rows } = await client.query(
-        `SELECT d.dossier_id AS id, d.ref, d.status, d.pol, d.pod, d.eta, c.name AS client_name
+        `SELECT d.dossier_id AS id, d.ref, d.status, ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination, d.eta, c.name AS client_name
            FROM dossier_visible d
            LEFT JOIN client_master c ON c.client_id = d.client_id
           WHERE d.ref ILIKE $1 OR d.bl_mawb ILIKE $1 OR c.name ILIKE $1
@@ -208,7 +209,7 @@ const REGISTRY = new Map(Object.entries({
         row: r,
         card: card({
           kind: "DOSSIER", id: r.id, ref: r.ref, title: r.ref,
-          subtitle: [r.client_name, r.pol && r.pod ? `${r.pol} → ${r.pod}` : null].filter(Boolean).join(" · "),
+          subtitle: [r.client_name, r.origin && r.destination ? `${r.origin} → ${r.destination}` : null].filter(Boolean).join(" · "),
           status: r.status, amount: null, currency: null, date: r.eta,
           url: `/operations/files/${r.id}`,
         }),
@@ -216,7 +217,7 @@ const REGISTRY = new Map(Object.entries({
     },
     async get(client, id) {
       const { rows } = await client.query(
-        `SELECT d.dossier_id AS id, d.ref, d.status, d.pol, d.pod, d.eta, c.name AS client_name
+        `SELECT d.dossier_id AS id, d.ref, d.status, ${routeFrom("d")} AS origin, ${routeTo("d")} AS destination, d.eta, c.name AS client_name
            FROM dossier_visible d
            LEFT JOIN client_master c ON c.client_id = d.client_id
           WHERE d.dossier_id = $1`,
@@ -228,7 +229,7 @@ const REGISTRY = new Map(Object.entries({
         row: r,
         card: card({
           kind: "DOSSIER", id: r.id, ref: r.ref, title: r.ref,
-          subtitle: [r.client_name, r.pol && r.pod ? `${r.pol} → ${r.pod}` : null].filter(Boolean).join(" · "),
+          subtitle: [r.client_name, r.origin && r.destination ? `${r.origin} → ${r.destination}` : null].filter(Boolean).join(" · "),
           status: r.status, amount: null, currency: null, date: r.eta,
           url: `/operations/files/${r.id}`,
         }),

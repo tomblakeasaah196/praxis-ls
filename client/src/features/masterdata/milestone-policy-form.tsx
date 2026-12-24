@@ -39,7 +39,6 @@ import { tr, tv } from "@/lib/i18n";
 export type MilestonePolicy = {
   earlyCompletion?: "HOLD" | "PULL_ON_CONFIRMATION" | "PULL_ALWAYS";
   onFloorReached?: "HOLD_AND_ALERT" | "AUTO_RELEASE" | "REQUIRE_REPLAN";
-  riskHours?: number;
   dueHours?: number;
   showForecastToClient?: boolean;
   notifyTiers?: string[];
@@ -52,13 +51,12 @@ type Stored = MilestonePolicy & {
 const DEFAULTS: Required<
   Pick<
     MilestonePolicy,
-    "earlyCompletion" | "onFloorReached" | "riskHours" | "dueHours"
+    "earlyCompletion" | "onFloorReached" | "dueHours"
   >
 > = {
   earlyCompletion: "HOLD",
   onFloorReached: "HOLD_AND_ALERT",
-  riskHours: 24,
-  dueHours: 48,
+  dueHours: 19,
 };
 
 const EARLY_OPTIONS: {
@@ -297,34 +295,23 @@ export function MilestonePolicyForm({
             </Callout>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={tr("Flag as at Risk Within (Working Hours)")}>
-              <Input
-                value={String(form.riskHours ?? DEFAULTS.riskHours)}
-                onChange={(e) =>
-                  set({
-                    riskHours:
-                      Number(e.target.value.replace(/[^0-9]/g, "")) || 0,
-                  })
-                }
-                className="num"
-                disabled={disabled}
-              />
-            </Field>
-            <Field label={tr("Flag as Due Within (Working Hours)")}>
-              <Input
-                value={String(form.dueHours ?? DEFAULTS.dueHours)}
-                onChange={(e) =>
-                  set({
-                    dueHours:
-                      Number(e.target.value.replace(/[^0-9]/g, "")) || 0,
-                  })
-                }
-                className="num"
-                disabled={disabled}
-              />
-            </Field>
-          </div>
+          <Field
+            label={tr("Due Soon Within (Working Hours)")}
+            about={tr("19 hours are two days from 07:30 to 17:00. At Risk is another thing: a milestone before it is late.")}
+          >
+            <Input
+              value={String(form.dueHours ?? DEFAULTS.dueHours)}
+              onChange={(e) =>
+                set({
+                  dueHours:
+                    Number(e.target.value.replace(/[^0-9]/g, "")) || 0,
+                })
+              }
+              className="num"
+              inputMode="numeric"
+              disabled={disabled}
+            />
+          </Field>
 
           <Checkbox
             checked={form.showForecastToClient !== false}

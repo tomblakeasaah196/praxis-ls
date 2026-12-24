@@ -70,9 +70,9 @@ export const DENSITY_LABEL: Record<Density, string> = {
 };
 
 export const DENSITY_HINT: Record<Density, string> = {
-  compact: "28px rows — most data per screen. For scanning long lists.",
-  default: "32px rows — the balance most screens are designed against.",
-  comfortable: "40px rows — larger hit targets, for touch and shared displays.",
+  compact: "Most data per screen, for scanning long lists.",
+  default: "The balance most screens are designed for.",
+  comfortable: "Taller rows, for touch and shared displays.",
 };
 
 export function isDensity(v: unknown): v is Density {

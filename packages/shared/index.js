@@ -20,6 +20,7 @@ const siteBrand = require("./schemas/site-brand");
 const callSummary = require("./schemas/call-summary");
 const dictionaryPosting = require("./schemas/dictionary-posting");
 const expenseRate = require("./schemas/expense-rate");
+const carrier = require("./schemas/carrier");
 const access = require("./schemas/access");
 const moduleNames = require("./data/modules");
 const clientPortal = require("./schemas/client-portal");
@@ -113,6 +114,7 @@ exports.dictionaryPosting = dictionaryPosting;
 // it computes with the same function — one division, so the saved rate is the
 // one the dialog showed.
 exports.expenseRate = expenseRate;
+exports.carrier = carrier;
 // The client portal's staff-side forms (tenant review 29 Sep 2026, PR 1):
 // "Request from client", Accept with the fields a KYC document is filed with,
 // and "Send by email" on a team message. Shared because the Accept dialog must

@@ -160,6 +160,35 @@ d("closing a file follows its milestones (15758)", () => {
     });
   });
 
+  describe("starting the next one with it", () => {
+    let id;
+    beforeEach(async () => { id = (await openFile("next one")).dossier_id; });
+    const shown = async () => (await chain(id)).map((s) => s.status);
+
+    test("starts the one the person was shown, and none when they said no", async () => {
+      await complete(id, "PRE_ALERT", { startNextId: (await stage(id, "LODGED")).milestone_instance_id });
+      expect(await shown()).toEqual(["DONE", "IN_PROGRESS", "PENDING", "PENDING"]);
+      expect((await stage(id, "LODGED")).actual_start).toBeTruthy();
+      await complete(id, "LODGED", { missingReason: WHY });
+      expect(await shown()).toEqual(["DONE", "DONE", "PENDING", "PENDING"]);
+    });
+
+    test("leaves one that somebody began, or put on hold, in between as they left it", async () => {
+      const next = (await stage(id, "LODGED")).milestone_instance_id;
+      await milestones.advance(c, { instanceId: next, to: "BLOCKED", actor: person.ops });
+      await complete(id, "PRE_ALERT", { startNextId: next });
+      expect(await shown()).toEqual(["DONE", "BLOCKED", "PENDING", "PENDING"]);
+    });
+
+    test("is not another file's, and then nothing is completed", async () => {
+      const other = (await openFile("another file")).dossier_id;
+      const foreign = (await stage(other, "LODGED")).milestone_instance_id;
+      await expect(complete(id, "PRE_ALERT", { startNextId: foreign })).rejects.toMatchObject({ code: "NOT_ON_FILE" });
+      expect((await shown())[0]).toBe("IN_PROGRESS");
+      expect((await stage(other, "LODGED")).status).toBe("PENDING");
+    });
+  });
+
   describe("a milestone that asks for a document", () => {
     let id;
     beforeAll(async () => { id = (await openFile("documents")).dossier_id; });

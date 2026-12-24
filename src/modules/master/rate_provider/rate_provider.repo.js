@@ -7,6 +7,16 @@ const insert = (client, data) => insertOne(client, "rate_provider", data, "*", W
 const get = (client, id) => getById(client, "rate_provider", "rate_provider_id", id);
 const update = (client, id, patch) => updateOne(client, "rate_provider", "rate_provider_id", id, patch, "*", WRITABLE);
 
+/** The same carrier already there: by its code, or by its name, since a code 0634
+ *  made from an old rate follows another rule. */
+async function findSame(client, { kind, code, name }) {
+  const { rows } = await client.query(
+    "SELECT * FROM rate_provider WHERE kind = $1 AND (code = $2 OR lower(name) = lower($3)) ORDER BY is_active DESC LIMIT 1",
+    [kind, code, name],
+  );
+  return rows[0] || null;
+}
+
 async function list(client, q = {}) {
   const { limit, offset } = page({ ...q, limit: q.limit || 200 });
   const params = [limit, offset];
@@ -28,4 +38,4 @@ async function list(client, q = {}) {
   return rows;
 }
 
-module.exports = { insert, get, update, list };
+module.exports = { insert, get, update, findSame, list };

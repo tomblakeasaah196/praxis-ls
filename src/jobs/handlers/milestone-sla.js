@@ -27,9 +27,14 @@ const operationsFile = require("../../modules/operations/operations_file/operati
 const { emitEvent } = require("../../shared/events/emit");
 const { logger } = require("../../config/logger");
 
-/** Health values worth waking somebody for, and the event each one emits. */
+/**
+ * Health values worth waking somebody for, and the event each one emits.
+ *
+ * At Risk is not one: it means the stage before is late, which has just been said
+ * of that stage. Said again of everything behind it, one late step was twelve
+ * alerts.
+ */
 const ALERTABLE = {
-  AT_RISK: events.AT_RISK,
   DELAYED: events.OVERDUE,
   BREACH_FORECAST: events.SLA_BREACH_FORECAST,
 };

@@ -10,7 +10,7 @@ import {
   uploadFile,
   downloadPost,
 } from "./api-client";
-import type { dictionaryPosting, expenseRate } from "@shared";
+import { carrier, type dictionaryPosting, type expenseRate } from "@shared";
 
 /* ── Clients(/clients) ──────────────────────────────────────────── */
 export type Client = {
@@ -1185,25 +1185,9 @@ export const setTreasuryActive = (id: string, active: boolean) =>
  * grid, or inline from a file's own carrier picker. */
 // TRUCKING/RAIL/BARGE/COURIER joined at 0666. Before that a subcontracted haul
 // had nowhere to exist, so the haulier field on inland files was free text.
-export type RateProviderKind =
-  | "SHIPPING_LINE"
-  | "AIRLINE"
-  | "TRUCKING"
-  | "RAIL"
-  | "BARGE"
-  | "COURIER"
-  | "PORT_AUTHORITY"
-  | "CUSTOMS_AUTHORITY"
-  | "OTHER";
+export type RateProviderKind = carrier.Kind;
 /** The kinds that move cargo, as opposed to the authorities that price it. */
-export const CARRIER_KINDS: RateProviderKind[] = [
-  "SHIPPING_LINE",
-  "AIRLINE",
-  "TRUCKING",
-  "RAIL",
-  "BARGE",
-  "COURIER",
-];
+export const CARRIER_KINDS: RateProviderKind[] = [...carrier.CARRIER_KINDS];
 export type RateProvider = {
   rate_provider_id: string;
   kind: RateProviderKind;
@@ -1242,6 +1226,9 @@ export const listRateProviders = (
 };
 export const createRateProvider = (body: RateProviderInput) =>
   tenant<RateProvider>("/rate-providers", { method: "POST", body });
+/** A carrier a file names and the register does not have yet: MOD-29, not MOD-10. */
+export const addCarrierFromFile = (body: { name: string; kind: RateProviderKind }) =>
+  tenant<RateProvider>("/rate-providers/from-file", { method: "POST", body });
 export const updateRateProvider = (
   id: string,
   body: Partial<RateProviderInput>,

@@ -102,10 +102,10 @@ CREATE TEMP TABLE _ms_stage (
   PRIMARY KEY (svc, code)
 ) ON COMMIT DROP;
 
--- Segment horizons. MAIN takes the service's own duration; the open-ended
--- services size each bounded segment separately (a warehousing receipt is a
--- 3-day job, its release a 2-day one, and the storage between them is not a
--- duration at all).
+-- Segment horizons. Each part takes the service's own duration, as a file is
+-- planned: a warehousing receipt is a 3-day job and so is its release, and the
+-- storage between them is not a duration at all. An agreement is counted in months,
+-- which is how long it runs, so its parts are sized on their own.
 CREATE TEMP TABLE _ms_segment (
   svc     text NOT NULL,
   segment text NOT NULL,
@@ -124,7 +124,7 @@ SELECT st.key, 'MAIN', st.default_duration_days
 ON CONFLICT DO NOTHING;
 
 INSERT INTO _ms_segment (svc, segment, days) VALUES
-  ('WAREHOUSING','INBOUND',3), ('WAREHOUSING','OUTBOUND',2), ('WAREHOUSING','STEADY',0),
+  ('WAREHOUSING','INBOUND',3), ('WAREHOUSING','OUTBOUND',3), ('WAREHOUSING','STEADY',0),
   ('BUSINESS_REPRESENTATION','MANDATE',20), ('BUSINESS_REPRESENTATION','RENEWAL',10),
   ('BUSINESS_REPRESENTATION','STEADY',0)
 ON CONFLICT DO NOTHING;

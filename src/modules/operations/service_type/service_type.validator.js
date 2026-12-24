@@ -81,6 +81,15 @@ const TRANSPORT_MODE = z.enum(serviceScope.MODES);
  */
 const INCOTERMS = z.array(z.enum(incoterms.CODES)).max(incoterms.CODES.length);
 
+/**
+ * How long the service usually takes, which dates a new file nobody gave a date
+ * to (milestone.service, `resolveTarget`). Not nullable on either path: a number
+ * can be corrected, never removed, because a file opened without one has every
+ * milestone due the day it opens. The units are `service_type_duration_basis_chk`'s.
+ */
+const USUAL_DURATION = z.number().int().min(1).max(365);
+const DURATION_BASIS = z.enum(["WORKING_DAYS", "CALENDAR_DAYS", "MONTHS"]);
+
 const create = z.object({
   key: KEY,
   name_fr: z.string().min(1),
@@ -91,6 +100,8 @@ const create = z.object({
   incoterms: INCOTERMS.optional(),
   is_active: z.boolean().optional(),
   ops_reference_code: OPS_REFERENCE_CODE.optional(),
+  default_duration_days: USUAL_DURATION.optional(),
+  duration_basis: DURATION_BASIS.optional(),
 });
 
 // No `key` and no `is_system`: the identifier is immutable (see above), and
@@ -110,6 +121,8 @@ const update = z.object({
   // Not nullable: a code can be corrected, never removed, because clearing it
   // would leave the next file with nothing to close its reference with.
   ops_reference_code: OPS_REFERENCE_CODE.optional(),
+  default_duration_days: USUAL_DURATION.optional(),
+  duration_basis: DURATION_BASIS.optional(),
 });
 
 /**
