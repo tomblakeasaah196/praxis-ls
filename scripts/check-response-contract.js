@@ -241,9 +241,12 @@ function tablesReferencedIn(sql) {
   // CTE names declared in `WITH name AS ( … )` (any number, chained by
   // commas). The trailing statement can be SELECT / UPDATE / INSERT / DELETE,
   // so match the WITH prelude alone instead of anchoring on SELECT.
+  // `AS MATERIALIZED (` and `AS NOT MATERIALIZED (` declare a CTE too (the
+  // planner hint Postgres 12 added); without them here, a statement that needs
+  // the hint was reported as reading a table named after its own CTE.
   const cteNames = new Set();
-  for (const m of sql.matchAll(/\b([a-z_][a-z0-9_]*)\s+AS\s*\(/gi)) {
-    cteNames.add(m[1].toLowerCase());
+  for (const m of sql.matchAll(/\b([a-z_][a-z0-9_]*)\s+AS\s+(?:(?:NOT\s+)?MATERIALIZED\s*)?\(|\b([a-z_][a-z0-9_]*)\s+AS\s*\(/gi)) {
+    cteNames.add((m[1] || m[2]).toLowerCase());
   }
   // Also `INSERT INTO tbl (…) SELECT …` — the columns list inside the ( ) can
   // pick up false positives; guarded by the SQL_CONTINUATION check below.
