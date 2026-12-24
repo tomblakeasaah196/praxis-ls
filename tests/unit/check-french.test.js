@@ -9,6 +9,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const { scanScreens } = require("../../scripts/french/screens");
 const { scanServer } = require("../../scripts/french/server");
 const { readDictionary, frenchOf, addPairs } = require("../../scripts/french/dictionary");
@@ -305,6 +306,26 @@ describe("writing pairs into the dictionary", () => {
       expect(() => addPairs({ Late: " " }, { file })).toThrow(/No French/);
     } finally {
       fs.rmSync(path.dirname(file), { recursive: true, force: true });
+    }
+  });
+});
+
+describe("two branches that add French at the same time", () => {
+  it("write in different places, so their work merges by itself", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "french-"));
+    try {
+      const at = (name) => path.join(dir, name);
+      const words = ["Add", "Bank", "Client", "Date", "Entity", "File"];
+      const half = (name) => `export const ${name} = {\n  strings: {\n${words.map((w) => `    "${w}": "${w}",\n`).join("")}  },\n  nav: {\n    "Users": "Users",\n  },\n};\n`;
+      for (const name of ["base.ts", "one.ts", "two.ts"]) fs.writeFileSync(at(name), half("en") + half("fr"));
+      addPairs({ "Bank Account": "Compte bancaire", "Bank Name": "Nom de la banque", Zone: "Zone" }, { file: at("one.ts") });
+      addPairs({ "Entity Name": "Nom de l'entité", "Date of Birth": "Date de naissance" }, { file: at("two.ts") });
+      const merged = execFileSync("git", ["merge-file", "-p", at("one.ts"), at("base.ts"), at("two.ts")], { encoding: "utf8" });
+      const { en, fr } = readDictionary(merged);
+      expect([...fr.strings.entries.keys()]).toEqual(["Add", "Bank", "Bank Account", "Bank Name", "Client", "Date", "Date of Birth", "Entity", "Entity Name", "File", "Zone"]);
+      expect([...en.strings.entries.keys()]).toEqual([...fr.strings.entries.keys()]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });

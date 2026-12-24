@@ -86,7 +86,10 @@ npm run check:french -- --add pairs.json
 ```
 
 It refuses a pair that lost its `{{value}}` or breaks one of the rules below, and corrects a line that is
-already there. To see what a screen or a folder still lacks:
+already there. Several people add French at once, so it writes each new line beside its neighbour in the
+alphabet, where two branches seldom meet. If they do, keep both sides and run the check again.
+
+To see what a screen or a folder still lacks:
 
 ```bash
 npm run check:french -- --list client/src/features/masterdata

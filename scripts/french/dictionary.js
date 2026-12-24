@@ -82,9 +82,23 @@ function frenchOf(halves) {
 }
 
 /**
+ * Where a new text's line goes: under the text that comes just before it in the
+ * alphabet. Everybody adds French to this one file, often on several branches at
+ * once; when each wrote at the end of the list, every two of them collided there.
+ */
+function placeOf(source, { entries, end }, key) {
+  let before = null;
+  for (const [known, entry] of entries) if (known < key && (!before || known > before.key)) before = { key: known, entry };
+  const line = before ? source.indexOf("\n", before.entry.end) : -1;
+  if (line > 0 && /^,[ \t]*(\/\/.*)?$/.test(source.slice(before.entry.end, line))) return line + 1;
+  // The closing brace sits after two spaces of its own; the new line goes before them.
+  return source.lastIndexOf("\n", end) + 1;
+}
+
+/**
  * Writes `{ "English": "French" }` pairs into both halves of `strings`. A text
- * that is already there gets the new French in place; a new one goes to the end
- * of the list. `section` is "strings" (the default) or "nav".
+ * that is already there gets the new French in place; a new one gets a line of
+ * its own (placeOf). `section` is "strings" (the default) or "nav".
  * Returns what it did, and writes nothing when nothing changed.
  */
 function addPairs(pairs, { file = DICTIONARY, section = "strings" } = {}) {
@@ -107,11 +121,14 @@ function addPairs(pairs, { file = DICTIONARY, section = "strings" } = {}) {
   if (fresh.length) {
     // "Open_state" is "Open" to an English reader: the part after the _ is for tr's French only.
     const english = (key) => key.replace(/_[a-z]+$/, "");
-    const lines = (value) => fresh.map((pair) => `    ${JSON.stringify(pair[0])}: ${JSON.stringify(value(pair))},\n`).join("");
+    const inOrder = fresh.sort(([a], [b]) => (a < b ? -1 : 1));
     for (const [half, value] of [["en", (p) => english(p[0])], ["fr", (p) => p[1]]]) {
-      // The closing brace sits after two spaces of its own; the new lines go before them.
-      const end = source.lastIndexOf("\n", halves[half][section].end) + 1;
-      edits.push({ start: end, end, text: lines(value) });
+      const places = new Map();
+      for (const pair of inOrder) {
+        const at = placeOf(source, halves[half][section], pair[0]);
+        places.set(at, `${places.get(at) || ""}    ${JSON.stringify(pair[0])}: ${JSON.stringify(value(pair))},\n`);
+      }
+      for (const [at, text] of places) edits.push({ start: at, end: at, text });
     }
   }
   if (!edits.length) return done;
