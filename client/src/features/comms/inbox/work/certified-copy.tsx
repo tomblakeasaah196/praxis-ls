@@ -12,6 +12,7 @@
  * of the company.
  */
 import * as React from "react";
+import { mailCopy } from "@praxis/shared";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -26,11 +27,11 @@ import { usePrompt } from "@/components/ui/use-prompt";
 import { reportActionError } from "@/lib/action-error";
 import { dateTimeFmt } from "@/lib/format";
 import { screenLang, tr, tv } from "@/lib/i18n";
+import { useCan } from "@/lib/route-access";
 import { useResource } from "@/lib/use-resource";
 import * as api from "@/lib/mail-api";
 
-/** The most emails one copy holds: MAX_EMAILS in packages/shared/schemas/mail-copy.js. */
-const MAX_EMAILS = 100;
+const { MAX_EMAILS } = mailCopy;
 /** How often the window asks whether a copy is ready. One takes a few seconds. */
 const ASK_AGAIN_MS = 2000;
 
@@ -50,9 +51,10 @@ export function CertifiedCopyDialog({
   /** The one email it was opened from; the whole conversation when left out. */
   startWith?: string | null;
   onClose: () => void;
-  /** Opens a new message with the PDF attached. Absent when this person may not write. */
-  onSend?: (copy: api.CertifiedCopy) => void;
+  /** Opens a new message with the PDF attached. */
+  onSend: (copy: api.CertifiedCopy) => void;
 }) {
+  const can = useCan("MOD-72");
   const newestFirst = React.useMemo(() => [...messages].reverse(), [messages]);
   const [chosen, setChosen] = React.useState<Set<string>>(
     () => new Set(startWith ? [startWith] : newestFirst.slice(0, MAX_EMAILS).map((m) => m.email_message_id)),
@@ -96,9 +98,12 @@ export function CertifiedCopyDialog({
     const reason = await prompt({
       title: tv("Withdraw copy {{code}}?", { code: copy.code }),
       label: tr("Reason"),
-      hint: tr("Anyone who checks its code will read that it was withdrawn, not why. This cannot be undone."),
+      hint: tr("The public page will say it was withdrawn, not why. This cannot be undone."),
       multiline: true,
-      validate: (v) => (v.trim().length < 3 ? tr("Say why this copy is withdrawn.") : null),
+      validate: (v) => {
+        const read = mailCopy.withdraw.safeParse({ reason: v });
+        return read.success ? null : tr(read.error.issues[0].message);
+      },
       confirmLabel: tr("Withdraw"),
     });
     if (reason === null) return;
@@ -204,9 +209,9 @@ export function CertifiedCopyDialog({
                           {tr("Download")}
                         </Button>
                       )}
-                      {c.status === "READY" && !c.withdrawn_at && (
+                      {c.status === "READY" && !c.withdrawn_at && can("export") && (
                         <MoreMenu label={tr("Copy actions")}>
-                          {onSend && c.document_vault_id && (
+                          {c.document_vault_id && can("create") && (
                             <DropdownItem onSelect={() => onSend(c)}>{tr("Send by Email")}</DropdownItem>
                           )}
                           <DropdownItem destructive onSelect={() => void withdraw(c)}>{tr("Withdraw")}</DropdownItem>
@@ -225,7 +230,7 @@ export function CertifiedCopyDialog({
                       {tr("Preparing the copy…")}
                     </p>
                   )}
-                  {c.status === "FAILED" && <p className="mt-1 text-xs text-bad">{c.failure}</p>}
+                  {c.status === "FAILED" && <p className="mt-1 text-xs text-bad">{tr(c.failure || "")}</p>}
                   {c.withdrawn_reason && (
                     <p className="mt-1 text-xs text-muted-foreground">{tv("Reason: {{reason}}", { reason: c.withdrawn_reason })}</p>
                   )}

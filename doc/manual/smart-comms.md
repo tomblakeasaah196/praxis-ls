@@ -357,8 +357,8 @@ message tied to the client or operations file it is about. It shows the mailboxe
 | **Reply** | Answers the sender. For an **Unknown sender**, you type who it goes to. **More reply options** has **Reply All** and **Forward** |
 | **Archive** | Moves it out of the **Inbox** into **Archive** |
 | **Mark Unread** / **Mark Read** | Marks it for you, without changing it for your colleagues |
-| **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task), and **Delete for ever** in **Trash** |
-| **Message actions** | On one message: **Message Source** and **Download Original** |
+| **Conversation actions** | **Move to** a folder, **Move to Notices** or **Not a notice: move to Inbox**, **Link to a File or Client**, **Change the Linked Record**, **Turn Into a Record** (such as a task), **Make a Certified Copy** ([a PDF that can be checked](#sc-mail-certified)), and **Delete for ever** in **Trash** |
+| **Message actions** | On one message: **Make a Certified Copy**, **Message Source** and **Download Original** |
 
 When your administrator has turned on Mail's AI, a long conversation opens on its **Summary** and its
 **Next Step**, in the language you use Praxis in. **Summarise** makes one for a shorter conversation.
@@ -394,6 +394,64 @@ Answering stops the reminder. Nothing is ever sent without you.
 6. Send. For a few seconds you can still undo it; after that it leaves.
 
 [Watch: writing a new email and searching](video:sc2-mail-and-setup@01:39)
+
+### Make a Certified Copy {#sc-mail-certified needs="MOD-72 export"}
+
+A certified copy is a PDF of one email, a few, or a whole conversation, that you can print or send as
+proof. It carries your company's letterhead, your name and job title, the date and time, and a code on
+every page. Anyone can enter that code on your company's public page and check that their file is the one
+you issued. The page never shows the text of the emails.
+
+1. Open [Smart Comms · Mail](/comms/mail) and press the conversation.
+2. Press **Conversation actions**, then **Make a Certified Copy**. To take one email only, use
+   **Message actions** on it.
+3. Tick the emails to include. The copy always says how many were left out.
+   ![Choosing the emails of a certified copy](shot:sc-mail-certified)
+4. Choose the **Language of the Copy**. The emails stay in the language they were written in.
+5. Press **Issue Copy**. The copy is ready in a few seconds, under **Copies Issued**.
+6. Press **Download** to save or print it, or **Copy actions** and **Send by Email** to send it with the
+   PDF attached.
+
+| On the copy | What it says |
+|---|---|
+| Each email | Who wrote it, who received it, when, its subject and its whole text as it was sent. Pictures kept on another website are not loaded: the copy marks their place |
+| Its files | Their names, sizes and fingerprints. The files themselves are not in the copy |
+| The record in Praxis | Whether the email is still the one Praxis received or sent |
+| The sender's own signature | Whether the sender's mail server signed it, and whether that signature still matches. Many companies do not sign their mail, and the copy then says so |
+| Hidden copies | **Bcc** is never on the copy |
+
+#### When Someone Checks a Copy
+
+They scan the code on any page, or type it on your company's verification page. They see who issued the
+copy and when, and for each email the sender, the recipients, the date, the subject and what was checked.
+Then they add their PDF, and the page says one of these:
+
+- it is the exact file that was issued;
+- it was saved again, and its text and pages are the ones issued;
+- it was changed, and which email or page is different.
+
+The file they add is compared and thrown away. A paper copy cannot be checked this way: they compare it
+with the details on the page, or ask you for the PDF.
+
+#### Withdraw a Copy
+
+1. Open **Make a Certified Copy** in the same conversation. Every copy made from it is under
+   **Copies Issued**, whoever made it.
+2. Press **Copy actions**, then **Withdraw**, and give the reason.
+
+> **Important:** This cannot be undone. Anyone who checks its code reads that it was withdrawn, but not
+> why: the reason stays with your company.
+
+Every copy made, downloaded, checked or withdrawn is in the audit log.
+
+#### Messages You May See
+
+| Message | What it means | What to do |
+|---|---|---|
+| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | A copy nobody can check proves nothing, so none is made. | Write to Praxis support. |
+| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | The conversation changed while you were choosing. | Open the conversation again. |
+| This copy could not be prepared. Try again in a few minutes. | Praxis could not make the PDF. | Press **Issue Copy** again. |
+| These emails are too long to print as one copy. Choose fewer of them and try again. | The PDF would be too large. | Make two copies. |
 
 ### Act on Several Conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
@@ -695,6 +753,22 @@ marks:
   3: button "Archive" 2 | Out of the Inbox
   4: button "Conversation actions" | Move, link or turn into a record
   5: img "Verified Sender" | The address checked out
+```
+
+```shot sc-mail-certified
+open: /comms/mail
+as: nadege
+device: desktop
+do:
+  - click: text "Estelle Ngo Bikai"
+  - click: button "Conversation actions"
+  - click: menuitem "Make a Certified Copy"
+  - wait: dialog
+crop: modal
+marks:
+  1: button "Clear All" | Untick them all, then choose
+  2: radiogroup "Language of the Copy" | English or French
+  3: button "Issue Copy" | Makes the PDF
 ```
 
 ```shot sc-client-inbox

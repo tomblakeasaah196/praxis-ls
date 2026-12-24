@@ -34,7 +34,7 @@ const PAGE_WIDTH_PX = 688;
 /** The document's own rule about loading: its fonts and the pictures it carries, nothing else. */
 const POLICY = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'";
 
-/* global document, CSSStyleSheet, getComputedStyle -- this function runs in the page, not in Node */
+/* global document, CSSStyleSheet -- this function runs in the page, not in Node */
 function mount(bodies) {
   // The scoped twin of what mail expects of a page: its own `body`.
   const own = (selector) => selector.replace(/(^|[\s,>+~(])(?:html|body)(?![\w-])/gi, "$1[data-email-body]");

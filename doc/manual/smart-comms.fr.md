@@ -392,8 +392,8 @@ Elle affiche les boîtes mail connectées dans [Email Setup](#sc-setup).
 | **Reply** (« Répondre ») | Répond à l'expéditeur. Pour un **Unknown sender** (« Expéditeur inconnu »), vous saisissez le destinataire. **More reply options** (« Autres options de réponse ») propose **Reply All** (« Répondre à tous ») et **Forward** (« Transférer ») |
 | **Archive** (« Archiver ») | La sort de la boîte **Inbox** (« Boîte de réception ») pour la ranger dans **Archive** |
 | **Mark Unread** (« Marquer comme non lu ») / **Mark Read** (« Marquer comme lu ») | La marque pour vous, sans rien changer pour vos collègues |
-| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
-| **Message actions** (« Actions sur le message ») | Sur un seul message : **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
+| **Conversation actions** (« Actions sur la conversation ») | **Move to** (« Déplacer vers ») un dossier, **Move to Notices** (« Déplacer vers les avis ») ou **Not a notice: move to Inbox** (« Pas un avis : déplacer vers la boîte de réception »), **Link to a File or Client** (« Lier à un dossier ou à un client »), **Change the Linked Record** (« Changer l'enregistrement lié »), **Turn Into a Record** (« Transformer en enregistrement »), par exemple en tâche, **Make a Certified Copy** (« Créer une copie certifiée » : [un PDF que l'on peut vérifier](#sc-mail-certified)), et **Delete for ever** (« Supprimer définitivement ») dans **Trash** (« Corbeille ») |
+| **Message actions** (« Actions sur le message ») | Sur un seul message : **Make a Certified Copy** (« Créer une copie certifiée »), **Message Source** (« Source du message ») et **Download Original** (« Télécharger l'original ») |
 
 Quand votre administrateur a activé l'IA de Mail, une longue conversation s'ouvre sur son **Summary**
 (« Résumé ») et sa **Next Step** (« Prochaine étape »), dans la langue que vous utilisez dans Praxis.
@@ -432,6 +432,70 @@ Répondre arrête le rappel. Rien n'est jamais envoyé sans vous.
 6. Envoyez. Pendant quelques secondes, vous pouvez encore annuler l'envoi ; ensuite, l'e-mail part.
 
 [Vidéo : écrire un nouvel e-mail et chercher](video:sc2-mail-and-setup@01:39)
+
+### Créer une copie certifiée {#sc-mail-certified needs="MOD-72 export"}
+
+Une copie certifiée est un PDF d'un e-mail, de quelques-uns ou de toute une conversation, que vous pouvez
+imprimer ou envoyer comme preuve. Elle porte l'en-tête de votre entreprise, votre nom et votre fonction, la
+date et l'heure, et un code sur chaque page. Chacun peut saisir ce code sur la page publique de votre
+entreprise et vérifier que son fichier est bien celui que vous avez émis. La page ne montre jamais le texte
+des e-mails.
+
+1. Ouvrez [Smart Comms · Mail](/comms/mail) et appuyez sur la conversation.
+2. Appuyez sur **Conversation actions** (« Actions sur la conversation »), puis sur **Make a Certified
+   Copy** (« Créer une copie certifiée »). Pour prendre un seul e-mail, passez par **Message actions**
+   (« Actions sur le message ») sur celui-ci.
+3. Cochez les e-mails à inclure. La copie dit toujours combien n'y figurent pas.
+   ![Choisir les e-mails d'une copie certifiée](shot:sc-mail-certified)
+4. Choisissez la **Language of the Copy** (« Langue de la copie »). Les e-mails restent dans la langue où
+   ils ont été écrits.
+5. Appuyez sur **Issue Copy** (« Émettre la copie »). La copie est prête en quelques secondes, sous
+   **Copies Issued** (« Copies émises »).
+6. Appuyez sur **Download** (« Télécharger ») pour l'enregistrer ou l'imprimer, ou sur **Copy actions**
+   (« Actions sur la copie ») puis **Send by Email** (« Envoyer par e-mail ») pour l'envoyer avec le PDF
+   en pièce jointe.
+
+| Sur la copie | Ce qu'elle dit |
+|---|---|
+| Chaque e-mail | Qui l'a écrit, qui l'a reçu, quand, son objet et tout son texte tel qu'il a été envoyé. Les images gardées sur un autre site ne sont pas chargées : la copie marque leur place |
+| Ses fichiers | Leur nom, leur taille et leur empreinte. Les fichiers eux-mêmes ne sont pas dans la copie |
+| L'enregistrement dans Praxis | Si l'e-mail est toujours celui que Praxis a reçu ou envoyé |
+| La signature propre à l'expéditeur | Si le serveur de messagerie de l'expéditeur l'a signé, et si cette signature correspond toujours. Beaucoup d'entreprises ne signent pas leurs e-mails, et la copie le dit alors |
+| Les copies cachées | **Bcc** (« Cci ») n'est jamais sur la copie |
+
+#### Quand quelqu'un vérifie une copie
+
+Il scanne le code imprimé sur n'importe quelle page, ou le saisit sur la page de vérification de votre
+entreprise. Il voit qui a émis la copie et quand et, pour chaque e-mail, l'expéditeur, les destinataires, la
+date, l'objet et ce qui a été vérifié. Il ajoute ensuite son PDF, et la page donne l'une de ces réponses :
+
+- c'est exactement le fichier émis ;
+- il a été enregistré à nouveau, et son texte et ses pages sont ceux qui ont été émis ;
+- il a été modifié, avec l'e-mail ou la page qui diffère.
+
+Le fichier ajouté est comparé puis effacé. Une copie papier ne se vérifie pas ainsi : on la compare aux
+détails affichés sur la page, ou l'on vous demande le PDF.
+
+#### Retirer une copie
+
+1. Ouvrez **Make a Certified Copy** (« Créer une copie certifiée ») dans la même conversation. Toutes les
+   copies qui en ont été faites sont sous **Copies Issued** (« Copies émises »), quel qu'en soit l'auteur.
+2. Appuyez sur **Copy actions** (« Actions sur la copie »), puis sur **Withdraw** (« Retirer »), et donnez
+   le motif.
+
+> **Important:** C'est définitif. Toute personne qui vérifie son code lit que la copie a été retirée, mais
+> pas pourquoi : le motif reste dans votre entreprise.
+
+Chaque copie créée, téléchargée, vérifiée ou retirée figure dans le journal d'audit.
+
+#### Messages que vous pouvez voir
+
+| Message | Ce qu'il signifie | Que faire |
+|---|---|---|
+| The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on. | Une copie que personne ne peut vérifier ne prouve rien : aucune n'est créée. | Écrivez au support Praxis. |
+| One of these emails is a draft, or is no longer in this conversation. Reload the conversation and choose again. | La conversation a changé pendant que vous choisissiez. | Ouvrez à nouveau la conversation. |
+| This copy could not be prepared. Try again in a few minutes. | Praxis n'a pas pu créer le PDF. | Appuyez à nouveau sur **Issue Copy** (« Émettre la copie »). |
+| These emails are too long to print as one copy. Choose fewer of them and try again. | Le PDF serait trop lourd. | Faites deux copies. |
 
 ### Agir sur plusieurs conversations {#sc-mail-bulk needs="MOD-72 edit"}
 
@@ -686,6 +750,12 @@ fin. La ligne en dessous indique ensuite combien de nouveaux messages sont arriv
 3: Sort la conversation de l'Inbox
 4: Déplacer, lier ou transformer en fiche
 5: L'adresse a été vérifiée
+```
+
+```legend sc-mail-certified
+1: Décocher tout, puis choisir
+2: Anglais ou français
+3: Crée le PDF
 ```
 
 ```legend sc-client-inbox

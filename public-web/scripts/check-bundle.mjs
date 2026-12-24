@@ -367,8 +367,18 @@ const FIRST_PAINT_BUDGET_KB = 132.2;
  * languages, loaded only by somebody sending goods by air. The rest is the two
  * forms' wiring and the portal showing the packages back. Measured 274.7; two
  * tenths over it.
+ *
+ * ── 274.9 → 276.4, FOR A CERTIFIED COPY OF EMAILS, CHECKED (24/12/2026) ──────
+ *
+ * The code printed on a certified copy opens the page every printed code opens,
+ * and that page now also compares a PDF with the one issued. What a visitor gets
+ * for it is the answer a dispute turns on: is this file the one the company
+ * issued. It is the list of emails, the upload's progress and nothing else:
+ * every word on it comes from the server and the comparison is made there.
+ * Loaded only by somebody opening a printed code. Measured 276.2; two tenths
+ * over it.
  */
-const DEFERRED_BUDGET_KB = 274.9;
+const DEFERRED_BUDGET_KB = 276.4;
 
 /**
  * What ONE route adds to the first paint: its own lazy chunk, plus everything

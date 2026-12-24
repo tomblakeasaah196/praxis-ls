@@ -1,4 +1,5 @@
 "use strict";
+/* global FormData, Blob */
 
 /**
  * A certified copy of emails, from the mailbox to the public page

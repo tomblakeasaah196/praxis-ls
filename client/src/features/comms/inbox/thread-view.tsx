@@ -1375,7 +1375,7 @@ export function ThreadView({
           messages={messages}
           startWith={certifying === "all" ? null : certifying}
           onClose={() => setCertifying(null)}
-          onSend={can("create") ? (copy) => { setCertifying(null); setSending(copy); } : undefined}
+          onSend={(copy) => { setCertifying(null); setSending(copy); }}
         />
       )}
       {sending?.document_vault_id && (

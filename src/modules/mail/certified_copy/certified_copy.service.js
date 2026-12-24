@@ -24,7 +24,7 @@
 
 const { AppError } = require("../../../utils/errors");
 const { logger } = require("../../../config/logger");
-const { audit, emitEvent } = require("../../../shared/events/emit");
+const { audit, emitEvent, resolveActorId } = require("../../../shared/events/emit");
 const { getSetting } = require("../../../shared/config/settings");
 const storage = require("../../../services/storage.service");
 const tokens = require("../../../services/signatures/tokens");
@@ -93,7 +93,7 @@ async function get(client, threadId, id) {
 async function request(client, { thread, messageIds, language, actor }) {
   if (!(await repo.featureOn(client, "signatures.portal"))) {
     throw new AppError("COPY_PORTAL_OFF",
-      "The public page that checks documents is switched off for your company, so nobody could check this copy. Ask your administrator to switch on Signatures: Public Verification.", 422);
+      "The page where anyone can check a document is switched off for your company, so nobody could check this copy. Ask Praxis support to switch it on.", 422);
   }
   const all = await repo.emailIds(client, thread.email_thread_id);
   const wanted = new Set(messageIds);
@@ -110,7 +110,7 @@ async function request(client, { thread, messageIds, language, actor }) {
     emails_total: all.length,
     subject: thread.subject,
     language,
-    issued_by: actor.user_id,
+    issued_by: await resolveActorId(client, actor.user_id),
     issued_by_name: (issuer && issuer.name) || actor.full_name || actor.email,
     issued_by_title: issuer && issuer.title,
   });
