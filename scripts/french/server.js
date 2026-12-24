@@ -450,9 +450,8 @@ const GAP = /^\{\{(\w+)\}\}$/;
  */
 function readerOf(french) {
   const withCapital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-  const inTitleCase = (text) => withCapital(text).replace(/(?<= )\p{Ll}/gu, (letter) => letter.toUpperCase());
   /** A name or a word of the app, whichever way a screen writes it (nameInFrench). */
-  const isWord = (text) => [text, withCapital(text), inTitleCase(text)].some((t) => french.has(t));
+  const isWord = (text) => french.hasWords(text) || french.hasWords(withCapital(text));
   /** "Invoice {{label}}", "{{label}}: {{noun}} {{number}}" (recordWords). */
   const isRecord = (text) => {
     const [, kind, rest] = /^([^{}]*?) ?((?:\{\{\w+\}\}[ :,]*)*)$/.exec(text) ?? [];

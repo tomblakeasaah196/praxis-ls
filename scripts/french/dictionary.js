@@ -63,6 +63,9 @@ function readDictionary(source = fs.readFileSync(DICTIONARY, "utf8")) {
   return halves;
 }
 
+/** Words English titles leave small: the same list as in client/src/lib/i18n.ts. */
+const SMALL = new Set("a an the and but or nor for so yet as at by in of off on per to up via with from into over vs".split(" "));
+
 /** What `tr()` finds: the `strings` section, plus the dotted keys `t()` takes ("hr.title"). */
 function frenchOf(halves) {
   const strings = halves.fr.strings.entries;
@@ -72,6 +75,11 @@ function frenchOf(halves) {
     nav,
     has: (text) => strings.has(text),
     hasNav: (text) => nav.has(text),
+    /** The words of a code: "Open_state", "In progress", or the label a screen gives them (trWords in i18n.ts). */
+    hasWords: (words) => {
+      const title = words.split(" ").map((w, i) => (i > 0 && SMALL.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+      return [`${words}_state`, words, title].some((text) => strings.has(text));
+    },
     texts: () => [...strings.keys()],
     hasKey: (dotted) => {
       const at = dotted.indexOf(".");

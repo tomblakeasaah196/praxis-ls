@@ -12,7 +12,9 @@
  *      going through tr(), or that goes through it and has no French;
  *   2. the API and the shared rules (scripts/french/server.js): a sentence said
  *      to a person that has no French;
- *   3. the dictionary itself: a value the French dropped, English copied over, a
+ *   3. the statuses the database accepts (scripts/french/statuses.js): one whose
+ *      words have no French;
+ *   4. the dictionary itself: a value the French dropped, English copied over, a
  *      missing space before « : », a word the glossary has settled otherwise.
  *
  * THE LIST. scripts/french-baseline.json holds the gaps that were there before
@@ -38,6 +40,7 @@ const { execFileSync } = require("node:child_process");
 const { readDictionary, frenchOf, addPairs } = require("./french/dictionary");
 const { scanScreens } = require("./french/screens");
 const { scanServer } = require("./french/server");
+const { scanStatuses } = require("./french/statuses");
 
 const ROOT = path.join(__dirname, "..");
 const BASELINE = "scripts/french-baseline.json";
@@ -52,6 +55,7 @@ const FIX = {
   missing: "no French in the dictionary",
   label: "no French in the dictionary",
   server: "no French in the dictionary",
+  status: "a status with no French: give it to these words, or to the same words with _state at the end when they mean something else elsewhere",
 };
 
 /* ── the dictionary's own rules ──────────────────────────────────────────── */
@@ -169,7 +173,7 @@ function listOnMain() {
 
 function findAll(halves) {
   const french = frenchOf(halves);
-  return [...scanScreens({ root: ROOT, french }), ...scanServer({ root: ROOT, french })];
+  return [...scanScreens({ root: ROOT, french }), ...scanServer({ root: ROOT, french }), ...scanStatuses({ root: ROOT, french })];
 }
 
 function list(findings, under) {

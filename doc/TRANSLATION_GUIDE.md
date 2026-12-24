@@ -174,9 +174,29 @@ throw new AppError("ON_HOLD", `Client ${row.code} is on hold`, 409);
 - A sentence about a column (`survivor_id is required`) is for the developer and is left alone. A person
   should never meet it: check the field on the screen first.
 
-Alerts and emails have their own words in both languages
-(`src/shared/notifications/mail/words.js`), printed documents have their own templates, and Help has a
-French file beside each chapter (`doc/manual/README.md` §8).
+**An alert in the bell is English on the server too**, and the bell says it in French (`alertWords` in the
+same file). Its title and its line need their French like any other sentence, wherever they are written
+(`notify({ title, body })`, `src/shared/notifications/notify-events.js`). The name of a record or the reason
+somebody gave arrives in the middle of the line, so five gaps have a meaning:
+
+| Gap | What stands there | Shown as |
+| --- | --- | --- |
+| `{{record}}` | a record: "Invoice FA-2026-0012, Acme" | its kind in French, then the rest as it is. The kind is a line of its own, in small letters: `"Invoice_record": "facture"` |
+| `{{typed}}` | what somebody typed: a reason, a company's name | as it is |
+| `{{list}}` | the app's words one after the other: "Legal Name, NIU and 2 more" | each in French |
+| `{{field}}`, `{{event}}` | one of the app's words: "Legal name", "Role changed" | in French |
+| `{{holder}}` | a person, or "the" and a role | the person as they are, the role in French |
+
+```json
+{ "Your {{record}} was rejected. Reason: {{typed}}": "Votre demande est rejetée : {{record}}. Motif : {{typed}}" }
+```
+
+Parts kept apart by " · " are looked up one by one. When something in a line has no French, the whole line
+stays in English: never half of each.
+
+The email of the same alert has its own words in both languages (`src/shared/notifications/mail/words.js`),
+printed documents have their own templates, and Help has a French file beside each chapter
+(`doc/manual/README.md` §8).
 
 ## 7. The names Praxis ships
 
@@ -191,8 +211,10 @@ npm run check:french
 ```
 
 It reads the dictionary, every screen, and what the server says: its refusals, the notes on a form's fields,
-its messages, warnings and reasons. It takes about six seconds, and runs before each push and on each pull
-request. It says which text, on which line, and what to do.
+its messages, warnings, reasons and alerts. It also reads the statuses a migration gives a `status`, `state` or
+`stage` column: a new `APPROVED_LOCKED` needs the French of "Approved locked", or of "Open_state" when the word
+alone means something else. It takes about ten seconds, and runs before each push and on each pull request. It
+says which text, on which line, and what to do.
 
 A `title`, a `label` or a `note` that the server puts in an answer is not read: the check cannot tell the
 app's words from the ones a company typed. Give those their French yourself, as in §6.

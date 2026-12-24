@@ -12,6 +12,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { scanScreens } = require("../../scripts/french/screens");
 const { scanServer } = require("../../scripts/french/server");
+const { scanStatuses } = require("../../scripts/french/statuses");
 const { readDictionary, frenchOf, addPairs } = require("../../scripts/french/dictionary");
 const { wrongWith, listed, newOnes, shorter, grown } = require("../../scripts/check-french");
 
@@ -95,6 +96,14 @@ describe("the screens: a text nobody asked for", () => {
     expect(inside(`<Modal title={title} />`, `const title = props.id ? "Edit Client" : tr("Save");`)).toEqual(["raw Edit Client"]);
   });
 
+  it("reads a phrase given to a component under a name that mostly holds codes", () => {
+    expect(inside(`<KpiTile value="Not set yet" />`)).toEqual(["raw Not set yet"]);
+    expect(inside(`<StatusPill status="On site" />`)).toEqual(["raw On site"]);
+    // A code, a tab's address, what a choice stores.
+    expect(inside(`<StatusPill status="DRAFT" />`)).toEqual([]);
+    expect(inside(`<TabsContent value="Identity & Registrations" />`)).toEqual([]);
+  });
+
   it("reads what is announced", () => {
     expect(inside(`<b />`, `const go = () => toast.success("Bank account added.");`)).toEqual(["raw Bank account added."]);
     expect(inside(`<b />`, `const go = () => confirm({ title: "Delete it for good?" });`)).toEqual(["raw Delete it for good?"]);
@@ -115,6 +124,18 @@ describe("the screens: words kept in a constant", () => {
     expect(screen(`const STATUS = { PAID: "Paid" }; export const Page = (p) => <b>{STATUS[p.s]}</b>;`)).toEqual(["drawn STATUS[…]"]);
     expect(screen("const STATUS = { PAID: \"Paid\" }; export const Page = (p) => <b>{`${STATUS[p.s]} · ${p.name}`}</b>;")).toEqual(["drawn STATUS[…]"]);
     expect(screen(`const saying = (n) => { if (n) return "Paid"; return "Open"; }; export const Page = (p) => <b>{saying(p.n)}</b>;`)).toEqual(["drawn saying(…)"]);
+  });
+
+  it("follows them through a name they are given on the way", () => {
+    const page = (label) => screen(`const STATUS = { PAID: "Paid" }; export const Page = (p) => { const label = ${label}; return <b>{label}</b>; };`);
+    expect(page("STATUS[p.s]")).toEqual(["drawn STATUS[…]"]);
+    expect(page("tr(STATUS[p.s])")).toEqual([]);
+  });
+
+  it("lets a function answer with a name it says needs no French", () => {
+    const page = (why) => screen(`const browser = (ua) => {\n  if (!ua) return "";\n  return "Samsung Internet";${why}\n};\nexport const Page = (p) => <b>{browser(p.ua)}</b>;`);
+    expect(page("")).toEqual(["label Samsung Internet", "drawn browser(…)"]);
+    expect(page(" // @french:keep a product's name")).toEqual([]);
   });
 
   it("follows them to another file, and into the component that draws them", () => {
@@ -152,6 +173,9 @@ describe("the screens: a translation that does not work", () => {
     expect(screen(`const TABS = [{ value: "a", label: tr("Save") }]; export function Page() { return <b>{TABS.length}</b>; }`)).toEqual([`memo tr("Save")`]);
     expect(screen(`const tabs = () => [{ value: "a", label: tr("Save") }]; export function Page() { return <b>{tabs().length}</b>; }`)).toEqual([]);
     expect(screen(`export class Crash extends React.Component { render() { return <b>{tr("Save")}</b>; } }`)).toEqual([]);
+    // A list turned into another while the file loads, and the app's own function that answers in the reader's language.
+    expect(screen(`const VIEWS = ["a"].map((v) => ({ value: v, label: tr("Save") }));`)).toEqual([`memo tr("Save")`]);
+    expect(screen(`const viewLabel = (v) => tr(v ? "Save" : "Open"); const FIRST = viewLabel("a");`)).toEqual([`memo viewLabel("a")`]);
   });
 
   it("knows a date's pattern and a list of fonts, and lets a useMemo hold what speaks later", () => {
@@ -164,12 +188,17 @@ describe("the screens: a translation that does not work", () => {
     expect(memo("props.rows")).toEqual([`memo tr("Paid")`]);
     expect(memo("props.rows, t")).toEqual([]);
     expect(inside(`<b>{x}</b>`, `const lang = screenLang(); const x = React.useMemo(() => trIn(lang, "Paid"), [lang]);`)).toEqual([]);
+    // One made from another is made again with it.
+    const chain = (deps) => inside(`<b>{y}</b>`, `const x = React.useMemo(() => [trIn(props.lang, "Paid")], [${deps}]); const y = React.useMemo(() => x.map(() => tr("Save")), [x]);`);
+    expect(chain("props.lang")).toEqual([]);
+    expect(chain("")).toEqual([`memo tr("Save")`]);
   });
 });
 
 describe("the screens: what is not a text to translate", () => {
   it.each([
     ["classes, addresses and codes", `<a className="flex items-center gap-2" href="/master/clients" data-testid="Row One" target="_blank" />`],
+    ["classes with a choice in them", "<b className={`${`whitespace-nowrap px-2 py-1.5 text-right ${props.late ? \"text-bad\" : \"text-muted-foreground\"}`} pt-3`} />"],
     ["a product's name, a unit, a sample code", `<p title="CM-DLA-01">Praxis AI <b>kg</b> <i>WhatsApp</i></p>`],
     ["both languages written right there", `<p>{fr ? "Bonjour à tous" : "Hello everyone"}</p>`],
     ["the same, by the language's code", `<p>{lang === "fr" ? "Bonjour à tous" : "Hello everyone"}</p>`],
@@ -251,6 +280,12 @@ describe("what the server says", () => {
     expect(server(`throw Object.assign(new Error("The database is away."), { status: 503 });`)).toEqual([]);
   });
 
+  it("tells a value from the words the server chose to put in its place", () => {
+    // A helper that answers "" or a day leaves one gap; a choice between two endings is two sentences.
+    expect(server("const dmy = (d) => (d ? `${d.day}/${d.month}` : \"\"); throw new AppError(\"X\", `They started on ${dmy(row.at)}`, 422);")).toEqual(["They started on {{at}}"]);
+    expect(fails("`It was declined${note ? `: ${note}` : \".\"}`")).toEqual(["It was declined: {{note}}", "It was declined."]);
+  });
+
   it("names the file it cannot read", () => {
     expect(() => server("const = 1;")).toThrow(/x\.service\.js/);
   });
@@ -259,6 +294,87 @@ describe("what the server says", () => {
     expect(server(`const a = { message: "It is late", message_fr: "C'est en retard" };`)).toEqual([]);
     expect(server(`logger.warn({ message: "It went wrong again" });`)).toEqual([]);
     expect(fails(`"survivor_id is required"`)).toEqual([]);
+  });
+});
+
+describe("what an alert says", () => {
+  const WORDS = {
+    "New lead": "Nouveau prospect", "Legal Name": "Raison sociale", "Role changed": "Rôle modifié", Invoice_record: "facture", Supplier_change: "modification du fournisseur",
+    "From {{who}}": "De {{who}}", "A file to review": "Un fichier à vérifier",
+    "{{record}} is late.": "En retard : {{record}}.", "It is late.": "En retard.", "Still required: {{list}}.": "Encore obligatoire : {{list}}.",
+    "Passed on to {{holder}}.": "Transmis à {{holder}}.", "It was declined: {{typed}}": "Refusé : {{typed}}", "Security: {{event}}": "Sécurité : {{event}}",
+    "{{name}} sent {{n}} documents": "{{name}} a envoyé {{n}} documents",
+  };
+  const french = frenchOf(readDictionary(dictionary(WORDS)));
+  const server = (source, file = "src/modules/x/x.service.js") => scanServer({ root: ROOT, french, sources: { [path.join(ROOT, file)]: source } }).map((f) => f.text);
+  const alert = (title, body) => server(`notify(client, { eventTypeKey: "x.y", title: ${title}, body: ${body} });`);
+
+  it("needs the French of its title and of its line", () => {
+    expect(alert(`"New lead"`, "`From ${row.name}`")).toEqual([]);
+    expect(alert(`"New enquiry"`, "`Sent by ${row.name}`")).toEqual(["New enquiry", "Sent by {{name}}"]);
+    // An answer with a title is not an alert.
+    expect(server(`return { title: "New enquiry", total: 3 };`)).toEqual([]);
+  });
+
+  it("is read part by part, and sentence by sentence", () => {
+    expect(alert(`"New lead"`, "[\"A file to review\", who && `From ${who}`].filter(Boolean).join(\" · \")")).toEqual([]);
+    expect(alert(`"New lead"`, "[\"A file to sign\", who && `From ${who}`].filter(Boolean).join(\" · \")")).toEqual(["A file to sign"]);
+    expect(alert(`"New lead"`, "`${described} It is late.`")).toEqual([]);
+    expect(alert(`"New lead"`, "`It is late. It is very late.`")).toEqual(["It is late. It is very late."]);
+  });
+
+  it("puts in each gap what the bell puts there", () => {
+    // A record: its kind, then what it is called.
+    expect(alert(`"New lead"`, "`Invoice ${row.number}, ${row.client} is late.`")).toEqual([]);
+    expect(alert(`"New lead"`, "`${what} is late.`")).toEqual([]);
+    expect(alert(`"New lead"`, "`Lorry ${row.plate} is late.`")).toEqual(["Lorry {{plate}} is late."]);
+    // The app's own words, which need their French.
+    expect(alert(`"New lead"`, "`Still required: ${labels.join(\", \")}.`")).toEqual([]);
+    expect(alert(`"New lead"`, `"Still required: Legal name, Lorry."`)).toEqual(["Still required: Legal name, Lorry."]);
+    expect(alert(`"New lead"`, `"Security: Lorry changed"`)).toEqual(["Security: Lorry changed"]);
+    // Somebody, or a role; what somebody typed.
+    expect(alert(`"New lead"`, "`Passed on to ${role ? `the ${role}` : person}.`")).toEqual([]);
+    expect(alert(`"New lead"`, "`It was declined: ${note}`")).toEqual([]);
+    // A count is a number, never a name.
+    expect(alert(`"New lead"`, "`${row.name} sent ${row.label} documents`")).toEqual(["{{name}} sent {{label}} documents"]);
+  });
+
+  it("names a record, a decision and a change by words that have their French", () => {
+    const record = (noun) => server(`const REGISTRY = { x: { noun: "${noun}", from: "x t", pk: "t.id" } };`);
+    expect(record("Invoice")).toEqual([]);
+    expect(record("Lorry")).toEqual(["Lorry_record"]);
+    expect(server(`decisions.open(client, { entityRef: ref, moduleKey: "MOD-01", label: "Lorry" });`)).toEqual(["Lorry_record"]);
+    expect(server(`const KINDS = { S: { noun: "Supplier", table: "supplier_master", pk: "id" }, L: { noun: "Lorry", table: "lorry", pk: "id" } };`)).toEqual(["Lorry_change"]);
+    // A table of document types has a label too, for a screen of its own.
+    expect(server(`const TYPES = { x: { label: "Lorry", module: "x/y", moduleKey: "MOD-01" } };`)).toEqual([]);
+  });
+});
+
+describe("the statuses a migration adds", () => {
+  const FILE = "migrations/tenant/0001_x.sql";
+  const french = frenchOf(readDictionary(dictionary({ Paid: "Payé", Open_state: "Ouvert", "Part Paid": "Payé en partie" })));
+  const statuses = (sql, more = {}) => {
+    const sources = Object.fromEntries(Object.entries({ [FILE]: sql, ...more }).map(([file, text]) => [path.join(ROOT, file), text]));
+    return scanStatuses({ root: ROOT, french, sources }).map((f) => `${f.file}:${f.line} ${f.text}`);
+  };
+
+  it("need the French of their words, as a screen spells them", () => {
+    expect(statuses("CREATE TABLE x (\n  status text CHECK (status IN ('PAID', 'OPEN', 'PART_PAID', 'OK')),\n  kind text CHECK (kind IN ('LORRY'))\n);")).toEqual([]);
+    expect(statuses("CREATE TABLE x (\n  -- DRIVING was one once\n  pay_state text CHECK (pay_state = ANY (ARRAY['PAID',\n    'ON_THE_ROAD']))\n);")).toEqual([`${FILE}:4 On the road`]);
+  });
+
+  it("are named once, where they first appear", () => {
+    const again = { "migrations/tenant/0002_x.sql": "ALTER TABLE x ADD CHECK (status IN ('PAID','LOST','FOUND'));" };
+    expect(statuses("ALTER TABLE x ADD CHECK (status IN ('PAID','LOST'));", again)).toEqual([`${FILE}:1 Lost`, "migrations/tenant/0002_x.sql:1 Found"]);
+  });
+
+  it("are believed when the line says why it needs none", () => {
+    expect(statuses("ALTER TABLE x ADD CHECK (status IN (\n  -- @french:keep the platform console reads it\n  'LOST'));")).toEqual([]);
+  });
+
+  it("are all in French today", () => {
+    expect(scanStatuses({ root: ROOT, french: frenchOf(readDictionary()) })).toEqual([]);
+    expect(scanStatuses({ root: ROOT, french }).length).toBeGreaterThan(150);
   });
 });
 
