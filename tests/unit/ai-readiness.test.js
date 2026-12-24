@@ -1,13 +1,13 @@
 "use strict";
 /**
  * Enforces the AI-readiness build rules (doc/AI_READINESS.md): the UI screen
- * registry is well-formed, the knowledge walker ingests the UI, and every
- * <module>.ai.js manifest in the repo is valid. DB-free.
+ * registry is well-formed and every <module>.ai.js manifest in the repo is
+ * valid. DB-free. (What the shared knowledge base is made of has its own test:
+ * ai-knowledge-documents.test.js.)
  */
 const fs = require("fs");
 const path = require("path");
 const registry = require("../../client/src/app/screen-registry.json");
-const codebase = require("../../src/services/ai/knowledge/codebase");
 
 describe("UI screen registry", () => {
   it("is a versioned, non-empty list", () => {
@@ -80,18 +80,6 @@ function manifestFiles(
   }
   return out;
 }
-
-describe("AI knowledge walker ingests the UI", () => {
-  const items = codebase.collect();
-  it("emits one ui-screen card per registry screen", () => {
-    const cards = items.filter((i) => i.kind === "ui-screen");
-    expect(cards.length).toBe(registry.screens.length);
-    expect(cards[0].content).toMatch(/Route:/);
-  });
-  it("includes client/src UI files (kind ui)", () => {
-    expect(items.some((i) => i.kind === "ui")).toBe(true);
-  });
-});
 
 describe("every <module>.ai.js manifest is well-formed", () => {
   const manifests = manifestFiles();

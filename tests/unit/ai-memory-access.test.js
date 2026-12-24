@@ -173,16 +173,13 @@ describe("retrieve: the company memory is cut to the reader before it is ranked"
   it("the knowledge base is scored exactly too, within its own kinds", async () => {
     const platformDb = require("../../src/services/platform/db");
     platformDb.query.mockClear();
-    await retrieve({ query: "how do I post VAT", includeCodebase: true });
-    expect(platformDb.query).toHaveBeenCalledTimes(2);
-    const [knowledge, codebase] = platformDb.query.mock.calls.map((c) => c[0].replace(/\s+/g, " "));
-    for (const sql of [knowledge, codebase]) {
-      expect(sql).toMatch(/WITH scored AS MATERIALIZED \( SELECT c\.ai_chunk_id, c\.embedding <=> \$1::vector AS dist FROM platform\.ai_document d/);
-      expect(sql).not.toMatch(/ORDER BY c\.embedding <=>/);
-      expect(/WITH scored AS MATERIALIZED \((.*?)\) SELECT/.exec(sql)[1]).not.toMatch(/LIMIT/);
-    }
+    await retrieve({ query: "how do I post VAT" });
+    expect(platformDb.query).toHaveBeenCalledTimes(1);
+    const knowledge = platformDb.query.mock.calls[0][0].replace(/\s+/g, " ");
+    expect(knowledge).toMatch(/WITH scored AS MATERIALIZED \( SELECT c\.ai_chunk_id, c\.embedding <=> \$1::vector AS dist FROM platform\.ai_document d/);
+    expect(knowledge).not.toMatch(/ORDER BY c\.embedding <=>/);
+    expect(/WITH scored AS MATERIALIZED \((.*?)\) SELECT/.exec(knowledge)[1]).not.toMatch(/LIMIT/);
     expect(/MATERIALIZED \((.*?)\) SELECT/.exec(knowledge)[1]).toMatch(/AND d\.kind = ANY\(\$3\)/);
-    expect(/MATERIALIZED \((.*?)\) SELECT/.exec(codebase)[1]).toMatch(/AND NOT \(d\.kind = ANY\(\$3\)\)/);
   });
 
   it("a reader with no right on any carded module: the company memory is not searched", async () => {

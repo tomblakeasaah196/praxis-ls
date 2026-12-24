@@ -509,6 +509,6 @@ function main() {
   console.error(`check:guide clean: ${chapters} chapter(s) and ${french} in French, every screen, link, grant, name, picture and moment checked.`);
 }
 
-module.exports = { check, shape, registered, routesOf, inlinesOf, picturesOf, lengthOf, HELP_UNCHANGED, FRENCH_UNCHANGED };
+module.exports = { check, shape, registered, routesOf, inlinesOf, picturesOf, lengthOf, tenantNames, HELP_UNCHANGED, FRENCH_UNCHANGED };
 
 if (require.main === module) main();

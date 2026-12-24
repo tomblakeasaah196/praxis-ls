@@ -1,23 +1,25 @@
 # Praxis LS — AI Knowledge & Self-Learning Layer
 
-**Goal:** a per-tenant assistant that _knows_ (a) the entire tenant database, (b) the platform, (c) the codebase, and (d) the OHADA/tax domain — and can **carry out tasks** through governed, permission-bound actions. Read alongside `doc/DB_ARCHITECTURE.md`.
+**Goal:** a per-tenant assistant that _knows_ (a) the company's own records, (b) how the product works, and (c) the OHADA/tax domain, and can **carry out tasks** through governed, permission-bound actions. Read alongside `doc/DB_ARCHITECTURE.md`.
 
 ## 1. Two corpora, strict isolation
 
 Vectors are split so tenant data never crosses tenants, while non-sensitive shared knowledge is stored once:
 
-| Corpus            | Lives in                                                                                  | Holds                                                                                                                 | Who sees it                                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Tenant corpus** | each tenant DB, in LIVE and in TEST separately (`ai_document`/`ai_chunk`, migration 0400) | the **company memory**: eight kinds of card (§2.4), and the mail threads the mailbox searches by meaning              | only that tenant, only that environment, and only a reader who holds the view right of the card's module (§5) |
-| **Global corpus** | platform DB (`platform.ai_source`/`ai_document`/`ai_chunk`, migration 0040)               | the **codebase**, the **platform schema**, and the **domain docs** (OHADA KB, PRD, RBAC) — none of it tenant-specific | all tenants (read-only, non-sensitive)                                                                        |
+| Corpus            | Lives in                                                                                  | Holds                                                                                                                        | Who sees it                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Tenant corpus** | each tenant DB, in LIVE and in TEST separately (`ai_document`/`ai_chunk`, migration 0400) | the **company memory**: eight kinds of card (§2.4), and the mail threads the mailbox searches by meaning                     | only that tenant, only that environment, and only a reader who holds the view right of the card's module (§5) |
+| **Global corpus** | platform DB (`platform.ai_source`/`ai_document`/`ai_chunk`, migration 0040)               | the **shared knowledge base**: documents only, from a list (§2.1). No source code, no table structure, and no company's name | all tenants (read-only)                                                                                       |
 
 A query embeds once and searches **tenant corpus ∪ global corpus**. The tenant side is cut to the reader BEFORE anything is scored: the company's memory switch, the kinds of card the reader's rights reach, and the card's confidentiality tag are all in the query (§5).
 
 ## 2. What the AI learns (knowledge sources)
 
-1. **Database schema (structure).** Introspect `information_schema` + our catalogs → one **schema card** per platform table → global corpus. A company's own copy of the table structure is no longer stored: it was the same for every company, and it was database language in an operator's answer (audit A4). The refresh removes what an earlier release left.
-2. **Codebase.** Walk `src/`, `migrations/`, `scripts/`, `doc/` → chunk by file/section → global corpus. Lets the AI explain and reason about the system it runs inside.
-3. **Domain docs.** The OHADA/Tax KB, PRD, RBAC journey → global corpus. This is where the accounting rules (débours, §23 invariants, tax codes) become retrievable knowledge.
+1. **Documents: the shared knowledge base.** A list of `doc/` files in `src/services/ai/knowledge/documents.js`, in three groups (owner decisions, 24/12/2026): **product** (the OHADA/SYSCOHADA and tax base, the glossary, the guides to a feature), **developer** (conventions, architecture, the engineering guide of a feature) and the **Help Center's chapters** in English and French. This is where the accounting rules (débours, §23 invariants, tax codes) become retrievable knowledge.
+   - **Left out:** audits, reviews and plans; deployment, operations and security notes; anything written about one company; what is generated from the code; a guide marked superseded; test data. A new file in `doc/` is out until it is added to the list.
+   - **No document names a company.** Several kept documents were written with one company in mind. The collector is given the names the Help Center's gate refuses in a chapter (`scripts/check-guide.js` `tenantNames`) and writes "the company" in their place; an email address written as an example is masked too. `tests/unit/ai-knowledge-documents.test.js` holds every collected document to it.
+2. **The source code, the screen sources and the table structure are not stored.** They were, until 24/12/2026: some five thousand sources that nothing read (retrieval took documents only, audit A4: raw code and schema are why an answer drifts into snake_case and "database language"), and the screen sources were refused by the database, which made every re-index end in failure. The next re-index removes what is stored.
+3. **The screens and the tools are known by name, not by recall.** The screen registry and the module names tell the assistant what a tool is called in English and French (§7); they are read at run time, never embedded as knowledge.
 4. **Tenant business data (contents): the company memory.** One short **card** per record, for eight kinds only (owner decision, 23/12/2026):
 
    | Kind                          | Card holds                                                           | Right needed to be handed it |
@@ -58,9 +60,9 @@ Cost: a first fill is about 12,000 tokens per environment for a company with the
 
 Mail threads are embedded by the mailbox as they sync (`mail/assist/semantic.service.js`), through the same `ingestTenantCards`, so an unchanged thread is not embedded again either.
 
-The global corpus is filled by hand:
+The global corpus is filled by hand, **from a checkout**: the documents are `doc/` files and the production image does not carry `doc/` (`.dockerignore`). Run where there are none, the re-index stores and removes nothing, and says so.
 
-- **`scripts/ai/reindex.js --global`** builds the codebase, the docs and the platform schema cards. Content hash per source; only changed sources re-embed. A source that cannot be stored is named and skipped, and the run exits 1 after doing the rest.
+- **`scripts/ai/reindex.js --global`** stores the listed documents and removes every other stored source (the code, screens and table structure of an older run; a document taken off the list). Content hash per source; only changed documents re-embed. A full first run is 86 documents, about 830,000 tokens: under two US cents. A document that cannot be stored is named and skipped, and the run exits 1 after doing the rest.
 - **`scripts/ai/reindex.js --tenant=<slug> [--env=live|sandbox]`** runs the same pass as the worker, at once, and prints every lookup with what it found. Never needed to keep a company current.
 
 ## 5. Governance (unchanged rules, enforced here)
@@ -80,16 +82,39 @@ migrations/platform/0040_ai_knowledge.sql   global corpus (ai_source/ai_document
 src/services/ai/embeddings.service.js        embed text → vector (dim from env)
 src/services/ai/llm.service.js               chat + function-calling (DeepSeek→Gemini)
 src/services/ai/chunker.js                   deterministic text splitter (+ content hash)
-src/services/ai/knowledge/schema-introspect.js   DB → schema cards
-src/services/ai/knowledge/codebase.js        repo/docs → chunks
+src/services/ai/knowledge/documents.js       the shared knowledge base: the listed documents, with no company's name
 src/services/ai/knowledge/entity-cards.js    tenant rows → cards: the eight lookups, each with the right its reader needs
 src/services/ai/knowledge/savepoint.js       one lookup or one card failing inside a transaction does not poison the next
 src/services/ai/memory-access.js             is the memory on, and which kinds may this reader be handed
 src/services/ai/ingest.service.js            embed + upsert (tenant | global), changed only; refreshTenantMemory
-src/services/ai/retrieval.service.js         query → exact vector search (tenant ∪ global), cut to the reader; three pools (knowledge / tenant / codebase) with separate budgets, codebase off by default
+src/services/ai/retrieval.service.js         query → exact vector search (tenant ∪ global), cut to the reader; two pools (knowledge / tenant) with separate budgets
+src/services/ai/tool-access.js               the tools one person is handed, and what the model is told about the areas their role does not reach
+src/services/ai/tool-selection.js            which of them a turn is offered: the core, the words (English and French), the meaning
+src/services/ai/tool-meaning.js              the tools nearest a question by meaning (platform.ai_tool_passage, migration 0151)
 src/services/ai/orchestrator.service.js      recall + function-calling + Zod gate + execute + log
 src/jobs/handlers/ai-memory-refresh*.js      the fifteen-minute refresh, per company and environment
+src/jobs/handlers/ai-tool-index.js           the tools' vectors, embedded once per release
 scripts/ai/reindex.js                        the same pass by hand, and the global corpus
 ```
 
 **What keeps the lookups honest.** `tests/unit/ai-memory-lookups.test.js` checks every lookup's tables and columns against the migrations on every run (the same replay as `scripts/db/check-query-columns.js`, whose baseline no longer excuses anything in `entity-cards.js`). `tests/integration/ai-memory-lookups.test.js` runs every lookup, a refresh and the search against the real schema CI builds from every migration, and CI checks by name that it did not skip.
+
+## 7. Which tools a turn is offered
+
+The catalogue holds several hundred actions (661 on 24/12/2026). A turn is offered 64 of them, and only from what the person may run.
+
+**The person's rights come first** (`tool-access.js`). The catalogue is cut by the same rule that is checked when a tool runs (`action-authz`: the module switch, the CEO, the grant), so a tool is never offered to someone who would be refused it. Until 24/12/2026 every tool was offered to everyone and the refusal came at the end. The model is also told, by name, which areas the person's role does not reach, and which they may look at but not change, so "show me this month's payroll" is answered "your role does not give you access to Payroll" and not with a guess. The check when a tool runs is unchanged: the offer is advisory, the run is the lock.
+
+**Then the words, in two languages** (`tool-selection.js`). A tool is named and described in English, and the choice used to be made on those words alone: "le bon de livraison" was offered no delivery note tool, and an accented word was cut in two. A tool now answers to:
+
+- the one synonym list (`packages/shared/schemas/search.js`, the words ⌘K and the Help Center understand): a run of words it knows is read as one thing, longest first;
+- its screen's French title and other names (the screen registry);
+- its module's name and one-line description, English and French (`@praxis/shared` `moduleNames`).
+
+None of these is a list of its own, so a renamed screen renames what its tools answer to.
+
+**What the question names is offered whatever the conversation was about.** The ranking reads the question and the conversation so far as one text, which is what finds the tool a bare "yes, go ahead" is about. It also meant that, a few turns into a conversation about invoices and payroll, the tools of a dossier the person now asked about ranked under those of the earlier turns, and out. A word of the question that is in a tool's own name or its screen's, for at most 40 of the person's tools, names those tools, and they are offered straight after the core. A verb ("create", "set") or a general word ("request", "client") names nothing, and a word found only in a description is a mention, not a name.
+
+**Then the meaning** (`tool-meaning.js`), for up to 16 of the last places, never the place of a core tool or of one the question names. What each tool is, with its screen and area in both languages, is embedded once per release into `platform.ai_tool_passage` (hash, model, vector; no text) by the worker's `ai-tool-index` schedule, at boot and every fifteen minutes, as the Help Center's index is. A question is not embedded a second time: the vector the knowledge search already has is reused, and kept nowhere. The lookup is exact (a few hundred rows, no vector index). Without an embeddings vendor, or before the first tick, the words choose alone.
+
+Cost: about 65,000 tokens for the whole catalogue, once, then only the tools a release rewords. Nothing per question.

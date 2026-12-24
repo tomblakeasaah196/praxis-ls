@@ -168,6 +168,8 @@ const PROCESSORS = [
   // company and environment is never two jobs at once (the scheduler's jobId).
   { name: "ai-memory-refresh", concurrency: 2, handler: require("./handlers/ai-memory-refresh") },
   { name: "ai-memory-refresh-scheduler", concurrency: 1, handler: require("./handlers/ai-memory-refresh-scheduler") },
+  // Praxis AI's tools by meaning (doc/AI_KNOWLEDGE.md §7): what each tool is, embedded once per release.
+  { name: "ai-tool-index", concurrency: 1, handler: require("./handlers/ai-tool-index") },
   { name: "mail-webhook-renew", concurrency: 2, handler: require("./handlers/mail-webhook-renew") },
   { name: "mail-webhook-renew-scheduler", concurrency: 1, handler: require("./handlers/mail-webhook-renew-scheduler") },
   // PR-4 §8.6. One attachment per job, so the unit of retry is the unit of
@@ -630,6 +632,13 @@ async function scheduleRecurring() {
   // 23/12/2026: changed cards only, every 15 minutes).
   await enqueue("ai-memory-refresh-scheduler", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
   logger.info("company memory refresh registered (every 15 min)");
+
+  // Praxis AI's tools by meaning: at boot (a release ships new and reworded
+  // tools) and every fifteen minutes (a vendor that was away, or a new
+  // embeddings model). A tick with nothing new costs two queries; the job
+  // takes its own lock, so two workers booting together embed once.
+  await enqueue("ai-tool-index", "boot", {}, { removeOnComplete: true, removeOnFail: 50 });
+  await enqueue("ai-tool-index", "tick", {}, { repeat: { every: 15 * 60 * 1000 }, removeOnComplete: true, removeOnFail: 50 });
 
   // Link previews: the backstop sweep. The queue is the fast path (a link posted
   // is a fetch enqueued); this is the one that catches what the fast path missed,

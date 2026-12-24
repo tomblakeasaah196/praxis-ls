@@ -1,7 +1,7 @@
 /**
  * Ingestion — embed knowledge and upsert it into a corpus. Idempotent: unchanged
  * content is not embedded again. Two targets:
- *   ingestGlobal(items)              → platform.ai_* (codebase, docs, platform schema)
+ *   ingestGlobal(items)              → platform.ai_* (the shared knowledge base: documents)
  *   ingestTenantCards(client, cards) → <tenant>.ai_* (the company memory)
  * See doc/AI_KNOWLEDGE.md §4.
  *
@@ -91,9 +91,16 @@ async function ingestGlobalItem(pf, it) {
  * run ended there, 2,593 sources into 4,951 and before the first page of
  * `doc/`, so a re-index of the knowledge base stored no knowledge at all.
  *
- * @returns {{ total: number, changed: number, notEmbedded: number, failed: Array<{ref, reason}> }}
+ * `opts.prune` makes the corpus exactly `items`: every stored source that is
+ * not among them goes, with its documents and vectors. That is how the source
+ * code, the screen sources and the table structure an older re-index stored
+ * are removed (knowledge/documents.js), and how a document taken off the list
+ * leaves. Asked with nothing to store, it removes nothing: an empty list is a
+ * place without `doc/` (the production image), not an instruction to forget.
+ *
+ * @returns {{ total: number, changed: number, notEmbedded: number, removed: number, failed: Array<{ref, reason}> }}
  */
-async function ingestGlobal(items) {
+async function ingestGlobal(items, { prune = false } = {}) {
   const pf = platformDb.getPool();
   let changed = 0;
   let notEmbedded = 0;
@@ -110,8 +117,17 @@ async function ingestGlobal(items) {
       logger.warn({ kind: it.kind, ref: it.ref, reason: failed[failed.length - 1].reason }, "[ai-knowledge] a source could not be stored; the others carried on");
     }
   }
-  logger.info({ items: items.length, changed, notEmbedded, failed: failed.length }, "global corpus ingested");
-  return { total: items.length, changed, notEmbedded, failed };
+  let removed = 0;
+  if (prune && items.length) {
+    const gone = await pf.query(
+      `DELETE FROM platform.ai_source
+        WHERE NOT ((kind || ':' || ref) = ANY($1::text[]))`,
+      [items.map((it) => `${it.kind}:${it.ref}`)],
+    );
+    removed = gone.rowCount || 0;
+  }
+  logger.info({ items: items.length, changed, notEmbedded, removed, failed: failed.length }, "global corpus ingested");
+  return { total: items.length, changed, notEmbedded, removed, failed };
 }
 
 /** What a card is stored as: its chunks, and one fingerprint of them. */
