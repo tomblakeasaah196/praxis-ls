@@ -1,0 +1,74 @@
+/**
+ * WHAT AN INVOICE STILL OWES: one definition, read by every screen and paper
+ * that says it (E2E-77).
+ *
+ * Three things settle an invoice, and the client's own account in the ledger
+ * records all three:
+ *
+ *   1. the money received against it (`payment_allocation`);
+ *   2. the client's advance deducted when it was posted (`advance_applied`, 15770);
+ *   3. the credit notes posted against it (`reverses_invoice_id`).
+ *
+ * About ten readers each took the total less the money received. With an
+ * advance deducted or a credit note posted, the ledger said settled while the
+ * ageing, the reminders, the client's page and the portal went on asking for
+ * the full amount.
+ *
+ * Written as expressions rather than a join, so a reader keeps its own FROM and
+ * its own row lock. Each reads two indexed lookups per invoice. The names are
+ * unqualified on purpose: the caller's search_path says TEST or LIVE.
+ */
+"use strict";
+
+const IDENT = /^[a-z_][a-z0-9_]*$/i;
+
+/** Issued to the client and no longer editable: the statuses that are real money. */
+const POSTED_STATUSES = ["POSTED_LOCKED", "APPROVED_LOCKED", "ISSUED_LOCKED"];
+const POSTED_SQL = `(${POSTED_STATUSES.map((s) => `'${s}'`).join(",")})`;
+
+function ident(alias) {
+  if (!IDENT.test(alias)) throw new Error("invoice-owed: bad alias");
+  return alias;
+}
+
+/** What the client paid towards it: the money received against it, and the advance deducted when it was posted. */
+const paidSql = (alias = "i") =>
+  `(COALESCE((SELECT SUM(owed_pa.amount) FROM payment_allocation owed_pa WHERE owed_pa.invoice_id = ${ident(alias)}.invoice_id), 0) + COALESCE(${alias}.advance_applied, 0))`;
+
+/** What was credited against it since. */
+const creditedSql = (alias = "i") =>
+  "COALESCE((SELECT SUM(owed_cn.total_ttc) FROM invoice owed_cn "
+  + `WHERE owed_cn.reverses_invoice_id = ${ident(alias)}.invoice_id AND owed_cn.type = 'CREDIT_NOTE' AND owed_cn.status IN ${POSTED_SQL}), 0)`;
+
+/** Everything that settled it: paid and credited. */
+const settledSql = (alias = "i") => `(${paidSql(alias)} + ${creditedSql(alias)})`;
+
+/**
+ * What it still owes, never below zero: an invoice credited after it was paid
+ * leaves the client a credit, which is not a negative debt on that invoice.
+ */
+const owedSql = (alias = "i") => `GREATEST(${ident(alias)}.total_ttc - ${settledSql(alias)}, 0)`;
+
+/**
+ * The day it was issued: `issued_on` (15770), else the date of its journal entry
+ * for one posted before that column, else the day a draft was first saved.
+ */
+const invoiceDateSql = (alias = "i") =>
+  `COALESCE(${ident(alias)}.issued_on, (SELECT owed_je.entry_date FROM journal_entry owed_je WHERE owed_je.entry_id = ${alias}.entry_id), ${alias}.created_at::date)`;
+
+/**
+ * THE OTHER SIDE: what a supplier is paid for their bill. Its total less the tax
+ * withheld from it, which is owed to the tax authority and sits on its own
+ * account (KB §8.5), the "net payable" of a purchase order. The bill credits the
+ * supplier with exactly this, so paying the full total paid the withheld tax a
+ * second time and their account never closed.
+ */
+const supplierNetSql = (alias = "si") => `(${ident(alias)}.amount_ttc - COALESCE(${alias}.wht_total, 0))`;
+
+/** What a supplier's bill still owes them. */
+const supplierOwedSql = (alias = "si") => `GREATEST(${supplierNetSql(alias)} - COALESCE(${alias}.amount_paid, 0), 0)`;
+
+module.exports = {
+  POSTED_STATUSES, POSTED_SQL, paidSql, creditedSql, settledSql, owedSql, invoiceDateSql,
+  supplierNetSql, supplierOwedSql,
+};

@@ -4,6 +4,7 @@ const { insertOne, getById, page, TOTAL_COL, splitTotal, updateOne } = require("
 const { normaliseReference } = require("../../../services/documents/operation-reference");
 // Actual cost is NET of reconciliation reversals — see shared/finance/cost-entry-sql.
 const { netAmountSql } = require("../../../shared/finance/cost-entry-sql");
+const { POSTED_SQL, owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const { nameSql } = require("./operations_file.in_charge");
 
 /**
@@ -273,9 +274,8 @@ async function overview(client, dossierId) {
       "FROM invoice WHERE dossier_id = $1 AND type = 'FINAL'",
   );
   const [outstanding] = await q(
-    "SELECT COALESCE(SUM(i.total_ttc - COALESCE(a.allocated, 0)), 0) AS outstanding " +
-      "FROM invoice i LEFT JOIN (SELECT invoice_id, SUM(amount) AS allocated FROM payment_allocation GROUP BY invoice_id) a ON a.invoice_id = i.invoice_id " +
-      "WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status IN ('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')",
+    `SELECT COALESCE(SUM(${owedSql("i")}), 0) AS outstanding ` +
+      `FROM invoice i WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status IN ${POSTED_SQL}`,
   );
   const milestones = await q(
     "SELECT status, COUNT(*)::int AS n FROM milestone_instance WHERE dossier_id = $1 GROUP BY status",

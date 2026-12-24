@@ -100,16 +100,28 @@ describe("DN-04: receipts and advances keep their number", () => {
     const repo = require("../../src/modules/finance/proforma/proforma.repo");
     const journalEntry = require("../../src/modules/finance/journal_entry/journal_entry.service");
     const documents = require("../../src/services/documents/document.service");
-    const accounts = require("../../src/shared/config/finance-accounts");
-    jest.spyOn(accounts, "accountFor").mockResolvedValue("4191");
-    jest.spyOn(journalEntry, "buildAndInsert").mockResolvedValue({ entry: { entry_id: "je1" } });
+    const partyAccounting = require("../../src/modules/master/party-accounting.service");
+    jest.spyOn(partyAccounting, "advanceAccount").mockResolvedValue("41910007");
+    const book = jest.spyOn(journalEntry, "buildAndInsert").mockResolvedValue({ entry: { entry_id: "je1" } });
     jest.spyOn(numbering, "allocate").mockResolvedValue({ number: "SLAS-PRO-2026-00012", seq: 12, year: 2026 });
     jest.spyOn(documents, "capture").mockResolvedValue({});
     const insert = jest.spyOn(repo, "insertAdvance").mockImplementation(async (_c, data) => ({ advance_id: "a1", ...data }));
     const c = fakeClient();
-    const out = await service.recordPayment(c, { entityId: "e1", amount: 500, entryDate: "2026-12-15", sourceDocRef: "x" });
+    const out = await service.recordPayment(c, { entityId: "e1", clientId: "c1", amount: 500, treasuryCoa: "5211", entryDate: "2026-12-15", sourceDocRef: "x" });
     expect(insert.mock.calls[0][1].doc_number).toBe("SLAS-PRO-2026-00012");
     expect(out.advance.doc_number).toBe("SLAS-PRO-2026-00012");
+    // On the client's own advance account, dated the day it was received (E2E-77).
+    expect(book.mock.calls[0][1].lines).toContainEqual(expect.objectContaining({ account_code: "41910007", debit: 0, credit: 500 }));
+    expect(insert.mock.calls[0][1]).toMatchObject({ client_id: "c1", received_on: "2026-12-15" });
+  });
+
+  test("an advance or a receipt that names no client is refused before anything is written (E2E-77)", async () => {
+    const advances = require("../../src/modules/finance/proforma/proforma.service");
+    const receipts = require("../../src/modules/finance/smart_receivables/smart_receivables.service");
+    const c = fakeClient();
+    await expect(advances.recordPayment(c, { entityId: "e1", amount: 500, treasuryCoa: "5211", entryDate: "2026-12-15", sourceDocRef: "x" })).rejects.toMatchObject({ code: "CLIENT_REQUIRED", status: 422 });
+    await expect(receipts.createDraft(c, { amount: 500 })).rejects.toMatchObject({ code: "CLIENT_REQUIRED", status: 422 });
+    expect(c.calls).toEqual([]);
   });
 
   test("the receipt's posting update carries its number", () => {

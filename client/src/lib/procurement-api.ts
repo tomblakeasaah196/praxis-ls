@@ -239,8 +239,14 @@ export type SupplierInvoice = {
   ref?: string | null;
   supplier_id?: string | null;
   dossier_id?: string | null;
+  /** The supplier's own number for it. */
+  supplier_ref?: string | null;
+  /** Written when the bill is posted; until then, `draft_ttc` says what its lines come to. */
   amount_ttc?: number | null;
+  draft_ttc?: number | string | null;
   amount_paid?: number | null;
+  /** What is left to pay the supplier once posted: the total less the tax withheld and what was paid. */
+  owed?: number | string | null;
   status: string;
   due_on?: string | null;
   created_at?: string;

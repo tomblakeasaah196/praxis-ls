@@ -21,7 +21,7 @@ module.exports = {
   match: asyncHandler(async (req, res) => res.json({ data: await req.tenantDb((c) => service.match(c, { supplierInvoiceId: req.params.id, actor: actor(req) })) })),
   post: asyncHandler(async (req, res) => {
     const b = req.body;
-    const data = await req.tenantDb((c) => service.post(c, { supplierInvoiceId: req.params.id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, supplierAccount: b.supplier_account, actor: actor(req), ip: req.ip }));
+    const data = await req.tenantDb((c) => service.post(c, { supplierInvoiceId: req.params.id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, actor: actor(req), ip: req.ip }));
     // Auto-generate the supplier-invoice PDF when it hits the ledger.
     if (data && data.supplier_invoice && data.supplier_invoice.status === "POSTED_LOCKED") {
       enqueueDocument({ tenantMeta: req.tenant, env: req.env, docType: "SUPPLIER_INVOICE", recordId: req.params.id });

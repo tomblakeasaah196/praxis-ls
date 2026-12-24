@@ -18,6 +18,7 @@ const changeRequest = require("./_shared/change-request.service");
 const supplierScorecard = require("./supplier_scorecard.service");
 const { maskBank } = require("./_shared/confidential");
 const { AppError } = require("../../utils/errors");
+const { owedSql, supplierOwedSql } = require("../../shared/finance/invoice-owed.sql");
 
 const INVOICE_LOCKED = ["ISSUED_LOCKED", "APPROVED_LOCKED", "POSTED_LOCKED"];
 const SUPPLIER_POSTED = ["POSTED_LOCKED", "PAID"];
@@ -55,33 +56,23 @@ function bucketOf(daysOver) {
  *  aging SQL in `clientKpis` sums, but row-level for the drill-down modal. */
 async function clientOpenInvoices(c, partyId) {
   const { rows } = await c.query(
-    `WITH finals AS (
-       SELECT invoice_id, doc_number, total_ttc, payment_due_on FROM invoice
-        WHERE client_id = $1 AND type = 'FINAL' AND status = ANY($2)
-     ),
-     paid AS (
-       SELECT invoice_id, SUM(amount) amt FROM payment_allocation
-        WHERE invoice_id IN (SELECT invoice_id FROM finals) GROUP BY invoice_id
-     )
-     SELECT f.invoice_id AS id, f.doc_number, f.payment_due_on AS due_on,
-            GREATEST(f.total_ttc - COALESCE(p.amt, 0), 0) AS amount
-       FROM finals f LEFT JOIN paid p ON p.invoice_id = f.invoice_id
-      WHERE GREATEST(f.total_ttc - COALESCE(p.amt, 0), 0) > 0`,
+    `SELECT f.invoice_id AS id, f.doc_number, f.payment_due_on AS due_on, ${owedSql("f")} AS amount
+       FROM invoice f
+      WHERE f.client_id = $1 AND f.type = 'FINAL' AND f.status = ANY($2) AND ${owedSql("f")} > 0`,
     [partyId, INVOICE_LOCKED],
   );
   return rows;
 }
 
-/** Open (POSTED_LOCKED, not yet PAID) bills for a supplier. There is no
- *  partial-payment/allocation table on the AP side — a supplier invoice settles
- *  whole — so its full amount_ttc is the outstanding balance. */
+/** Open (POSTED_LOCKED, not yet PAID) bills for a supplier, each for what it
+ *  still owes them: less the tax withheld and what was already paid. */
 async function supplierOpenInvoices(c, partyId) {
   const { rows } = await c.query(
     // P-03: a bill is summed in the base currency (amount × its own posted
     // fx_rate, 1 for a base-currency bill) and shown in its own.
-    `SELECT supplier_invoice_id AS id, doc_number, due_on, amount_ttc * fx_rate AS amount,
-            currency, amount_ttc AS amount_doc
-       FROM supplier_invoice WHERE supplier_id = $1 AND status = 'POSTED_LOCKED'`,
+    `SELECT si.supplier_invoice_id AS id, si.doc_number, si.due_on, ${supplierOwedSql("si")} * si.fx_rate AS amount,
+            si.currency, ${supplierOwedSql("si")} AS amount_doc
+       FROM supplier_invoice si WHERE si.supplier_id = $1 AND si.status = 'POSTED_LOCKED'`,
     [partyId],
   );
   return rows;
@@ -183,17 +174,9 @@ async function clientKpis(c, partyId, party) {
   const { outstanding, overdue } = await clientRepo.outstandingFor(c, partyId);
   const aging = await one(
     c,
-    `WITH finals AS (
-       SELECT invoice_id, total_ttc, payment_due_on FROM invoice
-        WHERE client_id = $1 AND type = 'FINAL' AND status = ANY($2)
-     ),
-     paid AS (
-       SELECT invoice_id, SUM(amount) amt FROM payment_allocation
-        WHERE invoice_id IN (SELECT invoice_id FROM finals) GROUP BY invoice_id
-     ),
-     rem AS (
-       SELECT f.payment_due_on, GREATEST(f.total_ttc - COALESCE(p.amt, 0), 0) AS due
-         FROM finals f LEFT JOIN paid p ON p.invoice_id = f.invoice_id
+    `WITH rem AS (
+       SELECT f.payment_due_on, ${owedSql("f")} AS due
+         FROM invoice f WHERE f.client_id = $1 AND f.type = 'FINAL' AND f.status = ANY($2)
      )
      SELECT
        COALESCE(SUM(due) FILTER (WHERE payment_due_on IS NULL OR payment_due_on >= CURRENT_DATE), 0) AS current,
@@ -232,10 +215,10 @@ async function supplierKpis(c, partyId) {
   const payable = await one(
     c,
     `SELECT
-       COALESCE(SUM(amount_ttc * fx_rate) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
-       COALESCE(SUM(amount_ttc * fx_rate) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
+       COALESCE(SUM(${supplierOwedSql("si")} * si.fx_rate) FILTER (WHERE status = 'POSTED_LOCKED'), 0) AS payables,
+       COALESCE(SUM(${supplierOwedSql("si")} * si.fx_rate) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE), 0) AS overdue,
        MIN(due_on) FILTER (WHERE status = 'POSTED_LOCKED' AND due_on < CURRENT_DATE) AS oldest_due
-     FROM supplier_invoice WHERE supplier_id = $1`,
+     FROM supplier_invoice si WHERE supplier_id = $1`,
     [partyId],
   );
   const ytd = await one(

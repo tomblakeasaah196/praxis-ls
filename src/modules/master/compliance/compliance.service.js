@@ -16,6 +16,9 @@
 const rules = require("./compliance.rules");
 const clientRepo = require("../client_master/client_master.repo");
 const masterConfig = require("../master_config/master_config.service");
+const partyAccounting = require("../party-accounting.service");
+const { supplierNetSql } = require("../../../shared/finance/invoice-owed.sql");
+const { moneyText } = require("../../../shared/text/figures");
 const { audit } = require("../../../shared/events/emit");
 const { AppError } = require("../../../utils/errors");
 
@@ -206,8 +209,14 @@ async function sync(client, { kind, partyId }) {
 
 /**
  * GL-integrity parity (§4.2). Sum the locked source documents against what
- * posted to the party's aux account; a mismatch over 1 XAF raises (or keeps) a
+ * posted to the party's own account; a mismatch over 1 XAF raises (or keeps) a
  * RED flag, and a match resolves it. Returns the two totals and the delta.
+ *
+ * Left out, because no document of this list stands behind them (E2E-77): an
+ * entry that was reversed and its reversal, and a payment request, whose refund
+ * to a client debits the same account an invoice does. The accounts of the
+ * records merged into this one count: their documents are now this party's. A
+ * supplier's bill counts for what it credits them, the tax withheld left out.
  */
 async function glParity(client, { kind, partyId }) {
   const c = cfg(kind);
@@ -226,7 +235,7 @@ async function glParity(client, { kind, partyId }) {
     docTotal = Number(rows[0].t) || 0;
   } else {
     const { rows } = await client.query(
-      "SELECT COALESCE(SUM(amount_ttc), 0) AS t FROM supplier_invoice WHERE supplier_id = $1 AND status = ANY($2)",
+      `SELECT COALESCE(SUM(${supplierNetSql("si")}), 0) AS t FROM supplier_invoice si WHERE si.supplier_id = $1 AND si.status = ANY($2)`,
       [partyId, SUPPLIER_INVOICE_POSTED],
     );
     docTotal = Number(rows[0].t) || 0;
@@ -236,15 +245,18 @@ async function glParity(client, { kind, partyId }) {
   const { rows: glRows } = await client.query(
     `SELECT COALESCE(SUM(jl.${c.auxSide}), 0) AS g
        FROM journal_line jl JOIN journal_entry je ON je.entry_id = jl.entry_id
-      WHERE jl.account_code = $1 AND je.status = 'validated'`,
-    [party.coa_aux_account],
+      WHERE jl.account_code = ANY($1) AND je.status = 'validated'
+        AND COALESCE(je.source_doc_ref, '') NOT LIKE 'cash_request:%'
+        AND je.corrects_entry_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM journal_entry rev WHERE rev.corrects_entry_id = je.entry_id AND rev.status = 'validated')`,
+    [await partyAccounting.accountsOf(client, { kind, partyId })],
   );
   const gl = Number(glRows[0].g) || 0;
   const mismatch = Math.round((docTotal - gl) * 100) / 100;
   const flagged = Math.abs(mismatch) > 1;
 
   const desired = flagged
-    ? [{ rule_key: "party.gl_mismatch", severity: "RED", message: `GL Integrity Mismatch — possible unposted document or manual journal (docs ${docTotal} vs GL ${gl})` }]
+    ? [{ rule_key: "party.gl_mismatch", severity: "RED", message: `The ${kind === "client" ? "invoices" : "supplier invoices"} and the ledger do not agree: ${moneyText(docTotal, "XAF", "en")} on the documents, ${moneyText(gl, "XAF", "en")} in the ledger. Look for a document not posted, or an entry made by hand.` }]
     : [];
   // Reconcile ONLY the gl_mismatch flag, leaving the rules-driven flags alone.
   const open = (await openFlags(client, entityRef)).filter((f) => f.rule_key === "party.gl_mismatch");

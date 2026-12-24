@@ -52,9 +52,10 @@ const FALLBACK = {
   treasury: "5211", // Banque principale (NOT 521 — see the header)
   cash: "571", // Caisse siège
   disbursement: "4731", // Mandants (requires_analytic → needs a dossier_id)
-  customer: "4111", // Clients
-  customer_advance: "4191", // Clients, avances et acomptes reçus
-  supplier: "4011", // Fournisseurs
+  // No client and no supplier here: 4111, 4191 and 4011 are headings as soon as
+  // one party has its account, and every entry names that party's own
+  // (master/party-accounting.service, E2E-77). The three roles are still in the
+  // settings row seed 9095 writes; nothing reads them.
   loan: "162", // Emprunts auprès des établissements de crédit
   loan_interest: "671", // Intérêts des emprunts (made postable by seed 9095)
   fx_loss: "676", // Pertes de change

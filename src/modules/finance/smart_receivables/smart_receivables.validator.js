@@ -4,7 +4,8 @@ const { AppError } = require("../../../utils/errors");
 
 const schemas = {
   create: z.object({
-    client_id: z.string().guid().optional().nullable(),
+    // Whose money it is: the amount goes to that client's own account.
+    client_id: z.string().guid(),
     method: z.enum(["BANK", "CASH", "MOBILE_MONEY", "CHEQUE"]).optional(),
     treasury_account_id: z.string().guid().optional().nullable(),
     amount: z.number().positive(),
@@ -14,7 +15,6 @@ const schemas = {
     entity_id: z.string().guid(),
     entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     source_doc_ref: z.string().min(1).optional(),
-    customer_account: z.string().optional(),
   }),
   // AI-facing: receipt_id in the payload → list_receipts picker.
   aiPost: z.object({
@@ -22,7 +22,6 @@ const schemas = {
     entity_id: z.string().guid(),
     entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     source_doc_ref: z.string().min(1).optional(),
-    customer_account: z.string().optional(),
   }),
 };
 

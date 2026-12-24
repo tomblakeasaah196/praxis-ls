@@ -7,7 +7,7 @@ import { AccessLink } from "@/components/ui/access-link";
 import { OperationsFilePicker } from "@/components/operations/file-picker";
 import { useDossierRefs } from "@/lib/use-dossier-refs";
 import { pageShell } from "@/lib/layout";
-import { tr } from "@/lib/i18n";
+import { tr, trc } from "@/lib/i18n";
 import * as React from "react";
 import { useFocusRow } from "@/lib/use-focus-row";
 import { tenant, ApiError } from "@/lib/api-client";
@@ -23,7 +23,7 @@ import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field, Select } from "@/components/ui/modal";
 import * as fin from "@/lib/finance-api";
-import { useOptions, optionLabel } from "./shared";
+import { useOptions, optionLabel, withChosen } from "./shared";
 import { useCan } from "@/lib/route-access";
 
 function AdvancePaymentForm({
@@ -42,6 +42,8 @@ function AdvancePaymentForm({
 
   const [entityId, setEntityId] = React.useState("");
   const [clientId, setClientId] = React.useState("");
+  /** The chosen file's client, named even when the list does not reach it. */
+  const [fileClient, setFileClient] = React.useState<fin.Option | null>(null);
   const [dossierId, setDossierId] = React.useState("");
   const [amount, setAmount] = React.useState("");
   const [treasuryCoa, setTreasuryCoa] = React.useState("");
@@ -54,6 +56,7 @@ function AdvancePaymentForm({
     if (!open) return;
     setEntityId("");
     setClientId("");
+    setFileClient(null);
     setDossierId("");
     setAmount("");
     setTreasuryCoa("");
@@ -64,7 +67,7 @@ function AdvancePaymentForm({
 
   const amt = amount.trim() === "" ? 0 : Number(amount);
   const canSubmit =
-    !!entityId && amt > 0 && !!entryDate && !!sourceRef && !busy;
+    !!entityId && !!clientId && amt > 0 && !!entryDate && !!sourceRef && !busy;
 
   async function submit() {
     setBusy(true);
@@ -72,7 +75,7 @@ function AdvancePaymentForm({
     try {
       await fin.payAdvance({
         entity_id: entityId,
-        client_id: clientId || undefined,
+        client_id: clientId,
         dossier_id: dossierId || undefined,
         amount: amt,
         treasury_coa: treasuryCoa || undefined,
@@ -94,8 +97,8 @@ function AdvancePaymentForm({
     <Modal
       open={open}
       onClose={onClose}
-      title="Record customer advance"
-      description="Posts the advance to 4191 (customer advances), not revenue."
+      title={tr("Record Customer Advance")}
+      description={tr("The money stays on the client's own account until an invoice deducts it. It is not income yet.")}
       size="lg"
     >
       <div className="space-y-4">
@@ -113,13 +116,13 @@ function AdvancePaymentForm({
               ))}
             </Select>
           </Field>
-          <Field label={tr("Client")}>
+          <Field label={tr("Client")} required>
             <Select
               value={clientId}
               onChange={(e) => setClientId(e.target.value)}
             >
-              <option value="">Select client…</option>
-              {clients.map((o) => (
+              <option value="">{tr("Select client…")}</option>
+              {withChosen(clients, fileClient).map((o) => (
                 <option key={o.id} value={o.id}>
                   {optionLabel(o)}
                 </option>
@@ -127,10 +130,16 @@ function AdvancePaymentForm({
             </Select>
           </Field>
           <OperationsFilePicker
-            label={tr("Operations file")}
-            hint="Links this to an operations file — sets service type and matches advances."
+            about={tr("An invoice deducts the advances recorded on its own file.")}
             value={dossierId || null}
-            onSelect={(picked) => setDossierId(picked.dossier_id)}
+            onSelect={(picked, file) => {
+              setDossierId(picked.dossier_id);
+              if (!entityId && file.entity_id) setEntityId(String(file.entity_id));
+              if (!clientId && file.client_id) {
+                setFileClient({ id: String(file.client_id), label: String(picked.client_name || "") });
+                setClientId(String(file.client_id));
+              }
+            }}
             onClear={() => setDossierId("")}
           />
           <Field label={tr("Amount")} required>
@@ -141,18 +150,18 @@ function AdvancePaymentForm({
               className="num text-right"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
+              placeholder="0"
             />
           </Field>
           <Field
-            label="Treasury Account"
-            hint="Bank / cash / mobile-money account that received the funds."
+            label={tr("Treasury Account")}
+            about={tr("The bank, cash or mobile money account that received the money.")}
           >
             <Select
               value={treasuryCoa}
               onChange={(e) => setTreasuryCoa(e.target.value)}
             >
-              <option value="">Default treasury account</option>
+              <option value="">{tr("Default treasury account")}</option>
               {accounts.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.label}
@@ -170,7 +179,7 @@ function AdvancePaymentForm({
             <Input
               value={sourceRef}
               onChange={(e) => setSourceRef(e.target.value)}
-              placeholder="ADV-2026-0001"
+              placeholder={tr("Bank slip or transfer reference")}
             />
           </Field>
         </div>
@@ -179,10 +188,10 @@ function AdvancePaymentForm({
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Record advance
+            {tr("Record Advance")}
           </Button>
         </div>
       </div>
@@ -213,8 +222,8 @@ export const ProformasPage = () => {
       .catch((e) => {
         if (!live) return;
         if (e instanceof ApiError && e.status === 403)
-          setError("You don't have permission to view this.");
-        else setError(e instanceof ApiError ? e.message : "Failed to load.");
+          setError(tr("You don't have permission to view this."));
+        else setError(e instanceof ApiError ? e.message : tr("Failed to load."));
       });
     return () => {
       live = false;
@@ -261,44 +270,43 @@ export const ProformasPage = () => {
   const columns: Column<Record<string, unknown>>[] = [
     {
       key: "received",
-      label: "Received",
+      label: tr("Received On"),
       render: (r) =>
         dateFmt(str(r, "received_on") || str(r, "created_at") || null),
     },
     {
       key: "client",
-      label: "Client",
+      label: tr("Client"),
       render: (r) => (
         <span className="font-medium text-foreground">
-          {clientName[str(r, "client_id")] || "—"}
+          {clientName[str(r, "client_id")] || ""}
         </span>
       ),
     },
     {
       key: "dossier",
-      label: "File",
+      label: tr("File"),
       render: (r) => (
         <span className="num text-muted-foreground">
-          {dossierRef[str(r, "dossier_id")] ||
-            (r.dossier_id ? str(r, "dossier_id").slice(0, 8) : "—")}
+          {dossierRef[str(r, "dossier_id")] || ""}
         </span>
       ),
     },
     {
       key: "amount",
-      label: "Amount",
+      label: tr("Amount"),
       className: "num text-right",
       render: (r) => moneyFmt(Number(r.amount ?? 0)),
     },
     {
       key: "applied",
-      label: "Applied",
+      label: trc("Deducted", "advance"),
       className: "num text-right",
       render: (r) => moneyFmt(Number(r.applied_amount ?? 0)),
     },
     {
       key: "open",
-      label: "Open",
+      label: tr("Still Held"),
       className: "num text-right",
       render: (r) => (
         <span className="font-medium">
@@ -316,7 +324,7 @@ export const ProformasPage = () => {
           <DocButton
             docType="PROFORMA_ADVANCE"
             id={str(r, "advance_id")}
-            title={`Proforma ${clientName[str(r, "client_id")] || ""}`.trim()}
+            title={[tr("Proforma"), clientName[str(r, "client_id")]].filter(Boolean).join(" · ")}
             label={tr("View")}
           />
         </div>
@@ -329,23 +337,23 @@ export const ProformasPage = () => {
       <PageHeader
         eyebrow={<HubCrumb area="Billing" to="/billing" />}
         title={tr("Proformas & Deposits")}
-        description="Advance payments received against a proforma — posts to 4191 (customer advances), not revenue. Priced offers with line items live in Quotations."
+        description={tr("Money a client paid before being invoiced. The next invoice on the file deducts it.")}
         action={
           <div className="flex items-center gap-3">
             <AccessLink
               to="/sales/quotations"
               className="text-sm text-muted-foreground transition-colors hover:text-primary-ink"
             >
-              View quotations →
+              {tr("View Quotations")} →
             </AccessLink>
-            {can("create") && <Button onClick={() => setOpen(true)}>Record advance</Button>}
+            {can("create") && <Button onClick={() => setOpen(true)}>{tr("Record Advance")}</Button>}
           </div>
         }
       />
       <HubTabs />
       <KpiRow>
         <KpiTile label={tr("Advances")} value={String(list.length)} />
-        <KpiTile label="Open (unapplied)" value={moneyFmt(totalOpen)} />
+        <KpiTile label={tr("Still Held")} value={moneyFmt(totalOpen)} />
       </KpiRow>
       <DataList
         columns={columns}
@@ -355,8 +363,8 @@ export const ProformasPage = () => {
         rowKey={(r, i) => str(r, "advance_id") || String(i)}
         highlightRowKey={focusId}
         empty={{
-          title: "No advances yet",
-          hint: "Record a customer advance to get started.",
+          title: tr("No advances yet"),
+          hint: tr("Record what a client paid before being invoiced."),
         }}
       />
 

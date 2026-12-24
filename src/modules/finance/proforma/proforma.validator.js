@@ -3,7 +3,8 @@ const { z } = require("zod");
 const { AppError } = require("../../../utils/errors");
 const pay = z.object({
   entity_id: z.string().guid(),
-  client_id: z.string().guid().optional(),
+  // Whose advance it is: it is held on that client's own account.
+  client_id: z.string().guid(),
   dossier_id: z.string().guid().optional(),
   amount: z.number().positive(),
   treasury_coa: z.string().optional(),

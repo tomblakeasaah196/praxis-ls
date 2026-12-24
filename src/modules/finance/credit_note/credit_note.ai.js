@@ -30,7 +30,7 @@ module.exports = {
       schema: validator.schemas.create,
       permission: { module: MOD, action: "create" },
       confirm: true,
-      describe: "Draft a credit note, optionally against the FINAL invoice it reverses. Nothing posts until it is approved.",
+      describe: "Draft a credit note, optionally against the posted FINAL invoice it reverses, whose client and operations file it then takes. Without one, client_id is needed before it can be posted. Nothing posts until it is approved.",
     },
     {
       key: "update_credit_note",
@@ -46,7 +46,7 @@ module.exports = {
       schema: validator.schemas.aiPost,
       permission: { module: MOD, action: "approve" },
       confirm: true,
-      describe: "Post a credit note by id: allocate its number and write the reversing sale entry to the ledger.",
+      describe: "Post a credit note by id: allocate its number and write the reversing sale entry to the ledger, on the client's own account.",
     },
   ],
 };

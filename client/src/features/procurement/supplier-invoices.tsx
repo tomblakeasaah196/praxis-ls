@@ -6,14 +6,13 @@
 
 import * as React from "react";
 import { RequestPaymentButton } from "@/features/costing/request-payment-button";
-import { tr } from "@/lib/i18n";
+import { tr, trc, tv } from "@/lib/i18n";
 import { HubTabs, HubCrumb } from "@/components/tabbed-hub";
 import { Button } from "@/components/ui/button";
-import { DateField } from "@/components/ui/date-field";
 import { FormButtons } from "@/components/ui/form-buttons";
 import { DocButton } from "@/components/doc-button";
 import { Input } from "@/components/ui/input";
-import { Modal, Field, Select } from "@/components/ui/modal";
+import { Modal, Field } from "@/components/ui/modal";
 import { ErrorState } from "@/components/ui/states";
 import { PageHeader, DataList, type Column } from "@/components/data-list";
 import { KpiRow, KpiTile } from "@/components/ui/kpi-tile";
@@ -23,200 +22,27 @@ import { useFocusRow } from "@/lib/use-focus-row";
 import { RowActions } from "@/components/ui/row-actions";
 import { money, num, dateFmt, todayISO } from "@/lib/format";
 import { reportActionError } from "@/lib/action-error";
-import type { Entity, Supplier } from "@/lib/masterdata-api";
+import type { Supplier } from "@/lib/masterdata-api";
 import * as api from "@/lib/procurement-api";
 import { map, shell, tone } from "./shared";
+import { SupplierInvoiceForm } from "./supplier-invoice-form";
 import { useCan } from "@/lib/route-access";
 
-function SupplierInvoiceForm({
-  onClose,
-  onSaved,
-}: {
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { rows: entities } = useList<Entity>("/entities");
-  const { rows: suppliers } = useList<Supplier>("/suppliers");
-  const usableSuppliers = (suppliers || []).filter(
-    (s) => s.registration_status === "ACTIVE"
-      && s.verification_status === "VERIFIED"
-      && s.avl_status === "APPROVED",
-  );
-  const [f, setF] = React.useState({
-    entity_id: "",
-    supplier_id: "",
-    supplier_ref: "",
-    due_on: "",
-  });
-  const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const [lines, setLines] = React.useState<api.SupplierInvoiceLine[]>([
-    { label: "", unit_price: 0, expense_account: "" },
-  ]);
-  const setLine = (i: number, p: Partial<api.SupplierInvoiceLine>) =>
-    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...p } : l)));
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    const valid = lines.filter(
-      (l) => l.expense_account && Number(l.unit_price) >= 0,
-    );
-    if (valid.length === 0) {
-      setError("Add at least one line with an expense account.");
-      setBusy(false);
-      return;
-    }
-    try {
-      await api.createSupplierInvoice({
-        entity_id: f.entity_id,
-        supplier_id: f.supplier_id || undefined,
-        supplier_ref: f.supplier_ref || undefined,
-        due_on: f.due_on || undefined,
-        lines: valid.map((l) => ({
-          label: l.label,
-          qty: l.qty ? Number(l.qty) : undefined,
-          unit_price: Number(l.unit_price),
-          expense_account: l.expense_account,
-        })),
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(errMsg(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="lg"
-      title="New Supplier Invoice"
-      description="Capture a vendor invoice for matching and posting."
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")} required>
-            <Select
-              value={f.entity_id}
-              onChange={(e) => set("entity_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {(entities || []).map((en) => (
-                <option key={en.entity_id} value={en.entity_id}>
-                  {en.legal_name || en.code}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={tr("Supplier")}>
-            <Select
-              value={f.supplier_id}
-              onChange={(e) => set("supplier_id", e.target.value)}
-            >
-              <option value="">—</option>
-              {usableSuppliers.map((s) => (
-                <option key={s.supplier_id} value={s.supplier_id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Supplier Ref">
-            <Input
-              value={f.supplier_ref}
-              onChange={(e) => set("supplier_ref", e.target.value)}
-            />
-          </Field>
-          <Field label={tr("Due On")}>
-            <DateField
-              value={f.due_on}
-              onChange={(iso) => set("due_on", iso)}
-            />
-          </Field>
-        </div>
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="micro">{tr("Lines")}</span>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                setLines((l) => [
-                  ...l,
-                  { label: "", unit_price: 0, expense_account: "" },
-                ])
-              }
-            >
-              + Add line
-            </Button>
-          </div>
-          <div className="space-y-2">
-            {lines.map((l, i) => (
-              <div
-                key={i}
-                className="grid grid-cols-[1fr_110px_120px_auto] items-end gap-2"
-              >
-                <Field label={tr("Label")}>
-                  <Input
-                    value={l.label ?? ""}
-                    onChange={(e) => setLine(i, { label: e.target.value })}
-                  />
-                </Field>
-                <Field label={tr("Unit Price")}>
-                  <Input
-                    type="number"
-                    className="num text-right"
-                    value={String(l.unit_price ?? "")}
-                    onChange={(e) =>
-                      setLine(i, { unit_price: Number(e.target.value) })
-                    }
-                  />
-                </Field>
-                <Field label="Expense Acct">
-                  <Input
-                    className="num"
-                    value={l.expense_account ?? ""}
-                    onChange={(e) =>
-                      setLine(i, { expense_account: e.target.value })
-                    }
-                    placeholder="6…"
-                  />
-                </Field>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={lines.length === 1}
-                  onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
-                >
-                  ✕
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-        {error && <ErrorState message={error} />}
-        <FormButtons
-          busy={busy}
-          disabled={!f.entity_id || busy}
-          onCancel={onClose}
-          saveLabel="Create invoice"
-        />
-      </form>
-    </Modal>
-  );
+/** Where a bill stands, in the reader's words. */
+function statusWord(status: string): string {
+  const words: Record<string, string> = {
+    DRAFT: "Draft",
+    MATCHED: "Matched",
+    POSTED_LOCKED: "Posted",
+    PAID: "Paid",
+    REVERSED: "Reversed",
+  };
+  return tr(words[status] || status);
 }
 
-/** Reverse a POSTED_LOCKED or PAID invoice — contra entries for the posting and
- *  any payments (10721). The reason is the audit answer to "why did this hit
- *  the ledger and then come back". */
+/** Reverse a posted or paid bill: contra entries for the posting and any
+ *  payments (10721). The reason is the audit answer to "why did this hit the
+ *  ledger and then come back". */
 function ReverseForm({
   invoice,
   onClose,
@@ -250,18 +76,23 @@ function ReverseForm({
     <Modal
       open
       onClose={onClose}
-      title="Reverse invoice"
-      description={`Reverses ${invoice.ref || invoice.supplier_invoice_id.slice(0, 8)} — contra entries for the posting${invoice.status === "PAID" ? " and its payments" : ""}, status REVERSED.`}
+      title={tr("Reverse Invoice")}
+      description={tv(
+        invoice.status === "PAID"
+          ? "The entries of {{ref}} and of its payments are written again the other way round."
+          : "The entry of {{ref}} is written again the other way round.",
+        { ref: invoice.ref || tr("this invoice") },
+      )}
     >
       <form className="space-y-4" onSubmit={submit}>
         <Field
           label={tr("Reason")}
-          hint="Kept on the invoice as the audit trail."
+          about={tr("Kept with the invoice, so anybody can see why it was reversed.")}
         >
           <Input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Duplicate entry / supplier credit / wrong period…"
+            placeholder={tr("Entered twice, supplier credit, wrong period…")}
           />
         </Field>
         {error && <ErrorState message={error} />}
@@ -269,12 +100,15 @@ function ReverseForm({
           busy={busy}
           disabled={busy}
           onCancel={onClose}
-          saveLabel="Reverse invoice"
+          saveLabel={tr("Reverse Invoice")}
         />
       </form>
     </Modal>
   );
 }
+
+/** Bills in the books and not finished paying: a draft is not a debt yet, a paid or reversed one no more. */
+const isPayable = (i: api.SupplierInvoice) => i.status === "POSTED_LOCKED";
 
 export function SupplierInvoicesPage() {
   const can = useCan("MOD-61");
@@ -306,38 +140,45 @@ export function SupplierInvoicesPage() {
   const columns: Column<api.SupplierInvoice>[] = [
     {
       key: "ref",
-      label: "Ref",
+      label: tr("Number"),
       render: (r) => (
-        <span className="num font-medium text-foreground">
-          {r.ref || r.supplier_invoice_id.slice(0, 8)}
-        </span>
+        <>
+          <span className="num font-medium text-foreground">{r.ref || tr("Draft")}</span>
+          {r.supplier_ref ? <span className="micro block">{r.supplier_ref}</span> : null}
+        </>
       ),
     },
     {
       key: "supplier_id",
-      label: "Supplier",
+      label: tr("Supplier"),
       render: (r) => (r.supplier_id ? sname[r.supplier_id] || "—" : "—"),
     },
     {
       key: "amount_ttc",
-      label: "Amount",
+      label: tr("Total TTC"),
       className: "num text-right",
-      render: (r) => money(r.amount_ttc),
+      render: (r) => money(r.draft_ttc ?? r.amount_ttc),
     },
     {
       key: "amount_paid",
-      label: "Paid",
+      label: tr("Paid"),
       className: "num text-right",
       render: (r) =>
         r.amount_paid !== null && r.amount_paid !== undefined && Number(r.amount_paid) > 0
           ? money(r.amount_paid)
           : "—",
     },
-    { key: "due_on", label: "Due", render: (r) => dateFmt(r.due_on) },
+    {
+      key: "owed",
+      label: tr("Still to Pay"),
+      className: "num text-right",
+      render: (r) => (isPayable(r) ? money(r.owed) : ""),
+    },
+    { key: "due_on", label: tr("Due"), render: (r) => dateFmt(r.due_on) },
     {
       key: "status",
-      label: "Status",
-      render: (r) => <Pill tone={tone(r.status)}>{r.status}</Pill>,
+      label: tr("Status"),
+      render: (r) => <Pill tone={tone(r.status)}>{statusWord(r.status)}</Pill>,
     },
     {
       key: "_a",
@@ -347,7 +188,7 @@ export function SupplierInvoicesPage() {
           <DocButton
             docType="SUPPLIER_INVOICE"
             id={r.supplier_invoice_id}
-            title={r.ref || `Invoice ${r.supplier_invoice_id.slice(0, 8)}`}
+            title={r.ref || r.supplier_ref || tr("Draft")}
             label={tr("View")}
           />
           {!String(r.status).includes("POSTED") && can("approve") && (
@@ -357,7 +198,7 @@ export function SupplierInvoicesPage() {
               loading={busyId === r.supplier_invoice_id}
               onClick={() => post(r)}
             >
-              Post
+              {trc("Post", "ledger")}
             </Button>
           )}
           {/* TRX-33: the invoice asks Finance to pay it; the money leaves
@@ -375,7 +216,7 @@ export function SupplierInvoicesPage() {
               variant="ghost"
               onClick={() => setReversing(r)}
             >
-              Reverse
+              {tr("Reverse")}
             </Button>
           )}
         </RowActions>
@@ -387,8 +228,8 @@ export function SupplierInvoicesPage() {
       <PageHeader
         eyebrow={<HubCrumb area="Payments" to="/payments" />}
         title={tr("Payables")}
-        description="Vendor invoices: capture, match, post to the GL, then request payment."
-        action={can("create") && <Button onClick={() => setOpen(true)}>New invoice</Button>}
+        description={tr("What suppliers have billed you: enter it, post it, then request the payment.")}
+        action={can("create") && <Button onClick={() => setOpen(true)}>{tr("New Invoice")}</Button>}
       />
       <HubTabs />
       <KpiRow>
@@ -400,15 +241,9 @@ export function SupplierInvoicesPage() {
           )}
         />
         <KpiTile
-          label="Payable"
+          label={tr("Still to Pay")}
           value={money(
-            list
-              .filter((i) => !String(i.status).includes("POSTED"))
-              .reduce(
-                (s, r) =>
-                  s + (Number(r.amount_ttc) || 0) - (Number(r.amount_paid) || 0),
-                0,
-              ),
+            list.filter(isPayable).reduce((s, r) => s + (Number(r.owed) || 0), 0),
           )}
         />
       </KpiRow>
@@ -420,8 +255,8 @@ export function SupplierInvoicesPage() {
         rowKey={(r) => r.supplier_invoice_id}
         highlightRowKey={focusId}
         empty={{
-          title: "No supplier invoices",
-          hint: "Capture a vendor invoice to pay.",
+          title: tr("No supplier invoices"),
+          hint: tr("Enter one as soon as a supplier bills you."),
         }}
       />
       {open && (

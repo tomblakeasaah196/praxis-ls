@@ -25,7 +25,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NOT_A_MEMBER` | `PERMISSION_DENIED` | 7× |
 | `NOT_YOURS` | `PERMISSION_DENIED` | 3× |
 
-## All codes (1050)
+## All codes (1052)
 
 | Code | Status | Raised | Alias of |
 |---|---|---|---|
@@ -140,10 +140,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `BAD_MONTH` | 422 | 1× | — |
 | `BAD_NETWORK` | 422 | 1× | — |
 | `BAD_OPTION` | 422 | 1× | — |
-| `BAD_ORIGINAL` | 422 | 1× | — |
+| `BAD_ORIGINAL` | 422 | 2× | — |
 | `BAD_OTP_SUBJECT` | 422 | 1× | — |
 | `BAD_PARENT` | 422, 500 | 3× | — |
-| `BAD_PARTY_KIND` | 422 | 12× | — |
+| `BAD_PARTY_KIND` | 422 | 13× | — |
 | `BAD_PORTAL` | 422 | 1× | — |
 | `BAD_PRINCIPAL` | 422 | 2× | — |
 | `BAD_PROOF_METHOD` | 500 | 1× | — |
@@ -216,9 +216,10 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `CLIENT_CLOSED_REQUEST` | 499 | 1× | — |
 | `CLIENT_HAS_HISTORY` | — | 1× | — |
 | `CLIENT_HEADING_RETIRED` | — | 1× | — |
+| `CLIENT_MISMATCH` | 422 | 1× | — |
 | `CLIENT_NOT_DRAFT` | 409 | 2× | — |
 | `CLIENT_NOT_FOUND` | 422 | 2× | — |
-| `CLIENT_REQUIRED` | 422 | 17× | — |
+| `CLIENT_REQUIRED` | 422 | 18× | — |
 | `CLOCK_OUT_TIME_NEEDED` | 422 | 1× | — |
 | `CLOSES_WITH_FILE` | 422 | 1× | — |
 | `CLOSE_BLOCKED` | 422 | 1× | — |
@@ -285,7 +286,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `DOC_PREFIX_IN_USE` | — | 2× | — |
 | `DOC_TYPE_NOT_SIGNABLE` | 422 | 1× | — |
 | `DOSSIERS_REQUIRED` | 422 | 1× | — |
-| `DOSSIER_REQUIRED` | 422 | 1× | — |
+| `DOSSIER_REQUIRED` | 422 | 2× | — |
 | `DRAFT_UNAVAILABLE` | — | 1× | — |
 | `DRIVER_LICENCE_REQUIRED` | 422 | 1× | — |
 | `DUPLICATE` | 409 | 5× | — |
@@ -432,6 +433,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `INVALID_VALUE` | 409, 422 | 13× | — |
 | `INVITE_FAILED` | 502 | 1× | — |
 | `INVITE_NOT_SENT` | 502 | 1× | — |
+| `INVOICE_INCOMPLETE` | 422 | 1× | — |
 | `INVOICE_NOT_ISSUED` | 409 | 1× | — |
 | `INVOICE_POSTED` | 422 | 1× | — |
 | `IN_CHARGE_INACTIVE` | 422 | 1× | — |
@@ -608,7 +610,7 @@ Recorded, deliberately NOT renamed: a code a client already switches on cannot b
 | `NO_COA` | 422 | 1× | — |
 | `NO_COMPANY` | — | 1× | — |
 | `NO_CONTENT_HASH` | 422 | 1× | — |
-| `NO_CONTROL_ACCOUNT` | 500 | 2× | — |
+| `NO_CONTROL_ACCOUNT` | 500 | 1× | — |
 | `NO_COSTING` | 422 | 2× | — |
 | `NO_COUNTERPART` | 422 | 1× | — |
 | `NO_CUSTODIAN` | 422 | 2× | — |

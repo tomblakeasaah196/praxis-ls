@@ -21,7 +21,7 @@ module.exports = {
   post: asyncHandler(async (req, res) => {
     const b = req.body;
     const data = await req.tenantDb((c) => service.post(c, {
-      receiptId: req.params.id, entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, customerAccount: b.customer_account, actor: actor(req), ip: req.ip,
+      receiptId: req.params.id, entityId: b.entity_id, entryDate: b.entry_date, sourceDocRef: b.source_doc_ref, actor: actor(req), ip: req.ip,
     }));
     res.json({ data });
   }),

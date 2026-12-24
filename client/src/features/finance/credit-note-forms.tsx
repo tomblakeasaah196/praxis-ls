@@ -3,28 +3,111 @@
  *
  * Split from `./credit-notes` in Phase 3 (audit F7) so neither file carries a
  * screen and its four forms at once.
+ *
+ * A note starts from the invoice it credits: that invoice says which client and
+ * which operations file it is for (E2E-77), and hands over its lines to be
+ * lowered or removed. A note against no invoice names its client itself.
  */
 import * as React from "react";
-import { tr } from "@/lib/i18n";
+import { tr, tv } from "@/lib/i18n";
 import { boxName } from "@/lib/container-types";
+import { dateFmt, money } from "@/lib/format";
 import { errMsg } from "@/lib/use-resource";
 import { LoadingRow, ErrorState } from "@/components/ui/states";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal, Field } from "@/components/ui/modal";
-import { SearchSelect } from "@/components/ui/search-select";
+import { SearchSelect, type Row } from "@/components/ui/search-select";
+import { OperationsFilePicker } from "@/components/operations/file-picker";
 import * as fin from "@/lib/finance-api";
 import type { CreditNote, CreditNoteLineInput } from "@/lib/finance-api";
-import {
-  useOptions,
-  optionLabel,
-  expandInvLines,
-  type InvLine,
-  blankInvLine,
-} from "./shared";
+import { expandInvLines, type InvLine, blankInvLine } from "./shared";
 import { DictLineCell } from "./line-picker";
 import { useCan } from "@/lib/route-access";
+
+const text = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+
+/* ── the invoice a note credits ─────────────────────────────────────────── */
+
+/** What the form needs to know of it. The two amounts are missing on a note opened to be edited. */
+type Credited = {
+  id: string;
+  number: string;
+  entityId: string;
+  clientId: string;
+  clientName: string;
+  dossierId: string;
+  dossierRef: string;
+  total?: number | string | null;
+  owed?: number | string | null;
+};
+
+const invoiceKey = (r: Row) => text(r.invoice_id);
+/** The three things the server searches, so what it finds is never narrowed away here. */
+const invoiceLabel = (r: Row) => [text(r.doc_number), text(r.client_name), text(r.dossier_ref)].filter(Boolean).join(" · ");
+const invoiceRow = (r: Row) => (
+  <span className="flex items-baseline justify-between gap-3">
+    <span className="min-w-0 truncate">{invoiceLabel(r)}</span>
+    <span className="num shrink-0 text-xs text-muted-foreground">
+      {dateFmt(text(r.invoice_date) || null)} · {money(r.total_ttc as number | string | null)}
+    </span>
+  </span>
+);
+
+const creditedFrom = (r: Row): Credited => ({
+  id: text(r.invoice_id),
+  number: text(r.doc_number),
+  entityId: text(r.entity_id),
+  clientId: text(r.client_id),
+  clientName: text(r.client_name),
+  dossierId: text(r.dossier_id),
+  dossierRef: text(r.dossier_ref),
+  total: r.total_ttc as number | string | null,
+  owed: r.owed as number | string | null,
+});
+
+function InvoiceToCredit({ value, onPick }: { value: Credited | null; onPick: (picked: Credited) => void }) {
+  const facts = value
+    ? [
+        { label: tr("Client"), value: value.clientName },
+        { label: tr("Operations File"), value: value.dossierRef },
+        { label: tr("Invoice Total"), value: value.total == null ? "" : money(value.total) },
+        { label: tr("Still to Pay"), value: value.owed == null ? "" : money(value.owed) },
+      ].filter((f) => f.value)
+    : [];
+  return (
+    <div className="space-y-2">
+      <Field
+        label={tr("Invoice to Credit")}
+        about={tr("The credit note goes to that invoice's client and operations file, and comes off what is left to pay on it.")}
+      >
+        <SearchSelect
+          path="/final-invoices?posted=1"
+          label={tr("Invoice to Credit")}
+          value={value ? value.number : null}
+          placeholder={tr("Search by number, client or file…")}
+          getKey={invoiceKey}
+          getLabel={invoiceLabel}
+          renderRow={invoiceRow}
+          onSelect={(r) => onPick(creditedFrom(r))}
+        />
+      </Field>
+      {facts.length > 0 && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-border px-3.5 py-2.5 text-sm sm:grid-cols-4">
+          {facts.map((f) => (
+            <div key={f.label} className="min-w-0">
+              <dt className="micro">{f.label}</dt>
+              <dd className="break-words font-medium text-foreground">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+/* ── lines ──────────────────────────────────────────────────────────────── */
 
 function cnPayloadLines(lines: InvLine[]): CreditNoteLineInput[] {
   return lines
@@ -36,6 +119,44 @@ function cnPayloadLines(lines: InvLine[]): CreditNoteLineInput[] {
       is_disbursement: l.is_disbursement || undefined,
       container_type_ref_id: l.container_type_ref_id || null,
     }));
+}
+
+/** An invoice's or a note's stored lines as this editor holds them: one amount each, the line's total. */
+const linesOf = (stored: fin.CreditNoteDetail["lines"]): InvLine[] =>
+  (stored || []).map((l) => ({
+    dictionary_item_id: text(l.dictionary_item_id),
+    // "40000", not the "40000.00" the database answers.
+    amount: l.amount == null && l.line_ht == null ? "" : String(Number(l.amount ?? l.line_ht)),
+    is_disbursement: !!l.is_disbursement,
+    label: text(l.label),
+    // Read back so re-saving a draft does not strip the equipment tag.
+    container_type_ref_id: l.container_type_ref_id ? String(l.container_type_ref_id) : undefined,
+    container_type_label: boxName(l) || undefined,
+  }));
+
+/**
+ * The lines, and who wrote them. Choosing the invoice fills them from it;
+ * lines somebody typed or changed are never replaced.
+ */
+function useNoteLines() {
+  const [lines, set] = React.useState<InvLine[]>([blankInvLine()]);
+  const typed = React.useRef(false);
+  const put = (next: InvLine[]) => set(next.length ? next : [blankInvLine()]);
+  const setLines = React.useCallback<React.Dispatch<React.SetStateAction<InvLine[]>>>((next) => {
+    typed.current = true;
+    set(next);
+  }, []);
+  /** Start over: with a saved note's own lines, or with a blank one. */
+  const reset = React.useCallback((saved: InvLine[] = []) => {
+    typed.current = saved.length > 0;
+    put(saved);
+  }, []);
+  const fillFrom = React.useCallback(async (invoiceId: string) => {
+    if (typed.current) return;
+    const invoice = await fin.getInvoice(invoiceId);
+    if (!typed.current) put(linesOf(invoice.lines));
+  }, []);
+  return { lines, setLines, reset, fillFrom };
 }
 
 function CreditNoteLines({
@@ -53,55 +174,59 @@ function CreditNoteLines({
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">{tr("Lines")}</span>
+        {/* @access:open adds a blank line on screen; the note is written by the form's own button, which asks. */}
         <Button
           type="button"
           size="sm"
           variant="outline"
           onClick={() => setLines((ls) => [...ls, blankInvLine()])}
         >
-          + Add line
+          {tr("Add Line")}
         </Button>
       </div>
       {lines.map((l, i) => (
         <div
           key={i}
-          className="grid grid-cols-[1fr_1fr_8rem_auto_auto] items-start gap-2"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-t border-border pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_auto_auto] sm:border-t-0 sm:pt-0"
         >
           <Input
-            placeholder="Label (required)"
-            aria-label={`Label, line ${i + 1}`}
+            className="order-3 col-span-2 sm:order-none sm:col-span-1"
+            placeholder={tr("What is credited")}
+            aria-label={tv("Description, line {{n}}", { n: i + 1 })}
             value={l.label}
             onChange={(e) => setLine(i, { label: e.target.value })}
           />
-          {/* Picking a charge fills the label too — it is required here, and the
+          {/* Picking a charge fills the label too: it is required here, and the
               catalogue's own wording is the one that keeps grouping honest. */}
-          <DictLineCell
-            line={l}
-            index={i}
-            dossierId={dossierId}
-            onPick={(id, label) =>
-              setLine(i, {
-                dictionary_item_id: id,
-                label: label || l.label,
-                container_type_ref_id: undefined,
-                container_type_label: undefined,
-              })
-            }
-            onPickMulti={(id, label, _hit, picks) =>
-              setLines((ls) => expandInvLines(ls, i, id, label, picks))
-            }
-          />
+          <div className="order-1 min-w-0 sm:order-none">
+            <DictLineCell
+              line={l}
+              index={i}
+              dossierId={dossierId}
+              onPick={(id, label) =>
+                setLine(i, {
+                  dictionary_item_id: id,
+                  label: label || l.label,
+                  container_type_ref_id: undefined,
+                  container_type_label: undefined,
+                })
+              }
+              onPickMulti={(id, label, _hit, picks) =>
+                setLines((ls) => expandInvLines(ls, i, id, label, picks))
+              }
+            />
+          </div>
           <Input
             type="number"
             min="0"
             step="0.01"
-            className="num text-right"
+            className="num order-4 text-right sm:order-none"
             placeholder={tr("Amount")}
-            aria-label={`Amount, line ${i + 1}`}
+            aria-label={tv("Amount, line {{n}}", { n: i + 1 })}
             value={l.amount}
             onChange={(e) => setLine(i, { amount: e.target.value })}
           />
-          <label className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+          <label className="order-5 flex h-10 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground sm:order-none">
             <input
               type="checkbox"
               checked={l.is_disbursement}
@@ -109,12 +234,13 @@ function CreditNoteLines({
                 setLine(i, { is_disbursement: e.target.checked })
               }
             />
-            débours
+            {tr("Disbursement")}
           </label>
           <Button
             type="button"
             size="icon"
             variant="ghost"
+            className="order-2 justify-self-end sm:order-none"
             disabled={lines.length <= 1}
             onClick={() => setLines((ls) => ls.filter((_, idx) => idx !== i))}
             aria-label={tr("Remove line")}
@@ -127,6 +253,73 @@ function CreditNoteLines({
   );
 }
 
+/* ── who it is for, when it credits no invoice ──────────────────────────── */
+
+const entityKey = (r: Row) => text(r.entity_id);
+const entityName = (r: Row) => text(r.legal_name) || text(r.code);
+const clientKey = (r: Row) => text(r.client_id);
+const clientName = (r: Row) => text(r.name);
+
+type Picked = { id: string; label: string };
+const NOBODY: Picked = { id: "", label: "" };
+
+function PartyFields({
+  entity,
+  onEntity,
+  client,
+  onClient,
+  dossierId,
+  onDossier,
+}: {
+  /** Left out when the note already has its entity, which does not change. */
+  entity?: Picked;
+  onEntity?: (picked: Picked) => void;
+  client: Picked;
+  onClient: (picked: Picked) => void;
+  dossierId: string;
+  onDossier: (id: string) => void;
+}) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {entity && onEntity && (
+        <Field label={tr("Entity")} required>
+          <SearchSelect
+            path="/entities"
+            label={tr("Entity")}
+            value={entity.label || null}
+            placeholder={tr("Search entities…")}
+            getKey={entityKey}
+            getLabel={entityName}
+            onSelect={(r) => onEntity({ id: entityKey(r), label: entityName(r) })}
+          />
+        </Field>
+      )}
+      <Field label={tr("Client")} required>
+        <SearchSelect
+          path="/clients"
+          label={tr("Client")}
+          value={client.label || null}
+          placeholder={tr("Search clients…")}
+          getKey={clientKey}
+          getLabel={clientName}
+          onSelect={(r) => onClient({ id: clientKey(r), label: clientName(r) })}
+        />
+      </Field>
+      <OperationsFilePicker
+        about={tr("Every credit note is recorded on the file it is for.")}
+        value={dossierId || null}
+        onSelect={(picked, file) => {
+          onDossier(picked.dossier_id);
+          if (!client.id && file.client_id) onClient({ id: String(file.client_id), label: text(picked.client_name) });
+        }}
+        onClear={() => onDossier("")}
+      />
+    </div>
+  );
+}
+
+/* ── create ─────────────────────────────────────────────────────────────── */
+
 export function CreditNoteCreateForm({
   open,
   onClose,
@@ -137,27 +330,31 @@ export function CreditNoteCreateForm({
   onCreated: () => void;
 }) {
   const can = useCan("MOD-51");
-  const { opts: entities } = useOptions(fin.loadEntities, open);
-  const { opts: clients } = useOptions(fin.loadClients, open);
-  const { opts: invoices } = useOptions(fin.loadFinalInvoices, open);
-
-  const [entityId, setEntityId] = React.useState("");
-  const [clientId, setClientId] = React.useState("");
-  const [reversesInvoiceId, setReversesInvoiceId] = React.useState("");
-  const [lines, setLines] = React.useState<InvLine[]>([blankInvLine()]);
+  const [invoice, setInvoice] = React.useState<Credited | null>(null);
+  const [entity, setEntity] = React.useState<Picked>(NOBODY);
+  const [client, setClient] = React.useState<Picked>(NOBODY);
+  const [dossierId, setDossierId] = React.useState("");
+  const { lines, setLines, reset, fillFrom } = useNoteLines();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
-    setEntityId("");
-    setClientId("");
-    setReversesInvoiceId("");
-    setLines([blankInvLine()]);
+    setInvoice(null);
+    setEntity(NOBODY);
+    setClient(NOBODY);
+    setDossierId("");
+    reset();
     setError(null);
-  }, [open]);
+  }, [open, reset]);
 
-  const canSubmit = !!entityId && !busy;
+  const canSubmit = (!!invoice || (!!entity.id && !!client.id)) && !busy;
+
+  function pick(picked: Credited) {
+    setInvoice(picked);
+    setError(null);
+    fillFrom(picked.id).catch((e) => setError(errMsg(e)));
+  }
 
   async function submit() {
     setBusy(true);
@@ -165,9 +362,9 @@ export function CreditNoteCreateForm({
     try {
       const payloadLines = cnPayloadLines(lines);
       await fin.createCreditNote({
-        entity_id: entityId,
-        client_id: clientId || undefined,
-        reverses_invoice_id: reversesInvoiceId || undefined,
+        ...(invoice
+          ? { entity_id: invoice.entityId, reverses_invoice_id: invoice.id }
+          : { entity_id: entity.id, client_id: client.id, dossier_id: dossierId || undefined }),
         lines: payloadLines.length ? payloadLines : undefined,
       });
       onCreated();
@@ -179,108 +376,51 @@ export function CreditNoteCreateForm({
     }
   }
 
-  const entityLabel = (() => {
-    const o = entities.find((x) => x.id === entityId);
-    return o ? optionLabel(o) : null;
-  })();
-  const clientLabel = (() => {
-    const o = clients.find((x) => x.id === clientId);
-    return o ? optionLabel(o) : null;
-  })();
-  const invoiceLabel = (() => {
-    const o = invoices.find((x) => x.id === reversesInvoiceId);
-    return o ? optionLabel(o) : null;
-  })();
-
   if (!can("create")) return null;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="New Credit Note"
-      description="Reverses a finalised invoice; create a draft, then post to the ledger."
+      title={tr("New Credit Note")}
+      description={tr("Choose the invoice, then lower or remove the lines that stay billed.")}
       size="xl"
     >
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Entity")} required>
-            <SearchSelect
-              path="/entities"
-              value={entityLabel}
-              placeholder={tr("Search entities…")}
-              getLabel={(r) =>
-                r.code
-                  ? `${String(r.code)} — ${String(r.legal_name ?? r.entity_id)}`
-                  : String(r.legal_name ?? r.entity_id)
-              }
-              getKey={(r) => String(r.entity_id)}
-              onSelect={(r) => setEntityId(String(r.entity_id))}
-            />
-          </Field>
-          <Field label={tr("Client")}>
-            <SearchSelect
-              path="/clients"
-              value={clientLabel}
-              placeholder={tr("Search clients…")}
-              getLabel={(r) =>
-                r.ref
-                  ? `${String(r.ref)} — ${String(r.name ?? r.client_id)}`
-                  : String(r.name ?? r.client_id)
-              }
-              getKey={(r) => String(r.client_id)}
-              onSelect={(r) => setClientId(String(r.client_id))}
-            />
-          </Field>
-          <Field
-            label="Reverses Invoice"
-            hint="Finalised invoice this note credits"
-            className="sm:col-span-2"
-          >
-            <SearchSelect
-              path="/final-invoices"
-              value={invoiceLabel}
-              placeholder="Search finalised invoices…"
-              filter={(r) =>
-                String(r.status ?? r.state ?? "").toUpperCase() === "FINAL"
-              }
-              getLabel={(r) =>
-                String(
-                  r.doc_number ??
-                    r.ref ??
-                    r.invoice_id ??
-                    r.final_invoice_id ??
-                    "",
-                )
-              }
-              getKey={(r) => String(r.invoice_id ?? r.final_invoice_id ?? r.id)}
-              onSelect={(r) =>
-                setReversesInvoiceId(
-                  String(r.invoice_id ?? r.final_invoice_id ?? r.id),
-                )
-              }
-            />
-          </Field>
-        </div>
+        <InvoiceToCredit value={invoice} onPick={pick} />
+        {!invoice && (
+          <PartyFields
+            entity={entity}
+            onEntity={setEntity}
+            client={client}
+            onClient={setClient}
+            dossierId={dossierId}
+            onDossier={setDossierId}
+          />
+        )}
 
-        {/* No dossier on a stand-alone credit note — the equipment step lists
-            all active types rather than pre-filling from a file. */}
-        <CreditNoteLines lines={lines} setLines={setLines} dossierId={null} />
+        <CreditNoteLines
+          lines={lines}
+          setLines={setLines}
+          dossierId={(invoice ? invoice.dossierId : dossierId) || null}
+        />
 
         {error && <ErrorState message={error} />}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={submit} loading={busy} disabled={!canSubmit}>
-            Create draft
+            {tr("Create Draft")}
           </Button>
         </div>
       </div>
     </Modal>
   );
 }
+
+/* ── edit ───────────────────────────────────────────────────────────────── */
 
 export function CreditNoteEditForm({
   creditNoteId,
@@ -293,13 +433,11 @@ export function CreditNoteEditForm({
 }) {
   const can = useCan("MOD-51");
   const open = !!creditNoteId;
-  const { opts: clients } = useOptions(fin.loadClients, open);
-  const { opts: invoices } = useOptions(fin.loadFinalInvoices, open);
 
-  const [clientId, setClientId] = React.useState("");
+  const [invoice, setInvoice] = React.useState<Credited | null>(null);
+  const [client, setClient] = React.useState<Picked>(NOBODY);
   const [dossierId, setDossierId] = React.useState("");
-  const [reversesInvoiceId, setReversesInvoiceId] = React.useState("");
-  const [lines, setLines] = React.useState<InvLine[]>([blankInvLine()]);
+  const { lines, setLines, reset } = useNoteLines();
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -313,37 +451,30 @@ export function CreditNoteEditForm({
       .getCreditNote(creditNoteId)
       .then((cn) => {
         if (!live) return;
-        setClientId(cn.client_id ? String(cn.client_id) : "");
-        setDossierId(cn.dossier_id ? String(cn.dossier_id) : "");
-        setReversesInvoiceId(
-          cn.reverses_invoice_id ? String(cn.reverses_invoice_id) : "",
+        const who = { id: text(cn.client_id), label: text(cn.client_name) };
+        setClient(who);
+        setDossierId(text(cn.dossier_id));
+        setInvoice(
+          cn.reverses_invoice_id
+            ? {
+                id: String(cn.reverses_invoice_id),
+                number: text(cn.original_number),
+                entityId: text(cn.entity_id),
+                clientId: who.id,
+                clientName: who.label,
+                dossierId: text(cn.dossier_id),
+                dossierRef: text(cn.dossier_ref),
+              }
+            : null,
         );
-        const ls = (cn.lines || []).map((l) => ({
-          dictionary_item_id: l.dictionary_item_id
-            ? String(l.dictionary_item_id)
-            : "",
-          amount:
-            l.amount != null
-              ? String(l.amount)
-              : l.line_ht != null
-                ? String(l.line_ht)
-                : "",
-          is_disbursement: !!l.is_disbursement,
-          label: l.label ? String(l.label) : "",
-          // Read back so re-saving a draft does not strip the equipment tag.
-          container_type_ref_id: l.container_type_ref_id
-            ? String(l.container_type_ref_id)
-            : undefined,
-          container_type_label: boxName(l) || undefined,
-        }));
-        setLines(ls.length ? ls : [blankInvLine()]);
+        reset(linesOf(cn.lines));
       })
       .catch((e) => live && setError(errMsg(e)))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, [creditNoteId]);
+  }, [creditNoteId, reset]);
 
   async function submit() {
     if (!creditNoteId) return;
@@ -351,8 +482,9 @@ export function CreditNoteEditForm({
     setError(null);
     try {
       await fin.updateCreditNote(creditNoteId, {
-        client_id: clientId || undefined,
-        reverses_invoice_id: reversesInvoiceId || undefined,
+        ...(invoice
+          ? { reverses_invoice_id: invoice.id }
+          : { client_id: client.id || undefined, dossier_id: dossierId || undefined }),
         lines: cnPayloadLines(lines),
       });
       onSaved();
@@ -364,87 +496,39 @@ export function CreditNoteEditForm({
     }
   }
 
-  const clientLabel = (() => {
-    const o = clients.find((x) => x.id === clientId);
-    return o ? optionLabel(o) : null;
-  })();
-  const invoiceLabel = (() => {
-    const o = invoices.find((x) => x.id === reversesInvoiceId);
-    return o ? optionLabel(o) : null;
-  })();
-
   if (!can("edit")) return null;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Edit Credit Note"
-      description="Update the client, reversed invoice and lines. Only drafts can be edited."
+      title={tr("Edit Credit Note")}
+      description={tr("Only a draft can be changed.")}
       size="xl"
     >
       {loading ? (
-        <LoadingRow label="Loading credit note…" />
+        <LoadingRow label={tr("Loading credit note…")} />
       ) : (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tr("Client")}>
-              <SearchSelect
-                path="/clients"
-                value={clientLabel}
-                placeholder={tr("Search clients…")}
-                getLabel={(r) =>
-                  r.ref
-                    ? `${String(r.ref)} — ${String(r.name ?? r.client_id)}`
-                    : String(r.name ?? r.client_id)
-                }
-                getKey={(r) => String(r.client_id)}
-                onSelect={(r) => setClientId(String(r.client_id))}
-              />
-            </Field>
-            <Field label="Reverses Invoice">
-              <SearchSelect
-                path="/final-invoices"
-                value={invoiceLabel}
-                placeholder="Search finalised invoices…"
-                filter={(r) =>
-                  String(r.status ?? r.state ?? "").toUpperCase() === "FINAL"
-                }
-                getLabel={(r) =>
-                  String(
-                    r.doc_number ??
-                      r.ref ??
-                      r.invoice_id ??
-                      r.final_invoice_id ??
-                      "",
-                  )
-                }
-                getKey={(r) =>
-                  String(r.invoice_id ?? r.final_invoice_id ?? r.id)
-                }
-                onSelect={(r) =>
-                  setReversesInvoiceId(
-                    String(r.invoice_id ?? r.final_invoice_id ?? r.id),
-                  )
-                }
-              />
-            </Field>
-          </div>
+          <InvoiceToCredit value={invoice} onPick={setInvoice} />
+          {!invoice && (
+            <PartyFields client={client} onClient={setClient} dossierId={dossierId} onDossier={setDossierId} />
+          )}
 
           <CreditNoteLines
             lines={lines}
             setLines={setLines}
-            dossierId={dossierId || null}
+            dossierId={(invoice ? invoice.dossierId : dossierId) || null}
           />
 
           {error && <ErrorState message={error} />}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={onClose} disabled={busy}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button onClick={submit} loading={busy} disabled={busy}>
-              Save changes
+              {tr("Save Changes")}
             </Button>
           </div>
         </div>
@@ -452,6 +536,8 @@ export function CreditNoteEditForm({
     </Modal>
   );
 }
+
+/* ── post ───────────────────────────────────────────────────────────────── */
 
 export function CreditNotePostForm({
   creditNote,
@@ -471,7 +557,7 @@ export function CreditNotePostForm({
   React.useEffect(() => {
     if (!creditNote) return;
     setEntryDate(fin.today());
-    setSourceRef(String(creditNote.doc_number ?? ""));
+    setSourceRef("");
     setError(null);
   }, [creditNote]);
 
@@ -480,8 +566,8 @@ export function CreditNotePostForm({
     setBusy(true);
     setError(null);
     try {
-      await fin.postCreditNote(String(creditNote.credit_note_id), {
-        entry_date: entryDate || undefined,
+      await fin.postCreditNote(creditNote.invoice_id, {
+        entry_date: entryDate,
         source_doc_ref: sourceRef || undefined,
       });
       onPosted();
@@ -499,12 +585,12 @@ export function CreditNotePostForm({
     <Modal
       open={!!creditNote}
       onClose={onClose}
-      title="Post credit note"
-      description="Posts the linked contra entry to the ledger and reverses the invoice."
+      title={tr("Post Credit Note")}
+      description={tr("It is numbered and posted, and comes off what the client owes. A posted credit note can no longer be changed.")}
     >
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Posting Date">
+          <Field label={tr("Credit Note Date")} required>
             <DateField
               value={entryDate}
               onChange={setEntryDate}
@@ -514,17 +600,16 @@ export function CreditNotePostForm({
             <Input
               value={sourceRef}
               onChange={(e) => setSourceRef(e.target.value)}
-              placeholder="CN-2026-0001"
             />
           </Field>
         </div>
         {error && <ErrorState message={error} />}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Cancel
+            {tr("Cancel")}
           </Button>
-          <Button onClick={submit} loading={busy} disabled={busy}>
-            Post credit note
+          <Button onClick={submit} loading={busy} disabled={busy || !entryDate}>
+            {tr("Post Credit Note")}
           </Button>
         </div>
       </div>

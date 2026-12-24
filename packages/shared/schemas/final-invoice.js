@@ -100,7 +100,9 @@ const updateDraft = z.object({
 
 const submit = z.object({
   entry_date: isoDate,
-  source_doc_ref: requiredText("Document reference"),
+  // The paper an accountant enters from. An invoice is its own, so it is only
+  // named when there is another; left out, the entry says which invoice it is.
+  source_doc_ref: requiredText("Document reference").optional(),
 });
 
 // AI-facing variants: the same payloads with the invoice identified in the body

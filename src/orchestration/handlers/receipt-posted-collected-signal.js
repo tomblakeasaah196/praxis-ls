@@ -13,8 +13,8 @@
 "use strict";
 
 const { emitEvent } = require("../../shared/events/emit");
+const { POSTED_SQL, owedSql } = require("../../shared/finance/invoice-owed.sql");
 
-const LOCKED = "('POSTED_LOCKED','APPROVED_LOCKED','ISSUED_LOCKED')";
 function idFromRef(entityRef, prefix) {
   if (!entityRef || typeof entityRef !== "string") return null;
   return entityRef.startsWith(prefix + ":") ? entityRef.slice(prefix.length + 1) : null;
@@ -41,11 +41,8 @@ module.exports = {
       // Outstanding across this dossier's posted FINAL invoices.
        
       const out = await client.query(
-        "SELECT COUNT(*)::int AS n, " +
-          "COALESCE(SUM(i.total_ttc - COALESCE(a.alloc, 0)), 0) AS outstanding " +
-          "FROM invoice i " +
-          "LEFT JOIN (SELECT invoice_id, SUM(amount) AS alloc FROM payment_allocation GROUP BY invoice_id) a ON a.invoice_id = i.invoice_id " +
-          "WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status IN " + LOCKED,
+        `SELECT COUNT(*)::int AS n, COALESCE(SUM(${owedSql("i")}), 0) AS outstanding ` +
+          `FROM invoice i WHERE i.dossier_id = $1 AND i.type = 'FINAL' AND i.status IN ${POSTED_SQL}`,
         [dossier_id],
       );
       const row = out.rows[0];

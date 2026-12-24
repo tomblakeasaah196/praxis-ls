@@ -10,7 +10,7 @@ module.exports = {
     { key: "receivables_reminders", service: service.reminders, permission: { module: "MOD-52", action: "view" }, describe: "Dunning plan for overdue invoices." },
   ],
   writes: [
-    { key: "draft_receipt", service: (c, p, actor) => service.createDraft(c, { clientId: p.client_id, method: p.method, treasuryAccountId: p.treasury_account_id, amount: p.amount, receivedOn: p.received_on, actor }), schema: validator.schemas.create, permission: { module: "MOD-52", action: "create" }, confirm: true, describe: "Record a DRAFT customer receipt." },
-    { key: "post_receipt", service: (c, p, actor) => service.post(c, { receiptId: p.receipt_id, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, customerAccount: p.customer_account, actor }), schema: validator.schemas.aiPost, permission: { module: "MOD-52", action: "approve" }, confirm: true, describe: "Post a receipt by id (Dr cash / Cr 4111), FIFO-allocate to open invoices." },
+    { key: "draft_receipt", service: (c, p, actor) => service.createDraft(c, { clientId: p.client_id, method: p.method, treasuryAccountId: p.treasury_account_id, amount: p.amount, receivedOn: p.received_on, actor }), schema: validator.schemas.create, permission: { module: "MOD-52", action: "create" }, confirm: true, describe: "Record a DRAFT customer receipt. client_id is required: the money goes to that client's own account." },
+    { key: "post_receipt", service: (c, p, actor) => service.post(c, { receiptId: p.receipt_id, entityId: p.entity_id, entryDate: p.entry_date, sourceDocRef: p.source_doc_ref, actor }), schema: validator.schemas.aiPost, permission: { module: "MOD-52", action: "approve" }, confirm: true, describe: "Post a receipt by id (Dr cash / Cr the client's own account), FIFO-allocate to that client's open invoices." },
   ],
 };

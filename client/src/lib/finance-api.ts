@@ -72,7 +72,8 @@ export const postJournalEntry = (body: PostJournalInput) =>
 
 export type PayAdvanceInput = {
   entity_id: string;
-  client_id?: string;
+  /** Whose advance it is: it is held on that client's own account. */
+  client_id: string;
   dossier_id?: string;
   amount: number;
   treasury_coa?: string;
@@ -116,7 +117,7 @@ export const createInvoiceDraft = (body: {
 
 export const submitInvoice = (
   id: string,
-  body: { entry_date: string; source_doc_ref: string },
+  body: { entry_date: string; source_doc_ref?: string },
 ) => tenant(`/final-invoices/${id}/submit`, { method: "POST", body });
 
 export type InvoiceDetail = {
@@ -254,14 +255,23 @@ export type CreditNoteLineInput = {
   container_type_ref_id?: string | null;
 };
 
+/** A credit note is an invoice of its own kind, so its id is `invoice_id`. */
 export type CreditNote = {
-  credit_note_id: string;
+  invoice_id: string;
   entity_id: string;
   client_id?: string | null;
+  client_name?: string | null;
+  dossier_ref?: string | null;
   reverses_invoice_id?: string | null;
+  /** The number of the invoice it credits. */
+  original_number?: string | null;
   status: string;
   doc_number?: string | null;
   total_ttc?: number | string | null;
+  /** What a draft's lines add up to, before VAT. Null once it is posted. */
+  lines_ht?: number | string | null;
+  /** The day it is dated; for a draft, the day it was saved. */
+  invoice_date?: string | null;
   created_at?: string | null;
   [k: string]: unknown;
 };
@@ -281,18 +291,6 @@ export type CreditNoteDetail = CreditNote & {
     container_type_fr?: string | null;
   }>;
 };
-
-/** FINAL invoices only — a credit note reverses a finalised invoice. */
-export async function loadFinalInvoices(): Promise<Option[]> {
-  const rows = await tenant<Record<string, unknown>[]>("/final-invoices");
-  return (rows || [])
-    .filter((r) => String(r.status ?? r.state ?? "").toUpperCase() === "FINAL")
-    .map((r) => ({
-      id: String(r.invoice_id ?? r.final_invoice_id ?? r.id),
-      label: String(r.doc_number ?? r.ref ?? r.invoice_id ?? ""),
-      extra: r.total_ttc != null ? String(r.total_ttc) : undefined,
-    }));
-}
 
 export const listCreditNotes = () => tenant<CreditNote[]>("/credit-notes");
 
@@ -379,7 +377,8 @@ export const listReceipts = () => tenant<Receipt[]>("/receivables");
 export const getReceipt = (id: string) =>
   tenant<ReceiptDetail>(`/receivables/${id}`);
 export const createReceipt = (body: {
-  client_id?: string;
+  /** Who paid: the money goes to that client's own account. */
+  client_id: string;
   method: string;
   treasury_account_id?: string;
   amount: number;
@@ -391,7 +390,6 @@ export const postReceipt = (
     entity_id?: string;
     entry_date: string;
     source_doc_ref?: string;
-    customer_account?: string;
   },
 ) => tenant<Receipt>(`/receivables/${id}/post`, { method: "POST", body });
 
@@ -644,6 +642,10 @@ export type InvoiceRow = {
   dossier_id?: string | null;
   total_ttc?: number | string | null;
   payment_due_on?: string | null;
+  /** The day it is dated; for a draft, the day it was saved. */
+  invoice_date?: string | null;
+  /** What is left to pay, once it is posted. */
+  owed?: number | string | null;
   status: string;
 };
 export const listInvoices = () => tenant<InvoiceRow[]>("/final-invoices");
@@ -700,6 +702,8 @@ export type InvoiceTotals = {
   };
   advance_open: number;
   line_count: number;
+  /** What it still needs before it can be submitted. */
+  missing?: ("client_id" | "dossier_id")[];
 };
 export const getInvoiceTotals = (id: string, entryDate?: string) =>
   tenant<InvoiceTotals>(

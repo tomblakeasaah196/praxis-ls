@@ -19,16 +19,16 @@ const { logger } = require("../../../config/logger");
 const registry = require("../../../services/documents/templates/registry");
 const documentFacts = require("../../../services/documents/templates/document-facts");
 const { moduleKeyForDocType } = require("../../vault/document_vault/document_vault.types");
+const { owedSql } = require("../../../shared/finance/invoice-owed.sql");
 const service = require("./template.service");
 
 /** The ref every signature, signing link and email of a document is filed under. */
 const refOf = (docType, id) => `${String(docType).toLowerCase()}:${id}`;
 
-/** What an invoice still owes: its total less what payments were allocated to it. */
+/** What an invoice still owes (invoice-owed.sql). */
 async function invoiceOwed(client, invoiceId) {
   const { rows } = await client.query(
-    `SELECT i.total_ttc - COALESCE((SELECT SUM(pa.amount) FROM payment_allocation pa WHERE pa.invoice_id = i.invoice_id), 0) AS owed
-       FROM invoice i WHERE i.invoice_id = $1`,
+    `SELECT ${owedSql("i")} AS owed FROM invoice i WHERE i.invoice_id = $1`,
     [invoiceId],
   );
   return rows[0] ? Number(rows[0].owed) : null;

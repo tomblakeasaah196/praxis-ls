@@ -24,7 +24,7 @@ describe("supplier payables in the base currency (P-03)", () => {
       { id: "b", doc_number: "BILL-2", due_on: "2026-12-30", amount: "50000", currency: "XAF", amount_doc: "50000" },
     ]);
     const out = await agingDetail(c, { kind: "supplier", partyId: "s1", bucket: "current", asOf: "2026-12-15" });
-    expect(c.seen[0]).toMatch(/amount_ttc \* fx_rate AS amount/);
+    expect(c.seen[0]).toMatch(/ \* si\.fx_rate AS amount,/);
     expect(out.total).toBe(705957);
     expect(out.invoices.find((i) => i.id === "a")).toMatchObject({ amount: 655957, currency: "EUR", amount_doc: 1000 });
   });
@@ -32,7 +32,8 @@ describe("supplier payables in the base currency (P-03)", () => {
   it("sums the KPIs in the base currency too", () => {
     const src = require("fs").readFileSync(require.resolve("../../src/modules/master/party-360.service"), "utf8");
     const kpis = src.slice(src.indexOf("async function supplierKpis"), src.indexOf("/** GET /clients/:id/360 */"));
-    expect(kpis).not.toMatch(/SUM\(amount_ttc\)/);
-    expect(kpis.match(/SUM\(amount_ttc \* fx_rate\)/g)).toHaveLength(3);
+    const sums = kpis.match(/SUM\(.*?(?=\) FILTER|\), 0\))/g);
+    expect(sums).toHaveLength(3);
+    for (const sum of sums) expect(sum).toMatch(/ \* (si\.)?fx_rate$/);
   });
 });
